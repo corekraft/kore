@@ -44,7 +44,7 @@ beforeEach(() => {
 });
 
 describe("decision two-way-digest: the merged pull requests", () => {
-  it("reads the merged pull requests from the day of --since on, by the merged search", async () => {
+  it("reads the merged pull requests from the day of --since through today, by the merged search", async () => {
     const { ctx } = context();
 
     await run()?.run(ctx);
@@ -58,7 +58,7 @@ describe("decision two-way-digest: the merged pull requests", () => {
         "--state",
         "merged",
         "--search",
-        `merged:>=${SINCE}`,
+        `merged:${SINCE}..2026-11-30`,
       ]),
     );
   });
@@ -141,7 +141,7 @@ describe("decision two-way-digest: the merged pull request listing", () => {
 });
 
 describe("decision two-way-digest: a listing that cannot be read whole", () => {
-  it("refuses a listing of 1000 merged pull requests, which would drop the rest, and names --since", async () => {
+  it("refuses when one day alone holds 1000 merged pull requests, which would drop the rest, and names --since", async () => {
     vi.mocked(ghList).mockResolvedValue(
       Array.from({ length: 1000 }, (_, i) => ghPull(i + 1)),
     );

@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { DigestSource } from "../decision/index.js";
 import { revertedChanges } from "../flow/index.js";
 import { ghJson, ghList, ghPagesUpTo, type Ledger } from "../ledger/index.js";
 import { readDigestSource } from "./decision-two-way-digest-reads.js";
@@ -13,6 +14,7 @@ vi.mock("./decision-two-way-digest-falls.js");
 const listOfKind = vi.fn();
 const LEDGER = { listOfKind } as unknown as Ledger;
 const HINT = "Read a later window with decision two-way-digest --since <day>.";
+const LIMIT = 1000;
 
 const MERGED = {
   number: 2362,
@@ -44,6 +46,25 @@ const PULL = {
   reviews: [],
   comments: [],
 };
+
+function listingOf(pulls: Record<string, unknown>[]) {
+  return async (_runner: unknown, _what: string, args: string[]) => {
+    const search = args[args.indexOf("--search") + 1] ?? "";
+    const range = /^merged:(\d{4}-\d{2}-\d{2})\.\.(\d{4}-\d{2}-\d{2})$/.exec(
+      search,
+    );
+    if (range === null) {
+      throw new Error(`the fake listing cannot read the search ${search}`);
+    }
+    const [, from, to] = range;
+    return pulls
+      .filter((pull) => {
+        const day = String(pull["mergedAt"]).slice(0, 10);
+        return day >= (from ?? "") && day <= (to ?? "");
+      })
+      .slice(0, LIMIT);
+  };
+}
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -86,15 +107,16 @@ describe("readDigestSource", () => {
     });
   });
 
-  it("lists the merged pull requests from the window's first day on, and reads no issue when the ledger has no default", async () => {
+  it("lists the merged pull requests from the window's first day through today, in one listing when it is under the limit, and reads no issue when the ledger has no default", async () => {
     const { ctx } = context({ since: SINCE });
 
     await readDigestSource(ctx, LEDGER, REPO, SINCE, HINT);
 
+    expect(vi.mocked(ghList)).toHaveBeenCalledTimes(1);
     expect(vi.mocked(ghList)).toHaveBeenCalledWith(
       expect.anything(),
       "pr list",
-      expect.arrayContaining(["--search", "merged:>=2026-11-22"]),
+      expect.arrayContaining(["--search", "merged:2026-11-22..2026-11-30"]),
     );
     expect(ghJson).not.toHaveBeenCalled();
   });
@@ -119,27 +141,53 @@ describe("readDigestSource", () => {
     expect(vi.mocked(readFalls)).not.toHaveBeenCalled();
   });
 
-  it("refuses a pull request listing at the limit with the caller's words, since the rest would be missing", async () => {
-    vi.mocked(ghList).mockResolvedValue(
-      Array.from({ length: 1000 }, () => MERGED),
-    );
-    const { ctx } = context({ since: SINCE });
-
-    const source = await readDigestSource(ctx, LEDGER, REPO, SINCE, HINT);
-
-    expect(source).toBe(
-      `gh pr list printed 1000 merged pull requests since 2026-11-22, the most one listing reads, so some would be missing. ${HINT}`,
-    );
-  });
-
   it("never tells its caller to pass a --since the caller may not have, whatever the listing limit", async () => {
     vi.mocked(ghList).mockResolvedValue(
-      Array.from({ length: 1000 }, () => MERGED),
+      Array.from({ length: LIMIT }, () => MERGED),
     );
     const { ctx } = context({ since: SINCE });
 
     const source = await readDigestSource(ctx, LEDGER, REPO, SINCE, HINT);
 
     expect(source).not.toMatch(/Pass a later --since/);
+  });
+});
+
+describe("readDigestSource: a range past the listing limit", () => {
+  it("returns each merged pull request once when the range holds more than the limit, by halving the windows", async () => {
+    const pulls = Array.from({ length: 1500 }, (_, index) => ({
+      ...MERGED,
+      number: index + 1,
+      mergedAt: `2026-11-${String(22 + (index % 9)).padStart(2, "0")}T10:00:00Z`,
+    }));
+    vi.mocked(ghList).mockImplementation(listingOf(pulls));
+    const { ctx } = context({ since: SINCE });
+
+    const source = await readDigestSource(ctx, LEDGER, REPO, SINCE, HINT);
+
+    expect(typeof source).toBe("object");
+    const numbers = (source as DigestSource).pulls.map((pull) => pull.number);
+    expect([...numbers].sort((a, b) => a - b)).toEqual(
+      Array.from({ length: 1500 }, (_, index) => index + 1),
+    );
+  });
+
+  it("names the one day that alone holds the listing limit, and refuses with the caller's words", async () => {
+    const pulls = [
+      ...Array.from({ length: LIMIT }, (_, index) => ({
+        ...MERGED,
+        number: index + 1,
+        mergedAt: "2026-11-22T10:00:00Z",
+      })),
+      { ...MERGED, number: LIMIT + 1, mergedAt: "2026-11-25T10:00:00Z" },
+    ];
+    vi.mocked(ghList).mockImplementation(listingOf(pulls));
+    const { ctx } = context({ since: SINCE });
+
+    const source = await readDigestSource(ctx, LEDGER, REPO, SINCE, HINT);
+
+    expect(source).toBe(
+      `gh pr list printed ${LIMIT} merged pull requests on 2026-11-22, the most one listing reads, so some would be missing. ${HINT}`,
+    );
   });
 });

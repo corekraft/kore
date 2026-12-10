@@ -23,6 +23,7 @@ import type { CommandContext } from "../runtime/index.js";
 import { readFalls } from "./decision-two-way-digest-falls.js";
 
 const PR_LIMIT = 1000;
+const DAY_MS = 86_400_000;
 const PR_FIELDS =
   "number,title,body,labels,mergedAt,mergeCommit,headRefOid,reviews,comments";
 
@@ -113,12 +114,16 @@ function pullOf(raw: Obj): { pull: DigestPull; merged: MergedPull } {
   };
 }
 
-async function readPulls(
+const dayMs = (day: string): number => Date.parse(`${day}T00:00:00Z`);
+const dayOf = (ms: number): string => new Date(ms).toISOString().slice(0, 10);
+
+async function listMergedBetween(
   context: CommandContext,
   repo: string,
-  since: string,
+  from: string,
+  to: string,
   hint: string,
-): Promise<{ pulls: DigestPull[]; merged: MergedPull[] } | string> {
+): Promise<Obj[] | string> {
   const listed = await ghList(context.deps.runner, "pr list", [
     "pr",
     "list",
@@ -127,17 +132,42 @@ async function readPulls(
     "--state",
     "merged",
     "--search",
-    `merged:>=${since}`,
+    `merged:${from}..${to}`,
     "--limit",
     String(PR_LIMIT),
     "--json",
     PR_FIELDS,
   ]);
-  if (typeof listed === "string") {
+  if (typeof listed === "string" || listed.length < PR_LIMIT) {
     return listed;
   }
-  if (listed.length >= PR_LIMIT) {
-    return `gh pr list printed ${PR_LIMIT} merged pull requests since ${since}, the most one listing reads, so some would be missing. ${hint}`;
+  if (from === to) {
+    return `gh pr list printed ${PR_LIMIT} merged pull requests on ${from}, the most one listing reads, so some would be missing. ${hint}`;
+  }
+  const halfDays = Math.floor((dayMs(to) - dayMs(from)) / DAY_MS / 2);
+  const middle = dayOf(dayMs(from) + halfDays * DAY_MS);
+  const earlier = await listMergedBetween(context, repo, from, middle, hint);
+  if (typeof earlier === "string") {
+    return earlier;
+  }
+  const next = dayOf(dayMs(middle) + DAY_MS);
+  const later = await listMergedBetween(context, repo, next, to, hint);
+  if (typeof later === "string") {
+    return later;
+  }
+  return [...earlier, ...later];
+}
+
+async function readPulls(
+  context: CommandContext,
+  repo: string,
+  since: string,
+  hint: string,
+): Promise<{ pulls: DigestPull[]; merged: MergedPull[] } | string> {
+  const today = dayOf(context.deps.clock.now().getTime());
+  const listed = await listMergedBetween(context, repo, since, today, hint);
+  if (typeof listed === "string") {
+    return listed;
   }
   const read = listed.map(pullOf);
   return {
