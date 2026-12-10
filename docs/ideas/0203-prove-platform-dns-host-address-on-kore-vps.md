@@ -25,13 +25,13 @@ Run every command from the Mac.
 2. `kore platform up --environment vps --platform-chart-lock <platform-charts.lock.json> --platform-template-lock <template-images.lock.json>`, with both flags on. It exits 0.
 3. `kore platform status --environment vps --json`, after `up`. The `platform-dns` row stays `ready`.
 4. `kubectl --context kore-vps --namespace kore-dns get deployment platform-dns`, after `up`. It prints `1/1` ready.
-5. From a temporary pod, `nslookup probe.internal.corekraft.ca` and `nslookup ghcr.io`. The first prints the address of the gateway Service. The second prints a `ghcr.io` address.
+5. From a temporary pod, `kubectl --context kore-vps --namespace default run dns-probe --rm -i --restart=Never --image=<approved image with nslookup> -- nslookup probe.internal.corekraft.ca`, then the same with `nslookup ghcr.io`. The first prints the address of the gateway Service. The second prints a `ghcr.io` address.
 
 Fail: step 2 exits non-zero, step 3 reports the `platform-dns` row not ready, step 4 does not report ready, or step 5 fails a lookup.
 
 ## Steps with no command today
 
-The temporary pod in step 5 has the same gap as the [platform-dns idea](0202-prove-platform-dns-on-kore-vps.md#steps-with-no-command-today): no approved image runs `nslookup` yet.
+The image in step 5 has the same gap as the [platform-dns idea](0202-prove-platform-dns-on-kore-vps.md#steps-with-no-command-today): the placeholder must name an approved image shown to run `nslookup`.
 
 ## Common pass list
 
