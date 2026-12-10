@@ -1,6 +1,10 @@
 import { IdeaError, IdeaRepository } from "../idea/index.js";
 import { closingReferences, JudgeError, localFlagOn } from "../judge/index.js";
-import type { CommandContext, Runner } from "../runtime/index.js";
+import {
+  type CommandContext,
+  DEFAULT_REPOSITORY,
+  type Runner,
+} from "../runtime/index.js";
 
 export const TICKET_CLOSE_FLAG = "judge-close-tickets";
 
@@ -117,7 +121,7 @@ async function ideaPlanOf(
   if (issue === undefined) {
     return { name, ticket: undefined };
   }
-  const ticket = ticketOf(issue, repo);
+  const ticket = ticketOf(issue, DEFAULT_REPOSITORY);
   if (ticket === undefined) {
     throw new JudgeError(
       `PR #${pr} was not merged: idea ${name} records its issue as "${issue}", which is not an issue number or link. Set it to e.g. 123 or https://github.com/<owner>/<repo>/issues/123, then rerun \`${rerun}\`.`,
