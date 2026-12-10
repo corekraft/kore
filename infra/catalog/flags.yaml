@@ -126,6 +126,11 @@
         "applies": ["local", "vps", "managed-example"]
       },
       {
+        "name": "platform-recovery-hold",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example"]
+      },
+      {
         "name": "platform-shared-gateway",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example"]

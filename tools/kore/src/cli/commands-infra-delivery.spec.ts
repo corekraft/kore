@@ -3,6 +3,8 @@ import {
   composePlatformDelivery,
   platformUp,
   platformUpGated,
+  refuseRecover,
+  refuseWhileHoldLive,
 } from "../platform/index.js";
 import { platformCommand } from "./commands-infra.js";
 import { actionsOf, flags } from "./commands-infra-support.js";
@@ -39,4 +41,39 @@ test("platform up hands the gate a run that composes the chart lock, then the te
     { chartLock: "l.json", templateLock: "t.json" },
   );
   expect(platformUp).toHaveBeenCalledWith(withURL, sharedRunner);
+});
+
+test("platform up --recover is refused before the gate, so no runner call runs and nothing is composed or applied", async () => {
+  flags({ recover: true });
+  vi.mocked(refuseRecover).mockImplementation(() => {
+    throw new Error("--recover is refused in vps");
+  });
+  const context = fakeContext({ command: "platform", action: "up" });
+  await platformCommand(context);
+  await expect(actionsOf().up!(context, sharedRunner)).rejects.toThrow(
+    "--recover is refused in vps",
+  );
+  expect(refuseRecover).toHaveBeenCalledWith(context.repository);
+  expect(platformUpGated).not.toHaveBeenCalled();
+  expect(composePlatformDelivery).not.toHaveBeenCalled();
+  expect(platformUp).not.toHaveBeenCalled();
+});
+
+test("platform up without --recover reads the live hold inside the gate, before the delivery is composed, so a live hold stops the up before anything is applied", async () => {
+  flags({});
+  vi.mocked(platformUpGated).mockImplementation(async ({ up }) => {
+    await up();
+  });
+  const context = fakeContext({ command: "platform", action: "up" });
+  await platformCommand(context);
+  await actionsOf().up!(context, sharedRunner);
+  expect(refuseWhileHoldLive).toHaveBeenCalledWith(
+    context.repository,
+    sharedRunner,
+  );
+  expect(
+    vi.mocked(refuseWhileHoldLive).mock.invocationCallOrder[0]! <
+      vi.mocked(composePlatformDelivery).mock.invocationCallOrder[0]!,
+  ).toBe(true);
+  expect(refuseRecover).not.toHaveBeenCalled();
 });
