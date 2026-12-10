@@ -92,13 +92,13 @@ overlay, so nothing here runs until a live proof turns a flag on.
   delete credential, each backup's manifest first. It refuses in a job or a pod,
   and while `database-backups` is off. `kore backup policy --environment vps`
   prints the box's write-only policy: `s3:PutObject` alone, with an explicit deny
-  on every delete and retention right.
+  on every delete and retention right. The R2 target expires every object at
+  14 days by itself, so it needs no prune credential, and R2 cannot apply that
+  S3 policy.
 - **Stage ledger copy.** `kore backup ledger-copy --environment vps` reads the
   stage ledger from stdin, encrypts it to the environment's recipients and stores
   it with the write-only credential. It takes the environment lock, and it refuses
   while `database-backups` is off, before it reads stdin or decrypts anything.
-  The R2 target expires every object at 14 days by itself, so it needs no
-  prune credential, and R2 cannot apply that S3 policy.
 - **Findings for the live drill (recorded, not asserted).** No code or document
   here says the interim target supports object lock; the drill records whether
   it does. The drill also records whether the interim target honours
