@@ -28,8 +28,9 @@ session is created.
 With sign-in on, the variable `GOLDEN_PATH_BFF_NO_TOKENS` chooses what the BFF
 keeps after the login. It is read at start. Unset or `false` keeps the OAuth2
 access token and refresh token, as the BFF did before this setting existed.
-`true` keeps neither: a load answers nothing and a save is dropped, and the
-signed-in session holds no token. Any other value refuses to start and names
+`true` keeps neither: a load answers nothing and a save is dropped, so the
+signed-in session holds no access token and no refresh token. The ID token
+stays in the signed-in principal. Any other value refuses to start and names
 the variable. Setting it to `true` is an activation step: it comes only after
 [The golden-path BFF keeps its session and tokens on the server](../../docs/domains/golden-path/decisions/0241-the-golden-path-bff-keeps-its-session-and-tokens-on-the-server.md)
 is refined to match, so that its update comes before activation.

@@ -67,7 +67,7 @@ run = "mise exec java@temurin-21.0.13.1+2.0.LTS gradle@9.9.1 -- gradle --no-daem
 
 [tasks.test-kotlin-bff-signin]
 description = "Run the sign-in specs of the kotlin-bff template: the unit specs of the no-tokens setting and of the token gate, and the real logins against the fake issuer with GOLDEN_PATH_BFF_NO_TOKENS unset and true, under pinned Gradle and Java. The logins start the Spring context, so this task is given to pr evidence as a --test rather than run on a laptop"
-run = "mise exec java@temurin-21.0.13.1+2.0.LTS gradle@9.9.1 -- gradle --no-daemon -p templates/kotlin-bff test --tests 'dev.kore.bff.signin.NoTokensSettingTest' --tests 'dev.kore.bff.signin.FlagGatedAuthorizedClientsTest' --tests 'dev.kore.bff.signin.SigninKeepsTokensFlowTest' --tests 'dev.kore.bff.signin.SigninOnFlowTest'"
+run = "mise exec java@temurin-21.0.13.1+2.0.LTS gradle@9.9.1 -- gradle --no-daemon -p templates/kotlin-bff test --tests 'dev.kore.bff.signin.NoTokensSettingTest' --tests 'dev.kore.bff.signin.FlagGatedAuthorizedClientsTest' --tests 'dev.kore.bff.signin.SigninKeepsTokensFlowTest' --tests 'dev.kore.bff.signin.SigninNoTokensFlowTest' --tests 'dev.kore.bff.signin.SigninOnFlowTest'"
 
 [tasks.test-integration]
 description = "Run the integration tier of tools/kore and tools/harness: real units together, no cluster. Not part of the default test run or the commit hook"

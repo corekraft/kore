@@ -119,12 +119,12 @@ class SigninKeepsTokensFlowTest {
         "GOLDEN_PATH_BFF_NO_TOKENS=true",
         "OIDC_CLIENT_ID=golden-path",
         "OIDC_CLIENT_SECRET=test-only-secret-value",
-        "spring.datasource.url=jdbc:h2:mem:flow;DB_CLOSE_DELAY=-1",
+        "spring.datasource.url=jdbc:h2:mem:flow-no-tokens;DB_CLOSE_DELAY=-1",
         "spring.datasource.username=sa",
         "spring.datasource.password=test-only-password-value",
     ],
 )
-class SigninOnFlowTest {
+class SigninNoTokensFlowTest {
     companion object {
         @JvmStatic
         @DynamicPropertySource
@@ -172,6 +172,31 @@ class SigninOnFlowTest {
             .firstOrNull { it.startsWith("SESSION=") }?.substringBefore(";") ?: session
         assertEquals(200, http.get("/api/whoami", signedInCookie).statusCode())
     }
+}
+
+@SpringBootTest(
+    webEnvironment = RANDOM_PORT,
+    properties = [
+        "GOLDEN_PATH_SIGNIN=true",
+        "GOLDEN_PATH_BFF_SHARED_SESSION=true",
+        "OIDC_CLIENT_ID=golden-path",
+        "OIDC_CLIENT_SECRET=test-only-secret-value",
+        "spring.datasource.url=jdbc:h2:mem:flow;DB_CLOSE_DELAY=-1",
+        "spring.datasource.username=sa",
+        "spring.datasource.password=test-only-password-value",
+    ],
+)
+class SigninOnFlowTest {
+    companion object {
+        @JvmStatic
+        @DynamicPropertySource
+        fun properties(registry: DynamicPropertyRegistry) {
+            registry.add("OIDC_ISSUER_URI") { FakeIssuer.uri }
+        }
+    }
+
+    @Value("\${local.server.port}")
+    private var port: Int = 0
 
     @Test
     fun `an unauthenticated request to a protected route is refused and sent to sign-in, never served`() {
