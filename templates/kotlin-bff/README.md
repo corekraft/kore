@@ -109,8 +109,8 @@ Until the later step of issue [Capability request: the Kotlin BFF template uses 
 the same two tables at start, under the session store above. A database that the
 app has already started against has those tables but no `schema_migrations`
 history, so `migrate` refuses it. To recover, stop the app, then drop the two
-session tables and run `gradle migrate` in `templates/kotlin-bff` before the app
-starts again. The tables hold only sessions, so every signed-in user signs in
+session tables and run the migrate command again (locally: `gradle migrate` in the
+app's BFF folder) before the app starts again. The tables hold only sessions, so every signed-in user signs in
 again. Drop the attributes table with the session table in one statement:
 `DROP TABLE SPRING_SESSION_ATTRIBUTES, SPRING_SESSION;`.
 

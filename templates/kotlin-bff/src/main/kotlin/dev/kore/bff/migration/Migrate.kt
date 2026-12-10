@@ -7,8 +7,8 @@ import org.flywaydb.core.api.configuration.FluentConfiguration
 const val RECOVERY =
     "migrate refuses a database that the app already started against: its session tables exist " +
         "but schema_migrations does not. Stop the app, run " +
-        "`DROP TABLE SPRING_SESSION_ATTRIBUTES, SPRING_SESSION;` on that database, then run " +
-        "`gradle migrate` in templates/kotlin-bff before the app starts again. " +
+        "`DROP TABLE SPRING_SESSION_ATTRIBUTES, SPRING_SESSION;` on that database, then run the " +
+        "migrate command again (locally: `gradle migrate` in the app's BFF folder) before the app starts again. " +
         "Signed-in users sign in again."
 
 private const val NO_HISTORY_TABLE = "no schema history table"
