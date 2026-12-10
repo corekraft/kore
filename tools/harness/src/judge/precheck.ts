@@ -31,6 +31,7 @@ import {
   type Report,
 } from "./precheck-pattern.js";
 import { readAppChecks, type AppTarget } from "./precheck-app.js";
+import { attachLiveRun } from "./live-run.js";
 import { gatheredOf } from "./precheck-checks.js";
 import { apiFor, gh, readPr } from "./pr-read.js";
 import { assess } from "./verdict.js";
@@ -281,7 +282,7 @@ export async function precheck(...args: PrecheckArgs): Promise<Report> {
     verdictFor,
   );
   const changes = await diffChanges(api, repo, files, view, declaration.idea);
-  return {
+  return attachLiveRun(api, repo, declaration, {
     pr,
     head: view.headSha,
     reviewers: [...reviewers],
@@ -297,5 +298,5 @@ export async function precheck(...args: PrecheckArgs): Promise<Report> {
     ...(hostnames.touches ? { hostnames } : {}),
     ...frictionFields(view.body),
     ...light,
-  };
+  });
 }
