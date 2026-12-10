@@ -23,7 +23,6 @@ import {
   readinessFailureSummary,
   uninstallGatedRelease,
 } from "../platform/index.js";
-import type { Runner } from "../runtime/index.js";
 import { mutateAction } from "./context.js";
 import type { CommandContext } from "./context.js";
 import {
@@ -86,7 +85,7 @@ export async function statusCommand(context: CommandContext): Promise<number> {
 
 async function platformUpAction(
   context: CommandContext,
-  mutationRunner: Runner,
+  mutationRunner: CommandContext["runner"],
 ): Promise<void> {
   const locks = {
     chartLock: stringFlag(context.parsed, "platform-chart-lock"),
@@ -97,6 +96,7 @@ async function platformUpAction(
     runner: mutationRunner,
     locks,
     onHost: boolFlag(context.parsed, "on-host"),
+    recover: boolFlag(context.parsed, "recover"),
     up: async () =>
       await platformUp(
         await composePlatformDelivery(
@@ -205,7 +205,7 @@ export async function platformCommand(
 
 async function platformUninstall(
   context: CommandContext,
-  runner: Runner,
+  runner: CommandContext["runner"],
 ): Promise<void> {
   const name = context.parsed.positional[0];
   if (!name) {

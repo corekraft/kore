@@ -3,6 +3,7 @@ import { backedUpDatabases, restorable } from "../cluster/index.js";
 import { featureEnabled, type Repository } from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
 import { platformPreflight } from "./preflight.js";
+import { refuseRecover, refuseWhileHoldLive } from "./recovery-hold-refusal.js";
 import { guardRollout, readReleaseFiles } from "./rollout-backup-gate.js";
 import {
   platformUpGated,
@@ -15,6 +16,7 @@ vi.mock("../cluster/index.js", () => ({
 }));
 vi.mock("../config/index.js", () => ({ featureEnabled: vi.fn() }));
 vi.mock("./preflight.js");
+vi.mock("./recovery-hold-refusal.js");
 vi.mock("./rollout-backup-gate.js");
 
 const repository = {
@@ -64,6 +66,27 @@ test("platform up with database-backups off applies the rollout once, after the 
   expect(guardRollout).not.toHaveBeenCalled();
   const [preflight] = vi.mocked(platformPreflight).mock.invocationCallOrder;
   expect(preflight).toBeLessThan(up.mock.invocationCallOrder[0] ?? Infinity);
+});
+
+test("--recover is refused before the preflight, so no runner call runs and nothing is applied", async () => {
+  const up = vi.fn(async () => {});
+  vi.mocked(refuseRecover).mockImplementation(() => {
+    throw new Error("--recover is refused in vps");
+  });
+  await expect(
+    platformUpGated({ ...input(up), recover: true }),
+  ).rejects.toThrow("--recover is refused in vps");
+  expect(platformPreflight).not.toHaveBeenCalled();
+  expect(up).not.toHaveBeenCalled();
+});
+
+test("a plain up checks the live hold before the read-only preflight, and stops there while one is live", async () => {
+  const up = vi.fn(async () => {});
+  vi.mocked(refuseWhileHoldLive).mockRejectedValue(new Error("live hold"));
+  await expect(platformUpGated(input(up))).rejects.toThrow("live hold");
+  expect(refuseWhileHoldLive).toHaveBeenCalledWith(repository, runner);
+  expect(platformPreflight).not.toHaveBeenCalled();
+  expect(up).not.toHaveBeenCalled();
 });
 
 test("an on-host platform up hands the on-host option to the preflight, so the on-host checks run", async () => {

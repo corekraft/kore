@@ -18,6 +18,7 @@ import {
   platformDestroy,
   platformStop,
   platformUp,
+  refuseWhileHoldLive,
 } from "../platform/index.js";
 import {
   CommandError,
@@ -97,6 +98,7 @@ export async function localUp(
 ): Promise<void> {
   assertLocal(repository);
   const lock = await loadImageLock(repository.root);
+  await refuseWhileHoldLive(repository, runner);
   await (dependencies.platformUp ?? platformUp)(repository, runner);
   await (dependencies.syncSecrets ?? syncLocalSecrets)(repository, runner);
   await pruneStaleTags(repository, runner, dependencies);
