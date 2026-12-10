@@ -3,6 +3,7 @@ import type { CommandContext } from "../runtime/index.js";
 import { checklistModes, repoOf } from "./judge-shared.js";
 import { openedBody } from "./pr-author-marker.js";
 import { checkPattern, refusalOf, reportOf } from "./pr-open-pattern.js";
+import { referencesGate } from "./pr-open-references.js";
 import { ticketGate } from "./pr-open-ticket-gate.js";
 
 export interface GatedBodyInput {
@@ -52,6 +53,7 @@ export async function gatedBody(
     }
     deps.stderr(`warning: ${refusal}\n`);
   }
+  await referencesGate(deps.runner, await deps.root(), input.body);
   if (context.options["dry-run"] === true) {
     deps.stderr(reportOf(check, input.pattern));
   }

@@ -1,0 +1,164 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { Runner } from "../runtime/index.js";
+import { featureNamesOf, flagNamesOf } from "./pr-open-flag-names.js";
+import { linkPathsOf } from "./pr-open-links.js";
+import { referencesGate } from "./pr-open-references.js";
+
+vi.mock("./pr-open-links.js", () => ({
+  linkPathsOf: vi.fn<typeof linkPathsOf>(),
+}));
+vi.mock("./pr-open-flag-names.js", () => ({
+  flagNamesOf: vi.fn<typeof flagNamesOf>(),
+  featureNamesOf: vi.fn<typeof featureNamesOf>(),
+}));
+
+type Done = { code: number; stdout: string; stderr: string };
+const OK: Done = { code: 0, stdout: "", stderr: "" };
+const OVERLAY = "infra/environments/local/environment.yaml";
+const BODY = "Summary.\n";
+const run = vi.fn<Runner["run"]>();
+
+function gitAnswers(answers: Record<string, Partial<Done>>): void {
+  run.mockImplementation((_command, args) => {
+    const done = answers[args.join(" ")];
+    return Promise.resolve({ ...OK, ...done });
+  });
+}
+
+const LISTING = `${OVERLAY}\n`;
+const LIST = "ls-tree -r --name-only HEAD -- infra/environments";
+const SHOW = `show HEAD:${OVERLAY}`;
+const DIFF = "diff --no-color --no-ext-diff -M origin/main...HEAD";
+
+beforeEach(() => {
+  run.mockReset();
+  vi.mocked(linkPathsOf).mockReset();
+  vi.mocked(linkPathsOf).mockReturnValue([]);
+  vi.mocked(flagNamesOf).mockReset();
+  vi.mocked(flagNamesOf).mockReturnValue([]);
+  vi.mocked(featureNamesOf).mockReset();
+  vi.mocked(featureNamesOf).mockReturnValue([]);
+});
+
+describe("referencesGate passes a body whose links exist and whose flags hold at HEAD", () => {
+  it("accepts a body whose link files exist and whose flags an overlay at HEAD declares", async () => {
+    vi.mocked(linkPathsOf).mockReturnValue(["docs/a.md"]);
+    vi.mocked(flagNamesOf).mockReturnValue(["loop-scorecard"]);
+    vi.mocked(featureNamesOf).mockReturnValue(["loop-scorecard"]);
+    gitAnswers({ [LIST]: { stdout: LISTING }, [SHOW]: { stdout: "{}" } });
+    await expect(
+      referencesGate({ run }, "/repo", BODY),
+    ).resolves.toBeUndefined();
+  });
+
+  it("reads the overlays from HEAD through git, not from the working tree", async () => {
+    vi.mocked(flagNamesOf).mockReturnValue(["loop-scorecard"]);
+    vi.mocked(featureNamesOf).mockReturnValue(["loop-scorecard"]);
+    gitAnswers({ [LIST]: { stdout: LISTING }, [SHOW]: { stdout: "{}" } });
+    await referencesGate({ run }, "/repo", BODY);
+    expect(run).toHaveBeenCalledWith("git", ["show", `HEAD:${OVERLAY}`], {
+      cwd: "/repo",
+    });
+  });
+
+  it("reads no diff when every flag is declared at HEAD", async () => {
+    vi.mocked(flagNamesOf).mockReturnValue(["loop-scorecard"]);
+    vi.mocked(featureNamesOf).mockReturnValue(["loop-scorecard"]);
+    gitAnswers({ [LIST]: { stdout: LISTING }, [SHOW]: { stdout: "{}" } });
+    await referencesGate({ run }, "/repo", BODY);
+    expect(run).not.toHaveBeenCalledWith(
+      "git",
+      expect.arrayContaining(["diff"]),
+      expect.anything(),
+    );
+  });
+
+  it("reads git for nothing when the body names no link and no flag", async () => {
+    await referencesGate({ run }, "/repo", BODY);
+    expect(run).not.toHaveBeenCalled();
+  });
+});
+
+describe("referencesGate refuses a link whose file HEAD does not have, naming it", () => {
+  it("names the missing path and says how to fix it", async () => {
+    vi.mocked(linkPathsOf).mockReturnValue(["docs/decisions/gone.md"]);
+    gitAnswers({ "cat-file -e HEAD:docs/decisions/gone.md": { code: 128 } });
+    await expect(referencesGate({ run }, "/repo", BODY)).rejects.toThrow(
+      "docs/decisions/gone.md: no such file at HEAD",
+    );
+  });
+
+  it("refuses a link that climbs out of the repository, naming it, without asking git", async () => {
+    vi.mocked(linkPathsOf).mockReturnValue(["../../docs/x.md"]);
+    await expect(referencesGate({ run }, "/repo", BODY)).rejects.toThrow(
+      "../../docs/x.md: points outside the repository",
+    );
+    expect(run).not.toHaveBeenCalled();
+  });
+});
+
+describe("referencesGate refuses a backticked flag that no overlay at HEAD declares and the diff does not add", () => {
+  it("names the flag and says how to fix it", async () => {
+    vi.mocked(flagNamesOf).mockReturnValue(["loop-missing"]);
+    gitAnswers({
+      [LIST]: { stdout: LISTING },
+      [SHOW]: { stdout: "{}" },
+      [DIFF]: { stdout: "+ an unrelated line\n" },
+    });
+    await expect(referencesGate({ run }, "/repo", BODY)).rejects.toThrow(
+      "`loop-missing`: no environment overlay at HEAD declares it, and the diff does not add it",
+    );
+  });
+
+  it("accepts the flag when the diff adds it to an overlay", async () => {
+    vi.mocked(flagNamesOf).mockReturnValue(["loop-new"]);
+    gitAnswers({
+      [LIST]: { stdout: LISTING },
+      [SHOW]: { stdout: "{}" },
+      [DIFF]: { stdout: '+      "loop-new": true,\n' },
+    });
+    await expect(
+      referencesGate({ run }, "/repo", BODY),
+    ).resolves.toBeUndefined();
+  });
+
+  it("names the git command that could not write the diff", async () => {
+    vi.mocked(flagNamesOf).mockReturnValue(["loop-missing"]);
+    gitAnswers({
+      [LIST]: { stdout: LISTING },
+      [SHOW]: { stdout: "{}" },
+      [DIFF]: { code: 128, stderr: "fatal: bad revision" },
+    });
+    await expect(referencesGate({ run }, "/repo", BODY)).rejects.toThrow(
+      "git could not write the diff from origin/main to HEAD",
+    );
+  });
+});
+
+describe("referencesGate names every missing path and flag in one refusal", () => {
+  it("names the missing link and the undeclared flag together", async () => {
+    vi.mocked(linkPathsOf).mockReturnValue(["docs/gone.md"]);
+    vi.mocked(flagNamesOf).mockReturnValue(["loop-missing"]);
+    gitAnswers({
+      "cat-file -e HEAD:docs/gone.md": { code: 128 },
+      [LIST]: { stdout: LISTING },
+      [SHOW]: { stdout: "{}" },
+      [DIFF]: { stdout: "" },
+    });
+    const refusal = referencesGate({ run }, "/repo", BODY);
+    await expect(refusal).rejects.toThrow("docs/gone.md: no such file at HEAD");
+    await expect(refusal).rejects.toThrow("`loop-missing`");
+  });
+});
+
+describe("referencesGate says how to fix a git failure while it reads HEAD", () => {
+  it("names the overlay listing that failed and how to fix it", async () => {
+    vi.mocked(flagNamesOf).mockReturnValue(["loop-scorecard"]);
+    gitAnswers({
+      [LIST]: { code: 128, stderr: "fatal: not a git repository" },
+    });
+    await expect(referencesGate({ run }, "/repo", BODY)).rejects.toThrow(
+      "git could not list the environment overlays at HEAD",
+    );
+  });
+});
