@@ -246,12 +246,17 @@ test("the workload chart given the dynamicDdlCredential migration values renders
     "-f",
     workloadValues,
   ]);
-  const job = stdout
-    .split("\n---\n")
-    .find((doc) => /^kind: Job$/m.test(doc) && /openbao-token/.test(doc));
-  expect(job).toContain(
+  const docs = stdout.split("\n---\n");
+  const named = (name: string) =>
+    docs.find(
+      (doc) =>
+        /^kind: Job$/m.test(doc) &&
+        new RegExp(`^  name: ${name}$`, "m").test(doc),
+    ) ?? "";
+  expect(named("auth-migrate")).toContain(
     "      volumes:\n" +
       "        - name: openbao-token\n" +
       "          projected:\n",
   );
+  expect(named("auth-backup")).not.toContain("openbao-token");
 });
