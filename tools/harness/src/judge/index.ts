@@ -88,7 +88,13 @@ export {
   type ReviewRunResult,
 } from "./review-run.js";
 export { reviewerBrief } from "./review-run.js";
-export { BranchReview, type BranchReviewPorts } from "./review-branch.js";
+export {
+  BranchReview,
+  type BranchReviewPorts,
+  type BranchReviewResult,
+} from "./review-branch.js";
+export { LIGHT_PATH_FLAG } from "./light-path.js";
+export { lightSkipReason } from "./light-diff.js";
 export { hasSentBack, sendBackBody, sentBackAt } from "./send-back.js";
 export {
   recordSendBackEvent,
