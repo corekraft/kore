@@ -177,3 +177,19 @@ describe("mainMergeReport: a judge or flag that cannot be read prints no figure 
     );
   });
 });
+
+describe("mainMergeReport: the merge-stage wait reads every re-review, so --idea does not narrow it", () => {
+  it("reads the wait without the ideas the report was asked for", async () => {
+    const { context } = contextOf();
+    vi.mocked(localFlagOn).mockResolvedValue(true);
+
+    await mainMergeReport(context, EVENTS, { ...OPTIONS, ideas: ["12"] });
+    const mergeWaitIn = vi.mocked(mainMergeReReviews).mock.calls[0]?.[3];
+    mergeWaitIn?.([-Infinity, SPLIT.getTime()]);
+
+    expect(buildReport).toHaveBeenLastCalledWith(
+      EVENTS,
+      expect.not.objectContaining({ ideas: expect.anything() }),
+    );
+  });
+});
