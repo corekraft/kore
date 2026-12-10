@@ -116,6 +116,7 @@ const vpsAppliedFlags = [
   "suborg-image-policy",
   "service-namespace-move-guard",
   "platform-sync-window",
+  "platform-recovery-hold",
   "platform-shared-gateway",
   "service-listener-sets",
   "external-gateway",
