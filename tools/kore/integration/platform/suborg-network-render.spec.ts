@@ -4,6 +4,8 @@ import { test } from "vitest";
 import {
   composition,
   documents,
+  grantPolicies,
+  named,
   render,
   renderStep,
   stepTemplate,
@@ -11,18 +13,6 @@ import {
   networkOn,
   suborgOn,
 } from "./suborg-render-support.js";
-
-function named(
-  rendered: string,
-  kind: string,
-  name: string,
-): string | undefined {
-  return documents(rendered).find(
-    (document) =>
-      new RegExp(`^kind: ${kind}$`, "m").test(document) &&
-      new RegExp(`^  name: ${name}$`, "m").test(document),
-  );
-}
 
 function namespacesNamed(document: string): string[] {
   return [...document.matchAll(/kubernetes\.io\/metadata\.name: (\S+)$/gm)].map(
@@ -205,21 +195,6 @@ test("with suborg-tenancy absent the Service composition has no grant step", () 
   const service = composition(render(), "service-local");
   assert.doesNotMatch(service, /compose-grant-policies/);
 });
-
-async function grantPolicies(
-  name: string,
-  organization: string,
-  allowFrom: string[],
-): Promise<string> {
-  const step = stepTemplate(
-    composition(render(...suborgOn(false), ...networkOn), "service-local"),
-    "compose-grant-policies",
-  );
-  return renderStep(step, {
-    metadata: { name },
-    spec: { organization, allowFrom },
-  });
-}
 
 test("with suborg-tenancy on the Service composition has one step that composes the grant policies before it is ready", () => {
   const service = composition(
