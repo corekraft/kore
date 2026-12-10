@@ -110,7 +110,7 @@
       "type": "boolean"
     },
     "bffNoTokens": {
-      "description": "Set by the golden-path ApplicationSet only while golden-path-bff-no-tokens is on. Then the signed-in BFF gets GOLDEN_PATH_BFF_NO_TOKENS=true and keeps no OAuth2 access or refresh token; off, every render is unchanged.",
+      "description": "Set by the golden-path ApplicationSet only while golden-path-bff-no-tokens is on. Then the workload sets GOLDEN_PATH_BFF_NO_TOKENS=true on the signed-in BFF. The BFF does not read it yet, so until a later change the BFF keeps its tokens; off, every render is unchanged.",
       "type": "boolean"
     },
     "imagePullSecret": {

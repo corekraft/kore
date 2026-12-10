@@ -61,7 +61,7 @@ test("with signin on and bffNoTokens unset the workload renders no GOLDEN_PATH_B
   expect(docs.join("\n---\n")).not.toMatch(/GOLDEN_PATH_BFF_NO_TOKENS/);
 });
 
-test("with signin off and bffNoTokens=true the workload renders no GOLDEN_PATH_BFF_NO_TOKENS, since only a signed-in BFF reads it", async () => {
+test("with signin off and bffNoTokens=true the workload renders no GOLDEN_PATH_BFF_NO_TOKENS, since only a signed-in BFF is given it", async () => {
   const docs = await render(...workload, ...noTokensOn);
   expect(docs.join("\n---\n")).not.toMatch(/GOLDEN_PATH_BFF_NO_TOKENS/);
 });

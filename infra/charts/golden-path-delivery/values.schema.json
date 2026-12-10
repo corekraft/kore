@@ -54,7 +54,7 @@
       "type": "boolean"
     },
     "bffNoTokens": {
-      "description": "Set by kore only while golden-path-bff-no-tokens is on. The sync then passes bffNoTokens=true to each workload, so the signed-in BFF keeps no OAuth2 access or refresh token after sign-in. Off, the sync sets no such parameter.",
+      "description": "Set by kore only while golden-path-bff-no-tokens is on. The sync then passes bffNoTokens=true to each workload, which sets GOLDEN_PATH_BFF_NO_TOKENS=true on the signed-in BFF. The BFF does not read it yet, so until a later change the BFF keeps its tokens. Off, the sync sets no such parameter.",
       "type": "boolean"
     },
     "serviceDatabases": {

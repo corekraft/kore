@@ -6,7 +6,9 @@ import {
   keycloakHostname,
   platformPlan,
 } from "../config/index.js";
+import { withLockedApplicationImages } from "./golden-path-delivery-app-lock.js";
 import { composeGoldenPathDelivery } from "./golden-path-delivery.js";
+import { git, koreRepositoryURL } from "./kore-repository.js";
 import {
   fakeComponent,
   fakeRepository,
@@ -16,7 +18,11 @@ import {
 vi.mock("node:fs/promises");
 vi.mock("../config/index.js");
 vi.mock("./golden-path-delivery-app-references.js");
+vi.mock("./golden-path-delivery-app-lock.js");
 vi.mock("./golden-path-delivery-database-claims.js");
+vi.mock("./golden-path-delivery-derived.js");
+vi.mock("./golden-path-delivery-undercurrent.js");
+vi.mock("./kore-repository.js");
 
 const sha = "a".repeat(40);
 const digest = (c: string) => `sha256:${c.repeat(64)}`;
@@ -36,7 +42,7 @@ const lock = {
   },
 };
 
-function git() {
+function runner() {
   return fakeRunner((_command, args) =>
     args.includes("rev-parse")
       ? `${sha}\n`
@@ -55,6 +61,13 @@ function withFlag(on: boolean) {
 }
 
 beforeEach(() => {
+  vi.mocked(withLockedApplicationImages).mockImplementation(
+    async (repo) => repo,
+  );
+  vi.mocked(git).mockResolvedValue(sha);
+  vi.mocked(koreRepositoryURL).mockResolvedValue(
+    "https://github.com/corekraft/kore.git",
+  );
   vi.mocked(helmInstalledComponents).mockReturnValue([
     fakeComponent({ name: "kore-golden-path-delivery" }),
   ]);
@@ -70,7 +83,7 @@ beforeEach(() => {
 test("with golden-path-bff-no-tokens on the values carry bffNoTokens, so the sync sets the BFF's no-tokens variable", async () => {
   const composed = await composeGoldenPathDelivery(
     withFlag(true),
-    git(),
+    runner(),
     "template.lock.json",
   );
   expect(composed.goldenPathDelivery?.bffNoTokens).toBe(true);
@@ -79,7 +92,7 @@ test("with golden-path-bff-no-tokens on the values carry bffNoTokens, so the syn
 test("with golden-path-bff-no-tokens off the values carry no bffNoTokens, so the flag-off Application is unchanged", async () => {
   const composed = await composeGoldenPathDelivery(
     withFlag(false),
-    git(),
+    runner(),
     "template.lock.json",
   );
   expect(composed.goldenPathDelivery).not.toHaveProperty("bffNoTokens");
