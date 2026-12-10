@@ -19,6 +19,7 @@ import org.springframework.web.bind.annotation.RestController
 import java.net.URI
 import java.net.http.HttpClient
 import java.net.http.HttpResponse
+import java.nio.file.Files
 
 
 @RestController
@@ -39,6 +40,12 @@ internal class Http(private val base: String) {
 
 internal fun queryParam(uri: URI, name: String): String =
     uri.rawQuery.split("&").map { it.split("=", limit = 2) }.first { it[0] == name }[1]
+
+internal fun flagsDirectory(noTokens: Boolean): String {
+    val directory = Files.createTempDirectory("golden-path-flags")
+    Files.writeString(directory.resolve("flags.json"), """{"golden-path-bff-no-tokens": $noTokens}""")
+    return directory.toString()
+}
 
 @SpringBootTest(webEnvironment = RANDOM_PORT)
 class SigninOffFlowTest {
@@ -70,6 +77,55 @@ class SigninOffFlowTest {
         "GOLDEN_PATH_BFF_SHARED_SESSION=true",
         "OIDC_CLIENT_ID=golden-path",
         "OIDC_CLIENT_SECRET=test-only-secret-value",
+        "spring.datasource.url=jdbc:h2:mem:flow-tokens-kept;DB_CLOSE_DELAY=-1",
+        "spring.datasource.username=sa",
+        "spring.datasource.password=test-only-password-value",
+    ],
+)
+class SigninKeepsTokensFlowTest {
+    companion object {
+        @JvmStatic
+        @DynamicPropertySource
+        fun properties(registry: DynamicPropertyRegistry) {
+            registry.add("OIDC_ISSUER_URI") { FakeIssuer.uri }
+            registry.add("kore.flags.directory") { flagsDirectory(noTokens = false) }
+        }
+    }
+
+    @Value("\${local.server.port}")
+    private var port: Int = 0
+
+    @Autowired
+    private lateinit var authorizedClients: OAuth2AuthorizedClientService
+
+    @Test
+    fun `with golden-path-bff-no-tokens off the BFF keeps the access token and the refresh token after sign-in`() {
+        val http = Http("http://localhost:$port")
+        val start = http.get("/oauth2/authorization/golden-path")
+        val session = start.headers().allValues("Set-Cookie").single { it.startsWith("SESSION=") }.substringBefore(";")
+        val authorizeUri = URI.create(start.headers().firstValue("Location").orElse(""))
+        val nonce = queryParam(authorizeUri, "nonce")
+        val state = queryParam(authorizeUri, "state")
+
+        val callback = http.get("/login/oauth2/code/golden-path?code=$nonce&state=$state", session)
+
+        assertEquals(302, callback.statusCode())
+        val kept = authorizedClients.loadAuthorizedClient<OAuth2AuthorizedClient>(
+            SecurityConfiguration.REGISTRATION_ID,
+            FakeIssuer.SUBJECT,
+        )
+        assertEquals(FakeIssuer.ACCESS_TOKEN, kept?.accessToken?.tokenValue)
+        assertEquals(FakeIssuer.REFRESH_TOKEN, kept?.refreshToken?.tokenValue)
+    }
+}
+
+@SpringBootTest(
+    webEnvironment = RANDOM_PORT,
+    properties = [
+        "GOLDEN_PATH_SIGNIN=true",
+        "GOLDEN_PATH_BFF_SHARED_SESSION=true",
+        "OIDC_CLIENT_ID=golden-path",
+        "OIDC_CLIENT_SECRET=test-only-secret-value",
         "spring.datasource.url=jdbc:h2:mem:flow;DB_CLOSE_DELAY=-1",
         "spring.datasource.username=sa",
         "spring.datasource.password=test-only-password-value",
@@ -81,6 +137,7 @@ class SigninOnFlowTest {
         @DynamicPropertySource
         fun properties(registry: DynamicPropertyRegistry) {
             registry.add("OIDC_ISSUER_URI") { FakeIssuer.uri }
+            registry.add("kore.flags.directory") { flagsDirectory(noTokens = true) }
         }
     }
 
@@ -94,7 +151,7 @@ class SigninOnFlowTest {
     private lateinit var jdbc: JdbcTemplate
 
     @Test
-    fun `after sign-in the BFF keeps neither the access token nor the refresh token`() {
+    fun `with golden-path-bff-no-tokens on, after sign-in the BFF keeps neither the access token nor the refresh token`() {
         val http = Http("http://localhost:$port")
         val start = http.get("/oauth2/authorization/golden-path")
         val session = start.headers().allValues("Set-Cookie").single { it.startsWith("SESSION=") }.substringBefore(";")

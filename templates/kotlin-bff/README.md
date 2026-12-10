@@ -25,6 +25,15 @@ value that is neither `true` nor `false` refuses to start.
 With the flag off, every route answers as it did before sign-in existed, and no
 session is created.
 
+With sign-in on, the flag `golden-path-bff-no-tokens` chooses what the BFF
+keeps after the login. It is off in every environment overlay, and a missing
+entry in the app's flags file reads as off. With it off, the BFF keeps the
+OAuth2 access token and refresh token as it did before the flag existed. With
+it on, the BFF keeps neither: a load answers nothing and a save is dropped, and
+the signed-in session holds no token. The flag turns on only after
+[The golden-path BFF keeps its session and tokens on the server](../../docs/domains/golden-path/decisions/0241-the-golden-path-bff-keeps-its-session-and-tokens-on-the-server.md)
+is refined to match, so that its update comes before activation.
+
 The flow adds one authenticated probe, `GET /api/whoami`, under `/api` so the
 delivered route reaches it. With sign-in on, a signed-in session gets 200 and
 `{"signedIn":true}`, with no token, claim, name or session id in it. Without a
