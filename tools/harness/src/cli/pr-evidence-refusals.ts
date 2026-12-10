@@ -90,7 +90,11 @@ const OTHER_FILE_ADVICE =
 
 function adviceFor(path: string): string {
   const pkg = PACKAGES.find((name) => path.startsWith(`${name}/`));
-  if (pkg === undefined || !path.endsWith(".spec.ts")) {
+  if (
+    pkg === undefined ||
+    !path.endsWith(".spec.ts") ||
+    path.endsWith(".live.spec.ts")
+  ) {
     return OTHER_FILE_ADVICE;
   }
   const inPackage = path.slice(pkg.length + 1);

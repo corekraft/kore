@@ -210,6 +210,10 @@ describe("the command a refusal names for a test file", () => {
     ],
     ["a kore test that is not a spec", "tools/kore/tests/check.test.mjs"],
     [
+      "a live spec of tools/harness, which runs a cluster",
+      "tools/harness/src/cli/pr-evidence.live.spec.ts",
+    ],
+    [
       "a hook test outside both packages",
       ".claude/hooks/build-harness-bundle.test.mjs",
     ],
