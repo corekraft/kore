@@ -12,9 +12,8 @@ import {
 import { parseDeclaration, type Declaration } from "./declaration.js";
 import { parseDiff, type ChangedFile } from "./diff.js";
 import { hintsFor, type Hints } from "./hints.js";
-import { withLiveRun } from "./live-run.js";
 import { flagSources, withManifestSides, type Api } from "./manifest-source.js";
-import { lightFields } from "./precheck-light.js";
+import { finishReport } from "./precheck-finish.js";
 import { precheck } from "./precheck.js";
 import { fakeDeps, NO_CLAIMS } from "./precheck-support.js";
 import { apiFor, readDiff, readPr } from "./pr-read.js";
@@ -24,11 +23,10 @@ vi.mock("./checks.js");
 vi.mock("./declaration.js");
 vi.mock("./diff.js");
 vi.mock("./hints.js");
-vi.mock("./live-run.js");
 vi.mock("./manifest-source.js");
+vi.mock("./precheck-finish.js");
 vi.mock("./release-evidence.js");
 vi.mock("./pr-read.js");
-vi.mock("./precheck-light.js");
 vi.mock("./verdict.js");
 
 const ROOT = "/repo";
@@ -56,12 +54,6 @@ const PASSING: Checks = {
   principlesReview: { result: "pass" },
 };
 const HINTS: Hints = { flags: [], flagPresentAndOff: true };
-const LIGHT_OFF = {
-  light: false,
-  lightReasons: [
-    "The `light-path` flag is off, so this pull request takes the full path.",
-  ],
-};
 const FILES: ChangedFile[] = [];
 const NO_FLAG_DECLARED: Declaration = {
   ok: true,
@@ -103,33 +95,33 @@ function ready(): void {
     unverified: [],
   });
   vi.mocked(hostnameClaims).mockResolvedValue(NO_CLAIMS);
-  vi.mocked(lightFields).mockResolvedValue(LIGHT_OFF);
-  vi.mocked(withLiveRun).mockImplementation(
-    async (_api, _repo, _declaration, report) => report,
-  );
+  vi.mocked(finishReport).mockImplementation(async (_read, report) => report);
 }
 
-describe("precheck hands a No flag change to the live run check", () => {
-  it("gives the API, the repository, the declaration and the report to the live run check", async () => {
+describe("precheck hands a No flag change to the finish step", () => {
+  it("gives the API, the repository, the declaration, the files and the diff with the report", async () => {
     ready();
     await run();
-    expect(withLiveRun).toHaveBeenCalledWith(
-      API,
-      REPO,
-      NO_FLAG_DECLARED,
+    expect(finishReport).toHaveBeenCalledWith(
+      expect.objectContaining({
+        root: ROOT,
+        repo: REPO,
+        api: API,
+        declaration: NO_FLAG_DECLARED,
+        files: FILES,
+        rawDiff: RAW_DIFF,
+      }),
       expect.objectContaining({ pr: 42, head: HEAD, ok: true }),
     );
   });
 
-  it("returns the report the live run check returns, with its result", async () => {
+  it("returns the report the finish step returns, so a failed live run is not ok", async () => {
     ready();
-    vi.mocked(withLiveRun).mockImplementation(
-      async (_api, _repo, _declaration, report) => ({
-        ...report,
-        ok: false,
-        liveRun: LIVE_RUN_FAILED,
-      }),
-    );
+    vi.mocked(finishReport).mockImplementation(async (_read, report) => ({
+      ...report,
+      ok: false,
+      liveRun: LIVE_RUN_FAILED,
+    }));
     expect(await run()).toMatchObject({
       pr: 42,
       ok: false,

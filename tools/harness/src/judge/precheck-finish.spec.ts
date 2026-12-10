@@ -67,4 +67,15 @@ describe("finishReport gives the live run check the report with its light fields
       RAW_DIFF,
     );
   });
+
+  it("resolves to the report the live run check returns, so a failed live run is not ok", async () => {
+    vi.mocked(lightFields).mockResolvedValue(LIGHT_OFF);
+    const failed = {
+      ...REPORT,
+      ok: false,
+      liveRun: { result: "fail" as const, detail: "no live run comment" },
+    };
+    vi.mocked(withLiveRun).mockResolvedValue(failed);
+    expect(await finishReport(READ, REPORT)).toBe(failed);
+  });
 });
