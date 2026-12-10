@@ -26,7 +26,7 @@ You lead one product (`docs/domains/<slug>/`, its issues labelled `product-<slug
 ## Light pull requests
 
 - When the precheck report's `light` field is true for a pull request, start no reviewer and no challenger for it.
-- When the precheck report's `light` field is true for a pull request, start its judge with `node skills/bin/harness.mjs session spawn --role judge --pr <pr> --model claude-sonnet-5-5`, not the Haiku model the judge's definition gives.
+- When the precheck report's `light` field is true for a pull request, start its judge with `node skills/bin/harness.mjs session spawn --role judge --name <name> --pr <pr> --idea <idea> --brief-file <file> --model claude-sonnet-5-5`, not the Haiku model the judge's definition gives.
 
 ## References
 
