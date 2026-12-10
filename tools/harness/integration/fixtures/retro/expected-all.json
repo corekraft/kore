@@ -143,6 +143,16 @@
         "unresolved": 0
       },
       {
+        "rule": "judge-upstream-gate",
+        "status": "insufficient-evidence",
+        "warnings": 0,
+        "sessions": 0,
+        "heeded": 0,
+        "overridden": 0,
+        "repeated": 0,
+        "unresolved": 0
+      },
+      {
         "rule": "sample-audit",
         "status": "insufficient-evidence",
         "warnings": 2,

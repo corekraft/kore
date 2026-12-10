@@ -30,7 +30,7 @@ capabilities:
     {
       id: in-cluster-ca,
       title: An internal root CA that cert-manager creates inside the vps cluster under local's issuer names,
-      status: proven,
+      status: live,
       flag: in-cluster-ca,
       products: [names-certificates, host-node, name-serving, names-on-vps],
       items: [],
