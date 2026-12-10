@@ -20,9 +20,29 @@ describe("splitSummary separates the summary a writer may rewrite from the parts
     });
   });
 
-  it("refuses a body with no Safety pattern line, since it cannot tell the summary from the declaration", () => {
+  it("keeps a Reason and a Pattern override line above the Safety line in the rest", () => {
+    const body =
+      "Summary.\n\nReason: no pattern fits.\nPattern override: the ticket names none.\nSafety pattern: none\n";
+    expect(splitSummary(body)).toEqual({
+      summary: "Summary.\n",
+      rest: "Reason: no pattern fits.\nPattern override: the ticket names none.\nSafety pattern: none\n",
+    });
+  });
+
+  it("keeps a No flag and a Live run line above the Safety line in the rest", () => {
+    const body =
+      "Summary.\n\nRefs #5\nNo flag: the flag stays off.\nLive run: https://github.com/corekraft/kore/pull/5#issuecomment-1\nSafety pattern: expand-contract\n";
+    expect(splitSummary(body)).toEqual({
+      summary: "Summary.\n",
+      rest: "Refs #5\nNo flag: the flag stays off.\nLive run: https://github.com/corekraft/kore/pull/5#issuecomment-1\nSafety pattern: expand-contract\n",
+    });
+  });
+
+  it("refuses a body with no Safety pattern line, naming the line to add and the rerun", () => {
     expect(splitSummary("Summary only.\n")).toEqual({
-      error: expect.stringContaining("no Safety pattern line"),
+      error: expect.stringContaining(
+        "Add one `Safety pattern: <pattern>` line",
+      ),
     });
   });
 });
