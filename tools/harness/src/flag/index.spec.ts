@@ -38,6 +38,7 @@ test("the flag barrel exposes exactly the overlay, proof, audit, app window, ver
       "FLAG_MANIFEST",
       "FlagError",
       "LOCAL_ENVIRONMENT",
+      "RUN_GATE_FLAG",
       "activationProof",
       "activationProofWithRunGate",
       "assertMayTurnOn",

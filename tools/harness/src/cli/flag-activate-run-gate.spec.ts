@@ -3,6 +3,7 @@ import {
   clearanceProof,
   flagRequires,
   readOverlay,
+  RUN_GATE_FLAG,
   withFlagOn,
 } from "../flag/index.js";
 import { openLedger } from "./ledger-commands.js";
@@ -38,7 +39,7 @@ beforeEach(() => {
     environment: "local",
     path: OVERLAY,
     text: "",
-    features: { [FLAG]: false },
+    features: { [FLAG]: false, [RUN_GATE_FLAG]: false },
     production: false,
   });
   vi.mocked(activationFor).mockResolvedValue({

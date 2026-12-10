@@ -21,7 +21,7 @@ vi.mock("./run-gate.js", async (importOriginal) => ({
 const FLAG = "ingress-agentgateway";
 const ENVIRONMENT = "local";
 const RELEASE = { cilium: { version: "1.0.0", digest: "sha256:a" } };
-const repo = { list: vi.fn(), source: vi.fn() } as unknown as OutcomeRecords;
+const repo: OutcomeRecords = { list: vi.fn(), source: vi.fn() };
 const lockedJudge: Judge = () => undefined;
 const gatedJudge: Judge = () => "gated";
 const failed: FailedRuns = new Map();
