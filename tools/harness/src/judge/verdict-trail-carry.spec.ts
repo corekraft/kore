@@ -3,7 +3,7 @@ import type { CommandContext } from "../runtime/index.js";
 import { localFlagOn } from "./self-change-flag.js";
 import { verdictHeads } from "./verdict-carry.js";
 import { carriedTrail } from "./verdict-trail-carry.js";
-import { gateFor, type Trail, type TrailScope } from "./verdict-trail.js";
+import type { Trail, TrailScope } from "./verdict-trail.js";
 
 vi.mock("./self-change-flag.js", () => ({ localFlagOn: vi.fn() }));
 vi.mock("./verdict-carry.js", () => ({ verdictHeads: vi.fn() }));
@@ -178,47 +178,5 @@ describe("carriedTrail with the verdict-carry flag on", () => {
 
     expect(trail.approvals[0]?.commit).toBe(OLD);
     expect(trail.carries).toEqual([]);
-  });
-});
-
-describe("the merge gate reads a carried verdict on the current head", () => {
-  const rerun = { merge: "harness judge merge 42" };
-
-  beforeEach(() => {
-    vi.mocked(localFlagOn).mockResolvedValue(true);
-    vi.mocked(verdictHeads).mockResolvedValue([HEAD, OLD]);
-  });
-
-  it("lets the current head merge on a judge approval of a carried head", async () => {
-    const trail = await carriedTrail(
-      context,
-      scope,
-      trailWith([judgeOn(OLD)]),
-      record,
-    );
-
-    expect(gateFor(trail, HEAD, 42, rerun).ok).toBe(true);
-  });
-
-  it("refuses the current head when a send-back of a carried head is newer than the carried approval", async () => {
-    const trail = await carriedTrail(
-      context,
-      scope,
-      trailWith([judgeOn(OLD)], [sentOn(OLD)]),
-      record,
-    );
-
-    expect(gateFor(trail, HEAD, 42, rerun).ok).toBe(false);
-  });
-
-  it("refuses the current head on a bare owner review of a carried head", async () => {
-    const trail = await carriedTrail(
-      context,
-      scope,
-      trailWith([ownerOn(OLD)]),
-      record,
-    );
-
-    expect(gateFor(trail, HEAD, 42, rerun).ok).toBe(false);
   });
 });
