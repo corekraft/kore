@@ -1,4 +1,5 @@
 import type { Check } from "./checks.js";
+import { JudgeError } from "./errors.js";
 import type { Api } from "./manifest-source.js";
 
 const LINK_PATTERN =
@@ -42,7 +43,10 @@ async function readComment(
   try {
     text = await api(["api", `repos/${repo}/issues/comments/${id}`]);
   } catch (error) {
-    return { cause: messageOf(error) };
+    if (error instanceof JudgeError) {
+      return { cause: messageOf(error) };
+    }
+    throw error;
   }
   try {
     const parsed: unknown = JSON.parse(text);

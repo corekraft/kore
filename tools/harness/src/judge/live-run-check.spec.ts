@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { JudgeError } from "./errors.js";
 import { liveRunCheck } from "./live-run-check.js";
 
 const REPO = "corekraft/kore";
@@ -98,12 +99,19 @@ describe("liveRunCheck refuses a live run comment of another pull request", () =
 describe("liveRunCheck refuses a live run comment it cannot read", () => {
   it("adds the caught error's message as the cause when the read is rejected", async () => {
     const api = vi.fn(async () => {
-      throw new Error("gh: Not Found (HTTP 404)");
+      throw new JudgeError("gh api failed for PR: HTTP 404 Not Found");
     });
     expect(await check(api)).toEqual({
       result: "fail",
-      detail: `${UNREADABLE} Cause: gh: Not Found (HTTP 404)`,
+      detail: `${UNREADABLE} Cause: gh api failed for PR: HTTP 404 Not Found`,
     });
+  });
+
+  it("rethrows a read error that is not a judge error", async () => {
+    const api = vi.fn(async () => {
+      throw new TypeError("programming error");
+    });
+    await expect(check(api)).rejects.toThrow("programming error");
   });
 
   it("adds the parse error's message as the cause when the read is not JSON", async () => {
