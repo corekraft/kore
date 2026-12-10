@@ -577,6 +577,7 @@ decisions; read one only when planning that area, and expect it to change.
 - [`docs/ideas/0198-carry-verdict-across-merge-of-main.md`](ideas/0198-carry-verdict-across-merge-of-main.md) — A judge verdict carries to the new head when a merge of main alone left the branch change the same, so no re-review follows.
 - [`docs/ideas/0199-writer-clears-context-between-tickets.md`](ideas/0199-writer-clears-context-between-tickets.md) — One writer session lands up to three tickets, with a context clear between them, so the host starts fewer sessions per merged pull request
 - [`docs/ideas/0200-proof-run-gate-works-in-local.md`](ideas/0200-proof-run-gate-works-in-local.md) — proof-run-gate works in local
+- [`docs/ideas/0201-type-aware-lint-in-ci-works-in-local-live-run.md`](ideas/0201-type-aware-lint-in-ci-works-in-local-live-run.md) — type-aware-lint-in-ci works in local (live run)
 
 ## Operations and Guides
 
