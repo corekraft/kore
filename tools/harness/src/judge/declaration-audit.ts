@@ -55,8 +55,16 @@ export function movedDeclaration(
   if (at.length !== 1 || only === undefined) {
     return { ok: false, reason: audit.reason };
   }
+  const line = lines[only] ?? "";
+  if (/<!--|-->/.test(line)) {
+    return {
+      ok: false,
+      reason:
+        "The `Safety pattern:` line shares its line with an HTML comment marker, so moving it could hide other lines in a comment. Move the line by hand, to the end of the PR body.",
+    };
+  }
   const rest = lines.filter((_, index) => index !== only).join("\n");
-  const moved = `${rest.replace(/\s+$/, "")}\n${lines[only]}\n`;
+  const moved = `${rest.replace(/\s+$/, "")}\n${line}\n`;
   const after = auditDeclaration(moved, noneOn, activationOn);
   return after.ok
     ? { ok: true, body: moved }

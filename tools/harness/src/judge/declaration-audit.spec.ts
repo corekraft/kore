@@ -86,6 +86,19 @@ describe("movedDeclaration moves the one Safety pattern line to the end when tha
     });
   });
 
+  it("refuses to move a Safety pattern line that shares its line with a comment marker, because the move could hide other lines", () => {
+    vi.mocked(parseDeclaration).mockReturnValue(VALID);
+    expect(
+      movedDeclaration(
+        "Summary.\n<!--\nnote\n-->Safety pattern: no-behaviour-change\nIdea: x\n",
+      ),
+    ).toEqual({
+      ok: false,
+      reason:
+        "The `Safety pattern:` line shares its line with an HTML comment marker, so moving it could hide other lines in a comment. Move the line by hand, to the end of the PR body.",
+    });
+  });
+
   it("returns a body that already ends with the line unchanged", () => {
     vi.mocked(parseDeclaration).mockReturnValue(VALID);
     const body = "Summary.\n\nSafety pattern: no-behaviour-change\n";
