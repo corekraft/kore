@@ -5,6 +5,8 @@ import { judgeReadRule } from "./judge-read-rule.js";
 
 export const MAX_ROUNDS = 6;
 
+export const LIGHT_JUDGE_MODEL = "claude-sonnet-5-5";
+
 export interface Launch {
   role: "writer" | "judge" | "judgment" | "reader";
   name: string;
@@ -43,6 +45,7 @@ export interface Harness {
   wait(name: string): Promise<"done" | "blocked">;
   close(name: string): Promise<void>;
   delivery(issue: number): Promise<Delivery>;
+  lightPath(pr: number): Promise<boolean>;
   review(pr: number): Promise<void>;
   precheck(pr: number): Promise<PrecheckVerdict>;
   sendBack(
@@ -126,6 +129,13 @@ export async function writerStage(
   return outcome === "done" ? (await harness.delivery(issue)).pr : undefined;
 }
 
+export function lightStage(
+  harness: Pick<Harness, "lightPath">,
+  pr: number,
+): Promise<boolean> {
+  return harness.lightPath(pr);
+}
+
 export async function reviewStage(
   harness: Pick<Harness, "review">,
   pr: number,
@@ -154,8 +164,13 @@ export async function judgeStage(
   idea: string,
   pr: number,
   issue: number,
+  light = false,
 ): Promise<boolean> {
-  await runPane(harness, judgeLaunch(idea, pr, issue));
+  const launch = judgeLaunch(idea, pr, issue);
+  await runPane(
+    harness,
+    light ? { ...launch, model: LIGHT_JUDGE_MODEL } : launch,
+  );
   return (await harness.delivery(issue)).merged;
 }
 
@@ -195,6 +210,7 @@ export class IdeaRun {
   constructor(
     private readonly harness: Harness,
     private readonly betweenWork?: () => Promise<void>,
+    private readonly lightPathOn: boolean = false,
   ) {}
 
   async run(idea: string, outcome: Measured | undefined): Promise<RunResult> {
@@ -243,12 +259,15 @@ export class IdeaRun {
     pr: number,
     issue: number,
   ): Promise<boolean> {
-    await reviewStage(this.harness, pr);
+    const light = this.lightPathOn && (await lightStage(this.harness, pr));
+    if (!light) {
+      await reviewStage(this.harness, pr);
+    }
     const verdict = await precheckStage(this.harness, pr);
     if (verdict.sendBack) {
       await sendBackStage(this.harness, pr, verdict.reason, verdict.category);
       return false;
     }
-    return judgeStage(this.harness, idea, pr, issue);
+    return judgeStage(this.harness, idea, pr, issue, light);
   }
 }
