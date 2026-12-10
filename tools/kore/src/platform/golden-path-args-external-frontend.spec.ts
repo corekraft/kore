@@ -6,16 +6,7 @@ const golden = {
   repoURL: "https://github.com/corekraft/kore.git",
   revision: "a".repeat(40),
   environment: "local",
-  templateImages: {
-    "static-frontend": {
-      image: "ghcr.io/o/fe",
-      digest: `sha256:${"1".repeat(64)}`,
-    },
-    "kotlin-bff": {
-      image: "ghcr.io/o/bff",
-      digest: `sha256:${"2".repeat(64)}`,
-    },
-  },
+  templateImages: {},
   ingress: { platformDomain: "kore.internal", gatewayClassName: "istio" },
 };
 
