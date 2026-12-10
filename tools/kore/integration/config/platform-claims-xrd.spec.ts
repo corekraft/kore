@@ -93,7 +93,13 @@ test("every literal namespace a chart creates is one the suborg names refuse: a 
   const catalogNamespaces = new Set(
     [...catalog.matchAll(/"namespace": "([^"]+)"/g)].map((m) => m[1]),
   );
-  const extra = new Set(["default", "internal", "www", "reference"]);
+  const extra = new Set([
+    "default",
+    "internal",
+    "www",
+    "reference",
+    "platform",
+  ]);
   const charts = new URL("../../../../infra/charts/", import.meta.url);
   const files = (await readdir(charts, { recursive: true })).filter(
     (file) => file.includes("templates/") && file.endsWith(".yaml"),
