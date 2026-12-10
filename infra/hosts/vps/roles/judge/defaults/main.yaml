@@ -6,3 +6,6 @@ judge_disk: 40GiB
 judge_bridge: incusbr-judge
 judge_bridge_address: 10.78.0.1/24
 judge_address: 10.78.0.10
+judge_user: judge
+judge_sops_version: "3.13.3"
+judge_age_version: "1.3.2"
