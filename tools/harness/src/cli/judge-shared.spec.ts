@@ -52,6 +52,7 @@ function contextOf(
       ids: { ids: true },
       stderr,
       runner: { run },
+      env: {},
     },
     options,
     json,
@@ -220,7 +221,7 @@ describe("judge repository", () => {
 
     expect(await repoOf(context)).toBe(repo);
     expect(vi.mocked(run).mock.calls).toEqual([
-      ["git", ["remote", "get-url", "origin"], { cwd: MAIN }],
+      ["git", ["remote", "get-url", "origin"], { cwd: MAIN, env: {} }],
     ]);
   });
 

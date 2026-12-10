@@ -25,7 +25,7 @@ function contextOf(flag: RepositoryFlag, origin = ORIGIN_REMOTE) {
     .mockResolvedValue({ code: 0, stdout: origin, stderr: "" });
   vi.mocked(bundleMainRoot).mockResolvedValue(MAIN);
   vi.mocked(readRepository).mockReturnValue(flag);
-  const context = contextWith({ runner: { run } }, {});
+  const context = contextWith({ runner: { run }, env: {} }, {});
   return { context, run };
 }
 
@@ -52,7 +52,7 @@ describe("judge repoOf names the repository a command reads", () => {
     expect(run.mock.calls).toContainEqual([
       "git",
       ["remote", "get-url", "origin"],
-      { cwd: MAIN },
+      { cwd: MAIN, env: {} },
     ]);
   });
 
