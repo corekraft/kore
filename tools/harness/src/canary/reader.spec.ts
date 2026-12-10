@@ -16,7 +16,7 @@ describe("reader", () => {
     expect(reader.listDayFiles).toBe(listDayFilesMock);
   });
 
-  it("exposes no other runtime export, so callers reach the lister only through this module", () => {
+  it("exposes no runtime export other than listDayFiles", () => {
     expect(Object.keys(reader).sort()).toEqual(["listDayFiles"]);
   });
 });
