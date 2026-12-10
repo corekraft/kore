@@ -12,4 +12,4 @@ hypothesis-window: 14d
 guard-metric: rework.sendBacksPerIdea
 ---
 
-# Idea 0196: A light pull request merges with one writer and one judge
+# Idea 0197: A light pull request merges with one writer and one judge
