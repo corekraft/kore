@@ -14,8 +14,10 @@ import {
   featureFlaggedGates,
   NO_GATE_TEXTS,
   OVERLAY,
+  overlayEditOf,
   overlaysReadable,
   type FeatureGates,
+  type OverlayEditReading,
 } from "./hints-feature.js";
 import { allQuiet, NOT_BEHAVIOUR } from "./source-kind.js";
 export { NOT_BEHAVIOUR };
@@ -184,8 +186,9 @@ function existingFlags(
   files: readonly ChangedFile[],
   overlays: readonly BaseOverlay[],
   constants: readonly FlagConstant[],
+  edit: OverlayEditReading,
 ): string[] {
-  if (!overlaysReadable(files, overlays)) {
+  if (!overlaysReadable(files, overlays, edit)) {
     return [];
   }
   const values = new Map<string, unknown[]>();
@@ -228,16 +231,25 @@ const BUILDERS: Record<Pattern, Builder> = {
     if (flags.length > 0) {
       return { flags, flagPresentAndOff: flags.every((f) => !f.value) };
     }
-    const read = existingFlags(files, overlays, constants);
+    const edit = overlayEditOf(files, overlays, constants, gates.overlayEdit);
+    const read = existingFlags(files, overlays, constants, edit);
     if (read.length > 0) {
       return { flags, flagPresentAndOff: true, existingFlags: read };
     }
-    const { upstream, reached } = featureFlaggedGates(files, overlays, gates);
+    const { upstream, reached } = featureFlaggedGates(
+      files,
+      overlays,
+      gates,
+      edit,
+    );
     return {
       flags,
       flagPresentAndOff: false,
       ...(upstream.length > 0 ? { upstreamGates: upstream } : {}),
       ...(reached.length > 0 ? { componentGates: reached } : {}),
+      ...(gates.overlayEdit !== undefined && !edit.ok
+        ? { overlayEditRefusal: edit.reason }
+        : {}),
     };
   },
   "dark-launched": (files) => {

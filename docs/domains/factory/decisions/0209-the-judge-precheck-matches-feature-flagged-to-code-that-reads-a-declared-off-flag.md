@@ -81,3 +81,9 @@ diff adds an overlay flag line, the existing overlay-line rule decides alone, as
 - The overlays are listed from the base on every `feature-flagged` precheck,
   which adds one directory listing per environment and one read per overlay to
   that precheck.
+
+## Refinement, 2026-12-10: an overlay edit that only adds gated layers
+
+Behind the `judge-overlay-layers` harness flag, which is off in local, rule 1 relaxes for one edit. The relaxation is needed because a change that adds a flag-gated `componentValues` layer must edit an overlay, as [the pull request that reloads Prometheus for the disk rules](https://github.com/corekraft/kore/pull/4458) does. An overlay edit passes when it only adds `componentValues` layers, and each added layer is gated by a `valuesFlags` entry of the component catalog that is off in every overlay and that the diff reads. The catalog and the overlays are read at the merge base. An edit that changes any other value, or that pairs with a catalog edit in the same diff, stays a mismatch, and its reason is named in the mismatch text. With the flag off, the match is the one this record describes.
+
+A layer of `kore-image-policy` or `oci-registry` stays a mismatch. kore reads each layer of these two components when it loads the configuration, and the `valuesFlags` flag does not filter that read. Some validation and preflight checks also read a layer of any component without the flag. The match does not refuse a layer for those checks, because they change nothing in a cluster.

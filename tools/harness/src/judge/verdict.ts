@@ -216,6 +216,13 @@ function activationMismatch(hints: Hints): string | undefined {
     : "activation, but it turns no flag on outside local";
 }
 
+function overlayEditSuffix(hints: Hints): string {
+  const refusal = hints["overlayEditRefusal"];
+  return typeof refusal === "string"
+    ? `; the overlay edit it cannot accept: ${refusal}`
+    : "";
+}
+
 const MISMATCH: Record<Pattern, (hints: Hints) => string | undefined> = {
   activation: activationMismatch,
   none: noneMismatch,
@@ -226,7 +233,7 @@ const MISMATCH: Record<Pattern, (hints: Hints) => string | undefined> = {
   "feature-flagged": (h) =>
     h["flagPresentAndOff"] === true
       ? undefined
-      : "feature-flagged, but the diff adds no flag that is off in an environment overlay, and reads no declared flag that is off in every overlay",
+      : `feature-flagged, but the diff adds no flag that is off in an environment overlay, and reads no declared flag that is off in every overlay${overlayEditSuffix(h)}`,
   "dark-launched": (h) => {
     if (h["flagOnlyInLocal"] === true) {
       return undefined;
