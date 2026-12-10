@@ -6,6 +6,7 @@ const extraReservedNames = [
   "internal",
   "www",
   "reference",
+  "platform",
   "platform-configuration",
 ];
 const reservedPrefixes = ["kube-", "kore-"];
