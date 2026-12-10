@@ -397,6 +397,11 @@
         "reason": "The migration DDL credential is issued by OpenBao, which holds application secrets on vps only (ADR 0218, ADR 0167)."
       },
       {
+        "name": "postgresql-image-mirror",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example"]
+      },
+      {
         "name": "registry-tag-pruning",
         "kind": "feature",
         "applies": ["local"]
