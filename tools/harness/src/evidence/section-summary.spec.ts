@@ -38,6 +38,15 @@ describe("splitSummary separates the summary a writer may rewrite from the parts
     });
   });
 
+  it("keeps the declaration lines left above an Evidence section that pr evidence placed after them", () => {
+    const body =
+      "Summary.\n\nRefs #5\nReason: no pattern fits.\n\n## Evidence\n\nHead: `abc`\n\n### Run\n\nnone\n\nSafety pattern: none\n";
+    expect(splitSummary(body)).toEqual({
+      summary: "Summary.\n",
+      rest: "Refs #5\nReason: no pattern fits.\n\n## Evidence\n\nHead: `abc`\n\n### Run\n\nnone\n\nSafety pattern: none\n",
+    });
+  });
+
   it("refuses a body with no Safety pattern line, naming the line to add and the rerun", () => {
     expect(splitSummary("Summary only.\n")).toEqual({
       error: expect.stringContaining(

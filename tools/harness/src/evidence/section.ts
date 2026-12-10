@@ -253,11 +253,24 @@ export function splitSummary(
   const at = lines
     .slice(0, bounds.start)
     .findIndex((line) => EVIDENCE.test(line));
-  const cut = at < 0 ? bounds.start : at;
+  const cut = at < 0 ? bounds.start : declarationAbove(lines, at);
   return {
     summary: lines.slice(0, cut).join("\n"),
     rest: lines.slice(cut).join("\n"),
   };
+}
+
+function declarationAbove(lines: readonly string[], at: number): number {
+  let cut = at;
+  for (let i = at - 1; i >= 0; i--) {
+    const line = lines[i] ?? "";
+    if (WIDE_DECLARATION.test(line)) {
+      cut = i;
+    } else if (line.trim() !== "") {
+      break;
+    }
+  }
+  return cut;
 }
 
 export function spliceSection(
