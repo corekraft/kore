@@ -3,10 +3,13 @@ import {
   hasSentBack,
   approvedAfter,
   readPr,
+  recordSendBackEvent,
   sendBackBody,
+  sendBackLabel,
   sentBackAt,
   trailOf,
   type PrView,
+  type SentBack,
 } from "../judge/index.js";
 import {
   SEND_BACK_CATEGORIES,
@@ -22,8 +25,6 @@ import { readTextOption } from "./text-option.js";
 const SEND_BACK_USAGE =
   'Run `harness judge send-back <pr> --reason "<why>" --category <category> [--repo <owner/name>]`.';
 const CATEGORY_LIST = SEND_BACK_CATEGORIES.join(", ");
-const LABEL_MAX = 100;
-
 function namedOf(context: CommandContext): string | undefined {
   const flag = context.options["repo"];
   return typeof flag === "string" ? flag : undefined;
@@ -57,26 +58,6 @@ function categoryOf(
   return found;
 }
 
-function labelFor(reason: string, head: string): string {
-  const tail = ` @${head.slice(0, 7)}`;
-  const line = reason
-    .split("")
-    .map((ch) =>
-      ch.charCodeAt(0) < 0x20 || ch.charCodeAt(0) === 0x7f ? " " : ch,
-    )
-    .join("")
-    .replace(/\s+/g, " ")
-    .trim();
-  const room = LABEL_MAX - tail.length;
-  return `${line.length <= room ? line : `${line.slice(0, room - 1)}…`}${tail}`;
-}
-
-interface SentBack {
-  pr: number;
-  label: string;
-  category: SendBackCategory;
-}
-
 async function recordSendBack(
   context: CommandContext,
   ledger: Awaited<ReturnType<typeof openJudgeLedger>>,
@@ -86,25 +67,12 @@ async function recordSendBack(
   if (app) {
     return;
   }
-  const { pr, label, category } = sent;
-  const logged = await ledger.list({ kind: "send-back" });
-  const newest = logged.events.filter((e) => e.number === pr).at(-1);
-  if (newest?.label === label && newest?.category === category) {
-    return;
-  }
-  const event = await ledger.record({
-    source: "github",
-    kind: "send-back",
-    occurredAt: context.deps.clock.now().toISOString(),
-    number: pr,
-    label,
-    category,
-  });
-  if (!event.ok) {
-    throw new JudgeError(
-      `The reason is on PR #${pr}, but its ledger event was rejected: ${event.message} Fix the ledger, then rerun \`harness judge send-back ${pr}\`; the comment is not posted twice.`,
-    );
-  }
+  await recordSendBackEvent(
+    ledger,
+    context.deps.clock,
+    sent,
+    `harness judge send-back ${sent.pr}`,
+  );
 }
 
 async function reasonOf(
@@ -207,7 +175,7 @@ async function runSendBack(context: CommandContext): Promise<number> {
     await recordSendBack(
       context,
       ledger,
-      { pr, label: labelFor(reason, view.headSha), category },
+      { pr, label: sendBackLabel(reason, view.headSha), category },
       app,
     );
     deps.stdout(
