@@ -32,6 +32,7 @@ export async function platformUp(
   await bootstrapControllers(repository, runner, {
     orphanCheck: "caller",
     recover: options.recover,
+    refuseLiveHold: true,
   });
   if (isLocalProvider(repository.environment)) {
     await installLocalTrust(repository, runner);

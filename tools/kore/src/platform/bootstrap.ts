@@ -17,6 +17,7 @@ import type { Runner } from "../runtime/index.js";
 import { closeExistingAdmissionGate } from "./admission-gate.js";
 import { bootstrapComponent } from "./bootstrap-component.js";
 import { assertNoOrphanedReleases } from "./gated-release.js";
+import { refuseWhileHoldLive } from "./recovery-hold-refusal.js";
 export {
   closeGateIfDegraded,
   openApplicationAdmission,
@@ -56,6 +57,7 @@ export function orphanCheckDeferred(repository: Repository): boolean {
 export interface BootstrapOptions {
   orphanCheck?: "bootstrap" | "caller";
   recover?: boolean | undefined;
+  refuseLiveHold?: boolean | undefined;
 }
 
 export async function bootstrapControllers(
@@ -70,6 +72,9 @@ export async function bootstrapControllers(
     refuseGate("recover");
   }
   await ensureCluster(repository, runner);
+  if (options.refuseLiveHold === true) {
+    await refuseWhileHoldLive(repository, runner);
+  }
   await closeApplicationAdmission(repository, runner);
   const deferred = orphanCheckDeferred(repository);
   if (!deferred) {
