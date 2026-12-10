@@ -20,14 +20,8 @@ interface AppProjectRead {
 
 export function refuseRecover(repository: Repository): never {
   const { name } = repository.environment;
-  const plainUp = `Run kore platform up --environment ${name} without --recover to install the platform with no hold.`;
-  if (!featureEnabled(repository.environment, platformRecoveryHoldFlag)) {
-    throw new Error(
-      `--recover needs ${platformRecoveryHoldFlag} on in ${name}, and it is off there. ${plainUp}`,
-    );
-  }
   throw new Error(
-    `--recover is refused in ${name}: no command applies the recovery hold yet, so ${platformRecoveryHoldFlag} on changes nothing. ${plainUp}`,
+    `--recover is refused in ${name}: no command applies the recovery hold yet, so --recover stays refused whatever ${platformRecoveryHoldFlag} is. Run kore platform up --environment ${name} without --recover to install the platform with no hold.`,
   );
 }
 
@@ -55,7 +49,7 @@ export async function refuseWhileHoldLive(
     return;
   }
   throw new Error(
-    `A deny-all sync window is live on the ${configurationAppProject} AppProject in ${name}, so a plain kore platform up is refused: it would re-render that AppProject without the window. No command clears the window yet. kore platform up --environment ${name} --recover is the command that creates such a window, and it is refused until the recovery hold is built.`,
+    `A deny-all sync window is live on the ${configurationAppProject} AppProject in ${name}, so a plain kore platform up is refused: it would re-render that AppProject without the window. The window comes from a recovery hold or from the maintenance hold in the chart values, and no command clears it yet. Clear it by hand only once the restore it guards is confirmed: kubectl --context ${kubeContext} -n argocd patch appproject ${configurationAppProject} --type json -p '[{"op":"remove","path":"/spec/syncWindows"}]'. kore platform up --environment ${name} --recover is the command that creates such a window, and it is refused until the recovery hold is built.`,
   );
 }
 

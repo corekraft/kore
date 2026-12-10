@@ -3,7 +3,7 @@ import { backedUpDatabases, restorable } from "../cluster/index.js";
 import { featureEnabled, type Repository } from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
 import { platformPreflight } from "./preflight.js";
-import { refuseRecover, refuseWhileHoldLive } from "./recovery-hold-refusal.js";
+import { refuseRecover } from "./recovery-hold-refusal.js";
 import { guardRollout, readReleaseFiles } from "./rollout-backup-gate.js";
 import {
   platformUpGated,
@@ -76,15 +76,6 @@ test("--recover is refused before the preflight, so no runner call runs and noth
   await expect(
     platformUpGated({ ...input(up), recover: true }),
   ).rejects.toThrow("--recover is refused in vps");
-  expect(platformPreflight).not.toHaveBeenCalled();
-  expect(up).not.toHaveBeenCalled();
-});
-
-test("a plain up checks the live hold before the read-only preflight, and stops there while one is live", async () => {
-  const up = vi.fn(async () => {});
-  vi.mocked(refuseWhileHoldLive).mockRejectedValue(new Error("live hold"));
-  await expect(platformUpGated(input(up))).rejects.toThrow("live hold");
-  expect(refuseWhileHoldLive).toHaveBeenCalledWith(repository, runner);
   expect(platformPreflight).not.toHaveBeenCalled();
   expect(up).not.toHaveBeenCalled();
 });

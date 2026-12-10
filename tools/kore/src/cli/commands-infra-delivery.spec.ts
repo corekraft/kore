@@ -41,7 +41,7 @@ test("platform up hands the gate a run that composes the chart lock, then the te
   expect(platformUp).toHaveBeenCalledWith(withURL, sharedRunner);
 });
 
-test("platform up hands --recover to the rollout gate, which refuses it before any runner call", async () => {
+test("platform up hands --recover to the rollout gate", async () => {
   flags({ recover: true });
   const context = fakeContext({ command: "platform", action: "up" });
   await platformCommand(context);

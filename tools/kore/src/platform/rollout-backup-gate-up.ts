@@ -3,7 +3,7 @@ import { backedUpDatabases, restorable } from "../cluster/index.js";
 import { featureEnabled, type Repository } from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
 import { platformPreflight, type PreflightLocks } from "./preflight.js";
-import { refuseRecover, refuseWhileHoldLive } from "./recovery-hold-refusal.js";
+import { refuseRecover } from "./recovery-hold-refusal.js";
 import {
   guardRollout,
   readReleaseFiles,
@@ -52,7 +52,6 @@ export async function platformUpGated(
   if (recover === true) {
     refuseRecover(repository);
   }
-  await refuseWhileHoldLive(repository, runner);
   await platformPreflight(repository, runner, locks, {
     onHost: onHost === true,
   });

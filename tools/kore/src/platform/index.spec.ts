@@ -65,7 +65,6 @@ test("the platform barrel exposes exactly the runtime names its callers use", ()
       "readEvidence",
       "readinessFailureSummary",
       "recoverRelease",
-      "refuseWhileHoldLive",
       "releaseMatchesFingerprint",
       "guardRollout",
       "openbaoSnapshotSubject",

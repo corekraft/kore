@@ -45,22 +45,11 @@ test("the platform recovery hold flag is named for the hold", () => {
   expect(platformRecoveryHoldFlag).toBe("platform-recovery-hold");
 });
 
-test.each([
-  [
-    false,
-    "--recover needs platform-recovery-hold on in vps, and it is off there. Run kore platform up --environment vps without --recover to install the platform with no hold.",
-  ],
-  [
-    true,
-    "--recover is refused in vps: no command applies the recovery hold yet, so platform-recovery-hold on changes nothing. Run kore platform up --environment vps without --recover to install the platform with no hold.",
-  ],
-])(
-  "--recover is refused while platform-recovery-hold is %s, and the message names the cause",
-  (on, message) => {
-    flagIs(on);
-    expect(() => refuseRecover(vps)).toThrow(message);
-  },
-);
+test("--recover is refused whatever platform-recovery-hold is, and the message names the cause", () => {
+  expect(() => refuseRecover(vps)).toThrow(
+    "--recover is refused in vps: no command applies the recovery hold yet, so --recover stays refused whatever platform-recovery-hold is. Run kore platform up --environment vps without --recover to install the platform with no hold.",
+  );
+});
 
 test("a plain up with platform-recovery-hold off reads nothing from the cluster", async () => {
   flagIs(false);
@@ -76,12 +65,12 @@ test("a plain up reads the configuration AppProject in the environment's context
   expect(run).toHaveBeenCalledWith("kubectl", readArgs, { capture: true });
 });
 
-test("a plain up refuses while a deny-all sync window is live, naming the window, its cause and --recover", async () => {
+test("a plain up refuses while a deny-all sync window is live, naming the window, its possible sources, the manual clearing command and --recover", async () => {
   flagIs(true);
   await expect(
     refuseWhileHoldLive(vps, fakeRunner(() => denyAll).runner),
   ).rejects.toThrow(
-    "A deny-all sync window is live on the platform-configuration AppProject in vps, so a plain kore platform up is refused: it would re-render that AppProject without the window. No command clears the window yet. kore platform up --environment vps --recover is the command that creates such a window, and it is refused until the recovery hold is built.",
+    'A deny-all sync window is live on the platform-configuration AppProject in vps, so a plain kore platform up is refused: it would re-render that AppProject without the window. The window comes from a recovery hold or from the maintenance hold in the chart values, and no command clears it yet. Clear it by hand only once the restore it guards is confirmed: kubectl --context vps-context -n argocd patch appproject platform-configuration --type json -p \'[{"op":"remove","path":"/spec/syncWindows"}]\'. kore platform up --environment vps --recover is the command that creates such a window, and it is refused until the recovery hold is built.',
   );
 });
 

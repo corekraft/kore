@@ -21,6 +21,7 @@ import {
   awaitSigninApplications,
   reconcileConfigurations,
   reconcileStagedConfigurations,
+  refuseWhileHoldLive,
 } from "./handover.js";
 import { writePlatformState } from "./platform-state.js";
 
@@ -33,6 +34,7 @@ export async function platformUp(
     orphanCheck: "caller",
     recover: options.recover,
   });
+  await refuseWhileHoldLive(repository, runner);
   if (isLocalProvider(repository.environment)) {
     await installLocalTrust(repository, runner);
   } else if (

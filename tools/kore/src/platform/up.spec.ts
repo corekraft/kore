@@ -15,6 +15,7 @@ import {
   awaitSigninApplications,
   reconcileConfigurations,
   reconcileStagedConfigurations,
+  refuseWhileHoldLive,
 } from "./handover.js";
 import { enrollPlatformNamespaces } from "./enrollment.js";
 import type { ReadinessEvidence } from "./readiness-manifest.js";
@@ -80,6 +81,17 @@ beforeEach(() => {
 test("platform up bootstraps the controllers before anything else", async () => {
   await platformUp(local, fakeRunner().runner);
   expect(order[0]).toBe("bootstrap");
+});
+
+test("platform up checks the live hold after the controllers are bootstrapped and before trust or configuration, and a live hold stops it there", async () => {
+  vi.mocked(refuseWhileHoldLive).mockImplementationOnce(async () => {
+    order.push("hold");
+    throw new Error("live hold");
+  });
+  await expect(platformUp(local, fakeRunner().runner)).rejects.toThrow(
+    "live hold",
+  );
+  expect(order).toEqual(["bootstrap", "hold"]);
 });
 
 test("platform up with recover set hands it to the controller bootstrap, which asks the recover gate before anything else", async () => {
