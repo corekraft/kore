@@ -38,6 +38,8 @@ function facts(overrides: Partial<RetireFacts> = {}): RetireFacts {
     reverts: [],
     soakDays: SOAK,
     now: new Date(LATEST_MS + SOAK * DAY),
+    localRule: false,
+    requiredBy: [],
     ...overrides,
   };
 }
