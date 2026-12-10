@@ -25,6 +25,10 @@ vi.mock("./pr-open-review.js", () => ({
   startReviewAtOpen: vi.fn<() => Promise<undefined>>(),
 }));
 
+vi.mock("./pr-open-evidence.js", () => ({
+  evidenceAfterOpen: vi.fn<() => Promise<string[]>>(() => Promise.resolve([])),
+}));
+
 vi.mock("./pr-open-declaration.js", () => ({
   renderedDeclaration:
     vi.fn<(context: CommandContext, input: unknown) => Promise<PrBody>>(),

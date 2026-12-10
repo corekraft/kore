@@ -42,7 +42,7 @@ function diagramPort(
   };
 }
 
-async function refuseBlocked(
+export async function refuseBlocked(
   context: CommandContext,
   commands: readonly string[],
   tests: readonly string[],
