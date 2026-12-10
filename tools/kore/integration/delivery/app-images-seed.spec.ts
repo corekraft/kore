@@ -196,6 +196,22 @@ test("the check step of the seed workflow says how to fix each failure it prints
   }
 });
 
+test("the check step asks a person to check the control package is public, not to grant its token access", () => {
+  const workflow = readFileSync(seedFixture, "utf8");
+  expect(workflow).toContain(
+    "Fix: check that the corekraft/kore/reference package is still public and that ghcr.io answers, then rerun the seed-package workflow",
+  );
+  expect(workflow).not.toMatch(/readable by this workflow's token/);
+});
+
+test("the check step asks a person to delete a public package, since GitHub cannot make it private again", () => {
+  const workflow = readFileSync(seedFixture, "utf8");
+  expect(workflow).toContain(
+    "Fix: delete the package $NAME, set the organization's package settings so a new package starts private, then rerun the seed-package workflow",
+  );
+  expect(workflow).not.toMatch(/to private in its package settings/);
+});
+
 test("the check step of the seed workflow reads with curl -sS, so a failed read prints why", () => {
   const workflow = readFileSync(seedFixture, "utf8");
   expect(workflow).not.toMatch(/curl -s /);
