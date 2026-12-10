@@ -41,7 +41,8 @@ const called = (runner: ReturnType<typeof runnerWith>, path: string) =>
     { cwd: ROOT },
   );
 
-const pullsFrom = (runner: Runner) => readPullRequests(runner, ROOT, REPO, "a");
+const pullsFrom = (runner: Runner) =>
+  readPullRequests(ghPathGetter(runner, ROOT), REPO, "a");
 
 interface Listing {
   runs?: unknown[];
@@ -66,7 +67,7 @@ const listing = ({
   });
 
 const runsFrom = (given: Listing) =>
-  readCheckRuns(listing(given), ROOT, REPO, "a");
+  readCheckRuns(ghPathGetter(listing(given), ROOT), REPO, "a");
 
 const checkRun = (overrides: Record<string, unknown> = {}) => ({
   name: "integration",
@@ -178,22 +179,22 @@ describe("readPullRequests", () => {
 describe("readCheckRuns", () => {
   it("names each check run's job, app, commit, workflow file, event and branch, over every attempt", async () => {
     const runner = listing({ runs: [checkRun()], flows: [flow()] });
-    await expect(readCheckRuns(runner, ROOT, REPO, "a")).resolves.toStrictEqual(
-      {
-        runs: [
-          {
-            job: "integration",
-            conclusion: "success",
-            app: "github-actions",
-            sha: "a",
-            workflow: ".github/workflows/release.yaml",
-            event: "push",
-            branch: "main",
-          },
-        ],
-        unread: [],
-      },
-    );
+    await expect(
+      readCheckRuns(ghPathGetter(runner, ROOT), REPO, "a"),
+    ).resolves.toStrictEqual({
+      runs: [
+        {
+          job: "integration",
+          conclusion: "success",
+          app: "github-actions",
+          sha: "a",
+          workflow: ".github/workflows/release.yaml",
+          event: "push",
+          branch: "main",
+        },
+      ],
+      unread: [],
+    });
     called(
       runner,
       "repos/corekraft/kore/commits/a/check-runs?filter=all&per_page=100",
@@ -292,11 +293,11 @@ describe("readCheckRuns, an answer it cannot read in full", () => {
           [broken]: { stdout },
           [sound]: { stdout: JSON.stringify(value) },
         });
-        const read = readCheckRuns(runner, ROOT, REPO, "a");
+        const read = readCheckRuns(ghPathGetter(runner, ROOT), REPO, "a");
         await expect(read).rejects.toThrow(HostUpdateReadError);
-        await expect(readCheckRuns(runner, ROOT, REPO, "a")).rejects.toThrow(
-          `unreadable answer for the ${what} of commit a`,
-        );
+        await expect(
+          readCheckRuns(ghPathGetter(runner, ROOT), REPO, "a"),
+        ).rejects.toThrow(`unreadable answer for the ${what} of commit a`);
       }
     },
   );
