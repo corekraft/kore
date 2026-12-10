@@ -7,7 +7,7 @@ import {
 import { checkAppImageCopy } from "./app-image-copy-check.js";
 import { copyAppImageService } from "./app-image-copy.js";
 import type { AppImageService } from "./app-image-lock.js";
-import { withCopyEnvironment, ghcrLogin } from "./image-copy-env.js";
+import { ghcrLogin, withCopyEnvironment } from "./image-copy-env.js";
 import { fakeRepository, fakeRunner } from "./images-support.js";
 import { ensureRegistryForward } from "./registry.js";
 import { loadRegistryCredential } from "./registry-auth.js";
@@ -38,43 +38,36 @@ const entry: AppImageService = {
 const push = { username: "push-user", password: "push-password" };
 const ghcr = { username: "ghcr-user", token: "ghcr-token" };
 const env = { KORE: "test" };
-const copyEnvironment = { env, caFile: "ca.crt" };
 const data = {
   entry,
   source: "github.com/corekraft/board",
   subjects: ["subject"],
-  references: {
-    frontend: "registry/ui",
-    bff: "registry/api",
-  },
+  references: { frontend: "registry/ui", bff: "registry/api" },
 };
+const { runner, run } = fakeRunner();
+const repository = fakeRepository();
 
 beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(prepareAppImageCopy).mockResolvedValue(data);
   vi.mocked(ensureRegistryForward).mockResolvedValue(undefined);
-  vi.mocked(loadRegistryCredential).mockResolvedValue(push as never);
+  vi.mocked(loadRegistryCredential).mockResolvedValue(push);
   vi.mocked(loadRegistryCa).mockResolvedValue("ca");
   vi.mocked(ghcrLogin).mockResolvedValue(ghcr);
-  vi.mocked(withCopyEnvironment).mockImplementation((async (
-    _credentials,
-    _ca,
-    _roots,
-    action,
-  ) => action(copyEnvironment)) as typeof withCopyEnvironment);
+  vi.mocked(withCopyEnvironment).mockImplementation(
+    async (_credentials, _ca, _roots, action) =>
+      await action({ env, caFile: "ca.crt" }),
+  );
   vi.mocked(copyAppImageComponent)
     .mockResolvedValueOnce(true)
     .mockResolvedValueOnce(false);
   vi.mocked(appImageTargetRepository).mockImplementation(
-    (repository: string) => `mirror/${repository}`,
+    (source: string) => `mirror/${source}`,
   );
   vi.mocked(checkAppImageCopy).mockResolvedValue(undefined);
 });
 
 test("the copy result names the service and each component with its reference and copied state", async () => {
-  const { runner } = fakeRunner();
-  const repository = fakeRepository();
-
   const result = await copyAppImageService(repository, runner, "board");
 
   expect(result).toEqual({
@@ -87,9 +80,6 @@ test("the copy result names the service and each component with its reference an
 });
 
 test("the copy passes the locked frontend and then the bff component to the component copy with the copy environment", async () => {
-  const { runner } = fakeRunner();
-  const repository = fakeRepository();
-
   await copyAppImageService(repository, runner, "board");
 
   expect(copyAppImageComponent).toHaveBeenNthCalledWith(
@@ -109,9 +99,6 @@ test("the copy passes the locked frontend and then the bff component to the comp
 });
 
 test("the copy reads the push credential for the registry", async () => {
-  const { runner } = fakeRunner();
-  const repository = fakeRepository();
-
   await copyAppImageService(repository, runner, "board");
 
   expect(loadRegistryCredential).toHaveBeenCalledWith(
@@ -122,9 +109,6 @@ test("the copy reads the push credential for the registry", async () => {
 });
 
 test("the copy runs inside the copy environment built from the GHCR login, the push credential and the CA", async () => {
-  const { runner } = fakeRunner();
-  const repository = fakeRepository();
-
   await copyAppImageService(repository, runner, "board");
 
   expect(withCopyEnvironment).toHaveBeenCalledWith(
@@ -136,9 +120,6 @@ test("the copy runs inside the copy environment built from the GHCR login, the p
 });
 
 test("the check gets the copied entry with the mirror repositories, the source and the subjects, and the copy environment", async () => {
-  const { runner } = fakeRunner();
-  const repository = fakeRepository();
-
   await copyAppImageService(repository, runner, "board");
 
   expect(checkAppImageCopy).toHaveBeenCalledWith(
@@ -158,13 +139,11 @@ test("the check gets the copied entry with the mirror repositories, the source a
       },
     },
     { source: data.source, subjects: data.subjects },
-    copyEnvironment,
+    { env, caFile: "ca.crt" },
   );
 });
 
 test("the copy stops before any registry call when the data for the copy is refused", async () => {
-  const { runner } = fakeRunner();
-  const repository = fakeRepository();
   const refusal = new Error("the flag is off");
   vi.mocked(prepareAppImageCopy).mockRejectedValue(refusal);
 
@@ -175,25 +154,19 @@ test("the copy stops before any registry call when the data for the copy is refu
 });
 
 test("a forward that does not start is refused with the context to check and the first error as the cause", async () => {
-  const { runner } = fakeRunner();
-  const repository = fakeRepository();
   const first = new Error("connection refused");
   vi.mocked(ensureRegistryForward).mockRejectedValue(first);
 
-  const failure = await copyAppImageService(repository, runner, "board").catch(
-    (error: unknown) => error,
-  );
-
-  expect(failure).toBeInstanceOf(Error);
-  expect((failure as Error).message).toBe(
-    "connection refused The forward to 127.0.0.1:30500 did not start in the context k3d-kore-local. To check: kubectl --context k3d-kore-local --namespace kore-registry get pods",
-  );
-  expect((failure as Error).cause).toBe(first);
+  await expect(
+    copyAppImageService(repository, runner, "board"),
+  ).rejects.toMatchObject({
+    message:
+      "connection refused The forward to 127.0.0.1:30500 did not start in the context k3d-kore-local. To check: kubectl --context k3d-kore-local --namespace kore-registry get pods",
+    cause: first,
+  });
 });
 
 test("a check that fails is refused with the same error", async () => {
-  const { runner } = fakeRunner();
-  const repository = fakeRepository();
   const refusal = new Error("the copy did not pass the check");
   vi.mocked(checkAppImageCopy).mockRejectedValue(refusal);
 
@@ -203,9 +176,6 @@ test("a check that fails is refused with the same error", async () => {
 });
 
 test("the copy makes no direct command call on the runner", async () => {
-  const { runner, run } = fakeRunner();
-  const repository = fakeRepository();
-
   await copyAppImageService(repository, runner, "board");
 
   expect(run).not.toHaveBeenCalled();
