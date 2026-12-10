@@ -16,7 +16,7 @@ import {
   type FlagConstant,
   type Hints,
 } from "./hints.js";
-import { flagSources, type Api } from "./manifest-source.js";
+import { flagSources, gateTextsOf, type Api } from "./manifest-source.js";
 import { gatheredOf } from "./precheck-checks.js";
 import { precheck } from "./precheck.js";
 import { fakeDeps, NO_CLAIMS } from "./precheck-support.js";
@@ -55,6 +55,10 @@ const HINTS: Hints = { flags: [], flagPresentAndOff: true };
 const FILES: ChangedFile[] = [];
 const OVERLAYS: BaseOverlay[] = [{ environment: "vps", features: {} }];
 const CONSTANTS: FlagConstant[] = [{ name: "pruneFlag", flag: "prune" }];
+const GATE_TEXTS = {
+  before: new Map<string, string>(),
+  after: new Map<string, string>(),
+};
 const DECLARED: Declaration = {
   ok: true,
   pattern: "feature-flagged",
@@ -104,13 +108,14 @@ describe("precheck gives a feature-flagged diff its base overlays and flag const
       overlays: OVERLAYS,
       constants: CONSTANTS,
     });
+    vi.mocked(gateTextsOf).mockResolvedValue(GATE_TEXTS);
     await run();
     expect(hintsFor).toHaveBeenCalledExactlyOnceWith(
       "feature-flagged",
       FILES,
       OVERLAYS,
       CONSTANTS,
-      undefined,
+      GATE_TEXTS,
     );
     expect(assess).toHaveBeenCalledExactlyOnceWith(
       "feature-flagged",
