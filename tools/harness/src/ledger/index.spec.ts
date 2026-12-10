@@ -36,6 +36,7 @@ describe("the ledger barrel", () => {
       "archiveName",
       "archiveTools",
       "classifyDecisionReply",
+      "copyStageLedger",
       "decisionOverturnEvents",
       "decodeEntry",
       "encodeEntry",
