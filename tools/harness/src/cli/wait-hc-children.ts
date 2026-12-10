@@ -106,7 +106,7 @@ export async function stopWatchers(
 }
 
 export async function withPause(
-  deps: CliDeps,
+  deps: Pick<CliDeps, "clock">,
   _targets: { prs: readonly number[]; ideas: number },
   _place: Place,
   run: (pause: Pause) => Promise<number>,

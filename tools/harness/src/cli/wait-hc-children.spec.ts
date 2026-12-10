@@ -103,7 +103,7 @@ describe("withPause: the wait runs on the checks' poll interval, on hc as off it
     const pause = vi.fn(async () => false);
     vi.mocked(pollPause).mockReturnValue(pause);
     const run = vi.fn(async (_pause: Pause) => 0);
-    const deps = { clock, stderr: vi.fn() } as unknown as CliDeps;
+    const deps = { clock };
 
     expect(await withPause(deps, { prs: [5], ideas: 0 }, PLACE, run)).toBe(0);
     expect(pollPause).toHaveBeenCalledExactlyOnceWith(clock);
@@ -117,7 +117,7 @@ describe("withPause: the wait runs on the checks' poll interval, on hc as off it
     const pause = vi.fn(async () => false);
     vi.mocked(pollPause).mockReturnValue(pause);
     const run = vi.fn(async (_pause: Pause) => 0);
-    const deps = { clock, stderr: vi.fn() } as unknown as CliDeps;
+    const deps = { clock };
 
     expect(await withPause(deps, { prs: [5], ideas: 0 }, PLACE, run)).toBe(0);
     expect(terminals.run).not.toHaveBeenCalled();
