@@ -2,12 +2,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   BranchReview,
   classifyLightPath,
+  JudgeError,
   parseDeclaration,
   type BranchReviewPorts,
   type ReviewPorts,
 } from "../judge/index.js";
 import { readOverlay } from "../flag/index.js";
 import type { CommandContext } from "../runtime/index.js";
+import { dayOf, readDayWindows } from "./decision-two-way-digest-windows.js";
 import { openJudgeLedger } from "./judge-shared.js";
 import { samplePorts } from "./review-sample-io.js";
 import { BreakFiler } from "./review-sample-break.js";
@@ -22,6 +24,10 @@ vi.mock("../judge/index.js", async (original) => ({
 vi.mock("../flag/index.js", () => ({
   LOCAL_ENVIRONMENT: "local",
   readOverlay: vi.fn(),
+}));
+vi.mock("./decision-two-way-digest-windows.js", () => ({
+  dayOf: vi.fn(),
+  readDayWindows: vi.fn(),
 }));
 vi.mock("./judge-shared.js", () => ({ openJudgeLedger: vi.fn() }));
 vi.mock("./review-run-io.js", () => ({ sessionReviewPorts: vi.fn() }));
@@ -55,29 +61,6 @@ function stdoutFor(subcommand: string | undefined): string {
   return answers[subcommand ?? ""] ?? "the diff\n";
 }
 
-type Merged = typeof LIGHT;
-
-function dayRangeOf(search: string): [string, string] {
-  const term = search.replace("merged:", "");
-  if (term.startsWith(">=")) {
-    return [term.slice(2), "9999-12-31"];
-  }
-  const [from = "", to = ""] = term.split("..");
-  return [from, to];
-}
-
-function listingOf(merges: readonly Merged[]) {
-  return (args: string[]): string => {
-    const [from, to] = dayRangeOf(args[args.indexOf("--search") + 1] ?? "");
-    const limit = Number(args[args.indexOf("--limit") + 1]);
-    const inRange = merges.filter((merge) => {
-      const day = merge.mergedAt.slice(0, 10);
-      return day >= from && day <= to;
-    });
-    return JSON.stringify(inRange.slice(0, limit));
-  };
-}
-
 let ledger: {
   list: ReturnType<typeof vi.fn>;
   record: ReturnType<typeof vi.fn>;
@@ -97,6 +80,58 @@ function contextOf(): CommandContext {
       fs: {},
     },
   } as unknown as CommandContext;
+}
+
+type WindowRead = (
+  from: string,
+  to: string,
+) => Promise<{ entries: unknown[]; full: boolean } | string>;
+
+async function readOneWindow(from: string, to: string, read: WindowRead) {
+  const got = await read(from, to);
+  return typeof got === "string" ? got : got.entries;
+}
+
+function stubReview(): void {
+  vi.mocked(parseDeclaration).mockImplementation(
+    (body: string) =>
+      ({
+        ok: true,
+        pattern: body.includes("dark-launched")
+          ? "dark-launched"
+          : "no-behaviour-change",
+      }) as never,
+  );
+  vi.mocked(classifyLightPath).mockImplementation((facts) => ({
+    light: facts.pattern === "no-behaviour-change",
+    reasons: [],
+  }));
+  vi.mocked(BranchReview).mockImplementation(function (
+    ports: BranchReviewPorts,
+  ) {
+    return {
+      run: async () => {
+        await ports.record("abc123", 1);
+        return { head: "abc123", verdict: "findings", findings: ["x | y"] };
+      },
+    };
+  } as never);
+}
+
+function windowReader() {
+  const call = vi.mocked(readDayWindows).mock.calls[0];
+  if (call === undefined) {
+    throw new Error("The sample never asked the window reader for its days.");
+  }
+  return call[2];
+}
+
+function refuserOf() {
+  const call = vi.mocked(readDayWindows).mock.calls[0];
+  if (call === undefined) {
+    throw new Error("The sample never asked the window reader for its days.");
+  }
+  return call[3];
 }
 
 beforeEach(() => {
@@ -121,29 +156,11 @@ beforeEach(() => {
   } as never);
   vi.mocked(openJudgeLedger).mockResolvedValue(ledger as never);
   vi.mocked(sessionReviewPorts).mockResolvedValue({} as ReviewPorts);
-  vi.mocked(parseDeclaration).mockImplementation(
-    (body: string) =>
-      ({
-        ok: true,
-        pattern: body.includes("dark-launched")
-          ? "dark-launched"
-          : "no-behaviour-change",
-      }) as never,
+  vi.mocked(dayOf).mockImplementation((ms: number) =>
+    new Date(ms).toISOString().slice(0, 10),
   );
-  vi.mocked(classifyLightPath).mockImplementation((facts) => ({
-    light: facts.pattern === "no-behaviour-change",
-    reasons: [],
-  }));
-  vi.mocked(BranchReview).mockImplementation(function (
-    ports: BranchReviewPorts,
-  ) {
-    return {
-      run: async () => {
-        await ports.record("abc123", 1);
-        return { head: "abc123", verdict: "findings", findings: ["x | y"] };
-      },
-    };
-  } as never);
+  vi.mocked(readDayWindows).mockImplementation(readOneWindow as never);
+  stubReview();
 });
 
 describe("the sample's ports read and write the repository", () => {
@@ -195,56 +212,87 @@ describe("the sample's ports read and write the repository", () => {
     expect(await ports.fileIssue([], measure)).toBe(ISSUE);
     expect(breakFiler.fileIssue).toHaveBeenCalledWith([], measure);
   });
-});
 
-describe("the sample's refusals and reruns", () => {
   it("turns the flag off through the break filer, for the issue it is given", async () => {
     const ports = await samplePorts(contextOf());
 
     expect(await ports.turnOff(ISSUE)).toBe(PULL);
     expect(breakFiler.turnOff).toHaveBeenCalledWith(ISSUE);
   });
+});
 
-  it("reads every merge of the window when one listing cannot hold them all", async () => {
-    const merges: Merged[] = Array.from({ length: 560 }, (_, index) => ({
-      ...LIGHT,
-      number: index + 100,
-      url: `https://github.com/corekraft/kore/pull/${index + 100}`,
-      mergedAt: `2026-12-${String(3 + (index % 7)).padStart(2, "0")}T06:00:00Z`,
-    }));
-    const listing = listingOf(merges);
-    runner.mockImplementation((_command: string, args: string[]) => ({
-      code: 0,
-      stderr: "",
-      stdout: args[1] === "list" ? listing(args) : "",
-    }));
+describe("the sample reads its window whole and refuses a window it cannot read", () => {
+  it("reads the seven days up to today through the window reader", async () => {
     const ports = await samplePorts(contextOf());
 
-    const listed = await ports.merges();
+    await ports.merges();
 
-    expect(new Set(listed.map((merge) => merge.pr)).size).toBe(560);
+    expect(readDayWindows).toHaveBeenCalledWith(
+      "2026-12-03",
+      "2026-12-10",
+      expect.any(Function),
+      expect.any(Function),
+    );
   });
 
-  it("refuses a day whose merges fill one listing, naming the day and the count", async () => {
-    const merges: Merged[] = Array.from({ length: 500 }, (_, index) => ({
-      ...LIGHT,
-      number: index + 100,
-      url: `https://github.com/corekraft/kore/pull/${index + 100}`,
-      mergedAt: "2026-12-09T06:00:00Z",
-    }));
-    const listing = listingOf(merges);
-    runner.mockImplementation((_command: string, args: string[]) => ({
+  it("asks GitHub for the merges of each window by its date range, at the listing limit", async () => {
+    const ports = await samplePorts(contextOf());
+    await ports.merges();
+
+    await windowReader()("2026-12-03", "2026-12-06");
+
+    expect(runner).toHaveBeenLastCalledWith(
+      "gh",
+      expect.arrayContaining([
+        "--search",
+        "merged:2026-12-03..2026-12-06",
+        "--limit",
+        "500",
+      ]),
+      expect.anything(),
+    );
+  });
+
+  it("marks a window full only when its listing fills the limit", async () => {
+    const ports = await samplePorts(contextOf());
+    await ports.merges();
+    const read = windowReader();
+    runner.mockResolvedValueOnce({
       code: 0,
       stderr: "",
-      stdout: args[1] === "list" ? listing(args) : "",
-    }));
-    const ports = await samplePorts(contextOf());
+      stdout: JSON.stringify(Array.from({ length: 500 }, () => LIGHT)),
+    });
 
-    await expect(ports.merges()).rejects.toThrow(
+    expect(await read("2026-12-09", "2026-12-09")).toMatchObject({
+      full: true,
+    });
+    expect(await read("2026-12-09", "2026-12-09")).toMatchObject({
+      full: false,
+    });
+  });
+
+  it("names the day and the count in the refusal for a day that alone fills the listing", async () => {
+    const ports = await samplePorts(contextOf());
+    await ports.merges();
+
+    const refuse = refuserOf();
+
+    expect(refuse?.("2026-12-09", 500)).toContain(
       "printed 500 merged pull requests on 2026-12-09",
     );
   });
 
+  it("stops the sample with a judge error when the window reader refuses", async () => {
+    vi.mocked(readDayWindows).mockResolvedValueOnce(
+      "gh pr list printed 500 merged pull requests on 2026-12-09",
+    );
+    const ports = await samplePorts(contextOf());
+
+    await expect(ports.merges()).rejects.toBeInstanceOf(JudgeError);
+  });
+});
+
+describe("the sample's reruns", () => {
   it("finds the break issue already open, so a rerun reuses it", async () => {
     runner.mockResolvedValueOnce({
       code: 0,
