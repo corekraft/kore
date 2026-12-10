@@ -2,6 +2,11 @@ import { describe, expect, it, vi } from "vitest";
 import type { ChangedFile } from "./diff.js";
 import { manifestSides, withManifestSides } from "./manifest-source.js";
 
+vi.mock("./flag-constants.js", () => ({
+  flagConstants: vi.fn(),
+  harnessFlagConstantsOf: vi.fn(),
+}));
+
 const REPO = "corekraft/kore";
 const BASE = "1111111";
 const HEAD = "2222222";

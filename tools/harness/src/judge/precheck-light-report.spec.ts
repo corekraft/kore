@@ -3,13 +3,12 @@ import type { Runner } from "../runtime/index.js";
 import {
   castAudit,
   closingAudit,
-  gatherChecks,
   hostnameClaims,
   lengthAudit,
   type PrView,
 } from "./checks.js";
-import { parseDiff, type ChangedFile } from "./diff.js";
-import { withManifestSides, type Api } from "./manifest-source.js";
+import type { ChangedFile } from "./diff.js";
+import type { Api } from "./manifest-source.js";
 import {
   declarationOf,
   frictionFields,
@@ -19,9 +18,9 @@ import {
   type Declaration,
 } from "./precheck-pattern.js";
 import { precheck } from "./precheck.js";
-import { lightFields } from "./precheck-light.js";
+import { gatheredOf } from "./precheck-checks.js";
 import { fakeDeps, NO_CLAIMS } from "./precheck-support.js";
-import { apiFor, readDiff, readPr } from "./pr-read.js";
+import { readPr } from "./pr-read.js";
 import { assess } from "./verdict.js";
 
 vi.mock("./checks.js");
@@ -29,7 +28,7 @@ vi.mock("./diff.js");
 vi.mock("./manifest-source.js");
 vi.mock("./pr-read.js");
 vi.mock("./precheck-app.js");
-vi.mock("./precheck-light.js");
+vi.mock("./precheck-checks.js");
 vi.mock("./precheck-pattern.js");
 vi.mock("./verdict.js");
 
@@ -41,7 +40,6 @@ const DECLARED: Declaration = {
   expandStep: undefined,
 };
 const FILES: ChangedFile[] = [];
-const RAW_DIFF = "diff --git a/a.ts b/a.ts\n";
 const REASONS = [
   "The `light-path` flag is off, so this pull request takes the full path.",
 ];
@@ -59,19 +57,16 @@ function ready(): void {
   const pass = { result: "pass" as const };
   vi.mocked(readPr).mockResolvedValue(view);
   vi.mocked(declarationOf).mockResolvedValue(DECLARED);
-  vi.mocked(readDiff).mockResolvedValue({ text: RAW_DIFF, local: false });
-  vi.mocked(apiFor).mockReturnValue(vi.fn<Api>());
-  vi.mocked(parseDiff).mockReturnValue(FILES);
-  vi.mocked(withManifestSides).mockResolvedValue(FILES);
   vi.mocked(hintsOf).mockResolvedValue({ flags: [], flagPresentAndOff: true });
   vi.mocked(withMode).mockImplementation((hints) => hints);
   vi.mocked(verdictReport).mockReturnValue({});
   vi.mocked(frictionFields).mockReturnValue({});
-  vi.mocked(gatherChecks).mockResolvedValue({
-    ci: pass,
-    scan: pass,
-    coverage: pass,
-    principlesReview: pass,
+  vi.mocked(gatheredOf).mockResolvedValue({
+    api: vi.fn<Api>(),
+    files: FILES,
+    base: { ci: pass, scan: pass, coverage: pass, principlesReview: pass },
+    light: false,
+    lightReasons: REASONS,
   });
   vi.mocked(lengthAudit).mockResolvedValue([]);
   vi.mocked(castAudit).mockReturnValue([]);
@@ -82,10 +77,6 @@ function ready(): void {
     unverified: [],
   });
   vi.mocked(hostnameClaims).mockResolvedValue(NO_CLAIMS);
-  vi.mocked(lightFields).mockResolvedValue({
-    light: false,
-    lightReasons: REASONS,
-  });
 }
 
 const run = () =>
@@ -107,25 +98,13 @@ describe("precheck reports the light fields beside an unchanged verdict", () => 
     });
   });
 
-  it("gives the light read the context, the root, the declaration, the files and the raw diff", async () => {
-    ready();
-    await run();
-    expect(lightFields).toHaveBeenCalledWith(
-      expect.objectContaining({ deps: expect.anything() }),
-      ROOT,
-      DECLARED,
-      FILES,
-      RAW_DIFF,
-    );
-  });
-
-  it("reads no light fields for a declaration that is invalid", async () => {
+  it("gathers nothing for a declaration that is invalid", async () => {
     ready();
     vi.mocked(declarationOf).mockResolvedValue({
       ok: false,
       reason: "The PR declares no safety pattern.",
     });
     await run();
-    expect(lightFields).not.toHaveBeenCalled();
+    expect(gatheredOf).not.toHaveBeenCalled();
   });
 });

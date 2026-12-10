@@ -39,3 +39,7 @@ Facts the decision rests on: the in-cluster registry, containerd, local volumes,
 - Certificates on a rebuild are re-issued, so the ingress and DNS decisions must keep a rebuild inside the ACME issuance limits; that belongs to those concepts.
 - **The recovery kit is held by the owner, off the box and off the controller:** the vps age identity, the second recovery identity, the OpenBao static seal key and recovery shares, the target credentials, and Tailscale and Cloudflare access, in a password manager or on paper. The repository lists only where each is held, never a value, and the rebuild drill ends with the owner attesting each is retrievable.
 - The off-host bucket provider is still to be picked; until it is, the rebuild and the drills are labelled "mechanics proven, not off-host".
+
+## Refinement, 2026-12-10: the first hold covers the configuration project
+
+The recovery hold is built first as a deny sync window on the `platform-configuration` AppProject alone. That project carries the platform's handed-over Applications. Golden-path apps run in the `default` project or in a per-organization project, so that window does not deny their syncs and does not hold them. Holding them needs a window on each project they use, which a later change adds with its own proof. Until then the hold stops the platform's configuration from syncing, not app syncs, so a rebuild does not yet keep an app from meeting an empty database. Each change to the hold records which projects it holds.

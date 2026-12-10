@@ -61,9 +61,11 @@ vi.mock("./self-change-flag.js");
 vi.mock("./send-back.js");
 
 const EXPORTED: readonly string[] = [
+  "ACTIVATION",
   "ACTIVATION_FLAG",
   "BranchReview",
   "CHALLENGE_VERDICTS",
+  "CI_JOB",
   "FULL_JOB",
   "FULL_WORKFLOW",
   "JudgeError",
@@ -82,6 +84,7 @@ const EXPORTED: readonly string[] = [
   "SAMPLE_LIMIT_PERCENT",
   "SAMPLE_MINIMUM",
   "SAMPLE_WINDOW_DAYS",
+  "SCAN_JOB",
   "UPSTREAM_RULE",
   "activationGate",
   "activationOn",
@@ -113,7 +116,9 @@ const EXPORTED: readonly string[] = [
   "hasJudgeApproval",
   "hasSentBack",
   "hostnameClaims",
+  "job",
   "koreBuildRefusal",
+  "lightPathOn",
   "lightSkipReason",
   "localFlagOn",
   "loopSelfChangeOn",
@@ -209,6 +214,7 @@ it("each export is the unit's own export, not a copy or a wrapper", () => {
   expect(judge.readAuthor).toBe(selfChange.readAuthor);
   expect(judge.challengeMarker).toBe(selfChange.challengeMarker);
   expect(judge.selfChangeCheck).toBe(selfChange.selfChangeCheck);
+  expect(judge.lightPathOn).toBe(selfChangeFlag.lightPathOn);
   expect(judge.localFlagOn).toBe(selfChangeFlag.localFlagOn);
   expect(judge.loopSelfChangeOn).toBe(selfChangeFlag.loopSelfChangeOn);
   expect(judge.LOOP_SELF_CHANGE_FLAG).toBe(

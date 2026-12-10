@@ -92,6 +92,8 @@ export const platformArgocdDeliveryFlag = "platform-argocd-delivery";
 
 export const platformSyncWindowFlag = "platform-sync-window";
 
+export const platformRecoveryHoldFlag = "platform-recovery-hold";
+
 export const releaseRecoveryArgocdRefusalFlag =
   "release-recovery-argocd-refusal";
 
