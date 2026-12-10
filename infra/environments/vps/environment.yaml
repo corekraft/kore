@@ -107,6 +107,7 @@
       "gateway-namespace-marks": true,
       "platform-hostname-ownership": false,
       "platform-portal": false,
+      "undercurrent-delivery": false,
       "portal-staged-install": false,
       "golden-path-signin": false,
       "golden-path-bff-shared-session": false,

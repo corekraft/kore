@@ -227,7 +227,7 @@
       {
         "name": "undercurrent-delivery",
         "kind": "feature",
-        "applies": ["local"],
+        "applies": ["local", "vps"],
         "requires": ["platform-argocd-delivery"]
       },
       {
