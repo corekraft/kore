@@ -57,10 +57,16 @@ describe("baseOverlays reads each environment overlay at the merge base", () => 
     }
   });
 
-  it("hands each overlay's merge-base text to featuresOf and not the head text", async () => {
-    const api = fakeApi({ [VPS]: "vps-base-text" }, ["vps"]);
+  it("hands each overlay's merge-base text to featuresOf and never the head text", async () => {
+    const base = fakeApi({ [VPS]: "vps-base-text" }, ["vps"]);
+    const api = vi.fn<Api>(async (args: readonly string[]) =>
+      args.some((a) => a.endsWith(`?ref=${HEAD}`))
+        ? "vps-head-text"
+        : base(args),
+    );
     await baseOverlays(api, REPO, BASE, HEAD);
     expect(featuresOf).toHaveBeenCalledWith("vps-base-text");
+    expect(featuresOf).not.toHaveBeenCalledWith("vps-head-text");
   });
 
   it("reports an overlay as unreadable when featuresOf cannot read its features", async () => {
