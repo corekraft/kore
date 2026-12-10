@@ -32,6 +32,9 @@ vi.mock("./ledger-commands.js");
 vi.mock("./flow-lines-send-back-split.js");
 vi.mock("./flow-light-path.js");
 vi.mock("./flow-lines-merged-sessions-report.js");
+vi.mock("./flow-commands-main-merge.js", () => ({
+  mainMergeReport: vi.fn(() => Promise.resolve({})),
+}));
 
 const run = (context: CommandContext) => flowCommands.report?.run(context);
 
