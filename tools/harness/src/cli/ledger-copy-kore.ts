@@ -15,7 +15,7 @@ export function koreLedgerCopy(
     async copy(ledger) {
       if (!(await cliBuilt(root))) {
         throw new CommandError(
-          `kore is not built in ${root} (${KORE_CLI} is missing); the stage ledger copy runs ${command}, so build kore with npm --prefix tools/kore run build, then rerun harness ledger copy`,
+          `kore is not built in ${root} (${KORE_CLI} is missing); the stage ledger copy runs ${command}, so build kore with npm --prefix tools/kore run build, then rerun the copy`,
         );
       }
       const done = await runner.run(
@@ -30,7 +30,7 @@ export function koreLedgerCopy(
       );
       if (done.code !== 0) {
         throw new CommandError(
-          `${command} exited ${done.code}: ${done.stderr.trim() || "no message on stderr"}; the stage ledger was not copied. Fix the cause named above, then rerun harness ledger copy`,
+          `${command} exited ${done.code}: ${done.stderr.trim() || "no message on stderr"}; the stage ledger was not copied. Fix the cause named above, then rerun the copy`,
         );
       }
     },

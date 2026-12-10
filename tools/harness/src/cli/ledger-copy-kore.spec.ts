@@ -43,7 +43,7 @@ describe("koreLedgerCopy calls kore's backup ledger-copy through the injected ru
     await expect(
       koreLedgerCopy(runner, ROOT, "vps").copy("{}\n"),
     ).rejects.toThrow(
-      `kore is not built in ${ROOT} (tools/kore/dist/src/cli/cli.js is missing); the stage ledger copy runs kore backup ledger-copy --environment vps, so build kore with npm --prefix tools/kore run build, then rerun harness ledger copy`,
+      `kore is not built in ${ROOT} (tools/kore/dist/src/cli/cli.js is missing); the stage ledger copy runs kore backup ledger-copy --environment vps, so build kore with npm --prefix tools/kore run build, then rerun the copy`,
     );
     expect(runner.run).not.toHaveBeenCalled();
   });
@@ -55,7 +55,7 @@ describe("koreLedgerCopy calls kore's backup ledger-copy through the injected ru
 
     await expect(failure).rejects.toBeInstanceOf(CommandError);
     await expect(failure).rejects.toThrow(
-      "kore backup ledger-copy --environment vps exited 2: backup ledger-copy: no backup target; the stage ledger was not copied",
+      "kore backup ledger-copy --environment vps exited 2: backup ledger-copy: no backup target; the stage ledger was not copied. Fix the cause named above, then rerun the copy",
     );
   });
 });
