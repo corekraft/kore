@@ -132,6 +132,7 @@ test("a refused enrollment never distributes the registry credential", async () 
   const { runner, run } = fakeRunner(() => "");
   await expect(enrollNamespace(repository, runner, name)).rejects.toThrow();
   expect(loadRegistryCredential).not.toHaveBeenCalled();
+  expect(applyRegistryPullSecret).not.toHaveBeenCalled();
   expect(run).toHaveBeenCalledTimes(2);
 });
 

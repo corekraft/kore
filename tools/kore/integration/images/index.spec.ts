@@ -67,5 +67,5 @@ test("a failed apply reaches the caller with kubectl's error text unchanged when
       "reference",
       credential,
     ),
-  ).rejects.toThrow("kubectl rejected the Secret");
+  ).rejects.toHaveProperty("message", "kubectl rejected the Secret");
 });
