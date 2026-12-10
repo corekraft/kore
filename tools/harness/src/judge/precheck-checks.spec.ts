@@ -1,8 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { gatherChecks, type Checks } from "./checks.js";
-import { view } from "./checks-support.js";
+import { current, gatherChecks, type Checks } from "./checks.js";
+import { review, view } from "./checks-support.js";
 import { parseDiff, type ChangedFile } from "./diff.js";
-import { lightReview } from "./light-review.js";
 import { gatheredOf, type GatherRead } from "./precheck-checks.js";
 import { lightFields } from "./precheck-light.js";
 import { withManifestSides, type Api } from "./precheck-pattern.js";
@@ -11,7 +10,6 @@ import { apiFor, readDiff } from "./pr-read.js";
 
 vi.mock("./checks.js");
 vi.mock("./diff.js");
-vi.mock("./light-review.js");
 vi.mock("./precheck-light.js");
 vi.mock("./precheck-pattern.js");
 vi.mock("./pr-read.js");
@@ -19,6 +17,8 @@ vi.mock("./pr-read.js");
 const runner = { run: vi.fn() };
 const API = vi.fn<Api>();
 const PR = view();
+const FIX =
+  "Fix the findings and push a new head: on a light pull request, a later clean verdict on the same head does not clear this.";
 const NO_REVIEW_COMMENT: Checks = {
   ci: { result: "pass" },
   coverage: { result: "pass" },
@@ -42,24 +42,20 @@ beforeEach(() => {
   vi.mocked(withManifestSides).mockResolvedValue([]);
   vi.mocked(gatherChecks).mockResolvedValue(NO_REVIEW_COMMENT);
   vi.mocked(lightFields).mockResolvedValue({ light: false });
-  vi.mocked(lightReview).mockReturnValue({ result: "pass" });
 });
 
 describe("gatheredOf gives a light pull request its light review of principles-review", () => {
   it("takes the principles-review check from the light review of a light pull request", async () => {
     vi.mocked(lightFields).mockResolvedValue({ light: true });
-    vi.mocked(lightReview).mockReturnValue({
-      result: "fail",
-      detail: "2 violations",
-    });
+    vi.mocked(current).mockReturnValue(true);
+    const comments = [review("principles-review: 2 violations", "someone")];
 
-    const gathered = await gatheredOf(READ);
+    const gathered = await gatheredOf({ ...READ, view: view({ comments }) });
 
     expect(gathered.light).toBe(true);
-    expect(lightReview).toHaveBeenCalledWith(PR);
     expect(gathered.base.principlesReview).toEqual({
       result: "fail",
-      detail: "2 violations",
+      detail: `2 violations. ${FIX}`,
     });
   });
 
@@ -83,7 +79,7 @@ describe("gatheredOf gives a light pull request its light review of principles-r
       api: API,
       base: NO_REVIEW_COMMENT,
     });
-    expect(lightReview).not.toHaveBeenCalled();
+    expect(current).not.toHaveBeenCalled();
   });
 });
 
