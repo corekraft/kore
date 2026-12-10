@@ -1,16 +1,30 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { hasSentBack, sendBackBody } from "../judge/index.js";
+import {
+  JudgeError,
+  hasSentBack,
+  originRepoOf,
+  recordSendBackEvent,
+  sendBackBody,
+  sendBackLabel,
+} from "../judge/index.js";
 import { signedBody } from "../sender/index.js";
 import { FAILED } from "./output.js";
 import { CONFLICT_TEXT, judgeConflictRefusal } from "./spawn-judge-conflict.js";
 
-vi.mock("../judge/index.js", () => ({
+vi.mock("../judge/index.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../judge/index.js")>()),
   hasSentBack: vi.fn(() => false),
+  originRepoOf: vi.fn(() => Promise.resolve("corekraft/kore")),
+  recordSendBackEvent: vi.fn(() => Promise.resolve()),
   sendBackBody: vi.fn(),
+  sendBackLabel: vi.fn(() => "LABEL @abc1234"),
+  sendBackLedgerOf: vi.fn(() => Promise.resolve(LEDGER)),
 }));
 vi.mock("../sender/index.js", () => ({ signedBody: vi.fn() }));
 
 const HEAD = "abc1234def5678";
+const LEDGER = { ledger: true };
+const RERUN = "harness session spawn --role judge";
 
 interface Done {
   code: number;
@@ -34,6 +48,9 @@ function deps(view: string, code = 0) {
       ),
     },
     stderr: vi.fn<(text: string) => void>(),
+    fs: {} as never,
+    clock: { now: () => new Date(0), sleep: () => Promise.resolve() },
+    ids: {} as never,
   };
 }
 
@@ -65,17 +82,12 @@ describe("session spawn refuses a judge for a conflicting pull request", () => {
 
     expect(refusal).toEqual({ error: CONFLICT_TEXT, code: FAILED });
     expect(postsOf(d)).toEqual([
-      ["gh", ["pr", "comment", "7", "--body", "SIGNED"], { cwd: "/main" }],
+      [
+        "gh",
+        ["pr", "comment", "7", "--repo", "corekraft/kore", "--body", "SIGNED"],
+        { cwd: "/main" },
+      ],
     ]);
-  });
-
-  it("builds the send-back from the head the pull request names, with the text the ticket gives", async () => {
-    await judgeConflictRefusal(deps(viewOf("CONFLICTING")), "judge", "7");
-
-    expect(sendBackBody).toHaveBeenCalledExactlyOnceWith(CONFLICT_TEXT, HEAD);
-    expect(CONFLICT_TEXT).toBe(
-      "The branch conflicts with main. Merge `origin/main` into the branch, push, and rerun `harness pr evidence`.",
-    );
   });
 
   it("signs the send-back with the sender line of session spawn, from the spawn environment", async () => {
@@ -90,18 +102,18 @@ describe("session spawn refuses a judge for a conflicting pull request", () => {
     );
   });
 
-  it("posts nothing on a rerun when the same send-back is already on the head, and still refuses", async () => {
-    vi.mocked(hasSentBack).mockReturnValueOnce(true);
-    const d = deps(viewOf("CONFLICTING", ["earlier comment"]));
+  it("records the conflict send-back event through the shared recorder, under the judge's ledger", async () => {
+    const d = deps(viewOf("CONFLICTING"));
 
-    const refusal = await judgeConflictRefusal(d, "judge", "7");
+    await judgeConflictRefusal(d, "judge", "7");
 
-    expect(refusal).toEqual({ error: CONFLICT_TEXT, code: FAILED });
-    expect(hasSentBack).toHaveBeenCalledExactlyOnceWith(
-      { comments: [{ body: "earlier comment" }], headSha: HEAD },
-      CONFLICT_TEXT,
+    expect(sendBackLabel).toHaveBeenCalledExactlyOnceWith(CONFLICT_TEXT, HEAD);
+    expect(recordSendBackEvent).toHaveBeenCalledExactlyOnceWith(
+      LEDGER,
+      d.clock,
+      { pr: 7, label: "LABEL @abc1234", category: "conflict" },
+      RERUN,
     );
-    expect(postsOf(d)).toEqual([]);
   });
 
   it("refuses without posting when the sender line cannot be built", async () => {
@@ -138,6 +150,71 @@ describe("session spawn refuses a judge for a conflicting pull request", () => {
     expect(refusal?.error).toBe(
       "gh pr comment failed for the pull request given to --pr 7: HTTP 403. Check `gh auth status` and the number given to --pr, then rerun `harness session spawn --role judge`.",
     );
+    expect(recordSendBackEvent).not.toHaveBeenCalled();
+  });
+});
+
+describe("session spawn records the conflict and checks its origin", () => {
+  it("builds the send-back from the head the pull request names, with the text the ticket gives", async () => {
+    await judgeConflictRefusal(deps(viewOf("CONFLICTING")), "judge", "7");
+
+    expect(sendBackBody).toHaveBeenCalledExactlyOnceWith(CONFLICT_TEXT, HEAD);
+    expect(CONFLICT_TEXT).toBe(
+      "The branch conflicts with main. Merge `origin/main` into the branch, push, and rerun `harness pr evidence`.",
+    );
+  });
+
+  it("refuses with the ledger's rejection when the conflict send-back event is rejected", async () => {
+    vi.mocked(recordSendBackEvent).mockRejectedValueOnce(
+      new JudgeError(
+        "The reason is on PR #7, but its ledger event was rejected.",
+      ),
+    );
+
+    const refusal = await judgeConflictRefusal(
+      deps(viewOf("CONFLICTING")),
+      "judge",
+      "7",
+    );
+
+    expect(refusal).toEqual({
+      error: "The reason is on PR #7, but its ledger event was rejected.",
+      code: FAILED,
+    });
+  });
+
+  it("refuses without reading the pull request when the origin is not a GitHub repository", async () => {
+    vi.mocked(originRepoOf).mockRejectedValueOnce(
+      new JudgeError(
+        "The main checkout's origin remote is not a GitHub repository.",
+      ),
+    );
+    const d = deps(viewOf("CONFLICTING"));
+
+    const refusal = await judgeConflictRefusal(d, "judge", "7");
+
+    expect(refusal).toEqual({
+      error: "The main checkout's origin remote is not a GitHub repository.",
+      code: FAILED,
+    });
+    expect(d.runner.run).not.toHaveBeenCalled();
+  });
+});
+
+describe("session spawn does not repost a conflict send-back on a rerun", () => {
+  it("posts nothing on a rerun when the same send-back is already on the head, still records it, and still refuses", async () => {
+    vi.mocked(hasSentBack).mockReturnValueOnce(true);
+    const d = deps(viewOf("CONFLICTING", ["earlier comment"]));
+
+    const refusal = await judgeConflictRefusal(d, "judge", "7");
+
+    expect(refusal).toEqual({ error: CONFLICT_TEXT, code: FAILED });
+    expect(hasSentBack).toHaveBeenCalledExactlyOnceWith(
+      { comments: [{ body: "earlier comment" }], headSha: HEAD },
+      CONFLICT_TEXT,
+    );
+    expect(postsOf(d)).toEqual([]);
+    expect(recordSendBackEvent).toHaveBeenCalledOnce();
   });
 });
 
@@ -147,6 +224,7 @@ describe("session spawn starts a judge whose merge state is not a conflict", () 
 
     expect(await judgeConflictRefusal(d, "judge", "7")).toBeUndefined();
     expect(postsOf(d)).toEqual([]);
+    expect(recordSendBackEvent).not.toHaveBeenCalled();
   });
 
   it("starts the judge without posting when the merge state is unknown", async () => {
@@ -176,14 +254,22 @@ describe("session spawn starts a judge whose merge state is not a conflict", () 
 });
 
 describe("session spawn reads the merge state only for a judge given a pull request", () => {
-  it("reads the named pull request's head, merge state and comments through gh in the checkout", async () => {
+  it("reads the named pull request's head, merge state and comments through gh, in the origin repository", async () => {
     const d = deps(viewOf("MERGEABLE"));
 
     await judgeConflictRefusal(d, "judge", "7");
 
     expect(d.runner.run).toHaveBeenCalledExactlyOnceWith(
       "gh",
-      ["pr", "view", "7", "--json", "headRefOid,mergeable,comments"],
+      [
+        "pr",
+        "view",
+        "7",
+        "--repo",
+        "corekraft/kore",
+        "--json",
+        "headRefOid,mergeable,comments",
+      ],
       { cwd: "/main" },
     );
   });

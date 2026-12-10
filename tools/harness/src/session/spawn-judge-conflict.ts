@@ -1,4 +1,12 @@
-import { hasSentBack, sendBackBody } from "../judge/index.js";
+import {
+  JudgeError,
+  hasSentBack,
+  originRepoOf,
+  recordSendBackEvent,
+  sendBackBody,
+  sendBackLabel,
+  sendBackLedgerOf,
+} from "../judge/index.js";
 import type { CliDeps } from "../runtime/index.js";
 import { signedBody } from "../sender/index.js";
 import { FAILED } from "./output.js";
@@ -11,7 +19,10 @@ const COMMAND = "session spawn";
 const CONFLICTING = "CONFLICTING";
 const RERUN = "harness session spawn --role judge";
 
-type Deps = Pick<CliDeps, "env" | "runner" | "root" | "stderr">;
+type Deps = Pick<
+  CliDeps,
+  "env" | "runner" | "root" | "stderr" | "bundleUrl" | "fs" | "clock" | "ids"
+>;
 
 interface PrState {
   headRefOid: string;
@@ -52,6 +63,13 @@ function stateOf(stdout: string): PrState | undefined {
     : undefined;
 }
 
+function refusalOf(error: unknown): Refusal {
+  if (error instanceof JudgeError) {
+    return { error: error.message, code: FAILED };
+  }
+  throw error;
+}
+
 export async function judgeConflictRefusal(
   deps: Deps,
   role: string,
@@ -61,9 +79,23 @@ export async function judgeConflictRefusal(
     return undefined;
   }
   const root = await deps.root();
+  let repo: string;
+  try {
+    repo = await originRepoOf(deps);
+  } catch (error) {
+    return refusalOf(error);
+  }
   const read = await deps.runner.run(
     "gh",
-    ["pr", "view", pr, "--json", "headRefOid,mergeable,comments"],
+    [
+      "pr",
+      "view",
+      pr,
+      "--repo",
+      repo,
+      "--json",
+      "headRefOid,mergeable,comments",
+    ],
     { cwd: root },
   );
   const state = read.code === 0 ? stateOf(read.stdout) : undefined;
@@ -80,27 +112,56 @@ export async function judgeConflictRefusal(
     { comments: state.comments, headSha: state.headRefOid },
     CONFLICT_TEXT,
   );
-  if (alreadyPosted) {
-    return { error: CONFLICT_TEXT, code: FAILED };
+  if (!alreadyPosted) {
+    const posted = await postConflict(deps, {
+      root,
+      repo,
+      pr,
+      head: state.headRefOid,
+    });
+    if (posted !== undefined) {
+      return posted;
+    }
   }
+  try {
+    await recordSendBackEvent(
+      await sendBackLedgerOf(deps),
+      deps.clock,
+      {
+        pr: Number(pr),
+        label: sendBackLabel(CONFLICT_TEXT, state.headRefOid),
+        category: "conflict",
+      },
+      RERUN,
+    );
+  } catch (error) {
+    return refusalOf(error);
+  }
+  return { error: CONFLICT_TEXT, code: FAILED };
+}
+
+async function postConflict(
+  deps: Deps,
+  target: { root: string; repo: string; pr: string; head: string },
+): Promise<Refusal | undefined> {
   const signed = signedBody(
     deps.env,
     COMMAND,
-    sendBackBody(CONFLICT_TEXT, state.headRefOid),
+    sendBackBody(CONFLICT_TEXT, target.head),
   );
   if ("error" in signed) {
     return { error: signed.error, code: FAILED };
   }
   const posted = await deps.runner.run(
     "gh",
-    ["pr", "comment", pr, "--body", signed.body],
-    { cwd: root },
+    ["pr", "comment", target.pr, "--repo", target.repo, "--body", signed.body],
+    { cwd: target.root },
   );
   if (posted.code !== 0) {
     return {
-      error: `gh pr comment failed for the pull request given to --pr ${pr}: ${posted.stderr.trim()}. Check \`gh auth status\` and the number given to --pr, then rerun \`${RERUN}\`.`,
+      error: `gh pr comment failed for the pull request given to --pr ${target.pr}: ${posted.stderr.trim()}. Check \`gh auth status\` and the number given to --pr, then rerun \`${RERUN}\`.`,
       code: FAILED,
     };
   }
-  return { error: CONFLICT_TEXT, code: FAILED };
+  return undefined;
 }
