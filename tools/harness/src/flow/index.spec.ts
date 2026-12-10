@@ -38,6 +38,7 @@ describe("flow barrel", () => {
         "ladderClimbs",
         "ladderFalls",
         "ladderReport",
+        "mergedSessions",
         "ownerDecisionWaits",
         "parseHarnessConfig",
         "prWaitOf",
