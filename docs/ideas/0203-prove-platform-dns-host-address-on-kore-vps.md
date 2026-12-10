@@ -16,6 +16,7 @@ The flag `platform-dns-host-address` requires `platform-dns`, as `infra/catalog/
 
 1. The [platform-dns idea](0202-prove-platform-dns-on-kore-vps.md) has passed on kore-vps with its flag on, on the pinned commit `b862d07ab7b3489c580059e5321bc305bd808c72` with the v0.61.0 lock files.
 2. The proof branch holds `platform-dns` and `platform-dns-host-address` on, plus the flags that passed earlier in the order.
+3. While `platform-argocd-delivery` is on, `kore platform up` writes the URL of `origin` and `HEAD` into Argo CD. The checkout must meet three conditions. Its `origin` URL is `https://github.com/corekraft/kore.git`, with no credential. Its `HEAD` is a commit of main. The proof flags stay uncommitted.
 
 ## Commands and what each must print
 

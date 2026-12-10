@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  activationOn,
   BranchReview,
   lightSkipReason,
   ReviewRun,
@@ -16,6 +17,8 @@ import { branchReviewPorts, sessionReviewPorts } from "./review-run-io.js";
 vi.mock("../judge/index.js", async (original) => ({
   ...(await original<typeof import("../judge/index.js")>()),
   ReviewRun: vi.fn<(ports: ReviewPorts) => unknown>(),
+  activationOn:
+    vi.fn<(fs: unknown, main: string | undefined) => Promise<boolean>>(),
   lightSkipReason:
     vi.fn<
       (diff: string, flagOn: boolean, pattern: string) => string | undefined
@@ -133,6 +136,40 @@ it("says why no reviewer started when the light path skips the branch", async ()
   expect(stdout).toHaveBeenCalledWith(
     `Branch head ${"a".repeat(40)}: no principles-review pane started. the light reason\n`,
   );
+});
+
+describe("review run accepts the activation pattern only while the judge-activation flag is on", () => {
+  it("reads the judge-activation flag from the main checkout and reviews the branch", async () => {
+    const context = contextOf();
+    delete context.operand;
+    context.options = { branch: "HEAD", pattern: "activation" };
+    vi.mocked(mainRoot).mockResolvedValue("/main");
+    vi.mocked(activationOn).mockResolvedValue(true);
+    vi.spyOn(BranchReview.prototype, "run").mockResolvedValue({
+      head: "a".repeat(40),
+      verdict: "none",
+      findings: [],
+    });
+    expect(await reviewRunRun(context)).toBe(0);
+    expect(activationOn).toHaveBeenCalledWith(context.deps.fs, "/main");
+    expect(branchReviewPorts).toHaveBeenCalledOnce();
+  });
+
+  it("refuses activation as an unknown pattern while the flag is off, before any port starts", async () => {
+    const context = contextOf();
+    context.options = { branch: "HEAD", pattern: "activation" };
+    vi.mocked(mainRoot).mockResolvedValue("/main");
+    vi.mocked(activationOn).mockResolvedValue(false);
+    vi.mocked(failed).mockReturnValue(1);
+    expect(await reviewRunRun(context)).toBe(1);
+    expect(failed).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        message: expect.stringContaining('Unknown safety pattern "activation"'),
+      }),
+    );
+    expect(branchReviewPorts).not.toHaveBeenCalled();
+  });
 });
 
 it("refuses an unknown safety pattern before any port starts", async () => {

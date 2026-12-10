@@ -100,6 +100,22 @@ describe("readTicketPattern returns the safety pattern the ticket names", () => 
   });
 });
 
+describe("readTicketPattern accepts the activation pattern only while the judge-activation flag is on", () => {
+  it("accepts a ticket that names activation while the flag is on", async () => {
+    const runner = runnerReplying(0, bodyJson("Safety pattern: activation\n"));
+    expect(
+      await readTicketPattern(runner, "/repo", "corekraft/kore", 4361, true),
+    ).toBe("activation");
+  });
+
+  it("refuses a ticket that names activation while the flag is off, as a value that is not a pattern", async () => {
+    const runner = runnerReplying(0, bodyJson("Safety pattern: activation\n"));
+    await expect(
+      readTicketPattern(runner, "/repo", "corekraft/kore", 4361, false),
+    ).rejects.toThrow('names "activation", which is not a safety pattern');
+  });
+});
+
 describe("readTicketPattern refuses when gh cannot give it the ticket, and never guesses that there is no pattern", () => {
   it("refuses with gh's error and the fix when gh exits non-zero", async () => {
     const runner = runnerReplying(1, "", "HTTP 401: Bad credentials\n");

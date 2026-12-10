@@ -1,8 +1,13 @@
 import { join } from "node:path";
 import { backedUpDatabases, restorable } from "../cluster/index.js";
-import { featureEnabled, type Repository } from "../config/index.js";
+import {
+  featureEnabled,
+  platformRecoveryHoldFlag,
+  type Repository,
+} from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
 import { platformPreflight, type PreflightLocks } from "./preflight.js";
+import { refuseRecover } from "./recovery-hold-refusal.js";
 import {
   guardRollout,
   readReleaseFiles,
@@ -14,6 +19,7 @@ export interface PlatformUpGatedInput {
   runner: Runner;
   locks: PreflightLocks;
   onHost?: boolean;
+  recover?: boolean;
   up: () => Promise<void>;
 }
 
@@ -46,7 +52,13 @@ async function takeOnDemandBackup(subject: string): Promise<OnDemandBackup> {
 export async function platformUpGated(
   input: PlatformUpGatedInput,
 ): Promise<void> {
-  const { repository, runner, locks, onHost, up } = input;
+  const { repository, runner, locks, onHost, recover, up } = input;
+  if (
+    recover === true &&
+    featureEnabled(repository.environment, platformRecoveryHoldFlag)
+  ) {
+    refuseRecover(repository);
+  }
   await platformPreflight(repository, runner, locks, {
     onHost: onHost === true,
   });

@@ -3,30 +3,29 @@ import type { CommandContext, Runner } from "../runtime/index.js";
 import {
   castAudit,
   closingAudit,
-  gatherChecks,
   hostnameClaims,
   lengthAudit,
   type Checks,
   type PrView,
 } from "./checks.js";
 import { parseDeclaration, type Declaration } from "./declaration.js";
-import { parseDiff, type ChangedFile } from "./diff.js";
+import type { ChangedFile } from "./diff.js";
 import {
   hintsFor,
   type BaseOverlay,
   type FlagConstant,
   type Hints,
 } from "./hints.js";
-import { flagSources, withManifestSides, type Api } from "./manifest-source.js";
+import { flagSources, type Api } from "./manifest-source.js";
+import { gatheredOf } from "./precheck-checks.js";
 import { precheck } from "./precheck.js";
 import { fakeDeps, NO_CLAIMS } from "./precheck-support.js";
-import { apiFor, readDiff, readPr } from "./pr-read.js";
+import { readPr } from "./pr-read.js";
 import { assess } from "./verdict.js";
 
-vi.mock("./precheck-light.js");
+vi.mock("./precheck-checks.js");
 vi.mock("./checks.js");
 vi.mock("./declaration.js");
-vi.mock("./diff.js");
 vi.mock("./hints.js");
 vi.mock("./manifest-source.js");
 vi.mock("./release-evidence.js");
@@ -80,11 +79,13 @@ const run = () => precheck(context(), ROOT, REPO, 42, ["reviewer-bot"]);
 function ready(declared: Declaration = DECLARED): void {
   vi.mocked(readPr).mockResolvedValue(PR_VIEW);
   vi.mocked(parseDeclaration).mockReturnValue(declared);
-  vi.mocked(readDiff).mockResolvedValue({ text: "", local: false });
-  vi.mocked(parseDiff).mockReturnValue(FILES);
-  vi.mocked(withManifestSides).mockResolvedValue(FILES);
+  vi.mocked(gatheredOf).mockResolvedValue({
+    api: API,
+    files: FILES,
+    base: PASSING,
+    light: false,
+  });
   vi.mocked(hintsFor).mockReturnValue(HINTS);
-  vi.mocked(gatherChecks).mockResolvedValue(PASSING);
   vi.mocked(lengthAudit).mockResolvedValue([]);
   vi.mocked(castAudit).mockReturnValue([]);
   vi.mocked(closingAudit).mockReturnValue([]);
@@ -94,7 +95,6 @@ function ready(declared: Declaration = DECLARED): void {
     unverified: [],
   });
   vi.mocked(hostnameClaims).mockResolvedValue(NO_CLAIMS);
-  vi.mocked(apiFor).mockReturnValue(API);
 }
 
 describe("precheck gives a feature-flagged diff its base overlays and flag constants", () => {

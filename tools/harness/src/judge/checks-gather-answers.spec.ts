@@ -10,12 +10,43 @@ import {
   view,
 } from "./checks-support.js";
 
+vi.mock("./full-run-args.js", () => ({
+  FULL_JOB: "full",
+  FULL_WORKFLOW: "full.yml",
+  fullRunListArgs: (repo: string) => [
+    "run",
+    "list",
+    "--repo",
+    repo,
+    "--workflow",
+    "full.yml",
+    "--event",
+    "workflow_dispatch",
+    "--limit",
+    "100",
+    "--json",
+    "databaseId,headSha,status,url",
+  ],
+  viewArgs: (repo: string, run: number) => [
+    "run",
+    "view",
+    String(run),
+    "--repo",
+    repo,
+    "--json",
+    "status,jobs,url",
+  ],
+  ghCause: (stderr: string) => stderr.trim() || "gh printed no error text",
+  typed: (args: string[]) => `\`gh ${args.join(" ")}\``,
+  rerun: (pr: number) => `then rerun \`harness pr check ${pr}\`.`,
+}));
+
 const runner = { run: vi.fn<Runner["run"]>() };
 const TARGET = { repo: "corekraft/kore", pr: 7 };
 const gather = (pr: ReturnType<typeof view>) =>
   gatherChecks(runner, "/repo", TARGET, pr, REVIEWERS);
 const LIST_BY_HAND =
-  "`gh run list --repo corekraft/kore --workflow full.yml --event workflow_dispatch --limit 100 --json databaseId,headSha,url`";
+  "`gh run list --repo corekraft/kore --workflow full.yml --event workflow_dispatch --limit 100 --json databaseId,headSha,status,url`";
 const VIEW_BY_HAND =
   "`gh run view 777 --repo corekraft/kore --json status,jobs,url`";
 const NEXT = "then rerun `harness pr check 7`.";
