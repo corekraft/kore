@@ -1,5 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { renderPrBody } from "./pr-body.js";
+
+vi.mock("./declaration.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./declaration.js")>()),
+  reasonFault: vi.fn<(reason: string) => string | undefined>(),
+}));
 
 const render = (overrides: Record<string, unknown>) =>
   renderPrBody({
