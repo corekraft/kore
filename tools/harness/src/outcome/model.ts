@@ -5,6 +5,7 @@ import {
   type RecordedChart,
 } from "../flag/index.js";
 import { IdeaError, type IdeaRecord, type NewIdea } from "../idea/index.js";
+import { parseRun } from "./run.js";
 
 export const OUTCOME_KINDS = ["experiment", "usage", "verification"] as const;
 export const OUTCOME_SOURCES = [
@@ -33,6 +34,7 @@ export interface Outcome {
   evidence: string;
   summary: string;
   flag?: { name: string; environment: string };
+  run?: string;
   lock?: { kind: (typeof LOCK_KINDS)[number]; charts: RecordedChart[] };
   provenance?: Provenance;
 }
@@ -79,6 +81,7 @@ export function parseOutcome(options: {
   environment?: string | undefined;
   lock?: string | undefined;
   charts?: string | undefined;
+  run?: string | undefined;
 }): Outcome {
   const kind = choice("kind", OUTCOME_KINDS, options.kind);
   const source = choice("source", OUTCOME_SOURCES, options.source);
@@ -116,12 +119,13 @@ export function parseOutcome(options: {
   if (source === "owner-waiver") {
     requireWaiver(kind, evidence);
   }
+  const run = parseRun(kind, source, options.flag, options.run);
   const flag =
     source === "release-gate-clearance"
       ? parseClearanceFlag(kind, result, options.flag, options.environment)
       : parseFlag(kind, source, options.flag, options.environment);
   const lock = parseLock(source, flag, options.lock, options.charts);
-  return { kind, source, result, evidence, summary, ...flag, ...lock };
+  return { kind, source, result, evidence, summary, ...flag, ...run, ...lock };
 }
 
 function parseClearanceFlag(
@@ -257,6 +261,7 @@ export function renderSection(outcome: Outcome, date: string): string {
           `- Flag: ${outcome.flag.name}`,
           `- Environment: ${outcome.flag.environment}`,
         ]),
+    ...(outcome.run === undefined ? [] : [`- Run: ${outcome.run}`]),
     ...(outcome.lock === undefined
       ? []
       : [

@@ -1,5 +1,57 @@
 # Changelog
 
+## [0.60.0](https://github.com/corekraft/kore/compare/v0.59.0...v0.60.0) (2026-12-10)
+
+
+### Features
+
+* **harness:** add the canary report domain module ([#4335](https://github.com/corekraft/kore/issues/4335)) ([95e9e93](https://github.com/corekraft/kore/commit/95e9e9389875fbf1446356c99fd3edc764243244))
+* **harness:** name the shared run of a flag live run in the outcome record ([#4321](https://github.com/corekraft/kore/issues/4321)) ([63d552e](https://github.com/corekraft/kore/commit/63d552e17d0874eab79c5df45a36c36a219ee7ca))
+* **images:** prepare the data for a copy of the app images of a Service ([#4323](https://github.com/corekraft/kore/issues/4323)) ([9914f84](https://github.com/corekraft/kore/commit/9914f8400b7734a0dc510323715327aa82b713fd))
+* **platform:** add the host layer and on-host cluster preflight checks ([#4311](https://github.com/corekraft/kore/issues/4311)) ([0df4dec](https://github.com/corekraft/kore/commit/0df4decf1519bfd805d40777f6a2753089206e07))
+* **platform:** turn gateway-namespace-marks on in vps ([#4313](https://github.com/corekraft/kore/issues/4313)) ([99a4bac](https://github.com/corekraft/kore/commit/99a4bac510407913551d5ca0b251c16640f32e81))
+
+
+### Bug fixes
+
+* **golden-path:** raise the shadow Job's retry limit ([#4316](https://github.com/corekraft/kore/issues/4316)) ([bd82bf4](https://github.com/corekraft/kore/commit/bd82bf48947513e6430d6102fd87b15afba2b2cb))
+
+
+### Performance
+
+* **harness:** count live sessions from one hc ls instead of one hc get per terminal ([#4324](https://github.com/corekraft/kore/issues/4324)) ([8412ca0](https://github.com/corekraft/kore/commit/8412ca04464ebc376b7d70ca81bf98561233d35e))
+
+
+### Refactoring
+
+* **harness:** read the host update commit facts through a given path getter ([#4285](https://github.com/corekraft/kore/issues/4285)) ([f234648](https://github.com/corekraft/kore/commit/f234648104af80166efe697a15cc01a4682aa3ef))
+
+
+### Documentation
+
+* **ideas:** add the proof idea for host-published-ports and correct one evidence line ([#4341](https://github.com/corekraft/kore/issues/4341)) ([3af1054](https://github.com/corekraft/kore/commit/3af1054af868e9cc4c0669a5c4c8ca9974a795dd)), closes [#4338](https://github.com/corekraft/kore/issues/4338)
+
+## [0.59.0](https://github.com/corekraft/kore/compare/v0.58.0...v0.59.0) (2026-12-10)
+
+
+### Features
+
+* **harness:** add the proof-run-gate flag and its run-gate module, unwired ([#4317](https://github.com/corekraft/kore/issues/4317)) ([4eb9327](https://github.com/corekraft/kore/commit/4eb93274708b31ca5c43c081010107f1d554c8ff))
+* **harness:** classify a pull request as light or full ([#4302](https://github.com/corekraft/kore/issues/4302)) ([94e4c0a](https://github.com/corekraft/kore/commit/94e4c0ac5d7a23e2e588ffa18617013f617e7a86))
+* **harness:** compute from git which earlier heads a verdict may come from ([#4312](https://github.com/corekraft/kore/issues/4312)) ([f565f92](https://github.com/corekraft/kore/commit/f565f92b210ed794d1ed052a0bd5ea6320fd2eca))
+* **harness:** link worktree dependencies from a shared hard-linked store behind a flag ([#4310](https://github.com/corekraft/kore/issues/4310)) ([919cbe4](https://github.com/corekraft/kore/commit/919cbe49f1716847722c81e49762f5dac131ef2a))
+* **harness:** pick light merges for a review after merge and compute the limit ([#4295](https://github.com/corekraft/kore/issues/4295)) ([0195a5f](https://github.com/corekraft/kore/commit/0195a5f7f037388894e17e5a96184bca066b126f))
+* **harness:** read the canary day files from the cluster ([#4218](https://github.com/corekraft/kore/issues/4218)) ([74cfd25](https://github.com/corekraft/kore/commit/74cfd25e09944e8c759c540bed251dbfd2cee795))
+* **harness:** read the public GitHub API for the host update with no token ([#4286](https://github.com/corekraft/kore/issues/4286)) ([79f3866](https://github.com/corekraft/kore/commit/79f3866cf8e4292474b10883af35802b13ce6375))
+* **harness:** turn worktree-dependency-store on in local ([#4326](https://github.com/corekraft/kore/issues/4326)) ([cfe79d8](https://github.com/corekraft/kore/commit/cfe79d87743f0c9de589a340181ae7c9fa28e1e6))
+* **platform:** add the canary stream check helper ([#4309](https://github.com/corekraft/kore/issues/4309)) ([23a07eb](https://github.com/corekraft/kore/commit/23a07ebe5299d97a9ddc939594c1ad27a17eee67))
+
+
+### Documentation
+
+* **factory:** record that the judge runs on its own virtual machine ([#4257](https://github.com/corekraft/kore/issues/4257)) ([115095c](https://github.com/corekraft/kore/commit/115095c170100fcdfc16310bd3bd239f02b7d833))
+* **platform-releases:** record that a timer on kore-vps rolls out the platform from main ([#4315](https://github.com/corekraft/kore/issues/4315)) ([fa6af69](https://github.com/corekraft/kore/commit/fa6af69410eab43a0dd19fd7a768ff1fc2147b0d))
+
 ## [0.58.0](https://github.com/corekraft/kore/compare/v0.57.0...v0.58.0) (2026-12-10)
 
 

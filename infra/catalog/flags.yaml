@@ -600,6 +600,7 @@
       },
       { "name": "role-tokens", "kind": "harness", "applies": ["local"] },
       { "name": "owner-writer", "kind": "harness", "applies": ["local"] },
+      { "name": "light-path", "kind": "harness", "applies": ["local"] },
       { "name": "tick-self-update", "kind": "harness", "applies": ["local"] },
       { "name": "proof-provenance", "kind": "harness", "applies": ["local"] },
       {
@@ -662,6 +663,12 @@
       },
       {
         "name": "pr-declaration-blocks",
+        "kind": "harness",
+        "applies": ["local"]
+      },
+      { "name": "proof-run-gate", "kind": "harness", "applies": ["local"] },
+      {
+        "name": "worktree-dependency-store",
         "kind": "harness",
         "applies": ["local"]
       },

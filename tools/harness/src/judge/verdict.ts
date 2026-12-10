@@ -13,6 +13,7 @@ export interface Assessment {
   clusterFacing: boolean;
   unverified: string[];
   upstreamAudit?: { file: string; detail: string; rule: string };
+  upstreamPass?: { file: string; rule: string };
 }
 
 const isUpstreamGate = (value: unknown): value is UpstreamGate =>
@@ -33,6 +34,26 @@ function upstreamAuditOf(gates: readonly UpstreamGate[]) {
     rule: UPSTREAM_RULE,
     detail: `would pass: ${gates.map((g) => `${g.name} refuses on ${g.flags.join(", ")} before any other statement`).join("; ")}; reported, not sent back`,
   };
+}
+
+function upstreamPassOf(gates: readonly UpstreamGate[]) {
+  return {
+    file: gates.map((g) => g.path).join(", "),
+    rule: UPSTREAM_RULE,
+  };
+}
+
+function upstreamReportOf(
+  held: boolean,
+  enforced: boolean,
+  gates: readonly UpstreamGate[],
+): Pick<Assessment, "upstreamAudit" | "upstreamPass"> {
+  if (!held) {
+    return {};
+  }
+  return enforced
+    ? { upstreamPass: upstreamPassOf(gates) }
+    : { upstreamAudit: upstreamAuditOf(gates) };
 }
 
 const listed = (hints: Hints, key: string): string[] =>
@@ -267,6 +288,6 @@ export function assess(
       ...(equivalenceProven ? [] : UNVERIFIED[pattern]),
       ...(cluster ? [live] : []),
     ],
-    ...(held && !enforced ? { upstreamAudit: upstreamAuditOf(gates) } : {}),
+    ...upstreamReportOf(held, enforced, gates),
   };
 }

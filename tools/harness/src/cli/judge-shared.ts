@@ -196,6 +196,9 @@ export async function recordTracked(
     ...(report.checklist ?? [])
       .filter(({ rule, result }) => TRACKED.includes(rule) && result === "pass")
       .map(({ rule }) => ({ kind: "guard.pass", rule, tag: "pass" })),
+    ...(report.upstreamPass === undefined
+      ? []
+      : [{ kind: "guard.pass", rule: UPSTREAM_RULE, tag: "pass" }]),
   ];
   const events = results.length === 0 ? [] : (await ledger.list({})).events;
   for (const { kind, rule, tag } of results) {

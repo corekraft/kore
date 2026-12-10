@@ -62,6 +62,7 @@
       "kore-delivery-parent": false,
       "kore-scorecard-timer": false,
       "owner-writer": true,
+      "light-path": false,
       "local-image-reuse": true,
       "registry-tag-pruning": false,
       "registry-revert-keep": true,
@@ -124,6 +125,7 @@
       "judge-evidence-valid": true,
       "pr-declaration-blocks": true,
       "evidence-on-actions": true,
+      "worktree-dependency-store": true,
       "golden-path-signin": true,
       "golden-path-bff-shared-session": false,
       "golden-path-databases": false,
@@ -174,6 +176,7 @@
       "loop-self-change": true,
       "ledger-archive": true,
       "canary-prober": false,
+      "proof-run-gate": false,
       "verdict-carry": false,
       "decision-advisor": true
     },

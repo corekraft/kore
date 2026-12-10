@@ -47,6 +47,7 @@ export {
   withSecretsRedacted,
 } from "./registry-auth.js";
 export type { RegistryCredential } from "./registry-auth.js";
+export { applyRegistryPullSecret } from "./registry-pull-secret.js";
 export {
   ensureRegistryTrust,
   loadRegistryCa,

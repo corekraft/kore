@@ -104,7 +104,7 @@ const checkHelp: CommandHelp = {
     "When you only need the CI state: use pr checks. This check never sends a change back.",
   flags: {
     record:
-      "Also appends a guard.audit or guard.pass for each judge-charter-review and judge-loop-challenge result this check reads, the records the audit window counts. Without it the check appends only its pr.checked event.",
+      "Also appends a guard.audit or guard.pass for each judge-charter-review and judge-loop-challenge result this check reads, and in enforce a guard.pass for judge-upstream-gate when the gate passes the pattern; the records the audit window counts. Without it the check appends only its pr.checked event.",
   },
   operand: "The pull request number, such as 746.",
   examples: [
@@ -134,7 +134,7 @@ const checkHelp: CommandHelp = {
   effects: {
     kind: "mutates",
     detail:
-      "appends one pr.checked event to the shared ledger naming the failure categories, or none; with --record, also a guard.audit or guard.pass for each judge-charter-review and judge-loop-challenge result it checked. It never records a send-back and changes nothing on the PR. With unit-spec-mock-lint on it also fetches from origin and writes, then removes, temporary copies of the tools tree",
+      "appends one pr.checked event to the shared ledger naming the failure categories, or none; with --record, also a guard.audit or guard.pass for each judge-charter-review and judge-loop-challenge result it checked, and in enforce a guard.pass for judge-upstream-gate when the gate passes the pattern. It never records a send-back and changes nothing on the PR. With unit-spec-mock-lint on it also fetches from origin and writes, then removes, temporary copies of the tools tree",
   },
   seeAlso: ["pr checks", "pr open", "judge precheck"],
 };

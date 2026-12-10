@@ -75,24 +75,15 @@ export async function readRepositoryName(
 }
 
 export async function readPullRequests(
-  runner: Runner,
-  root: string,
+  get: PathGetter,
   repo: string,
   sha: string,
 ): Promise<{ pullRequests: PullRequestFact[]; unread: string[] }> {
   const unread: string[] = [];
   const unreadable = `gh returned an unreadable answer for the pull requests of commit ${sha}`;
-  const value = await ghJson(
-    runner,
-    root,
-    [
-      "api",
-      "--method",
-      "GET",
-      `repos/${repo}/commits/${sha}/pulls?per_page=${PAGE_SIZE}`,
-    ],
-    `could not read the pull requests of commit ${sha}`,
-    unreadable,
+  const value = await get(
+    `repos/${repo}/commits/${sha}/pulls?per_page=${PAGE_SIZE}`,
+    `the pull requests of commit ${sha}`,
   );
   if (!Array.isArray(value)) {
     throw new HostUpdateReadError(`${unreadable}; rerun the command.`);
@@ -111,7 +102,7 @@ export async function readPullRequests(
     const mergeCommitSha = text(pull["merge_commit_sha"]) ?? "";
     const mergedBy =
       base === MAIN_BRANCH && mergeCommitSha === sha
-        ? await mergerOf(runner, root, repo, pull["number"])
+        ? await mergerOf(get, repo, pull["number"])
         : undefined;
     facts.push({ base, mergeCommitSha, mergedBy });
   }
@@ -119,8 +110,7 @@ export async function readPullRequests(
 }
 
 async function mergerOf(
-  runner: Runner,
-  root: string,
+  get: PathGetter,
   repo: string,
   number: unknown,
 ): Promise<string | undefined> {
@@ -129,12 +119,9 @@ async function mergerOf(
       "gh returned a pull request with no number; rerun the command.",
     );
   }
-  const value = await ghJson(
-    runner,
-    root,
-    ["api", "--method", "GET", `repos/${repo}/pulls/${number}`],
-    `could not read pull request ${number}`,
-    `gh returned an unreadable answer for pull request ${number}`,
+  const value = await get(
+    `repos/${repo}/pulls/${number}`,
+    `pull request ${number}`,
   );
   return text(record(record(value)?.["merged_by"])?.["login"]);
 }
@@ -146,19 +133,12 @@ interface Listing {
 }
 
 async function readListing(
-  runner: Runner,
-  root: string,
+  get: PathGetter,
   sha: string,
   { path, key, what }: Listing,
 ): Promise<{ items: unknown[]; unread: string[] }> {
   const unreadable = `gh returned an unreadable answer for the ${what} of commit ${sha}`;
-  const value = await ghJson(
-    runner,
-    root,
-    ["api", "--method", "GET", path],
-    `could not read the ${what} of commit ${sha}`,
-    unreadable,
-  );
+  const value = await get(path, `the ${what} of commit ${sha}`);
   const items = record(value)?.[key];
   if (!Array.isArray(items)) {
     throw new HostUpdateReadError(`${unreadable}; rerun the command.`);
@@ -196,17 +176,16 @@ function workflowsBySuite(
 }
 
 export async function readCheckRuns(
-  runner: Runner,
-  root: string,
+  get: PathGetter,
   repo: string,
   sha: string,
 ): Promise<{ runs: CheckRunFact[]; unread: string[] }> {
-  const checks = await readListing(runner, root, sha, {
+  const checks = await readListing(get, sha, {
     path: `repos/${repo}/commits/${sha}/check-runs?filter=all&per_page=${PAGE_SIZE}`,
     key: "check_runs",
     what: "check runs",
   });
-  const flows = await readListing(runner, root, sha, {
+  const flows = await readListing(get, sha, {
     path: `repos/${repo}/actions/runs?head_sha=${sha}&per_page=${PAGE_SIZE}`,
     key: "workflow_runs",
     what: "workflow runs",

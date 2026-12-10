@@ -31,6 +31,11 @@ const nodePortSettings: NodePortSetting[] = [
   },
   {
     component: "kore-platform-config",
+    path: ["externalGateway", "service", "httpsNodePort"],
+    service: "kore-gateway-external",
+  },
+  {
+    component: "kore-platform-config",
     path: ["gateway", "service", "nodePort"],
     service: "kore-gateway",
   },
