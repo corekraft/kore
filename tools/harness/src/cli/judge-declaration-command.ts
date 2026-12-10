@@ -25,7 +25,7 @@ const DECLARATION_USAGE =
 
 const declarationHelp: CommandHelp = {
   purpose:
-    "Audits a PR body: it must declare exactly one valid Safety pattern line, naming one of the five patterns, and that line must be the last line of the body. A body declaring none also needs exactly one Reason line, and none is accepted only while the judge-pattern-none flag is on in the local overlay of the main checkout. A failed audit always names its reason on stderr; it exits 1 only while the pr-declaration-blocks flag is on in the local overlay, and exits 0 while it is off. With --move it prints the body with its Safety pattern line moved to the end, when that line is the only problem, and exits 1 naming the other problem otherwise. The body is read from stdin, or, with a PR number and --repo, from that PR's body in the named repository. CI's audit job pipes each PR body through it.",
+    "Audits a PR body: it must declare exactly one valid Safety pattern line, naming one of the five patterns, and that line must be the last line of the body. It also refuses a `No flag:` line under a pattern other than expand-contract or branch-by-abstraction. A body declaring none also needs exactly one Reason line, and none is accepted only while the judge-pattern-none flag is on in the local overlay of the main checkout. A failed audit always names its reason on stderr; it exits 1 only while the pr-declaration-blocks flag is on in the local overlay, and exits 0 while it is off. With --move it prints the body with its Safety pattern line moved to the end, when that line is the only problem, and exits 1 naming the other problem otherwise. The body is read from stdin, or, with a PR number and --repo, from that PR's body in the named repository. CI's audit job pipes each PR body through it.",
   when: "When a PR body is written or edited, before the PR is opened, to see whether its declaration will pass the precheck; or, for another repository's PR, with its number and --repo. With --move, when the audit says the Safety pattern line is not the last line.",
   whenNot:
     "When you need the verdict on the whole PR, use judge precheck. This reads only the one body it is given, never the PR's diff or checks.",
@@ -61,7 +61,7 @@ const declarationHelp: CommandHelp = {
     {
       code: 1,
       meaning:
-        "the declaration is missing, repeated, blank, not a known pattern, or not the last line while the pr-declaration-blocks flag is on; the PR number or --repo is invalid; a PR number has no --repo; gh pr view fails; or gh's output is unreadable. With --move, the Safety pattern line cannot be moved, because another problem remains. stderr names the fix",
+        "the declaration is missing, repeated, blank, not a known pattern, not the last line, or has a `No flag:` line under a pattern other than expand-contract or branch-by-abstraction, while the pr-declaration-blocks flag is on; the PR number or --repo is invalid; a PR number has no --repo; gh pr view fails; or gh's output is unreadable. With --move, the Safety pattern line cannot be moved, because another problem remains. stderr names the fix",
     },
     {
       code: 2,

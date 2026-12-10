@@ -10,6 +10,7 @@ hypothesis-metric: metrics.sessionsPerIdea
 hypothesis-direction: down
 hypothesis-window: 14d
 guard-metric: rework.sendBacksPerIdea
+issue: https://github.com/corekraft/kore/issues/4469
 ---
 
 # Idea 0197: A light pull request merges with one writer and one judge

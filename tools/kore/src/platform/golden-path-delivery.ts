@@ -4,7 +4,6 @@ import {
   autoscalingFlag,
   committedEnvironment,
   gatewayClassName,
-  goldenPathDatabasesFlag,
   helmInstalledComponents,
   internalDomain,
   internalGateway,
@@ -24,7 +23,10 @@ import {
   composeAppImageLock,
 } from "./golden-path-delivery-app-references.js";
 import { withLockedApplicationImages } from "./golden-path-delivery-app-lock.js";
-import { refuseUnacceptedDatabases } from "./golden-path-delivery-database-claims.js";
+import {
+  derivedValues,
+  migrationHookValues,
+} from "./golden-path-delivery-derived.js";
 import { undercurrentDeliveryValues } from "./golden-path-delivery-undercurrent.js";
 import { git, koreRepositoryURL } from "./kore-repository.js";
 
@@ -144,36 +146,6 @@ function bffSharedSessionValues(repository: Repository): {
   return repository.environment.features?.["golden-path-bff-shared-session"] ===
     true
     ? { bffSharedSession: true }
-    : {};
-}
-
-async function checkedServiceDatabasesValues(
-  repository: Repository,
-  runner: Runner,
-  revision: string,
-  templates: ReturnType<typeof templateImages>,
-): Promise<{ serviceDatabases?: true }> {
-  if (repository.environment.features?.[goldenPathDatabasesFlag] !== true) {
-    return {};
-  }
-  await refuseUnacceptedDatabases(
-    repository,
-    runner,
-    revision,
-    templates,
-    migrationHookValues(repository).migrationHook === true,
-  );
-  return { serviceDatabases: true };
-}
-
-function migrationHookValues(repository: Repository): {
-  migrationHook?: true;
-} {
-  const features = repository.environment.features;
-  return features?.[goldenPathDatabasesFlag] === true &&
-    features?.[appDeliveryFlag] === true &&
-    features?.["database-backups"] === true
-    ? { migrationHook: true }
     : {};
 }
 
@@ -298,14 +270,9 @@ export async function composeGoldenPathDelivery(
         : {}),
     },
   };
-  const databases = await checkedServiceDatabasesValues(
-    composed,
-    runner,
-    revision,
-    templates,
-  );
+  const derived = await derivedValues(composed, runner, revision, templates);
   return {
     ...composed,
-    goldenPathDelivery: { ...composed.goldenPathDelivery, ...databases },
+    goldenPathDelivery: { ...composed.goldenPathDelivery, ...derived },
   };
 }
