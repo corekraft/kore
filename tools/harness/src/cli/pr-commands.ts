@@ -182,7 +182,7 @@ const openHelp: CommandHelp = {
   flags: {
     title: "The pull request title, passed to gh. Required.",
     pattern:
-      "The safety pattern the change declares: no-behaviour-change, feature-flagged, dark-launched, branch-by-abstraction or expand-contract, or none, which needs --reason and is refused while the judge-pattern-none flag is off in the local overlay. With --issue, a pattern that differs from the ticket's Safety pattern line is refused, while the judge-pattern-match row is enforce, unless --pattern-override is given. Required.",
+      "The safety pattern the change declares: no-behaviour-change, feature-flagged, dark-launched, branch-by-abstraction or expand-contract, or none, which needs --reason and is refused while the judge-pattern-none flag is off in the local overlay, or activation, which is refused while the judge-activation flag is off in the local overlay. With --issue, a pattern that differs from the ticket's Safety pattern line is refused, while the judge-pattern-match row is enforce, unless --pattern-override is given. Required.",
     reason:
       "One sentence saying why no safety pattern fits, written as a Reason: line above the Safety pattern line. Required with --pattern none, and refused for any other pattern.",
     "pattern-override":

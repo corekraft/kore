@@ -1,4 +1,5 @@
 export {
+  ACTIVATION,
   NONE,
   PATTERNS,
   parseDeclaration,
