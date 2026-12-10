@@ -220,7 +220,7 @@
       "properties": {
         "address": {
           "type": "string",
-          "pattern": "^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?(:\\d{1,5})?$"
+          "pattern": "^[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:\\d{1,5})?$"
         }
       }
     },

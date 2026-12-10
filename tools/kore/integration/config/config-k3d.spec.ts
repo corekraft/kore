@@ -251,6 +251,25 @@ test("the environment schema accepts only the k3d and managed providers", async 
   assert.deepEqual(schema.properties.provider.enum, ["k3d", "managed"]);
 });
 
+test("the environment schema refuses an uppercase registry address, so an overlay the chart would refuse fails up front before any cluster change", async () => {
+  const schema = JSON.parse(
+    await readFile(
+      new URL("../../../../infra/environments/schema.json", import.meta.url),
+      "utf8",
+    ),
+  ) as {
+    properties: {
+      registry: { properties: { address: { pattern: string } } };
+    };
+  };
+  const address = new RegExp(
+    schema.properties.registry.properties.address.pattern,
+  );
+  assert.equal(address.test("10.96.0.50:5000"), true);
+  assert.equal(address.test("registry.kore.internal"), true);
+  assert.equal(address.test("Registry.Kore.Internal:5000"), false);
+});
+
 test("a k3d overlay whose k3d block is not an object fails with the missing-block message", async () => {
   const message = await k3dMessage((e) => ({ ...e, k3d: "kore-local" }));
   assert.match(message, /environment\.k3d is required when provider is k3d/);
