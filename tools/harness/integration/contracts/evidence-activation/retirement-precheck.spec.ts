@@ -38,9 +38,15 @@ const retiredCode = [
 
 const DIFF = [retiredOverlay, retiredCode].join("\n");
 
-function retirement(record: string | undefined, ruleOn = true) {
+interface BaseState {
+  rule?: boolean;
+  retiring?: boolean;
+}
+
+function retirement(record: string | undefined, base: BaseState = {}) {
+  const { rule = true, retiring = true } = base;
   const listing = record === undefined ? "" : `${RECORD}\n`;
-  const baseOverlay = `{"features": {"${RULE_FLAG}": ${ruleOn}}}\n`;
+  const baseOverlay = `{"features": {"${RULE_FLAG}": ${rule}, "${FLAG}": ${retiring}}}\n`;
   const runner = new FakeRunner([
     {
       match: (_command, args) =>
@@ -117,7 +123,13 @@ describe("the judge precheck contract: a retirement pull request is a contract s
   );
 
   it("refuses the retirement while the flag-retire-local flag is off in the local overlay at the base", async () => {
-    expect(await retirement(provenIdea(), false)).toMatchObject({
+    expect(await retirement(provenIdea(), { rule: false })).toMatchObject({
+      patternMatches: false,
+    });
+  });
+
+  it("refuses the retirement when the retiring flag is off in the local overlay at the base", async () => {
+    expect(await retirement(provenIdea(), { retiring: false })).toMatchObject({
       patternMatches: false,
     });
   });
