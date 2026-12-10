@@ -174,7 +174,7 @@ const checksHelp: CommandHelp = {
 
 const openHelp: CommandHelp = {
   purpose:
-    "Opens a pull request whose body ends with the declaration the judge's precheck reads, rendered from the same module that parses it, and refuses before gh is reached any title, pattern or body it cannot use. For a feature-flagged, dark-launched or branch-by-abstraction declaration it also runs the judge's pattern-match check on the diff from origin/main to HEAD, and refuses a mismatch before gh pr create. With the review-at-open flag on, it also starts the principles review in the background once the PR exists, so the review runs beside CI.",
+    "Opens a pull request whose body ends with the declaration the judge's precheck reads, rendered from the same module that parses it, and refuses before gh is reached any title, pattern or body it cannot use. For a feature-flagged, dark-launched or branch-by-abstraction declaration it also runs the judge's pattern-match check on the diff from origin/main to HEAD, and refuses a mismatch before gh pr create while the judge-pattern-match row is enforce; in audit it warns on stderr instead. A --base or --head skips the check, which the judge then decides. With the review-at-open flag on, it also starts the principles review in the background once the PR exists, so the review runs beside CI.",
   when: "When a writer's branch is pushed and its change is ready for the judge.",
   whenNot:
     "When a PR for the branch is already open: gh refuses a second one, so check the open PR with pr check. To see the body without opening anything, add --dry-run.",
@@ -198,7 +198,7 @@ const openHelp: CommandHelp = {
     base: "The base branch, passed to gh pr create.",
     head: "The head branch, passed to gh pr create.",
     "dry-run":
-      "Prints the body that would be posted, and the pattern check's result on stderr, and creates nothing. A refused pattern check still refuses under --dry-run.",
+      "Prints the body that would be posted, and the pattern check's result on stderr, and creates nothing. A refusal still refuses under --dry-run while the judge-pattern-match row is enforce.",
   },
   examples: [
     {
@@ -223,13 +223,13 @@ const openHelp: CommandHelp = {
     {
       code: 1,
       meaning:
-        "refused before gh was reached, or gh failed: a missing --title or --pattern, a number that is not a whole number of at least one, an expand-contract PR without --expand-step (or --expand-step on another pattern), both body flags, a body file that cannot be read, a body with approval syntax, or no sender the environment can name, or a diff that fails the pattern-match check; or gh pr create failed",
+        "refused before gh was reached, or gh failed: a missing --title or --pattern, a number that is not a whole number of at least one, an expand-contract PR without --expand-step (or --expand-step on another pattern), both body flags, a body file that cannot be read, a body with approval syntax, or no sender the environment can name, or a diff that fails the pattern-match check while the judge-pattern-match row is enforce; or gh pr create failed",
     },
   ],
   effects: {
     kind: "mutates",
     detail:
-      "reads the diff from origin/main to HEAD through git and refuses a pattern mismatch before gh pr create (for a feature-flagged declaration it also lists the overlays through a read-only gh api call); otherwise opens a PR through gh in the repository, its body led by the sender line; with the loop-self-change flag on in the main checkout, an idea named and a spawned session with a model, the body also carries a loop-change-author marker naming that session and model; when this pane is a writer, appends one pr.linked ledger event (PR number, session, idea), and a failed link is only a warning on stderr; with the review-at-open flag on in the local overlay, starts `harness review run <pr>` in the background for the new PR (the principles-review pane, not waited for), its output appended to .kore/state/review-at-open-<pr>.log; a missing harness bundle or malformed overlay is a warning on stderr naming `harness review run <pr>` as the fix, but a review that dies after launch is not reported to pr open, so read that log; then runs pr evidence for the PR with its --run commands, writing the Evidence section and the kore/evidence status, where a refusal or a failing command is only a warning on stderr. --dry-run and every refusal change nothing",
+      "reads the diff from origin/main to HEAD through git and refuses a pattern mismatch before gh pr create while the judge-pattern-match row is enforce, and warns on stderr in audit; a --base or --head skips the check (for a feature-flagged declaration it also lists the overlays through a read-only gh api call); otherwise opens a PR through gh in the repository, its body led by the sender line; with the loop-self-change flag on in the main checkout, an idea named and a spawned session with a model, the body also carries a loop-change-author marker naming that session and model; when this pane is a writer, appends one pr.linked ledger event (PR number, session, idea), and a failed link is only a warning on stderr; with the review-at-open flag on in the local overlay, starts `harness review run <pr>` in the background for the new PR (the principles-review pane, not waited for), its output appended to .kore/state/review-at-open-<pr>.log; a missing harness bundle or malformed overlay is a warning on stderr naming `harness review run <pr>` as the fix, but a review that dies after launch is not reported to pr open, so read that log; then runs pr evidence for the PR with its --run commands, writing the Evidence section and the kore/evidence status, where a refusal or a failing command is only a warning on stderr. --dry-run and every refusal change nothing",
   },
   seeAlso: ["pr check", "pr checks", "session spawn"],
 };
