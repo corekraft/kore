@@ -31,6 +31,12 @@ test("default, internal, www and reference are reserved beside the catalog names
   }
 });
 
+test("the platform namespace the platform chart creates is a reserved suborg name, so a suborg cannot take it", () => {
+  const reserved = reservedSuborgNames([]);
+  expect(reserved.has("platform")).toBe(true);
+  expect(reservedNameErrors("platform", "api.json", reserved)).toHaveLength(1);
+});
+
 test("the Argo CD project the platform owns for its configuration is a reserved suborg name, so a suborg's project cannot take it", () => {
   const reserved = reservedSuborgNames([]);
   expect(reserved.has("platform-configuration")).toBe(true);
