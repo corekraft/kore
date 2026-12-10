@@ -219,6 +219,23 @@ describe("harness wait returns on the first target to settle", () => {
   });
 });
 
+describe("harness wait on a pull request and a session together settles on the session's report, under one pause", () => {
+  it("settles on a session that reports on the second read, with a pull request still pending, after one 15 second pause", async () => {
+    vi.mocked(openSessionTarget).mockResolvedValue({ target: TARGET });
+    vi.mocked(settleSessionTarget)
+      .mockResolvedValueOnce("pending")
+      .mockResolvedValueOnce({ outcome: "done" });
+    vi.mocked(readChecks).mockResolvedValue(report("pending"));
+    const f = fixture({ pr: ["5"], session: ["image-trust-writer"] });
+
+    expect(await harnessWait.run(f.context)).toBe(0);
+    expect(f.sleep.mock.calls).toEqual([[15_000]]);
+    expect(f.stdout).toHaveBeenCalledExactlyOnceWith(
+      "settled: session image-trust-writer reported done.\nRestart harness wait with the rest: --pr 5.\n",
+    );
+  });
+});
+
 describe("harness wait stops at its bound, naming what is still pending", () => {
   it("exits 3 once the bound passes, naming the pending target and the next step", async () => {
     vi.mocked(parseTimeout).mockReturnValue(30_000);

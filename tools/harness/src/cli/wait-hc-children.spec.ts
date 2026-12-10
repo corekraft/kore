@@ -88,7 +88,7 @@ describe("hcChildrenFor: the children wait runs only for a --pr target, from an 
   });
 });
 
-describe("withPause: the wait runs on the caller's children on hc, and on the checks' poll interval otherwise", () => {
+describe("withPause: the wait runs on the checks' poll interval, on hc as off it", () => {
   it("runs with the poll pause, and starts no watcher, when the caller is not an hc terminal", async () => {
     const terminals = hcCaller();
     terminals.self.mockReturnValue(undefined);
@@ -103,22 +103,23 @@ describe("withPause: the wait runs on the caller's children on hc, and on the ch
     expect(terminals.run).not.toHaveBeenCalled();
   });
 
-  it("runs under the watchers of the caller's children on hc, and stops them when the wait returns", async () => {
+  it("starts no gh watch child for a pull request wait from an hc terminal, and pauses one poll interval", async () => {
     const terminals = hcCaller();
     terminals.run.mockResolvedValue({ id: "t7" });
     terminals.kill.mockResolvedValue({ id: "t7" });
-    const deps = {
-      clock: clockAt().clock,
-      stderr: vi.fn(),
-    } as unknown as CliDeps;
-
-    expect(
-      await withPause(deps, { prs: [5], ideas: 0 }, PLACE, async () => 0),
-    ).toBe(0);
-    expect(terminals.run).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({ name: "pr-watch-5", parent: "t1" }),
+    terminals.wait.mockResolvedValue({
+      error: { kind: "timeout", message: "nothing has finished" },
+    });
+    const { clock, sleep } = clockAt();
+    const deps = { clock, stderr: vi.fn() } as unknown as CliDeps;
+    const run = vi.fn(async (pause: Pause) =>
+      (await pause(CHECKS_POLL_MS + 1)) ? 1 : 0,
     );
-    expect(terminals.kill).toHaveBeenCalledExactlyOnceWith("t7");
+
+    expect(await withPause(deps, { prs: [5], ideas: 0 }, PLACE, run)).toBe(0);
+    expect(terminals.run).not.toHaveBeenCalled();
+    expect(terminals.list).not.toHaveBeenCalled();
+    expect(sleep).toHaveBeenCalledExactlyOnceWith(CHECKS_POLL_MS);
   });
 });
 
