@@ -74,6 +74,18 @@ describe("movedDeclaration moves the one Safety pattern line to the end when tha
     });
   });
 
+  it("moves the line past a Safety pattern line that sits inside an HTML comment, which the audit ignores", () => {
+    vi.mocked(parseDeclaration).mockReturnValue(VALID);
+    expect(
+      movedDeclaration(
+        "Summary.\n<!-- Safety pattern: feature-flagged -->\nSafety pattern: no-behaviour-change\nIdea: x\n",
+      ),
+    ).toEqual({
+      ok: true,
+      body: "Summary.\n<!-- Safety pattern: feature-flagged -->\nIdea: x\nSafety pattern: no-behaviour-change\n",
+    });
+  });
+
   it("returns a body that already ends with the line unchanged", () => {
     vi.mocked(parseDeclaration).mockReturnValue(VALID);
     const body = "Summary.\n\nSafety pattern: no-behaviour-change\n";
@@ -87,7 +99,7 @@ describe("movedDeclaration moves the one Safety pattern line to the end when tha
     ).toEqual({ ok: false, reason: "no" });
   });
 
-  it("refuses a body that declares the line twice, because it cannot tell which line to move", () => {
+  it("gives the parser's reason and moves nothing when the line is declared twice", () => {
     const reason =
       "The PR declares 2 safety patterns; declare exactly one. Add exactly one `Safety pattern: <pattern>` line to the PR body.";
     vi.mocked(parseDeclaration).mockReturnValue({ ok: false, reason });

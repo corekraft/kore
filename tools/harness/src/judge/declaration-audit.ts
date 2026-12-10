@@ -48,8 +48,8 @@ export function movedDeclaration(
     return { ok: true, body };
   }
   const lines = body.split("\n");
-  const at = lines.flatMap((line, index) =>
-    SAFETY_LINE.test(line.trim()) ? [index] : [],
+  const at = maskedLinesOf(body).flatMap((line, index) =>
+    SAFETY_LINE.test(line) ? [index] : [],
   );
   const [only] = at;
   if (at.length !== 1 || only === undefined) {
@@ -61,6 +61,13 @@ export function movedDeclaration(
   return after.ok
     ? { ok: true, body: moved }
     : { ok: false, reason: after.reason };
+}
+
+function maskedLinesOf(body: string): string[] {
+  return body
+    .replace(/<!--[\s\S]*?-->/g, (comment) => comment.replace(/[^\n]/g, " "))
+    .split("\n")
+    .map((line) => line.trim());
 }
 
 function visibleLinesOf(body: string): string[] {

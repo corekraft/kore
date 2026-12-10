@@ -1,5 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { auditDeclaration, parseDeclaration } from "../judge/index.js";
+import {
+  auditDeclaration,
+  movedDeclaration,
+  parseDeclaration,
+} from "../judge/index.js";
 import { readRepository } from "../runtime/index.js";
 import { contextOf, ROOT } from "./judge-command-support.js";
 import { declarationCommands } from "./judge-declaration-command.js";
@@ -8,6 +12,7 @@ import { failed, openJudgeLedger, prNumber } from "./judge-shared.js";
 vi.mock("../judge/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../judge/index.js")>()),
   auditDeclaration: vi.fn(),
+  movedDeclaration: vi.fn(),
   parseDeclaration: vi.fn(),
 }));
 vi.mock("../runtime/index.js", async (importOriginal) => ({
@@ -38,6 +43,25 @@ beforeEach(() => {
 });
 
 describe("judge declaration --repo reads one PR's body", () => {
+  it("names the PR and its --repo in the rerun it suggests when --move cannot move the line", async () => {
+    const { context, run, stderr } = contextOf(
+      "5",
+      { repo: UNDERCURRENT, move: true },
+      false,
+    );
+    run.mockResolvedValue({
+      code: 0,
+      stdout: JSON.stringify({ body: "BODY" }),
+      stderr: "",
+    });
+    vi.mocked(movedDeclaration).mockReturnValue({ ok: false, reason: "why" });
+
+    expect(await declarationCommands.declaration?.run(context)).toBe(1);
+    expect(stderr).toHaveBeenCalledWith(
+      `PR body declaration was not moved: why Fix that problem, then rerun \`harness judge declaration 5 --repo ${UNDERCURRENT} --move\`.\n`,
+    );
+  });
+
   it("reads the body of the named repository's PR through gh, not stdin, and audits it", async () => {
     const stdin = vi.fn();
     const { context, run } = contextOf("5", { repo: UNDERCURRENT }, false, {
