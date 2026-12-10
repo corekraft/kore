@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   BranchReview,
+  lightSkipReason,
   ReviewRun,
   type ReviewPorts,
   type ReviewRunResult,
@@ -15,6 +16,10 @@ import { branchReviewPorts, sessionReviewPorts } from "./review-run-io.js";
 vi.mock("../judge/index.js", async (original) => ({
   ...(await original<typeof import("../judge/index.js")>()),
   ReviewRun: vi.fn<(ports: ReviewPorts) => unknown>(),
+  lightSkipReason:
+    vi.fn<
+      (diff: string, flagOn: boolean, pattern: string) => string | undefined
+    >(),
 }));
 vi.mock("../sender/index.js", () => ({
   senderFrom:
@@ -104,7 +109,9 @@ it("checks the light path against the worktree's flag and hands the check to the
   expect(await reader?.deps.root()).toBe("/wt");
   expect(localFlagOn).toHaveBeenCalledWith(reader, "light-path");
   const check = vi.mocked(branchReviewPorts).mock.calls[0]?.[3];
-  expect(check?.("diff --git a/x b/x")).toContain("feature-flagged");
+  vi.mocked(lightSkipReason).mockReturnValue("the light reason");
+  expect(check?.("diff")).toBe("the light reason");
+  expect(lightSkipReason).toHaveBeenCalledWith("diff", true, "feature-flagged");
 });
 
 it("says why no reviewer started when the light path skips the branch", async () => {

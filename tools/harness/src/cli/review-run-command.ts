@@ -18,7 +18,7 @@ import { localFlagOn } from "./pr-open-review.js";
 import { branchReviewPorts, sessionReviewPorts } from "./review-run-io.js";
 
 const USAGE =
-  "Run `harness review run <pr> [--repo owner/name] [--json]` or `harness review run --branch <ref> [--json]` or `harness review run --worktree <path> [--json]`.";
+  "Run `harness review run <pr> [--repo owner/name] [--json]` or `harness review run --branch <ref> [--pattern <pattern>] [--json]` or `harness review run --worktree <path> [--pattern <pattern>] [--json]`.";
 
 const PATTERN_USAGE =
   "--pattern goes with --branch or --worktree, not with a PR number. Run `harness review run --branch HEAD --pattern <pattern>`, or drop --pattern to review the PR.";

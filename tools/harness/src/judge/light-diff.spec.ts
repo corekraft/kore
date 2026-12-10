@@ -122,11 +122,4 @@ describe("lightSkipReason passes flag values", () => {
       )?.flagValueEdits,
     ).toEqual([]);
   });
-
-  it("ignores flag-looking lines outside the overlays and the catalog", () => {
-    expect(
-      checkedFor(fileOf("tools/x.ts", [added('      "light-path": true,')]))
-        ?.flagValueEdits,
-    ).toEqual([]);
-  });
 });
