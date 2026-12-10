@@ -707,6 +707,11 @@
         "applies": ["local"]
       },
       { "name": "verdict-carry", "kind": "harness", "applies": ["local"] },
-      { "name": "flag-retire-local", "kind": "harness", "applies": ["local"] }
+      { "name": "flag-retire-local", "kind": "harness", "applies": ["local"] },
+      {
+        "name": "judge-close-tickets",
+        "kind": "harness",
+        "applies": ["local"]
+      }
     ]
 }

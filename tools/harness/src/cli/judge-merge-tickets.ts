@@ -1,0 +1,137 @@
+import { IdeaRepository } from "../idea/index.js";
+import { closingReferences, JudgeError, localFlagOn } from "../judge/index.js";
+import type { CommandContext, Runner } from "../runtime/index.js";
+
+export const TICKET_CLOSE_FLAG = "judge-close-tickets";
+
+const REPO_ISSUE_LINK =
+  /^https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/issues\/(\d+)$/;
+
+export interface TicketRef {
+  readonly repo: string;
+  readonly number: number;
+}
+
+export interface IdeaPlan {
+  readonly name: string;
+  readonly ticket: TicketRef | undefined;
+}
+
+export interface TicketPlan {
+  readonly repo: string;
+  readonly refs: readonly TicketRef[];
+  readonly idea: IdeaPlan | undefined;
+}
+
+const messageOf = (error: unknown): string =>
+  error instanceof Error ? error.message : String(error);
+
+function ticketOf(issue: string, repo: string): TicketRef | undefined {
+  if (/^\d+$/.test(issue)) {
+    return { repo, number: Number(issue) };
+  }
+  const link = REPO_ISSUE_LINK.exec(issue);
+  return link === null
+    ? undefined
+    : { repo: link[1] ?? repo, number: Number(link[2]) };
+}
+
+function uniqueRefs(refs: readonly TicketRef[]): TicketRef[] {
+  const seen = new Set<string>();
+  return refs.filter((ref) => {
+    const key = `${ref.repo}#${ref.number}`;
+    if (seen.has(key)) {
+      return false;
+    }
+    seen.add(key);
+    return true;
+  });
+}
+
+async function gh(runner: Runner, root: string, args: readonly string[]) {
+  return await runner.run("gh", [...args], { cwd: root });
+}
+
+function bodyOf(stdout: string): string | undefined {
+  try {
+    const parsed = JSON.parse(stdout) as { body?: unknown };
+    return typeof parsed.body === "string" ? parsed.body : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+async function prBodyOf(
+  context: CommandContext,
+  root: string,
+  repo: string,
+  pr: number,
+): Promise<string> {
+  const done = await gh(context.deps.runner, root, [
+    "pr",
+    "view",
+    String(pr),
+    "--repo",
+    repo,
+    "--json",
+    "body",
+  ]);
+  const body = done.code === 0 ? bodyOf(done.stdout) : undefined;
+  if (body === undefined) {
+    const why =
+      done.code === 0 ? "gh returned unreadable output" : done.stderr.trim();
+    throw new JudgeError(
+      `gh could not read the body of PR #${pr}, so its tickets are not known: ${why}. Check \`gh auth status\`, then rerun \`harness judge merge ${pr}\`.`,
+    );
+  }
+  return body;
+}
+
+async function ideaPlanOf(
+  context: CommandContext,
+  root: string,
+  repo: string,
+  pr: number,
+  name: string,
+): Promise<IdeaPlan> {
+  const repository = new IdeaRepository(
+    context.deps.fs,
+    context.deps.clock,
+    root,
+  );
+  try {
+    const record = await repository.get(name);
+    const ticket =
+      record.issue === undefined ? undefined : ticketOf(record.issue, repo);
+    return { name, ticket };
+  } catch (error) {
+    throw new JudgeError(
+      `PR #${pr} was not merged: its Idea line names ${name}, and that idea could not be read: ${messageOf(error)}. Fix the Idea line, then rerun \`harness judge merge ${pr}\`.`,
+    );
+  }
+}
+
+export async function planTickets(
+  context: CommandContext,
+  root: string,
+  repo: string,
+  pr: number,
+  idea: string | undefined,
+): Promise<TicketPlan | undefined> {
+  if (!(await localFlagOn(context.deps.fs, root, TICKET_CLOSE_FLAG))) {
+    return undefined;
+  }
+  const body = await prBodyOf(context, root, repo, pr);
+  const refs = closingReferences(body).map((ref) => ({
+    repo: ref.repo ?? repo,
+    number: ref.number,
+  }));
+  return {
+    repo,
+    refs: uniqueRefs(refs),
+    idea:
+      idea === undefined
+        ? undefined
+        : await ideaPlanOf(context, root, repo, pr, idea),
+  };
+}
