@@ -33,7 +33,7 @@ describe("pr evidence's help record, for the throwaway admin password", () => {
     const unreadable = meaning.indexOf("whose tree git cannot read");
     expect(unreadable).toBeGreaterThan(-1);
     expect(meaning).toContain(
-      "a merge base whose tree git cannot read, which fails after the --run commands ran at the head and before pr evidence checks out the merge base",
+      "a merge base whose tree git cannot read, which fails after the --run commands ran at the head and before pr evidence checks out the merge base for the named tests",
     );
     expect(unreadable).toBeGreaterThan(
       meaning.indexOf("Refused before posting"),
