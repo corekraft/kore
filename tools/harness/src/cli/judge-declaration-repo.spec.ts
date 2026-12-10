@@ -124,12 +124,18 @@ describe("judge declaration --repo answers gh's reply and its help", () => {
     expect(stderr).toHaveBeenCalledWith("parser exhausted\n");
   });
 
-  it("lists every cause of its exit 1 that the --repo path adds", () => {
-    expect(declarationCommands.declaration?.help.exits).toContainEqual({
-      code: 1,
-      meaning:
-        "the declaration is missing, repeated, blank, not a known pattern, or not the last line while the pr-declaration-blocks flag is on; the PR number or --repo is invalid; a PR number has no --repo; gh pr view fails; or gh's output is unreadable. stderr names the fix",
-    });
+  it("lists the No flag refusal and every --repo cause in its exit 1 meaning", () => {
+    const exitOne =
+      declarationCommands.declaration?.help.exits.find(
+        (exit) => exit.code === 1,
+      )?.meaning ?? "";
+    expect(exitOne).toContain(
+      "a `No flag:` line under a pattern other than expand-contract or branch-by-abstraction",
+    );
+    expect(exitOne).toContain("the PR number or --repo is invalid");
+    expect(exitOne).toContain("a PR number has no --repo");
+    expect(exitOne).toContain("gh pr view fails");
+    expect(exitOne).toContain("gh's output is unreadable");
   });
 
   it("declares the --repo flag, its operand, and lists the flag in its help", () => {
