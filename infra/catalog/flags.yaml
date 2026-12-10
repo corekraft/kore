@@ -220,6 +220,12 @@
         "requires": ["golden-path-signin"]
       },
       {
+        "name": "golden-path-bff-no-tokens",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example"],
+        "requires": ["golden-path-signin"]
+      },
+      {
         "name": "golden-path-databases",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example"]

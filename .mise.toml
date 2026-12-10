@@ -65,6 +65,10 @@ run = "node --test templates/static-frontend/test/flags.spec.js"
 description = "Run the flag specs of the kotlin-bff template that the static frontend flag endpoint touches: the reader, the controller unit spec and the route spec, under pinned Gradle and Java"
 run = "mise exec java@temurin-21.0.13.1+2.0.LTS gradle@9.9.1 -- gradle --no-daemon -p templates/kotlin-bff test --tests 'dev.kore.bff.flags.FlagReaderTest' --tests 'dev.kore.bff.flags.FlagsControllerTest' --tests 'dev.kore.bff.flags.FlagsRouteTest'"
 
+[tasks.test-golden-path-bff-no-tokens-chart]
+description = "Render the golden-path charts with real helm and check that the no-tokens setting reaches the BFF only while sign-in is on. An integration spec that needs helm, so it is given to pr evidence as a --test rather than run on a laptop"
+run = "cd tools/kore && npx vitest run --config vitest.integration.config.ts integration/config/golden-path-bff-no-tokens-chart.spec.ts"
+
 [tasks.test-integration]
 description = "Run the integration tier of tools/kore and tools/harness: real units together, no cluster. Not part of the default test run or the commit hook"
 run = ["npm --prefix tools/kore run test:integration", "mise run test-integration-harness"]

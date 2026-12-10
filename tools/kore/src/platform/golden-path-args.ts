@@ -38,7 +38,7 @@ export function goldenPathArgs(
     ...(golden.appDelivery ? ["--set", "appDelivery=true"] : []),
     ...registryAddressArgs(golden),
     ...(golden.serviceIdentity ? ["--set", "serviceIdentity=true"] : []),
-    ...(golden.bffSharedSession ? ["--set", "bffSharedSession=true"] : []),
+    ...bffArgs(golden),
     ...(golden.serviceDatabases ? ["--set", "serviceDatabases=true"] : []),
     ...(golden.migrationHook ? ["--set", "migrationHook=true"] : []),
     ...(golden.undercurrentDelivery
@@ -50,6 +50,13 @@ export function goldenPathArgs(
     ...(golden.goldenPathExternalFrontend
       ? ["--set", "goldenPathExternalFrontend=true"]
       : []),
+  ];
+}
+
+function bffArgs(golden: GoldenPathDeliveryValues): string[] {
+  return [
+    ...(golden.bffSharedSession ? ["--set", "bffSharedSession=true"] : []),
+    ...(golden.bffNoTokens ? ["--set", "bffNoTokens=true"] : []),
   ];
 }
 
