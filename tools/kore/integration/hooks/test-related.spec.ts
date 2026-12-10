@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { describe, test } from "vitest";
 
 interface Step {
@@ -6,13 +7,22 @@ interface Step {
   args: string[];
 }
 const modulePath = "../../.husky/test-related.mjs";
-const { commands, run } = (await import(modulePath)) as {
-  commands: (files: string[], typeAwareLintInCi: boolean) => Step[];
+const { commands, run, specsOnlyFor } = (await import(modulePath)) as {
+  commands: (
+    files: string[],
+    typeAwareLintInCi: boolean,
+    specsOnly?: boolean,
+  ) => Step[];
   run: (
     files: string[],
     exec: (cmd: string, args: string[]) => { status: number },
     typeAwareLintInCi: boolean,
+    specsOnly?: boolean,
   ) => number;
+  specsOnlyFor: (
+    env: Record<string, string | undefined>,
+    relatedTestsInCi: boolean,
+  ) => boolean;
 };
 
 describe("test-related with the type-aware-lint-in-ci flag on", () => {
@@ -141,5 +151,129 @@ describe("test-related with the type-aware-lint-in-ci flag off", () => {
       false,
     );
     assert.deepEqual(seen[1], ["run", "lint", "--silent"]);
+  });
+});
+
+describe("test-related with the related-tests-in-ci flag on, run locally", () => {
+  test("a changed source file runs its check and lint and starts no related spec", () => {
+    assert.deepEqual(
+      commands(["tools/kore/src/config/service-data.ts"], false, true),
+      [
+        { cwd: "tools/kore", args: ["run", "check", "--silent"] },
+        { cwd: "tools/kore", args: ["run", "lint", "--silent"] },
+      ],
+    );
+  });
+
+  test("a changed source file starts no vitest process at all", () => {
+    const started: string[] = [];
+    run(
+      ["tools/kore/src/config/service-data.ts"],
+      (_cmd, args) => {
+        started.push(args.join(" "));
+        return { status: 0 };
+      },
+      false,
+      true,
+    );
+    assert.deepEqual(
+      started.filter((args) => args.includes("test:")),
+      [],
+    );
+  });
+});
+
+describe("test-related with the related-tests-in-ci flag on, run locally: which specs start", () => {
+  test("a changed spec runs only itself, and no other spec of its package", () => {
+    assert.deepEqual(
+      commands(["tools/kore/src/config/service-data.spec.ts"], false, true),
+      [
+        { cwd: "tools/kore", args: ["run", "check", "--silent"] },
+        { cwd: "tools/kore", args: ["run", "lint", "--silent"] },
+        {
+          cwd: "tools/kore",
+          args: [
+            "run",
+            "test:related",
+            "--silent",
+            "--",
+            "src/config/service-data.spec.ts",
+          ],
+        },
+      ],
+    );
+  });
+
+  test("a changed source file and its changed spec run the spec once", () => {
+    assert.deepEqual(
+      commands(
+        [
+          "tools/kore/src/config/service-data.ts",
+          "tools/kore/src/config/service-data.spec.ts",
+        ],
+        false,
+        true,
+      ),
+      [
+        { cwd: "tools/kore", args: ["run", "check", "--silent"] },
+        { cwd: "tools/kore", args: ["run", "lint", "--silent"] },
+        {
+          cwd: "tools/kore",
+          args: [
+            "run",
+            "test:related",
+            "--silent",
+            "--",
+            "src/config/service-data.spec.ts",
+          ],
+        },
+      ],
+    );
+  });
+
+  test("a config change still runs the whole unit suite", () => {
+    assert.deepEqual(commands(["tools/kore/package.json"], false, true), [
+      { cwd: "tools/kore", args: ["run", "check", "--silent"] },
+      { cwd: "tools/kore", args: ["run", "lint", "--silent"] },
+      { cwd: "tools/kore", args: ["run", "test:unit", "--silent"] },
+    ]);
+  });
+});
+
+describe("test-related's CI check keeps each source file's own specs", () => {
+  test("with the flag on, CI check runs the same steps as with the flag off", () => {
+    const files = ["tools/kore/src/config/service-data.ts"];
+    assert.deepEqual(
+      commands(files, false, specsOnlyFor({ KORE_CI_CHECK: "true" }, true)),
+      commands(files, false),
+    );
+  });
+
+  test("the flag on outside CI check selects only the changed specs", () => {
+    assert.equal(specsOnlyFor({}, true), true);
+  });
+
+  test("the flag on in CI check keeps every source file's own specs", () => {
+    assert.equal(specsOnlyFor({ KORE_CI_CHECK: "true" }, true), false);
+  });
+
+  test("the flag off keeps every source file's own specs, whatever the environment says", () => {
+    assert.equal(specsOnlyFor({}, false), false);
+    assert.equal(specsOnlyFor({ KORE_CI_CHECK: "true" }, false), false);
+  });
+
+  test("the check.yml related-tests step sets KORE_CI_CHECK, so the flag never cuts CI's specs", () => {
+    const check = readFileSync(
+      new URL("../../../../.github/workflows/check.yml", import.meta.url),
+      "utf8",
+    );
+    const start = check.indexOf(
+      "      - name: Typecheck, lint and related unit tests",
+    );
+    const end = check.indexOf(
+      "      - name: Type-aware lint of each changed package",
+    );
+    assert.ok(start > 0 && end > start, "check.yml has no related-tests step");
+    assert.match(check.slice(start, end), /^ {10}KORE_CI_CHECK: "true"$/m);
   });
 });
