@@ -9,24 +9,29 @@ import {
   type Checks,
   type PrView,
 } from "./checks.js";
-import { parseDeclaration, type Declaration } from "./declaration.js";
 import { parseDiff, type ChangedFile } from "./diff.js";
-import { hintsFor, type Hints } from "./hints.js";
+import type { Hints } from "./hints.js";
 import { withLiveRun } from "./live-run.js";
-import { flagSources, withManifestSides, type Api } from "./manifest-source.js";
+import type { Declaration } from "./declaration.js";
+import {
+  declarationOf,
+  frictionFields,
+  hintsOf,
+  verdictReport,
+  withManifestSides,
+  withMode,
+} from "./precheck-pattern.js";
 import { precheck } from "./precheck.js";
 import { fakeDeps, NO_CLAIMS } from "./precheck-support.js";
 import { apiFor, readDiff, readPr } from "./pr-read.js";
 import { assess } from "./verdict.js";
 
 vi.mock("./checks.js");
-vi.mock("./declaration.js");
 vi.mock("./diff.js");
-vi.mock("./hints.js");
 vi.mock("./live-run.js");
-vi.mock("./manifest-source.js");
+vi.mock("./precheck-app.js");
 vi.mock("./precheck-light.js");
-vi.mock("./release-evidence.js");
+vi.mock("./precheck-pattern.js");
 vi.mock("./pr-read.js");
 vi.mock("./verdict.js");
 
@@ -35,7 +40,7 @@ const REPO = "corekraft/kore";
 const BASE = "base0000";
 const HEAD = "abc1234def5678abc1234def5678abc1234def56";
 const REVIEWERS = ["reviewer-bot"];
-const API = vi.fn<Api>();
+const API = vi.fn<ReturnType<typeof apiFor>>();
 const RAW_DIFF = "diff --git a/a.ts b/a.ts\n";
 const LIVE_RUN_LINK =
   "https://github.com/corekraft/kore/pull/42#issuecomment-99";
@@ -79,13 +84,15 @@ const run = () => precheck(context(), ROOT, REPO, 42, REVIEWERS);
 
 function ready(): void {
   vi.mocked(readPr).mockResolvedValue(PR_VIEW);
-  vi.mocked(parseDeclaration).mockReturnValue(NO_FLAG_DECLARED);
+  vi.mocked(declarationOf).mockResolvedValue(NO_FLAG_DECLARED);
   vi.mocked(readDiff).mockResolvedValue({ text: RAW_DIFF, local: false });
   vi.mocked(apiFor).mockReturnValue(API);
   vi.mocked(parseDiff).mockReturnValue(FILES);
   vi.mocked(withManifestSides).mockResolvedValue(FILES);
-  vi.mocked(flagSources).mockResolvedValue({ overlays: [], constants: [] });
-  vi.mocked(hintsFor).mockReturnValue(HINTS);
+  vi.mocked(hintsOf).mockResolvedValue(HINTS);
+  vi.mocked(withMode).mockImplementation((hints) => hints);
+  vi.mocked(verdictReport).mockReturnValue({});
+  vi.mocked(frictionFields).mockReturnValue({});
   vi.mocked(gatherChecks).mockResolvedValue(PASSING);
   vi.mocked(lengthAudit).mockResolvedValue([]);
   vi.mocked(castAudit).mockReturnValue([]);
@@ -97,7 +104,7 @@ function ready(): void {
   });
   vi.mocked(hostnameClaims).mockResolvedValue(NO_CLAIMS);
   vi.mocked(withLiveRun).mockImplementation(
-    async (_api, _repo, _decl, report) => report,
+    async (_api, _repo, _declaration, report) => report,
   );
 }
 
@@ -116,7 +123,7 @@ describe("precheck hands a No flag change to the live run check", () => {
   it("returns the report the live run check returns, so a failed live run is not ok", async () => {
     ready();
     vi.mocked(withLiveRun).mockImplementation(
-      async (_api, _repo, _decl, report) => ({
+      async (_api, _repo, _declaration, report) => ({
         ...report,
         ok: false,
         liveRun: LIVE_RUN_FAILED,
