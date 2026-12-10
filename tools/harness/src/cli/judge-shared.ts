@@ -17,7 +17,7 @@ import {
 export { checklistModes } from "./judge-modes.js";
 import {
   checklistModes,
-  ownerStopReader,
+  precheckReaders,
   upstreamGateMode,
 } from "./judge-modes.js";
 
@@ -112,10 +112,9 @@ export async function checkedPrecheck(...args: CheckedArgs): Promise<Report> {
     return applyChecklist(read, modes, await activatedBy(context, read));
   }
   const owner = await charterOwnerOf(context, repo);
-  const upstreamGate = await upstreamGateMode(context);
   const read = await precheck(context, root, repo, pr, reviewers, {
-    upstreamGate,
-    ownerStop: ownerStopReader(context),
+    upstreamGate: await upstreamGateMode(context),
+    ...precheckReaders(context),
   });
   const report = await withEvidence(
     context,
