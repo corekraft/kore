@@ -14,6 +14,7 @@ import { postEvidenceStatus, stateOf } from "./status.js";
 import { runsOf } from "./write-runs.js";
 
 vi.mock("../judge/index.js", () => ({
+  UPSTREAM_RULE: "judge-upstream-gate",
   JudgeError: class JudgeFault extends Error {},
 }));
 vi.mock("./write-runs.js", () => ({

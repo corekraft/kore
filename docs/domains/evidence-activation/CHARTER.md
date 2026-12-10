@@ -178,6 +178,12 @@ activates a flag in another (ADR 0194, Consequences).
   on the agents' host, and no flag takes a proof slot without a passing
   rehearsal at the same head commit
   ([ADR 0194](../../decisions/0194-live-proofs-run-on-kore-vps-top-outcomes-first.md#decision)).
+- **A cluster-free replay on files may prove a harness flag in local.** It runs
+  only harness code, on the agents' host, and starts no cluster, container or
+  deployment. Its record has Source live-run and names the host, the commit and
+  each injected input. The words "never one on the agents' host" above are about
+  live runs on a cluster
+  ([Live proofs run on kore-vps, top cross-domain products first](../../decisions/0194-live-proofs-run-on-kore-vps-top-outcomes-first.md#refinement-2026-12-10-a-cluster-free-replay-on-files-can-prove-a-harness-flag-in-local)).
 - **An app flag is proven by platform evidence.** Its proof is a
   `platform-window` outcome over series the platform produces, never series the
   app pushes. `live-run` and `owner-waiver` stay valid

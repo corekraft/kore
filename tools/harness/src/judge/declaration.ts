@@ -17,6 +17,8 @@ export type Declaration =
       idea: string | undefined;
       expandStep: number | undefined;
       reason?: string;
+      noFlag?: string;
+      liveRun?: string;
     }
   | { ok: false; reason: string };
 
@@ -28,9 +30,17 @@ const FIELDS = {
   idea: /^\s*Idea:\s*(.*?)\s*$/i,
   expandStep: /^\s*Expand step:\s*(.*?)\s*$/i,
   reason: /^\s*Reason:\s*(.*?)\s*$/i,
+  noFlag: /^\s*No flag:\s*(.*?)\s*$/i,
+  liveRun: /^\s*Live run:\s*(.*?)\s*$/i,
 };
 
 const EXPAND_STEP = /^#(\d+)$/;
+const NO_FLAG_FIX =
+  "Add exactly one `No flag: <one sentence>` line to the PR body, saying why no flag can hold the change.";
+const NO_FLAG_PATTERNS: readonly Pattern[] = [
+  "expand-contract",
+  "branch-by-abstraction",
+];
 const EXPAND_FIX =
   "Name the merged expand PR on one `Expand step: #<number>` line in the PR body.";
 const REASON_FIX =
@@ -93,12 +103,18 @@ export function parseDeclaration(body: string): Declaration {
   if (!reason.ok) {
     return reason;
   }
+  const flagless = noFlagOf(body, value);
+  if (!flagless.ok) {
+    return flagless;
+  }
   return {
     ok: true,
     pattern: value,
     idea: idea === "" ? undefined : idea,
     expandStep: expand.expandStep,
     ...(reason.reason === undefined ? {} : { reason: reason.reason }),
+    ...(flagless.noFlag === undefined ? {} : { noFlag: flagless.noFlag }),
+    ...(flagless.liveRun === undefined ? {} : { liveRun: flagless.liveRun }),
   };
 }
 
@@ -144,6 +160,53 @@ function reasonOf(
   return fault === undefined
     ? { ok: true, reason }
     : { ok: false, reason: `${fault} ${REASON_FIX}` };
+}
+
+function noFlagOf(
+  body: string,
+  pattern: Pattern,
+):
+  | { ok: true; noFlag?: string; liveRun?: string }
+  | { ok: false; reason: string } {
+  if (!NO_FLAG_PATTERNS.includes(pattern)) {
+    return { ok: true };
+  }
+  const named = lines(body, "noFlag");
+  if (named.length === 0) {
+    return { ok: true };
+  }
+  if (named.length > 1) {
+    return {
+      ok: false,
+      reason: `The PR gives ${named.length} \`No flag:\` lines; give exactly one. ${NO_FLAG_FIX}`,
+    };
+  }
+  const noFlag = named[0] ?? "";
+  if (noFlag === "") {
+    return {
+      ok: false,
+      reason: `The \`No flag:\` line is blank. ${NO_FLAG_FIX}`,
+    };
+  }
+  if (multipleSentences(noFlag)) {
+    return {
+      ok: false,
+      reason: `The \`No flag:\` line has more than one sentence; keep it to one. ${NO_FLAG_FIX}`,
+    };
+  }
+  const liveRuns = lines(body, "liveRun");
+  if (liveRuns.length > 1) {
+    return {
+      ok: false,
+      reason: `The PR gives ${liveRuns.length} \`Live run:\` lines; give exactly one.`,
+    };
+  }
+  const liveRun = liveRuns[0] ?? "";
+  return {
+    ok: true,
+    noFlag,
+    ...(liveRun === "" ? {} : { liveRun }),
+  };
 }
 
 function expandStepOf(
