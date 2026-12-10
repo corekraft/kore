@@ -1,6 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 import type { ChangedFile } from "./diff.js";
-import { manifestSides, withManifestSides } from "./manifest-source.js";
+import {
+  manifestSides,
+  overlayBeforesOf,
+  withManifestSides,
+} from "./manifest-source.js";
 
 const REPO = "corekraft/kore";
 const BASE = "1111111";
@@ -181,5 +185,33 @@ describe("withManifestSides, for the versions catalog", () => {
       before: '{"tools":{"a":"1"}}',
       after: '{"tools":{"a":"1","b":"2"}}',
     });
+  });
+});
+
+describe("overlayBeforesOf reads the base text of each environment overlay the change edits", () => {
+  const OVERLAY = "infra/environments/local/environment.yaml";
+
+  it("maps each edited overlay to its base text, and leaves out one the merge base lacks", async () => {
+    const api = fakeApi({ [MERGE_BASE]: "base overlay" });
+    await expect(
+      overlayBeforesOf(api, REPO, BASE, HEAD, [changed(OVERLAY)]),
+    ).resolves.toEqual(new Map([[OVERLAY, "base overlay"]]));
+    const absent = vi.fn(async (args: readonly string[]) => {
+      if (args.some((a) => a.includes("/compare/"))) {
+        return `${MERGE_BASE}\n`;
+      }
+      throw new Error("gh: Not Found (HTTP 404)");
+    });
+    await expect(
+      overlayBeforesOf(absent, REPO, BASE, HEAD, [changed(OVERLAY)]),
+    ).resolves.toEqual(new Map());
+  });
+
+  it("reads nothing when the change edits no overlay", async () => {
+    const api = fakeApi({});
+    await expect(
+      overlayBeforesOf(api, REPO, BASE, HEAD, [changed(MANIFEST)]),
+    ).resolves.toEqual(new Map());
+    expect(api).not.toHaveBeenCalled();
   });
 });

@@ -1,13 +1,18 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ComponentGate } from "./component-reach.js";
 import { hintsFor, type BaseOverlay } from "./hints.js";
-import { featureFlaggedGates, type FeatureGates } from "./hints-feature.js";
+import {
+  featureFlaggedGates,
+  overlayEditOf,
+  type FeatureGates,
+} from "./hints-feature.js";
 import { add, ctx, file } from "./tooling.fixtures.js";
 
 vi.mock("./hints-feature.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./hints-feature.js")>()),
   featureFlaggedGates: vi.fn(),
   overlaysReadable: vi.fn(() => false),
+  overlayEditOf: vi.fn(),
 }));
 
 const PATH = "tools/kore/src/cluster/canary-probe.ts";
@@ -27,12 +32,16 @@ const probe = file(PATH, [
 
 beforeEach(() => {
   vi.mocked(featureFlaggedGates).mockReturnValue({ upstream: [], reached: [] });
+  vi.mocked(overlayEditOf).mockReturnValue({ ok: true, value: [] });
 });
 
 describe("hintsFor feature-flagged hands the result of the feature gates to the hint", () => {
   it("asks the feature gates for the changed files, the overlays and the gate texts", () => {
     hintsFor("feature-flagged", [probe], OVERLAYS, [], GATES);
-    expect(featureFlaggedGates).toHaveBeenCalledWith([probe], OVERLAYS, GATES);
+    expect(featureFlaggedGates).toHaveBeenCalledWith([probe], OVERLAYS, GATES, {
+      ok: true,
+      value: [],
+    });
   });
 
   it("reports the component gates in their own key, and keeps flagPresentAndOff false", () => {

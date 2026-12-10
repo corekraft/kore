@@ -7,9 +7,12 @@ import {
 } from "./component-reach.js";
 import {
   featureFlaggedGates,
+  overlayEditOf,
   overlaysReadable,
   type FeatureGates,
 } from "./hints-feature.js";
+import { readsFlag } from "./hints-reads.js";
+import { gatedOverlayEdits } from "./overlay-edit.js";
 import { nonTestSources } from "./source-kind.js";
 import { offEverywhere, upstreamGates } from "./upstream-gate.js";
 import { add, ctx, del, file } from "./tooling.fixtures.js";
@@ -18,6 +21,16 @@ vi.mock("./component-reach.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./component-reach.js")>()),
   componentGates: vi.fn(),
   editsMapping: vi.fn(),
+}));
+
+vi.mock("./hints-reads.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./hints-reads.js")>()),
+  readsFlag: vi.fn(),
+}));
+
+vi.mock("./overlay-edit.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./overlay-edit.js")>()),
+  gatedOverlayEdits: vi.fn(),
 }));
 
 vi.mock("./source-kind.js", async (importOriginal) => ({
@@ -92,6 +105,53 @@ describe("overlaysReadable is true only when every overlay's features can be rea
 
   it("is false when no overlay is given", () => {
     expect(overlaysReadable([probe], [])).toBe(false);
+  });
+});
+
+describe("overlaysReadable takes an overlay edit only as the reading that gated layers give", () => {
+  it("is true for an overlay edit that reads as gated layers, and false for one that does not", () => {
+    const layered = file("infra/environments/vps/environment.yaml", [
+      [ctx('  "componentValues":'), add('      "otel": ["otel.yaml"],')],
+    ]);
+    expect(
+      overlaysReadable([probe, layered], OVERLAYS, { ok: true, value: [] }),
+    ).toBe(true);
+    expect(
+      overlaysReadable([probe, layered], OVERLAYS, { ok: false, reason: "" }),
+    ).toBe(false);
+  });
+});
+
+describe("overlayEditOf reads the overlay edit with the base overlay texts, the catalog and the flags the diff reads", () => {
+  const CONSTANTS = [{ name: "CANARY_FLAG", flag: "canary-prober" }];
+  const READS = () => true;
+  const BEFORES = new Map([["infra/environments/vps/environment.yaml", "{}"]]);
+
+  beforeEach(() => {
+    vi.mocked(readsFlag).mockReturnValue(READS);
+    vi.mocked(gatedOverlayEdits).mockReturnValue({ ok: true, value: [] });
+  });
+
+  it("hands the gated-layer check the base overlay texts, the catalog and the diff's flag reads", () => {
+    overlayEditOf([probe], OVERLAYS, CONSTANTS, {
+      ...GATES,
+      overlayBefores: BEFORES,
+      catalog: "{}",
+    });
+    expect(readsFlag).toHaveBeenLastCalledWith([probe], CONSTANTS);
+    expect(gatedOverlayEdits).toHaveBeenLastCalledWith(
+      [probe],
+      BEFORES,
+      OVERLAYS,
+      "{}",
+      READS,
+    );
+  });
+
+  it("returns the reading that the gated-layer check gives, unchanged", () => {
+    const refused = { ok: false as const, reason: "The flag is not off." };
+    vi.mocked(gatedOverlayEdits).mockReturnValue(refused);
+    expect(overlayEditOf([probe], OVERLAYS, CONSTANTS, GATES)).toBe(refused);
   });
 });
 

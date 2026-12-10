@@ -72,3 +72,22 @@ describe("flagSources names a flag source it cannot read", () => {
     expect(sources.unreadable).toEqual([]);
   });
 });
+
+describe("flagSources reads the component catalog at the merge base", () => {
+  const CATALOG = "infra/catalog/components.yaml";
+  const OVERLAY = "infra/environments/vps/environment.yaml";
+  const CATALOG_TEXT = '{"components": []}';
+
+  it("gives the catalog text as it stands at the merge base", async () => {
+    const sources = await flagSources(
+      apiWith(
+        { [CATALOG]: CATALOG_TEXT, [OVERLAY]: overlay('"features": {}') },
+        ["vps"],
+      ),
+      REPO,
+      BASE,
+      HEAD,
+    );
+    expect(sources.catalog).toBe(CATALOG_TEXT);
+  });
+});
