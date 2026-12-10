@@ -24,6 +24,6 @@ outcome: confirmed
 - Evidence: https://github.com/corekraft/kore/actions/runs/48515842916 on https://github.com/corekraft/kore/pull/4488
 - Recorded: 2026-12-10
 
-Check run 48515842916 passed all nine jobs on head e1cb9db5 of the proof draft, with the flag on. The lint step ran the package lint scripts and reported no errors. With the flag on, the commit hook ran no type-aware command and started no tsgolint process. With the flag off, the same detector saw twenty type-aware commands and four tsgolint samples.
+Check run 48515842916 passed its three jobs (scan, fast, check) on head e1cb9db5 of the proof draft, with the flag on. The lint step ran the package lint scripts and reported no errors. With the flag on, the commit hook ran no type-aware command and started no tsgolint process. With the flag off, the same detector saw twenty type-aware commands and four tsgolint samples.
 
 The commit-hook run was on the owner's Mac on 2026-12-10, on main commit 1748f8637 with three files staged. It started no cluster. Its injected inputs were the overlay line, set to true by hand and to false for the flag-off run; one rename in tools/kore/src/resolver/hostname-dns.ts; and one rename in tools/harness/src/kb/adr-status.ts. The same files then became commit e1cb9db5, which the check run built.
