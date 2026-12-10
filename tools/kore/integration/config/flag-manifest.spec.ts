@@ -169,6 +169,7 @@ const vpsAppliedFlags = [
   "registry-tailnet-forward",
   "image-copy",
   "canary-prober",
+  "judge-host",
 ];
 
 test("the flags that apply to vps are the ones the manifest declares, pending flags excluded", async () => {
