@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { CommandContext } from "../runtime/index.js";
-import { repoOf } from "./judge-shared.js";
+import { checklistModes, repoOf } from "./judge-shared.js";
 import { openedBody } from "./pr-author-marker.js";
 import { checkPattern, refusalOf, reportOf } from "./pr-open-pattern.js";
 import { gatedBody } from "./pr-open-prepare.js";
@@ -10,8 +10,13 @@ vi.mock("../judge/index.js", () => ({
   NONE: "none",
 }));
 vi.mock("./judge-shared.js", () => ({
+  checklistModes: vi.fn(),
   repoOf: vi.fn<(context: CommandContext) => Promise<string>>(),
 }));
+
+type Modes = Awaited<ReturnType<typeof checklistModes>>;
+const modes = (mode: "audit" | "enforce") =>
+  ({ "pattern-match": mode }) as unknown as Modes;
 vi.mock("./pr-author-marker.js", () => ({
   openedBody: vi.fn(),
 }));
@@ -35,6 +40,7 @@ function contextOf(options: Record<string, string | boolean> = {}) {
 
 beforeEach(() => {
   vi.mocked(repoOf).mockResolvedValue("corekraft/kore");
+  vi.mocked(checklistModes).mockResolvedValue(modes("enforce"));
   vi.mocked(checkPattern).mockReset();
   vi.mocked(checkPattern).mockResolvedValue(UNCHECKED);
   vi.mocked(refusalOf).mockReset();
@@ -88,6 +94,39 @@ describe("gatedBody refuses a failing check before the body is signed", () => {
       "pattern mismatch: R. Fix it.",
     );
     expect(openedBody).not.toHaveBeenCalled();
+  });
+});
+
+describe("gatedBody refuses only while the pattern-match row is enforce, and warns in audit", () => {
+  it("warns on stderr and still signs the body when the row is in audit", async () => {
+    vi.mocked(refusalOf).mockReturnValue("pattern mismatch: R.");
+    vi.mocked(checklistModes).mockResolvedValue(modes("audit"));
+    const { context, stderr } = contextOf();
+    expect(await gatedBody(context, INPUT)).toStrictEqual({
+      body: "SIGNED\nSummary.\n",
+      repo: "corekraft/kore",
+    });
+    expect(stderr).toHaveBeenCalledWith("warning: pattern mismatch: R.\n");
+  });
+});
+
+describe("gatedBody runs the check only on the diff the checkout holds", () => {
+  it("does not run the check when --base names a base, and signs the body", async () => {
+    const { context } = contextOf({ base: "main" });
+    await gatedBody(context, INPUT);
+    expect(checkPattern).not.toHaveBeenCalled();
+    expect(openedBody).toHaveBeenCalled();
+  });
+
+  it("reports under --dry-run that the check was not run when --head names a head", async () => {
+    const { context, stderr } = contextOf({
+      head: "my-branch",
+      "dry-run": true,
+    });
+    await gatedBody(context, INPUT);
+    expect(checkPattern).not.toHaveBeenCalled();
+    expect(reportOf).toHaveBeenCalledWith(UNCHECKED, "feature-flagged");
+    expect(stderr).toHaveBeenCalledWith("pattern check: report\n");
   });
 });
 
