@@ -2,7 +2,12 @@ import { Ledger } from "../ledger/index.js";
 import { openLedger } from "./ledger-commands.js";
 import { noOutcomeMessage } from "./flag-activate-messages.js";
 import { provenanceOn } from "./outcome-provenance.js";
-import type { Command, CommandContext, CommandHelp } from "../runtime/index.js";
+import type {
+  Command,
+  CommandContext,
+  CommandHelp,
+  FileSystem,
+} from "../runtime/index.js";
 import {
   FlagError,
   LOCAL_ENVIRONMENT,
@@ -10,6 +15,8 @@ import {
   clearanceAccepted,
   isRunRefusal,
   isWaiverRefusal,
+  parseManifest,
+  readManifestText,
   readOverlay,
   withFlagOn,
 } from "../flag/index.js";
@@ -122,10 +129,24 @@ async function refusalFor(
   );
 }
 
+async function assertNotRetired(
+  fs: FileSystem,
+  base: string,
+  flag: string,
+): Promise<void> {
+  const manifest = parseManifest(await readManifestText(fs, base));
+  if (manifest.some((entry) => entry.name === flag && entry.retired === true)) {
+    throw new FlagError(
+      `${flag} is retired, so flag activate changes nothing: its entries stay until a later change can show that no older harness bundle reads them. Check the flag name, then rerun.`,
+    );
+  }
+}
+
 async function activateFlag(context: CommandContext): Promise<number> {
   const { deps, json } = context;
   const { flag, environment } = activationTarget(context);
   const base = await root(context);
+  await assertNotRetired(deps.fs, base, flag);
   const overlay = await readOverlay(deps.fs, base, environment);
   await assertCanTurnOn(deps.fs, base, overlay, flag);
   const { proof, refused } = await activationFor(context, base, {

@@ -17,6 +17,7 @@ vi.mock("./flag-activate-owner-stop.js", () => ({
 }));
 vi.mock("../flag/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../flag/index.js")>()),
+  readManifestText: vi.fn(() => Promise.resolve('{"flags":[]}')),
   activationProofWithRunGate: vi.fn(),
   flagRequires: vi.fn(),
   proofEnvironments: vi.fn(

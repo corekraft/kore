@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   activationProofWithRunGate,
   flagRequires,
+  readManifestText,
   readOverlay,
   withFlagOn,
 } from "../flag/index.js";
@@ -20,6 +21,7 @@ vi.mock("../flag/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../flag/index.js")>()),
   activationProofWithRunGate: vi.fn(),
   flagRequires: vi.fn(),
+  readManifestText: vi.fn(),
   proofEnvironments: vi.fn(
     (_fs: unknown, _root: string, target: { environment: string }) =>
       Promise.resolve(target.environment),
@@ -58,6 +60,7 @@ function overlay(on: boolean) {
 }
 
 beforeEach(() => {
+  vi.mocked(readManifestText).mockResolvedValue('{"flags":[]}');
   vi.mocked(flagRequires).mockResolvedValue([]);
   vi.mocked(readOverlay).mockResolvedValue(overlay(false));
   vi.mocked(activationProofWithRunGate).mockResolvedValue({
