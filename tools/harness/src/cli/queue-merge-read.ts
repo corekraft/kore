@@ -13,7 +13,6 @@ import {
   approvedHead,
   job,
   sendBackStanding,
-  JudgeError,
   readPr,
   RELEASE_BRANCH,
   releaseProofOn,
@@ -25,8 +24,10 @@ import {
 import { ownerLoginFor, reviewersOf } from "./judge-owner.js";
 import type { CommandContext } from "../runtime/index.js";
 import { bdPriorities } from "./queue-bd.js";
-import { QueueError } from "./queue-error.js";
-import { gh, listRows } from "./queue-gh.js";
+import { listRows } from "./queue-gh.js";
+import { evidenceAt, judgeRead } from "./queue-judge-reads.js";
+
+export { judgeRead };
 import {
   graphOf,
   openIssues,
@@ -34,7 +35,6 @@ import {
   rankingOf,
 } from "./queue-lanes-ready.js";
 
-const EVIDENCE_CONTEXT = "kore/evidence";
 const REFERENCE = /Refs #(\d+)/;
 const PULL_FIELDS = "number,headRefOid,mergeStateStatus,body,reviews,comments";
 const RELEASE_FIELDS = `${PULL_FIELDS},headRefName,isCrossRepository`;
@@ -44,13 +44,6 @@ export type ReadMode =
   | { readonly app: true; readonly platform: string };
 
 const PLATFORM: ReadMode = { app: false };
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-const recordOf = (value: unknown): Record<string, unknown> =>
-  isRecord(value) ? value : {};
 
 const APP_REFERENCE = /Refs ([\w.-]+\/[\w.-]+)#(\d+)/g;
 
@@ -80,34 +73,6 @@ interface ReadScope {
   readonly owner: string;
   readonly releaseGate: boolean;
   readonly waitForChecks: boolean;
-}
-
-function parsedStatus(text: string, head: string): unknown {
-  try {
-    const parsed: unknown = JSON.parse(text);
-    return parsed;
-  } catch {
-    throw new QueueError(
-      `gh returned unreadable commit status for ${head.slice(0, 7)}; rerun the command.`,
-    );
-  }
-}
-
-async function evidenceAt(
-  { context, repo, root }: ReadScope,
-  head: string,
-): Promise<string | undefined> {
-  const text = await gh(
-    context,
-    ["api", `repos/${repo}/commits/${head}/status`],
-    root,
-  );
-  const statuses = parsedStatus(text, head);
-  const list = recordOf(statuses)["statuses"];
-  const evidence = (Array.isArray(list) ? list : [])
-    .map(recordOf)
-    .find((status) => status["context"] === EVIDENCE_CONTEXT);
-  return evidence?.["state"] === "success" ? head : undefined;
 }
 
 type Reviewers = () => Promise<string[]>;
@@ -182,17 +147,6 @@ async function fullFactsOf(
       (run) => run["headSha"] === head && run["status"] !== "completed",
     ),
   };
-}
-
-export async function judgeRead<T>(read: () => Promise<T>): Promise<T> {
-  try {
-    return await read();
-  } catch (error) {
-    if (error instanceof JudgeError) {
-      throw new QueueError(error.message);
-    }
-    throw error;
-  }
 }
 
 async function evidenceHeadOf(
