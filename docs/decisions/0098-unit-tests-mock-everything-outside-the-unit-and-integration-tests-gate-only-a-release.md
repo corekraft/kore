@@ -13,6 +13,8 @@ Source: [`infra/plans/14-test-tiers.md` § Purpose](../../infra/plans/14-test-ti
 > Refined by [ADR 0106](0106-the-package-unit-run-budget-is-2-minutes.md): a package's whole unit run has 120 s (200 s for tools/harness, #2238), not 20 s.
 >
 > Refined by [ADR 0200](0200-the-spec-file-budget-scales-with-the-vitest-worker-count.md): a spec file's budget scales with the vitest worker count, from 1 s at two workers.
+>
+> Refined 2026-12-10: the integration gate on a merge now covers the paths that the integration workflow names. See [Refinement, 2026-12-10: the integration jobs run by path](#refinement-2026-12-10-the-integration-jobs-run-by-path).
 
 ## Context
 
@@ -120,4 +122,15 @@ integration for every path below, not only for `.claude/hooks` and
 `tools/harness` is in the harness rule because the hooks run a bundle that each
 checkout builds from `tools/harness/src`. A change there changes what
 `.claude/hooks` runs in every checkout, so it gates a merge as a change to
-the hooks does. Integration tests still never gate a commit.
+the hooks does.
+
+The other listed paths gate a merge because each one changes what the
+integration jobs run or what the hooks execute: `.claude/evals/**` and
+`ast-grep/**` hold code the hooks and the scans run from the working tree, and
+`tools/kore/**` holds the CLI that the `integration-kore` job tests. The
+workflow file gates a merge because a change to it changes which jobs run.
+
+Because of these paths, the rejected option "Gating every merge on integration
+tests" stays rejected only for the paths outside this list, and the consequence
+"Main can hold a commit that fails integration tests" applies only to those
+paths. Integration tests still never gate a commit.
