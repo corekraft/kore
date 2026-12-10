@@ -26,10 +26,10 @@ function refusalOf(
   readsFlag: (flag: string) => boolean,
 ): string | undefined {
   if (layer.flag === undefined) {
-    return `The componentValues layer ${layer.path} of ${layer.component} has no valuesFlags entry in infra/catalog/components.yaml, so no flag gates it. Add its flag to valuesFlags, or remove the layer, then rerun.`;
+    return `The componentValues layer ${layer.path} of ${layer.component} has no valuesFlags entry in infra/catalog/components.yaml, so no flag gates it. The catalog is read at the base commit, so the valuesFlags entry must merge to main in a separate pull request first. Then rerun, or remove the layer from this change.`;
   }
   if (!off.has(layer.flag)) {
-    return `The flag ${layer.flag} that gates ${layer.path} is not off in every environment overlay. Set it to false in each overlay, then rerun.`;
+    return `The flag ${layer.flag} that gates ${layer.path} is not off in every environment overlay. The overlays are read at the base commit, so the flag must already be false on main, set by a separate pull request that merges first. Then rerun.`;
   }
   if (!readsFlag(layer.flag)) {
     return `The diff does not read ${layer.flag}, the flag that gates ${layer.path}. Read it in the code the layer serves, then rerun.`;

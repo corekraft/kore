@@ -83,16 +83,26 @@ describe("gatedOverlayEdits accepts a layer that an off flag gates, when the dif
 });
 
 describe("gatedOverlayEdits refuses a layer that no off flag gates", () => {
-  it("refuses a layer with no valuesFlags entry", () => {
+  it("refuses a layer with no valuesFlags entry, and says the entry must merge to main first", () => {
     vi.mocked(gatedLayers).mockReturnValue([
       { component: "prometheus", path: LAYER, flag: undefined },
     ]);
-    expect(reasonOf(run())).toContain("valuesFlags");
+    const reason = reasonOf(run());
+    expect(reason).toContain("valuesFlags");
+    expect(reason).toContain(
+      "the valuesFlags entry must merge to main in a separate pull request first",
+    );
+    expect(reason).not.toContain("Add its flag");
   });
 
-  it("refuses a flag that is not off in every overlay", () => {
+  it("refuses a flag that is not off in every overlay, and says it must already be false on main", () => {
     vi.mocked(offEverywhere).mockReturnValue(new Set());
-    expect(reasonOf(run())).toContain(FLAG);
+    const reason = reasonOf(run());
+    expect(reason).toContain(FLAG);
+    expect(reason).toContain(
+      "the flag must already be false on main, set by a separate pull request that merges first",
+    );
+    expect(reason).not.toContain("Set it to false in each overlay");
   });
 
   it("refuses when an overlay's features cannot be read, rather than naming a flag as not off", () => {
