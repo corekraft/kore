@@ -2,7 +2,7 @@ import { describe, expect, it, vi, type Mock } from "vitest";
 import type { RunResult, Runner } from "../runtime/index.js";
 import { HC_0_1_21 } from "./hc-0.1.21.fixtures.js";
 import { HcTerminals } from "./HcTerminals.js";
-import { ok, scripted } from "./hc-terminals-support.js";
+import { failed, ok, scripted } from "./hc-terminals-support.js";
 
 vi.mock("./hc-version.js", () => ({
   checkHcVersion: vi.fn(async () => undefined),
@@ -64,10 +64,28 @@ describe("HcTerminals: list without labels", () => {
   });
 
   it("does not fail when a terminal ends between the listing and the count", async () => {
-    const runner = scripted(ok(HC_0_1_21.list));
+    const runner = scripted(
+      ok(HC_0_1_21.list),
+      failed(1, "no terminal t2"),
+    );
     const listed = await hc(runner).list({ withoutLabels: true });
-    expect(Array.isArray(listed) && listed).toHaveLength(4);
+    expect(Array.isArray(listed) && listed.map((t) => t.id)).toEqual([
+      "t1",
+      "t2",
+      "t3",
+      "t4",
+    ]);
     expect(runner.run).toHaveBeenCalledTimes(1);
+  });
+
+  it("fails with that error on the labelled listing, which reads each terminal", async () => {
+    const runner = scripted(
+      ok(HC_0_1_21.list),
+      failed(1, "no terminal t2"),
+    );
+    expect(await hc(runner).list()).toEqual({
+      error: { kind: "unavailable", message: "hc get exited with code 1" },
+    });
   });
 
   it("still keeps only the children of the parent asked for", async () => {
