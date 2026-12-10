@@ -68,7 +68,9 @@ tailnet port, the node port it maps to and the Service that owns it. The
 `network` role rewrites each published port to its node port before connection
 tracking, per address, and puts the port back on the reply. It uses no NAT,
 because kube-proxy does not see a connection that the host already mapped. A
-tailnet port answers only the tailnet and the pods. The role drops every other
+tailnet port answers only the tailnet and the pods. A rewritten connection carries the mark bit `0x01000000`, which only
+published ports use, and its TCP segments are limited to 1240 bytes, because a
+path MTU error does not return to a rewritten connection. The role drops every other
 node port that arrives off the tailnet, except the external Gateway's. The host's public and tailnet addresses come from the play's facts
 (`kore_host_addresses` in `site.yaml`); the `k3s` role publishes them to the
 cluster as the `kore-host-addresses` ConfigMap. Neither address is in the

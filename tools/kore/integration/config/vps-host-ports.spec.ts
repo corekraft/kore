@@ -169,7 +169,7 @@ test("the firewall template rewrites each published port to its node port before
   }
 });
 
-test("the forward path drops every node port on a non-tailnet interface except the external Gateway's, and never sets the forward policy to drop", async () => {
+test("the forward path accepts a published connection before the node-port drop, then drops every other node port on a non-tailnet interface except the external Gateway's, and never sets the forward policy to drop", async () => {
   const template = await readHost("roles/network/templates/nftables.conf.j2");
   const forward = template.split("chain forward {")[1]?.split("\n  }")[0];
   assert.ok(forward, "the kore_host table has a forward chain");
