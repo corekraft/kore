@@ -177,6 +177,22 @@ test("the firewall template rewrites each published port to its node port before
   );
 });
 
+test("the publish chain carries the mark on the connection and clamps the segment size, so the reply restore and the forward accept can find a published connection", async () => {
+  const template = await readHost("roles/network/templates/nftables.conf.j2");
+  assert.match(
+    template,
+    /meta mark & 0x01000000 != 0 ct mark set ct mark \| 0x01000000/,
+  );
+  assert.match(
+    template,
+    /meta mark & 0x01000000 != 0 tcp flags syn tcp option maxseg size set 1240/,
+  );
+  assert.match(
+    template,
+    /ct mark & 0x01000000 != 0 ct direction reply tcp flags syn tcp option maxseg size set 1240/,
+  );
+});
+
 test("the forward path drops every node port on a non-tailnet interface except the external Gateway's, and never sets the forward policy to drop", async () => {
   const template = await readHost("roles/network/templates/nftables.conf.j2");
   const forward = template.split("chain forward {")[1]?.split("\n  }")[0];
