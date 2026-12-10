@@ -216,60 +216,83 @@ function harnessRetirement(record: string | undefined, retiredMark: boolean) {
 }
 
 describe("the judge precheck contract: a retirement pull request is a contract step when its flag has a recorded local outcome", () => {
-  it.fails(
-    "accepts the retirement while flag-retire-local is on at the base, with the flag activated in local and no Expand proof comment, once the flag's local outcome is recorded at the head",
-    async () => {
-      expect(await retirement(provenIdea())).toMatchObject({
-        patternMatches: true,
-      });
-    },
-  );
+  it("accepts the retirement while flag-retire-local is on at the base, with the flag activated in local and no Expand proof comment, once the flag's local outcome is recorded at the head", async () => {
+    expect(await retirement(provenIdea())).toMatchObject({
+      patternMatches: true,
+    });
+  });
 
   it("refuses the retirement while the flag-retire-local flag is off in the local overlay at the base", async () => {
     expect(await retirement(provenIdea(), { rule: false })).toMatchObject({
       patternMatches: false,
+      patternMismatch: expect.stringContaining(
+        `${RULE_FLAG} is off in the local overlay at the base`,
+      ),
     });
   });
 
   it("refuses the retirement when the retiring flag is off in the local overlay at the base", async () => {
     expect(await retirement(provenIdea(), { retiring: false })).toMatchObject({
       patternMatches: false,
+      patternMismatch: expect.stringContaining(
+        `${FLAG} is off in the local overlay at the base`,
+      ),
     });
   });
 
   it("refuses the retirement when the ledger holds no activation of the flag in local", async () => {
     expect(await retirement(provenIdea(), { activated: false })).toMatchObject({
       patternMatches: false,
+      patternMismatch: expect.stringContaining(
+        `${FLAG} has no recorded activation in local`,
+      ),
     });
   });
 
   it("refuses the retirement of an environment flag", async () => {
     expect(
       await retirement(provenIdea(), { kind: "environment" }),
-    ).toMatchObject({ patternMatches: false });
+    ).toMatchObject({
+      patternMatches: false,
+      patternMismatch: expect.stringContaining(
+        `${FLAG} is an environment flag`,
+      ),
+    });
   });
 
   it("refuses the retirement of a feature flag that does not apply to local", async () => {
     expect(await retirement(provenIdea(), { applies: ["vps"] })).toMatchObject({
       patternMatches: false,
+      patternMismatch: expect.stringContaining(
+        `${FLAG} does not apply to local`,
+      ),
     });
   });
 
   it("refuses the retirement when the local outcome is recorded but refuted", async () => {
     expect(await retirement(provenIdea({ Result: "refuted" }))).toMatchObject({
       patternMatches: false,
+      patternMismatch: expect.stringContaining(
+        `the local outcome for ${FLAG} at the head does not confirm it`,
+      ),
     });
   });
 
   it("refuses the retirement when no idea record at the head records an outcome for the flag", async () => {
     expect(await retirement(undefined)).toMatchObject({
       patternMatches: false,
+      patternMismatch: expect.stringContaining(
+        `no idea record at the head records an outcome for ${FLAG}`,
+      ),
     });
   });
 
   it("refuses the retirement when the only recorded outcome for the flag is in vps", async () => {
     expect(await retirement(provenIdea({ Environment: "vps" }))).toMatchObject({
       patternMatches: false,
+      patternMismatch: expect.stringContaining(
+        `record an outcome for ${FLAG} only outside local`,
+      ),
     });
   });
 
