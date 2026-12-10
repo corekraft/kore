@@ -29,7 +29,6 @@ vi.mock("../ledger/index.js", async (importOriginal) => ({
   isTimestamp: vi.fn(),
 }));
 vi.mock("./ledger-commands.js");
-vi.mock("./flow-merge-stage.js");
 
 const CONFIG = "/repo/harness.yaml";
 
