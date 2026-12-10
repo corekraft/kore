@@ -146,6 +146,7 @@ export {
   platformArgocdDeliveryFlag,
   platformDnsFlag,
   platformPortalFlag,
+  platformSyncWindowFlag,
   portalStagedInstallFlag,
   releaseRecoveryArgocdRefusalFlag,
   startsAfterDelivery,

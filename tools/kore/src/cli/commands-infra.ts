@@ -18,8 +18,8 @@ import {
   platformStatusReport,
   platformStop,
   composePlatformDelivery,
-  platformUp,
   platformUpGated,
+  platformUpWithRecovery,
   readinessFailureSummary,
   uninstallGatedRelease,
 } from "../platform/index.js";
@@ -98,13 +98,12 @@ async function platformUpAction(
     locks,
     onHost: boolFlag(context.parsed, "on-host"),
     up: async () =>
-      await platformUp(
-        await composePlatformDelivery(
-          context.repository,
-          mutationRunner,
-          locks,
-        ),
+      await platformUpWithRecovery(
+        context.repository,
         mutationRunner,
+        locks,
+        boolFlag(context.parsed, "recover"),
+        (line) => console.log(line),
       ),
   });
 }
