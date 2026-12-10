@@ -58,7 +58,7 @@ async function missingLinks(
     }
     if (path === ".." || path.startsWith("../")) {
       refusals.push(
-        `${path}: points outside the repository. Write the link from the repository root, such as \`docs/index.md\`.`,
+        `${path}: points outside the repository. Write the link from the repository root, such as \`docs/index.md\`. For a page that is not a file, such as a pull request, use its full GitHub URL.`,
       );
       continue;
     }
@@ -78,7 +78,7 @@ async function missingLinks(
       );
     } else {
       throw new JudgeError(
-        `git could not check ${path} at HEAD: ${done.stderr.trim()}. Commit the change, then rerun \`harness pr open\`.`,
+        `git could not check ${path} at HEAD: ${done.stderr.trim()}. Fix that git error, then rerun \`harness pr open\`.`,
       );
     }
   }
@@ -115,7 +115,7 @@ async function declaredAtHead(runner: Git, root: string): Promise<string[]> {
   );
   if (listed.code !== 0) {
     throw new JudgeError(
-      `git could not list the environment overlays at HEAD: ${listed.stderr.trim()}. Commit the change, then rerun \`harness pr open\`.`,
+      `git could not list the environment overlays at HEAD: ${listed.stderr.trim()}. Fix that git error, then rerun \`harness pr open\`.`,
     );
   }
   const names: string[] = [];
@@ -125,7 +125,7 @@ async function declaredAtHead(runner: Git, root: string): Promise<string[]> {
     });
     if (shown.code !== 0) {
       throw new JudgeError(
-        `git could not read ${path} at HEAD: ${shown.stderr.trim()}. Commit the change, then rerun \`harness pr open\`.`,
+        `git could not read ${path} at HEAD: ${shown.stderr.trim()}. Fix that git error, then rerun \`harness pr open\`.`,
       );
     }
     names.push(...featureNamesOf(path, shown.stdout));

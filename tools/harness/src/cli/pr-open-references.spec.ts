@@ -239,6 +239,32 @@ describe("referencesGate in audit mode warns about an unknown flag and still ref
   });
 });
 
+describe("referencesGate names every missing link, and says how to fix a link to a page", () => {
+  it("says to use the full GitHub URL for a link to a page that is not a file", async () => {
+    vi.mocked(linkPathsOf).mockReturnValue(["../pull/12"]);
+    await expect(
+      referencesGate({ run }, "/repo", BODY, "enforce"),
+    ).rejects.toThrow("use its full GitHub URL");
+  });
+
+  it("names every missing link in one refusal", async () => {
+    vi.mocked(linkPathsOf).mockReturnValue(["docs/a.md", "docs/b.md"]);
+    gitAnswers({
+      "cat-file -e HEAD:docs/a.md": {
+        code: 128,
+        stderr: "fatal: path 'docs/a.md' does not exist in 'HEAD'",
+      },
+      "cat-file -e HEAD:docs/b.md": {
+        code: 128,
+        stderr: "fatal: path 'docs/b.md' does not exist in 'HEAD'",
+      },
+    });
+    const refusal = referencesGate({ run }, "/repo", BODY, "enforce");
+    await expect(refusal).rejects.toThrow("docs/a.md: no such file at HEAD");
+    await expect(refusal).rejects.toThrow("docs/b.md: no such file at HEAD");
+  });
+});
+
 describe("referencesGate names every missing path and flag in one refusal", () => {
   it("names the missing link and the undeclared flag together", async () => {
     vi.mocked(linkPathsOf).mockReturnValue(["docs/gone.md"]);
@@ -267,7 +293,7 @@ describe("referencesGate says how to fix a git failure while it reads HEAD", () 
     await expect(
       referencesGate({ run }, "/repo", BODY, "enforce"),
     ).rejects.toThrow(
-      "git could not list the environment overlays at HEAD: fatal: not a git repository. Commit the change, then rerun `harness pr open`.",
+      "git could not list the environment overlays at HEAD: fatal: not a git repository. Fix that git error, then rerun `harness pr open`.",
     );
   });
 });
