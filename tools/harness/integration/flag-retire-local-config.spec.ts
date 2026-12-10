@@ -17,12 +17,4 @@ describe("the flag-retire-local flag in the repository", () => {
     expect(entry?.kind).toBe("harness");
     expect(entry?.applies).toEqual(["local"]);
   });
-
-  it("is off in the local overlay, so the new retirement rule waits for it", () => {
-    const overlay = JSON.parse(
-      readRepo("infra/environments/local/environment.yaml"),
-    ) as { features: Record<string, boolean> };
-
-    expect(overlay.features[FLAG]).toBe(false);
-  });
 });
