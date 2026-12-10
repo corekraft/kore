@@ -6,6 +6,7 @@ import { parseIdeas, parseWindowFlags } from "./flow-commands-flags.js";
 import { contextOf, emptyReport, ledgerOf } from "./flow-commands-support.js";
 import { mergedSessionLines } from "./flow-lines.js";
 
+vi.mock("node:path");
 vi.mock("../flow/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../flow/index.js")>()),
   buildReport: vi.fn(),
