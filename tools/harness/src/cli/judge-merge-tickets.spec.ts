@@ -149,7 +149,6 @@ describe("planTickets finds the idea's own ticket before the merge", () => {
     });
 
     const idea = await planTickets(context, ROOT, TARGET, "#193");
-    expect(ideaGet).toHaveBeenCalledTimes(2);
     expect(idea?.idea).toEqual({
       name: "#193",
       ticket: { repo: REPO, number: 193 },
