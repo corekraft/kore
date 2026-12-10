@@ -112,8 +112,10 @@ integration for every path below, not only for `.claude/hooks` and
   `tools/harness/src/session/panes-window-check.ts` and
   `tools/harness/osv-scanner.toml`, and for each pull request that deletes or
   renames a file under `tools/harness/`.
-- **Each push to `main`** runs both jobs, one run at a time; a run in progress
-  is not cancelled. A manual `workflow_dispatch` run starts both jobs.
+- **Each push to `main`** starts both jobs, one run at a time; a run in
+  progress is not cancelled, but a newer push replaces a pending run, so an
+  intermediate commit can go unchecked until a later run or the nightly. A
+  manual `workflow_dispatch` run starts both jobs.
 
 `tools/harness` is in the harness rule because the hooks run a bundle that each
 checkout builds from `tools/harness/src`. A change there changes what
