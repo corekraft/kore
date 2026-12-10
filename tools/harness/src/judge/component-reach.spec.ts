@@ -40,7 +40,7 @@ const gate = {
 describe("componentGates accepts a file that only an off component reaches", () => {
   it("gates a changed file that only the component's entry imports", () => {
     expect(
-      componentGates([PROBE], OFF, readerOf(ONLY_THE_ENTRY)),
+      componentGates([PROBE], OFF, readerOf(ONLY_THE_ENTRY)).gates,
     ).toStrictEqual([gate]);
   });
 
@@ -51,11 +51,15 @@ describe("componentGates accepts a file that only an off component reaches", () 
       [PROBE]: [],
       [log]: [],
     };
-    expect(componentGates([PROBE, log], OFF, readerOf(graph))).toHaveLength(2);
+    expect(
+      componentGates([PROBE, log], OFF, readerOf(graph)).gates,
+    ).toHaveLength(2);
   });
 
   it("is empty when no changed file is given", () => {
-    expect(componentGates([], OFF, readerOf(ONLY_THE_ENTRY))).toStrictEqual([]);
+    expect(componentGates([], OFF, readerOf(ONLY_THE_ENTRY))).toStrictEqual({
+      gates: [],
+    });
   });
 });
 
@@ -65,7 +69,9 @@ describe("componentGates refuses a file that some other code can reach", () => {
       ...ONLY_THE_ENTRY,
       [APP]: ["../cluster/canary-probe.js"],
     };
-    expect(componentGates([PROBE], OFF, readerOf(graph))).toStrictEqual([]);
+    expect(componentGates([PROBE], OFF, readerOf(graph)).gates).toStrictEqual(
+      [],
+    );
   });
 
   it("refuses a file that a domain barrel re-exports", () => {
@@ -75,7 +81,9 @@ describe("componentGates refuses a file that some other code can reach", () => {
       [BARREL]: ["./canary-probe.js"],
       [OTHER]: ["../cluster/index.js"],
     };
-    expect(componentGates([PROBE], OFF, readerOf(graph))).toStrictEqual([]);
+    expect(componentGates([PROBE], OFF, readerOf(graph)).gates).toStrictEqual(
+      [],
+    );
   });
 
   it("refuses a file when something imports the component's entry", () => {
@@ -83,7 +91,9 @@ describe("componentGates refuses a file that some other code can reach", () => {
       ...ONLY_THE_ENTRY,
       [APP]: ["../cluster/canary-prober-main.js"],
     };
-    expect(componentGates([PROBE], OFF, readerOf(graph))).toStrictEqual([]);
+    expect(componentGates([PROBE], OFF, readerOf(graph)).gates).toStrictEqual(
+      [],
+    );
   });
 
   it("refuses an import cycle that no component's entry starts", () => {
@@ -95,39 +105,68 @@ describe("componentGates refuses a file that some other code can reach", () => {
       [right]: ["./left.js"],
       [PROBE]: ["./right.js"],
     };
-    expect(componentGates([PROBE], OFF, readerOf(graph))).toStrictEqual([]);
+    expect(componentGates([PROBE], OFF, readerOf(graph)).gates).toStrictEqual(
+      [],
+    );
+  });
+
+  it("gives no reason when the file is reached by other code, which is a finding, not a failed read", () => {
+    const graph = {
+      ...ONLY_THE_ENTRY,
+      [APP]: ["../cluster/canary-probe.js"],
+    };
+    expect(
+      componentGates([PROBE], OFF, readerOf(graph)).unreadable,
+    ).toBeUndefined();
   });
 });
 
-describe("componentGates refuses when the flag or the reach cannot be read", () => {
+describe("componentGates refuses when the flag or the reach cannot be read, and names the failed read", () => {
   it("refuses when the component's flag is not off, for example on in one environment", () => {
     expect(
-      componentGates([PROBE], new Set(), readerOf(ONLY_THE_ENTRY)),
+      componentGates([PROBE], new Set(), readerOf(ONLY_THE_ENTRY)).gates,
     ).toStrictEqual([]);
   });
 
-  it("refuses when the catalog's components cannot be read", () => {
-    expect(
-      componentGates([PROBE], OFF, {
-        ...readerOf(ONLY_THE_ENTRY),
-        components: () => undefined,
-      }),
-    ).toStrictEqual([]);
+  it("names the catalog when the components cannot be read", () => {
+    const check = componentGates([PROBE], OFF, {
+      ...readerOf(ONLY_THE_ENTRY),
+      components: () => undefined,
+    });
+    expect(check.gates).toStrictEqual([]);
+    expect(check.unreadable).toContain("component catalog");
   });
 
-  it("refuses when the imports of one source cannot be read", () => {
+  it("names the source list when the sources cannot be read", () => {
+    const check = componentGates([PROBE], OFF, {
+      ...readerOf(ONLY_THE_ENTRY),
+      sources: () => undefined,
+    });
+    expect(check.unreadable).toContain("source list");
+  });
+
+  it("names the source whose imports cannot be read", () => {
     const graph = { ...ONLY_THE_ENTRY, [APP]: undefined };
-    expect(componentGates([PROBE], OFF, readerOf(graph))).toStrictEqual([]);
+    expect(componentGates([PROBE], OFF, readerOf(graph)).unreadable).toContain(
+      APP,
+    );
   });
 
-  it("refuses when a changed file is missing from the source list", () => {
-    expect(
-      componentGates(
-        ["tools/kore/src/cluster/missing.ts"],
-        OFF,
-        readerOf(ONLY_THE_ENTRY),
-      ),
-    ).toStrictEqual([]);
+  it("names the relative import that resolves outside the source list", () => {
+    const graph = {
+      [ENTRY]: ["./canary-probe.js", "./data.json"],
+      [PROBE]: [],
+    };
+    const check = componentGates([PROBE], OFF, readerOf(graph));
+    expect(check.gates).toStrictEqual([]);
+    expect(check.unreadable).toContain(`${ENTRY} imports ./data.json`);
+  });
+
+  it("names a changed file that is missing from the source list", () => {
+    const missing = "tools/kore/src/cluster/missing.ts";
+    const check = componentGates([missing], OFF, readerOf(ONLY_THE_ENTRY));
+    expect(check.gates).toStrictEqual([]);
+    expect(check.unreadable).toContain(missing);
   });
 
   it("is empty when one changed file is reached by no off component", () => {
@@ -136,7 +175,7 @@ describe("componentGates refuses when the flag or the reach cannot be read", () 
         [PROBE, OTHER],
         OFF,
         readerOf({ ...ONLY_THE_ENTRY, [OTHER]: [] }),
-      ),
+      ).gates,
     ).toStrictEqual([]);
   });
 });

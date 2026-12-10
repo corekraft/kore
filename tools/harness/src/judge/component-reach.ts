@@ -33,29 +33,39 @@ const RELATIVE = /^\.\.?\//;
 export const editsMapping = (paths: readonly string[]): boolean =>
   paths.some((path) => MAPPING.test(path));
 
+type Importers =
+  | { readonly ok: true; readonly map: Map<string, string[]> }
+  | { readonly ok: false; readonly reason: string };
+
 function importersOf(
   sources: readonly string[],
   reader: ComponentReader,
-): Map<string, string[]> | undefined {
-  const importers = new Map<string, string[]>(sources.map((s) => [s, []]));
+): Importers {
+  const map = new Map<string, string[]>(sources.map((s) => [s, []]));
   for (const source of sources) {
     const specs = reader.importsOf(source);
     if (specs === undefined) {
-      return undefined;
+      return {
+        ok: false,
+        reason: `The imports of ${source} cannot be read at the head commit, so the reach check refuses every file. Make ${source} readable, then rerun.`,
+      };
     }
     for (const spec of specs.filter((s) => RELATIVE.test(s))) {
       const target = posix.join(
         posix.dirname(source),
         spec.replace(/\.js$/, ".ts"),
       );
-      const list = importers.get(target);
+      const list = map.get(target);
       if (list === undefined) {
-        return undefined;
+        return {
+          ok: false,
+          reason: `${source} imports ${spec}, which resolves to ${target}, outside the source list, so the reach check cannot follow it. Import only non-test sources, or remove the import, then rerun.`,
+        };
       }
       list.push(source);
     }
   }
-  return importers;
+  return { ok: true, map };
 }
 
 function reachedOnly(
@@ -94,23 +104,49 @@ function gateOf(
     : { file: path, component: owner.name, flag: owner.flag };
 }
 
+export interface ComponentCheck {
+  readonly gates: ComponentGate[];
+  readonly unreadable?: string;
+}
+
+const refused = (unreadable: string): ComponentCheck => ({
+  gates: [],
+  unreadable,
+});
+
 export function componentGates(
   paths: readonly string[],
   off: ReadonlySet<string>,
   reader: ComponentReader,
-): ComponentGate[] {
-  const components = reader.components();
-  const sources = reader.sources();
-  if (paths.length === 0 || components === undefined || sources === undefined) {
-    return [];
+): ComponentCheck {
+  if (paths.length === 0) {
+    return { gates: [] };
   }
-  const importers = importersOf(sources, reader);
-  if (importers === undefined) {
-    return [];
+  const components = reader.components();
+  if (components === undefined) {
+    return refused(
+      "The component catalog cannot be read at the base commit, so the reach check refuses every file. Make the catalog readable, then rerun.",
+    );
+  }
+  const sources = reader.sources();
+  if (sources === undefined) {
+    return refused(
+      "The source list cannot be read at the head commit, so the reach check refuses every file. Make the source tree readable, then rerun.",
+    );
+  }
+  const read = importersOf(sources, reader);
+  if (!read.ok) {
+    return refused(read.reason);
+  }
+  const missing = paths.find((path) => !read.map.has(path));
+  if (missing !== undefined) {
+    return refused(
+      `${missing} is changed but is not in the source list at the head commit, so the reach check cannot find its importers. Check that it is a non-test source, then rerun.`,
+    );
   }
   const gates = paths.flatMap((path) => {
-    const gate = gateOf(path, components, off, importers);
+    const gate = gateOf(path, components, off, read.map);
     return gate === undefined ? [] : [gate];
   });
-  return gates.length === paths.length ? gates : [];
+  return { gates: gates.length === paths.length ? gates : [] };
 }
