@@ -1,0 +1,137 @@
+import {
+  FLAG_MANIFEST,
+  LOCAL_ENVIRONMENT,
+  retirementEnvironments,
+  type ManifestEntry,
+} from "../flag/index.js";
+import type { ChangedFile } from "./diff.js";
+
+export const RULE_FLAG = "flag-retire-local";
+export const LOCAL_OVERLAY = "infra/environments/local/environment.yaml";
+
+export type Outcome = "proven" | "unrecorded" | "elsewhere" | "unconfirmed";
+
+export interface RetirementFacts {
+  flag: string;
+  ruleOn: boolean;
+  onAtBase: boolean;
+  entry: ManifestEntry | undefined;
+  activated: boolean;
+  outcome: Outcome;
+  expandStep: number | undefined;
+  expandMerged: boolean;
+}
+
+const OVERLAY_KEY = /^\s*"([^"]+)"\s*:/;
+const CATALOG_NAME = /"name"\s*:\s*"([^"]+)"/;
+
+function removedNames(file: ChangedFile | undefined, key: RegExp): string[] {
+  return (file?.trail ?? []).flatMap((line) => {
+    const name = line.kind === "removed" ? key.exec(line.text)?.[1] : undefined;
+    return name === undefined ? [] : [name];
+  });
+}
+
+export function retiredFlagsOf(files: readonly ChangedFile[]): string[] {
+  const overlay = removedNames(
+    files.find((f) => f.path === LOCAL_OVERLAY),
+    OVERLAY_KEY,
+  );
+  const catalog = new Set(
+    removedNames(
+      files.find((f) => f.path === FLAG_MANIFEST),
+      CATALOG_NAME,
+    ),
+  );
+  return [...new Set(overlay.filter((name) => catalog.has(name)))];
+}
+
+function entryRefusals(flag: string, entry: ManifestEntry | undefined) {
+  if (entry === undefined) {
+    return [
+      `${flag} has no entry in the flag catalog at the base, so there is nothing to retire; declare it in the catalog at the base first`,
+    ];
+  }
+  if (entry.kind === "environment") {
+    return [
+      `${flag} is an environment flag, and an environment flag is a setting that does not retire; keep it as an environment setting`,
+    ];
+  }
+  return retirementEnvironments(entry).includes(LOCAL_ENVIRONMENT)
+    ? []
+    : [
+        `${flag} does not apply to local, so the local rule does not retire it; it keeps the soak rule`,
+      ];
+}
+
+const OUTCOME_REFUSAL: Record<
+  Exclude<Outcome, "proven">,
+  (flag: string) => string
+> = {
+  unrecorded: (flag) =>
+    `no idea record at the head records an outcome for ${flag}; add its local outcome to an idea record in this pull request`,
+  elsewhere: (flag) =>
+    `the idea records at the head record an outcome for ${flag} only outside local; add its local outcome as well`,
+  unconfirmed: (flag) =>
+    `the local outcome for ${flag} at the head does not confirm it; a confirmed local verification is needed`,
+};
+
+function expandRefusals(facts: RetirementFacts): string[] {
+  if (facts.expandStep === undefined) {
+    return [
+      "the PR names no expand step, so no merged expand PR shows the contract step; name the merged expand PR on an Expand step line",
+    ];
+  }
+  return facts.expandMerged
+    ? []
+    : [
+        "the expand step on the Expand step line is not merged; merge it, then rerun the precheck",
+      ];
+}
+
+export function retirementRefusals(facts: RetirementFacts): string[] {
+  const { flag } = facts;
+  return [
+    facts.ruleOn
+      ? undefined
+      : `${RULE_FLAG} is off in the local overlay at the base, so no flag retires under it; turn it on in local and merge that first`,
+    facts.onAtBase
+      ? undefined
+      : `${flag} is off in the local overlay at the base, so there is no behaviour in local to retire; retire only a flag that is on`,
+    ...entryRefusals(flag, facts.entry),
+    facts.activated
+      ? undefined
+      : `${flag} has no recorded activation in local, so the ledger holds no flag.activated for ${flag}@local; activate it in local with harness flag activate first`,
+    facts.outcome === "proven"
+      ? undefined
+      : OUTCOME_REFUSAL[facts.outcome](flag),
+    ...expandRefusals(facts),
+  ].filter((reason): reason is string => reason !== undefined);
+}
+
+export function retirementMismatch(
+  refused: readonly { flag: string; reasons: readonly string[] }[],
+): string {
+  const parts = refused.map(
+    ({ flag, reasons }) =>
+      `the retirement of ${flag} is refused: ${reasons.join("; ")}`,
+  );
+  return `expand-contract, but ${parts.join("; ")}`;
+}
+
+export function outcomeOf(
+  flag: string,
+  proven: boolean,
+  records: readonly ReadonlyMap<string, string>[],
+): Outcome {
+  if (proven) {
+    return "proven";
+  }
+  const named = records.filter((fields) => fields.get("Flag") === flag);
+  if (named.length === 0) {
+    return "unrecorded";
+  }
+  return named.some((fields) => fields.get("Environment") === LOCAL_ENVIRONMENT)
+    ? "unconfirmed"
+    : "elsewhere";
+}
