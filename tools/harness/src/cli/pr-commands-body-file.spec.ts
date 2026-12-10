@@ -7,6 +7,7 @@ import { prOpenRun } from "./pr-commands.js";
 import { fixture, REQUIRED, refusedWith } from "./pr-open-support.js";
 
 vi.mock("../judge/index.js", () => ({
+  UPSTREAM_RULE: "judge-upstream-gate",
   JudgeError: class JudgeError extends Error {},
   renderPrBody: vi.fn<(input: unknown) => PrBody>(),
 }));

@@ -7,7 +7,7 @@ import { sessionReviewPorts } from "./review-run-io.js";
 
 vi.mock("../judge/index.js", () => {
   class ErrorStandIn extends Error {}
-  return { JudgeError: ErrorStandIn };
+  return { JudgeError: ErrorStandIn, UPSTREAM_RULE: "judge-upstream-gate" };
 });
 vi.mock("./review-gh.js", () => ({ ghReviewIo: vi.fn() }));
 vi.mock("./judge-shared.js", () => ({ openJudgeLedger: vi.fn() }));
