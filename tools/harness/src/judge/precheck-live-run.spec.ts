@@ -11,25 +11,31 @@ import {
   type Checks,
   type PrView,
 } from "./checks.js";
-import { parseDeclaration, type Declaration } from "./declaration.js";
 import { parseDiff, type ChangedFile } from "./diff.js";
-import { hintsFor, type Hints } from "./hints.js";
 import { withLiveRun } from "./live-run.js";
 import { flagSources, withManifestSides } from "./manifest-source.js";
 import type { Api } from "./manifest-source.js";
+import {
+  declarationOf,
+  frictionFields,
+  hintsOf,
+  releaseEvidence,
+  verdictReport,
+  withMode,
+  type Declaration,
+  type Hints,
+} from "./precheck-pattern.js";
 import { precheck } from "./precheck.js";
 import { fakeDeps, NO_CLAIMS } from "./precheck-support.js";
 import { apiFor, readDiff, readPr } from "./pr-read.js";
 import { assess } from "./verdict.js";
 
 vi.mock("./checks.js");
-vi.mock("./declaration.js");
 vi.mock("./diff.js");
-vi.mock("./hints.js");
 vi.mock("./live-run.js");
 vi.mock("./manifest-source.js");
-vi.mock("./release-evidence.js");
 vi.mock("./pr-read.js");
+vi.mock("./precheck-pattern.js");
 vi.mock("./verdict.js");
 
 const ROOT = "/repo";
@@ -75,13 +81,17 @@ const run = () => precheck(context(), ROOT, REPO, 42, REVIEWERS);
 
 function ready(): void {
   vi.mocked(readPr).mockResolvedValue(PR_VIEW);
-  vi.mocked(parseDeclaration).mockReturnValue(DECLARED);
+  vi.mocked(declarationOf).mockResolvedValue(DECLARED);
   vi.mocked(readDiff).mockResolvedValue({ text: RAW_DIFF, local: false });
   vi.mocked(apiFor).mockReturnValue(API);
   vi.mocked(parseDiff).mockReturnValue(FILES);
   vi.mocked(withManifestSides).mockResolvedValue(FILES);
   vi.mocked(flagSources).mockResolvedValue({ overlays: [], constants: [] });
-  vi.mocked(hintsFor).mockReturnValue(HINTS);
+  vi.mocked(hintsOf).mockResolvedValue(HINTS);
+  vi.mocked(withMode).mockReturnValue(HINTS);
+  vi.mocked(releaseEvidence).mockResolvedValue(undefined);
+  vi.mocked(verdictReport).mockReturnValue({});
+  vi.mocked(frictionFields).mockReturnValue({});
   vi.mocked(gatherChecks).mockResolvedValue(PASSING);
   vi.mocked(gatherExpandStep).mockResolvedValue({ result: "pass" });
   vi.mocked(gatherGuardrailChanges).mockResolvedValue([]);
