@@ -88,14 +88,24 @@ async function commitsOf(
   return { base: parsed.baseRefOid, head: parsed.headRefOid };
 }
 
+export function fetchFromGitHub(
+  runner: Runner,
+  root: string,
+  repo: string,
+  refs: readonly string[],
+): Promise<RunResult> {
+  return runner.run(
+    "git",
+    ["fetch", "--quiet", `https://github.com/${repo}.git`, ...refs],
+    { cwd: root },
+  );
+}
+
 async function localDiff(runner: Runner, input: PrDiffInput): Promise<string> {
   const { base, head } = await commitsOf(runner, input);
   const git = (args: readonly string[]): Promise<RunResult> =>
     runner.run("git", args, { cwd: input.root });
-  const fetched = await git([
-    "fetch",
-    "--quiet",
-    `https://github.com/${input.repo}.git`,
+  const fetched = await fetchFromGitHub(runner, input.root, input.repo, [
     base,
     head,
   ]);

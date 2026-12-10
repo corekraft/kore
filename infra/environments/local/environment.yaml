@@ -89,6 +89,7 @@
       "suborg-gateway-listeners": true,
       "external-gateway": false,
       "external-gateway-limits": false,
+      "external-gateway-suborg-routes": false,
       "external-dns": false,
       "openbao": false,
       "database-backups": false,
@@ -189,7 +190,7 @@
       "proof-run-gate": true,
       "verdict-carry": false,
       "judge-close-tickets": false,
-      "flag-retire-local": false,
+      "flag-retire-local": true,
       "decision-advisor": true
     },
   "imageInventory": "audit",
