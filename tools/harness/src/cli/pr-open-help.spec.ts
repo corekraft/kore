@@ -41,6 +41,14 @@ describe("harness pr open is declared as a mutating command", () => {
     expect(open?.help?.flags["expand-step"]).toContain("no Expand step line");
   });
 
+  it("says in its help that pr open runs its checks on this host only while evidence-in-ci is off in the local overlay", () => {
+    const detail = prCommands["open"]?.help?.effects.detail ?? "";
+    expect(detail).toContain(
+      "with the evidence-in-ci flag off in the local overlay, the checks run on this host as before",
+    );
+    expect(detail).not.toContain("off in every overlay");
+  });
+
   it("says in its help that --idea none writes no Idea line and records none", () => {
     const open = prCommands["open"];
     expect(open?.help?.flags.idea).toContain("by number or slug");
