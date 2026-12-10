@@ -12,6 +12,7 @@ import { openLedger } from "./ledger-commands.js";
 import { sendBackTierReportLines } from "./flow-lines-send-back-split.js";
 import { lightPathOn } from "./flow-light-path.js";
 import { mergedSessionReportLines } from "./flow-lines-merged-sessions-report.js";
+import { mainMergeLines } from "./flow-lines-main-merge.js";
 import {
   contextOf,
   emptyReport,
@@ -35,6 +36,9 @@ vi.mock("./flow-light-path.js");
 vi.mock("./flow-lines-merged-sessions-report.js");
 vi.mock("./flow-commands-main-merge.js", () => ({
   mainMergeReport: vi.fn(() => Promise.resolve({})),
+}));
+vi.mock("./flow-lines-main-merge.js", () => ({
+  mainMergeLines: vi.fn(() => ["MAIN-MERGE-SENTINEL"]),
 }));
 
 const run = (context: CommandContext) => flowCommands.report?.run(context);
@@ -194,10 +198,8 @@ describe("flow report: the re-reviews that follow a merge of main alone, behind 
     before: { reReviews: 1, afterMainMerge: 1, mergeStageWaitSeconds: 40 },
     after: { reReviews: 1, afterMainMerge: 0, mergeStageWaitSeconds: 90 },
   };
-  const LINE =
-    "Re-reviews that follow a merge of main alone, split at 2026-11-16T00:00:00.000Z: before 1 of 1 re-reviews, merge-stage wait 40s; after 0 of 1 re-reviews, merge-stage wait 90s";
 
-  it("prints the main-merge line the command gives, with the split it was given", async () => {
+  it("prints the lines the main-merge module gives for the figures the command gives", async () => {
     vi.mocked(isTimestamp).mockReturnValue(true);
     ledgerOf();
     vi.mocked(buildReport).mockReturnValue(emptyReport());
@@ -206,7 +208,8 @@ describe("flow report: the re-reviews that follow a merge of main alone, behind 
 
     await run(context);
 
-    expect(stdout.mock.calls[0]?.[0]).toContain(`${LINE}\n`);
+    expect(mainMergeLines).toHaveBeenCalledWith(mainMerge);
+    expect(stdout.mock.calls[0]?.[0]).toContain("MAIN-MERGE-SENTINEL\n");
   });
 
   it("prints no main-merge line when the command gives none, as with the flag off", async () => {
@@ -214,11 +217,13 @@ describe("flow report: the re-reviews that follow a merge of main alone, behind 
     ledgerOf();
     vi.mocked(buildReport).mockReturnValue(emptyReport());
     vi.mocked(mainMergeReport).mockResolvedValueOnce({});
+    vi.mocked(mainMergeLines).mockClear();
     const { context, stdout } = contextOf({ "split-at": SPLIT_AT });
 
     await run(context);
 
-    expect(stdout.mock.calls[0]?.[0]).not.toContain("Re-reviews that follow");
+    expect(mainMergeLines).not.toHaveBeenCalled();
+    expect(stdout.mock.calls[0]?.[0]).not.toContain("MAIN-MERGE-SENTINEL");
   });
 
   it("carries the figures as mainMerge in the --json report", async () => {

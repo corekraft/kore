@@ -11,7 +11,12 @@ import {
   type ReReviewStart,
   type Span,
 } from "../flow/index.js";
-import { mainMergeCheck, VERDICT_CARRY_FLAG } from "../judge/index.js";
+import { FlagError } from "../flag/index.js";
+import {
+  JudgeError,
+  mainMergeCheck,
+  VERDICT_CARRY_FLAG,
+} from "../judge/index.js";
 import type { LedgerEvent } from "../ledger/index.js";
 import { mainMergeReport } from "./flow-commands-main-merge.js";
 import { contextOf, emptyReport, NOW } from "./flow-commands-support.js";
@@ -131,5 +136,44 @@ describe("mainMergeReport: the main-merge figures only with a split time and the
 
     expect(mergeWaitIn?.([-Infinity, SPLIT.getTime()])).toBe(40);
     expect(mergeWaitIn?.([SPLIT.getTime(), Infinity])).toBe(90);
+  });
+});
+
+describe("mainMergeReport: a judge or flag that cannot be read prints no figure and says why", () => {
+  it("prints no figure and says why on stderr when the judge cannot read main", async () => {
+    const { context, stderr } = contextOf();
+    vi.mocked(localFlagOn).mockResolvedValue(true);
+    vi.mocked(mainMergeCheck).mockRejectedValue(
+      new JudgeError(
+        "Could not read the commit of main. Run `gh auth status`.",
+      ),
+    );
+
+    expect(await mainMergeReport(context, EVENTS, OPTIONS)).toEqual({});
+    expect(mainMergeReReviews).not.toHaveBeenCalled();
+    expect(stderr).toHaveBeenCalledWith(
+      expect.stringContaining("gh auth status"),
+    );
+  });
+
+  it("prints no figure and names the flag on stderr when verdict-carry cannot be read", async () => {
+    const { context, stderr } = contextOf();
+    vi.mocked(localFlagOn).mockRejectedValue(new FlagError("bad value"));
+
+    expect(await mainMergeReport(context, EVENTS, OPTIONS)).toEqual({});
+    expect(mainMergeCheck).not.toHaveBeenCalled();
+    expect(stderr).toHaveBeenCalledWith(
+      expect.stringContaining("verdict-carry was not read"),
+    );
+  });
+
+  it("rethrows an error that is neither a judge nor a flag error", async () => {
+    const { context } = contextOf();
+    vi.mocked(localFlagOn).mockResolvedValue(true);
+    vi.mocked(mainMergeCheck).mockRejectedValue(new Error("network down"));
+
+    await expect(mainMergeReport(context, EVENTS, OPTIONS)).rejects.toThrow(
+      "network down",
+    );
   });
 });
