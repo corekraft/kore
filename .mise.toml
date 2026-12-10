@@ -78,6 +78,10 @@ run = "KOTLIN_BFF_POSTGRES_TESTS=true mise exec java@temurin-21.0.13.1+2.0.LTS g
 description = "Lint each kotlin-bff migration with squawk at the pinned version; V1 also skips the column type rules its Spring Session columns trip"
 run = 'for m in templates/migrations/*.sql; do case "$m" in *V1__create_session_tables.sql) x="--exclude require-timeout-settings,ban-char-field,prefer-bigint-over-int,prefer-text-field";; *) x="--exclude require-timeout-settings";; esac; squawk $x "$m" || exit 1; done'
 
+[tasks.test-integration-kotlin-bff-template]
+description = "Run the integration spec of the kotlin-bff template alone: its pins, the migrate command, the migration file and the squawk wiring. No cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/config/kotlin-bff-template.spec.ts"
+
 [tasks.test-integration]
 description = "Run the integration tier of tools/kore and tools/harness: real units together, no cluster. Not part of the default test run or the commit hook"
 run = ["npm --prefix tools/kore run test:integration", "mise run test-integration-harness"]
