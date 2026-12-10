@@ -37,7 +37,11 @@ export type {
   VerdictManifestStore,
   VerdictManifestWriter,
 } from "./verdict-manifest-file.js";
-export { activationProof } from "./activation-gate.js";
+export {
+  activationProof,
+  activationProofWithRunGate,
+} from "./activation-gate.js";
+export { runGateOn } from "./run-gate.js";
 export type { OutcomeRecords } from "./outcome-records.js";
 export type { OutcomeEnvironment } from "./environment-names.js";
 export {
