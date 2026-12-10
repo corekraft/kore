@@ -112,6 +112,7 @@ const EXPORTED = [
   "checkPlan",
   "judgmentBrief",
   "leasedPass",
+  "lightPathFlagOn",
   "liveProofsOn",
   "loopProofsOn",
   "pieceNameProblem",
