@@ -17,7 +17,7 @@ issue: https://github.com/corekraft/kore/issues/4233
 
 ## Why
 
-A first-install change that no flag can hold had no rule that the tools read. The rule is in [A first-install change that no flag can hold proves itself on an empty target](../decisions/0247-a-first-install-change-that-no-flag-can-hold-proves-itself-on-an-empty-target.md).
+A first-install change that no flag can hold had no rule that the tools read. The rule is in [A first-install change that no flag can hold proves itself on an empty target](../decisions/0248-a-first-install-change-that-no-flag-can-hold-proves-itself-on-an-empty-target.md).
 
 ## How the result is recorded
 
