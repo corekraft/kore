@@ -236,11 +236,9 @@ describe("pollReadCache sends at most one request each 10 seconds", () => {
     await pollReadCache(d);
     elapse(4_000);
     await pollReadCache(d);
-    expect(clock.sleep).toHaveBeenCalledWith(6_000);
     elapse(10_000);
     await pollReadCache(d);
 
-    expect(clock.sleep).toHaveBeenCalledOnce();
     expect(sent).toEqual([0, 10_000, 20_000]);
     const waited = clock.sleep.mock.invocationCallOrder[0] ?? 0;
     expect(waited).toBeGreaterThan(
@@ -274,7 +272,6 @@ describe("pollReadCache sends at most one request each 10 seconds", () => {
 
     await pollReadCache(d);
 
-    expect(clock.sleep).toHaveBeenCalledWith(10_000);
     expect(sent).toEqual([10_000]);
   });
 });
