@@ -5,6 +5,7 @@ import { ReviewRun, type ReviewPorts } from "./review-run.js";
 import { earlierReview, type EarlierReview } from "./review-delta.js";
 import { postReview, type ReviewPosted } from "./review-post.js";
 import { readVerdict } from "./review-verdict-read.js";
+import { ruleLabels } from "./review-rules.js";
 import type { Sender } from "../sender/index.js";
 
 vi.mock("./review-post.js", () => ({
@@ -22,6 +23,9 @@ vi.mock("./review-delta.js", () => ({
 }));
 vi.mock("./review-verdict-read.js", () => ({
   readVerdict: vi.fn<(text: string) => string[] | undefined>(),
+}));
+vi.mock("./review-rules.js", () => ({
+  ruleLabels: vi.fn<(findings: readonly string[]) => string[]>(),
 }));
 
 const HEAD_A = "aaaaaaaa11111111aaaaaaaa11111111aaaaaaaa";
@@ -67,6 +71,7 @@ beforeEach(() => {
   io.deltaOn.mockResolvedValue(false);
   vi.mocked(earlierReview).mockReturnValue(undefined);
   vi.mocked(readVerdict).mockReturnValue([]);
+  vi.mocked(ruleLabels).mockReturnValue([]);
   vi.mocked(postReview).mockResolvedValue(posted(HEAD_A));
 });
 
@@ -128,25 +133,11 @@ describe("ReviewRun briefs the Reviewer", () => {
       "a.ts:1 | rule | wrong | fix",
       "b.ts:2 | rule | wrong | fix",
     ]);
+    vi.mocked(ruleLabels).mockReturnValue(["rule"]);
     vi.mocked(postReview).mockResolvedValue({ ...posted(HEAD_A), count: 2 });
     await new ReviewRun(io).run(42, WHO);
     expect(io.record).toHaveBeenLastCalledWith(42, "posted:aaaaaaaa", 2, [
       "rule",
-    ]);
-  });
-
-  it("records the rule labels of the findings with the count, so a failed verdict names its rules", async () => {
-    io.view.mockResolvedValue(view(HEAD_A));
-    vi.mocked(readVerdict).mockReturnValue([
-      "a.ts:1 | Tests describe behavior | wrong | fix",
-      "b.ts:2 | Tests describe behavior | wrong | fix",
-      "c.ts:3 | Errors are actionable | wrong | fix",
-    ]);
-    vi.mocked(postReview).mockResolvedValue({ ...posted(HEAD_A), count: 3 });
-    await new ReviewRun(io).run(42, WHO);
-    expect(io.record).toHaveBeenLastCalledWith(42, "posted:aaaaaaaa", 3, [
-      "tests-describe-behavior",
-      "errors-are-actionable",
     ]);
   });
 
@@ -256,5 +247,32 @@ describe("ReviewRun records a failure and posts nothing when there is no verdict
     );
     expect(io.close).not.toHaveBeenCalled();
     expect(postReview).not.toHaveBeenCalled();
+  });
+});
+
+describe("ReviewRun records the rule labels of the verdict's findings", () => {
+  beforeEach(() => {
+    io.view.mockResolvedValue(view(HEAD_A));
+  });
+
+  it("gives the findings to ruleLabels and records the labels it returns with the count", async () => {
+    io.view.mockResolvedValue(view(HEAD_A));
+    const findings = [
+      "a.ts:1 | Tests describe behavior | wrong | fix",
+      "b.ts:2 | Tests describe behavior | wrong | fix",
+      "c.ts:3 | Errors are actionable | wrong | fix",
+    ];
+    vi.mocked(readVerdict).mockReturnValue(findings);
+    vi.mocked(ruleLabels).mockReturnValue([
+      "tests-describe-behavior",
+      "errors-are-actionable",
+    ]);
+    vi.mocked(postReview).mockResolvedValue({ ...posted(HEAD_A), count: 3 });
+    await new ReviewRun(io).run(42, WHO);
+    expect(ruleLabels).toHaveBeenCalledWith(findings);
+    expect(io.record).toHaveBeenLastCalledWith(42, "posted:aaaaaaaa", 3, [
+      "tests-describe-behavior",
+      "errors-are-actionable",
+    ]);
   });
 });

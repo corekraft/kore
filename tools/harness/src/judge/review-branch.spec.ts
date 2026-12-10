@@ -1,7 +1,11 @@
 import { expect, it, vi } from "vitest";
 import { BranchReview, type BranchReviewPorts } from "./review-branch.js";
 import { readVerdict } from "./review-verdict-read.js";
+import { ruleLabels } from "./review-rules.js";
 vi.mock("./review-verdict-read.js", () => ({ readVerdict: vi.fn(() => []) }));
+vi.mock("./review-rules.js", () => ({
+  ruleLabels: vi.fn<(findings: readonly string[]) => string[]>(() => []),
+}));
 const ports = () => ({
   snapshot: vi.fn(async () => ({
     head: "a".repeat(40),
@@ -27,13 +31,16 @@ it("reviews the diff without a PR port and records the head", async () => {
   expect(io.record).toHaveBeenCalledWith("a".repeat(40), 0, []);
   expect(io.close).toHaveBeenCalledWith("branch-aaaaaaaaaaaa-reviewer");
 });
-it("records the rule labels of the findings with the count", async () => {
+it("gives the findings to ruleLabels and records the labels it returns with the count", async () => {
   const io = ports();
-  vi.mocked(readVerdict).mockReturnValueOnce([
+  const findings = [
     "x:1 | Tests describe behavior | wrong | fix",
     "y:2 | Tests describe behavior | wrong | fix",
-  ]);
+  ];
+  vi.mocked(readVerdict).mockReturnValueOnce(findings);
+  vi.mocked(ruleLabels).mockReturnValueOnce(["tests-describe-behavior"]);
   await new BranchReview(io).run();
+  expect(ruleLabels).toHaveBeenCalledWith(findings);
   expect(io.record).toHaveBeenCalledWith("a".repeat(40), 2, [
     "tests-describe-behavior",
   ]);
@@ -42,6 +49,7 @@ it("returns findings without posting them", async () => {
   const io = ports();
   const findings = ["x:1 | rule | wrong | fix"];
   vi.mocked(readVerdict).mockReturnValueOnce(findings);
+  vi.mocked(ruleLabels).mockReturnValueOnce(["rule"]);
   expect(await new BranchReview(io).run()).toEqual({
     head: "a".repeat(40),
     verdict: "findings",

@@ -11,6 +11,8 @@ vi.mock("../judge/index.js", () => {
 });
 vi.mock("./review-gh.js", () => ({ ghReviewIo: vi.fn() }));
 vi.mock("./judge-shared.js", () => ({ openJudgeLedger: vi.fn() }));
+vi.mock("./review-settled.js", () => ({ settledReads: vi.fn(() => ({})) }));
+vi.mock("./review-delta-flag.js", () => ({ reviewDeltaOn: vi.fn() }));
 vi.mock("../session/index.js", () => ({
   briefArgs: vi.fn(),
   endOnHc: vi.fn(),
