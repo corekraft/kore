@@ -1,9 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import type { MergedSessions } from "../flow/index.js";
-import { mergedSessionLines } from "./flow-lines.js";
+import { mergedSessionLines } from "./flow-lines-merged-sessions.js";
 
-vi.mock("./flow-lines-writer-cost.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("./flow-lines-writer-cost.js")>()),
+vi.mock("./flow-lines-writer-cost.js", () => ({
   changes: (n: number) => `${n} stubbed change(s)`,
 }));
 

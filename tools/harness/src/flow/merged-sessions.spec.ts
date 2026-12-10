@@ -17,8 +17,15 @@ vi.mock("./date-split.js", () => ({
 }));
 
 const SPLIT = { splitAt: new Date(50) };
-const event = (ms: number, kind: Kind) =>
-  ({ id: String(ms), kind }) as LedgerEvent;
+const event = (ms: number, kind: Kind): LedgerEvent =>
+  ({
+    schema: 1,
+    id: String(ms),
+    source: "claude",
+    kind,
+    occurredAt: new Date(ms).toISOString(),
+    recordedAt: new Date(ms).toISOString(),
+  }) satisfies LedgerEvent;
 
 beforeEach(() => {
   vi.mocked(time).mockImplementation((e) => Number(e.id));

@@ -12,7 +12,7 @@ export {
   writerDollarsLines,
   writerTierLines,
 } from "./flow-lines-writer-cost.js";
-import type { CostMetric, FlowReport, MergedSessions } from "../flow/index.js";
+import type { CostMetric, FlowReport } from "../flow/index.js";
 
 export function handoverLine(handovers: FlowReport["handovers"]): string {
   if (handovers.status === "insufficient") {
@@ -229,25 +229,4 @@ export function tokensPerMergedChangeLine(
       ? `average ${trailingAverage.perMerged} over the trailing ${trailingDays} days`
       : `no average: ${changes(trailingAverage.merged)} in the trailing ${trailingDays} days (${trailingAverage.needed} needed)`;
   return `Tokens per merged change: ${now}; ${before}`;
-}
-
-const perMergedSide = (
-  perMerged: number | null,
-  total: number,
-  word: string,
-  merged: number,
-): string =>
-  perMerged === null
-    ? "no merged change"
-    : `${perMerged} (${total} ${word}${total === 1 ? "" : "s"} over ${changes(merged)})`;
-
-export function mergedSessionLines({
-  at,
-  before,
-  after,
-}: MergedSessions): string[] {
-  return [
-    `Sessions per merged change, split at ${at}: before ${perMergedSide(before.sessionsPerMerged, before.sessions, "session", before.merged)}, after ${perMergedSide(after.sessionsPerMerged, after.sessions, "session", after.merged)}`,
-    `Agent-minutes per merged change, split at ${at}: before ${perMergedSide(before.agentMinutesPerMerged, before.agentMinutes, "minute", before.merged)}, after ${perMergedSide(after.agentMinutesPerMerged, after.agentMinutes, "minute", after.merged)}`,
-  ];
 }
