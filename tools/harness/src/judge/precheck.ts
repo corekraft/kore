@@ -32,6 +32,7 @@ import {
   type Hints,
   type Pattern,
 } from "./precheck-pattern.js";
+import { withLiveRun } from "./live-run.js";
 import { readAppChecks, type AppTarget } from "./precheck-app.js";
 import { apiFor, gh, readDiff, readPr } from "./pr-read.js";
 import { assess } from "./verdict.js";
@@ -53,6 +54,7 @@ export interface Report {
   checks?: Checks;
   charter?: Check;
   releaseProof?: Check;
+  liveRun?: Check;
   checklist?: ItemVerdict[];
   audited?: ItemVerdict[];
   hints?: Hints;
@@ -151,12 +153,10 @@ async function expandedOf(
   gathered: Checks,
   verdictFor: (expandProven: boolean) => ReturnType<typeof assess>,
 ) {
-  const unproven = verdictFor(false);
-  const expand = unproven.patternMatches
-    ? undefined
-    : await readExpandStep(read);
+  const bare = verdictFor(false);
+  const expand = bare.patternMatches ? undefined : await readExpandStep(read);
   const verdict =
-    expand === undefined ? unproven : verdictFor(expand.result === "pass");
+    expand === undefined ? bare : verdictFor(expand.result === "pass");
   const checks: Checks =
     expand === undefined ? gathered : { ...gathered, expandStep: expand };
   return { verdict, checks };
@@ -292,7 +292,7 @@ export async function precheck(...args: PrecheckArgs): Promise<Report> {
     verdictFor,
   );
   const changes = await diffChanges(api, repo, files, view, declaration.idea);
-  return {
+  return withLiveRun(api, repo, declaration, {
     pr,
     head: view.headSha,
     reviewers: [...reviewers],
@@ -307,5 +307,5 @@ export async function precheck(...args: PrecheckArgs): Promise<Report> {
     unverified: [...verdict.unverified, ...unavailable],
     ...(hostnames.touches ? { hostnames } : {}),
     ...frictionFields(view.body),
-  };
+  });
 }
