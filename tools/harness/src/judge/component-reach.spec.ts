@@ -69,9 +69,14 @@ describe("componentGates refuses a file that some other code can reach", () => {
       ...ONLY_THE_ENTRY,
       [APP]: ["../cluster/canary-probe.js"],
     };
-    expect(componentGates([PROBE], OFF, readerOf(graph)).gates).toStrictEqual(
-      [],
-    );
+    const reader = {
+      ...readerOf(graph),
+      components: () => [
+        PROBER,
+        { name: "kore-cli", flag: "always-on", entry: APP },
+      ],
+    };
+    expect(componentGates([PROBE], OFF, reader).gates).toStrictEqual([]);
   });
 
   it("refuses a file that a domain barrel re-exports", () => {
@@ -96,7 +101,7 @@ describe("componentGates refuses a file that some other code can reach", () => {
     );
   });
 
-  it("refuses an import cycle that no component's entry starts", () => {
+  it("refuses a file in an import cycle, even when the component's entry starts it", () => {
     const left = "tools/kore/src/cluster/left.ts";
     const right = "tools/kore/src/cluster/right.ts";
     const graph = {
