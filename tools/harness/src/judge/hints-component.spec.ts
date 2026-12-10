@@ -7,6 +7,7 @@ import { add, ctx, file } from "./tooling.fixtures.js";
 vi.mock("./hints-feature.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./hints-feature.js")>()),
   featureFlaggedGates: vi.fn(),
+  overlaysReadable: vi.fn(() => false),
 }));
 
 const PATH = "tools/kore/src/cluster/canary-probe.ts";
