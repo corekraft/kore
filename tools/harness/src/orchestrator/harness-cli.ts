@@ -23,8 +23,30 @@ export class HarnessCliError extends Error {}
 
 const HARNESS = "skills/bin/harness.mjs";
 
+function parseOrUndefined(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+}
+
+function isPrecheckReport(value: unknown): value is PrecheckReport {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "pr" in value &&
+    typeof value.pr === "number" &&
+    "ok" in value &&
+    typeof value.ok === "boolean" &&
+    "declaration" in value &&
+    typeof value.declaration === "object" &&
+    value.declaration !== null
+  );
+}
+
 export interface PaneEnds {
-  registry: SessionRegistry;
+  registry: Pick<SessionRegistry, "read" | "write">;
   terminals: Terminals;
   stderr: (text: string) => void;
   clock: Clock;
@@ -133,17 +155,17 @@ export class HarnessCli implements Harness {
       [HARNESS, "judge", "precheck", String(pr), "--json"],
       { cwd: this.root },
     );
-    try {
-      return JSON.parse(done.stdout) as PrecheckReport;
-    } catch {
-      this.check(`harness judge precheck ${pr}`, {
-        ...done,
-        code: done.code || 1,
-      });
-      throw new HarnessCliError(
-        "A harness tool printed unreadable output; rerun the command.",
-      );
+    const read = parseOrUndefined(done.stdout);
+    if (isPrecheckReport(read)) {
+      return read;
     }
+    this.check(`harness judge precheck ${pr}`, {
+      ...done,
+      code: done.code || 1,
+    });
+    throw new HarnessCliError(
+      "A harness tool printed unreadable output; rerun the command.",
+    );
   }
 
   async sendBack(

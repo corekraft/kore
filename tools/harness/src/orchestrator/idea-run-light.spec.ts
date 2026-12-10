@@ -1,6 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { IdeaRun } from "./idea-run.js";
 import { OUTCOME, ScriptedHarness } from "./idea-run.fixtures.js";
+
+vi.mock("./judge-read-rule.js", () => ({
+  judgeReadRule: (pr: number) => `Read the pull request ${pr} at its head.`,
+}));
 
 describe("IdeaRun light path", () => {
   it("starts no reviewer for a light pull request", async () => {
