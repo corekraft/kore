@@ -1,7 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 import { environments, FlagError, readOverlay } from "../flag/index.js";
 import { JudgeError } from "./errors.js";
-import { localFlagOn, loopSelfChangeOn } from "./self-change-flag.js";
+import {
+  lightPathOn,
+  localFlagOn,
+  loopSelfChangeOn,
+} from "./self-change-flag.js";
 
 vi.mock("../flag/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../flag/index.js")>()),
@@ -35,6 +39,18 @@ describe("the loop-self-change flag", () => {
   it("refuses an overlay it cannot read as the judge's own refusal", async () => {
     vi.mocked(environments).mockRejectedValue(new FlagError("bad overlay"));
     await expect(loopSelfChangeOn(fs, "/main")).rejects.toThrow(JudgeError);
+  });
+});
+
+describe("the light-path flag", () => {
+  it("is on only when the local overlay sets it true", async () => {
+    overlay({ "light-path": true });
+    expect(await lightPathOn(fs, "/main")).toBe(true);
+  });
+
+  it("is off when the local overlay does not set it", async () => {
+    overlay({ "loop-self-change": true });
+    expect(await lightPathOn(fs, "/main")).toBe(false);
   });
 });
 
