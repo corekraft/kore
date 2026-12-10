@@ -1,5 +1,14 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { digestOf, sectionIn, spliceSection } from "./section.js";
+
+vi.mock("./output.js", () => ({
+  inlineCode: vi.fn(),
+  mermaid: vi.fn(),
+  renderOutput: vi.fn(),
+}));
+vi.mock("./proof.js", () => ({
+  missingCommandOf: vi.fn(),
+}));
 
 const FENCED_SECTION = [
   "## Evidence",
