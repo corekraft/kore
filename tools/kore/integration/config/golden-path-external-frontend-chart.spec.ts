@@ -66,8 +66,8 @@ test("with the flag on, the BFF of a service that declares an external frontend 
   expect(bffDeployment).toContain(`${annotation}: ${JSON.stringify(reason)}`);
 });
 
-test("with the flag on, a declaring service with ingress renders no frontend Service", async () => {
-  const rendered = await render(
+test("with the flag on, a declaring service with ingress is refused, since its route would send / to a frontend Service that does not render", async () => {
+  const message = await refusal(
     ...flagOn,
     ...bffOnly,
     ...declared,
@@ -78,13 +78,7 @@ test("with the flag on, a declaring service with ingress renders no frontend Ser
     "--set",
     "ingress.issuer=kore-local-ca",
   );
-  expect(
-    documents(rendered).some(
-      (doc) =>
-        /^kind: Service$/m.test(doc) &&
-        /^metadata:\n  name: auth-frontend$/m.test(doc),
-    ),
-  ).toBe(false);
+  expect(message).toContain("externalFrontend is set and ingress is set");
 });
 
 test("with the flag on, a service that declares no external frontend renders its frontend and no annotation", async () => {

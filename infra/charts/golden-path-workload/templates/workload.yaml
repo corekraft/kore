@@ -40,6 +40,9 @@
 {{- if .Values.frontend }}
 {{- fail "externalFrontend is set and frontend is set: a service whose frontend is hosted outside the cluster renders no frontend image; remove frontend, or remove externalFrontend to serve the frontend in the cluster" }}
 {{- end }}
+{{- if .Values.ingress }}
+{{- fail "externalFrontend is set and ingress is set: the route for a service whose frontend is hosted outside the cluster is not built yet, so it would send / to a frontend Service that does not render; remove ingress, or remove externalFrontend to serve the frontend in the cluster" }}
+{{- end }}
 {{- end }}
 {{- if $autoscaling.enabled }}
 {{- if lt (int $autoscaling.minReplicas) 2 }}
