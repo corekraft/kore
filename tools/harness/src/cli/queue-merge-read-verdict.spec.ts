@@ -5,6 +5,7 @@ import {
   approvedHead,
   JudgeError,
   gatherChecks,
+  job,
   readPr,
   sendBackStanding,
   trailFromRecord,
@@ -12,7 +13,7 @@ import {
 import { contextWith } from "./command-support.js";
 import { ownerLoginFor, reviewersOf } from "./judge-owner.js";
 import { bdPriorities } from "./queue-bd.js";
-import { gh, listRows } from "./queue-gh.js";
+import { listRows } from "./queue-gh.js";
 import {
   graphOf,
   openIssues,
@@ -20,9 +21,9 @@ import {
   rankingOf,
 } from "./queue-lanes-ready.js";
 import { readMergeQueue } from "./queue-merge-read.js";
-import { itemsOf } from "../queue/index.js";
+import { itemsOf, verdictCarryOn } from "../queue/index.js";
 
-vi.mock("./queue-gh.js", () => ({ gh: vi.fn(), listRows: vi.fn() }));
+vi.mock("./queue-gh.js", () => ({ listRows: vi.fn() }));
 vi.mock("./queue-judge-reads.js", () => ({
   judgeRead: async (read: () => Promise<unknown>) => {
     try {
@@ -91,12 +92,6 @@ const row = (overrides: Record<string, unknown> = {}) => ({
   ...overrides,
 });
 
-const statusAt = () =>
-  JSON.stringify({
-    state: "pending",
-    statuses: [{ context: "kore/evidence", state: "success" }],
-  });
-
 const repoRead = { context: contextWith({}), root: "/repo", repo: "o/r" };
 const read = () =>
   readMergeQueue(repoRead.context, repoRead.root, repoRead.repo);
@@ -127,11 +122,10 @@ beforeEach(() => {
   vi.mocked(reviewersOf).mockResolvedValue(["junners"]);
   vi.mocked(ownerLoginFor).mockResolvedValue("junners");
   vi.mocked(gatherChecks).mockResolvedValue(passing as never);
-  vi.mocked(gh).mockResolvedValue(statusAt());
   vi.mocked(trailFromRecord).mockReturnValue(TRAIL);
   vi.mocked(approvedHead).mockReturnValue(true);
   vi.mocked(sendBackStanding).mockReturnValue(undefined);
-  vi.mocked(evidenceAt).mockImplementation(async (_scope, head) => head);
+  vi.mocked(evidenceAt).mockImplementation(async (_scope, pull) => pull.head);
 });
 
 describe("readMergeQueue: the verdict a row is read with", () => {
@@ -209,5 +203,22 @@ describe("readMergeQueue: the owner's login", () => {
       [7, false, true],
       [8, true, false],
     ]);
+  });
+});
+
+describe("readMergeQueue: the evidence read's carry", () => {
+  it("lets the evidence read carry a status only when verdict-carry is on", async () => {
+    vi.mocked(listRows).mockResolvedValue([row()]);
+    vi.mocked(job).mockReturnValue({ result: "pass" } as never);
+    vi.mocked(verdictCarryOn).mockResolvedValue(true);
+    await read();
+    expect(vi.mocked(evidenceAt).mock.calls[0]?.[0]).toMatchObject({
+      carryOn: true,
+    });
+    vi.mocked(verdictCarryOn).mockResolvedValue(false);
+    await read();
+    expect(vi.mocked(evidenceAt).mock.calls[1]?.[0]).toMatchObject({
+      carryOn: false,
+    });
   });
 });

@@ -8,11 +8,11 @@ import {
   trailFromRecord,
 } from "../judge/index.js";
 import { contextWith } from "./command-support.js";
-import { gh, listRows } from "./queue-gh.js";
+import { listRows } from "./queue-gh.js";
 import { graphOf } from "./queue-lanes-ready.js";
 import { readMergeQueue } from "./queue-merge-read.js";
 
-vi.mock("./queue-gh.js", () => ({ gh: vi.fn(), listRows: vi.fn() }));
+vi.mock("./queue-gh.js", () => ({ listRows: vi.fn() }));
 vi.mock("./queue-judge-reads.js", () => ({
   judgeRead: (read: () => Promise<unknown>) => read(),
   evidenceAt: vi.fn(),
@@ -42,7 +42,8 @@ vi.mock("./judge-owner.js", () => ({
 }));
 
 const HEAD = "a".repeat(40);
-const FIELDS = "number,headRefOid,mergeStateStatus,body,reviews,comments";
+const FIELDS =
+  "number,headRefOid,mergeStateStatus,body,reviews,comments,baseRefName";
 
 const releaseRow = (overrides: Record<string, unknown> = {}) => ({
   number: 7,
@@ -72,12 +73,7 @@ beforeEach(() => {
   vi.mocked(sendBackStanding).mockReturnValue(undefined);
   vi.mocked(graphOf).mockReturnValue({ nodes: new Map(), edges: [] });
   vi.mocked(itemsOf).mockReturnValue(new Map());
-  vi.mocked(gh).mockResolvedValue(
-    JSON.stringify({
-      statuses: [{ context: "kore/evidence", state: "success" }],
-    }),
-  );
-  vi.mocked(evidenceAt).mockImplementation(async (_scope, head) => head);
+  vi.mocked(evidenceAt).mockImplementation(async (_scope, pull) => pull.head);
 });
 
 describe("readMergeQueue: a release pull request", () => {
