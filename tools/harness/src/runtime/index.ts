@@ -35,6 +35,7 @@ export type {
   CommandHelp,
 } from "./command.js";
 export { bundleMainRoot, mainRoot } from "./main-root.js";
+export { foreignCheckout, type ForeignCheckout } from "./foreign-checkout.js";
 export { resolveRoot } from "./root.js";
 export { readStdin, type StdinStream } from "./stdin.js";
 export {
