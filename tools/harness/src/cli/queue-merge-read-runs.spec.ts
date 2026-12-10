@@ -153,13 +153,13 @@ describe("readMergeQueue: one full run list for a read pass", () => {
 
   it("lists the full runs again on the next read, so a run dispatched since is seen", async () => {
     vi.mocked(fullRunsOf)
-      .mockResolvedValueOnce([RUN])
-      .mockResolvedValueOnce([{ ...RUN, status: "completed" }]);
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([RUN]);
     const [first] = (await readOnce()).prs;
     const [second] = (await readOnce()).prs;
     expect(fullRunsOf).toHaveBeenCalledTimes(2);
-    expect(first).toMatchObject({ fullRunInFlight: true });
-    expect(second).toMatchObject({ fullRunInFlight: false });
+    expect(first).toMatchObject({ fullRunInFlight: false });
+    expect(second).toMatchObject({ fullRunInFlight: true });
   });
 
   it("lists no full runs when every pull request is approved", async () => {
