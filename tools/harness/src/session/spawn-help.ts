@@ -69,7 +69,7 @@ export const spawnHelp: CommandHelp = {
     {
       code: 1,
       meaning:
-        "failed after the checks: a writer held back by the host lease or the load, a judge whose pull request conflicts with main (the send-back is posted on it and no session starts), a name already in use, no terminal parent to run under, a role identity that could not be minted, an hc call that failed, or a researcher or challenger whose pane runs another model or never shows its model (the pane is stopped and no brief is sent)",
+        "failed after the checks: a writer held back by the host lease or the load, a judge whose pull request conflicts with main (the send-back is posted on it and no session starts), a send-back gh cannot post or whose sender line cannot be built (no session starts), a name already in use, no terminal parent to run under, a role identity that could not be minted, an hc call that failed, or a researcher or challenger whose pane runs another model or never shows its model (the pane is stopped and no brief is sent)",
     },
     {
       code: 2,
