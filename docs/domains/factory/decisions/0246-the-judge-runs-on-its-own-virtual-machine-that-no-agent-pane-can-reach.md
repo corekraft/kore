@@ -7,7 +7,7 @@ last-verified: 2026-12-10
 
 # ADR 0246: The judge runs on its own virtual machine that no agent pane can reach
 
-Source: [`infra/plans/11-agent-delivery-loop.md` § Step 5](../../../../infra/plans/11-agent-delivery-loop.md#step-5-judge-and-merge)
+Source: [Judge and merge, in the Agent Delivery Loop Plan](../../../../infra/plans/11-agent-delivery-loop.md#step-5-judge-and-merge)
 
 ## Context
 
