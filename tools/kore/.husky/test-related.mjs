@@ -2,16 +2,50 @@ import { spawnSync } from "node:child_process";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { plan } from "./related-tests.mjs";
+import { readTypeAwareLintInCi } from "./type-aware-lint-flag.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "../../..");
 const PACKAGES = [
-  { name: "kore", dir: "tools/kore" },
-  { name: "harness", dir: "tools/harness" },
+  {
+    name: "kore",
+    dir: "tools/kore",
+    lintRoots: ["src/", "integration/"],
+  },
+  {
+    name: "harness",
+    dir: "tools/harness",
+    lintRoots: ["src/", "tests/", "integration/", "lint/"],
+  },
 ];
 
-export function commands(files) {
+const LINTABLE = /\.(ts|mjs)$/;
+
+function lintStep(dir, lintRoots, files) {
+  const own = files
+    .filter((f) => f.startsWith(`${dir}/`))
+    .map((f) => f.slice(dir.length + 1))
+    .filter(
+      (f) =>
+        LINTABLE.test(f) && lintRoots.some((prefix) => f.startsWith(prefix)),
+    );
+  if (own.length === 0) {
+    return [];
+  }
+  return [
+    { cwd: dir, args: ["run", "lint:changed", "--silent", "--", ...own] },
+  ];
+}
+
+function lintSteps(dir, lintRoots, files, typeAwareLintInCi) {
+  if (!typeAwareLintInCi) {
+    return [{ cwd: dir, args: ["run", "lint", "--silent"] }];
+  }
+  return lintStep(dir, lintRoots, files);
+}
+
+export function commands(files, typeAwareLintInCi) {
   const steps = [];
-  for (const { name, dir } of PACKAGES) {
+  for (const { name, dir, lintRoots } of PACKAGES) {
     const { mode, files: related } = plan(name, files);
     const touched = files.some((f) => f.startsWith(`${dir}/`));
     if (!touched && mode === "none") {
@@ -19,7 +53,7 @@ export function commands(files) {
     }
     steps.push(
       { cwd: dir, args: ["run", "check", "--silent"] },
-      { cwd: dir, args: ["run", "lint", "--silent"] },
+      ...lintSteps(dir, lintRoots, files, typeAwareLintInCi),
     );
     if (mode === "full") {
       steps.push({ cwd: dir, args: ["run", "test:unit", "--silent"] });
@@ -33,9 +67,13 @@ export function commands(files) {
   return steps;
 }
 
-export function run(files, exec = spawnSync) {
+export function run(
+  files,
+  exec = spawnSync,
+  typeAwareLintInCi = readTypeAwareLintInCi(root),
+) {
   let first = 0;
-  for (const step of commands(files)) {
+  for (const step of commands(files, typeAwareLintInCi)) {
     const result = exec("npm", step.args, {
       cwd: join(root, step.cwd),
       stdio: "inherit",
