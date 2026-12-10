@@ -12,7 +12,11 @@ import {
   type FeatureGates,
 } from "./hints-feature.js";
 import { readsFlag } from "./hints-reads.js";
-import { gatedOverlayEdits, NO_OVERLAY_EDIT } from "./overlay-edit.js";
+import {
+  editsOverlay,
+  gatedOverlayEdits,
+  NO_OVERLAY_EDIT,
+} from "./overlay-edit.js";
 import { nonTestSources } from "./source-kind.js";
 import { offEverywhere, upstreamGates } from "./upstream-gate.js";
 import { add, ctx, del, file } from "./tooling.fixtures.js";
@@ -28,10 +32,14 @@ vi.mock("./hints-reads.js", async (importOriginal) => ({
   readsFlag: vi.fn(),
 }));
 
-vi.mock("./overlay-edit.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("./overlay-edit.js")>()),
-  gatedOverlayEdits: vi.fn(),
-}));
+vi.mock("./overlay-edit.js", async (importOriginal) => {
+  const original = await importOriginal<typeof import("./overlay-edit.js")>();
+  return {
+    ...original,
+    editsOverlay: vi.fn(),
+    gatedOverlayEdits: vi.fn(),
+  };
+});
 
 vi.mock("./source-kind.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./source-kind.js")>()),
@@ -73,6 +81,7 @@ beforeEach(() => {
   vi.mocked(upstreamGates).mockReturnValue([]);
   vi.mocked(componentGates).mockReturnValue({ gates: [] });
   vi.mocked(editsMapping).mockReturnValue(false);
+  vi.mocked(editsOverlay).mockReturnValue(false);
 });
 
 describe("overlaysReadable is true only when every overlay's features can be read and none is in the diff", () => {
@@ -90,6 +99,7 @@ describe("overlaysReadable is true only when every overlay's features can be rea
     const edited = file("infra/environments/vps/environment.yaml", [
       [ctx("features:"), del('  "x": 1,')],
     ]);
+    vi.mocked(editsOverlay).mockImplementation((f) => f === edited);
     expect(overlaysReadable([probe, edited], OVERLAYS)).toBe(false);
   });
 
@@ -100,6 +110,7 @@ describe("overlaysReadable is true only when every overlay's features can be rea
         add('      "otel-collector": ["values/otel-disk.yaml"],'),
       ],
     ]);
+    vi.mocked(editsOverlay).mockImplementation((f) => f === layered);
     expect(overlaysReadable([probe, layered], OVERLAYS)).toBe(false);
   });
 
@@ -113,6 +124,7 @@ describe("overlaysReadable takes an overlay edit only as the reading that gated 
     const layered = file("infra/environments/vps/environment.yaml", [
       [ctx('  "componentValues":'), add('      "otel": ["otel.yaml"],')],
     ]);
+    vi.mocked(editsOverlay).mockImplementation((f) => f === layered);
     expect(
       overlaysReadable([probe, layered], OVERLAYS, { ok: true, value: [] }),
     ).toBe(true);
@@ -151,6 +163,18 @@ describe("overlayEditOf reads the overlay edit with the base overlay texts, the 
       "{}",
       READS,
     );
+  });
+
+  it("reads the flags the diff reads only from its code, never from an overlay file the diff edits", () => {
+    const layered = file("infra/environments/vps/environment.yaml", [
+      [
+        ctx('  "componentValues":'),
+        add('      "prometheus": ["CANARY_FLAG"],'),
+      ],
+    ]);
+    vi.mocked(editsOverlay).mockImplementation((f) => f === layered);
+    overlayEditOf([probe, layered], OVERLAYS, CONSTANTS, SOURCES);
+    expect(readsFlag).toHaveBeenLastCalledWith([probe], CONSTANTS);
   });
 
   it("refuses an overlay edit that the same diff pairs with a catalog edit, without reading its layers", () => {

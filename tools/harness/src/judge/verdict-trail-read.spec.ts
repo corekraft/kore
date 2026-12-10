@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { CommandContext } from "../runtime/index.js";
 import { run } from "./pr-read.js";
 import { carriedTrail } from "./verdict-trail-carry.js";
-import { trailOf } from "./verdict-trail.js";
+import { carriedTrailOf, trailOf } from "./verdict-trail.js";
 
 vi.mock("./pr-read.js", () => ({ run: vi.fn() }));
 vi.mock("./verdict-trail-carry.js", () => ({ carriedTrail: vi.fn() }));
@@ -40,6 +40,57 @@ beforeEach(() => {
   vi.mocked(carriedTrail).mockImplementation(async (_context, _scope, trail) =>
     Promise.resolve(trail),
   );
+});
+
+describe("carriedTrailOf parses a PR record and hands the trail to the carry", () => {
+  it("parses the reviews and comments of the record, then passes the trail and the record to the carry", async () => {
+    const context = {} as CommandContext;
+    const record = {
+      baseRefName: "main",
+      headRefOid: "def5678",
+      reviews: [APPROVED],
+      comments: [],
+    };
+
+    await carriedTrailOf(
+      context,
+      { root: "/root", repo: "corekraft/kore" },
+      record,
+      42,
+      "junners",
+    );
+
+    expect(carriedTrail).toHaveBeenCalledWith(
+      context,
+      { root: "/root", repo: "corekraft/kore" },
+      expect.objectContaining({
+        approvals: [
+          expect.objectContaining({ kind: "judge", commit: "abc1234" }),
+        ],
+      }),
+      record,
+    );
+  });
+
+  it("returns what the carry gives back", async () => {
+    const carried = { approvals: [], sendBacks: [], carries: [] };
+    vi.mocked(carriedTrail).mockResolvedValue(carried);
+
+    expect(
+      await carriedTrailOf(
+        {} as CommandContext,
+        { root: "/root", repo: "corekraft/kore" },
+        {
+          baseRefName: "main",
+          headRefOid: "def5678",
+          reviews: [],
+          comments: [],
+        },
+        42,
+        "junners",
+      ),
+    ).toBe(carried);
+  });
 });
 
 describe("trailOf reads the PR once and hands its trail to the carry", () => {

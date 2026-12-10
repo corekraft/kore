@@ -140,7 +140,7 @@ describe("readMergeQueue", () => {
       "--state",
       "open",
       "--json",
-      "number,headRefOid,mergeStateStatus,body,reviews,comments",
+      "number,baseRefName,headRefOid,mergeStateStatus,body,reviews,comments",
     ]);
     expect(input.prs).toEqual([
       {

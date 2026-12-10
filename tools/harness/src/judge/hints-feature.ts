@@ -10,6 +10,7 @@ import { nonTestSources } from "./source-kind.js";
 import { CATALOG_PATH } from "./hostname-claims-tree.js";
 import { readsFlag, type FlagConstant } from "./hints-reads.js";
 import {
+  editsOverlay,
   gatedOverlayEdits,
   NO_OVERLAY_EDIT,
   OVERLAY,
@@ -24,7 +25,7 @@ import {
   type UpstreamGate,
 } from "./upstream-gate.js";
 
-export { NO_GATE_TEXTS, OVERLAY };
+export { editsOverlay, NO_GATE_TEXTS, OVERLAY };
 export type { GateTexts, OverlayEditReading };
 
 export interface FeatureGates extends GateTexts {
@@ -55,7 +56,10 @@ export function overlayEditOf(
     sources.befores,
     overlays,
     sources.catalog,
-    readsFlag(files, constants),
+    readsFlag(
+      files.filter((f) => !editsOverlay(f)),
+      constants,
+    ),
   );
 }
 
@@ -64,11 +68,8 @@ export function overlaysReadable(
   overlays: readonly { features: Record<string, unknown> | null }[],
   edit: OverlayEditReading = NO_OVERLAY_EDIT,
 ): boolean {
-  const editsOverlay = files.some((f) =>
-    [f.path, f.previousPath].some((p) => OVERLAY.test(p)),
-  );
   return (
-    (!editsOverlay || edit.ok) &&
+    (!files.some(editsOverlay) || edit.ok) &&
     overlays.length > 0 &&
     overlays.every((o) => o.features !== null)
   );

@@ -35,6 +35,7 @@ export interface Component {
   readiness: string[];
   readinessFlags?: Record<string, string>;
   valuesFlags?: Record<string, string>;
+  layersFilteredByValuesFlags?: boolean;
   helm?: HelmOptions;
   patches?: ProbePatch[];
 }

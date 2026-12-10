@@ -11,6 +11,7 @@ import {
 import { prereqSplit } from "./hints-prereq.js";
 import { readsFlag, type FlagConstant } from "./hints-reads.js";
 import {
+  editsOverlay,
   featureFlaggedGates,
   NO_GATE_TEXTS,
   OVERLAY,
@@ -187,6 +188,7 @@ function existingFlags(
   overlays: readonly BaseOverlay[],
   constants: readonly FlagConstant[],
   edit: OverlayEditReading,
+  gated: boolean,
 ): string[] {
   if (!overlaysReadable(files, overlays, edit)) {
     return [];
@@ -198,7 +200,11 @@ function existingFlags(
     }
   }
   const { kept, owners } = prereqSplit(files);
-  const reads = readsFlag(kept, constants, true);
+  const reads = readsFlag(
+    gated ? kept.filter((f) => !editsOverlay(f)) : kept,
+    constants,
+    true,
+  );
   const read = [...values.keys()].filter((n) => reads(n) || owners.includes(n));
   return read.length > 0 &&
     read.every((name) => values.get(name)?.every((v) => v === false))
@@ -232,7 +238,13 @@ const BUILDERS: Record<Pattern, Builder> = {
       return { flags, flagPresentAndOff: flags.every((f) => !f.value) };
     }
     const edit = overlayEditOf(files, overlays, constants, gates.overlayEdit);
-    const read = existingFlags(files, overlays, constants, edit);
+    const read = existingFlags(
+      files,
+      overlays,
+      constants,
+      edit,
+      gates.overlayEdit !== undefined,
+    );
     if (read.length > 0) {
       return { flags, flagPresentAndOff: true, existingFlags: read };
     }

@@ -79,4 +79,5 @@ export const vpsAppliedFlags = [
   "image-copy",
   "canary-prober",
   "judge-host",
+  "host-update-shadow",
 ];

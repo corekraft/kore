@@ -138,7 +138,8 @@
       "openbao-snapshots": false,
       "dynamic-ddl-credential": false,
       "canary-prober": false,
-      "judge-host": false
+      "judge-host": false,
+      "host-update-shadow": false
     },
   "secrets": { "storeName": "platform-secrets", "sourceNamespace": "external" },
   "telemetry":
