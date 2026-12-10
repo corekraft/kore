@@ -31,6 +31,17 @@
   when: judge_info.rc != 0
   changed_when: true
 
+- name: Read the judge VM state
+  ansible.builtin.command: incus list {{ judge_name }} --format csv --columns s
+  register: judge_state
+  changed_when: false
+  check_mode: false
+
+- name: Start the judge VM when it is stopped
+  ansible.builtin.command: incus start {{ judge_name }}
+  when: judge_state.stdout != "RUNNING"
+  changed_when: true
+
 - name: Wait for the agent in the judge VM
   ansible.builtin.command: incus exec {{ judge_name }} -- true
   register: judge_agent

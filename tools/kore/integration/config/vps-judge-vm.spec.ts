@@ -45,6 +45,15 @@ test("the judge VM gets no SSH server, no SSH key and no tailnet, and no task de
   assert.doesNotMatch(tasks, /openssh|tailscale|delete/);
 });
 
+test("a rerun starts the judge VM when it is stopped, before it waits for the agent", async () => {
+  const tasks = await readHost("roles/judge/tasks/main.yaml");
+  assert.match(
+    tasks,
+    /ansible\.builtin\.command: incus start \{\{ judge_name \}\}\n {2}when: judge_state\.stdout != "RUNNING"/,
+  );
+  assert.ok(tasks.indexOf("incus start") < tasks.indexOf("Wait for the agent"));
+});
+
 test("the root apply of the host updater does not hold the judge role", async () => {
   assert.doesNotMatch(
     await readRoot("tools/harness/src/host-update/allowlist.ts"),
