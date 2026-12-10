@@ -1063,6 +1063,8 @@ no verdict records a `review.run` failure event and posts nothing. A posted or
 unchanged verdict's event records its `findings` count, 0 for a clean review.
 `orchestrate tick --idea <n> --loop` calls it before each precheck.
 
+`harness review sample` checks the light path's rule breaks. It reviews each picked light merge of the last 7 days that has no recorded verdict, records each verdict as a `review.run` event, and blocks no merge. `--dry-run` prints those merges and the measure and writes nothing. When at least 60 sampled light merges show more than 3 percent rule breaks, the limit passes. With the light-path flag on, the command then reuses an open break issue and an open flag-off pull request if there are any. Filing the issue and opening the flag-off pull request are not built yet, so until they are, a passed limit with either one missing exits 1 and names the manual steps.
+
 `harness harness wait` is the main session's one background wait (ADR 0123). Its help (`harness harness wait --help`) names the targets, each a pull request or a session, which may repeat; it checks each target once,
 then returns on the first to settle: CI green or red for a pull request (as
 `pr checks` reads it), or a RESULT line for a spawned session (recorded as
