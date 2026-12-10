@@ -144,6 +144,7 @@
             "infra/environments/common/values/policy-controller-qos.yaml": "data-path-guaranteed-qos",
             "infra/environments/common/values/policy-controller-priority.yaml": "data-path-priority-class"
           },
+        "layersFilteredByValuesFlags": true,
         "readiness":
           [
             "deployment/policy-controller-webhook",
@@ -636,7 +637,8 @@
             "infra/environments/local/values/prometheus-data-plane-reload.yaml": "agentgateway-pod-scrape-rules",
             "infra/environments/vps/values/prometheus-data-plane-reload.yaml": "agentgateway-pod-scrape-rules",
             "infra/environments/vps/values/prometheus-disk-alerts.yaml": "prometheus-disk-alerts"
-          }
+          },
+        "layersFilteredByValuesFlags": true
       },
       {
         "name": "loki",

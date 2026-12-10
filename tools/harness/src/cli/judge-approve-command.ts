@@ -1,7 +1,7 @@
 import {
+  carriedTrailOf,
   hasJudgeApproval,
   JudgeError,
-  readTrail,
   summary,
   type Report,
   type Trail,
@@ -71,7 +71,13 @@ async function gh(
   return done.stdout;
 }
 
-function parseStanding(stdout: string, pr: number, owner: string): Standing {
+async function parseStanding(
+  context: CommandContext,
+  scope: { root: string; repo: string },
+  stdout: string,
+  pr: number,
+  owner: string,
+): Promise<Standing> {
   let view: Record<string, unknown>;
   try {
     view = record_(JSON.parse(stdout));
@@ -83,7 +89,7 @@ function parseStanding(stdout: string, pr: number, owner: string): Standing {
   return {
     author: loginOf(record_(view["author"])["login"]),
     head: text(view["headRefOid"]),
-    trail: readTrail(stdout, pr, owner),
+    trail: await carriedTrailOf(context, scope, view, pr, owner),
   };
 }
 
@@ -104,12 +110,12 @@ async function standingOf(
       "--repo",
       repo,
       "--json",
-      "author,headRefOid,reviews,comments",
+      "author,baseRefName,headRefOid,reviews,comments",
     ],
     "gh pr view",
     pr,
   );
-  return parseStanding(out, pr, owner);
+  return await parseStanding(context, { root, repo }, out, pr, owner);
 }
 
 function fixAdvice(

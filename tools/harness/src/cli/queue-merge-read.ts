@@ -9,6 +9,7 @@ import {
   gatherAppChecks,
   gatherChecks,
   approvedHead,
+  carriedTrailOf,
   job,
   sendBackStanding,
   readPr,
@@ -36,7 +37,8 @@ import {
 } from "./queue-lanes-ready.js";
 
 const REFERENCE = /Refs #(\d+)/;
-const PULL_FIELDS = "number,headRefOid,mergeStateStatus,body,reviews,comments";
+const PULL_FIELDS =
+  "number,baseRefName,headRefOid,mergeStateStatus,body,reviews,comments";
 const RELEASE_FIELDS = `${PULL_FIELDS},headRefName,isCrossRepository`;
 
 export type ReadMode =
@@ -72,6 +74,7 @@ interface ReadScope {
   readonly mode: ReadMode;
   readonly owner: string;
   readonly releaseGate: boolean;
+  readonly carry: boolean;
   readonly waitForChecks: boolean;
   readonly fullRuns: () => Promise<FullRunRow[]>;
 }
@@ -167,7 +170,9 @@ async function queuedOf(
   { number, head }: { number: number; head: string },
 ): Promise<QueuedPr> {
   const trail = await judgeRead(async () =>
-    trailFromRecord(row, number, scope.owner),
+    scope.carry
+      ? await carriedTrailOf(scope.context, scope, row, number, scope.owner)
+      : trailFromRecord(row, number, scope.owner),
   );
   const approved = approvedHead(trail, head);
   const held = sendBackStanding(trail, head) !== undefined;
@@ -235,7 +240,7 @@ export async function readMergeQueue(
     "PR list",
   );
   const owner = await judgeRead(() => ownerLoginFor(context, repo));
-  const waitForChecks = await verdictCarryOn(context.deps.fs, root);
+  const verdictCarry = await verdictCarryOn(context.deps.fs, root);
   let runs: Promise<FullRunRow[]> | undefined;
   const fullRuns = () => {
     runs ??= fullRunsOf(context, repo, root, mode.app);
@@ -248,7 +253,8 @@ export async function readMergeQueue(
     mode,
     owner,
     releaseGate,
-    waitForChecks,
+    carry: verdictCarry,
+    waitForChecks: verdictCarry,
     fullRuns,
   };
   let trusted: Promise<string[]> | undefined;

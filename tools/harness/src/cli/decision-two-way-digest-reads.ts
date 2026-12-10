@@ -21,6 +21,7 @@ import {
 } from "../ledger/index.js";
 import type { CommandContext } from "../runtime/index.js";
 import { readFalls } from "./decision-two-way-digest-falls.js";
+import { readDayWindows } from "./decision-two-way-digest-windows.js";
 
 const PR_LIMIT = 1000;
 const PR_FIELDS =
@@ -113,31 +114,42 @@ function pullOf(raw: Obj): { pull: DigestPull; merged: MergedPull } {
   };
 }
 
+const todayOf = (context: CommandContext): string =>
+  context.deps.clock.now().toISOString().slice(0, 10);
+
 async function readPulls(
   context: CommandContext,
   repo: string,
   since: string,
   hint: string,
 ): Promise<{ pulls: DigestPull[]; merged: MergedPull[] } | string> {
-  const listed = await ghList(context.deps.runner, "pr list", [
-    "pr",
-    "list",
-    "--repo",
-    repo,
-    "--state",
-    "merged",
-    "--search",
-    `merged:>=${since}`,
-    "--limit",
-    String(PR_LIMIT),
-    "--json",
-    PR_FIELDS,
-  ]);
+  const listed = await readDayWindows(
+    since,
+    todayOf(context),
+    async (from, to) => {
+      const got = await ghList(context.deps.runner, "pr list", [
+        "pr",
+        "list",
+        "--repo",
+        repo,
+        "--state",
+        "merged",
+        "--search",
+        `merged:${from}..${to}`,
+        "--limit",
+        String(PR_LIMIT),
+        "--json",
+        PR_FIELDS,
+      ]);
+      return typeof got === "string"
+        ? got
+        : { entries: got, full: got.length >= PR_LIMIT };
+    },
+    (day, count) =>
+      `gh pr list printed ${count} merged pull requests on ${day}, the most one listing reads, so some would be missing. ${hint}`,
+  );
   if (typeof listed === "string") {
     return listed;
-  }
-  if (listed.length >= PR_LIMIT) {
-    return `gh pr list printed ${PR_LIMIT} merged pull requests since ${since}, the most one listing reads, so some would be missing. ${hint}`;
   }
   const read = listed.map(pullOf);
   return {
@@ -152,19 +164,27 @@ async function readCommits(
   since: string,
   hint: string,
 ): Promise<MainCommit[] | string> {
-  const got = await ghPagesUpTo(
-    context.deps.runner,
-    "api commits",
-    `repos/${repo}/commits?sha=main&since=${since}T00:00:00Z`,
+  const listed = await readDayWindows(
     since,
+    todayOf(context),
+    async (from, to) => {
+      const got = await ghPagesUpTo(
+        context.deps.runner,
+        "api commits",
+        `repos/${repo}/commits?sha=main&since=${from}T00:00:00Z&until=${to}T23:59:59Z`,
+        from,
+      );
+      return typeof got === "string"
+        ? got
+        : { entries: got.entries, full: got.warning !== undefined };
+    },
+    (day, count) =>
+      `gh api commits printed ${count} commits on ${day}, the most one listing reads, so some would be missing. ${hint}`,
   );
-  if (typeof got === "string") {
-    return got;
+  if (typeof listed === "string") {
+    return listed;
   }
-  if (got.warning !== undefined) {
-    return `gh api commits printed ${got.entries.length} commits since ${since}, the most one listing reads, so some would be missing. ${hint}`;
-  }
-  return got.entries.map((raw) => ({
+  return listed.map((raw) => ({
     sha: text(raw["sha"]),
     at: text(obj(obj(raw["commit"])["committer"])["date"]),
     message: text(obj(raw["commit"])["message"]),

@@ -14,7 +14,7 @@ export {
   type EvidenceInput,
   type EvidenceResult,
 } from "./write.js";
-export { type Run } from "./section.js";
+export { splitSummary, type Run } from "./section.js";
 export { changeOf, profileOf, type Profile } from "./profile.js";
 export {
   evidenceAudits,

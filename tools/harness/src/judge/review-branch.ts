@@ -1,5 +1,6 @@
 import { JudgeError } from "./errors.js";
 import { readVerdict } from "./review-verdict-read.js";
+import { ruleLabels } from "./review-rules.js";
 
 export interface BranchReviewPorts {
   snapshot(): Promise<{ head: string; diff: string }>;
@@ -7,7 +8,11 @@ export interface BranchReviewPorts {
   wait(name: string): Promise<{ outcome: "done" | "blocked" }>;
   read(name: string): Promise<string>;
   close(name: string): Promise<void>;
-  record(head: string, findings: number): Promise<void>;
+  record(
+    head: string,
+    findings: number,
+    rules?: readonly string[],
+  ): Promise<void>;
   light?(diff: string): string | undefined;
 }
 export interface BranchReviewResult {
@@ -52,7 +57,7 @@ export class BranchReview {
         "Branch Reviewer gave no VERDICT block; rerun review run.",
       );
     }
-    await this.ports.record(head, findings.length);
+    await this.ports.record(head, findings.length, ruleLabels(findings));
     return { head, verdict: findings.length ? "findings" : "none", findings };
   }
 }
