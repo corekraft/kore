@@ -341,7 +341,7 @@ test("an unreadable local overlay warns, then runs the related tests as the hook
   assert.equal(result.status, 0);
   assert.match(
     result.stderr,
-    /related-tests-in-ci flag could not be read, so the related unit tests run here/,
+    /'related-tests-in-ci' flag could not be read, so the related unit tests run here/,
   );
   assert.match(
     result.npmCalls,
