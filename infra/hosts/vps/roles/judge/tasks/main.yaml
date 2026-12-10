@@ -68,3 +68,31 @@
   register: judge_converge
   changed_when: "'judge-changed' in judge_converge.stdout"
   when: not ansible_check_mode
+
+- name: Read the commit of this hand apply
+  ansible.builtin.command:
+    argv:
+      - git
+      - -C
+      - "{{ playbook_dir }}"
+      - rev-parse
+      - HEAD
+  delegate_to: localhost
+  become: false
+  register: judge_harness_commit
+  changed_when: false
+  check_mode: false
+
+- name: Install the harness from this commit in the judge VM
+  ansible.builtin.command:
+    argv:
+      - incus
+      - exec
+      - "{{ judge_name }}"
+      - --
+      - bash
+      - -s
+    stdin: "{{ lookup('ansible.builtin.template', 'judge-harness.sh.j2') }}"
+  register: judge_harness
+  changed_when: "'judge-changed' in judge_harness.stdout"
+  when: not ansible_check_mode
