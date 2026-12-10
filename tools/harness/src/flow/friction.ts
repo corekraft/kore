@@ -79,6 +79,11 @@ export function friction(events: LedgerEvent[], window: Span): Friction {
   };
 }
 
+const UPSTREAM_GATE_RULE = "judge-upstream-gate";
+
+const isUpstreamAudit = (e: LedgerEvent): boolean =>
+  e.kind === "guard.audit" && e.label === UPSTREAM_GATE_RULE;
+
 const countOf = (own: LedgerEvent[], isKind: (e: LedgerEvent) => boolean) =>
   own.filter(isKind).length;
 
@@ -99,7 +104,9 @@ export function reworkMetrics(
     trailingIdeas,
     escalationsPerIdea: per((e) => e.kind === "escalation"),
     sendBacksPerIdea: per((e) => e.kind === "send-back"),
-    frictionPerIdea: per((e) => sourceOf(e) !== undefined),
+    frictionPerIdea: per(
+      (e) => sourceOf(e) !== undefined && !isUpstreamAudit(e),
+    ),
     ...followUpMetrics(byIdea, window, trailingIdeas, maxIncrease),
   };
 }
