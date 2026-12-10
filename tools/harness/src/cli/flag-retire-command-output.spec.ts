@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  keepsLocalEntry,
   parseManifest,
   readManifestText,
   remainingReferences,
@@ -21,6 +22,7 @@ vi.mock("../flag/index.js", () => ({
   parseManifest: vi.fn(),
   readManifestText: vi.fn(),
   remainingReferences: vi.fn(),
+  keepsLocalEntry: vi.fn(),
   retireRefusals: vi.fn(),
 }));
 vi.mock("./flag-command-helpers.js", () => ({
@@ -54,6 +56,7 @@ const EDITS: RetireEdits = {
       text: "OVERLAY WITHOUT",
     },
   ],
+  kept: [],
   manifest: {
     path: "infra/catalog/flags.yaml",
     original: MANIFEST_TEXT,
@@ -85,6 +88,8 @@ const facts = (): RetireFacts => ({
   reverts: [],
   soakDays: 14,
   now: new Date(NOW),
+  localRule: false,
+  requiredBy: [],
 });
 
 beforeEach(() => {
@@ -96,6 +101,7 @@ beforeEach(() => {
   vi.mocked(openLedger).mockResolvedValue({ ledger: acceptingLedger() });
   vi.mocked(retireFactsOf).mockResolvedValue(facts());
   vi.mocked(retireRefusals).mockReturnValue([]);
+  vi.mocked(keepsLocalEntry).mockReturnValue(false);
   vi.mocked(retireEdits).mockResolvedValue(EDITS);
   vi.mocked(retiredEvent).mockReturnValue(EVENT);
   vi.mocked(remainingReferences).mockResolvedValue([]);
@@ -161,6 +167,31 @@ describe("flag retire on an eligible flag: the output", () => {
       "/repo",
       FLAG,
       MANIFEST_TEXT,
+      false,
     );
+  });
+});
+
+describe("flag retire under the local rule: the output", () => {
+  it("names what the local rule kept, and leaves the kept files out of the references", async () => {
+    vi.mocked(keepsLocalEntry).mockReturnValue(true);
+    const kept = "infra/environments/local/environment.yaml";
+    vi.mocked(retireEdits).mockResolvedValue({
+      overlays: [],
+      kept: [kept, EDITS.manifest.path],
+      manifest: EDITS.manifest,
+    });
+    vi.mocked(remainingReferences).mockResolvedValue([
+      { path: kept, line: 3, text: "x" },
+      { path: "tools/kore/src/x.ts", line: 12, text: "y" },
+    ]);
+    const { context, out } = retireContext();
+    expect(await retire.run(context)).toBe(0);
+    expect(out()).toContain(
+      `Retired flag ${FLAG}: marked retired in ${EDITS.manifest.path}; flag.retired recorded.`,
+    );
+    expect(out()).toContain(`Kept ${FLAG} in ${kept}, ${EDITS.manifest.path}`);
+    expect(out()).toContain("  tools/kore/src/x.ts:12: y");
+    expect(out()).not.toContain(`${kept}:3`);
   });
 });

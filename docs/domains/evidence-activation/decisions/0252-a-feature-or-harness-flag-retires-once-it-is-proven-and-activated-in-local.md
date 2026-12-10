@@ -15,7 +15,7 @@ Refines the live-proof gate of [It just works](../../../../AGENTS.md#platform) a
 
 ## Status
 
-Accepted by the owner on 2026-12-08 on the issue linked above. The rule takes effect only while the `flag-retire-local` harness flag is on in the local overlay. The flag is off in local when this record is written. The `harness flag retire` command does not read the flag yet. The tool change that reads it is a later pull request in the same series, so the flag must stay off until that change has merged.
+Accepted by the owner on 2026-12-08 on the issue linked above. The rule takes effect only while the `flag-retire-local` harness flag is on in the local overlay. The flag is off in local when this record is written, and it stays off until the owner turns it on. The `harness flag retire` command reads the flag: while it is off, a feature flag keeps the soak rule and a harness flag is refused.
 
 ## Context
 

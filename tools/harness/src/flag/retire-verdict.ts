@@ -18,10 +18,26 @@ export interface RetireFacts {
   reverts: string[];
   soakDays: number;
   now: Date;
+  localRule: boolean;
+  requiredBy: string[];
 }
 
 export function retirementEnvironments(entry: ManifestEntry): string[] {
   return entry.applies.filter((name) => !entry.notApplicable.includes(name));
+}
+
+function isLocalRetirement(entry: ManifestEntry): boolean {
+  return (
+    entry.kind !== "environment" &&
+    retirementEnvironments(entry).includes("local")
+  );
+}
+
+export function keepsLocalEntry(facts: RetireFacts): boolean {
+  const { entry } = facts;
+  return (
+    facts.localRule && entry?.kind === "harness" && isLocalRetirement(entry)
+  );
 }
 
 export function retireRefusals(facts: RetireFacts): string[] {
@@ -35,6 +51,9 @@ export function retireRefusals(facts: RetireFacts): string[] {
     return [
       `${flag} is already retired; its entries stay until a later change can show that no older harness bundle reads them`,
     ];
+  }
+  if (facts.localRule && isLocalRetirement(entry)) {
+    return localRefusals(facts);
   }
   if (entry.kind !== "feature") {
     return [
@@ -58,6 +77,17 @@ export function retireRefusals(facts: RetireFacts): string[] {
   }
   if (activations.length === names.length) {
     reasons.push(...soakRefusals(facts, Math.max(...activations)));
+  }
+  return reasons;
+}
+
+function localRefusals(facts: RetireFacts): string[] {
+  const local = facts.environments.find((e) => e.name === "local");
+  const reasons = environmentRefusals(facts.flag, "local", local);
+  for (const other of facts.requiredBy) {
+    reasons.push(
+      `${other} requires ${facts.flag}, so ${facts.flag} cannot retire until ${other} no longer names it in its requires`,
+    );
   }
   return reasons;
 }
