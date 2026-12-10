@@ -8,6 +8,7 @@ vi.mock("./hints-feature.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./hints-feature.js")>()),
   featureFlaggedGates: vi.fn(),
   overlaysReadable: vi.fn(() => false),
+  overlayEditOf: vi.fn(() => NO_OVERLAY_EDIT),
 }));
 
 const PATH = "tools/kore/src/cli/commands-backup-data.ts";
