@@ -665,6 +665,11 @@
         "kind": "harness",
         "applies": ["local"]
       },
-      { "name": "proof-run-gate", "kind": "harness", "applies": ["local"] }
+      { "name": "proof-run-gate", "kind": "harness", "applies": ["local"] },
+      {
+        "name": "worktree-dependency-store",
+        "kind": "harness",
+        "applies": ["local"]
+      }
     ]
 }
