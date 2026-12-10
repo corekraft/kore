@@ -126,7 +126,7 @@
       "pr-declaration-blocks": true,
       "evidence-on-actions": true,
       "evidence-in-ci": false,
-      "type-aware-lint-in-ci": false,
+      "type-aware-lint-in-ci": true,
       "worktree-dependency-store": true,
       "golden-path-signin": true,
       "golden-path-bff-shared-session": false,
