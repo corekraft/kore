@@ -161,6 +161,17 @@
         "$ref": "#/definitions/appImage"
       }
     },
+    "claimedNames": {
+      "description": "Maps a Service's name to the foreign names it claims on the external Gateway, sorted. Passed by the delivery only while service-listener-sets is on, and only for a Service that claims a name; each claimed name gets an HTTP-01 Certificate from the external Gateway's issuer, through the Application's externalCertificates.",
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$"
+      },
+      "additionalProperties": {
+        "type": "array",
+        "items": { "type": "string", "minLength": 1 }
+      }
+    },
     "ingress": {
       "description": "HTTPS for each Service's default host. Without it the Applications carry no ingress parameter.",
       "type": "object",

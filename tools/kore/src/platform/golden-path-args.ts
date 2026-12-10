@@ -45,8 +45,15 @@ export function goldenPathArgs(
       ? ["--set", "undercurrentDelivery=true"]
       : []),
     ...appImagesArgs(golden),
+    ...claimedNamesArgs(golden),
     ...listenerArgs(golden),
   ];
+}
+
+function claimedNamesArgs(golden: GoldenPathDeliveryValues): string[] {
+  return Object.keys(golden.claimedNames ?? {}).length > 0
+    ? ["--set-json", `claimedNames=${JSON.stringify(golden.claimedNames)}`]
+    : [];
 }
 
 function registryAddressArgs(golden: GoldenPathDeliveryValues): string[] {

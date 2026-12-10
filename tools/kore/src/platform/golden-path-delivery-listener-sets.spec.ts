@@ -8,6 +8,7 @@ import {
   keycloakHostname,
   platformPlan,
 } from "../config/index.js";
+import { claimedNameValues } from "./golden-path-delivery-claimed-names.js";
 import { composeGoldenPathDelivery } from "./golden-path-delivery.js";
 import { git, koreRepositoryURL } from "./kore-repository.js";
 import {
@@ -18,6 +19,7 @@ import {
 
 vi.mock("node:fs/promises");
 vi.mock("../config/index.js");
+vi.mock("./golden-path-delivery-claimed-names.js");
 vi.mock("./golden-path-delivery-app-references.js");
 vi.mock("./golden-path-delivery-database-claims.js");
 vi.mock("./kore-repository.js");
@@ -87,6 +89,28 @@ beforeEach(() => {
   vi.mocked(git).mockResolvedValue(sha);
   vi.mocked(koreRepositoryURL).mockResolvedValue(
     "https://github.com/corekraft/kore.git",
+  );
+  vi.mocked(claimedNameValues).mockResolvedValue({});
+});
+
+test("with service-listener-sets on, the composed values carry the claimed names read at the revision", async () => {
+  vi.mocked(claimedNameValues).mockResolvedValue({
+    claimedNames: { shop: ["shop.example.com"] },
+  });
+  const composed = await composeGoldenPathDelivery(
+    withFlags(true),
+    fakeRunner(() => ""),
+    "template.lock.json",
+  );
+  expect(composed.goldenPathDelivery).toMatchObject({
+    claimedNames: { shop: ["shop.example.com"] },
+  });
+  expect(claimedNameValues).toHaveBeenCalledWith(
+    expect.objectContaining({
+      goldenPathDelivery: expect.objectContaining({ revision: sha }),
+    }),
+    expect.anything(),
+    sha,
   );
 });
 

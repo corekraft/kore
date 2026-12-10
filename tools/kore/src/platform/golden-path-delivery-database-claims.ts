@@ -14,6 +14,8 @@ export interface ServiceRecord {
   file: string;
   name: string;
   organization: string;
+  gateway?: unknown;
+  hostnames?: unknown;
   databases: unknown;
   migration: unknown;
 }
@@ -78,7 +80,13 @@ async function serviceRecord(
   const text = await git(repository, runner, ["show", `${revision}:${file}`]);
   let manifest: {
     metadata: { name: string };
-    spec?: { organization?: unknown; databases?: unknown; migration?: unknown };
+    spec?: {
+      organization?: unknown;
+      gateway?: unknown;
+      hostnames?: unknown;
+      databases?: unknown;
+      migration?: unknown;
+    };
   };
   try {
     manifest = JSON.parse(text) as typeof manifest;
@@ -92,6 +100,8 @@ async function serviceRecord(
     file,
     name: manifest.metadata.name,
     organization: typeof organization === "string" ? organization : "platform",
+    gateway: manifest.spec?.gateway,
+    hostnames: manifest.spec?.hostnames,
     databases: manifest.spec?.databases,
     migration: manifest.spec?.migration,
   };
