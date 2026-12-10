@@ -1,10 +1,16 @@
-import { describe, expect, it } from "vitest";
+import { createHash } from "node:crypto";
+import { describe, expect, it, vi } from "vitest";
 import {
   isPicked,
   measureLightSample,
   type LightMerge,
   SAMPLE_MINIMUM,
 } from "./light-sample.js";
+
+vi.mock("node:crypto", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("node:crypto")>()),
+  createHash: vi.fn(),
+}));
 
 const NOW = new Date("2026-12-10T12:00:00Z");
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -25,17 +31,48 @@ function merge(
   return { pr, mergedAt, ruleBreak };
 }
 
+function digestStarting(first32Bits: number): void {
+  const digest = Buffer.alloc(32);
+  digest.writeUInt32BE(first32Bits, 0);
+  const hash = { update: vi.fn(), digest: vi.fn(() => digest) };
+  hash.update.mockReturnValue(hash);
+  vi.mocked(createHash).mockReturnValue(hash as never);
+}
+
 describe("the pick for a light merge", () => {
-  it("picks the same pull requests every time it is asked", () => {
-    const first = range(500).map((pr) => isPicked(pr));
-    const second = range(500).map((pr) => isPicked(pr));
-    expect(second).toEqual(first);
+  it("hashes the pull request number with sha256", () => {
+    digestStarting(0);
+    isPicked(42);
+    expect(createHash).toHaveBeenCalledWith("sha256");
+    const hash = vi.mocked(createHash).mock.results[0]?.value as {
+      update: ReturnType<typeof vi.fn>;
+    };
+    expect(hash.update).toHaveBeenCalledWith("42");
   });
 
-  it("picks about one light merge in five", () => {
-    const count = range(1000).filter((pr) => isPicked(pr)).length;
-    expect(count).toBeGreaterThan(150);
-    expect(count).toBeLessThan(250);
+  it("picks a pull request whose digest divides evenly by five", () => {
+    digestStarting(10);
+    expect(isPicked(1)).toBe(true);
+  });
+
+  it("does not pick a pull request whose digest does not divide evenly by five", () => {
+    digestStarting(7);
+    expect(isPicked(1)).toBe(false);
+  });
+
+  it("picks one in five of the digests it is given", () => {
+    const picks = range(10).map((digest) => {
+      digestStarting(digest);
+      return isPicked(1);
+    });
+    expect(picks.filter(Boolean)).toHaveLength(2);
+  });
+
+  it("gives the same pick for the same pull request every time", () => {
+    digestStarting(15);
+    const first = isPicked(9);
+    digestStarting(15);
+    expect(isPicked(9)).toBe(first);
   });
 });
 
