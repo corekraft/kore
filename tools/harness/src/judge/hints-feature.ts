@@ -46,8 +46,8 @@ export function overlayEditOf(
   if (sources === undefined) {
     return NO_OVERLAY_EDIT;
   }
-  const catalogEdited = files.some((f) => f.path === CATALOG_PATH);
-  if (catalogEdited && files.some((f) => OVERLAY.test(f.path))) {
+  const names = files.flatMap((f) => [f.path, f.previousPath]);
+  if (names.includes(CATALOG_PATH) && names.some((p) => OVERLAY.test(p))) {
     return CATALOG_AND_OVERLAY;
   }
   return gatedOverlayEdits(

@@ -167,6 +167,44 @@ describe("overlayEditOf reads the overlay edit with the base overlay texts, the 
   });
 });
 
+describe("overlayEditOf counts a renamed file under both of its names when it pairs an overlay with the catalog", () => {
+  beforeEach(() => {
+    vi.mocked(gatedOverlayEdits).mockClear();
+    vi.mocked(gatedOverlayEdits).mockReturnValue({ ok: true, value: [] });
+  });
+
+  it.each([
+    [
+      "the catalog is renamed away",
+      "infra/catalog/components-old.yaml",
+      "infra/catalog/components.yaml",
+      "infra/environments/vps/environment.yaml",
+      "infra/environments/vps/environment.yaml",
+    ],
+    [
+      "the overlay is renamed away",
+      "infra/catalog/components.yaml",
+      "infra/catalog/components.yaml",
+      "infra/environments/vps/environment-old.yaml",
+      "infra/environments/vps/environment.yaml",
+    ],
+  ])(
+    "refuses an overlay edit paired with a catalog edit when %s, without reading its layers",
+    (_, catalogPath, catalogBefore, overlayPath, overlayBefore) => {
+      const catalog = file(catalogPath, [], catalogBefore);
+      const overlay = file(overlayPath, [], overlayBefore);
+      const reading = overlayEditOf([overlay, catalog], OVERLAYS, [], {
+        befores: new Map(),
+        catalog: "{}",
+      });
+      expect(reading.ok ? "" : reading.reason).toContain(
+        "together, so the valuesFlags that gate an added layer cannot be read",
+      );
+      expect(gatedOverlayEdits).not.toHaveBeenCalled();
+    },
+  );
+});
+
 describe("featureFlaggedGates passes the non-test sources to both checks, with the flags off in every overlay", () => {
   it("passes the sources that nonTestSources returns, not the raw changed files, to the reach check", () => {
     featureFlaggedGates([probe, spec], OVERLAYS, {

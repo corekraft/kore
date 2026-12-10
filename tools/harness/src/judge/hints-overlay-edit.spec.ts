@@ -1,15 +1,32 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { ChangedFile } from "./diff.js";
+import {
+  featureFlaggedGates,
+  overlayEditOf,
+  overlaysReadable,
+} from "./hints-feature.js";
 import { hintsFor, type BaseOverlay } from "./hints.js";
 import { prereqSplit } from "./hints-prereq.js";
-import { gatedOverlayEdits } from "./overlay-edit.js";
+import { readsFlag } from "./hints-reads.js";
 import { add, ctx, del, file } from "./tooling.fixtures.js";
 
-vi.mock("./tooling.js", () => ({ isTooling: () => false }));
+vi.mock("./tooling.js", () => ({ isTooling: vi.fn() }));
 vi.mock("./hints-prereq.js", () => ({ prereqSplit: vi.fn() }));
-vi.mock("./overlay-edit.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("./overlay-edit.js")>()),
-  gatedOverlayEdits: vi.fn(),
+vi.mock("./hints-reads.js", () => ({ readsFlag: vi.fn() }));
+vi.mock("./hints-feature.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./hints-feature.js")>()),
+  featureFlaggedGates: vi.fn(),
+  overlayEditOf: vi.fn(),
+  overlaysReadable: vi.fn(),
+}));
+vi.mock("./none-files.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./none-files.js")>()),
+  addsSource: vi.fn(),
+  touchesCharter: vi.fn(),
+  unreadable: vi.fn(),
+}));
+vi.mock("./source-kind.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./source-kind.js")>()),
+  allQuiet: vi.fn(),
 }));
 
 const FLAG = "registry-tailnet-forward";
@@ -19,14 +36,14 @@ const OVERLAYS: BaseOverlay[] = [
   { environment: "vps", features: { [FLAG]: false } },
 ];
 
-const READS_FLAG: ChangedFile = file("tools/kore/src/images/registry.ts", [
-  [ctx("export {};"), add(`if (features.isEnabled("${FLAG}")) {`)],
-]);
-
-const OVERLAY_EDIT: ChangedFile = file(
-  "infra/environments/vps/environment.yaml",
-  [[ctx('  "features": {'), del(`    "${FLAG}": false,`), ctx("  }")]],
-);
+const FILES = [
+  file("tools/kore/src/images/registry.ts", [
+    [ctx("export {};"), add("openForward();")],
+  ]),
+  file("infra/environments/vps/environment.yaml", [
+    [ctx('  "features": {'), del(`    "${FLAG}": false,`), ctx("  }")],
+  ]),
+];
 
 const GATES = {
   before: new Map<string, string>(),
@@ -39,33 +56,36 @@ beforeEach(() => {
     kept: [...files],
     owners: [],
   }));
+  vi.mocked(readsFlag).mockReturnValue((name) => name === FLAG);
+  vi.mocked(overlaysReadable).mockImplementation(
+    (_files, _overlays, edit) => edit?.ok === true,
+  );
+  vi.mocked(featureFlaggedGates).mockReturnValue({ upstream: [], reached: [] });
 });
 
 describe("hintsFor feature-flagged reads an overlay edit only as its gated layers allow", () => {
   it("is a match when the overlay edit is accepted and the source reads a flag off in every overlay", () => {
-    vi.mocked(gatedOverlayEdits).mockReturnValue({ ok: true, value: [] });
+    vi.mocked(overlayEditOf).mockReturnValue({ ok: true, value: [] });
     expect(
-      hintsFor(
-        "feature-flagged",
-        [READS_FLAG, OVERLAY_EDIT],
-        OVERLAYS,
-        [],
-        GATES,
-      ),
-    ).toEqual({ flags: [], flagPresentAndOff: true, existingFlags: [FLAG] });
+      hintsFor("feature-flagged", FILES, OVERLAYS, [], GATES),
+    ).toStrictEqual({
+      flags: [],
+      flagPresentAndOff: true,
+      existingFlags: [FLAG],
+    });
+    expect(overlayEditOf).toHaveBeenLastCalledWith(
+      FILES,
+      OVERLAYS,
+      [],
+      GATES.overlayEdit,
+    );
   });
 
   it("is a mismatch, and names the refusal, when the overlay edit is refused", () => {
-    vi.mocked(gatedOverlayEdits).mockReturnValue({ ok: false, reason: "R" });
+    vi.mocked(overlayEditOf).mockReturnValue({ ok: false, reason: "R" });
     expect(
-      hintsFor(
-        "feature-flagged",
-        [READS_FLAG, OVERLAY_EDIT],
-        OVERLAYS,
-        [],
-        GATES,
-      ),
-    ).toEqual({
+      hintsFor("feature-flagged", FILES, OVERLAYS, [], GATES),
+    ).toStrictEqual({
       flags: [],
       flagPresentAndOff: false,
       overlayEditRefusal: "R",
