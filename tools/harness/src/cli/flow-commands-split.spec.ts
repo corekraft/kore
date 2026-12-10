@@ -10,7 +10,7 @@ import { flowCommands } from "./flow-commands.js";
 import { openLedger } from "./ledger-commands.js";
 import { sendBackTierReportLines } from "./flow-lines-send-back-split.js";
 import { lightPathOn } from "./flow-light-path.js";
-import { mergedSessionReportLines } from "./flow-lines-merged-sessions.js";
+import { mergedSessionReportLines } from "./flow-lines-merged-sessions-report.js";
 import {
   contextOf,
   emptyReport,
@@ -31,7 +31,7 @@ vi.mock("../ledger/index.js", async (importOriginal) => ({
 vi.mock("./ledger-commands.js");
 vi.mock("./flow-lines-send-back-split.js");
 vi.mock("./flow-light-path.js");
-vi.mock("./flow-lines-merged-sessions.js");
+vi.mock("./flow-lines-merged-sessions-report.js");
 
 const run = (context: CommandContext) => flowCommands.report?.run(context);
 
