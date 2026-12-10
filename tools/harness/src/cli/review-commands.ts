@@ -131,7 +131,7 @@ const postHelp: CommandHelp = {
 
 const runHelp: CommandHelp = {
   purpose:
-    "Run harness review run <pr> [--repo owner/name] [--json] to review and post on a PR, harness review run --branch <ref> [--json] to review a committed branch against main, or harness review run --worktree <path> [--json] to review that worktree's HEAD. All use the same principles-review pane through session spawn. Branch forms print the verdict and findings, post nothing, and record review.run keyed by the full commit in its branch:<sha> label. The PR form retries moving heads up to three times. With --repo naming an app repository (any repository other than the kore origin), the PR form reads that repository's diff and AGENTS.md at the head, posts the verdict there, starts a full review, and records no review.run event. With the review-delta flag on in the local overlay, the PR form briefs a re-review with the last principles-review verdict on an earlier head (its findings and the judge's newest send-back reason) and only the change since that head, read as `git diff <earlier> <head>` limited to the PR's own files so main's merged commits stay out: the Reviewer says whether each earlier finding is fixed or still present and reports new violations only on changed lines. The verdict format is unchanged. With the flag off, or with no earlier verdict, the brief is a full review.",
+    "Run harness review run <pr> [--repo owner/name] [--json] to review and post on a PR, harness review run --branch <ref> [--json] to review a committed branch against main, or harness review run --worktree <path> [--json] to review that worktree's HEAD. All use the same principles-review pane through session spawn. Branch forms print the verdict and findings, post nothing, and record review.run keyed by the full commit in its branch:<sha> label, except a light change under --pattern with the light-path flag on, which starts no pane and records no event. The PR form retries moving heads up to three times. With --repo naming an app repository (any repository other than the kore origin), the PR form reads that repository's diff and AGENTS.md at the head, posts the verdict there, starts a full review, and records no review.run event. With the review-delta flag on in the local overlay, the PR form briefs a re-review with the last principles-review verdict on an earlier head (its findings and the judge's newest send-back reason) and only the change since that head, read as `git diff <earlier> <head>` limited to the PR's own files so main's merged commits stay out: the Reviewer says whether each earlier finding is fixed or still present and reports new violations only on changed lines. The verdict format is unchanged. With the flag off, or with no earlier verdict, the brief is a full review.",
   when: "Before a writer opens a PR, use --branch HEAD, fix findings and rerun up to MAX_REVIEW_RUNS (3). For an open PR with no principles-review verdict, the orchestrator runs the PR form. The judge pane may not run this command.",
   whenNot:
     "When a Reviewer has already reported and you hold its findings, use review post, which posts them without spawning a pane.",
@@ -141,6 +141,8 @@ const runHelp: CommandHelp = {
     worktree:
       "Review HEAD in this worktree against main; print the verdict without posting.",
     repo: "The PR form only: the repository the pull request is in, as owner/name. Its verdict is posted there and its AGENTS.md is the rules. Omit it for the kore origin. Refused with --branch or --worktree.",
+    pattern:
+      "With --branch or --worktree only: the change's safety pattern. With the light-path flag on and a light pattern (no-behaviour-change or feature-flagged) on a diff that touches no protected path and changes no flag value, no reviewer pane starts and the output says why. Refused with a PR number.",
   },
   operand:
     "The pull request number, a positive whole number; omit with --branch or --worktree.",
@@ -188,7 +190,7 @@ const runHelp: CommandHelp = {
   effects: {
     kind: "mutates",
     detail:
-      "spawns one principles-review pane per review, named pr<N>-reviewer, and closes it once its verdict is read; posts one comment on the PR unless the identical verdict is already there; appends a review.run event per review to the shared ledger, labelled started with the head when the pane is launched (started:<head>:delta:<earlier head> for a delta review, so delta and full reviews read apart in harness flow report), then posted or unchanged with the head, rerun when the head moved, or failed when the Reviewer was blocked, gave no verdict, or the head moved every time",
+      "a light branch skip spawns no pane and appends no event; otherwise it spawns one principles-review pane per review, named pr<N>-reviewer, and closes it once its verdict is read; posts one comment on the PR unless the identical verdict is already there; appends a review.run event per review to the shared ledger, labelled started with the head when the pane is launched (started:<head>:delta:<earlier head> for a delta review, so delta and full reviews read apart in harness flow report), then posted or unchanged with the head, rerun when the head moved, or failed when the Reviewer was blocked, gave no verdict, or the head moved every time",
   },
   seeAlso: ["review post", "judge precheck", "session spawn"],
 };
@@ -205,7 +207,12 @@ export const reviewCommands: Record<string, Command> = {
   run: {
     summary:
       "review a PR's head, --branch <ref>, or --worktree <path> with a Reviewer pane",
-    options: { branch: "string", worktree: "string", ...REPOSITORY_OPTIONS },
+    options: {
+      branch: "string",
+      worktree: "string",
+      pattern: "string",
+      ...REPOSITORY_OPTIONS,
+    },
     operand: "pr",
     help: runHelp,
     run: reviewRunRun,
