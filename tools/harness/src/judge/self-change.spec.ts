@@ -11,9 +11,10 @@ import {
   selfChangeCheck,
   type ChallengeRead,
 } from "./self-change.js";
-import type { ChangeCommit } from "./change-authors.js";
+import { changeWriters, type ChangeCommit } from "./change-authors.js";
 
 vi.mock("./self-change-flag.js");
+vi.mock("./change-authors.js");
 
 const HEAD = "a".repeat(40);
 const OLD = "b".repeat(40);
@@ -65,6 +66,7 @@ function check(
 beforeEach(() => {
   writers.clear();
   vi.clearAllMocks();
+  vi.mocked(changeWriters).mockReturnValue({ models: [AUTHOR.model] });
 });
 
 describe("a self-change needs a challenger verdict from another model", () => {

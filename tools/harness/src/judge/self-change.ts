@@ -167,7 +167,7 @@ export function selfChangeCheck(
     if (others.length === 0) {
       return {
         result: "fail",
-        detail: `the verdict for head ${head} is from session ${writer.session} on ${writer.model}, and the change was written on ${models.join(" and ")}; the challenger must be another session on a model that wrote part of the change`,
+        detail: `the verdict for head ${head} is from session ${writer.session} on ${writer.model}, and the change was written on ${models.join(" and ")}; the challenger must be another session on a model other than ${writer.model}`,
       };
     }
     others.forEach((model) => covered.add(model));
