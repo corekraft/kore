@@ -27,6 +27,16 @@ test("the refusal to keep sudo or docker names the command that removes it", asy
   assert.match(script, /then run the playbook again/);
 });
 
+test("the libatomic runtime that the pinned node needs is installed before mise runs", async () => {
+  const script = await readScript();
+  assert.match(script, /dpkg -s ca-certificates curl git libatomic1/);
+  assert.match(
+    script,
+    /apt-get install -y --no-install-recommends ca-certificates curl git libatomic1/,
+  );
+  assert.ok(script.indexOf("libatomic1") < script.indexOf("mise install"));
+});
+
 test("the herdr-core binary and the hc link are restored when either is missing", async () => {
   const script = await readScript();
   assert.match(script, /\[ ! -x "\$home\/\.local\/bin\/herdr-core" \]/);

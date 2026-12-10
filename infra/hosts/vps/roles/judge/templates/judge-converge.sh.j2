@@ -2,9 +2,9 @@ main() {
   set -euo pipefail
   cloud-init status --wait >/dev/null || [ $? -eq 2 ]
   export DEBIAN_FRONTEND=noninteractive
-  if ! dpkg -s ca-certificates curl git >/dev/null 2>&1; then
+  if ! dpkg -s ca-certificates curl git libatomic1 >/dev/null 2>&1; then
     apt-get update
-    apt-get install -y --no-install-recommends ca-certificates curl git
+    apt-get install -y --no-install-recommends ca-certificates curl git libatomic1
     echo judge-changed
   fi
   if dpkg -s openssh-server >/dev/null 2>&1; then
