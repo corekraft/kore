@@ -5,6 +5,7 @@ import { failed, fakeRunner, ok } from "./fake-runner-support.js";
 import { describeFailure } from "./describe-failure.js";
 import type { SessionRecord } from "./registry.js";
 import { place, removeHint } from "./worktree.js";
+import { dependencyStoreOn } from "./dependency-store-flag.js";
 
 vi.mock("../runtime/index.js", async (original) => ({
   ...(await original<typeof import("../runtime/index.js")>()),
@@ -12,6 +13,7 @@ vi.mock("../runtime/index.js", async (original) => ({
 }));
 const open = vi.hoisted(() => vi.fn());
 vi.mock("./registry.js", () => ({ SessionRegistry: { open } }));
+vi.mock("./dependency-store-flag.js", () => ({ dependencyStoreOn: vi.fn() }));
 vi.mock("./describe-failure.js", () => ({
   describeFailure: vi.fn(() => "npm said no"),
 }));
@@ -65,6 +67,7 @@ beforeEach(() => {
   vi.mocked(describeFailure).mockReturnValue("npm said no");
   exists.mockResolvedValue(false);
   open.mockResolvedValue({ read });
+  vi.mocked(dependencyStoreOn).mockResolvedValue(false);
 });
 
 describe("removeHint", () => {
