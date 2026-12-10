@@ -296,8 +296,8 @@ is not deployed yet. With the flag off it changes nothing.
 
 The vps preflight of `kore platform up` runs the host playbook in check mode
 and refuses unless it changed, failed and left unreachable zero tasks, without
-echoing the diff (`preflight-host.ts`). It is a read-only check before any
-mutation.
+echoing the diff (`preflight-host.ts`). The run checks only the host
+`kore-vps`. It is a read-only check before any mutation.
 
 - **Decided by**
   [ADR 0151](decisions/0151-host-and-k3s-changes-follow-the-same-safety-patterns-and-run-in-a-maintenance-window.md#decision)
