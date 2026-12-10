@@ -11,6 +11,7 @@ const OVERLAY_FILE = /\/environment\.yaml$/;
 const MISSING_PATH = /does not exist in 'HEAD'/;
 const UNCOMMITTED_PATH = /exists on disk, but not in 'HEAD'/;
 const ROOT = ".";
+const NAME_CHARACTER = /[a-z0-9-]/;
 
 export async function referencesGate(
   runner: Git,
@@ -154,5 +155,16 @@ async function addedLinesOf(runner: Git, root: string): Promise<string[]> {
 }
 
 function namedIn(line: string, name: string): boolean {
-  return new RegExp(`(^|[^a-z0-9-])${name}([^a-z0-9-]|$)`).test(line);
+  for (
+    let at = line.indexOf(name);
+    at !== -1;
+    at = line.indexOf(name, at + 1)
+  ) {
+    const before = line[at - 1] ?? "";
+    const after = line[at + name.length] ?? "";
+    if (!NAME_CHARACTER.test(before) && !NAME_CHARACTER.test(after)) {
+      return true;
+    }
+  }
+  return false;
 }
