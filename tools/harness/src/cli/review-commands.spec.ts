@@ -109,8 +109,12 @@ function fixture(
 }
 
 describe("the review domain names no re-review command (#852 removed)", () => {
-  it("registers post and run only, with no resample command", () => {
-    expect(Object.keys(reviewCommands).sort()).toEqual(["post", "run"]);
+  it("registers post, run and sample, with no resample command", () => {
+    expect(Object.keys(reviewCommands).sort()).toEqual([
+      "post",
+      "run",
+      "sample",
+    ]);
   });
 
   it("names no resample command in the help of the commands it keeps", () => {
