@@ -1276,7 +1276,8 @@ the rule, once per item and head. `judge-charter-review` and `judge-loop-challen
 also write a `guard.audit` for each failing result and a `guard.pass` for each
 passing one, each only when the result or the head differs from the newest one
 recorded for that PR and rule, so a flip stays in order; `harness pr check` writes
-them only with `--record`. An unreadable inventory or a mode other than
+them only with `--record`. In `enforce`, the `judge-upstream-gate` rule writes a
+`guard.pass` for the head when the gate passes the pattern, and no `guard.audit`. An unreadable inventory or a mode other than
 `audit` or `enforce` is refused with the fix named. Moving an item to `enforce`
 needs a person's approval (ADR 0080).
 
@@ -1284,7 +1285,8 @@ needs a person's approval (ADR 0080).
 tool's gates and read the same modes. A failing `enforce` gate blocks the merge;
 a failing `audit` gate never does: the merge goes ahead, lists the gate (an
 `audit:` line, or `audited` in the JSON form) and the precheck's ledger write records
-its `guard.audit` event, and for the two tracked rules their `guard.audit` or
+its `guard.audit` event, and for the two tracked rules and the enforced
+`judge-upstream-gate` pass their `guard.audit` or
 `guard.pass` events. An unreadable inventory or an unknown mode refuses
 the merge before anything is read or merged. The merge also refuses a head
 with no judge or owner approval on it, and a head whose judge send-back
