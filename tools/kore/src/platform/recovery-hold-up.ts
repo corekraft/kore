@@ -40,7 +40,7 @@ export async function recoveryHoldFor(
   );
   if (locked.length > 0) {
     throw new Error(
-      `--recover cannot yet check that the images of ${locked.join(", ")} are copied: kore has no copy check, so the hold could never lift. Run kore platform up without --recover until that check is built`,
+      `--recover cannot yet check that the images of ${locked.join(", ")} are copied: it does not run the image copy check for those services, so the hold would not lift on a confirmed copy. Run kore platform up without --recover until it does`,
     );
   }
   return decideRecoveryHold({
