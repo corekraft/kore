@@ -72,14 +72,14 @@ test("a recover refused by the hold check composes nothing and brings nothing up
   expect(platformUp).not.toHaveBeenCalled();
 });
 
-test("a recover sets maintenanceHold on the composed delivery values, reports the hold before the up, and passes recover on", async () => {
+test("a recover sets maintenanceHold on the composed delivery values, passes recover on, and reports the hold only after the up has applied it", async () => {
   vi.mocked(recoveryHoldFor).mockResolvedValue(held);
 
   await platformUpWithRecovery(repository, runner, locks, true, report);
 
   expect(report).toHaveBeenCalledWith("the rendered hold");
   expect(renderRecoveryHold).toHaveBeenCalledWith("vps", held);
-  expect(report.mock.invocationCallOrder[0]).toBeLessThan(
+  expect(report.mock.invocationCallOrder[0]).toBeGreaterThan(
     vi.mocked(platformUp).mock.invocationCallOrder[0]!,
   );
   const [brought, , options] = vi.mocked(platformUp).mock.calls[0]!;

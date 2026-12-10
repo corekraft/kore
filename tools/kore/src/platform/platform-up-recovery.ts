@@ -41,6 +41,6 @@ export async function platformUpWithRecovery(
     return;
   }
   const held = holdDelivery(composed, hold);
-  report(renderRecoveryHold(repository.environment.name, hold));
   await platformUp(held, runner, { recover: true });
+  report(renderRecoveryHold(repository.environment.name, hold));
 }

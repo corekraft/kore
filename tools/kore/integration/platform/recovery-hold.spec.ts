@@ -77,7 +77,7 @@ async function appProjectOf(repository: Repository): Promise<string> {
     .find((doc) => /^kind: AppProject$/m.test(doc))!;
 }
 
-test("a recover creates the hold: the configuration AppProject renders a deny window over every application", async () => {
+test("a recover creates the hold: the configuration AppProject renders a deny window that covers every application in that project", async () => {
   expect(await appProjectOf(await heldRepository(true))).toMatch(
     /syncWindows:\n\s+- kind: deny\n[\s\S]*applications:\n\s+- "\*"/,
   );
