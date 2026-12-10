@@ -71,7 +71,7 @@ test("each command's mutating actions are exactly the actions that change its en
     dns: ["install", "uninstall"],
     eval: [],
     "app-images": [],
-    images: ["lock"],
+    images: ["lock", "copy-app"],
   });
 });
 
