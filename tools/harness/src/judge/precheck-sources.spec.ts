@@ -24,6 +24,9 @@ import { readPr } from "./pr-read.js";
 import { assess } from "./verdict.js";
 
 vi.mock("./precheck-checks.js");
+vi.mock("./live-run.js", () => ({
+  attachLiveRun: async (...[, , , report]: unknown[]) => report,
+}));
 vi.mock("./checks.js");
 vi.mock("./declaration.js");
 vi.mock("./hints.js");
