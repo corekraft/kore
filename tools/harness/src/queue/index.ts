@@ -22,9 +22,11 @@ export {
   CRITICAL_ORDER_FLAG,
   FACTORY_BUDGET_FLAG,
   TICKET_QUEUE_FLAG,
+  VERDICT_CARRY_FLAG,
   criticalOrderOn,
   factoryBudgetOn,
   ticketQueueOn,
+  verdictCarryOn,
 } from "./flag.js";
 export {
   factoryEventKindOf,

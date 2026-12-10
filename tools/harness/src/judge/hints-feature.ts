@@ -15,6 +15,7 @@ import {
   OVERLAY,
   type OverlayEditReading,
 } from "./overlay-edit.js";
+import type { OverlayEditSources } from "./overlay-edit-sources.js";
 import {
   NO_GATE_TEXTS,
   offEverywhere,
@@ -28,8 +29,7 @@ export type { GateTexts, OverlayEditReading };
 
 export interface FeatureGates extends GateTexts {
   readonly components?: ComponentReader;
-  readonly overlayBefores?: ReadonlyMap<string, string>;
-  readonly catalog?: string | undefined;
+  readonly overlayEdit?: OverlayEditSources;
 }
 
 const CATALOG_AND_OVERLAY: OverlayEditReading = {
@@ -41,17 +41,20 @@ export function overlayEditOf(
   files: readonly ChangedFile[],
   overlays: readonly { features: Record<string, unknown> | null }[],
   constants: readonly FlagConstant[],
-  gates: FeatureGates,
+  sources: OverlayEditSources | undefined,
 ): OverlayEditReading {
+  if (sources === undefined) {
+    return NO_OVERLAY_EDIT;
+  }
   const catalogEdited = files.some((f) => f.path === CATALOG_PATH);
   if (catalogEdited && files.some((f) => OVERLAY.test(f.path))) {
     return CATALOG_AND_OVERLAY;
   }
   return gatedOverlayEdits(
     files,
-    gates.overlayBefores ?? new Map(),
+    sources.befores,
     overlays,
-    gates.catalog,
+    sources.catalog,
     readsFlag(files, constants),
   );
 }

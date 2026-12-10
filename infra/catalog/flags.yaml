@@ -126,6 +126,11 @@
         "applies": ["local", "vps", "managed-example"]
       },
       {
+        "name": "platform-recovery-hold",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example"]
+      },
+      {
         "name": "platform-shared-gateway",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example"]
@@ -493,6 +498,7 @@
         "kind": "harness",
         "applies": ["local"]
       },
+      { "name": "judge-overlay-layers", "kind": "harness", "applies": ["local"] },
       {
         "name": "workflow-permissions-unreadable-on",
         "kind": "harness",
@@ -668,6 +674,7 @@
         "applies": ["local"]
       },
       { "name": "ledger-archive", "kind": "harness", "applies": ["local"] },
+      { "name": "github-read-cache", "kind": "harness", "applies": ["local"] },
       {
         "name": "judge-evidence-valid",
         "kind": "harness",

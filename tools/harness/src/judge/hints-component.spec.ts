@@ -35,6 +35,22 @@ beforeEach(() => {
   vi.mocked(overlayEditOf).mockReturnValue({ ok: true, value: [] });
 });
 
+describe("hintsFor feature-flagged names the overlay edit refusal only when its sources are given", () => {
+  it("names the refusal with the sources, and none without them", () => {
+    vi.mocked(overlayEditOf).mockReturnValue({ ok: false, reason: "R" });
+    const SOURCES = { catalog: "{}", befores: new Map<string, string>() };
+    expect(
+      hintsFor("feature-flagged", [probe], OVERLAYS, [], {
+        ...GATES,
+        overlayEdit: SOURCES,
+      }),
+    ).toMatchObject({ overlayEditRefusal: "R" });
+    expect(
+      hintsFor("feature-flagged", [probe], OVERLAYS, [], GATES),
+    ).not.toHaveProperty("overlayEditRefusal");
+  });
+});
+
 describe("hintsFor feature-flagged hands the result of the feature gates to the hint", () => {
   it("asks the feature gates for the changed files, the overlays and the gate texts", () => {
     hintsFor("feature-flagged", [probe], OVERLAYS, [], GATES);

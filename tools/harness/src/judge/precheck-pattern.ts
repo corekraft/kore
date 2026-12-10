@@ -9,12 +9,8 @@ import { activationOf, type ActivationSource } from "./activation-run.js";
 import type { ChangedFile } from "./diff.js";
 import { hintsFor, type Hints } from "./hints.js";
 import { closedIssues, type PrClosing } from "./none-evidence.js";
-import {
-  flagSources,
-  gateTextsOf,
-  overlayBeforesOf,
-  type Api,
-} from "./manifest-source.js";
+import { flagSources, gateTextsOf, type Api } from "./manifest-source.js";
+import { overlayEditGatesOf } from "./overlay-edit-sources.js";
 import { provesAtBase } from "./proof-at-base.js";
 export { declarationOf } from "./declaration-gate.js";
 export { withManifestSides } from "./manifest-source.js";
@@ -26,7 +22,6 @@ export {
 export { releaseEvidence } from "./release-evidence.js";
 export type { Api, Declaration, Hints, Pattern };
 export type { Report } from "./precheck-report.js";
-export { REPORT_ONLY_CHECKS } from "./self-change.js";
 export { parseDeclaration };
 const NO_GATES = {
   before: new Map<string, string>(),
@@ -56,22 +51,15 @@ export async function hintsOf(
     });
     return { activation };
   }
-  const { overlays, constants, unreadable, catalog } =
+  const { overlays, constants, unreadable } =
     pattern === "feature-flagged" || pattern === NONE
-      ? await flagSources(api, repo, view.baseSha, view.headSha)
-      : { overlays: [], constants: [], unreadable: [], catalog: undefined };
+      ? await flagSources(api, repo, view.baseSha, view.headSha, files)
+      : { overlays: [], constants: [], unreadable: [] };
   const gates =
     pattern === "feature-flagged"
       ? {
           ...(await gateTextsOf(api, repo, view.baseSha, view.headSha, files)),
-          overlayBefores: await overlayBeforesOf(
-            api,
-            repo,
-            view.baseSha,
-            view.headSha,
-            files,
-          ),
-          catalog,
+          ...(await overlayEditGatesOf(overlays, api, repo, view, files)),
         }
       : NO_GATES;
   const hints = hintsFor(pattern, files, overlays, constants, gates);

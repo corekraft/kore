@@ -12,7 +12,7 @@ import {
   type FeatureGates,
 } from "./hints-feature.js";
 import { readsFlag } from "./hints-reads.js";
-import { gatedOverlayEdits } from "./overlay-edit.js";
+import { gatedOverlayEdits, NO_OVERLAY_EDIT } from "./overlay-edit.js";
 import { nonTestSources } from "./source-kind.js";
 import { offEverywhere, upstreamGates } from "./upstream-gate.js";
 import { add, ctx, del, file } from "./tooling.fixtures.js";
@@ -126,6 +126,7 @@ describe("overlayEditOf reads the overlay edit with the base overlay texts, the 
   const CONSTANTS = [{ name: "CANARY_FLAG", flag: "canary-prober" }];
   const READS = () => true;
   const BEFORES = new Map([["infra/environments/vps/environment.yaml", "{}"]]);
+  const SOURCES = { befores: BEFORES, catalog: "{}" };
 
   beforeEach(() => {
     vi.mocked(readsFlag).mockReturnValue(READS);
@@ -133,12 +134,15 @@ describe("overlayEditOf reads the overlay edit with the base overlay texts, the 
     vi.mocked(gatedOverlayEdits).mockReturnValue({ ok: true, value: [] });
   });
 
+  it("refuses like main, reading no layer, when no overlay edit sources are given", () => {
+    expect(overlayEditOf([probe], OVERLAYS, CONSTANTS, undefined)).toEqual(
+      NO_OVERLAY_EDIT,
+    );
+    expect(gatedOverlayEdits).not.toHaveBeenCalled();
+  });
+
   it("hands the gated-layer check the base overlay texts, the catalog and the diff's flag reads", () => {
-    overlayEditOf([probe], OVERLAYS, CONSTANTS, {
-      ...GATES,
-      overlayBefores: BEFORES,
-      catalog: "{}",
-    });
+    overlayEditOf([probe], OVERLAYS, CONSTANTS, SOURCES);
     expect(readsFlag).toHaveBeenLastCalledWith([probe], CONSTANTS);
     expect(gatedOverlayEdits).toHaveBeenLastCalledWith(
       [probe],
@@ -157,15 +161,9 @@ describe("overlayEditOf reads the overlay edit with the base overlay texts, the 
       [ctx("components:"), add("  - name: otel")],
     ]);
     expect(
-      overlayEditOf([layered, catalog], OVERLAYS, CONSTANTS, GATES),
+      overlayEditOf([layered, catalog], OVERLAYS, CONSTANTS, SOURCES),
     ).toMatchObject({ ok: false });
     expect(gatedOverlayEdits).not.toHaveBeenCalled();
-  });
-
-  it("returns the reading that the gated-layer check gives, unchanged", () => {
-    const refused = { ok: false as const, reason: "The flag is not off." };
-    vi.mocked(gatedOverlayEdits).mockReturnValue(refused);
-    expect(overlayEditOf([probe], OVERLAYS, CONSTANTS, GATES)).toBe(refused);
   });
 });
 

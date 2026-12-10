@@ -231,7 +231,7 @@ const BUILDERS: Record<Pattern, Builder> = {
     if (flags.length > 0) {
       return { flags, flagPresentAndOff: flags.every((f) => !f.value) };
     }
-    const edit = overlayEditOf(files, overlays, constants, gates);
+    const edit = overlayEditOf(files, overlays, constants, gates.overlayEdit);
     const read = existingFlags(files, overlays, constants, edit);
     if (read.length > 0) {
       return { flags, flagPresentAndOff: true, existingFlags: read };
@@ -247,6 +247,9 @@ const BUILDERS: Record<Pattern, Builder> = {
       flagPresentAndOff: false,
       ...(upstream.length > 0 ? { upstreamGates: upstream } : {}),
       ...(reached.length > 0 ? { componentGates: reached } : {}),
+      ...(gates.overlayEdit !== undefined && !edit.ok
+        ? { overlayEditRefusal: edit.reason }
+        : {}),
     };
   },
   "dark-launched": (files) => {

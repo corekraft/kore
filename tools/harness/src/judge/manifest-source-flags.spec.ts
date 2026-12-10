@@ -1,13 +1,22 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { flagConstants, harnessFlagConstantsOf } from "./flag-constants.js";
 import { flagSources } from "./manifest-source.js";
+import { add, ctx, file } from "./tooling.fixtures.js";
 
 vi.mock("./overlay-features.js", () => ({ featuresOf: vi.fn(() => ({})) }));
+vi.mock("./flag-constants.js", () => ({
+  flagConstants: vi.fn(),
+  harnessFlagConstantsOf: vi.fn(),
+}));
 
 const REPO = "corekraft/kore";
 const BASE = "1111111";
 const HEAD = "2222222";
 const MERGE_BASE = "3333333";
 const FEATURES = "tools/kore/src/config/features.ts";
+const FEATURES_TEXT = 'export const JUDGE = "judge-pattern-none";\n';
+const JUDGE = { name: "JUDGE", flag: "judge-pattern-none" };
+const LIGHT = { name: "LIGHT_PATH_FLAG", flag: "light-path" };
 
 const NOT_FOUND = new Error("gh: Not Found (HTTP 404)");
 
@@ -36,58 +45,64 @@ function apiWith(texts: Record<string, string>, environments: string[]) {
 
 const overlay = (features: string) => `{"name": "x", ${features}}`;
 
+const environments = {
+  "infra/environments/vps/environment.yaml": overlay('"features": {}'),
+};
+
+beforeEach(() => {
+  vi.mocked(flagConstants).mockReset().mockReturnValue([]);
+  vi.mocked(harnessFlagConstantsOf).mockReset().mockResolvedValue([]);
+});
+
 describe("flagSources names a flag source it cannot read", () => {
   it("reports the flag constants file as unreadable when it is missing at the merge base", async () => {
     const sources = await flagSources(
-      apiWith(
-        {
-          "infra/environments/vps/environment.yaml": overlay('"features": {}'),
-        },
-        ["vps"],
-      ),
+      apiWith(environments, ["vps"]),
       REPO,
       BASE,
       HEAD,
+      [],
     );
     expect(sources.constants).toEqual([]);
     expect(sources.unreadable).toEqual([FEATURES]);
+    expect(flagConstants).not.toHaveBeenCalled();
   });
 
-  it("reads the flag constants and names nothing unreadable when the file is present", async () => {
+  it("parses the features file at the merge base and names nothing unreadable when it is present", async () => {
+    vi.mocked(flagConstants).mockReturnValue([JUDGE]);
     const sources = await flagSources(
-      apiWith(
-        {
-          [FEATURES]: 'export const JUDGE = "judge-pattern-none";\n',
-          "infra/environments/vps/environment.yaml": overlay('"features": {}'),
-        },
-        ["vps"],
-      ),
+      apiWith({ [FEATURES]: FEATURES_TEXT, ...environments }, ["vps"]),
       REPO,
       BASE,
       HEAD,
+      [],
     );
-    expect(sources.constants).toEqual([
-      { name: "JUDGE", flag: "judge-pattern-none" },
-    ]);
+    expect(flagConstants).toHaveBeenCalledWith(FEATURES_TEXT);
+    expect(sources.constants).toEqual([JUDGE]);
     expect(sources.unreadable).toEqual([]);
   });
 });
 
-describe("flagSources reads the component catalog at the merge base", () => {
-  const CATALOG = "infra/catalog/components.yaml";
-  const OVERLAY = "infra/environments/vps/environment.yaml";
-  const CATALOG_TEXT = '{"components": []}';
-
-  it("gives the catalog text as it stands at the merge base", async () => {
-    const sources = await flagSources(
-      apiWith(
-        { [CATALOG]: CATALOG_TEXT, [OVERLAY]: overlay('"features": {}') },
-        ["vps"],
-      ),
+describe("flagSources adds the harness flag constants the collector returns", () => {
+  it("returns them after the features constants, collected from the merge base and head of the changed files", async () => {
+    vi.mocked(flagConstants).mockReturnValue([JUDGE]);
+    vi.mocked(harnessFlagConstantsOf).mockResolvedValue([LIGHT]);
+    const files = [
+      file("tools/harness/src/cli/flow-light-path.ts", [
+        [ctx("export {};"), add("localFlagOn(context, LIGHT_PATH_FLAG);")],
+      ]),
+    ];
+    const api = apiWith({ [FEATURES]: FEATURES_TEXT, ...environments }, [
+      "vps",
+    ]);
+    const sources = await flagSources(api, REPO, BASE, HEAD, files);
+    expect(sources.constants).toEqual([JUDGE, LIGHT]);
+    expect(harnessFlagConstantsOf).toHaveBeenCalledWith(
+      api,
       REPO,
-      BASE,
+      MERGE_BASE,
       HEAD,
+      files,
     );
-    expect(sources.catalog).toBe(CATALOG_TEXT);
   });
 });

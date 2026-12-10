@@ -1,17 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { hintsFor, type BaseOverlay } from "./hints.js";
-import {
-  featureFlaggedGates,
-  overlayEditOf,
-  type FeatureGates,
-} from "./hints-feature.js";
+import { featureFlaggedGates, type FeatureGates } from "./hints-feature.js";
+import { NO_OVERLAY_EDIT } from "./overlay-edit.js";
 import { add, ctx, file } from "./tooling.fixtures.js";
 
 vi.mock("./hints-feature.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./hints-feature.js")>()),
   featureFlaggedGates: vi.fn(),
   overlaysReadable: vi.fn(() => false),
-  overlayEditOf: vi.fn(),
 }));
 
 const PATH = "tools/kore/src/cli/commands-backup-data.ts";
@@ -37,7 +33,6 @@ const fromSpec = file(SPEC, [[ctx("const actions = {"), add(ROUTED)]]);
 
 beforeEach(() => {
   vi.mocked(featureFlaggedGates).mockReturnValue({ upstream: [], reached: [] });
-  vi.mocked(overlayEditOf).mockReturnValue({ ok: true, value: [] });
 });
 
 describe("hintsFor feature-flagged reports the upstream gates that the feature gate check finds", () => {
@@ -47,7 +42,7 @@ describe("hintsFor feature-flagged reports the upstream gates that the feature g
       [routing, fromSpec],
       DECLARED_OFF,
       GATES,
-      { ok: true, value: [] },
+      NO_OVERLAY_EDIT,
     );
   });
 
