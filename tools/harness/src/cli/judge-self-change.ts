@@ -82,21 +82,34 @@ function withItem(report: Report, check: Check, mode: Mode): Report {
   };
 }
 
+async function mainRootOf(context: CommandContext): Promise<string> {
+  const main = await bundleMainRoot(context.deps);
+  if (main === undefined) {
+    throw new JudgeError(
+      "Cannot find the main checkout from the harness bundle's location, so the judge cannot read its flags or inventory. Run the built skills/bin/harness.mjs (mise run harness-build) from inside the repository.",
+    );
+  }
+  return main;
+}
+
 export async function guardSelfChange(
   context: CommandContext,
   { root, repo, reviewers }: SelfChangeTarget,
   report: Report,
 ): Promise<Report> {
+  const asked = report.checks?.loopChallenge;
+  if (asked !== undefined) {
+    return withItem(
+      report,
+      asked,
+      await challengeMode(context, await mainRootOf(context)),
+    );
+  }
   const { idea, head, pr } = report;
   if (idea === undefined || head === undefined) {
     return report;
   }
-  const main = await bundleMainRoot(context.deps);
-  if (main === undefined) {
-    throw new JudgeError(
-      "Cannot find the main checkout from the harness bundle's location, so the loop-self-change flag cannot be read. Run the built skills/bin/harness.mjs (mise run harness-build) from inside the repository.",
-    );
-  }
+  const main = await mainRootOf(context);
   if (!(await loopSelfChangeOn(context.deps.fs, main))) {
     return report;
   }

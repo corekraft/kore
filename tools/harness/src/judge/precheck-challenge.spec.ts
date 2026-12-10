@@ -12,10 +12,18 @@ import {
   type ReadWriter,
 } from "./checks.js";
 import { type Declaration } from "./declaration.js";
-import { declarationOf } from "./declaration-gate.js";
 import { parseDiff, type ChangedFile } from "./diff.js";
-import { hintsFor, type Hints } from "./hints.js";
-import { flagSources, withManifestSides, type Api } from "./manifest-source.js";
+import { type Hints } from "./hints.js";
+import { flagSources, type Api } from "./manifest-source.js";
+import {
+  declarationOf,
+  frictionFields,
+  frictionOf,
+  hintsOf,
+  verdictReport,
+  withManifestSides,
+  withMode,
+} from "./precheck-pattern.js";
 import { precheck } from "./precheck.js";
 import { lightFields } from "./precheck-light.js";
 import { fakeDeps, NO_CLAIMS } from "./precheck-support.js";
@@ -23,10 +31,9 @@ import { apiFor, readDiff, readPr } from "./pr-read.js";
 import { assess } from "./verdict.js";
 
 vi.mock("./checks.js");
-vi.mock("./declaration-gate.js");
 vi.mock("./diff.js");
-vi.mock("./hints.js");
 vi.mock("./manifest-source.js");
+vi.mock("./precheck-pattern.js");
 vi.mock("./pr-read.js");
 vi.mock("./precheck-light.js");
 vi.mock("./release-evidence.js");
@@ -82,7 +89,11 @@ function ready(): void {
   vi.mocked(parseDiff).mockReturnValue(FILES);
   vi.mocked(withManifestSides).mockResolvedValue(FILES);
   vi.mocked(flagSources).mockResolvedValue({ overlays: [], constants: [] });
-  vi.mocked(hintsFor).mockReturnValue(HINTS);
+  vi.mocked(hintsOf).mockResolvedValue(HINTS);
+  vi.mocked(withMode).mockReturnValue(HINTS);
+  vi.mocked(verdictReport).mockReturnValue({});
+  vi.mocked(frictionOf).mockReturnValue([]);
+  vi.mocked(frictionFields).mockReturnValue({});
   vi.mocked(gatherChecks).mockResolvedValue(PASSING);
   vi.mocked(lengthAudit).mockResolvedValue([]);
   vi.mocked(castAudit).mockReturnValue([]);

@@ -147,6 +147,45 @@ describe("the precheck's self-change gate", () => {
   });
 });
 
+describe("a challenge the precheck asked for joins the checklist whatever the flags", () => {
+  const ASKED = { result: "missing" as const, detail: "no verdict" };
+  const asked = (more: Partial<Report> = {}) =>
+    report({
+      idea: undefined,
+      checks: { loopChallenge: ASKED } as NonNullable<Report["checks"]>,
+      ...more,
+    });
+
+  it("makes the report not ready in enforce while loop-self-change is off", async () => {
+    vi.mocked(loopSelfChangeOn).mockResolvedValue(false);
+    const done = await guard(asked());
+    expect(done.ok).toBe(false);
+    expect(done.checklist).toEqual([
+      {
+        item: "loop-challenge",
+        rule: "judge-loop-challenge",
+        mode: "enforce",
+        ...ASKED,
+      },
+    ]);
+  });
+
+  it("only lists the asked challenge while its guardrail is in audit", async () => {
+    vi.mocked(loopSelfChangeOn).mockResolvedValue(false);
+    vi.mocked(modeOf).mockReturnValue("audit");
+    const done = await guard(asked());
+    expect(done.ok).toBe(true);
+    expect(done.audited).toEqual(done.checklist);
+    expect(done.audited?.[0]).toMatchObject({ result: "missing" });
+  });
+
+  it("reads no verdict of its own for a challenge the precheck already asked", async () => {
+    await guard(asked());
+    expect(selfChangeCheck).not.toHaveBeenCalled();
+    expect(readPr).not.toHaveBeenCalled();
+  });
+});
+
 describe("the self-change gate's inventory read", () => {
   it("refuses an unreadable inventory with an actionable error", async () => {
     vi.mocked(readInventory).mockRejectedValue(
