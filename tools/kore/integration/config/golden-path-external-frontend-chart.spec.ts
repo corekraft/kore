@@ -34,7 +34,9 @@ async function refusal(...set: string[]): Promise<string> {
   try {
     await render(...set);
   } catch (error) {
-    return String((error as { stderr?: string }).stderr ?? error);
+    return error instanceof Error && "stderr" in error
+      ? String(error.stderr)
+      : String(error);
   }
   throw new Error("the render succeeded, but it should have been refused");
 }
