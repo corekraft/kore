@@ -69,6 +69,33 @@ beforeEach(() => {
   vi.mocked(editsOverlay).mockReturnValue(false);
 });
 
+describe("hintsFor feature-flagged reads an overlay line as main does while the overlay edit gate is off", () => {
+  it("reads a flag that an overlay line adds when no overlay edit gate is given", () => {
+    vi.mocked(readsFlag).mockImplementation(
+      (files) => (name) =>
+        files.some((f) => f.added.some((line) => line.includes(name))),
+    );
+    vi.mocked(overlayEditOf).mockReturnValue({ ok: true, value: [] });
+    const code = file("tools/kore/src/images/registry.ts", [
+      [ctx("export {};"), add("openForward();")],
+    ]);
+    const layerLine = file("infra/environments/vps/environment.yaml", [
+      [ctx('  "componentValues":'), add(`      "${FLAG}": ["x.yaml"],`)],
+    ]);
+    vi.mocked(editsOverlay).mockImplementation((f) => f === layerLine);
+    expect(
+      hintsFor("feature-flagged", [code, layerLine], OVERLAYS, [], {
+        before: new Map(),
+        after: new Map(),
+      }),
+    ).toStrictEqual({
+      flags: [],
+      flagPresentAndOff: true,
+      existingFlags: [FLAG],
+    });
+  });
+});
+
 describe("hintsFor feature-flagged reads an overlay edit only as its gated layers allow", () => {
   it("is a match when the overlay edit is accepted and the source reads a flag off in every overlay", () => {
     vi.mocked(overlayEditOf).mockReturnValue({ ok: true, value: [] });

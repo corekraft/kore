@@ -188,6 +188,7 @@ function existingFlags(
   overlays: readonly BaseOverlay[],
   constants: readonly FlagConstant[],
   edit: OverlayEditReading,
+  gated: boolean,
 ): string[] {
   if (!overlaysReadable(files, overlays, edit)) {
     return [];
@@ -200,7 +201,7 @@ function existingFlags(
   }
   const { kept, owners } = prereqSplit(files);
   const reads = readsFlag(
-    kept.filter((f) => !editsOverlay(f)),
+    gated ? kept.filter((f) => !editsOverlay(f)) : kept,
     constants,
     true,
   );
@@ -237,7 +238,13 @@ const BUILDERS: Record<Pattern, Builder> = {
       return { flags, flagPresentAndOff: flags.every((f) => !f.value) };
     }
     const edit = overlayEditOf(files, overlays, constants, gates.overlayEdit);
-    const read = existingFlags(files, overlays, constants, edit);
+    const read = existingFlags(
+      files,
+      overlays,
+      constants,
+      edit,
+      gates.overlayEdit !== undefined,
+    );
     if (read.length > 0) {
       return { flags, flagPresentAndOff: true, existingFlags: read };
     }

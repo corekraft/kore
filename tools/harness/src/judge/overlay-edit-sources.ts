@@ -3,7 +3,7 @@ import { CATALOG_PATH, fileAt } from "./hostname-claims-tree.js";
 import type { BaseOverlay } from "./hints.js";
 import { mergeBaseOf, type Api } from "./manifest-source.js";
 import { OVERLAY } from "./overlay-edit.js";
-import { overlayLayersOn } from "./overlay-layers-flag.js";
+import { OVERLAY_LAYERS_FLAG, overlayLayersOn } from "./overlay-layers-flag.js";
 
 export interface OverlayEditSources {
   readonly catalog: string | undefined;
@@ -17,7 +17,7 @@ export async function overlayEditGatesOf(
   view: { baseSha: string; headSha: string },
   files: readonly ChangedFile[],
 ): Promise<{ overlayEdit?: OverlayEditSources }> {
-  if (!overlayLayersOn(overlays)) {
+  if (!overlayLayersOn(overlays, OVERLAY_LAYERS_FLAG)) {
     return {};
   }
   return {

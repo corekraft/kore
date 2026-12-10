@@ -13,7 +13,10 @@ vi.mock("./hostname-claims-tree.js", () => ({
   fileAt: vi.fn(),
 }));
 vi.mock("./manifest-source.js", () => ({ mergeBaseOf: vi.fn() }));
-vi.mock("./overlay-layers-flag.js", () => ({ overlayLayersOn: vi.fn() }));
+vi.mock("./overlay-layers-flag.js", () => ({
+  OVERLAY_LAYERS_FLAG: "judge-overlay-layers",
+  overlayLayersOn: vi.fn(),
+}));
 
 const API = vi.fn();
 const REPO = "corekraft/kore";
@@ -53,6 +56,12 @@ describe("overlayEditSourcesOf reads the catalog and each edited overlay at the 
 });
 
 describe("overlayEditGatesOf gives the overlay edit sources only while the overlay layers flag is on", () => {
+  it("asks the local overlay whether the overlay layers flag is on, by its name", async () => {
+    vi.mocked(overlayLayersOn).mockReturnValue(false);
+    await gate();
+    expect(overlayLayersOn).toHaveBeenCalledWith([], "judge-overlay-layers");
+  });
+
   it("gives nothing and reads no overlay text with the flag off", async () => {
     vi.mocked(overlayLayersOn).mockReturnValue(false);
     await expect(gate()).resolves.toEqual({});
