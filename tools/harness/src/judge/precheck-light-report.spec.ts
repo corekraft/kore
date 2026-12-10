@@ -8,10 +8,16 @@ import {
   lengthAudit,
   type PrView,
 } from "./checks.js";
-import { parseDeclaration } from "./declaration.js";
 import { parseDiff, type ChangedFile } from "./diff.js";
-import { hintsFor } from "./hints.js";
-import { flagSources, withManifestSides, type Api } from "./manifest-source.js";
+import { withManifestSides, type Api } from "./manifest-source.js";
+import {
+  declarationOf,
+  frictionFields,
+  hintsOf,
+  verdictReport,
+  withMode,
+  type Declaration,
+} from "./precheck-pattern.js";
 import { precheck } from "./precheck.js";
 import { lightFields } from "./precheck-light.js";
 import { fakeDeps, NO_CLAIMS } from "./precheck-support.js";
@@ -19,21 +25,20 @@ import { apiFor, readDiff, readPr } from "./pr-read.js";
 import { assess } from "./verdict.js";
 
 vi.mock("./checks.js");
-vi.mock("./declaration.js");
 vi.mock("./diff.js");
-vi.mock("./hints.js");
 vi.mock("./manifest-source.js");
 vi.mock("./pr-read.js");
 vi.mock("./precheck-light.js");
+vi.mock("./precheck-pattern.js");
 vi.mock("./verdict.js");
 
 const ROOT = "/repo";
-const DECLARED = {
+const DECLARED: Declaration = {
   ok: true,
   pattern: "feature-flagged",
   idea: "#10",
   expandStep: undefined,
-} as const;
+};
 const FILES: ChangedFile[] = [];
 const RAW_DIFF = "diff --git a/a.ts b/a.ts\n";
 const REASONS = [
@@ -52,13 +57,15 @@ function ready(): void {
   };
   const pass = { result: "pass" as const };
   vi.mocked(readPr).mockResolvedValue(view);
-  vi.mocked(parseDeclaration).mockReturnValue(DECLARED);
+  vi.mocked(declarationOf).mockResolvedValue(DECLARED);
   vi.mocked(readDiff).mockResolvedValue({ text: RAW_DIFF, local: false });
   vi.mocked(apiFor).mockReturnValue(vi.fn<Api>());
   vi.mocked(parseDiff).mockReturnValue(FILES);
   vi.mocked(withManifestSides).mockResolvedValue(FILES);
-  vi.mocked(flagSources).mockResolvedValue({ overlays: [], constants: [] });
-  vi.mocked(hintsFor).mockReturnValue({ flags: [], flagPresentAndOff: true });
+  vi.mocked(hintsOf).mockResolvedValue({ flags: [], flagPresentAndOff: true });
+  vi.mocked(withMode).mockImplementation((hints) => hints);
+  vi.mocked(verdictReport).mockReturnValue({});
+  vi.mocked(frictionFields).mockReturnValue({});
   vi.mocked(gatherChecks).mockResolvedValue({
     ci: pass,
     scan: pass,
@@ -113,7 +120,7 @@ describe("precheck reports the light fields beside an unchanged verdict", () => 
 
   it("reads no light fields for a declaration that is invalid", async () => {
     ready();
-    vi.mocked(parseDeclaration).mockReturnValue({
+    vi.mocked(declarationOf).mockResolvedValue({
       ok: false,
       reason: "The PR declares no safety pattern.",
     });
