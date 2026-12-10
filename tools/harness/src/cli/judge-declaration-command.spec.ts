@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   auditDeclaration,
+  movedDeclaration,
   parseDeclaration,
   patternNoneOn,
 } from "../judge/index.js";
@@ -15,8 +16,13 @@ import { prDeclarationBlocksOn } from "./pr-declaration-blocks-flag.js";
 vi.mock("../judge/index.js", async (original) => ({
   ...(await original<typeof import("../judge/index.js")>()),
   auditDeclaration: vi.fn(),
+  movedDeclaration: vi.fn(),
   parseDeclaration: vi.fn(),
   patternNoneOn: vi.fn(),
+}));
+vi.mock("../runtime/index.js", async (original) => ({
+  ...(await original<typeof import("../runtime/index.js")>()),
+  readRepository: vi.fn(() => ({ ok: true, value: undefined })),
 }));
 vi.mock("./judge-shared.js");
 vi.mock("./pr-declaration-blocks-flag.js", () => ({
@@ -112,6 +118,32 @@ describe("harness judge declaration", () => {
     expect(declarationCommands.declaration?.help?.effects.kind).toBe(
       "read-only",
     );
+  });
+});
+
+describe("harness judge declaration --move", () => {
+  const moveContext = () => {
+    const { context: reading, stdout, stderr } = contextOf("BODY");
+    return { context: { ...reading, options: { move: true } }, stdout, stderr };
+  };
+
+  it("prints the body with the Safety pattern line moved to the end, and exits 0, when the line is the only problem", async () => {
+    const { context, stdout, stderr } = moveContext();
+    vi.mocked(movedDeclaration).mockReturnValue({ ok: true, body: "MOVED\n" });
+    expect(await declarationCommands.declaration?.run(context)).toBe(0);
+    expect(movedDeclaration).toHaveBeenCalledWith("BODY", false, false);
+    expect(stdout).toHaveBeenCalledWith("MOVED\n");
+    expect(stderr).not.toHaveBeenCalled();
+  });
+
+  it("names the other problem on stderr and exits 1 when the line cannot be moved", async () => {
+    const { context, stdout, stderr } = moveContext();
+    vi.mocked(movedDeclaration).mockReturnValue({ ok: false, reason: "why" });
+    expect(await declarationCommands.declaration?.run(context)).toBe(1);
+    expect(stderr).toHaveBeenCalledWith(
+      "PR body declaration was not moved: why Fix that problem, then rerun `harness judge declaration --move`.\n",
+    );
+    expect(stdout).not.toHaveBeenCalled();
   });
 });
 
