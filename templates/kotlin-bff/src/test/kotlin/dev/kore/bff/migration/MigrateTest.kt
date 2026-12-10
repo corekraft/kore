@@ -1,0 +1,38 @@
+package dev.kore.bff.migration
+
+import org.flywaydb.database.postgresql.PostgreSQLConfigurationExtension
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Test
+
+class MigrateTest {
+    private val settings = MigrationSettings(
+        url = "jdbc:postgresql://db.example:5432/bff?sslmode=require",
+        username = "owner",
+        password = "test-only-password-value",
+    )
+
+    private val configuration = flywayConfiguration(settings)
+
+    @Test
+    fun `keeps the migration history in schema_migrations and reads the migrations from db migration`() {
+        assertEquals("schema_migrations", configuration.table)
+        assertEquals(listOf("classpath:db/migration"), configuration.locations.map { it.descriptor })
+    }
+
+    @Test
+    fun `sets a lock timeout and a statement timeout on each connection, so no migration file needs a SET line`() {
+        assertEquals("SET lock_timeout = '5s'; SET statement_timeout = '60s'", configuration.initSql)
+    }
+
+    @Test
+    fun `takes no transactional lock, so a concurrent index build cannot hang on it`() {
+        val extension = configuration.pluginRegister.getPlugin(PostgreSQLConfigurationExtension::class.java)
+        assertFalse(extension.isTransactionalLock)
+    }
+
+    @Test
+    fun `never baselines a database that already holds tables`() {
+        assertFalse(configuration.isBaselineOnMigrate)
+    }
+}

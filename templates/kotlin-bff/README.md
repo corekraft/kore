@@ -91,6 +91,20 @@ high-availability claims wait for the live runs on issue 1841.
 Pinned sign-in dependencies and their evidence are in
 [`infra/catalog/compatibility.md`](../../infra/catalog/compatibility.md).
 
+## Migrations
+
+Flyway runs only in the `migrate` command, `dev.kore.bff.migration.MigrateKt`,
+never at app start. The migration files live in `templates/migrations`, are
+copied onto the classpath as `db/migration`, and are recorded in the
+`schema_migrations` table. The command reads `PGHOST`, `PGPORT`, `PGDATABASE`,
+`PGUSER`, `PGPASSWORD` and `PGSSLMODE`, the variables the platform Job sets. A
+missing or blank variable stops it and names that variable. The password is
+never printed.
+
+To migrate a local PostgreSQL, set the five variables and `PGSSLMODE`, then run
+`gradle migrate` in `templates/kotlin-bff`. Each migration file holds no `SET`
+line: the command sets the lock and statement timeouts on each connection.
+
 ## App flags
 
 The workload chart mounts the service's flag state as the directory
