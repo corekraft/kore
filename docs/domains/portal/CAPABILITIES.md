@@ -27,7 +27,7 @@ capabilities:
     {
       id: argocd-installed-in-core,
       title: The platform organization's Argo CD is installed in the core phase as a cluster scoped release that only the operators' group may change,
-      status: decided,
+      status: proven,
       flag: platform-argocd-delivery,
       products:
         [portal, catalog-engine, platform-releases, app-release, identity],
@@ -38,7 +38,7 @@ capabilities:
     {
       id: config-phase-delivered-by-argocd,
       title: Argo CD syncs the configuration phase from git by chart digest and leaves the early phases and the image policy to kore,
-      status: decided,
+      status: proven,
       flag: platform-argocd-delivery,
       products:
         [

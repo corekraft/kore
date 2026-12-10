@@ -9,3 +9,4 @@ judge_address: 10.78.0.10
 judge_user: judge
 judge_sops_version: "3.13.3"
 judge_age_version: "1.3.2"
+judge_harness_dir: /opt/kore-harness
