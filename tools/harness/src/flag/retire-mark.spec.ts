@@ -53,4 +53,10 @@ describe("withRetiredMark", () => {
       "does not declare missing-flag",
     );
   });
+
+  it("refuses a manifest with no flags list, and says so", () => {
+    expect(() => withRetiredMark("{}\n", "loop-owner-stop")).toThrow(
+      "must declare a flags list",
+    );
+  });
 });
