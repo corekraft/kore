@@ -56,7 +56,7 @@ export const COMMANDS: ReadonlyMap<string, CommandSpec> = new Map<
     },
   ],
   ["data", { mutations: ["export", "restore"], run: dataCommand }],
-  ["backup", { mutations: ["prune"], run: backupCommand }],
+  ["backup", { mutations: ["prune", "ledger-copy"], run: backupCommand }],
   ["app", { mutations: ["up", "down"], run: appCommand }],
   ["local", { mutations: ["up", "down"], run: localCommand }],
   ["signer", { mutations: ["swap-key"], run: signerCommand }],

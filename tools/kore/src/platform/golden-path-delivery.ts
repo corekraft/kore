@@ -25,6 +25,7 @@ import {
 } from "./golden-path-delivery-app-references.js";
 import { withLockedApplicationImages } from "./golden-path-delivery-app-lock.js";
 import { refuseUnacceptedDatabases } from "./golden-path-delivery-database-claims.js";
+import { undercurrentDeliveryValues } from "./golden-path-delivery-undercurrent.js";
 import { git, koreRepositoryURL } from "./kore-repository.js";
 
 export const goldenPathDeliveryRelease = "kore-golden-path-delivery";
@@ -176,14 +177,6 @@ function migrationHookValues(repository: Repository): {
     : {};
 }
 
-function undercurrentDeliveryValues(repository: Repository): {
-  undercurrentDelivery?: true;
-} {
-  return repository.environment.features?.["undercurrent-delivery"] === true
-    ? { undercurrentDelivery: true }
-    : {};
-}
-
 function suborgTenancyValues(repository: Repository): { suborgTenancy?: true } {
   const { name, features } = repository.environment;
   if (features?.["suborg-tenancy"] !== true) {
@@ -205,11 +198,7 @@ function serviceListenerSetsValues(repository: Repository): {
     : {};
 }
 
-function listenerIngressValues(repository: Repository): {
-  internalDomain?: string;
-  internalGateway?: { name: string; namespace: string };
-  externalGateway?: { name: string; namespace: string };
-} {
+function listenerIngressValues(repository: Repository) {
   const { environment } = repository;
   if (environment.features?.["service-listener-sets"] !== true) {
     return {};
@@ -220,7 +209,12 @@ function listenerIngressValues(repository: Repository): {
     internalGateway: gatewayName(internalGateway(environment)),
     ...(external === undefined
       ? {}
-      : { externalGateway: gatewayName(external) }),
+      : {
+          externalGateway: {
+            ...gatewayName(external),
+            issuer: external.issuer,
+          },
+        }),
   };
 }
 
@@ -286,7 +280,7 @@ export async function composeGoldenPathDelivery(
       autoscaling: repository.environment.features?.[autoscalingFlag] === true,
       ...workloadFlagValues(repository),
       ...migrationHookValues(repository),
-      ...undercurrentDeliveryValues(repository),
+      ...(await undercurrentDeliveryValues(repository)),
       ...appDeliveryValues(repository),
       ...suborgTenancyValues(repository),
       ...previewRequest,

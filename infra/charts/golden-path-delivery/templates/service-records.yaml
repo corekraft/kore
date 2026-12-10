@@ -14,7 +14,11 @@ spec:
     directory:
       recurse: false
       include: "*.json"
+{{- if .Values.undercurrentDelivery }}
       exclude: "*.release.json"
+{{- else }}
+      exclude: "{*.release.json,undercurrent.json}"
+{{- end }}
 {{- else }}
     path: {{ .Values.recordsPath | quote }}
     directory:

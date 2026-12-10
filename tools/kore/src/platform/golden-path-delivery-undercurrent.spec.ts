@@ -1,86 +1,98 @@
 import { readFile } from "node:fs/promises";
 import { beforeEach, expect, test, vi } from "vitest";
-import {
-  gatewayClassName,
-  helmInstalledComponents,
-  keycloakHostname,
-  platformPlan,
-} from "../config/index.js";
-import { composeGoldenPathDelivery } from "./golden-path-delivery.js";
-import { git, koreRepositoryURL } from "./kore-repository.js";
-import {
-  fakeComponent,
-  fakeRepository,
-  fakeRunner,
-} from "./platform-support.js";
+import type { Repository } from "../config/index.js";
+import { undercurrentDeliveryValues } from "./golden-path-delivery-undercurrent.js";
 
 vi.mock("node:fs/promises");
-vi.mock("../config/index.js");
-vi.mock("./golden-path-delivery-app-references.js");
-vi.mock("./golden-path-delivery-database-claims.js");
-vi.mock("./kore-repository.js");
 
-const sha = "a".repeat(40);
-const digest = (c: string) => `sha256:${c.repeat(64)}`;
-const base = fakeRepository();
-const repository = {
-  ...base,
-  environment: {
-    ...base.environment,
-    platform: { domain: "kore.internal", organizationId: "platform" },
-    gateway: { namespace: "g", name: "g", port: 8443 },
-  },
-};
-const lock = {
-  entries: {
-    "static-frontend": { image: "ghcr.io/o/fe", digest: digest("1") },
-    "kotlin-bff": { image: "ghcr.io/o/bff", digest: digest("2") },
-  },
-};
-
-function withFlag(on: boolean) {
+function repositoryIn(name: string, features: Record<string, boolean>) {
   return {
-    ...repository,
-    environment: {
-      ...repository.environment,
-      features: { "undercurrent-delivery": on },
-    },
-  };
+    root: "/repo",
+    environment: { name, features },
+  } as unknown as Repository;
+}
+
+function recordNaming(environments: string[]) {
+  return JSON.stringify({ spec: { environments } });
+}
+
+function readRecord(read: () => Promise<string>) {
+  vi.mocked(readFile).mockImplementation((async (path: string) => {
+    if (path.endsWith("infra/services/undercurrent.yaml")) {
+      return read();
+    }
+    throw new Error(`unexpected read of ${path}`);
+  }) as unknown as typeof readFile);
 }
 
 beforeEach(() => {
-  vi.mocked(git).mockResolvedValue(sha);
-  vi.mocked(koreRepositoryURL).mockResolvedValue(
-    "https://github.com/corekraft/kore.git",
-  );
-  vi.mocked(helmInstalledComponents).mockReturnValue([
-    fakeComponent({ name: "kore-golden-path-delivery" }),
-  ]);
-  vi.mocked(gatewayClassName).mockReturnValue("agentgateway");
-  vi.mocked(keycloakHostname).mockReturnValue("keycloak.kore.internal");
-  vi.mocked(platformPlan).mockReturnValue({
-    domain: "kore.internal",
-    organizationId: "platform",
-  });
-  vi.mocked(readFile).mockResolvedValue(JSON.stringify(lock));
+  vi.resetAllMocks();
+  readRecord(async () => recordNaming(["local"]));
 });
 
-test("with undercurrent-delivery on the values carry undercurrentDelivery, so the sync delivers the Undercurrent record", async () => {
-  const composed = await composeGoldenPathDelivery(
-    withFlag(true),
-    fakeRunner().runner,
-    "template.lock.json",
+test("carries undercurrentDelivery when the record names the environment and suborg-tenancy is off", async () => {
+  const values = await undercurrentDeliveryValues(
+    repositoryIn("local", { "undercurrent-delivery": true }),
   );
-  expect(composed.goldenPathDelivery?.undercurrentDelivery).toBe(true);
+  expect(values).toEqual({ undercurrentDelivery: true });
 });
 
-test("with undercurrent-delivery off the values carry no undercurrentDelivery key, so the sync holds the Undercurrent record", async () => {
-  const composed = await composeGoldenPathDelivery(
-    withFlag(false),
-    fakeRunner().runner,
-    "template.lock.json",
+test("refuses undercurrent-delivery on vps while the record does not name vps, saying how to fix it", async () => {
+  await expect(
+    undercurrentDeliveryValues(
+      repositoryIn("vps", { "undercurrent-delivery": true }),
+    ),
+  ).rejects.toThrow(
+    "undercurrent-delivery is on in vps but suborg-tenancy is off, so the sync delivers infra/services/undercurrent.yaml, which does not name vps in spec.environments; turn suborg-tenancy on, or turn undercurrent-delivery off",
   );
-  expect(composed.goldenPathDelivery).not.toHaveProperty(
-    "undercurrentDelivery",
+});
+
+test("never tells the operator to name the environment in the Undercurrent record, since that duplicates the environment's own record", async () => {
+  const refusal = await undercurrentDeliveryValues(
+    repositoryIn("vps", { "undercurrent-delivery": true }),
+  ).then(
+    () => {
+      throw new Error("expected the refusal");
+    },
+    (error: Error) => error.message,
   );
+  expect(refusal).not.toContain("in that record");
+});
+
+test("lets undercurrent-delivery on vps once the record names vps", async () => {
+  readRecord(async () => recordNaming(["local", "vps"]));
+  const values = await undercurrentDeliveryValues(
+    repositoryIn("vps", { "undercurrent-delivery": true }),
+  );
+  expect(values).toEqual({ undercurrentDelivery: true });
+});
+
+test("refuses undercurrent-delivery while the record file is missing, naming the environment", async () => {
+  readRecord(() =>
+    Promise.reject(Object.assign(new Error("missing"), { code: "ENOENT" })),
+  );
+  await expect(
+    undercurrentDeliveryValues(
+      repositoryIn("local", { "undercurrent-delivery": true }),
+    ),
+  ).rejects.toThrow("does not name local in spec.environments");
+});
+
+test("does not read the record while suborg-tenancy is on, since the suborg records carry the vps record", async () => {
+  const values = await undercurrentDeliveryValues(
+    repositoryIn("vps", {
+      "undercurrent-delivery": true,
+      "suborg-tenancy": true,
+    }),
+  );
+  expect(values).toEqual({ undercurrentDelivery: true });
+  expect(readFile).not.toHaveBeenCalled();
+});
+
+test("carries no undercurrentDelivery key and reads no record while undercurrent-delivery is off", async () => {
+  const values = await undercurrentDeliveryValues(
+    repositoryIn("vps", { "undercurrent-delivery": false }),
+  );
+  expect(values).not.toHaveProperty("undercurrentDelivery");
+  expect(readFile).not.toHaveBeenCalled();
 });

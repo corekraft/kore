@@ -6,7 +6,10 @@ import type { Repository } from "../config/index.js";
 import { credentialFromDocument } from "../cluster/index.js";
 import { withSecretsRedacted } from "../images/index.js";
 import type { Runner, RunResult } from "../runtime/index.js";
-import { applyBackupCredential } from "./backup-credentials.js";
+import {
+  applyBackupCredential,
+  backupWriteCredentials,
+} from "./backup-credentials.js";
 import { errno } from "./security-support.js";
 
 vi.mock("node:fs/promises");
@@ -167,6 +170,43 @@ test("an environment with no backup.target is refused before anything is read, n
     new Error(
       "no backup.target is declared for vps; declare backup.target in the vps overlay before applying its credential (ADR 0155)",
     ),
+  );
+  expect(readFile).not.toHaveBeenCalled();
+  expect(run).not.toHaveBeenCalled();
+});
+
+test("the write-only credential is read from its sops document for a caller that needs no cluster, and nothing is applied", async () => {
+  const { runner: fake, run } = runner("{}");
+
+  expect(await backupWriteCredentials(vps(), fake)).toEqual({
+    accessKeyId: ACCESS_KEY,
+    secretAccessKey: SECRET_KEY,
+  });
+  expect(readFile).toHaveBeenCalledWith(DOCUMENT);
+  expect(run.mock.calls.map(([command]) => command)).toEqual(["sops"]);
+});
+
+test("a missing write-only document refuses for the caller that reads it, naming the document and that caller's rerun", async () => {
+  vi.mocked(readFile).mockRejectedValue(errno("ENOENT"));
+  const { runner: fake, run } = runner("{}");
+
+  await expect(backupWriteCredentials(vps(), fake)).rejects.toThrow(
+    new Error(
+      `no credential document at ${DOCUMENT}; create it with sops as a Secret named backup-write, with stringData.AWS_ACCESS_KEY_ID and stringData.AWS_SECRET_ACCESS_KEY, then rerun cat <ledger file> | kore backup ledger-copy --environment vps`,
+    ),
+  );
+  expect(run).not.toHaveBeenCalled();
+});
+
+test("an environment with no backup.target is refused before the write-only credential is read", async () => {
+  const undeclared = {
+    root: "/repo",
+    environment: { name: "vps", provider: "managed", kubeContext: "kore-vps" },
+  } as unknown as Repository;
+  const { runner: fake, run } = runner("{}");
+
+  await expect(backupWriteCredentials(undeclared, fake)).rejects.toThrow(
+    "no backup.target is declared for vps; declare backup.target in the vps overlay before reading its write-only credential",
   );
   expect(readFile).not.toHaveBeenCalled();
   expect(run).not.toHaveBeenCalled();

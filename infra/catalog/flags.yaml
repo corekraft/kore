@@ -227,7 +227,7 @@
       {
         "name": "undercurrent-delivery",
         "kind": "feature",
-        "applies": ["local"],
+        "applies": ["local", "vps"],
         "requires": ["platform-argocd-delivery"]
       },
       {
@@ -664,6 +664,11 @@
       },
       {
         "name": "evidence-on-actions",
+        "kind": "harness",
+        "applies": ["local"]
+      },
+      {
+        "name": "type-aware-lint-in-ci",
         "kind": "harness",
         "applies": ["local"]
       },
