@@ -26,11 +26,22 @@ vi.mock("./proof.js", async (importOriginal) => ({
 const ROOT = "/repo";
 const RUN = "run-7";
 
-const record = (number: string, fields: Record<string, string>): FakeIdea => ({
-  number,
-  path: `docs/ideas/${number}-proof.md`,
-  text: JSON.stringify(fields),
-});
+const sections = new Map<string, Map<string, string>>();
+
+const record = (
+  number: string,
+  fields: Record<string, string | undefined>,
+): FakeIdea => {
+  const present = new Map<string, string>();
+  for (const [key, value] of Object.entries(fields)) {
+    if (value !== undefined) {
+      present.set(key, value);
+    }
+  }
+  const text = `section-${number}`;
+  sections.set(text, present);
+  return { number, path: `docs/ideas/${number}-proof.md`, text };
+};
 
 const verification = {
   Kind: "verification",
@@ -44,8 +55,7 @@ beforeEach(() => {
     text === "" ? undefined : text,
   );
   vi.mocked(lines).mockImplementation(
-    (text) =>
-      new Map(Object.entries(JSON.parse(text) as Record<string, string>)),
+    (text) => sections.get(text) ?? new Map<string, string>(),
   );
 });
 
@@ -146,12 +156,9 @@ describe("failedRuns names each shared run with a refuted or inconclusive verifi
     ],
     ["a record that names no flag", { Result: "refuted", Flag: undefined }],
   ])("ignores %s", async (_, change) => {
-    const fields = Object.fromEntries(
-      Object.entries({ ...verification, ...change }).filter(
-        ([, value]) => value !== undefined,
-      ),
-    ) as Record<string, string>;
-    const repo = fakeRepository([record("0001", fields)]);
+    const repo = fakeRepository([
+      record("0001", { ...verification, ...change }),
+    ]);
     expect((await failedRuns(repo)).size).toBe(0);
   });
 });
