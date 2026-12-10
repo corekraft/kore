@@ -61,7 +61,7 @@ test("with external-gateway off nothing of the external Gateway renders, whateve
   assert.doesNotMatch(output, /kore-gateway-external-service/);
 });
 
-test("with the external Gateway on it has one HTTP listener on port 80 and admits only HTTPRoute, from shared-Gateway namespaces", async () => {
+test("with the external Gateway on and external-gateway-suborg-routes on, it has one HTTP listener on port 80 that admits only HTTPRoute, from shared-Gateway namespaces", async () => {
   const base = await loadRepository("vps");
   const output = render(
     withFeatures(base, Object.fromEntries(externalFlags.map((f) => [f, true]))),
@@ -301,7 +301,7 @@ test("with the three older flags on and external-gateway-suborg-routes off, the 
   assert.doesNotMatch(listener, /Selector/);
 });
 
-test("the external Gateway's HTTP listener admits routes from shared-Gateway namespaces, so an HTTP-01 solver's route can live in its suborg namespace", async () => {
+test("with external-gateway-suborg-routes on, the external Gateway's HTTP listener admits routes from shared-Gateway namespaces, so an HTTP-01 solver's route can live in its suborg namespace", async () => {
   const base = await loadRepository("vps");
   const output = render(
     withFeatures(base, {

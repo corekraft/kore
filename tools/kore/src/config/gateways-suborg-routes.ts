@@ -4,7 +4,7 @@ import type { Environment } from "./types.js";
 const admissionPolicyIssue =
   "Admission policy: limit port 80 of the external gateway to the redirect and solver routes (https://github.com/corekraft/kore/issues/4662)";
 
-export function externalGatewayListenerSetsErrors(
+export function externalGatewaySuborgRoutesErrors(
   environment: Environment,
 ): string[] {
   if (!featureEnabled(environment, externalGatewaySuborgRoutesFlag)) {
