@@ -112,8 +112,15 @@ the plans and ADRs record why. Find them through
   under 100 ms ([ADR 0098](docs/decisions/0098-unit-tests-mock-everything-outside-the-unit-and-integration-tests-gate-only-a-release.md);
   domains convert one at a time under [plan 14](infra/plans/14-test-tiers.md)).
 - **Integration tests run real domains together,** never a cluster. They gate
-  a release, and a merge only for a change to the commit hooks; they never gate
-  a commit.
+  a release. The `integration` check passes when every job that ran passed.
+  They never gate a commit.
+- **Integration jobs run by path.** On a pull request, `integration-kore` runs
+  for a change to `tools/kore/`, and `integration-harness` for a change to
+  `tools/harness/`. Both run for a change to `.claude/hooks/`, `.claude/evals/`,
+  `ast-grep/` or the workflow file. The path filter skips a job whose paths do
+  not change, and a skipped job passes. Both jobs run on each push to `main`.
+  The full path lists are in `.github/workflows/integration.yml`, and the reason is in
+  [Refinement, 2026-12-10: the integration jobs run by path](docs/decisions/0098-unit-tests-mock-everything-outside-the-unit-and-integration-tests-gate-only-a-release.md#refinement-2026-12-10-the-integration-jobs-run-by-path).
 - **Live tests are opt-in.** Anything that creates or destroys a cluster runs
   only when requested, never in ordinary runs. A cluster-facing `no-behaviour-change`
   still needs a live run before merge, unless a green identity check proves its
