@@ -64,8 +64,24 @@ function renderTemplate(
     .replace("cd /root", `cd ${rootHome}`);
 }
 
+function cleanGitEnv(): Record<string, string> {
+  const env: Record<string, string> = {};
+  for (const [name, value] of Object.entries(process.env)) {
+    if (value !== undefined && !name.startsWith("GIT_")) {
+      env[name] = value;
+    }
+  }
+  return env;
+}
+
 function git(cwd: string, args: string[], env: NodeJS.ProcessEnv): string {
-  const result = spawnSync("git", args, { cwd, env, encoding: "utf8" });
+  const childEnv = cleanGitEnv();
+  Object.assign(childEnv, env);
+  const result = spawnSync("git", args, {
+    cwd,
+    env: childEnv,
+    encoding: "utf8",
+  });
   if (result.status !== 0) {
     throw new Error(
       `git ${args.join(" ")} failed in ${cwd}: ${result.stderr.trim()}`,
@@ -137,7 +153,9 @@ function miseCalls(fx: Fixture): string[] {
 
 function runScript(script: string, env: NodeJS.ProcessEnv): Promise<Install> {
   return new Promise((resolve, reject) => {
-    const child = spawn("bash", ["-s"], { env });
+    const childEnv = cleanGitEnv();
+    Object.assign(childEnv, env);
+    const child = spawn("bash", ["-s"], { env: childEnv });
     let stdout = "";
     let stderr = "";
     child.stdout.on("data", (chunk: Buffer) => {
