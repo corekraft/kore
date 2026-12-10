@@ -15,7 +15,7 @@ The shared Gateway serves the app Gateways on kore-vps. The app Gateways got no 
 ## Before the run
 
 1. The run starts from the checkout of the live runner, and it needs no run from kore-agents.
-2. [Prove platform-argocd-delivery on kore-vps](0181-prove-platform-argocd-delivery-on-kore-vps.md) states the platform-argocd-delivery conditions. On vps, `platform-shared-gateway` is on in the same run as that flag or before it.
+2. [Prove platform-argocd-delivery on kore-vps](0181-prove-platform-argocd-delivery-on-kore-vps.md) states the platform-argocd-delivery conditions. The proof run holds `platform-shared-gateway` and `platform-argocd-delivery` on together, because the delivery-probe that step 7 requests is delivered by Argo CD.
 3. The proof flags stay uncommitted.
 
 ## Commands and what each must print
@@ -23,8 +23,9 @@ The shared Gateway serves the app Gateways on kore-vps. The app Gateways got no 
 Run every command from the Mac.
 
 1. `kore platform up --environment vps --platform-chart-lock <platform-charts.lock.json> --platform-template-lock <template-images.lock.json>`, with the flag on. It exits 0.
-2. `kubectl --context kore-vps --namespace kube-system get gateway kore-gateway -o yaml`. The listeners `https` and `https-platform` show the condition `Programmed`, and node port 30443 is unchanged.
-3. `kubectl --context kore-vps get certificate kore-platform-wildcard kore-keycloak`. Both show `Ready`.
+2. `kubectl --context kore-vps --namespace kore-system get gateway kore-gateway -o yaml`. The listeners `https` and `https-platform` show the condition `Programmed`.
+3. `kubectl --context kore-vps --namespace kore-system get certificate kore-platform-wildcard kore-keycloak`. Both show `Ready`.
+   3a. `kubectl --context kore-vps --namespace kore-system get service kore-gateway -o wide`. Its node port 30443 is unchanged from the value before the run.
 4. `kubectl --context kore-vps get namespaces -l platform.kore.dev/shared-gateway=true`. Each app namespace is listed.
 5. `kubectl --context kore-vps get httproute --all-namespaces`. Each `<service>-shared` route shows the condition `Accepted`.
 6. `kubectl --context kore-vps get gateway,service --all-namespaces`. No app namespace holds a Gateway or a `LoadBalancer` Service.
