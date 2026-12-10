@@ -126,6 +126,10 @@ spec:
             - name: bffSharedSession
               value: "true"
             {{- end }}
+            {{- if .Values.bffNoTokens }}
+            - name: bffNoTokens
+              value: "true"
+            {{- end }}
             {{- with .Values.ingress }}
             - name: ingress.host
               value: '{{`{{ .metadata.name }}`}}.{{`{{ .spec.organization }}`}}.{{ .platformDomain }}'
