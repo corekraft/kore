@@ -241,7 +241,7 @@ const activateHelp: CommandHelp = {
     {
       code: 1,
       meaning:
-        "refused and the overlay is unchanged: a missing operand or --environment, an environment with no overlay, with flag-proof-kube-context on, any environment overlay that cannot be read, a flag the overlay does not declare, a flag whose required flag (infra/catalog/flags.yaml) is off in the environment, no confirmed verification outcome, an owner waiver in a production environment, a live run whose shared run failed while " +
+        "refused and the overlay is unchanged: a missing operand or --environment, an environment with no overlay, with flag-proof-kube-context on, any environment overlay that cannot be read, a flag the manifest marks retired, a flag the overlay does not declare, a flag whose required flag (infra/catalog/flags.yaml) is off in the environment, no confirmed verification outcome, an owner waiver in a production environment, a live run whose shared run failed while " +
         RUN_GATE_FLAG +
         " is on, a live run whose charts differ from --chart-lock, an unreadable chart lock, or a ledger that cannot be opened, or, for a loop session with loop-owner-stop on, the owner's hold all standing or #1923 unreadable, or, for a loop session, the main checkout cannot be found from the harness bundle's location (with loop-owner-stop on or off). Also when the flag is on but its ledger event is rejected: the flag stays on, and a rerun records the event; for judge-pattern-none, no pass recorded by harness judge replay-none under the current none rule",
     },

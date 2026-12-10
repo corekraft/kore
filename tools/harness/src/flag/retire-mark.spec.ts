@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { parseManifest } from "./manifest.js";
 import { withRetiredMark } from "./retire-mark.js";
 
 const MANIFEST = `${JSON.stringify(
@@ -18,24 +17,26 @@ const MANIFEST = `${JSON.stringify(
   2,
 )}\n`;
 
+function entriesOf(text: string): Record<string, unknown>[] {
+  return (JSON.parse(text) as { flags: Record<string, unknown>[] }).flags;
+}
+
 describe("withRetiredMark", () => {
   it("marks the flag's entry retired and drops its requires", () => {
-    const entry = parseManifest(
-      withRetiredMark(MANIFEST, "loop-owner-stop"),
-    )[0];
+    const entry = entriesOf(withRetiredMark(MANIFEST, "loop-owner-stop"))[0];
 
-    expect(entry?.retired).toBe(true);
-    expect(entry?.requires).toEqual([]);
+    expect(entry?.["retired"]).toBe(true);
+    expect(entry).not.toHaveProperty("requires");
   });
 
   it("keeps every other entry as it was", () => {
-    const entries = parseManifest(withRetiredMark(MANIFEST, "loop-owner-stop"));
+    const entries = entriesOf(withRetiredMark(MANIFEST, "loop-owner-stop"));
 
-    expect(entries.map((entry) => entry.name)).toEqual([
+    expect(entries.map((entry) => entry["name"])).toEqual([
       "loop-owner-stop",
       "other-flag",
     ]);
-    expect(entries[1]?.retired).toBeFalsy();
+    expect(entries[1]).not.toHaveProperty("retired");
   });
 
   it("refuses a flag the manifest does not declare, and names it", () => {
