@@ -10,6 +10,7 @@ import { readOverlay } from "../flag/index.js";
 import type { CommandContext } from "../runtime/index.js";
 import { openJudgeLedger } from "./judge-shared.js";
 import { samplePorts } from "./review-sample-io.js";
+import { BreakFiler } from "./review-sample-break.js";
 import { sessionReviewPorts } from "./review-run-io.js";
 
 vi.mock("../judge/index.js", async (original) => ({
@@ -24,6 +25,13 @@ vi.mock("../flag/index.js", () => ({
 }));
 vi.mock("./judge-shared.js", () => ({ openJudgeLedger: vi.fn() }));
 vi.mock("./review-run-io.js", () => ({ sessionReviewPorts: vi.fn() }));
+vi.mock("./review-sample-break.js", async (original) => ({
+  ...(await original<typeof import("./review-sample-break.js")>()),
+  BreakFiler: vi.fn(),
+}));
+
+const ISSUE = "https://github.com/corekraft/kore/issues/12";
+const PULL = "https://github.com/corekraft/kore/pull/40";
 
 const NOW = new Date("2026-12-10T12:00:00Z");
 const LIGHT = {
@@ -52,6 +60,10 @@ let ledger: {
   record: ReturnType<typeof vi.fn>;
 };
 let runner: ReturnType<typeof vi.fn>;
+let breakFiler: {
+  fileIssue: ReturnType<typeof vi.fn>;
+  turnOff: ReturnType<typeof vi.fn>;
+};
 
 function contextOf(): CommandContext {
   return {
@@ -77,6 +89,13 @@ beforeEach(() => {
     stderr: "",
     stdout: stdoutFor(args[1]),
   }));
+  breakFiler = {
+    fileIssue: vi.fn(async () => ISSUE),
+    turnOff: vi.fn(async () => PULL),
+  };
+  vi.mocked(BreakFiler).mockImplementation(function () {
+    return breakFiler;
+  } as never);
   vi.mocked(openJudgeLedger).mockResolvedValue(ledger as never);
   vi.mocked(sessionReviewPorts).mockResolvedValue({} as ReviewPorts);
   vi.mocked(parseDeclaration).mockImplementation(
@@ -146,26 +165,21 @@ describe("the sample's ports read and write the repository", () => {
     expect(readOverlay).toHaveBeenCalledWith({}, "/repo", "local");
   });
 
-  it("refuses to file a break issue until it is built, and writes nothing", async () => {
+  it("files the break issue through the break filer, and returns its URL", async () => {
     const ports = await samplePorts(contextOf());
+    const measure = { sampled: 60, ruleBreaks: 3, limitPassed: true };
 
-    await expect(
-      ports.fileIssue([], { sampled: 60, ruleBreaks: 3, limitPassed: true }),
-    ).rejects.toThrow(
-      "set `light-path` to false in `infra/environments/local/environment.yaml`",
-    );
-    expect(ledger.record).not.toHaveBeenCalled();
+    expect(await ports.fileIssue([], measure)).toBe(ISSUE);
+    expect(breakFiler.fileIssue).toHaveBeenCalledWith([], measure);
   });
 });
 
 describe("the sample's refusals and reruns", () => {
-  it("refuses to turn the flag off through a pull request until it is built, and writes nothing", async () => {
+  it("turns the flag off through the break filer, for the issue it is given", async () => {
     const ports = await samplePorts(contextOf());
 
-    await expect(
-      ports.turnOff("https://github.com/corekraft/kore/issues/1"),
-    ).rejects.toThrow("infra/environments/local/environment.yaml");
-    expect(ledger.record).not.toHaveBeenCalled();
+    expect(await ports.turnOff(ISSUE)).toBe(PULL);
+    expect(breakFiler.turnOff).toHaveBeenCalledWith(ISSUE);
   });
 
   it("refuses a listing that may be cut short, and counts no merge", async () => {

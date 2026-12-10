@@ -1,3 +1,4 @@
+import { tmpdir } from "node:os";
 import { LOCAL_ENVIRONMENT, readOverlay } from "../flag/index.js";
 import {
   BranchReview,
@@ -13,19 +14,20 @@ import {
 } from "../judge/index.js";
 import type { CommandContext } from "../runtime/index.js";
 import { openJudgeLedger } from "./judge-shared.js";
+import {
+  BREAK_TITLE,
+  BreakFiler,
+  FLAG_OFF_QUERY,
+} from "./review-sample-break.js";
 import { sessionReviewPorts } from "./review-run-io.js";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const LABEL = "light-sample:";
-const BREAK_TITLE = "Light path turned off after a sampled rule break";
 
 function firstUrl(listed: string): string | undefined {
   return (JSON.parse(listed) as { url: string }[])[0]?.url;
 }
 const LIST_LIMIT = 500;
-const UNBUILT_ISSUE = `Filing a break issue is not built yet, so nothing was written and the light path stays on. Open an issue titled \`${BREAK_TITLE}\` by hand, then set \`light-path\` to false in \`infra/environments/local/environment.yaml\` through a pull request by hand.`;
-const UNBUILT_FLAG_OFF =
-  "Turning the light path off through a pull request is not built yet, so nothing was written and the light path stays on. Set `light-path` to false in `infra/environments/local/environment.yaml` through a pull request by hand; the sample then sees the flag off.";
 
 type Ledger = Awaited<ReturnType<typeof openJudgeLedger>>;
 type Gh = (...args: string[]) => Promise<string>;
@@ -171,6 +173,7 @@ export async function samplePorts(
   const gh = ghOf(context, root);
   const ledger = await openJudgeLedger(context);
   const session = await sessionReviewPorts(context);
+  const filer = new BreakFiler(deps.runner, deps.fs, root, tmpdir());
   return {
     merges: () => listMerges(gh, deps.clock.now(), ledger),
     review: (pr) =>
@@ -194,7 +197,7 @@ export async function samplePorts(
           "url",
         ),
       ),
-    fileIssue: () => Promise.reject(new JudgeError(UNBUILT_ISSUE)),
+    fileIssue: (found, measure) => filer.fileIssue(found, measure),
     openFlagOff: async () =>
       firstUrl(
         await gh(
@@ -203,11 +206,11 @@ export async function samplePorts(
           "--state",
           "open",
           "--search",
-          `${BREAK_TITLE} in:title`,
+          `${FLAG_OFF_QUERY} in:title`,
           "--json",
           "url",
         ),
       ),
-    turnOff: () => Promise.reject(new JudgeError(UNBUILT_FLAG_OFF)),
+    turnOff: (issue) => filer.turnOff(issue),
   };
 }
