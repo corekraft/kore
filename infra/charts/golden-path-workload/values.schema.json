@@ -314,7 +314,7 @@
             "name": { "type": "string", "minLength": 1 },
             "namespace": { "type": "string", "minLength": 1 },
             "sectionName": {
-              "description": "The listener of the internal Gateway the route parents on. Kore sets it to https-platform only for the namespace platform while the internal and platform domains are equal, because that namespace then has no internal ListenerSet and its names sit under the https-platform listener of the shared Gateway. Unset, the route parents on the https listener and on the internal ListenerSet.",
+              "description": "The listener of the internal Gateway the route parents on. Kore sets it to https-platform only for the namespace platform while the internal and platform domains are equal, because that namespace then has no internal ListenerSet and its names sit under the https-platform listener of the shared Gateway. Unset, the route parents on the https listener and on the internal ListenerSet. Read only while `service-listener-sets` is on.",
               "type": "string",
               "minLength": 1
             }
