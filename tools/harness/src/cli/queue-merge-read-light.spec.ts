@@ -130,14 +130,28 @@ describe("readMergeQueue: the review check of an unapproved light pull request",
     expect(await factsOf()).toMatchObject({ readyExceptCoverage: false });
   });
 
-  it("reads no light verdict when its review comment already passes", async () => {
+  it("is not ready except coverage when it is light and a failed verdict stands beside a passing review comment", async () => {
     vi.mocked(gatherChecks).mockResolvedValue({
       ci: PASS,
       scan: PASS,
       coverage: { result: "missing" },
       principlesReview: PASS,
     });
+    vi.mocked(lightPrinciplesOf).mockResolvedValue({
+      result: "fail",
+      detail: "2 violations",
+    });
+    expect(await factsOf()).toMatchObject({ readyExceptCoverage: false });
+  });
+
+  it("is ready except coverage when it is not light and its review comment passes", async () => {
+    vi.mocked(gatherChecks).mockResolvedValue({
+      ci: PASS,
+      scan: PASS,
+      coverage: { result: "missing" },
+      principlesReview: PASS,
+    });
+    vi.mocked(lightPrinciplesOf).mockResolvedValue(undefined);
     expect(await factsOf()).toMatchObject({ readyExceptCoverage: true });
-    expect(lightPrinciplesOf).not.toHaveBeenCalled();
   });
 });

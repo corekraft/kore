@@ -141,7 +141,7 @@ async function principlesOf(
   view: PrView,
   checks: Checks,
 ): Promise<Check> {
-  if (scope.mode.app || checks.principlesReview.result === "pass") {
+  if (scope.mode.app) {
     return checks.principlesReview;
   }
   const light = await judgeRead(() =>
