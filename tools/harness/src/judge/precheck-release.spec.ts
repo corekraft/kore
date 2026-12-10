@@ -20,6 +20,7 @@ import {
   type Hints,
   type Pattern,
 } from "./precheck-pattern.js";
+import { lightFields } from "./precheck-light.js";
 import { precheck } from "./precheck.js";
 import { fakeDeps, NO_CLAIMS } from "./precheck-support.js";
 import { apiFor, readDiff, readPr } from "./pr-read.js";
@@ -61,6 +62,7 @@ function declares(pattern: Pattern): void {
 
 beforeEach(() => {
   vi.resetAllMocks();
+  vi.mocked(lightFields).mockResolvedValue({ light: false });
   declares("no-behaviour-change");
   vi.mocked(readPr).mockResolvedValue({
     baseSha: "base1",

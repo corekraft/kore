@@ -18,6 +18,7 @@ import {
   type Hints,
 } from "./hints.js";
 import { flagSources, withManifestSides, type Api } from "./manifest-source.js";
+import { lightFields } from "./precheck-light.js";
 import { precheck } from "./precheck.js";
 import { fakeDeps, NO_CLAIMS } from "./precheck-support.js";
 import { apiFor, readDiff, readPr } from "./pr-read.js";
@@ -78,6 +79,7 @@ const context = (): CommandContext => ({
 const run = () => precheck(context(), ROOT, REPO, 42, ["reviewer-bot"]);
 
 function ready(declared: Declaration = DECLARED): void {
+  vi.mocked(lightFields).mockResolvedValue({ light: false });
   vi.mocked(readPr).mockResolvedValue(PR_VIEW);
   vi.mocked(parseDeclaration).mockReturnValue(declared);
   vi.mocked(readDiff).mockResolvedValue({ text: "", local: false });

@@ -15,6 +15,7 @@ import { parseDiff } from "./diff.js";
 import { hintsFor, type Hints } from "./hints.js";
 import { flagSources, withManifestSides } from "./manifest-source.js";
 import { summary } from "./precheck-summary.js";
+import { lightFields } from "./precheck-light.js";
 import { precheck } from "./precheck.js";
 import { fakeDeps } from "./precheck-support.js";
 import { assess } from "./verdict.js";
@@ -49,6 +50,7 @@ const context = (): CommandContext => ({
 const run = () => precheck(context(), "/repo", REPO, 42, ["reviewer-bot"]);
 
 function ready(): void {
+  vi.mocked(lightFields).mockResolvedValue({ light: false });
   runner.run.mockResolvedValue({ stdout: "", stderr: "", code: 0 });
   vi.mocked(parsePrView).mockReturnValue({
     baseSha: BASE,

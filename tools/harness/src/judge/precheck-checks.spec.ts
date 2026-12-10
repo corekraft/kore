@@ -1,0 +1,97 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { gatherChecks, type Checks } from "./checks.js";
+import { view } from "./checks-support.js";
+import { parseDiff } from "./diff.js";
+import { lightReview } from "./light-review.js";
+import { gatheredOf, type GatherRead } from "./precheck-checks.js";
+import { lightFields } from "./precheck-light.js";
+import { withManifestSides, type Api } from "./precheck-pattern.js";
+import { fakeDeps } from "./precheck-support.js";
+import { apiFor, readDiff } from "./pr-read.js";
+
+vi.mock("./checks.js");
+vi.mock("./diff.js");
+vi.mock("./light-review.js");
+vi.mock("./precheck-light.js");
+vi.mock("./precheck-pattern.js");
+vi.mock("./pr-read.js");
+
+const runner = { run: vi.fn() };
+const API = vi.fn<Api>();
+const PR = view();
+const NO_REVIEW_COMMENT: Checks = {
+  ci: { result: "pass" },
+  coverage: { result: "pass" },
+  principlesReview: { result: "missing" },
+};
+const READ: GatherRead = {
+  context: { json: false, options: {}, deps: fakeDeps(runner) },
+  root: "/repo",
+  repo: "corekraft/kore",
+  pr: 42,
+  view: PR,
+  reviewers: ["reviewer-bot"],
+  declaration: { pattern: "no-behaviour-change" as const, idea: undefined },
+};
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  vi.mocked(readDiff).mockResolvedValue({ text: "", local: false });
+  vi.mocked(apiFor).mockReturnValue(API);
+  vi.mocked(parseDiff).mockReturnValue([]);
+  vi.mocked(withManifestSides).mockResolvedValue([]);
+  vi.mocked(gatherChecks).mockResolvedValue(NO_REVIEW_COMMENT);
+  vi.mocked(lightReview).mockReturnValue({ result: "pass" });
+});
+
+describe("gatheredOf gives a light pull request its light review of principles-review", () => {
+  it("takes the principles-review check from the light review of a light pull request", async () => {
+    vi.mocked(lightFields).mockResolvedValue({ light: true });
+    vi.mocked(lightReview).mockReturnValue({
+      result: "fail",
+      detail: "2 violations",
+    });
+
+    const gathered = await gatheredOf(READ);
+
+    expect(gathered.light).toBe(true);
+    expect(lightReview).toHaveBeenCalledWith(PR);
+    expect(gathered.base.principlesReview).toEqual({
+      result: "fail",
+      detail: "2 violations",
+    });
+  });
+
+  it("passes the principles-review check of a light pull request with no review comment", async () => {
+    vi.mocked(lightFields).mockResolvedValue({ light: true });
+
+    const gathered = await gatheredOf(READ);
+
+    expect(gathered.base.principlesReview).toEqual({ result: "pass" });
+  });
+
+  it("keeps the full review check of a pull request that is not light, and reads no light review", async () => {
+    vi.mocked(lightFields).mockResolvedValue({
+      light: false,
+      lightReasons: ["flag off"],
+    });
+
+    expect(await gatheredOf(READ)).toMatchObject({
+      light: false,
+      lightReasons: ["flag off"],
+      api: API,
+      base: NO_REVIEW_COMMENT,
+    });
+    expect(lightReview).not.toHaveBeenCalled();
+  });
+});
+
+describe("gatheredOf gathers the checks before it reads the manifest, as the full path always has", () => {
+  it("reads no manifest when the checks cannot be gathered", async () => {
+    vi.mocked(lightFields).mockResolvedValue({ light: false });
+    vi.mocked(gatherChecks).mockRejectedValue(new Error("gh failed"));
+
+    await expect(gatheredOf(READ)).rejects.toThrow("gh failed");
+    expect(withManifestSides).not.toHaveBeenCalled();
+  });
+});
