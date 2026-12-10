@@ -11,7 +11,7 @@ const NO_LINK =
   "The PR has a `No flag:` line and no `Live run:` line. Add `Live run: <URL of a comment on this pull request>`.";
 const NOT_A_COMMENT = `The \`Live run:\` line is not a link to a pull request comment. Write \`Live run: https://github.com/<owner>/<repo>/pull/<n>#issuecomment-<id>\`, linking a comment on this pull request.`;
 const OTHER_PR = `The \`Live run:\` link names a different pull request. Link a comment on this pull request.`;
-const UNREADABLE = `The precheck cannot read the \`Live run:\` comment. Check \`gh auth status\`, then run it again.`;
+const UNREADABLE = `The precheck cannot read the \`Live run:\` comment. Check \`gh auth status\`, then run it again. If the read still fails, check that the \`Live run:\` link names a comment that still exists on this pull request.`;
 const NO_HEAD = `The report names no head commit, so no \`Live run:\` comment can name it. Run the precheck again at a head commit.`;
 const GREEN = `Live run passed.\nhead ${HEAD}\n`;
 

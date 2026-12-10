@@ -12,7 +12,7 @@ const NOT_A_COMMENT_DETAIL =
 const OTHER_PULL_REQUEST_DETAIL =
   "The `Live run:` link names a different pull request. Link a comment on this pull request.";
 const UNREADABLE_DETAIL =
-  "The precheck cannot read the `Live run:` comment. Check `gh auth status`, then run it again.";
+  "The precheck cannot read the `Live run:` comment. Check `gh auth status`, then run it again. If the read still fails, check that the `Live run:` link names a comment that still exists on this pull request.";
 const NO_HEAD_DETAIL =
   "The report names no head commit, so no `Live run:` comment can name it. Run the precheck again at a head commit.";
 
