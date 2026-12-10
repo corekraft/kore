@@ -18,6 +18,7 @@ import {
   questionLines,
   reReviewLines,
   reviewHandoffLines,
+  mergeStageLines,
   reviewMissLines,
   reworkLines,
   perMergedChangeLines,
@@ -31,6 +32,7 @@ import {
 import { writerTierReportLines } from "./flow-lines-tiers.js";
 import {
   lightPathOn,
+  mergeStageSplitOn,
   parseIdeas,
   parseWindowFlags,
   type Effort,
@@ -193,6 +195,7 @@ function text(report: Printed): string {
     ...writerTierReportLines(report),
     ...reviewMissLines(report.reviewMisses),
     ...reviewHandoffLines(report.reviewHandoff),
+    ...mergeStageLines(report),
     ...reReviewLines(report.reReviews),
     frictionLine(report.friction),
     ...finishLines(report),
@@ -262,10 +265,12 @@ const report: Command = {
     const { events, skipped } = await opened.ledger.list({});
     const sessionsPerMerged =
       flags.splitAt !== undefined && (await lightPathOn(context));
+    const mergeStage = await mergeStageSplitOn(context);
     const printed: Printed = {
       ...buildReport(events, {
         ...flags,
         ...(sessionsPerMerged ? { sessionsPerMerged } : {}),
+        ...(mergeStage ? { mergeStage } : {}),
         cost: {
           ...cost.cost,
           ...(flags.trailingIdeas === undefined
