@@ -147,15 +147,16 @@ describe("planTickets finds the idea's own ticket before the merge", () => {
       repo: "corekraft/undercurrent",
       number: 9,
     });
-
-    const idea = await planTickets(context, ROOT, TARGET, "#193");
-    expect(idea?.idea).toEqual({
-      name: "#193",
-      ticket: { repo: REPO, number: 193 },
-    });
     ideaGet.mockResolvedValue({ issue: undefined });
     const unlinked = await planTickets(context, ROOT, TARGET, "0079");
     expect(unlinked?.idea).toEqual({ name: "0079", ticket: undefined });
+  });
+
+  it("reads a #<n> Idea as its own ticket, without reading an idea record", async () => {
+    const { context } = contextWithBody("Closes #193");
+    const plan = await planTickets(context, ROOT, TARGET, "#193");
+    expect(ideaGet).not.toHaveBeenCalled();
+    expect(plan?.idea?.ticket).toEqual({ repo: REPO, number: 193 });
   });
 
   it("refuses before the merge when the Idea line names an idea it cannot read", async () => {
