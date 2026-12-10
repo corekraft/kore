@@ -19,6 +19,7 @@ import { precheck } from "./precheck.js";
 import { fakeDeps } from "./precheck-support.js";
 import { assess } from "./verdict.js";
 
+vi.mock("./precheck-light.js");
 vi.mock("./checks.js");
 vi.mock("./declaration.js");
 vi.mock("./diff.js");

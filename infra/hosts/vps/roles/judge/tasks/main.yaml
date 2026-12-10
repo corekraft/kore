@@ -1,0 +1,70 @@
+- name: Read the judge bridge
+  ansible.builtin.command: incus network show {{ judge_bridge }}
+  register: judge_bridge_info
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Create the judge bridge
+  ansible.builtin.command: >-
+    incus network create {{ judge_bridge }}
+    ipv4.address={{ judge_bridge_address }} ipv4.nat=true ipv6.address=none
+  when: judge_bridge_info.rc != 0
+  changed_when: true
+
+- name: Read the judge VM
+  ansible.builtin.command: incus info {{ judge_name }}
+  register: judge_info
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Create the judge VM
+  ansible.builtin.command:
+    argv:
+      - incus
+      - launch
+      - "{{ judge_image }}"
+      - "{{ judge_name }}"
+      - --vm
+    stdin: "{{ lookup('ansible.builtin.template', 'judge-instance.yaml.j2') }}"
+  when: judge_info.rc != 0
+  changed_when: true
+
+- name: Read the judge VM state
+  ansible.builtin.command: incus list {{ judge_name }} --format csv --columns s
+  register: judge_state
+  changed_when: false
+  check_mode: false
+
+- name: Start the judge VM when it is stopped
+  ansible.builtin.command: incus start {{ judge_name }}
+  when: judge_state.stdout != "RUNNING"
+  changed_when: true
+
+- name: Wait for the agent in the judge VM
+  ansible.builtin.command: incus exec {{ judge_name }} -- true
+  register: judge_agent
+  until: judge_agent.rc == 0
+  retries: 60
+  delay: 10
+  changed_when: false
+  when: not ansible_check_mode
+
+- name: Read the pinned tool versions of the agents role
+  ansible.builtin.include_vars:
+    file: "{{ role_path }}/../agents/defaults/main.yaml"
+
+- name: Converge the inside of the judge VM
+  ansible.builtin.command:
+    argv:
+      - incus
+      - exec
+      - "{{ judge_name }}"
+      - --
+      - bash
+      - -s
+    stdin: "{{ lookup('ansible.builtin.template', 'judge-converge.sh.j2') }}"
+  register: judge_converge
+  changed_when: "'judge-changed' in judge_converge.stdout"
+  when: not ansible_check_mode

@@ -1,0 +1,145 @@
+{{- $features := .Values.features | default dict }}
+{{- if index $features "suborg-tenancy" }}
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: platform
+  annotations:
+    helm.sh/resource-policy: keep
+  labels:
+    platform.kore.dev/tenant: platform
+    platform.kore.dev/organization: platform
+    pod-security.kubernetes.io/enforce: restricted
+    istio.io/dataplane-mode: ambient
+    policy.sigstore.dev/include: "true"
+    {{- if index $features "platform-shared-gateway" }}
+    platform.kore.dev/shared-gateway: "true"
+    {{- end }}
+{{- if and (index $features "service-listener-sets") (index $features "platform-hostname-ownership") }}
+{{- $gateway := .Values.internalGateway | default dict }}
+{{- $domain := required "set platformInternalDomain, which kore passes while platform-hostname-ownership is on" .Values.platformInternalDomain }}
+{{- if ne $domain .Values.platformDomain }}
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: ListenerSet
+metadata:
+  name: internal
+  namespace: platform
+spec:
+  parentRef:
+    group: gateway.networking.k8s.io
+    kind: Gateway
+    name: {{ required "set internalGateway.name, which kore passes from the internal Gateway while service-listener-sets is on" $gateway.name }}
+    namespace: {{ required "set internalGateway.namespace, which kore passes from the internal Gateway while service-listener-sets is on" $gateway.namespace }}
+  listeners:
+    - name: internal
+      hostname: "*.platform.{{ $domain }}"
+      port: {{ required "set internalGateway.port, which kore passes from the internal Gateway while service-listener-sets is on" $gateway.port }}
+      protocol: HTTPS
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - {kind: Secret, name: internal-wildcard-tls}
+      allowedRoutes:
+        namespaces: {from: Same}
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: internal-wildcard
+  namespace: platform
+spec:
+  secretName: internal-wildcard-tls
+  dnsNames:
+    - "*.platform.{{ $domain }}"
+  issuerRef:
+    kind: ClusterIssuer
+    name: {{ required "set gateways.internal.issuer in the environment: the issuer of the wildcard certificate of the namespace platform" $gateway.issuer }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- if and (index $features "suborg-tenancy") (index $features "suborg-network-policy") }}
+{{- $net := .Values.suborgNetwork | default dict }}
+{{- $serviceCidr := required "suborgNetwork.serviceCidr is required while suborg-tenancy and suborg-network-policy are on: set cluster.serviceCidr in the environment overlay, which passes it to this chart" $net.serviceCidr }}
+{{- $podCidr := $net.podCidr | default "10.42.0.0/16" }}
+{{- $excluded := concat (list $podCidr $serviceCidr) ($net.apiServerCidrs | default (list)) }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: suborg-default-deny-ingress
+  namespace: platform
+spec:
+  podSelector: {}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector: {}
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kore-system
+          podSelector:
+            matchLabels:
+              gateway.networking.k8s.io/gateway-name: kore-gateway
+    {{- if index $features "external-gateway" }}
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kore-system
+          podSelector:
+            matchLabels:
+              gateway.networking.k8s.io/gateway-name: kore-gateway-external
+    {{- end }}
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: observability
+    - from:
+        - ipBlock:
+            cidr: 169.254.7.127/32
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kore-dns
+      ports:
+        - port: 53
+          protocol: UDP
+        - port: 53
+          protocol: TCP
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: suborg-egress
+  namespace: platform
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - podSelector: {}
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kore-dns
+      ports:
+        - port: 53
+          protocol: UDP
+        - port: 53
+          protocol: TCP
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except:
+              {{- range $cidr := $excluded }}
+              - {{ $cidr }}
+              {{- end }}
+{{- end }}

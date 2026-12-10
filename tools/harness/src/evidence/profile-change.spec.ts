@@ -6,6 +6,7 @@ import { EvidenceReadError } from "./read-error.js";
 import { FakeRunner } from "./write-support.js";
 
 vi.mock("../judge/index.js", () => ({
+  UPSTREAM_RULE: "judge-upstream-gate",
   JudgeError: class JudgeFault extends Error {},
   parseDeclaration: vi.fn(),
 }));

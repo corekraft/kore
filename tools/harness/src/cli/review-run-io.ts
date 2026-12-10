@@ -24,6 +24,7 @@ export async function branchReviewPorts(
   context: CommandContext,
   ref: string,
   worktree?: string,
+  light?: NonNullable<BranchReviewPorts["light"]>,
 ): Promise<BranchReviewPorts> {
   const cwd = worktree ?? (await context.deps.root());
   const local = {
@@ -55,6 +56,7 @@ export async function branchReviewPorts(
     wait: (name) => ports.wait(name),
     read: (name) => ports.read(name),
     close: (name) => ports.close(name),
+    ...(light === undefined ? {} : { light }),
     record: async (head, findings) => {
       const event = await ledger.record({
         source: "claude",

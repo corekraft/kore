@@ -134,3 +134,25 @@ describe("readCommitFacts", () => {
     await expect(read()).rejects.toThrow(HostUpdateReadError);
   });
 });
+
+describe("readCommitFacts with a given needs", () => {
+  it("reads no pull request or check run when the given needs says no, and asks it about each commit's changes", async () => {
+    const needs = vi.fn().mockReturnValue(false);
+    const [fact] = await readCommitFacts(
+      runner,
+      ROOT,
+      options,
+      undefined,
+      needs,
+    );
+    expect(needs).toHaveBeenCalledWith({
+      parents: ["p"],
+      paths: ["x"],
+      links: ["x"],
+    });
+    expect(needsGitHubFacts).not.toHaveBeenCalled();
+    expect(fact).toMatchObject({ unread: [], pullRequests: [], runs: [] });
+    expect(readPullRequests).not.toHaveBeenCalled();
+    expect(readCheckRuns).not.toHaveBeenCalled();
+  });
+});

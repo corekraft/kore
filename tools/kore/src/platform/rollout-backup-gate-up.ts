@@ -13,6 +13,7 @@ export interface PlatformUpGatedInput {
   repository: Repository;
   runner: Runner;
   locks: PreflightLocks;
+  onHost?: boolean;
   up: () => Promise<void>;
 }
 
@@ -45,8 +46,10 @@ async function takeOnDemandBackup(subject: string): Promise<OnDemandBackup> {
 export async function platformUpGated(
   input: PlatformUpGatedInput,
 ): Promise<void> {
-  const { repository, runner, locks, up } = input;
-  await platformPreflight(repository, runner, locks);
+  const { repository, runner, locks, onHost, up } = input;
+  await platformPreflight(repository, runner, locks, {
+    onHost: onHost === true,
+  });
   if (!featureEnabled(repository.environment, "database-backups")) {
     await up();
     return;

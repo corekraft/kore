@@ -20,6 +20,8 @@ export {
 } from "./declaration-audit.js";
 export { releaseEvidence } from "./release-evidence.js";
 export type { Api, Declaration, Hints, Pattern };
+export type { Report } from "./precheck-report.js";
+export { REPORT_ONLY_CHECKS } from "./self-change.js";
 export { parseDeclaration };
 const NO_GATES = {
   before: new Map<string, string>(),
@@ -96,7 +98,15 @@ export function withMode(
 }
 export function verdictReport<
   T extends {
-    upstreamAudit?: { file: string; detail: string; rule: string } | undefined;
+    upstreamAudit?:
+      | {
+          file: string;
+          detail: string;
+          rule: string;
+          gate?: string;
+          flags?: string;
+        }
+      | undefined;
   },
 >({ upstreamAudit: upstream, ...fields }: T, changes: Changes) {
   return upstream === undefined
@@ -111,6 +121,8 @@ export function verdictReport<
             file: upstream.file,
             detail: upstream.detail,
             fix: UPSTREAM_FIX,
+            ...(upstream.gate === undefined ? {} : { gate: upstream.gate }),
+            ...(upstream.flags === undefined ? {} : { flags: upstream.flags }),
           },
         ],
       };

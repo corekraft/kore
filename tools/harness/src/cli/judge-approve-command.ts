@@ -15,6 +15,7 @@ import {
 import { signedBody } from "../sender/index.js";
 import { challengeCommands } from "./judge-challenge-command.js";
 import { approveHelp } from "./judge-approve-help.js";
+import { assertLightJudge } from "./judge-approve-light.js";
 import {
   FAILED,
   failed,
@@ -247,6 +248,7 @@ async function runApprove(context: CommandContext): Promise<number> {
     if (!report.ok || verified === undefined || verified === "") {
       return refuseUnverified(context, report, repo, app);
     }
+    assertLightJudge(report, deps.env, pr);
     const caller = await callerOf(context, root, pr);
     const standing = await standingOf(context, root, repo, pr);
     assertCanApprove(standing, verified, caller, pr, rerunOf(context, pr));

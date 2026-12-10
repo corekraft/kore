@@ -10,12 +10,22 @@ const ROOT = "/repo";
 const DIR = "infra/app-outcomes/local/leads.new-checkout";
 const FIRST = `${DIR}/20261123T100000000Z_20261123T110000000Z.json`;
 const SECOND = `${DIR}/20261124T100000000Z_20261124T110000000Z.json`;
+const DIGEST = `sha256:${"a".repeat(64)}`;
+const START = "2026-11-23T10:00:00.000Z";
+const END = "2026-11-23T11:00:00.000Z";
 
 const parsed = (
   flag: string,
   environment: string,
   result: AppWindow["result"],
-): AppWindow => ({ flag, environment, result }) as unknown as AppWindow;
+): AppWindow =>
+  ({
+    flag,
+    environment,
+    result,
+    digest: DIGEST,
+    window: { start: START, end: END },
+  }) as unknown as AppWindow;
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -25,13 +35,15 @@ beforeEach(() => {
 });
 
 describe("platformWindows lists the windows recorded for a flag", () => {
-  it("returns each record under the flag's directory with its path, flag, environment, kind and result", async () => {
+  it("returns each record under the flag's directory with its path, flag, environment, kind, result, digest and window", async () => {
     const fs = fakeFileSystem({
       [`${ROOT}/${FIRST}`]: JSON.stringify({
         flag: "leads.new-checkout",
         environment: "local",
         kind: "verification",
         result: "confirmed",
+        digest: DIGEST,
+        window: { start: START, end: END },
       }),
     });
     expect(
@@ -43,6 +55,9 @@ describe("platformWindows lists the windows recorded for a flag", () => {
         environment: "local",
         kind: "verification",
         result: "confirmed",
+        digest: DIGEST,
+        start: START,
+        end: END,
       },
     ]);
   });
@@ -61,6 +76,8 @@ describe("platformWindows lists records in order and skips what is not a record"
           environment: "local",
           kind: "verification",
           result: text === "first" ? "refuted" : "confirmed",
+          digest: DIGEST,
+          window: { start: START, end: END },
         }) as unknown as AppWindow,
     );
     const found = await platformWindows(ROOT, fs).list(

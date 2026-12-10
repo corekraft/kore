@@ -104,9 +104,10 @@ admin read access); each should print what the comment says.
    `active`) holds four rules: `deletion`, `non_fast_forward`, a squash-only
    `pull_request` rule, and `required_status_checks` for `check`, `scan` and
    `integration` from the GitHub Actions app (id `15368`), non-strict.
-   `integration` runs the integration tier only for a pull request that touches
-   the commit hooks; any other pull request reports it skipped, which satisfies
-   the check (`.github/workflows/integration.yml`). The checks are
+   `integration` runs two jobs by path on a pull request: `integration-kore` and
+   `integration-harness`. The path filter skips a job whose paths do not change.
+   A skipped job passes the check. Both jobs run on each push to `main`
+   (`.github/workflows/integration.yml`). The checks are
    required so the judge and merge tool cannot merge a change whose CI or
    scans have not passed; non-strict means a branch need not be up to date,
    which avoids a re-run per merge. The repository owner bypasses it. A legacy

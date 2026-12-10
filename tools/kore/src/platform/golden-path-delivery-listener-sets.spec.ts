@@ -8,6 +8,7 @@ import {
   keycloakHostname,
   platformPlan,
 } from "../config/index.js";
+import { derivedValues } from "./golden-path-delivery-derived.js";
 import { composeGoldenPathDelivery } from "./golden-path-delivery.js";
 import { git, koreRepositoryURL } from "./kore-repository.js";
 import {
@@ -18,6 +19,7 @@ import {
 
 vi.mock("node:fs/promises");
 vi.mock("../config/index.js");
+vi.mock("./golden-path-delivery-derived.js");
 vi.mock("./golden-path-delivery-app-references.js");
 vi.mock("./golden-path-delivery-database-claims.js");
 vi.mock("./kore-repository.js");
@@ -88,6 +90,29 @@ beforeEach(() => {
   vi.mocked(koreRepositoryURL).mockResolvedValue(
     "https://github.com/corekraft/kore.git",
   );
+  vi.mocked(derivedValues).mockResolvedValue({});
+});
+
+test("with service-listener-sets on, the derived values are merged into the composed values", async () => {
+  vi.mocked(derivedValues).mockResolvedValue({
+    claimedNames: { shop: ["shop.example.com"] },
+  });
+  const composed = await composeGoldenPathDelivery(
+    withFlags(true),
+    fakeRunner(() => ""),
+    "template.lock.json",
+  );
+  expect(composed.goldenPathDelivery).toMatchObject({
+    claimedNames: { shop: ["shop.example.com"] },
+  });
+  expect(derivedValues).toHaveBeenCalledWith(
+    expect.objectContaining({
+      goldenPathDelivery: expect.objectContaining({ revision: sha }),
+    }),
+    expect.anything(),
+    sha,
+    expect.anything(),
+  );
 });
 
 test("with service-listener-sets on the values carry the flag, the internal domain, and the internal and external Gateways", async () => {
@@ -102,7 +127,11 @@ test("with service-listener-sets on the values carry the flag, the internal doma
       platformDomain: "kore.internal",
       internalDomain: "internal.kore.internal",
       internalGateway: { name: "kore-gateway", namespace: "kore-system" },
-      externalGateway: { name: "kore-edge", namespace: "kore-edge" },
+      externalGateway: {
+        name: "kore-edge",
+        namespace: "kore-edge",
+        issuer: "kore-edge-ca",
+      },
     },
   });
 });

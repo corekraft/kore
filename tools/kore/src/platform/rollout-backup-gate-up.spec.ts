@@ -52,16 +52,34 @@ beforeEach(() => {
 test("platform up with database-backups off applies the rollout once, after the read-only preflight, without listing databases or reading the release files", async () => {
   const up = vi.fn(async () => {});
   await platformUpGated(input(up));
-  expect(platformPreflight).toHaveBeenCalledWith(repository, runner, {
-    chartLock,
-    templateLock: undefined,
-  });
+  expect(platformPreflight).toHaveBeenCalledWith(
+    repository,
+    runner,
+    { chartLock, templateLock: undefined },
+    { onHost: false },
+  );
   expect(up).toHaveBeenCalledOnce();
   expect(backedUpDatabases).not.toHaveBeenCalled();
   expect(readReleaseFiles).not.toHaveBeenCalled();
   expect(guardRollout).not.toHaveBeenCalled();
   const [preflight] = vi.mocked(platformPreflight).mock.invocationCallOrder;
   expect(preflight).toBeLessThan(up.mock.invocationCallOrder[0] ?? Infinity);
+});
+
+test("an on-host platform up hands the on-host option to the preflight, so the on-host checks run", async () => {
+  await platformUpGated({ ...input(async () => {}), onHost: true });
+  expect(platformPreflight).toHaveBeenCalledWith(
+    repository,
+    runner,
+    expect.anything(),
+    { onHost: true },
+  );
+});
+
+test("a platform up without the on-host option never hands the preflight an on-host mode", async () => {
+  await platformUpGated(input(async () => {}));
+  const [, , , options] = vi.mocked(platformPreflight).mock.calls[0]!;
+  expect(options?.onHost).not.toBe(true);
 });
 
 test("the rollout gate is switched by the database-backups flag of the repository's environment, read by its quoted name", async () => {

@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Kore canary exclusions",
+  "description": "The UTC minutes that the canary report counts as excluded and not down. The file is a list of items; each item names one window, and both of its minutes count.",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "required": ["start", "end", "reason", "note"],
+    "additionalProperties": false,
+    "properties": {
+      "start": {
+        "type": "string",
+        "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}Z$",
+        "description": "The first UTC minute of the window, such as 2026-12-06T10:15Z. It is included."
+      },
+      "end": {
+        "type": "string",
+        "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}Z$",
+        "description": "The last UTC minute of the window, such as 2026-12-06T11:15Z. It is included, and it is not before start."
+      },
+      "reason": {
+        "type": "string",
+        "enum": ["maintenance-window", "documented-outage"],
+        "description": "Why the window is excluded."
+      },
+      "note": {
+        "type": "string",
+        "description": "A text that says what the window was."
+      }
+    }
+  }
+}

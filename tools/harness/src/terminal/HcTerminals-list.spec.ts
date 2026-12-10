@@ -108,10 +108,7 @@ describe("HcTerminals: list without labels", () => {
   });
 
   it("does not fail when a terminal ends between the listing and the count", async () => {
-    const runner = scripted(
-      ok(HC_0_1_21.list),
-      failed(1, "no terminal t2"),
-    );
+    const runner = scripted(ok(HC_0_1_21.list), failed(1, "no terminal t2"));
     const listed = await hc(runner).list({ withoutLabels: true });
     expect(Array.isArray(listed) && listed.map((t) => t.id)).toEqual([
       "t1",
@@ -123,10 +120,7 @@ describe("HcTerminals: list without labels", () => {
   });
 
   it("fails with that error on the labelled listing, which reads each terminal", async () => {
-    const runner = scripted(
-      ok(HC_0_1_21.list),
-      failed(1, "no terminal t2"),
-    );
+    const runner = scripted(ok(HC_0_1_21.list), failed(1, "no terminal t2"));
     expect(await hc(runner).list()).toEqual({
       error: { kind: "unavailable", message: "hc get exited with code 1" },
     });

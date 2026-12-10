@@ -5,7 +5,7 @@ import { reasonOf, type MissingPrerequisite } from "./preflight-message.js";
 
 const HOST = "kore-vps";
 const HOST_DIRECTORY = "infra/hosts/vps";
-const CHECK_TIMEOUT_MS = 30 * 60_000;
+const CHECK_TIMEOUT_MS = 60 * 60_000;
 const RECAP =
   /^kore-vps\s*:.*?\bchanged=(\d+)\s+unreachable=(\d+)\s+failed=(\d+)/m;
 const FIX =
@@ -20,7 +20,7 @@ export async function hostProblems(
   try {
     const result = await runner.run(
       "ansible-playbook",
-      ["--check", "--diff", "site.yaml"],
+      ["--check", "--diff", "--limit", HOST, "site.yaml"],
       {
         cwd: join(repository.root, HOST_DIRECTORY),
         capture: true,

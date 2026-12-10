@@ -1,9 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { renderPrBody, type PrBody } from "../judge/index.js";
+import type { PrBody } from "../judge/index.js";
 import type { CommandContext } from "../runtime/index.js";
 import { failed, repoOf } from "./judge-shared.js";
-import { openedBody } from "./pr-author-marker.js";
 import { prOpenRun } from "./pr-commands.js";
+import { renderedDeclaration } from "./pr-open-declaration.js";
+import { gatedBody } from "./pr-open-prepare.js";
 import { reportOpened } from "./pr-open-report.js";
 import { fixture, REQUIRED, refusedWith, URL } from "./pr-open-support.js";
 
@@ -21,26 +22,32 @@ vi.mock("./pr-open-report.js", () => ({
 }));
 
 vi.mock("../judge/index.js", () => ({
+  UPSTREAM_RULE: "judge-upstream-gate",
   JudgeError: class JudgeError extends Error {},
-  renderPrBody: vi.fn<(input: unknown) => PrBody>(),
+  NONE: "none",
+  patternCheckOf: vi.fn(() => Promise.resolve({ status: "unchecked" })),
 }));
 vi.mock("./judge-shared.js", () => ({
   failed: vi.fn<(context: CommandContext, error: unknown) => number>(),
   repoOf: vi.fn<(context: CommandContext) => Promise<string>>(),
 }));
 
-vi.mock("./pr-author-marker.js", () => ({
-  openedBody: vi.fn(),
+vi.mock("./pr-open-prepare.js", () => ({
+  gatedBody: vi.fn(),
+}));
+vi.mock("./pr-open-declaration.js", () => ({
+  renderedDeclaration:
+    vi.fn<(context: CommandContext, input: unknown) => Promise<PrBody>>(),
 }));
 
 beforeEach(() => {
-  vi.mocked(openedBody).mockReset();
-  vi.mocked(openedBody).mockImplementation((_context, body) =>
-    Promise.resolve(`SIGNED\n${body}`),
+  vi.mocked(gatedBody).mockReset();
+  vi.mocked(gatedBody).mockImplementation((_context, input) =>
+    Promise.resolve({ body: `SIGNED\n${input.body}`, repo: "corekraft/kore" }),
   );
   vi.mocked(repoOf).mockResolvedValue("corekraft/kore");
-  vi.mocked(renderPrBody).mockReset();
-  vi.mocked(renderPrBody).mockReturnValue({
+  vi.mocked(renderedDeclaration).mockReset();
+  vi.mocked(renderedDeclaration).mockResolvedValue({
     body: "RENDERED\n",
     warnings: [],
   });
@@ -70,9 +77,9 @@ describe("harness pr open creates the PR through the runner with the rendered bo
     );
   });
 
-  it("previews the signed body, keeping the renderer's declaration", async () => {
+  it("previews the signed body, keeping the declaration's body", async () => {
     const f = fixture({ ...REQUIRED, "dry-run": true });
-    vi.mocked(renderPrBody).mockReturnValue({
+    vi.mocked(renderedDeclaration).mockResolvedValue({
       body: "Summary.\n\nRefs #833\nSafety pattern: no-behaviour-change\n",
       warnings: [],
     });
@@ -83,7 +90,7 @@ describe("harness pr open creates the PR through the runner with the rendered bo
     expect(f.run).not.toHaveBeenCalled();
   });
 
-  it("hands the options to the renderer as numbers and flags", async () => {
+  it("hands the declaration its context and the options as numbers and flags", async () => {
     const f = fixture({
       ...REQUIRED,
       issue: "746",
@@ -91,19 +98,20 @@ describe("harness pr open creates the PR through the runner with the rendered bo
       closes: true,
     });
     await prOpenRun(f.context);
-    expect(renderPrBody).toHaveBeenCalledWith({
-      body: "Summary.",
+    expect(renderedDeclaration).toHaveBeenCalledWith(f.context, {
       pattern: "no-behaviour-change",
       issue: 746,
       idea: "abc",
-      closes: true,
+      expandStep: undefined,
+      reason: undefined,
     });
   });
 
   it("passes the expand step as a number", async () => {
     const f = fixture({ ...REQUIRED, "expand-step": "700" });
     await prOpenRun(f.context);
-    expect(renderPrBody).toHaveBeenCalledWith(
+    expect(renderedDeclaration).toHaveBeenCalledWith(
+      f.context,
       expect.objectContaining({ expandStep: 700 }),
     );
   });
@@ -118,12 +126,10 @@ describe("harness pr open creates the PR through the runner with the rendered bo
 });
 
 describe("harness pr open creates nothing it would have to refuse", () => {
-  it("creates no PR when the renderer refuses the contract", async () => {
+  it("creates no PR when the declaration refuses the contract", async () => {
     const f = fixture(REQUIRED);
     const refusal = new Error("names no expand step");
-    vi.mocked(renderPrBody).mockImplementation(() => {
-      throw refusal;
-    });
+    vi.mocked(renderedDeclaration).mockRejectedValue(refusal);
     expect(await prOpenRun(f.context)).toBe(1);
     expect(failed).toHaveBeenCalledWith(f.context, refusal);
     expect(f.run).not.toHaveBeenCalled();
@@ -164,7 +170,7 @@ describe("harness pr open creates nothing it would have to refuse", () => {
 describe("harness pr open warns and previews", () => {
   it("prints each warning on stderr and still creates the PR", async () => {
     const f = fixture(REQUIRED);
-    vi.mocked(renderPrBody).mockReturnValue({
+    vi.mocked(renderedDeclaration).mockResolvedValue({
       body: "B\n",
       warnings: ["ADR 0079 warning"],
     });
@@ -175,7 +181,7 @@ describe("harness pr open warns and previews", () => {
 
   it("hands the rendered warnings to the report, so they reach the JSON output too", async () => {
     const f = fixture(REQUIRED, true);
-    vi.mocked(renderPrBody).mockReturnValue({
+    vi.mocked(renderedDeclaration).mockResolvedValue({
       body: "B\n",
       warnings: ["ADR 0079 warning"],
     });
@@ -198,16 +204,17 @@ describe("harness pr open warns and previews", () => {
 });
 
 describe("harness pr open reports the PR it opened, with its idea, and never blocks on the report", () => {
-  it("reports the idea it was given, and writes that idea into the body", async () => {
+  it("reports the idea it was given, and hands that idea to the declaration", async () => {
     const f = fixture({ ...REQUIRED, idea: "0030" });
     await prOpenRun(f.context);
     expect(reportOpened).toHaveBeenCalledWith(f.context, URL, [], "0030", []);
-    expect(renderPrBody).toHaveBeenCalledWith(
+    expect(renderedDeclaration).toHaveBeenCalledWith(
+      f.context,
       expect.objectContaining({ idea: "0030" }),
     );
   });
 
-  it("reports an explicit none and renders no Idea line for it, the same body as a PR with no idea", async () => {
+  it("reports an explicit none and hands the declaration none, the same as a PR with no idea", async () => {
     const withNone = fixture({ ...REQUIRED, idea: "none" });
     await prOpenRun(withNone.context);
     const withNoFlag = fixture(REQUIRED);
@@ -228,9 +235,16 @@ describe("harness pr open reports the PR it opened, with its idea, and never blo
       "none",
       [],
     );
-    const [noneInput] = vi.mocked(renderPrBody).mock.calls[0] ?? [];
-    expect(noneInput).not.toHaveProperty("idea");
-    expect(vi.mocked(renderPrBody).mock.calls[1]?.[0]).toEqual(noneInput);
+    expect(renderedDeclaration).toHaveBeenNthCalledWith(
+      1,
+      withNone.context,
+      expect.objectContaining({ idea: "none" }),
+    );
+    expect(renderedDeclaration).toHaveBeenNthCalledWith(
+      2,
+      withNoFlag.context,
+      expect.objectContaining({ idea: "none" }),
+    );
   });
 
   it("reports nothing when gh refuses to create the PR", async () => {
@@ -247,24 +261,31 @@ describe("harness pr open reports the PR it opened, with its idea, and never blo
   });
 });
 
-describe("harness pr open signs the body through openedBody", () => {
-  it("hands it the rendered body and the idea, and posts what it returns", async () => {
+describe("harness pr open passes the rendered body to the gate, and posts what it returns", () => {
+  it("hands the gate the pattern, the idea and the rendered body, and posts what it returns", async () => {
     const f = fixture({ ...REQUIRED, idea: "0030" });
     await prOpenRun(f.context);
-    expect(openedBody).toHaveBeenCalledWith(f.context, "RENDERED\n", "0030");
+    expect(gatedBody).toHaveBeenCalledWith(f.context, {
+      pattern: "no-behaviour-change",
+      idea: "0030",
+      body: "RENDERED\n",
+    });
     expect(f.run.mock.calls[0]?.[1]).toContain("SIGNED\nRENDERED\n");
   });
 
-  it("hands it no idea for a PR that names none", async () => {
+  it("hands the gate none as the idea for a PR that names none", async () => {
     const f = fixture({ ...REQUIRED, idea: "none" });
     await prOpenRun(f.context);
-    expect(openedBody).toHaveBeenCalledWith(f.context, "RENDERED\n", undefined);
+    expect(gatedBody).toHaveBeenCalledWith(
+      f.context,
+      expect.objectContaining({ idea: "none" }),
+    );
   });
 
-  it("creates no PR when openedBody refuses the body", async () => {
+  it("creates no PR when the gate refuses the body", async () => {
     const f = fixture(REQUIRED);
     const refusal = new Error("refused");
-    vi.mocked(openedBody).mockRejectedValue(refusal);
+    vi.mocked(gatedBody).mockRejectedValue(refusal);
     expect(await prOpenRun(f.context)).toBe(1);
     expect(failed).toHaveBeenCalledWith(f.context, refusal);
     expect(f.run).not.toHaveBeenCalled();
@@ -272,14 +293,15 @@ describe("harness pr open signs the body through openedBody", () => {
 });
 
 describe("harness pr open reads --expand-step as a PR number, or none for the expand step itself", () => {
-  it("passes --expand-step none to the renderer as none, not as a number", async () => {
+  it("passes --expand-step none to the declaration as none, not as a number", async () => {
     const f = fixture({
       ...REQUIRED,
       pattern: "expand-contract",
       "expand-step": "none",
     });
     await prOpenRun(f.context);
-    expect(renderPrBody).toHaveBeenCalledWith(
+    expect(renderedDeclaration).toHaveBeenCalledWith(
+      f.context,
       expect.objectContaining({ expandStep: "none" }),
     );
   });
@@ -287,7 +309,7 @@ describe("harness pr open reads --expand-step as a PR number, or none for the ex
   it("refuses a value for --expand-step that is neither a PR number nor none, before gh is reached", async () => {
     const f = fixture({ ...REQUIRED, "expand-step": "latest" });
     await expect(prOpenRun(f.context)).resolves.toBe(1);
-    expect(renderPrBody).not.toHaveBeenCalled();
+    expect(renderedDeclaration).not.toHaveBeenCalled();
     expect(f.run).not.toHaveBeenCalled();
   });
 });

@@ -1,25 +1,32 @@
-import { JudgeError, patternNoneOn, renderPrBody } from "../judge/index.js";
+import { JudgeError } from "../judge/index.js";
 import {
-  bundleMainRoot,
   type Command,
   type CommandContext,
   type CommandHelp,
 } from "../runtime/index.js";
-import { failed, repoOf } from "./judge-shared.js";
+import { failed } from "./judge-shared.js";
 import { prCheckCommand } from "./pr-check-command.js";
 import { prChecksRun } from "./pr-checks-command.js";
-import { openedBody } from "./pr-author-marker.js";
-import { readPrBody } from "./pr-open-body.js";
+import { renderedDeclaration } from "./pr-open-declaration.js";
+import { gatedBody } from "./pr-open-prepare.js";
 import { reportOpened } from "./pr-open-report.js";
 
 const USAGE =
-  "Run `harness pr open --title <title> --pattern <pattern> [--body <summary> | --body-file <path>] [--issue <n>] [--closes] [--idea <number or slug, or none>] [--expand-step <pr or none>] [--reason <sentence>] [--run <command>...] [--base <branch>] [--head <branch>] [--dry-run] [--json]`.";
+  "Run `harness pr open --title <title> --pattern <pattern> [--body <summary> | --body-file <path>] [--issue <n>] [--closes] [--idea <number or slug, or none>] [--expand-step <pr or none>] [--reason <sentence>] [--pattern-override <reason>] [--run <command>...] [--base <branch>] [--head <branch>] [--dry-run] [--json]`.";
 
 const NONE = "none";
 
 function text(context: CommandContext, name: string): string | undefined {
   const value = context.options[name];
   return typeof value === "string" && value !== "" ? value : undefined;
+}
+
+function overrideOf(context: CommandContext): string | undefined {
+  const value = context.options["pattern-override"];
+  if (value === undefined) {
+    return undefined;
+  }
+  return typeof value === "string" ? value : "";
 }
 
 function expandStepOf(
@@ -51,10 +58,6 @@ function number(context: CommandContext, name: string): number | undefined {
   return Number(value);
 }
 
-async function noneOnOf({ deps }: CommandContext): Promise<boolean> {
-  return patternNoneOn(deps.fs, await bundleMainRoot(deps));
-}
-
 export async function prOpenRun(context: CommandContext): Promise<number> {
   const { deps } = context;
   try {
@@ -64,24 +67,22 @@ export async function prOpenRun(context: CommandContext): Promise<number> {
     const expandStep = expandStepOf(context);
     const idea = text(context, "idea") ?? NONE;
     const reason = text(context, "reason");
-    const rendered = renderPrBody({
-      body: await readPrBody(
-        { inline: context.options["body"], file: context.options["body-file"] },
-        { fs: deps.fs, cwd: deps.cwd },
-      ),
+    const patternOverride = overrideOf(context);
+    const rendered = await renderedDeclaration(context, {
       pattern,
-      ...(pattern === NONE ? { noneOn: await noneOnOf(context) } : {}),
-      ...(issue === undefined ? {} : { issue }),
-      ...(idea === NONE ? {} : { idea }),
-      ...(expandStep === undefined ? {} : { expandStep }),
-      ...(reason === undefined ? {} : { reason }),
-      ...(context.options["closes"] === true ? { closes: true } : {}),
+      issue,
+      idea,
+      expandStep,
+      reason,
+      patternOverride,
     });
-    const body = await openedBody(
-      context,
-      rendered.body,
-      idea === NONE ? undefined : idea,
-    );
+    const { body, repo } = await gatedBody(context, {
+      pattern,
+      idea,
+      body: rendered.body,
+      ...(issue === undefined ? {} : { issue }),
+      ...(patternOverride === undefined ? {} : { patternOverride }),
+    });
     for (const warning of rendered.warnings) {
       deps.stderr(`warning: ${warning}\n`);
     }
@@ -89,7 +90,6 @@ export async function prOpenRun(context: CommandContext): Promise<number> {
       deps.stdout(body);
       return 0;
     }
-    const repo = await repoOf(context);
     const base = text(context, "base");
     const head = text(context, "head");
     const done = await deps.runner.run(
@@ -175,21 +175,23 @@ const checksHelp: CommandHelp = {
 
 const openHelp: CommandHelp = {
   purpose:
-    "Opens a pull request whose body ends with the declaration the judge's precheck reads, rendered from the same module that parses it, and refuses before gh is reached any title, pattern or body it cannot use. With the review-at-open flag on, it also starts the principles review in the background once the PR exists, so the review runs beside CI.",
+    "Opens a pull request whose body ends with the declaration the judge's precheck reads, rendered from the same module that parses it, and refuses before gh is reached any title, pattern or body it cannot use, and any body that names a repository link to a file HEAD does not have. For a feature-flagged, dark-launched or branch-by-abstraction declaration it also runs the judge's pattern-match check on the diff from origin/main to HEAD, and refuses a mismatch before gh pr create while the judge-pattern-match row is enforce; in audit it warns on stderr instead. A --base or --head skips that diff check, which the judge then decides. With --issue it also reads the ticket's Safety pattern line through gh, and refuses a --pattern that differs from it, unless --pattern-override gives the reason, a ticket line that names no safety pattern, and a ticket gh cannot read, while the judge-pattern-match row is enforce; in audit each of those warns on stderr instead. With the review-at-open flag on, it also starts the principles review in the background once the PR exists, so the review runs beside CI.",
   when: "When a writer's branch is pushed and its change is ready for the judge.",
   whenNot:
     "When a PR for the branch is already open: gh refuses a second one, so check the open PR with pr check. To see the body without opening anything, add --dry-run.",
   flags: {
     title: "The pull request title, passed to gh. Required.",
     pattern:
-      "The safety pattern the change declares: no-behaviour-change, feature-flagged, dark-launched, branch-by-abstraction or expand-contract, or none, which needs --reason and is refused while the judge-pattern-none flag is off in the local overlay. Required.",
+      "The safety pattern the change declares: no-behaviour-change, feature-flagged, dark-launched, branch-by-abstraction or expand-contract, or none, which needs --reason and is refused while the judge-pattern-none flag is off in the local overlay. With --issue, a pattern that differs from the ticket's Safety pattern line is refused, while the judge-pattern-match row is enforce, unless --pattern-override is given. Required.",
     reason:
       "One sentence saying why no safety pattern fits, written as a Reason: line above the Safety pattern line. Required with --pattern none, and refused for any other pattern.",
+    "pattern-override":
+      "The reason written as a Pattern override: line above the Safety pattern line. One sentence, on one line. Without it, a mismatch with the ticket's Safety pattern line is refused, while the judge-pattern-match row is enforce. It does not bypass a ticket line that names no safety pattern, or a ticket gh cannot read; those follow the same row.",
     body: "The body summary, given inline. Cannot be given with --body-file.",
     "body-file":
       "A path, relative to the working directory, to read the body from exactly as the file holds it. Cannot be given with --body.",
     issue:
-      "The issue number the PR refs, written as Refs #n, or as Closes with --closes.",
+      "The issue number the PR refs, written as Refs #n, or as Closes with --closes. Its body's Safety pattern line, read through gh, is checked against --pattern; a mismatch is refused while the judge-pattern-match row is enforce, and warned on stderr in audit.",
     closes:
       "Writes Closes instead of Refs. Beside --idea it warns, citing ADR 0079; it is never refused.",
     idea: "The idea the PR serves, by number or slug, written as an Idea: line. none, the default, writes no Idea line and records none on the link.",
@@ -197,8 +199,9 @@ const openHelp: CommandHelp = {
       "The merged expand PR's number, written as an Expand step: line. Required for expand-contract, and refused for any other pattern. none, for a contract that is itself the expand step, writes no Expand step line.",
     run: "One command to run at the new PR's head in a clean checkout, through pr evidence, to write its Evidence section and kore/evidence status. Repeatable: the commands run in the order given. Without it, pr open warns that no Evidence section was written.",
     base: "The base branch, passed to gh pr create.",
-    head: "The head branch, passed to gh pr create.",
-    "dry-run": "Prints the body that would be posted and creates nothing.",
+    head: "The head branch, passed to gh pr create. With --head, the reference check (links at HEAD) is skipped, because HEAD is not the head named.",
+    "dry-run":
+      "Prints the body that would be posted, and the pattern check's result on stderr, and creates nothing. A refusal still refuses under --dry-run while the judge-pattern-match row is enforce: a ticket pattern mismatch, a ticket line that names no safety pattern, a ticket gh cannot read, and a diff pattern mismatch. A body that names a link to a file HEAD does not have refuses under --dry-run too.",
   },
   examples: [
     {
@@ -218,18 +221,18 @@ const openHelp: CommandHelp = {
     {
       code: 0,
       meaning:
-        "the PR is open and its URL printed; with --dry-run, the body printed and nothing created. A link problem, an evidence refusal or a failing --run command is a warning on stderr and never changes this code",
+        "the PR is open and its URL printed; with --dry-run, the body printed and nothing created. A failed ledger link, an evidence refusal or a failing --run command is a warning on stderr and never changes this code",
     },
     {
       code: 1,
       meaning:
-        "refused before gh was reached, or gh failed: a missing --title or --pattern, a number that is not a whole number of at least one, an expand-contract PR without --expand-step (or --expand-step on another pattern), both body flags, a body file that cannot be read, a body with approval syntax, or no sender the environment can name; or gh pr create failed",
+        "refused before gh was reached, or gh failed: a missing --title or --pattern, a number that is not a whole number of at least one, an expand-contract PR without --expand-step (or --expand-step on another pattern), both body flags, a body file that cannot be read, a body with approval syntax, or no sender the environment can name, a --pattern-override that is blank, spans two lines or has more than one sentence, or, while the judge-pattern-match row is enforce, a --pattern that differs from the --issue ticket's Safety pattern line without --pattern-override, a ticket that gh cannot read, a ticket line that names no safety pattern (--pattern-override does not bypass it), or a diff that fails the pattern-match check, or a body that names a link to a file HEAD does not have; or gh pr create failed",
     },
   ],
   effects: {
     kind: "mutates",
     detail:
-      "opens a PR through gh in the repository, its body led by the sender line; with the loop-self-change flag on in the main checkout, an idea named and a spawned session with a model, the body also carries a loop-change-author marker naming that session and model; when this pane is a writer, appends one pr.linked ledger event (PR number, session, idea), and a failed link is only a warning on stderr; with the review-at-open flag on in the local overlay, starts `harness review run <pr>` in the background for the new PR (the principles-review pane, not waited for), its output appended to .kore/state/review-at-open-<pr>.log; a missing harness bundle or malformed overlay is a warning on stderr naming `harness review run <pr>` as the fix, but a review that dies after launch is not reported to pr open, so read that log; then runs pr evidence for the PR with its --run commands, writing the Evidence section and the kore/evidence status, where a refusal or a failing command is only a warning on stderr. --dry-run and every refusal change nothing",
+      "reads the files at HEAD through git (git cat-file, only for a body that names a link) and refuses a body that names a missing link before gh pr create, reads the diff from origin/main to HEAD through git and refuses a pattern mismatch before gh pr create while the judge-pattern-match row is enforce, and warns on stderr in audit; a --base or --head skips the check (for a feature-flagged declaration it also lists the overlays through a read-only gh api call); with --issue, reads the ticket's body through a read-only gh issue view call and, while the judge-pattern-match row is enforce, refuses before gh pr create a --pattern that differs from its Safety pattern line unless --pattern-override is given, a ticket line that names no safety pattern, and a ticket it cannot read (in audit each is a warning on stderr); otherwise opens a PR through gh in the repository, its body led by the sender line; with the loop-self-change flag on in the main checkout, an idea named and a spawned session with a model, the body also carries a loop-change-author marker naming that session and model; when this pane is a writer, appends one pr.linked ledger event (PR number, session, idea), and a failed link is only a warning on stderr; with the review-at-open flag on in the local overlay, starts `harness review run <pr>` in the background for the new PR (the principles-review pane, not waited for), its output appended to .kore/state/review-at-open-<pr>.log; a missing harness bundle or malformed overlay is a warning on stderr naming `harness review run <pr>` as the fix, but a review that dies after launch is not reported to pr open, so read that log; then runs pr evidence for the PR with its --run commands, writing the Evidence section and the kore/evidence status, where a refusal or a failing command is only a warning on stderr; with the evidence-in-ci flag off in the local overlay (off in every overlay), the checks run on this host as before; with evidence-in-ci and evidence-on-actions both on in the local overlay, the same --run refusal runs first, then the evidence workflow starts on main with those commands instead, its run line goes to stderr so stdout keeps the URL alone, and a run that does not succeed is a warning on stderr. --dry-run and every refusal change nothing",
   },
   seeAlso: ["pr check", "pr checks", "session spawn"],
 };
@@ -257,6 +260,7 @@ export const prCommands: Record<string, Command> = {
       idea: "string",
       "expand-step": "string",
       reason: "string",
+      "pattern-override": "string",
       run: "list",
       base: "string",
       head: "string",

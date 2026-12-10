@@ -25,6 +25,7 @@ vi.mock("../sender/index.js", () => ({
 }));
 vi.mock("../outcome/index.js", () => ({ recordedOutcomeReader: vi.fn() }));
 vi.mock("../judge/index.js", () => ({
+  UPSTREAM_RULE: "judge-upstream-gate",
   JudgeError: class JudgeFault extends Error {},
 }));
 vi.mock("../hook/index.js", () => ({

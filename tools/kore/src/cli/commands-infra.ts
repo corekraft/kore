@@ -96,6 +96,7 @@ async function platformUpAction(
     repository: context.repository,
     runner: mutationRunner,
     locks,
+    onHost: boolFlag(context.parsed, "on-host"),
     up: async () =>
       await platformUp(
         await composePlatformDelivery(

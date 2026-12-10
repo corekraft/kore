@@ -220,6 +220,12 @@
         "requires": ["golden-path-signin"]
       },
       {
+        "name": "golden-path-bff-no-tokens",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example"],
+        "requires": ["golden-path-signin"]
+      },
+      {
         "name": "golden-path-databases",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example"]
@@ -227,7 +233,7 @@
       {
         "name": "undercurrent-delivery",
         "kind": "feature",
-        "applies": ["local"],
+        "applies": ["local", "vps"],
         "requires": ["platform-argocd-delivery"]
       },
       {
@@ -286,6 +292,11 @@
         "kind": "feature",
         "applies": ["local", "vps"],
         "requires": ["platform-argocd-delivery"]
+      },
+      {
+        "name": "golden-path-external-frontend",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example"]
       },
       {
         "name": "app-delivery",
@@ -434,6 +445,11 @@
         "applies": ["vps"]
       },
       {
+        "name": "platform-rollout-apply",
+        "kind": "feature",
+        "applies": ["vps"]
+      },
+      {
         "name": "registry-tailnet-forward",
         "kind": "environment",
         "applies": ["vps", "managed-example"],
@@ -455,6 +471,7 @@
         "kind": "feature",
         "applies": ["local", "vps", "managed-example"]
       },
+      { "name": "judge-host", "kind": "feature", "applies": ["vps"] },
       { "name": "automatic-retro", "kind": "harness", "applies": ["local"] },
       { "name": "automatic-approval", "kind": "harness", "applies": ["local"] },
       { "name": "automatic-revert", "kind": "harness", "applies": ["local"] },
@@ -658,6 +675,12 @@
       },
       {
         "name": "evidence-on-actions",
+        "kind": "harness",
+        "applies": ["local"]
+      },
+      { "name": "evidence-in-ci", "kind": "harness", "applies": ["local"] },
+      {
+        "name": "type-aware-lint-in-ci",
         "kind": "harness",
         "applies": ["local"]
       },

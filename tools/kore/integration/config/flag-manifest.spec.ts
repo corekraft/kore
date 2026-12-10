@@ -130,7 +130,9 @@ const vpsAppliedFlags = [
   "drift-listing-mappings",
   "golden-path-signin",
   "golden-path-bff-shared-session",
+  "golden-path-bff-no-tokens",
   "golden-path-databases",
+  "undercurrent-delivery",
   "golden-path-template-admission",
   "golden-path-signin-after-portal",
   "postgresql-service-class-instances",
@@ -142,6 +144,7 @@ const vpsAppliedFlags = [
   "golden-path-service-identity",
   "golden-path-image-digest-env",
   "golden-path-app-images",
+  "golden-path-external-frontend",
   "app-delivery",
   "app-image-trust",
   "shadow-migration",
@@ -164,9 +167,11 @@ const vpsAppliedFlags = [
   "k3s-packaged-addons-off",
   "k3s-upgrade-window",
   "kernel-reboot-in-window",
+  "platform-rollout-apply",
   "registry-tailnet-forward",
   "image-copy",
   "canary-prober",
+  "judge-host",
 ];
 
 test("the flags that apply to vps are the ones the manifest declares, pending flags excluded", async () => {
