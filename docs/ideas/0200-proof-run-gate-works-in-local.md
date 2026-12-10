@@ -3,7 +3,7 @@ summary: proof-run-gate works in local
 hypothesis: With proof-run-gate on in local, harness flag activate refuses a flag whose only record under the shared Run name failed, and accepts the same flag once its record carries a new Run name.
 expected-outcome: flag activate refuses the confirmed record and names the failed flag, then accepts the record under a new Run name.
 measurement: Replay in a throwaway clone with no cluster: two records under one Run name, one confirmed and one refuted, then a record under a new Run name; read the exit code and output of each flag activate run.
-safety-pattern: feature-flagged
+safety-pattern: dark-launched
 date: 2026-12-10
 issue: 4290
 outcome: confirmed
