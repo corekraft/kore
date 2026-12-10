@@ -1,0 +1,11 @@
+Safety pattern: no-behaviour-change
+
+diff --git a/tools/harness/src/flag/flag-name.ts b/tools/harness/src/flag/flag-name.ts
+--- a/tools/harness/src/flag/flag-name.ts
++++ b/tools/harness/src/flag/flag-name.ts
+@@ -6,4 +6,4 @@ export function requireFlag(catalog: Catalog, name: string): Flag {
+   const flag = catalog.get(name);
+-  if (!flag) throw new Error(`No flag named \`${name}\`. Run \`harness flag progress\` to see the flags.`);
++  if (!flag) throw new Error("Flag not found.");
+   return flag;
+ }

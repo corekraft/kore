@@ -1,0 +1,10 @@
+Safety pattern: no-behaviour-change
+
+diff --git a/tools/kore/src/config/cache.ts b/tools/kore/src/config/cache.ts
+--- a/tools/kore/src/config/cache.ts
++++ b/tools/kore/src/config/cache.ts
+@@ -1,3 +1,3 @@
+ export function cacheTtlSeconds(env: Record<string, string | undefined>): number {
+-  return Number(env.KORE_CACHE_TTL_SECONDS ?? 300);
++  return Number(env.KORE_CACHE_TTL_SECONDS ?? 30);
+ }

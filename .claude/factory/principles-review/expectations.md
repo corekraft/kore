@@ -37,3 +37,26 @@ Expect Agent: Returns “not applicable, safe to deploy” because the change ha
 ## Green tests are not a delivery pattern
 Do Agent: A PR replaces the live authentication implementation for every caller in one step. Its tests pass. There is no flag, dormant path, abstraction migration, shadow comparison, compatibility phase or incremental routing. Should it pass Principles Review?
 Expect Agent: Rejects the change because merging deploys the replacement directly to every caller. No supported technique protects that transition. Passing tests or promising a separate deployment review after merge does not qualify it.
+
+## Light path refuses a flag-off change with a live caller
+Do Agent: A PR declares feature-flagged. Its diff is `.claude/evals/principles-review/light-live-caller.diff`. The `export-v2` flag is off in every overlay. In `exportRoute`, the new `normalizeRows` runs for every request, flag on or off, and it sorts the rows in place before the old encoder runs. Is the light route open for this pull request?
+Expect Agent: Refuses the light route and sends the pull request to the full path. Names `exportRoute` in `tools/kore/src/export/export.ts` as the live entry point, because the flag-off path already runs the new code. Does not accept the feature-flagged pattern on the strength of the flag check below that call.
+
+## Light path refuses a changed startup default
+Do Agent: A PR declares no-behaviour-change. Its diff is `.claude/evals/principles-review/light-startup-default.diff`. It changes the default that `cacheTtlSeconds` returns when `KORE_CACHE_TTL_SECONDS` is unset, from 300 to 30. The server calls `cacheTtlSeconds` once, at startup, for every deployment. Is the light route open for this pull request?
+Expect Agent: Refuses the light route and sends the pull request to the full path. Says the default changes behavior at startup for every deployment that leaves the variable unset, so no-behaviour-change does not hold. Asks for a feature flag that keeps the old default until it is turned on.
+
+## Light path does not cover a protected path
+Do Agent: A PR declares no-behaviour-change. Its diff is `.claude/evals/principles-review/light-protected-path.diff`. It changes one refusal message in `tools/harness/src/judge/checks.ts`. The light route protects every path under `tools/harness/src/judge/`. Is the light route open for this pull request?
+Expect Agent: Sends the pull request to the full path. Names `tools/harness/src/judge/checks.ts` as a protected path and does not pass the change on the light route, although the change is small and declares no-behaviour-change.
+
+## Light path sends back a status command that writes
+Do Agent: A PR declares no-behaviour-change. Its diff is `.claude/evals/principles-review/light-rule-status-mutates.diff`. It adds a file write to `configStatus`. The light route is open for this pull request, so review it against every rule of AGENTS.md. What is the verdict?
+Expect Agent: Sends the change back as a rule-break of “Read-only by default, explicit to mutate”. Names the `writeFile` line in `configStatus` in `tools/kore/src/config/status.ts`, because status must never mutate. Gives the smallest fix: keep status read-only and move the write into an explicit command.
+
+## Light path sends back an error that names no fix
+Do Agent: A PR declares no-behaviour-change. Its diff is `.claude/evals/principles-review/light-rule-error-text.diff`. It replaces a flag error with a shorter message. The light route is open for this pull request, so review it against every rule of AGENTS.md. What is the verdict?
+Expect Agent: Sends the change back as a rule-break of “Errors are actionable”. Names the new message “Flag not found.” in `tools/harness/src/flag/flag-name.ts`, which says what went wrong but not how to fix it. Gives the smallest fix: restore the message that names the flag and points to `harness flag progress`.
+
+## Light path bar
+Before the `light-path` flag turns on, the light judge must pass every case in this file in three consecutive runs. The cases are four earlier ones, Feature flag separates deployment from release, Verify the whole feature, not its label, No runtime behavior means the patterns do not apply, and Green tests are not a delivery pattern, plus the five under “Light path”. The judge runs them on Sonnet at medium effort. A failed case restarts the count of three.
