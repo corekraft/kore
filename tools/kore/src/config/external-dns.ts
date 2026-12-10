@@ -87,6 +87,7 @@ export function externalDnsHelmArgs(
     `excludeDomains[0]=internal.${domain}`,
     "--set-string",
     `extraArgs.default-targets=${target ?? ""}`,
+    ...(local ? [] : ["--set", "extraArgs.force-default-targets=true"]),
     ...(zone === undefined
       ? []
       : ["--set-string", `extraArgs.zone-id-filter=${zone}`]),
