@@ -125,6 +125,16 @@ capabilities:
       decided-by: [90],
       environments: {},
     },
+    {
+      id: verdict-carry,
+      title: "The judge carries a verdict across a clean merge of main, read at merge time, behind a flag that is off",
+      status: decided,
+      flag: verdict-carry,
+      products: [factory],
+      items: [],
+      decided-by: [247],
+      environments: {},
+    },
   ]
 ---
 
@@ -141,7 +151,7 @@ Every capability here serves one product, this domain's own, so no row of the
 None is a single ranked cross-domain product, so none needs a pre-fill entry in
 [`ranking.yaml`](../ranking.yaml).
 
-None of the eleven has a `shape:impl` item yet, so the status command counts
+None of the twelve has a `shape:impl` item yet, so the status command counts
 each as `decided` by its accepted ADR, not `built`.
 
 ## role-sessions
@@ -318,6 +328,20 @@ stays active.
   (accepted).
 - **Flag:** none. GitHub ruleset configuration for pull requests, in audit mode
   first.
+- **Products:** Factory delivery loop.
+- **Items:** none filed.
+- **Environments:** none.
+
+## verdict-carry
+
+The judge carries a verdict across a clean merge of main, read at merge time,
+behind a flag that is off.
+
+- **Decided by**
+  [The judge carries a verdict across a clean merge of main, read at merge time](decisions/0247-the-judge-carries-a-verdict-across-a-clean-merge-of-main-read-at-merge-time.md#decision)
+  (accepted).
+- **Flag:** `verdict-carry`, off in local. It turns on only after a recorded
+  live outcome shows one carry and one refusal.
 - **Products:** Factory delivery loop.
 - **Items:** none filed.
 - **Environments:** none.

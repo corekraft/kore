@@ -48,3 +48,11 @@ head against the safety patterns.
 
 By the owner in the factory adoption session of 2026-11-23, after the herdr lab
 passed every case for the factory roles in three consecutive runs.
+
+## Refinement, 2026-12-10: the merge tool reads a carried verdict
+
+Behind the `verdict-carry` flag, which is off, the merge tool reads the
+principles verdict through the same carry rule: a verdict given on an earlier
+head counts for the head it merges at when the git tests pass. It still refuses
+a head that a newer blocking verdict covers, and it still refuses a bare owner
+review that is not at its exact head. The tests are in [The judge carries a verdict across a clean merge of main, read at merge time](0247-the-judge-carries-a-verdict-across-a-clean-merge-of-main-read-at-merge-time.md).

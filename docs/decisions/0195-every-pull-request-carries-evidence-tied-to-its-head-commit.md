@@ -87,3 +87,12 @@ so the local run checked nothing the merge gate does not. `pr evidence` still
 needs a `--run`, and the judge reads full.yml's full job, which needs
 static-checks, for the kb-check result. The cost is later feedback: a writer
 learns of a kb-check finding after the push.
+
+## Refinement, 2026-12-10: a status carries across a clean merge of main
+
+Behind the `verdict-carry` flag, which is off, the exact-head rule for the
+`kore/evidence` status and its profile has one exception: a status given on an
+earlier head counts for a later head when a merge of main alone left the pull
+request's own change the same. With the flag off, the status must match the
+exact head, as above. The carry posts no status and reads only. The tests and
+the carry's reasons are in [The judge carries a verdict across a clean merge of main, read at merge time](../domains/factory/decisions/0247-the-judge-carries-a-verdict-across-a-clean-merge-of-main-read-at-merge-time.md).
