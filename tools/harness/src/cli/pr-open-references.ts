@@ -1,4 +1,5 @@
 import { JudgeError } from "../judge/index.js";
+import type { Mode } from "../guardrail/index.js";
 import type { Runner } from "../runtime/index.js";
 import { featureNamesOf, flagNamesOf } from "./pr-open-flag-names.js";
 import { linkPathsOf } from "./pr-open-links.js";
@@ -15,15 +16,33 @@ export async function referencesGate(
   runner: Git,
   root: string,
   body: string,
-): Promise<void> {
-  const refusals = [
-    ...(await missingLinks(runner, root, linkPathsOf(body))),
-    ...(await undeclaredFlags(runner, root, flagNamesOf(body))),
-  ];
+  flagMode: Mode,
+): Promise<string[]> {
+  const links = await missingLinks(runner, root, linkPathsOf(body));
+  const flags = await flagFindings(runner, root, flagNamesOf(body), flagMode);
+  const enforced = flagMode === "enforce";
+  const refusals = enforced ? [...links, ...flags] : links;
   if (refusals.length > 0) {
     throw new JudgeError(
       `the PR body names files or flags that HEAD does not have:\n- ${refusals.join("\n- ")}\nFix each name, then rerun \`harness pr open\`.`,
     );
+  }
+  return enforced ? [] : flags;
+}
+
+async function flagFindings(
+  runner: Git,
+  root: string,
+  names: readonly string[],
+  mode: Mode,
+): Promise<string[]> {
+  try {
+    return await undeclaredFlags(runner, root, names);
+  } catch (error) {
+    if (mode === "enforce" || !(error instanceof JudgeError)) {
+      throw error;
+    }
+    return [error.message];
   }
 }
 
