@@ -1,6 +1,5 @@
 import type { CommandContext, FileSystem } from "../runtime/index.js";
 import {
-  activationProof,
   activationProofWithRunGate,
   assertMayTurnOn,
   clearanceAccepted,
@@ -104,21 +103,16 @@ export async function activationFor(
   const repo = new IdeaRepository(deps.fs, deps.clock, base);
   const outcomeEnvironment = await proofEnvironments(deps.fs, base, overlay);
   const production = overlay.production === true;
-  const found = (await runGateOn(deps.fs, base))
-    ? await activationProofWithRunGate(
-        repo,
-        flag,
-        outcomeEnvironment,
-        release,
-        production,
-      )
-    : await activationProof(
-        repo,
-        flag,
-        outcomeEnvironment,
-        release,
-        production,
-      );
+  const found = await activationProofWithRunGate(
+    repo,
+    flag,
+    outcomeEnvironment,
+    {
+      release,
+      production,
+      gateOn: () => runGateOn(deps.fs, base),
+    },
+  );
   if (found.proof !== undefined) {
     return found;
   }

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  activationProof,
+  activationProofWithRunGate,
   clearanceAccepted,
   clearanceProof,
   flagRequires,
@@ -19,7 +19,7 @@ vi.mock("./flag-activate-messages.js");
 vi.mock("./outcome-provenance.js");
 vi.mock("../flag/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../flag/index.js")>()),
-  activationProof: vi.fn(),
+  activationProofWithRunGate: vi.fn(),
   clearanceAccepted: vi.fn(),
   clearanceProof: vi.fn(),
   flagRequires: vi.fn(),
@@ -53,7 +53,7 @@ beforeEach(() => {
     features: { [FLAG]: false },
     production: false,
   });
-  vi.mocked(activationProof).mockResolvedValue({
+  vi.mocked(activationProofWithRunGate).mockResolvedValue({
     proof: undefined,
     refused: [],
   });
@@ -175,7 +175,7 @@ describe("flag activate names the clearance in a refusal while the clearance fla
 
   it("adds the clearance to a chart-lock refusal while the clearance flag is on", async () => {
     vi.mocked(clearanceProof).mockResolvedValue(undefined);
-    vi.mocked(activationProof).mockResolvedValue({
+    vi.mocked(activationProofWithRunGate).mockResolvedValue({
       proof: undefined,
       refused: ["docs/ideas/0002-proof.md: its main-lock charts differ"],
     });

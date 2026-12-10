@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  activationProof,
+  activationProofWithRunGate,
   flagRequires,
   readOverlay,
   withFlagOn,
@@ -17,7 +17,7 @@ vi.mock("./flag-activate-owner-stop.js", () => ({
 }));
 vi.mock("../flag/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../flag/index.js")>()),
-  activationProof: vi.fn(),
+  activationProofWithRunGate: vi.fn(),
   flagRequires: vi.fn(),
   proofEnvironments: vi.fn(
     (_fs: unknown, _root: string, target: { environment: string }) =>
@@ -57,7 +57,10 @@ const overlayWith = (features: Record<string, boolean>) => ({
 
 beforeEach(() => {
   vi.mocked(flagRequires).mockResolvedValue([]);
-  vi.mocked(activationProof).mockResolvedValue({ proof: PROOF, refused: [] });
+  vi.mocked(activationProofWithRunGate).mockResolvedValue({
+    proof: PROOF,
+    refused: [],
+  });
   vi.mocked(withFlagOn).mockReturnValue("TURNED ON");
   vi.mocked(openLedger).mockResolvedValue({ ledger: fakeLedger().ledger });
 });
@@ -74,7 +77,7 @@ describe("flag activate refuses a flag whose required flag is off", () => {
       `${FLAG} requires external-gateway on in local, but it is off in ${OVERLAY}, so ${OVERLAY} is unchanged. Activate external-gateway in local first with \`harness flag activate\`, then rerun.`,
     );
     expect(writeFile).not.toHaveBeenCalled();
-    expect(activationProof).not.toHaveBeenCalled();
+    expect(activationProofWithRunGate).not.toHaveBeenCalled();
   });
 
   it("names every required flag that is off, and a flag the overlay leaves out counts as off", async () => {
