@@ -13,6 +13,7 @@ import {
   platformArgocdDeliveryFlag,
   platformPlan,
   platformPortalFlag,
+  registryPlan,
   suborgDeliveryProjectFlag,
   type GoldenPathPreviewValues,
   type Repository,
@@ -99,9 +100,13 @@ function previewValues(
     : {};
 }
 
-function appDeliveryValues(repository: Repository): { appDelivery?: true } {
-  return repository.environment.features?.[appDeliveryFlag] === true
-    ? { appDelivery: true }
+function appDeliveryValues(repository: Repository): {
+  appDelivery?: true;
+  registryAddress?: string;
+} {
+  const { environment } = repository;
+  return environment.features?.[appDeliveryFlag] === true
+    ? { appDelivery: true, registryAddress: registryPlan(environment).address }
     : {};
 }
 

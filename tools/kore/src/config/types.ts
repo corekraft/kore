@@ -273,6 +273,7 @@ export interface GoldenPathDeliveryValues {
   migrationHook?: boolean;
   undercurrentDelivery?: boolean;
   appDelivery?: boolean;
+  registryAddress?: string;
   autoscaling?: boolean;
   serviceRecords?: boolean;
   suborgTenancy?: boolean;
