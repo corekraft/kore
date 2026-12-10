@@ -20,7 +20,7 @@ export async function readFlagState(
   const text = await fs.readFile(`${root}/${path}`).catch((error: unknown) => {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") {
       throw new FlagError(
-        `${path} does not exist, so no app flag of ${app} is declared in ${environment}. The platform writes this file through a pull request the judge merges, so do not write it by hand. Declare the flag in the app's flags.yaml, then rerun.`,
+        `${path} does not exist, so no app flag of ${app} is declared in ${environment}. The platform writes this file through a pull request the judge merges, so do not write it by hand. Rerun once that pull request has merged.`,
       );
     }
     throw error;
@@ -34,31 +34,31 @@ function parseFlagState(text: string, path: string): FlagState {
     value = JSON.parse(text);
   } catch {
     throw new FlagError(
-      `${path} is not JSON, so its flags cannot be read. Write it as {"flags": {"<flag>": false}}, then rerun.`,
+      `${path} is not JSON, so its flags cannot be read. The platform writes this file; restore it from git, then rerun.`,
     );
   }
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
     throw new FlagError(
-      `${path} is not a JSON object, so its flags cannot be read. Write it as {"flags": {"<flag>": false}}, then rerun.`,
+      `${path} is not a JSON object, so its flags cannot be read. The platform writes this file; restore it from git, then rerun.`,
     );
   }
   const object = value as Record<string, unknown>;
   const extra = Object.keys(object).find((key) => key !== "flags");
   if (extra !== undefined) {
     throw new FlagError(
-      `${path} has the key ${extra}; the only key it may hold is flags. Remove it, then rerun.`,
+      `${path} has the key ${extra}; the only key it may hold is flags. The platform writes this file; restore it from git, then rerun.`,
     );
   }
   const flags: unknown = "flags" in object ? object["flags"] : {};
   if (typeof flags !== "object" || flags === null || Array.isArray(flags)) {
     throw new FlagError(
-      `${path} has flags that is not an object of flag name to true or false. Write flags as {"<flag>": true | false}, then rerun.`,
+      `${path} has flags that is not an object of flag name to true or false. The platform writes this file; restore it from git, then rerun.`,
     );
   }
   for (const [name, state] of Object.entries(flags)) {
     if (typeof state !== "boolean") {
       throw new FlagError(
-        `${path} sets ${name} to ${JSON.stringify(state)}; a flag is true or false. Set it to a JSON boolean, then rerun.`,
+        `${path} sets ${name} to ${JSON.stringify(state)}; a flag is true or false. The platform writes this file; restore it from git, then rerun.`,
       );
     }
   }
