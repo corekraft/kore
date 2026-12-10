@@ -35,7 +35,7 @@ export const retireHelp: CommandHelp = {
     {
       code: 1,
       meaning:
-        "refused and the checkout is left as it was: a missing flag name, a flag the manifest does not declare or that is not a feature flag, a flag that is off, unproven, unactivated or reverted in an environment it applies to, a soak that has not elapsed, a harness config that does not set retireSoakDays or cannot be read, a ledger that cannot be opened, or a search of the checkout that cannot run. Nothing is written before these checks pass; a file already rewritten when a later step fails (a write, the search after the writes, or the ledger event) is put back to its original text, and the reason is named. A rerun after a refusal starts from the same place",
+        "refused and the checkout is left as it was: a missing flag name, a flag the manifest does not declare, a flag the manifest marks retired, or a flag that is not a feature flag, a flag that is off, unproven, unactivated or reverted in an environment it applies to, a soak that has not elapsed, a harness config that does not set retireSoakDays or cannot be read, a ledger that cannot be opened, or a search of the checkout that cannot run. Nothing is written before these checks pass; a file already rewritten when a later step fails (a write, the search after the writes, or the ledger event) is put back to its original text, and the reason is named. A rerun after a refusal starts from the same place",
     },
   ],
   effects: {

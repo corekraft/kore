@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   activationProofWithRunGate,
   flagRequires,
+  parseManifest,
+  readManifestText,
   readOverlay,
   withFlagOn,
 } from "../flag/index.js";
@@ -13,13 +15,15 @@ import type { CommandContext } from "../runtime/index.js";
 import { fakeContext, fakeLedger, NOW } from "./command-support.js";
 
 vi.mock("../idea/index.js", () => ({ IdeaRepository: vi.fn() }));
-vi.mock("./ledger-commands.js");
-vi.mock("./flag-activate-messages.js");
-vi.mock("./outcome-provenance.js");
+vi.mock("./ledger-commands.js", () => ({ openLedger: vi.fn() }));
+vi.mock("./flag-activate-messages.js", () => ({ noOutcomeMessage: vi.fn() }));
+vi.mock("./outcome-provenance.js", () => ({ provenanceOn: vi.fn() }));
 vi.mock("../flag/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../flag/index.js")>()),
   activationProofWithRunGate: vi.fn(),
   flagRequires: vi.fn(),
+  readManifestText: vi.fn(),
+  parseManifest: vi.fn(() => []),
   proofEnvironments: vi.fn(
     (_fs: unknown, _root: string, target: { environment: string }) =>
       Promise.resolve(target.environment),
@@ -58,6 +62,8 @@ function overlay(on: boolean) {
 }
 
 beforeEach(() => {
+  vi.mocked(readManifestText).mockResolvedValue('{"flags":[]}');
+  vi.mocked(parseManifest).mockReturnValue([]);
   vi.mocked(flagRequires).mockResolvedValue([]);
   vi.mocked(readOverlay).mockResolvedValue(overlay(false));
   vi.mocked(activationProofWithRunGate).mockResolvedValue({
@@ -105,6 +111,28 @@ describe("flag activate refusals before any write", () => {
     expect(await activate.run(context)).toBe(FAILED);
     expect(err()).toContain(
       `${OVERLAY} does not declare flag "${FLAG}". Declared: other. Declare it as false first.`,
+    );
+    expect(writeFile).not.toHaveBeenCalled();
+  });
+});
+
+describe("flag activate on a retired flag", () => {
+  it("refuses a retired flag, saying it is retired, and leaves the overlay alone", async () => {
+    vi.mocked(parseManifest).mockReturnValue([
+      {
+        name: FLAG,
+        kind: "harness",
+        applies: ["local"],
+        requires: [],
+        pending: false,
+        notApplicable: [],
+        retired: true,
+      },
+    ]);
+    const { context, err, writeFile } = flagContext();
+    expect(await activate.run(context)).toBe(FAILED);
+    expect(err()).toContain(
+      `${FLAG} is retired, so flag activate changes nothing`,
     );
     expect(writeFile).not.toHaveBeenCalled();
   });
