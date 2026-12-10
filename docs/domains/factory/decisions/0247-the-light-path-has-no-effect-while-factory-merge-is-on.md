@@ -7,7 +7,7 @@ last-verified: 2026-12-10
 
 # ADR 0247: The light path has no effect while factory-merge is on
 
-Source: [`infra/plans/11-agent-delivery-loop.md`](../../../../infra/plans/11-agent-delivery-loop.md)
+Source: [Agent Delivery Loop Plan](../../../../infra/plans/11-agent-delivery-loop.md)
 
 Refines: [The judge approves a pull request through its own tool before it merges](0109-the-judge-approves-a-pull-request-through-its-own-tool-before-it-merges.md)
 
