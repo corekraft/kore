@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { FileSystem } from "../runtime/index.js";
+import type { FileSystem, Runner } from "../runtime/index.js";
 import type { PrComment } from "./checks.js";
 import { localFlagOn } from "./self-change-flag.js";
 import {
@@ -11,8 +11,10 @@ import {
   selfChangeCheck,
   type ChallengeRead,
 } from "./self-change.js";
+import { carriedHeads } from "./checks-review.js";
 
 vi.mock("./self-change-flag.js");
+vi.mock("./checks-review.js", () => ({ carriedHeads: vi.fn() }));
 
 const HEAD = "a".repeat(40);
 const OLD = "b".repeat(40);
@@ -199,6 +201,98 @@ describe("the loop-challenge check is asked only while light-path is on", () => 
       new Error("The light-path flag cannot be read"),
     );
     await expect(challengeOf(read())).rejects.toThrow("light-path");
+  });
+});
+
+describe("a challenger verdict on a carried head counts, and a later one on any carried head blocks", () => {
+  const CARRIED = "c".repeat(40);
+  const checkOn = (comments: PrComment[], heads: readonly string[]) =>
+    selfChangeCheck(
+      { body: BODY, comments, headSha: HEAD },
+      ["owner"],
+      (text) => writers.get(text),
+      heads,
+    );
+
+  it("passes an agreement on a carried head when no later disagreement is on a carried head", () => {
+    const agreed = comment(OTHER, "agree", {
+      head: CARRIED,
+      createdAt: "2026-12-04T09:00:00Z",
+    });
+    expect(checkOn([agreed], [HEAD, CARRIED])).toEqual({ result: "pass" });
+  });
+
+  it("blocks on a disagreement on a carried head that came after the agreement on the head", () => {
+    const comments = [
+      comment(OTHER, "agree"),
+      comment(OTHER, "disagree", {
+        head: CARRIED,
+        createdAt: "2026-12-04T11:00:00Z",
+      }),
+    ];
+    expect(checkOn(comments, [HEAD, CARRIED]).result).toBe("fail");
+  });
+
+  it("keeps an agreement on the head ahead of an older disagreement on a carried head", () => {
+    const comments = [
+      comment(OTHER, "disagree", {
+        head: CARRIED,
+        createdAt: "2026-12-04T09:00:00Z",
+      }),
+      comment(OTHER, "agree"),
+    ];
+    expect(checkOn(comments, [HEAD, CARRIED])).toEqual({ result: "pass" });
+  });
+});
+
+describe("the loop-challenge check carries a challenger verdict only when the carry is on", () => {
+  const FS = {} as FileSystem;
+  const RUNNER = {} as Runner;
+  const CARRIED = "c".repeat(40);
+  const CARRY = {
+    runner: RUNNER,
+    repo: "corekraft/kore",
+    base: "main",
+    carryOn: true,
+  };
+  const read = (over: Partial<ChallengeRead> = {}): ChallengeRead => ({
+    fs: FS,
+    root: "/repo",
+    view: {
+      body: BODY,
+      comments: [comment(OTHER, "agree", { head: CARRIED })],
+      headSha: HEAD,
+    },
+    reviewers: ["owner"],
+    pattern: "activation",
+    paths: [],
+    readWriter: (text) => writers.get(text),
+    ...over,
+  });
+
+  it("passes an agreement that names an earlier head once the carry lists that head", async () => {
+    vi.mocked(localFlagOn).mockResolvedValue(true);
+    vi.mocked(carriedHeads).mockResolvedValue([HEAD, CARRIED]);
+    expect(await challengeOf(read({ carry: CARRY }))).toEqual({
+      lightChallenge: { result: "pass" },
+    });
+    expect(carriedHeads).toHaveBeenCalledWith(
+      { runner: RUNNER, root: "/repo", repo: "corekraft/kore" },
+      HEAD,
+      [CARRIED],
+      CARRY,
+    );
+  });
+
+  it("waits on that agreement when the carry does not list its head", async () => {
+    vi.mocked(localFlagOn).mockResolvedValue(true);
+    vi.mocked(carriedHeads).mockResolvedValue([HEAD]);
+    expect(await challengeOf(read({ carry: CARRY }))).toEqual({
+      lightChallenge: {
+        result: "missing",
+        detail: expect.stringContaining("no challenger verdict"),
+      },
+    });
   });
 });
 
