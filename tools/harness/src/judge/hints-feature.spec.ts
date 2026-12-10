@@ -12,7 +12,8 @@ import {
 } from "./hints-feature.js";
 import { nonTestSources } from "./source-kind.js";
 import { offEverywhere, upstreamGates } from "./upstream-gate.js";
-import { add, ctx, del, file } from "./tooling.fixtures.js";
+import { add, ctx, del, file, withSides } from "./tooling.fixtures.js";
+import type { ChangedFile } from "./diff.js";
 
 vi.mock("./component-reach.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./component-reach.js")>()),
@@ -33,10 +34,11 @@ vi.mock("./upstream-gate.js", async (importOriginal) => ({
 
 const PATH = "tools/kore/src/cluster/canary-probe.ts";
 const SPEC = "tools/kore/src/cluster/canary-probe.spec.ts";
+const VPS_OVERLAY = "infra/environments/vps/environment.yaml";
 const OFF = new Set(["canary-prober"]);
 const OVERLAYS = [
-  { features: { "canary-prober": false } },
-  { features: { "canary-prober": false } },
+  { environment: "local", features: { "canary-prober": false } },
+  { environment: "vps", features: { "canary-prober": false } },
 ];
 const READER = {
   components: () => undefined,
@@ -54,6 +56,23 @@ const gate: ComponentGate = {
   flag: "canary-prober",
 };
 
+const LISTS_ONE_LAYER =
+  '{"features": {"canary-prober": false}, "values": ["a.yaml"]}';
+const LISTS_TWO_LAYERS =
+  '{"features": {"canary-prober": false}, "values": ["a.yaml", "b.yaml"]}';
+
+const layerEdit = (
+  sides: { before?: string | undefined; after?: string | undefined },
+  change: Partial<ChangedFile> = {},
+): ChangedFile => ({
+  ...withSides(
+    file(VPS_OVERLAY, [[ctx('  "values": ['), add('    "b.yaml",')]]),
+    sides.before,
+    sides.after,
+  ),
+  ...change,
+});
+
 beforeEach(() => {
   vi.mocked(nonTestSources).mockReturnValue([probe]);
   vi.mocked(offEverywhere).mockReturnValue(OFF);
@@ -62,22 +81,104 @@ beforeEach(() => {
   vi.mocked(editsMapping).mockReturnValue(false);
 });
 
-describe("overlaysReadable is true only when every overlay's features can be read and none is in the diff", () => {
+describe("overlaysReadable is true only when every overlay's features can be read and no overlay edit changes a feature value", () => {
   it("is true for readable overlays with no overlay edit", () => {
     expect(overlaysReadable([probe], OVERLAYS)).toBe(true);
   });
 
   it("is false when an overlay's features cannot be read", () => {
     expect(
-      overlaysReadable([probe], [{ features: {} }, { features: null }]),
+      overlaysReadable(
+        [probe],
+        [
+          { environment: "local", features: {} },
+          { environment: "vps", features: null },
+        ],
+      ),
     ).toBe(false);
   });
 
-  it("is false when an overlay file is in the diff", () => {
-    const edited = file("infra/environments/vps/environment.yaml", [
-      [ctx("features:"), del('  "x": 1,')],
-    ]);
-    expect(overlaysReadable([probe, edited], OVERLAYS)).toBe(false);
+  it("is false when no overlay is given", () => {
+    expect(overlaysReadable([probe], [])).toBe(false);
+  });
+});
+
+describe("overlaysReadable reads an overlay edit by the feature values it changes", () => {
+  it("is true when an overlay edit lists a values layer and changes no feature value", () => {
+    const edit = layerEdit({
+      before: LISTS_ONE_LAYER,
+      after: LISTS_TWO_LAYERS,
+    });
+    expect(overlaysReadable([probe, edit], OVERLAYS)).toBe(true);
+  });
+
+  it("is false when an overlay edit makes a flag on that the base has off", () => {
+    const edit = layerEdit({
+      before: LISTS_ONE_LAYER,
+      after: '{"features": {"canary-prober": true}, "values": ["a.yaml"]}',
+    });
+    expect(overlaysReadable([probe, edit], OVERLAYS)).toBe(false);
+  });
+
+  it("is false when an overlay edit adds a flag the base does not declare", () => {
+    const edit = layerEdit({
+      before: LISTS_ONE_LAYER,
+      after:
+        '{"features": {"canary-prober": false, "other": true}, "values": ["a.yaml"]}',
+    });
+    expect(overlaysReadable([probe, edit], OVERLAYS)).toBe(false);
+  });
+
+  it("is false when an overlay edit removes the flag the base declares off", () => {
+    const edit = layerEdit({
+      before: LISTS_ONE_LAYER,
+      after: '{"values": ["a.yaml"]}',
+    });
+    expect(overlaysReadable([probe, edit], OVERLAYS)).toBe(false);
+  });
+
+  it("is false when an overlay edit has no head text to read", () => {
+    const edit = layerEdit({ before: LISTS_ONE_LAYER });
+    expect(overlaysReadable([probe, edit], OVERLAYS)).toBe(false);
+  });
+
+  it("is false when the head text of an overlay edit is not JSON", () => {
+    const edit = layerEdit({
+      before: LISTS_ONE_LAYER,
+      after: '{"features": {',
+    });
+    expect(overlaysReadable([probe, edit], OVERLAYS)).toBe(false);
+  });
+});
+
+describe("overlaysReadable refuses an overlay edit it cannot read", () => {
+  it("is false when the diff adds an overlay, since no base overlay names it", () => {
+    const edit = layerEdit(
+      { before: undefined, after: LISTS_TWO_LAYERS },
+      { status: "added" },
+    );
+    expect(overlaysReadable([probe, edit], OVERLAYS)).toBe(false);
+  });
+
+  it("is false when the diff renames an overlay", () => {
+    const edit = layerEdit(
+      { before: LISTS_ONE_LAYER, after: LISTS_TWO_LAYERS },
+      {
+        status: "renamed",
+        previousPath: "infra/environments/vps/old-environment.yaml",
+      },
+    );
+    expect(overlaysReadable([probe, edit], OVERLAYS)).toBe(false);
+  });
+
+  it("is false when no base overlay names the environment the edit touches", () => {
+    const edit = layerEdit({
+      before: LISTS_ONE_LAYER,
+      after: LISTS_TWO_LAYERS,
+    });
+    expect(
+      overlaysReadable([probe, edit], [{ environment: "local", features: {} }]),
+    ).toBe(false);
   });
 
   it("is false when no overlay is given", () => {
@@ -123,7 +224,11 @@ describe("featureFlaggedGates passes the non-test sources to both checks, with t
 
   it("reports nothing and consults neither check when an overlay cannot be read", () => {
     expect(
-      featureFlaggedGates([probe], [{ features: null }], GATES),
+      featureFlaggedGates(
+        [probe],
+        [{ environment: "vps", features: null }],
+        GATES,
+      ),
     ).toStrictEqual({ upstream: [], reached: [] });
     expect(componentGates).not.toHaveBeenCalled();
     expect(upstreamGates).not.toHaveBeenCalled();

@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util";
 import type { ChangedFile } from "./diff.js";
 import {
   componentGates,
@@ -6,6 +7,7 @@ import {
   type ComponentGate,
   type ComponentReader,
 } from "./component-reach.js";
+import { featuresOf, type OverlayFeatures } from "./overlay-features.js";
 import { nonTestSources } from "./source-kind.js";
 import {
   NO_GATE_TEXTS,
@@ -24,12 +26,38 @@ export interface FeatureGates extends GateTexts {
   readonly components?: ComponentReader;
 }
 
+export interface OverlayView {
+  readonly environment: string;
+  readonly features: OverlayFeatures | null;
+}
+
+const touchesOverlay = (f: ChangedFile): boolean =>
+  [f.path, f.previousPath].some((p) => OVERLAY.test(p));
+
+function keepsFeatures(
+  file: ChangedFile,
+  overlays: readonly OverlayView[],
+): boolean {
+  const environment = OVERLAY.exec(file.path)?.[1];
+  const base = overlays.find((o) => o.environment === environment)?.features;
+  const head = featuresOf(file.sides?.after);
+  return (
+    !file.deleted &&
+    file.status === "modified" &&
+    file.path === file.previousPath &&
+    base !== undefined &&
+    base !== null &&
+    head !== null &&
+    isDeepStrictEqual(base, head)
+  );
+}
+
 export function overlaysReadable(
   files: readonly ChangedFile[],
-  overlays: readonly { features: Record<string, unknown> | null }[],
+  overlays: readonly OverlayView[],
 ): boolean {
   return (
-    !files.some((f) => [f.path, f.previousPath].some((p) => OVERLAY.test(p))) &&
+    files.every((f) => !touchesOverlay(f) || keepsFeatures(f, overlays)) &&
     overlays.length > 0 &&
     overlays.every((o) => o.features !== null)
   );
@@ -37,7 +65,7 @@ export function overlaysReadable(
 
 export function featureFlaggedGates(
   files: readonly ChangedFile[],
-  overlays: readonly { features: Record<string, unknown> | null }[],
+  overlays: readonly OverlayView[],
   gates: FeatureGates,
 ): { upstream: UpstreamGate[]; reached: ComponentGate[] } {
   if (!overlaysReadable(files, overlays)) {
