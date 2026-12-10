@@ -4,6 +4,7 @@ import { checklistModes, repoOf } from "./judge-shared.js";
 import { openedBody } from "./pr-author-marker.js";
 import { checkPattern, refusalOf, reportOf } from "./pr-open-pattern.js";
 import { gatedBody } from "./pr-open-prepare.js";
+import { ticketGate } from "./pr-open-ticket-gate.js";
 
 vi.mock("../judge/index.js", () => ({
   JudgeError: class JudgeError extends Error {},
@@ -24,6 +25,9 @@ vi.mock("./pr-open-pattern.js", () => ({
   checkPattern: vi.fn(),
   refusalOf: vi.fn(),
   reportOf: vi.fn(),
+}));
+vi.mock("./pr-open-ticket-gate.js", () => ({
+  ticketGate: vi.fn(),
 }));
 
 const UNCHECKED = { status: "unchecked" } as const;
@@ -51,6 +55,40 @@ beforeEach(() => {
   vi.mocked(openedBody).mockImplementation((_context, body) =>
     Promise.resolve(`SIGNED\n${body}`),
   );
+  vi.mocked(ticketGate).mockReset();
+  vi.mocked(ticketGate).mockResolvedValue(undefined);
+});
+
+describe("gatedBody checks the ticket's pattern only when the PR names an issue", () => {
+  it("runs the ticket gate with the issue, the declared pattern and the override", async () => {
+    const { context } = contextOf();
+    await gatedBody(context, {
+      ...INPUT,
+      issue: 4361,
+      patternOverride: "The flag gates the rollout.",
+    });
+    expect(ticketGate).toHaveBeenCalledWith(context.deps.runner, "/repo", {
+      repo: "corekraft/kore",
+      issue: 4361,
+      pattern: "feature-flagged",
+      patternOverride: "The flag gates the rollout.",
+    });
+  });
+
+  it("runs no ticket gate when the PR names no issue", async () => {
+    const { context } = contextOf();
+    await gatedBody(context, INPUT);
+    expect(ticketGate).not.toHaveBeenCalled();
+  });
+
+  it("signs nothing when the ticket gate refuses the pattern", async () => {
+    vi.mocked(ticketGate).mockRejectedValue(new Error("pattern mismatch: T."));
+    const { context } = contextOf();
+    await expect(gatedBody(context, { ...INPUT, issue: 4361 })).rejects.toThrow(
+      "pattern mismatch: T.",
+    );
+    expect(openedBody).not.toHaveBeenCalled();
+  });
 });
 
 describe("gatedBody signs the body and returns the repository it targets", () => {
