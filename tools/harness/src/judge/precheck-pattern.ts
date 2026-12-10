@@ -9,7 +9,12 @@ import { activationOf, type ActivationSource } from "./activation-run.js";
 import type { ChangedFile } from "./diff.js";
 import { hintsFor, type Hints } from "./hints.js";
 import { closedIssues, type PrClosing } from "./none-evidence.js";
-import { flagSources, gateTextsOf, type Api } from "./manifest-source.js";
+import {
+  flagSources,
+  gateTextsOf,
+  overlayBeforesOf,
+  type Api,
+} from "./manifest-source.js";
 import { provesAtBase } from "./proof-at-base.js";
 export { declarationOf } from "./declaration-gate.js";
 export { withManifestSides } from "./manifest-source.js";
@@ -51,13 +56,23 @@ export async function hintsOf(
     });
     return { activation };
   }
-  const { overlays, constants, unreadable } =
+  const { overlays, constants, unreadable, catalog } =
     pattern === "feature-flagged" || pattern === NONE
       ? await flagSources(api, repo, view.baseSha, view.headSha)
-      : { overlays: [], constants: [], unreadable: [] };
+      : { overlays: [], constants: [], unreadable: [], catalog: undefined };
   const gates =
     pattern === "feature-flagged"
-      ? await gateTextsOf(api, repo, view.baseSha, view.headSha, files)
+      ? {
+          ...(await gateTextsOf(api, repo, view.baseSha, view.headSha, files)),
+          overlayBefores: await overlayBeforesOf(
+            api,
+            repo,
+            view.baseSha,
+            view.headSha,
+            files,
+          ),
+          catalog,
+        }
       : NO_GATES;
   const hints = hintsFor(pattern, files, overlays, constants, gates);
   if (pattern !== NONE) {

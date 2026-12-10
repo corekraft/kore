@@ -41,6 +41,7 @@ describe("hintsFor feature-flagged reports the upstream gates that the feature g
       [routing, fromSpec],
       DECLARED_OFF,
       GATES,
+      { ok: true, value: [] },
     );
   });
 

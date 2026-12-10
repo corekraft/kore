@@ -2,7 +2,7 @@ import type { ChangedFile } from "./diff.js";
 import type { BaseOverlay, FlagConstant } from "./hints.js";
 import { nonTestSources } from "./source-kind.js";
 import type { GateTexts } from "./upstream-gate.js";
-import { fileAt } from "./hostname-claims-tree.js";
+import { CATALOG_PATH, fileAt } from "./hostname-claims-tree.js";
 import { featuresOf } from "./overlay-features.js";
 import { MANIFEST, VERSIONS } from "./tooling.js";
 
@@ -167,6 +167,7 @@ export interface FlagSources {
   overlays: BaseOverlay[];
   constants: FlagConstant[];
   unreadable?: string[];
+  catalog?: string | undefined;
 }
 
 export async function flagSources(
@@ -175,11 +176,45 @@ export async function flagSources(
   baseSha: string,
   headSha: string,
 ): Promise<FlagSources> {
-  const [overlays, found] = await Promise.all([
+  const mergeBase = await mergeBaseOf(api, repo, baseSha, headSha);
+  const [overlays, found, catalog] = await Promise.all([
     baseOverlays(api, repo, baseSha, headSha),
     flagConstantsOf(api, repo, baseSha, headSha),
+    fileAt(api, repo, CATALOG_PATH, mergeBase),
   ]);
-  return { overlays, constants: found.constants, unreadable: found.unreadable };
+  return {
+    overlays,
+    constants: found.constants,
+    unreadable: found.unreadable,
+    catalog,
+  };
+}
+
+export async function overlayBeforesOf(
+  api: Api,
+  repo: string,
+  baseSha: string,
+  headSha: string,
+  files: readonly ChangedFile[],
+): Promise<Map<string, string>> {
+  const edited = files.filter(
+    (f) => OVERLAY.test(f.path) && !f.deleted && f.previousPath === f.path,
+  );
+  if (edited.length === 0) {
+    return new Map();
+  }
+  const mergeBase = await mergeBaseOf(api, repo, baseSha, headSha);
+  const texts = await Promise.all(
+    edited.map(async (f): Promise<[string, string | undefined]> => [
+      f.path,
+      await fileAt(api, repo, f.path, mergeBase),
+    ]),
+  );
+  return new Map(
+    texts.flatMap(([path, text]) =>
+      text === undefined ? [] : [[path, text] as const],
+    ),
+  );
 }
 
 export async function withManifestSides(

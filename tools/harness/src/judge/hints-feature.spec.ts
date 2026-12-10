@@ -95,6 +95,20 @@ describe("overlaysReadable is true only when every overlay's features can be rea
   });
 });
 
+describe("overlaysReadable takes an overlay edit only as the reading that gated layers give", () => {
+  it("is true for an overlay edit that reads as gated layers, and false for one that does not", () => {
+    const layered = file("infra/environments/vps/environment.yaml", [
+      [ctx('  "componentValues":'), add('      "otel": ["otel.yaml"],')],
+    ]);
+    expect(
+      overlaysReadable([probe, layered], OVERLAYS, { ok: true, value: [] }),
+    ).toBe(true);
+    expect(
+      overlaysReadable([probe, layered], OVERLAYS, { ok: false, reason: "" }),
+    ).toBe(false);
+  });
+});
+
 describe("featureFlaggedGates passes the non-test sources to both checks, with the flags off in every overlay", () => {
   it("passes the sources that nonTestSources returns, not the raw changed files, to the reach check", () => {
     featureFlaggedGates([probe, spec], OVERLAYS, {

@@ -32,7 +32,10 @@ beforeEach(() => {
 describe("hintsFor feature-flagged hands the result of the feature gates to the hint", () => {
   it("asks the feature gates for the changed files, the overlays and the gate texts", () => {
     hintsFor("feature-flagged", [probe], OVERLAYS, [], GATES);
-    expect(featureFlaggedGates).toHaveBeenCalledWith([probe], OVERLAYS, GATES);
+    expect(featureFlaggedGates).toHaveBeenCalledWith([probe], OVERLAYS, GATES, {
+      ok: true,
+      value: [],
+    });
   });
 
   it("reports the component gates in their own key, and keeps flagPresentAndOff false", () => {

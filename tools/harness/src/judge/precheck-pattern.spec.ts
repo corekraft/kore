@@ -18,6 +18,7 @@ vi.mock("./hints.js", () => ({ hintsFor: vi.fn() }));
 vi.mock("./manifest-source.js", () => ({
   flagSources: vi.fn(),
   gateTextsOf: vi.fn(),
+  overlayBeforesOf: vi.fn(),
 }));
 vi.mock("./pattern-none-flag.js", () => ({ patternNoneOn: vi.fn() }));
 vi.mock("./proof-at-base.js", () => ({ provesAtBase: vi.fn() }));
