@@ -143,7 +143,7 @@ test("each enrolled namespace gets a pull Secret for the new read identity, one 
   ]);
 });
 
-test("pull Secrets move after the proxy serves the new read identity, and before the old lines are dropped", async () => {
+test("pull Secrets move after the new credentials are written, and before the old lines are dropped", async () => {
   const { runner } = fakeRunner(clusterReplies);
 
   await rotateRegistryCredentials(fakeRepository(), runner, fast);
