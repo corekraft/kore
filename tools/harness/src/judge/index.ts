@@ -89,7 +89,28 @@ export {
 } from "./review-run.js";
 export { reviewerBrief } from "./review-run.js";
 export { BranchReview, type BranchReviewPorts } from "./review-branch.js";
+export { LIGHT_PATH_FLAG, classifyLightPath } from "./light-path.js";
+export {
+  SAMPLE_LIMIT_PERCENT,
+  SAMPLE_MINIMUM,
+  SAMPLE_WINDOW_DAYS,
+} from "./light-sample.js";
+export {
+  runLightSample,
+  type LightSamplePorts,
+  type LightSampleRun,
+  type SampleBreak,
+  type SampledMerge,
+  type SampleReview,
+} from "./light-sample-run.js";
 export { hasSentBack, sendBackBody, sentBackAt } from "./send-back.js";
+export {
+  recordSendBackEvent,
+  sendBackLabel,
+  sendBackLedgerOf,
+  type SentBack,
+} from "./send-back-record.js";
+export { originRepoOf } from "./origin-repo.js";
 export {
   approvalFor,
   approvalText,

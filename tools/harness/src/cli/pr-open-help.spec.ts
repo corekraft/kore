@@ -18,10 +18,21 @@ describe("harness pr open is declared as a mutating command", () => {
       "idea",
       "issue",
       "pattern",
+      "pattern-override",
       "reason",
       "run",
       "title",
     ]);
+  });
+
+  it("says in its help that --pattern-override writes a Pattern override line above the Safety pattern line", () => {
+    const open = prCommands["open"];
+    expect(open?.help?.flags["pattern-override"]).toContain(
+      "Pattern override:",
+    );
+    expect(open?.help?.flags["pattern-override"]).toContain(
+      "above the Safety pattern line",
+    );
   });
 
   it("says in its help that --expand-step none writes no Expand step line", () => {
