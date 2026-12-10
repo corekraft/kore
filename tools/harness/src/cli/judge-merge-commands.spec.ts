@@ -4,9 +4,9 @@ import {
   approvalText,
   JudgeError,
   summary,
-  trailOf,
   type Trail,
 } from "../judge/index.js";
+import { trailFor } from "./judge-verdict.js";
 import {
   checkedPrecheck,
   failed,
@@ -25,12 +25,16 @@ vi.mock("../judge/index.js", () => ({
   summary: vi.fn(),
   approvalFor: vi.fn(),
   approvalText: vi.fn(),
-  trailOf: vi.fn(),
 }));
 vi.mock("../flow/index.js", () => ({ DEFAULT_COST: {} }));
 vi.mock("../runtime/index.js", () => ({ REPOSITORY_OPTIONS: {} }));
 vi.mock("./judge-owner.js", () => ({ ownerLoginFor: vi.fn() }));
 vi.mock("./judge-target.js", () => ({ appModeOf: vi.fn() }));
+vi.mock("./judge-verdict.js", () => ({
+  trailFor: vi.fn(),
+  carryLines: vi.fn(() => ""),
+  carryJson: vi.fn(() => ({})),
+}));
 vi.mock("./judge-send-back-commands.js", () => ({ sendBackCommand: {} }));
 vi.mock("./judge-merge-release.js", () => ({
   mergeRelease: vi.fn(),
@@ -50,7 +54,7 @@ const JUDGE_APPROVED: Trail = {
 };
 
 beforeEach(() => {
-  vi.mocked(trailOf).mockResolvedValue(JUDGE_APPROVED);
+  vi.mocked(trailFor).mockResolvedValue(JUDGE_APPROVED);
   vi.mocked(approvalFor).mockReturnValue({
     kind: "judge",
     login: "kore-judge",
@@ -274,18 +278,17 @@ describe("harness judge merge: the approval gate", () => {
     });
   });
 
-  it("reads the verdict of the verified head through the owner's login", async () => {
+  it("reads the verdict of the verified head for the repository and its rerun", async () => {
     const { context } = contextOf("42");
     vi.mocked(prNumber).mockReturnValue(42);
     vi.mocked(checkedPrecheck).mockResolvedValue(reportOf());
 
     vi.mocked(repoOf).mockResolvedValue(REPO);
     await mergeCommands.merge?.run(context);
-    expect(trailOf).toHaveBeenCalledWith(context, {
+    expect(trailFor).toHaveBeenCalledWith(context, {
       root: ROOT,
       repo: REPO,
       pr: 42,
-      owner: "junners",
       rerun: "harness judge merge 42",
     });
   });
