@@ -80,4 +80,10 @@ describe("guard starts its waits that do not need the launch root", () => {
     vi.mocked(terminalNotice).mockRejectedValueOnce(new Error("lookup broke"));
     await expect(guard({}, deps)).rejects.toThrow("lookup broke");
   });
+
+  it("fails the hook with the launch root's error when the terminal lookup also fails", async () => {
+    vi.mocked(launchRoot).mockRejectedValueOnce(new Error("root broke"));
+    vi.mocked(terminalNotice).mockRejectedValueOnce(new Error("lookup broke"));
+    await expect(guard({}, deps)).rejects.toThrow("root broke");
+  });
 });
