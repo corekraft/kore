@@ -57,10 +57,10 @@ export function renderRecoveryHold(
   hold: RecoveryHold,
 ): string {
   if (!hold.held) {
-    return `Recovery hold is on in ${environment}, and no blocker is recorded. Nothing lifts the hold yet, so Argo CD still denies every sync in the configuration AppProject.`;
+    return `Recovery hold is requested in ${environment}, and no blocker is recorded. Argo CD does not deny syncs yet: the hold is not set on the configuration AppProject.`;
   }
   return [
-    `Recovery hold is on in ${environment}: Argo CD denies every sync in the configuration AppProject until the hold lifts. Still holding:`,
+    `Recovery hold is requested in ${environment}, but Argo CD does not deny syncs yet: the hold is not set on the configuration AppProject. Still blocking the hold:`,
     ...hold.blockers.map(
       (blocker) => `- ${blocker.reason}. Clear it with: ${blocker.clearedBy}`,
     ),

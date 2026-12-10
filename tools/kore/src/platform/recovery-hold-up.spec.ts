@@ -114,15 +114,15 @@ test("a recover decides the hold with no database counted as restored, and no se
   await expect(decision.uncopiedServices()).resolves.toEqual([]);
 });
 
-test("the rendered hold names each blocker with the command that clears it, and says nothing lifts it when none is recorded", () => {
+test("the rendered hold names each blocker with the command that clears it, and says the hold is not in force while no deny window is set", () => {
   expect(renderRecoveryHold("vps", frontendHeld)).toBe(
     [
-      "Recovery hold is on in vps: Argo CD denies every sync in the configuration AppProject until the hold lifts. Still holding:",
+      "Recovery hold is requested in vps, but Argo CD does not deny syncs yet: the hold is not set on the configuration AppProject. Still blocking the hold:",
       "- the images of frontend are not copied yet, so the hold stays. Clear it with: kore images copy-app --environment vps --service frontend",
       "Nothing lifts the hold yet, so it stays after this run.",
     ].join("\n"),
   );
-  expect(renderRecoveryHold("vps", { held: false })).toContain(
-    "no blocker is recorded. Nothing lifts the hold yet",
+  expect(renderRecoveryHold("vps", { held: false })).toBe(
+    "Recovery hold is requested in vps, and no blocker is recorded. Argo CD does not deny syncs yet: the hold is not set on the configuration AppProject.",
   );
 });
