@@ -9,7 +9,7 @@ issue: 4290
 outcome: confirmed
 ---
 
-# Idea 0198: proof-run-gate works in local
+# Idea 0199: proof-run-gate works in local
 
 ## Outcome
 

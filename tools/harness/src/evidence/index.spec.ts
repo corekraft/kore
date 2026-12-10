@@ -6,6 +6,7 @@ describe("the evidence barrel exposes the cluster check and the writer", () => {
     expect(Object.keys(evidence).sort()).toEqual([
       "BODY_LIMIT",
       "CLUSTER_TOOLS",
+      "EvidenceReadError",
       "FINDINGS_EXIT",
       "MISSING_ITEM",
       "NO_THROWAWAY_NOTE",
