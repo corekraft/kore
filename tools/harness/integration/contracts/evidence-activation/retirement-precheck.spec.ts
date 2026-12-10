@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { precheck } from "../../../src/judge/index.js";
 import type { CommandContext } from "../../../src/runtime/index.js";
-import { FakeRunner, harness, provenIdea } from "../../../src/testing/index.js";
+import {
+  FakeRunner,
+  type FakeResponse,
+  harness,
+  provenIdea,
+} from "../../../src/testing/index.js";
 
 const REPO = "corekraft/kore";
 const PR = 42;
@@ -15,7 +20,17 @@ const RECORD = "0001-proof.md";
 const FLAG = "ingress-agentgateway";
 const RULE_FLAG = "flag-retire-local";
 const OVERLAY = "infra/environments/local/environment.yaml";
+const CATALOG = "infra/catalog/flags.yaml";
+const LEDGER = ".kore/state/ledger.jsonl";
 const RETIRED_CODE = "tools/kore/src/gateway.ts";
+
+const activationLine = `${JSON.stringify({
+  source: "claude",
+  kind: "flag.activated",
+  occurredAt: "2026-11-20T00:00:00.000Z",
+  idea: String(IDEA),
+  label: `${FLAG}@local`,
+})}\n`;
 
 const retiredOverlay = [
   `diff --git a/${OVERLAY} b/${OVERLAY}`,
@@ -27,6 +42,16 @@ const retiredOverlay = [
   "   }",
 ].join("\n");
 
+const retiredCatalog = [
+  `diff --git a/${CATALOG} b/${CATALOG}`,
+  `--- a/${CATALOG}`,
+  `+++ b/${CATALOG}`,
+  "@@ -1,3 +1,2 @@",
+  '   "flags": [',
+  `-    { "name": "${FLAG}", "kind": "feature", "applies": ["local"] },`,
+  "   ]",
+].join("\n");
+
 const retiredCode = [
   `diff --git a/${RETIRED_CODE} b/${RETIRED_CODE}`,
   "deleted file mode 100644",
@@ -36,18 +61,23 @@ const retiredCode = [
   "-export const gateway = true;",
 ].join("\n");
 
-const DIFF = [retiredOverlay, retiredCode].join("\n");
+const DIFF = [retiredOverlay, retiredCatalog, retiredCode].join("\n");
 
 interface BaseState {
   rule?: boolean;
   retiring?: boolean;
+  kind?: "feature" | "environment";
+  applies?: string[];
+  activated?: boolean;
 }
 
-function retirement(record: string | undefined, base: BaseState = {}) {
-  const { rule = true, retiring = true } = base;
+function answers(
+  record: string | undefined,
+  baseOverlay: string,
+  baseCatalog: string,
+): FakeResponse[] {
   const listing = record === undefined ? "" : `${RECORD}\n`;
-  const baseOverlay = `{"features": {"${RULE_FLAG}": ${rule}, "${FLAG}": ${retiring}}}\n`;
-  const runner = new FakeRunner([
+  return [
     {
       match: (_command, args) =>
         args[0] === "pr" && args[1] === "view" && args[2] === String(PR),
@@ -79,6 +109,11 @@ function retirement(record: string | undefined, base: BaseState = {}) {
       result: { stdout: baseOverlay },
     },
     {
+      match: (_command, args) =>
+        args.some((a) => a.includes(`/contents/${CATALOG}?ref=${BASE}`)),
+      result: { stdout: baseCatalog },
+    },
+    {
       match: (_command, args) => args.some((a) => a.includes("/compare/")),
       result: {
         stdout: JSON.stringify({
@@ -103,18 +138,32 @@ function retirement(record: string | undefined, base: BaseState = {}) {
         ),
       result: { stdout: record ?? "" },
     },
-  ]);
+  ];
+}
+
+function retirement(record: string | undefined, base: BaseState = {}) {
+  const {
+    rule = true,
+    retiring = true,
+    kind = "feature",
+    applies = ["local"],
+    activated = true,
+  } = base;
+  const baseOverlay = `{"features": {"${RULE_FLAG}": ${rule}, "${FLAG}": ${retiring}}}\n`;
+  const baseCatalog = `${JSON.stringify({ flags: [{ name: FLAG, kind, applies }] })}\n`;
+  const fixture = harness(activated ? { [LEDGER]: activationLine } : {});
+  const runner = new FakeRunner(answers(record, baseOverlay, baseCatalog));
   const context: CommandContext = {
     json: false,
     options: {},
-    deps: { ...harness().deps, runner },
+    deps: { ...fixture.deps, runner },
   };
   return precheck(context, "/repo", REPO, PR, ["reviewer-bot"]);
 }
 
 describe("the judge precheck contract: a retirement pull request is a contract step when its flag has a recorded local outcome", () => {
   it.fails(
-    "accepts the retirement while flag-retire-local is on at the base, with no Expand proof comment once the flag's local outcome is recorded at the head",
+    "accepts the retirement while flag-retire-local is on at the base, with the flag activated in local and no Expand proof comment, once the flag's local outcome is recorded at the head",
     async () => {
       expect(await retirement(provenIdea())).toMatchObject({
         patternMatches: true,
@@ -130,6 +179,30 @@ describe("the judge precheck contract: a retirement pull request is a contract s
 
   it("refuses the retirement when the retiring flag is off in the local overlay at the base", async () => {
     expect(await retirement(provenIdea(), { retiring: false })).toMatchObject({
+      patternMatches: false,
+    });
+  });
+
+  it("refuses the retirement when the ledger holds no activation of the flag in local", async () => {
+    expect(await retirement(provenIdea(), { activated: false })).toMatchObject({
+      patternMatches: false,
+    });
+  });
+
+  it("refuses the retirement of an environment flag", async () => {
+    expect(
+      await retirement(provenIdea(), { kind: "environment" }),
+    ).toMatchObject({ patternMatches: false });
+  });
+
+  it("refuses the retirement of a feature flag that does not apply to local", async () => {
+    expect(await retirement(provenIdea(), { applies: ["vps"] })).toMatchObject({
+      patternMatches: false,
+    });
+  });
+
+  it("refuses the retirement when the local outcome is recorded but refuted", async () => {
+    expect(await retirement(provenIdea({ Result: "refuted" }))).toMatchObject({
       patternMatches: false,
     });
   });
