@@ -2,6 +2,7 @@ import {
   FLAG_MANIFEST,
   environments,
   readOverlay,
+  withRetiredMark,
   withoutFlag,
   withoutManifestEntry,
 } from "../flag/index.js";
@@ -15,6 +16,7 @@ export interface RetireEdit {
 
 export interface RetireEdits {
   overlays: RetireEdit[];
+  kept: string[];
   manifest: RetireEdit;
 }
 
@@ -23,11 +25,18 @@ export async function retireEdits(
   base: string,
   flag: string,
   manifestText: string,
+  keepLocal: boolean,
 ): Promise<RetireEdits> {
   const overlays: RetireEdit[] = [];
+  const kept: string[] = [];
   for (const name of await environments(fs, base)) {
     const overlay = await readOverlay(fs, base, name);
-    if (Object.hasOwn(overlay.features, flag)) {
+    if (!Object.hasOwn(overlay.features, flag)) {
+      continue;
+    }
+    if (keepLocal && name === "local") {
+      kept.push(overlay.path);
+    } else {
       overlays.push({
         path: overlay.path,
         original: overlay.text,
@@ -35,12 +44,18 @@ export async function retireEdits(
       });
     }
   }
+  if (keepLocal) {
+    kept.push(FLAG_MANIFEST);
+  }
   return {
     overlays,
+    kept,
     manifest: {
       path: FLAG_MANIFEST,
       original: manifestText,
-      text: withoutManifestEntry(manifestText, flag),
+      text: keepLocal
+        ? withRetiredMark(manifestText, flag)
+        : withoutManifestEntry(manifestText, flag),
     },
   };
 }
