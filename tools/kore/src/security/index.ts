@@ -13,7 +13,10 @@ export {
   cloudflareTokenSecretName,
 } from "./cloudflare-token.js";
 export { ensureLocalCaTrust, loadLocalCa } from "./local-ca-trust.js";
-export { applyBackupCredential } from "./backup-credentials.js";
+export {
+  applyBackupCredential,
+  backupWriteCredentials,
+} from "./backup-credentials.js";
 export {
   backupCopyDocuments,
   type BackedUpDatabase,
