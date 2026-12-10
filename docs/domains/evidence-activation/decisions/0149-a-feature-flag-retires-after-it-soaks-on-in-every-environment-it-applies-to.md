@@ -51,6 +51,6 @@ Building the tool fixed three readings of the eligibility rule above.
 
 Source: [Retire a feature or harness flag as soon as it is proven in local](https://github.com/corekraft/kore/issues/3894), decided by the owner on 2026-12-08.
 
-For a feature or harness flag that applies to `local`, the rule above is replaced by [A feature or harness flag retires once it is proven and activated in local](0252-a-feature-or-harness-flag-retires-once-it-is-proven-and-activated-in-local.md). That rule has no soak and reads no other environment. Environment flags stay out, as above.
+For a feature or harness flag that applies to `local`, the rule above is replaced by [A feature or harness flag retires once it is proven and activated in local](0252-a-feature-or-harness-flag-retires-once-it-is-proven-and-activated-in-local.md). That rule has no soak and reads no other environment. Environment flags stay out, as above. Under that rule a retired harness flag is not removed: its manifest entry is marked `retired: true` and its local overlay entry stays `true`, as the rule's own record says.
 
 The new rule starts only while the `flag-retire-local` harness flag is on in the local overlay. The flag is off in local when this refinement is written. With it off, `harness flag retire` applies the rule of this record unchanged. A flag that does not apply to `local` keeps this rule in every case.
