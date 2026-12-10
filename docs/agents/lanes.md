@@ -109,7 +109,8 @@ comment first; later advisor or owner comments override the body. Follow
 4. **Wait** with `H harness wait <session-name>` (see `--help`), never sleep or
    poll. Then `H session wait <name>` prints its result.
 5. **Review and judge.**
-   - Run `H review run <pr>`, then `H judge precheck <pr>`.
+   - Run `H review run <pr>`, then `H judge precheck <pr> --json`. Read `light`
+     from that output; the text summary does not print it.
      With the `review-at-open` flag on, `pr open` has already started the review
      in the background, so `review run` on a head that already has a verdict
      posts nothing. With the `review-delta` flag on, a re-review after a send-back
@@ -120,7 +121,9 @@ comment first; later advisor or owner comments override the body. Follow
    - **Precheck passes:** `H session spawn --role judge --name pr<pr>-judge --pr
 <pr> --idea N --brief "Judge PR #<pr> for issue #N. Approve with judge
 approve, then judge merge (the kore-judge App token has contents:write, ADR
-0205)."`, then wait.
+0205)."`, then wait. When the precheck reports `light: true`, add `--model
+claude-sonnet-5-5` to that spawn, because `judge approve` refuses a light pull
+     request from a judge on any other model.
    - **Judge approved and merged:** continue at step 6. If its `judge merge`
      failed, `hc send kore-lanes "<lane>: merge #<pr>"`; the coordinator runs
      the merge; wait for its reply (`hc wait kore-lanes`), then continue at step 6.

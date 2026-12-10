@@ -288,6 +288,11 @@
         "requires": ["platform-argocd-delivery"]
       },
       {
+        "name": "golden-path-external-frontend",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example"]
+      },
+      {
         "name": "app-delivery",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example"]
@@ -667,6 +672,7 @@
         "kind": "harness",
         "applies": ["local"]
       },
+      { "name": "evidence-in-ci", "kind": "harness", "applies": ["local"] },
       {
         "name": "type-aware-lint-in-ci",
         "kind": "harness",
