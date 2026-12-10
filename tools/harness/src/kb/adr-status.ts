@@ -7,12 +7,14 @@ export function adrLookup(
   read: (path: string) => string | null,
 ): AdrLookup {
   return (number) => {
-    const file = files.find(
+    const adrFile = files.find(
       (name) =>
         ADR.test(name) &&
         name.slice(name.lastIndexOf("/") + 1).startsWith(`${number}-`),
     );
-    const keys = file ? frontmatter(file, read(file) ?? "")?.keys : null;
+    const keys = adrFile
+      ? frontmatter(adrFile, read(adrFile) ?? "")?.keys
+      : null;
     const status = keys?.get("status")?.value;
     if (!keys || status === undefined) {
       return null;

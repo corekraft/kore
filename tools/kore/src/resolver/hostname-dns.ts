@@ -4,7 +4,7 @@ export type DnsFact =
   | { hostname: string; state: "answering"; addresses: string[] }
   | { hostname: string; state: "absent" };
 
-const absentCodes = new Set(["ENOTFOUND", "ENODATA"]);
+const absentErrorCodes = new Set(["ENOTFOUND", "ENODATA"]);
 
 function errorCode(error: unknown): string | undefined {
   return error instanceof Error &&
@@ -24,7 +24,7 @@ export async function hostnameDns(
     addresses = await host.probe(hostname, server);
   } catch (error) {
     const code = errorCode(error);
-    if (code !== undefined && absentCodes.has(code)) {
+    if (code !== undefined && absentErrorCodes.has(code)) {
       return { hostname, state: "absent" };
     }
     throw error;
