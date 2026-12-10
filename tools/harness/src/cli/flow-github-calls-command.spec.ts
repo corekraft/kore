@@ -190,9 +190,8 @@ describe("flow github-calls: what it reads and writes", () => {
 
   it("opens the ledger that the --ledger flag names", async () => {
     const { context } = contextOf({ ledger: "shared/ledger.jsonl" });
-
     await githubCalls.run(context);
-
+    expect(githubCalls.options).toHaveProperty("ledger", "string");
     expect(openLedger).toHaveBeenCalledWith(context);
   });
 
