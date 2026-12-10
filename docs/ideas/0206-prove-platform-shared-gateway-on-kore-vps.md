@@ -10,7 +10,7 @@ issue: 4587
 
 # Idea 0206: Prove platform-shared-gateway on kore-vps
 
-The shared Gateway serves the app Gateways on kore-vps. The app Gateways got no address on kore-vps in [the live order's step 3](https://github.com/corekraft/kore/issues/1404#issuecomment-7589981286), and this flag is the repair. The model is [platform-shared-gateway works live in local](0049-platform-shared-gateway-works-live-in-local.md). The flag is off in `infra/environments/vps/environment.yaml`.
+The shared Gateway serves the app Gateways on kore-vps. The app Gateways got no address on kore-vps in [the live order comment that reports the failed app Gateway addresses](https://github.com/corekraft/kore/issues/1404#issuecomment-7589981286), and this flag is the repair. The model is [platform-shared-gateway works live in local](0049-platform-shared-gateway-works-live-in-local.md). The flag is off in `infra/environments/vps/environment.yaml`.
 
 ## Before the run
 
