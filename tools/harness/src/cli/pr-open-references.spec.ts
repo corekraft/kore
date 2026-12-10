@@ -56,9 +56,11 @@ describe("referencesGate passes a body whose links exist and whose flags hold at
     vi.mocked(featureNamesOf).mockReturnValue(["loop-scorecard"]);
     gitAnswers({ [LIST]: { stdout: LISTING }, [SHOW]: { stdout: "{}" } });
     await referencesGate({ run }, "/repo", BODY, "enforce");
-    expect(run).toHaveBeenCalledWith("git", ["show", `HEAD:${OVERLAY}`], {
-      cwd: "/repo",
-    });
+    expect(run.mock.calls).toContainEqual([
+      "git",
+      ["show", `HEAD:${OVERLAY}`],
+      { cwd: "/repo" },
+    ]);
   });
 
   it("reads no diff when every flag is declared at HEAD", async () => {
@@ -66,10 +68,8 @@ describe("referencesGate passes a body whose links exist and whose flags hold at
     vi.mocked(featureNamesOf).mockReturnValue(["loop-scorecard"]);
     gitAnswers({ [LIST]: { stdout: LISTING }, [SHOW]: { stdout: "{}" } });
     await referencesGate({ run }, "/repo", BODY, "enforce");
-    expect(run).not.toHaveBeenCalledWith(
-      "git",
-      expect.arrayContaining(["diff"]),
-      expect.anything(),
+    expect(run.mock.calls.some(([, args]) => args.includes("diff"))).toBe(
+      false,
     );
   });
 
