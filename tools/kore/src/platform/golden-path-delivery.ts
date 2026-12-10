@@ -208,6 +208,10 @@ function workloadFlagValues(repository: Repository) {
     ...imageDigestEnvValues(repository),
     ...serviceIdentityValues(repository),
     ...bffSharedSessionValues(repository),
+    ...(repository.environment.features?.["golden-path-external-frontend"] ===
+    true
+      ? { goldenPathExternalFrontend: true }
+      : {}),
   };
 }
 
