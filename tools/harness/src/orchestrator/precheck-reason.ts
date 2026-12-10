@@ -27,7 +27,7 @@ const PREFIX = "The precheck failed: ";
 
 const PROOF_CHECKS = new Set(["expandStep"]);
 
-const REPORT_ONLY_CHECKS: ReadonlySet<string> = new Set(["lightChallenge"]);
+const NO_SEND_BACK_CHECKS: ReadonlySet<string> = new Set(["lightChallenge"]);
 
 export function sendBackFor(report: PrecheckReport): SendBack | undefined {
   if (report.ok) {
@@ -42,7 +42,7 @@ export function sendBackFor(report: PrecheckReport): SendBack | undefined {
   const failures: Failure[] = Object.entries(report.checks ?? {})
     .filter(
       ([name, check]) =>
-        check.result === "fail" && !REPORT_ONLY_CHECKS.has(name),
+        check.result === "fail" && !NO_SEND_BACK_CHECKS.has(name),
     )
     .map(([name, check]) => {
       const category: SendBackCategory = PROOF_CHECKS.has(name)
