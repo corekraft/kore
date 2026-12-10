@@ -85,7 +85,7 @@
       "platform-dns": false,
       "platform-dns-host-address": false,
       "drift-listing-mappings": false,
-      "platform-shared-gateway": false,
+      "platform-shared-gateway": true,
       "service-listener-sets": false,
       "external-gateway": false,
       "external-gateway-limits": false,
