@@ -16,6 +16,7 @@ import { parseDiff, type ChangedFile } from "./diff.js";
 import { JudgeError } from "./errors.js";
 import { hintsFor, type Hints } from "./hints.js";
 import { flagSources, withManifestSides } from "./manifest-source.js";
+import { lightFields } from "./precheck-light.js";
 import { precheck } from "./precheck.js";
 import { fakeDeps, NO_CLAIMS } from "./precheck-support.js";
 import { apiFor, readDiff, readPr } from "./pr-read.js";
@@ -29,6 +30,7 @@ vi.mock("./hints.js");
 vi.mock("./manifest-source.js");
 vi.mock("./release-evidence.js");
 vi.mock("./pr-read.js");
+vi.mock("./precheck-light.js");
 vi.mock("./verdict.js");
 
 const ROOT = "/repo";
@@ -54,6 +56,12 @@ const PASSING: Checks = {
   principlesReview: { result: "pass" },
 };
 const HINTS: Hints = { flags: [], flagPresentAndOff: true };
+const LIGHT_OFF = {
+  light: false,
+  lightReasons: [
+    "The `light-path` flag is off, so this pull request takes the full path.",
+  ],
+};
 const FILES: ChangedFile[] = [];
 const DECLARED: Declaration = {
   ok: true,
@@ -89,6 +97,7 @@ function ready(): void {
     unverified: [],
   });
   vi.mocked(hostnameClaims).mockResolvedValue(NO_CLAIMS);
+  vi.mocked(lightFields).mockResolvedValue(LIGHT_OFF);
 }
 
 describe("precheck stops at a PR whose declaration is invalid", () => {
@@ -128,6 +137,8 @@ describe("precheck is ready only when the pattern matches and every check passes
       patternMatches: true,
       clusterFacing: false,
       unverified: [],
+      light: false,
+      lightReasons: LIGHT_OFF.lightReasons,
     });
   });
 
