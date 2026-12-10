@@ -1,15 +1,5 @@
 import { CommandError, type Runner } from "../runtime/index.js";
-
-const record = (value: unknown): Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : {};
-
-const textOf = (value: unknown): string | undefined =>
-  typeof value === "string" ? value : undefined;
-
-const numberOf = (value: unknown): number | undefined =>
-  typeof value === "number" && Number.isSafeInteger(value) ? value : undefined;
+import type { IssueRecord } from "./gather.js";
 
 const ITEM_FIELDS =
   "state stateReason labels(first: 100) { nodes { name } } closedByPullRequestsReferences(first: 100, includeClosedPrs: true) { nodes { number mergedAt } }";
@@ -21,12 +11,16 @@ const ITEMS_FIX =
 
 const RATE_LIMITED = /rate limit|HTTP (403|429)\b/i;
 
-export interface BatchedIssue {
-  closed: boolean;
-  completed: boolean;
-  labels: readonly string[];
-  pullRequests: readonly { number: number; merged: boolean }[];
-}
+const record = (value: unknown): Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {};
+
+const textOf = (value: unknown): string | undefined =>
+  typeof value === "string" ? value : undefined;
+
+const numberOf = (value: unknown): number | undefined =>
+  typeof value === "number" && Number.isSafeInteger(value) ? value : undefined;
 
 function itemsQuery(numbers: readonly number[]): string {
   const selections = numbers.map(
@@ -62,7 +56,7 @@ function nodesOf(connection: unknown): unknown[] {
   return Array.isArray(nodes) ? nodes : [];
 }
 
-function batchedIssueOf(value: Record<string, unknown>): BatchedIssue {
+function issueOf(value: Record<string, unknown>): IssueRecord {
   return {
     closed: value["state"] === "CLOSED",
     completed: value["stateReason"] === "COMPLETED",
@@ -90,7 +84,7 @@ export async function batchedIssues(
   runner: Runner,
   root: string,
   numbers: readonly number[],
-): Promise<ReadonlyMap<number, BatchedIssue>> {
+): Promise<ReadonlyMap<number, IssueRecord>> {
   if (numbers.length === 0) {
     return new Map();
   }
@@ -136,7 +130,7 @@ export async function batchedIssues(
     );
   }
   const repository = record(record(body["data"])["repository"]);
-  const issues = new Map<number, BatchedIssue>();
+  const issues = new Map<number, IssueRecord>();
   numbers.forEach((number, index) => {
     const item = repository[`item${index}`];
     if (typeof item !== "object" || item === null) {
@@ -144,7 +138,7 @@ export async function batchedIssues(
         `${ITEMS_WHAT} could not read the item for issue ${number}: GitHub returned no answer for it. Check that issue ${number} is an issue of this repository, then rerun.`,
       );
     }
-    issues.set(number, batchedIssueOf(record(item)));
+    issues.set(number, issueOf(record(item)));
   });
   return issues;
 }
