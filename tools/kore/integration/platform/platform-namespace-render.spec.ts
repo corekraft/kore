@@ -148,3 +148,17 @@ test("refuses to render the platform listener set without the issuer of the inte
     /gateways\.internal\.issuer/,
   );
 });
+
+test("with the internal domain equal to the platform domain the chart adds no platform listener set and no certificate", () => {
+  const rendered = render(
+    ...listenerOn,
+    "--set-string",
+    "platformInternalDomain=kore.internal",
+  );
+  assert.match(
+    object(rendered, "Namespace", "platform") ?? "",
+    /^    platform\.kore\.dev\/shared-gateway: "true"$/m,
+  );
+  assert.equal(object(rendered, "ListenerSet", "internal"), undefined);
+  assert.equal(object(rendered, "Certificate", "internal-wildcard"), undefined);
+});

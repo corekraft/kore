@@ -19,6 +19,7 @@ metadata:
 {{- if and (index $features "service-listener-sets") (index $features "platform-hostname-ownership") }}
 {{- $gateway := .Values.internalGateway | default dict }}
 {{- $domain := required "set platformInternalDomain, which kore passes while platform-hostname-ownership is on" .Values.platformInternalDomain }}
+{{- if ne $domain .Values.platformDomain }}
 ---
 apiVersion: gateway.networking.k8s.io/v1
 kind: ListenerSet
@@ -55,5 +56,6 @@ spec:
   issuerRef:
     kind: ClusterIssuer
     name: {{ required "set gateways.internal.issuer in the environment: the issuer of the wildcard certificate of the namespace platform" $gateway.issuer }}
+{{- end }}
 {{- end }}
 {{- end }}
