@@ -2,10 +2,16 @@ name: integration
 
 on:
   pull_request:
+  push:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
   contents: read
+
+concurrency:
+  group: integration-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   changes:
@@ -14,7 +20,8 @@ jobs:
     permissions:
       contents: read
     outputs:
-      hooks: ${{ steps.filter.outputs.hooks }}
+      harness: ${{ steps.filter.outputs.harness }}
+      kore: ${{ steps.filter.outputs.kore }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -26,20 +33,31 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
-          if [ "$EVENT_NAME" = workflow_dispatch ]; then
-            echo "hooks=true" >> "$GITHUB_OUTPUT"
+          if [ "$EVENT_NAME" != pull_request ]; then
+            echo "harness=true" >> "$GITHUB_OUTPUT"
+            echo "kore=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          changed="$(git diff --name-only "$BASE_SHA...$HEAD_SHA")"
-          if printf '%s\n' "$changed" | grep -qE '^(\.claude/(hooks|evals)/|ast-grep/|tools/(harness|kore)/|\.github/workflows/integration\.yml$)'; then
-            echo "hooks=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "hooks=false" >> "$GITHUB_OUTPUT"
+          changed="$(git diff --no-renames --name-only "$BASE_SHA...$HEAD_SHA")"
+          deleted="$(git diff --no-renames --name-only --diff-filter=D "$BASE_SHA...$HEAD_SHA")"
+          shared='^(\.claude/(hooks|evals)/|ast-grep/|\.github/workflows/integration\.yml$)'
+          harness_paths='^(tools/harness/|tools/kore/\.husky/|tools/kore/package\.json$|tools/kore/scripts/nightly\.sh$|tools/kore/vitest\.integration\.config\.ts$)'
+          kore_paths='^(tools/kore/|tools/harness/src/session/panes-core\.ts$|tools/harness/src/session/panes-window-check\.ts$|tools/harness/osv-scanner\.toml$)'
+          matches() { grep -qE "$1" <<<"$2"; }
+          harness=false
+          kore=false
+          if matches "$shared" "$changed" || matches "$harness_paths" "$changed"; then
+            harness=true
           fi
+          if matches "$shared" "$changed" || matches "$kore_paths" "$changed" || matches '^tools/harness/' "$deleted"; then
+            kore=true
+          fi
+          echo "harness=$harness" >> "$GITHUB_OUTPUT"
+          echo "kore=$kore" >> "$GITHUB_OUTPUT"
 
   integration-kore:
     needs: changes
-    if: needs.changes.outputs.hooks == 'true'
+    if: needs.changes.outputs.kore == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -64,7 +82,7 @@ jobs:
 
   integration-harness:
     needs: changes
-    if: needs.changes.outputs.hooks == 'true'
+    if: needs.changes.outputs.harness == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
