@@ -5,7 +5,7 @@ date: 2026-12-10
 last-verified: 2026-12-10
 ---
 
-# ADR 0247: The light path has no effect while factory-merge is on
+# ADR 0249: The light path has no effect while factory-merge is on
 
 Source: [Agent Delivery Loop Plan](../../../../infra/plans/11-agent-delivery-loop.md)
 

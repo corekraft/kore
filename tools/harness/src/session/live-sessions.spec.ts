@@ -35,12 +35,14 @@ describe("session count on hc", () => {
     expect(await liveSessionCount(terminals)).toBe(2);
   });
 
-  it("asks hc for every terminal, with no filter", async () => {
+  it("asks hc for every terminal without reading each one's labels", async () => {
     const terminals = listing([]);
 
     await liveSessionCount(terminals);
 
-    expect(terminals.list).toHaveBeenCalledExactlyOnceWith();
+    expect(terminals.list).toHaveBeenCalledExactlyOnceWith({
+      withoutLabels: true,
+    });
   });
 
   it("counts an empty listing as zero", async () => {

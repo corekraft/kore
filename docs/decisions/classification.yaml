@@ -1124,6 +1124,11 @@
     },
   "0247":
     {
+      "home": "platform-releases",
+      "why": "A pull timer on kore-vps rolls out the platform from main.",
+    },
+  "0249":
+    {
       "home": "factory",
       "why": "The light path has no effect while the factory-merge flag is on, and the light-path flag stays off in local: the factory's merge route for a no-behaviour-change or feature-flagged pull request.",
     },
