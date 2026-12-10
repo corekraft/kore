@@ -34,12 +34,29 @@ const upstreamGatesOf = (hints: Hints): UpstreamGate[] => {
   return Array.isArray(gates) && gates.every(isUpstreamGate) ? gates : [];
 };
 
+const LEDGER_TEXT = 400;
+
+const moreOf = (left: number, separator: string) =>
+  left === 0 ? "" : `${separator}and ${left} more`;
+
+function fitted(items: readonly string[], separator: string): string {
+  for (let kept = items.length; ; kept -= 1) {
+    const text = `${items.slice(0, kept).join(separator)}${moreOf(items.length - kept, separator)}`;
+    if (text.length <= LEDGER_TEXT || kept === 0) {
+      return text;
+    }
+  }
+}
+
 function upstreamAuditOf(gates: readonly UpstreamGate[]) {
   return {
     file: gates.map((g) => g.path).join(", "),
     rule: UPSTREAM_RULE,
-    gate: gates.map((g) => `${g.name} in ${g.path}`).join("; "),
-    flags: [...new Set(gates.flatMap((g) => g.flags))].sort().join(", "),
+    gate: fitted(
+      gates.map((g) => `${g.name} in ${g.path}`),
+      "; ",
+    ),
+    flags: fitted([...new Set(gates.flatMap((g) => g.flags))].sort(), ", "),
     detail: `would pass: ${gates.map((g) => `${g.name} refuses on ${g.flags.join(", ")} before any other statement`).join("; ")}; reported, not sent back`,
   };
 }
