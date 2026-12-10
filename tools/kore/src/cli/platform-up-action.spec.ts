@@ -6,29 +6,22 @@ import {
   refuseRecover,
   refuseWhileHoldLive,
 } from "../platform/index.js";
-import { boolFlag, stringFlag } from "./flags.js";
+import { flags } from "./commands-infra-support.js";
 import { fakeContext, fakeRepository, sharedRunner } from "./cli-support.js";
 import { platformUpAction } from "./platform-up-action.js";
 
 vi.mock("../platform/index.js");
+vi.mock("./context.js");
 vi.mock("./flags.js");
+vi.mock("./output.js");
 
-function flags(values: Record<string, string | boolean>): void {
-  vi.mocked(stringFlag).mockImplementation((_parsed, name) =>
-    typeof values[name] === "string" ? values[name] : undefined,
-  );
-  vi.mocked(boolFlag).mockImplementation(
-    (_parsed, name) => values[name] === true,
-  );
-}
-
-test("platform up composes the chart lock, then the template lock, and applies the composed repository through the rollout gate, so every delivery is checked before the cluster is touched", async () => {
-  const composed = fakeRepository();
+test("platform up hands the gate a run that composes the chart lock, then the template lock, then the Kore URL, and applies the composed repository, so every delivery is checked before the cluster is touched", async () => {
+  const withURL = fakeRepository();
   flags({
     "platform-chart-lock": "l.json",
     "platform-template-lock": "t.json",
   });
-  vi.mocked(composePlatformDelivery).mockResolvedValue(composed);
+  vi.mocked(composePlatformDelivery).mockResolvedValue(withURL);
   vi.mocked(platformUpGated).mockImplementation(async ({ up }) => {
     await up();
   });
@@ -46,7 +39,7 @@ test("platform up composes the chart lock, then the template lock, and applies t
     sharedRunner,
     { chartLock: "l.json", templateLock: "t.json" },
   );
-  expect(platformUp).toHaveBeenCalledWith(composed, sharedRunner);
+  expect(platformUp).toHaveBeenCalledWith(withURL, sharedRunner);
 });
 
 test("platform up --recover is refused before the gate, so nothing is composed or applied", async () => {
@@ -64,7 +57,7 @@ test("platform up --recover is refused before the gate, so nothing is composed o
   expect(platformUp).not.toHaveBeenCalled();
 });
 
-test("platform up without --recover reads the live hold inside the gate, before the delivery is composed, so a live hold stops the up before anything is applied", async () => {
+test("platform up reads the live hold inside the gate, before the delivery is composed, so a live hold stops the up before anything is applied", async () => {
   flags({});
   vi.mocked(platformUpGated).mockImplementation(async ({ up }) => {
     await up();
