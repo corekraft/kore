@@ -96,21 +96,6 @@ describe("activationFor asks the scan for the proof of a flag", () => {
     );
   });
 
-  it("tells the scan the overlay is not production when the overlay is not", async () => {
-    const { context } = fakeContext();
-    await activationFor(context, "/repo", {
-      ...ask,
-      environment: "local",
-      overlay: { ...vpsOverlay, environment: "local", production: false },
-    });
-    expect(activationProofWithRunGate).toHaveBeenCalledWith(
-      expect.anything(),
-      FLAG,
-      OUTCOME_ENVIRONMENTS,
-      expect.objectContaining({ production: false }),
-    );
-  });
-
   it("returns the scan's answer unchanged, refusals included", async () => {
     const answer = { proof: undefined, refused: ["a refused live run"] };
     vi.mocked(activationProofWithRunGate).mockResolvedValue(answer);

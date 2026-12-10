@@ -2,10 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { OutcomeRecords } from "./outcome-records.js";
 import { lockJudge, scan, type Judge } from "./proof.js";
 import { failedRuns, withRunGate, type FailedRuns } from "./run-gate.js";
-import {
-  activationProof,
-  activationProofWithRunGate,
-} from "./activation-gate.js";
+import { activationProofWithRunGate } from "./activation-gate.js";
 
 vi.mock("./proof.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./proof.js")>()),
@@ -32,6 +29,12 @@ const failing: FailedRuns = new Map([
 ]);
 const ANSWER = { proof: undefined, refused: [] };
 
+const target = (gateOn: () => Promise<boolean>) => ({
+  release: RELEASE,
+  production: false,
+  gateOn,
+});
+
 beforeEach(() => {
   vi.mocked(lockJudge).mockReturnValue(lockedJudge);
   vi.mocked(failedRuns).mockResolvedValue(new Map());
@@ -39,48 +42,11 @@ beforeEach(() => {
   vi.mocked(scan).mockResolvedValue(ANSWER);
 });
 
-describe("activationProof scans with the lock judge alone, as it did before the gate", () => {
-  it("scans with the judge that lockJudge builds from the release lock, and returns its answer", async () => {
-    expect(await activationProof(repo, FLAG, ENVIRONMENT, RELEASE, true)).toBe(
-      ANSWER,
-    );
-    expect(lockJudge).toHaveBeenCalledWith(RELEASE);
-    expect(scan).toHaveBeenCalledWith(
-      repo,
-      FLAG,
-      ENVIRONMENT,
-      lockedJudge,
-      true,
-    );
-  });
-
-  it("never reads the failed shared runs", async () => {
-    await activationProof(repo, FLAG, ENVIRONMENT, undefined);
-    expect(failedRuns).not.toHaveBeenCalled();
-    expect(withRunGate).not.toHaveBeenCalled();
-  });
-});
-
-describe("activationProofWithRunGate wraps the lock judge only when a shared run failed", () => {
-  const target = (gateOn: () => Promise<boolean>) => ({
-    release: RELEASE,
-    production: false,
-    gateOn,
-  });
-
-  it("reads the failed shared runs from the outcome records", async () => {
-    await activationProofWithRunGate(
-      repo,
-      FLAG,
-      ENVIRONMENT,
-      target(async () => true),
-    );
-    expect(failedRuns).toHaveBeenCalledWith(repo);
-  });
-
-  it("asks the gate flag only when a shared run failed, and scans with the lock judge when none did", async () => {
+describe("activationProofWithRunGate asks the gate flag only when a shared run failed", () => {
+  it("reads the failed shared runs and, with none, scans with the lock judge without asking the gate", async () => {
     const gateOn = vi.fn(async () => true);
     await activationProofWithRunGate(repo, FLAG, ENVIRONMENT, target(gateOn));
+    expect(failedRuns).toHaveBeenCalledWith(repo);
     expect(gateOn).not.toHaveBeenCalled();
     expect(withRunGate).not.toHaveBeenCalled();
     expect(scan).toHaveBeenCalledWith(
