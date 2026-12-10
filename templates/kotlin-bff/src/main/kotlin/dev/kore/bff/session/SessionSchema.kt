@@ -16,7 +16,13 @@ class SessionSchema(private val dataSource: DataSource) : InitializingBean {
             try {
                 connection.createStatement().use { statement ->
                     if (isPostgreSql(connection)) statement.execute(LOCK)
-                    if (!schemaHistoryExists(connection)) STATEMENTS.forEach { statement.execute(it) }
+                    val tables = tableNames(connection)
+                    if (SCHEMA_HISTORY in tables) {
+                        val missing = SESSION_TABLES.filterNot { it.lowercase() in tables }
+                        if (missing.isNotEmpty()) throw IllegalStateException(missingTablesMessage(missing))
+                    } else {
+                        STATEMENTS.forEach { statement.execute(it) }
+                    }
                 }
                 connection.commit()
                 committed = true
@@ -35,15 +41,22 @@ class SessionSchema(private val dataSource: DataSource) : InitializingBean {
     private fun isPostgreSql(connection: Connection): Boolean =
         connection.metaData.databaseProductName == "PostgreSQL"
 
-    private fun schemaHistoryExists(connection: Connection): Boolean =
+    private fun tableNames(connection: Connection): Set<String> =
         connection.metaData.getTables(null, connection.schema, "%", arrayOf("TABLE")).use { tables ->
             generateSequence { if (tables.next()) tables.getString("TABLE_NAME") else null }
-                .any { it.equals(SCHEMA_HISTORY, ignoreCase = true) }
+                .map { it.lowercase() }
+                .toSet()
         }
+
+    private fun missingTablesMessage(missing: List<String>): String =
+        "schema_migrations exists but these session tables do not: ${missing.joinToString(", ")}; " +
+            "the migrations did not finish, so run the migrate command before the app starts " +
+            "(locally: `gradle migrate` in the app's BFF folder)"
 
     companion object {
         const val LOCK = "SELECT pg_advisory_xact_lock(1841)"
         const val SCHEMA_HISTORY = "schema_migrations"
+        val SESSION_TABLES = listOf("SPRING_SESSION", "SPRING_SESSION_ATTRIBUTES")
 
         val STATEMENTS: List<String> = listOf(
             """

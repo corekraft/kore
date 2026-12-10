@@ -140,6 +140,86 @@ class MigratePostgresTest {
         assertEquals(0, database.count(SCHEMA_HISTORY_TABLE_SQL))
     }
 
+    @Test
+    fun `a session build that a lock stopped is refused on rerun with the recovery steps, and the steps let the migrate command finish`() {
+        val database = emptyDatabase()
+        failedBuildWithBlocker(database)
+
+        val rerun = assertThrows(IllegalStateException::class.java) { migrate(database) }
+        assertEquals(FAILED_BUILD_RECOVERY, rerun.message)
+
+        database.execute(*FAILED_BUILD_STEPS.toTypedArray())
+        migrate(database)
+
+        assertEquals(2, database.count(VALID_INDEXES_SQL))
+        assertEquals(2, database.count("SELECT COUNT(*) FROM schema_migrations WHERE success"))
+        assertEquals(0, database.count("SELECT COUNT(*) FROM schema_migrations WHERE NOT success"))
+    }
+
+    @Test
+    fun `a failed migration left in the history is refused with the recovery steps, not Flyway's repair advice`() {
+        val database = emptyDatabase()
+        failedBuildWithBlocker(database)
+        database.execute(*FAILED_BUILD_STEPS.take(2).toTypedArray())
+
+        val refusal = assertThrows(IllegalStateException::class.java) { migrate(database) }
+
+        assertEquals(FAILED_BUILD_RECOVERY, refusal.message)
+        assertEquals(1, database.count("SELECT COUNT(*) FROM schema_migrations WHERE NOT success"))
+    }
+
+    @Test
+    fun `an INVALID session index is refused before Flyway runs, even when the failed row was deleted by hand`() {
+        val database = emptyDatabase()
+        failedBuildWithBlocker(database)
+        database.execute(FAILED_BUILD_STEPS.last())
+
+        val refusal = assertThrows(IllegalStateException::class.java) { migrate(database) }
+
+        assertEquals(FAILED_BUILD_RECOVERY, refusal.message)
+        assertEquals(1, database.count("SELECT COUNT(*) FROM schema_migrations WHERE success"))
+        assertEquals(0, database.count("SELECT COUNT(*) FROM schema_migrations WHERE NOT success"))
+    }
+
+    @Test
+    fun `a spring_session table in another schema does not turn Flyway's refusal into the session recovery`() {
+        val database = emptyDatabase()
+        database.execute(
+            "CREATE SCHEMA other",
+            "CREATE TABLE other.spring_session (id INT)",
+            "CREATE TABLE unrelated (id INT)",
+        )
+
+        val refusal = assertThrows(FlywayException::class.java) { migrate(database) }
+
+        assertNotEquals(RECOVERY, refusal.message)
+        assertEquals(0, database.count(SCHEMA_HISTORY_TABLE_SQL))
+    }
+
+    private fun MigrationSettings.execute(vararg statements: String) {
+        dataSource().connection.use { connection ->
+            connection.createStatement().use { statement ->
+                statements.forEach { statement.execute(it) }
+            }
+        }
+    }
+
+    private fun failedBuildWithBlocker(database: MigrationSettings) {
+        flywayConfiguration(database).target("1").load().migrate()
+        val blocker = database.dataSource().connection
+        try {
+            blocker.autoCommit = false
+            blocker.createStatement().use {
+                it.executeUpdate("INSERT INTO spring_session VALUES ('p1','s1',1,1,1800,2000,'user')")
+            }
+            val refusal = assertThrows(FlywayException::class.java) { migrate(database) }
+            assertNotEquals(FAILED_BUILD_RECOVERY, refusal.message)
+        } finally {
+            blocker.rollback()
+            blocker.close()
+        }
+    }
+
     private companion object {
         const val SCHEMA_HISTORY_TABLE_SQL =
             "SELECT COUNT(*) FROM information_schema.tables WHERE table_name = 'schema_migrations'"

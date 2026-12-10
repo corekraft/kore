@@ -176,7 +176,9 @@ class SessionSchemaTest {
 
     @Test
     fun `creates no table and no index when schema_migrations exists, so the migrations own the session tables`() {
-        val recorder = Recorder().apply { existingTables = listOf("schema_migrations") }
+        val recorder = Recorder().apply {
+            existingTables = listOf("schema_migrations", "spring_session", "spring_session_attributes")
+        }
         SessionSchema(recorder.connection("PostgreSQL")).create()
         assertEquals(
             listOf("autocommit:false", "execute:SELECT pg_advisory_xact_lock(1841)", "commit", "autocommit:true", "close"),
@@ -185,8 +187,25 @@ class SessionSchemaTest {
     }
 
     @Test
+    fun `refuses to start when schema_migrations exists but a session table is missing, and creates nothing`() {
+        val recorder = Recorder().apply { existingTables = listOf("schema_migrations", "spring_session") }
+        val error = assertThrows(IllegalStateException::class.java) {
+            SessionSchema(recorder.connection("PostgreSQL")).create()
+        }
+        assertEquals(
+            "schema_migrations exists but these session tables do not: SPRING_SESSION_ATTRIBUTES; the migrations did not finish, so run the migrate command before the app starts (locally: `gradle migrate` in the app's BFF folder)",
+            error.message,
+        )
+        assertTrue(recorder.calls.none { it.startsWith("execute:CREATE") }, recorder.calls.toString())
+        assertTrue(recorder.calls.contains("rollback"), recorder.calls.toString())
+        assertFalse(recorder.calls.contains("commit"))
+    }
+
+    @Test
     fun `recognises schema_migrations whatever its letter case, since H2 stores unquoted names in upper case`() {
-        val recorder = Recorder().apply { existingTables = listOf("SCHEMA_MIGRATIONS") }
+        val recorder = Recorder().apply {
+            existingTables = listOf("SCHEMA_MIGRATIONS", "SPRING_SESSION", "SPRING_SESSION_ATTRIBUTES")
+        }
         SessionSchema(recorder.connection("H2")).create()
         assertEquals(listOf("autocommit:false", "commit", "autocommit:true", "close"), recorder.calls)
     }

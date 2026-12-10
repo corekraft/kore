@@ -69,4 +69,44 @@ class MigrateTest {
     fun `lets every other Flyway failure propagate unchanged`() {
         assertNull(recoveryFor(FlywayException("Validate failed: Migration checksum mismatch")) { true })
     }
+
+    @Test
+    fun `names the failed-build recovery steps in order, for a session migration that did not finish`() {
+        assertEquals(
+            "A session migration did not finish, or left a session index INVALID. Run these steps on that database, " +
+                "in order, then run the migrate command again (locally: `gradle migrate` in the app's BFF folder): " +
+                "1. `DROP INDEX CONCURRENTLY IF EXISTS SPRING_SESSION_IX2;` " +
+                "2. `DROP INDEX CONCURRENTLY IF EXISTS SPRING_SESSION_IX3;` " +
+                "3. `DELETE FROM schema_migrations WHERE success = false;` " +
+                "Dropping a session index that is valid is harmless, because the migration builds it again.",
+            FAILED_BUILD_RECOVERY,
+        )
+    }
+
+    @Test
+    fun `refuses a failed migration of a session version with the failed-build recovery, not Flyway's repair advice`() {
+        val refusal = failedBuildRecoveryFor(
+            FlywayException(
+                "Detected failed migration to version 2 (add session indexes). " +
+                    "Please remove any half-completed changes then run repair to fix the schema history.",
+            ),
+        )
+
+        assertEquals(FAILED_BUILD_RECOVERY, refusal?.message)
+    }
+
+    @Test
+    fun `lets every other Flyway failure pass the failed-build check unchanged`() {
+        assertNull(failedBuildRecoveryFor(FlywayException("Validate failed: Migration checksum mismatch")))
+    }
+
+    @Test
+    fun `refuses a session index left INVALID, even when no failed migration is recorded`() {
+        assertEquals(FAILED_BUILD_RECOVERY, invalidIndexRecovery { listOf("spring_session_ix2") }?.message)
+    }
+
+    @Test
+    fun `lets a database whose session indexes are all valid through`() {
+        assertNull(invalidIndexRecovery { emptyList() })
+    }
 }
