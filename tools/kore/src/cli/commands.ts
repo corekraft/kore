@@ -73,7 +73,7 @@ export const COMMANDS: ReadonlyMap<string, CommandSpec> = new Map<
   ["dns", { mutations: ["install", "uninstall"], run: dnsCommand }],
   ["eval", { mutations: [], noAction: true, run: evalCommand }],
   ["app-images", { mutations: [], noAction: true, run: appImagesCommand }],
-  ["images", { mutations: ["lock"], run: imagesCommand }],
+  ["images", { mutations: ["lock", "copy-app"], run: imagesCommand }],
 ]);
 
 export function isMutating(

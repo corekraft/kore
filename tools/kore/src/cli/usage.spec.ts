@@ -46,6 +46,18 @@ test("usage describes the validate warnings and the environment exemptionCheck m
   );
 });
 
+test("usage describes images copy-app: its two flags, the copy of the locked images, and that a second run copies nothing", () => {
+  const line = usage
+    .split("\n")
+    .find((candidate) => candidate.includes("kore images copy-app"));
+  expect(line).toBeDefined();
+  expect(line).toContain("registry-tailnet-forward");
+  expect(line).toContain("app-image-trust");
+  expect(line).toContain("copies the locked images");
+  expect(line).toContain("a second run copies nothing");
+  expect(line).toContain("--json");
+});
+
 test("usage shows both app-images entry forms: a Dockerfile image and a Jib image", () => {
   expect(usage).toContain("{name, context, dockerfile, carriesPlan}");
   expect(usage).toContain('{name, context, builder: "jib", carriesPlan}');
