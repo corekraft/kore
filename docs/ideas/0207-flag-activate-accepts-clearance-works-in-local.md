@@ -5,7 +5,7 @@ expected-outcome: flag activate exits 0 and turns autoscaling-defaults on in man
 measurement: Replay in throwaway clones with no cluster: read the exit code, the managed-example overlay and the flag.activated ledger event of each flag activate run.
 safety-pattern: dark-launched
 date: 2026-12-10
-issue: 4232
+issue: 4636
 ---
 
 # Idea 0207: flag-activate-accepts-clearance works in local
