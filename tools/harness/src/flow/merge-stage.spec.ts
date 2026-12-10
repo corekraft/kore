@@ -49,6 +49,16 @@ function secondsGiven(): number[][] {
   return vi.mocked(figureOf).mock.calls.map(([seconds]) => seconds);
 }
 
+function call(n: number): Parameters<typeof earliest> {
+  const args = vi.mocked(earliest).mock.calls[n];
+  if (args === undefined) {
+    throw new Error(
+      `earliest was called ${vi.mocked(earliest).mock.calls.length} times, not ${n + 1}`,
+    );
+  }
+  return args;
+}
+
 beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(inWindow).mockReturnValue(true);
@@ -67,6 +77,40 @@ describe("mergeStageSplit splits a merged change's merge stage into three parts"
       ALL,
     );
     expect(secondsGiven()).toEqual([[60], [30], [60]]);
+  });
+
+  it("asks for each pull request's merge, opening, review start and verdict in turn, each from its bound", () => {
+    vi.mocked(earliest)
+      .mockReturnValueOnce(ms(150))
+      .mockReturnValueOnce(ms(0))
+      .mockReturnValueOnce(ms(30))
+      .mockReturnValueOnce(ms(90));
+    mergeStageSplit(
+      [opened(0, 1), started(30, 1), verdict(90, 1), merged(150, 1)],
+      ALL,
+    );
+    const [pull, mergedKeep, mergedFrom] = call(0);
+    expect(pull).toEqual([
+      opened(0, 1),
+      started(30, 1),
+      verdict(90, 1),
+      merged(150, 1),
+    ]);
+    expect(mergedKeep(merged(150, 1))).toBe(true);
+    expect(mergedKeep(opened(0, 1))).toBe(false);
+    expect(mergedFrom).toBe(-Infinity);
+    const [, openedKeep, openedFrom] = call(1);
+    expect(openedKeep(opened(0, 1))).toBe(true);
+    expect(openedKeep(merged(150, 1))).toBe(false);
+    expect(openedFrom).toBe(-Infinity);
+    const [, startedKeep, startedFrom] = call(2);
+    expect(startedKeep(started(30, 1))).toBe(true);
+    expect(startedKeep(verdict(90, 1))).toBe(false);
+    expect(startedFrom).toBe(ms(0));
+    const [, verdictKeep, verdictFrom] = call(3);
+    expect(verdictKeep(verdict(90, 1))).toBe(true);
+    expect(verdictKeep(started(30, 1))).toBe(false);
+    expect(verdictFrom).toBe(ms(30));
   });
 
   it("reads queue wait from the opening when no review started, and reads no review part", () => {
@@ -120,6 +164,7 @@ describe("mergeStageSplit leaves out what it cannot place", () => {
     );
     expect(inWindow).toHaveBeenCalledWith(window, ms(100));
     expect(inWindow).toHaveBeenCalledWith(window, ms(1100));
+    expect(call(2)[0]).toEqual([opened(1000, 2), merged(1100, 2)]);
     expect(secondsGiven()).toEqual([[100], [], []]);
   });
 });
