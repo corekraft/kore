@@ -1,0 +1,79 @@
+name: seed-package
+
+on:
+  workflow_dispatch:
+    inputs:
+      name:
+        description: Package name under corekraft/undercurrent to seed with an empty image
+        required: true
+        type: choice
+        options:
+          - seed-probe
+          - frontend
+          - bff
+
+permissions: {}
+
+jobs:
+  push:
+    name: push
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      packages: write
+      contents: read
+    steps:
+      - name: build and push an empty image
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          NAME: ${{ inputs.name }}
+        run: |
+          set -eu
+          dir="$RUNNER_TEMP/seed-package"
+          mkdir -p "$dir"
+          cd "$dir"
+          printf '%s\n' 'FROM scratch' > Dockerfile
+          echo "$GITHUB_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker buildx build --provenance=false --sbom=false --push --tag "ghcr.io/corekraft/undercurrent/$NAME:seed" .
+
+  check:
+    name: check
+    needs: push
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {}
+    env:
+      NAME: ${{ inputs.name }}
+    steps:
+      - name: read the control package, then the seeded package, with no login
+        run: |
+          set -eu
+          read_status() {
+            body=$(mktemp)
+            token_code=$(curl -s -o "$body" -w '%{http_code}' "https://ghcr.io/token?service=ghcr.io&scope=repository:$1:pull")
+            list_code=-
+            if [ "$token_code" = 200 ]; then
+              token=$(jq -r .token "$body")
+              list_code=$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $token" "https://ghcr.io/v2/$1/tags/list")
+            fi
+            rm -f "$body"
+            echo "$token_code $list_code"
+          }
+          control=$(read_status corekraft/kore/reference)
+          echo "control corekraft/kore/reference: token and tag list codes $control"
+          if [ "$control" != "200 200" ]; then
+            echo "the control package did not read as expected: want 200 200, got $control" >&2
+            exit 1
+          fi
+          result=$(read_status "corekraft/undercurrent/$NAME")
+          echo "package corekraft/undercurrent/$NAME: token and tag list codes $result"
+          case "$result" in
+            "401 -" | "403 -" | "200 401" | "200 403")
+              echo "the package $NAME starts private" ;;
+            "200 200")
+              echo "the package $NAME is public" >&2
+              exit 1 ;;
+            *)
+              echo "the package $NAME gave an unexpected result: $result" >&2
+              exit 1 ;;
+          esac

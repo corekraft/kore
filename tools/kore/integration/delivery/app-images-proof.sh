@@ -244,14 +244,38 @@ run_proof() {
     state_set run-c "$RUN_ID $RUN_CONCLUSION $RUN_URL"
   fi
   printf 'app-images proof for kore %s in %s\n' "$sha" "$REPO"
-  printf 'commit A (fixture, no workflow): %s\n' "$(state_get commit-a)"
+  printf 'commit A (fixture, with only the seed-package workflow): %s\n' "$(state_get commit-a)"
   printf 'commit B (caller, no trailer), failed at the eval step: %s; run %s\n' "$(state_get commit-b)" "$(state_get run-b)"
   printf 'commit C (fixture change, Safety-pattern: feature-flagged), succeeded: %s; run %s\n' "$(state_get commit-c)" "$(state_get run-c)"
   printf 'state: %s\n' "$STATE"
 }
 
+seed_main() {
+  local heads dir
+  heads="$(git ls-remote --heads "$REMOTE" main)" \
+    || fail "git could not read branch main of $REPO, so nothing was pushed. Fix: check the network and the gh login, then rerun seed"
+  if [[ -z "$heads" ]]; then
+    fail "branch main of $REPO is empty, so there is no repository to seed. Fix: run the proof first with app-images-proof.sh run <40-character kore main SHA>"
+  fi
+  dir="$(mktemp -d "${TMPDIR:-/tmp}/app-images-seed.XXXXXX")"
+  git clone -q --branch main "$REMOTE" "$dir" \
+    || fail "git could not clone branch main of $REPO, so nothing was pushed. Fix: check the network and the gh login, then rerun seed"
+  mkdir -p "$dir/.github/workflows"
+  cp "$FIXTURES/app-images/.github/workflows/seed-package.yml" "$dir/.github/workflows/seed-package.yml"
+  gitc "$dir" add -- .github/workflows/seed-package.yml
+  if gitc "$dir" diff --cached --quiet; then
+    printf 'seed: branch main of %s already has the seed workflow, so no commit was made\n' "$REPO"
+  else
+    gitc "$dir" commit -q -m "ci: seed the package workflow [skip ci]"
+    gitc "$dir" push -q "$REMOTE" HEAD:main
+    printf 'seed: pushed commit %s to branch main of %s\n' "$(gitc "$dir" rev-parse --short HEAD)" "$REPO"
+  fi
+  rm -rf "$dir"
+}
+
 case "${1:-}" in
   rehearse) rehearse ;;
   run) run_proof "${2:-}" ;;
-  *) fail "usage: app-images-proof.sh rehearse | run <40-character kore main SHA>" ;;
+  seed) seed_main ;;
+  *) fail "usage: app-images-proof.sh rehearse | run <40-character kore main SHA> | seed" ;;
 esac
