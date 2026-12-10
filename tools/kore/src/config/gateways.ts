@@ -4,7 +4,7 @@ import {
   serviceListenerSetsFlag,
   suborgGatewayListenersFlag,
 } from "./features.js";
-import { externalGatewayListenerSetsErrors } from "./external-gateway-listener-sets.js";
+import { externalGatewayListenerSetsErrors } from "./gateways-listener-sets.js";
 import type { Environment, GatewayEntry, GatewayRef } from "./types.js";
 
 const dnsLabel = /^[a-z0-9](?:[-a-z0-9]{0,61}[a-z0-9])?$/;

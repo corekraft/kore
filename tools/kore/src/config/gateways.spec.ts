@@ -9,14 +9,14 @@ import {
   internalGateway,
   serviceListenerSetsOn,
 } from "./gateways.js";
-import { externalGatewayListenerSetsErrors } from "./external-gateway-listener-sets.js";
+import { externalGatewayListenerSetsErrors } from "./gateways-listener-sets.js";
 import type { Environment } from "./types.js";
 
 vi.mock("./features.js", async (importOriginal) => {
   const actual = await importOriginal<typeof import("./features.js")>();
   return { ...actual, featureEnabled: vi.fn(actual.featureEnabled) };
 });
-vi.mock("./external-gateway-listener-sets.js", () => ({
+vi.mock("./gateways-listener-sets.js", () => ({
   externalGatewayListenerSetsErrors: vi.fn(() => []),
 }));
 

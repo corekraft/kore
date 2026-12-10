@@ -1,6 +1,6 @@
 import { beforeEach, expect, test, vi } from "vitest";
 import { fakeEnvironment } from "./config-support.js";
-import { externalGatewayListenerSetsErrors } from "./external-gateway-listener-sets.js";
+import { externalGatewayListenerSetsErrors } from "./gateways-listener-sets.js";
 import { featureEnabled } from "./features.js";
 
 vi.mock("./features.js", () => ({
