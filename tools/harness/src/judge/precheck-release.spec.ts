@@ -27,6 +27,14 @@ import { assess } from "./verdict.js";
 
 vi.mock("./checks.js");
 vi.mock("./diff.js");
+vi.mock("./live-run.js", () => ({
+  withLiveRun: (
+    _api: unknown,
+    _repo: unknown,
+    _declaration: unknown,
+    report: unknown,
+  ) => report,
+}));
 vi.mock("./manifest-source.js");
 vi.mock("./pr-read.js");
 vi.mock("./precheck-pattern.js");
