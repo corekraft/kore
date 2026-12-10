@@ -47,6 +47,9 @@ export function goldenPathArgs(
     ...appImagesArgs(golden),
     ...claimedNamesArgs(golden),
     ...listenerArgs(golden),
+    ...(golden.goldenPathExternalFrontend
+      ? ["--set", "goldenPathExternalFrontend=true"]
+      : []),
   ];
 }
 
