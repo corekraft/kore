@@ -1,0 +1,10 @@
+[Unit]
+Description=Copy the stage ledger to the vps backup target every day from kore-agents
+
+[Timer]
+OnCalendar=daily
+Persistent=true
+Unit=kore-ledger-copy.service
+
+[Install]
+WantedBy=timers.target
