@@ -9,6 +9,7 @@ import { mergedSessionLines } from "./flow-lines.js";
 vi.mock("../flow/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../flow/index.js")>()),
   buildReport: vi.fn(),
+  parseHarnessConfig: vi.fn(),
 }));
 vi.mock("./flow-commands-merged-sessions.js", () => ({
   mergedSessionsReport: vi.fn(),
