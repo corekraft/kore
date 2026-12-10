@@ -145,12 +145,40 @@ describe("parseDeclaration refuses a malformed No flag line", () => {
   });
 });
 
-describe("parseDeclaration reads a No flag line under a pattern that permits none as it did before", () => {
-  it("gives the same result as before for a No flag prose line under no-behaviour-change", () => {
+describe("parseDeclaration refuses a No flag line under a pattern other than expand-contract or branch-by-abstraction", () => {
+  it("refuses a No flag line under no-behaviour-change, and says to remove it or declare one of the two first-install patterns", () => {
+    const result = parseDeclaration(
+      body("Safety pattern: no-behaviour-change", `No flag: ${NO_FLAG}`),
+    );
+    expect(result).toMatchObject({
+      ok: false,
+      reason: expect.stringContaining("Remove the `No flag:` line"),
+    });
+    expect(result).toMatchObject({
+      reason: expect.stringContaining(
+        "`expand-contract` or `branch-by-abstraction` for a first-install change",
+      ),
+    });
+  });
+
+  it("does not tell the author to declare feature-flagged", () => {
+    const result = parseDeclaration(
+      body("Safety pattern: no-behaviour-change", `No flag: ${NO_FLAG}`),
+    );
+    expect(JSON.stringify(result)).not.toContain("feature-flagged");
+  });
+
+  it("refuses a No flag line under dark-launched", () => {
     expect(
       parseDeclaration(
-        body("Safety pattern: no-behaviour-change", `No flag: ${NO_FLAG}`),
+        body("Safety pattern: dark-launched", `No flag: ${NO_FLAG}`),
       ),
+    ).toMatchObject({ ok: false });
+  });
+
+  it("reads no refusal when the body has no No flag line under no-behaviour-change", () => {
+    expect(
+      parseDeclaration(body("Safety pattern: no-behaviour-change")),
     ).toEqual({
       ok: true,
       pattern: "no-behaviour-change",

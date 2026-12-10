@@ -672,6 +672,7 @@
         "kind": "harness",
         "applies": ["local"]
       },
+      { "name": "evidence-in-ci", "kind": "harness", "applies": ["local"] },
       {
         "name": "type-aware-lint-in-ci",
         "kind": "harness",
