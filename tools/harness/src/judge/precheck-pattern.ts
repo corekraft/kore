@@ -20,6 +20,7 @@ export {
 } from "./declaration-audit.js";
 export { releaseEvidence } from "./release-evidence.js";
 export type { Api, Declaration, Hints, Pattern };
+export type { Report } from "./precheck-report.js";
 export { parseDeclaration };
 const NO_GATES = {
   before: new Map<string, string>(),

@@ -1,4 +1,47 @@
-import type { Check, PrView } from "./checks.js";
+import type { FileSystem } from "../runtime/index.js";
+import { ACTIVATION, type Pattern } from "./declaration.js";
+import { loopSelfChangeOn } from "./self-change-flag.js";
+
+const JUDGE_PATH = "tools/harness/src/judge/";
+
+export interface SelfCheck {
+  result: "pass" | "fail" | "missing";
+  detail?: string;
+}
+
+export function challengeRequired(
+  pattern: Pattern | undefined,
+  changedPaths: readonly string[],
+): boolean {
+  return (
+    pattern === ACTIVATION ||
+    changedPaths.some((path) => path.startsWith(JUDGE_PATH))
+  );
+}
+
+export interface ChallengeRead {
+  fs: FileSystem;
+  root: string;
+  view: SelfChangeView;
+  reviewers: readonly string[];
+  pattern: Pattern | undefined;
+  paths: readonly string[];
+  readWriter?: ReadWriter | undefined;
+}
+
+export async function challengeOf(
+  read: ChallengeRead,
+): Promise<{ loopChallenge?: SelfCheck }> {
+  const { fs, root, view, reviewers, pattern, paths } = read;
+  if (
+    !challengeRequired(pattern, paths) ||
+    !(await loopSelfChangeOn(fs, root))
+  ) {
+    return {};
+  }
+  const writerOf = read.readWriter ?? (() => undefined);
+  return { loopChallenge: selfChangeCheck(view, reviewers, writerOf) };
+}
 
 export const CHALLENGE_VERDICTS = ["agree", "disagree"] as const;
 export type ChallengeVerdict = (typeof CHALLENGE_VERDICTS)[number];
@@ -42,7 +85,11 @@ export function readAuthor(body: string): Author | undefined {
     : undefined;
 }
 
-export type SelfChangeView = Pick<PrView, "body" | "comments" | "headSha">;
+export interface SelfChangeView {
+  body: string;
+  comments: { author: string; body: string; createdAt: string }[];
+  headSha: string;
+}
 
 function verdictsOn(
   view: SelfChangeView,
@@ -69,7 +116,7 @@ export function selfChangeCheck(
   view: SelfChangeView,
   reviewers: readonly string[],
   writerOf: ReadWriter,
-): Check {
+): SelfCheck {
   const author = readAuthor(view.body);
   if (author === undefined) {
     return {
