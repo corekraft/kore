@@ -149,6 +149,14 @@ function bffSharedSessionValues(repository: Repository): {
     : {};
 }
 
+function bffNoTokensValues(repository: Repository): {
+  bffNoTokens?: true;
+} {
+  return repository.environment.features?.["golden-path-bff-no-tokens"] === true
+    ? { bffNoTokens: true }
+    : {};
+}
+
 function suborgTenancyValues(repository: Repository): { suborgTenancy?: true } {
   const { name, features } = repository.environment;
   if (features?.["suborg-tenancy"] !== true) {
@@ -208,6 +216,7 @@ function workloadFlagValues(repository: Repository) {
     ...imageDigestEnvValues(repository),
     ...serviceIdentityValues(repository),
     ...bffSharedSessionValues(repository),
+    ...bffNoTokensValues(repository),
     ...(repository.environment.features?.["golden-path-external-frontend"] ===
     true
       ? { goldenPathExternalFrontend: true }

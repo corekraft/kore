@@ -180,6 +180,10 @@ spec:
             - name: GOLDEN_PATH_BFF_SHARED_SESSION
               value: "true"
           {{- end }}
+          {{- if $.Values.bffNoTokens }}
+            - name: GOLDEN_PATH_BFF_NO_TOKENS
+              value: "true"
+          {{- end }}
           {{- end }}
           {{- if $datasource }}
             - name: SESSION_DB_HOST
