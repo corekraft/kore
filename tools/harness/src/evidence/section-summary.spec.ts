@@ -27,6 +27,14 @@ describe("splitSummary separates the summary a writer may rewrite from the parts
     });
   });
 
+  it("keeps a Refs line that a blank line separates from the Safety line in the rest", () => {
+    const body = "Summary.\n\nRefs #5\n\nSafety pattern: no-behaviour-change\n";
+    expect(splitSummary(body)).toEqual({
+      summary: "Summary.\n",
+      rest: "Refs #5\n\nSafety pattern: no-behaviour-change\n",
+    });
+  });
+
   it("keeps a Reason and a Pattern override line above the Safety line in the rest", () => {
     const body =
       "Summary.\n\nReason: no pattern fits.\nPattern override: the ticket names none.\nSafety pattern: none\n";

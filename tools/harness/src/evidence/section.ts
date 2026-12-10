@@ -253,7 +253,7 @@ export function splitSummary(
   const at = lines
     .slice(0, bounds.start)
     .findIndex((line) => EVIDENCE.test(line));
-  const cut = at < 0 ? bounds.start : declarationAbove(lines, at);
+  const cut = declarationAbove(lines, at < 0 ? bounds.start : at);
   return {
     summary: lines.slice(0, cut).join("\n"),
     rest: lines.slice(cut).join("\n"),

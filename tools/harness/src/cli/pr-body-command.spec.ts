@@ -123,6 +123,17 @@ it("keeps the author marker of the change above the new summary", async () => {
   );
 });
 
+it("prints the rewrite as JSON when --json is given", async () => {
+  const { context } = fixture({ body: SUMMARY });
+  const jsonContext = { ...context, json: true } as CommandContext;
+
+  expect(await prBodyRun(jsonContext)).toBe(0);
+
+  expect(context.deps.stdout).toHaveBeenCalledWith(
+    `${JSON.stringify({ pr: 2877, rewritten: true })}\n`,
+  );
+});
+
 it("reads the summary from --body-file, naming this command in its errors", async () => {
   const { context } = fixture({ "body-file": "summary.md" });
 

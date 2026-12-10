@@ -113,7 +113,9 @@ export async function prBodyRun(context: CommandContext): Promise<number> {
       );
     }
     deps.stdout(
-      `PR #${pr}: summary rewritten. The declaration and the Evidence section are unchanged.\n`,
+      context.json
+        ? `${JSON.stringify({ pr, rewritten: true })}\n`
+        : `PR #${pr}: summary rewritten. The declaration and the Evidence section are unchanged.\n`,
     );
     return 0;
   } catch (error) {
@@ -123,7 +125,7 @@ export async function prBodyRun(context: CommandContext): Promise<number> {
 
 const bodyHelp: CommandHelp = {
   purpose:
-    "Replaces the summary of an open pull request's body with the one given. The sender line is written again to name pr body. The declaration lines (Refs or Closes, Idea, Expand step, Reason, Pattern override and Safety pattern), the Evidence section and the author marker stay exactly as the body holds them, so the judge's precheck reads the same declaration. Refuses a pull request that is not open, a missing summary, a summary that carries guardrail approval syntax, and a body with no Safety pattern line, and edits nothing in those cases.",
+    "Replaces the summary of an open pull request's body with the one given. The sender line is written again to name pr body. The declaration lines (Refs or Closes, Idea, Expand step, Reason, Pattern override, No flag, Live run and Safety pattern), the Evidence section and the author marker stay exactly as the body holds them, so the judge's precheck reads the same declaration. Refuses a pull request that is not open, a missing summary, a summary that carries guardrail approval syntax, and a body with no Safety pattern line, and edits nothing in those cases.",
   when: "When an open pull request's scope has widened and its summary no longer says what the change does, so the judge would send it back for the summary alone.",
   whenNot:
     "When the declaration or the Evidence section is wrong: pr body keeps both as they are. Reopen the pull request with pr open to change its declaration, or rerun pr evidence to rewrite its Evidence section.",
