@@ -34,7 +34,7 @@ import {
   REPORT_ONLY_CHECKS,
 } from "./precheck-pattern.js";
 import { readAppChecks, type AppTarget } from "./precheck-app.js";
-import { lightFields } from "./precheck-light.js";
+import { finishReport } from "./precheck-finish.js";
 import { apiFor, gh, readDiff, readPr } from "./pr-read.js";
 import { assess } from "./verdict.js";
 
@@ -46,6 +46,9 @@ export interface PrecheckOptions {
   ownerStop?: () => Promise<string | undefined>;
   readWriter?: ReadWriter | undefined;
 }
+
+const filesWithSides = (api: Api, repo: string, view: PrView, text: string) =>
+  withManifestSides(parseDiff(text), api, repo, view.baseSha, view.headSha);
 
 async function diffChanges(
   api: Api,
@@ -250,13 +253,7 @@ export async function precheck(...args: PrecheckArgs): Promise<Report> {
   const read = await readDiff(context, root, repo, pr, view);
   const base = await gatherChecks(runner, root, { repo, pr }, view, reviewers);
   const api = apiFor(context, root, repo, pr, read.local);
-  const files = await withManifestSides(
-    parseDiff(read.text),
-    api,
-    repo,
-    view.baseSha,
-    view.headSha,
-  );
+  const files = await filesWithSides(api, repo, view, read.text);
   const hints = withMode(
     await hintsOf(
       declaration.pattern,
@@ -288,21 +285,23 @@ export async function precheck(...args: PrecheckArgs): Promise<Report> {
     verdictFor,
   );
   const changes = await diffChanges(api, repo, files, view, declaration.idea);
-  return {
-    pr,
-    head: view.headSha,
-    reviewers: [...reviewers],
-    ok: readyOf(verdict, checks, hostnames, releaseProof),
-    pattern: declaration.pattern,
-    idea: declaration.idea,
-    declaration: { ok: true },
-    checks,
-    ...(releaseProof === undefined ? {} : { releaseProof }),
-    hints,
-    ...verdictReport(verdict, changes),
-    unverified: [...verdict.unverified, ...unavailable],
-    ...(hostnames.touches ? { hostnames } : {}),
-    ...frictionFields(view.body),
-    ...(await lightFields(context, root, declaration, files, read.text)),
-  };
+  return finishReport(
+    { context, root, repo, api, declaration, files, rawDiff: read.text },
+    {
+      pr,
+      head: view.headSha,
+      reviewers: [...reviewers],
+      ok: readyOf(verdict, checks, hostnames, releaseProof),
+      pattern: declaration.pattern,
+      idea: declaration.idea,
+      declaration: { ok: true },
+      checks,
+      ...(releaseProof === undefined ? {} : { releaseProof }),
+      hints,
+      ...verdictReport(verdict, changes),
+      unverified: [...verdict.unverified, ...unavailable],
+      ...(hostnames.touches ? { hostnames } : {}),
+      ...frictionFields(view.body),
+    },
+  );
 }

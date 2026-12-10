@@ -37,6 +37,7 @@ vi.mock("./manifest-source.js");
 vi.mock("./pr-read.js");
 vi.mock("./precheck-app.js");
 vi.mock("./precheck-light.js");
+vi.mock("./live-run.js", () => ({ withLiveRun: (...a: unknown[]) => a[3] }));
 vi.mock("./precheck-pattern.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./precheck-pattern.js")>()),
   frictionFields: vi.fn(),

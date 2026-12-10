@@ -73,6 +73,32 @@ describe("sendBackFor: the reason and its category", () => {
   });
 });
 
+describe("sendBackFor: a failed live run check of a No flag change", () => {
+  const FIX =
+    "The PR has a `No flag:` line and no `Live run:` line. Add `Live run: <URL of a comment on this pull request>`.";
+
+  it("sends a failed live run check back as missing-proof, with its fix text", () => {
+    expect(
+      sendBackFor(
+        report({ ok: false, liveRun: { result: "fail", detail: FIX } }),
+      ),
+    ).toEqual({
+      reason: `The precheck failed: live run: fail (${FIX})`,
+      category: "missing-proof",
+    });
+  });
+
+  it("sends nothing back for a passing live run check", () => {
+    expect(
+      sendBackFor(
+        report({
+          liveRun: { result: "pass", detail: "https://github.com/x" },
+        }),
+      ),
+    ).toBeUndefined();
+  });
+});
+
 describe("sendBackFor: each failure's category", () => {
   it("categorises a failed expand-step check as missing-proof", () => {
     expect(
