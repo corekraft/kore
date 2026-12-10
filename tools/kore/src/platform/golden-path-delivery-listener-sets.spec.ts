@@ -102,7 +102,11 @@ test("with service-listener-sets on the values carry the flag, the internal doma
       platformDomain: "kore.internal",
       internalDomain: "internal.kore.internal",
       internalGateway: { name: "kore-gateway", namespace: "kore-system" },
-      externalGateway: { name: "kore-edge", namespace: "kore-edge" },
+      externalGateway: {
+        name: "kore-edge",
+        namespace: "kore-edge",
+        issuer: "kore-edge-ca",
+      },
     },
   });
 });
