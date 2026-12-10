@@ -58,6 +58,13 @@ percent of the wait. The question came from [Keep review, challenger and evidenc
    author must agree. No other environment is covered.
 6. **The full job still runs on the new head,** and the strict policy and the
    main ruleset stay as they are.
+7. **The queue waits for required checks behind the same flag.** With
+   `verdict-carry` on, `queue merge` gives an approved head whose required check
+   is still pending (`check`, and `scan` outside app mode) a `wait-checks` step
+   that names the checks, and the run goes on to the next pull request. With the
+   flag off, the plan is unchanged. Turning the flag on therefore also turns on
+   this queue behaviour, under the same local-only scope. The work is
+   [Make the merge queue wait for the required checks before it lands](https://github.com/corekraft/kore/issues/4282).
 
 ## Consequences
 
