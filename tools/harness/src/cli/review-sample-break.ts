@@ -70,7 +70,7 @@ export class BreakFiler {
     const url = done.stdout.trim();
     if (!ISSUE_URL.test(url)) {
       throw new JudgeError(
-        `\`gh issue create\` printed no issue URL, so the break is not recorded. Check \`gh auth status\`, file an issue titled \`${BREAK_TITLE}\` by hand, then run the sample again.`,
+        `\`gh issue create\` printed no issue URL, so the break may or may not be recorded. Search the open issues titled \`${BREAK_TITLE}\` first, and file one by hand only if none is open. Then run the sample again.`,
       );
     }
     return url;

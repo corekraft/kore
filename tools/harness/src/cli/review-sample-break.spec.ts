@@ -108,7 +108,7 @@ describe("the break filer names the breaking merges and the measure", () => {
     const runner = runnerWith("");
 
     await expect(filerOf(runner).fileIssue([BREAK], MEASURE)).rejects.toThrow(
-      "printed no issue URL",
+      "Search the open issues titled",
     );
   });
 
@@ -116,7 +116,7 @@ describe("the break filer names the breaking merges and the measure", () => {
     const runner = runnerWith("", 1);
 
     await expect(filerOf(runner).fileIssue([BREAK], MEASURE)).rejects.toThrow(
-      "`gh issue` failed",
+      /`gh issue` failed.*Fix that, then run the sample again/,
     );
   });
 });
