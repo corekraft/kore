@@ -251,7 +251,7 @@ test("the environment schema accepts only the k3d and managed providers", async 
   assert.deepEqual(schema.properties.provider.enum, ["k3d", "managed"]);
 });
 
-test("the environment schema's registry address pattern refuses uppercase letters, matching the config check kore runs", async () => {
+test("the environment schema's registry address pattern accepts uppercase letters, so an uppercase address passes while app-delivery is off", async () => {
   const schema = JSON.parse(
     await readFile(
       new URL("../../../../infra/environments/schema.json", import.meta.url),
@@ -267,7 +267,7 @@ test("the environment schema's registry address pattern refuses uppercase letter
   );
   assert.equal(address.test("10.96.0.50:5000"), true);
   assert.equal(address.test("registry.kore.internal"), true);
-  assert.equal(address.test("Registry.Kore.Internal:5000"), false);
+  assert.equal(address.test("Registry.Kore.Internal:5000"), true);
 });
 
 test("a k3d overlay whose k3d block is not an object fails with the missing-block message", async () => {

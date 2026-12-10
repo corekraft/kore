@@ -1,3 +1,4 @@
+import { appDeliveryFlag } from "./features.js";
 import { registryRouteHelmArgs } from "./registry-name.js";
 import type { Environment, Repository } from "./types.js";
 
@@ -44,7 +45,7 @@ export interface RegistryPlan {
 }
 
 const addressPattern =
-  /^(?<host>[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?)(?::(?<port>\d{1,5}))?$/;
+  /^(?<host>[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?)(?::(?<port>\d{1,5}))?$/;
 
 function parseAddress(address: unknown): RegistryPlan | undefined {
   const groups =
@@ -147,24 +148,14 @@ function hardcodedErrors(repository: Repository, host: string): string[] {
   );
 }
 
-function addressFormErrors(
-  environmentName: string,
-  declared: unknown,
-): string[] {
-  const lowercased =
-    typeof declared === "string" ? declared.toLowerCase() : undefined;
-  if (
-    lowercased !== undefined &&
-    lowercased !== declared &&
-    parseAddress(lowercased) !== undefined
-  ) {
-    return [
-      `registry.address must use lowercase letters in environment ${environmentName}, got ${JSON.stringify(declared)}; write ${JSON.stringify(lowercased)}`,
-    ];
-  }
-  return [
-    `registry.address must be host[:port] (for example 10.96.0.50:5000 or registry.example.internal) in environment ${environmentName}, got ${JSON.stringify(declared)}`,
-  ];
+function lowercaseErrors(environment: Environment, address: string): string[] {
+  const lowercased = address.toLowerCase();
+  return environment.features?.[appDeliveryFlag] === true &&
+    address !== lowercased
+    ? [
+        `registry.address must use lowercase letters in environment ${environment.name} while ${appDeliveryFlag} is on, got ${JSON.stringify(address)}; write ${JSON.stringify(lowercased)}`,
+      ]
+    : [];
 }
 
 export function registryAddressErrors(repository: Repository): string[] {
@@ -186,8 +177,11 @@ export function registryAddressErrors(repository: Repository): string[] {
         ]
       : []),
     ...(plan === undefined
-      ? addressFormErrors(environment.name, declared)
+      ? [
+          `registry.address must be host[:port] (for example 10.96.0.50:5000 or registry.example.internal) in environment ${environment.name}, got ${JSON.stringify(declared)}`,
+        ]
       : [
+          ...lowercaseErrors(environment, plan.address),
           ...(plan.clusterIP !== undefined &&
           cidrText === undefined &&
           environment.cluster !== undefined &&
