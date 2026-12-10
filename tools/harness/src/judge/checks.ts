@@ -93,7 +93,7 @@ export type GatherTarget = {
 };
 
 export const CI_JOB = "check";
-const SCAN_JOB = "scan";
+export const SCAN_JOB = "scan";
 type Row = Record<string, unknown>;
 
 export type FullRunRow = Row;
