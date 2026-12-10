@@ -114,6 +114,10 @@ spec:
             - name: features.service-listener-sets
               value: "true"
             {{- end }}
+            {{- if .Values.goldenPathExternalFrontend }}
+            - name: features.golden-path-external-frontend
+              value: "true"
+            {{- end }}
             {{- if .Values.serviceIdentity }}
             - name: serviceIdentity
               value: "true"
