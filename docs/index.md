@@ -565,6 +565,7 @@ decisions; read one only when planning that area, and expect it to change.
 - [`docs/ideas/0190-evidence-on-actions-works-in-local-live-run.md`](ideas/0190-evidence-on-actions-works-in-local-live-run.md) — evidence-on-actions works in local (live run)
 - [`docs/ideas/0192-judge-activation-works-in-local.md`](ideas/0192-judge-activation-works-in-local.md) — judge-activation works in local
 - [`docs/ideas/0193-lone-service-line-is-not-a-flag-read.md`](ideas/0193-lone-service-line-is-not-a-flag-read.md) — The judge precheck does not count a lone service name line as a flag read in the feature-flagged check.
+- [`docs/ideas/0194-worktree-dependency-store-works-in-local-live-run.md`](ideas/0194-worktree-dependency-store-works-in-local-live-run.md) — worktree-dependency-store works in local (live run)
 
 ## Operations and Guides
 
