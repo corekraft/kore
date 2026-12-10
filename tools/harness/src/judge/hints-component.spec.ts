@@ -55,7 +55,7 @@ describe("hintsFor feature-flagged hands the result of the feature gates to the 
     ).toStrictEqual({ flags: [], flagPresentAndOff: false });
   });
 
-  it("reports the upstream gates in their own key, beside the component gates", () => {
+  it("reports the upstream gates and the component gates in their own keys, side by side", () => {
     const upstream = {
       name: "dataBackupCommand",
       path: PATH,
@@ -63,7 +63,7 @@ describe("hintsFor feature-flagged hands the result of the feature gates to the 
     };
     vi.mocked(featureFlaggedGates).mockReturnValue({
       upstream: [upstream],
-      reached: [],
+      reached: [GATE],
     });
     expect(
       hintsFor("feature-flagged", [probe], OVERLAYS, [], GATES),
@@ -71,6 +71,7 @@ describe("hintsFor feature-flagged hands the result of the feature gates to the 
       flags: [],
       flagPresentAndOff: false,
       upstreamGates: [upstream],
+      componentGates: [GATE],
     });
   });
 });
