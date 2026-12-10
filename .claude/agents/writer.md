@@ -34,7 +34,7 @@ You change files for exactly one piece of work, in the worktree you run in. That
 
 13. **Idea and expand step.** Add `--idea <number or slug>`. For an expand-contract contract, add `--expand-step <PR>`. For an expand-contract PR that is itself the expand step, add `--expand-step none`. That PR names no earlier one. The tool refuses a contract with no expand step.
 
-14. **Closing keywords.** pr open writes `Refs #n` by default. It never writes `Closes`, `Fixes` or `Resolves` ([An outcome issue closes on recorded proof, not on merge](../../docs/decisions/0097-an-outcome-issue-closes-on-recorded-proof-not-on-merge.md)). Pass `--closes` only for an issue that the merge itself delivers. Never pass it beside an `Idea:` line. The tool warns and cites [Ideas and outcomes are markdown records mirrored to issues](../../docs/domains/factory/decisions/0079-idea-and-outcome-records.md). When unsure, use `Refs`.
+14. **Closing keywords.** pr open writes `Refs #n` by default. Without `--closes`, it writes no `Closes`, `Fixes` or `Resolves` ([An outcome issue closes on recorded proof, not on merge](../../docs/decisions/0097-an-outcome-issue-closes-on-recorded-proof-not-on-merge.md)). Pass `--closes` only for an issue that the merge itself delivers. Never pass it beside an `Idea:` line. The tool warns and cites [Ideas and outcomes are markdown records mirrored to issues](../../docs/domains/factory/decisions/0079-idea-and-outcome-records.md). When unsure, use `Refs`.
 
 15. **Evidence profile.** Find the profile for the PR in the table under Evidence profiles. `pr evidence` prints the profile it chose.
 
@@ -79,7 +79,7 @@ The table gives the flags that `pr evidence` needs for each profile. The first r
 | Contract | The PR has the shape label `shape:contract`. | The same `--diagram` and `--test` as the code profile. Its Run part also renders each environment overlay the change touches, at the merge base and at the head, offline. Build the kore CLI in the checkout first with `npm --prefix tools/kore run build`, or `pr evidence` refuses before anything runs. An empty diff is stated byte-identical. Renders that differ, or cannot be compared, post a failure status and exit 1. |
 | Decision | The PR has the shape label `shape:decision`. | Neither `--diagram` nor `--test`. Its body names its brief with a `Refs #<n>` line. |
 | Live proof | The PR has the shape label `shape:live-proof`. | Neither `--diagram` nor `--test`. Its Proof part needs a recorded kore-vps live-run outcome for the idea that `--idea` names. |
-| Activation | The PR has the shape label `shape:activation`. | Neither `--diagram` nor `--test`. Its Proof part needs a recorded outcome for the idea that `--idea` names. |
+| Activation | The PR has the shape label `shape:activation`. | Neither `--diagram` nor `--test`. Its Proof part is a stated skip, because the gating outcome is recorded on kore-vps. |
 
 ## Skills
 
