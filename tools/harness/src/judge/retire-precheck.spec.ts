@@ -13,17 +13,28 @@ const FLAG = "ingress-agentgateway";
 const OVERLAY = "infra/environments/local/environment.yaml";
 const CATALOG = "infra/catalog/flags.yaml";
 
-const fileWith = (path: string, removed: string[]): ChangedFile => ({
+const fileWith = (
+  path: string,
+  removed: string[],
+  added: string[] = [],
+): ChangedFile => ({
   path,
   previousPath: path,
   status: "modified",
   deleted: false,
-  added: [],
+  added,
   addedLines: [],
   removed: removed.length,
   netRemoved: removed.length,
   after: [],
-  trail: removed.map((text) => ({ kind: "removed", text, start: false })),
+  trail: [
+    ...removed.map((text) => ({
+      kind: "removed" as const,
+      text,
+      start: false,
+    })),
+    ...added.map((text) => ({ kind: "added" as const, text, start: false })),
+  ],
 });
 
 const entry = (overrides: Partial<ManifestEntry> = {}): ManifestEntry => ({
@@ -56,6 +67,18 @@ describe("retiredFlagsOf", () => {
       ]),
     ];
     expect(retiredFlagsOf(files)).toEqual([FLAG]);
+  });
+
+  it("ignores a flag the diff edits in both files, because the edit keeps it", () => {
+    const files = [
+      fileWith(OVERLAY, [`    "${FLAG}": true,`], [`    "${FLAG}": true`]),
+      fileWith(
+        CATALOG,
+        [`    { "name": "${FLAG}", "kind": "feature", "applies": ["local"] },`],
+        [`    { "name": "${FLAG}", "kind": "feature", "applies": ["local"] }`],
+      ),
+    ];
+    expect(retiredFlagsOf(files)).toEqual([]);
   });
 
   it("ignores a flag the diff removes from the overlay but keeps in the catalog", () => {

@@ -24,25 +24,28 @@ export interface RetirementFacts {
 const OVERLAY_KEY = /^\s*"([^"]+)"\s*:/;
 const CATALOG_NAME = /"name"\s*:\s*"([^"]+)"/;
 
-function removedNames(file: ChangedFile | undefined, key: RegExp): string[] {
+function namesOn(
+  file: ChangedFile | undefined,
+  kind: "added" | "removed",
+  key: RegExp,
+): string[] {
   return (file?.trail ?? []).flatMap((line) => {
-    const name = line.kind === "removed" ? key.exec(line.text)?.[1] : undefined;
+    const name = line.kind === kind ? key.exec(line.text)?.[1] : undefined;
     return name === undefined ? [] : [name];
   });
 }
 
 export function retiredFlagsOf(files: readonly ChangedFile[]): string[] {
-  const overlay = removedNames(
-    files.find((f) => f.path === LOCAL_OVERLAY),
-    OVERLAY_KEY,
+  const overlay = files.find((f) => f.path === LOCAL_OVERLAY);
+  const catalog = files.find((f) => f.path === FLAG_MANIFEST);
+  const kept = new Set([
+    ...namesOn(overlay, "added", OVERLAY_KEY),
+    ...namesOn(catalog, "added", CATALOG_NAME),
+  ]);
+  const dropped = new Set(namesOn(catalog, "removed", CATALOG_NAME));
+  return [...new Set(namesOn(overlay, "removed", OVERLAY_KEY))].filter(
+    (name) => dropped.has(name) && !kept.has(name),
   );
-  const catalog = new Set(
-    removedNames(
-      files.find((f) => f.path === FLAG_MANIFEST),
-      CATALOG_NAME,
-    ),
-  );
-  return [...new Set(overlay.filter((name) => catalog.has(name)))];
 }
 
 function entryRefusals(flag: string, entry: ManifestEntry | undefined) {
