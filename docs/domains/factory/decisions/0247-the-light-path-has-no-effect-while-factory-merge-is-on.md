@@ -15,7 +15,7 @@ Refines: [The judge approves a pull request through its own tool before it merge
 
 The light path is a route for a pull request that declares the no-behaviour-change or feature-flagged pattern. It lets one writer and one judge merge the pull request, with no principles-review session in the path. The advisor decided it on [the advisor's decision on the light path](https://github.com/corekraft/kore/issues/4255#issuecomment-7571170655), under the parent [Light path: a no-behaviour-change or flag-off pull request merges with one writer and one judge](https://github.com/corekraft/kore/issues/4230).
 
-The merge record names a flag, `factory-merge`. The flag catalog does not hold it. So the merge route in force is the one that [The judge approves a pull request through its own tool before it merges](0109-the-judge-approves-a-pull-request-through-its-own-tool-before-it-merges.md) sets: the judge approves the pull request and then merges it.
+The full path runs three sessions for each pull request, and the light path targets two. The record of [A deterministic merge tool merges on the principles review verdict](0187-a-deterministic-merge-tool-merges-on-the-principles-review-verdict.md) names a flag, `factory-merge`. The flag catalog does not hold it. So the merge route in force is the one that [The judge approves a pull request through its own tool before it merges](0109-the-judge-approves-a-pull-request-through-its-own-tool-before-it-merges.md) sets: the judge approves the pull request and then merges it.
 
 ## Decision
 
