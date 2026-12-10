@@ -219,7 +219,7 @@ describe("decision two-way-digest: reverts on main", () => {
 
     expect(await run()?.run(ctx)).toBe(1);
     expect(deps.stderr).toHaveBeenCalledWith(
-      expect.stringContaining(`printed 1000 commits since ${SINCE}`),
+      expect.stringContaining(`printed 1000 commits on ${SINCE}`),
     );
     expect(deps.stderr).toHaveBeenCalledWith(
       expect.stringContaining("Pass a later --since."),
