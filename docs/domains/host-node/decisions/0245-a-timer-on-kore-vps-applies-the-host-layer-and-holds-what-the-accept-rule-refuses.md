@@ -2,7 +2,7 @@
 status: accepted
 summary: A pull timer on kore-vps applies the host layer of main, and a commit that the accept rule holds waits for a hand apply.
 date: 2026-12-09
-last-verified: 2026-12-09
+last-verified: 2026-12-10
 ---
 
 # ADR 0245: A timer on kore-vps applies the host layer and holds what the accept rule refuses
@@ -22,7 +22,8 @@ The sources are [the host update ruling](https://github.com/corekraft/kore/issue
 **The parts**
 
 - A pull timer on kore-vps applies the host layer. Ansible installs the timer.
-- Argo CD delivers the cluster part.
+- The rollout timer delivers the cluster part, when its apply flag is on. See [A timer on kore-vps rolls out the platform from main](../../platform-releases/decisions/0247-a-timer-on-kore-vps-rolls-out-the-platform-from-main.md).
+- Until that flag is on, the recorded rollout stays. See [Platform releases reach vps by a recorded rollout and roll back by revert](../../platform-releases/decisions/0150-platform-releases-reach-vps-by-a-recorded-rollout-and-roll-back-by-revert.md).
 - The timer never runs `kore platform up`.
 - It follows main, not release tags.
 - It reads the public repository with no token, so it holds no new credential.
@@ -112,12 +113,10 @@ The sources are [the host update ruling](https://github.com/corekraft/kore/issue
 - A template is Jinja and can run a command as root, so we still trust the judge for that.
 - A change of a GitHub setting, such as the ruleset or an App permission, is not a commit. The rule does not see it.
 - Over 200 commits of main, the rule held 189. 11 changed only `docs/`, and none was an apply commit.
-- So the root apply does almost nothing by itself. A merge to main does not yet update kore-vps with no hand step.
+- So the root apply does almost nothing by itself. A merge to main does not yet update the host with no hand step.
 - We do not move the updater, we add no host check, and we keep the accept rule. A move does not change which paths a commit changes.
 - Cluster changes are not the work of the timer.
 
 ## Open items
 
-- Automatic delivery of the Helm core phase to kore-vps is open: [Decide how the Helm core phase reaches kore-vps with no person at a terminal](https://github.com/corekraft/kore/issues/4021).
-- Until then, the [recorded rollout](https://github.com/corekraft/kore/blob/main/docs/domains/platform-releases/decisions/0150-platform-releases-reach-vps-by-a-recorded-rollout-and-roll-back-by-revert.md) stays.
 - A host apply with no hand step is not decided. If the lead needs it, a new decision is necessary after the shadow record.

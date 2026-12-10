@@ -2,6 +2,9 @@ import { join } from "node:path";
 import { mainRoot } from "../runtime/index.js";
 import type { CliDeps } from "../runtime/index.js";
 import { describeFailure } from "./describe-failure.js";
+import { installDependencies } from "./dependency-store.js";
+import { dependencyStoreOn } from "./dependency-store-flag.js";
+import { nodeLinkTree } from "./link-tree.js";
 import { SessionRegistry } from "./registry.js";
 
 export interface Worktree {
@@ -53,6 +56,47 @@ async function reuse(
     : `The existing worktree ${worktree.path} is on ${on}, not ${worktree.branch}, so it was not reused or reset. Check out ${worktree.branch} there, or pass --branch ${on}.`;
 }
 
+async function installWithNpm(
+  deps: CliDeps,
+  path: string,
+): Promise<string | undefined> {
+  const install = await deps.runner.run("npm", ["ci"], {
+    cwd: join(path, "tools", "kore"),
+  });
+  if (install.code !== 0) {
+    return `npm ci failed in the new worktree: ${describeFailure(install)}.`;
+  }
+  const harnessInstall = await deps.runner.run("npm", ["ci"], {
+    cwd: join(path, "tools", "harness"),
+  });
+  return harnessInstall.code === 0
+    ? undefined
+    : `npm ci failed for the harness in the new worktree: ${describeFailure(harnessInstall)}.`;
+}
+
+async function installFromStore(
+  deps: CliDeps,
+  main: string,
+  path: string,
+): Promise<string | undefined> {
+  const runtime = {
+    node: process.version,
+    platform: process.platform,
+    arch: process.arch,
+  };
+  for (const name of ["kore", "harness"]) {
+    const installed = await installDependencies(deps, nodeLinkTree, runtime, {
+      main,
+      dir: join(path, "tools", name),
+      name,
+    });
+    if ("error" in installed) {
+      return installed.error;
+    }
+  }
+  return undefined;
+}
+
 async function create(
   deps: CliDeps,
   name: string,
@@ -83,20 +127,12 @@ async function create(
       error: `git worktree add failed: ${describeFailure(add)}. A previous spawn may have left the worktree or branch: run ${removeCommands(worktree)}, or pass --branch <other>.`,
     };
   }
-  const install = await deps.runner.run("npm", ["ci"], {
-    cwd: join(worktree.path, "tools", "kore"),
-  });
-  if (install.code !== 0) {
-    return {
-      error: `npm ci failed in the new worktree: ${describeFailure(install)}. ${removeHint(worktree)}`,
-    };
-  }
   const harness = join(worktree.path, "tools", "harness");
-  const harnessInstall = await deps.runner.run("npm", ["ci"], { cwd: harness });
-  if (harnessInstall.code !== 0) {
-    return {
-      error: `npm ci failed for the harness in the new worktree: ${describeFailure(harnessInstall)}. ${removeHint(worktree)}`,
-    };
+  const installed = (await dependencyStoreOn(deps, main))
+    ? await installFromStore(deps, main, worktree.path)
+    : await installWithNpm(deps, worktree.path);
+  if (installed !== undefined) {
+    return { error: `${installed} ${removeHint(worktree)}` };
   }
   const build = await deps.runner.run("npm", ["run", "build", "--silent"], {
     cwd: harness,
