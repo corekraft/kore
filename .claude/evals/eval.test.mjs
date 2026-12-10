@@ -334,7 +334,7 @@ test("selectedKinds runs every kind by default and only the named kinds with --k
   assert.deepEqual(selectedKinds(["--kind", "deny,skill"]), ["deny", "skill"]);
   assert.throws(
     () => selectedKinds(["--kind", "lint"]),
-    /unknown eval kind "lint"; use skill, review, deny, boundary, or factory/,
+    /unknown eval kind "lint"; use skill, review, deny, boundary, factory, or light/,
   );
 });
 
@@ -437,7 +437,7 @@ test("selectedKinds refuses an empty --kind instead of running nothing and passi
   for (const argv of [["--kind"], ["--kind", ","], ["--kind", ""]]) {
     assert.throws(
       () => selectedKinds(argv),
-      /--kind needs at least one of skill, review, deny, boundary, factory/,
+      /--kind needs at least one of skill, review, deny, boundary, factory, or light/,
       argv.join(" "),
     );
   }
