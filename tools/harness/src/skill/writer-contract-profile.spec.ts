@@ -12,12 +12,14 @@ const row = (name: string) =>
   profileRows.find((line) => line.startsWith(`| ${name} |`)) ?? "";
 
 describe("the evidence profiles in the writer prompt", () => {
-  it("lists the four profiles in one table, in order", () => {
+  it("lists every profile in one table, in order, with the decision and live-proof profiles named", () => {
     expect(profileRows.map((line) => line.split("|")[1]?.trim())).toEqual([
       "Docs-only",
       "Code",
       "Contract",
-      "Live proof or activation",
+      "Decision",
+      "Live proof",
+      "Activation",
     ]);
   });
 

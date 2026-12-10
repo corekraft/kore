@@ -77,7 +77,9 @@ The table gives the flags that `pr evidence` needs for each profile. The first r
 | Docs-only | The PR has no shape label, every changed path is Markdown outside `.claude/` and `skills/`, and there are fewer than 100 of them (gh lists no more). | `--run` only. No `--test`. Never run kb-check locally. `full.yml` runs kb-check `--strict`, and `harness queue merge` dispatches it once per landing. A cheap `--run 'git diff --stat origin/main...HEAD'` will do. Add `--diagram` only when the change alters a plan's or ADR's structure or a flow. |
 | Code | The PR has the shape label `shape:impl` or `shape:dev-tooling`. Or it has no shape label, is not docs-only, and has a safety pattern. | `--diagram <file>`, a file that holds the change's Mermaid diagram, included as written. `--test '<command>'` for each test that asserts the change. `pr evidence` refuses before anything runs when either is missing. |
 | Contract | The PR has the shape label `shape:contract`. | The same `--diagram` and `--test` as the code profile. Its Run part also renders each environment overlay the change touches, at the merge base and at the head, offline. Build the kore CLI in the checkout first with `npm --prefix tools/kore run build`, or `pr evidence` refuses before anything runs. An empty diff is stated byte-identical. Renders that differ, or cannot be compared, post a failure status and exit 1. |
-| Live proof or activation | The PR is a live proof or an activation. | Neither `--diagram` nor `--test`. Its section carries a stated skip. |
+| Decision | The PR has the shape label `shape:decision`. | Neither `--diagram` nor `--test`. Its body names its brief with a `Refs #<n>` line. |
+| Live proof | The PR has the shape label `shape:live-proof`. | Neither `--diagram` nor `--test`. Its Proof part needs a recorded kore-vps live-run outcome for the idea that `--idea` names. |
+| Activation | The PR has the shape label `shape:activation`. | Neither `--diagram` nor `--test`. Its Proof part needs a recorded outcome for the idea that `--idea` names. |
 
 ## Skills
 
