@@ -5,6 +5,7 @@ import {
 } from "../evidence/index.js";
 import { JudgeError, type AuditFinding, type Report } from "../judge/index.js";
 import type { Kind, Ledger } from "../ledger/index.js";
+import { verdictCarryOn } from "../queue/index.js";
 import type { CommandContext } from "../runtime/index.js";
 import { judgeEvidenceValidOn } from "./judge-evidence-valid-flag.js";
 
@@ -23,6 +24,7 @@ export async function withEvidence(
     return report;
   }
   const valid = await judgeEvidenceValidOn(context);
+  const carryOn = await verdictCarryOn(context.deps.fs, root);
   let evidence: AuditFinding[];
   try {
     evidence = await judgeEvidence(context.deps.runner, {
@@ -31,6 +33,7 @@ export async function withEvidence(
       root,
       head,
       ...(valid ? { valid } : {}),
+      ...(carryOn ? { carryOn } : {}),
     });
   } catch (error) {
     if (!(error instanceof JudgeError)) {
