@@ -148,3 +148,17 @@ describe("assess reads an upstream gate hint only when it is a list of gates", (
     expect(found.upstreamAudit).toBeUndefined();
   });
 });
+
+describe("assess names the gate and its flags in the upstream audit", () => {
+  it("names the gate and its flags in the upstream audit", () => {
+    const found = assess(
+      "feature-flagged",
+      { ...GATED, upstreamMode: "audit" },
+      [],
+      false,
+      NONE_PROVEN,
+    );
+    expect(found.upstreamAudit?.gate).toContain("dataBackupCommand");
+    expect(found.upstreamAudit?.flags).toBe("database-backups");
+  });
+});

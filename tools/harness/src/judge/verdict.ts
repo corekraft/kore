@@ -12,7 +12,13 @@ export interface Assessment {
   patternMismatch?: string;
   clusterFacing: boolean;
   unverified: string[];
-  upstreamAudit?: { file: string; detail: string; rule: string };
+  upstreamAudit?: {
+    file: string;
+    detail: string;
+    rule: string;
+    gate: string;
+    flags: string;
+  };
   upstreamPass?: { file: string; rule: string };
 }
 
@@ -32,6 +38,8 @@ function upstreamAuditOf(gates: readonly UpstreamGate[]) {
   return {
     file: gates.map((g) => g.path).join(", "),
     rule: UPSTREAM_RULE,
+    gate: gates.map((g) => `${g.name} in ${g.path}`).join("; "),
+    flags: [...new Set(gates.flatMap((g) => g.flags))].sort().join(", "),
     detail: `would pass: ${gates.map((g) => `${g.name} refuses on ${g.flags.join(", ")} before any other statement`).join("; ")}; reported, not sent back`,
   };
 }
