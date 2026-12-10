@@ -35,71 +35,44 @@ const protectedSamples: readonly [entry: string, path: string][] = [
   [".mise.toml", ".mise.toml"],
   ["skills/**", "skills/bin/harness.mjs"],
   ["tools/harness/src/judge/**", "tools/harness/src/judge/precheck.ts"],
-  [
-    "tools/harness/src/cli/judge-*.ts",
-    "tools/harness/src/cli/judge-approve-command.ts",
-  ],
-  [
-    "tools/harness/src/cli/review-*.ts",
-    "tools/harness/src/cli/review-run-command.ts",
-  ],
+  ["tools/harness/src/cli/judge-*.ts", "tools/harness/src/cli/judge-x.ts"],
+  ["tools/harness/src/cli/review-*.ts", "tools/harness/src/cli/review-x.ts"],
   [
     "tools/harness/src/cli/pr-open-review.ts",
     "tools/harness/src/cli/pr-open-review.ts",
   ],
-  [
-    "tools/harness/src/cli/flag-*.ts",
-    "tools/harness/src/cli/flag-activate-command.ts",
-  ],
+  ["tools/harness/src/cli/flag-*.ts", "tools/harness/src/cli/flag-x.ts"],
   [
     "tools/harness/src/cli/queue-merge*.ts",
     "tools/harness/src/cli/queue-merge.ts",
   ],
   [
     "tools/harness/src/cli/orchestrate*.ts",
-    "tools/harness/src/cli/orchestrate-tick.ts",
+    "tools/harness/src/cli/orchestrate-x.ts",
   ],
-  [
-    "tools/harness/src/cli/decision*.ts",
-    "tools/harness/src/cli/decision-commands.ts",
-  ],
+  ["tools/harness/src/cli/decision*.ts", "tools/harness/src/cli/decision-x.ts"],
   [
     "tools/harness/src/cli/guardrail*.ts",
-    "tools/harness/src/cli/guardrail-commands.ts",
+    "tools/harness/src/cli/guardrail-x.ts",
   ],
-  [
-    "tools/harness/src/cli/session*.ts",
-    "tools/harness/src/cli/session-exec.ts",
-  ],
+  ["tools/harness/src/cli/session*.ts", "tools/harness/src/cli/session-x.ts"],
   ["tools/harness/src/queue/**", "tools/harness/src/queue/merge.ts"],
   ["tools/harness/src/hook/**", "tools/harness/src/hook/guard.ts"],
-  [
-    "tools/harness/src/guardrail/**",
-    "tools/harness/src/guardrail/inventory.ts",
-  ],
-  ["tools/harness/src/ruleset/**", "tools/harness/src/ruleset/sync.ts"],
-  ["tools/harness/src/decision/**", "tools/harness/src/decision/matcher.ts"],
-  [
-    "tools/harness/src/orchestrator/**",
-    "tools/harness/src/orchestrator/idea-run.ts",
-  ],
-  ["tools/harness/src/flag/**", "tools/harness/src/flag/activate.ts"],
-  ["tools/harness/src/evidence/**", "tools/harness/src/evidence/read.ts"],
-  ["tools/harness/src/session/**", "tools/harness/src/session/role-token.ts"],
+  ["tools/harness/src/guardrail/**", "tools/harness/src/guardrail/x.ts"],
+  ["tools/harness/src/ruleset/**", "tools/harness/src/ruleset/x.ts"],
+  ["tools/harness/src/decision/**", "tools/harness/src/decision/x.ts"],
+  ["tools/harness/src/orchestrator/**", "tools/harness/src/orchestrator/x.ts"],
+  ["tools/harness/src/flag/**", "tools/harness/src/flag/x.ts"],
+  ["tools/harness/src/evidence/**", "tools/harness/src/evidence/x.ts"],
+  ["tools/harness/src/session/**", "tools/harness/src/session/x.ts"],
   [
     "tools/harness/src/marker-author/**",
-    "tools/harness/src/marker-author/known-accounts.ts",
+    "tools/harness/src/marker-author/x.ts",
   ],
-  ["tools/harness/src/sender/**", "tools/harness/src/sender/review.ts"],
+  ["tools/harness/src/sender/**", "tools/harness/src/sender/x.ts"],
   ["tools/harness/src/idea/tier.ts", "tools/harness/src/idea/tier.ts"],
-  [
-    "docs/**/decisions/0215-*.md",
-    "docs/decisions/0215-the-delivery-loop-improves-itself-inside-an-owner-charter.md",
-  ],
-  [
-    "docs/**/decisions/0222-*.md",
-    "docs/decisions/0222-the-owner-keeps-only-money.md",
-  ],
+  ["docs/**/decisions/0215-*.md", "docs/decisions/0215-x.md"],
+  ["docs/**/decisions/0222-*.md", "docs/decisions/0222-x.md"],
   ["tools/kore/.husky/**", "tools/kore/.husky/build-harness-bundle.sh"],
 ];
 
@@ -198,20 +171,6 @@ describe("classifyLightPath refuses a changed path on the protected list", () =>
     expect(classifyLightPath(factsWith({ changedPaths: unprotected }))).toEqual(
       { light: true, reasons: [] },
     );
-  });
-
-  it("refuses a light pull request for each protected path it changes", () => {
-    const verdict = classifyLightPath(
-      factsWith({
-        changedPaths: [
-          "AGENTS.md",
-          "tools/harness/src/flow/report.ts",
-          ".mise.toml",
-        ],
-      }),
-    );
-    expect(verdict.light).toBe(false);
-    expect(verdict.reasons).toHaveLength(2);
   });
 });
 

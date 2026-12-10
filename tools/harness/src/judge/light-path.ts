@@ -144,26 +144,15 @@ function segmentsMatch(
 }
 
 function segmentMatches(pattern: string, segment: string): boolean {
-  const parts = pattern.split("*");
-  if (parts.length === 1) {
+  const star = pattern.indexOf("*");
+  if (star < 0) {
     return pattern === segment;
   }
-  const first = parts[0] ?? "";
-  const last = parts.at(-1) ?? "";
-  if (!segment.startsWith(first)) {
-    return false;
-  }
-  let rest = segment.slice(first.length);
-  if (rest.length < last.length || !rest.endsWith(last)) {
-    return false;
-  }
-  rest = rest.slice(0, rest.length - last.length);
-  for (const part of parts.slice(1, -1)) {
-    const at = rest.indexOf(part);
-    if (at < 0) {
-      return false;
-    }
-    rest = rest.slice(at + part.length);
-  }
-  return true;
+  const before = pattern.slice(0, star);
+  const after = pattern.slice(star + 1);
+  return (
+    segment.length >= before.length + after.length &&
+    segment.startsWith(before) &&
+    segment.endsWith(after)
+  );
 }
