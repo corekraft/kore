@@ -18,6 +18,9 @@
 {{- if and .Values.serviceListenerSets (not .Values.suborgTenancy) }}
 {{- fail "serviceListenerSets needs suborgTenancy: the ListenerSets are created in each record's suborg namespace, which only suborgTenancy names" }}
 {{- end }}
+{{- if and .Values.appDelivery (not .Values.registryAddress) }}
+{{- fail "appDelivery needs registryAddress: each Application's releaseRepository is <registryAddress>/corekraft/<service>. Pass --set registryAddress=<host[:port]> with the environment's registry.address, or turn appDelivery off." }}
+{{- end }}
 {{- if and .Values.serviceListenerSets (not (and .Values.ingress .Values.ingress.internalDomain .Values.ingress.internalGateway .Values.ingress.internalGateway.name .Values.ingress.internalGateway.namespace)) }}
 {{- fail "serviceListenerSets needs ingress.internalDomain and ingress.internalGateway with a name and a namespace: kore passes them while service-listener-sets is on, and each route and ListenerSet is named from them" }}
 {{- end }}
@@ -83,6 +86,10 @@ spec:
               value: {{ $frontendRef | quote }}
             - name: bff.image
               value: {{ $bffRef | quote }}
+            {{- if .Values.appDelivery }}
+            - name: releaseRepository
+              value: '{{ .Values.registryAddress }}/corekraft/{{`{{ .metadata.name }}`}}'
+            {{- end }}
             {{- if and .Values.appImagePullSecret .Values.appImages }}
             - name: imagePullSecret
               value: {{ $pullSecretRef | quote }}

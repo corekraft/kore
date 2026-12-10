@@ -62,6 +62,7 @@
       "kore-delivery-parent": false,
       "kore-scorecard-timer": false,
       "owner-writer": true,
+      "light-path": false,
       "local-image-reuse": true,
       "registry-tag-pruning": false,
       "registry-revert-keep": true,

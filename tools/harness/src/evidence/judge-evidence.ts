@@ -1,6 +1,7 @@
 import { JudgeError, type AuditFinding } from "../judge/index.js";
 import type { Runner } from "../runtime/index.js";
 import { evidenceAudits } from "./audit.js";
+import { EvidenceReadError } from "./read-error.js";
 import {
   PROFILE_ITEM,
   profileFindings,
@@ -42,7 +43,7 @@ async function readView(
     { cwd: input.root },
   );
   if (done.code !== 0) {
-    throw new JudgeError(
+    throw new EvidenceReadError(
       `gh pr view failed for PR #${input.pr}: ${done.stderr.trim()}. ${FIX}`,
     );
   }

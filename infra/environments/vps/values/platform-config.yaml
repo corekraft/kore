@@ -5,7 +5,7 @@
   "secrets": { "sourceNamespace": "external", "storeName": "platform-secrets" },
   "externalGateway":
     {
-      "service": { "nodePort": 30080 },
+      "service": { "nodePort": 30080, "httpsNodePort": 30444 },
       "limits":
         {
           "concurrentRequests": 256,

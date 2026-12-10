@@ -108,6 +108,37 @@ export function documents(rendered: string): string[] {
     .filter((document) => document !== "");
 }
 
+export function named(
+  rendered: string,
+  kind: string,
+  name: string,
+): string | undefined {
+  return documents(rendered).find(
+    (document) =>
+      new RegExp(`^kind: ${kind}$`, "m").test(document) &&
+      new RegExp(`^  name: ${name}$`, "m").test(document),
+  );
+}
+
+export async function grantPolicies(
+  name: string,
+  organization: string,
+  allowFrom: string[],
+  extra: string[] = [],
+): Promise<string> {
+  const step = stepTemplate(
+    composition(
+      render(...suborgOn(false), ...networkOn, ...extra),
+      "service-local",
+    ),
+    "compose-grant-policies",
+  );
+  return renderStep(step, {
+    metadata: { name },
+    spec: { organization, allowFrom },
+  });
+}
+
 export function ofKind(rendered: string, kind: string): string | undefined {
   return documents(rendered).find((document) =>
     new RegExp(`^kind: ${kind}$`, "m").test(document),

@@ -43,6 +43,17 @@ describe("optionLetterOf reads the letter an option opens with", () => {
     expect(optionLetterOf("c) keep the row")).toBe("c");
   });
 
+  it("reads the letter of a line that opens with a letter and a full stop, as the A., B. and C. options of a brief do", () => {
+    expect(optionLetterOf("C. Keep the row in audit.")).toBe("C");
+    expect(optionLetterOf("**C. Keep the row in audit.**")).toBe("C");
+  });
+
+  it("reads no letter from an abbreviation that opens with a letter and a full stop, such as e.g. or N.B.", () => {
+    expect(optionLetterOf("e.g. keep the row")).toBeUndefined();
+    expect(optionLetterOf("i.e. keep the row")).toBeUndefined();
+    expect(optionLetterOf("N.B. keep the row")).toBeUndefined();
+  });
+
   it("reads no letter from prose that opens with a word, so a sentence after the options is no option", () => {
     expect(
       optionLetterOf(
@@ -111,5 +122,27 @@ describe("optionNamed finds the option a reply or a reading names (#2846)", () =
 
   it("finds no option for a letter the brief does not have, so the caller refuses it", () => {
     expect(optionNamed(OPTIONS_2763, "z", labelOf)).toBeUndefined();
+  });
+
+  it("finds the option that opens with a letter and a full stop, for a reply that names that letter in any case", () => {
+    const options = [
+      "A. Merge the pull request as filed, on the owner's review of the diff.",
+      "B. Refine the precheck first, as its own decision.",
+      "C. Split the diff. The DNS node port returns later in its own change.",
+      "D. Hold the pull request open and decide nothing now.",
+    ];
+
+    expect(optionNamed(options, "C", labelOf)).toBe(options[2]);
+    expect(optionNamed(options, "c", labelOf)).toBe(options[2]);
+  });
+
+  it("finds no option for a letter that no option opens with, when every option opens with a full stop", () => {
+    const options = ["A. Keep both stores.", "B. Local disk only."];
+
+    expect(optionNamed(options, "C", labelOf)).toBeUndefined();
+  });
+
+  it("names an option that opens with a letter and a full stop by that letter", () => {
+    expect(optionNameOf("C. Keep the row in audit.", labelOf)).toBe("C");
   });
 });

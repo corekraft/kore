@@ -15,7 +15,7 @@ Refines: [Live proofs run on kore-vps, top cross-domain products first](../../..
 
 Accepted on 2026-12-10 by the advisor's build-scope decision. The flag `proof-run-gate` is declared for local only and is off there.
 
-The gate is not wired until parts 2 and 3 merge. Until then `harness flag activate` does not read the flag, and the run-gate module is unused. Parts 2 and 3 are the change to the activation path and to the refusal wording; they are split from this part to keep each pull request small.
+`harness flag activate` reads `proof-run-gate` (off by default) through the run-gate module once [Flag activate refuses a record from a failed shared run, behind proof-run-gate](https://github.com/corekraft/kore/issues/4288) is delivered by the pull request that wires the gate: with the flag on, the activation scan asks the gate only when a shared run has failed, and refuses a confirmed record of that run. Only the refusal wording is left for a later pull request, which changes the message and nothing else. The flag stays off in local until a recorded outcome turns it on.
 
 ## Context
 

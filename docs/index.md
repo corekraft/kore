@@ -355,6 +355,8 @@ repository root; `mise run kb-check` keeps this list complete.
 - [`docs/domains/host-node/decisions/0245-a-timer-on-kore-vps-applies-the-host-layer-and-holds-what-the-accept-rule-refuses.md`](domains/host-node/decisions/0245-a-timer-on-kore-vps-applies-the-host-layer-and-holds-what-the-accept-rule-refuses.md) — A pull timer on kore-vps applies the host layer of main, and a commit that the accept rule holds waits for a hand apply.
 - [`docs/domains/factory/decisions/0246-the-judge-runs-on-its-own-virtual-machine-that-no-agent-pane-can-reach.md`](domains/factory/decisions/0246-the-judge-runs-on-its-own-virtual-machine-that-no-agent-pane-can-reach.md) — The judge runs on its own virtual machine on kore-vps, and no agent pane on kore-agents can read its key.
 - [`docs/domains/platform-releases/decisions/0247-a-timer-on-kore-vps-rolls-out-the-platform-from-main.md`](domains/platform-releases/decisions/0247-a-timer-on-kore-vps-rolls-out-the-platform-from-main.md) — A pull timer on kore-vps runs platform up from main, and a held commit waits for a hand rollout.
+- [`docs/decisions/0248-a-first-install-change-that-no-flag-can-hold-proves-itself-on-an-empty-target.md`](decisions/0248-a-first-install-change-that-no-flag-can-hold-proves-itself-on-an-empty-target.md) — A first-install change that no flag can hold declares expand-contract or branch-by-abstraction, adds a No flag line, and has a live run on an empty target before merge.
+- [`docs/domains/factory/decisions/0249-the-light-path-has-no-effect-while-factory-merge-is-on.md`](domains/factory/decisions/0249-the-light-path-has-no-effect-while-factory-merge-is-on.md) — The light path has no effect while factory-merge is on, and the change that adds factory-merge decides the light pull requests; the light-path flag stays off in local until its proof is recorded.
 
 ## Proposed Decisions
 
@@ -569,6 +571,8 @@ decisions; read one only when planning that area, and expect it to change.
 - [`docs/ideas/0193-lone-service-line-is-not-a-flag-read.md`](ideas/0193-lone-service-line-is-not-a-flag-read.md) — The judge precheck does not count a lone service name line as a flag read in the feature-flagged check.
 - [`docs/ideas/0194-worktree-dependency-store-works-in-local-live-run.md`](ideas/0194-worktree-dependency-store-works-in-local-live-run.md) — worktree-dependency-store works in local (live run)
 - [`docs/ideas/0195-host-published-ports-proves-in-vps.md`](ideas/0195-host-published-ports-proves-in-vps.md) — host-published-ports proves in vps
+- [`docs/ideas/0196-first-install-no-flag.md`](ideas/0196-first-install-no-flag.md) — A No flag line lets a first-install change merge after one live run
+- [`docs/ideas/0197-a-light-pull-request-merges-with-one-writer-and-one-judge.md`](ideas/0197-a-light-pull-request-merges-with-one-writer-and-one-judge.md) — Behind the light-path flag, a no-behaviour-change or feature-flagged pull request that passes the light route merges with one writer and one judge, and no principles-review session runs in its path
 
 ## Operations and Guides
 

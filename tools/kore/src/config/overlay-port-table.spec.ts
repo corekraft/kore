@@ -16,6 +16,7 @@ const gatewayValues =
 
 const publish = [
   { service: "kore-gateway-external", nodePort: 30080 },
+  { service: "kore-gateway-external", nodePort: 30444 },
   { service: "kore-gateway", nodePort: 30443 },
 ];
 
@@ -65,6 +66,24 @@ test("a vps overlay whose Gateway node ports the table publishes is accepted", a
     gateway: { service: { type: "NodePort", nodePort: 30443 } },
   };
   expect(await hostPortTableErrors(vpsRepository())).toEqual([]);
+});
+
+test("a vps overlay whose external Gateway HTTPS node port the table publishes is accepted", async () => {
+  files[gatewayValues] = {
+    externalGateway: { service: { nodePort: 30080, httpsNodePort: 30444 } },
+    gateway: { service: { type: "NodePort", nodePort: 30443 } },
+  };
+  expect(await hostPortTableErrors(vpsRepository())).toEqual([]);
+});
+
+test("an external Gateway HTTPS node port the table does not publish is refused by name, with its key, values file, service and the table", async () => {
+  files[gatewayValues] = {
+    externalGateway: { service: { nodePort: 30080, httpsNodePort: 30099 } },
+    gateway: { service: { type: "NodePort", nodePort: 30443 } },
+  };
+  expect(await hostPortTableErrors(vpsRepository())).toEqual([
+    "kore-platform-config: externalGateway.service.httpsNodePort 30099 in infra/environments/vps/values/platform-config.yaml is not published for kore-gateway-external in infra/hosts/vps/port-table.yaml; publish it in the table, then run mise run vps-apply to publish the host's facts",
+  ]);
 });
 
 test("an external Gateway node port the table does not publish is refused by name, with its key, values file, service and the table", async () => {
