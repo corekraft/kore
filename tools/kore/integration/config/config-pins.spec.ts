@@ -102,6 +102,7 @@ const enrolmentCreators = [
   "charts/golden-path-delivery/templates/applicationset.yaml",
   "charts/platform-apis/templates/service-composition.yaml",
   "charts/platform-apis/templates/organization-composition.yaml",
+  "charts/platform-apis/templates/platform-namespace.yaml",
 ];
 
 test("the catalog declares Sigstore Policy Controller as a bootstrap component with readiness and CRD ownership, enforcing nothing", async () => {
