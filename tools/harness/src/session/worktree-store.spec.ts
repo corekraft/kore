@@ -60,7 +60,7 @@ describe("place with --worktree and the worktree-dependency-store flag on", () =
     vi.mocked(installDependencies).mockResolvedValue({});
   });
 
-  it("installs both packages from the dependency store, runs no npm ci, and still builds the harness bundle", async () => {
+  it("adds the worktree with the checkout hook off, so installing from the store runs no npm ci, and still builds the harness bundle", async () => {
     const fake = runnerFailing();
     expect(await place(deps(fake), { worktree: true }, "x")).toEqual({
       worktree: CREATED,
