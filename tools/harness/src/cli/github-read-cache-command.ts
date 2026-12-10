@@ -72,7 +72,7 @@ const help: CommandHelp = {
     {
       code: 1,
       meaning:
-        "the poll failed, or no main checkout was found; the file keeps its last time",
+        "the poll failed, no main checkout was found, or the local flag overlay cannot be read; the file keeps its last time",
     },
     { code: 2, meaning: "--repo is not owner/name" },
   ],

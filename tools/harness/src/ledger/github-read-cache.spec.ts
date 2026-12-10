@@ -65,9 +65,7 @@ function stampedFs(initial: Record<string, string> = {}) {
   const fs = fakeFileSystem();
   fs.exists.mockImplementation(async (path) => files.has(path));
   fs.readFile.mockImplementation(async (path) => files.get(path) ?? "");
-  fs.writeFile.mockImplementation(
-    async (path, text) => void files.set(path, text),
-  );
+  fs.writeFile.mockImplementation(async (p, text) => void files.set(p, text));
   return fs;
 }
 

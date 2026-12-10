@@ -117,13 +117,12 @@ describe("poll-read-cache while github-read-cache is on", () => {
 
   it("refuses a --repo that is not owner/name, and reads nothing", async () => {
     flagSetTo(true);
-    const error = "--repo takes owner/name, such as corekraft/kore.";
-    vi.mocked(readRepository).mockReturnValue({ ok: false, error });
+    vi.mocked(readRepository).mockReturnValue({ ok: false, error: "bad repo" });
     const { context, err } = fakeContext({ options: { repo: "kore" } });
 
     expect(await pollReadCacheCommand.run(context)).toBe(2);
     expect(pollReadCache).not.toHaveBeenCalled();
-    expect(err()).toBe(`${error}\n`);
+    expect(err()).toBe("bad repo\n");
   });
 
   it("exits 1 and names KORE_ROOT when no main checkout can be found", async () => {
