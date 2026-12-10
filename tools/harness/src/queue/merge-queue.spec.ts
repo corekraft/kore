@@ -128,6 +128,56 @@ describe("planMergeQueue: what may land", () => {
   });
 });
 
+describe("planMergeQueue: a pending required check", () => {
+  it("gives an approved head with a pending required check no land step, and the queue goes on to the next PR", () => {
+    const plan = planMergeQueue({
+      prs: [pr(1, { pendingChecks: ["check"] }), pr(2)],
+      priorities: priorities(item(101, 0), item(102, 1)),
+      ranked: false,
+    });
+
+    expect(plan.steps).toEqual([
+      {
+        pr: 1,
+        action: "wait-checks",
+        reason:
+          "required check pending at the head: check. The queue lands the head once they pass.",
+      },
+      { pr: 2, action: "land", reason: LANDS },
+    ]);
+    expect(plan.landing).toBe(2);
+  });
+
+  it("names every pending required check in the wait reason", () => {
+    const plan = planMergeQueue({
+      prs: [pr(1, { pendingChecks: ["check", "scan"] })],
+      priorities: priorities(item(101, 0)),
+      ranked: false,
+    });
+
+    expect(plan.steps).toEqual([
+      {
+        pr: 1,
+        action: "wait-checks",
+        reason:
+          "required check pending at the head: check, scan. The queue lands the head once they pass.",
+      },
+    ]);
+    expect(plan.landing).toBeUndefined();
+  });
+
+  it("lands an approved head whose required checks are all finished, as before", () => {
+    const plan = planMergeQueue({
+      prs: [pr(1, { pendingChecks: [] })],
+      priorities: priorities(item(101, 0)),
+      ranked: false,
+    });
+
+    expect(plan.steps).toEqual([{ pr: 1, action: "land", reason: LANDS }]);
+    expect(plan.landing).toBe(1);
+  });
+});
+
 describe("planMergeQueue: a head the judge sent back", () => {
   const HELD =
     "the judge sent this head back: the judge must judge the head again, and approve it only if it passes";

@@ -19,7 +19,7 @@ vi.mock("./queue-lanes-ready.js", () => ({
   productsOf: vi.fn(),
   rankingOf: vi.fn(),
 }));
-vi.mock("../queue/index.js", () => ({ itemsOf: vi.fn() }));
+vi.mock("../queue/index.js", () => ({ itemsOf: vi.fn(), verdictCarryOn: vi.fn() }));
 vi.mock("../judge/index.js", () => ({
   UPSTREAM_RULE: "judge-upstream-gate",
   RELEASE_BRANCH: "release-please--branches--main",

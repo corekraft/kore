@@ -5,9 +5,11 @@ import {
   CRITICAL_ORDER_FLAG,
   FACTORY_BUDGET_FLAG,
   TICKET_QUEUE_FLAG,
+  VERDICT_CARRY_FLAG,
   criticalOrderOn,
   factoryBudgetOn,
   ticketQueueOn,
+  verdictCarryOn,
 } from "./flag.js";
 
 vi.mock("../flag/index.js", () => ({
@@ -75,6 +77,33 @@ describe("factoryBudgetOn", () => {
       expect(await factoryBudgetOn(fs, "/repo")).toBe(set);
     },
   );
+});
+
+describe("verdictCarryOn", () => {
+  it("names the verdict-carry flag", () => {
+    expect(VERDICT_CARRY_FLAG).toBe("verdict-carry");
+  });
+
+  it.each([true, false])(
+    "is what the local overlay says about verdict-carry when it sets it to %s",
+    async (set) => {
+      vi.mocked(environments).mockResolvedValue(["local"]);
+      vi.mocked(readOverlay).mockResolvedValue({
+        name: "local",
+        features: { [VERDICT_CARRY_FLAG]: set },
+      } as never);
+
+      expect(await verdictCarryOn(fs, "/repo")).toBe(set);
+      expect(readOverlay).toHaveBeenCalledWith(fs, "/repo", "local");
+    },
+  );
+
+  it("is off when there is no local overlay, and reads no overlay", async () => {
+    vi.mocked(environments).mockResolvedValue(["vps"]);
+
+    expect(await verdictCarryOn(fs, "/repo")).toBe(false);
+    expect(readOverlay).not.toHaveBeenCalled();
+  });
 });
 
 describe("criticalOrderOn", () => {

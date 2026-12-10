@@ -31,11 +31,14 @@ vi.mock("./queue-lanes-ready.js", () => ({
   productsOf: vi.fn(),
   rankingOf: vi.fn(),
 }));
-vi.mock("../queue/index.js", () => ({ itemsOf: vi.fn() }));
+vi.mock("../queue/index.js", () => ({ itemsOf: vi.fn(), verdictCarryOn: vi.fn() }));
 vi.mock("../judge/index.js", async (importOriginal) => ({
   JudgeError: (await importOriginal<typeof import("../judge/index.js")>())
     .JudgeError,
   FULL_WORKFLOW: "full.yml",
+  CI_JOB: "check",
+  SCAN_JOB: "scan",
+  job: vi.fn(),
   releaseProofOn: vi.fn(),
   readPr: vi.fn(),
   gatherChecks: vi.fn(),
