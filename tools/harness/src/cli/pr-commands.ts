@@ -1,6 +1,5 @@
-import { JudgeError, patternNoneOn, renderPrBody } from "../judge/index.js";
+import { JudgeError } from "../judge/index.js";
 import {
-  bundleMainRoot,
   type Command,
   type CommandContext,
   type CommandHelp,
@@ -8,7 +7,7 @@ import {
 import { failed } from "./judge-shared.js";
 import { prCheckCommand } from "./pr-check-command.js";
 import { prChecksRun } from "./pr-checks-command.js";
-import { readPrBody } from "./pr-open-body.js";
+import { renderedDeclaration } from "./pr-open-declaration.js";
 import { gatedBody } from "./pr-open-prepare.js";
 import { reportOpened } from "./pr-open-report.js";
 
@@ -51,10 +50,6 @@ function number(context: CommandContext, name: string): number | undefined {
   return Number(value);
 }
 
-async function noneOnOf({ deps }: CommandContext): Promise<boolean> {
-  return patternNoneOn(deps.fs, await bundleMainRoot(deps));
-}
-
 export async function prOpenRun(context: CommandContext): Promise<number> {
   const { deps } = context;
   try {
@@ -64,18 +59,12 @@ export async function prOpenRun(context: CommandContext): Promise<number> {
     const expandStep = expandStepOf(context);
     const idea = text(context, "idea") ?? NONE;
     const reason = text(context, "reason");
-    const rendered = renderPrBody({
-      body: await readPrBody(
-        { inline: context.options["body"], file: context.options["body-file"] },
-        { fs: deps.fs, cwd: deps.cwd },
-      ),
+    const rendered = await renderedDeclaration(context, {
       pattern,
-      ...(pattern === NONE ? { noneOn: await noneOnOf(context) } : {}),
-      ...(issue === undefined ? {} : { issue }),
-      ...(idea === NONE ? {} : { idea }),
-      ...(expandStep === undefined ? {} : { expandStep }),
-      ...(reason === undefined ? {} : { reason }),
-      ...(context.options["closes"] === true ? { closes: true } : {}),
+      issue,
+      idea,
+      expandStep,
+      reason,
     });
     const { body, repo } = await gatedBody(context, {
       pattern,
