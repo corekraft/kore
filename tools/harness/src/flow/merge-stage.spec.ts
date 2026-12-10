@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Kind, LedgerEvent } from "../ledger/index.js";
-import { mergeStageSplit } from "./merge-stage.js";
+import { mergeStageSplit, mergeStageSplitIn } from "./merge-stage.js";
 
 const ALL: [number, number] = [-Infinity, Infinity];
 
@@ -108,5 +108,19 @@ describe("mergeStageSplit reads only what was recorded", () => {
       timeToReviewStart: none,
       reviewTime: none,
     });
+  });
+});
+
+describe("mergeStageSplitIn adds the split only when the report asks for it", () => {
+  const events = [opened(0, 1), merged(100, 1)];
+
+  it("adds no mergeStageSplit key while the merge stage is not asked for", () => {
+    expect(mergeStageSplitIn(events, ALL, {})).toEqual({});
+    expect(mergeStageSplitIn(events, ALL, { mergeStage: false })).toEqual({});
+  });
+
+  it("adds the split under mergeStageSplit when the merge stage is asked for", () => {
+    const result = mergeStageSplitIn(events, ALL, { mergeStage: true });
+    expect(result.mergeStageSplit?.queueWait.p50Seconds).toBe(100);
   });
 });
