@@ -136,7 +136,7 @@ describe("gatedOverlayEdits refuses a layer that no off flag gates", () => {
     const reason = reasonOf(run([edit({ status: "added" })]));
     expect(reason).toContain(PATH);
     expect(reason).toContain(
-      "the overlay must merge to main in a separate pull request first",
+      "The overlay must merge to main in a separate pull request first",
     );
     expect(reason).not.toContain("Edit the overlay in place");
   });
