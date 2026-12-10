@@ -238,11 +238,18 @@ describe("judge command table", () => {
     );
   });
 
-  it("says a No flag pull request runs the live run check, which reads its Live run comment and sends a failure back with its fix text", () => {
+  it("says a No flag pull request runs the live-run item, and that its judge-live-run mode decides whether a failure sends the change back", () => {
     const purpose = judgeCommands.precheck?.help?.purpose ?? "";
     expect(purpose).toContain("With a `No flag:` line in its body");
-    expect(purpose).toContain("the live run check");
+    expect(purpose).toContain(
+      "the live run check as the checklist item `live-run`",
+    );
     expect(purpose).toContain("`Live run:` comment");
-    expect(purpose).toContain("is sent back with its fix text");
+    expect(purpose).toContain(
+      "the judge-live-run row of the inventory, audit today",
+    );
+    expect(purpose).toContain(
+      "in enforce, a failure makes the verdict not ready",
+    );
   });
 });
