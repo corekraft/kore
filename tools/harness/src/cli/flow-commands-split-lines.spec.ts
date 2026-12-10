@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { buildReport, type MergedSessions } from "../flow/index.js";
 import { flowCommands } from "./flow-commands.js";
 import { mergedSessionsReport } from "./flow-commands-merged-sessions.js";
+import { parseIdeas, parseWindowFlags } from "./flow-commands-flags.js";
 import { contextOf, emptyReport, ledgerOf } from "./flow-commands-support.js";
 import { mergedSessionLines } from "./flow-lines.js";
 
@@ -12,24 +13,56 @@ vi.mock("../flow/index.js", async (importOriginal) => ({
 vi.mock("./flow-commands-merged-sessions.js", () => ({
   mergedSessionsReport: vi.fn(),
 }));
-vi.mock("./flow-lines.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("./flow-lines.js")>()),
+vi.mock("./flow-commands-flags.js", () => ({
+  parseIdeas: vi.fn(),
+  parseWindowFlags: vi.fn(),
+}));
+vi.mock("./flow-lines.js", () => ({
+  advisorFigureLines: vi.fn(() => []),
+  costWaitingLines: vi.fn(() => []),
+  finishLines: vi.fn(() => []),
+  frictionLine: vi.fn(() => ""),
+  leadLines: vi.fn(() => []),
   mergedSessionLines: vi.fn(),
+  metricLine: vi.fn(() => ""),
+  perMergedChangeLines: vi.fn(() => []),
+  questionLines: vi.fn(() => []),
+  reReviewLines: vi.fn(() => []),
+  reviewHandoffLines: vi.fn(() => []),
+  reviewMissLines: vi.fn(() => []),
+  reworkLines: vi.fn(() => []),
+  seconds: vi.fn(() => "0s"),
+  sendBackCategoryLines: vi.fn(() => []),
+  writerTierReportLines: vi.fn(() => []),
 }));
 vi.mock("./ledger-commands.js");
 
-const FIGURES = { at: "2026-01-01T00:00:00.000Z" } as MergedSessions;
+const EMPTY_SIDE = {
+  merged: 0,
+  sessions: 0,
+  agentMinutes: 0,
+  sessionsPerMerged: null,
+  agentMinutesPerMerged: null,
+};
+const AT = "2026-01-01T00:00:00.000Z";
+const FIGURES: MergedSessions = {
+  at: AT,
+  before: EMPTY_SIDE,
+  after: EMPTY_SIDE,
+};
 const LINE = "Sessions per merged change, split at a time";
 
 beforeEach(() => {
-  vi.resetAllMocks();
+  vi.clearAllMocks();
   vi.mocked(buildReport).mockReturnValue(emptyReport());
+  vi.mocked(parseWindowFlags).mockReturnValue({ splitAt: new Date(AT) });
+  vi.mocked(parseIdeas).mockReturnValue([]);
   ledgerOf([]);
 });
 
 describe("flow report: the split lines reach the output", () => {
   it("prints the lines the split figures produce", async () => {
-    const { context, stdout } = contextOf({ "split-at": FIGURES.at });
+    const { context, stdout } = contextOf({ "split-at": AT });
     vi.mocked(mergedSessionsReport).mockResolvedValue({
       mergedSessions: FIGURES,
     });
@@ -41,7 +74,7 @@ describe("flow report: the split lines reach the output", () => {
   });
 
   it("prints no split line when the split figures are absent", async () => {
-    const { context, stdout } = contextOf({ "split-at": FIGURES.at });
+    const { context, stdout } = contextOf({ "split-at": AT });
     vi.mocked(mergedSessionsReport).mockResolvedValue({});
 
     expect(await flowCommands.report?.run(context)).toBe(0);
