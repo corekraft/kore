@@ -1,5 +1,10 @@
 import type { CommandContext } from "../runtime/index.js";
-import { JudgeError } from "../judge/index.js";
+import {
+  fullRunListArgs,
+  fullWorkflowPresent,
+  JudgeError,
+  type FullRunRow,
+} from "../judge/index.js";
 import { QueueError } from "./queue-error.js";
 import { gh } from "./queue-gh.js";
 
@@ -55,4 +60,32 @@ export async function judgeRead<T>(read: () => Promise<T>): Promise<T> {
     }
     throw error;
   }
+}
+
+function runRowsOf(text: string, args: string[]): FullRunRow[] {
+  let rows: unknown;
+  try {
+    rows = JSON.parse(text);
+  } catch {
+    rows = undefined;
+  }
+  if (!Array.isArray(rows)) {
+    throw new QueueError(
+      `gh returned an unreadable run list: run \`gh ${args.join(" ")}\` by hand to see what it printed, then rerun the command.`,
+    );
+  }
+  return rows.filter(isRecord);
+}
+
+export async function fullRunsOf(
+  context: CommandContext,
+  repo: string,
+  root: string,
+  app: boolean,
+): Promise<FullRunRow[]> {
+  if (app && !(await fullWorkflowPresent(context.deps.runner, root, repo))) {
+    return [];
+  }
+  const args = fullRunListArgs(repo);
+  return runRowsOf(await gh(context, args, root), args);
 }

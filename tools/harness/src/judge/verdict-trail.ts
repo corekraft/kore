@@ -4,6 +4,7 @@ import { KNOWN_APP_LOGINS } from "../marker-author/index.js";
 import { JudgeError } from "./errors.js";
 import { run } from "./pr-read.js";
 import { sendBackHead, sendBackReason } from "./send-back.js";
+import { carriedTrail, type Carry } from "./verdict-trail-carry.js";
 
 export const JUDGE_APPROVE = "judge approve";
 
@@ -12,6 +13,7 @@ export interface Approval {
   readonly login: string;
   readonly commit: string;
   readonly at: string;
+  readonly carriedFrom?: string;
 }
 
 export interface SendBack {
@@ -19,11 +21,13 @@ export interface SendBack {
   readonly reason: string;
   readonly login: string;
   readonly at: string;
+  readonly carriedFrom?: string;
 }
 
 export interface Trail {
   readonly approvals: readonly Approval[];
   readonly sendBacks: readonly SendBack[];
+  readonly carries?: readonly Carry[];
 }
 
 export interface Rerun {
@@ -168,14 +172,16 @@ export async function trailOf(
       "view",
       String(scope.pr),
       "--json",
-      "reviews,comments",
+      "baseRefName,headRefOid,reviews,comments",
       "--repo",
       scope.repo,
     ],
     scope.pr,
     `Check \`gh auth status\` and the PR number, then rerun \`${scope.rerun}\`.`,
   );
-  return readTrail(out, scope.pr, scope.owner);
+  const record = recordOf(out, scope.pr);
+  const trail = trailFromRecord(record, scope.pr, scope.owner);
+  return await carriedTrail(context, scope, trail, record);
 }
 
 export function approvalsOn(trail: Trail, head: string): Approval[] {
@@ -261,9 +267,11 @@ export function gateFor(
 ): Gate {
   const sent = sendBackStanding(trail, head);
   if (sent !== undefined) {
+    const carried =
+      sent.carriedFrom === undefined ? "" : `, carried to head ${short(head)}`;
     return {
       ok: false,
-      reason: `PR #${pr} was not merged: the judge sent head ${short(head)} back on ${sent.at} with the reason "${oneLine(sent.reason)}", and no approval of that head is newer than it. The judge must judge the head again, and approve it only if it passes; then rerun \`${rerun.merge}\`.`,
+      reason: `PR #${pr} was not merged: the judge sent head ${short(sent.carriedFrom ?? head)} back on ${sent.at} with the reason "${oneLine(sent.reason)}"${carried}, and no approval of that head is newer than it. The judge must judge the head again, and approve it only if it passes; then rerun \`${rerun.merge}\`.`,
     };
   }
   const approval = newest(approvalsOn(trail, head));
