@@ -20,6 +20,15 @@ import { settledReads } from "./review-settled.js";
 const HARNESS = "skills/bin/harness.mjs";
 const ROLE = "principles-review";
 
+interface VerdictRecord {
+  label: string;
+  findings: number | undefined;
+  rules: readonly string[] | undefined;
+}
+
+const ruleField = (rules?: readonly string[]) =>
+  rules === undefined || rules.length === 0 ? {} : { rules: rules.join(",") };
+
 export async function branchReviewPorts(
   context: CommandContext,
   ref: string,
@@ -57,7 +66,7 @@ export async function branchReviewPorts(
     read: (name) => ports.read(name),
     close: (name) => ports.close(name),
     ...(light === undefined ? {} : { light }),
-    record: async (head, findings) => {
+    record: async (head, findings, rules) => {
       const event = await ledger.record({
         source: "claude",
         kind: "review.run",
@@ -65,6 +74,7 @@ export async function branchReviewPorts(
         label: `branch:${head}`,
         stage: "review",
         findings,
+        ...ruleField(rules),
       });
       if (!event.ok) {
         throw new JudgeError(
@@ -79,8 +89,7 @@ async function recordReviewRun(
   { deps }: CommandContext,
   ledger: Ledger,
   pr: number,
-  label: string,
-  findings?: number,
+  { label, findings, rules }: VerdictRecord,
 ): Promise<void> {
   const event = await ledger.record({
     source: "claude",
@@ -90,6 +99,7 @@ async function recordReviewRun(
     label,
     stage: "review",
     ...(findings === undefined ? {} : { findings }),
+    ...ruleField(rules),
   });
   if (!event.ok) {
     throw new JudgeError(
@@ -151,9 +161,9 @@ export async function sessionReviewPorts(
         );
       }
     },
-    record: async (pr, label, findings) => {
+    record: async (pr, label, findings, rules) => {
       if (ledgered) {
-        await recordReviewRun(context, ledger, pr, label, findings);
+        await recordReviewRun(context, ledger, pr, { label, findings, rules });
       }
     },
   };

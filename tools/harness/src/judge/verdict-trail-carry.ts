@@ -56,7 +56,7 @@ function movedHeads(trail: Trail, carried: readonly string[]): string[] {
 
 export async function carriedTrail(
   context: CommandContext,
-  scope: TrailScope,
+  scope: Pick<TrailScope, "root" | "repo">,
   trail: Trail,
   record: Row,
 ): Promise<Trail> {

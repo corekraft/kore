@@ -47,6 +47,19 @@ function backgroundMark(call: GuardCall): { background?: true } {
     : {};
 }
 
+function startWaits(deps: CliDeps, call: GuardCall) {
+  const started = recordEvent(
+    deps,
+    "tool.start",
+    call,
+    undefined,
+    backgroundMark(call),
+  );
+  const noticeReady = terminalNotice(deps);
+  void noticeReady.catch(() => undefined);
+  return { started, noticeReady };
+}
+
 function modeFrom(inventory: Inventory | undefined): (rule: string) => Mode {
   return (rule) => (inventory ? modeOf(inventory, rule) : "enforce");
 }
@@ -82,14 +95,8 @@ export async function guard(
     return {};
   }
   const call = asCall(payload);
+  const { started, noticeReady } = startWaits(deps, call);
   const root = await launchRoot(deps, callDirectory(call, deps.cwd));
-  const started = recordEvent(
-    deps,
-    "tool.start",
-    call,
-    undefined,
-    backgroundMark(call),
-  );
   const readFile = (path: string) => deps.fs.readFile(path);
   let inventory: Inventory | undefined;
   let problem = "";
@@ -101,7 +108,7 @@ export async function guard(
     }
     problem = `\n[guard] Every rule is enforcing because ${error.message}`;
   }
-  const notice = await terminalNotice(deps);
+  const notice = await noticeReady;
   const verdict = await withWriterBudget(
     await evaluate(payload, {
       ...(await terminalRoleFacts(deps)),
