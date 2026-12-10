@@ -1,4 +1,5 @@
 import { execFileSync } from "node:child_process";
+import { writeFileSync } from "node:fs";
 
 export const ghStub = [
   "#!/usr/bin/env bash",
@@ -49,6 +50,31 @@ export function cleanGitEnv(
         entry[1] !== undefined && !entry[0].startsWith("GIT_"),
     ),
   );
+}
+
+export function pushOutsideCommit(remote: string, other: string): void {
+  const git = (...args: string[]) =>
+    execFileSync(
+      "git",
+      [
+        "-C",
+        other,
+        "-c",
+        "user.name=outside",
+        "-c",
+        "user.email=outside@kore.internal",
+        ...args,
+      ],
+      { encoding: "utf8", env: cleanGitEnv() },
+    );
+  execFileSync("git", ["clone", "--quiet", remote, other], {
+    encoding: "utf8",
+    env: cleanGitEnv(),
+  });
+  writeFileSync(`${other}/NOTES.md`, "a note\n");
+  git("add", "NOTES.md");
+  git("commit", "-q", "-m", "docs: add a note from outside the proof");
+  git("push", "-q", "origin", "HEAD:main");
 }
 
 export function recorder(name: string): string[] {
