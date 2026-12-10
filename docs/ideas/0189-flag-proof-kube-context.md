@@ -6,6 +6,22 @@ measurement: The cases of tools/harness/integration/flag-audit-kube-context.spec
 safety-pattern: feature-flagged
 date: 2026-12-09
 issue: https://github.com/corekraft/kore/issues/3174
+outcome: confirmed
 ---
 
 # Idea 0189: Count a live run recorded under an overlay's kubeContext
+
+## Outcome
+
+- Result: confirmed
+- Kind: verification
+- Source: live-run
+- Flag: flag-proof-kube-context
+- Environment: local
+- Build: 7a0931b88f4a280b5b448c84cf5402da46080ee0
+- Wiring: flag-proof-kube-context on; features sha256:3f8886f1ee8be7e22f356391fb5f47d1ebba093213d43b05208700ffdb687b58
+- Path: tools/harness/src/flag/proof-names-switch.ts
+- Evidence: https://github.com/corekraft/kore/issues/3174#issuecomment-7588247523
+- Recorded: 2026-12-10
+
+The flag-audit-kube-context spec passed 22 of 22. On the recorded kore-vps live run, flag progress for vps showed no live run with the flag off and a recorded live run with it on, and flag activate accepted it.
