@@ -1,0 +1,82 @@
+import type { ChangedFile } from "./diff.js";
+import {
+  addedLayers,
+  catalogComponents,
+  gatedLayers,
+  type GatedLayer,
+  type Reading,
+} from "./overlay-layers.js";
+import { offEverywhere } from "./upstream-gate.js";
+
+export const OVERLAY = /^infra\/environments\/([^/]+)\/environment\.yaml$/;
+
+export type OverlayEditReading = Reading<GatedLayer[]>;
+
+export const NO_OVERLAY_EDIT: OverlayEditReading = {
+  ok: false,
+  reason:
+    "The overlay edit was not read, so its layers cannot be checked against a flag. Make each environment overlay readable at the base and head commits, then rerun.",
+};
+
+const refuse = (reason: string) => ({ ok: false as const, reason });
+
+function refusalOf(
+  layer: GatedLayer,
+  off: ReadonlySet<string>,
+  readsFlag: (flag: string) => boolean,
+): string | undefined {
+  if (layer.flag === undefined) {
+    return `The componentValues layer ${layer.path} of ${layer.component} has no valuesFlags entry in infra/catalog/components.yaml, so no flag gates it. Add its flag to valuesFlags, or remove the layer, then rerun.`;
+  }
+  if (!off.has(layer.flag)) {
+    return `The flag ${layer.flag} that gates ${layer.path} is not off in every environment overlay. Set it to false in each overlay, then rerun.`;
+  }
+  if (!readsFlag(layer.flag)) {
+    return `The diff does not read ${layer.flag}, the flag that gates ${layer.path}. Read it in the code the layer serves, then rerun.`;
+  }
+  return undefined;
+}
+
+export function gatedOverlayEdits(
+  files: readonly ChangedFile[],
+  befores: ReadonlyMap<string, string>,
+  overlays: readonly { features: Record<string, unknown> | null }[],
+  catalog: string | undefined,
+  readsFlag: (flag: string) => boolean,
+): OverlayEditReading {
+  const edited = files.filter((f) =>
+    [f.path, f.previousPath].some((p) => OVERLAY.test(p)),
+  );
+  if (edited.length === 0) {
+    return { ok: true, value: [] };
+  }
+  const components = catalogComponents(catalog);
+  if (!components.ok) {
+    return components;
+  }
+  const layers: GatedLayer[] = [];
+  for (const file of edited) {
+    if (
+      file.deleted ||
+      file.status !== "modified" ||
+      file.path !== file.previousPath
+    ) {
+      return refuse(
+        `${file.path} is added, renamed or deleted by this change, so its layers cannot be read apart from that. Edit the overlay in place, then rerun.`,
+      );
+    }
+    const added = addedLayers(befores.get(file.path), file.sides?.after);
+    if (!added.ok) {
+      return added;
+    }
+    layers.push(...gatedLayers(added.value, components.value));
+  }
+  const off = offEverywhere(overlays);
+  for (const layer of layers) {
+    const reason = refusalOf(layer, off, readsFlag);
+    if (reason !== undefined) {
+      return refuse(reason);
+    }
+  }
+  return { ok: true, value: layers };
+}
