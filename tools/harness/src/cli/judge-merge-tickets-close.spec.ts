@@ -106,8 +106,8 @@ describe("closeTickets leaves an idea ticket open and names its outcome command"
   });
 });
 
-describe("closeTickets names an outcome command that the shell reads", () => {
-  it("drops the # from a #<n> idea name, which a shell would read as a comment", async () => {
+describe("closeTickets leaves a #<n> idea's outcome to be recorded by hand", () => {
+  it("prints no --idea command for a #<n> idea, and says the outcome is recorded by hand", async () => {
     const { context } = contextOf("42", {}, false, { fs: FS });
     const idea = { name: "#4598", ticket: { repo: REPO, number: 4598 } };
 
@@ -117,7 +117,11 @@ describe("closeTickets names an outcome command that the shell reads", () => {
       planOf([{ number: 4598 }], idea),
     );
     expect(outcome.leftOpen).toEqual([
-      { url: TICKET, command: "harness outcome record --idea 4598" },
+      {
+        url: TICKET,
+        command:
+          "Record the outcome by hand: the Idea line names an issue, not an idea record. Find the record with `harness idea list`.",
+      },
     ]);
   });
 

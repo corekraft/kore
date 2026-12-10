@@ -258,6 +258,12 @@ async function closeOne(
     : unclosedOf(ref, title, `gh could not close it: ${done.stderr.trim()}`);
 }
 
+function outcomeCommandOf(name: string): string {
+  return name.startsWith("#")
+    ? "Record the outcome by hand: the Idea line names an issue, not an idea record. Find the record with `harness idea list`."
+    : `harness outcome record --idea ${name}`;
+}
+
 export async function closeTickets(
   context: CommandContext,
   root: string,
@@ -270,7 +276,7 @@ export async function closeTickets(
     if (plan.idea !== undefined && sameTicket(ref, plan.idea.ticket)) {
       leftOpen.push({
         url: urlOf(ref),
-        command: `harness outcome record --idea ${plan.idea.name.replace(/^#/, "")}`,
+        command: outcomeCommandOf(plan.idea.name),
       });
       continue;
     }
