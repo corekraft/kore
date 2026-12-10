@@ -1,6 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { MergedSessions } from "../flow/index.js";
 import { mergedSessionLines } from "./flow-lines.js";
+
+vi.mock("./flow-lines-writer-cost.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./flow-lines-writer-cost.js")>()),
+  changes: (n: number) => `${n} stubbed change(s)`,
+}));
 
 const AT = "2026-01-01T00:00:00.000Z";
 
@@ -25,8 +30,8 @@ describe("mergedSessionLines: sessions and agent-minutes per merged change, befo
     };
 
     expect(mergedSessionLines(figures)).toEqual([
-      `Sessions per merged change, split at ${AT}: before 2 (4 sessions over 2 merged changes), after no merged change`,
-      `Agent-minutes per merged change, split at ${AT}: before 5 (10 minutes over 2 merged changes), after no merged change`,
+      `Sessions per merged change, split at ${AT}: before 2 (4 sessions over 2 stubbed change(s)), after no merged change`,
+      `Agent-minutes per merged change, split at ${AT}: before 5 (10 minutes over 2 stubbed change(s)), after no merged change`,
     ]);
   });
 });
