@@ -109,17 +109,26 @@ ensure_work() {
     mkdir -p "$WORK"
     gitc "$WORK" init -q -b main
   fi
-  if gitc "$WORK" rev-parse -q --verify HEAD > /dev/null; then
-    return
-  fi
-  local heads
+  local heads has_head=""
   heads="$(gitc "$WORK" ls-remote --heads "$REMOTE" main)" \
     || fail "git could not read branch main of $REPO, so nothing was pushed; a failed read is not an empty repository. Fix: check the network and the gh login, then rerun run with the same SHA"
-  if [[ -n "$heads" ]]; then
-    gitc "$WORK" fetch -q "$REMOTE" main \
-      || fail "git could not fetch branch main of $REPO, so nothing was pushed. Fix: check the network and the gh login, then rerun run with the same SHA"
-    gitc "$WORK" reset -q --hard FETCH_HEAD
+  if gitc "$WORK" rev-parse -q --verify HEAD > /dev/null; then
+    has_head=yes
   fi
+  if [[ -z "$heads" ]]; then
+    return
+  fi
+  gitc "$WORK" fetch -q "$REMOTE" main \
+    || fail "git could not fetch branch main of $REPO, so nothing was pushed. Fix: check the network and the gh login, then rerun run with the same SHA"
+  if [[ -z "$has_head" ]]; then
+    gitc "$WORK" reset -q --hard FETCH_HEAD
+    return
+  fi
+  gitc "$WORK" reset -q --hard
+  gitc "$WORK" rebase -q FETCH_HEAD || {
+    gitc "$WORK" rebase --abort
+    fail "a commit on branch main of $REPO changed a file the proof also changes, so the work folder could not be rebased onto it and nothing was pushed. Fix: read those commits on main, resolve them there, then rerun run with the same SHA"
+  }
 }
 
 copy_fixture() {

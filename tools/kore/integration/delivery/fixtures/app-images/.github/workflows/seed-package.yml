@@ -50,11 +50,11 @@ jobs:
           set -eu
           read_status() {
             body=$(mktemp)
-            token_code=$(curl -s -o "$body" -w '%{http_code}' "https://ghcr.io/token?service=ghcr.io&scope=repository:$1:pull")
+            token_code=$(curl -sS -o "$body" -w '%{http_code}' "https://ghcr.io/token?service=ghcr.io&scope=repository:$1:pull")
             list_code=-
             if [ "$token_code" = 200 ]; then
               token=$(jq -r .token "$body")
-              list_code=$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $token" "https://ghcr.io/v2/$1/tags/list")
+              list_code=$(curl -sS -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $token" "https://ghcr.io/v2/$1/tags/list")
             fi
             rm -f "$body"
             echo "$token_code $list_code"
@@ -62,7 +62,7 @@ jobs:
           control=$(read_status corekraft/kore/reference)
           echo "control corekraft/kore/reference: token and tag list codes $control"
           if [ "$control" != "200 200" ]; then
-            echo "the control package did not read as expected: want 200 200, got $control" >&2
+            echo "the control package did not read as expected: want 200 200, got $control. Fix: check that corekraft/kore/reference is readable by this workflow's token, then rerun the seed-package workflow" >&2
             exit 1
           fi
           result=$(read_status "corekraft/undercurrent/$NAME")
@@ -71,9 +71,9 @@ jobs:
             "401 -" | "403 -" | "200 401" | "200 403")
               echo "the package $NAME starts private" ;;
             "200 200")
-              echo "the package $NAME is public" >&2
+              echo "the package $NAME is public. Fix: set the package $NAME to private in its package settings on GitHub, then rerun the seed-package workflow" >&2
               exit 1 ;;
             *)
-              echo "the package $NAME gave an unexpected result: $result" >&2
+              echo "the package $NAME gave an unexpected result: $result. Fix: read the answers printed above, check that the package $NAME exists under corekraft/undercurrent, then rerun the seed-package workflow" >&2
               exit 1 ;;
           esac

@@ -12,7 +12,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, expect, test } from "vitest";
-import { cleanGitEnv, ghStub, gitStub } from "./app-images-proof-support.js";
+import {
+  cleanGitEnv,
+  ghStub,
+  gitStub,
+  pushOutsideCommit,
+} from "./app-images-proof-support.js";
 
 const script = fileURLToPath(new URL("./app-images-proof.sh", import.meta.url));
 const seedFixture = fileURLToPath(
@@ -21,6 +26,8 @@ const seedFixture = fileURLToPath(
     import.meta.url,
   ),
 );
+
+const koreSha = "a".repeat(40);
 
 let dir: string;
 let bin: string;
@@ -35,19 +42,26 @@ function stub(name: string, lines: string[]): void {
   chmodSync(path, 0o755);
 }
 
-function seed() {
-  return spawnSync("bash", [script, "seed"], {
+function proofScript(args: string[], extra: Record<string, string> = {}) {
+  const path = `${bin}:${process.env["PATH"] ?? ""}`;
+  return spawnSync("bash", [script, ...args], {
     encoding: "utf8",
     env: cleanGitEnv({
-      PATH: `${bin}:${process.env["PATH"] ?? ""}`,
+      PATH: path,
       HOME: dir,
       STUB_DIR: dir,
       STUB_LOG: log,
       STUB_GIT_LOG: gitLog,
       KORE_PROOF_STATE: state,
       KORE_PROOF_REMOTE: remote,
+      KORE_PROOF_POLL_SECONDS: "0",
+      ...extra,
     }),
   });
+}
+
+function seed() {
+  return proofScript(["seed"]);
 }
 
 function ghCalls(): string[] {
@@ -151,6 +165,41 @@ test("seed calls no GitHub command and writes no proof state, so it needs no gh 
   expect(seed().status).toBe(0);
   expect(ghCalls()).toEqual([]);
   expect(existsSync(state)).toBe(false);
+});
+
+test("run pushes its fixture change on top of a commit that moved main past its work folder", () => {
+  writeFileSync(join(dir, "conclusions"), "failure\nsuccess\n");
+  expect(proofScript(["run", koreSha], { GH_FAIL_ON: "run list" }).status).toBe(
+    1,
+  );
+  pushOutsideCommit(remote, join(dir, "outside"));
+  expect(proofScript(["run", koreSha]).status).toBe(0);
+  expect(
+    remoteGit("log", "--reverse", "--format=%s", "main")
+      .split("\n")
+      .filter(Boolean),
+  ).toEqual([
+    "chore: start the app",
+    "ci: call the app images workflow",
+    "docs: add a note from outside the proof",
+    "feat: add the new checkout",
+  ]);
+});
+
+test("the check step of the seed workflow says how to fix each failure it prints", () => {
+  const messages = readFileSync(seedFixture, "utf8")
+    .split("\n")
+    .filter((line) => line.includes(">&2"));
+  expect(messages.length).toBeGreaterThan(0);
+  for (const message of messages) {
+    expect(message).toMatch(/Fix: /);
+  }
+});
+
+test("the check step of the seed workflow reads with curl -sS, so a failed read prints why", () => {
+  const workflow = readFileSync(seedFixture, "utf8");
+  expect(workflow).not.toMatch(/curl -s /);
+  expect(workflow.match(/curl -sS /g)).toHaveLength(2);
 });
 
 test("seed stops and says to run the proof first when branch main of the repository is empty", () => {
