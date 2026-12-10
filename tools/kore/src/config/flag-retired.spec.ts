@@ -43,18 +43,12 @@ test("refuses a retired harness flag whose local overlay entry is not true, and 
 });
 
 test("refuses a retired mark that is not true or false", () => {
+  const unreadable = JSON.parse(
+    `{"flags":[{"name":"${RETIRED}","kind":"harness","applies":["local"],"retired":"yes"}]}`,
+  );
   const errors = flagManifestErrors(
     fakeRepository({
-      flags: {
-        flags: [
-          {
-            name: RETIRED,
-            kind: "harness",
-            applies: ["local"],
-            retired: "yes" as unknown as boolean,
-          },
-        ],
-      },
+      flags: unreadable,
       environment: fakeEnvironment({
         name: "local",
         features: { [RETIRED]: true },
