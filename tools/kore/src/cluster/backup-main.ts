@@ -2,6 +2,11 @@ import { parseArgs } from "node:util";
 import { ProcessRunner, type Runner } from "../runtime/index.js";
 import { backupConfigFromEnv } from "./backup-config.js";
 import {
+  runWeeklyRestoreDrill,
+  type WeeklyRestoreDrillInputs,
+  type WeeklyRestoreDrillVerdict,
+} from "./backup-drill.js";
+import {
   NotBuiltError,
   databaseBackupsFlag,
   openbaoSnapshotsFlag,
@@ -15,12 +20,11 @@ import {
 } from "./backup-run.js";
 import { s3ObjectStore } from "./backup-s3.js";
 import { dumpDatabase, encryptDump, readPassword } from "./backup-tools.js";
-import {
-  runWeeklyDrill,
-  weeklyDrillOn,
-  type WeeklyDrillDeps,
-  type WeeklyRestoreDrillVerdict,
-} from "./backup-weekly-drill.js";
+
+export type WeeklyDrillDeps = Pick<
+  WeeklyRestoreDrillInputs,
+  "canary" | "evidence"
+> & { features: Record<string, boolean> };
 
 export interface BackupProgramInput {
   argv: readonly string[];
@@ -149,10 +153,10 @@ async function weeklyRestoreDrill(
   if (values["password-dir"] !== undefined) {
     throw new Error(passwordDirWithoutDatabases);
   }
-  return await runWeeklyDrill(
-    drill,
-    {
-      environment: requiredFlag(values.environment, "environment"),
+  const environment = requiredFlag(values.environment, "environment");
+  return await runWeeklyRestoreDrill({
+    job: {
+      environment,
       namespace: requiredFlag(values.namespace, "namespace"),
       cluster: requiredFlag(values.cluster, "cluster"),
       database: requiredFlag(values.database, "database"),
@@ -161,8 +165,11 @@ async function weeklyRestoreDrill(
         "drill-recipient",
       ),
     },
-    input.now,
-  );
+    canary: drill.canary,
+    environment: { name: environment, features: drill.features },
+    evidence: drill.evidence,
+    now: input.now,
+  });
 }
 
 export async function backupProgram(
@@ -171,7 +178,7 @@ export async function backupProgram(
   const values = parseBackupArgs(input.argv);
   if (
     values.mode === "weekly-restore-drill" &&
-    weeklyDrillOn(input.weeklyDrill)
+    input.weeklyDrill?.features[databaseBackupsFlag] === true
   ) {
     return await weeklyRestoreDrill(input, input.weeklyDrill, values);
   }
