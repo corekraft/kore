@@ -99,9 +99,13 @@ function gateOf(
   const owner = components.find(
     (c) => off.has(c.flag) && reachedOnly(path, c.entry, importers),
   );
-  return owner === undefined
-    ? undefined
-    : { file: path, component: owner.name, flag: owner.flag };
+  if (owner === undefined) {
+    return undefined;
+  }
+  const sharing = components.filter((c) => c.entry === owner.entry);
+  return sharing.every((c) => off.has(c.flag))
+    ? { file: path, component: owner.name, flag: owner.flag }
+    : undefined;
 }
 
 export interface ComponentCheck {

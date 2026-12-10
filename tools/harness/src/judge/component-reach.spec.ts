@@ -114,16 +114,6 @@ describe("componentGates refuses a file that some other code can reach", () => {
       [],
     );
   });
-
-  it("gives no reason when the file is reached by other code, which is a finding, not a failed read", () => {
-    const graph = {
-      ...ONLY_THE_ENTRY,
-      [APP]: ["../cluster/canary-probe.js"],
-    };
-    expect(
-      componentGates([PROBE], OFF, readerOf(graph)).unreadable,
-    ).toBeUndefined();
-  });
 });
 
 describe("componentGates refuses when the flag or the reach cannot be read, and names the failed read", () => {
@@ -147,14 +137,15 @@ describe("componentGates refuses when the flag or the reach cannot be read, and 
       ...readerOf(ONLY_THE_ENTRY),
       sources: () => undefined,
     });
+    expect(check.gates).toStrictEqual([]);
     expect(check.unreadable).toContain("source list");
   });
 
   it("names the source whose imports cannot be read", () => {
     const graph = { ...ONLY_THE_ENTRY, [APP]: undefined };
-    expect(componentGates([PROBE], OFF, readerOf(graph)).unreadable).toContain(
-      APP,
-    );
+    const check = componentGates([PROBE], OFF, readerOf(graph));
+    expect(check.gates).toStrictEqual([]);
+    expect(check.unreadable).toContain(APP);
   });
 
   it("names the relative import that resolves outside the source list", () => {
@@ -173,7 +164,49 @@ describe("componentGates refuses when the flag or the reach cannot be read, and 
     expect(check.gates).toStrictEqual([]);
     expect(check.unreadable).toContain(missing);
   });
+});
 
+describe("componentGates decides a shared entry by every component that runs it", () => {
+  it("refuses a file that two components sharing one entry reach, when one of them has no off flag", () => {
+    const twin = {
+      name: "kore-canary-twin",
+      flag: "always-on",
+      entry: ENTRY,
+    };
+    const reader = {
+      ...readerOf(ONLY_THE_ENTRY),
+      components: () => [PROBER, twin],
+    };
+    expect(componentGates([PROBE], OFF, reader).gates).toStrictEqual([]);
+  });
+
+  it("gates a file that two components sharing one entry reach, when both flags are off", () => {
+    const twin = {
+      name: "kore-canary-twin",
+      flag: "canary-twin",
+      entry: ENTRY,
+    };
+    const reader = {
+      ...readerOf(ONLY_THE_ENTRY),
+      components: () => [PROBER, twin],
+    };
+    expect(
+      componentGates([PROBE], new Set(["canary-prober", "canary-twin"]), reader)
+        .gates,
+    ).toHaveLength(1);
+  });
+});
+
+describe("componentGates refuses without a reason when other code reaches the file", () => {
+  it("gives no reason when the file is reached by other code, which is a finding, not a failed read", () => {
+    const graph = {
+      ...ONLY_THE_ENTRY,
+      [APP]: ["../cluster/canary-probe.js"],
+    };
+    expect(
+      componentGates([PROBE], OFF, readerOf(graph)).unreadable,
+    ).toBeUndefined();
+  });
   it("is empty when one changed file is reached by no off component", () => {
     expect(
       componentGates(
@@ -192,6 +225,10 @@ describe("editsMapping names the files that define the component, so a change to
     expect(editsMapping(["images/canary-prober/Dockerfile"])).toBe(true);
     expect(editsMapping(["infra/charts/canary-prober/values.yaml"])).toBe(true);
     expect(editsMapping(["tools/kore/package.json"])).toBe(true);
+    expect(editsMapping(["infra/environments/vps/environment.yaml"])).toBe(
+      true,
+    );
+    expect(editsMapping([".github/workflows/release.yaml"])).toBe(true);
   });
 
   it("is false for an edit to ordinary source", () => {
