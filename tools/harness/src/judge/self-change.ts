@@ -1,6 +1,7 @@
 import type { FileSystem } from "../runtime/index.js";
 import { ACTIVATION, type Pattern } from "./declaration.js";
-import { loopSelfChangeOn } from "./self-change-flag.js";
+import { LIGHT_PATH_FLAG } from "./light-path.js";
+import { localFlagOn } from "./self-change-flag.js";
 
 const JUDGE_PATH = "tools/harness/src/judge/";
 
@@ -35,7 +36,7 @@ export async function challengeOf(
   const { fs, root, view, reviewers, pattern, paths } = read;
   if (
     !challengeRequired(pattern, paths) ||
-    !(await loopSelfChangeOn(fs, root))
+    !(await localFlagOn(fs, root, LIGHT_PATH_FLAG))
   ) {
     return {};
   }

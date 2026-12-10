@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { FileSystem } from "../runtime/index.js";
 import type { PrComment } from "./checks.js";
-import { loopSelfChangeOn } from "./self-change-flag.js";
+import { localFlagOn } from "./self-change-flag.js";
 import {
   authorMarker,
   challengeMarker,
@@ -50,6 +50,7 @@ function check(comments: PrComment[], body = BODY) {
 
 beforeEach(() => {
   writers.clear();
+  vi.clearAllMocks();
 });
 
 describe("a self-change needs a challenger verdict from another model", () => {
@@ -113,7 +114,7 @@ describe("a self-change needs a challenger verdict from another model", () => {
   });
 });
 
-describe("the loop-challenge check is asked only while loop-self-change is on", () => {
+describe("the loop-challenge check is asked only while light-path is on", () => {
   const FS = {} as FileSystem;
   const JUDGE_FILE = "tools/harness/src/judge/precheck.ts";
   const read = (over: Partial<ChallengeRead> = {}): ChallengeRead => ({
@@ -126,24 +127,28 @@ describe("the loop-challenge check is asked only while loop-self-change is on", 
     readWriter: (text) => writers.get(text),
     ...over,
   });
+  const flagsOn = (on: readonly string[]) =>
+    vi
+      .mocked(localFlagOn)
+      .mockImplementation(async (_fs, _root, flag) => on.includes(flag));
 
-  it("asks for no challenge while loop-self-change is off, so the checks are unchanged", async () => {
-    vi.mocked(loopSelfChangeOn).mockResolvedValue(false);
+  it("asks for no challenge while light-path is off, even with loop-self-change on, so the checks are unchanged", async () => {
+    flagsOn(["loop-self-change"]);
     expect(await challengeOf(read())).toEqual({});
   });
 
   it("asks for no challenge, and reads no flag, for a change that neither activates nor touches the judge", async () => {
-    vi.mocked(loopSelfChangeOn).mockResolvedValue(true);
+    flagsOn(["light-path"]);
     const cli = read({
       pattern: "feature-flagged",
       paths: ["tools/harness/src/cli/pr.ts"],
     });
     expect(await challengeOf(cli)).toEqual({});
-    expect(loopSelfChangeOn).not.toHaveBeenCalled();
+    expect(localFlagOn).not.toHaveBeenCalled();
   });
 
   it("asks for a challenge for an activation or a change under the judge, which is missing with no verdict", async () => {
-    vi.mocked(loopSelfChangeOn).mockResolvedValue(true);
+    flagsOn(["light-path"]);
     const missing = {
       loopChallenge: {
         result: "missing",
@@ -159,7 +164,7 @@ describe("the loop-challenge check is asked only while loop-self-change is on", 
   });
 
   it("passes an activation whose challenger on another model agrees with its head", async () => {
-    vi.mocked(loopSelfChangeOn).mockResolvedValue(true);
+    flagsOn(["light-path"]);
     const agreed = read({
       view: {
         body: BODY,
@@ -173,10 +178,10 @@ describe("the loop-challenge check is asked only while loop-self-change is on", 
   });
 
   it("lets a flag that cannot be read through, so no verdict is faked", async () => {
-    vi.mocked(loopSelfChangeOn).mockRejectedValue(
-      new Error("The loop-self-change flag cannot be read"),
+    vi.mocked(localFlagOn).mockRejectedValue(
+      new Error("The light-path flag cannot be read"),
     );
-    await expect(challengeOf(read())).rejects.toThrow("loop-self-change");
+    await expect(challengeOf(read())).rejects.toThrow("light-path");
   });
 });
 
