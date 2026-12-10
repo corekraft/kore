@@ -107,6 +107,33 @@ describe("syncBareClone failures", () => {
     );
   });
 
+  it("tells the user how to fix a failed git command", async () => {
+    vi.mocked(stat).mockResolvedValue({} as Awaited<ReturnType<typeof stat>>);
+    const { runner } = runnerWith({ code: 1 });
+
+    await expect(syncBareClone(runner, CLONE)).rejects.toThrow(
+      `Check that git is installed and that github.com is reachable, then rerun. If it fails again, remove ${CLONE}.`,
+    );
+  });
+
+  it("says the command ran past the timeout when git exits with 124", async () => {
+    vi.mocked(stat).mockResolvedValue({} as Awaited<ReturnType<typeof stat>>);
+    const { runner } = runnerWith({ code: 124 });
+
+    await expect(syncBareClone(runner, CLONE)).rejects.toThrow(
+      "The command ran past the 300 second timeout.",
+    );
+  });
+
+  it("says git could not be started when git exits with 127", async () => {
+    vi.mocked(stat).mockResolvedValue({} as Awaited<ReturnType<typeof stat>>);
+    const { runner } = runnerWith({ code: 127 });
+
+    await expect(syncBareClone(runner, CLONE)).rejects.toThrow(
+      "git could not be started.",
+    );
+  });
+
   it("keeps git's stderr out of the thrown message", async () => {
     vi.mocked(stat).mockResolvedValue({} as Awaited<ReturnType<typeof stat>>);
     const { runner } = runnerWith({
@@ -132,7 +159,7 @@ describe("syncBareClone failures", () => {
 
     await expect(failure).rejects.toBeInstanceOf(HostUpdateReadError);
     await expect(failure).rejects.toThrow(
-      "could not read the bare clone (EACCES)",
+      `could not read the bare clone (EACCES) at ${CLONE}. Check the permissions of ${CLONE}, or remove it, then rerun.`,
     );
     expect(run).not.toHaveBeenCalled();
     expect(rm).not.toHaveBeenCalled();
