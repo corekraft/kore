@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { patternNoneOn, renderPrBody } from "../judge/index.js";
+import { activationOn, patternNoneOn, renderPrBody } from "../judge/index.js";
 import type { CommandContext } from "../runtime/index.js";
 import { bundleMainRoot } from "../runtime/index.js";
 import { testHarness } from "../testing/index.js";
@@ -13,6 +13,7 @@ vi.mock("../judge/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../judge/index.js")>()),
   renderPrBody: vi.fn(),
   patternNoneOn: vi.fn(),
+  activationOn: vi.fn(),
 }));
 vi.mock("./pr-open-body.js", () => ({
   readPrBody: vi.fn(),
@@ -44,6 +45,8 @@ beforeEach(() => {
   vi.mocked(renderPrBody).mockReturnValue({ body: "RENDERED\n", warnings: [] });
   vi.mocked(patternNoneOn).mockReset();
   vi.mocked(patternNoneOn).mockResolvedValue(true);
+  vi.mocked(activationOn).mockReset();
+  vi.mocked(activationOn).mockResolvedValue(true);
   vi.mocked(bundleMainRoot).mockReset();
   vi.mocked(bundleMainRoot).mockResolvedValue("/main");
 });
@@ -93,6 +96,25 @@ describe("renderedDeclaration asks the main checkout about the none pattern only
     expect(patternNoneOn).not.toHaveBeenCalled();
     expect(renderPrBody).toHaveBeenCalledWith(
       expect.not.objectContaining({ noneOn: expect.anything() }),
+    );
+  });
+});
+
+describe("renderedDeclaration asks the main checkout about the activation pattern only for an activation declaration", () => {
+  it("reads the judge-activation flag from the main checkout for an activation declaration", async () => {
+    const context = contextOf();
+    await renderedDeclaration(context, { ...INPUT, pattern: "activation" });
+    expect(activationOn).toHaveBeenCalledWith(context.deps.fs, "/main");
+    expect(renderPrBody).toHaveBeenCalledWith(
+      expect.objectContaining({ pattern: "activation", activationOn: true }),
+    );
+  });
+
+  it("reads no activation flag for a named pattern", async () => {
+    await renderedDeclaration(contextOf(), INPUT);
+    expect(activationOn).not.toHaveBeenCalled();
+    expect(renderPrBody).toHaveBeenCalledWith(
+      expect.not.objectContaining({ activationOn: expect.anything() }),
     );
   });
 });

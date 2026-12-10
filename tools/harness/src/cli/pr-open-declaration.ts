@@ -1,4 +1,10 @@
-import { patternNoneOn, renderPrBody, type PrBody } from "../judge/index.js";
+import {
+  ACTIVATION,
+  activationOn,
+  patternNoneOn,
+  renderPrBody,
+  type PrBody,
+} from "../judge/index.js";
 import { bundleMainRoot, type CommandContext } from "../runtime/index.js";
 import { readPrBody } from "./pr-open-body.js";
 
@@ -26,6 +32,11 @@ export async function renderedDeclaration(
     pattern: input.pattern,
     ...(input.pattern === NONE
       ? { noneOn: await patternNoneOn(deps.fs, await bundleMainRoot(deps)) }
+      : {}),
+    ...(input.pattern === ACTIVATION
+      ? {
+          activationOn: await activationOn(deps.fs, await bundleMainRoot(deps)),
+        }
       : {}),
     ...(input.issue === undefined ? {} : { issue: input.issue }),
     ...(input.idea === NONE ? {} : { idea: input.idea }),

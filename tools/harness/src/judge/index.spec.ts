@@ -61,6 +61,7 @@ vi.mock("./self-change-flag.js");
 vi.mock("./send-back.js");
 
 const EXPORTED: readonly string[] = [
+  "ACTIVATION",
   "ACTIVATION_FLAG",
   "BranchReview",
   "CHALLENGE_VERDICTS",
@@ -85,6 +86,7 @@ const EXPORTED: readonly string[] = [
   "SAMPLE_WINDOW_DAYS",
   "SCAN_JOB",
   "UPSTREAM_RULE",
+  "VERDICT_CARRY_FLAG",
   "activationGate",
   "activationOn",
   "activeReleaseRun",
@@ -105,6 +107,7 @@ const EXPORTED: readonly string[] = [
   "diffStat",
   "findingsFrom",
   "frictionOf",
+  "fullRunListArgs",
   "fullWorkflowPresent",
   "gateFor",
   "gatherAppChecks",
@@ -121,6 +124,7 @@ const EXPORTED: readonly string[] = [
   "lightSkipReason",
   "localFlagOn",
   "loopSelfChangeOn",
+  "mainMergeCheck",
   "modesFrom",
   "movedDeclaration",
   "noneReplayGate",
@@ -160,6 +164,7 @@ const EXPORTED: readonly string[] = [
   "trailFromRecord",
   "trailOf",
   "upstreamGateModeOf",
+  "verdictHeads",
 ];
 
 it("the judge barrel exposes exactly the names its callers import", () => {

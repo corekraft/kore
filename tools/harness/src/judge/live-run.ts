@@ -32,3 +32,28 @@ export async function withLiveRun<
     unverified: [...(report.unverified ?? []), LIVE_RUN_UNVERIFIED],
   };
 }
+
+export async function attachLiveRun<
+  T extends { pr: number; head?: string; unverified?: string[] },
+>(
+  api: Api,
+  repo: string,
+  declaration: { noFlag?: string; liveRun?: string },
+  report: T,
+): Promise<T & { liveRun?: Check }> {
+  if (declaration.noFlag === undefined) {
+    return report;
+  }
+  const liveRun = await liveRunCheck({
+    api,
+    repo,
+    pr: report.pr,
+    head: report.head ?? "",
+    link: declaration.liveRun,
+  });
+  return {
+    ...report,
+    liveRun,
+    unverified: [...(report.unverified ?? []), LIVE_RUN_UNVERIFIED],
+  };
+}
