@@ -1,0 +1,96 @@
+import { describe, expect, it } from "vitest";
+import type { ChangedFile } from "./diff.js";
+import { markedFlagsOf, retirementRefusals } from "./retire-precheck.js";
+import {
+  CATALOG,
+  entry,
+  FLAG,
+  fileWith,
+  OVERLAY,
+  ready,
+} from "./retire-precheck.fixtures.js";
+
+describe("markedFlagsOf", () => {
+  it("names a harness flag whose catalog entry gains the retired mark on one line", () => {
+    const files = [
+      fileWith(
+        CATALOG,
+        [],
+        [
+          `    { "name": "${FLAG}", "kind": "harness", "applies": ["local"], "retired": true },`,
+        ],
+      ),
+    ];
+    expect(markedFlagsOf(files)).toEqual([FLAG]);
+  });
+
+  it("names a harness flag whose entry is rewritten over several lines with the retired mark", () => {
+    const files = [
+      fileWith(
+        CATALOG,
+        [`    { "name": "${FLAG}", "kind": "harness", "applies": ["local"] },`],
+        [
+          "      {",
+          `        "name": "${FLAG}",`,
+          '        "kind": "harness",',
+          '        "applies": ["local"],',
+          '        "retired": true',
+          "      },",
+        ],
+      ),
+    ];
+    expect(markedFlagsOf(files)).toEqual([FLAG]);
+  });
+
+  it("names no flag whose retired mark was already in the base, because a context line is not a change", () => {
+    const file: ChangedFile = {
+      ...fileWith(CATALOG, []),
+      trail: [
+        {
+          kind: "context",
+          text: `    { "name": "${FLAG}", "kind": "harness", "applies": ["local"], "retired": true },`,
+          start: false,
+        },
+      ],
+    };
+    expect(markedFlagsOf([file])).toEqual([]);
+  });
+
+  it("does not attribute the mark to the entry before it, when the mark sits in another object", () => {
+    const files = [
+      fileWith(
+        CATALOG,
+        [],
+        [
+          `    { "name": "other-flag", "kind": "harness", "applies": ["local"] },`,
+          `    { "kind": "harness", "applies": ["local"], "retired": true },`,
+        ],
+      ),
+    ];
+    expect(markedFlagsOf(files)).toEqual([]);
+  });
+
+  it("names no flag when the diff leaves the catalog alone", () => {
+    expect(
+      markedFlagsOf([fileWith(OVERLAY, [], [`    "${FLAG}": true,`])]),
+    ).toEqual([]);
+  });
+});
+
+describe("retirementRefusals for a retired mark", () => {
+  it("refuses a retired mark on a feature flag, which retires by removing its entries", () => {
+    expect(retirementRefusals({ ...ready, mode: "marked" })).toEqual([
+      expect.stringContaining("is not a harness flag"),
+    ]);
+  });
+
+  it("refuses the removal of a harness flag, which keeps its catalog entry marked retired", () => {
+    expect(
+      retirementRefusals({
+        ...ready,
+        mode: "removed",
+        entry: entry({ kind: "harness" }),
+      }),
+    ).toEqual([expect.stringContaining("marking its catalog entry retired")]);
+  });
+});

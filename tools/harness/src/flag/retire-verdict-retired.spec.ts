@@ -21,6 +21,8 @@ const facts: RetireFacts = {
   reverts: [],
   soakDays: 14,
   now: new Date("2026-12-10T00:00:00.000Z"),
+  localRule: false,
+  requiredBy: [],
 };
 
 describe("retiring a flag that is already retired", () => {

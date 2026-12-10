@@ -169,6 +169,7 @@ const entryPoints = [
   "externalDnsComponent",
   "externalDnsSecretVersionArgs",
   "externalGatewayAcmeIssuersErrors",
+  "externalGatewaySuborgRoutesErrors",
   "featureEnabled",
   "featureHelmArgs",
   "findRoot",

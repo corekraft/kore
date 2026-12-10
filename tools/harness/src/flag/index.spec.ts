@@ -67,6 +67,7 @@ test("the flag barrel exposes exactly the overlay, proof, audit, app window, ver
       "remainingReferences",
       "renderCharts",
       "renderProgress",
+      "keepsLocalEntry",
       "retireRefusals",
       "retirementEnvironments",
       "runGateOn",

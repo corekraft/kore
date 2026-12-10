@@ -1,64 +1,21 @@
 import { describe, expect, it } from "vitest";
-import type { ManifestEntry } from "../flag/index.js";
-import type { ChangedFile } from "./diff.js";
 import {
-  markedFlagsOf,
+  CATALOG,
+  entry,
+  FLAG,
+  fileWith,
+  OTHER,
+  OVERLAY,
+  ready,
+} from "./retire-precheck.fixtures.js";
+import {
   outcomeOf,
   retiredFlagsOf,
   retirementMismatch,
   retirementRefusals,
-  type RetirementFacts,
+  unrelatedDropsOf,
+  unrelatedMismatch,
 } from "./retire-precheck.js";
-
-const FLAG = "ingress-agentgateway";
-const OVERLAY = "infra/environments/local/environment.yaml";
-const CATALOG = "infra/catalog/flags.yaml";
-
-const fileWith = (
-  path: string,
-  removed: string[],
-  added: string[] = [],
-): ChangedFile => ({
-  path,
-  previousPath: path,
-  status: "modified",
-  deleted: false,
-  added,
-  addedLines: [],
-  removed: removed.length,
-  netRemoved: removed.length,
-  after: [],
-  trail: [
-    ...removed.map((text) => ({
-      kind: "removed" as const,
-      text,
-      start: false,
-    })),
-    ...added.map((text) => ({ kind: "added" as const, text, start: false })),
-  ],
-});
-
-const entry = (overrides: Partial<ManifestEntry> = {}): ManifestEntry => ({
-  name: FLAG,
-  kind: "feature",
-  applies: ["local"],
-  requires: [],
-  pending: false,
-  notApplicable: [],
-  ...overrides,
-});
-
-const ready: RetirementFacts = {
-  flag: FLAG,
-  mode: "removed",
-  ruleOn: true,
-  onAtBase: true,
-  entry: entry(),
-  activated: true,
-  outcome: "proven",
-  expandStep: 547,
-  expandMerged: true,
-};
 
 describe("retiredFlagsOf", () => {
   it("names a flag that the diff removes from both the local overlay and the catalog", () => {
@@ -87,91 +44,6 @@ describe("retiredFlagsOf", () => {
     expect(
       retiredFlagsOf([fileWith(OVERLAY, [`    "${FLAG}": true,`])]),
     ).toEqual([]);
-  });
-});
-
-describe("markedFlagsOf", () => {
-  it("names a harness flag whose catalog entry gains the retired mark on one line", () => {
-    const files = [
-      fileWith(
-        CATALOG,
-        [],
-        [
-          `    { "name": "${FLAG}", "kind": "harness", "applies": ["local"], "retired": true },`,
-        ],
-      ),
-    ];
-    expect(markedFlagsOf(files)).toEqual([FLAG]);
-  });
-
-  it("names a harness flag whose entry is rewritten over several lines with the retired mark", () => {
-    const files = [
-      fileWith(
-        CATALOG,
-        [`    { "name": "${FLAG}", "kind": "harness", "applies": ["local"] },`],
-        [
-          "      {",
-          `        "name": "${FLAG}",`,
-          '        "kind": "harness",',
-          '        "applies": ["local"],',
-          '        "retired": true',
-          "      },",
-        ],
-      ),
-    ];
-    expect(markedFlagsOf(files)).toEqual([FLAG]);
-  });
-
-  it("names no flag whose retired mark was already in the base, because a context line is not a change", () => {
-    const file: ChangedFile = {
-      ...fileWith(CATALOG, []),
-      trail: [
-        {
-          kind: "context",
-          text: `    { "name": "${FLAG}", "kind": "harness", "applies": ["local"], "retired": true },`,
-          start: false,
-        },
-      ],
-    };
-    expect(markedFlagsOf([file])).toEqual([]);
-  });
-
-  it("does not attribute the mark to the entry before it, when the mark sits in another object", () => {
-    const files = [
-      fileWith(
-        CATALOG,
-        [],
-        [
-          `    { "name": "other-flag", "kind": "harness", "applies": ["local"] },`,
-          `    { "kind": "harness", "applies": ["local"], "retired": true },`,
-        ],
-      ),
-    ];
-    expect(markedFlagsOf(files)).toEqual([]);
-  });
-
-  it("names no flag when the diff leaves the catalog alone", () => {
-    expect(
-      markedFlagsOf([fileWith(OVERLAY, [], [`    "${FLAG}": true,`])]),
-    ).toEqual([]);
-  });
-});
-
-describe("retirementRefusals for a retired mark", () => {
-  it("refuses a retired mark on a feature flag, which retires by removing its entries", () => {
-    expect(retirementRefusals({ ...ready, mode: "marked" })).toEqual([
-      expect.stringContaining("is not a harness flag"),
-    ]);
-  });
-
-  it("refuses the removal of a harness flag, which keeps its catalog entry marked retired", () => {
-    expect(
-      retirementRefusals({
-        ...ready,
-        mode: "removed",
-        entry: entry({ kind: "harness" }),
-      }),
-    ).toEqual([expect.stringContaining("marking its catalog entry retired")]);
   });
 });
 
@@ -261,6 +133,63 @@ describe("retirementRefusals for an outcome that does not prove the flag", () =>
       ]);
     },
   );
+});
+
+describe("retirementRefusals for a local proof that the main chart lock refused", () => {
+  it("names that the main chart lock refused the local outcome, and that precheck reads no chart lock", () => {
+    const reasons = retirementRefusals({
+      ...ready,
+      outcome: "unconfirmed",
+      proofRefused: [
+        "the local run is refused by the main chart lock; pass --chart-lock with the release lock",
+      ],
+    });
+    expect(reasons).toEqual([
+      expect.stringContaining("precheck reads no chart lock"),
+    ]);
+    expect(reasons.join(" ")).not.toContain("--chart-lock");
+  });
+});
+
+describe("unrelatedDropsOf", () => {
+  it("names a catalog entry the diff removes that no retired flag covers", () => {
+    const files = [
+      fileWith(CATALOG, [
+        `    { "name": "${OTHER}", "kind": "feature", "applies": ["vps"] },`,
+      ]),
+    ];
+    expect(unrelatedDropsOf(files, [FLAG])).toEqual([OTHER]);
+  });
+
+  it("names no catalog entry when the only removal is the retired flag", () => {
+    const files = [
+      fileWith(CATALOG, [
+        `    { "name": "${FLAG}", "kind": "feature", "applies": ["local"] },`,
+      ]),
+    ];
+    expect(unrelatedDropsOf(files, [FLAG])).toEqual([]);
+  });
+
+  it("names no catalog entry the diff only rewrites, because the entry is kept", () => {
+    const files = [
+      fileWith(
+        CATALOG,
+        [`    { "name": "${OTHER}", "kind": "feature", "applies": ["vps"] },`],
+        [
+          `    { "name": "${OTHER}", "kind": "feature", "applies": ["vps", "local"] },`,
+        ],
+      ),
+    ];
+    expect(unrelatedDropsOf(files, [FLAG])).toEqual([]);
+  });
+});
+
+describe("unrelatedMismatch", () => {
+  it("names each unrelated removal and says which step retires it", () => {
+    const message = unrelatedMismatch([OTHER, "second-flag"]);
+    expect(message).toContain(`removes ${OTHER}, second-flag from`);
+    expect(message).toContain("retire each flag in its own contract step");
+  });
 });
 
 describe("retirementMismatch", () => {

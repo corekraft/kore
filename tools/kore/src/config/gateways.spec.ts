@@ -9,12 +9,16 @@ import {
   internalGateway,
   serviceListenerSetsOn,
 } from "./gateways.js";
+import { externalGatewaySuborgRoutesErrors } from "./gateways-suborg-routes.js";
 import type { Environment } from "./types.js";
 
 vi.mock("./features.js", async (importOriginal) => {
   const actual = await importOriginal<typeof import("./features.js")>();
   return { ...actual, featureEnabled: vi.fn(actual.featureEnabled) };
 });
+vi.mock("./gateways-suborg-routes.js", () => ({
+  externalGatewaySuborgRoutesErrors: vi.fn(() => []),
+}));
 
 const platform = { domain: "example.com", organizationId: "platform" };
 const legacy = { namespace: "kore-system", name: "kore-gateway", port: 443 };
@@ -124,6 +128,20 @@ test("service-listener-sets on with an issuer on gateways.internal has no valida
       }),
     ),
   ).toEqual([]);
+});
+
+test("gatewayErrors appends the external-gateway-suborg-routes refusal, checked once against the environment", () => {
+  vi.mocked(externalGatewaySuborgRoutesErrors).mockClear();
+  vi.mocked(externalGatewaySuborgRoutesErrors).mockReturnValueOnce([
+    "external-gateway-suborg-routes is on",
+  ]);
+  const environment = staging({ gateways: { internal } });
+  expect(gatewayErrors(environment)).toEqual([
+    "external-gateway-suborg-routes is on",
+  ]);
+  expect(vi.mocked(externalGatewaySuborgRoutesErrors).mock.calls).toEqual([
+    [environment],
+  ]);
 });
 
 test("service-listener-sets off needs no issuer, so the single gateway field alone is valid", () => {

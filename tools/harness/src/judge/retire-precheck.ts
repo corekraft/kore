@@ -20,6 +20,7 @@ export interface RetirementFacts {
   entry: ManifestEntry | undefined;
   activated: boolean;
   outcome: Outcome;
+  proofRefused?: readonly string[];
   expandStep: number | undefined;
   expandMerged: boolean;
 }
@@ -139,6 +140,34 @@ function expandRefusals(facts: RetirementFacts): string[] {
       ];
 }
 
+function outcomeRefusal(facts: RetirementFacts): string | undefined {
+  if (facts.outcome === "proven") {
+    return undefined;
+  }
+  if (
+    facts.outcome === "unconfirmed" &&
+    (facts.proofRefused ?? []).length > 0
+  ) {
+    return `the local outcome for ${facts.flag} is refused by the main chart lock, and precheck reads no chart lock, so it cannot confirm the retirement`;
+  }
+  return OUTCOME_REFUSAL[facts.outcome](facts.flag);
+}
+
+export function unrelatedDropsOf(
+  files: readonly ChangedFile[],
+  retired: readonly string[],
+): string[] {
+  const catalog = files.find((f) => f.path === FLAG_MANIFEST);
+  const kept = new Set(namesOn(catalog, "added", CATALOG_NAME));
+  return [...new Set(namesOn(catalog, "removed", CATALOG_NAME))].filter(
+    (name) => !retired.includes(name) && !kept.has(name),
+  );
+}
+
+export function unrelatedMismatch(names: readonly string[]): string {
+  return `expand-contract, but the diff also removes ${names.join(", ")} from the flag catalog, and no retirement in this pull request covers ${names.length === 1 ? "it" : "them"}; retire each flag in its own contract step, or keep its catalog entry`;
+}
+
 export function retirementRefusals(facts: RetirementFacts): string[] {
   const { flag } = facts;
   return [
@@ -153,9 +182,7 @@ export function retirementRefusals(facts: RetirementFacts): string[] {
     facts.activated
       ? undefined
       : `${flag} has no recorded activation in local, so the ledger holds no flag.activated for ${flag}@local; activate it in local with harness flag activate first`,
-    facts.outcome === "proven"
-      ? undefined
-      : OUTCOME_REFUSAL[facts.outcome](flag),
+    outcomeRefusal(facts),
     ...expandRefusals(facts),
   ].filter((reason): reason is string => reason !== undefined);
 }
