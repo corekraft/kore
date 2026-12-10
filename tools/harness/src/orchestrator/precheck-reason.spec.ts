@@ -144,7 +144,7 @@ describe("sendBackFor: each failure's category", () => {
   });
 });
 
-describe("sendBackFor: a light-path challenge only reports", () => {
+describe("sendBackFor: a light-path challenge holds without a send-back", () => {
   it("sends nothing back for a failing light-path challenge while CI is still running", () => {
     expect(
       sendBackFor(
