@@ -44,6 +44,8 @@ test("an ordinary up asks for no hold and reads nothing", async () => {
     undefined,
   );
   expect(decideRecoveryHold).not.toHaveBeenCalled();
+  expect(readAppImageLock).not.toHaveBeenCalled();
+  expect(refuseGate).not.toHaveBeenCalled();
 });
 
 test("a recover refuses while platform-argocd-delivery is off, and names the flag to turn on", async () => {

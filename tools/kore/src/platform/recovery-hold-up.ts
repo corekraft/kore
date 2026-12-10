@@ -13,12 +13,12 @@ function requireHoldFlags(repository: Repository): void {
   const name = repository.environment.name;
   if (!featureEnabled(repository.environment, platformArgocdDeliveryFlag)) {
     throw new Error(
-      `--recover needs ${platformArgocdDeliveryFlag} on in ${name}: the recovery hold is a deny sync window on the Argo CD configuration AppProject, which exists only while that flag is on. Turn ${platformArgocdDeliveryFlag} on in the ${name} overlay, or run kore platform up without --recover`,
+      `--recover needs ${platformArgocdDeliveryFlag} on in ${name}: the recovery hold is a deny sync window on the Argo CD configuration AppProject, which exists only while that flag is on. Run harness flag activate ${platformArgocdDeliveryFlag} --environment ${name} after its live-run outcome is recorded, or run kore platform up without --recover`,
     );
   }
   if (!featureEnabled(repository.environment, platformSyncWindowFlag)) {
     throw new Error(
-      `--recover needs ${platformSyncWindowFlag} on in ${name}: the recovery hold is the configuration AppProject's deny sync window, and that window renders only while the flag is on. Turn ${platformSyncWindowFlag} on in the ${name} overlay, or run kore platform up without --recover`,
+      `--recover needs ${platformSyncWindowFlag} on in ${name}: the recovery hold is the configuration AppProject's deny sync window, and that window renders only while the flag is on. Run harness flag activate ${platformSyncWindowFlag} --environment ${name} after its live-run outcome is recorded, or run kore platform up without --recover`,
     );
   }
 }
