@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { outcomeCommands } from "./outcome-commands.js";
 
+describe("outcome record help for --run", () => {
+  it("says --run names the shared run of a flag live run, and that a record without it is unchanged", () => {
+    const run = outcomeCommands["record"]?.help.flags["run"] ?? "";
+    expect(run).toContain("shared run of a flag live run");
+    expect(run).toContain("--kind verification and --source live-run");
+    expect(run).toContain("Without it, the record is unchanged");
+  });
+});
+
 describe("outcome record help for --path", () => {
   it("says the build and wiring are read from the checkout the record is written in, not from the proof run", () => {
     const path = outcomeCommands["record"]?.help.flags["path"] ?? "";
