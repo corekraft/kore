@@ -43,7 +43,7 @@ function refusal(text: string): Error {
 }
 
 const tailnetOffMessage =
-  "The flag registry-tailnet-forward is off. To fix: record the live proof for registry-tailnet-forward, then turn it on in the local overlay";
+  "The flag registry-tailnet-forward is off. To fix: record the live-run outcome for registry-tailnet-forward in local, then run harness flag activate registry-tailnet-forward for local";
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -99,7 +99,7 @@ test("refuses a copy when the registry forward does not apply to the environment
 
   await expect(prepareAppImageCopy(fakeRepository(), service)).rejects.toThrow(
     refusal(
-      "The registry forward does not apply to the local environment. To fix: record the live proof for registry-tailnet-forward, then turn it on in the local overlay",
+      "The registry forward does not apply to the local environment. The forward needs a managed environment whose registry is in-cluster (has a clusterIP). To fix: copy the app images in such an environment",
     ),
   );
   expect(readAppImageLock).not.toHaveBeenCalled();
@@ -110,7 +110,7 @@ test("refuses a copy while app-image-trust is off", async () => {
 
   await expect(prepareAppImageCopy(fakeRepository(), service)).rejects.toThrow(
     refusal(
-      "The flag app-image-trust is off. To fix: record the live proof for app-image-trust, then turn it on in the local overlay",
+      "The flag app-image-trust is off. To fix: record the live-run outcome for app-image-trust in local, then run harness flag activate app-image-trust for local",
     ),
   );
   expect(readAppImageLock).not.toHaveBeenCalled();
