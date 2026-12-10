@@ -102,6 +102,7 @@ describe("the committed inventory", () => {
       "judge-upstream-gate",
       "kubectl-exec",
       "platform-domain-leak",
+      "pr-open-flag-names",
       "role-hc-raw",
       "writer-token-budget",
     ]);
