@@ -588,6 +588,7 @@ decisions; read one only when planning that area, and expect it to change.
 - [`docs/ideas/0206-prove-platform-shared-gateway-on-kore-vps.md`](ideas/0206-prove-platform-shared-gateway-on-kore-vps.md) — platform-shared-gateway works live on kore-vps: the shared Gateway, its routes and the tailnet name answer
 - [`docs/ideas/0210-flag-activate-accepts-clearance-works-in-local.md`](ideas/0210-flag-activate-accepts-clearance-works-in-local.md) — flag-activate-accepts-clearance works in local
 - [`docs/ideas/0207-related-tests-in-ci-works-in-local-live-run.md`](ideas/0207-related-tests-in-ci-works-in-local-live-run.md) — related-tests-in-ci works in local (live run)
+- [`docs/ideas/0208-evidence-in-ci-works-in-local-live-run.md`](ideas/0208-evidence-in-ci-works-in-local-live-run.md) — pr open runs its evidence in the workflow while evidence-in-ci is on in local
 - [`docs/ideas/0209-overlay-layers-behind-an-off-flag.md`](ideas/0209-overlay-layers-behind-an-off-flag.md) — With judge-overlay-layers on, the judge precheck matches feature-flagged for an overlay edit that only adds componentValues layers an off flag gates.
 - [`docs/ideas/0211-count-each-model-that-wrote-a-branch-when-a-challenger-judge.md`](ideas/0211-count-each-model-that-wrote-a-branch-when-a-challenger-judge.md) — Count each model that wrote a branch when a challenger judges a loop change
 
