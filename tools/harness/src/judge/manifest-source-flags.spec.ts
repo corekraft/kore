@@ -1,8 +1,13 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { harnessFlagConstantsOf } from "./flag-constants.js";
 import { flagSources } from "./manifest-source.js";
 import { add, ctx, file } from "./tooling.fixtures.js";
 
 vi.mock("./overlay-features.js", () => ({ featuresOf: vi.fn(() => ({})) }));
+vi.mock("./flag-constants.js", async (original) => ({
+  ...(await original<typeof import("./flag-constants.js")>()),
+  harnessFlagConstantsOf: vi.fn(),
+}));
 
 const REPO = "corekraft/kore";
 const BASE = "1111111";
@@ -36,6 +41,10 @@ function apiWith(texts: Record<string, string>, environments: string[]) {
 }
 
 const overlay = (features: string) => `{"name": "x", ${features}}`;
+
+beforeEach(() => {
+  vi.mocked(harnessFlagConstantsOf).mockReset().mockResolvedValue([]);
+});
 
 describe("flagSources names a flag source it cannot read", () => {
   it("reports the flag constants file as unreadable when it is missing at the merge base", async () => {
@@ -76,32 +85,34 @@ describe("flagSources names a flag source it cannot read", () => {
   });
 });
 
-describe("flagSources adds the harness flag constant a changed file imports", () => {
-  it("returns the imported constant beside the features constants, read at the merge base", async () => {
-    const sources = await flagSources(
-      apiWith(
-        {
-          [FEATURES]: 'export const JUDGE = "judge-pattern-none";\n',
-          "tools/harness/src/cli/flow-light-path.ts":
-            'import { LIGHT_PATH_FLAG } from "../judge/light-path.js";\n',
-          "tools/harness/src/judge/light-path.ts":
-            'export const LIGHT_PATH_FLAG = "light-path";\n',
-          "infra/environments/vps/environment.yaml": overlay('"features": {}'),
-        },
-        ["vps"],
-      ),
-      REPO,
-      BASE,
-      HEAD,
-      [
-        file("tools/harness/src/cli/flow-light-path.ts", [
-          [ctx("export {};"), add("localFlagOn(context, LIGHT_PATH_FLAG);")],
-        ]),
-      ],
+describe("flagSources adds the harness flag constants the collector returns", () => {
+  it("returns them after the features constants, collected from the merge base and head of the changed files", async () => {
+    vi.mocked(harnessFlagConstantsOf).mockResolvedValue([
+      { name: "LIGHT_PATH_FLAG", flag: "light-path" },
+    ]);
+    const files = [
+      file("tools/harness/src/cli/flow-light-path.ts", [
+        [ctx("export {};"), add("localFlagOn(context, LIGHT_PATH_FLAG);")],
+      ]),
+    ];
+    const api = apiWith(
+      {
+        [FEATURES]: 'export const JUDGE = "judge-pattern-none";\n',
+        "infra/environments/vps/environment.yaml": overlay('"features": {}'),
+      },
+      ["vps"],
     );
+    const sources = await flagSources(api, REPO, BASE, HEAD, files);
     expect(sources.constants).toEqual([
       { name: "JUDGE", flag: "judge-pattern-none" },
       { name: "LIGHT_PATH_FLAG", flag: "light-path" },
     ]);
+    expect(harnessFlagConstantsOf).toHaveBeenCalledWith(
+      api,
+      REPO,
+      MERGE_BASE,
+      HEAD,
+      files,
+    );
   });
 });
