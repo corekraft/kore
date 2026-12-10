@@ -17,6 +17,13 @@ import { parseDiff, type ChangedFile } from "./diff.js";
 import { hintsFor, type Hints } from "./hints.js";
 import { flagSources, withManifestSides, type Api } from "./manifest-source.js";
 import { precheck } from "./precheck.js";
+import {
+  frictionFields,
+  hintsOf,
+  releaseEvidence,
+  verdictReport,
+  withMode,
+} from "./precheck-pattern.js";
 import { lightFields } from "./precheck-light.js";
 import { fakeDeps, NO_CLAIMS } from "./precheck-support.js";
 import { apiFor, readDiff, readPr } from "./pr-read.js";
@@ -29,6 +36,14 @@ vi.mock("./hints.js");
 vi.mock("./manifest-source.js");
 vi.mock("./pr-read.js");
 vi.mock("./precheck-light.js");
+vi.mock("./precheck-pattern.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./precheck-pattern.js")>()),
+  frictionFields: vi.fn(),
+  hintsOf: vi.fn(),
+  releaseEvidence: vi.fn(),
+  verdictReport: vi.fn(),
+  withMode: vi.fn(),
+}));
 vi.mock("./release-evidence.js");
 vi.mock("./verdict.js");
 
@@ -94,6 +109,11 @@ function ready(): void {
   });
   vi.mocked(hostnameClaims).mockResolvedValue(NO_CLAIMS);
   vi.mocked(lightFields).mockResolvedValue({ light: false });
+  vi.mocked(hintsOf).mockResolvedValue(HINTS);
+  vi.mocked(withMode).mockReturnValue(HINTS);
+  vi.mocked(verdictReport).mockReturnValue({});
+  vi.mocked(frictionFields).mockReturnValue({});
+  vi.mocked(releaseEvidence).mockResolvedValue(undefined);
 }
 
 describe("precheck asks for a challenger verdict on an activation or a judge change", () => {
