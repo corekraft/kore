@@ -9,6 +9,7 @@ import {
   windowFigures,
   type WindowFigures,
 } from "./retro-audit-window.js";
+import { ghFollowUpReader } from "./retro-upstream-sample.js";
 import { ledgerEvents } from "./retro-ledger.js";
 import { windowStart } from "./retro-marker.js";
 
@@ -34,9 +35,14 @@ export async function auditWindow(
   since: string | undefined,
 ): Promise<WindowFigures[]> {
   const events = (await ledgerEvents(deps)) ?? [];
+  const note = (line: string) => deps.stderr(`${line}\n`);
   return windowFigures(
     events,
     windowStart(since),
-    ghPrReader(deps.runner, root, (line) => deps.stderr(`${line}\n`)),
+    ghPrReader(deps.runner, root, note),
+    {
+      readFollowUps: ghFollowUpReader(deps.runner, root, note),
+      now: deps.clock.now().getTime(),
+    },
   );
 }

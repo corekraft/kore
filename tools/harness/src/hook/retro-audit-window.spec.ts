@@ -190,6 +190,57 @@ describe("a judge warning that cannot be read is never heeded, and counts once",
   });
 });
 
+describe("the upstream gate's row counts false positives and carries a sample of ten", () => {
+  const UPSTREAM = "judge-upstream-gate";
+  const NOW = Date.parse("2026-02-01T00:00:00.000Z");
+  const noFollowUps = () => Promise.resolve([]);
+  const sendBack = (pr: number, occurredAt: string) =>
+    ({ kind: "send-back", number: pr, occurredAt }) as LedgerEvent;
+
+  it("lists the upstream gate's row with a too-few sample when no would-pass warning is in the window", async () => {
+    const figures = await windowFigures([], SINCE, reader({}), { now: NOW });
+
+    expect(judgeRow(figures, UPSTREAM)).toMatchObject({
+      warnings: 0,
+      falsePositives: 0,
+      sample: expect.stringMatching(/^too few: 0 of 10/) as unknown,
+    });
+  });
+
+  it("counts a would-pass warning a false positive when a judge send-back lands within 14 days of its merge", async () => {
+    const figures = await windowFigures(
+      [
+        judge("guard.audit", UPSTREAM, 42, "abc1234", WARN),
+        sendBack(42, AFTER_MERGE),
+      ],
+      SINCE,
+      reader({ 42: MERGED }),
+      { now: NOW, readFollowUps: noFollowUps },
+    );
+
+    expect(judgeRow(figures, UPSTREAM)).toMatchObject({
+      warnings: 1,
+      falsePositives: 1,
+    });
+  });
+
+  it("reports the sample met once ten would-pass pull requests merged clean and their 14 days closed", async () => {
+    const numbers = Array.from({ length: 10 }, (_, i) => i + 1);
+    const figures = await windowFigures(
+      numbers.map((pr) => judge("guard.audit", UPSTREAM, pr, "abc1234", WARN)),
+      SINCE,
+      reader(Object.fromEntries(numbers.map((pr) => [pr, MERGED]))),
+      { now: NOW, readFollowUps: noFollowUps },
+    );
+
+    expect(judgeRow(figures, UPSTREAM)).toMatchObject({
+      warnings: 10,
+      falsePositives: 0,
+      sample: expect.stringMatching(/^sample met: 10 /) as unknown,
+    });
+  });
+});
+
 describe("windowFigures lists the factory-budget row last, from the factory figures", () => {
   it("hands the factory figures the same ledger events and window start, and returns their row", async () => {
     const events = [judge("guard.audit", CHARTER, 42, "abc1234", WARN)];

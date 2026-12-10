@@ -39,6 +39,7 @@ function depsWith(stderr = vi.fn()) {
     runner: RUNNER,
     stderr,
     fs: { readFile: vi.fn() },
+    clock: { now: () => new Date("2026-02-01T00:00:00.000Z") },
   } as unknown as CliDeps;
 }
 
@@ -59,6 +60,10 @@ describe("auditWindow computes the audit window's figures from the ledger", () =
       [EVENT],
       123,
       expect.any(Function),
+      {
+        readFollowUps: expect.any(Function) as unknown,
+        now: Date.parse("2026-02-01T00:00:00.000Z"),
+      },
     );
   });
 
@@ -67,7 +72,12 @@ describe("auditWindow computes the audit window's figures from the ledger", () =
 
     await auditWindow(depsWith(), "/repo", undefined);
 
-    expect(windowFigures).toHaveBeenCalledWith([], 123, expect.any(Function));
+    expect(windowFigures).toHaveBeenCalledWith(
+      [],
+      123,
+      expect.any(Function),
+      expect.any(Object),
+    );
   });
 
   it("returns the figures the window computed", async () => {

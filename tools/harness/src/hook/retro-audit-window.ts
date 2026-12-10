@@ -1,11 +1,21 @@
+import { UPSTREAM_RULE } from "../judge/index.js";
 import type { LedgerEvent } from "../ledger/index.js";
 import type { Runner } from "../runtime/index.js";
 import { factoryFigures } from "./retro-audit-factory.js";
+import {
+  judgedOf,
+  upstreamSample,
+  type Judged,
+  type ReadFollowUps,
+} from "./retro-upstream-sample.js";
 
 export const JUDGE_RULES: readonly string[] = [
   "judge-charter-review",
   "judge-loop-challenge",
+  UPSTREAM_RULE,
 ];
+
+const noFollowUps: ReadFollowUps = () => Promise.resolve(undefined);
 
 export interface PrState {
   state: string;
@@ -21,6 +31,13 @@ export interface WindowFigures {
   heeded: number;
   overridden: number;
   unresolved: number;
+  falsePositives?: number;
+  sample?: string;
+}
+
+export interface WindowOptions {
+  readFollowUps?: ReadFollowUps;
+  now?: number;
 }
 
 type Outcome = "heeded" | "overridden" | "unresolved";
@@ -103,14 +120,22 @@ function judgeWarnings(
   return [...first.values()].filter((w) => w.at >= since);
 }
 
+const sendBacksOf = (events: readonly LedgerEvent[], pr: number): number[] =>
+  events
+    .filter((e) => e.kind === "send-back" && e.number === pr)
+    .map((e) => Date.parse(e.occurredAt));
+
 async function judgeFigures(
   events: readonly LedgerEvent[],
   since: number,
   readPr: ReadPr,
+  { readFollowUps, now }: Required<WindowOptions>,
 ): Promise<WindowFigures[]> {
   const results = judgeResults(events);
   const rows = new Map(JUDGE_RULES.map((rule) => [rule, empty(rule)]));
   const states = new Map<number, PrState | undefined>();
+  const followUps = new Map<number, number[] | undefined>();
+  const judged: Judged[] = [];
   for (const warning of judgeWarnings(events, since)) {
     const row = rows.get(warning.rule);
     if (row === undefined) {
@@ -122,7 +147,25 @@ async function judgeFigures(
     }
     const state = states.get(warning.number);
     row[judgeOutcome(warning, results, state)] += 1;
+    if (
+      warning.rule === UPSTREAM_RULE &&
+      state?.state === "MERGED" &&
+      state.mergedAt !== undefined
+    ) {
+      if (!followUps.has(warning.number)) {
+        followUps.set(warning.number, await readFollowUps(warning.number));
+      }
+      judged.push(
+        judgedOf(
+          Date.parse(state.mergedAt),
+          sendBacksOf(events, warning.number),
+          followUps.get(warning.number),
+          now,
+        ),
+      );
+    }
   }
+  Object.assign(rows.get(UPSTREAM_RULE) ?? {}, upstreamSample(judged));
   return [...rows.values()];
 }
 
@@ -157,9 +200,11 @@ export async function windowFigures(
   events: readonly LedgerEvent[],
   since: number,
   readPr: ReadPr,
+  options: WindowOptions = {},
 ): Promise<WindowFigures[]> {
+  const { readFollowUps = noFollowUps, now = Date.now() } = options;
   return [
-    ...(await judgeFigures(events, since, readPr)),
+    ...(await judgeFigures(events, since, readPr, { readFollowUps, now })),
     factoryFigures(events, since),
   ];
 }
