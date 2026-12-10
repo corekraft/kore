@@ -32,6 +32,15 @@
 {{- fail "signin.enabled needs signin.issuerUri, the platform realm's OIDC issuer; kore passes it while golden-path-signin is on" }}
 {{- end }}
 {{- end }}
+{{- $hostedOutside := kindIs "map" .Values.externalFrontend }}
+{{- if $hostedOutside }}
+{{- if not (regexMatch "\\S" (.Values.externalFrontend.reason | default "")) }}
+{{- fail "externalFrontend.reason is required when externalFrontend is set: write why the frontend is hosted outside the cluster, such as on GitHub Pages, or remove externalFrontend to serve the frontend in the cluster" }}
+{{- end }}
+{{- if .Values.frontend }}
+{{- fail "externalFrontend is set and frontend is set: a service whose frontend is hosted outside the cluster renders no frontend image; remove frontend, or remove externalFrontend to serve the frontend in the cluster" }}
+{{- end }}
+{{- end }}
 {{- if $autoscaling.enabled }}
 {{- if lt (int $autoscaling.minReplicas) 2 }}
 {{- fail "autoscaling.minReplicas must be at least 2 so one pod can be lost or drained without an outage; raise it or set autoscaling.enabled=false" }}
@@ -76,6 +85,10 @@ metadata:
     app.kubernetes.io/part-of: {{ $.Values.service }}
     {{- if $singleBff }}
     platform.kore.dev/single-replica: sign-in-bff
+    {{- end }}
+    {{- if and $hostedOutside (eq $name "bff") }}
+  annotations:
+    platform.kore.dev/external-frontend: {{ $.Values.externalFrontend.reason | quote }}
     {{- end }}
 spec:
   {{- if or (not $autoscaling.enabled) $singleBff }}

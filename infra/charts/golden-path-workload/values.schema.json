@@ -231,6 +231,14 @@
         }
       }
     },
+    "externalFrontend": {
+      "description": "Declared by a service whose frontend is hosted outside the cluster, the escape hatch of static frontends served in the cluster as signed images. The declaration needs bff and refuses frontend. The chart renders the BFF alone and carries reason on the BFF as an annotation; reason must be a non-blank string saying why the frontend is outside the cluster. Absent, the frontend renders in the cluster as before.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "reason": { "type": "string" }
+      }
+    },
     "ingress": {
       "description": "Set by the ApplicationSet from the Service's default host (ADR 0042); without it no ingress resource renders.",
       "type": "object",
