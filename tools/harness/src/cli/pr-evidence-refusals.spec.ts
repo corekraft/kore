@@ -129,7 +129,7 @@ describe("the refusals of named tests that are file paths", () => {
         "/repo",
       ),
     ).toEqual([
-      "test 1 is the file tools/harness/src/cli/pr-evidence-command.spec.ts, which is not executable, so it cannot run as a test. Give a command that runs it: for a spec under tools/harness or tools/kore, mise run test-related tools/harness/src/cli/pr-evidence-command.spec.ts; for any other file, the command that runs that kind of file, such as node --test tools/harness/src/cli/pr-evidence-command.spec.ts.",
+      "test 1 is the file tools/harness/src/cli/pr-evidence-command.spec.ts, which is not executable, so it cannot run as a test. Give a command that runs it, such as mise run test-related tools/harness/src/cli/pr-evidence-command.spec.ts.",
     ]);
   });
 
@@ -171,4 +171,34 @@ describe("the refusals of named tests that are file paths", () => {
       cwd: "/repo",
     });
   });
+});
+
+describe("the command a refusal names for a test file", () => {
+  it.each([
+    [
+      "an integration spec of tools/harness",
+      "tools/harness/integration/evidence/pr-evidence.spec.ts",
+      "npm --prefix tools/harness run test:integration -- integration/evidence/pr-evidence.spec.ts",
+    ],
+    [
+      "an integration spec of tools/kore",
+      "tools/kore/integration/app-status.spec.ts",
+      "npm --prefix tools/kore run test:integration -- integration/app-status.spec.ts",
+    ],
+    [
+      "a file outside both packages",
+      ".claude/hooks/build-harness-bundle.test.mjs",
+      "node --test .claude/hooks/build-harness-bundle.test.mjs",
+    ],
+  ])(
+    "names the command that runs %s, and never test-related for it",
+    async (_what, path, command) => {
+      const { port } = runnerAnswering(0, 1);
+      const reasons = await testFileRefusalsOf([path], port, "/repo");
+      expect(reasons).toEqual([
+        `test 1 is the file ${path}, which is not executable, so it cannot run as a test. Give a command that runs it, such as ${command}.`,
+      ]);
+      expect(reasons[0]).not.toMatch(/test-related/);
+    },
+  );
 });

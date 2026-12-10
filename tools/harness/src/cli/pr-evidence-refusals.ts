@@ -83,6 +83,19 @@ async function isUnexecutableFile(
   return executable.code !== 0;
 }
 
+const PACKAGES = ["tools/harness", "tools/kore"] as const;
+
+function runCommandFor(path: string): string {
+  const pkg = PACKAGES.find((name) => path.startsWith(`${name}/`));
+  if (pkg === undefined) {
+    return `node --test ${path}`;
+  }
+  const inPackage = path.slice(pkg.length + 1);
+  return inPackage.startsWith("integration/")
+    ? `npm --prefix ${pkg} run test:integration -- ${inPackage}`
+    : `mise run test-related ${path}`;
+}
+
 export async function testFileRefusalsOf(
   tests: readonly string[],
   runner: Runner,
@@ -92,7 +105,7 @@ export async function testFileRefusalsOf(
   for (const [index, test] of tests.entries()) {
     if (isOneWord(test) && (await isUnexecutableFile(runner, test, root))) {
       reasons.push(
-        `test ${index + 1} is the file ${test}, which is not executable, so it cannot run as a test. Give a command that runs it: for a spec under tools/harness or tools/kore, mise run test-related ${test}; for any other file, the command that runs that kind of file, such as node --test ${test}.`,
+        `test ${index + 1} is the file ${test}, which is not executable, so it cannot run as a test. Give a command that runs it, such as ${runCommandFor(test)}.`,
       );
     }
   }
