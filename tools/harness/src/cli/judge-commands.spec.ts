@@ -227,4 +227,18 @@ describe("judge command table", () => {
       "it replaces the reviewerLogins of .claude/harness.json",
     );
   });
+
+  it("says light-path only reports the loop-challenge check, with no checklist item and no effect on ready", () => {
+    const purpose = judgeCommands.precheck?.help?.purpose;
+    expect(purpose).toContain(
+      "it adds no checklist item and does not change ready",
+    );
+    expect(purpose).not.toContain("is not ready without a verdict");
+  });
+
+  it("keeps the loop-self-change sentence: a harness-idea PR gets the loop-challenge item", () => {
+    expect(judgeCommands.precheck?.help?.purpose).toContain(
+      "While the loop-self-change flag is on, a PR whose idea is a harness idea also gets the item loop-challenge",
+    );
+  });
 });
