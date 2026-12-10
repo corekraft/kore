@@ -147,7 +147,7 @@ describe("readMergeQueue: a pull request with no review comment, by its light pa
     [true, true],
     [false, false],
   ])(
-    "is ready except coverage with no review comment only when light is %s",
+    "with no review comment, light is %s, so readyExceptCoverage is %s",
     async (light, ready) => {
       vi.mocked(isLightPullRequest).mockResolvedValue(light);
       vi.mocked(withLightReview).mockImplementation((checks) =>
