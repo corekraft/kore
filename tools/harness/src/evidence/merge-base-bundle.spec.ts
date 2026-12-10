@@ -99,7 +99,7 @@ describe("runAtMergeBase builds the harness bundle in the merge-base checkout be
     await expect(
       runAtMergeBase(runner, SITE, HEAD, MERGE_BASE, SETUP_THEN_TEST),
     ).rejects.toThrow(
-      `Cannot build the harness bundle at the merge base 111122223333 of PR #2195: npm run build exited 1: Could not resolve esbuild. No command ran at the merge base, so the named tests did not run. To reproduce it, run git worktree add at ${MERGE_BASE}, then npm ci --prefix tools/harness and npm --prefix tools/harness run build in that worktree, fix what fails, and rerun harness pr evidence.`,
+      `Cannot build the harness bundle at the merge base 111122223333 of PR #2195: npm run build exited 1: Could not resolve esbuild. No --run setup or --test command ran at the merge base. To reproduce it, run git worktree add --detach <dir> ${MERGE_BASE}, then npm ci --prefix tools/harness --ignore-scripts --prefer-offline and npm --prefix tools/harness run build in <dir>. A source failure clears when the PR's base branch is merged into its head, which moves the merge base; a host failure clears when the host is fixed. Then rerun harness pr evidence.`,
     );
     expect(runCommands).not.toHaveBeenCalled();
     expect(removeCheckout).toHaveBeenCalledWith(runner, SITE, DIR);
