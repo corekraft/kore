@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   BranchReview,
+  classifyLightPath,
+  parseDeclaration,
   type BranchReviewPorts,
   type ReviewPorts,
 } from "../judge/index.js";
@@ -13,6 +15,8 @@ import { sessionReviewPorts } from "./review-run-io.js";
 vi.mock("../judge/index.js", async (original) => ({
   ...(await original<typeof import("../judge/index.js")>()),
   BranchReview: vi.fn(),
+  parseDeclaration: vi.fn(),
+  classifyLightPath: vi.fn(),
 }));
 vi.mock("../flag/index.js", () => ({
   LOCAL_ENVIRONMENT: "local",
@@ -75,6 +79,19 @@ beforeEach(() => {
   }));
   vi.mocked(openJudgeLedger).mockResolvedValue(ledger as never);
   vi.mocked(sessionReviewPorts).mockResolvedValue({} as ReviewPorts);
+  vi.mocked(parseDeclaration).mockImplementation(
+    (body: string) =>
+      ({
+        ok: true,
+        pattern: body.includes("dark-launched")
+          ? "dark-launched"
+          : "no-behaviour-change",
+      }) as never,
+  );
+  vi.mocked(classifyLightPath).mockImplementation((facts) => ({
+    light: facts.pattern === "no-behaviour-change",
+    reasons: [],
+  }));
   vi.mocked(BranchReview).mockImplementation(function (
     ports: BranchReviewPorts,
   ) {
@@ -136,6 +153,28 @@ describe("the sample's ports read and write the repository", () => {
       ports.fileIssue([], { sampled: 60, ruleBreaks: 3, limitPassed: true }),
     ).rejects.toThrow("nothing was written");
     expect(ledger.record).not.toHaveBeenCalled();
+  });
+});
+
+describe("the sample's refusals and reruns", () => {
+  it("refuses to turn the flag off through a pull request until it is built, and writes nothing", async () => {
+    const ports = await samplePorts(contextOf());
+
+    await expect(
+      ports.turnOff("https://github.com/corekraft/kore/issues/1"),
+    ).rejects.toThrow("infra/environments/local/environment.yaml");
+    expect(ledger.record).not.toHaveBeenCalled();
+  });
+
+  it("refuses a listing that may be cut short, and counts no merge", async () => {
+    runner.mockResolvedValueOnce({
+      code: 0,
+      stderr: "",
+      stdout: JSON.stringify(Array.from({ length: 500 }, () => LIGHT)),
+    });
+    const ports = await samplePorts(contextOf());
+
+    await expect(ports.merges()).rejects.toThrow("may be cut short");
   });
 
   it("finds the break issue already open, so a rerun reuses it", async () => {
