@@ -3,8 +3,14 @@ import {
   appImageTrustFlag,
   featureEnabled,
   goldenPathAppImagesFlag,
+  registryTailnetForwardFlag,
 } from "../config/index.js";
-import { lockAppImage, type AppImageService } from "../images/index.js";
+import {
+  copyAppImageService,
+  lockAppImage,
+  type AppImageCopyResult,
+  type AppImageService,
+} from "../images/index.js";
 import { imagesCommand } from "./commands-images.js";
 import { fakeContext, parsedArgs } from "./cli-support.js";
 import { stringFlag } from "./flags.js";
@@ -13,6 +19,7 @@ import { print } from "./output.js";
 vi.mock("../config/index.js", () => ({
   appImageTrustFlag: "app-image-trust",
   goldenPathAppImagesFlag: "golden-path-app-images",
+  registryTailnetForwardFlag: "registry-tailnet-forward",
   featureEnabled: vi.fn(),
 }));
 vi.mock("../images/index.js");
@@ -142,4 +149,94 @@ test("images lock takes the environment lock once and prints the locked entry wi
     lockRequest,
   );
   expect(print).toHaveBeenCalledWith(entry, true);
+});
+
+const copyResult: AppImageCopyResult = {
+  service: "undercurrent",
+  images: [],
+};
+
+test("images refuses any action other than lock or copy-app, naming both, and starts no lock", async () => {
+  flagsOn(goldenPathAppImagesFlag, appImageTrustFlag);
+  const context = fakeContext({
+    command: "images",
+    action: "build",
+    parsed: parsedArgs(),
+  });
+
+  await expect(imagesCommand(context)).rejects.toThrow("lock or copy-app");
+  expect(lockAppImage).not.toHaveBeenCalled();
+  expect(copyAppImageService).not.toHaveBeenCalled();
+  expect(context.mutate).not.toHaveBeenCalled();
+});
+
+test("images copy-app refuses while registry-tailnet-forward is off, names the flag and the command, and copies nothing", async () => {
+  flagsOn(appImageTrustFlag);
+  const context = fakeContext({
+    command: "images",
+    action: "copy-app",
+    parsed: parsedArgs(),
+  });
+
+  await expect(imagesCommand(context)).rejects.toThrow(
+    "images copy-app needs the flag registry-tailnet-forward",
+  );
+  expect(copyAppImageService).not.toHaveBeenCalled();
+  expect(context.mutate).not.toHaveBeenCalled();
+});
+
+test("images copy-app refuses while app-image-trust is off, names the flag, and copies nothing", async () => {
+  flagsOn(registryTailnetForwardFlag);
+  const context = fakeContext({
+    command: "images",
+    action: "copy-app",
+    parsed: parsedArgs(),
+  });
+
+  await expect(imagesCommand(context)).rejects.toThrow(
+    "images copy-app needs the flag app-image-trust",
+  );
+  expect(copyAppImageService).not.toHaveBeenCalled();
+  expect(context.mutate).not.toHaveBeenCalled();
+});
+
+test("images copy-app names images copy-app and reads nothing when --service is missing", async () => {
+  flagsOn(registryTailnetForwardFlag, appImageTrustFlag);
+  givenFlags({});
+  const context = fakeContext({
+    command: "images",
+    action: "copy-app",
+    parsed: parsedArgs(),
+  });
+
+  await expect(imagesCommand(context)).rejects.toThrow(
+    "images copy-app needs --service",
+  );
+  expect(copyAppImageService).not.toHaveBeenCalled();
+  expect(context.mutate).not.toHaveBeenCalled();
+});
+
+test("images copy-app copies the named service in the environment lock and prints the result with --json", async () => {
+  flagsOn(registryTailnetForwardFlag, appImageTrustFlag);
+  vi.mocked(copyAppImageService).mockResolvedValue(copyResult);
+  const context = fakeContext({
+    command: "images",
+    action: "copy-app",
+    parsed: parsedArgs(),
+    json: true,
+  });
+
+  await expect(imagesCommand(context)).resolves.toBe(0);
+  expect(context.mutate).toHaveBeenCalledTimes(1);
+  expect(context.mutate).toHaveBeenCalledWith(
+    "images copy-app",
+    expect.any(Function),
+  );
+  expect(copyAppImageService).toHaveBeenCalledWith(
+    context.repository,
+    context.runner,
+    "undercurrent",
+  );
+  expect(lockAppImage).not.toHaveBeenCalled();
+  expect(print).toHaveBeenCalledWith(copyResult, true);
 });
