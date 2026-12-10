@@ -1,4 +1,4 @@
-import { JudgeError, type AuditFinding } from "../judge/index.js";
+import { JudgeError, verdictHeads, type AuditFinding } from "../judge/index.js";
 import type { Runner } from "../runtime/index.js";
 import { EvidenceReadError } from "./read-error.js";
 import { digestOf, sectionIn } from "./section.js";
@@ -13,6 +13,7 @@ export interface EvidenceAuditInput {
   root: string;
   head: string;
   body: string;
+  carry?: { base: string };
 }
 
 const short = (sha: string): string => sha.slice(0, 12);
@@ -99,6 +100,7 @@ async function commitsOf(
 function digestFinding(
   input: EvidenceAuditInput,
   description: string,
+  sha: string,
 ): AuditFinding[] {
   const section = sectionIn(input.body);
   if (section !== undefined && digestOf(section) === description) {
@@ -112,7 +114,7 @@ function digestFinding(
     {
       item: STALE_ITEM,
       file: "PR body",
-      detail: `the ${EVIDENCE_STATUS} digest on ${short(input.head)} does not match the Evidence section${why}`,
+      detail: `the ${EVIDENCE_STATUS} digest on ${short(sha)} does not match the Evidence section${why}`,
       fix: REWRITE(input.pr),
     },
   ];
@@ -124,19 +126,35 @@ export async function evidenceAudits(
 ): Promise<AuditFinding[]> {
   const onHead = await evidenceOn(runner, input, input.head);
   if (onHead !== undefined) {
-    return digestFinding(input, onHead);
+    return digestFinding(input, onHead, input.head);
   }
-  const earlier = (await commitsOf(runner, input)).reverse();
-  for (const sha of earlier.filter((c) => c !== input.head)) {
-    if ((await evidenceOn(runner, input, sha)) !== undefined) {
-      return [
-        {
-          item: STALE_ITEM,
-          file: "kore/evidence status",
-          detail: `the ${EVIDENCE_STATUS} status is on ${short(sha)}, an earlier commit, not the head ${short(input.head)}`,
-          fix: REWRITE(input.pr),
-        },
-      ];
+  const earlier = (await commitsOf(runner, input))
+    .reverse()
+    .filter((c) => c !== input.head);
+  const carried =
+    input.carry === undefined
+      ? []
+      : await verdictHeads(runner, {
+          root: input.root,
+          repo: input.repo,
+          base: input.carry.base,
+          head: input.head,
+          earlierHeads: earlier,
+          carryOn: true,
+        });
+  for (const sha of earlier) {
+    const description = await evidenceOn(runner, input, sha);
+    if (description !== undefined) {
+      return carried.includes(sha)
+        ? digestFinding(input, description, sha)
+        : [
+            {
+              item: STALE_ITEM,
+              file: "kore/evidence status",
+              detail: `the ${EVIDENCE_STATUS} status is on ${short(sha)}, an earlier commit, not the head ${short(input.head)}`,
+              fix: REWRITE(input.pr),
+            },
+          ];
     }
   }
   return [
