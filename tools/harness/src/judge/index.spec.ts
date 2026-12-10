@@ -114,6 +114,7 @@ const EXPORTED: readonly string[] = [
   "hasSentBack",
   "hostnameClaims",
   "koreBuildRefusal",
+  "lightPathOn",
   "lightSkipReason",
   "localFlagOn",
   "loopSelfChangeOn",
@@ -209,6 +210,7 @@ it("each export is the unit's own export, not a copy or a wrapper", () => {
   expect(judge.readAuthor).toBe(selfChange.readAuthor);
   expect(judge.challengeMarker).toBe(selfChange.challengeMarker);
   expect(judge.selfChangeCheck).toBe(selfChange.selfChangeCheck);
+  expect(judge.lightPathOn).toBe(selfChangeFlag.lightPathOn);
   expect(judge.localFlagOn).toBe(selfChangeFlag.localFlagOn);
   expect(judge.loopSelfChangeOn).toBe(selfChangeFlag.loopSelfChangeOn);
   expect(judge.LOOP_SELF_CHANGE_FLAG).toBe(
