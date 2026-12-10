@@ -1,9 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import {
-  nodeFileSystem,
-  type RunResult,
-  type Runner,
-} from "../runtime/index.js";
+import type { RunResult, Runner } from "../runtime/index.js";
+import { RootedMemoryFileSystem } from "../testing/index.js";
 import { FakeTerminals } from "../terminal/index.js";
 import { HarnessCli, type PaneEnds } from "./harness-cli.js";
 
@@ -26,7 +23,12 @@ function setup(answer: Partial<RunResult>) {
     },
   };
   return {
-    cli: new HarnessCli(runner, "/repo", nodeFileSystem, ENDS),
+    cli: new HarnessCli(
+      runner,
+      "/repo",
+      new RootedMemoryFileSystem("/repo"),
+      ENDS,
+    ),
     calls,
   };
 }
@@ -70,10 +72,10 @@ describe("HarnessCli light path", () => {
     await expect(cli.lightPath(9)).resolves.toBe(false);
   });
 
-  it("refuses a precheck report that is not a report, and names the failed precheck", async () => {
+  it("refuses output that is not a precheck report, and says the report is missing", async () => {
     const { cli } = setup({ stdout: JSON.stringify({ pr: 9 }) });
     await expect(cli.lightPath(9)).rejects.toThrow(
-      "`harness judge precheck 9` failed",
+      "`harness judge precheck 9` printed no precheck report",
     );
   });
 });

@@ -159,12 +159,9 @@ export class HarnessCli implements Harness {
     if (isPrecheckReport(read)) {
       return read;
     }
-    this.check(`harness judge precheck ${pr}`, {
-      ...done,
-      code: done.code || 1,
-    });
+    this.check(`harness judge precheck ${pr}`, done);
     throw new HarnessCliError(
-      "A harness tool printed unreadable output; rerun the command.",
+      `\`harness judge precheck ${pr}\` printed no precheck report. Run it by hand to see its output, then rerun.`,
     );
   }
 

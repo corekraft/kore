@@ -1,11 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
-import { nodeFileSystem } from "../runtime/index.js";
+import { RootedMemoryFileSystem } from "../testing/index.js";
 import { lightPathFlagOn } from "./light-path-flag.js";
 import { localFlagOn } from "./local-flag.js";
 
 vi.mock("./local-flag.js");
 
-const FS = nodeFileSystem;
+const FS = new RootedMemoryFileSystem("/repo");
 
 describe("lightPathFlagOn", () => {
   it("reads the light-path flag from the local overlay and answers what it says", async () => {
