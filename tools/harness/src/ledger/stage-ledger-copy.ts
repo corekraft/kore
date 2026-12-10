@@ -1,5 +1,5 @@
-import { readOverlay } from "../flag/index.js";
 import {
+  CommandError,
   nodeArchiveFiles,
   type ArchiveFiles,
   type FileSystem,
@@ -11,6 +11,12 @@ export const BACKUP_FLAG = "database-backups";
 
 export interface LedgerCopy {
   copy(ledger: string): Promise<void>;
+}
+
+export interface OverlayView {
+  readonly environment: string;
+  readonly text: string;
+  readonly features: Readonly<Record<string, boolean>>;
 }
 
 export type StageLedgerCopy =
@@ -36,7 +42,7 @@ async function readLedger(
     return await historyText(fs, files, path);
   } catch (error) {
     if (error instanceof Error && "code" in error && error.code === "ENOENT") {
-      throw new Error(
+      throw new CommandError(
         `no stage ledger at ${path}; the delivery loop writes it as it runs, so run the loop once, then rerun the copy`,
       );
     }
@@ -45,13 +51,13 @@ async function readLedger(
 }
 
 export async function copyStageLedger(
+  overlay: OverlayView,
   fs: FileSystem,
   root: string,
-  environment: string,
   copy: LedgerCopy,
   files: ArchiveFiles = nodeArchiveFiles,
 ): Promise<StageLedgerCopy> {
-  const overlay = await readOverlay(fs, root, environment);
+  const { environment } = overlay;
   if (overlay.features[BACKUP_FLAG] !== true) {
     return {
       status: "skipped",

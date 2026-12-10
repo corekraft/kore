@@ -73,6 +73,62 @@ describe("sendBackFor: the reason and its category", () => {
   });
 });
 
+describe("sendBackFor: a failed live run check of a No flag change, by its checklist mode", () => {
+  const FIX =
+    "The PR has a `No flag:` line and no `Live run:` line. Add `Live run: <URL of a comment on this pull request>`.";
+  const liveRunItem = (mode: "audit" | "enforce") => ({
+    item: "live-run",
+    mode,
+    result: "fail",
+    detail: FIX,
+  });
+
+  it("sends a failed live run check back as missing-proof, with its fix text, when its row is enforce", () => {
+    expect(
+      sendBackFor(
+        report({
+          ok: false,
+          checklist: [liveRunItem("enforce")],
+        }),
+      ),
+    ).toEqual({
+      reason: `The precheck failed: live run: fail (${FIX})`,
+      category: "missing-proof",
+    });
+  });
+
+  it("leaves a failed live run check out of the send-back while its row is audit", () => {
+    expect(
+      sendBackFor(
+        report({
+          ok: false,
+          checks: {
+            ci: { result: "fail", detail: "unit" },
+            scan: PASS,
+            coverage: PASS,
+            principlesReview: PASS,
+          },
+          checklist: [liveRunItem("audit")],
+        }),
+      ),
+    ).toEqual({
+      reason: "The precheck failed: ci: fail (unit)",
+      category: "failed-check",
+    });
+  });
+
+  it("sends nothing back for a failed live run check alone while its row is audit", () => {
+    expect(
+      sendBackFor(
+        report({
+          ok: true,
+          checklist: [liveRunItem("audit")],
+        }),
+      ),
+    ).toBeUndefined();
+  });
+});
+
 describe("sendBackFor: each failure's category", () => {
   it("categorises a failed expand-step check as missing-proof", () => {
     expect(
