@@ -302,7 +302,7 @@ describe("harness wait treats a failed read as a failure, not a result", () => {
   });
 });
 
-describe("harness wait on hc children: a pull request wait runs under the pause withPause hands it", () => {
+describe("harness wait on a pull request runs under the pause withPause hands it, with no hc watch child", () => {
   it("settles on the first read that is not pending, with the pause the children wait gives", async () => {
     const f = fixture({ pr: ["5"] });
     vi.mocked(withPause).mockImplementation(
