@@ -53,6 +53,8 @@ function ports(
     lightPathOn: vi.fn(async () => true),
     fileIssue: vi.fn(async () => "https://github.com/corekraft/kore/issues/1"),
     turnOff: vi.fn(async () => "https://github.com/corekraft/kore/pull/2"),
+    openIssue: vi.fn(async () => undefined),
+    openFlagOff: vi.fn(async () => undefined),
     ...overrides,
   };
 }
@@ -167,5 +169,36 @@ describe("runLightSample at the limit", () => {
 
     expect(harness.fileIssue).not.toHaveBeenCalled();
     expect(harness.turnOff).not.toHaveBeenCalled();
+  });
+
+  it("a rerun with the flag still on files no second issue and reuses the open one", async () => {
+    vi.mocked(measureLightSample).mockReturnValue(PASSED);
+    const harness = ports([merge(7, true)], {
+      openIssue: vi.fn(
+        async () => "https://github.com/corekraft/kore/issues/1",
+      ),
+    });
+
+    const run = await runLightSample(harness, NOW, false);
+
+    expect(harness.fileIssue).not.toHaveBeenCalled();
+    expect(harness.turnOff).toHaveBeenCalledWith(
+      "https://github.com/corekraft/kore/issues/1",
+    );
+    expect(run.issue).toBe("https://github.com/corekraft/kore/issues/1");
+  });
+
+  it("a rerun reuses an open flag-off pull request instead of opening another", async () => {
+    vi.mocked(measureLightSample).mockReturnValue(PASSED);
+    const harness = ports([merge(7, true)], {
+      openFlagOff: vi.fn(
+        async () => "https://github.com/corekraft/kore/pull/5",
+      ),
+    });
+
+    const run = await runLightSample(harness, NOW, false);
+
+    expect(harness.turnOff).not.toHaveBeenCalled();
+    expect(run.flagOff).toBe("https://github.com/corekraft/kore/pull/5");
   });
 });
