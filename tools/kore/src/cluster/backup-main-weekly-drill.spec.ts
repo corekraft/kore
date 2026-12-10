@@ -1,19 +1,13 @@
 import { beforeEach, expect, test, vi } from "vitest";
 import { backupProgram, reportBackup } from "./backup-main.js";
-import { backupConfigFromEnv } from "./backup-config.js";
 import type { CanaryCheckDeps } from "./backup-drill-check.js";
 import { runWeeklyRestoreDrill } from "./backup-drill.js";
 import type { DrillEvidence } from "./backup-evidence.js";
 import { runBackup } from "./backup-run.js";
-import { s3ObjectStore } from "./backup-s3.js";
-import { dumpDatabase, encryptDump } from "./backup-tools.js";
 import { fakeRunner } from "./cluster-support.js";
 
-vi.mock("./backup-config.js");
 vi.mock("./backup-drill.js");
 vi.mock("./backup-run.js");
-vi.mock("./backup-s3.js");
-vi.mock("./backup-tools.js");
 
 const NOW = new Date("2026-12-10T03:30:00.000Z");
 const WEEKLY_NOT_BUILT =
@@ -77,22 +71,6 @@ function drillProgram(
 
 beforeEach(() => {
   vi.resetAllMocks();
-  vi.mocked(backupConfigFromEnv).mockReturnValue({
-    target: {
-      endpoint: "https://s3.example.com",
-      bucket: "backups",
-      region: "eu-west-1",
-      pathStyle: true,
-    },
-    credentials: { accessKeyId: "AK", secretAccessKey: "SK" },
-    kind: "interim",
-  });
-  vi.mocked(s3ObjectStore).mockReturnValue({ put: vi.fn() });
-  vi.mocked(dumpDatabase).mockResolvedValue({
-    plaintext: "",
-    header: { postgresMajor: 17, dumpVersion: "18.1" },
-  });
-  vi.mocked(encryptDump).mockResolvedValue("");
 });
 
 test("with database-backups off, the weekly drill refuses before the canary is read, even when its dependencies are given", async () => {
