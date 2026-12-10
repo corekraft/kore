@@ -227,4 +227,14 @@ describe("judge command table", () => {
       "it replaces the reviewerLogins of .claude/harness.json",
     );
   });
+
+  it("says light-path only reports its check, and keeps the loop-self-change item sentence", () => {
+    const purpose = judgeCommands.precheck?.help?.purpose;
+    expect(purpose).toContain(
+      "it adds no checklist item and does not change ready",
+    );
+    expect(purpose).toContain(
+      "While the loop-self-change flag is on, a PR whose idea is a harness idea also gets the item loop-challenge",
+    );
+  });
 });

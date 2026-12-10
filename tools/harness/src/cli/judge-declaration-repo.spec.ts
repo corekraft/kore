@@ -1,5 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { auditDeclaration, parseDeclaration } from "../judge/index.js";
+import {
+  auditDeclaration,
+  movedDeclaration,
+  parseDeclaration,
+} from "../judge/index.js";
 import { readRepository } from "../runtime/index.js";
 import { contextOf, ROOT } from "./judge-command-support.js";
 import { declarationCommands } from "./judge-declaration-command.js";
@@ -8,6 +12,7 @@ import { failed, openJudgeLedger, prNumber } from "./judge-shared.js";
 vi.mock("../judge/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../judge/index.js")>()),
   auditDeclaration: vi.fn(),
+  movedDeclaration: vi.fn(),
   parseDeclaration: vi.fn(),
 }));
 vi.mock("../runtime/index.js", async (importOriginal) => ({
@@ -38,6 +43,25 @@ beforeEach(() => {
 });
 
 describe("judge declaration --repo reads one PR's body", () => {
+  it("names the PR and its --repo in the rerun it suggests when --move cannot move the line", async () => {
+    const { context, run, stderr } = contextOf(
+      "5",
+      { repo: UNDERCURRENT, move: true },
+      false,
+    );
+    run.mockResolvedValue({
+      code: 0,
+      stdout: JSON.stringify({ body: "BODY" }),
+      stderr: "",
+    });
+    vi.mocked(movedDeclaration).mockReturnValue({ ok: false, reason: "why" });
+
+    expect(await declarationCommands.declaration?.run(context)).toBe(1);
+    expect(stderr).toHaveBeenCalledWith(
+      `PR body declaration was not moved: why Fix that problem, then rerun \`harness judge declaration 5 --repo ${UNDERCURRENT} --move\`.\n`,
+    );
+  });
+
   it("reads the body of the named repository's PR through gh, not stdin, and audits it", async () => {
     const stdin = vi.fn();
     const { context, run } = contextOf("5", { repo: UNDERCURRENT }, false, {
@@ -128,7 +152,7 @@ describe("judge declaration --repo answers gh's reply and its help", () => {
     expect(declarationCommands.declaration?.help.exits).toContainEqual({
       code: 1,
       meaning:
-        "the declaration is missing, repeated, blank, not a known pattern, not the last line, or has a `No flag:` line under a pattern other than expand-contract or branch-by-abstraction, while the pr-declaration-blocks flag is on; the PR number or --repo is invalid; a PR number has no --repo; gh pr view fails; or gh's output is unreadable. stderr names the fix",
+        "the declaration is missing, repeated, blank, not a known pattern, not the last line, or has a `No flag:` line under a pattern other than expand-contract or branch-by-abstraction, while the pr-declaration-blocks flag is on; the PR number or --repo is invalid; a PR number has no --repo; gh pr view fails; or gh's output is unreadable. With --move, the Safety pattern line cannot be moved, because another problem remains. stderr names the fix",
     });
   });
 
@@ -139,5 +163,13 @@ describe("judge declaration --repo answers gh's reply and its help", () => {
     );
     expect(declarationCommands.declaration?.operand).toBe("pr");
     expect(declarationCommands.declaration?.help.flags).toHaveProperty("repo");
+  });
+
+  it("declares the --move flag as a boolean and lists it in its help", () => {
+    expect(declarationCommands.declaration?.options).toHaveProperty(
+      "move",
+      "boolean",
+    );
+    expect(declarationCommands.declaration?.help.flags).toHaveProperty("move");
   });
 });

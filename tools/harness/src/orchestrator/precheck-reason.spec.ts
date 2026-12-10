@@ -143,3 +143,19 @@ describe("sendBackFor: each failure's category", () => {
     ).toBeUndefined();
   });
 });
+
+describe("sendBackFor: a light-path challenge only reports", () => {
+  it("sends nothing back for a failing light-path challenge while CI is still running", () => {
+    expect(
+      sendBackFor(
+        report({
+          ok: false,
+          checks: {
+            ci: { result: "pending" },
+            lightChallenge: { result: "fail", detail: "same model" },
+          },
+        }),
+      ),
+    ).toBeUndefined();
+  });
+});
