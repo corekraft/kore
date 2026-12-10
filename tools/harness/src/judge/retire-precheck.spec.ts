@@ -7,9 +7,12 @@ import {
   retirementMismatch,
   retirementRefusals,
   type RetirementFacts,
+  unrelatedDropsOf,
+  unrelatedMismatch,
 } from "./retire-precheck.js";
 
 const FLAG = "ingress-agentgateway";
+const OTHER = "vps-only-flag";
 const OVERLAY = "infra/environments/local/environment.yaml";
 const CATALOG = "infra/catalog/flags.yaml";
 
@@ -173,6 +176,46 @@ describe("retirementRefusals for an outcome that does not prove the flag", () =>
       ]);
     },
   );
+});
+
+describe("retirementRefusals for a local proof that the main chart lock refused", () => {
+  it("names the lock's refusal in place of the unconfirmed outcome", () => {
+    expect(
+      retirementRefusals({
+        ...ready,
+        outcome: "unconfirmed",
+        proofRefused: [
+          "the local run is refused by the main chart lock; pass --chart-lock with the release lock",
+        ],
+      }),
+    ).toEqual([expect.stringContaining("pass --chart-lock")]);
+  });
+});
+
+describe("unrelatedDropsOf", () => {
+  it("names a catalog entry the diff removes that no retired flag covers", () => {
+    const files = [
+      fileWith(CATALOG, [
+        `    { "name": "${OTHER}", "kind": "feature", "applies": ["vps"] },`,
+      ]),
+    ];
+    expect(unrelatedDropsOf(files, [FLAG])).toEqual([OTHER]);
+  });
+
+  it("names no catalog entry when the only removal is the retired flag", () => {
+    const files = [
+      fileWith(CATALOG, [
+        `    { "name": "${FLAG}", "kind": "feature", "applies": ["local"] },`,
+      ]),
+    ];
+    expect(unrelatedDropsOf(files, [FLAG])).toEqual([]);
+  });
+});
+
+describe("unrelatedMismatch", () => {
+  it("names each unrelated removal and says which step retires it", () => {
+    expect(unrelatedMismatch([OTHER])).toContain(OTHER);
+  });
 });
 
 describe("retirementMismatch", () => {

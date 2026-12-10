@@ -1,6 +1,6 @@
 import { activationProof, LOCAL_ENVIRONMENT } from "../flag/index.js";
 import { DEFAULT_LEDGER, Ledger } from "../ledger/index.js";
-import type { CommandContext } from "../runtime/index.js";
+import { bundleMainRoot, type CommandContext } from "../runtime/index.js";
 import type { ChangedFile } from "./diff.js";
 import type { Api } from "./manifest-source.js";
 import { parseExpandPr } from "./parse-expand-pr.js";
@@ -11,6 +11,8 @@ import {
   retirementRefusals,
   RULE_FLAG,
   type RetirementFacts,
+  unrelatedDropsOf,
+  unrelatedMismatch,
 } from "./retire-precheck.js";
 import {
   readBaseRules,
@@ -41,11 +43,12 @@ interface Shared {
 
 async function activatedLabels(read: RetireRead): Promise<ReadonlySet<string>> {
   const { deps } = read.context;
+  const main = (await bundleMainRoot(deps)) ?? read.root;
   const ledger = new Ledger(
     deps.fs,
     deps.clock,
     deps.ids,
-    `${read.root}/${DEFAULT_LEDGER}`,
+    `${main}/${DEFAULT_LEDGER}`,
   );
   const { events } = await ledger.list({ kind: "flag.activated" });
   return new Set(events.map((event) => event.label ?? ""));
@@ -72,6 +75,7 @@ function factsOf(
   flag: string,
   shared: Shared,
   proven: boolean,
+  refused: readonly string[],
 ): RetirementFacts {
   return {
     flag,
@@ -80,6 +84,7 @@ function factsOf(
     entry: shared.rules.entries.find((entry) => entry.name === flag),
     activated: shared.labels.has(`${flag}@${LOCAL_ENVIRONMENT}`),
     outcome: outcomeOf(flag, proven, shared.head),
+    proofRefused: refused,
     expandStep: shared.expandStep,
     expandMerged: shared.merged,
   };
@@ -94,6 +99,10 @@ export async function retirementOf(
       : [];
   if (flags.length === 0) {
     return undefined;
+  }
+  const unrelated = unrelatedDropsOf(read.files, flags);
+  if (unrelated.length > 0) {
+    return { accepted: false, mismatch: unrelatedMismatch(unrelated) };
   }
   const { api, repo, view } = read;
 
@@ -114,7 +123,7 @@ export async function retirementOf(
       undefined,
     );
     const reasons = retirementRefusals(
-      factsOf(flag, shared, proof.proof !== undefined),
+      factsOf(flag, shared, proof.proof !== undefined, proof.refused),
     );
     if (reasons.length > 0) {
       refused.push({ flag, reasons });
@@ -128,7 +137,15 @@ export async function retirementOf(
 export function withRetirement<
   T extends { patternMatches: boolean; patternMismatch?: string },
 >(verdict: T, retirement: RetirementVerdict | undefined): T {
-  return retirement?.accepted === false && !verdict.patternMatches
-    ? { ...verdict, patternMismatch: retirement.mismatch }
-    : verdict;
+  if (retirement?.accepted !== false || verdict.patternMatches) {
+    return verdict;
+  }
+  const { patternMismatch } = verdict;
+  return {
+    ...verdict,
+    patternMismatch:
+      patternMismatch === undefined
+        ? retirement.mismatch
+        : `${patternMismatch}; ${retirement.mismatch}`,
+  };
 }
