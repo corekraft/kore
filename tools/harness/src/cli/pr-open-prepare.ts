@@ -31,12 +31,16 @@ export async function gatedBody(
   const { deps } = context;
   const repo = await repoOf(context);
   if (input.issue !== undefined) {
-    await ticketGate(deps.runner, await deps.root(), {
+    const warning = await ticketGate(deps.runner, await deps.root(), {
       repo,
       issue: input.issue,
       pattern: input.pattern,
       patternOverride: input.patternOverride,
+      mode: (await checklistModes(context))["pattern-match"],
     });
+    if (warning !== undefined) {
+      deps.stderr(`warning: ${warning}\n`);
+    }
   }
   const check: PatternCheck = namesAnotherDiff(context)
     ? UNCHECKED

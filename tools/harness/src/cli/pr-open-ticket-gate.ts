@@ -7,18 +7,38 @@ export interface TicketGateInput {
   issue: number;
   pattern: string;
   patternOverride: string | undefined;
+  mode: "audit" | "enforce";
 }
 
 export async function ticketGate(
   runner: Pick<Runner, "run">,
   root: string,
   input: TicketGateInput,
-): Promise<void> {
-  const ticket = await readTicketPattern(runner, root, input.repo, input.issue);
-  const refusal = mismatchRefusal(ticket, input.pattern, input.patternOverride);
-  if (refusal !== undefined) {
-    throw new JudgeError(refusal);
+): Promise<string | undefined> {
+  let ticket: string | undefined;
+  try {
+    ticket = await readTicketPattern(runner, root, input.repo, input.issue);
+  } catch (error) {
+    if (!(error instanceof JudgeError)) {
+      throw error;
+    }
+    return judged(error.message, input.mode, error);
   }
+  const refusal = mismatchRefusal(ticket, input.pattern, input.patternOverride);
+  return refusal === undefined
+    ? undefined
+    : judged(refusal, input.mode, new JudgeError(refusal));
+}
+
+function judged(
+  message: string,
+  mode: TicketGateInput["mode"],
+  error: JudgeError,
+): string | undefined {
+  if (mode === "enforce") {
+    throw error;
+  }
+  return message;
 }
 
 export function mismatchRefusal(

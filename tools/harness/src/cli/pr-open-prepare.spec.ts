@@ -72,7 +72,28 @@ describe("gatedBody checks the ticket's pattern only when the PR names an issue"
       issue: 4361,
       pattern: "feature-flagged",
       patternOverride: "The flag gates the rollout.",
+      mode: "enforce",
     });
+  });
+
+  it("hands the gate the pattern-match row's mode, so the ticket follows the row", async () => {
+    vi.mocked(checklistModes).mockResolvedValue(modes("audit"));
+    const { context } = contextOf();
+    await gatedBody(context, { ...INPUT, issue: 4361 });
+    expect(ticketGate).toHaveBeenCalledWith(
+      context.deps.runner,
+      "/repo",
+      expect.objectContaining({ mode: "audit" }),
+    );
+  });
+
+  it("writes the gate's warning on stderr and still signs the body in audit", async () => {
+    vi.mocked(checklistModes).mockResolvedValue(modes("audit"));
+    vi.mocked(ticketGate).mockResolvedValue("pattern mismatch: T.");
+    const { context, stderr } = contextOf();
+    await gatedBody(context, { ...INPUT, issue: 4361 });
+    expect(stderr).toHaveBeenCalledWith("warning: pattern mismatch: T.\n");
+    expect(openedBody).toHaveBeenCalled();
   });
 
   it("runs no ticket gate when the PR names no issue", async () => {
