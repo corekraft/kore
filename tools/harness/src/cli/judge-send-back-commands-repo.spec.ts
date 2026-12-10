@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { hasSentBack, readPr, trailOf } from "../judge/index.js";
+import { hasSentBack, readPr } from "../judge/index.js";
 import { ROOT } from "./judge-command-support.js";
 import {
   refusalOf,
@@ -8,6 +8,7 @@ import {
 } from "./judge-send-back-commands-support.js";
 import { sendBackCommand } from "./judge-send-back-commands.js";
 import { prNumber } from "./judge-shared.js";
+import { trailFor } from "./judge-verdict.js";
 import { readTextOption } from "./text-option.js";
 
 vi.mock("./judge-owner.js", () => ({
@@ -19,8 +20,12 @@ vi.mock("../judge/index.js", async (importOriginal) => ({
   approvedAfter: vi.fn(() => false),
   readPr: vi.fn(),
   sentBackAt: vi.fn(() => undefined),
-  trailOf: vi.fn(async () => ({ approvals: [], sendBacks: [] })),
   sendBackBody: vi.fn(),
+}));
+vi.mock("./judge-verdict.js", () => ({
+  trailFor: vi.fn(async () => ({ approvals: [], sendBacks: [] })),
+  carryLines: vi.fn(() => ""),
+  carryJson: vi.fn(() => ({})),
 }));
 vi.mock("../sender/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../sender/index.js")>()),
@@ -55,7 +60,7 @@ describe("judge send-back --repo: the rerun a failed read names", () => {
     vi.mocked(hasSentBack).mockReturnValue(true);
 
     await sendBackCommand.run(context);
-    expect(trailOf).toHaveBeenCalledWith(
+    expect(trailFor).toHaveBeenCalledWith(
       context,
       expect.objectContaining({
         rerun: "harness judge send-back 42 --repo corekraft/undercurrent",
