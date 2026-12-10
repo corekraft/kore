@@ -165,7 +165,7 @@ describe("the break filer turns the flag off through a pull request", () => {
     );
   });
 
-  it("commits only the overlay, naming the break issue by its title, and opens a pull request that declares no-behaviour-change and refers to the issue", async () => {
+  it("commits only the overlay, naming the break issue by its title, and opens a pull request that declares feature-flagged and refers to the issue", async () => {
     const runner = runnerWith();
     const url = await filerOf(runner, fsWith()).turnOff(ISSUE);
 
@@ -190,9 +190,7 @@ describe("the break filer turns the flag off through a pull request", () => {
         "--head",
         BRANCH,
         "--body",
-        expect.stringMatching(
-          /Refs #12[\s\S]*Safety pattern: no-behaviour-change/,
-        ),
+        expect.stringMatching(/Refs #12[\s\S]*Safety pattern: feature-flagged/),
       ]),
       { cwd: DIR },
     );
@@ -207,9 +205,7 @@ describe("the break filer signs the flag-off pull request and repeats it safely"
     expect(signedBody).toHaveBeenCalledWith(
       ENV,
       "review sample",
-      expect.stringMatching(
-        /Refs #12[\s\S]*Safety pattern: no-behaviour-change/,
-      ),
+      expect.stringMatching(/Refs #12[\s\S]*Safety pattern: feature-flagged/),
     );
   });
 

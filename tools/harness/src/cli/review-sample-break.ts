@@ -17,7 +17,7 @@ const FLAG_OFF_TITLE =
   "chore(harness): turn light-path off after a sampled rule break";
 export const FLAG_OFF_QUERY = "turn light-path off after a sampled rule break";
 export const OVERLAY = "infra/environments/local/environment.yaml";
-const FLAG_OFF_SAFETY = "no-behaviour-change";
+const FLAG_OFF_SAFETY = "feature-flagged";
 
 const ISSUE_URL = /\/issues\/(\d+)$/;
 const PULL_URL = /\/pull\/\d+$/;
