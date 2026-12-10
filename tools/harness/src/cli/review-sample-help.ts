@@ -1,7 +1,7 @@
 import type { CommandHelp } from "../runtime/index.js";
 
 export const sampleHelp: CommandHelp = {
-  purpose: `Samples the light merges of the last 7 days. A merge is picked when its number hashes to one in five. Each picked merge gets a Sonnet principles review, recorded in the ledger; the verdict blocks nothing. When at least 60 picked merges are sampled and more than 3 percent of them break a rule, the limit passes. The command then reuses an open break issue and an open flag-off pull request if one exists. Filing the issue and opening the pull request are not built yet, so until they are, a passed limit with neither open makes the command exit 1 and name the manual steps.`,
+  purpose: `Samples the light merges of the last 7 days. A merge is picked when its number hashes to one in five. Each picked merge gets a Sonnet principles review, recorded in the ledger; the verdict blocks nothing. When at least 60 picked merges are sampled and more than 3 percent of them break a rule, the limit passes. With the light-path flag on, the command then reuses an open break issue and an open flag-off pull request if there are any. Filing the issue and opening the pull request are not built yet, so until they are, a passed limit with either one missing exits 1 and names the manual steps. With the flag off, it exits 0.`,
   when: "After light merges land, to check their rules on a sample of them and to stop the light path when the sample breaks the limit.",
   whenNot:
     "To review a pull request before it merges; use review run for that. It never blocks a merge.",
@@ -28,7 +28,7 @@ export const sampleHelp: CommandHelp = {
     {
       code: 1,
       meaning:
-        "a step failed, such as a review, the ledger or GitHub, or the limit passed with no open break issue or flag-off pull request, which the command cannot file yet; the error names the fix",
+        "a step failed, such as a review, the ledger or GitHub, or the limit passed with the light-path flag on and either no open break issue or no open flag-off pull request, which the command cannot file or open yet; the error names the fix",
     },
     {
       code: 2,
