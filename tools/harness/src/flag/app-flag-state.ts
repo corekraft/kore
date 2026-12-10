@@ -20,7 +20,7 @@ export async function readFlagState(
   const text = await fs.readFile(`${root}/${path}`).catch((error: unknown) => {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") {
       throw new FlagError(
-        `${path} does not exist, so no app flag of ${app} is declared in ${environment}. Create it with {"flags": {"<flag>": false}} for each flag the app declares, then rerun.`,
+        `${path} does not exist, so no app flag of ${app} is declared in ${environment}. The platform writes this file through a pull request the judge merges, so do not write it by hand. Declare the flag in the app's flags.yaml, then rerun.`,
       );
     }
     throw error;

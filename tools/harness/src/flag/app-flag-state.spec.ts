@@ -33,7 +33,7 @@ describe("readFlagState reads the flags an app's state file declares", () => {
 
     await expect(readFlagState(fs, ROOT, "vps", "leads")).rejects.toThrow(
       new FlagError(
-        `${PATH} does not exist, so no app flag of leads is declared in vps. Create it with {"flags": {"<flag>": false}} for each flag the app declares, then rerun.`,
+        `${PATH} does not exist, so no app flag of leads is declared in vps. The platform writes this file through a pull request the judge merges, so do not write it by hand. Declare the flag in the app's flags.yaml, then rerun.`,
       ),
     );
   });
