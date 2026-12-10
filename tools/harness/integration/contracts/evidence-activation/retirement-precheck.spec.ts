@@ -215,7 +215,7 @@ function harnessRetirement(record: string | undefined, retiredMark: boolean) {
   );
 }
 
-describe("the judge precheck contract: a retirement pull request is a contract step when its flag has a recorded local outcome", () => {
+describe("the judge precheck contract: a feature flag retirement is a contract step when its flag has a recorded local outcome", () => {
   it("accepts the retirement while flag-retire-local is on at the base, with the flag activated in local and no Expand proof comment, once the flag's local outcome is recorded at the head", async () => {
     expect(await retirement(provenIdea())).toMatchObject({
       patternMatches: true,
@@ -268,7 +268,9 @@ describe("the judge precheck contract: a retirement pull request is a contract s
       ),
     });
   });
+});
 
+describe("the judge precheck contract: a retirement is refused for each outcome that does not prove the flag", () => {
   it("refuses the retirement when the local outcome is recorded but refuted", async () => {
     expect(await retirement(provenIdea({ Result: "refuted" }))).toMatchObject({
       patternMatches: false,
@@ -295,7 +297,9 @@ describe("the judge precheck contract: a retirement pull request is a contract s
       ),
     });
   });
+});
 
+describe("the judge precheck contract: a harness flag retirement is a contract step when its catalog entry is marked retired", () => {
   it.fails(
     "accepts the retirement of a harness flag whose catalog entry is marked retired, with its local overlay entry left true and no Expand proof comment",
     async () => {
