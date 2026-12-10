@@ -30,14 +30,14 @@ percent of the wait. The question came from [Keep review, challenger and evidenc
 1. **A verdict carries at read time.** The judge reads a verdict given on an
    earlier head H1 as valid for a later head H2 only when four git tests pass.
    Each runs with `git --no-replace-objects`, and M is the commit of main that
-   GitHub reports.
+   GitHub reports. The base branch must be main.
    - T1: H1 is an ancestor of H2.
    - T2: M and H1 have one merge base, B1, and M and H2 have one merge base, B2.
    - T3: the diff of the pull request's change from B1 to H1 is byte-identical
      to the diff from B2 to H2.
-   - T4: every merge commit of main on the path from H1 to H2 is a clean merge.
-     Its second parent is an ancestor of M, and recomputing the merge gives its
-     tree.
+   - T4: each commit on the first-parent path from H1 to H2 has two parents, its
+     second parent is an ancestor of M, and merging its two parents gives its
+     tree. The last commit on that path has H1 as its first parent.
 
    Any failed or unreadable step means no carry. The verdicts that may carry
    are the approval, the send-back, the principles review, the challenger, the
@@ -71,5 +71,8 @@ percent of the wait. The question came from [Keep review, challenger and evidenc
 - The author rules of each record stay as they are. The principles review
   keeps its scope.
 - The measure of the carry is [Carry a judge verdict across a merge of main alone](../../../ideas/0194-carry-verdict-across-merge-of-main.md).
+- [No judge starts on a pull request that conflicts with main](../../../ideas/0156-judge-starts-on-current-branch.md) is narrowed to conflicts, because
+  the carry takes the behind-main case. Its refusal of a behind branch would
+  otherwise overlap the carry.
 - The carry rule itself is not part of this record. This record and its flag
   come first, and the rule is built behind the flag.
