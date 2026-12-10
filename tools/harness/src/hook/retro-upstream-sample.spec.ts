@@ -202,5 +202,8 @@ describe("ghFollowUpReader names each cause it cannot read the follow-ups, and r
 
     expect(times).toBeUndefined();
     expect(note).toHaveBeenCalledWith(expect.stringContaining("1000"));
+    expect(note).toHaveBeenCalledWith(
+      expect.stringMatching(/then rerun the scan\.$/),
+    );
   });
 });

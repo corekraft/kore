@@ -144,7 +144,7 @@ export function ghFollowUpReader(
     }
     if (rows.length >= PAGE) {
       note(
-        `gh pr list filled its page of ${PAGE} for PR ${pr} in its 14-day window, so later pull requests that name it are not read; the sample is not met until the reader pages further.`,
+        `gh pr list filled its page of ${PAGE} for PR ${pr} in its 14-day window, so later pull requests that name it are not read; the sample is not met until the reader pages further. Add paging to ghFollowUpReader in tools/harness/src/hook/retro-upstream-sample.ts, then rerun the scan.`,
       );
       return undefined;
     }
