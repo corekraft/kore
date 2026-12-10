@@ -112,8 +112,9 @@ the plans and ADRs record why. Find them through
   under 100 ms ([ADR 0098](docs/decisions/0098-unit-tests-mock-everything-outside-the-unit-and-integration-tests-gate-only-a-release.md);
   domains convert one at a time under [plan 14](infra/plans/14-test-tiers.md)).
 - **Integration tests run real domains together,** never a cluster. They gate
-  a release. The `integration` check passes when every job that ran passed.
-  They never gate a commit.
+  a release, and a merge for a pull request that changes the paths of an
+  integration job. The `integration` check passes when every job that ran
+  passed. They never gate a commit.
 - **Integration jobs run by path.** On a pull request, `integration-kore` runs
   for a change to `tools/kore/`, and `integration-harness` for a change to
   `tools/harness/`. Both run for a change to `.claude/hooks/`, `.claude/evals/`,
