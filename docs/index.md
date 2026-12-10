@@ -579,6 +579,7 @@ decisions; read one only when planning that area, and expect it to change.
 - [`docs/ideas/0199-writer-clears-context-between-tickets.md`](ideas/0199-writer-clears-context-between-tickets.md) — One writer session lands up to three tickets, with a context clear between them, so the host starts fewer sessions per merged pull request
 - [`docs/ideas/0200-proof-run-gate-works-in-local.md`](ideas/0200-proof-run-gate-works-in-local.md) — proof-run-gate works in local
 - [`docs/ideas/0201-type-aware-lint-in-ci-works-in-local-live-run.md`](ideas/0201-type-aware-lint-in-ci-works-in-local-live-run.md) — type-aware-lint-in-ci works in local (live run)
+- [`docs/ideas/0202-signer-guard-refuses-unreadable-on.md`](ideas/0202-signer-guard-refuses-unreadable-on.md) — The signer guard refuses an on: value it cannot read whole, behind workflow-permissions-unreadable-on
 
 ## Operations and Guides
 
