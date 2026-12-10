@@ -6,27 +6,27 @@ import {
 } from "../queue/index.js";
 import {
   CI_JOB,
-  FULL_WORKFLOW,
-  fullWorkflowPresent,
   gatherAppChecks,
   gatherChecks,
   approvedHead,
   job,
   sendBackStanding,
-  JudgeError,
   readPr,
   RELEASE_BRANCH,
   releaseProofOn,
   SCAN_JOB,
   trailFromRecord,
   type AppChecks,
+  type FullRunRow,
+  type GatherTarget,
   type PrView,
 } from "../judge/index.js";
 import { ownerLoginFor, reviewersOf } from "./judge-owner.js";
 import type { CommandContext } from "../runtime/index.js";
 import { bdPriorities } from "./queue-bd.js";
-import { QueueError } from "./queue-error.js";
-import { gh, listRows } from "./queue-gh.js";
+import { listRows } from "./queue-gh.js";
+import { evidenceAt, fullRunsOf, judgeRead } from "./queue-judge-reads.js";
+
 import {
   graphOf,
   openIssues,
@@ -34,7 +34,8 @@ import {
   rankingOf,
 } from "./queue-lanes-ready.js";
 
-const EVIDENCE_CONTEXT = "kore/evidence";
+export { judgeRead };
+
 const REFERENCE = /Refs #(\d+)/;
 const PULL_FIELDS = "number,headRefOid,mergeStateStatus,body,reviews,comments";
 const RELEASE_FIELDS = `${PULL_FIELDS},headRefName,isCrossRepository`;
@@ -44,13 +45,6 @@ export type ReadMode =
   | { readonly app: true; readonly platform: string };
 
 const PLATFORM: ReadMode = { app: false };
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-const recordOf = (value: unknown): Record<string, unknown> =>
-  isRecord(value) ? value : {};
 
 const APP_REFERENCE = /Refs ([\w.-]+\/[\w.-]+)#(\d+)/g;
 
@@ -80,34 +74,7 @@ interface ReadScope {
   readonly owner: string;
   readonly releaseGate: boolean;
   readonly waitForChecks: boolean;
-}
-
-function parsedStatus(text: string, head: string): unknown {
-  try {
-    const parsed: unknown = JSON.parse(text);
-    return parsed;
-  } catch {
-    throw new QueueError(
-      `gh returned unreadable commit status for ${head.slice(0, 7)}; rerun the command.`,
-    );
-  }
-}
-
-async function evidenceAt(
-  { context, repo, root }: ReadScope,
-  head: string,
-): Promise<string | undefined> {
-  const text = await gh(
-    context,
-    ["api", `repos/${repo}/commits/${head}/status`],
-    root,
-  );
-  const statuses = parsedStatus(text, head);
-  const list = recordOf(statuses)["statuses"];
-  const evidence = (Array.isArray(list) ? list : [])
-    .map(recordOf)
-    .find((status) => status["context"] === EVIDENCE_CONTEXT);
-  return evidence?.["state"] === "success" ? head : undefined;
+  readonly fullRuns: () => Promise<FullRunRow[]>;
 }
 
 type Reviewers = () => Promise<string[]>;
@@ -126,7 +93,7 @@ type Checks = AppChecks["checks"];
 
 async function checksOf(
   { context, root, mode }: ReadScope,
-  target: { repo: string; pr: number },
+  target: GatherTarget,
   view: PrView,
   reviewers: string[],
 ): Promise<Checks> {
@@ -147,30 +114,11 @@ async function fullFactsOf(
   const { context, repo, root, mode } = scope;
   const view = await judgeRead(() => readPr(context, root, repo, pr));
   const trusted = await judgeRead(reviewers);
+  const runs = await scope.fullRuns();
   const checks = await judgeRead(() =>
-    checksOf(scope, { repo, pr }, view, trusted),
+    checksOf(scope, { repo, pr, runs }, view, trusted),
   );
   const evidence = mode.app ? head : await evidenceAt(scope, head);
-  const present =
-    !mode.app || (await fullWorkflowPresent(context.deps.runner, root, repo));
-  const runs = present
-    ? await listRows(
-        context,
-        repo,
-        root,
-        [
-          "run",
-          "list",
-          "--workflow",
-          FULL_WORKFLOW,
-          "--event",
-          "workflow_dispatch",
-          "--json",
-          "databaseId,headSha,status",
-        ],
-        "run list",
-      )
-    : [];
   return {
     readyExceptCoverage:
       checks.ci.result === "pass" &&
@@ -182,17 +130,6 @@ async function fullFactsOf(
       (run) => run["headSha"] === head && run["status"] !== "completed",
     ),
   };
-}
-
-export async function judgeRead<T>(read: () => Promise<T>): Promise<T> {
-  try {
-    return await read();
-  } catch (error) {
-    if (error instanceof JudgeError) {
-      throw new QueueError(error.message);
-    }
-    throw error;
-  }
 }
 
 async function evidenceHeadOf(
@@ -300,6 +237,11 @@ export async function readMergeQueue(
   );
   const owner = await judgeRead(() => ownerLoginFor(context, repo));
   const waitForChecks = await verdictCarryOn(context.deps.fs, root);
+  let runs: Promise<FullRunRow[]> | undefined;
+  const fullRuns = () => {
+    runs ??= fullRunsOf(context, repo, root, mode.app);
+    return runs;
+  };
   const scope = {
     context,
     repo,
@@ -308,6 +250,7 @@ export async function readMergeQueue(
     owner,
     releaseGate,
     waitForChecks,
+    fullRuns,
   };
   let trusted: Promise<string[]> | undefined;
   const reviewers: Reviewers = () => {

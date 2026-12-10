@@ -39,6 +39,7 @@ vi.mock("../judge/index.js", async (importOriginal) => ({
   CI_JOB: "check",
   SCAN_JOB: "scan",
   FULL_WORKFLOW: "full.yml",
+  fullRunListArgs: (repo: string) => ["run", "list", "--repo", repo],
   job: vi.fn(),
   readPr: vi.fn(),
   gatherChecks: vi.fn(),
@@ -104,11 +105,15 @@ beforeEach(() => {
   vi.mocked(readPr).mockResolvedValue(VIEW);
   vi.mocked(reviewersOf).mockResolvedValue(["junners"]);
   vi.mocked(ownerLoginFor).mockResolvedValue("junners");
-  vi.mocked(gh).mockResolvedValue(
-    JSON.stringify({
-      state: "success",
-      statuses: [{ context: "kore/evidence", state: "success" }],
-    }),
+  vi.mocked(gh).mockImplementation((_c, args) =>
+    Promise.resolve(
+      args[0] === "run"
+        ? "[]"
+        : JSON.stringify({
+            state: "success",
+            statuses: [{ context: "kore/evidence", state: "success" }],
+          }),
+    ),
   );
   vi.mocked(gatherChecks).mockResolvedValue({
     ci: { result: "pass" },
