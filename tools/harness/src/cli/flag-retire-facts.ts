@@ -17,18 +17,6 @@ const REVERT_KINDS = ["main.revert", "harness-change-reverted"] as const;
 
 const RETIRE_LOCAL_FLAG = "flag-retire-local";
 
-async function localRuleOn(
-  fs: FileSystem,
-  base: string,
-  present: string[],
-): Promise<boolean> {
-  if (!present.includes("local")) {
-    return false;
-  }
-  const overlay = await readOverlay(fs, base, "local");
-  return overlay.features[RETIRE_LOCAL_FLAG] === true;
-}
-
 export interface RetireFactsInput {
   fs: FileSystem;
   clock: Clock;
@@ -88,7 +76,10 @@ export async function retireFactsOf(
   const soakDays = await readRetireSoakDays(input.fs, input.base);
   const activations = (await ledger.list({ kind: "flag.activated" })).events;
   const present = await environments(input.fs, input.base);
-  const localRule = await localRuleOn(input.fs, input.base, present);
+  const localOverlay = present.includes("local")
+    ? await readOverlay(input.fs, input.base, "local")
+    : undefined;
+  const localRule = localOverlay?.features[RETIRE_LOCAL_FLAG] === true;
   const requiredBy = input.manifest
     .filter((other) => other.name !== flag && other.requires.includes(flag))
     .map((other) => other.name);

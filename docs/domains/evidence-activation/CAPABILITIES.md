@@ -83,10 +83,10 @@ capabilities:
     },
     {
       id: flag-retirement,
-      title: "A feature flag that has soaked on in every environment it applies to retires in one contract-step pull request, written by harness flag retire",
+      title: "A feature flag that has soaked on in every environment it applies to, or a feature or harness flag proven and activated in local under flag-retire-local, retires in one contract-step pull request, written by harness flag retire",
       status: decided,
       flag: none,
-      flag-reason: "Developer tooling: flag retire writes the removal of a flag that is already on everywhere, and the contract-step pull request it prints is the change that deletes the flag",
+      flag-reason: "Developer tooling: flag retire writes the removal of a flag that is already on everywhere, or of a flag proven in local under flag-retire-local, and the contract-step pull request it prints is the change that deletes the flag",
       products: [evidence-activation],
       items: [1502],
       decided-by: [149],
@@ -226,7 +226,9 @@ and where it does not apply. Validation refuses a flag it does not declare.
 
 `harness flag retire` removes a feature flag that is on in every environment it
 applies to, after its soak, and prints each remaining reference for the writer
-to delete in one contract-step pull request.
+to delete in one contract-step pull request. While `flag-retire-local` is on, a flag
+proven and activated in `local` retires with no soak
+([A feature or harness flag retires once it is proven and activated in local](decisions/0252-a-feature-or-harness-flag-retires-once-it-is-proven-and-activated-in-local.md)).
 
 - **Decided by**
   [ADR 0149](decisions/0149-a-feature-flag-retires-after-it-soaks-on-in-every-environment-it-applies-to.md)

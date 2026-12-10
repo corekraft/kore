@@ -83,13 +83,13 @@ export function retireRefusals(facts: RetireFacts): string[] {
 
 function localRefusals(facts: RetireFacts): string[] {
   const local = facts.environments.find((e) => e.name === "local");
-  const reasons = environmentRefusals(facts.flag, "local", local);
-  for (const other of facts.requiredBy) {
-    reasons.push(
-      `${other} requires ${facts.flag}, so ${facts.flag} cannot retire until ${other} no longer names it in its requires`,
-    );
-  }
-  return reasons;
+  return [
+    ...environmentRefusals(facts.flag, "local", local),
+    ...facts.requiredBy.map(
+      (other) =>
+        `${other} requires ${facts.flag}, so ${facts.flag} cannot retire until ${other} no longer names it in its requires`,
+    ),
+  ];
 }
 
 function environmentRefusals(

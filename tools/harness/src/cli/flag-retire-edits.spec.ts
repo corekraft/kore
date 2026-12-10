@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   environments,
-  parseManifest,
   readOverlay,
+  withRetiredMark,
   withoutFlag,
   withoutManifestEntry,
   type Overlay,
@@ -14,6 +14,7 @@ vi.mock("../flag/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../flag/index.js")>()),
   environments: vi.fn(),
   readOverlay: vi.fn(),
+  withRetiredMark: vi.fn(),
   withoutFlag: vi.fn(),
   withoutManifestEntry: vi.fn(),
 }));
@@ -95,17 +96,15 @@ describe("retireEdits", () => {
 
 describe("retireEdits under the local rule", () => {
   it("keeps the local overlay and marks the manifest entry, when the local rule keeps the entry", async () => {
-    const manifest = JSON.stringify({
-      flags: [{ name: FLAG, kind: "harness", applies: ["local"] }],
-    });
-    const edits = await retireEdits(fs, BASE, FLAG, manifest, true);
+    vi.mocked(withRetiredMark).mockReturnValue("MANIFEST MARKED");
+    const edits = await retireEdits(fs, BASE, FLAG, MANIFEST_TEXT, true);
     expect(edits.overlays).toEqual([]);
     expect(edits.kept).toEqual([
       "infra/environments/local/environment.yaml",
       "infra/catalog/flags.yaml",
     ]);
-    expect(parseManifest(edits.manifest.text)).toEqual([
-      expect.objectContaining({ name: FLAG, retired: true }),
-    ]);
+    expect(withRetiredMark).toHaveBeenCalledWith(MANIFEST_TEXT, FLAG);
+    expect(withoutManifestEntry).not.toHaveBeenCalled();
+    expect(edits.manifest.text).toBe("MANIFEST MARKED");
   });
 });

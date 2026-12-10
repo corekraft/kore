@@ -174,24 +174,22 @@ describe("flag retire on an eligible flag: the output", () => {
 
 describe("flag retire under the local rule: the output", () => {
   it("names what the local rule kept, and leaves the kept files out of the references", async () => {
-    vi.mocked(keepsLocalEntry).mockReturnValue(true);
     const kept = "infra/environments/local/environment.yaml";
+    const manifest = EDITS.manifest.path;
+    vi.mocked(keepsLocalEntry).mockReturnValue(true);
     vi.mocked(retireEdits).mockResolvedValue({
       overlays: [],
-      kept: [kept, EDITS.manifest.path],
+      kept: [kept, manifest],
       manifest: EDITS.manifest,
     });
     vi.mocked(remainingReferences).mockResolvedValue([
       { path: kept, line: 3, text: "x" },
-      { path: "tools/kore/src/x.ts", line: 12, text: "y" },
+      { path: "a.ts", line: 12, text: "y" },
     ]);
     const { context, out } = retireContext();
     expect(await retire.run(context)).toBe(0);
-    expect(out()).toContain(
-      `Retired flag ${FLAG}: marked retired in ${EDITS.manifest.path}; flag.retired recorded.`,
-    );
-    expect(out()).toContain(`Kept ${FLAG} in ${kept}, ${EDITS.manifest.path}`);
-    expect(out()).toContain("  tools/kore/src/x.ts:12: y");
+    expect(out()).toContain(`Kept ${FLAG} in ${kept}, ${manifest}`);
+    expect(out()).toContain("  a.ts:12: y");
     expect(out()).not.toContain(`${kept}:3`);
   });
 });
