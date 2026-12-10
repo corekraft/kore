@@ -1,6 +1,11 @@
 main() {
   set -euo pipefail
-  cloud-init status --wait >/dev/null || [ $? -eq 2 ]
+  cloud_init=0
+  timeout 3600 cloud-init status --wait >/dev/null || cloud_init=$?
+  if [ "$cloud_init" -ne 0 ] && [ "$cloud_init" -ne 2 ]; then
+    echo "cloud-init did not finish (exit $cloud_init). Run \`incus exec {{ judge_name }} -- cloud-init status --long\` on kore-vps to read the status." >&2
+    exit 1
+  fi
   export DEBIAN_FRONTEND=noninteractive
   if ! dpkg -s ca-certificates curl git libatomic1 >/dev/null 2>&1; then
     apt-get update
