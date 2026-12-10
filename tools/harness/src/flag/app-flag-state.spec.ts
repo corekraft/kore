@@ -66,6 +66,24 @@ describe("readFlagState reads the flags an app's state file declares", () => {
     );
   });
 
+  it.each([
+    ["a number", "5"],
+    ["true", "true"],
+    ["null", "null"],
+    ["an array of booleans", "[true, false]"],
+  ])(
+    "refuses a flags value that is %s, since it is not a map of flag to state",
+    async (_case, flags) => {
+      const fs = fakeFileSystem({
+        [`${ROOT}/${PATH}`]: `{"flags": ${flags}}`,
+      });
+
+      await expect(readFlagState(fs, ROOT, "vps", "leads")).rejects.toThrow(
+        `${PATH} has flags that is not an object of flag name to true or false. Write flags as {"<flag>": true | false}, then rerun.`,
+      );
+    },
+  );
+
   it("rethrows a read it cannot explain, rather than reading the file as absent", async () => {
     const fs = fakeFileSystem(
       {},

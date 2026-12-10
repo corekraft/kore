@@ -4,8 +4,11 @@ import { FlagError } from "./overlay.js";
 export interface AppRelease {
   path: string;
   commit: string;
-  digest: string;
+  components: Record<string, string>;
 }
+
+const COMMIT_PATTERN = /^[0-9a-f]{40}$/;
+const DIGEST_PATTERN = /^sha256:[0-9a-f]{64}$/;
 
 export function releasePath(environment: string, app: string): string {
   return `infra/environments/${environment}/services/${app}.release.json`;
@@ -21,48 +24,66 @@ export async function readAppRelease(
   const text = await fs.readFile(`${root}/${path}`).catch((error: unknown) => {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") {
       throw new FlagError(
-        `${path} does not exist, so ${app} has no current digest to match. The platform writes this file on a release; activate the flag after the app's first release.`,
+        `${path} does not exist, so ${app} has no image digests to read. The platform writes this file on a release; activate the flag after the app's first release.`,
       );
     }
     throw error;
   });
-  const release = parseRelease(text, path);
+  return parseRelease(text, path);
+}
+
+function parseRelease(text: string, path: string): AppRelease {
+  const value = parseJson(text, path);
+  const spec = isObject(value) ? value["spec"] : undefined;
+  if (!isObject(spec)) {
+    refuse(path, "has no spec object");
+  }
+  const commit = spec["commit"];
+  if (typeof commit !== "string" || !COMMIT_PATTERN.test(commit)) {
+    refuse(
+      path,
+      "has a spec.commit that is not a 40-character lowercase hex commit",
+    );
+  }
   return {
     path,
-    commit: release.spec.commit,
-    digest: currentDigest(path, app, release.spec.components),
+    commit,
+    components: parseComponents(spec["components"], path),
   };
 }
 
-function parseRelease(text: string, path: string): ReleaseDocument {
+function parseJson(text: string, path: string): unknown {
   try {
-    return JSON.parse(text) as ReleaseDocument;
+    return JSON.parse(text);
   } catch {
-    throw new FlagError(
-      `${path} is not JSON, so the app's current digest cannot be read. The platform writes this file; restore it from git, then rerun.`,
-    );
+    return refuse(path, "is not JSON");
   }
 }
 
-interface ReleaseDocument {
-  spec: { commit: string; components: Record<string, { digest: string }> };
+function parseComponents(value: unknown, path: string): Record<string, string> {
+  if (!isObject(value) || Object.keys(value).length === 0) {
+    refuse(path, "has no spec.components with at least one component");
+  }
+  const digests: Record<string, string> = {};
+  for (const [name, component] of Object.entries(value)) {
+    const digest = isObject(component) ? component["digest"] : undefined;
+    if (typeof digest !== "string" || !DIGEST_PATTERN.test(digest)) {
+      refuse(
+        path,
+        `has a component ${name} whose digest is not sha256 with 64 lowercase hex characters`,
+      );
+    }
+    digests[name] = digest;
+  }
+  return digests;
 }
 
-function currentDigest(
-  path: string,
-  app: string,
-  components: Record<string, { digest: string }>,
-): string {
-  const digests = [...new Set(Object.values(components).map((c) => c.digest))];
-  if (digests.length === 0) {
-    throw new FlagError(
-      `${path} holds no component, so ${app} has no current digest to match. The platform writes this file on a release; restore it from git, then rerun.`,
-    );
-  }
-  if (digests.length > 1) {
-    throw new FlagError(
-      `${path} holds two digests, one for frontend and one for bff, so ${app} has no single current digest and no app flag turns on until they match. Wait for the next release that rebuilds both, then rerun.`,
-    );
-  }
-  return digests[0] as string;
+function isObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function refuse(path: string, problem: string): never {
+  throw new FlagError(
+    `${path} ${problem}, so its image digests cannot be read. The platform writes this file; restore it from git, then rerun.`,
+  );
 }

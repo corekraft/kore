@@ -49,7 +49,12 @@ function parseFlagState(text: string, path: string): FlagState {
       `${path} has the key ${extra}; the only key it may hold is flags. Remove it, then rerun.`,
     );
   }
-  const flags = (object["flags"] ?? {}) as Record<string, unknown>;
+  const flags: unknown = "flags" in object ? object["flags"] : {};
+  if (typeof flags !== "object" || flags === null || Array.isArray(flags)) {
+    throw new FlagError(
+      `${path} has flags that is not an object of flag name to true or false. Write flags as {"<flag>": true | false}, then rerun.`,
+    );
+  }
   for (const [name, state] of Object.entries(flags)) {
     if (typeof state !== "boolean") {
       throw new FlagError(
