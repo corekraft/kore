@@ -247,7 +247,7 @@ export function splitSummary(
   if (bounds === undefined) {
     return {
       error:
-        "The PR body has no Safety pattern line, so its summary cannot be told apart from its declaration, and nothing was edited. Add one `Safety pattern: <pattern>` line as the last line of the pull request body, for example with gh pr edit <pr> --body-file, then rerun harness pr body.",
+        "The PR body has no Safety pattern line, so its summary cannot be told apart from its declaration, and nothing was edited. Add one `Safety pattern: <pattern>` line as the last line of the pull request body, for example with gh pr edit <pr> --body-file, then rerun the command that refused.",
     };
   }
   const at = lines
