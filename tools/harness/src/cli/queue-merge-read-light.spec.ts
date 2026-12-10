@@ -6,6 +6,7 @@ import {
   gatherChecks,
   isLightPullRequest,
   readPr,
+  withLightReview,
   sendBackStanding,
   trailFromRecord,
 } from "../judge/index.js";
@@ -21,6 +22,7 @@ import {
   rankingOf,
 } from "./queue-lanes-ready.js";
 import { readMergeQueue } from "./queue-merge-read.js";
+import { evidenceAt, fullRunsOf } from "./queue-judge-reads.js";
 import { itemsOf, verdictCarryOn } from "../queue/index.js";
 
 vi.mock("./queue-gh.js", () => ({ gh: vi.fn(), listRows: vi.fn() }));
@@ -35,11 +37,15 @@ vi.mock("../queue/index.js", () => ({
   itemsOf: vi.fn(),
   verdictCarryOn: vi.fn(),
 }));
+vi.mock("./queue-judge-reads.js", () => ({
+  judgeRead: (read: () => Promise<unknown>) => read(),
+  evidenceAt: vi.fn(),
+  fullRunsOf: vi.fn(),
+}));
 vi.mock("../judge/index.js", async (importOriginal) => ({
   JudgeError: (await importOriginal<typeof import("../judge/index.js")>())
     .JudgeError,
-  withLightReview: (await importOriginal<typeof import("../judge/index.js")>())
-    .withLightReview,
+  withLightReview: vi.fn(),
   FULL_WORKFLOW: "full.yml",
   readPr: vi.fn(),
   gatherChecks: vi.fn(),
@@ -118,6 +124,9 @@ beforeEach(() => {
   vi.mocked(ownerLoginFor).mockResolvedValue("junners");
   vi.mocked(fullWorkflowPresent).mockResolvedValue(true);
   vi.mocked(gatherChecks).mockResolvedValue(checksWithNoReview());
+  vi.mocked(withLightReview).mockImplementation((checks) => checks);
+  vi.mocked(evidenceAt).mockImplementation(async (_scope, head) => head);
+  vi.mocked(fullRunsOf).mockResolvedValue([]);
   vi.mocked(gh).mockImplementation(async (_c, args) =>
     args[0] === "run" ? "[]" : statusAt,
   );
@@ -141,7 +150,20 @@ describe("readMergeQueue: a pull request with no review comment, by its light pa
     "is ready except coverage with no review comment only when light is %s",
     async (light, ready) => {
       vi.mocked(isLightPullRequest).mockResolvedValue(light);
+      vi.mocked(withLightReview).mockImplementation((checks) =>
+        light ? { ...checks, principlesReview: { result: "pass" } } : checks,
+      );
       expect(await factsOf()).toMatchObject({ readyExceptCoverage: ready });
     },
   );
+
+  it("hands the gathered checks, the view and the light verdict to the light review", async () => {
+    vi.mocked(isLightPullRequest).mockResolvedValue(true);
+    await factsOf();
+    expect(withLightReview).toHaveBeenCalledWith(
+      checksWithNoReview(),
+      viewWith(),
+      true,
+    );
+  });
 });
