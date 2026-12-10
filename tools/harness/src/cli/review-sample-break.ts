@@ -7,6 +7,10 @@ import {
   type SampleBreak,
 } from "../judge/index.js";
 import type { FileSystem, Runner } from "../runtime/index.js";
+import { signedBody } from "../sender/index.js";
+
+type Environment = Readonly<Record<string, string | undefined>>;
+const SENDER_COMMAND = "review sample";
 
 export const BREAK_TITLE = "Light path turned off after a sampled rule break";
 const FLAG_OFF_TITLE =
@@ -48,7 +52,16 @@ export class BreakFiler {
     private readonly fs: FileSystem,
     private readonly root: string,
     private readonly scratch: string,
+    private readonly env: Environment,
   ) {}
+
+  private signed(body: string): string {
+    const signed = signedBody(this.env, SENDER_COMMAND, body);
+    if ("error" in signed) {
+      throw new JudgeError(signed.error);
+    }
+    return signed.body;
+  }
 
   private async run(
     command: string,
@@ -76,7 +89,7 @@ export class BreakFiler {
         "--title",
         BREAK_TITLE,
         "--body",
-        issueBody(breaks, measure),
+        this.signed(issueBody(breaks, measure)),
       ],
       this.root,
     );
@@ -97,7 +110,7 @@ export class BreakFiler {
     }
     const branch = `light-sample/light-path-off-${issue}`;
     const dir = join(this.scratch, `light-path-off-${issue}`);
-    await this.run("git", ["fetch", "origin", "main"], this.root);
+    await this.run("git", ["fetch", "origin"], this.root);
     await this.run(
       "git",
       ["worktree", "add", "-b", branch, dir, "origin/main"],
@@ -125,9 +138,17 @@ export class BreakFiler {
     const off = withFlagOff(await this.fs.readFile(path));
     if (off === undefined) {
       throw new JudgeError(
-        `${OVERLAY} on origin/main does not set ${LIGHT_PATH_FLAG} to true, so a pull request would change nothing. Merge the change that sets it to true on main first, then run the sample again.`,
+        `${OVERLAY} on origin/main does not set ${LIGHT_PATH_FLAG} to true, so the light path is already off there and a pull request would change nothing. Run git pull in this checkout, then run the sample again.`,
       );
     }
+    const body = this.signed(
+      [
+        `Turns \`${LIGHT_PATH_FLAG}\` off in the local overlay. The light-path sample passed its limit, and [${BREAK_TITLE}](${issueUrl}) names the rule breaks.`,
+        "Prepared by `harness review sample`. It is not merged here: the judge approves and merges it like any change.",
+        `Refs #${issue}`,
+        `Safety pattern: ${FLAG_OFF_SAFETY}`,
+      ].join("\n\n"),
+    );
     await this.fs.writeFile(path, off);
     await this.run("git", ["add", OVERLAY], dir);
     await this.run(
@@ -141,13 +162,11 @@ export class BreakFiler {
       ],
       dir,
     );
-    await this.run("git", ["push", "origin", branch], dir);
-    const body = [
-      `Turns \`${LIGHT_PATH_FLAG}\` off in the local overlay. The light-path sample passed its limit, and [${BREAK_TITLE}](${issueUrl}) names the rule breaks.`,
-      "Prepared by `harness review sample`. It is not merged here: the judge approves and merges it like any change.",
-      `Refs #${issue}`,
-      `Safety pattern: ${FLAG_OFF_SAFETY}`,
-    ].join("\n\n");
+    await this.run(
+      "git",
+      ["push", "--force-with-lease", "origin", branch],
+      dir,
+    );
     const url = await this.run(
       "gh",
       [

@@ -173,7 +173,7 @@ export async function samplePorts(
   const gh = ghOf(context, root);
   const ledger = await openJudgeLedger(context);
   const session = await sessionReviewPorts(context);
-  const filer = new BreakFiler(deps.runner, deps.fs, root, tmpdir());
+  const filer = new BreakFiler(deps.runner, deps.fs, root, tmpdir(), deps.env);
   return {
     merges: () => listMerges(gh, deps.clock.now(), ledger),
     review: (pr) =>

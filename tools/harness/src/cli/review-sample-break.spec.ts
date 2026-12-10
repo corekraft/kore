@@ -41,16 +41,46 @@ function fsWith(text = OVERLAY_TEXT) {
 function filerOf(
   runner: ReturnType<typeof runnerWith>,
   fs: ReturnType<typeof fsWith>,
+  env: Readonly<Record<string, string | undefined>> = {},
 ): BreakFiler {
   return new BreakFiler(
     { run: runner } as unknown as Runner,
     fs as unknown as FileSystem,
     ROOT,
     SCRATCH,
+    env,
   );
 }
 
 describe("the break filer files the break issue", () => {
+  it("signs the break issue with a sender line", async () => {
+    const runner = runnerWith();
+    await filerOf(runner, fsWith()).fileIssue([BREAK], MEASURE);
+
+    expect(runner).toHaveBeenCalledWith(
+      "gh",
+      [
+        "issue",
+        "create",
+        "--title",
+        BREAK_TITLE,
+        "--body",
+        expect.stringMatching(/^sender: the main session \(review sample\)\n/),
+      ],
+      { cwd: ROOT },
+    );
+  });
+
+  it("refuses to file the break issue when the session that runs it cannot be named", async () => {
+    const runner = runnerWith();
+    const filer = filerOf(runner, fsWith(), { KORE_ROLE: "factory-lead" });
+
+    await expect(filer.fileIssue([BREAK], MEASURE)).rejects.toThrow(
+      "KORE_AGENT is not set",
+    );
+    expect(runner).not.toHaveBeenCalled();
+  });
+
   it("files an issue that names each breaking merge and the measure", async () => {
     const runner = runnerWith();
     const url = await filerOf(runner, fsWith()).fileIssue([BREAK], MEASURE);
@@ -126,13 +156,40 @@ describe("the break filer turns the flag off through a pull request", () => {
       { cwd: DIR },
     );
   });
+});
 
-  it("refuses when main's overlay does not set light-path to true, and opens no pull request", async () => {
+describe("the break filer signs the flag-off pull request and repeats it safely", () => {
+  it("signs the flag-off pull request with a sender line", async () => {
+    const runner = runnerWith();
+    await filerOf(runner, fsWith()).turnOff(ISSUE);
+
+    expect(runner).toHaveBeenCalledWith(
+      "gh",
+      expect.arrayContaining([
+        "--body",
+        expect.stringMatching(/^sender: the main session \(review sample\)\n/),
+      ]),
+      { cwd: DIR },
+    );
+  });
+
+  it("replaces a flag-off branch that a failed run left on the remote", async () => {
+    const runner = runnerWith();
+    await filerOf(runner, fsWith()).turnOff(ISSUE);
+
+    expect(runner).toHaveBeenCalledWith(
+      "git",
+      ["push", "--force-with-lease", "origin", BRANCH],
+      { cwd: DIR },
+    );
+  });
+
+  it("refuses when origin/main does not set light-path to true, and opens no pull request", async () => {
     const runner = runnerWith();
     const fs = fsWith(OVERLAY_TEXT.replace("true", "false"));
 
     await expect(filerOf(runner, fs).turnOff(ISSUE)).rejects.toThrow(
-      "would change nothing",
+      "already off there",
     );
     expect(runner).not.toHaveBeenCalledWith(
       "gh",
