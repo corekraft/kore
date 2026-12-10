@@ -227,10 +227,4 @@ describe("judge command table", () => {
       "it replaces the reviewerLogins of .claude/harness.json",
     );
   });
-
-  it("says in the precheck's purpose that a No flag pull request runs the live run check, which reads its Live run comment", () => {
-    const purpose = judgeCommands.precheck?.help?.purpose ?? "";
-    expect(purpose).toContain("live run check");
-    expect(purpose).toContain("`Live run:`");
-  });
 });

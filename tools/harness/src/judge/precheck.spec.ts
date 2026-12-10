@@ -27,9 +27,6 @@ vi.mock("./checks.js");
 vi.mock("./declaration.js");
 vi.mock("./diff.js");
 vi.mock("./hints.js");
-vi.mock("./live-run.js", () => ({
-  withLiveRun: (...args: unknown[]) => args[3],
-}));
 vi.mock("./manifest-source.js");
 vi.mock("./release-evidence.js");
 vi.mock("./pr-read.js");

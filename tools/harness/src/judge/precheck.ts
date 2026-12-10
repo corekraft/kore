@@ -33,11 +33,7 @@ import {
   type Pattern,
 } from "./precheck-pattern.js";
 import { readAppChecks, type AppTarget } from "./precheck-app.js";
-import {
-  finishReport,
-  readyOf,
-  type FinishedFields,
-} from "./precheck-finish.js";
+import { lightFields, type LightFields } from "./precheck-light.js";
 import { apiFor, gh, readDiff, readPr } from "./pr-read.js";
 import { assess } from "./verdict.js";
 
@@ -47,7 +43,7 @@ export interface PrecheckOptions {
   ownerStop?: () => Promise<string | undefined>;
 }
 
-export interface Report extends FinishedFields {
+export interface Report extends LightFields {
   pr: number;
   ok: boolean;
   head?: string;
@@ -98,6 +94,17 @@ async function diffChanges(
     ...(audits.length === 0 ? {} : { audits }),
   };
 }
+
+const readyOf = (
+  verdict: { patternMatches: boolean },
+  checks: Checks,
+  hostnames: HostnameClaimReport,
+  release: Check | undefined,
+): boolean =>
+  verdict.patternMatches &&
+  Object.values(checks).every((c) => c.result === "pass") &&
+  hostnames.refusals.length === 0 &&
+  release?.result !== "fail";
 
 const claimsOf = (read: {
   context: CommandContext;
@@ -285,23 +292,21 @@ export async function precheck(...args: PrecheckArgs): Promise<Report> {
     verdictFor,
   );
   const changes = await diffChanges(api, repo, files, view, declaration.idea);
-  return finishReport(
-    { context, root, repo, api, declaration, files, rawDiff: read.text },
-    {
-      pr,
-      head: view.headSha,
-      reviewers: [...reviewers],
-      ok: readyOf(verdict, checks, hostnames, releaseProof),
-      pattern: declaration.pattern,
-      idea: declaration.idea,
-      declaration: { ok: true },
-      checks,
-      ...(releaseProof === undefined ? {} : { releaseProof }),
-      hints,
-      ...verdictReport(verdict, changes),
-      unverified: [...verdict.unverified, ...unavailable],
-      ...(hostnames.touches ? { hostnames } : {}),
-      ...frictionFields(view.body),
-    },
-  );
+  return {
+    pr,
+    head: view.headSha,
+    reviewers: [...reviewers],
+    ok: readyOf(verdict, checks, hostnames, releaseProof),
+    pattern: declaration.pattern,
+    idea: declaration.idea,
+    declaration: { ok: true },
+    checks,
+    ...(releaseProof === undefined ? {} : { releaseProof }),
+    hints,
+    ...verdictReport(verdict, changes),
+    unverified: [...verdict.unverified, ...unavailable],
+    ...(hostnames.touches ? { hostnames } : {}),
+    ...frictionFields(view.body),
+    ...(await lightFields(context, root, declaration, files, read.text)),
+  };
 }

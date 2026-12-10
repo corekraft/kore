@@ -10,7 +10,6 @@ export interface PrecheckReport {
   ok: boolean;
   declaration: { ok: boolean; reason?: string };
   checks?: Record<string, Check>;
-  liveRun?: Check;
   patternMismatch?: string;
 }
 
@@ -28,9 +27,6 @@ const PREFIX = "The precheck failed: ";
 
 const PROOF_CHECKS = new Set(["expandStep"]);
 
-const detailOf = (check: Check): string =>
-  check.detail === undefined ? "" : ` (${check.detail})`;
-
 export function sendBackFor(report: PrecheckReport): SendBack | undefined {
   if (report.ok) {
     return undefined;
@@ -47,14 +43,9 @@ export function sendBackFor(report: PrecheckReport): SendBack | undefined {
       const category: SendBackCategory = PROOF_CHECKS.has(name)
         ? "missing-proof"
         : "failed-check";
-      return { text: `${name}: fail${detailOf(check)}`, category };
+      const detail = check.detail === undefined ? "" : ` (${check.detail})`;
+      return { text: `${name}: fail${detail}`, category };
     });
-  if (report.liveRun?.result === "fail") {
-    failures.push({
-      text: `live run: fail${detailOf(report.liveRun)}`,
-      category: "missing-proof",
-    });
-  }
   if (report.patternMismatch !== undefined) {
     failures.push({
       text: `pattern mismatch: ${report.patternMismatch}`,

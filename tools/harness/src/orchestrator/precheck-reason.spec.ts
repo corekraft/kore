@@ -143,21 +143,3 @@ describe("sendBackFor: each failure's category", () => {
     ).toBeUndefined();
   });
 });
-
-describe("sendBackFor: a live run check", () => {
-  it("categorises a failed live run check as missing-proof, and sends its fix text back", () => {
-    const fix =
-      "The PR has a `No flag:` line and no `Live run:` line. Add `Live run: <URL of a comment on this pull request>`.";
-    expect(
-      sendBackFor(
-        report({
-          ok: false,
-          liveRun: { result: "fail", detail: fix },
-        }),
-      ),
-    ).toEqual({
-      reason: `The precheck failed: live run: fail (${fix})`,
-      category: "missing-proof",
-    });
-  });
-});

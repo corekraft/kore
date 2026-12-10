@@ -7,10 +7,6 @@ export { liveRunCheck };
 export const LIVE_RUN_UNVERIFIED =
   "live run on an empty target: the precheck reads the link, the pull request and the head commit, not whether the run passed";
 
-export interface LiveRunReport {
-  liveRun?: Check;
-}
-
 export async function withLiveRun<
   T extends { pr: number; head?: string; ok: boolean; unverified?: string[] },
 >(
@@ -18,7 +14,7 @@ export async function withLiveRun<
   repo: string,
   declaration: { noFlag?: string; liveRun?: string },
   report: T,
-): Promise<T & LiveRunReport> {
+): Promise<T & { liveRun?: Check }> {
   if (declaration.noFlag === undefined) {
     return report;
   }

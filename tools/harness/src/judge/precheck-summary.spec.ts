@@ -210,37 +210,6 @@ describe("summary of a report with a file over the length limit", () => {
   });
 });
 
-describe("summary of a no-flag pull request", () => {
-  const base: Report = {
-    pr: 42,
-    ok: true,
-    head: "abc1234",
-    reviewers: REVIEWERS,
-    pattern: "expand-contract",
-    idea: "#10",
-    declaration: { ok: true },
-    checks: CHECKS,
-  };
-
-  it("prints one live run line that names the check when the report has a live run", () => {
-    const report: Report = {
-      ...base,
-      liveRun: {
-        result: "pass",
-        detail: "https://github.com/corekraft/kore/pull/42#issuecomment-9001",
-      },
-    };
-    expect(summary(report).split("\n")).toContain(
-      "live run: pass (https://github.com/corekraft/kore/pull/42#issuecomment-9001)",
-    );
-  });
-
-  it("prints no live run line when the report has no live run", () => {
-    const lines = summary(base).split("\n");
-    expect(lines.filter((line) => line.startsWith("live run:"))).toEqual([]);
-  });
-});
-
 describe("summary of a release pull request", () => {
   it.each([
     [

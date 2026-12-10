@@ -47,7 +47,6 @@ export function summary(report: Report): string {
     ...checks,
     ...optionalLine("charter-review", report.charter),
     ...optionalLine("release content proof", report.releaseProof),
-    ...optionalLine("live run", report.liveRun),
     ...audited,
     ...found,
     ...hints.map((h) => `hint ${h}`),
