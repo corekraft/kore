@@ -1,5 +1,11 @@
 import { flowMetricNames } from "../flow/index.js";
-import type { Command, CommandContext } from "../runtime/index.js";
+import {
+  foreignCheckout,
+  type CliDeps,
+  type Command,
+  type CommandContext,
+  type ForeignCheckout,
+} from "../runtime/index.js";
 import { createHelp, listHelp, showHelp, syncHelp } from "./commands-help.js";
 import { attachGuard } from "./guard.js";
 import {
@@ -16,10 +22,36 @@ import { attachTier, tierFromFlags } from "./tier.js";
 const FAILED = 1;
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
-async function repository({ deps }: CommandContext): Promise<IdeaRepository> {
-  const root = await deps.root().catch((cause: unknown) => {
+async function rootOf(deps: CliDeps): Promise<string> {
+  return await deps.root().catch((cause: unknown) => {
     throw new IdeaError(cause instanceof Error ? cause.message : String(cause));
   });
+}
+
+async function repository({ deps }: CommandContext): Promise<IdeaRepository> {
+  return new IdeaRepository(deps.fs, deps.clock, await rootOf(deps));
+}
+
+function refusedWrite(command: string, foreign: ForeignCheckout): string {
+  const { worktree, checkout } = foreign;
+  return (
+    `harness ${command} would write into ${checkout}, another checkout of this repository, ` +
+    `from the worktree ${worktree}. Run \`node skills/bin/harness.mjs ${command}\` ` +
+    `from ${worktree}, which runs that worktree's own bundle (build it with ` +
+    "`mise run harness-build` if it is missing), and leave CLAUDE_PROJECT_DIR " +
+    `unset or set to ${worktree}.`
+  );
+}
+
+async function writableRepository(
+  { deps }: CommandContext,
+  command: string,
+): Promise<IdeaRepository> {
+  const root = await rootOf(deps);
+  const foreign = await foreignCheckout(deps, deps.cwd, root);
+  if (foreign !== undefined) {
+    throw new IdeaError(refusedWrite(command, foreign));
+  }
   return new IdeaRepository(deps.fs, deps.clock, root);
 }
 
@@ -164,7 +196,7 @@ const create: Command = {
     return guarded(context, async () => {
       const { slug, idea } = parseNewIdea(context.options);
       const { created, record } = await (
-        await repository(context)
+        await writableRepository(context, "idea new")
       ).create(slug, idea);
       context.deps.stdout(
         context.json
@@ -226,7 +258,7 @@ const syncCommand = (harnessLabel: HarnessLabelFlag): Command => ({
           "Missing --idea; run `harness idea sync --idea <number or slug>`, or `harness idea list` to see the ideas.",
         );
       }
-      const repo = await repository(context);
+      const repo = await writableRepository(context, "idea sync");
       const record = await repo.get(ref.trim());
       const result = await syncIssue(
         context.deps.runner,

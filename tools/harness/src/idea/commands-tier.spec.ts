@@ -15,6 +15,7 @@ import { attachTier, tierFromFlags } from "./tier.js";
 vi.mock("../flow/index.js", () => ({ flowMetricNames: vi.fn(() => []) }));
 vi.mock("./repository.js");
 vi.mock("./sync.js");
+vi.mock("../runtime/foreign-checkout.js");
 vi.mock("./tier.js");
 vi.mock("./guard.js", () => ({ attachGuard: vi.fn() }));
 vi.mock("./record.js", async (importOriginal) => ({

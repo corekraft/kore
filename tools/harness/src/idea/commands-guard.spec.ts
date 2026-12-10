@@ -17,6 +17,7 @@ vi.mock("../flow/index.js", () => ({
 }));
 vi.mock("./repository.js");
 vi.mock("./sync.js");
+vi.mock("../runtime/foreign-checkout.js");
 vi.mock("./tier.js", () => ({ attachTier: vi.fn(), tierFromFlags: vi.fn() }));
 vi.mock("./guard.js", () => ({ attachGuard: vi.fn() }));
 vi.mock("./record.js", async (importOriginal) => ({
