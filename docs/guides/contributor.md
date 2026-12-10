@@ -1201,7 +1201,7 @@ per-machine lease, one file in the host lock directory, that a tick holds for it
 pass and the next tick recovers once it is 30 minutes old. A pane it starts is
 named for its idea and the PR head it works at (`idea-<idea>-judge-<head>`), so
 a rerun finds the pane and starts nothing twice. With the flag on, `orchestrate
-tick --idea <n> --loop` (`harness orchestrate tick --help`) runs ticks scoped to that idea until it ends and exits, instead of looping in the background; it takes the five outcome flags `orchestrate run` took, and with the flag off it drives the idea through the harness tools as `orchestrate run` did. The standing loop and the heartbeat are later steps. A third send-back starts
+tick --idea <n> --loop` (`harness orchestrate tick --help`) runs ticks scoped to that idea until it ends and exits, instead of looping in the background; it takes the five outcome flags `orchestrate run` took, and with the flag off it drives the idea through the harness tools as `orchestrate run` did. With the `light-path` flag on in the local overlay, a light pull request skips the branch review, and its judge runs on Sonnet. The standing loop and the heartbeat are later steps. A third send-back starts
 a judgment pane (ADR 0121) that decides once: its plan is checked whole, a refused
 plan is retried once, then the idea is labelled `needs-info`. A later third send-back
 is reported as `needs-judgment` and nothing is started for it.

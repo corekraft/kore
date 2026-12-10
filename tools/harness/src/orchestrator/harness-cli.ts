@@ -116,15 +116,25 @@ export class HarnessCli implements Harness {
     await this.harness("review", "run", String(pr));
   }
 
+  async lightPath(pr: number): Promise<boolean> {
+    return (await this.report(pr)).light === true;
+  }
+
   async precheck(pr: number): Promise<PrecheckVerdict> {
+    const sendBack = sendBackFor(await this.report(pr));
+    return sendBack === undefined
+      ? { sendBack: false }
+      : { sendBack: true, ...sendBack };
+  }
+
+  private async report(pr: number): Promise<PrecheckReport> {
     const done = await this.runner.run(
       "node",
       [HARNESS, "judge", "precheck", String(pr), "--json"],
       { cwd: this.root },
     );
-    let report: PrecheckReport;
     try {
-      report = JSON.parse(done.stdout) as PrecheckReport;
+      return JSON.parse(done.stdout) as PrecheckReport;
     } catch {
       this.check(`harness judge precheck ${pr}`, {
         ...done,
@@ -134,10 +144,6 @@ export class HarnessCli implements Harness {
         "A harness tool printed unreadable output; rerun the command.",
       );
     }
-    const sendBack = sendBackFor(report);
-    return sendBack === undefined
-      ? { sendBack: false }
-      : { sendBack: true, ...sendBack };
   }
 
   async sendBack(
