@@ -146,9 +146,8 @@ test.each([
 ])(
   "with external-gateway on and the %s gateway class, the external Service publishes port 443 to target 443 on the HTTPS node port, beside HTTP",
   async (_gatewayClass, kind, ingressAgentgateway) => {
-    const base = await loadRepository("vps");
     const output = render(
-      withFeatures(base, {
+      withFeatures(await loadRepository("vps"), {
         ...Object.fromEntries(externalFlags.map((f) => [f, true])),
         "ingress-agentgateway": ingressAgentgateway,
       }),
@@ -168,9 +167,8 @@ test.each([
 );
 
 test("with the HTTPS node port unset the external Service publishes port 80 alone", async () => {
-  const base = await loadRepository("vps");
   const output = render(
-    withFeatures(base, {
+    withFeatures(await loadRepository("vps"), {
       ...Object.fromEntries(externalFlags.map((f) => [f, true])),
       "ingress-agentgateway": false,
     }),
@@ -187,9 +185,8 @@ test("with the HTTPS node port unset the external Service publishes port 80 alon
 });
 
 test("with the HTTP node port unset no external Service renders, so port 443 has no node port of its own", async () => {
-  const base = await loadRepository("vps");
   const output = render(
-    withFeatures(base, {
+    withFeatures(await loadRepository("vps"), {
       ...Object.fromEntries(externalFlags.map((f) => [f, true])),
       "ingress-agentgateway": false,
     }),
