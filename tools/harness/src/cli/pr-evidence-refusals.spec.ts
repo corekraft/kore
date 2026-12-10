@@ -7,8 +7,8 @@ import {
 } from "../guardrail/index.js";
 import { reachesCluster } from "../evidence/index.js";
 import { evaluate, hostFacts, terminalRoleFacts } from "../hook/index.js";
-import type { CliDeps } from "../runtime/index.js";
-import { refusalsOf } from "./pr-evidence-refusals.js";
+import type { CliDeps, Runner } from "../runtime/index.js";
+import { refusalsOf, testFileRefusalsOf } from "./pr-evidence-refusals.js";
 
 vi.mock("../guardrail/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../guardrail/index.js")>()),
@@ -104,5 +104,71 @@ describe("the refusals of pr evidence commands", () => {
     await expect(
       refusalsOf(["npm test"], "command", deps, "/repo"),
     ).rejects.toThrow("disk gone");
+  });
+});
+
+const runnerAnswering = (
+  regular: number,
+  executable: number,
+): { run: ReturnType<typeof vi.fn>; port: Runner } => {
+  const run = vi.fn(async (_command: string, args: string[]) => ({
+    code: args[0] === "-f" ? regular : executable,
+    stdout: "",
+    stderr: "",
+  }));
+  return { run, port: { run } as unknown as Runner };
+};
+
+describe("the refusals of named tests that are file paths", () => {
+  it("names a test that is a file without an execute bit, and gives the command form", async () => {
+    const { port } = runnerAnswering(0, 1);
+    expect(
+      await testFileRefusalsOf(
+        ["tools/harness/src/cli/pr-evidence-command.spec.ts"],
+        port,
+        "/repo",
+      ),
+    ).toEqual([
+      "test 1 is the file tools/harness/src/cli/pr-evidence-command.spec.ts, which is not executable, so it cannot run as a test. Give a command that runs it, such as mise run test-related tools/harness/src/cli/pr-evidence-command.spec.ts.",
+    ]);
+  });
+
+  it("names each refused file by its place in the tests", async () => {
+    const { port } = runnerAnswering(0, 1);
+    const reasons = await testFileRefusalsOf(
+      ["npx vitest run a", "tools/x.spec.ts"],
+      port,
+      "/repo",
+    );
+    expect(reasons).toHaveLength(1);
+    expect(reasons[0]).toMatch(/^test 2 is the file tools\/x\.spec\.ts/);
+  });
+
+  it("passes a test that is a file with an execute bit set", async () => {
+    const { port } = runnerAnswering(0, 0);
+    expect(await testFileRefusalsOf(["./scripts/run"], port, "/repo")).toEqual(
+      [],
+    );
+  });
+
+  it("passes a value that names no file, such as a command name", async () => {
+    const { port } = runnerAnswering(1, 1);
+    expect(await testFileRefusalsOf(["npx"], port, "/repo")).toEqual([]);
+  });
+
+  it("passes a test of more than one word without asking the runner, since a command line is never a file path", async () => {
+    const { run, port } = runnerAnswering(0, 1);
+    expect(
+      await testFileRefusalsOf(["npx vitest run a"], port, "/repo"),
+    ).toEqual([]);
+    expect(run).not.toHaveBeenCalled();
+  });
+
+  it("checks the path from the repository root, so a relative path names the file the run would use", async () => {
+    const { run, port } = runnerAnswering(1, 1);
+    await testFileRefusalsOf(["tools/x.spec.ts"], port, "/repo");
+    expect(run).toHaveBeenCalledWith("test", ["-f", "tools/x.spec.ts"], {
+      cwd: "/repo",
+    });
   });
 });

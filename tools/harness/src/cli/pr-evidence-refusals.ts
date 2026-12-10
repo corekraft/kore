@@ -12,7 +12,7 @@ import {
   terminalRoleFacts,
   type GuardContext,
 } from "../hook/index.js";
-import type { CliDeps } from "../runtime/index.js";
+import type { CliDeps, Runner } from "../runtime/index.js";
 
 async function guardContext(
   deps: CliDeps,
@@ -62,6 +62,37 @@ export async function refusalsOf(
     if (verdict.action === "block") {
       reasons.push(
         `${at} is blocked by the ${verdict.rule} rule: ${verdict.message}`,
+      );
+    }
+  }
+  return reasons;
+}
+
+const isOneWord = (value: string): boolean => !/\s/.test(value);
+
+async function isUnexecutableFile(
+  runner: Runner,
+  path: string,
+  root: string,
+): Promise<boolean> {
+  const regular = await runner.run("test", ["-f", path], { cwd: root });
+  if (regular.code !== 0) {
+    return false;
+  }
+  const executable = await runner.run("test", ["-x", path], { cwd: root });
+  return executable.code !== 0;
+}
+
+export async function testFileRefusalsOf(
+  tests: readonly string[],
+  runner: Runner,
+  root: string,
+): Promise<string[]> {
+  const reasons: string[] = [];
+  for (const [index, test] of tests.entries()) {
+    if (isOneWord(test) && (await isUnexecutableFile(runner, test, root))) {
+      reasons.push(
+        `test ${index + 1} is the file ${test}, which is not executable, so it cannot run as a test. Give a command that runs it, such as mise run test-related ${test}.`,
       );
     }
   }

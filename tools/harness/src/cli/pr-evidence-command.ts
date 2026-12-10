@@ -14,7 +14,7 @@ import type {
 import { signedBody, withoutSender } from "../sender/index.js";
 import { failed, prNumber, repoOf } from "./judge-shared.js";
 import { onActionsWhenOn } from "./pr-evidence-route.js";
-import { refusalsOf } from "./pr-evidence-refusals.js";
+import { refusalsOf, testFileRefusalsOf } from "./pr-evidence-refusals.js";
 import { liveProofReaders } from "./outcome-provenance.js";
 
 export { refusalsOf };
@@ -55,6 +55,7 @@ async function refuseBlocked(
   const reasons = [
     ...(await refusalsOf(commands, "command", deps, root)),
     ...(await refusalsOf(tests, "test", deps, root)),
+    ...(await testFileRefusalsOf(tests, deps.runner, root)),
   ];
   if (reasons.length > 0) {
     throw new JudgeError(
@@ -170,7 +171,7 @@ const evidenceHelp: CommandHelp = {
     "When the PR's checks are needed: use pr checks. A command or test that reaches a cluster, such as kubectl, helm or kore local, is refused, because evidence runs locally and never on a cluster.",
   flags: {
     run: "One command to run in the clean checkout of the head, as a shell line. Repeatable: the commands run in the order given. Required.",
-    test: "One named test to run at the merge base with only the test files applied, as a shell line that runs it. Repeatable, in the order given. Required for a code profile; for other profiles, without one the Proof part is a stated skip line.",
+    test: "One named test to run at the merge base with only the test files applied, as a shell line that runs it, never a bare file path, which is refused: give a command that runs the file, such as mise run test-related <path>. Repeatable, in the order given. Required for a code profile; for other profiles, without one the Proof part is a stated skip line.",
     diagram:
       "A file holding the change's Mermaid diagram, included in the Diagram part as it is written and never parsed. Required for a code profile; for other profiles, without one the Diagram part is a stated skip line.",
     "args-json":
@@ -200,7 +201,7 @@ const evidenceHelp: CommandHelp = {
     {
       code: 1,
       meaning:
-        "refused before anything ran: no --run, a command or test that reaches a cluster or that the guard would block, a PR that cannot be read or has no Safety pattern line, two shape labels, a part its profile requires that was not supplied (a --diagram or a --test), a --diagram file that cannot be read or is empty, a head that cannot be checked out, a merge base this checkout cannot name, or a contract whose kore CLI is not built. Refused before posting: a secret the scan finds, a scanner that cannot run, a body over GitHub's limit, a gh edit that fails, or a contract whose built kore CLI cannot print its usage, which stops with an error that names the rebuild, npm --prefix tools/kore run build. A status post that fails after the body is written exits 1 and names the rerun. A command that exited non-zero, or a contract whose renders differ or cannot be compared, is still posted, with a failure status, and the run exits 1.",
+        "refused before anything ran: no --run, a command or test that reaches a cluster or that the guard would block, a test that is a file path without an execute bit, a PR that cannot be read or has no Safety pattern line, two shape labels, a part its profile requires that was not supplied (a --diagram or a --test), a --diagram file that cannot be read or is empty, a head that cannot be checked out, a merge base this checkout cannot name, or a contract whose kore CLI is not built. Refused before posting: a secret the scan finds, a scanner that cannot run, a body over GitHub's limit, a gh edit that fails, or a contract whose built kore CLI cannot print its usage, which stops with an error that names the rebuild, npm --prefix tools/kore run build. A status post that fails after the body is written exits 1 and names the rerun. A command that exited non-zero, or a contract whose renders differ or cannot be compared, is still posted, with a failure status, and the run exits 1.",
     },
   ],
   effects: {
