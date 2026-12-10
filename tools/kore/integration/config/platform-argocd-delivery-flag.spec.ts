@@ -50,6 +50,23 @@ test("local declares platform-argocd-delivery on, so Argo CD is installed after 
   assert.ok(names.indexOf("argocd") > names.indexOf("cert-manager"));
 });
 
+test("vps declares platform-argocd-delivery on, with platform-shared-gateway on, so Argo CD installs there", async () => {
+  const repository = await loadRepository("vps");
+  await validateRepository(repository);
+  assert.equal(
+    repository.environment.features?.[platformArgocdDeliveryFlag],
+    true,
+  );
+  assert.equal(
+    repository.environment.features?.["platform-shared-gateway"],
+    true,
+  );
+  assert.equal(
+    enabledComponents(repository).some((c) => c.name === "argocd"),
+    true,
+  );
+});
+
 test("turning the flag off removes Argo CD from local, so the gate is the only thing between it and a cluster", async () => {
   const repository = await loadRepository("local");
   const off = {

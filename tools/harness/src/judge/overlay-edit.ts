@@ -18,6 +18,11 @@ export const NO_OVERLAY_EDIT: OverlayEditReading = {
     "The overlay edit was not read, so its layers cannot be checked against a flag. Make each environment overlay readable at the base and head commits, then rerun.",
 };
 
+const READ_WHATEVER_THE_FLAG: ReadonlySet<string> = new Set([
+  "kore-image-policy",
+  "oci-registry",
+]);
+
 const refuse = (reason: string) => ({ ok: false as const, reason });
 
 function refusalOf(
@@ -25,6 +30,9 @@ function refusalOf(
   off: ReadonlySet<string>,
   readsFlag: (flag: string) => boolean,
 ): string | undefined {
+  if (READ_WHATEVER_THE_FLAG.has(layer.component)) {
+    return `The change adds the componentValues layer ${layer.path} of ${layer.component}. kore reads each ${layer.component} layer whether or not its valuesFlags flag is on, so no flag can keep this layer dark. Remove the layer from this change and add it in its own pull request with a live run, then rerun.`;
+  }
   if (layer.flag === undefined) {
     return `The componentValues layer ${layer.path} of ${layer.component} has no valuesFlags entry in infra/catalog/components.yaml, so no flag gates it. The catalog is read at the base commit, so the valuesFlags entry must merge to main in a separate pull request first. Then rerun, or remove the layer from this change.`;
   }
