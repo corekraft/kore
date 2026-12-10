@@ -10,6 +10,8 @@ import {
 
 const FLAG = ["--flag", "ingress-agentgateway", "--environment", "local"];
 const RUN = "shared-run-1";
+const WAIVER_URL =
+  "https://github.com/corekraft/kore/issues/300#issuecomment-1";
 const SKIPPED_IN_CI = process.env.CI === "true";
 
 const liveProof = (extra: string[] = FLAG): string[] =>
@@ -91,6 +93,26 @@ describe.skipIf(SKIPPED_IN_CI)(
           liveProof([...FLAG, "--run", RUN]),
           "--kind",
           "experiment",
+        ),
+      },
+      {
+        label: "from an owner waiver",
+        argv: withFlag(
+          withFlag(
+            liveProof([...FLAG, "--run", RUN]),
+            "--source",
+            "owner-waiver",
+          ),
+          "--evidence",
+          WAIVER_URL,
+        ),
+      },
+      {
+        label: "as a release-gate clearance",
+        argv: withFlag(
+          liveProof([...FLAG, "--run", RUN]),
+          "--source",
+          "release-gate-clearance",
         ),
       },
     ])(
