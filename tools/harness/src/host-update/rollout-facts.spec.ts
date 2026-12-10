@@ -23,6 +23,7 @@ vi.mock("./rollout-rule.js", () => ({
 }));
 
 const ROOT = "/repo";
+const GIT = "git";
 const HEAD = "a";
 const APPLIED = "b".repeat(40);
 const CHANGED_HOST = "infra/hosts/vps/roles/base/tasks/main.yaml";
@@ -104,14 +105,10 @@ describe("readRolloutVerdict asks the rollout rule for the verdict", () => {
       [gitDiff("refs/tags/v0.59.0", CHART_PATHS), {}],
     ]);
     await readRolloutVerdict(runner, ROOT, request);
-    expect(run).toHaveBeenCalledWith("git", gitDiff(APPLIED, [HOSTS_PATH]), {
-      cwd: ROOT,
-    });
-    expect(run).toHaveBeenCalledWith(
-      "git",
-      gitDiff("refs/tags/v0.59.0", CHART_PATHS),
-      { cwd: ROOT },
-    );
+    expect(run.mock.calls).toEqual([
+      [GIT, gitDiff(APPLIED, [HOSTS_PATH]), { cwd: ROOT }],
+      [GIT, gitDiff("refs/tags/v0.59.0", CHART_PATHS), { cwd: ROOT }],
+    ]);
   });
 
   it("reads the commits through the history module, with the given source and the rollout's starts-rollout test", async () => {
