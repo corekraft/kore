@@ -53,6 +53,10 @@
       "description": "Set by kore only while golden-path-bff-shared-session is on (ADR 0184). The sync then passes bffSharedSession=true to each workload, so the signed-in BFF keeps its session in the claimed PostgreSQL database. Off, the sync sets no such parameter.",
       "type": "boolean"
     },
+    "bffNoTokens": {
+      "description": "Set by kore only while golden-path-bff-no-tokens is on. The sync then passes bffNoTokens=true to each workload, so the signed-in BFF keeps no OAuth2 access or refresh token after sign-in. Off, the sync sets no such parameter.",
+      "type": "boolean"
+    },
     "serviceDatabases": {
       "description": "Set by kore only while golden-path-databases is on (The golden-path BFF keeps its session in the platform PostgreSQL database: docs/domains/golden-path/decisions/0184-the-golden-path-bff-keeps-its-session-in-the-platform-postgresql-database.md). The sync then passes each Service record's spec.databases to its workload as a Helm value, so the chart renders one PostgreSQL claim for each entry. Off, the sync passes no such value.",
       "type": "boolean"
