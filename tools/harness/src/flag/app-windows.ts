@@ -6,6 +6,9 @@ export interface WindowRecord {
   environment: string;
   kind: "verification";
   result: Result;
+  digest: string;
+  start: string;
+  end: string;
 }
 
 export interface AppFlagWindows {
