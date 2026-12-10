@@ -128,9 +128,9 @@ describe("loadCanaryExclusions", () => {
 
 describe("the exclusions schema file", () => {
   it("requires exactly the fields the loader checks, and rejects any other field", () => {
-    expect([...SCHEMA.items.required].sort()).toEqual(
-      [...EXCLUSION_FIELDS].sort(),
-    );
+    expect(
+      [...SCHEMA.items.required].sort((a, b) => a.localeCompare(b)),
+    ).toEqual([...EXCLUSION_FIELDS].sort((a, b) => a.localeCompare(b)));
     expect(SCHEMA.items.additionalProperties).toBe(false);
   });
 
