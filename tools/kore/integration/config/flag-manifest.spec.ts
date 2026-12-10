@@ -125,6 +125,10 @@ test("the real manifest declares each prerequisite the overlay check enforces, s
     "external-gateway",
   ]);
   assert.deepEqual(requiredFlags(flags, "external-dns"), ["external-gateway"]);
+  assert.deepEqual(
+    requiredFlags(flags, "external-gateway-suborg-routes"),
+    ["service-listener-sets", "external-gateway"],
+  );
   assert.deepEqual(requiredFlags(flags, "autoscaling-defaults"), []);
 });
 
@@ -157,6 +161,8 @@ test("each prerequisite edge is refused by validation when the flag is on and it
     ["external-gateway", "service-listener-sets"],
     ["external-gateway-limits", "external-gateway"],
     ["external-dns", "external-gateway"],
+    ["external-gateway-suborg-routes", "service-listener-sets"],
+    ["external-gateway-suborg-routes", "external-gateway"],
   ] as const;
   const { environment } = await loadRepository("local");
   const allOff = Object.fromEntries(
@@ -186,6 +192,23 @@ test("external-gateway applies to local, vps and managed-example, and every one 
     const repository = await loadRepository(name);
     assert.equal(
       repository.environment.features?.["external-gateway"],
+      false,
+      name,
+    );
+  }
+});
+
+test("external-gateway-suborg-routes applies to local, vps and managed-example, and every one of those overlays lists it false", async () => {
+  const { flags } = await loadRepository("vps");
+  assert.deepEqual(flagEntry(flags, "external-gateway-suborg-routes")?.applies, [
+    "local",
+    "vps",
+    "managed-example",
+  ]);
+  for (const name of ["local", "vps", "managed-example"]) {
+    const repository = await loadRepository(name);
+    assert.equal(
+      repository.environment.features?.["external-gateway-suborg-routes"],
       false,
       name,
     );
