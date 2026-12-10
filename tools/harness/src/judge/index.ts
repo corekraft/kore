@@ -97,6 +97,13 @@ export { LIGHT_PATH_FLAG } from "./light-path.js";
 export { lightSkipReason } from "./light-diff.js";
 export { hasSentBack, sendBackBody, sentBackAt } from "./send-back.js";
 export {
+  recordSendBackEvent,
+  sendBackLabel,
+  sendBackLedgerOf,
+  type SentBack,
+} from "./send-back-record.js";
+export { originRepoOf } from "./origin-repo.js";
+export {
   approvalFor,
   approvalText,
   gateFor,

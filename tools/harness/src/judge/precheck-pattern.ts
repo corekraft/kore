@@ -96,7 +96,15 @@ export function withMode(
 }
 export function verdictReport<
   T extends {
-    upstreamAudit?: { file: string; detail: string; rule: string } | undefined;
+    upstreamAudit?:
+      | {
+          file: string;
+          detail: string;
+          rule: string;
+          gate?: string;
+          flags?: string;
+        }
+      | undefined;
   },
 >({ upstreamAudit: upstream, ...fields }: T, changes: Changes) {
   return upstream === undefined
@@ -111,6 +119,8 @@ export function verdictReport<
             file: upstream.file,
             detail: upstream.detail,
             fix: UPSTREAM_FIX,
+            ...(upstream.gate === undefined ? {} : { gate: upstream.gate }),
+            ...(upstream.flags === undefined ? {} : { flags: upstream.flags }),
           },
         ],
       };

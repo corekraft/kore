@@ -15,6 +15,7 @@ vi.mock("../idea/index.js", () => ({
   IdeaError: class IdeaError extends Error {},
 }));
 vi.mock("../judge/index.js", () => ({
+  UPSTREAM_RULE: "judge-upstream-gate",
   JudgeError: class JudgeError extends Error {},
 }));
 vi.mock("./guardrail-activate-commands.js", () => ({
