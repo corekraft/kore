@@ -8,7 +8,7 @@ import {
 import { installDependencies, touchedPackages } from "./dependencies.js";
 import { runAtMergeBase } from "./merge-base.js";
 import { testFilesOf, verdictOf } from "./proof.js";
-import { FakeRunner } from "./write-support.js";
+import { FakeRunner, type FakeResponse } from "./write-support.js";
 
 vi.mock("../judge/index.js", () => ({
   JudgeError: class extends Error {},
@@ -38,6 +38,11 @@ const SETUP_THEN_TEST = {
   setup: ["npm ci --prefix tools/harness"],
   tests: ["npx vitest run a"],
 };
+
+const lockFileProbe = (present: boolean): FakeResponse => ({
+  match: (command, args) => command === "git" && args[0] === "cat-file",
+  result: { code: present ? 0 : 1 },
+});
 
 const buildsIn = (runner: FakeRunner) =>
   runner.calls.filter(
@@ -103,5 +108,43 @@ describe("runAtMergeBase builds the harness bundle in the merge-base checkout be
     );
     expect(runCommands).not.toHaveBeenCalled();
     expect(removeCheckout).toHaveBeenCalledWith(runner, SITE, DIR);
+  });
+});
+
+describe("runAtMergeBase installs and builds the harness package only when the merge base has its lock file", () => {
+  it("builds the harness bundle when the merge base has a harness lock file", async () => {
+    const runner = new FakeRunner([lockFileProbe(true)]);
+    await runAtMergeBase(runner, SITE, HEAD, MERGE_BASE, SETUP_THEN_TEST);
+    expect(installDependencies).toHaveBeenCalledWith(
+      runner,
+      DIR,
+      2195,
+      { label: "merge base", commit: MERGE_BASE },
+      ["tools/harness"],
+    );
+    expect(buildsIn(runner)).toBe(1);
+  });
+
+  it("skips the harness install and build when the merge base has no harness lock file, and still runs the setup and the tests", async () => {
+    const runner = new FakeRunner([lockFileProbe(false)]);
+    await runAtMergeBase(runner, SITE, HEAD, MERGE_BASE, SETUP_THEN_TEST);
+    expect(installDependencies).toHaveBeenCalledWith(
+      runner,
+      DIR,
+      2195,
+      { label: "merge base", commit: MERGE_BASE },
+      [],
+    );
+    expect(buildsIn(runner)).toBe(0);
+    expect(runCommands).toHaveBeenCalledWith(
+      runner,
+      DIR,
+      SETUP_THEN_TEST.setup,
+    );
+    expect(runCommands).toHaveBeenCalledWith(
+      runner,
+      DIR,
+      SETUP_THEN_TEST.tests,
+    );
   });
 });

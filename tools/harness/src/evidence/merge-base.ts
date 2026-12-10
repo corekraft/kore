@@ -12,6 +12,20 @@ import { testFilesOf, verdictOf } from "./proof.js";
 import type { Proof } from "./section.js";
 
 const HARNESS_PACKAGE = "tools/harness";
+const HARNESS_LOCK_FILE = `${HARNESS_PACKAGE}/package-lock.json`;
+
+async function hasHarnessPackage(
+  runner: Runner,
+  site: CheckoutSite,
+  mergeBase: string,
+): Promise<boolean> {
+  const done = await runner.run(
+    "git",
+    ["cat-file", "-e", `${mergeBase}:${HARNESS_LOCK_FILE}`],
+    { cwd: site.root },
+  );
+  return done.code === 0;
+}
 
 async function buildHarnessBundle(
   runner: Runner,
@@ -85,6 +99,7 @@ export async function runAtMergeBase(
   },
 ): Promise<Proof> {
   const applied = await testFilesChanged(runner, site, mergeBase, head);
+  const harness = await hasHarnessPackage(runner, site, mergeBase);
   const dir = checkoutDir(site, "base-", mergeBase);
   await addCheckout(runner, site, dir, mergeBase, "merge base");
   try {
@@ -100,14 +115,19 @@ export async function runAtMergeBase(
         );
       }
     }
+    const packages = harness
+      ? [...touchedPackages(plan.paths), HARNESS_PACKAGE]
+      : touchedPackages(plan.paths);
     await installDependencies(
       runner,
       dir,
       site.pr,
       { label: "merge base", commit: mergeBase },
-      [...new Set([...touchedPackages(plan.paths), HARNESS_PACKAGE])],
+      [...new Set(packages)],
     );
-    await buildHarnessBundle(runner, dir, site.pr, mergeBase);
+    if (harness) {
+      await buildHarnessBundle(runner, dir, site.pr, mergeBase);
+    }
     if (plan.setup.length > 0) {
       await runCommands(runner, dir, plan.setup);
     }
