@@ -16,6 +16,7 @@ export interface JudgeEvidenceInput {
   root: string;
   head: string;
   valid?: boolean;
+  carryOn?: boolean;
 }
 
 const FIX = "Check `gh auth status`, then rerun.";
@@ -28,7 +29,7 @@ const fieldOf = (value: unknown, key: string): unknown =>
 async function readView(
   runner: Runner,
   input: JudgeEvidenceInput,
-): Promise<{ body: string; labels: string[]; paths: string[] }> {
+): Promise<{ body: string; base: string; labels: string[]; paths: string[] }> {
   const done = await runner.run(
     "gh",
     [
@@ -38,7 +39,7 @@ async function readView(
       "--repo",
       input.repo,
       "--json",
-      "body,labels,files",
+      "body,labels,files,baseRefName",
     ],
     { cwd: input.root },
   );
@@ -59,10 +60,12 @@ async function readView(
       `gh returned unreadable output for PR #${input.pr}. ${FIX}`,
     );
   }
+  const base = fieldOf(view, "baseRefName");
   const labels = fieldOf(view, "labels");
   const files = fieldOf(view, "files");
   return {
     body,
+    base: typeof base === "string" ? base : "",
     labels: (Array.isArray(labels) ? labels : []).flatMap((label: unknown) => {
       const name = fieldOf(label, "name");
       return typeof name === "string" ? [name] : [];
@@ -99,8 +102,12 @@ export async function judgeEvidence(
   runner: Runner,
   input: JudgeEvidenceInput,
 ): Promise<AuditFinding[]> {
-  const { body, labels, paths } = await readView(runner, input);
-  const audits = await evidenceAudits(runner, { ...input, body });
+  const { body, base, labels, paths } = await readView(runner, input);
+  const audits = await evidenceAudits(runner, {
+    ...input,
+    body,
+    ...(input.carryOn === true ? { carry: { base } } : {}),
+  });
   const section = sectionIn(body);
   if (section === undefined) {
     return audits;

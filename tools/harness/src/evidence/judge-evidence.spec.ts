@@ -78,7 +78,7 @@ describe("judgeEvidence", () => {
       "--repo",
       "corekraft/kore",
       "--json",
-      "body,labels,files",
+      "body,labels,files,baseRefName",
     ]);
     expect(evidenceAudits).toHaveBeenCalledWith(runner, {
       ...INPUT,
@@ -191,5 +191,18 @@ describe("judgeEvidence checks that the evidence proves the change only when ask
       PROFILE_ITEM,
       "evidence-unproven",
     ]);
+  });
+});
+
+describe("judgeEvidence lets the audit carry a status across a merge of the PR's base, when asked", () => {
+  it("hands the audit the PR's base branch when carryOn is set", async () => {
+    await judgeEvidence(github({ ...VIEW, baseRefName: "main" }), {
+      ...INPUT,
+      carryOn: true,
+    });
+    expect(evidenceAudits).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ carry: { base: "main" } }),
+    );
   });
 });

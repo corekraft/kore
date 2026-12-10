@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { ReadyItem } from "../queue/index.js";
+import { itemsOf, type ReadyItem } from "../queue/index.js";
 import {
   approvedHead,
   fullWorkflowPresent,
@@ -21,7 +21,6 @@ import {
   rankingOf,
 } from "./queue-lanes-ready.js";
 import { readMergeQueue } from "./queue-merge-read.js";
-import { itemsOf } from "../queue/index.js";
 
 vi.mock("./queue-gh.js", () => ({ gh: vi.fn(), listRows: vi.fn() }));
 vi.mock("./queue-bd.js", () => ({ bdPriorities: vi.fn() }));
@@ -31,7 +30,10 @@ vi.mock("./queue-lanes-ready.js", () => ({
   productsOf: vi.fn(),
   rankingOf: vi.fn(),
 }));
-vi.mock("../queue/index.js", () => ({ itemsOf: vi.fn(), verdictCarryOn: vi.fn() }));
+vi.mock("../queue/index.js", () => ({
+  itemsOf: vi.fn(),
+  verdictCarryOn: vi.fn(),
+}));
 vi.mock("../judge/index.js", async (importOriginal) => ({
   JudgeError: (await importOriginal<typeof import("../judge/index.js")>())
     .JudgeError,
@@ -132,7 +134,7 @@ describe("readMergeQueue", () => {
       "--state",
       "open",
       "--json",
-      "number,headRefOid,mergeStateStatus,body,reviews,comments",
+      "number,headRefOid,mergeStateStatus,body,reviews,comments,baseRefName",
     ]);
     expect(input.prs).toEqual([
       {

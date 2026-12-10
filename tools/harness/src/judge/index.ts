@@ -84,6 +84,7 @@ export { findingsFrom } from "./review-findings.js";
 export { postReview, type ReviewPosted } from "./review-post.js";
 export { ruleLabels } from "./review-rules.js";
 export { reviewBody } from "./review-verdict.js";
+export { verdictHeads, type VerdictHeadsInput } from "./verdict-carry.js";
 export {
   MAX_REVIEW_RUNS,
   ReviewRun,

@@ -13,6 +13,7 @@ vi.mock("../evidence/index.js", async (importOriginal) => ({
 vi.mock("./judge-evidence-valid-flag.js", () => ({
   judgeEvidenceValidOn: vi.fn(),
 }));
+vi.mock("../queue/index.js", () => ({ verdictCarryOn: vi.fn() }));
 
 const HEAD = "0123456789abcdef0123456789abcdef01234567";
 const runner = { run: vi.fn() };

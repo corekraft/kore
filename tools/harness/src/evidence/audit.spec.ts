@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { verdictHeads } from "../judge/index.js";
 import type { RunOptions, RunResult, Runner } from "../runtime/index.js";
 import { EvidenceReadError } from "./read-error.js";
 import {
@@ -15,6 +16,7 @@ const { JudgeError } = vi.hoisted(() => ({
 vi.mock("../judge/index.js", () => ({
   UPSTREAM_RULE: "judge-upstream-gate",
   JudgeError,
+  verdictHeads: vi.fn(),
 }));
 
 interface FakeResponse {
@@ -279,5 +281,36 @@ describe("evidenceAudits reads gh's answers and names a read that fails", () => 
       ],
       options: { cwd: "/repo" },
     });
+  });
+});
+
+describe("evidenceAudits counts an earlier head's status when verdict-carry carries it to the head", () => {
+  const CARRY = { base: "main" };
+  const MIDDLE = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
+
+  it("finds nothing when the earlier head's status is carried, and asks for the carry", async () => {
+    vi.mocked(verdictHeads).mockResolvedValue([HEAD, OLDER]);
+    const findings = await evidenceAudits(github({ [OLDER]: [EVIDENCE] }), {
+      ...INPUT,
+      carry: CARRY,
+    });
+    expect(findings).toEqual([]);
+    expect(verdictHeads).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ base: "main", earlierHeads: [OLDER] }),
+    );
+  });
+
+  it("lets the newest earlier status decide, so a newer uncarried status blocks an older carried one", async () => {
+    vi.mocked(verdictHeads).mockResolvedValue([HEAD, OLDER]);
+    const findings = await evidenceAudits(
+      github({ [OLDER]: [EVIDENCE], [MIDDLE]: [EVIDENCE] }, [
+        OLDER,
+        MIDDLE,
+        HEAD,
+      ]),
+      { ...INPUT, carry: CARRY },
+    );
+    expect(findings[0]?.detail).toContain(MIDDLE.slice(0, 12));
   });
 });
