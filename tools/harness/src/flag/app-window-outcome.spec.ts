@@ -60,6 +60,7 @@ describe("recordWindowOutcome records a window once", () => {
   it("lists the windows of the input's flag and environment, and no other", async () => {
     const { fake, list } = ports();
     await recordWindowOutcome(fake, INPUT);
+    expect(list).toHaveBeenCalledTimes(1);
     expect(list).toHaveBeenCalledWith(FLAG, ENVIRONMENT);
   });
 
