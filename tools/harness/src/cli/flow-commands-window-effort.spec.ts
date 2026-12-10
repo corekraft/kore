@@ -21,6 +21,7 @@ vi.mock("../flow/index.js", async (importOriginal) => ({
   parseHarnessConfig: vi.fn(),
 }));
 vi.mock("./ledger-commands.js");
+vi.mock("./flow-merge-stage.js");
 
 const run = (context: CommandContext) => flowCommands.report?.run(context);
 
