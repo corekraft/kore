@@ -65,6 +65,7 @@ export const githubCalls: Command = {
   options: {
     since: "string",
     until: "string",
+    ledger: "string",
   },
   async run(context) {
     const window = windowOf(context);

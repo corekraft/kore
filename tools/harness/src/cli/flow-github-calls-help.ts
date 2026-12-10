@@ -11,6 +11,8 @@ export const githubCallsHelp: CommandHelp = {
       "The window's start, inclusive, as an ISO 8601 UTC time such as 2026-12-09T00:00:00Z. Default: 24 hours before --until.",
     until:
       "The window's end, exclusive, in the same form. Default: now. It must come after --since.",
+    ledger:
+      "A ledger file to read, relative to the working directory; by default the shared ledger in the main checkout.",
   },
   examples: [
     {

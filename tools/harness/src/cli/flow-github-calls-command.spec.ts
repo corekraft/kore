@@ -97,6 +97,7 @@ describe("flow github-calls: the window it reads", () => {
 
     expect(await githubCalls.run(context)).toBe(2);
     expect(err()).toContain('Invalid --since "yesterday".');
+    expect(openLedger).not.toHaveBeenCalled();
     expect(githubCallers).not.toHaveBeenCalled();
   });
 
@@ -113,6 +114,10 @@ describe("flow github-calls: the window it reads", () => {
 
     expect(await githubCalls.run(context)).toBe(2);
     expect(err()).toContain("no length");
+    expect(err()).toContain(
+      "Give a --since before the --until, or a later --until.",
+    );
+    expect(openLedger).not.toHaveBeenCalled();
     expect(githubCallers).not.toHaveBeenCalled();
   });
 });
@@ -189,6 +194,14 @@ describe("flow github-calls: what it reads and writes", () => {
 
     expect(ledger.list).toHaveBeenCalled();
     expect(ledger.record).not.toHaveBeenCalled();
+  });
+
+  it("opens the ledger that the --ledger flag names", async () => {
+    const { context } = contextOf({ ledger: "shared/ledger.jsonl" });
+
+    await githubCalls.run(context);
+
+    expect(openLedger).toHaveBeenCalledWith(context);
   });
 
   it("exits 1, with the ledger's own message, when no ledger can be opened", async () => {

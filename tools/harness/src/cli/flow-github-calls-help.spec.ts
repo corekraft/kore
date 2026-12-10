@@ -6,6 +6,7 @@ describe("flow github-calls help", () => {
     expect(Object.keys(githubCallsHelp.flags ?? {})).toEqual([
       "since",
       "until",
+      "ledger",
     ]);
     expect(githubCallsHelp.flags?.["since"]).toContain(
       "24 hours before --until",
