@@ -1,4 +1,3 @@
-import { matchesGlob } from "node:path";
 import type { Pattern } from "./declaration.js";
 
 export const LIGHT_PATH_FLAG = "light-path";
@@ -95,7 +94,9 @@ function patternReasons(pattern: Pattern | undefined): string[] {
 
 function protectedReasons(paths: readonly string[]): string[] {
   return paths.flatMap((path) => {
-    const entry = PROTECTED_PATHS.find((glob) => matchesGlob(path, glob));
+    const entry = PROTECTED_PATHS.find((glob) =>
+      segmentsMatch(glob.split("/"), path.split("/")),
+    );
     return entry === undefined
       ? []
       : [
@@ -118,4 +119,51 @@ function challengeReasons(requested: boolean): string[] {
         "The precheck asks for a loop challenge, so this pull request takes the full path.",
       ]
     : [];
+}
+
+function segmentsMatch(
+  glob: readonly string[],
+  path: readonly string[],
+): boolean {
+  const [head, ...restGlob] = glob;
+  if (head === undefined) {
+    return path.length === 0;
+  }
+  if (head === "**") {
+    return (
+      segmentsMatch(restGlob, path) ||
+      (path.length > 0 && segmentsMatch(glob, path.slice(1)))
+    );
+  }
+  const [segment, ...restPath] = path;
+  return (
+    segment !== undefined &&
+    segmentMatches(head, segment) &&
+    segmentsMatch(restGlob, restPath)
+  );
+}
+
+function segmentMatches(pattern: string, segment: string): boolean {
+  const parts = pattern.split("*");
+  if (parts.length === 1) {
+    return pattern === segment;
+  }
+  const first = parts[0] ?? "";
+  const last = parts.at(-1) ?? "";
+  if (!segment.startsWith(first)) {
+    return false;
+  }
+  let rest = segment.slice(first.length);
+  if (rest.length < last.length || !rest.endsWith(last)) {
+    return false;
+  }
+  rest = rest.slice(0, rest.length - last.length);
+  for (const part of parts.slice(1, -1)) {
+    const at = rest.indexOf(part);
+    if (at < 0) {
+      return false;
+    }
+    rest = rest.slice(at + part.length);
+  }
+  return true;
 }

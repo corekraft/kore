@@ -175,6 +175,16 @@ describe("classifyLightPath refuses a changed path on the protected list", () =>
     );
   });
 
+  it.each([
+    [".claude/.local-settings.json", ".claude/**"],
+    ["tools/harness/src/hook/.guard.ts", "tools/harness/src/hook/**"],
+  ])("refuses the dotfile %s under the protected entry %s", (path, entry) => {
+    expect(classifyLightPath(factsWith({ changedPaths: [path] }))).toEqual({
+      light: false,
+      reasons: [expect.stringContaining(`\`${entry}\``)],
+    });
+  });
+
   it("leaves the paths outside the protected list light", () => {
     const unprotected = [
       "tools/harness/src/cli/pr-check.ts",
