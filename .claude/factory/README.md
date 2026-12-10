@@ -2,6 +2,8 @@
 
 The lab cases the factory roles passed in the herdr lab, each in `<role>/expectations.md`, kept unchanged as the record of what each role was proven against. The definitions themselves were deleted on 2026-11-30 (owner): the lab-graduated roles (answerer, evidence-freshness, goal-check, griller, release-gate, ticket-review) live in `.claude/agents/`, the live advisor, reader, writer and principles-review keep their `.claude/agents/` definitions, and the orchestrator has none, as `orchestrate tick` is being removed (#2668). Improve a live definition only from lab misses against these expectations.
 
+The principles-review file also holds the light-path cases under its “Light path” heading. They are a bar not yet passed: the light judge must pass them in three consecutive runs before the `light-path` flag turns on, so they are not yet part of the record of passed cases.
+
 <details><summary>Before 2026-11-30</summary>
 
 # Factory agent definitions (behind factory-roles)
