@@ -1,10 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { canaryReport, type CanaryReport } from "../canary/index.js";
+import {
+  canaryReport,
+  loadCanaryExclusions,
+  type CanaryReport,
+} from "../canary/index.js";
 import { CommandError, type FileSystem } from "../runtime/index.js";
 import { fakeContext } from "./command-support.js";
 import { canaryCommands } from "./canary-commands.js";
 
-vi.mock("../canary/index.js", () => ({ canaryReport: vi.fn() }));
+vi.mock("../canary/index.js", () => ({
+  canaryReport: vi.fn(),
+  loadCanaryExclusions: vi.fn(),
+}));
 
 const REPORT: CanaryReport = {
   context: "kore-vps",
@@ -52,8 +59,23 @@ describe("harness canary report", () => {
     await report.run(found.context);
     expect(canaryReport).toHaveBeenCalledWith(
       { context: "kore-vps", from: "2026-12-06", to: "2026-12-07" },
-      { runner: found.deps.runner, now: found.deps.clock.now() },
+      expect.objectContaining({
+        runner: found.deps.runner,
+        now: found.deps.clock.now(),
+      }),
     );
+  });
+
+  it("gives the report a reader of the declared exclusions, from the file system and the repository root", async () => {
+    const { context, fs } = contextWithFileSystem({
+      context: "kore-vps",
+      from: "2026-12-06",
+    });
+    vi.mocked(loadCanaryExclusions).mockResolvedValue([]);
+    await report.run(context);
+    const [, ports] = vi.mocked(canaryReport).mock.calls[0]!;
+    await ports.exclusions();
+    expect(loadCanaryExclusions).toHaveBeenCalledWith(fs, "/repo");
   });
 
   it("passes no --to when it is left out, so the report reads the single day", async () => {

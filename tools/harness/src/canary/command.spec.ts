@@ -1,7 +1,11 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import { CommandError, type Runner } from "../runtime/index.js";
-import { countCanaryMinutes, type CanaryCounters } from "./counters.js";
-import { canaryReport } from "./command.js";
+import {
+  countCanaryMinutes,
+  type CanaryCounters,
+  type CanaryExclusion,
+} from "./counters.js";
+import { canaryReport, type ReportPorts } from "./command.js";
 import { readDayFiles } from "./reader.js";
 
 vi.mock("./counters.js", () => ({ countCanaryMinutes: vi.fn() }));
@@ -9,6 +13,23 @@ vi.mock("./reader.js", () => ({ readDayFiles: vi.fn() }));
 
 const NOW = new Date("2026-01-02T03:04:05.000Z");
 const RUNNER = { run: vi.fn() } as unknown as Runner;
+
+const USED: CanaryExclusion = {
+  start: "2026-12-06T10:15Z",
+  end: "2026-12-06T11:15Z",
+  reason: "maintenance-window",
+  note: "Planned node upgrade.",
+};
+
+const UNUSED: CanaryExclusion = {
+  start: "2026-12-30T10:15Z",
+  end: "2026-12-30T11:15Z",
+  reason: "documented-outage",
+  note: "Outside the range.",
+};
+
+let exclusions: Mock<() => Promise<CanaryExclusion[]>>;
+let ports: ReportPorts;
 
 const COUNTERS: CanaryCounters = {
   days: [
@@ -29,7 +50,7 @@ const COUNTERS: CanaryCounters = {
 
 async function refusalOf(request: Parameters<typeof canaryReport>[0]) {
   try {
-    await canaryReport(request, { runner: RUNNER, now: NOW });
+    await canaryReport(request, ports);
   } catch (error) {
     return error;
   }
@@ -38,6 +59,8 @@ async function refusalOf(request: Parameters<typeof canaryReport>[0]) {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  exclusions = vi.fn<() => Promise<CanaryExclusion[]>>().mockResolvedValue([]);
+  ports = { runner: RUNNER, now: NOW, exclusions };
   vi.mocked(countCanaryMinutes).mockReturnValue(COUNTERS);
   vi.mocked(readDayFiles).mockResolvedValue([
     { day: "2026-12-06", lines: ["line a", "line b"] },
@@ -112,7 +135,7 @@ describe("canaryReport: the read of the range", () => {
   it("reads the range from the named context's log reader in the canary-prober namespace", async () => {
     await canaryReport(
       { context: "kore-vps", from: "2026-12-06", to: "2026-12-07" },
-      { runner: RUNNER, now: NOW },
+      ports,
     );
     expect(readDayFiles).toHaveBeenCalledWith(RUNNER, {
       context: "kore-vps",
@@ -123,10 +146,7 @@ describe("canaryReport: the read of the range", () => {
   });
 
   it("reads the single day --from when --to is left out", async () => {
-    await canaryReport(
-      { context: "kore-vps", from: "2026-12-06" },
-      { runner: RUNNER, now: NOW },
-    );
+    await canaryReport({ context: "kore-vps", from: "2026-12-06" }, ports);
     expect(readDayFiles).toHaveBeenCalledWith(
       RUNNER,
       expect.objectContaining({ fromDay: "2026-12-06", toDay: "2026-12-06" }),
@@ -153,7 +173,7 @@ describe("canaryReport: the count", () => {
     ]);
     await canaryReport(
       { context: "kore-vps", from: "2026-12-06", to: "2026-12-07" },
-      { runner: RUNNER, now: NOW },
+      ports,
     );
     expect(countCanaryMinutes).toHaveBeenCalledWith({
       lines: ["a", "b", "c"],
@@ -165,11 +185,51 @@ describe("canaryReport: the count", () => {
   });
 });
 
+describe("canaryReport: the declared exclusions", () => {
+  it("passes the declared exclusions to the counters", async () => {
+    exclusions.mockResolvedValue([USED]);
+    await canaryReport({ context: "kore-vps", from: "2026-12-06" }, ports);
+    expect(countCanaryMinutes).toHaveBeenCalledWith(
+      expect.objectContaining({ exclusions: [USED] }),
+    );
+  });
+
+  it("lists in the report each declared item that the counters used, and no other", async () => {
+    exclusions.mockResolvedValue([USED, UNUSED]);
+    vi.mocked(countCanaryMinutes).mockReturnValue({
+      ...COUNTERS,
+      days: [
+        {
+          ...COUNTERS.days[0]!,
+          excluded: 1,
+          excludedMinutes: [{ minute: "2026-12-06T10:15Z", exclusion: USED }],
+        },
+      ],
+    });
+    const report = await canaryReport(
+      { context: "kore-vps", from: "2026-12-06" },
+      ports,
+    );
+    expect(report.exclusions).toEqual([USED]);
+  });
+
+  it("refuses an exclusions file that cannot be loaded before it reads any log", async () => {
+    const failure = new Error(
+      "infra/catalog/canary-exclusions.json is not valid JSON.",
+    );
+    exclusions.mockRejectedValue(failure);
+    const error = await refusalOf({ context: "kore-vps", from: "2026-12-06" });
+    expect(error).toBe(failure);
+    expect(readDayFiles).not.toHaveBeenCalled();
+    expect(countCanaryMinutes).not.toHaveBeenCalled();
+  });
+});
+
 describe("canaryReport: the report", () => {
   it("returns the context, the range, one entry for each day with its counters, and an empty exclusion list", async () => {
     const report = await canaryReport(
       { context: "kore-vps", from: "2026-12-06" },
-      { runner: RUNNER, now: NOW },
+      ports,
     );
     expect(report).toEqual({
       context: "kore-vps",
@@ -190,7 +250,7 @@ describe("canaryReport: the report", () => {
     });
     const report = await canaryReport(
       { context: "kore-vps", from: "2026-12-06", to: "2026-12-07" },
-      { runner: RUNNER, now: NOW },
+      ports,
     );
     expect(report.days.map((day) => day.day)).toEqual([
       "2026-12-06",
