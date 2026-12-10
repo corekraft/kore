@@ -2,13 +2,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { isName } from "../ledger/index.js";
 import { ghCallFields } from "./github-calls.js";
 import { ghCallLabel } from "./github-call-label.js";
-import { commandOf, splitSegments } from "./guard-shell.js";
+import { commandOf, shellText, splitSegments } from "./guard-shell.js";
 
 vi.mock("../ledger/index.js", () => ({ isName: vi.fn() }));
 vi.mock("./github-call-label.js", () => ({ ghCallLabel: vi.fn() }));
 vi.mock("./guard-shell.js", () => ({
   splitSegments: vi.fn(),
   commandOf: vi.fn(),
+  shellText: vi.fn(),
 }));
 
 const bash = (command: unknown) => ({
@@ -29,6 +30,7 @@ function segmentsOf(
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.mocked(shellText).mockImplementation((command) => command);
   vi.mocked(isName).mockReturnValue(true);
   vi.mocked(ghCallLabel).mockImplementation((args) => args.join(" "));
 });
@@ -106,5 +108,21 @@ describe("ghCallFields: one entry per gh invocation a Bash call runs", () => {
 
     expect(field).toEqual({ label: "pr list" });
     expect(field).not.toHaveProperty("role");
+  });
+});
+
+describe("ghCallFields: text that is not a gh call", () => {
+  it("gives nothing for a gh line inside a heredoc body, which is text and runs nothing", () => {
+    vi.mocked(shellText).mockReturnValue("cat <<'EOF'");
+    segmentsOf({
+      "gh pr checks 1": { name: "gh", args: ["pr", "checks", "1"] },
+    });
+
+    expect(ghCallFields(bash("cat <<'EOF'\ngh pr checks 1\nEOF"), {})).toEqual(
+      [],
+    );
+    expect(vi.mocked(shellText)).toHaveBeenCalledWith(
+      "cat <<'EOF'\ngh pr checks 1\nEOF",
+    );
   });
 });

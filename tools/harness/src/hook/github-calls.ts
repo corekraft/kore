@@ -1,6 +1,6 @@
 import { isName } from "../ledger/index.js";
 import { ghCallLabel } from "./github-call-label.js";
-import { commandOf, splitSegments } from "./guard-shell.js";
+import { commandOf, shellText, splitSegments } from "./guard-shell.js";
 
 export interface GhCall {
   tool_name?: unknown;
@@ -20,7 +20,7 @@ function commandText(input: unknown): unknown {
 }
 
 function labelsOf(command: string): string[] {
-  return splitSegments(command)
+  return splitSegments(shellText(command))
     .map((segment) => commandOf(segment))
     .filter(({ name }) => name === "gh")
     .map(({ args }) => ghCallLabel(args));
