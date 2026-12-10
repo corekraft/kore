@@ -15,6 +15,11 @@ import {
 import type { CommandContext } from "../runtime/index.js";
 import { openJudgeLedger } from "./judge-shared.js";
 import {
+  dayOf,
+  readDayWindows,
+  type ListWindow,
+} from "./decision-two-way-digest-windows.js";
+import {
   BREAK_TITLE,
   BreakFiler,
   FLAG_OFF_QUERY,
@@ -55,30 +60,41 @@ function isLight(merge: Listed): boolean {
   );
 }
 
+function listingOf(gh: Gh): ListWindow<Listed> {
+  return async (from, to) => {
+    const entries: Listed[] = JSON.parse(
+      await gh(
+        "pr",
+        "list",
+        "--state",
+        "merged",
+        "--search",
+        `merged:${from}..${to}`,
+        "--limit",
+        String(LIST_LIMIT),
+        "--json",
+        "number,title,url,mergedAt,body,files",
+      ),
+    );
+    return { entries, full: entries.length >= LIST_LIMIT };
+  };
+}
+
 async function listMerges(
   gh: Gh,
   now: Date,
   ledger: Ledger,
 ): Promise<SampledMerge[]> {
   const since = new Date(now.getTime() - SAMPLE_WINDOW_DAYS * DAY_MS);
-  const listed: Listed[] = JSON.parse(
-    await gh(
-      "pr",
-      "list",
-      "--state",
-      "merged",
-      "--search",
-      `merged:>=${since.toISOString().slice(0, 10)}`,
-      "--limit",
-      String(LIST_LIMIT),
-      "--json",
-      "number,title,url,mergedAt,body,files",
-    ),
+  const listed = await readDayWindows(
+    dayOf(since.getTime()),
+    dayOf(now.getTime()),
+    listingOf(gh),
+    (day, count) =>
+      `gh pr list printed ${count} merged pull requests on ${day}, the most one listing reads, so the rule-break rate would be measured on part of that day. Raise LIST_LIMIT in tools/harness/src/cli/review-sample-io.ts, then run the sample again.`,
   );
-  if (listed.length >= LIST_LIMIT) {
-    throw new JudgeError(
-      `The listing returned ${LIST_LIMIT} merged pull requests, the most one listing gives, so the window may be cut short and the rule-break rate would be measured on part of it. Page the listing in listMerges so it reads every merge of the window, then run the sample again.`,
-    );
+  if (typeof listed === "string") {
+    throw new JudgeError(listed);
   }
   const { events } = await ledger.list({ kind: "review.run" });
   const verdicts = new Map(
