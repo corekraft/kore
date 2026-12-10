@@ -19,6 +19,19 @@ describe("pr evidence's help record, for the throwaway admin password", () => {
     expect(prEvidenceHelp.purpose).toMatch(/can make the renders differ/);
   });
 
+  it("says that the merge base installs and builds tools/harness only when its lock file is there", () => {
+    expect(prEvidenceHelp.purpose).toMatch(
+      /only when the merge base has tools\/harness\/package-lock\.json/,
+    );
+    expect(prEvidenceHelp.effects.detail).toMatch(
+      /only when the merge base has tools\/harness\/package-lock\.json/,
+    );
+  });
+
+  it("says that a merge base whose tree git cannot read refuses before anything runs", () => {
+    expect(refusalOf(1)).toMatch(/whose tree it cannot read/);
+  });
+
   it("says that a built CLI which cannot print its usage stops the contract render with an error that names the rebuild, and posts nothing", () => {
     expect(refusalOf(1)).toMatch(/cannot print its usage/);
     expect(refusalOf(1)).toMatch(/npm --prefix tools\/kore run build/);
