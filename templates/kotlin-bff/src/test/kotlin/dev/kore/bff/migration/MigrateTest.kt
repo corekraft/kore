@@ -96,6 +96,18 @@ class MigrateTest {
     }
 
     @Test
+    fun `lets a failed migration of another version pass the failed-build check unchanged`() {
+        assertNull(
+            failedBuildRecoveryFor(
+                FlywayException(
+                    "Detected failed migration to version 3 (add a later table). " +
+                        "Please remove any half-completed changes then run repair to fix the schema history.",
+                ),
+            ),
+        )
+    }
+
+    @Test
     fun `lets every other Flyway failure pass the failed-build check unchanged`() {
         assertNull(failedBuildRecoveryFor(FlywayException("Validate failed: Migration checksum mismatch")))
     }

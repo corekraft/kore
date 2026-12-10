@@ -15,6 +15,8 @@ private const val NO_HISTORY_TABLE = "no schema history table"
 
 const val FAILED_MIGRATION = "Detected failed migration to version"
 
+private const val SESSION_INDEX_FAILURE = "$FAILED_MIGRATION 2 ("
+
 val FAILED_BUILD_STEPS: List<String> = listOf(
     "DROP INDEX CONCURRENTLY IF EXISTS SPRING_SESSION_IX2;",
     "DROP INDEX CONCURRENTLY IF EXISTS SPRING_SESSION_IX3;",
@@ -35,7 +37,10 @@ private const val INVALID_SESSION_INDEXES_SQL =
     "SELECT c.relname FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid " +
         "JOIN pg_namespace n ON n.oid = c.relnamespace " +
         "WHERE NOT i.indisvalid AND n.nspname = current_schema() " +
-        "AND c.relname IN ('spring_session_ix2', 'spring_session_ix3') ORDER BY c.relname"
+        "AND c.relname IN ('spring_session_ix2', 'spring_session_ix3') " +
+        "AND NOT EXISTS (SELECT 1 FROM pg_stat_progress_create_index p WHERE p.index_relid = c.oid " +
+        "AND p.datid = (SELECT d.oid FROM pg_database d WHERE d.datname = current_database())) " +
+        "ORDER BY c.relname"
 
 fun flywayConfiguration(settings: MigrationSettings): FluentConfiguration =
     Flyway.configure()
@@ -53,7 +58,7 @@ fun recoveryFor(error: FlywayException, sessionTablesExist: () -> Boolean): Ille
     }
 
 fun failedBuildRecoveryFor(error: FlywayException): IllegalStateException? =
-    if (error.message.orEmpty().contains(FAILED_MIGRATION)) {
+    if (error.message.orEmpty().contains(SESSION_INDEX_FAILURE)) {
         IllegalStateException(FAILED_BUILD_RECOVERY, error)
     } else {
         null
@@ -83,7 +88,7 @@ private fun MigrationSettings.sessionTablesExist(): Boolean =
         }
     }
 
-private fun MigrationSettings.invalidSessionIndexes(): List<String> =
+internal fun MigrationSettings.invalidSessionIndexes(): List<String> =
     dataSource().connection.use { connection ->
         connection.createStatement().use { statement ->
             statement.executeQuery(INVALID_SESSION_INDEXES_SQL).use { rows ->

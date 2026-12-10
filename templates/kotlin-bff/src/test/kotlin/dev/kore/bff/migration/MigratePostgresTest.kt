@@ -182,6 +182,40 @@ class MigratePostgresTest {
     }
 
     @Test
+    fun `the INVALID check a second run makes does not refuse a session index that a build still lists in progress`() {
+        val database = emptyDatabase()
+        flywayConfiguration(database).target("1").load().migrate()
+        val blocker = database.dataSource().connection
+        val build = Executors.newSingleThreadExecutor()
+        try {
+            blocker.autoCommit = false
+            blocker.createStatement().use {
+                it.executeUpdate("INSERT INTO spring_session VALUES ('p1','s1',1,1,1800,2000,'user')")
+            }
+            val firstRun = build.submit(Callable { runCatching { migrate(database) } })
+            awaitIndexBuildInProgress(database)
+
+            assertEquals(emptyList<String>(), database.invalidSessionIndexes())
+
+            blocker.rollback()
+            firstRun.get()
+        } finally {
+            blocker.close()
+            build.shutdownNow()
+        }
+    }
+
+    private fun awaitIndexBuildInProgress(database: MigrationSettings) {
+        val deadline = System.nanoTime() + BUILD_START_TIMEOUT_NANOS
+        while (database.count(PROGRESS_SQL) == 0) {
+            check(System.nanoTime() < deadline) {
+                "no session index build appeared in pg_stat_progress_create_index within 4 seconds; the build did not start"
+            }
+            Thread.sleep(50)
+        }
+    }
+
+    @Test
     fun `a spring_session table in another schema does not turn Flyway's refusal into the session recovery`() {
         val database = emptyDatabase()
         database.execute(
@@ -227,6 +261,10 @@ class MigratePostgresTest {
         const val SESSION_TABLES_SQL =
             "SELECT COUNT(*) FROM information_schema.tables " +
                 "WHERE table_name IN ('spring_session', 'spring_session_attributes')"
+
+        const val PROGRESS_SQL = "SELECT COUNT(*) FROM pg_stat_progress_create_index"
+
+        const val BUILD_START_TIMEOUT_NANOS = 4_000_000_000L
 
         const val VALID_INDEXES_SQL =
             "SELECT COUNT(*) FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid " +
