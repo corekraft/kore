@@ -1,5 +1,5 @@
 import { withoutSender } from "../sender/index.js";
-import { current, type Check, type PrView } from "./checks.js";
+import { current, type Check, type Checks, type PrView } from "./checks.js";
 import { TRAILING_HEAD, VERDICT_LINE } from "./review-verdict.js";
 
 const CLEAN = /^no violations\.?$/i;
@@ -17,4 +17,12 @@ export function lightReview(view: PrView): Check {
   return failed === undefined
     ? { result: "pass" }
     : { result: "fail", detail: failed };
+}
+
+export function withLightReview(
+  checks: Checks,
+  view: PrView,
+  light: boolean,
+): Checks {
+  return light ? { ...checks, principlesReview: lightReview(view) } : checks;
 }

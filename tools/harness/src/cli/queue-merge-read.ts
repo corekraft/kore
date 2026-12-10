@@ -9,12 +9,14 @@ import {
   gatherAppChecks,
   gatherChecks,
   approvedHead,
+  isLightPullRequest,
   sendBackStanding,
   JudgeError,
   readPr,
   RELEASE_BRANCH,
   releaseProofOn,
   trailFromRecord,
+  withLightReview,
   type AppChecks,
   type PrView,
 } from "../judge/index.js";
@@ -130,7 +132,15 @@ async function checksOf(
     const app = await gatherAppChecks(runner, root, target, view, reviewers);
     return app.checks;
   }
-  return gatherChecks(runner, root, target, view, reviewers);
+  const gathered = await gatherChecks(runner, root, target, view, reviewers);
+  const light = await isLightPullRequest(
+    context,
+    root,
+    target.repo,
+    target.pr,
+    view,
+  );
+  return withLightReview(gathered, view, light);
 }
 
 async function fullFactsOf(

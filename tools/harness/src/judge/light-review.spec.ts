@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { withoutSender } from "../sender/index.js";
-import { current } from "./checks.js";
+import { current, type Checks } from "./checks.js";
 import { review, view } from "./checks-support.js";
-import { lightReview } from "./light-review.js";
+import { lightReview, withLightReview } from "./light-review.js";
 
 vi.mock("../sender/index.js");
 vi.mock("./checks.js");
@@ -48,5 +48,38 @@ describe("lightReview passes a light pull request unless a failed verdict is on 
     expect(withoutSender).toHaveBeenCalledWith(
       "principles-review: 2 violations",
     );
+  });
+});
+
+const CHECKS: Checks = {
+  ci: { result: "pass" },
+  coverage: { result: "missing" },
+  principlesReview: { result: "missing" },
+};
+
+describe("withLightReview gives a light pull request its light review of principles-review", () => {
+  it("passes the principles-review check of a light pull request with no review comment", () => {
+    const checks = withLightReview(CHECKS, view(), true);
+    expect(checks.principlesReview).toEqual({ result: "pass" });
+  });
+
+  it("fails the principles-review check of a light pull request with a failed verdict on its head", () => {
+    const comments = [review("principles-review: 2 violations", "someone")];
+    const checks = withLightReview(CHECKS, view({ comments }), true);
+    expect(checks.principlesReview).toEqual({
+      result: "fail",
+      detail: "2 violations",
+    });
+  });
+
+  it("keeps every other check of a light pull request as it was gathered", () => {
+    const checks = withLightReview(CHECKS, view(), true);
+    expect(checks.ci).toEqual(CHECKS.ci);
+    expect(checks.coverage).toEqual(CHECKS.coverage);
+  });
+
+  it("returns the gathered checks unchanged for a pull request that is not light", () => {
+    expect(withLightReview(CHECKS, view(), false)).toBe(CHECKS);
+    expect(current).not.toHaveBeenCalled();
   });
 });
