@@ -6,6 +6,7 @@ measurement: One kore platform up --environment vps run from a pushed commit wit
 safety-pattern: feature-flagged
 date: 2026-12-09
 issue: https://github.com/corekraft/kore/issues/4074
+outcome: confirmed
 ---
 
 # Idea 0191: gateway-namespace-marks proves in vps
@@ -25,3 +26,18 @@ Fail: step 1 exits non-zero, or step 2 shows no Helm ownership marks.
 ## Safety
 
 `feature-flagged`. The flag turns on only after a live-run outcome for `gateway-namespace-marks` in vps is on record. Then the flag is activated.
+
+## Outcome
+
+- Result: confirmed
+- Kind: verification
+- Source: live-run
+- Flag: gateway-namespace-marks
+- Environment: vps
+- Build: ee10222bc7a2f32b755dd5aac8c0fba262a85c74
+- Wiring: gateway-namespace-marks on; features sha256:ffdfa69aa7931affd4c34c255467be603bae2246f7b86da31b40c24f8161f3d5
+- Path: ensureGatewayNamespace before reconcileConfigurations in platformUp for the vps provider
+- Evidence: kore platform up exit 0 then kore platform status --environment vps --json exit 0 on 2026-12-09 from proof commit ee10222bc on main 92fc6833e, with in-cluster-ca, k3s-packaged-addons-off and host-published-ports as prerequisites
+- Recorded: 2026-12-09
+
+The kore-system namespace holds the Gateway and carries managed-by Helm with release name kore-platform-config and release namespace kore-system. The Gateway kore-gateway is Programmed. Status read 63 ready, 25 gated-off and 0 degraded, exit 0, with kore-gateway-api and crd-ownership ready.
