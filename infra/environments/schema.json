@@ -250,7 +250,7 @@
     },
     "backup": {
       "type": "object",
-      "description": "The backup declaration of the scheduled backup job (ADR 0155). kore validate checks it against this shape and refuses an off-host endpoint on the box, a backup flag on without it, and a target with no age recipient in .sops.yaml. The vps overlay declares none until the interim target ticket supplies one.",
+      "description": "The backup declaration of the scheduled backup job (ADR 0155). kore validate checks it against this shape and refuses an off-host endpoint on the box, a backup flag on without it, and a target with no age recipient in .sops.yaml. The vps overlay declares the off-host target, and its endpoint is a placeholder that the run-time variable KORE_BACKUP_ENDPOINT replaces.",
       "required": ["target", "retention", "schedule"],
       "additionalProperties": false,
       "properties": {

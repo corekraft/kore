@@ -4,6 +4,7 @@ import {
   pruneBackups,
   s3ObjectAdmin,
 } from "../cluster/index.js";
+import { backupTarget } from "../config/index.js";
 import { terminalConfirm } from "../resolver/index.js";
 import { backupCommand } from "./commands-backup.js";
 import type { ActionHandler } from "./context.js";
@@ -12,6 +13,9 @@ import { fakeContext, fakeRepository, sharedRunner } from "./cli-support.js";
 import { print } from "./output.js";
 
 vi.mock("../cluster/index.js");
+vi.mock("../config/index.js", () => ({
+  backupTarget: vi.fn((target: unknown) => target),
+}));
 vi.mock("../resolver/index.js");
 vi.mock("./context.js");
 vi.mock("./output.js");
@@ -105,6 +109,35 @@ test("the prune's admin is built against the declared target, for whichever cred
   admin(READ);
   expect(s3ObjectAdmin).toHaveBeenCalledWith({
     target: declared.target,
+    credentials: READ,
+  });
+});
+
+test("the prune's admin reaches the bucket at the run-time endpoint, resolved from the process environment", async () => {
+  const runTime = {
+    ...declared.target,
+    kind: "interim" as const,
+    endpoint: "https://account.r2.example.com",
+  };
+  vi.mocked(backupTarget).mockReturnValueOnce(runTime);
+  vi.mocked(s3ObjectAdmin).mockReturnValue({
+    list: async () => [],
+    remove: async () => undefined,
+    get: async () => "",
+  });
+  const context = fakeContext({
+    command: "backup",
+    action: "prune",
+    repository,
+  });
+  await backupCommand(context);
+  await actionsOf().prune!(context, sharedRunner);
+
+  const { admin } = vi.mocked(pruneBackups).mock.calls[0]![1];
+  admin(READ);
+  expect(backupTarget).toHaveBeenCalledWith(declared.target, process.env);
+  expect(s3ObjectAdmin).toHaveBeenCalledWith({
+    target: runTime,
     credentials: READ,
   });
 });

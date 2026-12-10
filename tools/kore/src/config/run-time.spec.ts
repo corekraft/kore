@@ -17,6 +17,7 @@ import {
 const path = "/home/owner/.kore/runtime.env";
 const publicIPv4 = runTimeVariables.publicIPv4;
 const tailnetAddress = runTimeVariables.tailnetAddress;
+const backupEndpoint = runTimeVariables.backupEndpoint;
 
 const fileWith = (mode: number, text: string): RunTimeFile => ({
   path,
@@ -124,6 +125,22 @@ test("an environment variable overrides the file, and an empty variable falls ba
     "192.0.2.10",
   );
   expect(runTimeValue(publicIPv4, {}, {})).toBeUndefined();
+});
+
+test("each backup flag that is on needs the backup endpoint, and a backup flag that is off needs none", () => {
+  const environment = fakeEnvironment({
+    features: { "database-backups": true, "openbao-snapshots": false },
+  });
+  expect(runTimeNeededBy(environment)).toEqual([
+    { flag: "database-backups", name: backupEndpoint },
+  ]);
+  const both = fakeEnvironment({
+    features: { "database-backups": true, "openbao-snapshots": true },
+  });
+  expect(runTimeNeededBy(both)).toEqual([
+    { flag: "database-backups", name: backupEndpoint },
+    { flag: "openbao-snapshots", name: backupEndpoint },
+  ]);
 });
 
 test("with no flag needing a run-time value, nothing is needed and nothing is missing", () => {

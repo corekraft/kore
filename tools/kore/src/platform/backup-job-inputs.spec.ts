@@ -9,6 +9,8 @@ import { platformOwnedClaims } from "../config/index.js";
 import { backupJobInputs } from "./backup-job-inputs.js";
 
 vi.mock("../config/index.js", () => ({
+  backupEndpoint: (declared: string) => declared,
+  backupEndpointErrors: () => [],
   isAgeRecipient: (value: string) => value.startsWith("age1"),
   PLACEHOLDER_RECIPIENT: "AGE-RECIPIENT-MUST-BE-CONFIGURED",
   platformOwnedClaims: vi.fn(),
@@ -16,9 +18,7 @@ vi.mock("../config/index.js", () => ({
     `${service}--${environment}`,
 }));
 
-beforeEach(() => {
-  vi.mocked(platformOwnedClaims).mockReturnValue([]);
-});
+beforeEach(() => vi.mocked(platformOwnedClaims).mockReturnValue([]));
 
 const vpsRecipient =
   "age12mqechtl4xrs0mtl9ase7ayup36t8ad7f3ut85v7hgcnwm9f0p6sgg8hrx";

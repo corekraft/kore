@@ -1,5 +1,9 @@
 import { expect, test, vi } from "vitest";
-import { featureEnabled, type Repository } from "../config/index.js";
+import {
+  backupTarget,
+  featureEnabled,
+  type Repository,
+} from "../config/index.js";
 import { parseBackupObject } from "./backup-layout.js";
 import type { BackupManifest } from "./backup-manifest.js";
 import {
@@ -8,7 +12,10 @@ import {
   type TargetRestoreOptions,
 } from "./restore-target-checks.js";
 
-vi.mock("../config/index.js", () => ({ featureEnabled: vi.fn() }));
+vi.mock("../config/index.js", () => ({
+  backupTarget: vi.fn((target: unknown) => target),
+  featureEnabled: vi.fn(),
+}));
 vi.mock("./backup-layout.js", async (importOriginal) => ({
   ...(await importOriginal()),
   parseBackupObject: vi.fn(),
@@ -134,6 +141,19 @@ test("the identity falls back to SOPS_AGE_KEY_FILE, and the checked restore name
     identity: "/keys/sops.txt",
     target: TARGET,
   });
+});
+
+test("the checked restore reads the target at the run-time endpoint, resolved from the run-time environment", () => {
+  enabled();
+  const env = { KORE_BACKUP_ENDPOINT: "https://account.r2.example.com" };
+  vi.mocked(backupTarget).mockReturnValueOnce({
+    ...TARGET,
+    kind: "interim",
+    endpoint: env.KORE_BACKUP_ENDPOINT,
+  });
+  const checked = checkTargetRestore(repository(), options({ env }));
+  expect(backupTarget).toHaveBeenCalledWith(TARGET, env);
+  expect(checked.target.endpoint).toBe(env.KORE_BACKUP_ENDPOINT);
 });
 
 function manifestFor(overrides: Partial<BackupManifest> = {}): BackupManifest {

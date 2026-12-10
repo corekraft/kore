@@ -1,4 +1,8 @@
-import { featureEnabled, type Repository } from "../config/index.js";
+import {
+  backupTarget,
+  featureEnabled,
+  type Repository,
+} from "../config/index.js";
 import {
   parseBackupObject,
   SEGMENT,
@@ -75,7 +79,11 @@ export function checkTargetRestore(
       "restore needs your age identity: pass --identity <path to your age key file> or set SOPS_AGE_KEY_FILE; Kore passes the path to age and never reads the key",
     );
   }
-  return { object, identity, target: declared.target };
+  return {
+    object,
+    identity,
+    target: backupTarget(declared.target, options.env ?? process.env),
+  };
 }
 
 export function assertManifestDescribes(

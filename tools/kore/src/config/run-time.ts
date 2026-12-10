@@ -7,6 +7,7 @@ export const runTimeVariables = {
   publicIPv4: "KORE_PUBLIC_IPV4",
   cloudflareZoneId: "KORE_CLOUDFLARE_ZONE_ID",
   tailnetAddress: "KORE_TAILNET_ADDRESS",
+  backupEndpoint: "KORE_BACKUP_ENDPOINT",
 } as const;
 export type RunTimeName =
   (typeof runTimeVariables)[keyof typeof runTimeVariables];
@@ -16,8 +17,10 @@ export interface RunTimeNeed {
   name: RunTimeName;
 }
 
-export const runTimeNeeds: Readonly<Record<string, readonly RunTimeName[]>> =
-  {};
+export const runTimeNeeds: Readonly<Record<string, readonly RunTimeName[]>> = {
+  "database-backups": [runTimeVariables.backupEndpoint],
+  "openbao-snapshots": [runTimeVariables.backupEndpoint],
+};
 
 export class RunTimeFileError extends Error {}
 

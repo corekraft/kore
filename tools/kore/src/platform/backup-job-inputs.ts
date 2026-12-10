@@ -1,6 +1,8 @@
 import {
   type ApprovedImageManifest,
   type BackupFacts,
+  backupEndpoint,
+  backupEndpointErrors,
   type Environment,
   isAgeRecipient,
   PLACEHOLDER_RECIPIENT,
@@ -48,7 +50,10 @@ const digestPinned = /@sha256:[0-9a-f]{64}$/;
 const dumpPostgresDatabase = "app";
 const dumpUser = "app_backup";
 
-export function backupJobInputs(sources: BackupJobSources): BackupJobInputs {
+export function backupJobInputs(
+  sources: BackupJobSources,
+  env: NodeJS.ProcessEnv = process.env,
+): BackupJobInputs {
   const { environment, sopsRecipients, approved, backupFacts } = sources;
   const schedule = environment.backup?.schedule;
   const target = environment.backup?.target;
@@ -62,6 +67,7 @@ export function backupJobInputs(sources: BackupJobSources): BackupJobInputs {
     ...recipientRefusals(environment, recipients),
     ...imageRefusals(image),
     ...databaseRefusals(environment, backupFacts),
+    ...backupEndpointErrors(environment, env),
   ];
   if (
     refusals.length > 0 ||
@@ -80,7 +86,7 @@ export function backupJobInputs(sources: BackupJobSources): BackupJobInputs {
     recipients,
     image,
     target: {
-      endpoint: target.endpoint,
+      endpoint: backupEndpoint(target.endpoint, env),
       bucket: target.bucket,
       region: target.region,
       pathStyle: target.pathStyle,

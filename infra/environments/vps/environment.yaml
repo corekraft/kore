@@ -135,6 +135,20 @@
       "canary-prober": false,
       "judge-host": false
     },
+  "backup":
+    {
+      "target":
+        {
+          "endpoint": "https://s3.example.com",
+          "bucket": "kore-backups",
+          "region": "auto",
+          "pathStyle": true,
+          "credentials": { "secret": "backup-write" },
+          "kind": "off-host"
+        },
+      "retention": { "daily": 14 },
+      "schedule": "12:30"
+    },
   "secrets": { "storeName": "platform-secrets", "sourceNamespace": "external" },
   "telemetry":
     { "otlpEndpoint": "http://otel-collector.observability.svc:4318" },

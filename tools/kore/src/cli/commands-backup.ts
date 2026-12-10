@@ -3,6 +3,7 @@ import {
   pruneBackups,
   s3ObjectAdmin,
 } from "../cluster/index.js";
+import { backupTarget } from "../config/index.js";
 import { terminalConfirm } from "../resolver/index.js";
 import { mutateAction } from "./context.js";
 import type { CommandContext } from "./context.js";
@@ -29,7 +30,10 @@ export async function backupCommand(context: CommandContext): Promise<number> {
         await pruneBackups(repository, {
           runner,
           admin: (credentials) =>
-            s3ObjectAdmin({ target: declared.target, credentials }),
+            s3ObjectAdmin({
+              target: backupTarget(declared.target, process.env),
+              credentials,
+            }),
           confirm: terminalConfirm(Boolean(process.stdin.isTTY)),
           inCluster: process.env["KUBERNETES_SERVICE_HOST"] !== undefined,
         }),
