@@ -1,8 +1,8 @@
 ---
 summary: With platform-dns-host-address on, kore platform up on kore-vps keeps the platform DNS ready
 hypothesis: With platform-dns and platform-dns-host-address on, kore platform up on kore-vps installs the platform DNS, because the kore-host-addresses ConfigMap exists, and the lookups still pass.
-expected-outcome: kore platform up exits 0, the platform-dns row stays ready, and the lookups of probe.internal.corekraft.ca and ghcr.io pass as in the platform-dns idea.
-measurement: From the Mac, in order: kubectl --context kore-vps --namespace kore-system get configmap kore-host-addresses, which prints the ConfigMap; kore platform up --environment vps --platform-chart-lock <platform-charts.lock.json> --platform-template-lock <template-images.lock.json>, which exits 0; kore platform status --environment vps --json, which prints the platform-dns row as ready; kubectl --context kore-vps --namespace kore-dns get deployment platform-dns, which prints 1/1 ready; then nslookup probe.internal.corekraft.ca and nslookup ghcr.io from a temporary pod, which print the gateway Service address and a ghcr.io address.
+expected-outcome: kore platform up exits 0, the kore-platform-dns row stays ready, and the lookups of probe.internal.corekraft.ca and ghcr.io pass as in the platform-dns idea.
+measurement: From the Mac, in order: kubectl --context kore-vps --namespace kore-system get configmap kore-host-addresses, which prints the ConfigMap; kore platform up --environment vps --platform-chart-lock <platform-charts.lock.json> --platform-template-lock <template-images.lock.json>, which exits 0; kore platform status --environment vps --json, which prints the kore-platform-dns row as ready; kubectl --context kore-vps --namespace kore-dns get deployment platform-dns, which prints 1/1 ready; then nslookup probe.internal.corekraft.ca and nslookup ghcr.io from a temporary pod, which print the gateway Service address and a ghcr.io address.
 safety-pattern: feature-flagged
 date: 2026-12-10
 issue: https://github.com/corekraft/kore/issues/4546
@@ -23,11 +23,11 @@ Run every command from the Mac.
 
 1. `kubectl --context kore-vps --namespace kore-system get configmap kore-host-addresses`, before `up`. It prints the ConfigMap, and exits 0.
 2. `kore platform up --environment vps --platform-chart-lock <platform-charts.lock.json> --platform-template-lock <template-images.lock.json>`, with both flags on. It exits 0.
-3. `kore platform status --environment vps --json`, after `up`. The `platform-dns` row stays `ready`.
+3. `kore platform status --environment vps --json`, after `up`. The `kore-platform-dns` row stays `ready`.
 4. `kubectl --context kore-vps --namespace kore-dns get deployment platform-dns`, after `up`. It prints `1/1` ready.
 5. From a temporary pod, `kubectl --context kore-vps --namespace default run dns-probe --rm -i --restart=Never --image=<approved image with nslookup> -- nslookup probe.internal.corekraft.ca`, then the same with `nslookup ghcr.io`. The first prints the address of the gateway Service. The second prints a `ghcr.io` address.
 
-Fail: step 2 exits non-zero, step 3 reports the `platform-dns` row not ready, step 4 does not report ready, or step 5 fails a lookup.
+Fail: step 2 exits non-zero, step 3 reports the `kore-platform-dns` row not ready, step 4 does not report ready, or step 5 fails a lookup.
 
 ## Steps with no command today
 
