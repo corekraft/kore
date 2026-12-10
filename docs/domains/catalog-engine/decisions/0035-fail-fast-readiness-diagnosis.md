@@ -129,3 +129,23 @@ so new workloads are denied while either is unavailable. `kore platform status`
 already reported each component's first failed check, now including this one.
 The opt-in `npm run test:integration:admission` scales the registry to zero,
 asserts the denial and the degraded report, and restores it in `finally`.
+
+## Refinement (2026-12-10): the watch names the logs of pods not ready
+
+A failed release rolls back, and the rollback removes the failing pods, so
+their logs were gone by the time Helm's error was printed. A pod that is
+running but not ready never reaches a finding, so a fatal state could not
+name it either. Each look now also reads the release's pods (`platform/fail-fast-logs.ts`):
+one `kubectl get pods`, then for each running pod with a container that is not
+ready, `kubectl logs --all-containers --prefix --tail 20`, plus `--previous`
+for each container that has restarted. Ready pods are not read.
+
+The watch keeps the text across looks. A pod that is ready on a later look is
+dropped from the kept text, so a failure for another reason does not name its
+startup logs. A pod that is gone keeps its last text, which is the case the
+rollback creates. When Helm or a readiness wait fails on its own, the error
+appends those kept logs under "Logs of pods not ready, read before any rollback
+removed them:" after the watch's last findings. The error keeps its type.
+
+The cost is one extra `kubectl get pods` and one `kubectl logs` per not-ready
+pod for each 5s look, all read-only, in the component's namespace.
