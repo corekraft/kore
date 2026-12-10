@@ -7,6 +7,7 @@ import { findRoot } from "../../src/config/index.js";
 const run = promisify(execFile);
 const frontend = `ghcr.io/corekraft/kore/static-frontend-template@sha256:${"a".repeat(64)}`;
 const bff = `ghcr.io/corekraft/kore/kotlin-bff-template@sha256:${"b".repeat(64)}`;
+const host = "auth.acme.kore.internal";
 const chart = "infra/charts/golden-path-workload";
 const reason =
   "the frontend is on GitHub Pages, recorded in the service repository";
@@ -59,6 +60,26 @@ test("the BFF of a service that declares an external frontend carries the reason
       /^metadata:\n  name: auth-bff$/m.test(doc),
   );
   expect(bffDeployment).toContain(`${annotation}: ${JSON.stringify(reason)}`);
+});
+
+test("a declaring service with ingress renders no frontend Service", async () => {
+  const rendered = await render(
+    ...bffOnly,
+    ...declared,
+    "--set",
+    `ingress.host=${host}`,
+    "--set",
+    "ingress.gatewayClassName=agentgateway",
+    "--set",
+    "ingress.issuer=kore-local-ca",
+  );
+  expect(
+    documents(rendered).some(
+      (doc) =>
+        /^kind: Service$/m.test(doc) &&
+        /^metadata:\n  name: auth-frontend$/m.test(doc),
+    ),
+  ).toBe(false);
 });
 
 test("a service that declares no external frontend renders its frontend and no annotation", async () => {
