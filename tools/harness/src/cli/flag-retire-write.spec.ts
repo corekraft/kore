@@ -15,6 +15,7 @@ const OVERLAY = "infra/environments/local/environment.yaml";
 const MANIFEST = "infra/catalog/flags.yaml";
 
 const EDITS: RetireEdits = {
+  kept: [],
   overlays: [
     { path: OVERLAY, original: "OVERLAY BEFORE", text: "OVERLAY WITHOUT" },
   ],

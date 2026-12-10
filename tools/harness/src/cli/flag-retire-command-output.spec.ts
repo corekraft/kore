@@ -18,6 +18,7 @@ import { retire } from "./flag-retire-command.js";
 
 vi.mock("../flag/index.js", () => ({
   FlagError: class extends Error {},
+  keepsLocalEntry: vi.fn(() => false),
   parseManifest: vi.fn(),
   readManifestText: vi.fn(),
   remainingReferences: vi.fn(),
@@ -47,6 +48,7 @@ const ENTRY: ManifestEntry = {
   notApplicable: [],
 };
 const EDITS: RetireEdits = {
+  kept: [],
   overlays: [
     {
       path: "infra/environments/local/environment.yaml",
@@ -85,6 +87,8 @@ const facts = (): RetireFacts => ({
   reverts: [],
   soakDays: 14,
   now: new Date(NOW),
+  localRule: false,
+  requiredBy: [],
 });
 
 beforeEach(() => {
@@ -146,6 +150,7 @@ describe("flag retire on an eligible flag: the output", () => {
       flag: FLAG,
       retired: true,
       overlays: ["infra/environments/local/environment.yaml"],
+      kept: [],
       manifest: "infra/catalog/flags.yaml",
       references: [{ path: "docs/a.md", line: 7, text: "see it" }],
     });
@@ -161,6 +166,7 @@ describe("flag retire on an eligible flag: the output", () => {
       "/repo",
       FLAG,
       MANIFEST_TEXT,
+      false,
     );
   });
 });
