@@ -1,4 +1,5 @@
 import { EFFORTS, isTimestamp, type Effort } from "../ledger/index.js";
+export { lightPathOn } from "./flow-light-path.js";
 
 export type { Effort };
 import type { CommandContext } from "../runtime/index.js";

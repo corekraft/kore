@@ -264,12 +264,14 @@ export interface GoldenPathDeliveryValues {
     externalGateway?: { name: string; namespace: string; issuer?: string };
   };
   serviceListenerSets?: boolean;
+  goldenPathExternalFrontend?: boolean;
   sharedGateway?: boolean;
   templateAdmission?: boolean;
   safetyDefaults?: boolean;
   imageDigestEnv?: boolean;
   serviceIdentity?: boolean;
   bffSharedSession?: boolean;
+  bffNoTokens?: boolean;
   serviceDatabases?: boolean;
   migrationHook?: boolean;
   undercurrentDelivery?: boolean;

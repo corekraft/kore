@@ -854,7 +854,10 @@ side; send-backs, failed review rounds, rework and violations are placed by the 
 recorded, as in the unsplit figures. TIME must lie inside the since and until bounds when they are given (equal to a
 bound is allowed and leaves one side empty); the bounds still clip both sides, so a change merged
 before the since bound is on neither. Without the split-at option the report has neither key and prints no such
-lines. `version` moved to 39 when `reviewRounds` joined the report and to 40 when `violationsByRule` and
+lines. With the light-path flag on in the local overlay, the split also adds `mergedSessionsSplit`, with `at`,
+`before` and `after`, each side giving the sessions and agent-minutes per merged change; the text prints them as
+`Sessions per merged change, split at TIME:` and `Agent-minutes per merged change, split at TIME:`. With the flag
+off the report has no `mergedSessionsSplit` key and prints neither line. `version` moved to 39 when `reviewRounds` joined the report and to 40 when `violationsByRule` and
 `breakEven` did; the split keys do not move it.
 The cut itself is `splitSpanAt` and `splitFiguresAt` in `tools/harness/src/flow/date-split.ts`: a
 figure that reads a span can be read on either side of a date by passing it to `splitFiguresAt`.
@@ -1422,6 +1425,19 @@ code alone.
 The window runs from `--since` (default an hour before now) to `--until` (default
 now); `--file` reads another hook-times file and `--json` prints one object. The
 command writes nothing. Its options and exits are in `harness flow hooks --help`.
+
+## Flow GitHub calls
+
+`node skills/bin/harness.mjs flow github-calls` prints the gh calls agents made in a
+window: their total, the ten largest callers by role and command, and the requests
+each merged pull request made. It reads the `github.call` events that a Bash tool
+records for each gh command an agent types. A call is credited to the pull request
+its agent linked most recently before the call; a call with no agent, or from an
+agent that linked no merged pull request in the window, is unattributed. The command
+does not count the harness runner's requests and does not sample the rate limit. The
+window runs from `--since` (default 24 hours before `--until`) to `--until` (default
+now) and `--json` prints one object. The command writes nothing. Its options and
+exits are in `harness flow github-calls --help`.
 
 ## Flow scorecard
 

@@ -11,6 +11,45 @@ import { installDependencies, touchedPackages } from "./dependencies.js";
 import { testFilesOf, verdictOf } from "./proof.js";
 import type { Proof } from "./section.js";
 
+const HARNESS_PACKAGE = "tools/harness";
+const HARNESS_LOCK_FILE = `${HARNESS_PACKAGE}/package-lock.json`;
+
+async function hasHarnessPackage(
+  runner: Runner,
+  site: CheckoutSite,
+  mergeBase: string,
+): Promise<boolean> {
+  const done = await runner.run(
+    "git",
+    ["ls-tree", mergeBase, "--", HARNESS_LOCK_FILE],
+    { cwd: site.root },
+  );
+  if (done.code !== 0) {
+    throw new JudgeError(
+      `Cannot read the tree of the merge base ${mergeBase.slice(0, 12)} of PR #${site.pr} in this checkout, so it is unknown whether ${HARNESS_LOCK_FILE} exists there: ${done.stderr.trim() || "no output"}. Nothing ran at the merge base. Fetch the PR's base branch into this checkout, then rerun harness pr evidence.`,
+    );
+  }
+  return done.stdout.trim() !== "";
+}
+
+async function buildHarnessBundle(
+  runner: Runner,
+  dir: string,
+  pr: number,
+  mergeBase: string,
+): Promise<void> {
+  const done = await runner.run(
+    "npm",
+    ["--prefix", HARNESS_PACKAGE, "run", "build"],
+    { cwd: dir },
+  );
+  if (done.code !== 0) {
+    throw new JudgeError(
+      `Cannot build the harness bundle at the merge base ${mergeBase.slice(0, 12)} of PR #${pr}: npm run build exited ${done.code}: ${done.stderr.trim() || "no output"}. No --run setup or --test command ran at the merge base. To reproduce it, run git worktree add --detach <dir> ${mergeBase}, then npm ci --prefix tools/harness --ignore-scripts --prefer-offline and npm --prefix tools/harness run build in <dir>. A source failure clears when the PR's base branch is merged into its head, which moves the merge base; a host failure clears when the host is fixed. Then rerun harness pr evidence.`,
+    );
+  }
+}
+
 export async function mergeBaseOf(
   runner: Runner,
   site: CheckoutSite,
@@ -65,6 +104,7 @@ export async function runAtMergeBase(
   },
 ): Promise<Proof> {
   const applied = await testFilesChanged(runner, site, mergeBase, head);
+  const harness = await hasHarnessPackage(runner, site, mergeBase);
   const dir = checkoutDir(site, "base-", mergeBase);
   await addCheckout(runner, site, dir, mergeBase, "merge base");
   try {
@@ -80,13 +120,22 @@ export async function runAtMergeBase(
         );
       }
     }
+    const packages = new Set(touchedPackages(plan.paths));
+    if (harness) {
+      packages.add(HARNESS_PACKAGE);
+    } else {
+      packages.delete(HARNESS_PACKAGE);
+    }
     await installDependencies(
       runner,
       dir,
       site.pr,
       { label: "merge base", commit: mergeBase },
-      touchedPackages(plan.paths),
+      [...packages],
     );
+    if (harness) {
+      await buildHarnessBundle(runner, dir, site.pr, mergeBase);
+    }
     if (plan.setup.length > 0) {
       await runCommands(runner, dir, plan.setup);
     }
