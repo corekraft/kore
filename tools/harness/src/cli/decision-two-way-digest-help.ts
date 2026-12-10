@@ -31,7 +31,7 @@ export const twoWayDigestHelp: CommandHelp = {
     {
       code: 1,
       meaning:
-        "refused with nothing read past the failure: the ledger cannot be opened, a gh call fails, the capability ladder cannot be read (its message says what to fix), or one day alone holds what one listing reads (1000 merged pull requests), or the commits on main from the window on reach 1000, so some would be missing; pass a later --since",
+        "refused with nothing read past the failure: the ledger cannot be opened, a gh call fails, the capability ladder cannot be read (its message says what to fix), or one day alone holds what one listing reads (1000 merged pull requests or 1000 commits on main), so some would be missing; pass a later --since",
     },
     {
       code: 2,
