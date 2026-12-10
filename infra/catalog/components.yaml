@@ -635,6 +635,7 @@
             "infra/environments/common/values/prometheus-event-push-reload.yaml": "event-push-target",
             "infra/environments/local/values/prometheus-data-plane-reload.yaml": "agentgateway-pod-scrape-rules",
             "infra/environments/vps/values/prometheus-data-plane-reload.yaml": "agentgateway-pod-scrape-rules",
+            "infra/environments/vps/values/prometheus-disk-reload.yaml": "prometheus-disk-alerts",
             "infra/environments/vps/values/prometheus-disk-alerts.yaml": "prometheus-disk-alerts"
           }
       },
