@@ -15,10 +15,6 @@ import {
 } from "./judge-shared.js";
 import { appModeOf } from "./judge-target.js";
 
-vi.mock("./judge-merge-tickets.js", () => ({
-  planTickets: vi.fn(),
-  closeTickets: vi.fn(),
-}));
 vi.mock("../judge/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../judge/index.js")>()),
   summary: vi.fn(),
