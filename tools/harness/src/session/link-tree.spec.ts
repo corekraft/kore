@@ -1,5 +1,6 @@
 import type { Dirent, Stats } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { UnsharedLinkError } from "./dependency-store.js";
 import { nodeLinkTree } from "./link-tree.js";
 
 const fs = vi.hoisted(() => ({
@@ -11,6 +12,7 @@ const fs = vi.hoisted(() => ({
   lstat: vi.fn(),
   chmod: vi.fn(),
   rename: vi.fn(),
+  rm: vi.fn(),
 }));
 vi.mock("node:fs/promises", () => fs);
 
@@ -72,9 +74,11 @@ describe("nodeLinkTree.copy", () => {
 
   it("refuses an absolute symlink, which would point back into the worktree it came from", async () => {
     fs.readlink.mockResolvedValue("/home/agent/x/tsc");
-    await expect(nodeLinkTree.copy("/s", "/d", [])).rejects.toThrow(
+    const refused = nodeLinkTree.copy("/s", "/d", []);
+    await expect(refused).rejects.toThrow(
       "/s/.bin/tsc is an absolute symlink to /home/agent/x/tsc, so it cannot be shared",
     );
+    await expect(refused).rejects.toBeInstanceOf(UnsharedLinkError);
   });
 });
 
@@ -99,5 +103,12 @@ describe("nodeLinkTree.rename", () => {
   it("renames in one step", async () => {
     await nodeLinkTree.rename("/t", "/s");
     expect(fs.rename).toHaveBeenCalledWith("/t", "/s");
+  });
+});
+
+describe("nodeLinkTree.remove", () => {
+  it("removes a whole directory tree and ignores a missing one", async () => {
+    await nodeLinkTree.remove("/d");
+    expect(fs.rm).toHaveBeenCalledWith("/d", { recursive: true, force: true });
   });
 });

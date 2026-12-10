@@ -11,6 +11,23 @@ export interface LinkTree {
   copy(from: string, to: string, skip: readonly string[]): Promise<void>;
   seal(dir: string): Promise<void>;
   rename(from: string, to: string): Promise<void>;
+  remove(dir: string): Promise<void>;
+}
+
+export class UnsharedLinkError extends Error {
+  constructor(path: string, destination: string) {
+    super(
+      `${path} is an absolute symlink to ${destination}, so it cannot be shared`,
+    );
+  }
+}
+
+function expected(error: unknown): error is Error {
+  return (
+    error instanceof UnsharedLinkError ||
+    (error instanceof Error &&
+      typeof (error as NodeJS.ErrnoException).code === "string")
+  );
 }
 
 export interface NodeRuntime {
@@ -39,9 +56,6 @@ export function storeKey(
   return `${name}-${digest.slice(0, 16)}`;
 }
 
-const reason = (error: unknown): string =>
-  error instanceof Error ? error.message : String(error);
-
 async function linkFromStore(
   deps: CliDeps,
   tree: LinkTree,
@@ -52,9 +66,12 @@ async function linkFromStore(
     await tree.copy(store, modules, CACHES);
     return true;
   } catch (error) {
-    await deps.fs.remove(modules);
+    if (!expected(error)) {
+      throw error;
+    }
+    await tree.remove(modules);
     deps.stderr(
-      `Could not link ${store} into ${modules}: ${reason(error)}. npm ci ran instead.\n`,
+      `Could not link ${store} into ${modules}: ${error.message}. npm ci ran instead.\n`,
     );
     return false;
   }
@@ -73,9 +90,12 @@ async function seed(
     await tree.seal(temporary);
     await tree.rename(temporary, store);
   } catch (error) {
-    await deps.fs.remove(temporary);
+    if (!expected(error)) {
+      throw error;
+    }
+    await tree.remove(temporary);
     deps.stderr(
-      `Could not add ${pkg.name} to the dependency store ${store}: ${reason(error)}. The worktree is ready; the next spawn runs npm ci.\n`,
+      `Could not add ${pkg.name} to the dependency store ${store}: ${error.message}. The worktree is ready; the next spawn runs npm ci.\n`,
     );
   }
 }

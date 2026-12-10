@@ -6,10 +6,11 @@ import {
   readdir,
   readlink,
   rename,
+  rm,
   symlink,
 } from "node:fs/promises";
 import { isAbsolute, join } from "node:path";
-import type { LinkTree } from "./dependency-store.js";
+import { UnsharedLinkError, type LinkTree } from "./dependency-store.js";
 
 const WRITE_BITS = 0o222;
 const PERMISSION_BITS = 0o7777;
@@ -31,9 +32,7 @@ async function copyTree(
     } else if (entry.isSymbolicLink()) {
       const destination = await readlink(source);
       if (isAbsolute(destination)) {
-        throw new Error(
-          `${source} is an absolute symlink to ${destination}, so it cannot be shared`,
-        );
+        throw new UnsharedLinkError(source, destination);
       }
       await symlink(destination, target);
     } else if (entry.isFile()) {
@@ -58,4 +57,5 @@ export const nodeLinkTree: LinkTree = {
   copy: copyTree,
   seal: sealTree,
   rename: (from, to) => rename(from, to),
+  remove: (dir) => rm(dir, { recursive: true, force: true }),
 };

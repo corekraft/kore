@@ -62,7 +62,7 @@ describe("a store made with nodeLinkTree on the real file system", () => {
     expect((await stat(join(store, "pkg", "bin", "run"))).mode & 0o777).toBe(
       0o555,
     );
-    await rm(worktree, { recursive: true });
+    await nodeLinkTree.remove(worktree);
     await expect(stat(worktree)).rejects.toThrow("ENOENT");
     expect(await readFile(join(store, "pkg", "index.js"), "utf8")).toBe(
       "module.exports = 1;\n",

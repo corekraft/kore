@@ -3,6 +3,7 @@ import type { CliDeps } from "../runtime/index.js";
 import {
   installDependencies,
   storeKey,
+  UnsharedLinkError,
   type LinkTree,
 } from "./dependency-store.js";
 import { failed, fakeRunner, ok } from "./fake-runner-support.js";
@@ -22,17 +23,20 @@ const CACHES = [".cache", ".vite", ".vitest"];
 
 const readFile = vi.fn<(path: string) => Promise<string>>();
 const exists = vi.fn<(path: string) => Promise<boolean>>();
-const remove = vi.fn<(path: string) => Promise<void>>();
 const stderr = vi.fn<(text: string) => void>();
 const copy = vi.fn<LinkTree["copy"]>();
 const seal = vi.fn<LinkTree["seal"]>();
 const rename = vi.fn<LinkTree["rename"]>();
-const tree: LinkTree = { copy, seal, rename };
+const remove = vi.fn<LinkTree["remove"]>();
+const tree: LinkTree = { copy, seal, rename, remove };
+
+const fsError = (message: string, code: string) =>
+  Object.assign(new Error(message), { code });
 
 function deps(runner: ReturnType<typeof fakeRunner>): CliDeps {
   return {
     runner: runner.runner,
-    fs: { readFile, exists, remove },
+    fs: { readFile, exists },
     ids: { next: () => "id1" },
     stderr,
   } as unknown as CliDeps;
@@ -98,8 +102,22 @@ describe("installDependencies with the key in the store", () => {
     expect(readFile).toHaveBeenCalledWith(`${PKG}/package-lock.json`);
   });
 
+  it("falls back to npm ci when the store holds an absolute symlink", async () => {
+    copy.mockRejectedValueOnce(new UnsharedLinkError("/s/.bin/tsc", "/x/tsc"));
+    const runner = fakeRunner(() => ok());
+    expect(await install(runner)).toEqual({});
+    expect(npmCalls(runner)).toEqual([["npm", ["ci"], { cwd: PKG }]]);
+  });
+
+  it("rethrows an unexpected error and runs no npm ci", async () => {
+    copy.mockRejectedValueOnce(new TypeError("bug"));
+    const runner = fakeRunner(() => ok());
+    await expect(install(runner)).rejects.toThrow("bug");
+    expect(npmCalls(runner)).toEqual([]);
+  });
+
   it("falls back to npm ci, after it removes the partial link, when the link fails", async () => {
-    copy.mockRejectedValueOnce(new Error("EXDEV: cross-device link"));
+    copy.mockRejectedValueOnce(fsError("EXDEV: cross-device link", "EXDEV"));
     const runner = fakeRunner(() => ok());
     expect(await install(runner)).toEqual({});
     expect(remove).toHaveBeenCalledWith(MODULES);
@@ -137,7 +155,9 @@ describe("installDependencies with no key in the store", () => {
   });
 
   it("removes its temporary directory and still succeeds when another spawn seeded the key first", async () => {
-    rename.mockRejectedValueOnce(new Error("ENOTEMPTY: directory not empty"));
+    rename.mockRejectedValueOnce(
+      fsError("ENOTEMPTY: directory not empty", "ENOTEMPTY"),
+    );
     const runner = fakeRunner(() => ok());
     expect(await install(runner)).toEqual({});
     expect(remove).toHaveBeenCalledWith(`${STORE}.tmp-id1`);
@@ -146,8 +166,13 @@ describe("installDependencies with no key in the store", () => {
     );
   });
 
+  it("rethrows an unexpected error while it seeds", async () => {
+    seal.mockRejectedValueOnce(new TypeError("bug"));
+    await expect(install(fakeRunner(() => ok()))).rejects.toThrow("bug");
+  });
+
   it("never fails the spawn when the seed copy fails", async () => {
-    copy.mockRejectedValueOnce(new Error("ENOSPC"));
+    copy.mockRejectedValueOnce(fsError("ENOSPC", "ENOSPC"));
     const runner = fakeRunner(() => ok());
     expect(await install(runner)).toEqual({});
     expect(rename).not.toHaveBeenCalled();
