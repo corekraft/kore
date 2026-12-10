@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="body-edited" content="2026-12-09T01:22:23Z"><title>Rule 7 of the loop charter: name kore-vps, or match the record?</title><style>:root{--bg:#fff;--fg:#1b1f24;--mute:#59636e;--card:#f6f8fa;--line:#d0d7de;--link:#0969da;--ok:#1a7f37;--warn:#915800;--bad:#b3262e}@media (prefers-color-scheme: dark){:root{--bg:#0f1115;--fg:#e8eaf0;--mute:#9aa3b2;--card:#171a21;--line:#2b3140;--link:#6ea8fe;--ok:#3fb950;--warn:#f5b04a;--bad:#ff7b80}}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,sans-serif;overflow-wrap:anywhere}main{max-width:900px;margin:0 auto;padding:24px 16px}a{color:var(--link)}h1{font-size:1.6rem;line-height:1.25}h2{margin-top:2rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}.summary,.option,.finding{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:4px 16px;margin:12px 0}.option.recommended{border-color:var(--ok)}.tag,.badge{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:0 .6em;font-size:.8rem}.tag,.badge.pass{border-color:var(--ok);color:var(--ok)}.badge.work-needed{border-color:var(--warn);color:var(--warn)}.badge.fail{border-color:var(--bad);color:var(--bad)}table{width:100%;border-collapse:collapse}th,td{border-bottom:1px solid var(--line);padding:8px 10px 8px 0;text-align:left;vertical-align:top}th{color:var(--mute)}.mute{color:var(--mute)}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;margin:12px 0}.grid .card{padding:12px 16px}.grid h3{margin:4px 0}svg{max-width:100%;height:auto;display:block}pre{white-space:pre-wrap;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px}.panel text{fill:var(--fg);font:14px sans-serif}.panel .title,.panel .group{font-weight:600}.panel .detail,.panel .group,.panel .link{fill:var(--mute)}.panel .box{fill:var(--bg);stroke:var(--line);stroke-width:1.5}.panel .frame{fill:none;stroke:var(--mute);stroke-width:1.5;stroke-dasharray:6 5}.panel .arrow{stroke:var(--mute);stroke-width:2}.panel marker path{fill:var(--mute)}</style></head>
+<body><main>
+<h1>Rule 7 of the loop charter: name kore-vps, or match the record?</h1>
+<div class="summary">
+<p><strong>In one line:</strong> Which wording does rule 7 of the delivery loop charter take now that live runs happen only on kore-vps?</p>
+<p><strong>Recommendation:</strong> Option 2: rewrite rule 7 so the main session on the Mac runs each live proof against kore-vps, one at a time, and records each outcome, with no scheduled run and no automatic flag switch by the loop.</p>
+<p><strong>What it costs you:</strong> No money. Your review of one charter edit. A revert undoes it.</p>
+<p class="mute"><a href="https://github.com/corekraft/kore/issues/4056" rel="noopener noreferrer">Issue #4056</a></p>
+</div>
+<section>
+<h2>Intent</h2>
+<p>Rule 7 of the delivery loop charter says a scheduled run on kore-agents proves the flags that wait for local proof, and that the loop then turns the flag on itself. On 2026-12-08 you decided that live runs happen only on kore-vps, because the local cluster used CPU the agents need. That decision is on the record, but the charter still names kore-agents.</p>
+<p>A live proof is a run of the real cluster test that a feature needs before its switch can be turned on. A flag is the on-off switch for a feature. The charter is the set of standing rules the factory works under, and it is yours to change: your hard limits are money and the charter.</p>
+<p>The ticket asks for one name to change, kore-agents to kore-vps. The research shows the rule describes more than the place. It describes a scheduled run and an automatic flag switch, and the lane protocol and the scope ruling of 2026-12-09 already say the loop does not run live proofs that way. The owner decides which wording the charter keeps.</p>
+</section>
+<section>
+<h2>Diagrams</h2>
+<div class="grid">
+<div class="card">
+<h3>Today</h3>
+<p class="mute">Rule 7 as written</p>
+<svg class="panel" role="img" aria-labelledby="d1-today-title" viewBox="0 0 400 314" width="400">
+<title id="d1-today-title">Rule 7 as written</title>
+<defs><marker id="d1-today-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
+<rect class="frame" x="10" y="10" width="380" height="180" rx="10"/>
+<text class="group" x="26" y="30"><tspan x="26" dy="0">kore-agents</tspan></text>
+<rect class="frame" x="10" y="204" width="380" height="100" rx="10"/>
+<text class="group" x="26" y="224"><tspan x="26" dy="0">The loop</tspan></text>
+<rect class="box" x="34" y="42" width="300" height="68" rx="6"/>
+<text class="title" x="44" y="62"><tspan x="44" dy="0">Scheduled live run</tspan></text>
+<text class="detail" x="44" y="78"><tspan x="44" dy="0">proves the flags that wait for</tspan><tspan x="44" dy="16">local proof</tspan></text>
+<rect class="box" x="34" y="138" width="300" height="36" rx="6"/>
+<text class="title" x="44" y="158"><tspan x="44" dy="0">Outcome recorded</tspan></text>
+<rect class="box" x="34" y="252" width="300" height="36" rx="6"/>
+<text class="title" x="44" y="272"><tspan x="44" dy="0">Flag turned on by the loop</tspan></text>
+<line class="arrow" x1="184" y1="110" x2="184" y2="138" marker-end="url(#d1-today-arrow)"/>
+<text class="link" x="196" y="128"><tspan x="196" dy="0">each outcome</tspan></text>
+<line class="arrow" x1="184" y1="174" x2="184" y2="252" marker-end="url(#d1-today-arrow)"/>
+<text class="link" x="196" y="224"><tspan x="196" dy="0">after a confirmed</tspan><tspan x="196" dy="16">outcome</tspan></text>
+</svg>
+<p class="mute">Names kore-agents, which the owner ended on 2026-12-08.</p>
+</div>
+<div class="card">
+<h3>After the decision</h3>
+<p class="mute">Option 2, rule 7 rewritten</p>
+<svg class="panel" role="img" aria-labelledby="d1-after-title" viewBox="0 0 400 298" width="400">
+<title id="d1-after-title">Option 2, rule 7 rewritten</title>
+<defs><marker id="d1-after-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
+<rect class="frame" x="10" y="10" width="380" height="164" rx="10"/>
+<text class="group" x="26" y="30"><tspan x="26" dy="0">Mac main session</tspan></text>
+<rect class="frame" x="10" y="188" width="380" height="100" rx="10"/>
+<text class="group" x="26" y="208"><tspan x="26" dy="0">The owner</tspan></text>
+<rect class="box" x="34" y="42" width="300" height="52" rx="6"/>
+<text class="title" x="44" y="62"><tspan x="44" dy="0">Each command run</tspan></text>
+<text class="detail" x="44" y="78"><tspan x="44" dy="0">against kore-vps, one at a time</tspan></text>
+<rect class="box" x="34" y="122" width="300" height="36" rx="6"/>
+<text class="title" x="44" y="142"><tspan x="44" dy="0">Outcome recorded</tspan></text>
+<rect class="box" x="34" y="236" width="300" height="36" rx="6"/>
+<text class="title" x="44" y="256"><tspan x="44" dy="0">Flag turned on by the owner&#39;s act</tspan></text>
+<line class="arrow" x1="184" y1="94" x2="184" y2="122" marker-end="url(#d1-after-arrow)"/>
+<text class="link" x="196" y="112"><tspan x="196" dy="0">harness outcome record</tspan></text>
+<line class="arrow" x1="184" y1="158" x2="184" y2="236" marker-end="url(#d1-after-arrow)"/>
+<text class="link" x="196" y="208"><tspan x="196" dy="0">after reading the</tspan><tspan x="196" dy="16">outcome</tspan></text>
+</svg>
+<p class="mute">Names kore-vps. The loop schedules no live run and turns no flag on.</p>
+</div>
+</div>
+</section>
+<section>
+<h2>Research results</h2>
+<article class="finding">
+<h3>Rule 7 names kore-agents</h3>
+<p><span class="badge pass">pass</span> Rule 7 of the charter says a scheduled run on kore-agents proves the flags that wait for local proof, and that the loop runs the flag switch for local after a confirmed outcome. The line is on the main branch as read.</p>
+<p class="mute">Source: <a href="https://github.com/corekraft/kore/blob/main/docs/decisions/0215-the-delivery-loop-improves-itself-inside-an-owner-charter.md" rel="noopener noreferrer">The delivery loop improves itself inside an owner charter</a> · 2026-12-10</p>
+</article>
+<article class="finding">
+<h3>The owner decided live runs only on kore-vps</h3>
+<p><span class="badge pass">pass</span> The 2026-12-08 refinement of the live-proofs decision quotes the owner&#39;s words and says no live run starts on kore-agents. I read the record; I did not read the owner&#39;s session itself.</p>
+<p class="mute">Source: <a href="https://github.com/corekraft/kore/blob/main/docs/decisions/0194-live-proofs-run-on-kore-vps-top-outcomes-first.md" rel="noopener noreferrer">Live proofs run on kore-vps, top cross-domain products first</a> · 2026-12-10</p>
+</article>
+<article class="finding">
+<h3>The edit changes only the place of the run</h3>
+<p><span class="badge fail">fail</span> Rule 7 also says the run is scheduled and that the loop turns the flag on after a confirmed outcome. The lane protocol says a live proof run never runs the flag switch, and the 2026-12-09 scope ruling leaves no live-proof writer. Changing only the place keeps both conflicts.</p>
+<p class="mute">Source: <a href="https://github.com/corekraft/kore/blob/main/docs/agents/lanes.md" rel="noopener noreferrer">Lane protocol: live proofs on kore-vps</a> · 2026-12-10</p>
+</article>
+<article class="finding">
+<h3>The code matches the charter&#39;s run</h3>
+<p><span class="badge work-needed">work needed</span> The live-proof tick still spawns a live-proof pane, behind the tick-live-proofs flag, and its brief tells the pane to run kore local up. This page does not change that code. Option 2 needs its own code ticket after the charter edit.</p>
+<p class="mute">Source: <a href="https://github.com/corekraft/kore/blob/main/tools/harness/src/orchestrator/tick-live-proof.ts" rel="noopener noreferrer">Live-proof tick code</a> · 2026-12-10</p>
+</article>
+<article class="finding">
+<h3>No money and a clean revert</h3>
+<p><span class="badge pass">pass</span> The edit is text in one charter file. It buys nothing, publishes nothing and touches no service, so it is outside the money limit. A git revert of the edit undoes it.</p>
+<p class="mute">Source: <a href="https://github.com/corekraft/kore/blob/main/docs/decisions/0222-the-owner-keeps-only-money.md" rel="noopener noreferrer">The owner keeps only money</a> · 2026-12-10</p>
+</article>
+</section>
+<section>
+<h2>Your options</h2>
+<article class="option">
+<h3>Name kore-vps only</h3>
+<p>Replace kore-agents with kore-vps in rule 7 and keep every other word.</p>
+<p><strong>Gains</strong></p>
+<ul><li>It is the smallest edit, and it matches the owner&#39;s 2026-12-08 decision on place.</li></ul>
+<p><strong>Costs</strong></p>
+<ul><li>Rule 7 still describes a scheduled run and a loop that turns a flag on, and the lane protocol says neither happens. The conflict stays for the next lead to find.</li></ul>
+<p><strong>Undo:</strong> A git revert of the charter edit.</p>
+</article>
+<article class="option recommended">
+<h3>Rewrite rule 7 to the record <span class="tag">recommended</span></h3>
+<p>Rule 7 says the main session on the Mac runs each live proof against kore-vps, one at a time, and records each outcome. The loop schedules no live run. The owner&#39;s act turns a flag on, as the lane protocol says.</p>
+<p><strong>Gains</strong></p>
+<ul><li>The charter, the lane protocol and the 2026-12-08 record say the same thing.</li><li>No conflict is left in the charter for the next lead to find.</li></ul>
+<p><strong>Costs</strong></p>
+<ul><li>The loop stops turning a flag on after a confirmed run. The owner&#39;s act does it instead.</li><li>The live-proof code still spawns a pane and needs its own ticket.</li></ul>
+<p><strong>Undo:</strong> A git revert of the charter edit.</p>
+</article>
+<article class="option">
+<h3>Close it and keep rule 7</h3>
+<p>No edit. The 2026-12-08 record already governs the place, and the charter keeps its wording.</p>
+<p><strong>Gains</strong></p>
+<ul><li>No review and no edit.</li></ul>
+<p><strong>Costs</strong></p>
+<ul><li>The charter still names kore-agents and still describes a loop that turns a flag on.</li><li>The ticket&#39;s criterion that no current text on main sends a live run to kore-agents stays unmet.</li></ul>
+<p><strong>Undo:</strong> Open a new ticket at any time.</p>
+</article>
+</section>
+<section>
+<h2>Why this recommendation</h2>
+<ul><li>The charter should say what the loop does. Rule 7 today describes a scheduled run and an automatic flag switch, and neither matches the record or the lane protocol. Option 2 fixes both in one edit, and a revert undoes it.</li><li>Changing only the place, as option 1 does, leaves a rule the next lead has to correct again.</li></ul>
+<p><strong>Why the others lose</strong></p>
+<ul><li><strong>Name kore-vps only</strong>: It is the smallest edit and it matches your decision on place. But it keeps two rules that the record and the lane protocol already contradict.</li><li><strong>Close it and keep rule 7</strong>: It needs no review. But the charter still names kore-agents, which you ended, and the loop keeps a flag switch the lane protocol forbids.</li></ul>
+</section>
+<section>
+<h2>How to answer</h2>
+<p>Reply on the issue with exactly this line for the option you choose.</p>
+<h3>Name kore-vps only</h3>
+<pre><code>option 1</code></pre>
+<h3>Rewrite rule 7 to the record</h3>
+<pre><code>option 2</code></pre>
+<h3>Close it and keep rule 7</h3>
+<pre><code>option 3</code></pre>
+</section>
+<section>
+<h2>What you do after a yes</h2>
+<ol><li>Reply option 2 on the issue. Nothing else is needed from you now.</li><li>When the charter edit arrives for review, read rule 7 in it. That is the only edit you need to check.</li></ol>
+</section>
+<section>
+<h2>What you are not asked</h2>
+<ul><li>Who runs a live proof and records its outcome: the main session on the Mac, with no live-proof writer. The scope ruling of 2026-12-09 on the record of the kore-vps decision decided this, and it holds until a later decision names another runner.</li><li>The live runner of the capability tiers plan on kore-agents ends. The 2026-12-08 refinement of the live-proofs decision already ends it.</li><li>Whether the live-proof code changes. That needs its own ticket and is not part of this charter edit.</li></ul>
+</section>
+<section>
+<h2>Evidence</h2>
+<ul><li><a href="https://github.com/corekraft/kore/issues/4056" rel="noopener noreferrer">Issue #4056</a></li><li><a href="https://github.com/corekraft/kore/issues/4056" rel="noopener noreferrer">Name kore-vps in rule 7 of the loop charter decision</a></li><li><a href="https://github.com/corekraft/kore/blob/main/docs/decisions/0215-the-delivery-loop-improves-itself-inside-an-owner-charter.md" rel="noopener noreferrer">The delivery loop improves itself inside an owner charter</a></li><li><a href="https://github.com/corekraft/kore/blob/main/docs/decisions/0194-live-proofs-run-on-kore-vps-top-outcomes-first.md" rel="noopener noreferrer">Live proofs run on kore-vps, top cross-domain products first</a></li><li><a href="https://github.com/corekraft/kore/issues/3958" rel="noopener noreferrer">Record that live runs happen only on kore-vps</a></li><li><a href="https://github.com/corekraft/kore/blob/main/docs/decisions/0222-the-owner-keeps-only-money.md" rel="noopener noreferrer">The owner keeps only money</a></li><li><a href="https://github.com/corekraft/kore/blob/main/docs/agents/lanes.md" rel="noopener noreferrer">Lane protocol: live proofs on kore-vps</a></li><li><a href="https://github.com/corekraft/kore/blob/main/tools/harness/src/orchestrator/tick-live-proof.ts" rel="noopener noreferrer">Live-proof tick code</a></li></ul>
+</section>
+</main></body></html>
