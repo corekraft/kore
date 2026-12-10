@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Command, CommandHelp } from "../runtime/index.js";
+import { pollReadCacheCommand } from "./github-read-cache-command.js";
 
 const {
   ledgerCommands,
@@ -35,6 +36,7 @@ const {
 vi.mock("./ledger-commands.js", () => ({ ledgerCommands, openLedger }));
 vi.mock("./ledger-archive-commands.js", () => ({ archiveCommands }));
 vi.mock("./ledger-archive-flag.js", () => ({ archiveFlagOn }));
+vi.mock("./github-read-cache-command.js", () => ({ pollReadCacheCommand: {} }));
 
 async function loadDomain() {
   vi.resetModules();
@@ -50,6 +52,7 @@ describe("ledgerDomain command map", () => {
     const { ledgerDomain } = await loadDomain();
     expect(ledgerDomain.record).toBe(ledgerCommands.record);
     expect(ledgerDomain.list).toBe(ledgerCommands.list);
+    expect(ledgerDomain["poll-read-cache"]).toBe(pollReadCacheCommand);
   });
 
   it("adds the archive and restore commands the archive commands module builds", async () => {
@@ -63,11 +66,12 @@ describe("ledgerDomain command map", () => {
     expect(archiveCommands).toHaveBeenCalledWith(openLedger, archiveFlagOn);
   });
 
-  it("exposes only the ledger and archive commands, dropping none of them", async () => {
+  it("exposes only the ledger, archive and read-cache poll commands, dropping none of them", async () => {
     const { ledgerDomain } = await loadDomain();
     expect(Object.keys(ledgerDomain).sort()).toEqual([
       "archive",
       "list",
+      "poll-read-cache",
       "record",
       "restore",
     ]);

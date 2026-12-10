@@ -1064,7 +1064,7 @@ posts it for that same head. If the head moved during the review it discards the
 verdict and reviews again (3 reviews at most); a pane that ends blocked or with
 no verdict records a `review.run` failure event and posts nothing. A posted or
 unchanged verdict's event records its `findings` count, 0 for a clean review.
-`orchestrate tick --idea <n> --loop` calls it before each precheck.
+`orchestrate tick --idea <n> --loop` calls it before each precheck, except for a light pull request while the `orchestrator-tick` flag is off and the `light-path` flag is on, which starts no review.
 
 `harness review sample` checks the light path's rule breaks. It reviews each picked light merge of the last 7 days that has no recorded verdict, records each verdict as a `review.run` event, and blocks no merge. `--dry-run` prints those merges and the measure and writes nothing. When at least 60 sampled light merges show more than 3 percent rule breaks, the limit passes. With the light-path flag on, the command then reuses an open break issue and an open flag-off pull request if there are any. Filing the issue and opening the flag-off pull request are not built yet, so until they are, a passed limit with either one missing exits 1 and names the manual steps.
 
@@ -1206,7 +1206,7 @@ per-machine lease, one file in the host lock directory, that a tick holds for it
 pass and the next tick recovers once it is 30 minutes old. A pane it starts is
 named for its idea and the PR head it works at (`idea-<idea>-judge-<head>`), so
 a rerun finds the pane and starts nothing twice. With the flag on, `orchestrate
-tick --idea <n> --loop` (`harness orchestrate tick --help`) runs ticks scoped to that idea until it ends and exits, instead of looping in the background; it takes the five outcome flags `orchestrate run` took, and with the flag off it drives the idea through the harness tools as `orchestrate run` did. The standing loop and the heartbeat are later steps. A third send-back starts
+tick --idea <n> --loop` (`harness orchestrate tick --help`) runs ticks scoped to that idea until it ends and exits, instead of looping in the background; it takes the five outcome flags `orchestrate run` took, and with the flag off it drives the idea through the harness tools as `orchestrate run` did. With the `orchestrator-tick` flag off and the `light-path` flag on, a light pull request skips the branch review, and its judge runs on Sonnet. The standing loop and the heartbeat are later steps. A third send-back starts
 a judgment pane (ADR 0121) that decides once: its plan is checked whole, a refused
 plan is retried once, then the idea is labelled `needs-info`. A later third send-back
 is reported as `needs-judgment` and nothing is started for it.
