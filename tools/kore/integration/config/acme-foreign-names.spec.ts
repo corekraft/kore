@@ -221,7 +221,7 @@ test("with service-listener-sets on, a foreign name renders no Certificate here,
   }
 });
 
-test("with service-listener-sets on and acme-issuers off, the issuers keep the HTTP-01 solver while foreign names are passed, so the workload's claimed-name Certificates can be proven", async () => {
+test("with service-listener-sets on and acme-issuers off, the issuers keep the HTTP-01 solver while foreign names are passed", async () => {
   const on = await withFlags("vps", {
     [dnsFlag]: true,
     [issuersFlag]: false,
