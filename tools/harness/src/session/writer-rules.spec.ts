@@ -28,7 +28,7 @@ const STANDING_RULES: Record<string, string> = {
   "run pr checks --wait once after each push, fix red, never loop":
     "After each push, run `node skills/bin/harness.mjs pr checks <pr> --wait` once, print the new head SHA in your summary, and fix a red run; never loop on the wait.",
   "read a long run's output file instead of sleeping":
-    "For a run that takes long, start it in the background and read its output file when it finishes; do not sleep to wait for it.",
+    "For a long run, start it in the background and read its output file when it finishes. Do not sleep to wait for it.",
   "report only once, at the finish":
     "Report only once, when you finish, with the report command your brief gives.",
   "run only the related tests locally":
