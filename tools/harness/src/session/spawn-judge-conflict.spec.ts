@@ -1,10 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { sendBackBody } from "../judge/index.js";
+import { hasSentBack, sendBackBody } from "../judge/index.js";
 import { signedBody } from "../sender/index.js";
 import { FAILED } from "./output.js";
 import { CONFLICT_TEXT, judgeConflictRefusal } from "./spawn-judge-conflict.js";
 
-vi.mock("../judge/index.js", () => ({ sendBackBody: vi.fn() }));
+vi.mock("../judge/index.js", () => ({
+  hasSentBack: vi.fn(() => false),
+  sendBackBody: vi.fn(),
+}));
 vi.mock("../sender/index.js", () => ({ signedBody: vi.fn() }));
 
 const HEAD = "abc1234def5678";
@@ -34,8 +37,12 @@ function deps(view: string, code = 0) {
   };
 }
 
-function viewOf(mergeable: string): string {
-  return JSON.stringify({ headRefOid: HEAD, mergeable });
+function viewOf(mergeable: string, bodies: string[] = []): string {
+  return JSON.stringify({
+    headRefOid: HEAD,
+    mergeable,
+    comments: bodies.map((body) => ({ body })),
+  });
 }
 
 function postsOf(d: ReturnType<typeof deps>): unknown[][] {
@@ -81,6 +88,20 @@ describe("session spawn refuses a judge for a conflicting pull request", () => {
       "session spawn",
       "BODY",
     );
+  });
+
+  it("posts nothing on a rerun when the same send-back is already on the head, and still refuses", async () => {
+    vi.mocked(hasSentBack).mockReturnValueOnce(true);
+    const d = deps(viewOf("CONFLICTING", ["earlier comment"]));
+
+    const refusal = await judgeConflictRefusal(d, "judge", "7");
+
+    expect(refusal).toEqual({ error: CONFLICT_TEXT, code: FAILED });
+    expect(hasSentBack).toHaveBeenCalledExactlyOnceWith(
+      { comments: [{ body: "earlier comment" }], headSha: HEAD },
+      CONFLICT_TEXT,
+    );
+    expect(postsOf(d)).toEqual([]);
   });
 
   it("refuses without posting when the sender line cannot be built", async () => {
@@ -155,14 +176,14 @@ describe("session spawn starts a judge whose merge state is not a conflict", () 
 });
 
 describe("session spawn reads the merge state only for a judge given a pull request", () => {
-  it("reads the named pull request's head and merge state through gh in the checkout", async () => {
+  it("reads the named pull request's head, merge state and comments through gh in the checkout", async () => {
     const d = deps(viewOf("MERGEABLE"));
 
     await judgeConflictRefusal(d, "judge", "7");
 
     expect(d.runner.run).toHaveBeenCalledExactlyOnceWith(
       "gh",
-      ["pr", "view", "7", "--json", "headRefOid,mergeable"],
+      ["pr", "view", "7", "--json", "headRefOid,mergeable,comments"],
       { cwd: "/main" },
     );
   });

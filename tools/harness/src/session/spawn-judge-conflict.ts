@@ -1,4 +1,4 @@
-import { sendBackBody } from "../judge/index.js";
+import { hasSentBack, sendBackBody } from "../judge/index.js";
 import type { CliDeps } from "../runtime/index.js";
 import { signedBody } from "../sender/index.js";
 import { FAILED } from "./output.js";
@@ -16,6 +16,21 @@ type Deps = Pick<CliDeps, "env" | "runner" | "root" | "stderr">;
 interface PrState {
   headRefOid: string;
   mergeable: string;
+  comments: { body: string }[];
+}
+
+function commentsOf(value: unknown): { body: string }[] | undefined {
+  if (!Array.isArray(value)) {
+    return undefined;
+  }
+  const bodies = value.map((item: unknown) =>
+    typeof item === "object" && item !== null
+      ? (item as Record<string, unknown>)["body"]
+      : undefined,
+  );
+  return bodies.every((body) => typeof body === "string")
+    ? bodies.map((body) => ({ body: body as string }))
+    : undefined;
 }
 
 function stateOf(stdout: string): PrState | undefined {
@@ -28,9 +43,12 @@ function stateOf(stdout: string): PrState | undefined {
   if (typeof view !== "object" || view === null) {
     return undefined;
   }
-  const { headRefOid, mergeable } = view as Record<string, unknown>;
-  return typeof headRefOid === "string" && typeof mergeable === "string"
-    ? { headRefOid, mergeable }
+  const { headRefOid, mergeable, comments } = view as Record<string, unknown>;
+  const listed = commentsOf(comments);
+  return typeof headRefOid === "string" &&
+    typeof mergeable === "string" &&
+    listed !== undefined
+    ? { headRefOid, mergeable, comments: listed }
     : undefined;
 }
 
@@ -45,7 +63,7 @@ export async function judgeConflictRefusal(
   const root = await deps.root();
   const read = await deps.runner.run(
     "gh",
-    ["pr", "view", pr, "--json", "headRefOid,mergeable"],
+    ["pr", "view", pr, "--json", "headRefOid,mergeable,comments"],
     { cwd: root },
   );
   const state = read.code === 0 ? stateOf(read.stdout) : undefined;
@@ -57,6 +75,13 @@ export async function judgeConflictRefusal(
   }
   if (state.mergeable !== CONFLICTING) {
     return undefined;
+  }
+  const alreadyPosted = hasSentBack(
+    { comments: state.comments, headSha: state.headRefOid },
+    CONFLICT_TEXT,
+  );
+  if (alreadyPosted) {
+    return { error: CONFLICT_TEXT, code: FAILED };
   }
   const signed = signedBody(
     deps.env,
