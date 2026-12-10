@@ -1,8 +1,5 @@
 import { expect, test } from "vitest";
 import {
-  images,
-  goldenIngress,
-  ownGateway,
   workload,
   flagOn,
   flagOff,
@@ -10,7 +7,6 @@ import {
   externalDefault,
   namesArgs,
   render,
-  golden,
   withoutSourceHeaders,
   ofKind,
 } from "./service-listener-sets-support.js";
@@ -95,18 +91,16 @@ test("a name that also takes HTTP-01 gets only the HTTP-01 Certificate", async (
   expect(found[0]).toContain(`platform.kore.dev/acme-challenge: "http01"`);
 });
 
-test("with the flag off the zone and the issuer change nothing", async () => {
-  const rendered = await render(
-    ...images,
-    ...goldenIngress,
-    ...ownGateway,
+test("with the flag off the zone and the issuer change nothing, even for an external service", async () => {
+  const names = external("auth.acme.example.com");
+  const without = await render(...workload, ...gateways, ...flagOff, ...names);
+  const withZone = await render(
+    ...workload,
+    ...gateways,
     ...flagOff,
+    ...names,
     ...zone,
     ...issuer,
   );
-  expect(withoutSourceHeaders(rendered)).toBe(
-    withoutSourceHeaders(
-      await golden("golden-path-workload-ingress.golden.yaml"),
-    ),
-  );
+  expect(withoutSourceHeaders(withZone)).toBe(withoutSourceHeaders(without));
 });
