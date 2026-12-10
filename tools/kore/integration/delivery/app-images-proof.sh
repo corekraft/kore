@@ -109,17 +109,26 @@ ensure_work() {
     mkdir -p "$WORK"
     gitc "$WORK" init -q -b main
   fi
-  if gitc "$WORK" rev-parse -q --verify HEAD > /dev/null; then
-    return
-  fi
-  local heads
+  local heads has_head=""
   heads="$(gitc "$WORK" ls-remote --heads "$REMOTE" main)" \
     || fail "git could not read branch main of $REPO, so nothing was pushed; a failed read is not an empty repository. Fix: check the network and the gh login, then rerun run with the same SHA"
-  if [[ -n "$heads" ]]; then
-    gitc "$WORK" fetch -q "$REMOTE" main \
-      || fail "git could not fetch branch main of $REPO, so nothing was pushed. Fix: check the network and the gh login, then rerun run with the same SHA"
-    gitc "$WORK" reset -q --hard FETCH_HEAD
+  if gitc "$WORK" rev-parse -q --verify HEAD > /dev/null; then
+    has_head=yes
   fi
+  if [[ -z "$heads" ]]; then
+    return
+  fi
+  gitc "$WORK" fetch -q "$REMOTE" main \
+    || fail "git could not fetch branch main of $REPO, so nothing was pushed. Fix: check the network and the gh login, then rerun run with the same SHA"
+  if [[ -z "$has_head" ]]; then
+    gitc "$WORK" reset -q --hard FETCH_HEAD
+    return
+  fi
+  gitc "$WORK" reset -q --hard
+  gitc "$WORK" rebase -q FETCH_HEAD || {
+    gitc "$WORK" rebase --abort
+    fail "a commit on branch main of $REPO changed a file the proof also changes, so the work folder could not be rebased onto it and nothing was pushed. Fix: read those commits on main, resolve them there, then rerun run with the same SHA"
+  }
 }
 
 copy_fixture() {
@@ -244,14 +253,38 @@ run_proof() {
     state_set run-c "$RUN_ID $RUN_CONCLUSION $RUN_URL"
   fi
   printf 'app-images proof for kore %s in %s\n' "$sha" "$REPO"
-  printf 'commit A (fixture, no workflow): %s\n' "$(state_get commit-a)"
+  printf 'commit A (fixture, with only the seed-package workflow): %s\n' "$(state_get commit-a)"
   printf 'commit B (caller, no trailer), failed at the eval step: %s; run %s\n' "$(state_get commit-b)" "$(state_get run-b)"
   printf 'commit C (fixture change, Safety-pattern: feature-flagged), succeeded: %s; run %s\n' "$(state_get commit-c)" "$(state_get run-c)"
   printf 'state: %s\n' "$STATE"
 }
 
+seed_main() {
+  local heads dir
+  heads="$(git ls-remote --heads "$REMOTE" main)" \
+    || fail "git could not read branch main of $REPO, so nothing was pushed. Fix: check the network and the gh login, then rerun seed"
+  if [[ -z "$heads" ]]; then
+    fail "branch main of $REPO is empty, so there is no repository to seed. Fix: run the proof first with app-images-proof.sh run <40-character kore main SHA>"
+  fi
+  dir="$(mktemp -d "${TMPDIR:-/tmp}/app-images-seed.XXXXXX")"
+  git clone -q --branch main "$REMOTE" "$dir" \
+    || fail "git could not clone branch main of $REPO, so nothing was pushed. Fix: check the network and the gh login, then rerun seed"
+  mkdir -p "$dir/.github/workflows"
+  cp "$FIXTURES/app-images/.github/workflows/seed-package.yml" "$dir/.github/workflows/seed-package.yml"
+  gitc "$dir" add -- .github/workflows/seed-package.yml
+  if gitc "$dir" diff --cached --quiet; then
+    printf 'seed: branch main of %s already has the seed workflow, so no commit was made\n' "$REPO"
+  else
+    gitc "$dir" commit -q -m "ci: seed the package workflow [skip ci]"
+    gitc "$dir" push -q "$REMOTE" HEAD:main
+    printf 'seed: pushed commit %s to branch main of %s\n' "$(gitc "$dir" rev-parse --short HEAD)" "$REPO"
+  fi
+  rm -rf "$dir"
+}
+
 case "${1:-}" in
   rehearse) rehearse ;;
   run) run_proof "${2:-}" ;;
-  *) fail "usage: app-images-proof.sh rehearse | run <40-character kore main SHA>" ;;
+  seed) seed_main ;;
+  *) fail "usage: app-images-proof.sh rehearse | run <40-character kore main SHA> | seed" ;;
 esac

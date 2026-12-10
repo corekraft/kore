@@ -581,6 +581,7 @@ decisions; read one only when planning that area, and expect it to change.
 - [`docs/ideas/0201-type-aware-lint-in-ci-works-in-local-live-run.md`](ideas/0201-type-aware-lint-in-ci-works-in-local-live-run.md) — type-aware-lint-in-ci works in local (live run)
 - [`docs/ideas/0202-prove-platform-dns-on-kore-vps.md`](ideas/0202-prove-platform-dns-on-kore-vps.md) — The platform DNS rewrites the platform zone on kore-vps, and the platform-dns row reports ready
 - [`docs/ideas/0203-prove-platform-dns-host-address-on-kore-vps.md`](ideas/0203-prove-platform-dns-host-address-on-kore-vps.md) — With platform-dns-host-address on, kore platform up on kore-vps keeps the platform DNS ready
+- [`docs/ideas/0204-prove-review-at-open-works-in-local.md`](ideas/0204-prove-review-at-open-works-in-local.md) — review-at-open starts the principles review and posts a verdict on five pull requests in local
 
 ## Operations and Guides
 
