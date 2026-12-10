@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import {
   mkdirSync,
   mkdtempSync,
@@ -82,5 +83,15 @@ describe("the related-tests-in-ci flag reader", () => {
       () => relatedTestsInCiOn("{ not json"),
       /infra\/environments\/local\/environment\.yaml.*related-tests-in-ci.*Fix its syntax/s,
     );
+  });
+
+  test("the commit hook reads the flag by running the module, and gets the value the reader gives for this repository", () => {
+    const printed = spawnSync(
+      process.execPath,
+      [join(repoRoot, "tools/kore/.husky/related-tests-flag.mjs")],
+      { encoding: "utf8" },
+    );
+    assert.equal(printed.status, 0, printed.stderr);
+    assert.equal(printed.stdout, `${readRelatedTestsInCi(repoRoot)}\n`);
   });
 });

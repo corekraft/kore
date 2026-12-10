@@ -17,6 +17,7 @@ import {
 } from "./bootstrap.js";
 import { bootstrapComponent } from "./bootstrap-component.js";
 import { assertNoOrphanedReleases } from "./gated-release.js";
+import { refuseWhileHoldLive } from "./recovery-hold-refusal.js";
 import * as readinessGate from "./readiness-gate.js";
 import {
   fakeComponent,
@@ -35,6 +36,7 @@ vi.mock("./admission-gate.js");
 vi.mock("./bootstrap-component.js");
 vi.mock("./gated-release.js");
 vi.mock("./readiness-gate.js");
+vi.mock("./recovery-hold-refusal.js");
 
 const local = fakeRepository({ provider: "k3d" });
 const managed = fakeRepository({ provider: "managed" });
@@ -71,6 +73,22 @@ beforeEach(() => {
     policy,
     enforce,
   ]);
+});
+
+test("a live hold refused by bootstrap stops it after the cluster is checked and before the admission gate closes, so nothing is written", async () => {
+  vi.mocked(refuseWhileHoldLive).mockImplementation(async () => {
+    order.push("hold");
+    throw new Error("live hold");
+  });
+  await expect(
+    bootstrapControllers(local, fakeRunner().runner, { refuseLiveHold: true }),
+  ).rejects.toThrow("live hold");
+  expect(order).toEqual(["cluster", "hold"]);
+});
+
+test("bootstrap that does not ask for the live-hold check never reads the hold", async () => {
+  await bootstrapControllers(local, fakeRunner().runner);
+  expect(refuseWhileHoldLive).not.toHaveBeenCalled();
 });
 
 test("a local cluster that is up is used as it is, with nothing created", async () => {

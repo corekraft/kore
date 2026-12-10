@@ -42,6 +42,20 @@ export interface ReadCacheDeps {
 export const readCachePath = (root: string): string =>
   join(root, ".kore", "state", "github-read-cache.json");
 
+const GAP_MS = 10_000;
+
+async function waitForGap(deps: ReadCacheDeps): Promise<void> {
+  const stamp = `${deps.path}.last-request`;
+  if (await deps.fs.exists(stamp)) {
+    const last = Date.parse((await deps.fs.readFile(stamp)).trim());
+    const wait = Math.min(GAP_MS, last + GAP_MS - deps.clock.now().getTime());
+    if (wait > 0) {
+      await deps.clock.sleep(wait);
+    }
+  }
+  await deps.fs.writeFile(stamp, `${deps.clock.now().toISOString()}\n`);
+}
+
 const rec = (value: unknown): Raw =>
   typeof value === "object" && value !== null && !Array.isArray(value)
     ? (value as Raw)
@@ -115,6 +129,7 @@ export async function pollReadCache(
     return { ok: false, message: held.message };
   }
   try {
+    await waitForGap(deps);
     const polledAt = deps.clock.now().toISOString();
     const got = await repositoryGraphql(
       deps.runner,

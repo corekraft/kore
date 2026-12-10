@@ -25,6 +25,7 @@ const ENFORCE: ItemModes = {
   "guardrail-activation": "enforce",
   "charter-review": "enforce",
   evidence: "enforce",
+  "live-run": "enforce",
 };
 const PASSING: Findings = {
   ci: { result: "pass" },
@@ -195,6 +196,58 @@ describe("applyChecklist", () => {
   });
 });
 
+describe("applyChecklist and a live run check that fails", () => {
+  const LIVE_RUN_FAILED: Report = {
+    pr: 42,
+    ok: false,
+    reviewers: [],
+    pattern: "expand-contract",
+    idea: undefined,
+    declaration: { ok: true },
+    checks: {
+      ci: { result: "pass" },
+      scan: { result: "pass" },
+      coverage: { result: "pass" },
+      principlesReview: { result: "pass" },
+    },
+    patternMatches: true,
+    liveRun: { result: "fail", detail: "add a Live run line" },
+  };
+
+  it("keeps the change not ready when its row is enforce, though every other item passes", () => {
+    const out = applyChecklist(LIVE_RUN_FAILED, ENFORCE);
+    expect(out.ok).toBe(false);
+    expect(out.checklist?.find((i) => i.item === "live-run")).toEqual({
+      item: "live-run",
+      rule: "judge-live-run",
+      mode: "enforce",
+      result: "fail",
+      detail: "add a Live run line",
+    });
+    expect(out.liveRun).toEqual({
+      result: "fail",
+      detail: "add a Live run line",
+    });
+  });
+
+  it("lists the failed live run check as audited and keeps the change ready when its row is audit", () => {
+    const out = applyChecklist(LIVE_RUN_FAILED, {
+      ...ENFORCE,
+      "live-run": "audit",
+    });
+    expect(out.ok).toBe(true);
+    expect(out.audited).toEqual([
+      {
+        item: "live-run",
+        rule: "judge-live-run",
+        mode: "audit",
+        result: "fail",
+        detail: "add a Live run line",
+      },
+    ]);
+  });
+});
+
 describe("modes today", () => {
   it("name each item's rule in the inventory with a judge- prefix", () => {
     expect(ITEMS.map(ruleOf)).toEqual([
@@ -207,6 +260,7 @@ describe("modes today", () => {
       "judge-guardrail-activation",
       "judge-evidence",
       "judge-charter-review",
+      "judge-live-run",
     ]);
   });
 });
@@ -222,8 +276,17 @@ describe("modesFrom", () => {
       ...SCAN_AUDIT,
       evidence: "audit",
       "charter-review": "audit",
+      "live-run": "audit",
     });
     expect(modeOf).toHaveBeenCalledWith(inventory, "judge-ci");
+  });
+
+  it("takes the live run item's mode from its judge-live-run row once a row lists it", () => {
+    vi.mocked(modeOf).mockReturnValue("enforce");
+    const listed = {
+      guardrails: [{ rule: "judge-live-run", mode: "enforce" }],
+    } as unknown as Inventory;
+    expect(modesFrom(listed)["live-run"]).toBe("enforce");
   });
 
   it("refuses a mode that is neither audit nor enforce, naming the rule and the fix, and never falls back to enforce", () => {

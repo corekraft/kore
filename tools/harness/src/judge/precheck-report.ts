@@ -21,6 +21,7 @@ export interface Report extends LightFields {
   checks?: Checks;
   charter?: Check;
   releaseProof?: Check;
+  liveRun?: Check;
   checklist?: ItemVerdict[];
   audited?: ItemVerdict[];
   hints?: Hints;

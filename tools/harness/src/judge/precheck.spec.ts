@@ -3,7 +3,6 @@ import type { CommandContext, Runner } from "../runtime/index.js";
 import {
   castAudit,
   closingAudit,
-  gatherChecks,
   gatherExpandStep,
   gatherGuardrailChanges,
   hostnameClaims,
@@ -12,25 +11,27 @@ import {
   type PrView,
 } from "./checks.js";
 import { parseDeclaration, type Declaration } from "./declaration.js";
-import { parseDiff, type ChangedFile } from "./diff.js";
+import type { ChangedFile } from "./diff.js";
 import { JudgeError } from "./errors.js";
 import { hintsFor, type Hints } from "./hints.js";
-import { flagSources, withManifestSides } from "./manifest-source.js";
-import { lightFields } from "./precheck-light.js";
+import { flagSources } from "./manifest-source.js";
 import { precheck } from "./precheck.js";
+import { gatheredOf } from "./precheck-checks.js";
 import { fakeDeps, NO_CLAIMS } from "./precheck-support.js";
-import { apiFor, readDiff, readPr } from "./pr-read.js";
+import { readPr } from "./pr-read.js";
 import type { Api } from "./manifest-source.js";
 import { assess } from "./verdict.js";
 
+vi.mock("./live-run.js", () => ({
+  attachLiveRun: async (...[, , , report]: unknown[]) => report,
+}));
 vi.mock("./checks.js");
 vi.mock("./declaration.js");
-vi.mock("./diff.js");
 vi.mock("./hints.js");
 vi.mock("./manifest-source.js");
 vi.mock("./release-evidence.js");
+vi.mock("./precheck-checks.js");
 vi.mock("./pr-read.js");
-vi.mock("./precheck-light.js");
 vi.mock("./verdict.js");
 
 const ROOT = "/repo";
@@ -39,7 +40,6 @@ const BASE = "base0000";
 const HEAD = "abc1234def5678abc1234def5678abc1234def56";
 const REVIEWERS = ["reviewer-bot"];
 const API = vi.fn<Api>();
-const RAW_DIFF = "diff --git a/a.ts b/a.ts\n";
 
 const PR_VIEW: PrView = {
   baseSha: BASE,
@@ -77,17 +77,19 @@ const context = (): CommandContext => ({
   deps: fakeDeps(runner),
 });
 const run = () => precheck(context(), ROOT, REPO, 42, REVIEWERS);
+const gathered = (base: Checks = PASSING) => ({
+  api: API,
+  files: FILES,
+  base,
+  ...LIGHT_OFF,
+});
 
 function ready(): void {
   vi.mocked(readPr).mockResolvedValue(PR_VIEW);
   vi.mocked(parseDeclaration).mockReturnValue(DECLARED);
-  vi.mocked(readDiff).mockResolvedValue({ text: RAW_DIFF, local: false });
-  vi.mocked(apiFor).mockReturnValue(API);
-  vi.mocked(parseDiff).mockReturnValue(FILES);
-  vi.mocked(withManifestSides).mockResolvedValue(FILES);
   vi.mocked(flagSources).mockResolvedValue({ overlays: [], constants: [] });
   vi.mocked(hintsFor).mockReturnValue(HINTS);
-  vi.mocked(gatherChecks).mockResolvedValue(PASSING);
+  vi.mocked(gatheredOf).mockResolvedValue(gathered());
   vi.mocked(lengthAudit).mockResolvedValue([]);
   vi.mocked(castAudit).mockReturnValue([]);
   vi.mocked(closingAudit).mockReturnValue([]);
@@ -97,7 +99,6 @@ function ready(): void {
     unverified: [],
   });
   vi.mocked(hostnameClaims).mockResolvedValue(NO_CLAIMS);
-  vi.mocked(lightFields).mockResolvedValue(LIGHT_OFF);
 }
 
 describe("precheck stops at a PR whose declaration is invalid", () => {
@@ -115,8 +116,7 @@ describe("precheck stops at a PR whose declaration is invalid", () => {
       idea: undefined,
       declaration: { ok: false, reason: "The PR declares no safety pattern." },
     });
-    expect(parseDiff).not.toHaveBeenCalled();
-    expect(gatherChecks).not.toHaveBeenCalled();
+    expect(gatheredOf).not.toHaveBeenCalled();
     expect(assess).not.toHaveBeenCalled();
   });
 });
@@ -144,10 +144,12 @@ describe("precheck is ready only when the pattern matches and every check passes
 
   it("is not ready when a check fails, even though the pattern matches", async () => {
     ready();
-    vi.mocked(gatherChecks).mockResolvedValue({
-      ...PASSING,
-      scan: { result: "fail", detail: "scan: FAILURE" },
-    });
+    vi.mocked(gatheredOf).mockResolvedValue(
+      gathered({
+        ...PASSING,
+        scan: { result: "fail", detail: "scan: FAILURE" },
+      }),
+    );
     expect((await run()).ok).toBe(false);
   });
 
@@ -167,52 +169,28 @@ describe("precheck is ready only when the pattern matches and every check passes
   });
 });
 
-describe("precheck hands each step the PR's own commits and files", () => {
-  it("parses the diff read for the PR's own commits", async () => {
+describe("precheck gives the audits and hostname claims the api that gathering made", () => {
+  it("reads the lengths and the claims of the PR's own files through that api", async () => {
     ready();
     await run();
-    expect(readDiff).toHaveBeenCalledExactlyOnceWith(
-      expect.anything(),
-      ROOT,
-      REPO,
-      42,
-      PR_VIEW,
-    );
-    expect(parseDiff).toHaveBeenCalledWith(RAW_DIFF);
-  });
-
-  it("reads the manifest sides between the PR's own base and head", async () => {
-    ready();
-    await run();
-    expect(withManifestSides).toHaveBeenCalledExactlyOnceWith(
-      FILES,
-      expect.any(Function),
-      REPO,
-      BASE,
-      HEAD,
-    );
-  });
-
-  it("gives every file reader the PR's api, which reads through gh when gh gave the diff", async () => {
-    ready();
-    await run();
-    expect(apiFor).toHaveBeenCalledExactlyOnceWith(
-      expect.anything(),
-      ROOT,
-      REPO,
-      42,
-      false,
-    );
-    expect(vi.mocked(withManifestSides).mock.calls[0]?.[1]).toBe(API);
     expect(vi.mocked(lengthAudit).mock.calls[0]?.[0]).toBe(API);
     expect(vi.mocked(hostnameClaims).mock.calls[0]?.[0].api).toBe(API);
   });
+});
 
-  it("asks for local git reads when the diff came from local git, so no file read goes to gh", async () => {
+describe("precheck hands the gathering step the PR and its declaration", () => {
+  it("gathers with the context, root, repo, PR, view, reviewers and declaration", async () => {
     ready();
-    vi.mocked(readDiff).mockResolvedValue({ text: RAW_DIFF, local: true });
     await run();
-    expect(vi.mocked(apiFor).mock.calls[0]?.[4]).toBe(true);
+    expect(gatheredOf).toHaveBeenCalledExactlyOnceWith({
+      context: expect.anything(),
+      root: ROOT,
+      repo: REPO,
+      pr: 42,
+      view: PR_VIEW,
+      reviewers: REVIEWERS,
+      declaration: DECLARED,
+    });
   });
 });
 
@@ -235,11 +213,10 @@ describe("precheck carries the inventory changes a diff makes", () => {
 });
 
 describe("precheck names a gh failure instead of reporting a verdict", () => {
-  it("lets the error of reading the PR through, reading no diff and no check", async () => {
+  it("lets the error of reading the PR through, gathering no check", async () => {
     vi.mocked(readPr).mockRejectedValue(new JudgeError("no auth"));
     await expect(run()).rejects.toThrow("no auth");
-    expect(readDiff).not.toHaveBeenCalled();
-    expect(gatherChecks).not.toHaveBeenCalled();
+    expect(gatheredOf).not.toHaveBeenCalled();
   });
 });
 
