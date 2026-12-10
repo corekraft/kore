@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Runner, RunResult } from "../runtime/index.js";
-import { JudgeError } from "./errors.js";
 import { fetchFromGitHub } from "./pr-diff.js";
 import { verdictHeads, type VerdictHeadsInput } from "./verdict-carry.js";
 
@@ -239,7 +238,7 @@ describe("verdict heads with the verdict-carry flag on and the pull request fetc
     expect(fetchFromGitHub).not.toHaveBeenCalled();
   });
 
-  it("refuses with an actionable error when GitHub refuses the fetch", async () => {
+  it("gives the current head only, and reads no git, when GitHub refuses the fetch", async () => {
     vi.mocked(fetchFromGitHub).mockResolvedValue({
       stdout: "",
       stderr: "fatal: repository not found",
@@ -247,12 +246,9 @@ describe("verdict heads with the verdict-carry flag on and the pull request fetc
     });
     const runner = fakeRunner(cleanMerge());
 
-    const refused = verdictHeads(runner, { ...input, fetchFirst: true });
-
-    await expect(refused).rejects.toBeInstanceOf(JudgeError);
-    await expect(refused).rejects.toThrow(
-      /could not fetch main and head 5555555 from github\.com\/corekraft\/kore.*Fix access to github\.com\/corekraft\/kore, then rerun the command\./,
-    );
+    expect(await verdictHeads(runner, { ...input, fetchFirst: true })).toEqual([
+      HEAD,
+    ]);
     expect(runner.run).not.toHaveBeenCalled();
   });
 });
