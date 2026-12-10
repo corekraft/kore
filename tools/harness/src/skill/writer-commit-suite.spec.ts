@@ -14,7 +14,7 @@ describe("the writer's commit checks while related-tests-in-ci is on", () => {
 
   it("tells a writer that CI check runs no related test for a change that only deletes files", () => {
     expect(writer).toContain(
-      "CI check still runs the related tests of each changed source file, except for a change that only deletes files.",
+      "CI check still runs the related tests of each source file a change adds, copies, modifies or renames, and none for a deleted file.",
     );
   });
 
