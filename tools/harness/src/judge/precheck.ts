@@ -62,6 +62,7 @@ export interface Report {
   unverified?: string[];
   guardrailChanges?: string[];
   audits?: AuditFinding[];
+  upstreamPass?: { file: string; rule: string };
   evidence?: AuditFinding[];
   evidenceReview?: true;
   hostnames?: HostnameClaimReport;
