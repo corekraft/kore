@@ -1117,4 +1117,9 @@
       "home": "host-node",
       "why": "A timer on kore-vps applies the host layer of main and holds what the accept rule refuses.",
     },
+  "0246":
+    {
+      "home": "factory",
+      "why": "The judge runs on its own virtual machine that no agent pane can reach, and its key stays off kore-agents.",
+    },
 }
