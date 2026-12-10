@@ -64,6 +64,7 @@ const EXPORTED: readonly string[] = [
   "ACTIVATION_FLAG",
   "BranchReview",
   "CHALLENGE_VERDICTS",
+  "CI_JOB",
   "FULL_JOB",
   "FULL_WORKFLOW",
   "JudgeError",
@@ -82,6 +83,7 @@ const EXPORTED: readonly string[] = [
   "SAMPLE_LIMIT_PERCENT",
   "SAMPLE_MINIMUM",
   "SAMPLE_WINDOW_DAYS",
+  "SCAN_JOB",
   "UPSTREAM_RULE",
   "activationGate",
   "activationOn",
@@ -113,6 +115,7 @@ const EXPORTED: readonly string[] = [
   "hasJudgeApproval",
   "hasSentBack",
   "hostnameClaims",
+  "job",
   "koreBuildRefusal",
   "lightSkipReason",
   "localFlagOn",
@@ -156,6 +159,7 @@ const EXPORTED: readonly string[] = [
   "trailFromRecord",
   "trailOf",
   "upstreamGateModeOf",
+  "verdictHeads",
 ];
 
 it("the judge barrel exposes exactly the names its callers import", () => {
