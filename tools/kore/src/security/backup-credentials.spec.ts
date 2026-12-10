@@ -192,7 +192,7 @@ test("a missing write-only document refuses for the caller that reads it, naming
 
   await expect(backupWriteCredentials(vps(), fake)).rejects.toThrow(
     new Error(
-      `no credential document at ${DOCUMENT}; create it with sops as a Secret named backup-write, with stringData.AWS_ACCESS_KEY_ID and stringData.AWS_SECRET_ACCESS_KEY, then rerun kore backup ledger-copy --environment vps`,
+      `no credential document at ${DOCUMENT}; create it with sops as a Secret named backup-write, with stringData.AWS_ACCESS_KEY_ID and stringData.AWS_SECRET_ACCESS_KEY, then rerun cat <ledger file> | kore backup ledger-copy --environment vps`,
     ),
   );
   expect(run).not.toHaveBeenCalled();

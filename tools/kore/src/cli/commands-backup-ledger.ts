@@ -1,4 +1,5 @@
-import { readFile } from "node:fs/promises";
+import type { Readable } from "node:stream";
+import { text } from "node:stream/consumers";
 import {
   encryptDump,
   exportRecipients,
@@ -15,14 +16,21 @@ export interface LedgerCopyReport {
   bucket: string;
 }
 
-function readStandardInput(): Promise<string> {
-  return readFile("/dev/stdin", "utf8");
+export async function readStageLedger(
+  stream: Readable & { isTTY?: boolean } = process.stdin,
+): Promise<string> {
+  if (stream.isTTY) {
+    throw new Error(
+      "kore backup ledger-copy reads the stage ledger from stdin, and stdin is a terminal, so nothing was read or copied; pipe the ledger in, as in cat <ledger file> | kore backup ledger-copy --environment <name>",
+    );
+  }
+  return await text(stream);
 }
 
 export async function ledgerCopy(
   repository: Repository,
   runner: Runner,
-  readStdin: () => Promise<string> = readStandardInput,
+  readStdin: () => Promise<string> = () => readStageLedger(),
 ): Promise<LedgerCopyReport> {
   const { environment } = repository;
   if (!featureEnabled(environment, "database-backups")) {
@@ -37,6 +45,11 @@ export async function ledgerCopy(
     );
   }
   const ledger = await readStdin();
+  if (ledger.trim() === "") {
+    throw new Error(
+      `the stage ledger on stdin is empty for ${environment.name}, so nothing was encrypted or stored; pipe the ledger in, as in cat <ledger file> | kore backup ledger-copy --environment ${environment.name}`,
+    );
+  }
   const port = stageLedgerCopy({
     environment,
     recipients: await exportRecipients(repository),

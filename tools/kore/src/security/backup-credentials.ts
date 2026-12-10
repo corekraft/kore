@@ -148,7 +148,7 @@ export async function backupWriteCredentials(
     path,
     name,
     runner,
-    `kore backup ledger-copy --environment ${environment.name}`,
+    `cat <ledger file> | kore backup ledger-copy --environment ${environment.name}`,
   );
   return document.credentials;
 }
