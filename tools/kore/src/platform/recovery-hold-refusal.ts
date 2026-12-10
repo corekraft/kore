@@ -21,7 +21,7 @@ interface AppProjectRead {
 export function refuseRecover(repository: Repository): never {
   const { name } = repository.environment;
   throw new Error(
-    `--recover is refused in ${name}: no command applies the recovery hold yet, so --recover stays refused whatever ${platformRecoveryHoldFlag} is. Run kore platform up --environment ${name} without --recover to install the platform with no hold.`,
+    `--recover is refused in ${name} while ${platformRecoveryHoldFlag} is on: no command applies the recovery hold yet. Run kore platform up --environment ${name} without --recover to install the platform with no hold.`,
   );
 }
 
