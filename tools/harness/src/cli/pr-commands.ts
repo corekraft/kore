@@ -12,13 +12,21 @@ import { gatedBody } from "./pr-open-prepare.js";
 import { reportOpened } from "./pr-open-report.js";
 
 const USAGE =
-  "Run `harness pr open --title <title> --pattern <pattern> [--body <summary> | --body-file <path>] [--issue <n>] [--closes] [--idea <number or slug, or none>] [--expand-step <pr or none>] [--reason <sentence>] [--run <command>...] [--base <branch>] [--head <branch>] [--dry-run] [--json]`.";
+  "Run `harness pr open --title <title> --pattern <pattern> [--body <summary> | --body-file <path>] [--issue <n>] [--closes] [--idea <number or slug, or none>] [--expand-step <pr or none>] [--reason <sentence>] [--pattern-override <reason>] [--run <command>...] [--base <branch>] [--head <branch>] [--dry-run] [--json]`.";
 
 const NONE = "none";
 
 function text(context: CommandContext, name: string): string | undefined {
   const value = context.options[name];
   return typeof value === "string" && value !== "" ? value : undefined;
+}
+
+function overrideOf(context: CommandContext): string | undefined {
+  const value = context.options["pattern-override"];
+  if (value === undefined) {
+    return undefined;
+  }
+  return typeof value === "string" ? value : "";
 }
 
 function expandStepOf(
@@ -59,12 +67,14 @@ export async function prOpenRun(context: CommandContext): Promise<number> {
     const expandStep = expandStepOf(context);
     const idea = text(context, "idea") ?? NONE;
     const reason = text(context, "reason");
+    const patternOverride = overrideOf(context);
     const rendered = await renderedDeclaration(context, {
       pattern,
       issue,
       idea,
       expandStep,
       reason,
+      patternOverride,
     });
     const { body, repo } = await gatedBody(context, {
       pattern,
@@ -173,6 +183,8 @@ const openHelp: CommandHelp = {
       "The safety pattern the change declares: no-behaviour-change, feature-flagged, dark-launched, branch-by-abstraction or expand-contract, or none, which needs --reason and is refused while the judge-pattern-none flag is off in the local overlay. Required.",
     reason:
       "One sentence saying why no safety pattern fits, written as a Reason: line above the Safety pattern line. Required with --pattern none, and refused for any other pattern.",
+    "pattern-override":
+      "The reason written as a Pattern override: line above the Safety pattern line. One sentence, on one line.",
     body: "The body summary, given inline. Cannot be given with --body-file.",
     "body-file":
       "A path, relative to the working directory, to read the body from exactly as the file holds it. Cannot be given with --body.",
@@ -212,7 +224,7 @@ const openHelp: CommandHelp = {
     {
       code: 1,
       meaning:
-        "refused before gh was reached, or gh failed: a missing --title or --pattern, a number that is not a whole number of at least one, an expand-contract PR without --expand-step (or --expand-step on another pattern), both body flags, a body file that cannot be read, a body with approval syntax, or no sender the environment can name, or a diff that fails the pattern-match check while the judge-pattern-match row is enforce; or gh pr create failed",
+        "refused before gh was reached, or gh failed: a missing --title or --pattern, a number that is not a whole number of at least one, an expand-contract PR without --expand-step (or --expand-step on another pattern), both body flags, a body file that cannot be read, a body with approval syntax, or no sender the environment can name, a --pattern-override that is blank, spans two lines or has more than one sentence, or a diff that fails the pattern-match check while the judge-pattern-match row is enforce; or gh pr create failed",
     },
   ],
   effects: {
@@ -246,6 +258,7 @@ export const prCommands: Record<string, Command> = {
       idea: "string",
       "expand-step": "string",
       reason: "string",
+      "pattern-override": "string",
       run: "list",
       base: "string",
       head: "string",
