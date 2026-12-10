@@ -79,7 +79,7 @@ const help: CommandHelp = {
   effects: {
     kind: "mutates",
     detail:
-      "writes .kore/state/github-read-cache.json in the main checkout, under a lock, only when github-read-cache is on and the read succeeds; writes nothing on GitHub.",
+      "while github-read-cache is on, every poll writes .kore/state/github-read-cache.json.last-request in the main checkout, failed reads included, and writes .kore/state/github-read-cache.json only when the read succeeds; both under a lock; writes nothing on GitHub.",
   },
   seeAlso: ["ledger poll-github"],
 };

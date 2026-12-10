@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { environments, readOverlay } from "../flag/index.js";
 import { pollReadCache, readCachePath } from "../ledger/index.js";
-import { mainRoot } from "../runtime/index.js";
+import { mainRoot, readRepository } from "../runtime/index.js";
 import { fakeContext, NOW } from "./command-support.js";
 import { root } from "./flag-command-helpers.js";
 import { pollReadCacheCommand } from "./github-read-cache-command.js";
@@ -15,6 +15,10 @@ vi.mock("../ledger/index.js", () => ({
   readCachePath: vi.fn(),
 }));
 vi.mock("../runtime/main-root.js");
+vi.mock("../runtime/index.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../runtime/index.js")>()),
+  readRepository: vi.fn(),
+}));
 vi.mock("./flag-command-helpers.js", () => ({ root: vi.fn() }));
 
 const PATH = "/main/.kore/state/github-read-cache.json";
@@ -50,6 +54,7 @@ beforeEach(() => {
   vi.mocked(root).mockResolvedValue("/repo");
   vi.mocked(mainRoot).mockResolvedValue("/main");
   vi.mocked(readCachePath).mockReturnValue(PATH);
+  vi.mocked(readRepository).mockReturnValue({ ok: true, value: undefined });
 });
 
 describe("poll-read-cache while github-read-cache is off", () => {
@@ -105,11 +110,13 @@ describe("poll-read-cache while github-read-cache is on", () => {
 
   it("refuses a --repo that is not owner/name, and reads nothing", async () => {
     flagSetTo(true);
+    const error = "--repo takes owner/name, such as corekraft/kore.";
+    vi.mocked(readRepository).mockReturnValue({ ok: false, error });
     const { context, err } = fakeContext({ options: { repo: "kore" } });
 
     expect(await pollReadCacheCommand.run(context)).toBe(2);
     expect(pollReadCache).not.toHaveBeenCalled();
-    expect(err()).toMatch(/owner\/name/);
+    expect(err()).toBe(`${error}\n`);
   });
 
   it("exits 1 and names KORE_ROOT when no main checkout can be found", async () => {
