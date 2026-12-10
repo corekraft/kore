@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { evidenceAt } from "./queue-judge-reads.js";
 import type { ReadyItem } from "../queue/index.js";
 import {
   approvedHead,
@@ -23,6 +24,10 @@ import { QueueError } from "./queue-error.js";
 import { itemsOf } from "../queue/index.js";
 
 vi.mock("./queue-gh.js", () => ({ gh: vi.fn(), listRows: vi.fn() }));
+vi.mock("./queue-judge-reads.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./queue-judge-reads.js")>()),
+  evidenceAt: vi.fn(),
+}));
 vi.mock("./queue-bd.js", () => ({ bdPriorities: vi.fn() }));
 vi.mock("./queue-lanes-ready.js", () => ({
   openIssues: vi.fn(),
@@ -30,7 +35,10 @@ vi.mock("./queue-lanes-ready.js", () => ({
   productsOf: vi.fn(),
   rankingOf: vi.fn(),
 }));
-vi.mock("../queue/index.js", () => ({ itemsOf: vi.fn(), verdictCarryOn: vi.fn() }));
+vi.mock("../queue/index.js", () => ({
+  itemsOf: vi.fn(),
+  verdictCarryOn: vi.fn(),
+}));
 vi.mock("../judge/index.js", async (importOriginal) => ({
   JudgeError: (await importOriginal<typeof import("../judge/index.js")>())
     .JudgeError,
@@ -118,6 +126,7 @@ beforeEach(() => {
   vi.mocked(trailFromRecord).mockReturnValue(TRAIL);
   vi.mocked(approvedHead).mockReturnValue(true);
   vi.mocked(sendBackStanding).mockReturnValue(undefined);
+  vi.mocked(evidenceAt).mockImplementation(async (_scope, head) => head);
 });
 
 describe("readMergeQueue: the verdict a row is read with", () => {
