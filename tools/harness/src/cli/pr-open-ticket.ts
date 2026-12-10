@@ -52,6 +52,7 @@ function bodyOf(stdout: string, repo: string): string {
 
 function patternLineOf(body: string): string | undefined {
   const value = SAFETY_PATTERN_LINE.exec(body.replace(HTML_COMMENT, ""))?.[1];
-  const name = value?.replace(/`/g, "").trim().split(/\s+/)[0];
+  const word = value?.replace(/`/g, "").trim().split(/\s+/)[0];
+  const name = word?.replace(/[.,;:]+$/, "");
   return name === undefined || name === "" ? undefined : name;
 }

@@ -78,6 +78,18 @@ describe("readTicketPattern returns the safety pattern the ticket names", () => 
     ).toBe("no-behaviour-change");
   });
 
+  it("returns the pattern name when punctuation follows it, as a sentence or a list would", async () => {
+    const runner = runnerReplying(
+      0,
+      bodyJson(
+        "Safety pattern: feature-flagged. Owner: pending.\n\nSafety pattern: feature-flagged, hc-sessions off\n",
+      ),
+    );
+    expect(
+      await readTicketPattern(runner, "/repo", "corekraft/kore", 4361),
+    ).toBe("feature-flagged");
+  });
+
   it("refuses a value that names no safety pattern, and says how to fix the ticket's line", async () => {
     const runner = runnerReplying(0, bodyJson("Safety pattern: yolo\n"));
     await expect(

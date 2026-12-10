@@ -186,7 +186,7 @@ const openHelp: CommandHelp = {
     reason:
       "One sentence saying why no safety pattern fits, written as a Reason: line above the Safety pattern line. Required with --pattern none, and refused for any other pattern.",
     "pattern-override":
-      "The reason written as a Pattern override: line above the Safety pattern line. One sentence, on one line. Without it, a mismatch with the ticket's Safety pattern line is refused.",
+      "The reason written as a Pattern override: line above the Safety pattern line. One sentence, on one line. Without it, a mismatch with the ticket's Safety pattern line is refused. It does not bypass a ticket line that names no safety pattern, which is refused until that line is fixed.",
     body: "The body summary, given inline. Cannot be given with --body-file.",
     "body-file":
       "A path, relative to the working directory, to read the body from exactly as the file holds it. Cannot be given with --body.",
@@ -226,7 +226,7 @@ const openHelp: CommandHelp = {
     {
       code: 1,
       meaning:
-        "refused before gh was reached, or gh failed: a missing --title or --pattern, a number that is not a whole number of at least one, an expand-contract PR without --expand-step (or --expand-step on another pattern), both body flags, a body file that cannot be read, a body with approval syntax, or no sender the environment can name, a --pattern-override that is blank, spans two lines or has more than one sentence, a --pattern that differs from the --issue ticket's Safety pattern line without --pattern-override, a ticket that gh cannot read, or a diff that fails the pattern-match check while the judge-pattern-match row is enforce; or gh pr create failed",
+        "refused before gh was reached, or gh failed: a missing --title or --pattern, a number that is not a whole number of at least one, an expand-contract PR without --expand-step (or --expand-step on another pattern), both body flags, a body file that cannot be read, a body with approval syntax, or no sender the environment can name, a --pattern-override that is blank, spans two lines or has more than one sentence, a --pattern that differs from the --issue ticket's Safety pattern line without --pattern-override, a ticket that gh cannot read, a ticket line that names no safety pattern (--pattern-override does not bypass it), or a diff that fails the pattern-match check while the judge-pattern-match row is enforce; or gh pr create failed",
     },
   ],
   effects: {
