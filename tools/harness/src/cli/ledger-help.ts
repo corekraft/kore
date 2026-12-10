@@ -30,7 +30,7 @@ export const recordHelp: CommandHelp = {
       "A positive whole number, the issue or pull request the event is about; required on the kinds that carry one, such as pr.merged and guard.pass, and optional on decision.made, decision.routed and guard.audit.",
     tokens:
       "A positive whole number of the session's cumulative tokens; required on token.usage and allowed only there.",
-    role: "The role a session was launched as, as a name of the same form; required on session.launch and spawn.unstamped.",
+    role: "The role a session was launched as, as a name of the same form; required on session.launch and spawn.unstamped, and optional on github.call, where it names the role that made the gh call.",
     tier: "The model tier a session launched on, as a name of the same form; required on session.launch and allowed only there.",
     ledger:
       "The ledger file to append to, resolved from the working directory. Default: the shared ledger under the main checkout root (.kore/state/ledger.jsonl), where KORE_ROOT overrides the root.",
