@@ -71,7 +71,7 @@
       "window-verdict-alerts": false,
       "event-push-target": false,
       "platform-organization-service-apis": true,
-      "platform-argocd-delivery": false,
+      "platform-argocd-delivery": true,
       "suborg-tenancy": false,
       "suborg-network-policy": false,
       "suborg-delivery-project": false,
