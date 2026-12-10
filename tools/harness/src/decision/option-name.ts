@@ -1,4 +1,4 @@
-const OPTION_LETTER = /^\*{0,2}\(?([A-Za-z])(?:\)|:|\.)/;
+const OPTION_LETTER = /^\*{0,2}\(?([A-Za-z])(?:\)|:|\.(?=\s|\*|$))/;
 
 export function optionLetterOf(option: string): string | undefined {
   return OPTION_LETTER.exec(option)?.[1];

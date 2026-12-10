@@ -48,6 +48,12 @@ describe("optionLetterOf reads the letter an option opens with", () => {
     expect(optionLetterOf("**C. Keep the row in audit.**")).toBe("C");
   });
 
+  it("reads no letter from an abbreviation that opens with a letter and a full stop, such as e.g. or N.B.", () => {
+    expect(optionLetterOf("e.g. keep the row")).toBeUndefined();
+    expect(optionLetterOf("i.e. keep the row")).toBeUndefined();
+    expect(optionLetterOf("N.B. keep the row")).toBeUndefined();
+  });
+
   it("reads no letter from prose that opens with a word, so a sentence after the options is no option", () => {
     expect(
       optionLetterOf(
