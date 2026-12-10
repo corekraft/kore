@@ -10,8 +10,12 @@ import {
 } from "./light-path.js";
 import { localFlagOn, LOOP_SELF_CHANGE_FLAG } from "./self-change-flag.js";
 
-const FLAG_FILES = ["infra/environments/**", "infra/catalog/**"];
-const CATALOG = "infra/catalog/";
+const FLAG_FILES = [
+  "infra/environments/*/environment.yaml",
+  "infra/catalog/flags.yaml",
+];
+const CATALOG_FILE = "infra/catalog/flags.yaml";
+const OVERLAY_FILE = /^infra\/environments\/[^/]+\/environment\.yaml$/;
 const SECTION = /^(?=diff --git )/m;
 const HEADER = /^diff --git a\/(\S+) b\//;
 const OVERLAY_FLAG = /^"?([a-z][a-z0-9-]*)"?\s*:\s*(true|false)\b/;
@@ -39,11 +43,14 @@ function edit(
   change: FlagValueEdit["change"],
   body: string,
 ): FlagValueEdit[] {
-  if (file.startsWith(CATALOG)) {
+  if (file === CATALOG_FILE) {
     const name = CATALOG_NAME.exec(body)?.[1];
     return name === undefined
       ? []
       : [{ file, flag: name, change, value: true }];
+  }
+  if (!OVERLAY_FILE.test(file)) {
+    return [];
   }
   const match = OVERLAY_FLAG.exec(body.trimStart());
   return match === null || match[1] === undefined || match[2] === undefined
@@ -52,13 +59,28 @@ function edit(
 }
 
 export function flagEdits(text: string): FlagValueEdit[] {
-  return text
+  const edits = text
     .split(SECTION)
     .filter((section) => section.startsWith("diff --git "))
     .flatMap((section) => {
       const file = HEADER.exec(section)?.[1] ?? "";
       return changedLines(section, file);
     });
+  const setFalse = new Set(
+    edits
+      .filter(
+        (e) => e.file !== CATALOG_FILE && e.change === "added" && !e.value,
+      )
+      .map((e) => e.flag),
+  );
+  return edits.filter(
+    (e) =>
+      !(
+        e.file === CATALOG_FILE &&
+        e.change === "added" &&
+        setFalse.has(e.flag)
+      ),
+  );
 }
 
 export interface LightRead {
