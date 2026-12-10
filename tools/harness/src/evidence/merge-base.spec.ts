@@ -6,6 +6,7 @@ import {
   removeCheckout,
   runCommands,
 } from "./checkout.js";
+import { buildHarnessBundle } from "./bundle.js";
 import { installDependencies, touchedPackages } from "./dependencies.js";
 import { mergeBaseOf, runAtMergeBase } from "./merge-base.js";
 import { testFilesOf, verdictOf } from "./proof.js";
@@ -14,6 +15,10 @@ import { FakeRunner, type FakeResponse } from "./write-support.js";
 vi.mock("../judge/index.js", () => ({
   UPSTREAM_RULE: "judge-upstream-gate",
   JudgeError: class extends Error {},
+}));
+vi.mock("./bundle.js", () => ({
+  HARNESS_PACKAGE: "tools/harness",
+  buildHarnessBundle: vi.fn(),
 }));
 vi.mock("./checkout.js", () => ({
   addCheckout: vi.fn(),
@@ -71,6 +76,7 @@ beforeEach(() => {
   vi.mocked(verdictOf).mockReturnValue("proves");
   vi.mocked(touchedPackages).mockReturnValue([]);
   vi.mocked(installDependencies).mockResolvedValue(undefined);
+  vi.mocked(buildHarnessBundle).mockResolvedValue(undefined);
 });
 
 describe("mergeBaseOf reads the merge base of the head and the base commit", () => {
@@ -223,6 +229,40 @@ describe("runAtMergeBase installs the dependencies the PR's paths touch, as the 
     ).rejects.toThrow("Cannot install the tools/harness dependencies");
     expect(runCommands).not.toHaveBeenCalled();
     expect(removeCheckout).toHaveBeenCalledWith(runner, SITE, DIR);
+  });
+});
+
+describe("runAtMergeBase builds the harness bundle in the merge-base checkout before the setup and the tests run", () => {
+  it("builds the bundle in the merge-base checkout after the install, before the setup and the tests", async () => {
+    vi.mocked(touchedPackages).mockReturnValue(["tools/harness"]);
+    const runner = new FakeRunner([git("diff", { stdout: "" })]);
+    await runAtMergeBase(runner, SITE, HEAD, MERGE_BASE, SETUP_THEN_TEST);
+    const installed =
+      vi.mocked(installDependencies).mock.invocationCallOrder[0] ?? 0;
+    const built =
+      vi.mocked(buildHarnessBundle).mock.invocationCallOrder[0] ?? 0;
+    const setup = vi.mocked(runCommands).mock.invocationCallOrder[0] ?? 0;
+    expect(buildHarnessBundle).toHaveBeenCalledWith(
+      runner,
+      DIR,
+      2195,
+      MERGE_BASE,
+    );
+    expect(installed).toBeLessThan(built);
+    expect(built).toBeLessThan(setup);
+  });
+
+  it("installs tools/harness even when the PR touches no package, so the bundle can build", async () => {
+    vi.mocked(touchedPackages).mockReturnValue([]);
+    const runner = new FakeRunner([git("diff", { stdout: "" })]);
+    await runAtMergeBase(runner, SITE, HEAD, MERGE_BASE, TEST_ONLY);
+    expect(installDependencies).toHaveBeenCalledWith(
+      runner,
+      DIR,
+      2195,
+      { label: "merge base", commit: MERGE_BASE },
+      ["tools/harness"],
+    );
   });
 });
 

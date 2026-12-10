@@ -7,6 +7,7 @@ import {
   runCommands,
   type CheckoutSite,
 } from "./checkout.js";
+import { buildHarnessBundle, HARNESS_PACKAGE } from "./bundle.js";
 import { installDependencies, touchedPackages } from "./dependencies.js";
 import { testFilesOf, verdictOf } from "./proof.js";
 import type { Proof } from "./section.js";
@@ -85,8 +86,9 @@ export async function runAtMergeBase(
       dir,
       site.pr,
       { label: "merge base", commit: mergeBase },
-      touchedPackages(plan.paths),
+      [...new Set([...touchedPackages(plan.paths), HARNESS_PACKAGE])],
     );
+    await buildHarnessBundle(runner, dir, site.pr, mergeBase);
     if (plan.setup.length > 0) {
       await runCommands(runner, dir, plan.setup);
     }
