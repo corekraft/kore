@@ -109,6 +109,10 @@
       "description": "Set by the golden-path ApplicationSet only while golden-path-bff-shared-session is on (ADR 0184). Then the signed-in BFF keeps its session in the claimed PostgreSQL database, renders two replicas or its autoscaler, and drops the single-replica label; off, every render is unchanged.",
       "type": "boolean"
     },
+    "bffNoTokens": {
+      "description": "Set by the golden-path ApplicationSet only while golden-path-bff-no-tokens is on. Then the workload sets GOLDEN_PATH_BFF_NO_TOKENS=true on the signed-in BFF. The BFF does not read it yet, so until a later change the BFF keeps its tokens; off, every render is unchanged.",
+      "type": "boolean"
+    },
     "imagePullSecret": {
       "description": "The name of the registry Secret each pod of the chart pulls its app image with, set by the golden-path ApplicationSet for a Service in appImages. Empty, every pod names no pull secret and every render is unchanged.",
       "type": "string",
@@ -204,7 +208,7 @@
       }
     },
     "features": {
-      "description": "The flags the chart gates on, by name. service-listener-sets (Services attach to the platform Gateways through ListenerSets and hostname claims) renders each service's route and ListenerSets from ingress.names, with no per-service Gateway or Certificate; off, every render is unchanged.",
+      "description": "The flags the chart gates on, by name. service-listener-sets (Services attach to the platform Gateways through ListenerSets and hostname claims) renders each service's route and ListenerSets from ingress.names, with no per-service Gateway or Certificate; off, every render is unchanged. golden-path-external-frontend reads externalFrontend; off, every render is unchanged.",
       "type": "object",
       "additionalProperties": { "type": "boolean" }
     },
@@ -229,6 +233,14 @@
             "labelValue": { "type": "string", "minLength": 1 }
           }
         }
+      }
+    },
+    "externalFrontend": {
+      "description": "Declared by a service whose frontend is hosted outside the cluster, the escape hatch of static frontends served in the cluster as signed images. Read only while golden-path-external-frontend is on; off, the key is ignored and every render is unchanged. The declaration needs bff. With it the chart renders the BFF alone, with no frontend workload, even when the delivery sets frontend.image, and carries reason on the BFF as an annotation; reason must be a non-blank string saying why the frontend is outside the cluster. Absent, the frontend renders in the cluster as before.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "reason": { "type": "string" }
       }
     },
     "ingress": {

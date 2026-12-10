@@ -53,6 +53,10 @@
       "description": "Set by kore only while golden-path-bff-shared-session is on (ADR 0184). The sync then passes bffSharedSession=true to each workload, so the signed-in BFF keeps its session in the claimed PostgreSQL database. Off, the sync sets no such parameter.",
       "type": "boolean"
     },
+    "bffNoTokens": {
+      "description": "Set by kore only while golden-path-bff-no-tokens is on. The sync then passes bffNoTokens=true to each workload, which sets GOLDEN_PATH_BFF_NO_TOKENS=true on the signed-in BFF. The BFF does not read it yet, so until a later change the BFF keeps its tokens. Off, the sync sets no such parameter.",
+      "type": "boolean"
+    },
     "serviceDatabases": {
       "description": "Set by kore only while golden-path-databases is on (The golden-path BFF keeps its session in the platform PostgreSQL database: docs/domains/golden-path/decisions/0184-the-golden-path-bff-keeps-its-session-in-the-platform-postgresql-database.md). The sync then passes each Service record's spec.databases to its workload as a Helm value, so the chart renders one PostgreSQL claim for each entry. Off, the sync passes no such value.",
       "type": "boolean"
@@ -111,6 +115,10 @@
       "description": "Set by kore only while service-listener-sets is on, with suborg-tenancy. The sync then passes features.service-listener-sets to each workload, which renders the route and ListenerSets from ingress.names, and gives it the ingress values kore passes. Off, the sync passes no listener value.",
       "type": "boolean"
     },
+    "goldenPathExternalFrontend": {
+      "description": "Set by kore only while golden-path-external-frontend is on. The sync then passes features.golden-path-external-frontend to each workload, which reads its externalFrontend declaration and renders no frontend workload for a declaring service. Off, the sync passes no external-frontend value.",
+      "type": "boolean"
+    },
     "suborgTenancy": {
       "description": "Set by kore only while suborg-tenancy is on, with serviceRecords and suborg-delivery-project. The workload ApplicationSet reads each service's spec file from one git files generator that excludes release files, passes the service's release file as an optional Helm values file, deploys each service into the namespace and Argo CD project of its record's suborg, and creates no namespace. With appDelivery off it also passes imageLockOnly=true, so the workload runs the images of the image lock; the records Application syncs the environment's own services directory and never a release file.",
       "type": "boolean"
@@ -159,6 +167,17 @@
       },
       "additionalProperties": {
         "$ref": "#/definitions/appImage"
+      }
+    },
+    "claimedNames": {
+      "description": "Maps a Service's name to the foreign names it claims on the external Gateway, sorted. Passed by the delivery only while service-listener-sets is on, and only for a Service that claims a name; each claimed name gets an HTTP-01 Certificate from the external Gateway's issuer, through the Application's externalCertificates.",
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$"
+      },
+      "additionalProperties": {
+        "type": "array",
+        "items": { "type": "string", "minLength": 1 }
       }
     },
     "ingress": {

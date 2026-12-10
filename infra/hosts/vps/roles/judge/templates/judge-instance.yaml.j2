@@ -1,0 +1,19 @@
+config:
+  limits.cpu: "{{ judge_cpus }}"
+  limits.memory: {{ judge_memory }}
+  boot.autostart: "true"
+  cloud-init.user-data: |
+    #cloud-config
+    users: []
+    ssh_pwauth: false
+devices:
+  root:
+    path: /
+    pool: default
+    size: {{ judge_disk }}
+    type: disk
+  eth0:
+    name: eth0
+    network: {{ judge_bridge }}
+    type: nic
+    ipv4.address: {{ judge_address }}

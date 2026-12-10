@@ -1,5 +1,75 @@
 # Changelog
 
+## [0.62.0](https://github.com/corekraft/kore/compare/v0.61.0...v0.62.0) (2026-12-10)
+
+
+### Features
+
+* **app-flags:** record an app flag window once and reuse it on a rerun ([#4460](https://github.com/corekraft/kore/issues/4460)) ([b2b2ff9](https://github.com/corekraft/kore/commit/b2b2ff91dd07d42a0e768d3e38484162dd63d103))
+* **backup:** add kore backup ledger-copy for the daily stage-ledger copy ([#4480](https://github.com/corekraft/kore/issues/4480)) ([4c69f53](https://github.com/corekraft/kore/commit/4c69f534ebf0ccd7a483c1a7d64de704b18d442f))
+* **ci:** split the integration jobs by path and run them on main ([#4443](https://github.com/corekraft/kore/issues/4443)) ([673fece](https://github.com/corekraft/kore/commit/673feceff07d7ad7ec61360930e05f2123b58535))
+* **delivery:** pass the own zone and the external issuer to the workload chart ([#4476](https://github.com/corekraft/kore/issues/4476)) ([3e65b17](https://github.com/corekraft/kore/commit/3e65b17a5c5f496713a2082602418116fc6f84b5))
+* **flags:** turn proof-run-gate on in local ([#4400](https://github.com/corekraft/kore/issues/4400)) ([41e99ce](https://github.com/corekraft/kore/commit/41e99cef9a6124298bf08dd2224d5731d7bf946f))
+* **flow:** compute sessions and agent-minutes per merged change across a split ([#4421](https://github.com/corekraft/kore/issues/4421)) ([ad9b0f0](https://github.com/corekraft/kore/commit/ad9b0f079ad6b8e6eda633b4cc8dcc921c2bcdfd))
+* **golden-path:** let a service declare its frontend hosted outside the cluster ([#4515](https://github.com/corekraft/kore/issues/4515)) ([176854d](https://github.com/corekraft/kore/commit/176854d9c504c81765c7409d5275192490195d75))
+* **harness:** add the flow github-calls command and its help ([#4512](https://github.com/corekraft/kore/issues/4512)) ([3899ee3](https://github.com/corekraft/kore/commit/3899ee3a65a5e2e0a40429d8f95b8a65ece85531))
+* **harness:** add the pure function that counts a window's gh calls ([#4498](https://github.com/corekraft/kore/issues/4498)) ([bcdecdc](https://github.com/corekraft/kore/commit/bcdecdc656b33b2c652deff3fe880b18aacedd12))
+* **harness:** ask for a challenger on light-path activations and judge changes ([#4464](https://github.com/corekraft/kore/issues/4464)) ([2aa0e38](https://github.com/corekraft/kore/commit/2aa0e385db439dc7d5d426d4d5f144f04f91c656))
+* **harness:** build the light sample's ports over the repository ([#4468](https://github.com/corekraft/kore/issues/4468)) ([80be98f](https://github.com/corekraft/kore/commit/80be98fce86f5dd9b89c7379d056f626c049f9b2))
+* **harness:** judge one shadow run of the host updater ([#4514](https://github.com/corekraft/kore/issues/4514)) ([0a61e92](https://github.com/corekraft/kore/commit/0a61e92f8e74d38380a4f12e81803f52f2e8611e))
+* **harness:** judge the host range of a shadow run ([#4506](https://github.com/corekraft/kore/issues/4506)) ([0c1785e](https://github.com/corekraft/kore/commit/0c1785e996183837671d2d51048b10834c611d3f))
+* **harness:** label the upstream gate's would-pass false positives and sample ten ([#4436](https://github.com/corekraft/kore/issues/4436)) ([5087e33](https://github.com/corekraft/kore/commit/5087e332fd3e27e9b26b8d6fe35f7e2d6af409e3))
+* **harness:** load the declared canary exclusions from a checked file ([#4495](https://github.com/corekraft/kore/issues/4495)) ([a3ba7d6](https://github.com/corekraft/kore/commit/a3ba7d64e8fdcae1ea7997b48d9cd6316c6861cb))
+* **harness:** read the facts of the kore-vps rollout rule ([#4450](https://github.com/corekraft/kore/issues/4450)) ([45f7b9a](https://github.com/corekraft/kore/commit/45f7b9aea290d8c79281e7d0056a060ab93b42e6))
+* **harness:** read the links and flag names in a pr open body ([#4490](https://github.com/corekraft/kore/issues/4490)) ([731ee1a](https://github.com/corekraft/kore/commit/731ee1af2dfee462af3b7cbe313b6e7216211e85))
+* **harness:** read the values layers an overlay edit adds, with the flag each one names ([#4509](https://github.com/corekraft/kore/issues/4509)) ([b06a40e](https://github.com/corekraft/kore/commit/b06a40e58f9a3e9e9614ba2d3fab3387f2c5e113))
+* **harness:** record each gh call a Bash tool makes ([#4455](https://github.com/corekraft/kore/issues/4455)) ([315c186](https://github.com/corekraft/kore/commit/315c1863d2adf0a2c495245053eaaac4a810a4e6))
+* **harness:** refuse a light approval from a judge that is not on Sonnet ([#4470](https://github.com/corekraft/kore/issues/4470)) ([e6fdd42](https://github.com/corekraft/kore/commit/e6fdd428c52f15c854beea687d795da366efc764))
+* **harness:** refuse a No flag line outside the two first-install patterns ([#4453](https://github.com/corekraft/kore/issues/4453)) ([487e38e](https://github.com/corekraft/kore/commit/487e38e4dbdf21eb1d783e60425377916eec2e44))
+* **harness:** refuse a pr open body that names a file HEAD does not have ([#4511](https://github.com/corekraft/kore/issues/4511)) ([ed30941](https://github.com/corekraft/kore/commit/ed3094115b37b37c12acca174d9e0164a1ff1ac0))
+* **harness:** refuse a pr open pattern that differs from the ticket's ([#4467](https://github.com/corekraft/kore/issues/4467)) ([3006b70](https://github.com/corekraft/kore/commit/3006b7052e524160479ad06b3e6d5e0d0f9824ca))
+* **harness:** report the component reach gates in the feature-flagged hint ([#4437](https://github.com/corekraft/kore/issues/4437)) ([37a0559](https://github.com/corekraft/kore/commit/37a0559f4d850814a3f2092f31fc9f227451a204))
+* **harness:** report the light field in the judge precheck ([#4428](https://github.com/corekraft/kore/issues/4428)) ([389553f](https://github.com/corekraft/kore/commit/389553f6a51b282ecc5d848b0a179644f5f6b082))
+* **harness:** report which commits the kore-vps rollout holds ([#4477](https://github.com/corekraft/kore/issues/4477)) ([3ee8986](https://github.com/corekraft/kore/commit/3ee8986ae9723565723db9862b0d1e8684da5874))
+* **harness:** run pr open's evidence in the workflow when evidence-on-actions is on ([#4451](https://github.com/corekraft/kore/issues/4451)) ([1b56ed1](https://github.com/corekraft/kore/commit/1b56ed188428d7902b34690bb9ccfa55c6a110fe))
+* **harness:** skip the branch review for a light change while light-path is on ([#4420](https://github.com/corekraft/kore/issues/4420)) ([61208b3](https://github.com/corekraft/kore/commit/61208b366d9b146e6a36b0bb6f2e493d5be71629))
+* **harness:** turn a range verdict into the fields of a shadow line ([#4492](https://github.com/corekraft/kore/issues/4492)) ([6276ad9](https://github.com/corekraft/kore/commit/6276ad9788a6ff51a2fadf39db515f6336e940c1))
+* **harness:** write a pattern override line into the pr open body ([#4456](https://github.com/corekraft/kore/issues/4456)) ([f65b691](https://github.com/corekraft/kore/commit/f65b6912bc4fcbb20d25c057bf1cc9bb9a7fc13f))
+* **hosts:** add the judge-host flag and the judge bridge firewall rule ([#4445](https://github.com/corekraft/kore/issues/4445)) ([abe397c](https://github.com/corekraft/kore/commit/abe397c1192c460e81306b2dc9d663c2cb15fd23))
+* **images:** add kore images copy-app for locked app images ([#4435](https://github.com/corekraft/kore/issues/4435)) ([8e1bef0](https://github.com/corekraft/kore/commit/8e1bef085fbc603965f41ded9c46ef6938200d79))
+* **judge:** give the role definitions their light steps ([#4472](https://github.com/corekraft/kore/issues/4472)) ([d4a55fb](https://github.com/corekraft/kore/commit/d4a55fb9793d051d49a1cb8f66f4c1ada2ed8dac))
+* **judge:** run the light sample over picked merges through injected ports ([#4404](https://github.com/corekraft/kore/issues/4404)) ([b7ca6fa](https://github.com/corekraft/kore/commit/b7ca6fafebe54883d41007c59c2b22622ff87366))
+* **platform:** add the judge VM role to the vps host playbook ([#4491](https://github.com/corekraft/kore/issues/4491)) ([dd13ee4](https://github.com/corekraft/kore/commit/dd13ee414f3b33acd7625a98fa6b31a3677005e7))
+* **platform:** decide the recovery hold for kore platform up --recover ([#4507](https://github.com/corekraft/kore/issues/4507)) ([97310ba](https://github.com/corekraft/kore/commit/97310ba227b878550c6bf2941e4cbdc032dced42))
+* **platform:** decide when the recovery hold lifts ([#4481](https://github.com/corekraft/kore/issues/4481)) ([5c407ec](https://github.com/corekraft/kore/commit/5c407ece60c23ce2264fae82ed05e952fa5bf777))
+* **platform:** give each own-zone public name a DNS-01 certificate ([#4449](https://github.com/corekraft/kore/issues/4449)) ([891b07d](https://github.com/corekraft/kore/commit/891b07d56848bb020d221ea83fcc4899e341e587))
+* **platform:** let vps deliver the Undercurrent Service record, with undercurrent-delivery off ([#4463](https://github.com/corekraft/kore/issues/4463)) ([1748f86](https://github.com/corekraft/kore/commit/1748f8637c90c78045995c950d535446a3c61691))
+* **platform:** make the namespace platform and its listener set for the tenant root ([#4461](https://github.com/corekraft/kore/issues/4461)) ([bef29e4](https://github.com/corekraft/kore/commit/bef29e4822e120e52243b4a7bfcd52a29471b374))
+* **platform:** pass each service's claimed foreign names to the delivery ([#4510](https://github.com/corekraft/kore/issues/4510)) ([7ce21bf](https://github.com/corekraft/kore/commit/7ce21bfd972ee9da6cdb0450bf3e01b2bb9c9e6d))
+* **platform:** render the suborg NetworkPolicies in the platform namespace ([#4478](https://github.com/corekraft/kore/issues/4478)) ([b20f94f](https://github.com/corekraft/kore/commit/b20f94f257cf7671b61beeaa7ef5ed6bd7e13f5d))
+* **platform:** render the tenant root AppProject behind both suborg flags ([#4452](https://github.com/corekraft/kore/issues/4452)) ([47da4fc](https://github.com/corekraft/kore/commit/47da4fc8cd2d6f419afe038ac61914047166cbae))
+* **platform:** turn host-published-ports on in vps ([#4466](https://github.com/corekraft/kore/issues/4466)) ([a99f4ac](https://github.com/corekraft/kore/commit/a99f4ac76f0b844bd121ae006e7ebc5e7e6c2461))
+
+
+### Bug fixes
+
+* **harness:** build the harness bundle in the merge-base checkout before the proof tests ([#4524](https://github.com/corekraft/kore/issues/4524)) ([1b5cc2b](https://github.com/corekraft/kore/commit/1b5cc2bab24ecd2f61ca108c2fd8af020a799fba))
+* **harness:** refuse an idea write into another checkout from a worktree ([#4508](https://github.com/corekraft/kore/issues/4508)) ([9dac5b0](https://github.com/corekraft/kore/commit/9dac5b057557280cb46b8197b39aca59ec80a77c))
+* **harness:** say when the Safety pattern line is present but not last ([#4494](https://github.com/corekraft/kore/issues/4494)) ([7475f36](https://github.com/corekraft/kore/commit/7475f36691030d1ca2ee7aa4d1ed8ce91a9e0331))
+* **platform:** limit the vps preflight check to kore-vps with a sixty minute timeout ([#4513](https://github.com/corekraft/kore/issues/4513)) ([#4519](https://github.com/corekraft/kore/issues/4519)) ([b862d07](https://github.com/corekraft/kore/commit/b862d07ab7b3489c580059e5321bc305bd808c72))
+
+
+### Refactoring
+
+* **harness:** compare overlays outside componentValues ([#4482](https://github.com/corekraft/kore/issues/4482)) ([6ade8e8](https://github.com/corekraft/kore/commit/6ade8e8e8e6c82201cba8016b409f372253022c5))
+* **harness:** move the pr open declaration render into its own module ([#4439](https://github.com/corekraft/kore/issues/4439)) ([60dc96c](https://github.com/corekraft/kore/commit/60dc96c7ecd55d33f0e0e2757677bc068cef758f))
+
+
+### Documentation
+
+* **agents:** state the path-filtered integration jobs ([#4486](https://github.com/corekraft/kore/issues/4486)) ([bbda7ce](https://github.com/corekraft/kore/commit/bbda7ce32213f9446c86dc4b53c4aae50a9623ef))
+* **ideas:** record the host-published-ports live run in vps ([#4457](https://github.com/corekraft/kore/issues/4457)) ([595345b](https://github.com/corekraft/kore/commit/595345b35fc7d0fb7050fcdef3814c54bea910cb)), closes [#1404](https://github.com/corekraft/kore/issues/1404)
+
 ## [0.61.0](https://github.com/corekraft/kore/compare/v0.60.0...v0.61.0) (2026-12-10)
 
 
