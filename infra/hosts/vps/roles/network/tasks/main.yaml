@@ -1,4 +1,4 @@
-- name: Write the host firewall
+- name: Write the host firewall that the "host-published-ports" flag selects
   ansible.builtin.template:
     src: "{{ 'nftables.conf.j2' if kore_host_ports_flag | bool else 'nftables.conf' }}"
     dest: /etc/nftables.conf
