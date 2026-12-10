@@ -153,7 +153,7 @@ test("with database-backups off, the writer records nothing and the rule refuses
   expect(verdict.restorable).toBe(false);
 });
 
-test("only the drill record writer in tools/kore/src calls append, and only it imports the writer or the write-capable drill evidence store", async () => {
+test("only the drill record writer in tools/kore/src calls append, and only the named drill files import the writer or the write-capable drill evidence store", async () => {
   expect(await filesMatching(/\.append\(/)).toEqual([
     "cluster/backup-drill-record.ts",
   ]);
@@ -162,14 +162,18 @@ test("only the drill record writer in tools/kore/src calls append, and only it i
   ).toEqual([
     "cluster/backup-drill-record.spec.ts",
     "cluster/backup-drill-record.ts",
+    "cluster/backup-drill.spec.ts",
+    "cluster/backup-drill.ts",
     "cluster/index.spec.ts",
     "cluster/index.ts",
   ]);
   expect(await filesMatching(/\bDrillEvidence\b/)).toEqual([
     "cluster/backup-drill-record.spec.ts",
     "cluster/backup-drill-record.ts",
+    "cluster/backup-drill.ts",
     "cluster/backup-evidence.spec.ts",
     "cluster/backup-evidence.ts",
+    "cluster/backup-main-weekly-drill.spec.ts",
     "cluster/index.ts",
   ]);
 });

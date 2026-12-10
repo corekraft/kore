@@ -27,6 +27,7 @@ Argo CD delivers the cluster part of the platform. The catalog entries are `argo
 4. The release attaches both files: `platform-charts.lock.json` and `template-images.lock.json`. The preflight also refuses a lock that release automation did not sign at a version tag. So it refuses a main chart lock, such as the output of `kore local fetch-lock`. **This repository has no command that produces the template lock.** The release must supply it.
 5. The vps preflight passes. It needs the tailnet reachable, the sops recipient, and no diff from `mise run vps-check`.
 6. While `platform-argocd-delivery` is on, `kore platform up` writes the URL of `origin` and `HEAD` into Argo CD. The checkout must meet three conditions. Its `origin` URL is `https://github.com/corekraft/kore.git`, with no credential. Its `HEAD` is a commit of main. The proof flags stay uncommitted.
+7. On vps, `platform-shared-gateway` is on in the same run or before it. The [step 3 ruling](https://github.com/corekraft/kore/issues/1404#issuecomment-7593762924) adds this condition.
 
 ## Commands and what each must print
 

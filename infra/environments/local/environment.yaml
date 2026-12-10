@@ -61,6 +61,7 @@
       "loop-triage": true,
       "kore-delivery-parent": false,
       "kore-scorecard-timer": false,
+      "kore-ledger-copy-timer": true,
       "owner-writer": true,
       "light-path": false,
       "merge-stage-split": false,
