@@ -42,7 +42,7 @@ describe("syncBareClone without a clone", () => {
 
     expect(stat).toHaveBeenCalledWith(join(CLONE, "HEAD"));
     expect(rm).toHaveBeenCalledWith(CLONE, { recursive: true, force: true });
-    expect(run).toHaveBeenCalledWith(
+    expect(run.mock.calls).toContainEqual([
       "git",
       [
         "clone",
@@ -55,12 +55,12 @@ describe("syncBareClone without a clone", () => {
         CLONE,
       ],
       TIMEOUT,
-    );
-    expect(run).toHaveBeenLastCalledWith(
+    ]);
+    expect(run.mock.calls.at(-1)).toEqual([
       "git",
       ["rev-parse", "--verify", "--end-of-options", "refs/heads/main^{commit}"],
       { cwd: CLONE },
-    );
+    ]);
   });
 });
 
@@ -72,16 +72,16 @@ describe("syncBareClone with a clone", () => {
     await expect(syncBareClone(runner, CLONE)).resolves.toBe(SHA);
 
     expect(rm).not.toHaveBeenCalled();
-    expect(run).toHaveBeenCalledWith(
+    expect(run.mock.calls).toContainEqual([
       "git",
       ["fetch", "--no-tags", URL, "+refs/heads/main:refs/heads/main"],
       { cwd: CLONE, timeoutMs: 300_000 },
-    );
-    expect(run).not.toHaveBeenCalledWith(
+    ]);
+    expect(run.mock.calls).not.toContainEqual([
       "git",
       expect.arrayContaining(["clone"]),
       expect.anything(),
-    );
+    ]);
   });
 });
 
