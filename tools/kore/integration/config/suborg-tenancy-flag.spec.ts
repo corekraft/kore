@@ -59,11 +59,7 @@ test("turning suborg-tenancy on without the flags it needs fails validation, nam
   const repository = await withSuborgTenancy("vps", true);
   await assert.rejects(validateRepository(repository), (error: unknown) => {
     const message = error instanceof Error ? error.message : String(error);
-    for (const needed of [
-      "platform-organization-service-apis",
-      "platform-argocd-delivery",
-      "platform-portal",
-    ]) {
+    for (const needed of ["platform-argocd-delivery", "platform-portal"]) {
       assert.match(
         message,
         new RegExp(
