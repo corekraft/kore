@@ -296,6 +296,18 @@ test("with related-tests-in-ci on, a staged spec starts no related unit test, si
   assert.doesNotMatch(result.npmCalls, /test:(related|unit)/);
 });
 
+test("with related-tests-in-ci on, a commit that deletes a kore source file still runs its related unit tests, since CI check sees no deletions", () => {
+  const result = commit([], [], {
+    seed: relatedInCiOn,
+    deleting: ["tools/kore/src/a.ts"],
+  });
+  assert.equal(result.status, 0);
+  assert.match(
+    result.npmCalls,
+    /^kore run test:related --silent -- src\/a\.ts$/m,
+  );
+});
+
 test("with related-tests-in-ci on, a staged package config still runs the full kore unit suite", () => {
   const result = commit(["tools/kore/package.json"], [], {
     seed: relatedInCiOn,
