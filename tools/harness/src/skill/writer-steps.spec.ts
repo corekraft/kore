@@ -18,6 +18,36 @@ describe("the pr check step of the writer definition", () => {
   });
 });
 
+function stepStarting(opening: string): string {
+  return numberedSteps(writer).find((step) => step.includes(opening)) ?? "";
+}
+
+describe("the evidence workflow in the writer definition", () => {
+  it("tells a writer that pr open runs its checks on this host while evidence-in-ci is off, which every overlay keeps off", () => {
+    expect(stepStarting("**Open the PR.**")).toContain(
+      "With `evidence-in-ci` off, which every overlay keeps off, pr open runs the checks here.",
+    );
+  });
+
+  it("tells a writer that pr open runs its checks in the evidence workflow only while evidence-in-ci and evidence-on-actions are both on", () => {
+    expect(stepStarting("**Open the PR.**")).toContain(
+      "With `evidence-in-ci` and `evidence-on-actions` both on in the local overlay, the checks run in the evidence workflow,",
+    );
+  });
+
+  it("tells a writer that the workflow refuses a code or contract PR only while evidence-in-ci and evidence-on-actions are both on", () => {
+    expect(stepStarting("**Code and contract PRs.**")).toContain(
+      "with `evidence-in-ci` and `evidence-on-actions` on, its workflow run refuses the same way.",
+    );
+  });
+
+  it("tells a writer that a fork head runs pr evidence with --args-json on this host", () => {
+    expect(stepStarting("**Rerun evidence after each push.**")).toContain(
+      `A fork head is refused by the workflow, so with \`evidence-on-actions\` on, as the local overlay has it, run \`pr evidence <pr> --args-json '["--run","<command>","--test","<command>","--diagram","<Mermaid text>"]'\` on this host, where a --diagram value is Mermaid text, not a file.`,
+    );
+  });
+});
+
 describe("the numbered steps of the writer definition", () => {
   it("keeps every step to 80 words or fewer", () => {
     const steps = numberedSteps(writer);
