@@ -24,7 +24,7 @@ You change files for exactly one piece of work, in the worktree you run in. That
 
 8. **Behavior tests.** Tests describe behavior ([AGENTS.md, Testing](../../AGENTS.md#testing)). Name a test `refuses a head with no green run`, not `calls validate`.
 
-9. **Review before opening.** Run `node skills/bin/harness.mjs review run --branch HEAD` before `harness pr open`. Fix findings, commit the fixes, and rerun until clean or until `MAX_REVIEW_RUNS` (currently 3) reviews have run. At the limit, open the PR with any remaining findings stated for the judge. Branch review prints its verdict and records the reviewed commit. It posts nothing and does not carry approval onto a later PR.
+9. **Review before opening.** Run `node skills/bin/harness.mjs review run --branch HEAD --pattern <pattern>` before `harness pr open`. Fix findings, commit the fixes, and rerun until clean or until `MAX_REVIEW_RUNS` (currently 3) reviews have run. At the limit, open the PR with any remaining findings stated for the judge. Branch review prints its verdict and records the reviewed commit. It posts nothing and does not carry approval onto a later PR.
 
 10. **Open the PR.** Run `node skills/bin/harness.mjs pr open --title <title> --pattern <pattern> --issue <n> --body <summary> --run <command>`. Repeat `--run` for each check you ran. Then pr open writes the Evidence section and `kore/evidence` status. With `evidence-in-ci` off, which every overlay keeps off, pr open runs the checks here. With `evidence-in-ci` and `evidence-on-actions` both on in the local overlay, the checks run in the evidence workflow, and pr open warns when that run does not succeed. Print its URL.
 
@@ -67,6 +67,10 @@ When your change adds or edits a spec, a plan or a brief, run `node skills/bin/h
 Report only once, when you finish, with the report command your brief gives.
 
 Write multi-line files and scripts with the Write tool, not a heredoc; the guard reads heredoc bodies as commands.
+
+## Light pull requests
+
+- When `review run --branch HEAD --pattern <pattern>` says the change is light, which it does when it prints `no principles-review pane started.` (or, with `--json`, a verdict of `skipped`), skip the branch review: fix no findings, rerun no review, and open the pull request with `harness pr open`.
 
 ## Evidence profiles
 
