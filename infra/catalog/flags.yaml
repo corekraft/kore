@@ -498,6 +498,7 @@
         "kind": "harness",
         "applies": ["local"]
       },
+      { "name": "judge-overlay-layers", "kind": "harness", "applies": ["local"] },
       {
         "name": "workflow-permissions-unreadable-on",
         "kind": "harness",
