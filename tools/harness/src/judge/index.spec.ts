@@ -68,6 +68,7 @@ const EXPORTED: readonly string[] = [
   "FULL_WORKFLOW",
   "JudgeError",
   "KORE_CLI",
+  "LIGHT_PATH_FLAG",
   "LOOP_SELF_CHANGE_FLAG",
   "MAX_REVIEW_RUNS",
   "NONE",
