@@ -57,7 +57,7 @@ test("the pull Secret reaches the namespace through stdin, with the read credent
   expect(entry?.password).toBe(password);
 });
 
-test("a failed apply reaches the caller with kubectl's error text unchanged, as on main", async () => {
+test("a failed apply reaches the caller with kubectl's error text unchanged when the text names no password", async () => {
   const repository = await loadRepository("local");
 
   await expect(
