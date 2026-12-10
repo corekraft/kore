@@ -7,14 +7,15 @@ import {
   htpasswdLine,
   koreManagesRegistryAuth,
   registryAddress,
-  registryPullSecret,
   withSecretsRedacted,
 } from "./registry-auth.js";
+import { applyRegistryPullSecret } from "./registry-pull-secret.js";
 import { asFake, fakeRepository, fakeRunner } from "./images-support.js";
 import { rotateRegistryCredentials } from "./registry-rotation.js";
 
 vi.mock("node:crypto");
 vi.mock("./registry-auth.js");
+vi.mock("./registry-pull-secret.js");
 
 const previous = {
   push: { username: "kore-push", password: "old-push" },
@@ -53,12 +54,6 @@ beforeEach(() => {
         ...retained,
       ];
     },
-  );
-  vi.mocked(registryPullSecret).mockImplementation(
-    (_address, credential, namespace) => ({
-      namespace,
-      user: credential.username,
-    }),
   );
 });
 
@@ -138,23 +133,35 @@ test("rotation writes the new read identity alongside the retained read lines, t
 });
 
 test("each enrolled namespace gets a pull Secret for the new read identity, one at a time", async () => {
-  const { runner, run } = fakeRunner(clusterReplies);
+  const { runner } = fakeRunner(clusterReplies);
 
   await rotateRegistryCredentials(fakeRepository(), runner, fast);
 
-  expect(vi.mocked(registryPullSecret).mock.calls).toEqual([
-    ["10.96.0.50:5000", next.read, "a"],
-    ["10.96.0.50:5000", next.read, "b"],
+  expect(vi.mocked(applyRegistryPullSecret).mock.calls).toEqual([
+    [fakeRepository(), runner, "a", next.read],
+    [fakeRepository(), runner, "b", next.read],
   ]);
-  const pullApplies = run.mock.calls.filter(([, args]) =>
-    args.includes("--field-manager=kore-app"),
-  );
-  expect(pullApplies).toHaveLength(2);
+});
+
+test("pull Secrets move after the proxy serves the new read identity, and before the old lines are dropped", async () => {
+  const { runner } = fakeRunner(clusterReplies);
+
+  await rotateRegistryCredentials(fakeRepository(), runner, fast);
+
+  const [firstWrite, dropOldLines] = vi.mocked(applyRegistryCredentials).mock
+    .invocationCallOrder;
+  const pullOrders = vi.mocked(applyRegistryPullSecret).mock
+    .invocationCallOrder;
+  expect(pullOrders).toHaveLength(2);
+  for (const order of pullOrders) {
+    expect(order).toBeGreaterThan(firstWrite ?? Infinity);
+    expect(order).toBeLessThan(dropOldLines ?? 0);
+  }
 });
 
 test("pull Secrets change only after the proxy serves the new credentials, and a stuck proxy leaves them alone", async () => {
   vi.mocked(applyRegistryCredentials).mockResolvedValue(undefined);
-  const { runner, run } = fakeRunner(clusterReplies);
+  const { runner } = fakeRunner(clusterReplies);
 
   await expect(
     rotateRegistryCredentials(fakeRepository(), runner, fast),
@@ -162,12 +169,7 @@ test("pull Secrets change only after the proxy serves the new credentials, and a
     "the registry proxy did not serve the new credentials after 2 checks (it reads /etc/nginx/auth/htpasswd from the oci-registry-auth Secret, which the kubelet syncs into the pod); no pull Secret was changed. Check the oci-registry pod is Ready, then rerun `kore registry rotate-credentials --yes`, which is safe to repeat",
   );
   expect(fast.sleep).toHaveBeenCalledExactlyOnceWith(5000);
-  expect(registryPullSecret).not.toHaveBeenCalled();
-  expect(
-    run.mock.calls.some(([, args]) =>
-      args.includes("--field-manager=kore-app"),
-    ),
-  ).toBe(false);
+  expect(applyRegistryPullSecret).not.toHaveBeenCalled();
 });
 
 test("the passwords, old and new, are the secrets redacted from any failure", async () => {

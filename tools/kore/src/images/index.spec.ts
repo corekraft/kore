@@ -21,6 +21,7 @@ import * as registryClient from "./registry-client.js";
 import * as registryCopy from "./registry-copy.js";
 import * as localPublish from "./local-publish.js";
 import * as registryRotation from "./registry-rotation.js";
+import * as registryPullSecret from "./registry-pull-secret.js";
 import * as releaseImage from "./release-image.js";
 import * as imageCopy from "./image-copy.js";
 import * as imageCopyPlan from "./image-copy-plan.js";
@@ -50,6 +51,7 @@ vi.mock("./registry-client.js");
 vi.mock("./registry-copy.js");
 vi.mock("./local-publish.js");
 vi.mock("./registry-rotation.js");
+vi.mock("./registry-pull-secret.js");
 vi.mock("./release-image.js");
 vi.mock("./image-copy.js");
 vi.mock("./app-image-lock.js");
@@ -103,6 +105,7 @@ test("the images barrel exposes exactly the public surface, each name from the m
     publishImageCopy: localPublish.publishImageCopy,
     withPublishSession: localPublish.withPublishSession,
     rotateRegistryCredentials: registryRotation.rotateRegistryCredentials,
+    applyRegistryPullSecret: registryPullSecret.applyRegistryPullSecret,
     assertReleaseAutomationImage: releaseImage.assertReleaseAutomationImage,
     isReleaseAutomationSigner: releaseImage.isReleaseAutomationSigner,
     forwardAddress: registryName.forwardAddress,
