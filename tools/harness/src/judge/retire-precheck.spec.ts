@@ -179,16 +179,18 @@ describe("retirementRefusals for an outcome that does not prove the flag", () =>
 });
 
 describe("retirementRefusals for a local proof that the main chart lock refused", () => {
-  it("names the lock's refusal in place of the unconfirmed outcome", () => {
-    expect(
-      retirementRefusals({
-        ...ready,
-        outcome: "unconfirmed",
-        proofRefused: [
-          "the local run is refused by the main chart lock; pass --chart-lock with the release lock",
-        ],
-      }),
-    ).toEqual([expect.stringContaining("pass --chart-lock")]);
+  it("names that the main chart lock refused the local outcome, and that precheck reads no chart lock", () => {
+    const reasons = retirementRefusals({
+      ...ready,
+      outcome: "unconfirmed",
+      proofRefused: [
+        "the local run is refused by the main chart lock; pass --chart-lock with the release lock",
+      ],
+    });
+    expect(reasons).toEqual([
+      expect.stringContaining("precheck reads no chart lock"),
+    ]);
+    expect(reasons.join(" ")).not.toContain("--chart-lock");
   });
 });
 
@@ -210,11 +212,26 @@ describe("unrelatedDropsOf", () => {
     ];
     expect(unrelatedDropsOf(files, [FLAG])).toEqual([]);
   });
+
+  it("names no catalog entry the diff only rewrites, because the entry is kept", () => {
+    const files = [
+      fileWith(
+        CATALOG,
+        [`    { "name": "${OTHER}", "kind": "feature", "applies": ["vps"] },`],
+        [
+          `    { "name": "${OTHER}", "kind": "feature", "applies": ["vps", "local"] },`,
+        ],
+      ),
+    ];
+    expect(unrelatedDropsOf(files, [FLAG])).toEqual([]);
+  });
 });
 
 describe("unrelatedMismatch", () => {
   it("names each unrelated removal and says which step retires it", () => {
-    expect(unrelatedMismatch([OTHER])).toContain(OTHER);
+    const message = unrelatedMismatch([OTHER, "second-flag"]);
+    expect(message).toContain(`removes ${OTHER}, second-flag from`);
+    expect(message).toContain("retire each flag in its own contract step");
   });
 });
 

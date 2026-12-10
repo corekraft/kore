@@ -97,9 +97,11 @@ function outcomeRefusal(facts: RetirementFacts): string | undefined {
   if (facts.outcome === "proven") {
     return undefined;
   }
-  const refused = facts.proofRefused ?? [];
-  if (facts.outcome === "unconfirmed" && refused.length > 0) {
-    return refused.join("; ");
+  if (
+    facts.outcome === "unconfirmed" &&
+    (facts.proofRefused ?? []).length > 0
+  ) {
+    return `the local outcome for ${facts.flag} is refused by the main chart lock, and precheck reads no chart lock, so it cannot confirm the retirement`;
   }
   return OUTCOME_REFUSAL[facts.outcome](facts.flag);
 }
@@ -109,8 +111,9 @@ export function unrelatedDropsOf(
   retired: readonly string[],
 ): string[] {
   const catalog = files.find((f) => f.path === FLAG_MANIFEST);
+  const kept = new Set(namesOn(catalog, "added", CATALOG_NAME));
   return [...new Set(namesOn(catalog, "removed", CATALOG_NAME))].filter(
-    (name) => !retired.includes(name),
+    (name) => !retired.includes(name) && !kept.has(name),
   );
 }
 
