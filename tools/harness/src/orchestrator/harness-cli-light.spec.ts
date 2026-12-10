@@ -4,6 +4,9 @@ import { RootedMemoryFileSystem } from "../testing/index.js";
 import { FakeTerminals } from "../terminal/index.js";
 import { HarnessCli, type PaneEnds } from "./harness-cli.js";
 
+vi.mock("../session/index.js");
+vi.mock("./precheck-reason.js");
+
 const ENDS: PaneEnds = {
   registry: {
     read: () => Promise.resolve(undefined),
