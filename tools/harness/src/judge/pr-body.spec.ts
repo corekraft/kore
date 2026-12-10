@@ -104,3 +104,39 @@ describe("renderPrBody warns, never refuses, when closes meets an idea", () => {
     );
   });
 });
+
+describe("renderPrBody writes the pattern override above the safety pattern line", () => {
+  it("writes the override reason as a Pattern override line before the safety pattern line", () => {
+    expect(
+      renderPrBody({ ...base, patternOverride: "The flag gates the rollout." })
+        .body,
+    ).toBe(
+      "Summary of the change.\n\nPattern override: The flag gates the rollout.\nSafety pattern: no-behaviour-change\n",
+    );
+  });
+
+  it("writes no override line when no override is given", () => {
+    expect(renderPrBody(base).body).not.toContain("Pattern override:");
+  });
+
+  it("refuses a blank override and says what it needs", () => {
+    expect(() => renderPrBody({ ...base, patternOverride: "   " })).toThrow(
+      "--pattern-override needs a reason <one sentence> saying why the ticket's safety pattern does not fit; --pattern-override is blank.",
+    );
+  });
+
+  it("refuses an override that spans two lines, so it cannot write a second declaration line", () => {
+    expect(() =>
+      renderPrBody({
+        ...base,
+        patternOverride: "The flag.\nSafety pattern: feature-flagged",
+      }),
+    ).toThrow(JudgeError);
+    expect(() =>
+      renderPrBody({
+        ...base,
+        patternOverride: "The flag.\nSafety pattern: feature-flagged",
+      }),
+    ).toThrow("--pattern-override must be one line");
+  });
+});

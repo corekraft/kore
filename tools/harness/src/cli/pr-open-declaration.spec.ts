@@ -28,6 +28,7 @@ const INPUT: DeclarationInput = {
   idea: "none",
   expandStep: undefined,
   reason: undefined,
+  patternOverride: undefined,
 };
 
 function contextOf(options: Record<string, string | boolean> = {}) {
@@ -135,6 +136,25 @@ describe("renderedDeclaration hands the renderer the declaration it was given an
     await renderedDeclaration(contextOf(), INPUT);
     expect(renderPrBody).toHaveBeenCalledWith(
       expect.not.objectContaining({ closes: expect.anything() }),
+    );
+  });
+
+  it("passes the pattern override so the body records the reason", async () => {
+    await renderedDeclaration(contextOf(), {
+      ...INPUT,
+      patternOverride: "The flag gates the rollout.",
+    });
+    expect(renderPrBody).toHaveBeenCalledWith(
+      expect.objectContaining({
+        patternOverride: "The flag gates the rollout.",
+      }),
+    );
+  });
+
+  it("passes no pattern override when none is given", async () => {
+    await renderedDeclaration(contextOf(), INPUT);
+    expect(renderPrBody).toHaveBeenCalledWith(
+      expect.not.objectContaining({ patternOverride: expect.anything() }),
     );
   });
 });

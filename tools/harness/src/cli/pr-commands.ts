@@ -12,7 +12,7 @@ import { gatedBody } from "./pr-open-prepare.js";
 import { reportOpened } from "./pr-open-report.js";
 
 const USAGE =
-  "Run `harness pr open --title <title> --pattern <pattern> [--body <summary> | --body-file <path>] [--issue <n>] [--closes] [--idea <number or slug, or none>] [--expand-step <pr or none>] [--reason <sentence>] [--run <command>...] [--base <branch>] [--head <branch>] [--dry-run] [--json]`.";
+  "Run `harness pr open --title <title> --pattern <pattern> [--body <summary> | --body-file <path>] [--issue <n>] [--closes] [--idea <number or slug, or none>] [--expand-step <pr or none>] [--reason <sentence>] [--pattern-override <reason>] [--run <command>...] [--base <branch>] [--head <branch>] [--dry-run] [--json]`.";
 
 const NONE = "none";
 
@@ -59,12 +59,14 @@ export async function prOpenRun(context: CommandContext): Promise<number> {
     const expandStep = expandStepOf(context);
     const idea = text(context, "idea") ?? NONE;
     const reason = text(context, "reason");
+    const patternOverride = text(context, "pattern-override");
     const rendered = await renderedDeclaration(context, {
       pattern,
       issue,
       idea,
       expandStep,
       reason,
+      patternOverride,
     });
     const { body, repo } = await gatedBody(context, {
       pattern,
@@ -173,6 +175,8 @@ const openHelp: CommandHelp = {
       "The safety pattern the change declares: no-behaviour-change, feature-flagged, dark-launched, branch-by-abstraction or expand-contract, or none, which needs --reason and is refused while the judge-pattern-none flag is off in the local overlay. Required.",
     reason:
       "One sentence saying why no safety pattern fits, written as a Reason: line above the Safety pattern line. Required with --pattern none, and refused for any other pattern.",
+    "pattern-override":
+      "The reason written as a Pattern override: line above the Safety pattern line. One sentence, on one line.",
     body: "The body summary, given inline. Cannot be given with --body-file.",
     "body-file":
       "A path, relative to the working directory, to read the body from exactly as the file holds it. Cannot be given with --body.",
@@ -246,6 +250,7 @@ export const prCommands: Record<string, Command> = {
       idea: "string",
       "expand-step": "string",
       reason: "string",
+      "pattern-override": "string",
       run: "list",
       base: "string",
       head: "string",
