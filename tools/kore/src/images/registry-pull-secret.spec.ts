@@ -71,14 +71,16 @@ test("builds the Secret from the registry address of the environment and the giv
   );
 });
 
-test("passes a failed apply's error text through unchanged, as the install path did before this function", async () => {
+test("runs the apply inside the redaction of the read password, so a failed apply names no password", async () => {
   const { runner, run } = fakeRunner();
-  run.mockRejectedValueOnce(new Error("kubectl rejected the Secret"));
 
-  await expect(
-    applyRegistryPullSecret(fakeRepository(), runner, "reference", read),
-  ).rejects.toThrow("kubectl rejected the Secret");
-  expect(withSecretsRedacted).not.toHaveBeenCalled();
+  await applyRegistryPullSecret(fakeRepository(), runner, "reference", read);
+
+  expect(withSecretsRedacted).toHaveBeenCalledExactlyOnceWith(
+    ["NEW-READ"],
+    expect.any(Function),
+  );
+  expect(run).toHaveBeenCalledOnce();
 });
 
 test("keeps the read password out of the kubectl arguments", async () => {
