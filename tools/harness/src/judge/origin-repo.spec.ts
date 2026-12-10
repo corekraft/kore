@@ -48,6 +48,12 @@ describe("the origin repository of the main checkout", () => {
     ).toBe("corekraft/kore");
   });
 
+  it("names an https GitHub origin with a trailing slash as owner/name", async () => {
+    expect(
+      await originRepoOf(depsReturning("https://github.com/corekraft/kore/\n")),
+    ).toBe("corekraft/kore");
+  });
+
   it("reads the origin remote in the main checkout, not in the current one", async () => {
     const deps = depsReturning("https://github.com/corekraft/kore");
 
