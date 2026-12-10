@@ -65,6 +65,22 @@ describe("publicPathGetter", () => {
   });
 });
 
+describe("publicPathGetter faults", () => {
+  it("rethrows an unexpected error from the fetch unchanged", async () => {
+    const bug = new RangeError("a programming fault");
+
+    await expect(readOf(failingWith(bug))).rejects.toBe(bug);
+  });
+
+  it("rethrows an unexpected error from reading the body unchanged", async () => {
+    const bug = new RangeError("a programming fault");
+    const response = new Response("[]", { status: 200 });
+    vi.spyOn(response, "json").mockRejectedValue(bug);
+
+    await expect(readOf(answering(response))).rejects.toBe(bug);
+  });
+});
+
 describe("publicPathGetter failures", () => {
   it.each([
     ["404", 404],
@@ -101,6 +117,13 @@ describe("publicPathGetter failures", () => {
     await expect(failure).rejects.toBeInstanceOf(HostUpdateReadError);
     await expect(failure).rejects.toThrow("did not finish");
     await expect(failure).rejects.not.toThrow("not JSON");
+  });
+
+  it("says GitHub failed, not to check the path, for a server status", async () => {
+    const failure = readOf(answering(new Response("{}", { status: 503 })));
+
+    await expect(failure).rejects.toThrow("GitHub failed");
+    await expect(failure).rejects.not.toThrow("Check the path");
   });
 
   it("gives no rate limit advice for a status other than 403 or 429", async () => {

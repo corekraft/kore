@@ -13,10 +13,20 @@ const unfinished = (what: string, url: string, error: unknown) =>
     `Could not read ${what}: the request to ${url} did not finish (${String(error)}). Check the network, then rerun.`,
   );
 
-const statusAdvice = (status: number) =>
-  status === 403 || status === 429
-    ? "A 403 or 429 is a rate limit; wait for it to reset, then rerun."
-    : "Check the path, then rerun.";
+const expectedFailure = (error: unknown) =>
+  error instanceof TypeError ||
+  (error instanceof DOMException &&
+    (error.name === "TimeoutError" || error.name === "AbortError"));
+
+const statusAdvice = (status: number) => {
+  if (status === 403 || status === 429) {
+    return "A 403 or 429 is a rate limit; wait for it to reset, then rerun.";
+  }
+  if (status >= 500) {
+    return "GitHub failed; wait, then rerun.";
+  }
+  return "Check the path, then rerun.";
+};
 
 export function publicPathGetter(fetcher: typeof fetch): PathGetter {
   return async (path, what) => {
@@ -29,6 +39,9 @@ export function publicPathGetter(fetcher: typeof fetch): PathGetter {
         signal: AbortSignal.timeout(TIMEOUT_MS),
       });
     } catch (error) {
+      if (!expectedFailure(error)) {
+        throw error;
+      }
       throw unfinished(what, url, error);
     }
     if (response.status !== 200) {
@@ -43,6 +56,9 @@ export function publicPathGetter(fetcher: typeof fetch): PathGetter {
         throw new HostUpdateReadError(
           `Could not read ${what}: GitHub's answer for ${url} is not JSON. Rerun the command.`,
         );
+      }
+      if (!expectedFailure(error)) {
+        throw error;
       }
       throw unfinished(what, url, error);
     }
