@@ -104,6 +104,7 @@ export {
   SAMPLE_LIMIT_PERCENT,
   SAMPLE_MINIMUM,
   SAMPLE_WINDOW_DAYS,
+  type LightSampleMeasure,
 } from "./light-sample.js";
 export {
   runLightSample,
