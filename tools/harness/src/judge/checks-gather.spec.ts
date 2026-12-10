@@ -29,7 +29,7 @@ const LIST = [
   "--limit",
   "100",
   "--json",
-  "databaseId,headSha,url",
+  "databaseId,headSha,status,url",
 ];
 const VIEW = [
   "run",

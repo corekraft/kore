@@ -30,9 +30,12 @@ export {
 export {
   FULL_JOB,
   FULL_WORKFLOW,
+  fullRunListArgs,
   gatherChecks,
   reviewCheck,
   type Check,
+  type FullRunRow,
+  type GatherTarget,
   type PrComment,
   type PrView,
 } from "./checks.js";
