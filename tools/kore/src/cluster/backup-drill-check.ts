@@ -89,7 +89,7 @@ function assertCanaryManifest(
   }
   if (!manifest.recipients.includes(job.drillRecipient)) {
     throw new DrillCheckError(
-      `the backup ${key} is not a canary backup: its manifest does not name the drill-only recipient, so it is a real-data backup; the weekly drill restores only canary backups, so move that object out of ${job.database}'s canary prefix and nothing was decrypted`,
+      `the backup ${key} is not a canary backup: its manifest does not name the drill-only recipient, so the weekly drill cannot tell it from a real-data backup; check that the daily backup job's canary entry and the weekly drill use the same drill-only recipient, then run a new backup; move the object out of ${job.database}'s canary prefix only if it did not come from that job, and nothing was decrypted`,
     );
   }
 }

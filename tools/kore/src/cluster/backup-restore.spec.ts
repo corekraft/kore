@@ -52,7 +52,7 @@ test("a PostgreSQL major mismatch is reported before any decryption is attempted
   );
   expect(refusal).toEqual(
     new DecryptRefusedError(
-      "the backup was taken from PostgreSQL 17 and this server is 16; restore needs the same major, so nothing was decrypted; take a new backup from this server, or restore into a PostgreSQL 17 server",
+      "the backup was taken from PostgreSQL 17 and this server is 16; restore needs the same major, so nothing was decrypted; restore into a PostgreSQL 17 server",
     ),
   );
   expect(decrypt).not.toHaveBeenCalled();

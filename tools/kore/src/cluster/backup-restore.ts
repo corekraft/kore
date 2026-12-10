@@ -20,7 +20,7 @@ export async function decryptBackup(
   const { postgresMajor } = manifest.dump;
   if (postgresMajor !== serverMajor) {
     throw new DecryptRefusedError(
-      `the backup was taken from PostgreSQL ${postgresMajor} and this server is ${serverMajor}; restore needs the same major, so nothing was decrypted; take a new backup from this server, or restore into a PostgreSQL ${postgresMajor} server`,
+      `the backup was taken from PostgreSQL ${postgresMajor} and this server is ${serverMajor}; restore needs the same major, so nothing was decrypted; restore into a PostgreSQL ${postgresMajor} server`,
     );
   }
   return await decrypt(ciphertext);
