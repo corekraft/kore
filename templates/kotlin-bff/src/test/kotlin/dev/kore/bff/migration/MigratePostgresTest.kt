@@ -53,13 +53,7 @@ class MigratePostgresTest {
 
         migrate(database)
 
-        assertEquals(
-            2,
-            database.count(
-                "SELECT COUNT(*) FROM information_schema.tables " +
-                    "WHERE table_name IN ('spring_session', 'spring_session_attributes')",
-            ),
-        )
+        assertEquals(2, database.count(SESSION_TABLES_SQL))
     }
 
     @Test
@@ -92,10 +86,15 @@ class MigratePostgresTest {
             pool.shutdownNow()
         }
 
+        assertEquals(2, database.count(SESSION_TABLES_SQL))
         assertEquals(1, database.count("SELECT COUNT(*) FROM schema_migrations WHERE success"))
     }
 
     private companion object {
+        const val SESSION_TABLES_SQL =
+            "SELECT COUNT(*) FROM information_schema.tables " +
+                "WHERE table_name IN ('spring_session', 'spring_session_attributes')"
+
         const val IMAGE =
             "ghcr.io/cloudnative-pg/postgresql:17.4@sha256:3c0ba08ea353c9705a755c113e4ae395be76553e0ed68076e5410cb09b9d17d9"
     }
