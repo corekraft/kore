@@ -34,7 +34,7 @@ You change files for exactly one piece of work, in the worktree you run in. That
 
 13. **Idea and expand step.** Add `--idea <number or slug>`. For an expand-contract contract, add `--expand-step <PR>`. For an expand-contract PR that is itself the expand step, add `--expand-step none`. That PR names no earlier one. The tool refuses a contract with no expand step.
 
-14. **Closing keywords.** pr open writes `Refs #n` by default. It never writes `Closes`, `Fixes` or `Resolves` ([An outcome issue closes on recorded proof, not on merge](../../docs/decisions/0097-an-outcome-issue-closes-on-recorded-proof-not-on-merge.md)). Pass `--closes` only for an issue that the merge itself delivers. Never pass it beside an `Idea:` line. The tool warns and cites [Idea and outcome records](../../docs/domains/factory/decisions/0079-idea-and-outcome-records.md). When unsure, use `Refs`.
+14. **Closing keywords.** pr open writes `Refs #n` by default. It never writes `Closes`, `Fixes` or `Resolves` ([An outcome issue closes on recorded proof, not on merge](../../docs/decisions/0097-an-outcome-issue-closes-on-recorded-proof-not-on-merge.md)). Pass `--closes` only for an issue that the merge itself delivers. Never pass it beside an `Idea:` line. The tool warns and cites [Ideas and outcomes are markdown records mirrored to issues](../../docs/domains/factory/decisions/0079-idea-and-outcome-records.md). When unsure, use `Refs`.
 
 15. **Evidence profile.** Find the profile for the PR in the table under Evidence profiles. `pr evidence` prints the profile it chose.
 
@@ -70,12 +70,12 @@ Write multi-line files and scripts with the Write tool, not a heredoc; the guard
 
 ## Evidence profiles
 
-The table gives the flags that `pr evidence` needs for each profile.
+The table gives the flags that `pr evidence` needs for each profile. The first row that matches the PR, read from top to bottom, selects its profile.
 
 | Profile | Selected when | Flags that `pr evidence` needs |
 |---|---|---|
 | Docs-only | The PR has no shape label, every changed path is Markdown outside `.claude/` and `skills/`, and there are fewer than 100 of them (gh lists no more). | `--run` only. No `--test`. Never run kb-check locally. `full.yml` runs kb-check `--strict`, and `harness queue merge` dispatches it once per landing. A cheap `--run 'git diff --stat origin/main...HEAD'` will do. Add `--diagram` only when the change alters a plan's or ADR's structure or a flow. |
-| Code | The PR has the shape label `shape:impl` or `shape:dev-tooling`, or it has a safety pattern and no shape label. | `--diagram <file>`, a file that holds the change's Mermaid diagram, included as written. `--test '<command>'` for each test that asserts the change. `pr evidence` refuses before anything runs when either is missing. |
+| Code | The PR has the shape label `shape:impl` or `shape:dev-tooling`. Or it has no shape label, is not docs-only, and has a safety pattern. | `--diagram <file>`, a file that holds the change's Mermaid diagram, included as written. `--test '<command>'` for each test that asserts the change. `pr evidence` refuses before anything runs when either is missing. |
 | Contract | The PR has the shape label `shape:contract`. | The same `--diagram` and `--test` as the code profile. Its Run part also renders each environment overlay the change touches, at the merge base and at the head, offline. Build the kore CLI in the checkout first with `npm --prefix tools/kore run build`, or `pr evidence` refuses before anything runs. An empty diff is stated byte-identical. Renders that differ, or cannot be compared, post a failure status and exit 1. |
 | Live proof or activation | The PR is a live proof or an activation. | Neither `--diagram` nor `--test`. Its section carries a stated skip. |
 
