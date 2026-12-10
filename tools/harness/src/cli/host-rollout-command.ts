@@ -48,7 +48,7 @@ export function rolloutReport(report: RolloutVerdict): string {
 
 const rolloutHelp: CommandHelp = {
   purpose:
-    "Judges each commit of main after --since against the holds of the rollout timer, and names each held commit with its reasons.",
+    "Judges each commit of main after --since against the holds of the rollout timer, and names each held commit with its reasons. It does not judge the image-signer hold; the rollout's platform up run refuses a signer that the image policy does not admit.",
   when: "To see why the rollout timer holds a range, or what it can apply.",
   whenNot: "To change the cluster. This command only reports.",
   flags: {

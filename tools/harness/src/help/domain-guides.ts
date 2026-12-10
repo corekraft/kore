@@ -42,7 +42,7 @@ export const domainGuides: Record<DomainName, DomainGuide> = {
   },
   host: {
     purpose:
-      "Judges the commits of main against the accept rule of the host update, and against the holds of the rollout timer of kore-vps, and reports what each rule accepts or holds. It applies nothing and reaches no host.",
+      "Judges the commits of main against the accept rule of the host update, and against the holds of the rollout timer of kore-vps, except its image-signer hold, and reports what each rule accepts or holds. It applies nothing and reaches no host.",
     flow: "Run host accept with --since for the applied commit; each held commit is named with its reasons, and a held range leaves the host where it is. Run host rollout with --since, --release and --host-applied to judge the commits after the applied commit against the rollout timer's holds; it reports only, and needs all three flags.",
   },
   session: {
