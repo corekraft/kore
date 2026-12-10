@@ -22,6 +22,8 @@ vi.mock("./pr-open-report.js", () => ({
 
 vi.mock("../judge/index.js", () => ({
   JudgeError: class JudgeError extends Error {},
+  NONE: "none",
+  patternCheckOf: vi.fn(() => Promise.resolve({ status: "unchecked" })),
   renderPrBody: vi.fn<(input: unknown) => PrBody>(),
 }));
 vi.mock("./judge-shared.js", () => ({
