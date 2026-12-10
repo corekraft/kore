@@ -174,6 +174,7 @@ const entryPoints = [
   "findRoot",
   "flagEntry",
   "foreignCertificateName",
+  "foreignCertificateNames",
   "gatewayClassChangeFlag",
   "gatewayClassName",
   "gatewayEntryPort",
