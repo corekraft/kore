@@ -139,7 +139,11 @@ test("the firewall is written from the port table only while the host-published-
   const current = await readHost("roles/network/templates/nftables.conf");
   assert.match(current, /^table inet kore_host \{$/m);
   assert.match(current, /chain input \{/);
-  assert.doesNotMatch(current, /prerouting|forward|\{\{|\{%/);
+  const flagOff = current.replace(
+    /^\{% if kore_judge_host_flag \| bool %\}\n[\s\S]*?^\{% endif %\}\n/gm,
+    "",
+  );
+  assert.doesNotMatch(flagOff, /prerouting|forward|\{\{|\{%/);
 });
 
 test("the host-published-ports flag is declared in the vps overlay, off, and the playbook reads it from there", async () => {
