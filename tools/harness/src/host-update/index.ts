@@ -16,6 +16,12 @@ export {
   CHART_PATHS,
   CHART_SOURCES,
 } from "./rollout-chart-paths.js";
+export { readRolloutVerdict, type RolloutRequest } from "./rollout-facts.js";
+export type {
+  RolloutCommitVerdict,
+  RolloutState,
+  RolloutVerdict,
+} from "./rollout-rule.js";
 export { publicPathGetter } from "./public-path-getter.js";
 export { HostUpdateReadError } from "./read-error.js";
 export { readStopSwitch, type StopSwitch } from "./stop-switch.js";
