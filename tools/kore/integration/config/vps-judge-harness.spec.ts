@@ -168,12 +168,10 @@ async function installFrom(fx: Fixture, commit: string): Promise<Install> {
   });
 }
 
-test("installs the harness at the commit the playbook checkout is at, not the tip of main", async () => {
+test("installs the commit it is given, not the tip of main", async () => {
   const fx = fixture();
-  git(fx.origin, ["checkout", "--detach", fx.first], fx.env);
-  const handApply = git(fx.origin, ["rev-parse", "HEAD"], fx.env);
 
-  const install = await installFrom(fx, handApply);
+  const install = await installFrom(fx, fx.first);
 
   expect(install.status, install.stderr).toBe(0);
   expect(install.stdout).toContain("judge-changed");
