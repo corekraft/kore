@@ -3,13 +3,12 @@ import type { CommandContext, Runner } from "../runtime/index.js";
 import {
   castAudit,
   closingAudit,
-  gatherChecks,
   hostnameClaims,
   lengthAudit,
   type Checks,
   type PrView,
 } from "./checks.js";
-import { parseDiff, type ChangedFile } from "./diff.js";
+import type { ChangedFile } from "./diff.js";
 import type { Hints } from "./hints.js";
 import { attachLiveRun } from "./live-run.js";
 import type { Declaration } from "./declaration.js";
@@ -18,18 +17,19 @@ import {
   frictionFields,
   hintsOf,
   verdictReport,
-  withManifestSides,
   withMode,
 } from "./precheck-pattern.js";
 import { precheck } from "./precheck.js";
+import { gatheredOf } from "./precheck-checks.js";
 import { fakeDeps, NO_CLAIMS } from "./precheck-support.js";
-import { apiFor, readDiff, readPr } from "./pr-read.js";
+import { apiFor, readPr } from "./pr-read.js";
 import { assess } from "./verdict.js";
 
 vi.mock("./checks.js");
 vi.mock("./diff.js");
 vi.mock("./live-run.js");
 vi.mock("./precheck-app.js");
+vi.mock("./precheck-checks.js");
 vi.mock("./precheck-light.js");
 vi.mock("./precheck-pattern.js");
 vi.mock("./pr-read.js");
@@ -41,7 +41,6 @@ const BASE = "base0000";
 const HEAD = "abc1234def5678abc1234def5678abc1234def56";
 const REVIEWERS = ["reviewer-bot"];
 const API = vi.fn<ReturnType<typeof apiFor>>();
-const RAW_DIFF = "diff --git a/a.ts b/a.ts\n";
 const LIVE_RUN_LINK =
   "https://github.com/corekraft/kore/pull/42#issuecomment-99";
 
@@ -85,15 +84,16 @@ const run = () => precheck(context(), ROOT, REPO, 42, REVIEWERS);
 function ready(): void {
   vi.mocked(readPr).mockResolvedValue(PR_VIEW);
   vi.mocked(declarationOf).mockResolvedValue(NO_FLAG_DECLARED);
-  vi.mocked(readDiff).mockResolvedValue({ text: RAW_DIFF, local: false });
   vi.mocked(apiFor).mockReturnValue(API);
-  vi.mocked(parseDiff).mockReturnValue(FILES);
-  vi.mocked(withManifestSides).mockResolvedValue(FILES);
+  vi.mocked(gatheredOf).mockResolvedValue({
+    api: API,
+    files: FILES,
+    base: PASSING,
+  });
   vi.mocked(hintsOf).mockResolvedValue(HINTS);
   vi.mocked(withMode).mockImplementation((hints) => hints);
   vi.mocked(verdictReport).mockReturnValue({});
   vi.mocked(frictionFields).mockReturnValue({});
-  vi.mocked(gatherChecks).mockResolvedValue(PASSING);
   vi.mocked(lengthAudit).mockResolvedValue([]);
   vi.mocked(castAudit).mockReturnValue([]);
   vi.mocked(closingAudit).mockReturnValue([]);
