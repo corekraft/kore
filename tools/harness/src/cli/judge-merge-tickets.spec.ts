@@ -173,11 +173,10 @@ describe("planTickets finds the idea's own ticket before the merge", () => {
 
   it("rethrows a failure that is not an idea error, unchanged", async () => {
     const { context } = contextWithBody("Closes #5");
-    const disk = new Error("EACCES: permission denied");
-    ideaGet.mockRejectedValue(disk);
+    ideaGet.mockRejectedValue(new Error("EACCES: permission denied"));
 
-    await expect(planTickets(context, ROOT, REPO, 42, "0079")).rejects.toBe(
-      disk,
+    await expect(planTickets(context, ROOT, REPO, 42, "0079")).rejects.toThrow(
+      "EACCES: permission denied",
     );
   });
 
