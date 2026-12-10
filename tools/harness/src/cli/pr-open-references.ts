@@ -53,7 +53,7 @@ async function missingLinks(
       );
     } else {
       throw new JudgeError(
-        `git could not check ${path} at HEAD: ${done.stderr.trim()}. Commit the change, then rerun \`harness pr open\`.`,
+        `git could not check ${path} at HEAD: ${done.stderr.trim()}. Fix that git error, then rerun \`harness pr open\`.`,
       );
     }
   }
