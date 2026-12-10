@@ -34,16 +34,21 @@ export async function recoveryHoldFor(
   if (featureEnabled(repository.environment, databaseBackupsFlag)) {
     refuseGate("recover");
   }
+  const locked = Object.keys(
+    (await readAppImageLock(repository.root, repository.environment.name))
+      ?.services ?? {},
+  );
+  if (locked.length > 0) {
+    throw new Error(
+      `--recover cannot yet check that the images of ${locked.join(", ")} are copied: kore has no copy check, so the hold could never lift. Run kore platform up without --recover until that check is built`,
+    );
+  }
   return decideRecoveryHold({
     environment: repository.environment.name,
     backedUpDatabases: [],
     emptyOnPurpose: [],
     isRestored: () => Promise.resolve(false),
-    uncopiedServices: async () =>
-      Object.keys(
-        (await readAppImageLock(repository.root, repository.environment.name))
-          ?.services ?? {},
-      ),
+    uncopiedServices: () => Promise.resolve([]),
   });
 }
 

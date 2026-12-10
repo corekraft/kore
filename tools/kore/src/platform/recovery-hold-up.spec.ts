@@ -81,12 +81,19 @@ test("a recover refuses through the database gate before any decision, while dat
   expect(decideRecoveryHold).not.toHaveBeenCalled();
 });
 
-test("a recover decides the hold with no database counted as restored, and every locked service counted as uncopied", async () => {
+test("a recover refuses while the app image lock names services, since kore has no copy check to lift the hold", async () => {
   vi.mocked(readAppImageLock).mockResolvedValueOnce({
     version: 1,
     services: { frontend: {} as never, bff: {} as never },
   });
 
+  await expect(recoveryHoldFor(vps(delivering), true)).rejects.toThrow(
+    "--recover cannot yet check that the images of frontend, bff are copied",
+  );
+  expect(decideRecoveryHold).not.toHaveBeenCalled();
+});
+
+test("a recover decides the hold with no database counted as restored, and no service counted as uncopied when there is no app image lock", async () => {
   await expect(recoveryHoldFor(vps(delivering), true)).resolves.toEqual(
     frontendHeld,
   );
@@ -94,16 +101,6 @@ test("a recover decides the hold with no database counted as restored, and every
   const decision = vi.mocked(decideRecoveryHold).mock.calls[0]![0];
   expect(decision.backedUpDatabases).toEqual([]);
   await expect(decision.isRestored("app")).resolves.toBe(false);
-  await expect(decision.uncopiedServices()).resolves.toEqual([
-    "frontend",
-    "bff",
-  ]);
-});
-
-test("a recover counts no service as uncopied when the environment has no app image lock", async () => {
-  await recoveryHoldFor(vps(delivering), true);
-
-  const decision = vi.mocked(decideRecoveryHold).mock.calls[0]![0];
   await expect(decision.uncopiedServices()).resolves.toEqual([]);
 });
 
