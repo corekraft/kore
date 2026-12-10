@@ -27,6 +27,33 @@ export interface TicketPlan {
   readonly idea: IdeaPlan | undefined;
 }
 
+export interface LeftOpen {
+  readonly url: string;
+  readonly command: string;
+}
+
+export interface Unclosed {
+  readonly url: string;
+  readonly title?: string;
+  readonly reason: string;
+  readonly command: string;
+}
+
+export interface TicketOutcome {
+  readonly closed: string[];
+  readonly leftOpen: LeftOpen[];
+  readonly unclosed: Unclosed[];
+}
+
+const urlOf = (ref: TicketRef): string =>
+  `https://github.com/${ref.repo}/issues/${ref.number}`;
+
+const closeCommand = (ref: TicketRef): string =>
+  `gh issue close ${ref.number} --repo ${ref.repo} --reason completed`;
+
+const sameTicket = (a: TicketRef, b: TicketRef | undefined): boolean =>
+  b !== undefined && a.repo === b.repo && a.number === b.number;
+
 function ticketOf(issue: string, repo: string): TicketRef | undefined {
   if (/^\d+$/.test(issue)) {
     return { repo, number: Number(issue) };
@@ -158,4 +185,99 @@ export async function planTickets(
         ? undefined
         : await ideaPlanOf(context, root, scope, idea),
   };
+}
+
+type Settled = "closed" | "already" | Unclosed;
+
+function unclosedOf(
+  ref: TicketRef,
+  title: string | undefined,
+  reason: string,
+): Unclosed {
+  return {
+    url: urlOf(ref),
+    ...(title === undefined ? {} : { title }),
+    reason,
+    command: closeCommand(ref),
+  };
+}
+
+function viewOf(stdout: string): { state?: string; title?: string } {
+  try {
+    const parsed = JSON.parse(stdout) as { state?: unknown; title?: unknown };
+    return {
+      ...(typeof parsed.state === "string" ? { state: parsed.state } : {}),
+      ...(typeof parsed.title === "string" ? { title: parsed.title } : {}),
+    };
+  } catch {
+    return {};
+  }
+}
+
+async function closeOne(
+  runner: Runner,
+  root: string,
+  ref: TicketRef,
+): Promise<Settled> {
+  const view = await gh(runner, root, [
+    "issue",
+    "view",
+    String(ref.number),
+    "--repo",
+    ref.repo,
+    "--json",
+    "state,title",
+  ]);
+  if (view.code !== 0) {
+    return unclosedOf(
+      ref,
+      undefined,
+      `gh could not read it: ${view.stderr.trim()}`,
+    );
+  }
+  const { state, title } = viewOf(view.stdout);
+  if (state === undefined) {
+    return unclosedOf(ref, title, "gh returned unreadable output for it");
+  }
+  if (state === "CLOSED") {
+    return "already";
+  }
+  const done = await gh(runner, root, [
+    "issue",
+    "close",
+    String(ref.number),
+    "--repo",
+    ref.repo,
+    "--reason",
+    "completed",
+  ]);
+  return done.code === 0
+    ? "closed"
+    : unclosedOf(ref, title, `gh could not close it: ${done.stderr.trim()}`);
+}
+
+export async function closeTickets(
+  context: CommandContext,
+  root: string,
+  plan: TicketPlan,
+): Promise<TicketOutcome> {
+  const closed: string[] = [];
+  const leftOpen: LeftOpen[] = [];
+  const unclosed: Unclosed[] = [];
+  for (const ref of plan.refs) {
+    if (plan.idea !== undefined && sameTicket(ref, plan.idea.ticket)) {
+      leftOpen.push({
+        url: urlOf(ref),
+        command: `harness outcome record --idea ${plan.idea.name}`,
+      });
+      continue;
+    }
+    const settled = await closeOne(context.deps.runner, root, ref);
+    if (settled === "closed") {
+      closed.push(urlOf(ref));
+    } else if (settled !== "already") {
+      unclosed.push(settled);
+    }
+  }
+  return { closed, leftOpen, unclosed };
 }
