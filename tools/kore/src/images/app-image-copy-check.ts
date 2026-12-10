@@ -17,7 +17,15 @@ export async function checkAppImageCopy(
     copied,
     expected.source,
     expected.subjects,
-  );
+  ).catch((error: unknown) => {
+    if (!(error instanceof Error)) {
+      throw error;
+    }
+    throw new Error(
+      `app image service ${service} did not pass the check at ${forwardAddress}. To fix: copy the locked images of ${service} to ${forwardAddress} again, then rerun the check. If the check fails again, do the fix in this result: ${error.message}`,
+      { cause: error },
+    );
+  });
   if (verdict !== "ready") {
     throw new Error(
       `app image service ${service} has no signed image and attestations at ${forwardAddress}, so the copy is not ready. To fix: copy the locked images of ${service} to ${forwardAddress}, then rerun the check`,

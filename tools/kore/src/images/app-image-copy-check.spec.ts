@@ -1,28 +1,17 @@
 import { expect, test, vi } from "vitest";
-import { CommandError, type Runner } from "../runtime/index.js";
 import type { AppImageService } from "./app-image-lock.js";
 import { checkAppImageCopy } from "./app-image-copy-check.js";
+import { verifyAppImageService } from "./app-image-verify.js";
 import type { CopyEnvironment } from "./image-copy-env.js";
+import { fakeRunner } from "./images-support.js";
 import { forwardAddress } from "./registry-name.js";
 
-type Reply = string | Error | undefined;
-type Reject = (command: string, args: readonly string[]) => Reply;
+vi.mock("./app-image-verify.js");
 
 const service = "undercurrent";
 const source = "github.com/corekraft/undercurrent";
+const subject = `https://github.com/corekraft/kore/.github/workflows/app-images.yml@${"1".repeat(40)}`;
 const commit = "0123456789abcdef0123456789abcdef01234567";
-const platformCommit = "1".repeat(40);
-const subject = `https://github.com/corekraft/kore/.github/workflows/app-images.yml@${platformCommit}`;
-const attestationVerbs = [
-  "verify",
-  "verify-attestation urn:kore:eval-result:v1",
-  "verify-attestation urn:kore:flags-manifest:v1",
-  "verify-attestation urn:kore:migration-plan:v1",
-];
-const unknownManifest = "MANIFEST_UNKNOWN: manifest unknown";
-
-const frontendReference = `${forwardAddress}/corekraft/undercurrent/ui@sha256:${"a".repeat(64)}`;
-const bffReference = `${forwardAddress}/corekraft/undercurrent/api@sha256:${"b".repeat(64)}`;
 
 const copied: AppImageService = {
   commit,
@@ -43,117 +32,152 @@ const copy: CopyEnvironment = {
   caFile: "/copy/ca.crt",
 };
 
-function fakeRunner(reject: Reject = () => undefined) {
-  const run = vi.fn<Runner["run"]>(async (command, args) => {
-    const reply = reject(command, args);
-    if (reply instanceof Error) {
-      throw reply;
+const verify = vi.mocked(verifyAppImageService);
+
+function verifierCalls(...calls: [string, readonly string[]][]) {
+  return async (runner: Parameters<typeof verifyAppImageService>[0]) => {
+    for (const [command, args] of calls) {
+      await runner.run(command, args, {});
     }
-    if (reply !== undefined) {
-      throw new CommandError(command, args, {
-        stdout: "",
-        stderr: reply,
-        code: 1,
-      });
-    }
-    return { stdout: "", stderr: "", code: 0 };
-  });
-  return { runner: { run } satisfies Runner, run };
+    return "ready" as const;
+  };
 }
 
-function check(runner: Runner) {
-  return checkAppImageCopy(
+test("resolves when the verifier reports ready", async () => {
+  const { runner } = fakeRunner();
+  verify.mockResolvedValueOnce("ready");
+
+  await expect(
+    checkAppImageCopy(
+      runner,
+      service,
+      copied,
+      { source, subjects: [subject] },
+      copy,
+    ),
+  ).resolves.toBeUndefined();
+});
+
+test("calls the verifier once with the service, the copied entry, the source and the subjects", async () => {
+  const { runner } = fakeRunner();
+  verify.mockResolvedValueOnce("ready");
+
+  await checkAppImageCopy(
     runner,
     service,
     copied,
     { source, subjects: [subject] },
     copy,
   );
-}
 
-function cosignVerbsFor(
-  run: ReturnType<typeof fakeRunner>["run"],
-  reference: string,
-): string[] {
-  return run.mock.calls
-    .filter(
-      ([command, args]) => command === "cosign" && args.includes(reference),
-    )
-    .map(([, args]) =>
-      args[0] === "verify-attestation"
-        ? `verify-attestation ${args[2]}`
-        : String(args[0]),
-    );
-}
-
-test("gives every cosign call the copy environment and the CA file last", async () => {
-  const { runner, run } = fakeRunner();
-
-  await check(runner);
-
-  const cosign = run.mock.calls.filter(([command]) => command === "cosign");
-  expect(cosign).toHaveLength(8);
-  for (const [, args, options] of cosign) {
-    expect(args.slice(-2)).toEqual(["--registry-cacert", copy.caFile]);
-    expect(options?.env).toEqual(copy.env);
-  }
-});
-
-test("checks each digest with one signature and three attestations at the forward", async () => {
-  const { runner, run } = fakeRunner();
-
-  await check(runner);
-
-  expect(cosignVerbsFor(run, frontendReference)).toEqual(attestationVerbs);
-  expect(cosignVerbsFor(run, bffReference)).toEqual(attestationVerbs);
-});
-
-test("names the trusted subject in every cosign check", async () => {
-  const { runner, run } = fakeRunner();
-
-  await check(runner);
-
-  const cosign = run.mock.calls.filter(([command]) => command === "cosign");
-  for (const [, args] of cosign) {
-    expect(args).toContain(subject);
-  }
-});
-
-test("gives no crane call the CA file", async () => {
-  const { runner, run } = fakeRunner();
-
-  await check(runner);
-
-  const crane = run.mock.calls.filter(([command]) => command === "crane");
-  expect(crane.length).toBeGreaterThan(0);
-  for (const [, args, options] of crane) {
-    expect(args).not.toContain(copy.caFile);
-    expect(args).not.toContain("--registry-cacert");
-    expect(options?.env).toEqual(copy.env);
-  }
-});
-
-test("rejects and names bff when a bff attestation fails", async () => {
-  const { runner } = fakeRunner((command, args) =>
-    command === "cosign" &&
-    args[0] === "verify-attestation" &&
-    args.includes(bffReference)
-      ? "no matching attestations"
-      : undefined,
+  expect(verify).toHaveBeenCalledTimes(1);
+  expect(verify).toHaveBeenCalledWith(
+    expect.anything(),
+    service,
+    copied,
+    source,
+    [subject],
   );
-
-  await expect(check(runner)).rejects.toThrow(/bff/);
 });
 
-test("rejects and names the service and the forward when no digest is at the target", async () => {
-  const { runner } = fakeRunner((command) =>
-    command === "crane" ? unknownManifest : undefined,
-  );
+test("rejects and names the service and the forward when the verifier reports absent", async () => {
+  const { runner } = fakeRunner();
+  verify.mockResolvedValueOnce("absent");
 
-  const failure = check(runner);
+  const failure = checkAppImageCopy(
+    runner,
+    service,
+    copied,
+    { source, subjects: [subject] },
+    copy,
+  );
 
   await expect(failure).rejects.toThrow(new RegExp(service));
   await expect(failure).rejects.toThrow(
     new RegExp(forwardAddress.replace(/\./g, "\\.")),
   );
+});
+
+test("gives every cosign call the copy environment and the CA file last", async () => {
+  const { runner, run } = fakeRunner();
+  verify.mockImplementationOnce(
+    verifierCalls(["cosign", ["verify", "--key", "k", "ref"]]),
+  );
+
+  await checkAppImageCopy(
+    runner,
+    service,
+    copied,
+    { source, subjects: [subject] },
+    copy,
+  );
+
+  expect(run).toHaveBeenCalledWith(
+    "cosign",
+    ["verify", "--key", "k", "ref", "--registry-cacert", copy.caFile],
+    expect.objectContaining({ env: copy.env }),
+  );
+});
+
+test("gives every crane call the copy environment and keeps its arguments", async () => {
+  const { runner, run } = fakeRunner();
+  const craneArgs = ["digest", "127.0.0.1:30500/corekraft/undercurrent/ui"];
+  verify.mockImplementationOnce(verifierCalls(["crane", craneArgs]));
+
+  await checkAppImageCopy(
+    runner,
+    service,
+    copied,
+    { source, subjects: [subject] },
+    copy,
+  );
+
+  expect(run).toHaveBeenCalledWith(
+    "crane",
+    craneArgs,
+    expect.objectContaining({ env: copy.env }),
+  );
+  expect(run).not.toHaveBeenCalledWith(
+    "crane",
+    expect.arrayContaining([copy.caFile]),
+    expect.anything(),
+  );
+});
+
+test("names the service, the forward, the fix and the cause when the verifier throws an error", async () => {
+  const { runner } = fakeRunner();
+  const cause = new Error("bff failed the signature check");
+  verify.mockRejectedValueOnce(cause);
+
+  const failure = checkAppImageCopy(
+    runner,
+    service,
+    copied,
+    { source, subjects: [subject] },
+    copy,
+  );
+
+  await expect(failure).rejects.toThrow(new RegExp(service));
+  await expect(failure).rejects.toThrow(
+    new RegExp(forwardAddress.replace(/\./g, "\\.")),
+  );
+  await expect(failure).rejects.toThrow("To fix: copy the locked images");
+  await expect(failure).rejects.toThrow("bff failed the signature check");
+  await expect(failure).rejects.toMatchObject({ cause });
+});
+
+test("rethrows the value unchanged when the verifier throws something that is not an error", async () => {
+  const { runner } = fakeRunner();
+  const thrown = { reason: "not an error" };
+  verify.mockRejectedValueOnce(thrown);
+
+  await expect(
+    checkAppImageCopy(
+      runner,
+      service,
+      copied,
+      { source, subjects: [subject] },
+      copy,
+    ),
+  ).rejects.toBe(thrown);
 });
