@@ -9,6 +9,21 @@ const PACKAGES = [
   { name: "harness", dir: "tools/harness" },
 ];
 
+const LINTABLE = /\.(ts|mjs)$/;
+
+function lintStep(dir, files) {
+  const own = files
+    .filter((f) => f.startsWith(`${dir}/`))
+    .map((f) => f.slice(dir.length + 1))
+    .filter((f) => LINTABLE.test(f));
+  if (own.length === 0) {
+    return [];
+  }
+  return [
+    { cwd: dir, args: ["run", "lint:changed", "--silent", "--", ...own] },
+  ];
+}
+
 export function commands(files) {
   const steps = [];
   for (const { name, dir } of PACKAGES) {
@@ -19,7 +34,7 @@ export function commands(files) {
     }
     steps.push(
       { cwd: dir, args: ["run", "check", "--silent"] },
-      { cwd: dir, args: ["run", "lint", "--silent"] },
+      ...lintStep(dir, files),
     );
     if (mode === "full") {
       steps.push({ cwd: dir, args: ["run", "test:unit", "--silent"] });

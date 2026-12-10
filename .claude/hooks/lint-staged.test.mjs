@@ -34,6 +34,17 @@ test("staged harness sources are linted with the harness oxlint and formatted wi
   assert.ok(!commands.some((c) => c.startsWith("tools/kore/")));
 });
 
+test("a staged TypeScript source is linted without the type-aware rules, so a commit starts no tsgolint", () => {
+  for (const file of ["tools/kore/src/a.ts", "tools/harness/src/cli/cli.ts"]) {
+    const lints = commandsFor(file).filter((c) => c.includes("oxlint"));
+    assert.ok(lints.length > 0, `${file} has no oxlint command`);
+    assert.ok(
+      lints.every((c) => !c.includes("--type-aware")),
+      `${file} runs a type-aware lint`,
+    );
+  }
+});
+
 test("staged harness tests are linted and formatted too", () => {
   assert.ok(commandsFor("tools/harness/tests/a.ts").length >= 2);
 });

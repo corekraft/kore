@@ -94,6 +94,12 @@ test("check.yml runs the fast set and the scans only", () => {
   ]);
 });
 
+test("check.yml runs the type-aware lint of each changed package, the only place it runs", () => {
+  const text = check();
+  assert.match(text, /for pkg in kore harness; do/);
+  assert.match(text, /npm --prefix "tools\/\$pkg" run lint$/m);
+});
+
 test("full.yml is dispatch-only, so a pull request or a push never runs the full suites", () => {
   assert.match(full(), /^on:\n {2}workflow_dispatch:\n/m);
   assert.doesNotMatch(full(), /^ {2}(?:push|pull_request|schedule):/m);
