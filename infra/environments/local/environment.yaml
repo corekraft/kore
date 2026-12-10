@@ -176,7 +176,7 @@
       "loop-self-change": true,
       "ledger-archive": true,
       "canary-prober": false,
-      "proof-run-gate": false,
+      "proof-run-gate": true,
       "verdict-carry": false,
       "decision-advisor": true
     },
