@@ -153,6 +153,17 @@ describe("overlayEditOf reads the overlay edit with the base overlay texts, the 
     );
   });
 
+  it("reads the flags the diff reads only from its code, never from an overlay file the diff edits", () => {
+    const layered = file("infra/environments/vps/environment.yaml", [
+      [
+        ctx('  "componentValues":'),
+        add('      "prometheus": ["CANARY_FLAG"],'),
+      ],
+    ]);
+    overlayEditOf([probe, layered], OVERLAYS, CONSTANTS, SOURCES);
+    expect(readsFlag).toHaveBeenLastCalledWith([probe], CONSTANTS);
+  });
+
   it("refuses an overlay edit that the same diff pairs with a catalog edit, without reading its layers", () => {
     const layered = file("infra/environments/vps/environment.yaml", [
       [ctx('  "componentValues":'), add('      "otel": ["otel.yaml"],')],

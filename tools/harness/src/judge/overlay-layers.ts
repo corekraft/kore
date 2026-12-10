@@ -7,11 +7,13 @@ export interface AddedLayer {
 
 export interface GatedLayer extends AddedLayer {
   readonly flag: string | undefined;
+  readonly filtered: boolean;
 }
 
 export interface CatalogComponent {
   readonly name: string;
   readonly valuesFlags?: Readonly<Record<string, string>>;
+  readonly layersFilteredByValuesFlags?: true;
 }
 
 export type Reading<T> =
@@ -120,16 +122,23 @@ function componentOf(value: unknown): CatalogComponent | undefined {
   if (typeof value !== "object" || value === null) {
     return undefined;
   }
-  const { name, valuesFlags } = value as {
+  const { name, valuesFlags, layersFilteredByValuesFlags } = value as {
     name?: unknown;
     valuesFlags?: unknown;
+    layersFilteredByValuesFlags?: unknown;
   };
   if (typeof name !== "string") {
     return undefined;
   }
-  return typeof valuesFlags === "object" && valuesFlags !== null
-    ? { name, valuesFlags: valuesFlags as Record<string, string> }
-    : { name };
+  return {
+    name,
+    ...(typeof valuesFlags === "object" && valuesFlags !== null
+      ? { valuesFlags: valuesFlags as Record<string, string> }
+      : {}),
+    ...(layersFilteredByValuesFlags === true
+      ? { layersFilteredByValuesFlags: true as const }
+      : {}),
+  };
 }
 
 export function catalogComponents(
@@ -166,13 +175,16 @@ export function gatedLayers(
   components: readonly CatalogComponent[],
 ): GatedLayer[] {
   return layers.map((layer) => {
-    const flags = components.find(
-      (c) => c.name === layer.component,
-    )?.valuesFlags;
+    const component = components.find((c) => c.name === layer.component);
+    const flags = component?.valuesFlags;
     const flag =
       flags !== undefined && Object.hasOwn(flags, layer.path)
         ? flags[layer.path]
         : undefined;
-    return { ...layer, flag };
+    return {
+      ...layer,
+      flag,
+      filtered: component?.layersFilteredByValuesFlags === true,
+    };
   });
 }

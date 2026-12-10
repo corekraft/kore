@@ -11,6 +11,7 @@ import {
 import { prereqSplit } from "./hints-prereq.js";
 import { readsFlag, type FlagConstant } from "./hints-reads.js";
 import {
+  editsOverlay,
   featureFlaggedGates,
   NO_GATE_TEXTS,
   OVERLAY,
@@ -198,7 +199,11 @@ function existingFlags(
     }
   }
   const { kept, owners } = prereqSplit(files);
-  const reads = readsFlag(kept, constants, true);
+  const reads = readsFlag(
+    kept.filter((f) => !editsOverlay(f)),
+    constants,
+    true,
+  );
   const read = [...values.keys()].filter((n) => reads(n) || owners.includes(n));
   return read.length > 0 &&
     read.every((name) => values.get(name)?.every((v) => v === false))

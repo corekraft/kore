@@ -81,6 +81,23 @@ describe("hintsFor feature-flagged reads an overlay edit only as its gated layer
     );
   });
 
+  it("is a mismatch when only an overlay line the diff adds names the flag, and the code reads none", () => {
+    vi.mocked(readsFlag).mockImplementation(
+      (files) => (name) =>
+        files.some((f) => f.added.some((line) => line.includes(name))),
+    );
+    vi.mocked(overlayEditOf).mockReturnValue({ ok: true, value: [] });
+    const code = file("tools/kore/src/images/registry.ts", [
+      [ctx("export {};"), add("openForward();")],
+    ]);
+    const layerLine = file("infra/environments/vps/environment.yaml", [
+      [ctx('  "componentValues":'), add(`      "${FLAG}": ["x.yaml"],`)],
+    ]);
+    expect(
+      hintsFor("feature-flagged", [code, layerLine], OVERLAYS, [], GATES),
+    ).toStrictEqual({ flags: [], flagPresentAndOff: false });
+  });
+
   it("is a mismatch, and names the refusal, when the overlay edit is refused", () => {
     vi.mocked(overlayEditOf).mockReturnValue({ ok: false, reason: "R" });
     expect(
