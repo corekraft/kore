@@ -18,7 +18,7 @@ export async function checkAppImageCopy(
     expected.source,
     expected.subjects,
   ).catch((error: unknown) => {
-    if (!(error instanceof Error)) {
+    if (!isVerifierError(error)) {
       throw error;
     }
     throw new Error(
@@ -31,6 +31,12 @@ export async function checkAppImageCopy(
       `app image service ${service} has no signed image and attestations at ${forwardAddress}, so the copy is not ready. To fix: copy the locked images of ${service} to ${forwardAddress}, then rerun the check`,
     );
   }
+}
+
+function isVerifierError(error: unknown): error is Error {
+  return (
+    error instanceof Error && error.constructor === Error && !("code" in error)
+  );
 }
 
 function copyRunner(runner: Runner, copy: CopyEnvironment): Runner {

@@ -166,6 +166,42 @@ test("names the service, the forward, the fix and the cause when the verifier th
   await expect(failure).rejects.toMatchObject({ cause });
 });
 
+test("rethrows a TypeError unchanged, without the copy fix", async () => {
+  const { runner } = fakeRunner();
+  const fault = new TypeError("cannot read properties of undefined");
+  verify.mockRejectedValueOnce(fault);
+
+  const failure = checkAppImageCopy(
+    runner,
+    service,
+    copied,
+    { source, subjects: [subject] },
+    copy,
+  );
+
+  await expect(failure).rejects.toBe(fault);
+  await expect(failure).rejects.not.toThrow("To fix: copy the locked images");
+});
+
+test("rethrows a spawn error with a code unchanged, without the copy fix", async () => {
+  const { runner } = fakeRunner();
+  const spawnError = Object.assign(new Error("spawn cosign ENOENT"), {
+    code: "ENOENT",
+  });
+  verify.mockRejectedValueOnce(spawnError);
+
+  const failure = checkAppImageCopy(
+    runner,
+    service,
+    copied,
+    { source, subjects: [subject] },
+    copy,
+  );
+
+  await expect(failure).rejects.toBe(spawnError);
+  await expect(failure).rejects.not.toThrow("To fix: copy the locked images");
+});
+
 test("rethrows the value unchanged when the verifier throws something that is not an error", async () => {
   const { runner } = fakeRunner();
   const thrown = { reason: "not an error" };
