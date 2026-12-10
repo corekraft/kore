@@ -1,6 +1,19 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { contextOf, REPO, ROOT } from "./judge-command-support.js";
 import { closeTickets, type TicketPlan } from "./judge-merge-tickets.js";
+
+const { ideaList } = vi.hoisted(() => ({ ideaList: vi.fn() }));
+
+vi.mock("../idea/index.js", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  IdeaRepository: class {
+    list = ideaList;
+  },
+}));
+
+beforeEach(() => {
+  ideaList.mockReset();
+});
 
 const FS = { marker: "fs" };
 const TICKET = "https://github.com/corekraft/kore/issues/4598";
@@ -106,9 +119,13 @@ describe("closeTickets leaves an idea ticket open and names its outcome command"
   });
 });
 
-describe("closeTickets names an outcome command that the shell reads", () => {
-  it("drops the # from a #<n> idea name, which a shell would read as a comment", async () => {
+describe("closeTickets names the outcome command for the idea's own ticket", () => {
+  it("names the number of the idea record whose issue is the ticket", async () => {
     const { context } = contextOf("42", {}, false, { fs: FS });
+    ideaList.mockResolvedValue([
+      { number: "0193", issue: "https://github.com/corekraft/kore/issues/193" },
+      { number: "0079", issue: "4598" },
+    ]);
     const idea = { name: "#4598", ticket: { repo: REPO, number: 4598 } };
 
     const outcome = await closeTickets(
@@ -117,7 +134,24 @@ describe("closeTickets names an outcome command that the shell reads", () => {
       planOf([{ number: 4598 }], idea),
     );
     expect(outcome.leftOpen).toEqual([
-      { url: TICKET, command: "harness outcome record --idea 4598" },
+      { url: TICKET, command: "harness outcome record --idea 0079" },
+    ]);
+  });
+
+  it("names no --idea with the issue number when no idea record holds the ticket", async () => {
+    const { context } = contextOf("42", {}, false, { fs: FS });
+    ideaList.mockResolvedValue([
+      { number: "0193", issue: "https://github.com/corekraft/kore/issues/193" },
+    ]);
+    const idea = { name: "#4598", ticket: { repo: REPO, number: 4598 } };
+
+    const outcome = await closeTickets(
+      context,
+      ROOT,
+      planOf([{ number: 4598 }], idea),
+    );
+    expect(outcome.leftOpen).toEqual([
+      { url: TICKET, command: "harness idea list" },
     ]);
   });
 
