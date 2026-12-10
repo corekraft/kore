@@ -1,9 +1,8 @@
-# Run by the judge role inside the judge VM. It installs the harness from one commit of main.
 main() {
   set -euo pipefail
   commit='{{ judge_harness_commit.stdout }}'
   dir={{ judge_harness_dir }}
-  stamp=/var/cache/judge-harness.commit
+  stamp="$dir/.git/judge-harness.commit"
   if ! [ -d "$dir/.git" ]; then
     git clone https://github.com/corekraft/kore.git "$dir"
   fi

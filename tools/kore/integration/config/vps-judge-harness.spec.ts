@@ -21,6 +21,8 @@ test("the judge host builds only a commit of main, and the judge user cannot cha
   );
   assert.ok(check >= 0);
   assert.ok(check < script.indexOf("checkout --detach"));
+  const refusal = script.slice(check, script.indexOf("fi", check));
+  assert.match(refusal, /is not on main[\s\S]*exit 1\n\s*$/);
   assert.doesNotMatch(script, /refs\/pull|chown|runuser/);
 });
 
