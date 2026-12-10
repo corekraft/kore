@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { CLOSING_ITEM, closingAudit } from "./closing-audit.js";
+import {
+  CLOSING_ITEM,
+  closingAudit,
+  closingReferences,
+} from "./closing-audit.js";
 
 const IDEA = "0010";
 
@@ -85,5 +89,28 @@ describe("closingAudit does not flag a reference that GitHub would not close, or
     expect(
       closingAudit("Enclosed #54 and prefixes #9\nIdea: 0010", IDEA),
     ).toEqual([]);
+  });
+});
+
+describe("closingReferences reads the tickets a body closes, and only those", () => {
+  it("reads each ticket a closing keyword names, in the order the body writes it", () => {
+    expect(closingReferences("Closes #2\nFixes #9")).toEqual([
+      { number: 2 },
+      { number: 9 },
+    ]);
+  });
+
+  it("reads a cross-repository reference with its owner and name", () => {
+    expect(closingReferences("Closes corekraft/undercurrent#7")).toEqual([
+      { repo: "corekraft/undercurrent", number: 7 },
+    ]);
+  });
+
+  it("reads nothing from a Refs line, which closes no ticket", () => {
+    expect(closingReferences("Refs #54\nIdea: 0010")).toEqual([]);
+  });
+
+  it("reads nothing from a keyword inside an HTML comment", () => {
+    expect(closingReferences("<!-- Closes #54 -->\nRefs #54")).toEqual([]);
   });
 });

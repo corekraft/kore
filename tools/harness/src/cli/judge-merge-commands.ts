@@ -1,9 +1,7 @@
 import {
-  approvalFor,
   approvalText,
   JudgeError,
   summary,
-  trailOf,
   type Approval,
   type ItemVerdict,
   type Report,
@@ -18,12 +16,9 @@ import {
   failed,
   prNumber,
   record,
-  repoOf,
   reviewersOf,
   checkedPrecheck,
 } from "./judge-shared.js";
-import { ownerLoginFor } from "./judge-owner.js";
-import { appModeOf } from "./judge-target.js";
 import { mergeHelp } from "./judge-merge-help.js";
 import {
   mergeRelease,
@@ -31,35 +26,19 @@ import {
   type ReleaseMerge,
 } from "./judge-merge-release.js";
 import { sendBackCommand } from "./judge-send-back-commands.js";
+import {
+  closeTickets,
+  planTickets,
+  type TicketOutcome,
+  type Unclosed,
+} from "./judge-merge-tickets.js";
+import { approvalOf, repoHint, targetOf } from "./judge-merge-approval.js";
 
 const MERGE_USAGE =
   "Run `harness judge merge <pr> [--json] [--reviewer <login>[,<login>]] [--repo <owner/name>]`.";
 
 function approvalJson(approval: Approval) {
   return { kind: approval.kind, by: approval.login, at: approval.at };
-}
-
-interface Scope {
-  readonly context: CommandContext;
-  readonly root: string;
-  readonly repo: string;
-  readonly pr: number;
-  readonly app: boolean;
-}
-
-async function approvalOf(scope: Scope, head: string): Promise<Approval> {
-  const { context, root, repo, pr, app } = scope;
-  const hint = repoHint(app, repo);
-  const trail = await trailOf(context, {
-    root,
-    repo,
-    pr,
-    owner: await ownerLoginFor(context, repo),
-    rerun: `harness judge merge ${pr}${hint}`,
-  });
-  return approvalFor(trail, head, pr, {
-    merge: `harness judge merge ${pr}${hint}`,
-  });
 }
 
 function refused(
@@ -101,6 +80,32 @@ function unverifiedLines(unverified: readonly string[]): string {
     .join("");
 }
 
+function ticketLines(outcome: TicketOutcome | undefined): string {
+  if (outcome === undefined) {
+    return "";
+  }
+  return [
+    ...outcome.closed.map((url) => `closed: ${url}\n`),
+    ...outcome.leftOpen.map(
+      (item) =>
+        `left open: ${item.url} is an idea ticket. It closes only through its outcome: run \`${item.command}\`.\n`,
+    ),
+  ].join("");
+}
+
+function ticketName(item: Unclosed): string {
+  return item.title === undefined ? item.url : `"${item.title}" (${item.url})`;
+}
+
+function unclosedLines(pr: number, outcome: TicketOutcome | undefined): string {
+  return (outcome?.unclosed ?? [])
+    .map(
+      (item) =>
+        `PR #${pr} merged, but ticket ${ticketName(item)} stayed open: ${item.reason}. Close it with \`${item.command}\`.\n`,
+    )
+    .join("");
+}
+
 async function mergeStateOf(
   context: CommandContext,
   root: string,
@@ -129,10 +134,6 @@ function refusalOf(pr: number, app: boolean, repo: string): string {
     return `PR #${pr} was not merged: the precheck did not pass. Fix what it reports in ${repo}, then rerun \`harness judge merge ${pr} --repo ${repo}\`.`;
   }
   return `PR #${pr} was not merged: the precheck did not pass. Fix what it reports, or send the change back with \`harness judge send-back ${pr} --reason <why> --category <category>\`.`;
-}
-
-function repoHint(app: boolean, repo: string): string {
-  return app ? ` --repo ${repo}` : "";
 }
 
 function behindMessage(pr: number, hint: string): string {
@@ -172,8 +173,7 @@ async function runMerge(context: CommandContext): Promise<number> {
   try {
     const pr = prNumber(context.operand, MERGE_USAGE);
     const root = await deps.root();
-    const repo = await repoOf(context);
-    const app = await appModeOf(context);
+    const { repo, app } = await targetOf(context);
     const reviewers = await reviewersOf(context, repo);
     const report = app
       ? await checkedPrecheck(context, root, repo, pr, reviewers, true)
@@ -191,16 +191,22 @@ async function runMerge(context: CommandContext): Promise<number> {
       { context, root, repo, pr, app },
       report.head,
     );
+    const tickets = await planTickets(context, root, repo, pr, report.idea);
     const scope = { context, root, repo, pr, head: report.head };
     await (report.releaseProof === undefined
       ? squashMerge(scope, app)
       : mergeRelease(scope));
+    const outcome =
+      tickets === undefined
+        ? undefined
+        : await closeTickets(context, root, tickets);
     const { audited, unverified } = resultsOf(report, app);
     deps.stdout(
       json
-        ? `${JSON.stringify({ pr, merged: true, head: report.head, approval: approvalJson(approval), ...(audited.length === 0 ? {} : { audited }), ...(unverified.length === 0 ? {} : { unverified }) })}\n`
-        : `PR #${pr}: squash-merged at ${report.head} on ${approvalText(approval)}\n${auditLines(audited)}${unverifiedLines(unverified)}`,
+        ? `${JSON.stringify({ pr, merged: true, head: report.head, approval: approvalJson(approval), ...(audited.length === 0 ? {} : { audited }), ...(unverified.length === 0 ? {} : { unverified }), ...(outcome === undefined ? {} : { tickets: outcome }) })}\n`
+        : `PR #${pr}: squash-merged at ${report.head} on ${approvalText(approval)}\n${auditLines(audited)}${unverifiedLines(unverified)}${ticketLines(outcome)}`,
     );
+    deps.stderr(unclosedLines(pr, outcome));
     return 0;
   } catch (error) {
     return failed(context, error);
