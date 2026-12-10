@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="body-edited" content="2026-11-29T16:00:48Z"><title>Open two free Let&#39;s Encrypt accounts for the acme-dns01 live proof on kore-vps?</title><style>:root{--bg:#fff;--fg:#1b1f24;--mute:#59636e;--card:#f6f8fa;--line:#d0d7de;--link:#0969da;--ok:#1a7f37;--warn:#915800;--bad:#b3262e}@media (prefers-color-scheme: dark){:root{--bg:#0f1115;--fg:#e8eaf0;--mute:#9aa3b2;--card:#171a21;--line:#2b3140;--link:#6ea8fe;--ok:#3fb950;--warn:#f5b04a;--bad:#ff7b80}}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,sans-serif;overflow-wrap:anywhere}main{max-width:900px;margin:0 auto;padding:24px 16px}a{color:var(--link)}h1{font-size:1.6rem;line-height:1.25}h2{margin-top:2rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}.summary,.option,.finding{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:4px 16px;margin:12px 0}.option.recommended{border-color:var(--ok)}.tag,.badge{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:0 .6em;font-size:.8rem}.tag,.badge.pass{border-color:var(--ok);color:var(--ok)}.badge.work-needed{border-color:var(--warn);color:var(--warn)}.badge.fail{border-color:var(--bad);color:var(--bad)}table{width:100%;border-collapse:collapse}th,td{border-bottom:1px solid var(--line);padding:8px 10px 8px 0;text-align:left;vertical-align:top}th{color:var(--mute)}.mute{color:var(--mute)}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;margin:12px 0}.grid .card{padding:12px 16px}.grid h3{margin:4px 0}svg{max-width:100%;height:auto;display:block}pre{white-space:pre-wrap;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px}.panel text{fill:var(--fg);font:14px sans-serif}.panel .title,.panel .group{font-weight:600}.panel .detail,.panel .group,.panel .link{fill:var(--mute)}.panel .box{fill:var(--bg);stroke:var(--line);stroke-width:1.5}.panel .frame{fill:none;stroke:var(--mute);stroke-width:1.5;stroke-dasharray:6 5}.panel .arrow{stroke:var(--mute);stroke-width:2}.panel marker path{fill:var(--mute)}</style></head>
+<body><main>
+<h1>Open two free Let&#39;s Encrypt accounts for the acme-dns01 live proof on kore-vps?</h1>
+<div class="summary">
+<p><strong>In one line:</strong> May the factory run the acme-dns01 live proof on kore-vps now? The run registers one account with Let&#39;s Encrypt for staging and one for production.</p>
+<p><strong>Recommendation:</strong> Yes. The accounts are free, need no email and no payment, and the run stays behind a recorded outcome.</p>
+<p><strong>What it costs you:</strong> $0. Let&#39;s Encrypt is free, and the two accounts ask for no email and no payment. The brief names no other charge for this run.</p>
+<p class="mute"><a href="https://github.com/corekraft/kore/issues/1624" rel="noopener noreferrer">Issue #1624</a></p>
+</div>
+<section>
+<h2>Intent</h2>
+<p>The external path needs certificates that browsers trust. Let&#39;s Encrypt issues them free. Before it signs anything for a domain, it needs an account, and cert-manager, the certificate tool on kore-vps, creates one for each issuer it uses.</p>
+<p>To prove the domain is ours, the run writes a short challenge record in Cloudflare, the DNS host, and removes it afterwards. The first acceptance check is a Ready staging certificate for the internal wildcard of one suborg. Production is added only after staging is Ready.</p>
+<p>Your charter keeps only money with you, and it lists opening an account as money. The account is free, but the rule still sends it to you, so the factory asks and does not decide it alone. Turning acme-dns01 on and running the flag activation are the factory&#39;s to decide behind a recorded outcome. This page asks only about the accounts.</p>
+</section>
+<section>
+<h2>Diagrams</h2>
+<div class="grid">
+<div class="card">
+<h3>Today</h3>
+<p class="mute">Today on kore-vps</p>
+<svg class="panel" role="img" aria-labelledby="d1-today-title" viewBox="0 0 400 250" width="400">
+<title id="d1-today-title">Today on kore-vps</title>
+<defs><marker id="d1-today-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
+<rect class="frame" x="10" y="10" width="380" height="116" rx="10"/>
+<text class="group" x="26" y="30"><tspan x="26" dy="0">kore-vps</tspan></text>
+<rect class="frame" x="10" y="140" width="380" height="100" rx="10"/>
+<text class="group" x="26" y="160"><tspan x="26" dy="0">Let&#39;s Encrypt</tspan></text>
+<rect class="box" x="34" y="42" width="300" height="68" rx="6"/>
+<text class="title" x="44" y="62"><tspan x="44" dy="0">Names on the platform</tspan></text>
+<text class="detail" x="44" y="78"><tspan x="44" dy="0">acme-dns01 is off, so no issuer</tspan><tspan x="44" dy="16">exists</tspan></text>
+<rect class="box" x="34" y="172" width="300" height="52" rx="6"/>
+<text class="title" x="44" y="192"><tspan x="44" dy="0">No account for this platform</tspan></text>
+<text class="detail" x="44" y="208"><tspan x="44" dy="0">nothing is registered yet</tspan></text>
+<line class="arrow" x1="184" y1="110" x2="184" y2="172" marker-end="url(#d1-today-arrow)"/>
+<text class="link" x="196" y="160"><tspan x="196" dy="0">asks for a certificate</tspan></text>
+</svg>
+<p class="mute">Nothing asks the certificate authority for a certificate yet.</p>
+</div>
+<div class="card">
+<h3>After the decision</h3>
+<p class="mute">After a yes</p>
+<svg class="panel" role="img" aria-labelledby="d1-after-title" viewBox="0 0 400 478" width="400">
+<title id="d1-after-title">After a yes</title>
+<defs><marker id="d1-after-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
+<rect class="frame" x="10" y="10" width="380" height="100" rx="10"/>
+<text class="group" x="26" y="30"><tspan x="26" dy="0">kore-vps</tspan></text>
+<rect class="frame" x="10" y="124" width="380" height="100" rx="10"/>
+<text class="group" x="26" y="144"><tspan x="26" dy="0">Let&#39;s Encrypt</tspan></text>
+<rect class="frame" x="10" y="238" width="380" height="116" rx="10"/>
+<text class="group" x="26" y="258"><tspan x="26" dy="0">Cloudflare</tspan></text>
+<rect class="frame" x="10" y="368" width="380" height="100" rx="10"/>
+<text class="group" x="26" y="388"><tspan x="26" dy="0">kore-vps</tspan></text>
+<rect class="box" x="34" y="42" width="300" height="52" rx="6"/>
+<text class="title" x="44" y="62"><tspan x="44" dy="0">cert-manager with two issuers</tspan></text>
+<text class="detail" x="44" y="78"><tspan x="44" dy="0">staging first, then production</tspan></text>
+<rect class="box" x="34" y="156" width="300" height="52" rx="6"/>
+<text class="title" x="44" y="176"><tspan x="44" dy="0">One free account per issuer</tspan></text>
+<text class="detail" x="44" y="192"><tspan x="44" dy="0">no email, no payment</tspan></text>
+<rect class="box" x="34" y="286" width="300" height="52" rx="6"/>
+<text class="title" x="44" y="306"><tspan x="44" dy="0">Challenge record</tspan></text>
+<text class="detail" x="44" y="322"><tspan x="44" dy="0">written, checked, then removed</tspan></text>
+<rect class="box" x="34" y="400" width="300" height="52" rx="6"/>
+<text class="title" x="44" y="420"><tspan x="44" dy="0">Staging certificate Ready</tspan></text>
+<text class="detail" x="44" y="436"><tspan x="44" dy="0">production is added only after this</tspan></text>
+<line class="arrow" x1="184" y1="94" x2="184" y2="156" marker-end="url(#d1-after-arrow)"/>
+<text class="link" x="196" y="144"><tspan x="196" dy="0">registers the account</tspan></text>
+<line class="arrow" x1="184" y1="208" x2="184" y2="286" marker-end="url(#d1-after-arrow)"/>
+<text class="link" x="196" y="258"><tspan x="196" dy="0">proves the domain is</tspan><tspan x="196" dy="16">ours</tspan></text>
+<line class="arrow" x1="184" y1="338" x2="184" y2="400" marker-end="url(#d1-after-arrow)"/>
+<text class="link" x="196" y="388"><tspan x="196" dy="0">issued</tspan></text>
+</svg>
+<p class="mute">The accounts are the only part of this run that this page asks you about.</p>
+</div>
+</div>
+</section>
+<section>
+<h2>Research results</h2>
+<article class="finding">
+<h3>Free to open</h3>
+<p><span class="badge pass">pass</span> Let&#39;s Encrypt describes itself as free, and says that anyone who owns a domain can obtain a trusted certificate at zero cost.</p>
+<p class="mute">Source: <a href="https://letsencrypt.org/about/" rel="noopener noreferrer">About Let&#39;s Encrypt</a> · 2026-12-10</p>
+</article>
+<article class="finding">
+<h3>No email or payment needed</h3>
+<p><span class="badge pass">pass</span> In the ACME protocol the account contact is optional. The issuers the repo declares for acme-dns01 set no email field, so the accounts are opened without one.</p>
+<p class="mute">Source: <a href="https://www.rfc-editor.org/rfc/rfc8555" rel="noopener noreferrer">RFC 8555, Automatic Certificate Management Environment</a> · 2026-12-10</p>
+</article>
+<article class="finding">
+<h3>The issuers as the repo declares them</h3>
+<p><span class="badge pass">pass</span> The acme-dns01 template declares two ClusterIssuers, staging and production, each with its own account key secret, and it solves the challenge with a Cloudflare token. Both are switched off until the feature flag is on.</p>
+<p class="mute">Source: <a href="https://github.com/corekraft/kore/blob/main/infra/charts/platform-certificate/templates/acme-dns01.yaml" rel="noopener noreferrer">acme-dns01 issuer template</a> · 2026-12-10</p>
+</article>
+<article class="finding">
+<h3>Registration limit</h3>
+<p><span class="badge pass">pass</span> Let&#39;s Encrypt allows up to 10 new accounts from one IP address every 3 hours, with no overrides. The run opens two, so one run stays under the limit. Starting again after losing the account keys would count toward the same limit.</p>
+<p class="mute">Source: <a href="https://letsencrypt.org/docs/rate-limits/" rel="noopener noreferrer">Let&#39;s Encrypt rate limits</a> · 2026-12-10</p>
+</article>
+<article class="finding">
+<h3>Can be undone</h3>
+<p><span class="badge pass">pass</span> The protocol lets a client deactivate its own account. Removing the account keys from the cluster ends the cluster&#39;s use of the accounts. Nothing was paid, so nothing is refunded.</p>
+<p class="mute">Source: <a href="https://www.rfc-editor.org/rfc/rfc8555" rel="noopener noreferrer">RFC 8555, Automatic Certificate Management Environment</a> · 2026-12-10</p>
+</article>
+<article class="finding">
+<h3>Owner steps before the run</h3>
+<p><span class="badge pass">pass</span> The owner&#39;s record of 2026-12-08 says the domain is bought, the zone is imported and applied, and the external-dns and cert-manager tokens are in sops. The cert-manager token document is in the repo. The registrar and the live zone were not re-checked for this page.</p>
+<p class="mute">Source: <a href="https://github.com/corekraft/kore/issues/2115" rel="noopener noreferrer">Owner purchases: the platform domain and the off-host backup bucket</a> · 2026-12-10</p>
+</article>
+<article class="finding">
+<h3>platform-dns passes on kore-vps first</h3>
+<p><span class="badge work-needed">work needed</span> The advisor orders the run after platform-dns passes on kore-vps. The kore-vps environment has platform-dns off, and the proof for it is only filed as ideas in an open issue. So a yes today starts nothing until that proof passes.</p>
+<p class="mute">Source: <a href="https://github.com/corekraft/kore/blob/main/infra/environments/vps/environment.yaml" rel="noopener noreferrer">kore-vps environment file</a> · 2026-12-10</p>
+</article>
+<article class="finding">
+<h3>DS record at the registrar (DNSSEC)</h3>
+<p><span class="badge work-needed">work needed</span> The owner&#39;s record says the DS record is not at the registry yet, and that Cloudflare Registrar publishes it. The proof&#39;s DNSSEC check cannot pass until it is published, and the proof stops there and names that step.</p>
+<p class="mute">Source: <a href="https://github.com/corekraft/kore/issues/2115" rel="noopener noreferrer">Owner purchases: the platform domain and the off-host backup bucket</a> · 2026-12-10</p>
+</article>
+</section>
+<section>
+<h2>What the bill would be</h2>
+<table>
+<thead><tr><th>Item</th><th>Cost</th><th>Basis</th></tr></thead>
+<tbody><tr><td>Let&#39;s Encrypt staging account</td><td>$0</td><td>Free to open, no email or payment</td></tr><tr><td>Let&#39;s Encrypt production account</td><td>$0</td><td>Free to open, no email or payment</td></tr></tbody>
+</table>
+<p class="mute">The brief names no other charge for this run. No spending ceiling is asked, because the run changes no bill.</p>
+</section>
+<section>
+<h2>Your options</h2>
+<article class="option recommended">
+<h3>Yes, both accounts <span class="tag">recommended</span></h3>
+<p>The run opens the staging account, then the production account, under one recorded outcome, once platform-dns passes on kore-vps.</p>
+<p><strong>Gains</strong></p>
+<ul><li>The external path can get publicly trusted certificates, and the proof&#39;s acceptance checks can run.</li><li>Production waits for a Ready staging certificate, as the proof already requires.</li></ul>
+<p><strong>Costs</strong></p>
+<ul><li>Two accounts stay open at Let&#39;s Encrypt until they are deactivated.</li></ul>
+<p><strong>Undo:</strong> Remove the account keys from the cluster and deactivate both accounts. Nothing is refunded, because nothing was paid.</p>
+</article>
+<article class="option">
+<h3>Staging account only, now</h3>
+<p>Open only the staging account. Production waits for a second run.</p>
+<p><strong>Gains</strong></p>
+<ul><li>Production is not touched until a separate decision.</li></ul>
+<p><strong>Costs</strong></p>
+<ul><li>A second run and a second wait before production can be trusted.</li></ul>
+<p><strong>Undo:</strong> Remove the staging account key from the cluster and deactivate the account. Nothing is refunded.</p>
+</article>
+<article class="option">
+<h3>No, keep acme-dns01 off</h3>
+<p>Open no account. kore-vps keeps acme-dns01 off, and no publicly trusted certificate is issued.</p>
+<p><strong>Gains</strong></p>
+<ul><li>No account exists until you decide otherwise.</li></ul>
+<p><strong>Costs</strong></p>
+<ul><li>The external path has no publicly trusted certificate, so the proof&#39;s acceptance checks wait.</li></ul>
+<p><strong>Undo:</strong> Say yes at any time.</p>
+</article>
+</section>
+<section>
+<h2>Why this recommendation</h2>
+<ul><li>The accounts are free and need no email or payment, so saying yes costs nothing to keep and is easy to undo.</li><li>Staging and production are two accounts with two keys, and the proof already stops production until staging is Ready, so the exposure stays small.</li><li>Yes is the only option that lets the acceptance checks run once platform-dns passes on kore-vps.</li></ul>
+<p><strong>Why the others lose</strong></p>
+<ul><li><strong>Staging account only, now</strong>: The proof already keeps production behind a Ready staging certificate, so splitting it into a second run adds a wait without a safer result.</li><li><strong>No, keep acme-dns01 off</strong>: It saves nothing, since the accounts cost $0, and it delays the public certificate the external path needs.</li></ul>
+</section>
+<section>
+<h2>How to answer</h2>
+<p>Reply on the issue with exactly this line for the option you choose.</p>
+<h3>Yes, both accounts</h3>
+<pre><code>option 1</code></pre>
+<h3>Staging account only, now</h3>
+<pre><code>option 2</code></pre>
+<h3>No, keep acme-dns01 off</h3>
+<pre><code>option 3</code></pre>
+</section>
+<section>
+<h2>What you do after a yes</h2>
+<ol><li>After a yes, nothing by hand for the accounts. The factory&#39;s session runs the proof on kore-vps once platform-dns passes there.</li><li>If the DNSSEC check stops the proof, the owner publishes the DS record at the registrar. The proof names that step.</li></ol>
+</section>
+<section>
+<h2>What you are not asked</h2>
+<ul><li>The run waits until platform-dns passes on kore-vps, as the advisor ordered.</li><li>The run goes against kore-vps only, and production is added only after staging is Ready, as the proof&#39;s acceptance checks require.</li><li>No contact email is set on either account, because the account needs none. Expiry of the certificates is watched by the certificate alert rules that the acme-dns01 feature turns on.</li><li>Turning acme-dns01 on, and running the flag activation from the recorded outcome, is the factory&#39;s decision behind a recorded outcome.</li><li>No spending ceiling is asked, because the run changes no bill.</li></ul>
+</section>
+<section>
+<h2>Evidence</h2>
+<ul><li><a href="https://github.com/corekraft/kore/issues/1624" rel="noopener noreferrer">Issue #1624</a></li><li><a href="https://github.com/corekraft/kore/issues/1624" rel="noopener noreferrer">Prove acme-dns01 on vps: Let&#39;s Encrypt staging, then production, under one outcome</a></li><li><a href="https://github.com/corekraft/kore/issues/1624#issuecomment-7586522883" rel="noopener noreferrer">Advisor question on the acme-dns01 account</a></li><li><a href="https://github.com/corekraft/kore/blob/main/docs/decisions/0222-the-owner-keeps-only-money.md" rel="noopener noreferrer">The owner keeps only money</a></li><li><a href="https://github.com/corekraft/kore/blob/main/docs/decisions/0223-every-owner-decision-comes-as-a-self-contained-page-with-intent-diagrams-and-options.md" rel="noopener noreferrer">Every owner decision comes as a self-contained page with intent, diagrams and options</a></li><li><a href="https://github.com/corekraft/kore/blob/main/docs/decisions/0229-an-owner-decision-page-shows-finished-research-and-is-rendered-from-content.md" rel="noopener noreferrer">An owner decision page shows finished research and is rendered from content</a></li><li><a href="https://github.com/corekraft/kore/blob/main/docs/domains/names-certificates/decisions/0161-cert-manager-solves-dns-01-through-cloudflare-and-issues-per-suborg-wildcards-behind-acme-dns01.md" rel="noopener noreferrer">cert-manager solves DNS-01 through Cloudflare and issues per-suborg wildcards behind acme-dns01</a></li><li><a href="https://github.com/corekraft/kore/issues/2115" rel="noopener noreferrer">Owner purchases: the platform domain and the off-host backup bucket</a></li></ul>
+</section>
+</main></body></html>
