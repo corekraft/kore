@@ -35,6 +35,7 @@ vi.mock("../judge/index.js", async (importOriginal) => ({
   JudgeError: (await importOriginal<typeof import("../judge/index.js")>())
     .JudgeError,
   FULL_WORKFLOW: "full.yml",
+  fullRunListArgs: (repo: string) => ["run", "list", "--repo", repo],
   readPr: vi.fn(),
   gatherChecks: vi.fn(),
   gatherAppChecks: vi.fn(),
@@ -111,7 +112,9 @@ beforeEach(() => {
   vi.mocked(reviewersOf).mockResolvedValue(["junners"]);
   vi.mocked(ownerLoginFor).mockResolvedValue("junners");
   vi.mocked(gatherChecks).mockResolvedValue(passing as never);
-  vi.mocked(gh).mockResolvedValue(statusAt());
+  vi.mocked(gh).mockImplementation((_c, args) =>
+    Promise.resolve(args[0] === "run" ? "[]" : statusAt()),
+  );
   vi.mocked(trailFromRecord).mockReturnValue(TRAIL);
   vi.mocked(approvedHead).mockReturnValue(true);
   vi.mocked(sendBackStanding).mockReturnValue(undefined);

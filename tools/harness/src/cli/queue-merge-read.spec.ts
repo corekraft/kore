@@ -36,6 +36,7 @@ vi.mock("../judge/index.js", async (importOriginal) => ({
   JudgeError: (await importOriginal<typeof import("../judge/index.js")>())
     .JudgeError,
   FULL_WORKFLOW: "full.yml",
+  fullRunListArgs: (repo: string) => ["run", "list", "--repo", repo],
   releaseProofOn: vi.fn(),
   readPr: vi.fn(),
   gatherChecks: vi.fn(),
@@ -111,7 +112,9 @@ beforeEach(() => {
   vi.mocked(reviewersOf).mockResolvedValue(["junners"]);
   vi.mocked(ownerLoginFor).mockResolvedValue("junners");
   vi.mocked(gatherChecks).mockResolvedValue(checksWith());
-  vi.mocked(gh).mockResolvedValue(statusAt("success"));
+  vi.mocked(gh).mockImplementation((_c, args) =>
+    Promise.resolve(args[0] === "run" ? "[]" : statusAt("success")),
+  );
 });
 
 describe("readMergeQueue", () => {
@@ -150,7 +153,6 @@ describe("readMergeQueue", () => {
     vi.mocked(listRows).mockResolvedValue([
       row({ reviews: [{ state: "APPROVED", commit: { oid: OLD } }] }),
     ]);
-    vi.mocked(gh).mockResolvedValue(statusAt("success"));
     const [pr] = (
       await readMergeQueue(repoRead.context, repoRead.root, repoRead.repo)
     ).prs;
@@ -231,12 +233,14 @@ const checksWith = (
   principlesReview: { result: "pass" },
 });
 
-const rowsBy = (runs: Record<string, unknown>[] = []) =>
-  vi
-    .mocked(listRows)
-    .mockImplementation((_c, _r, _root, args) =>
-      Promise.resolve(args[0] === "run" ? runs : [unapproved]),
-    );
+const rowsBy = (runs: Record<string, unknown>[] = [], evidence = "success") => {
+  vi.mocked(listRows).mockResolvedValue([unapproved]);
+  vi.mocked(gh).mockImplementation((_c, args) =>
+    Promise.resolve(
+      args[0] === "run" ? JSON.stringify(runs) : statusAt(evidence),
+    ),
+  );
+};
 
 const unapproved = row({ reviews: [] });
 
@@ -270,8 +274,7 @@ describe("readMergeQueue: the full dispatch facts of an unapproved pull request"
   });
 
   it("is not ready except coverage without a kore/evidence success on the head", async () => {
-    rowsBy();
-    vi.mocked(gh).mockResolvedValue(statusAt("failure"));
+    rowsBy([], "failure");
     expect(await factsOf()).toMatchObject({ readyExceptCoverage: false });
   });
 
@@ -313,9 +316,9 @@ describe("readMergeQueue: an app repository with no full.yml on its default bran
         platform: "corekraft/kore",
       })
     ).prs;
-    expect(
-      vi.mocked(listRows).mock.calls.some((call) => call[3][0] === "run"),
-    ).toBe(false);
+    expect(vi.mocked(gh).mock.calls.some((call) => call[1][0] === "run")).toBe(
+      false,
+    );
     expect(pr).toMatchObject({
       readyExceptCoverage: false,
       fullRunInFlight: false,

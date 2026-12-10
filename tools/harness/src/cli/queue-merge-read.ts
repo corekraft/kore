@@ -4,7 +4,7 @@ import {
   type QueuedPr,
 } from "../queue/index.js";
 import {
-  FULL_WORKFLOW,
+  fullRunListArgs,
   fullWorkflowPresent,
   gatherAppChecks,
   gatherChecks,
@@ -16,6 +16,8 @@ import {
   releaseProofOn,
   trailFromRecord,
   type AppChecks,
+  type FullRunRow,
+  type GatherTarget,
   type PrView,
 } from "../judge/index.js";
 import { ownerLoginFor, reviewersOf } from "./judge-owner.js";
@@ -75,6 +77,7 @@ interface ReadScope {
   readonly mode: ReadMode;
   readonly owner: string;
   readonly releaseGate: boolean;
+  readonly fullRuns: () => Promise<FullRunRow[]>;
 }
 
 function parsedStatus(text: string, head: string): unknown {
@@ -117,11 +120,41 @@ const NO_FULL_FACTS: FullFacts = {
   fullRunInFlight: false,
 };
 
+function runRowsOf(text: string): FullRunRow[] {
+  let rows: unknown;
+  try {
+    rows = JSON.parse(text);
+  } catch {
+    rows = undefined;
+  }
+  if (!Array.isArray(rows)) {
+    throw new QueueError(
+      "gh returned an unreadable run list; rerun the command.",
+    );
+  }
+  return rows.filter(isRecord);
+}
+
+async function fullRunsOf(
+  context: CommandContext,
+  repo: string,
+  root: string,
+  mode: ReadMode,
+): Promise<FullRunRow[]> {
+  if (
+    mode.app &&
+    !(await fullWorkflowPresent(context.deps.runner, root, repo))
+  ) {
+    return [];
+  }
+  return runRowsOf(await gh(context, fullRunListArgs(repo), root));
+}
+
 type Checks = AppChecks["checks"];
 
 async function checksOf(
   { context, root, mode }: ReadScope,
-  target: { repo: string; pr: number },
+  target: GatherTarget,
   view: PrView,
   reviewers: string[],
 ): Promise<Checks> {
@@ -142,30 +175,11 @@ async function fullFactsOf(
   const { context, repo, root, mode } = scope;
   const view = await judgeRead(() => readPr(context, root, repo, pr));
   const trusted = await judgeRead(reviewers);
+  const runs = await scope.fullRuns();
   const checks = await judgeRead(() =>
-    checksOf(scope, { repo, pr }, view, trusted),
+    checksOf(scope, { repo, pr, runs }, view, trusted),
   );
   const evidence = mode.app ? head : await evidenceAt(scope, head);
-  const present =
-    !mode.app || (await fullWorkflowPresent(context.deps.runner, root, repo));
-  const runs = present
-    ? await listRows(
-        context,
-        repo,
-        root,
-        [
-          "run",
-          "list",
-          "--workflow",
-          FULL_WORKFLOW,
-          "--event",
-          "workflow_dispatch",
-          "--json",
-          "databaseId,headSha,status",
-        ],
-        "run list",
-      )
-    : [];
   return {
     readyExceptCoverage:
       checks.ci.result === "pass" &&
@@ -280,7 +294,12 @@ export async function readMergeQueue(
     "PR list",
   );
   const owner = await judgeRead(() => ownerLoginFor(context, repo));
-  const scope = { context, repo, root, mode, owner, releaseGate };
+  let runs: Promise<FullRunRow[]> | undefined;
+  const fullRuns = () => {
+    runs ??= fullRunsOf(context, repo, root, mode);
+    return runs;
+  };
+  const scope = { context, repo, root, mode, owner, releaseGate, fullRuns };
   let trusted: Promise<string[]> | undefined;
   const reviewers: Reviewers = () => {
     trusted ??= reviewersOf(context, repo);
