@@ -115,6 +115,30 @@ test("with the flag off, the role removes each timer, service, unit file, direct
   );
 });
 
+test("each removal task names the unit, path or user variable of the item it removes", async () => {
+  const tasks = tasksOf(await readHost("roles/host-update/tasks/main.yaml"));
+  const names: Record<string, string[]> = {
+    "Stop and disable the shadow timer": ["host_update_timer_unit"],
+    "Stop the shadow service": ["host_update_service_unit"],
+    "Remove the shadow unit files": [
+      "host_update_unit_dir",
+      "host_update_timer_unit",
+      "host_update_service_unit",
+    ],
+    "Remove the host-update config directory": ["host_update_config_dir"],
+    "Remove the host-update install directory": ["host_update_install_dir"],
+    "Remove the host-update state directory": ["host_update_state_dir"],
+    "Remove the host-update user": ["host_update_user"],
+    "Remove the host-update group": ["host_update_group"],
+  };
+  for (const [name, variables] of Object.entries(names)) {
+    const task = taskNamed(tasks, name);
+    for (const variable of variables) {
+      assert.ok(task.includes(`{{ ${variable} }}`), `${name} uses ${variable}`);
+    }
+  }
+});
+
 test("every task that changes the host runs only while the flag is off", async () => {
   const tasks = tasksOf(await readHost("roles/host-update/tasks/main.yaml"));
   const changing = tasks.filter((task) =>
