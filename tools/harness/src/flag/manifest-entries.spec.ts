@@ -8,10 +8,10 @@ function sliceAll(text: string, spans: [number, number][]): string[] {
 describe("entrySpans", () => {
   it("finds the span of each entry in the flags list and of no object nested in one", () => {
     const text =
-      '{ "flags": [ { "name": "a", "requires": ["b"] }, { "name": "b" } ] }';
+      '{ "flags": [ { "name": "a", "meta": { "x": 1 }, "requires": ["b"] }, { "name": "b" } ] }';
 
     expect(sliceAll(text, entrySpans(text))).toEqual([
-      '{ "name": "a", "requires": ["b"] }',
+      '{ "name": "a", "meta": { "x": 1 }, "requires": ["b"] }',
       '{ "name": "b" }',
     ]);
   });
