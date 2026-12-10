@@ -591,7 +591,6 @@ decisions; read one only when planning that area, and expect it to change.
 - [`docs/ideas/0208-evidence-in-ci-works-in-local-live-run.md`](ideas/0208-evidence-in-ci-works-in-local-live-run.md) — pr open runs its evidence in the workflow while evidence-in-ci is on in local
 - [`docs/ideas/0209-overlay-layers-behind-an-off-flag.md`](ideas/0209-overlay-layers-behind-an-off-flag.md) — With judge-overlay-layers on, the judge precheck matches feature-flagged for an overlay edit that only adds componentValues layers an off flag gates.
 - [`docs/ideas/0211-count-each-model-that-wrote-a-branch-when-a-challenger-judge.md`](ideas/0211-count-each-model-that-wrote-a-branch-when-a-challenger-judge.md) — Count each model that wrote a branch when a challenger judges a loop change
-- [`docs/ideas/0212-flag-retire-local-works-in-local.md`](ideas/0212-flag-retire-local-works-in-local.md) — flag-retire-local works in local
 
 ## Operations and Guides
 
