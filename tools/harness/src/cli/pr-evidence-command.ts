@@ -171,7 +171,7 @@ const evidenceHelp: CommandHelp = {
     "When the PR's checks are needed: use pr checks. A command or test that reaches a cluster, such as kubectl, helm or kore local, is refused, because evidence runs locally and never on a cluster.",
   flags: {
     run: "One command to run in the clean checkout of the head, as a shell line. Repeatable: the commands run in the order given. Required.",
-    test: "One named test to run at the merge base with only the test files applied, as a shell line that runs it, never a bare file path, which is refused: give a command that runs the file, such as mise run test-related <path>. Repeatable, in the order given. Required for a code profile; for other profiles, without one the Proof part is a stated skip line.",
+    test: "One named test to run at the merge base with only the test files applied, as a shell line that runs it, never a bare path to a file without an execute bit, which is refused: give a command that runs the file, such as mise run test-related <path>. Repeatable, in the order given. Required for a code profile; for other profiles, without one the Proof part is a stated skip line.",
     diagram:
       "A file holding the change's Mermaid diagram, included in the Diagram part as it is written and never parsed. Required for a code profile; for other profiles, without one the Diagram part is a stated skip line.",
     "args-json":

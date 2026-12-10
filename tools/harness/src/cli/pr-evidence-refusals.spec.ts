@@ -164,7 +164,7 @@ describe("the refusals of named tests that are file paths", () => {
     expect(run).not.toHaveBeenCalled();
   });
 
-  it("checks the path from the repository root, so a relative path names the file the run would use", async () => {
+  it("checks a one-word test against the local repository root", async () => {
     const { run, port } = runnerAnswering(1, 1);
     await testFileRefusalsOf(["tools/x.spec.ts"], port, "/repo");
     expect(run).toHaveBeenCalledWith("test", ["-f", "tools/x.spec.ts"], {
