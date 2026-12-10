@@ -1,30 +1,52 @@
 package dev.kore.bff.migration
 
+import org.postgresql.ds.PGSimpleDataSource
+import javax.sql.DataSource
+
 class MigrationSettings(
-    val url: String,
+    val host: String,
+    val port: Int,
+    val database: String,
     val username: String,
     private val password: String,
+    val sslMode: String,
 ) {
     fun password(): String = password
 
-    override fun toString(): String = "MigrationSettings(url=$url, username=$username, password=***)"
-
-    companion object {
-        fun from(lookup: (String) -> String?): MigrationSettings {
-            val host = required(lookup, "PGHOST")
-            val port = required(lookup, "PGPORT")
-            val database = required(lookup, "PGDATABASE")
-            val user = required(lookup, "PGUSER")
-            val password = required(lookup, "PGPASSWORD")
-            val sslMode = required(lookup, "PGSSLMODE")
-            return MigrationSettings(
-                url = "jdbc:postgresql://$host:$port/$database?sslmode=$sslMode",
-                username = user,
-                password = password,
-            )
+    fun dataSource(): DataSource =
+        PGSimpleDataSource().also {
+            it.setServerName(host)
+            it.setPortNumber(port)
+            it.setDatabaseName(database)
+            it.setUser(username)
+            it.setPassword(password)
+            it.setSslMode(sslMode)
         }
 
-        private fun required(lookup: (String) -> String?, variable: String): String =
+    override fun toString(): String =
+        "MigrationSettings(host=$host, port=$port, database=$database, username=$username, sslMode=$sslMode, password=***)"
+
+    companion object {
+        fun from(lookup: (String) -> String?): MigrationSettings =
+            MigrationSettings(
+                host = required(lookup, "PGHOST"),
+                port = port(required(lookup, "PGPORT")),
+                database = required(lookup, "PGDATABASE"),
+                username = required(lookup, "PGUSER"),
+                password = required(lookup, "PGPASSWORD"),
+                sslMode = required(lookup, "PGSSLMODE"),
+            )
+
+        private fun port(value: String): Int =
+            value.toIntOrNull()
+                ?: error(
+                    "PGPORT must be a whole number, not \"$value\"; the platform Job sets it",
+                )
+
+        private fun required(
+            lookup: (String) -> String?,
+            variable: String,
+        ): String =
             lookup(variable)?.takeIf { it.isNotBlank() }
                 ?: error(
                     "$variable is not set; the migrate command needs PGHOST, PGPORT, PGDATABASE, " +

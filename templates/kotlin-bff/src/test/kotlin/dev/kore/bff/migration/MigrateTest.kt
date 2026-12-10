@@ -7,9 +7,12 @@ import org.junit.jupiter.api.Test
 
 class MigrateTest {
     private val settings = MigrationSettings(
-        url = "jdbc:postgresql://db.example:5432/bff?sslmode=require",
+        host = "db.example",
+        port = 5432,
+        database = "bff",
         username = "owner",
         password = "test-only-password-value",
+        sslMode = "require",
     )
 
     private val configuration = flywayConfiguration(settings)

@@ -5,7 +5,6 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable
 import org.testcontainers.postgresql.PostgreSQLContainer
 import org.testcontainers.utility.DockerImageName
-import java.sql.DriverManager
 import java.util.concurrent.Callable
 import java.util.concurrent.CyclicBarrier
 import java.util.concurrent.Executors
@@ -20,25 +19,26 @@ class MigratePostgresTest {
 
     private val counter = AtomicInteger()
 
-    private fun emptyDatabase(): MigrationSettings {
-        val name = "bff_${counter.incrementAndGet()}"
-        val host = "${container.host}:${container.firstMappedPort}"
-        DriverManager.getConnection(
-            "jdbc:postgresql://$host/${container.databaseName}",
-            container.username,
-            container.password,
-        ).use { connection ->
-            connection.createStatement().use { it.executeUpdate("CREATE DATABASE $name") }
-        }
-        return MigrationSettings(
-            url = "jdbc:postgresql://$host/$name",
+    private fun settingsFor(database: String): MigrationSettings =
+        MigrationSettings(
+            host = container.host,
+            port = container.firstMappedPort,
+            database = database,
             username = container.username,
             password = container.password,
+            sslMode = "disable",
         )
+
+    private fun emptyDatabase(): MigrationSettings {
+        val name = "bff_${counter.incrementAndGet()}"
+        settingsFor(container.databaseName).dataSource().connection.use { connection ->
+            connection.createStatement().use { it.executeUpdate("CREATE DATABASE $name") }
+        }
+        return settingsFor(name)
     }
 
     private fun MigrationSettings.count(sql: String): Int =
-        DriverManager.getConnection(url, username, password()).use { connection ->
+        dataSource().connection.use { connection ->
             connection.createStatement().use { statement ->
                 statement.executeQuery(sql).use {
                     it.next()

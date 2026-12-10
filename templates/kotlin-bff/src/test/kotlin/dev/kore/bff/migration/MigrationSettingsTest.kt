@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import org.postgresql.ds.PGSimpleDataSource
 
 class MigrationSettingsTest {
     private val complete = mapOf(
@@ -19,11 +20,14 @@ class MigrationSettingsTest {
     private fun from(variables: Map<String, String>) = MigrationSettings.from { variables[it] }
 
     @Test
-    fun `builds the PostgreSQL URL and the user from the PG variables`() {
-        val settings = from(complete)
-        assertEquals("jdbc:postgresql://db.example:5432/bff?sslmode=require", settings.url)
-        assertEquals("owner", settings.username)
-        assertEquals("test-only-password-value", settings.password())
+    fun `builds a PostgreSQL data source from the PG variables`() {
+        val dataSource = from(complete).dataSource() as PGSimpleDataSource
+        assertEquals("db.example", dataSource.serverName)
+        assertEquals(5432, dataSource.portNumber)
+        assertEquals("bff", dataSource.databaseName)
+        assertEquals("owner", dataSource.user)
+        assertEquals("test-only-password-value", dataSource.password)
+        assertEquals("require", dataSource.sslMode)
     }
 
     @Test
@@ -37,6 +41,14 @@ class MigrationSettingsTest {
                 assertTrue(error.message!!.startsWith("$variable is not set;"), error.message)
             }
         }
+    }
+
+    @Test
+    fun `a PGPORT that is not a whole number stops the migrate command, and the message names PGPORT`() {
+        val error = assertThrows(IllegalStateException::class.java) {
+            from(complete + ("PGPORT" to "five"))
+        }
+        assertTrue(error.message!!.startsWith("PGPORT must be a whole number"), error.message)
     }
 
     @Test

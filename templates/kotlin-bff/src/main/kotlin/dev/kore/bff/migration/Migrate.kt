@@ -6,7 +6,7 @@ import kotlin.system.exitProcess
 
 fun flywayConfiguration(settings: MigrationSettings): FluentConfiguration =
     Flyway.configure()
-        .dataSource(settings.url, settings.username, settings.password())
+        .dataSource(settings.dataSource())
         .locations("classpath:db/migration")
         .table("schema_migrations")
         .initSql("SET lock_timeout = '5s'; SET statement_timeout = '60s'")
