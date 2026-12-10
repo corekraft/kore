@@ -2,11 +2,15 @@ package dev.kore.bff.signin
 
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment.RANDOM_PORT
+import org.springframework.security.oauth2.client.OAuth2AuthorizedClient
+import org.springframework.security.oauth2.client.OAuth2AuthorizedClientService
 import org.springframework.test.context.DynamicPropertyRegistry
 import org.springframework.test.context.DynamicPropertySource
 import org.springframework.web.bind.annotation.GetMapping
@@ -25,12 +29,15 @@ class PingController {
 internal class Http(private val base: String) {
     private val client = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NEVER).build()
 
-    fun get(path: String): HttpResponse<String> =
-        client.send(
-            java.net.http.HttpRequest.newBuilder(URI.create(base + path)).GET().build(),
-            HttpResponse.BodyHandlers.ofString(),
-        )
+    fun get(path: String, cookie: String? = null): HttpResponse<String> {
+        val request = java.net.http.HttpRequest.newBuilder(URI.create(base + path)).GET()
+        cookie?.let { request.header("Cookie", it) }
+        return client.send(request.build(), HttpResponse.BodyHandlers.ofString())
+    }
 }
+
+internal fun queryParam(uri: URI, name: String): String =
+    uri.rawQuery.split("&").map { it.split("=", limit = 2) }.first { it[0] == name }[1]
 
 @SpringBootTest(webEnvironment = RANDOM_PORT)
 class SigninOffFlowTest {
@@ -78,6 +85,25 @@ class SigninOnFlowTest {
 
     @Value("\${local.server.port}")
     private var port: Int = 0
+
+    @Autowired
+    private lateinit var authorizedClients: OAuth2AuthorizedClientService
+
+    @Test
+    fun `after sign-in the BFF keeps neither the access token nor the refresh token`() {
+        val http = Http("http://localhost:$port")
+        val start = http.get("/oauth2/authorization/golden-path")
+        val session = start.headers().allValues("Set-Cookie").single { it.startsWith("SESSION=") }.substringBefore(";")
+        val authorizeUri = URI.create(start.headers().firstValue("Location").orElse(""))
+        val nonce = queryParam(authorizeUri, "nonce")
+        val state = queryParam(authorizeUri, "state")
+
+        val callback = http.get("/login/oauth2/code/golden-path?code=$nonce&state=$state", session)
+
+        assertEquals(302, callback.statusCode())
+        assertFalse(callback.headers().firstValue("Location").orElse("").contains("error"))
+        assertNull(authorizedClients.loadAuthorizedClient<OAuth2AuthorizedClient>(FakeIssuer.CLIENT_ID, FakeIssuer.SUBJECT))
+    }
 
     @Test
     fun `an unauthenticated request to a protected route is refused and sent to sign-in, never served`() {
