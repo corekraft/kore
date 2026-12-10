@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   netns:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 10
     permissions:
       contents: read
@@ -28,7 +28,7 @@ jobs:
           install_args: pipx:ansible-core
           cache: true
       - name: Install nftables
-        run: sudo apt-get update && sudo apt-get install -y nftables
+        run: sudo apt-get update && sudo apt-get install -y nftables=1.1.6-1
       - name: Render the firewall
         run: mise exec -- ansible-playbook -i localhost, -c local infra/hosts/vps/test/render-firewall.yaml -e "out=$RUNNER_TEMP/rendered.nft"
       - name: Check each published path
