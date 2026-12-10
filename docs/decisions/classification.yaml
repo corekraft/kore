@@ -1117,4 +1117,9 @@
       "home": "host-node",
       "why": "A timer on kore-vps applies the host layer of main and holds what the accept rule refuses.",
     },
+  "0246":
+    {
+      "home": "factory",
+      "why": "The light path has no effect while the factory-merge flag is on, and the light-path flag stays off in local: the factory's merge route for a no-behaviour-change or feature-flagged pull request.",
+    },
 }
