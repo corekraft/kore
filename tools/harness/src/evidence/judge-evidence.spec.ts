@@ -3,6 +3,7 @@ import { JudgeError, type AuditFinding } from "../judge/index.js";
 import { FakeRunner } from "../testing/index.js";
 import { evidenceAudits } from "./audit.js";
 import { judgeEvidence } from "./judge-evidence.js";
+import { EvidenceReadError } from "./read-error.js";
 import {
   PROFILE_ITEM,
   profileFindings,
@@ -141,6 +142,14 @@ describe("judgeEvidence", () => {
   });
 });
 
+describe("judgeEvidence names a failed gh read as a read failure", () => {
+  it("refuses a failed gh read as a read failure, not as unreadable output", async () => {
+    await expect(judgeEvidence(github(VIEW, 1), INPUT)).rejects.toBeInstanceOf(
+      EvidenceReadError,
+    );
+  });
+});
+
 describe("judgeEvidence reads the change its changed paths make", () => {
   it("reads the change from the PR's changed paths, so a docs-only change reaches its profile", async () => {
     const runner = github({ ...VIEW, files: [{ path: "README.md" }] });
@@ -178,6 +187,9 @@ describe("judgeEvidence checks that the evidence proves the change only when ask
     });
     vi.mocked(unprovenFindings).mockReturnValue([UNPROVEN]);
     const found = await judgeEvidence(github(VIEW), { ...INPUT, valid: true });
-    expect(found.map((f) => f.item)).toEqual([PROFILE_ITEM, "evidence-unproven"]);
+    expect(found.map((f) => f.item)).toEqual([
+      PROFILE_ITEM,
+      "evidence-unproven",
+    ]);
   });
 });
