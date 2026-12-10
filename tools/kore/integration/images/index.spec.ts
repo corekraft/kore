@@ -45,15 +45,14 @@ test("the pull Secret reaches the namespace through stdin, with the read credent
     namespace: "reference",
     labels: { "app.kubernetes.io/managed-by": "kore-app" },
   });
-  const dockerconfig = JSON.parse(
+  const dockerconfig: {
+    auths: Record<string, { username: string; password: string }>;
+  } = JSON.parse(
     Buffer.from(list.items[0].data[".dockerconfigjson"], "base64").toString(
       "utf8",
     ),
   );
-  const [entry] = Object.values(dockerconfig.auths) as {
-    username: string;
-    password: string;
-  }[];
+  const [entry] = Object.values(dockerconfig.auths);
   expect(entry?.username).toBe(credential.username);
   expect(entry?.password).toBe(password);
 });

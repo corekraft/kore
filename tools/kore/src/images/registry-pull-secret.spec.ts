@@ -19,7 +19,7 @@ beforeEach(() => {
   vi.mocked(registryAddress).mockReturnValue("10.96.0.50:5000");
   vi.mocked(registryPullSecret).mockReturnValue({
     metadata: { name: "kore-registry-read" },
-  } as ReturnType<typeof registryPullSecret>);
+  });
   vi.mocked(withSecretsRedacted).mockImplementation(
     async (_secrets, operation) => await operation(),
   );
