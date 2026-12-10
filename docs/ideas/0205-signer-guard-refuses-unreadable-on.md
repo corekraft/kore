@@ -9,7 +9,7 @@ issue: 3232
 outcome: confirmed
 ---
 
-# Idea 0202: The signer guard refuses an on: value it cannot read whole, behind workflow-permissions-unreadable-on
+# Idea 0205: The signer guard refuses an on: value it cannot read whole, behind workflow-permissions-unreadable-on
 
 ## Outcome
 
