@@ -1,4 +1,10 @@
 export {
+  canaryReport,
+  type CanaryReport,
+  type ReportPorts,
+  type ReportRequest,
+} from "./command.js";
+export {
   countCanaryMinutes,
   type CallOutcome,
   type CanaryCounters,
