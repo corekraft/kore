@@ -23,7 +23,6 @@ export { guardCharter } from "./charter-gather.js";
 export { applyChecklist, modesFrom, type ItemModes } from "./checklist.js";
 export type { ItemVerdict } from "./checks.js";
 export { JudgeError } from "./errors.js";
-export { withLightReview } from "./light-review.js";
 export {
   fullWorkflowPresent,
   gatherAppChecks,
