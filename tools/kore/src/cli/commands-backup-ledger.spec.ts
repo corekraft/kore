@@ -148,11 +148,12 @@ test("the stage ledger is read whole from a pipe on stdin", async () => {
 });
 
 test("a terminal on stdin is refused, naming the pipe to use, and nothing is read", async () => {
-  const terminal = Object.assign(Readable.from([]), { isTTY: true });
+  const terminal = Object.assign(Readable.from([LEDGER]), { isTTY: true });
 
   await expect(readStageLedger(terminal)).rejects.toThrow(
     "stdin is a terminal, so nothing was read or copied; pipe the ledger in",
   );
+  expect(terminal.readableDidRead).toBe(false);
 });
 
 test("a repository with no backup.target is refused, naming the declaration to add", async () => {
