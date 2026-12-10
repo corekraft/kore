@@ -8,7 +8,7 @@ export const challengeHelp: CommandHelp = {
     "For a decision brief, use decision post verdict; for a send-back, use judge send-back. The author never runs it.",
   flags: {
     verdict:
-      "agree or disagree; disagree fails the loop-challenge item, which keeps the PR unmerged only once judge-loop-challenge is in enforce.",
+      "agree or disagree; disagree fails the loop-challenge item, which keeps the PR unmerged only once judge-loop-challenge is in enforce. With light-path on, a disagree also keeps an activation or judge change not ready, whatever that guardrail's mode.",
     reason: "The strongest argument for the verdict, in plain text.",
     "reason-file":
       "A file holding the reason, for a multi-line one; never pass it beside --reason.",
@@ -30,7 +30,7 @@ export const challengeHelp: CommandHelp = {
     {
       code: 1,
       meaning:
-        "refused and nothing posted: the flag is off, the session is not a challenger or names no model, the PR names no author model, the model or session is the author's, the verdict or reason is missing, or a gh call failed",
+        "refused and nothing posted: both flags are off, the session is not a challenger or names no model, the PR names no author model, the model or session is the author's, the verdict or reason is missing, or a gh call failed",
     },
     {
       code: 2,
@@ -41,7 +41,7 @@ export const challengeHelp: CommandHelp = {
   effects: {
     kind: "mutates",
     detail:
-      "posts one comment on the pull request, only while loop-self-change is on",
+      "posts one comment on the pull request, only while the loop-self-change flag or the light-path flag is on",
   },
   seeAlso: ["judge precheck", "pr open", "idea new"],
 };

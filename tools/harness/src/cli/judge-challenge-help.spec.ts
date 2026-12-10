@@ -15,7 +15,7 @@ describe("the judge challenge help record", () => {
 
   it("says a disagreement blocks only once the guardrail enforces", () => {
     expect(challengeHelp.flags["verdict"]).toBe(
-      "agree or disagree; disagree fails the loop-challenge item, which keeps the PR unmerged only once judge-loop-challenge is in enforce.",
+      "agree or disagree; disagree fails the loop-challenge item, which keeps the PR unmerged only once judge-loop-challenge is in enforce. With light-path on, a disagree also keeps an activation or judge change not ready, whatever that guardrail's mode.",
     );
   });
 

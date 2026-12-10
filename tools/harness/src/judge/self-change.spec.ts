@@ -119,10 +119,15 @@ describe("a self-change needs a challenger verdict from another model", () => {
     });
   });
 
-  it("tells the author to reopen it without an idea flag, since light-path needs none", () => {
-    const { detail } = check([comment(OTHER, "agree")], "unmarked");
+  it("names the light-path flag first, and asks for an idea flag only with light-path off", () => {
+    const detail = check([comment(OTHER, "agree")], "unmarked").detail ?? "";
     expect(detail).toContain("while the light-path flag is on");
-    expect(detail).not.toContain("--idea");
+    expect(detail).toContain(
+      "with light-path off, open it with `harness pr open --idea <n>`",
+    );
+    expect(detail.indexOf("while the light-path flag is on")).toBeLessThan(
+      detail.indexOf("--idea"),
+    );
   });
 });
 

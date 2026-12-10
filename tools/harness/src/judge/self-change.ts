@@ -123,7 +123,7 @@ export function selfChangeCheck(
     return {
       result: "fail",
       detail:
-        "this pull request names no author model, so no challenger can be checked against it; close it and open it again with `harness pr open` from a spawned session while the light-path flag is on, since only then does pr open write the author marker; with loop-self-change on alone, the Idea line must name a harness idea",
+        "this pull request names no author model, so no challenger can be checked against it; close it and open it again with `harness pr open` from a spawned session while the light-path flag is on, since only then does pr open write the author marker; with light-path off, open it with `harness pr open --idea <n>` naming a harness idea, from a spawned session while loop-self-change is on",
     };
   }
   const newest = verdictsOn(view, reviewers, writerOf).at(-1);

@@ -152,7 +152,7 @@ async function runChallenge(context: CommandContext): Promise<number> {
     const author = readAuthor(view.body);
     if (author === undefined) {
       throw new JudgeError(
-        `PR #${pr} names no author model, so no verdict can be checked against it. Its author closes it and opens it again with \`harness pr open\` from a spawned session.`,
+        `PR #${pr} names no author model, so no verdict can be checked against it. Its author closes it and opens it again with \`harness pr open\` from a spawned session while the light-path flag is on. With light-path off, the author opens it with \`harness pr open --idea <n>\` naming a harness idea, from a spawned session while loop-self-change is on.`,
       );
     }
     if (
