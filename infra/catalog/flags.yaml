@@ -668,6 +668,11 @@
         "applies": ["local"]
       },
       {
+        "name": "type-aware-lint-in-ci",
+        "kind": "harness",
+        "applies": ["local"]
+      },
+      {
         "name": "pr-declaration-blocks",
         "kind": "harness",
         "applies": ["local"]
