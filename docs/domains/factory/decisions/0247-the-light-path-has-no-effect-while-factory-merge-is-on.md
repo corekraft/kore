@@ -25,7 +25,7 @@ This record replaces no sentence of [A deterministic merge tool merges on the pr
 
 The light path is behind the `light-path` flag. The flag is a harness flag that applies to `local`, and it is `false` there. It turns on only through `harness flag activate`, after a verification outcome for it is recorded in local.
 
-The flag does not turn on before the ticket that runs the sample merges. That ticket starts a Sonnet principles review of each picked light merge after the merge, records its result, and sets the flag off with an issue when the limit that the ticket sets is passed. The sample adds 0.2 sessions for each light merge.
+The flag does not turn on before a sampling ticket merges. The sampling ticket is not yet filed, so it has no title or link here. Its work: start a Sonnet principles review of each picked light merge after the merge, record its result, and set the flag off with an issue when a limit that the ticket sets is passed. The sample adds 0.2 sessions for each light merge.
 
 ## Consequences
 
