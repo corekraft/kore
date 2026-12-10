@@ -32,6 +32,15 @@
 {{- fail "signin.enabled needs signin.issuerUri, the platform realm's OIDC issuer; kore passes it while golden-path-signin is on" }}
 {{- end }}
 {{- end }}
+{{- $hostedOutside := and (index (.Values.features | default dict) "golden-path-external-frontend") (kindIs "map" .Values.externalFrontend) }}
+{{- if $hostedOutside }}
+{{- if not (regexMatch "\\S" (.Values.externalFrontend.reason | default "")) }}
+{{- fail "externalFrontend.reason is required when externalFrontend is set: write why the frontend is hosted outside the cluster, such as on GitHub Pages, or remove externalFrontend to serve the frontend in the cluster" }}
+{{- end }}
+{{- if .Values.ingress }}
+{{- fail "externalFrontend is set and ingress is set: the route for a service whose frontend is hosted outside the cluster is not built yet, so it would send / to a frontend Service that does not render; remove externalFrontend to serve the frontend in the cluster" }}
+{{- end }}
+{{- end }}
 {{- if $autoscaling.enabled }}
 {{- if lt (int $autoscaling.minReplicas) 2 }}
 {{- fail "autoscaling.minReplicas must be at least 2 so one pod can be lost or drained without an outage; raise it or set autoscaling.enabled=false" }}
@@ -45,7 +54,7 @@
 {{- end }}
 {{- range $name, $path := dict "frontend" "/healthz" "bff" "/actuator/health" }}
 {{- $workload := index $.Values $name }}
-{{- if $workload }}
+{{- if and $workload (not (and $hostedOutside (eq $name "frontend"))) }}
 {{- $image := $workload.image }}
 {{- if not $.Values.imageLockOnly }}
 {{- with $.Values.spec }}{{- with .components }}{{- with (index . $name) }}{{- with .digest }}
@@ -76,6 +85,10 @@ metadata:
     app.kubernetes.io/part-of: {{ $.Values.service }}
     {{- if $singleBff }}
     platform.kore.dev/single-replica: sign-in-bff
+    {{- end }}
+    {{- if and $hostedOutside (eq $name "bff") }}
+  annotations:
+    platform.kore.dev/external-frontend: {{ $.Values.externalFrontend.reason | quote }}
     {{- end }}
 spec:
   {{- if or (not $autoscaling.enabled) $singleBff }}
