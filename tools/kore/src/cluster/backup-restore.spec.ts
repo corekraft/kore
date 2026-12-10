@@ -67,7 +67,7 @@ test("an object whose digest no longer matches its manifest is refused before an
   );
   expect(refusal).toEqual(
     new DecryptRefusedError(
-      "the stored object does not match its manifest (digest or size differs); nothing was decrypted; check the stored object for a partial or changed upload, then run the canary backup again",
+      "the stored object does not match its manifest (digest or size differs); nothing was decrypted; check the stored object for a partial or changed upload, then pick another backup, or run the backup job again to write a new one",
     ),
   );
   expect(decrypt).not.toHaveBeenCalled();
