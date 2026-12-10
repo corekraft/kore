@@ -679,6 +679,11 @@
         "kind": "harness",
         "applies": ["local"]
       },
+      {
+        "name": "kore-ledger-copy-timer",
+        "kind": "harness",
+        "applies": ["local"]
+      },
       { "name": "ledger-archive", "kind": "harness", "applies": ["local"] },
       { "name": "github-read-cache", "kind": "harness", "applies": ["local"] },
       {
