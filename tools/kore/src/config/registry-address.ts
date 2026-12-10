@@ -44,7 +44,7 @@ export interface RegistryPlan {
 }
 
 const addressPattern =
-  /^(?<host>[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?)(?::(?<port>\d{1,5}))?$/;
+  /^(?<host>[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?)(?::(?<port>\d{1,5}))?$/;
 
 function parseAddress(address: unknown): RegistryPlan | undefined {
   const groups =
@@ -147,6 +147,26 @@ function hardcodedErrors(repository: Repository, host: string): string[] {
   );
 }
 
+function addressFormErrors(
+  environmentName: string,
+  declared: unknown,
+): string[] {
+  const lowercased =
+    typeof declared === "string" ? declared.toLowerCase() : undefined;
+  if (
+    lowercased !== undefined &&
+    lowercased !== declared &&
+    parseAddress(lowercased) !== undefined
+  ) {
+    return [
+      `registry.address must use lowercase letters in environment ${environmentName}, got ${JSON.stringify(declared)}; write ${JSON.stringify(lowercased)}`,
+    ];
+  }
+  return [
+    `registry.address must be host[:port] (for example 10.96.0.50:5000 or registry.example.internal) in environment ${environmentName}, got ${JSON.stringify(declared)}`,
+  ];
+}
+
 export function registryAddressErrors(repository: Repository): string[] {
   const { environment } = repository;
   const k3d = environment.provider === "k3d";
@@ -166,9 +186,7 @@ export function registryAddressErrors(repository: Repository): string[] {
         ]
       : []),
     ...(plan === undefined
-      ? [
-          `registry.address must be host[:port] (for example 10.96.0.50:5000 or registry.example.internal) in environment ${environment.name}, got ${JSON.stringify(declared)}`,
-        ]
+      ? addressFormErrors(environment.name, declared)
       : [
           ...(plan.clusterIP !== undefined &&
           cidrText === undefined &&

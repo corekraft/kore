@@ -134,6 +134,16 @@ test("a registry address that is neither host nor host and port is refused, show
   ]);
 });
 
+test("a registry address with an uppercase letter is refused, naming the lowercase form to write", () => {
+  expect(
+    registryAddressErrors(
+      fakeRepository({ environment: inCluster("Registry.Example:5000") }),
+    ),
+  ).toEqual([
+    'registry.address must use lowercase letters in environment local, got "Registry.Example:5000"; write "registry.example:5000"',
+  ]);
+});
+
 test("a managed cluster's service range must be an IPv4 CIDR", () => {
   const environment = fakeEnvironment({
     provider: "managed",
