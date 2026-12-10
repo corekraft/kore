@@ -6,6 +6,22 @@ measurement: Run check.yml on a draft pull request with the flag on, and watch t
 safety-pattern: feature-flagged
 date: 2026-12-10
 issue: https://github.com/corekraft/kore/issues/4493
+outcome: confirmed
 ---
 
 # Idea 0201: type-aware-lint-in-ci works in local (live run)
+
+## Outcome
+
+- Result: confirmed
+- Kind: verification
+- Source: live-run
+- Flag: type-aware-lint-in-ci
+- Environment: local
+- Build: 2f20b61a300412d353a90dcef2514e7a0cffca01
+- Wiring: type-aware-lint-in-ci off; features sha256:961a809716bce7b88c93c912ca8986f91af25c0490b06c521d362114291772c5
+- Path: tools/kore/lint-staged.config.js
+- Evidence: https://github.com/corekraft/kore/actions/runs/48515842916 on https://github.com/corekraft/kore/pull/4488
+- Recorded: 2026-12-10
+
+Check run 48515842916 passed all nine jobs on head e1cb9db5 of the proof draft, with the flag on. The lint step ran the package lint scripts and reported no errors. With the flag on, the commit hook ran no type-aware command and started no tsgolint process. With the flag off, the same detector saw twenty type-aware commands and four tsgolint samples.
