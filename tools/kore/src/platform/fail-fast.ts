@@ -1,7 +1,7 @@
 import type { Component, Repository } from "../config/index.js";
 import { CommandError, withSignal, type Runner } from "../runtime/index.js";
 import { findings, type Finding } from "./fail-fast-detect.js";
-import { notReadyPodLogs } from "./fail-fast-logs.js";
+import { releasePodLogs } from "./fail-fast-logs.js";
 
 const LOG_LINES = "20";
 const NOT_READY_LOGS_HEAD =
@@ -117,8 +117,16 @@ async function look(
 ): Promise<Finding[]> {
   const current = await findings(runner, base, release);
   observation.findings = current;
-  for (const [pod, text] of await notReadyPodLogs(runner, base, release)) {
-    observation.logs.set(pod, text);
+  for (const { pod, ready, text } of await releasePodLogs(
+    runner,
+    base,
+    release,
+  )) {
+    if (ready) {
+      observation.logs.delete(pod);
+    } else if (text !== "") {
+      observation.logs.set(pod, text);
+    }
   }
   return current;
 }

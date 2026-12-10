@@ -19,11 +19,21 @@ function belongsToRelease(pod: PodItem, release: string): boolean {
   return instance === undefined || instance === release;
 }
 
-function notReady(pod: PodItem): boolean {
+export interface PodLogs {
+  pod: string;
+  ready: boolean;
+  text: string;
+}
+
+function started(pod: PodItem): boolean {
+  return pod.status?.phase === "Running";
+}
+
+function ready(pod: PodItem): boolean {
   return (
-    pod.status?.phase === "Running" &&
-    (pod.status.containerStatuses ?? []).some(
-      (status) => status.ready === false,
+    started(pod) &&
+    (pod.status?.containerStatuses ?? []).every(
+      (status) => status.ready === true,
     )
   );
 }
@@ -86,19 +96,20 @@ async function podLogs(
   return [current, ...previous].filter((text) => text !== "").join("\n");
 }
 
-export async function notReadyPodLogs(
+export async function releasePodLogs(
   runner: Runner,
   base: string[],
   release: string,
-): Promise<Map<string, string>> {
-  const pods = (await listPods(runner, base)).filter(
-    (pod) => belongsToRelease(pod, release) && notReady(pod),
+): Promise<PodLogs[]> {
+  const pods = (await listPods(runner, base)).filter((pod) =>
+    belongsToRelease(pod, release),
   );
-  const read = await Promise.all(
-    pods.map(
-      async (pod) =>
-        [pod.metadata.name, await podLogs(runner, base, pod)] as const,
-    ),
+  return Promise.all(
+    pods.map(async (pod) => {
+      const isReady = ready(pod);
+      const text =
+        !isReady && started(pod) ? await podLogs(runner, base, pod) : "";
+      return { pod: pod.metadata.name, ready: isReady, text };
+    }),
   );
-  return new Map(read.filter(([, text]) => text !== ""));
 }

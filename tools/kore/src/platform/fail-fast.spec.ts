@@ -1,7 +1,7 @@
 import { beforeEach, expect, test, vi } from "vitest";
 import { CommandError, withSignal } from "../runtime/index.js";
 import { findings, type Finding } from "./fail-fast-detect.js";
-import { notReadyPodLogs } from "./fail-fast-logs.js";
+import { releasePodLogs } from "./fail-fast-logs.js";
 import { FailFastError, withFailFast, type WatchClock } from "./fail-fast.js";
 import {
   componentOf,
@@ -40,7 +40,7 @@ beforeEach(() => {
     return inner;
   });
   vi.mocked(findings).mockResolvedValue([]);
-  vi.mocked(notReadyPodLogs).mockResolvedValue(new Map());
+  vi.mocked(releasePodLogs).mockResolvedValue([]);
 });
 
 function watch<T>(
@@ -135,9 +135,9 @@ test("a command that fails on its own keeps its error type and gets what the wat
 
 test("a failed command names the logs the watch read from pods not ready, before any rollback removed them", async () => {
   const { clock, looked } = watchClock();
-  vi.mocked(notReadyPodLogs).mockResolvedValue(
-    new Map([["backstage-1", "CREATE DATABASE denied"]]),
-  );
+  vi.mocked(releasePodLogs).mockResolvedValue([
+    { pod: "backstage-1", ready: false, text: "CREATE DATABASE denied" },
+  ]);
 
   const failing = watch(clock, async () => {
     await looked(2);
@@ -155,9 +155,11 @@ test("a failed command names the logs the watch read from pods not ready, before
 
 test("logs read on an earlier look still name the cause once their pod is gone", async () => {
   const { clock, looked } = watchClock();
-  vi.mocked(notReadyPodLogs)
-    .mockResolvedValueOnce(new Map([["backstage-1", "CREATE DATABASE denied"]]))
-    .mockResolvedValue(new Map());
+  vi.mocked(releasePodLogs)
+    .mockResolvedValueOnce([
+      { pod: "backstage-1", ready: false, text: "CREATE DATABASE denied" },
+    ])
+    .mockResolvedValue([]);
 
   const failing = watch(clock, async () => {
     await looked(3);
@@ -171,7 +173,29 @@ test("logs read on an earlier look still name the cause once their pod is gone",
   await expect(failing).rejects.toThrow("CREATE DATABASE denied");
 });
 
-test("every look reads the pod logs of the component's release, scoped to its namespace", async () => {
+test("a pod that is ready on a later look is no longer named, since its startup logs do not name a failure", async () => {
+  const { clock, looked } = watchClock();
+  vi.mocked(releasePodLogs)
+    .mockResolvedValueOnce([
+      { pod: "backstage-1", ready: false, text: "starting up" },
+    ])
+    .mockResolvedValue([{ pod: "backstage-1", ready: true, text: "" }]);
+
+  const failing = watch(clock, async () => {
+    await looked(3);
+    throw new CommandError("helm", ["upgrade"], {
+      stdout: "",
+      stderr: "UPGRADE FAILED",
+      code: 1,
+    });
+  });
+
+  const message = String(await failing.catch((error: unknown) => error));
+  expect(message).not.toContain("starting up");
+  expect(message).not.toContain("Logs of pods not ready");
+});
+
+test("every look reads the pods of the component's release, scoped to its namespace", async () => {
   const { clock, looked } = watchClock();
   const { runner } = runnerFake();
 
@@ -183,7 +207,7 @@ test("every look reads the pod logs of the component's release, scoped to its na
     runner,
   );
 
-  expect(notReadyPodLogs).toHaveBeenCalledWith(runner, base, "registry");
+  expect(releasePodLogs).toHaveBeenCalledWith(runner, base, "registry");
 });
 
 test("a command that fails before the watch saw anything is rethrown unchanged", async () => {

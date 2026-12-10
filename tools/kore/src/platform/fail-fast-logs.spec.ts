@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { CommandError } from "../runtime/index.js";
-import { notReadyPodLogs } from "./fail-fast-logs.js";
+import { releasePodLogs } from "./fail-fast-logs.js";
 import { runnerFake } from "./gate-unit-support.js";
 
 const base = ["--context", "k3d-kore-local", "--namespace", "registry-ns"];
@@ -42,9 +42,9 @@ test("a running pod with a container that is not ready has its last 20 log lines
     () => "CREATE DATABASE denied",
   );
 
-  await expect(notReadyPodLogs(runner, base, "registry")).resolves.toEqual(
-    new Map([["registry-1", "CREATE DATABASE denied"]]),
-  );
+  await expect(releasePodLogs(runner, base, "registry")).resolves.toEqual([
+    { pod: "registry-1", ready: false, text: "CREATE DATABASE denied" },
+  ]);
   expect(run).toHaveBeenCalledWith(
     "kubectl",
     [
@@ -60,15 +60,15 @@ test("a running pod with a container that is not ready has its last 20 log lines
   );
 });
 
-test("a pod whose containers are all ready is not read for logs", async () => {
+test("a pod whose containers are all ready is reported ready, and its logs are not read", async () => {
   const { run, runner } = clusterWith(
     [podOf("registry-1", [{ ready: true }])],
     () => "healthy",
   );
 
-  await expect(notReadyPodLogs(runner, base, "registry")).resolves.toEqual(
-    new Map(),
-  );
+  await expect(releasePodLogs(runner, base, "registry")).resolves.toEqual([
+    { pod: "registry-1", ready: true, text: "" },
+  ]);
   expect(run).not.toHaveBeenCalledWith(
     "kubectl",
     expect.arrayContaining(["logs"]),
@@ -76,15 +76,15 @@ test("a pod whose containers are all ready is not read for logs", async () => {
   );
 });
 
-test("a pod that has not started has no logs to read, so it is skipped", async () => {
+test("a pod that has not started is not ready, and has no logs to read", async () => {
   const { run, runner } = clusterWith(
     [podOf("registry-1", [{ ready: false }], "Pending")],
     () => "never read",
   );
 
-  await expect(notReadyPodLogs(runner, base, "registry")).resolves.toEqual(
-    new Map(),
-  );
+  await expect(releasePodLogs(runner, base, "registry")).resolves.toEqual([
+    { pod: "registry-1", ready: false, text: "" },
+  ]);
   expect(run).not.toHaveBeenCalledWith(
     "kubectl",
     expect.arrayContaining(["logs"]),
@@ -98,9 +98,9 @@ test("a restarted container's previous logs are read too, since its current run 
     (args) => (args.includes("--previous") ? "previous crash" : ""),
   );
 
-  await expect(notReadyPodLogs(runner, base, "registry")).resolves.toEqual(
-    new Map([["registry-1", "previous crash"]]),
-  );
+  await expect(releasePodLogs(runner, base, "registry")).resolves.toEqual([
+    { pod: "registry-1", ready: false, text: "previous crash" },
+  ]);
   expect(run).toHaveBeenCalledWith(
     "kubectl",
     [
@@ -117,7 +117,7 @@ test("a restarted container's previous logs are read too, since its current run 
   );
 });
 
-test("a pod whose logs cannot be read is left out, and the other pods are still read", async () => {
+test("a pod whose logs cannot be read keeps no text, and the other pods are still read", async () => {
   const { runner } = runnerFake((_command, args) => {
     if (args.includes("pods")) {
       return {
@@ -141,12 +141,13 @@ test("a pod whose logs cannot be read is left out, and the other pods are still 
     return { stdout: "second pod's logs", stderr: "", code: 0 };
   });
 
-  await expect(notReadyPodLogs(runner, base, "registry")).resolves.toEqual(
-    new Map([["registry-2", "second pod's logs"]]),
-  );
+  await expect(releasePodLogs(runner, base, "registry")).resolves.toEqual([
+    { pod: "registry-1", ready: false, text: "" },
+    { pod: "registry-2", ready: false, text: "second pod's logs" },
+  ]);
 });
 
-test("a pod labelled for another release is not read, and an unlabelled pod is", async () => {
+test("a pod labelled for another release is not reported, and an unlabelled pod is", async () => {
   const { runner } = clusterWith(
     [
       podOf("other-1", [{ ready: false }], "Running", "elsewhere"),
@@ -158,9 +159,9 @@ test("a pod labelled for another release is not read, and an unlabelled pod is",
     () => "some logs",
   );
 
-  await expect(notReadyPodLogs(runner, base, "registry")).resolves.toEqual(
-    new Map([["unlabelled-1", "some logs"]]),
-  );
+  await expect(releasePodLogs(runner, base, "registry")).resolves.toEqual([
+    { pod: "unlabelled-1", ready: false, text: "some logs" },
+  ]);
 });
 
 test("any other failure to read a pod's logs is rethrown, never read as empty logs", async () => {
@@ -178,7 +179,7 @@ test("any other failure to read a pod's logs is rethrown, never read as empty lo
     throw unreadable;
   });
 
-  await expect(notReadyPodLogs(runner, base, "registry")).rejects.toBe(
+  await expect(releasePodLogs(runner, base, "registry")).rejects.toBe(
     unreadable,
   );
 });
@@ -192,7 +193,5 @@ test("a namespace that does not exist yet reads as no pods, so there are no logs
     });
   });
 
-  await expect(notReadyPodLogs(runner, base, "registry")).resolves.toEqual(
-    new Map(),
-  );
+  await expect(releasePodLogs(runner, base, "registry")).resolves.toEqual([]);
 });
