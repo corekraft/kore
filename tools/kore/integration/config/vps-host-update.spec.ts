@@ -237,7 +237,7 @@ test("no task writes a path outside the config, install, state and unit paths of
   }
 });
 
-test("every task that changes the host runs only while the flag is off, except the applied record, which runs only while it is on", async () => {
+test("every stop, removal and reload runs only while the flag is off, except the applied record, which is removed only while it is on", async () => {
   const tasks = tasksOf(await readHost("roles/host-update/tasks/main.yaml"));
   const changing = tasks.filter((task) =>
     /state: (absent|stopped)|daemon_reload: true/.test(task),

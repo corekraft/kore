@@ -131,7 +131,7 @@
     dest: "{{ host_update_install_dir }}"
     remote_src: true
     creates: "{{ host_update_install_dir }}/node-v{{ agents_tools.node }}-linux-x64/bin/node"
-  when: kore_host_update_shadow_flag | bool
+  when: kore_host_update_shadow_flag | bool and not ansible_check_mode
 
 - name: Build the harness bundle in the checkout
   ansible.builtin.command:
@@ -152,7 +152,7 @@
     owner: root
     group: root
     mode: "0644"
-  when: kore_host_update_shadow_flag | bool
+  when: kore_host_update_shadow_flag | bool and not ansible_check_mode
 
 - name: Read the commit of the checkout
   ansible.builtin.command:
