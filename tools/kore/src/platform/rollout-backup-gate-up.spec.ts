@@ -14,7 +14,10 @@ vi.mock("../cluster/index.js", () => ({
   backedUpDatabases: vi.fn(),
   restorable: vi.fn(),
 }));
-vi.mock("../config/index.js", () => ({ featureEnabled: vi.fn() }));
+vi.mock("../config/index.js", () => ({
+  featureEnabled: vi.fn(),
+  platformRecoveryHoldFlag: "platform-recovery-hold",
+}));
 vi.mock("./preflight.js");
 vi.mock("./recovery-hold-refusal.js");
 vi.mock("./rollout-backup-gate.js");
@@ -76,7 +79,24 @@ test("a plain up never reaches the --recover refusal, so it runs the preflight a
   expect(up).toHaveBeenCalledOnce();
 });
 
-test("--recover is refused before the preflight, so no runner call runs and nothing is applied", async () => {
+test("with platform-recovery-hold off, --recover runs as a plain up: nothing is refused, and the preflight, rollout and runner see what a plain up sees", async () => {
+  const up = vi.fn(async () => {});
+  const run = vi.fn();
+  await platformUpGated({
+    ...input(up),
+    runner: { run } as unknown as Runner,
+    recover: true,
+  });
+  expect(refuseRecover).not.toHaveBeenCalled();
+  expect(platformPreflight).toHaveBeenCalledOnce();
+  expect(up).toHaveBeenCalledOnce();
+  expect(run).not.toHaveBeenCalled();
+});
+
+test("with platform-recovery-hold on, --recover is refused before the preflight, so no runner call runs and nothing is applied", async () => {
+  vi.mocked(featureEnabled).mockImplementation(
+    (_environment, flag) => flag === "platform-recovery-hold",
+  );
   const up = vi.fn(async () => {});
   vi.mocked(refuseRecover).mockImplementation(() => {
     throw new Error("--recover is refused in vps");
@@ -84,6 +104,7 @@ test("--recover is refused before the preflight, so no runner call runs and noth
   await expect(
     platformUpGated({ ...input(up), recover: true }),
   ).rejects.toThrow("--recover is refused in vps");
+  expect(refuseRecover).toHaveBeenCalledWith(repository);
   expect(platformPreflight).not.toHaveBeenCalled();
   expect(up).not.toHaveBeenCalled();
 });

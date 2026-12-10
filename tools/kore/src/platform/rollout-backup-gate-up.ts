@@ -1,6 +1,10 @@
 import { join } from "node:path";
 import { backedUpDatabases, restorable } from "../cluster/index.js";
-import { featureEnabled, type Repository } from "../config/index.js";
+import {
+  featureEnabled,
+  platformRecoveryHoldFlag,
+  type Repository,
+} from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
 import { platformPreflight, type PreflightLocks } from "./preflight.js";
 import { refuseRecover } from "./recovery-hold-refusal.js";
@@ -49,7 +53,10 @@ export async function platformUpGated(
   input: PlatformUpGatedInput,
 ): Promise<void> {
   const { repository, runner, locks, onHost, recover, up } = input;
-  if (recover === true) {
+  if (
+    recover === true &&
+    featureEnabled(repository.environment, platformRecoveryHoldFlag)
+  ) {
     refuseRecover(repository);
   }
   await platformPreflight(repository, runner, locks, {

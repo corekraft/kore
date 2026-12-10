@@ -47,7 +47,7 @@ test("the platform recovery hold flag is named for the hold", () => {
   expect(platformRecoveryHoldFlag).toBe("platform-recovery-hold");
 });
 
-test("--recover is refused whatever platform-recovery-hold is, and the message names the cause", () => {
+test("refuseRecover refuses --recover and the message names the cause and the plain up to run instead", () => {
   expect(() => refuseRecover(vps)).toThrow(
     "--recover is refused in vps: no command applies the recovery hold yet, so --recover stays refused whatever platform-recovery-hold is. Run kore platform up --environment vps without --recover to install the platform with no hold.",
   );
