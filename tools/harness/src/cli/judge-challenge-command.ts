@@ -3,7 +3,9 @@ import {
   CHALLENGE_VERDICTS,
   challengeMarker,
   JudgeError,
+  LIGHT_PATH_FLAG,
   LOOP_SELF_CHANGE_FLAG,
+  lightPathOn,
   loopSelfChangeOn,
   readAuthor,
   readPr,
@@ -36,9 +38,10 @@ async function requireFlag(context: CommandContext): Promise<void> {
       "Cannot find the main checkout from the harness bundle's location, so the flag cannot be read. Run the built skills/bin/harness.mjs (mise run harness-build) from inside the repository.",
     );
   }
-  if (!(await loopSelfChangeOn(context.deps.fs, main))) {
+  const { fs } = context.deps;
+  if (!(await loopSelfChangeOn(fs, main)) && !(await lightPathOn(fs, main))) {
     throw new JudgeError(
-      `The ${LOOP_SELF_CHANGE_FLAG} flag is off in the local overlay, so no verdict was posted. Turn it on after its recorded outcome with harness flag activate.`,
+      `The ${LOOP_SELF_CHANGE_FLAG} and ${LIGHT_PATH_FLAG} flags are both off in the local overlay, so no verdict was posted. Turn one on after its recorded outcome with harness flag activate.`,
     );
   }
 }
@@ -149,7 +152,7 @@ async function runChallenge(context: CommandContext): Promise<number> {
     const author = readAuthor(view.body);
     if (author === undefined) {
       throw new JudgeError(
-        `PR #${pr} names no author model, so no verdict can be checked against it. Its author closes it and opens it again with \`harness pr open --idea <n>\` from a spawned session.`,
+        `PR #${pr} names no author model, so no verdict can be checked against it. Its author closes it and opens it again with \`harness pr open\` from a spawned session.`,
       );
     }
     if (

@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWriterMarker } from "../decision/index.js";
 import {
   challengeMarker,
+  lightPathOn,
   loopSelfChangeOn,
   readAuthor,
   readPr,
@@ -17,6 +18,7 @@ vi.mock("../decision/index.js");
 vi.mock("../judge/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../judge/index.js")>()),
   challengeMarker: vi.fn(),
+  lightPathOn: vi.fn(),
   loopSelfChangeOn: vi.fn(),
   readAuthor: vi.fn(),
   readPr: vi.fn(),
@@ -69,6 +71,7 @@ const said = () => stderr.mock.calls.flat().join("");
 beforeEach(() => {
   vi.mocked(bundleMainRoot).mockResolvedValue("/main");
   vi.mocked(loopSelfChangeOn).mockResolvedValue(true);
+  vi.mocked(lightPathOn).mockResolvedValue(false);
   vi.mocked(repoOf).mockResolvedValue("o/r");
   vi.mocked(prNumber).mockReturnValue(7);
   vi.mocked(failed).mockImplementation((_context, error) => {
@@ -130,13 +133,25 @@ describe("harness judge challenge", () => {
   });
 });
 
+describe("harness judge challenge posts while light-path is on", () => {
+  it("posts a verdict with loop-self-change off when light-path is on", async () => {
+    vi.mocked(loopSelfChangeOn).mockResolvedValue(false);
+    vi.mocked(lightPathOn).mockResolvedValue(true);
+    expect(await challenge()).toBe(0);
+    expect(run).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("harness judge challenge refuses", () => {
   it.each([
     [
-      "the flag is off",
-      () => vi.mocked(loopSelfChangeOn).mockResolvedValue(false),
+      "both flags are off",
+      () => {
+        vi.mocked(loopSelfChangeOn).mockResolvedValue(false);
+        vi.mocked(lightPathOn).mockResolvedValue(false);
+      },
       ENV,
-      "loop-self-change",
+      "light-path",
     ],
     [
       "the session is not a challenger",

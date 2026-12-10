@@ -1,5 +1,14 @@
-import { authorMarker, JudgeError, loopSelfChangeOn } from "../judge/index.js";
-import { bundleMainRoot, type CommandContext } from "../runtime/index.js";
+import {
+  authorMarker,
+  JudgeError,
+  lightPathOn,
+  loopSelfChangeOn,
+} from "../judge/index.js";
+import {
+  bundleMainRoot,
+  type CommandContext,
+  type FileSystem,
+} from "../runtime/index.js";
 import {
   MODEL_VARIABLE,
   NAME_VARIABLE,
@@ -19,6 +28,17 @@ export async function openedBody(
   return withAuthorMarker(context, signed.body, idea);
 }
 
+async function markerWanted(
+  fs: FileSystem,
+  main: string,
+  idea: string | undefined,
+): Promise<boolean> {
+  if (await lightPathOn(fs, main)) {
+    return true;
+  }
+  return idea !== undefined && (await loopSelfChangeOn(fs, main));
+}
+
 export async function withAuthorMarker(
   { deps }: CommandContext,
   body: string,
@@ -27,11 +47,11 @@ export async function withAuthorMarker(
   const role = deps.env[ROLE_VARIABLE] ?? "";
   const session = deps.env[NAME_VARIABLE] ?? "";
   const model = deps.env[MODEL_VARIABLE] ?? "";
-  if (idea === undefined || role === "" || session === "" || model === "") {
+  if (role === "" || session === "" || model === "") {
     return body;
   }
   const main = await bundleMainRoot(deps);
-  if (main === undefined || !(await loopSelfChangeOn(deps.fs, main))) {
+  if (main === undefined || !(await markerWanted(deps.fs, main, idea))) {
     return body;
   }
   const [sender, ...rest] = body.split("\n");

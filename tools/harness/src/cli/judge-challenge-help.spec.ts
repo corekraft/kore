@@ -34,6 +34,15 @@ describe("the judge challenge help record", () => {
     );
   });
 
+  it("says it posts while light-path or loop-self-change is on, and names an activation or judge change for light-path", () => {
+    expect(challengeHelp.purpose).toContain(
+      "an activation or a change under the judge while light-path is on",
+    );
+    expect(challengeHelp.purpose).toContain(
+      "This command posts only while the loop-self-change flag or the light-path flag is on in the local overlay.",
+    );
+  });
+
   it("states the flag, the guardrail, the exits and the effect", () => {
     expect(challengeHelp.purpose).toContain("loop-self-change flag");
     expect(challengeHelp.purpose).toContain("judge-loop-challenge guardrail");

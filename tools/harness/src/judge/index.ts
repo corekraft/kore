@@ -163,6 +163,7 @@ export {
 } from "./self-change.js";
 export {
   LOOP_SELF_CHANGE_FLAG,
+  lightPathOn,
   localFlagOn,
   loopSelfChangeOn,
 } from "./self-change-flag.js";

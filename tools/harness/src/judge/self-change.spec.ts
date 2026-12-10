@@ -62,8 +62,10 @@ describe("a self-change needs a challenger verdict from another model", () => {
     expect(check([]).result).toBe("missing");
   });
 
-  it("says the verdict command posts only while loop-self-change is on", () => {
-    expect(check([]).detail).toContain("while loop-self-change is on");
+  it("says the verdict command posts only while light-path or loop-self-change is on", () => {
+    expect(check([]).detail).toContain(
+      "which posts only while the light-path or the loop-self-change flag is on",
+    );
   });
 
   it("waits when the only verdict names an earlier head", () => {
@@ -113,8 +115,14 @@ describe("a self-change needs a challenger verdict from another model", () => {
   it("refuses a PR whose body names no author model", () => {
     expect(check([comment(OTHER, "agree")], "unmarked")).toMatchObject({
       result: "fail",
-      detail: expect.stringContaining("harness pr open --idea <n>"),
+      detail: expect.stringContaining("harness pr open"),
     });
+  });
+
+  it("tells the author to reopen it without an idea flag, since light-path needs none", () => {
+    const { detail } = check([comment(OTHER, "agree")], "unmarked");
+    expect(detail).toContain("while the light-path flag is on");
+    expect(detail).not.toContain("--idea");
   });
 });
 

@@ -1,5 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { authorMarker, JudgeError, loopSelfChangeOn } from "../judge/index.js";
+import {
+  authorMarker,
+  JudgeError,
+  lightPathOn,
+  loopSelfChangeOn,
+} from "../judge/index.js";
 import { bundleMainRoot } from "../runtime/index.js";
 import { signedBody } from "../sender/index.js";
 import { contextWith } from "./command-support.js";
@@ -28,6 +33,7 @@ const marked = (idea: string | undefined, env: Record<string, string> = ENV) =>
 beforeEach(() => {
   vi.mocked(bundleMainRoot).mockResolvedValue("/main");
   vi.mocked(loopSelfChangeOn).mockResolvedValue(true);
+  vi.mocked(lightPathOn).mockResolvedValue(false);
   vi.mocked(authorMarker).mockReturnValue("MARK");
 });
 
@@ -53,6 +59,29 @@ describe("pr open records the author's model for the challenger check", () => {
 
   it("leaves the body as it is when the session names no model", async () => {
     expect(await marked("123", { ...ENV, KORE_MODEL: "" })).toBe(BODY);
+  });
+});
+
+describe("pr open records the author while the light-path flag is on", () => {
+  it("writes the author marker for a PR that names no idea", async () => {
+    vi.mocked(loopSelfChangeOn).mockResolvedValue(false);
+    vi.mocked(lightPathOn).mockResolvedValue(true);
+    expect(await marked(undefined)).toBe(
+      "sender: writer w1 (pr open)\nMARK\nSummary.\n",
+    );
+  });
+
+  it("writes the author marker while loop-self-change is off", async () => {
+    vi.mocked(loopSelfChangeOn).mockResolvedValue(false);
+    vi.mocked(lightPathOn).mockResolvedValue(true);
+    expect(await marked("123")).toBe(
+      "sender: writer w1 (pr open)\nMARK\nSummary.\n",
+    );
+  });
+
+  it("leaves the body as it is with no idea while both flags are off, as before", async () => {
+    vi.mocked(loopSelfChangeOn).mockResolvedValue(false);
+    expect(await marked(undefined)).toBe(BODY);
   });
 });
 
