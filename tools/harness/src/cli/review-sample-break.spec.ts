@@ -245,19 +245,13 @@ describe("the break filer clears what an interrupted run left behind", () => {
     const runner = runnerWith();
     await filerOf(runner, fsWith()).turnOff(ISSUE);
 
-    expect(runner).toHaveBeenCalledWith(
-      "git",
-      ["worktree", "remove", "--force", DIR],
-      { cwd: ROOT },
+    const calls = runner.mock.calls.map(([, args]) => args.join(" "));
+    expect(calls.indexOf(`worktree remove --force ${DIR}`)).toBeLessThan(
+      calls.indexOf(`worktree add -B ${BRANCH} ${DIR} origin/main`),
     );
     expect(runner).toHaveBeenCalledWith("git", ["worktree", "prune"], {
       cwd: ROOT,
     });
-    expect(runner).toHaveBeenCalledWith(
-      "git",
-      ["worktree", "add", "-B", BRANCH, DIR, "origin/main"],
-      { cwd: ROOT },
-    );
   });
 
   it("refuses when origin/main does not set light-path to true, and opens no pull request", async () => {

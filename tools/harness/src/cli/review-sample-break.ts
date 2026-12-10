@@ -40,7 +40,7 @@ function issueBody(
 }
 
 function withFlagOff(text: string): string | undefined {
-  const entry = new RegExp(`(["']?)${LIGHT_PATH_FLAG}\\1(\\s*:\\s*)true\\b`);
+  const entry = /(["']?)light-path\1(\s*:\s*)true\b/;
   return entry.test(text)
     ? text.replace(entry, `$1${LIGHT_PATH_FLAG}$1$2false`)
     : undefined;
