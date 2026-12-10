@@ -1,4 +1,5 @@
 import type { FileSystem } from "../runtime/index.js";
+import { changeWriters, type ChangeCommit } from "./change-authors.js";
 import { ACTIVATION, type Pattern } from "./declaration.js";
 import { LIGHT_PATH_FLAG } from "./light-path.js";
 import { localFlagOn } from "./self-change-flag.js";
@@ -28,6 +29,7 @@ export interface ChallengeRead {
   pattern: Pattern | undefined;
   paths: readonly string[];
   readWriter?: ReadWriter | undefined;
+  readCommits: () => Promise<readonly ChangeCommit[]>;
 }
 
 export async function challengeOf(
@@ -41,7 +43,10 @@ export async function challengeOf(
     return {};
   }
   const writerOf = read.readWriter ?? (() => undefined);
-  return { lightChallenge: selfChangeCheck(view, reviewers, writerOf) };
+  const commits = await read.readCommits();
+  return {
+    lightChallenge: selfChangeCheck(view, reviewers, writerOf, commits),
+  };
 }
 
 export const CHALLENGE_VERDICTS = ["agree", "disagree"] as const;
@@ -76,6 +81,13 @@ export interface Author {
 
 export function authorMarker({ session, model }: Author): string {
   return `<!-- loop-change-author session=${session} model=${model} -->`;
+}
+
+export function readAuthors(body: string): Author[] {
+  return [...body.matchAll(AUTHOR)].map(([, session = "", model = ""]) => ({
+    session,
+    model,
+  }));
 }
 
 export function readAuthor(body: string): Author | undefined {
@@ -117,34 +129,55 @@ export function selfChangeCheck(
   view: SelfChangeView,
   reviewers: readonly string[],
   writerOf: ReadWriter,
+  commits: readonly ChangeCommit[],
 ): SelfCheck {
-  const author = readAuthor(view.body);
-  if (author === undefined) {
+  const authors = readAuthors(view.body);
+  if (authors.length === 0) {
     return {
       result: "fail",
       detail:
         "this pull request names no author model, so no challenger can be checked against it; close it and open it again with `harness pr open` from a spawned session while the light-path flag is on, since only then does pr open write the author marker; with light-path off, open it with `harness pr open --idea <n>` naming a harness idea, from a spawned session while loop-self-change is on",
     };
   }
-  const newest = verdictsOn(view, reviewers, writerOf).at(-1);
-  const head = view.headSha.slice(0, 8);
-  if (newest === undefined) {
-    return {
-      result: "missing",
-      detail: `no challenger verdict for head ${head}; spawn a challenger on a model other than ${author.model} to run \`harness judge challenge <pr>\`, which posts only while the light-path or the loop-self-change flag is on`,
-    };
-  }
-  const { writer, verdict } = newest;
-  if (writer.model === author.model || writer.session === author.session) {
+  const writers = changeWriters(authors, commits);
+  if ("unknown" in writers) {
     return {
       result: "fail",
-      detail: `the verdict for head ${head} is from session ${writer.session} on ${writer.model}, and the author is session ${author.session} on ${author.model}; the challenger must be another session on another model`,
+      detail: `${writers.unknown} Then have a challenger judge the new head.`,
     };
   }
-  return verdict === "agree"
-    ? { result: "pass" }
-    : {
+  const models = writers.models;
+  const sessions = new Set(authors.map((author) => author.session));
+  const head = view.headSha.slice(0, 8);
+  const covered = new Set<string>();
+  for (const { writer, verdict } of verdictsOn(view, reviewers, writerOf)) {
+    if (sessions.has(writer.session)) {
+      return {
+        result: "fail",
+        detail: `the verdict for head ${head} is from session ${writer.session}, which wrote part of this change; the challenger must be another session`,
+      };
+    }
+    if (verdict === "disagree") {
+      return {
         result: "fail",
         detail: `the challenger ${writer.session} disagrees with head ${head}; read its reason on the PR, push a new head that answers it, then have a challenger run \`harness judge challenge <pr>\` again`,
       };
+    }
+    const others = models.filter((model) => model !== writer.model);
+    if (others.length === 0) {
+      return {
+        result: "fail",
+        detail: `the verdict for head ${head} is from session ${writer.session} on ${writer.model}, and the change was written on ${models.join(" and ")}; the challenger must be another session on a model that wrote part of the change`,
+      };
+    }
+    others.forEach((model) => covered.add(model));
+  }
+  const uncovered = models.filter((model) => !covered.has(model));
+  if (uncovered.length > 0) {
+    return {
+      result: "missing",
+      detail: `no challenger verdict for head ${head} covers ${uncovered.join(", ")}; spawn a challenger on a model other than ${uncovered.join(" or ")} to run \`harness judge challenge <pr>\`, which posts only while the light-path or the loop-self-change flag is on`,
+    };
+  }
+  return { result: "pass" };
 }

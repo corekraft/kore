@@ -7,10 +7,11 @@ import {
   challengeMarker,
   challengeOf,
   challengeRequired,
-  readAuthor,
+  readAuthors,
   selfChangeCheck,
   type ChallengeRead,
 } from "./self-change.js";
+import type { ChangeCommit } from "./change-authors.js";
 
 vi.mock("./self-change-flag.js");
 
@@ -42,9 +43,22 @@ function comment(
 
 const BODY = `sender: writer w1 (pr evidence)\n${authorMarker(AUTHOR)}\nSummary.`;
 
-function check(comments: PrComment[], body = BODY) {
-  return selfChangeCheck({ body, comments, headSha: HEAD }, ["owner"], (text) =>
-    writers.get(text),
+const HAIKU_COMMIT: ChangeCommit = {
+  sha: "1".repeat(40),
+  parents: 1,
+  message: "Fix\n\nCo-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>",
+};
+
+function check(
+  comments: PrComment[],
+  body = BODY,
+  commits: readonly ChangeCommit[] = [HAIKU_COMMIT],
+) {
+  return selfChangeCheck(
+    { body, comments, headSha: HEAD },
+    ["owner"],
+    (text) => writers.get(text),
+    commits,
   );
 }
 
@@ -142,6 +156,7 @@ describe("the loop-challenge check is asked only while light-path is on", () => 
     pattern: "activation",
     paths: [],
     readWriter: (text) => writers.get(text),
+    readCommits: async () => [HAIKU_COMMIT],
     ...over,
   });
   const flagsOn = (on: readonly string[]) =>
@@ -225,14 +240,16 @@ describe("an activation or a change to the judge asks for a challenger verdict",
 describe("the author marker names who wrote the change", () => {
   it("reads it whatever command signed the body last", () => {
     const other = `sender: orchestrator o1 (pr evidence)\n${authorMarker(AUTHOR)}\n`;
-    expect(readAuthor(other)).toEqual({
-      session: "w1",
-      model: "claude-haiku-5-5",
-    });
+    expect(readAuthors(other)).toEqual([
+      { session: "w1", model: "claude-haiku-5-5" },
+    ]);
   });
 
-  it("reads nothing from a body that names two authors", () => {
+  it("reads every author line in a body that names two writers", () => {
     const two = `${authorMarker(AUTHOR)}\n${authorMarker(OTHER)}\n`;
-    expect(readAuthor(two)).toBeUndefined();
+    expect(readAuthors(two)).toEqual([
+      { session: "w1", model: "claude-haiku-5-5" },
+      { session: "c1", model: "claude-sonnet-5-5" },
+    ]);
   });
 });
