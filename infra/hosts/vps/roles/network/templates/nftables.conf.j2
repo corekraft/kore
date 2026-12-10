@@ -44,6 +44,10 @@ table inet kore_host {
 
     iifname "incusbr0" udp dport { 53, 67 } accept
     iifname "incusbr0" tcp dport 53 accept
+{% if kore_judge_host_flag | bool %}
+    iifname "incusbr-judge" udp dport { 53, 67 } accept
+    iifname "incusbr-judge" tcp dport 53 accept
+{% endif %}
 
     iifname "cni0" accept
 
@@ -54,6 +58,9 @@ table inet kore_host {
   chain forward {
     type filter hook forward priority filter; policy accept;
 
+{% if kore_judge_host_flag | bool %}
+    oifname "incusbr-judge" ct state new drop
+{% endif %}
     iifname "tailscale0" accept
     ct mark & 0x01000000 != 0 accept
     iifname != "tailscale0" meta l4proto { tcp, udp } ct direction original ct original proto-dst 30000-32767 ct original proto-dst != { {{ external_node_ports | join(', ') }} } drop
