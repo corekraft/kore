@@ -66,7 +66,7 @@ function gitAt(locations: Record<string, Location>) {
       return Promise.resolve(NOT_A_REPOSITORY);
     },
   );
-  return { runner: { run } as Runner, run };
+  return { runner: { run }, run };
 }
 
 describe("foreignCheckout: a write from a linked worktree into another checkout", () => {
