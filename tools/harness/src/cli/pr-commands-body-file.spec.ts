@@ -2,8 +2,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderPrBody, type PrBody } from "../judge/index.js";
 import type { CommandContext } from "../runtime/index.js";
 import { failed, repoOf } from "./judge-shared.js";
-import { openedBody } from "./pr-author-marker.js";
 import { prOpenRun } from "./pr-commands.js";
+import { gatedBody } from "./pr-open-prepare.js";
 import { fixture, REQUIRED, refusedWith } from "./pr-open-support.js";
 
 vi.mock("../judge/index.js", () => ({
@@ -46,14 +46,14 @@ const identity = () =>
     .mocked(renderPrBody)
     .mockImplementation((input) => ({ body: input.body, warnings: [] }));
 
-vi.mock("./pr-author-marker.js", () => ({
-  openedBody: vi.fn(),
+vi.mock("./pr-open-prepare.js", () => ({
+  gatedBody: vi.fn(),
 }));
 
 beforeEach(() => {
-  vi.mocked(openedBody).mockReset();
-  vi.mocked(openedBody).mockImplementation((_context, body) =>
-    Promise.resolve(`SIGNED\n${body}`),
+  vi.mocked(gatedBody).mockReset();
+  vi.mocked(gatedBody).mockImplementation((_context, input) =>
+    Promise.resolve({ body: `SIGNED\n${input.body}`, repo: "corekraft/kore" }),
   );
   vi.mocked(repoOf).mockResolvedValue("corekraft/kore");
   vi.mocked(renderPrBody).mockReset();

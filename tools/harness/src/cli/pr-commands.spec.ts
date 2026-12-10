@@ -2,8 +2,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderPrBody, type PrBody } from "../judge/index.js";
 import type { CommandContext } from "../runtime/index.js";
 import { failed, repoOf } from "./judge-shared.js";
-import { openedBody } from "./pr-author-marker.js";
 import { prOpenRun } from "./pr-commands.js";
+import { gatedBody } from "./pr-open-prepare.js";
 import { reportOpened } from "./pr-open-report.js";
 import { fixture, REQUIRED, refusedWith, URL } from "./pr-open-support.js";
 
@@ -31,14 +31,14 @@ vi.mock("./judge-shared.js", () => ({
   repoOf: vi.fn<(context: CommandContext) => Promise<string>>(),
 }));
 
-vi.mock("./pr-author-marker.js", () => ({
-  openedBody: vi.fn(),
+vi.mock("./pr-open-prepare.js", () => ({
+  gatedBody: vi.fn(),
 }));
 
 beforeEach(() => {
-  vi.mocked(openedBody).mockReset();
-  vi.mocked(openedBody).mockImplementation((_context, body) =>
-    Promise.resolve(`SIGNED\n${body}`),
+  vi.mocked(gatedBody).mockReset();
+  vi.mocked(gatedBody).mockImplementation((_context, input) =>
+    Promise.resolve({ body: `SIGNED\n${input.body}`, repo: "corekraft/kore" }),
   );
   vi.mocked(repoOf).mockResolvedValue("corekraft/kore");
   vi.mocked(renderPrBody).mockReset();
@@ -249,24 +249,31 @@ describe("harness pr open reports the PR it opened, with its idea, and never blo
   });
 });
 
-describe("harness pr open signs the body through openedBody", () => {
-  it("hands it the rendered body and the idea, and posts what it returns", async () => {
+describe("harness pr open passes the rendered body to the gate, and posts what it returns", () => {
+  it("hands the gate the pattern, the idea and the rendered body, and posts what it returns", async () => {
     const f = fixture({ ...REQUIRED, idea: "0030" });
     await prOpenRun(f.context);
-    expect(openedBody).toHaveBeenCalledWith(f.context, "RENDERED\n", "0030");
+    expect(gatedBody).toHaveBeenCalledWith(f.context, {
+      pattern: "no-behaviour-change",
+      idea: "0030",
+      body: "RENDERED\n",
+    });
     expect(f.run.mock.calls[0]?.[1]).toContain("SIGNED\nRENDERED\n");
   });
 
-  it("hands it no idea for a PR that names none", async () => {
+  it("hands the gate none as the idea for a PR that names none", async () => {
     const f = fixture({ ...REQUIRED, idea: "none" });
     await prOpenRun(f.context);
-    expect(openedBody).toHaveBeenCalledWith(f.context, "RENDERED\n", undefined);
+    expect(gatedBody).toHaveBeenCalledWith(
+      f.context,
+      expect.objectContaining({ idea: "none" }),
+    );
   });
 
-  it("creates no PR when openedBody refuses the body", async () => {
+  it("creates no PR when the gate refuses the body", async () => {
     const f = fixture(REQUIRED);
     const refusal = new Error("refused");
-    vi.mocked(openedBody).mockRejectedValue(refusal);
+    vi.mocked(gatedBody).mockRejectedValue(refusal);
     expect(await prOpenRun(f.context)).toBe(1);
     expect(failed).toHaveBeenCalledWith(f.context, refusal);
     expect(f.run).not.toHaveBeenCalled();
