@@ -211,11 +211,14 @@ export function sectionIn(body: string): string | undefined {
   return section.join("\n");
 }
 
-export function spliceSection(
-  body: string,
-  section: string,
-): { body: string } | { error: string } {
-  const lines = body.split("\n");
+interface DeclarationBounds {
+  start: number;
+  safety: number;
+}
+
+function declarationBoundsOf(
+  lines: readonly string[],
+): DeclarationBounds | undefined {
   let safety = -1;
   for (let i = 0; i < lines.length; i++) {
     if (SAFETY.test(lines[i] ?? "")) {
@@ -223,15 +226,49 @@ export function spliceSection(
     }
   }
   if (safety < 0) {
-    return {
-      error:
-        "The PR body has no Safety pattern line, so there is no declaration to place the Evidence section before. Open the PR with harness pr open, which writes one.",
-    };
+    return undefined;
   }
   let start = safety;
   while (start > 0 && DECLARATION.test(lines[start - 1] ?? "")) {
     start--;
   }
+  return { start, safety };
+}
+
+export function splitSummary(
+  body: string,
+): { summary: string; rest: string } | { error: string } {
+  const lines = body.split("\n");
+  const bounds = declarationBoundsOf(lines);
+  if (bounds === undefined) {
+    return {
+      error:
+        "The PR body has no Safety pattern line, so its summary cannot be told apart from its declaration, and nothing was edited. Open the pull request with harness pr open, which writes one.",
+    };
+  }
+  const at = lines
+    .slice(0, bounds.start)
+    .findIndex((line) => EVIDENCE.test(line));
+  const cut = at < 0 ? bounds.start : at;
+  return {
+    summary: lines.slice(0, cut).join("\n"),
+    rest: lines.slice(cut).join("\n"),
+  };
+}
+
+export function spliceSection(
+  body: string,
+  section: string,
+): { body: string } | { error: string } {
+  const lines = body.split("\n");
+  const bounds = declarationBoundsOf(lines);
+  if (bounds === undefined) {
+    return {
+      error:
+        "The PR body has no Safety pattern line, so there is no declaration to place the Evidence section before. Open the PR with harness pr open, which writes one.",
+    };
+  }
+  const { start, safety } = bounds;
   const before = lines.slice(0, start);
   const at = before.findIndex((line) => EVIDENCE.test(line));
   if (at >= 0) {
