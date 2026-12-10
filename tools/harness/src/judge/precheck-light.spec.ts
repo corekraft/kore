@@ -98,7 +98,7 @@ describe("flagEdits reads each flag value an overlay adds or removes", () => {
 });
 
 describe("flagEdits reads catalog entries and names the file of each section", () => {
-  it("reads a catalog entry as on, since a catalog entry carries no value", () => {
+  it("reads a catalog entry that no overlay sets false as an edit that refuses light", () => {
     expect(
       flagEdits(
         section(CATALOG, '+    { "name": "light-path", "kind": "harness" },'),
@@ -106,6 +106,26 @@ describe("flagEdits reads catalog entries and names the file of each section", (
     ).toStrictEqual([
       { file: CATALOG, flag: "light-path", change: "added", value: true },
     ]);
+  });
+
+  it("keeps a new flag that the catalog adds and an overlay sets false", () => {
+    expect(
+      flagEdits(
+        section(CATALOG, '+    { "name": "light-path", "kind": "harness" },') +
+          section(OVERLAY, '+      "light-path": false,'),
+      ),
+    ).toStrictEqual([
+      { file: OVERLAY, flag: "light-path", change: "added", value: false },
+    ]);
+  });
+
+  it("reads no edit from a values file or from a catalog file other than the flags", () => {
+    expect(
+      flagEdits(
+        section("infra/kore/values.yaml", "+enabled: true", "+enabled: false") +
+          section("infra/catalog/components.yaml", '+  { "name": "grafana" },'),
+      ),
+    ).toStrictEqual([]);
   });
 
   it("names the file of each section from its own header", () => {
@@ -153,8 +173,8 @@ describe("lightVerdict classifies from the flag, the pattern, the paths and the 
     vi.mocked(selectDiff).mockReturnValue("");
     await lightVerdict(read);
     expect(selectDiff).toHaveBeenCalledWith(read.rawDiff, [
-      "infra/environments/**",
-      "infra/catalog/**",
+      "infra/environments/*/environment.yaml",
+      "infra/catalog/flags.yaml",
     ]);
   });
 
