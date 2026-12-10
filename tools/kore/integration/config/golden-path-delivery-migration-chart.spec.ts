@@ -216,7 +216,11 @@ test("with dynamicDdlCredential on the migration value gives the workload the cr
   });
 });
 
-test("the workload chart given the dynamicDdlCredential migration values renders the projected OpenBao token on the migration Job", async () => {
+function isObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
+test("the workload chart given the dynamicDdlCredential migration values and a backup command renders the projected OpenBao token on the migration Job", async () => {
   const values = await renderMigrationValues(
     "--set",
     "dynamicDdlCredential=true",
@@ -224,6 +228,9 @@ test("the workload chart given the dynamicDdlCredential migration values renders
   const [evaluated] = Object.values(
     await evaluate({ "with-migration": record(migrationSpec) }, values),
   );
+  if (!isObject(evaluated) || !isObject(evaluated.migration)) {
+    throw new Error("the evaluated migration value names no migration object");
+  }
   const workloadValues = join(scratch, "workload-with-token.json");
   await writeFile(
     workloadValues,
@@ -231,9 +238,9 @@ test("the workload chart given the dynamicDdlCredential migration values renders
       service: "auth",
       frontend: { image: frontend },
       bff: { image: bff },
-      ...(evaluated as object),
+      ...evaluated,
       migration: {
-        ...(evaluated as { migration: object }).migration,
+        ...evaluated.migration,
         backup: { command: ["kore-backup", "--mode", "backup"] },
       },
     }),
