@@ -114,6 +114,7 @@ const EXPORTED: readonly string[] = [
   "hasSentBack",
   "hostnameClaims",
   "koreBuildRefusal",
+  "lightPrinciplesOf",
   "localFlagOn",
   "loopSelfChangeOn",
   "modesFrom",

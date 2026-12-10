@@ -54,6 +54,7 @@ export type { ChangedFile } from "./diff.js";
 export type { AuditFinding } from "./file-length.js";
 export { renderPrBody, type PrBody, type PrBodyInput } from "./pr-body.js";
 export { patternCheckOf, type PatternCheck } from "./pattern-check.js";
+export { lightPrinciplesOf } from "./light-principles.js";
 export { precheck, type Report } from "./precheck.js";
 export { summary } from "./precheck-summary.js";
 export { apiFor } from "./pr-read.js";

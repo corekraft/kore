@@ -100,9 +100,12 @@ function pathsOf(files: readonly ChangedFile[]): string[] {
   );
 }
 
+export const lightPathOn = (fs: FileSystem, root: string): Promise<boolean> =>
+  localFlagOn(fs, root, LIGHT_PATH_FLAG);
+
 export async function lightVerdict(read: LightRead): Promise<LightPathVerdict> {
   const { fs, root } = read;
-  const flagOn = await localFlagOn(fs, root, LIGHT_PATH_FLAG);
+  const flagOn = await lightPathOn(fs, root);
   const loopOn = await localFlagOn(fs, root, LOOP_SELF_CHANGE_FLAG);
   return classifyLightPath({
     flagOn,
