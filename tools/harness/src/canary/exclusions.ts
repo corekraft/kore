@@ -116,8 +116,11 @@ export function parseCanaryExclusions(text: string): CanaryExclusion[] {
   try {
     value = JSON.parse(text);
   } catch (error) {
+    if (!(error instanceof SyntaxError)) {
+      throw error;
+    }
     fail(
-      `not valid JSON: ${(error as Error).message}. Fix the syntax; the file holds a JSON list, such as [].`,
+      `not valid JSON: ${error.message}. Fix the syntax; the file holds a JSON list, such as [].`,
     );
   }
   if (!Array.isArray(value)) {
