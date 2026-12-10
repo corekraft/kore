@@ -1,14 +1,51 @@
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join, matchesGlob, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { cleanGitEnv } from "../src/testing/index.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const harness = resolve(here, "..");
 const kore = resolve(here, "../../kore");
 const repo = resolve(here, "../../..");
+const WORKFLOW = join(repo, ".github/workflows/integration.yml");
+const gitEnv = cleanGitEnv();
 
 type Config = { test: { include?: string[]; exclude?: string[] } };
+type Workflow = {
+  on: unknown;
+  concurrency: unknown;
+  jobs: Record<
+    string,
+    { needs?: unknown; if?: string; steps?: { id?: string; run?: string }[] }
+  >;
+};
+
+const workflow = (): Workflow =>
+  JSON.parse(
+    execFileSync("yq", ["-o=json", ".", WORKFLOW], { encoding: "utf8" }),
+  ) as Workflow;
+
+function scriptOf(job: string, id?: string): string {
+  const steps = workflow().jobs[job]?.steps ?? [];
+  const run = steps.find((s) => (id ? s.id === id : s.run))?.run;
+  if (run === undefined) {
+    throw new Error(`No run script in job ${job} of ${WORKFLOW}. Restore it.`);
+  }
+  return run;
+}
+
+const BASH = ["--noprofile", "--norc", "-eo", "pipefail", "-c"];
 
 const scriptsOf = (dir: string) =>
   (
@@ -98,27 +135,6 @@ it("runs each package's tier from its own task, so the merge check can run the t
   );
 });
 
-it("runs the two packages' tiers as parallel jobs in the merge check, each behind the path filter", () => {
-  const workflow = readFileSync(
-    join(repo, ".github/workflows/integration.yml"),
-    "utf8",
-  );
-
-  for (const pkg of ["kore", "harness"]) {
-    const job = new RegExp(
-      `^ {2}integration-${pkg}:\\n((?: {4}.*\\n|\\n)+?)(?=^ {2}\\S)`,
-      "m",
-    ).exec(workflow)?.[1];
-    expect(job, pkg).toBeDefined();
-    expect(job).toMatch(
-      /^ {4}needs: changes\n {4}if: needs\.changes\.outputs\.hooks == 'true'$/m,
-    );
-    expect(job).toMatch(
-      new RegExp(`^ {8}run: mise run test-integration-${pkg}$`, "m"),
-    );
-  }
-});
-
 it("runs the integration tier in the nightly workflow, so its result shows in the run", () => {
   const nightly = readFileSync(
     join(repo, ".github/workflows/nightly.yml"),
@@ -128,57 +144,169 @@ it("runs the integration tier in the nightly workflow, so its result shows in th
   expect(nightly).toMatch(/^\s+run: mise run test-integration$/m);
 });
 
-it("runs the tier in the merge check for a change to the commit hooks, the hook scripts and tests, or any product tooling that has integration specs, and for no agent configuration or docs", () => {
-  const workflow = readFileSync(
-    join(repo, ".github/workflows/integration.yml"),
-    "utf8",
-  );
-  const filter = /grep -qE '([^']+)'/.exec(workflow)?.[1];
-  expect(filter).toBeDefined();
-  const triggers = new RegExp(filter ?? "");
-
-  for (const path of [
-    ".claude/hooks/guard.test.mjs",
-    ".claude/evals/eval.test.mjs",
-    "tools/kore/.husky/pre-commit",
-    "tools/harness/src/hook/guard.ts",
-    "tools/harness/src/flow/report.ts",
-    "tools/harness/src/judge/verdict.ts",
-    "tools/harness/package.json",
-    "tools/kore/src/runtime/runner.ts",
-    ".github/workflows/integration.yml",
-  ]) {
-    expect(triggers.test(path), path).toBe(true);
-  }
-  for (const path of [
-    ".claude/settings.json",
-    ".claude/agents/reviewer.md",
-    "skills/handoff/SKILL.md",
-    ".codex/config.toml",
-    "docs/index.md",
-    "tools/other/src/x.ts",
-  ]) {
-    expect(triggers.test(path), path).toBe(false);
-  }
+it("runs on push to main, each pull request and each manual dispatch, one run per ref, and the aggregate after both tier jobs", () => {
+  expect(workflow()).toMatchObject({
+    on: {
+      pull_request: null,
+      push: { branches: ["main"] },
+      workflow_dispatch: null,
+    },
+    concurrency: {
+      group: expect.stringContaining("github.ref"),
+      "cancel-in-progress": false,
+    },
+    jobs: {
+      integration: {
+        if: "always()",
+        needs: ["changes", "integration-kore", "integration-harness"],
+      },
+    },
+  });
 });
 
-it("runs the tier on every manual dispatch without diffing, and keeps the pull request path filtered by path", () => {
-  const workflow = readFileSync(
-    join(repo, ".github/workflows/integration.yml"),
-    "utf8",
-  );
+it.each([
+  ["kore", "integration-kore"],
+  ["harness", "integration-harness"],
+])("gates the %s tier job on its own path filter output", (pkg, job) => {
+  const { needs, if: condition, steps } = workflow().jobs[job] ?? {};
 
-  expect(workflow).toMatch(/^on:\n {2}pull_request:\n {2}workflow_dispatch:$/m);
-  expect(workflow).toMatch(
-    /^ {10}EVENT_NAME: \$\{\{ github\.event_name \}\}$/m,
+  expect({ needs, condition }).toEqual({
+    needs: "changes",
+    condition: `needs.changes.outputs.${pkg} == 'true'`,
+  });
+  expect(steps?.map((s) => s.run)).toContain(
+    `mise run test-integration-${pkg}`,
   );
-  const run = /^ {8}run: \|\n((?: {10}.*\n)+)/m.exec(workflow)?.[1] ?? "";
-  const dispatch = run.indexOf('"$EVENT_NAME" = workflow_dispatch');
-  expect(dispatch).toBeGreaterThanOrEqual(0);
-  expect(dispatch).toBeLessThan(run.indexOf("git diff"));
-  expect(run).toMatch(/workflow_dispatch \]; then\n\s+echo "hooks=true"/);
-  expect(workflow).toMatch(
-    /needs: changes\n\s+if: needs\.changes\.outputs\.hooks == 'true'/,
+});
+
+type Jobs = { kore: boolean; harness: boolean };
+type Edit =
+  | { kind: "write" | "delete"; path: string }
+  | { kind: "rename"; from: string; to: string };
+
+const BOTH: Jobs = { kore: true, harness: true };
+const HARNESS: Jobs = { kore: false, harness: true };
+const write = (path: string): Edit => ({ kind: "write", path });
+const remove = (path: string): Edit => ({ kind: "delete", path });
+const move = (from: string, to: string): Edit => ({ kind: "rename", from, to });
+
+const BASELINE = [
+  "docs/index.md",
+  "tools/harness/a.ts",
+  "tools/harness/old.ts",
+  "tools/harness/src/flow/report.ts",
+  "tools/harness/src/session/other.ts",
+];
+
+let fixture = "";
+let base = "";
+
+const git = (...args: string[]) =>
+  execFileSync("git", args, {
+    cwd: fixture,
+    env: gitEnv,
+    encoding: "utf8",
+  }).trim();
+
+function putFile(path: string, text = "base\n"): void {
+  mkdirSync(dirname(join(fixture, path)), { recursive: true });
+  writeFileSync(join(fixture, path), text);
+}
+
+function runFilter(event: string, head = "", from = ""): Jobs {
+  const output = join(fixture, ".git", "github-output");
+  writeFileSync(output, "");
+  const run = spawnSync("bash", [...BASH, scriptOf("changes", "filter")], {
+    cwd: fixture,
+    env: {
+      ...gitEnv,
+      EVENT_NAME: event,
+      BASE_SHA: from,
+      HEAD_SHA: head,
+      GITHUB_OUTPUT: output,
+    },
+    encoding: "utf8",
+  });
+  expect(run.status, run.stderr).toBe(0);
+  const text = readFileSync(output, "utf8");
+  return {
+    kore: text.includes("kore=true"),
+    harness: text.includes("harness=true"),
+  };
+}
+
+function change(...edits: Edit[]): Jobs {
+  git("reset", "-q", "--hard", base);
+  git("clean", "-fdq");
+  for (const edit of edits) {
+    if (edit.kind === "rename") {
+      git("mv", edit.from, edit.to);
+    } else if (edit.kind === "delete") {
+      git("rm", "-q", edit.path);
+    } else {
+      putFile(edit.path, "changed\n");
+    }
+  }
+  git("add", "-A");
+  git("commit", "-q", "-m", "change");
+  return runFilter("pull_request", git("rev-parse", "HEAD"), base);
+}
+
+describe("the integration path filter", () => {
+  beforeAll(() => {
+    fixture = mkdtempSync(join(tmpdir(), "harness-integration-path-"));
+    git("init", "-q");
+    git("config", "user.name", "kore-test");
+    git("config", "user.email", "kore-test@example.invalid");
+    git("config", "commit.gpgsign", "false");
+    git("config", "core.hooksPath", "/dev/null");
+    BASELINE.forEach((path) => putFile(path));
+    git("add", "-A");
+    git("commit", "-q", "-m", "baseline");
+    base = git("rev-parse", "HEAD");
+  });
+
+  afterAll(() => rmSync(fixture, { recursive: true, force: true }));
+
+  it.each([
+    [".claude/hooks/guard.mjs", BOTH],
+    ["ast-grep/rules/no-any.yml", BOTH],
+    [".github/workflows/integration.yml", BOTH],
+    ["tools/kore/.husky/pre-commit", BOTH],
+    ["tools/kore/package.json", BOTH],
+    ["tools/kore/scripts/nightly.sh", BOTH],
+    ["tools/kore/vitest.integration.config.ts", BOTH],
+    ["tools/harness/src/session/panes-core.ts", BOTH],
+    ["tools/harness/src/session/panes-window-check.ts", BOTH],
+    ["tools/harness/osv-scanner.toml", BOTH],
+    ["tools/harness/src/flow/report.ts", HARNESS],
+    ["tools/harness/src/session/other.ts", HARNESS],
+    ["tools/kore/src/runtime/runner.ts", { kore: true, harness: false }],
+    ["docs/index.md", { kore: false, harness: false }],
+  ])("a pull request that changes %s starts the jobs %j", (path, jobs) => {
+    expect(change(write(path))).toEqual(jobs);
+  });
+
+  it.each<[string, Jobs, Edit]>([
+    ["deletes under tools/harness", BOTH, remove("tools/harness/old.ts")],
+    [
+      "renames within tools/harness",
+      BOTH,
+      move("tools/harness/a.ts", "tools/harness/b.ts"),
+    ],
+    ["renames out of tools/harness", BOTH, move("tools/harness/a.ts", "a.md")],
+    [
+      "renames into tools/harness",
+      HARNESS,
+      move("docs/index.md", "tools/harness/index.md"),
+    ],
+  ])("a pull request that %s starts the jobs %j", (_label, jobs, edit) => {
+    expect(change(edit)).toEqual(jobs);
+  });
+
+  it.each(["push", "workflow_dispatch"])(
+    "a %s event starts both jobs, without diffing",
+    (event) => expect(runFilter(event)).toEqual(BOTH),
   );
 });
 
