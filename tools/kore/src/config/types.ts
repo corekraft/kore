@@ -271,6 +271,7 @@ export interface GoldenPathDeliveryValues {
   imageDigestEnv?: boolean;
   serviceIdentity?: boolean;
   bffSharedSession?: boolean;
+  bffNoTokens?: boolean;
   serviceDatabases?: boolean;
   migrationHook?: boolean;
   undercurrentDelivery?: boolean;
