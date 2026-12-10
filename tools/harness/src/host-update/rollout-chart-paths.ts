@@ -1,0 +1,25 @@
+export const CHART_SOURCES: Readonly<Record<string, string>> = {
+  "opa-authorizer": "infra/charts/opa-authorizer",
+  "kore-postgresql-api": "infra/apis/postgresql",
+  "kore-policy-templates": "infra/policies/gatekeeper/templates",
+  "kore-policy-constraints": "infra/policies/gatekeeper/constraints",
+  "kore-policy-sync": "infra/charts/kore-policy-sync",
+  "kore-hostname-ownership-templates":
+    "infra/charts/kore-hostname-ownership-templates",
+  "kore-hostname-ownership": "infra/charts/kore-hostname-ownership",
+  "kore-workload-defaults-templates":
+    "infra/charts/kore-workload-defaults-templates",
+  "kore-workload-defaults": "infra/charts/kore-workload-defaults",
+  "kore-pvc-ownership-templates": "infra/charts/kore-pvc-ownership-templates",
+  "kore-pvc-ownership": "infra/charts/kore-pvc-ownership",
+  "kore-local-tls": "infra/charts/platform-certificate",
+  "kore-platform-config": "infra/charts/platform-config",
+};
+
+export const CHART_PACKAGE_SCRIPT =
+  ".github/scripts/package-platform-charts.sh";
+
+export const CHART_PATHS: readonly string[] = [
+  CHART_PACKAGE_SCRIPT,
+  ...Object.values(CHART_SOURCES),
+];
