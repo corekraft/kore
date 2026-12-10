@@ -95,6 +95,17 @@ describe("gatedOverlayEdits refuses a layer that no off flag gates", () => {
     expect(reasonOf(run())).toContain(FLAG);
   });
 
+  it("refuses when an overlay's features cannot be read, rather than naming a flag as not off", () => {
+    const result = gatedOverlayEdits(
+      [edit()],
+      BEFORES,
+      [{ features: null }],
+      "{}",
+      READS,
+    );
+    expect(reasonOf(result)).toContain("cannot be read");
+  });
+
   it("refuses a flag the diff does not read", () => {
     expect(reasonOf(run([edit()], BEFORES, () => false))).toContain(
       "does not read",

@@ -71,6 +71,11 @@ export function gatedOverlayEdits(
     }
     layers.push(...gatedLayers(added.value, components.value));
   }
+  if (overlays.some((o) => o.features === null)) {
+    return refuse(
+      "An environment overlay's features cannot be read, so no flag can be shown off in every overlay. Make each environment.yaml readable JSON at the base commit, then rerun.",
+    );
+  }
   const off = offEverywhere(overlays);
   for (const layer of layers) {
     const reason = refusalOf(layer, off, readsFlag);
