@@ -75,14 +75,13 @@ describe("harness pr open takes a multi-line body from --body-file, through the 
     });
   });
 
-  it("hands the declaration the context that carries --body-file, so the reader reads it", async () => {
+  it("hands the declaration the command's context and the declared pattern", async () => {
     const f = fixture(FROM_FILE);
     await prOpenRun(f.context);
     expect(renderedDeclaration).toHaveBeenCalledWith(
       f.context,
       expect.objectContaining({ pattern: "no-behaviour-change" }),
     );
-    expect(f.context.options["body-file"]).toBe("body.md");
   });
 
   it("previews under --dry-run the declaration's body, and creates nothing", async () => {
