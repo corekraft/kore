@@ -21,6 +21,7 @@ export {
   type EvidenceAuditInput,
 } from "./audit.js";
 export { judgeEvidence, type JudgeEvidenceInput } from "./judge-evidence.js";
+export { EvidenceReadError } from "./read-error.js";
 export {
   evidenceLinkOf,
   evidenceStatusOf,

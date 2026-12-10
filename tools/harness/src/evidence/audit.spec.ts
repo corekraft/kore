@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { RunOptions, RunResult, Runner } from "../runtime/index.js";
+import { EvidenceReadError } from "./read-error.js";
 import {
   evidenceAudits,
   MISSING_ITEM,
@@ -227,6 +228,19 @@ describe("evidenceAudits reads gh's answers and names a read that fails", () => 
     ]);
     await expect(evidenceAudits(runner, INPUT)).rejects.toThrow(
       /Resource not accessible[\s\S]*harness pr check 12/,
+    );
+  });
+
+  it("reports a failed statuses read as a read failure, apart from commits gh returned unreadable", async () => {
+    const runner = new FakeRunner([
+      {
+        match: (_command, args) =>
+          args.some((a) => a.endsWith("/statuses?per_page=100")),
+        result: { code: 1, stderr: "Resource not accessible" },
+      },
+    ]);
+    await expect(evidenceAudits(runner, INPUT)).rejects.toBeInstanceOf(
+      EvidenceReadError,
     );
   });
 

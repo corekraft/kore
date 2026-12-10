@@ -152,6 +152,38 @@ export function hasDeclaration(body: string): boolean {
   return body.split("\n").some((line) => SAFETY.test(line));
 }
 
+const FENCE_OPEN = /^ {0,3}(`{3,}|~{3,})/;
+
+function closesFence(line: string, open: string): boolean {
+  const close = /^ {0,3}(`{3,}|~{3,})[ \t]*$/.exec(line);
+  const run = close?.[1] ?? "";
+  return run[0] === open[0] && run.length >= open.length;
+}
+
+function endOfSection(
+  lines: readonly string[],
+  from: number,
+  limit: number,
+): number {
+  let fence: string | undefined;
+  for (let i = from; i < limit; i++) {
+    const line = lines[i] ?? "";
+    if (fence !== undefined) {
+      if (closesFence(line, fence)) {
+        fence = undefined;
+      }
+    } else {
+      const open = FENCE_OPEN.exec(line);
+      if (open !== null) {
+        fence = open[1] ?? "";
+      } else if (line.startsWith("## ")) {
+        return i;
+      }
+    }
+  }
+  return limit;
+}
+
 export function sectionIn(body: string): string | undefined {
   const lines = body.replace(/\r\n/g, "\n").split("\n");
   let safety = -1;
@@ -171,10 +203,7 @@ export function sectionIn(body: string): string | undefined {
   if (at < 0) {
     return undefined;
   }
-  let end = at + 1;
-  while (end < start && !(lines[end] ?? "").startsWith("## ")) {
-    end++;
-  }
+  const end = endOfSection(lines, at + 1, start);
   const section = lines.slice(at, end);
   while (section.length > 0 && (section.at(-1) ?? "").trim() === "") {
     section.pop();
@@ -206,10 +235,7 @@ export function spliceSection(
   const before = lines.slice(0, start);
   const at = before.findIndex((line) => EVIDENCE.test(line));
   if (at >= 0) {
-    let end = at + 1;
-    while (end < before.length && !(before[end] ?? "").startsWith("## ")) {
-      end++;
-    }
+    const end = endOfSection(before, at + 1, before.length);
     before.splice(at, end - at);
   }
   while (before.length > 0 && (before.at(-1) ?? "").trim() === "") {
