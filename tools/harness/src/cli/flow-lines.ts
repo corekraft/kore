@@ -232,8 +232,6 @@ export function tokensPerMergedChangeLine(
   return `Tokens per merged change: ${now}; ${before}`;
 }
 
-const count = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
-
 const perMergedSide = (
   perMerged: number | null,
   total: number,
@@ -242,7 +240,7 @@ const perMergedSide = (
 ): string =>
   perMerged === null
     ? "no merged change"
-    : `${perMerged} (${count(total, word)} over ${changes(merged)})`;
+    : `${perMerged} (${total} ${word}${total === 1 ? "" : "s"} over ${changes(merged)})`;
 
 export function mergedSessionLines({
   at,

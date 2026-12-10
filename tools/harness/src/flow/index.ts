@@ -154,8 +154,4 @@ export {
   type TwoWayWeek,
 } from "./two-way-door-share.js";
 
-export {
-  mergedSessions,
-  type MergedSessions,
-  type SessionFigure,
-} from "./merged-sessions.js";
+export { mergedSessions, type MergedSessions } from "./merged-sessions.js";

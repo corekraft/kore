@@ -264,22 +264,21 @@ const report: Command = {
       return fail(opened.error, 1);
     }
     const { events, skipped } = await opened.ledger.list({});
-    const options = {
-      ...flags,
-      cost: {
-        ...cost.cost,
-        ...(flags.trailingIdeas === undefined
-          ? {}
-          : { trailingIdeas: flags.trailingIdeas }),
-      },
-      weeklyTokenCeiling:
-        "weeklyTokenCeiling" in cost ? cost.weeklyTokenCeiling : undefined,
-      compactionCap: "compactionCap" in cost ? cost.compactionCap : undefined,
-    };
     const printed: Printed = {
-      ...buildReport(events, options),
+      ...buildReport(events, {
+        ...flags,
+        cost: {
+          ...cost.cost,
+          ...(flags.trailingIdeas === undefined
+            ? {}
+            : { trailingIdeas: flags.trailingIdeas }),
+        },
+        weeklyTokenCeiling:
+          "weeklyTokenCeiling" in cost ? cost.weeklyTokenCeiling : undefined,
+        compactionCap: "compactionCap" in cost ? cost.compactionCap : undefined,
+      }),
       skippedLines: skipped,
-      ...(await mergedSessionsReport(context, events, options)),
+      ...(await mergedSessionsReport(context, events, flags)),
     };
     deps.stdout(json ? `${JSON.stringify(printed)}\n` : text(printed));
     return 0;
