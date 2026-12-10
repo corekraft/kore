@@ -1,17 +1,21 @@
 import { beforeEach, expect, test, vi } from "vitest";
 import { MANIFEST_SUFFIX } from "./export-manifest.js";
 import { parseBackupManifest, type BackupManifest } from "./backup-manifest.js";
-import { decryptBackup } from "./backup-restore.js";
+import { decryptBackup, DecryptRefusedError } from "./backup-restore.js";
 import {
   canaryRows,
   checkNewestCanary,
   DrillCheckError,
+  RestoreFailedError,
   type CanaryCheckDeps,
   type WeeklyDrillJob,
 } from "./backup-drill-check.js";
 
 vi.mock("./backup-manifest.js");
-vi.mock("./backup-restore.js");
+vi.mock("./backup-restore.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./backup-restore.js")>()),
+  decryptBackup: vi.fn(),
+}));
 
 const DRILL_RECIPIENT = "age1drillonlyrecipient";
 const REAL_RECIPIENTS = ["age1vpsrecipient", "age1recoveryrecipient"];
@@ -192,31 +196,47 @@ test("a backup whose manifest names another database is refused as a drill failu
   expect(deps.decrypt).not.toHaveBeenCalled();
 });
 
-test("a manifest that cannot be parsed is refused as a drill failure that keeps the parse error, before anything is decrypted", async () => {
+test("a manifest that cannot be parsed rejects with the original parse error, not as a drill failure, and nothing is decrypted", async () => {
+  const parseError = new Error("manifest is not valid JSON");
   vi.mocked(parseBackupManifest).mockImplementationOnce(() => {
-    throw new Error("manifest is not valid JSON");
+    throw parseError;
   });
   const deps = checkDeps(canaryObjects(NEWEST));
 
-  const refusal = await refusalOf(checkNewestCanary(JOB, deps));
+  const failure = await refusalOf(checkNewestCanary(JOB, deps));
 
-  expect(refusal).toBeInstanceOf(DrillCheckError);
-  expect(refusal.message).toBe("manifest is not valid JSON");
+  expect(failure).toBe(parseError);
+  expect(failure).not.toBeInstanceOf(DrillCheckError);
   expect(deps.decrypt).not.toHaveBeenCalled();
 });
 
-test("a ciphertext that fails its manifest check is not restored and is refused as a drill failure", async () => {
-  vi.mocked(decryptBackup).mockRejectedValueOnce(
-    new Error(
-      "the stored object does not match its manifest (digest or size differs); nothing was decrypted",
-    ),
+test("a ciphertext that fails its manifest check is not restored and is refused as a drill failure that keeps the cause", async () => {
+  const refused = new DecryptRefusedError(
+    "the stored object does not match its manifest (digest or size differs); nothing was decrypted",
   );
+  vi.mocked(decryptBackup).mockRejectedValueOnce(refused);
   const deps = checkDeps(canaryObjects(NEWEST));
 
   const refusal = await refusalOf(checkNewestCanary(JOB, deps));
 
   expect(refusal).toBeInstanceOf(DrillCheckError);
   expect(refusal.message).toMatch(/does not match its manifest/);
+  expect(refusal.cause).toBe(refused);
+  expect(deps.restore).not.toHaveBeenCalled();
+});
+
+test("a plain error from the decrypt step rejects with the original error, not as a drill failure", async () => {
+  const decryptError = new Error("the age binary is missing");
+  const deps = checkDeps(canaryObjects(NEWEST), {
+    decrypt: vi.fn(async () => {
+      throw decryptError;
+    }),
+  });
+
+  const failure = await refusalOf(checkNewestCanary(JOB, deps));
+
+  expect(failure).toBe(decryptError);
+  expect(failure).not.toBeInstanceOf(DrillCheckError);
   expect(deps.restore).not.toHaveBeenCalled();
 });
 
@@ -233,8 +253,10 @@ test("restored rows that differ from the fixed rows are refused as a drill failu
   );
 });
 
-test("a restore that throws is refused as a drill failure that keeps the error text and the original error as its cause", async () => {
-  const restoreError = new Error("psql stopped on the first statement");
+test("a restore that throws its restore error is refused as a drill failure that keeps the error text and the original error as its cause", async () => {
+  const restoreError = new RestoreFailedError(
+    "psql stopped on the first statement",
+  );
   const deps = checkDeps(canaryObjects(NEWEST), {
     restore: vi.fn(async () => {
       throw restoreError;
@@ -246,6 +268,20 @@ test("a restore that throws is refused as a drill failure that keeps the error t
   expect(refusal).toBeInstanceOf(DrillCheckError);
   expect(refusal.message).toBe("psql stopped on the first statement");
   expect(refusal.cause).toBe(restoreError);
+});
+
+test("a plain error from the restore step rejects with the original error, not as a drill failure", async () => {
+  const restoreError = new Error("the scratch database is unreachable");
+  const deps = checkDeps(canaryObjects(NEWEST), {
+    restore: vi.fn(async () => {
+      throw restoreError;
+    }),
+  });
+
+  const failure = await refusalOf(checkNewestCanary(JOB, deps));
+
+  expect(failure).toBe(restoreError);
+  expect(failure).not.toBeInstanceOf(DrillCheckError);
 });
 
 test("a failed list call rejects with the original error, not as a drill failure", async () => {

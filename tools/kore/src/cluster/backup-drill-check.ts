@@ -1,20 +1,30 @@
 import { parseBackupManifest, type BackupManifest } from "./backup-manifest.js";
-import { decryptBackup } from "./backup-restore.js";
+import { decryptBackup, DecryptRefusedError } from "./backup-restore.js";
 import { MANIFEST_SUFFIX } from "./export-manifest.js";
 
 const BACKUP_SUFFIX = ".sql.age";
 
 export class DrillCheckError extends Error {}
 
+export class RestoreFailedError extends Error {}
+
 function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-async function refusingFailures<T>(attempt: () => T | Promise<T>): Promise<T> {
+type FailureClass = new (message?: string) => Error;
+
+async function refuseWhen<T>(
+  failure: FailureClass,
+  attempt: () => T | Promise<T>,
+): Promise<T> {
   try {
     return await attempt();
   } catch (error) {
-    throw new DrillCheckError(messageOf(error), { cause: error });
+    if (error instanceof failure) {
+      throw new DrillCheckError(messageOf(error), { cause: error });
+    }
+    throw error;
   }
 }
 
@@ -100,18 +110,18 @@ export async function checkNewestCanary(
   const prefix = canaryPrefix(job);
   const object = newestCanaryKey(await deps.list(prefix), prefix);
   const manifestKey = `${object}${MANIFEST_SUFFIX}`;
-  const manifestText = await deps.get(manifestKey);
-  const manifest = await refusingFailures(() =>
-    parseBackupManifest(manifestText, manifestKey),
+  const manifest = parseBackupManifest(
+    await deps.get(manifestKey),
+    manifestKey,
   );
   assertCanaryManifest(manifest, object, job);
   const ciphertext = await deps.get(object);
   const serverMajor = await deps.serverMajor();
-  const plaintext = await refusingFailures(() =>
+  const plaintext = await refuseWhen(DecryptRefusedError, () =>
     decryptBackup(manifest, serverMajor, ciphertext, deps.decrypt),
   );
   assertRowsMatch(
-    await refusingFailures(() => deps.restore(plaintext)),
+    await refuseWhen(RestoreFailedError, () => deps.restore(plaintext)),
     job.database,
   );
   return object;
