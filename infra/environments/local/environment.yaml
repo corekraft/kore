@@ -63,6 +63,7 @@
       "kore-scorecard-timer": false,
       "owner-writer": true,
       "light-path": false,
+      "merge-stage-split": false,
       "local-image-reuse": true,
       "registry-tag-pruning": false,
       "registry-revert-keep": true,
