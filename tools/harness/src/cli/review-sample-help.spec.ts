@@ -27,7 +27,7 @@ describe("the review sample help record", () => {
     }
   });
 
-  it("exits 1 when the limit passes and a step it cannot take yet is missing, and the error names the fix", () => {
+  it("the help says exit 1 covers a passed limit with a missing step, and that the error names the fix", () => {
     const refusal = sampleHelp.exits.find((exit) => exit.code === 1);
     expect(refusal?.meaning).toContain("the limit passed");
     expect(refusal?.meaning).toContain("the error names the fix");

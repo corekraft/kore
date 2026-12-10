@@ -8,6 +8,7 @@ import {
   type LightSamplePorts,
 } from "../judge/index.js";
 import type { CommandContext } from "../runtime/index.js";
+import { fakeContext } from "./command-support.js";
 import { failed } from "./judge-shared.js";
 import { sample, sampleRun } from "./review-sample-command.js";
 import { samplePorts } from "./review-sample-io.js";
@@ -44,7 +45,17 @@ const RUN: LightSampleRun = {
   measure: { sampled: 0, ruleBreaks: 0, limitPassed: false },
   breaks: [],
 };
-const PORTS = {} as LightSamplePorts;
+const unused = (): Promise<never> =>
+  Promise.reject(new Error("runLightSample is mocked, so no port runs"));
+const PORTS: LightSamplePorts = {
+  merges: unused,
+  review: unused,
+  lightPathOn: unused,
+  openIssue: unused,
+  fileIssue: unused,
+  openFlagOff: unused,
+  turnOff: unused,
+};
 let stdout: ReturnType<typeof vi.fn<(text: string) => void>>;
 
 function contextOf(json = false, dryRun = true): CommandContext {
@@ -52,11 +63,11 @@ function contextOf(json = false, dryRun = true): CommandContext {
     json,
     options: { "dry-run": dryRun },
     deps: {
-      env: {},
-      clock: { now: () => NOW },
+      ...fakeContext().deps,
+      clock: { now: () => NOW, sleep: () => Promise.resolve() },
       stdout,
     },
-  } as unknown as CommandContext;
+  };
 }
 
 beforeEach(() => {
@@ -119,7 +130,7 @@ describe("review sample runs the sample on the picked merges", () => {
     await sampleRun(contextOf());
     const error = vi.mocked(failed).mock.calls[0]?.[1];
     expect(error).toBeInstanceOf(JudgeError);
-    expect((error as Error).message).toBe(
+    expect(error instanceof JudgeError && error.message).toBe(
       "The Reviewer for PR #7 ended with no VERDICT block, so nothing was posted. Rerun `harness review run 7`; if it repeats, read the Reviewer's definition and brief.\nTo continue the sample, rerun `harness review sample`; `harness review run` does not continue it.",
     );
   });
