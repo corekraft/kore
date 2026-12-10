@@ -82,6 +82,18 @@ describe("reReviewStarts finds each re-review by the earlier verdict it follows"
     expect(starts[0]?.earlier).toBe("cccccccc");
   });
 
+  it("does not name a verdict on the start's own head as the earlier one", () => {
+    const starts = reReviewStarts(
+      [
+        ...FIRST(1),
+        review(15, 1, "posted:bbbbbbbb", 0),
+        review(20, 1, "started:bbbbbbbb"),
+      ],
+      ALL,
+    );
+    expect(starts[0]?.earlier).toBe("aaaaaaaa");
+  });
+
   it("does not name a verdict that came after the start", () => {
     const starts = reReviewStarts(
       [
