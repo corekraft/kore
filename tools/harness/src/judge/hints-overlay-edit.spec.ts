@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  editsOverlay,
   featureFlaggedGates,
   overlayEditOf,
   overlaysReadable,
@@ -12,12 +13,16 @@ import { add, ctx, del, file } from "./tooling.fixtures.js";
 vi.mock("./tooling.js", () => ({ isTooling: vi.fn() }));
 vi.mock("./hints-prereq.js", () => ({ prereqSplit: vi.fn() }));
 vi.mock("./hints-reads.js", () => ({ readsFlag: vi.fn() }));
-vi.mock("./hints-feature.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("./hints-feature.js")>()),
-  featureFlaggedGates: vi.fn(),
-  overlayEditOf: vi.fn(),
-  overlaysReadable: vi.fn(),
-}));
+vi.mock("./hints-feature.js", async (importOriginal) => {
+  const original = await importOriginal<typeof import("./hints-feature.js")>();
+  return {
+    ...original,
+    editsOverlay: vi.fn(original.editsOverlay),
+    featureFlaggedGates: vi.fn(),
+    overlayEditOf: vi.fn(),
+    overlaysReadable: vi.fn(),
+  };
+});
 vi.mock("./none-files.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./none-files.js")>()),
   addsSource: vi.fn(),
@@ -61,6 +66,7 @@ beforeEach(() => {
     (_files, _overlays, edit) => edit?.ok === true,
   );
   vi.mocked(featureFlaggedGates).mockReturnValue({ upstream: [], reached: [] });
+  vi.mocked(editsOverlay).mockReset();
 });
 
 describe("hintsFor feature-flagged reads an overlay edit only as its gated layers allow", () => {
@@ -93,6 +99,7 @@ describe("hintsFor feature-flagged reads an overlay edit only as its gated layer
     const layerLine = file("infra/environments/vps/environment.yaml", [
       [ctx('  "componentValues":'), add(`      "${FLAG}": ["x.yaml"],`)],
     ]);
+    vi.mocked(editsOverlay).mockImplementation((f) => f === layerLine);
     expect(
       hintsFor("feature-flagged", [code, layerLine], OVERLAYS, [], GATES),
     ).toStrictEqual({ flags: [], flagPresentAndOff: false });

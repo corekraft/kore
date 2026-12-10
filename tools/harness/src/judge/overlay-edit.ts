@@ -29,7 +29,7 @@ function refusalOf(
   readsFlag: (flag: string) => boolean,
 ): string | undefined {
   if (!layer.filtered) {
-    return `The componentValues layer ${layer.path} of ${layer.component} is not declared filtered: infra/catalog/components.yaml does not set layersFilteredByValuesFlags on ${layer.component}, so kore may read each ${layer.component} layer whether or not its valuesFlags flag is on, and no flag can keep this layer dark. Remove the layer from this change, or merge that declaration to main in a separate pull request first, then rerun.`;
+    return `The componentValues layer ${layer.path} of ${layer.component} is not declared filtered: infra/catalog/components.yaml does not set layersFilteredByValuesFlags on ${layer.component}, so kore may read each ${layer.component} layer whether or not its valuesFlags flag is on, and no flag can keep this layer dark. Merge that declaration to main in a separate pull request first only if kore filters this component's layers by valuesFlags. Otherwise, remove the layer from this change and add it in its own pull request with a live run, then rerun.`;
   }
   if (layer.flag === undefined) {
     return `The componentValues layer ${layer.path} of ${layer.component} has no valuesFlags entry in infra/catalog/components.yaml, so no flag gates it. The catalog is read at the base commit, so the valuesFlags entry must merge to main in a separate pull request first. Then rerun, or remove the layer from this change.`;

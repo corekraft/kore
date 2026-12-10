@@ -91,7 +91,7 @@ describe("gatedOverlayEdits refuses a layer whose component does not declare its
     ]);
     expect(run()).toStrictEqual({
       ok: false,
-      reason: `The componentValues layer ${LAYER} of oci-registry is not declared filtered: infra/catalog/components.yaml does not set layersFilteredByValuesFlags on oci-registry, so kore may read each oci-registry layer whether or not its valuesFlags flag is on, and no flag can keep this layer dark. Remove the layer from this change, or merge that declaration to main in a separate pull request first, then rerun.`,
+      reason: `The componentValues layer ${LAYER} of oci-registry is not declared filtered: infra/catalog/components.yaml does not set layersFilteredByValuesFlags on oci-registry, so kore may read each oci-registry layer whether or not its valuesFlags flag is on, and no flag can keep this layer dark. Merge that declaration to main in a separate pull request first only if kore filters this component's layers by valuesFlags. Otherwise, remove the layer from this change and add it in its own pull request with a live run, then rerun.`,
     });
   });
 });
