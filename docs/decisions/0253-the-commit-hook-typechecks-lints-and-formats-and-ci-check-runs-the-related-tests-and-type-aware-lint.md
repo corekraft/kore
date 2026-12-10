@@ -8,13 +8,13 @@ last-verified: 2026-12-10
 
 # ADR 0253: The commit hook typechecks, lints and formats, and CI check runs the related tests and type-aware lint
 
-Source: [Run the CPU-heavy checks on CI, not on the agent host](https://github.com/corekraft/kore/issues/4298), and the staged split in [Decision: Should the factory move typecheck, type-aware lint and related unit tests from the host to CI `check`?](https://github.com/corekraft/kore/issues/4307). The owner approved stage 4 on 2026-12-09, including the change to the AGENTS.md rule.
+Source: [Run the CPU-heavy checks on CI, not on the agent host](https://github.com/corekraft/kore/issues/4298), and the staged split in [Decision: Should the factory move typecheck, type-aware lint and related unit tests from the host to CI `check`?](https://github.com/corekraft/kore/issues/4307). The owner approved the stage that changes the AGENTS.md rule on 2026-12-09.
 
 Refines: [The commit hook runs a changed file's own specs, not every spec that imports it](0236-the-commit-hook-runs-a-changed-file-s-own-specs-not-every-spec-that-imports-it.md). Its sentence "This refines the rule that the unit tests related to the change pass before each commit" is refined here: with the flag on, the related unit tests move to CI check. Its statement "Typecheck still covers it at commit" stands.
 
 ## Context
 
-On kore-agents the CPU goes to checks that run on the host in each worktree, not to the agent sessions. The stage 1 sample on the split ticket counted 5928 CPU seconds for `vitest` under `test-related` in one hour, the largest single cost.
+On kore-agents the CPU goes to checks that run on the host in each worktree, not to the agent sessions. The first CPU sample, on the split ticket, counted 5928 CPU seconds for `vitest` under `test-related` in one hour, the largest single cost.
 
 Before this decision, the commit hook ran typecheck, lint, format and the related unit tests on the host at every commit. CI check ran the same fast set again on each pull request.
 
@@ -23,10 +23,10 @@ Before this decision, the commit hook ran typecheck, lint, format and the relate
 With the four flags on in the local overlay (`related-tests-in-ci`, `type-aware-lint-in-ci`, `evidence-in-ci` and `evidence-on-actions`), the checks run as follows.
 
 1. **Typecheck stays at commit.** The commit hook typechecks `tools/kore` when a commit changes it, and `tools/harness` when a commit changes it. A commit that changes `apps/` or the `infra/` folders `apis`, `catalog`, `charts`, `environments`, `observability`, `policies` or `tofu` typechecks `tools/kore`.
-2. **Plain lint and format stay at commit.** The commit hook runs oxlint without type-aware rules on the staged TypeScript under `tools/kore/src`, `tools/harness/src` and `tools/harness/tests`, then runs prettier on it, which writes the formatted file into the commit. The post-edit hook runs the same plain oxlint, and a prettier check, on each TypeScript file an agent edits. No CI job checks format.
+2. **Plain lint and format stay at commit.** The commit hook runs oxlint without type-aware rules on the staged TypeScript under `tools/kore/src`, `tools/harness/src` and `tools/harness/tests`, then runs prettier on it, which writes the formatted file into the commit. The post-edit hook runs the same plain oxlint, and a prettier format check, on each TypeScript file an agent edits under `tools/kore/src`, `tools/harness/src` or `tools/harness/tests`. No CI job checks format.
 3. **Type-aware lint moves to CI check.** The commit hook runs no type-aware lint. CI check runs the type-aware lint of each changed package.
 4. **Related unit tests move to CI check.** The commit hook runs no related unit tests, except in two cases that stay in the hook. A commit that deletes a file runs the related unit tests, because CI check sees no deleted file. A commit that changes a package's config file (`package.json`, `package-lock.json`, `tsconfig.json`, `vitest.config.ts`, or kore's `src/test-setup-support.ts`) runs that package's whole unit suite, because such a file can change every spec.
-5. **CI check runs each source file's related tests.** For each changed source file, CI check runs its own specs, or, for a file with none, the specs that import it. A failing related test fails CI check. CI check sets `KORE_CI_CHECK`, so it keeps every related spec even with the flag on.
+5. **CI check runs each source file's related tests.** For each changed source file, CI check runs its own specs, or, for a file with none, the specs that import it. A test-support file (`*-support.ts`) runs only its own specs, if any, and never the specs that import it, because it is a fixture and not code under test. A failing related test fails CI check. CI check sets `KORE_CI_CHECK`, so it keeps every related spec even with the flag on.
 6. **The writer's local run names its specs.** With the flag on, `mise run test-related <files>` runs only the spec files among the files it is given, so a writer sees a new test fail before it pushes.
 7. **The evidence checks run in the workflow.** With `evidence-in-ci` and `evidence-on-actions` on, `pr open` and `pr evidence` start the evidence workflow for their `--run` checks, so those checks run on GitHub, not on the host. `pr evidence --args-json` still runs them on the host. This changes where the checks run, not what they check.
 8. **The full suites stay in CI full.** The full unit suites and coverage run once per landing in CI full, and the judge merges no head without a green full run.

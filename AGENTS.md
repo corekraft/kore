@@ -152,7 +152,8 @@ the plans and ADRs record why. Find them through
   `judge merge` refuses a head with no green full run. The split is in
   [The commit hook typechecks, lints and formats, and CI check runs the related tests and type-aware lint](docs/decisions/0253-the-commit-hook-typechecks-lints-and-formats-and-ci-check-runs-the-related-tests-and-type-aware-lint.md).
   _Enforced: commit hooks (typecheck, plain lint, format), post-edit hook (plain lint and
-  format of each edited TypeScript file), stop hook (typecheck), CI `check` (typecheck,
+  a format check of each edited TypeScript file under `tools/kore/src`, `tools/harness/src`
+  and `tools/harness/tests`), stop hook (typecheck), CI `check` (typecheck,
   lint, related tests, scans), CI `full` (full suites), judge precheck (full run for the
   head)._
 - **Refs until green.** An issue whose outcome needs a live or nightly run gets
