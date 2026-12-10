@@ -41,7 +41,7 @@ export {
   activationProof,
   activationProofWithRunGate,
 } from "./activation-gate.js";
-export { RUN_GATE_FLAG, runGateOn } from "./run-gate.js";
+export { isRunRefusal, RUN_GATE_FLAG, runGateOn } from "./run-gate.js";
 export type { OutcomeRecords } from "./outcome-records.js";
 export type { OutcomeEnvironment } from "./environment-names.js";
 export {

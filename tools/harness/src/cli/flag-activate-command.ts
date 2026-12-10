@@ -8,11 +8,12 @@ import {
   LOCAL_ENVIRONMENT,
   RUN_GATE_FLAG,
   clearanceAccepted,
+  isRunRefusal,
   isWaiverRefusal,
   readOverlay,
   withFlagOn,
 } from "../flag/index.js";
-import type { Proof, ProofSource } from "../flag/index.js";
+import type { Overlay, Proof, ProofSource } from "../flag/index.js";
 import {
   activationFor,
   assertCanTurnOn,
@@ -95,6 +96,32 @@ function activationReport(
   return `${warnings.join("")}Flag ${flag} is on in ${environment}${BASIS[proof.source]}; proof: ${proof.path}\n`;
 }
 
+interface Unproven {
+  flag: string;
+  environment: string;
+  overlay: Overlay;
+}
+
+async function refusalFor(
+  context: CommandContext,
+  base: string,
+  { flag, environment, overlay }: Unproven,
+  refused: string[],
+): Promise<FlagError> {
+  if (refused.every(isRunRefusal)) {
+    return new FlagError(
+      `No live run of ${flag} in ${environment} counts, so ${overlay.path} is unchanged: ${refused.join("; ")}.`,
+    );
+  }
+  const { deps } = context;
+  const clearance = await clearanceOn(context, base, environment);
+  return new FlagError(
+    refused.every(isWaiverRefusal)
+      ? `${refused.join("; ")}. ${noOutcomeMessage(flag, environment, overlay, clearance, await provenanceOn(deps.fs, base))}`
+      : `No live run of ${flag} in ${environment} counts, so ${overlay.path} is unchanged: ${refused.join("; ")}. Re-prove it live on charts equal to the release chart lock, then record a new verification outcome with --lock and --charts${(await provenanceOn(deps.fs, base)) ? " and --path <flagged path>" : ""}.${clearance ? " A release-gate clearance of local proof counts too (ADR 0188)." : ""}`,
+  );
+}
+
 async function activateFlag(context: CommandContext): Promise<number> {
   const { deps, json } = context;
   const { flag, environment } = activationTarget(context);
@@ -108,11 +135,11 @@ async function activateFlag(context: CommandContext): Promise<number> {
     release: await releaseLock(context, base),
   });
   if (proof === undefined && refused.length > 0) {
-    const clearance = await clearanceOn(context, base, environment);
-    throw new FlagError(
-      refused.every(isWaiverRefusal)
-        ? `${refused.join("; ")}. ${noOutcomeMessage(flag, environment, overlay, clearance, await provenanceOn(deps.fs, base))}`
-        : `No live run of ${flag} in ${environment} counts, so ${overlay.path} is unchanged: ${refused.join("; ")}. Re-prove it live on charts equal to the release chart lock, then record a new verification outcome with --lock and --charts${(await provenanceOn(deps.fs, base)) ? " and --path <flagged path>" : ""}.${clearance ? " A release-gate clearance of local proof counts too (ADR 0188)." : ""}`,
+    throw await refusalFor(
+      context,
+      base,
+      { flag, environment, overlay },
+      refused,
     );
   }
   if (proof === undefined) {

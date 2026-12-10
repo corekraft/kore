@@ -68,4 +68,13 @@ describe("flag activate writes nothing when the gate refuses a confirmed record 
     expect(await activate.run(context)).toBe(1);
     expect(err()).toContain(REASON);
   });
+
+  it("leaves out the chart lock sentence, which is not the fix for a failed shared run", async () => {
+    const { context, err } = flagContext();
+    expect(await activate.run(context)).toBe(1);
+    expect(err()).toBe(
+      `No live run of ${FLAG} in local counts, so ${OVERLAY} is unchanged: ${REASON}.\n`,
+    );
+    expect(err()).not.toContain("release chart lock");
+  });
 });
