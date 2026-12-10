@@ -1,6 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { IdeaError } from "../idea/index.js";
 import { parseOutcome } from "./model.js";
+
+vi.mock("./run.js");
 
 const window = {
   kind: "verification",
