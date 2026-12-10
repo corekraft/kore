@@ -120,6 +120,7 @@ const EXPORTED: readonly string[] = [
   "noneReplayGate",
   "parseDeclaration",
   "parseLabels",
+  "patternCheckOf",
   "patternNoneOn",
   "postReview",
   "precheck",

@@ -1,5 +1,6 @@
 import { JudgeError, type AuditFinding } from "../judge/index.js";
 import type { Runner } from "../runtime/index.js";
+import { EvidenceReadError } from "./read-error.js";
 import { digestOf, sectionIn } from "./section.js";
 import { EVIDENCE_STATUS } from "./status.js";
 
@@ -52,7 +53,7 @@ async function ghRead(
 ): Promise<string> {
   const done = await runner.run("gh", ["api", path], { cwd: input.root });
   if (done.code !== 0) {
-    throw new JudgeError(
+    throw new EvidenceReadError(
       `gh api could not read ${what} for PR #${input.pr}: ${done.stderr.trim()}. Check \`gh auth status\`, then rerun harness pr check ${input.pr}.`,
     );
   }
