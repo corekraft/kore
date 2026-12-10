@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { ManifestEntry } from "../flag/index.js";
-import { parseDiff } from "./diff.js";
+import type { ChangedFile } from "./diff.js";
 import {
   outcomeOf,
   retiredFlagsOf,
+  retirementMismatch,
   retirementRefusals,
   type RetirementFacts,
 } from "./retire-precheck.js";
@@ -12,14 +13,18 @@ const FLAG = "ingress-agentgateway";
 const OVERLAY = "infra/environments/local/environment.yaml";
 const CATALOG = "infra/catalog/flags.yaml";
 
-const hunk = (path: string, lines: string[]) =>
-  [
-    `diff --git a/${path} b/${path}`,
-    `--- a/${path}`,
-    `+++ b/${path}`,
-    "@@ -1,3 +1,2 @@",
-    ...lines,
-  ].join("\n");
+const fileWith = (path: string, removed: string[]): ChangedFile => ({
+  path,
+  previousPath: path,
+  status: "modified",
+  deleted: false,
+  added: [],
+  addedLines: [],
+  removed: removed.length,
+  netRemoved: removed.length,
+  after: [],
+  trail: removed.map((text) => ({ kind: "removed", text, start: false })),
+});
 
 const entry = (overrides: Partial<ManifestEntry> = {}): ManifestEntry => ({
   name: FLAG,
@@ -44,18 +49,19 @@ const ready: RetirementFacts = {
 
 describe("retiredFlagsOf", () => {
   it("names a flag that the diff removes from both the local overlay and the catalog", () => {
-    const diff = [
-      hunk(OVERLAY, [`-    "${FLAG}": true,`]),
-      hunk(CATALOG, [
-        `-    { "name": "${FLAG}", "kind": "feature", "applies": ["local"] },`,
+    const files = [
+      fileWith(OVERLAY, [`    "${FLAG}": true,`]),
+      fileWith(CATALOG, [
+        `    { "name": "${FLAG}", "kind": "feature", "applies": ["local"] },`,
       ]),
-    ].join("\n");
-    expect(retiredFlagsOf(parseDiff(diff))).toEqual([FLAG]);
+    ];
+    expect(retiredFlagsOf(files)).toEqual([FLAG]);
   });
 
   it("ignores a flag the diff removes from the overlay but keeps in the catalog", () => {
-    const diff = hunk(OVERLAY, [`-    "${FLAG}": true,`]);
-    expect(retiredFlagsOf(parseDiff(diff))).toEqual([]);
+    expect(
+      retiredFlagsOf([fileWith(OVERLAY, [`    "${FLAG}": true,`])]),
+    ).toEqual([]);
   });
 });
 
@@ -79,6 +85,24 @@ describe("retirementRefusals", () => {
     ]);
   });
 
+  it("refuses a retirement of a flag that is off in the local overlay at the base", () => {
+    expect(retirementRefusals({ ...ready, onAtBase: false })).toEqual([
+      expect.stringContaining("is off in the local overlay at the base"),
+    ]);
+  });
+
+  it("refuses a retirement of a flag that the base catalog does not declare", () => {
+    expect(retirementRefusals({ ...ready, entry: undefined })).toEqual([
+      expect.stringContaining("has no entry in the flag catalog at the base"),
+    ]);
+  });
+
+  it("refuses a retirement of an environment flag", () => {
+    expect(
+      retirementRefusals({ ...ready, entry: entry({ kind: "environment" }) }),
+    ).toEqual([expect.stringContaining("is an environment flag")]);
+  });
+
   it("refuses a flag that the catalog marks as not applying to local", () => {
     expect(
       retirementRefusals({
@@ -86,6 +110,12 @@ describe("retirementRefusals", () => {
         entry: entry({ notApplicable: ["local"] }),
       }),
     ).toEqual([expect.stringContaining("does not apply to local")]);
+  });
+
+  it("refuses a retirement with no recorded activation of the flag in local", () => {
+    expect(retirementRefusals({ ...ready, activated: false })).toEqual([
+      expect.stringContaining("has no recorded activation in local"),
+    ]);
   });
 
   it("refuses a retirement that names no expand step", () => {
@@ -104,6 +134,18 @@ describe("retirementRefusals", () => {
         "expand step on the Expand step line is not merged",
       ),
     ]);
+  });
+});
+
+describe("retirementMismatch", () => {
+  it("names each refused flag with its reasons in the expand-contract mismatch", () => {
+    expect(
+      retirementMismatch([
+        { flag: FLAG, reasons: ["first reason", "second reason"] },
+      ]),
+    ).toBe(
+      `expand-contract, but the retirement of ${FLAG} is refused: first reason; second reason`,
+    );
   });
 });
 

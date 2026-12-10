@@ -1,7 +1,6 @@
 import {
   FLAG_MANIFEST,
   LOCAL_ENVIRONMENT,
-  retirementEnvironments,
   type ManifestEntry,
 } from "../flag/index.js";
 import type { ChangedFile } from "./diff.js";
@@ -57,7 +56,8 @@ function entryRefusals(flag: string, entry: ManifestEntry | undefined) {
       `${flag} is an environment flag, and an environment flag is a setting that does not retire; keep it as an environment setting`,
     ];
   }
-  return retirementEnvironments(entry).includes(LOCAL_ENVIRONMENT)
+  return entry.applies.includes(LOCAL_ENVIRONMENT) &&
+    !entry.notApplicable.includes(LOCAL_ENVIRONMENT)
     ? []
     : [
         `${flag} does not apply to local, so the local rule does not retire it; it keeps the soak rule`,
