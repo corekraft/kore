@@ -60,7 +60,7 @@ test("with external-gateway off nothing of the external Gateway renders, whateve
   assert.doesNotMatch(output, /kore-gateway-external-service/);
 });
 
-test("with the external Gateway on it has one HTTP listener on port 80 and admits only HTTPRoute, from its own namespace", async () => {
+test("with the external Gateway on it has one HTTP listener on port 80 and admits only HTTPRoute, from shared-Gateway namespaces", async () => {
   const base = await loadRepository("vps");
   const output = render(
     withFeatures(base, Object.fromEntries(externalFlags.map((f) => [f, true]))),
@@ -77,7 +77,10 @@ test("with the external Gateway on it has one HTTP listener on port 80 and admit
   assert.match(gateway, /^      protocol: HTTP$/m);
   assert.match(gateway, /kind: HTTPRoute/);
   assert.doesNotMatch(gateway, /kind: (TLSRoute|TCPRoute|GRPCRoute)/);
-  assert.match(gateway, /from: Same/);
+  assert.match(
+    gateway,
+    /namespaces: \{from: Selector, selector: \{matchLabels: \{platform\.kore\.dev\/shared-gateway: "true"\}\}\}/,
+  );
 });
 
 test("the external Gateway never carries a passthrough, TCP, database or HTTPS listener, whatever other flags are on", async () => {
@@ -273,7 +276,7 @@ test("the two flags are listed false in every overlay", async () => {
   }
 });
 
-test("the external Gateway's HTTP listener still admits routes from its own namespace only, so an HTTP-01 solver's route must live in kore-system", async () => {
+test("the external Gateway's HTTP listener admits routes from shared-Gateway namespaces, so an HTTP-01 solver's route can live in its suborg namespace", async () => {
   const base = await loadRepository("vps");
   const output = render(
     withFeatures(base, {
@@ -287,5 +290,8 @@ test("the external Gateway's HTTP listener still admits routes from its own name
   const gateway = documentNamed(output, "Gateway", "kore-gateway-external");
   assert.ok(gateway, "the external Gateway renders");
   assert.match(gateway, /^    - name: http$/m);
-  assert.match(gateway, /namespaces: \{from: Same\}/);
+  assert.match(
+    gateway,
+    /namespaces: \{from: Selector, selector: \{matchLabels: \{platform\.kore\.dev\/shared-gateway: "true"\}\}\}/,
+  );
 });

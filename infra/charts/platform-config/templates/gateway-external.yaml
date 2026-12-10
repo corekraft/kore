@@ -33,7 +33,11 @@ spec:
       protocol: HTTP
       allowedRoutes:
         kinds: [{kind: HTTPRoute}]
+{{- if and (include "platform-config.serviceListenerSets" .) (include "platform-config.sharedGateway" .) }}
+        namespaces: {from: Selector, selector: {matchLabels: {platform.kore.dev/shared-gateway: "true"}}}
+{{- else }}
         namespaces: {from: Same}
+{{- end }}
 ---
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
