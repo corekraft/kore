@@ -240,15 +240,16 @@ test("the Kotlin BFF template runs Flyway through a migrate command, with exact 
   assert.match(script, /"dev\.kore\.bff\.migration\.MigrateKt"/);
 });
 
-test("the Kotlin BFF template copies the migrations folder beside it onto the classpath as db/migration", async () => {
-  assert.match(
-    await read(build),
-    /from\("\.\.\/migrations"\)\s*\{\s*into\("db\/migration"\)/,
-  );
+test("the Kotlin BFF template keeps its migrations in its own resources, so the build copies nothing from outside the template", async () => {
+  const script = await read(build);
+  assert.doesNotMatch(script, /\.\.\/migrations/);
+  assert.doesNotMatch(script, /processResources/);
 });
 
 test("the first Kotlin BFF template migration has no SET line, no comment and no index", async () => {
-  const sql = await read("templates/migrations/V1__create_session_tables.sql");
+  const sql = await read(
+    "templates/kotlin-bff/src/main/resources/db/migration/V1__create_session_tables.sql",
+  );
   assert.doesNotMatch(sql, /^\s*SET\s/im);
   assert.doesNotMatch(sql, /--|\/\*/);
   assert.doesNotMatch(sql, /CREATE\s+(UNIQUE\s+)?INDEX/i);
@@ -257,7 +258,8 @@ test("the first Kotlin BFF template migration has no SET line, no comment and no
 });
 
 test("kore's migration classifier classes the first Kotlin BFF template migration as expand", async () => {
-  const path = "templates/migrations/V1__create_session_tables.sql";
+  const path =
+    "templates/kotlin-bff/src/main/resources/db/migration/V1__create_session_tables.sql";
   const sql = await read(path);
   assert.deepEqual(classifyMigrationFile(path, sql), {
     path,
@@ -266,7 +268,8 @@ test("kore's migration classifier classes the first Kotlin BFF template migratio
 });
 
 test("the second Kotlin BFF template migration creates the two session indexes concurrently, and kore's classifier calls it expand", async () => {
-  const path = "templates/migrations/V2__add_session_indexes.sql";
+  const path =
+    "templates/kotlin-bff/src/main/resources/db/migration/V2__add_session_indexes.sql";
   const sql = await read(path);
   assert.deepEqual(sql.trim().split("\n"), [
     "CREATE INDEX CONCURRENTLY IF NOT EXISTS SPRING_SESSION_IX2 ON SPRING_SESSION (EXPIRY_TIME);",
@@ -283,4 +286,13 @@ test("the Kotlin BFF template migrations are linted with squawk at the pinned ve
   assert.match(tools, /"npm:squawk-cli" = "2\.75\.0"/);
   assert.match(tools, /\[tasks\.lint-kotlin-bff-migrations\]/);
   assert.match(tools, /\[tasks\.scan\][\s\S]*"lint-kotlin-bff-migrations"/);
+});
+
+test("the squawk lint reads the migrations in the template's resources folder, and the mise file no longer names the old templates/migrations folder", async () => {
+  const tools = await read(".mise.toml");
+  assert.match(
+    tools,
+    /for m in templates\/kotlin-bff\/src\/main\/resources\/db\/migration\/\*\.sql/,
+  );
+  assert.doesNotMatch(tools, /templates\/migrations/);
 });

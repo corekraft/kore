@@ -98,9 +98,9 @@ Pinned sign-in dependencies and their evidence are in
 ## Migrations
 
 Flyway runs only in the `migrate` command, `dev.kore.bff.migration.MigrateKt`,
-never at app start. The migration files live in `templates/migrations`, are
-copied onto the classpath as `db/migration`, and are recorded in the
-`schema_migrations` table. The command reads `PGHOST`, `PGPORT`, `PGDATABASE`,
+never at app start. The migration files live in
+`src/main/resources/db/migration`, on the classpath as `db/migration`, and are
+recorded in the `schema_migrations` table. The command reads `PGHOST`, `PGPORT`, `PGDATABASE`,
 `PGUSER`, `PGPASSWORD` and `PGSSLMODE`, the variables the platform Job sets. A
 missing or blank variable stops it and names that variable. The password is
 never printed.

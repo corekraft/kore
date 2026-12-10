@@ -39,10 +39,6 @@ tasks.test {
     useJUnitPlatform()
 }
 
-tasks.processResources {
-    from("../migrations") { into("db/migration") }
-}
-
 tasks.register<JavaExec>("migrate") {
     mainClass.set("dev.kore.bff.migration.MigrateKt")
     classpath = sourceSets["main"].runtimeClasspath
