@@ -7,6 +7,9 @@
     kore_host_ports_flag: >-
       {{ (lookup('ansible.builtin.file', playbook_dir ~ '/../../environments/vps/environment.yaml')
       | from_yaml).features['host-published-ports'] | default(false) }}
+    kore_judge_host_flag: >-
+      {{ (lookup('ansible.builtin.file', playbook_dir ~ '/../../environments/vps/environment.yaml')
+      | from_yaml).features['judge-host'] | default(false) }}
   roles:
     - base
     - tailscale
