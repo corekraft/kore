@@ -260,7 +260,7 @@ export interface GoldenPathDeliveryValues {
     gatewayClassName: string;
     internalDomain?: string;
     internalGateway?: { name: string; namespace: string };
-    externalGateway?: { name: string; namespace: string };
+    externalGateway?: { name: string; namespace: string; issuer?: string };
   };
   serviceListenerSets?: boolean;
   sharedGateway?: boolean;

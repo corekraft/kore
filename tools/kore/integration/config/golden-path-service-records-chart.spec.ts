@@ -104,3 +104,31 @@ test("with undercurrentDelivery on neither the ApplicationSet nor the records Ap
   assert.equal(apps.length, 1);
   assert.doesNotMatch(apps[0]!, /undercurrent\.yaml/);
 });
+
+test("with suborgTenancy and undercurrentDelivery off the records Application excludes the undercurrent record file, so the Service record is held in git's suborg layout too", async () => {
+  const apps = applications(
+    await delivery(
+      "--set",
+      "serviceRecords=true",
+      "--set",
+      "suborgTenancy=true",
+    ),
+  );
+  assert.equal(apps.length, 1);
+  assert.match(apps[0]!, /exclude: "\{\*\.release\.json,undercurrent\.json\}"/);
+});
+
+test("with suborgTenancy and undercurrentDelivery on the records Application keeps the undercurrent record file", async () => {
+  const apps = applications(
+    await delivery(
+      "--set",
+      "serviceRecords=true",
+      "--set",
+      "suborgTenancy=true",
+      "--set",
+      "undercurrentDelivery=true",
+    ),
+  );
+  assert.equal(apps.length, 1);
+  assert.match(apps[0]!, /exclude: "\*\.release\.json"/);
+});

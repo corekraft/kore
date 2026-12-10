@@ -236,15 +236,19 @@ test("a release's rejected lists are checked against the components of its own r
   });
 });
 
-test("names are unique across this environment's specs and the legacy registrations", async () => {
-  files = { [`${dir}/leads.json`]: spec };
+test("a legacy registration joins the name check only for the environments it names", async () => {
+  files = {
+    [`${dir}/leads.json`]: spec,
+    [`${root}/checkout.yaml`]: '{"spec":{"environments":["local"]}}',
+    [`${root}/lobby.yaml`]: '{"spec":{"environments":["vps"]}}',
+  };
   vi.mocked(registrationPaths).mockResolvedValue(
-    new Map([["checkout", "infra/services/checkout.yaml"]]),
+    new Map(Object.entries({ checkout: "checkout.yaml", lobby: "lobby.yaml" })),
   );
   await check();
   expect(duplicateNameErrors).toHaveBeenCalledWith([
-    { name: "leads", file: "infra/environments/local/services/leads.json" },
-    { name: "checkout", file: "infra/services/checkout.yaml" },
+    expect.objectContaining({ name: "leads" }),
+    expect.objectContaining({ name: "checkout" }),
   ]);
 });
 
