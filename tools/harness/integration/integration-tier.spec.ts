@@ -202,11 +202,7 @@ let fixture = "";
 let base = "";
 
 const git = (...args: string[]) =>
-  execFileSync("git", args, {
-    cwd: fixture,
-    env: gitEnv,
-    encoding: "utf8",
-  }).trim();
+  String(execFileSync("git", args, { cwd: fixture, env: gitEnv })).trim();
 
 function putFile(path: string, text = "base\n"): void {
   mkdirSync(dirname(join(fixture, path)), { recursive: true });
@@ -283,6 +279,10 @@ describe("the integration path filter", () => {
     ["tools/harness/src/session/other.ts", HARNESS],
     ["tools/kore/src/runtime/runner.ts", { kore: true, harness: false }],
     ["docs/index.md", { kore: false, harness: false }],
+    [".claude/settings.json", { kore: false, harness: false }],
+    [".claude/agents/reviewer.md", { kore: false, harness: false }],
+    ["skills/handoff/SKILL.md", { kore: false, harness: false }],
+    [".codex/config.toml", { kore: false, harness: false }],
   ])("a pull request that changes %s starts the jobs %j", (path, jobs) => {
     expect(change(write(path))).toEqual(jobs);
   });
