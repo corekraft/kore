@@ -32,6 +32,7 @@ This is the design. The flags `platform-rollout-shadow` and `platform-rollout-ap
 - It installs the packages of that commit from the lockfile, with no install scripts.
 - A commit that changes only inert paths starts no run. A test pins the inert paths.
 - The timer and the host updater share one lock, so they never apply at the same time.
+- This lock does not cover a hand rollout. See "A hand rollout and the timer".
 - The host playbook will write its applied commit to `/etc/kore-host-update/applied`. `platform up --on-host` will read this file.
 
 ### What it holds
@@ -54,6 +55,22 @@ The next release clears hold 7 with no hand step. A merged pull request that add
 - The timer reads the switch before each run and again immediately before `platform up`. A failed read also stops it.
 - The switch does not end a run that is active.
 
+### A hand rollout and the timer
+
+When the apply flag is on, a session does these steps for each hand rollout:
+
+1. Open an issue in corekraft/kore with the label `vps-rollout-stop`.
+2. Wait until no run of the timer is active. Read the state of the timer service on kore-vps over SSH. If this read fails, do not start.
+3. Run the hand rollout from a commit of main that is not older than the last applied commit. Use the chart lock and the image lock of the newest release.
+4. After a green hand rollout, record the applied commit with the command for this. Also record the `platform.rolled-out` event.
+5. Close the issue that the session opened. Do not close a switch issue that a different person or session opened.
+
+If the hand rollout fails, keep the issue open until a hand rollout of a fix or a revert is green.
+
+Each other hand command that changes the vps cluster, such as the uninstall of a release, uses steps 1, 2 and 5.
+
+This is a rule for the session. No code refuses a hand command that does not obey it.
+
 ### How it fails and rolls back
 
 - A run stops at the first red readiness check. Helm returns the failed release to its last good state, as the code does now.
@@ -64,7 +81,28 @@ The next release clears hold 7 with no hand step. A merged pull request that add
 
 ### What this changes
 
-This replaces two rules of [Platform releases reach vps by a recorded rollout and roll back by revert](https://github.com/corekraft/kore/blob/main/docs/domains/platform-releases/decisions/0150-platform-releases-reach-vps-by-a-recorded-rollout-and-roll-back-by-revert.md). The two rules are "never scheduled in v1" and "nothing rolls out automatically". The old rules stay until the apply flag is on. The revert and flag-off rules stay. This decision turns no flag on and permits no host change.
+This record changes [Platform releases reach vps by a recorded rollout and roll back by revert](https://github.com/corekraft/kore/blob/main/docs/domains/platform-releases/decisions/0150-platform-releases-reach-vps-by-a-recorded-rollout-and-roll-back-by-revert.md). The changes start when the apply flag is on. Until then, each old rule stays.
+
+It replaces these rules:
+
+- "never scheduled in v1" and "nothing rolls out automatically". A timer now starts the run. Reason: a merge must reach the cluster with no hand step.
+- The rollout from kore-agents at a tag. The timer runs on kore-vps and applies main. A hand rollout also uses a commit of main. Reason: a held commit can be newer than each tag, and a tag cannot hold a signer that a later pull request adds.
+- The rollout of a revert from the previous tag. The next run applies the revert from main. Reason: the timer applies the head of main, so it replaces a rollout of an older tag.
+- The one rerun for a temporary cause, for the timer only. The timer does not try that commit again. Reason: no person is there to judge the cause. A session can still rerun a hand rollout one time.
+- The `platform.rolled-out` event as the only record of a rollout. Reason: the timer cannot write to the ledger. For each green run, the timer records the commit, the release tag and the two lock digests in its record file on kore-vps. The last good rollout is the newer of these two: the last green run in this file, and the last `platform.rolled-out` event.
+
+It keeps these rules:
+
+- A pull request that the judge merges admits each new signer.
+- vps can stay behind. A held commit keeps vps behind.
+- A failed rollout stops at the first red readiness check. No person does a partial repair by hand.
+- A rollback is a revert. No person or timer uses `helm rollback`.
+- A flag that is off is not a rollback by itself.
+- A pin upgrade runs in local first. The timer holds it, so a session does the hand rollout.
+
+`harness platform rollout-drift` reads only the `platform.rolled-out` event. After a timer run, its result is not correct. A new ticket makes the drift check also read the record of the timer. The apply flag stays off until that ticket is complete.
+
+This decision turns no flag on and permits no host change.
 
 ## Consequences
 
@@ -79,3 +117,4 @@ The timer has cluster admin, and cluster admin is root on this one node. So merg
 - **A job in the cluster:** a bad change can break the job that must undo it.
 - **A GitHub runner:** [the host update ruling](https://github.com/corekraft/kore/issues/3965#issuecomment-7531090199) already refused it.
 - **Release tags only:** each flag change and each revert then waits for a release. A tag also cannot hold the signer that a later pull request adds.
+- **One lock for the hand rollout too:** the lock of `kore` is a file on one machine, and the hand rollout runs on kore-agents.
