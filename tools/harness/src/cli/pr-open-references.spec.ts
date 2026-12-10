@@ -110,12 +110,12 @@ describe("referencesGate refuses a backticked flag that no overlay at HEAD decla
     );
   });
 
-  it("accepts the flag when the diff adds it to an overlay", async () => {
+  it("accepts the flag when any added line of the diff names it", async () => {
     vi.mocked(flagNamesOf).mockReturnValue(["loop-new"]);
     gitAnswers({
       [LIST]: { stdout: LISTING },
       [SHOW]: { stdout: "{}" },
-      [DIFF]: { stdout: '+      "loop-new": true,\n' },
+      [DIFF]: { stdout: "+ Turn on `loop-new` for the rollout.\n" },
     });
     await expect(
       referencesGate({ run }, "/repo", BODY),

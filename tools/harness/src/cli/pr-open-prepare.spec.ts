@@ -211,6 +211,12 @@ describe("gatedBody reports the check on stderr only under --dry-run", () => {
 });
 
 describe("gatedBody refuses a body that names a file or flag HEAD does not have, before gh is reached", () => {
+  it("skips the reference gate when --head names another head, since HEAD is the wrong tree", async () => {
+    const { context } = contextOf({ head: "my-branch" });
+    await gatedBody(context, INPUT);
+    expect(referencesGate).not.toHaveBeenCalled();
+  });
+
   it("runs the reference gate on the body, through the runner and the root", async () => {
     const { context } = contextOf();
     await gatedBody(context, INPUT);

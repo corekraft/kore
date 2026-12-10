@@ -53,7 +53,9 @@ export async function gatedBody(
     }
     deps.stderr(`warning: ${refusal}\n`);
   }
-  await referencesGate(deps.runner, await deps.root(), input.body);
+  if (context.options["head"] === undefined) {
+    await referencesGate(deps.runner, await deps.root(), input.body);
+  }
   if (context.options["dry-run"] === true) {
     deps.stderr(reportOf(check, input.pattern));
   }
