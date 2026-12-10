@@ -573,6 +573,7 @@ decisions; read one only when planning that area, and expect it to change.
 - [`docs/ideas/0195-host-published-ports-proves-in-vps.md`](ideas/0195-host-published-ports-proves-in-vps.md) — host-published-ports proves in vps
 - [`docs/ideas/0196-first-install-no-flag.md`](ideas/0196-first-install-no-flag.md) — A No flag line lets a first-install change merge after one live run
 - [`docs/ideas/0197-a-light-pull-request-merges-with-one-writer-and-one-judge.md`](ideas/0197-a-light-pull-request-merges-with-one-writer-and-one-judge.md) — Behind the light-path flag, a no-behaviour-change or feature-flagged pull request that passes the light route merges with one writer and one judge, and no principles-review session runs in its path
+- [`docs/ideas/0198-proof-run-gate-works-in-local.md`](ideas/0198-proof-run-gate-works-in-local.md) — proof-run-gate works in local
 
 ## Operations and Guides
 

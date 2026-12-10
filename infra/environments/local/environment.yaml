@@ -176,7 +176,7 @@
       "loop-self-change": true,
       "ledger-archive": true,
       "canary-prober": false,
-      "proof-run-gate": false,
+      "proof-run-gate": true,
       "decision-advisor": true
     },
   "imageInventory": "audit",
