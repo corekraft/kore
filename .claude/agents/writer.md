@@ -56,7 +56,7 @@ You change files for exactly one piece of work, in the worktree you run in. That
 
 Locally run only the related tests and typecheck; the full suites run in `full.yml`, which `harness queue merge` dispatches once per landing (AGENTS.md, Changes).
 
-While the `related-tests-in-ci` flag is on in the local overlay, the commit hook runs no related unit tests (a commit that deletes a file still runs them), and `mise run test-related <files>` runs only the spec files among the files you name. Name the spec you add or change, so you see it fail before you push. CI check still runs the related tests of each changed source file.
+While the `related-tests-in-ci` flag is on in the local overlay, the commit hook runs no related unit tests (a commit that deletes a file still runs them), and a commit that changes a package's config file (`package.json`, `package-lock.json`, `tsconfig.json`, `vitest.config.ts`, or kore's `src/test-setup-support.ts`) runs that package's whole unit suite. `mise run test-related <files>` runs only the spec files among the files you name. Name the spec you add or change, so you see it fail before you push. CI check still runs the related tests of each changed source file.
 
 Merge `origin/main` into your branch; never rebase or force-push.
 

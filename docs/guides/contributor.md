@@ -38,14 +38,14 @@ see [The harness bundle](#the-harness-bundle).
 
 4. **Commit** with a Conventional Commit, lowercase imperative subject
    (`feat(ci): guard release signer permissions`). Hooks run typecheck, lint,
-   format, and only the unit tests of the staged files (each source file's own specs, or
+   format, and, with the `related-tests-in-ci` flag off, only the unit tests of the staged files (each source file's own specs, or
    `vitest related` when it has none, two workers); `--no-verify` is blocked. While the
    `related-tests-in-ci` flag is on in the local overlay, the hook runs typecheck and lint and no
    related unit tests, and CI check runs them instead. A commit that deletes a file still runs
    its related unit tests in the hook, because CI check runs none for a deleted file. A staged config file
    (`package.json`, `tsconfig.json`, `vitest.config.ts`, `package-lock.json`,
    kore's `src/test-setup-support.ts`) runs the whole package suite instead.
-   Specs read `infra/` and `apps/` by path, so a staged file there runs the
+   Specs read `infra/` and `apps/` by path, so with the flag off a staged file there runs the
    specs that name its directory (`tools/kore/.husky/related-tests.mjs`). To run the same
    typecheck, lint and related tests by hand, without a commit, use
    `mise run test-related <files>`; it runs every step and reports each failure. With the
