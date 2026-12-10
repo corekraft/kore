@@ -16,12 +16,28 @@ vi.mock("./self-change-flag.js");
 
 const OVERLAY = "infra/environments/local/environment.yaml";
 const CATALOG = "infra/catalog/flags.yaml";
+const PATH = "tools/harness/src/judge/x.ts";
+const VERDICT = { light: true, reasons: [] };
 
-function overlaySection(...lines: string[]): string {
+const context = {
+  json: false,
+  options: {},
+  deps: fakeDeps({ run: vi.fn<Runner["run"]>() }),
+};
+const read = {
+  fs: context.deps.fs,
+  root: "/repo",
+  pattern: "no-behaviour-change" as const,
+  files: [file(PATH)],
+  rawDiff: `diff --git a/${PATH} b/${PATH}\n`,
+  idea: undefined,
+};
+
+function section(path: string, ...lines: string[]): string {
   return [
-    `diff --git a/${OVERLAY} b/${OVERLAY}`,
-    `--- a/${OVERLAY}`,
-    `+++ b/${OVERLAY}`,
+    `diff --git a/${path} b/${path}`,
+    `--- a/${path}`,
+    `+++ b/${path}`,
     "@@ -60,6 +60,7 @@",
     ...lines,
     "",
@@ -43,35 +59,18 @@ function file(path: string, previousPath = path): ChangedFile {
   };
 }
 
-const fs = fakeDeps({ run: vi.fn<Runner["run"]>() }).fs;
-const READ = {
-  fs,
-  root: "/repo",
-  pattern: "no-behaviour-change" as const,
-  files: [file("tools/harness/src/judge/x.ts")],
-  rawDiff:
-    "diff --git a/tools/harness/src/judge/x.ts b/tools/harness/src/judge/x.ts\n",
-  idea: undefined,
-};
-const VERDICT = { light: true, reasons: [] };
-
-describe("flagEdits reads each flag value an overlay or the catalog adds or removes", () => {
-  it("reads an added overlay flag set to false as an added edit that keeps light", () => {
+describe("flagEdits reads each flag value an overlay adds or removes", () => {
+  it("reads an added overlay flag set to false as an added edit", () => {
     expect(
-      flagEdits(overlaySection('+      "light-path": false,')),
+      flagEdits(section(OVERLAY, '+      "light-path": false,')),
     ).toStrictEqual([
-      {
-        file: OVERLAY,
-        flag: "light-path",
-        change: "added",
-        value: false,
-      },
+      { file: OVERLAY, flag: "light-path", change: "added", value: false },
     ]);
   });
 
   it("reads an added overlay flag set to true as an edit that refuses light", () => {
     expect(
-      flagEdits(overlaySection('+      "evidence-on-actions": true,')),
+      flagEdits(section(OVERLAY, '+      "evidence-on-actions": true,')),
     ).toStrictEqual([
       {
         file: OVERLAY,
@@ -85,7 +84,8 @@ describe("flagEdits reads each flag value an overlay or the catalog adds or remo
   it("reads a removed overlay flag line as a removed edit, so a changed value refuses light", () => {
     expect(
       flagEdits(
-        overlaySection(
+        section(
+          OVERLAY,
           '-      "light-path": true,',
           '+      "light-path": false,',
         ),
@@ -97,28 +97,22 @@ describe("flagEdits reads each flag value an overlay or the catalog adds or remo
   });
 });
 
-describe("flagEdits reads catalog entries and leaves out what names no flag", () => {
+describe("flagEdits reads catalog entries and names the file of each section", () => {
   it("reads a catalog entry as on, since a catalog entry carries no value", () => {
-    const text = [
-      `diff --git a/${CATALOG} b/${CATALOG}`,
-      `--- a/${CATALOG}`,
-      `+++ b/${CATALOG}`,
-      '+    { "name": "light-path", "kind": "harness", "applies": ["local"] },',
-      "",
-    ].join("\n");
-    expect(flagEdits(text)).toStrictEqual([
+    expect(
+      flagEdits(
+        section(CATALOG, '+    { "name": "light-path", "kind": "harness" },'),
+      ),
+    ).toStrictEqual([
       { file: CATALOG, flag: "light-path", change: "added", value: true },
     ]);
   });
 
   it("names the file of each section from its own header", () => {
     const text = [
-      overlaySection('+      "light-path": false,'),
-      `diff --git a/${CATALOG} b/${CATALOG}`,
-      `+++ b/${CATALOG}`,
-      '+    { "name": "other-flag", "kind": "harness" },',
-      "",
-    ].join("\n");
+      section(OVERLAY, '+      "light-path": false,'),
+      section(CATALOG, '+    { "name": "other-flag", "kind": "harness" },'),
+    ].join("");
     expect(flagEdits(text).map((edit) => edit.file)).toStrictEqual([
       OVERLAY,
       CATALOG,
@@ -128,42 +122,37 @@ describe("flagEdits reads catalog entries and leaves out what names no flag", ()
   it("reads no edit from the file headers or from a line that names no flag", () => {
     expect(
       flagEdits(
-        overlaySection('+      "owner": "platform",', "  unchanged: true"),
+        section(OVERLAY, '+      "owner": "platform",', "  unchanged: true"),
       ),
     ).toStrictEqual([]);
   });
 });
 
-describe("lightVerdict classifies the pull request from its flag, pattern, paths and diff", () => {
-  it("reads the light-path flag, the pattern and the paths, and classifies them", () => {
+describe("lightVerdict classifies from the flag, the pattern, the paths and the diff", () => {
+  it("reads the light-path flag and the diff's flag values, then classifies them", async () => {
     vi.mocked(localFlagOn).mockResolvedValue(true);
     vi.mocked(selectDiff).mockReturnValue(
-      overlaySection('+      "light-path": false,'),
+      section(OVERLAY, '+      "light-path": false,'),
     );
     vi.mocked(classifyLightPath).mockReturnValue(VERDICT);
-    return lightVerdict({
-      ...READ,
-      files: [file("tools/harness/src/judge/x.ts")],
-    }).then((verdict) => {
-      expect(verdict).toBe(VERDICT);
-      expect(localFlagOn).toHaveBeenCalledWith(fs, "/repo", "light-path");
-      expect(classifyLightPath).toHaveBeenCalledWith({
-        flagOn: true,
-        pattern: "no-behaviour-change",
-        changedPaths: ["tools/harness/src/judge/x.ts"],
-        flagValueEdits: [
-          { file: OVERLAY, flag: "light-path", change: "added", value: false },
-        ],
-        loopChallengeRequested: false,
-      });
+    expect(await lightVerdict(read)).toBe(VERDICT);
+    expect(localFlagOn).toHaveBeenCalledWith(read.fs, "/repo", "light-path");
+    expect(classifyLightPath).toHaveBeenCalledWith({
+      flagOn: true,
+      pattern: "no-behaviour-change",
+      changedPaths: [PATH],
+      flagValueEdits: [
+        { file: OVERLAY, flag: "light-path", change: "added", value: false },
+      ],
+      loopChallengeRequested: false,
     });
   });
 
   it("reads only the overlay and catalog sections of the diff", async () => {
     vi.mocked(localFlagOn).mockResolvedValue(false);
     vi.mocked(selectDiff).mockReturnValue("");
-    await lightVerdict(READ);
-    expect(selectDiff).toHaveBeenCalledWith(READ.rawDiff, [
+    await lightVerdict(read);
+    expect(selectDiff).toHaveBeenCalledWith(read.rawDiff, [
       "infra/environments/**",
       "infra/catalog/**",
     ]);
@@ -173,35 +162,29 @@ describe("lightVerdict classifies the pull request from its flag, pattern, paths
     vi.mocked(localFlagOn).mockResolvedValue(false);
     vi.mocked(selectDiff).mockReturnValue("");
     await lightVerdict({
-      ...READ,
+      ...read,
       files: [file("docs/new.md", "docs/old.md")],
     });
     expect(classifyLightPath).toHaveBeenLastCalledWith(
-      expect.objectContaining({
-        changedPaths: ["docs/new.md", "docs/old.md"],
-      }),
+      expect.objectContaining({ changedPaths: ["docs/new.md", "docs/old.md"] }),
     );
   });
 
-  it("asks for a loop challenge only while loop-self-change is on and the pull request names an idea", async () => {
+  it("asks for a loop challenge only while loop-self-change is on and an idea is named", async () => {
     vi.mocked(selectDiff).mockReturnValue("");
     vi.mocked(localFlagOn).mockImplementation(
       async (_fs, _root, flag) => flag === LOOP_SELF_CHANGE_FLAG,
     );
-    await lightVerdict({ ...READ, idea: "#10" });
+    await lightVerdict({ ...read, idea: "#10" });
     expect(classifyLightPath).toHaveBeenLastCalledWith(
       expect.objectContaining({ loopChallengeRequested: true }),
     );
-    await lightVerdict({ ...READ, idea: undefined });
+    await lightVerdict({ ...read, idea: undefined });
     expect(classifyLightPath).toHaveBeenLastCalledWith(
       expect.objectContaining({ loopChallengeRequested: false }),
     );
-  });
-
-  it("asks for no loop challenge while loop-self-change is off, even with an idea", async () => {
-    vi.mocked(selectDiff).mockReturnValue("");
     vi.mocked(localFlagOn).mockResolvedValue(false);
-    await lightVerdict({ ...READ, idea: "#10" });
+    await lightVerdict({ ...read, idea: "#10" });
     expect(classifyLightPath).toHaveBeenLastCalledWith(
       expect.objectContaining({ loopChallengeRequested: false }),
     );
@@ -209,19 +192,21 @@ describe("lightVerdict classifies the pull request from its flag, pattern, paths
 });
 
 describe("lightFields reports light true, or light false with its reasons", () => {
-  const context = {
-    json: false,
-    options: {},
-    deps: fakeDeps({ run: vi.fn<Runner["run"]>() }),
-  };
-  const DECLARED = { pattern: "feature-flagged" as const, idea: "#10" };
+  const declared = { pattern: "feature-flagged" as const, idea: "#10" };
 
-  it("reports light true alone when the light path holds", async () => {
+  it("reports light true alone, reading the light-path flag of the root it is given", async () => {
     vi.mocked(localFlagOn).mockResolvedValue(true);
     vi.mocked(selectDiff).mockReturnValue("");
-    vi.mocked(classifyLightPath).mockReturnValue({ light: true, reasons: [] });
-    expect(await lightFields(context, "/repo", DECLARED, [], "")).toStrictEqual(
-      { light: true },
+    vi.mocked(classifyLightPath).mockReturnValue(VERDICT);
+    expect(await lightFields(context, "/repo", declared, [], "")).toStrictEqual(
+      {
+        light: true,
+      },
+    );
+    expect(localFlagOn).toHaveBeenCalledWith(
+      context.deps.fs,
+      "/repo",
+      "light-path",
     );
   });
 
@@ -232,23 +217,11 @@ describe("lightFields reports light true, or light false with its reasons", () =
       light: false,
       reasons: ["The `light-path` flag is off."],
     });
-    expect(await lightFields(context, "/repo", DECLARED, [], "")).toStrictEqual(
+    expect(await lightFields(context, "/repo", declared, [], "")).toStrictEqual(
       {
         light: false,
         lightReasons: ["The `light-path` flag is off."],
       },
-    );
-  });
-
-  it("reads the light-path flag from the local overlay of the root it is given", async () => {
-    vi.mocked(localFlagOn).mockResolvedValue(false);
-    vi.mocked(selectDiff).mockReturnValue("");
-    vi.mocked(classifyLightPath).mockReturnValue({ light: false, reasons: [] });
-    await lightFields(context, "/repo", DECLARED, [], "");
-    expect(localFlagOn).toHaveBeenCalledWith(
-      context.deps.fs,
-      "/repo",
-      "light-path",
     );
   });
 });

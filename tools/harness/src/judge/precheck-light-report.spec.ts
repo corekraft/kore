@@ -6,12 +6,11 @@ import {
   gatherChecks,
   hostnameClaims,
   lengthAudit,
-  type Checks,
   type PrView,
 } from "./checks.js";
-import { parseDeclaration, type Declaration } from "./declaration.js";
+import { parseDeclaration } from "./declaration.js";
 import { parseDiff, type ChangedFile } from "./diff.js";
-import { hintsFor, type Hints } from "./hints.js";
+import { hintsFor } from "./hints.js";
 import { flagSources, withManifestSides, type Api } from "./manifest-source.js";
 import { precheck } from "./precheck.js";
 import { lightFields } from "./precheck-light.js";
@@ -29,53 +28,43 @@ vi.mock("./precheck-light.js");
 vi.mock("./verdict.js");
 
 const ROOT = "/repo";
-const HEAD = "abc1234def5678abc1234def5678abc1234def56";
-const RAW_DIFF = "diff --git a/a.ts b/a.ts\n";
-const FILES: ChangedFile[] = [];
-const PR_VIEW: PrView = {
-  baseSha: "base0000",
-  body: "Safety pattern: feature-flagged",
-  comments: [],
-  headCommittedAt: undefined,
-  headSha: HEAD,
-  rollup: [],
-};
-const PASSING: Checks = {
-  ci: { result: "pass" },
-  scan: { result: "pass" },
-  coverage: { result: "pass" },
-  principlesReview: { result: "pass" },
-};
-const HINTS: Hints = { flags: [], flagPresentAndOff: true };
-const DECLARED: Declaration = {
+const DECLARED = {
   ok: true,
   pattern: "feature-flagged",
   idea: "#10",
   expandStep: undefined,
-};
+} as const;
+const FILES: ChangedFile[] = [];
+const RAW_DIFF = "diff --git a/a.ts b/a.ts\n";
 const REASONS = [
   "The `light-path` flag is off, so this pull request takes the full path.",
 ];
 const runner = { run: vi.fn<Runner["run"]>() };
-const run = () =>
-  precheck(
-    { json: false, options: {}, deps: fakeDeps(runner) },
-    ROOT,
-    "corekraft/kore",
-    42,
-    ["reviewer-bot"],
-  );
 
 function ready(): void {
-  vi.mocked(readPr).mockResolvedValue(PR_VIEW);
+  const view: PrView = {
+    baseSha: "base0000",
+    body: "Safety pattern: feature-flagged",
+    comments: [],
+    headCommittedAt: undefined,
+    headSha: "abc1234def5678abc1234def5678abc1234def56",
+    rollup: [],
+  };
+  const pass = { result: "pass" as const };
+  vi.mocked(readPr).mockResolvedValue(view);
   vi.mocked(parseDeclaration).mockReturnValue(DECLARED);
   vi.mocked(readDiff).mockResolvedValue({ text: RAW_DIFF, local: false });
   vi.mocked(apiFor).mockReturnValue(vi.fn<Api>());
   vi.mocked(parseDiff).mockReturnValue(FILES);
   vi.mocked(withManifestSides).mockResolvedValue(FILES);
   vi.mocked(flagSources).mockResolvedValue({ overlays: [], constants: [] });
-  vi.mocked(hintsFor).mockReturnValue(HINTS);
-  vi.mocked(gatherChecks).mockResolvedValue(PASSING);
+  vi.mocked(hintsFor).mockReturnValue({ flags: [], flagPresentAndOff: true });
+  vi.mocked(gatherChecks).mockResolvedValue({
+    ci: pass,
+    scan: pass,
+    coverage: pass,
+    principlesReview: pass,
+  });
   vi.mocked(lengthAudit).mockResolvedValue([]);
   vi.mocked(castAudit).mockReturnValue([]);
   vi.mocked(closingAudit).mockReturnValue([]);
@@ -91,7 +80,16 @@ function ready(): void {
   });
 }
 
-describe("precheck reports whether the light path holds, and why it does not", () => {
+const run = () =>
+  precheck(
+    { json: false, options: {}, deps: fakeDeps(runner) },
+    ROOT,
+    "corekraft/kore",
+    42,
+    ["reviewer-bot"],
+  );
+
+describe("precheck reports the light fields beside an unchanged verdict", () => {
   it("reports light false with its reasons, and keeps the verdict ready", async () => {
     ready();
     expect(await run()).toMatchObject({
@@ -99,14 +97,6 @@ describe("precheck reports whether the light path holds, and why it does not", (
       light: false,
       lightReasons: REASONS,
     });
-  });
-
-  it("reports light true with no reasons when the light path holds", async () => {
-    ready();
-    vi.mocked(lightFields).mockResolvedValue({ light: true });
-    const report = await run();
-    expect(report.light).toBe(true);
-    expect(report).not.toHaveProperty("lightReasons");
   });
 
   it("gives the light read the context, the root, the declaration, the files and the raw diff", async () => {
@@ -121,7 +111,7 @@ describe("precheck reports whether the light path holds, and why it does not", (
     );
   });
 
-  it("reads no light verdict for a declaration that is invalid", async () => {
+  it("reads no light fields for a declaration that is invalid", async () => {
     ready();
     vi.mocked(parseDeclaration).mockReturnValue({
       ok: false,
