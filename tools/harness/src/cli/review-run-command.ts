@@ -82,14 +82,12 @@ export async function reviewRunRun(context: CommandContext): Promise<number> {
       ) {
         throw new JudgeError(USAGE);
       }
-      const worktreePath = typeof worktree === "string" ? worktree : undefined;
-      const light = await lightSkipOf(context, pattern);
       const done = await new BranchReview(
         await branchReviewPorts(
           context,
           typeof branch === "string" ? branch : "HEAD",
-          worktreePath,
-          light,
+          typeof worktree === "string" ? worktree : undefined,
+          await lightSkipOf(context, pattern),
         ),
       ).run();
       context.deps.stdout(
