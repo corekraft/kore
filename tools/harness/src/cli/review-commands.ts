@@ -16,6 +16,7 @@ import { failed, prNumber } from "./judge-shared.js";
 import { targetOf } from "./judge-target.js";
 import { ghReviewIo, type ReviewIo } from "./review-gh.js";
 import { reviewRunRun } from "./review-run-command.js";
+import { sample } from "./review-sample-command.js";
 
 const POST_USAGE =
   "Run `harness review post <pr> [--none] [--dry-run] [--json] [--repo owner/name]`, with findings one per line on stdin.";
@@ -210,4 +211,5 @@ export const reviewCommands: Record<string, Command> = {
     help: runHelp,
     run: reviewRunRun,
   },
+  sample,
 };
