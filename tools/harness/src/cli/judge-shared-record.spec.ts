@@ -77,6 +77,65 @@ describe("record writes each upstream gate audit as a guard.audit, one per pull 
   });
 });
 
+describe("record writes each enforced upstream pass as a guard.pass, one per pull request and head", () => {
+  const ENFORCED = {
+    file: "tools/kore/src/cli/commands-backup-data.ts",
+    rule: "judge-upstream-gate",
+  };
+
+  it("writes a guard.pass labelled judge-upstream-gate for the pull request's head", async () => {
+    const fake = fakeLedger();
+    vi.mocked(Ledger).mockImplementation(function () {
+      return fake.ledger;
+    });
+
+    await record(context(), reportOf({ idea: "3954", upstreamPass: ENFORCED }));
+
+    expect(fake.write.mock.calls.map((call) => call[0])).toContainEqual(
+      expect.objectContaining({
+        kind: "guard.pass",
+        label: "judge-upstream-gate",
+        id: "judge.pass:42:abc1234:judge-upstream-gate",
+        number: 42,
+        idea: "3954",
+      }),
+    );
+  });
+
+  it("writes nothing for the enforced pass when it is already logged for this head", async () => {
+    const fake = fakeLedger([
+      {
+        kind: "guard.pass",
+        id: "judge.pass:42:abc1234:judge-upstream-gate",
+        label: "judge-upstream-gate",
+        number: 42,
+      },
+    ]);
+    vi.mocked(Ledger).mockImplementation(function () {
+      return fake.ledger;
+    });
+
+    await record(context(), reportOf({ upstreamPass: ENFORCED }));
+
+    expect(fake.write.mock.calls.map((call) => call[0])).not.toContainEqual(
+      expect.objectContaining({ kind: "guard.pass" }),
+    );
+  });
+
+  it("writes no upstream guard.audit for an enforced pass", async () => {
+    const fake = fakeLedger();
+    vi.mocked(Ledger).mockImplementation(function () {
+      return fake.ledger;
+    });
+
+    await record(context(), reportOf({ upstreamPass: ENFORCED }));
+
+    expect(fake.write.mock.calls.map((call) => call[0])).not.toContainEqual(
+      expect.objectContaining({ kind: "guard.audit" }),
+    );
+  });
+});
+
 describe("record writes a tracked rule's result beside the verdict", () => {
   it("writes the guard.audit for a tracked rule that failed in audit, with the verdict's other records", async () => {
     const fake = fakeLedger();

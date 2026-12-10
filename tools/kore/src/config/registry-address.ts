@@ -1,3 +1,4 @@
+import { appDeliveryFlag } from "./features.js";
 import { registryRouteHelmArgs } from "./registry-name.js";
 import type { Environment, Repository } from "./types.js";
 
@@ -147,6 +148,16 @@ function hardcodedErrors(repository: Repository, host: string): string[] {
   );
 }
 
+function lowercaseErrors(environment: Environment, address: string): string[] {
+  const lowercased = address.toLowerCase();
+  return environment.features?.[appDeliveryFlag] === true &&
+    address !== lowercased
+    ? [
+        `registry.address must use lowercase letters in environment ${environment.name} while ${appDeliveryFlag} is on, got ${JSON.stringify(address)}; write ${JSON.stringify(lowercased)}`,
+      ]
+    : [];
+}
+
 export function registryAddressErrors(repository: Repository): string[] {
   const { environment } = repository;
   const k3d = environment.provider === "k3d";
@@ -170,6 +181,7 @@ export function registryAddressErrors(repository: Repository): string[] {
           `registry.address must be host[:port] (for example 10.96.0.50:5000 or registry.example.internal) in environment ${environment.name}, got ${JSON.stringify(declared)}`,
         ]
       : [
+          ...lowercaseErrors(environment, plan.address),
           ...(plan.clusterIP !== undefined &&
           cidrText === undefined &&
           environment.cluster !== undefined &&
