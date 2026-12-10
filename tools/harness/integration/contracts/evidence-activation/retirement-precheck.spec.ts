@@ -300,14 +300,11 @@ describe("the judge precheck contract: a retirement is refused for each outcome 
 });
 
 describe("the judge precheck contract: a harness flag retirement is a contract step when its catalog entry is marked retired", () => {
-  it.fails(
-    "accepts the retirement of a harness flag whose catalog entry is marked retired, with its local overlay entry left true and no Expand proof comment",
-    async () => {
-      expect(await harnessRetirement(provenIdea(), true)).toMatchObject({
-        patternMatches: true,
-      });
-    },
-  );
+  it("accepts the retirement of a harness flag whose catalog entry is marked retired, with its local overlay entry left true and no Expand proof comment", async () => {
+    expect(await harnessRetirement(provenIdea(), true)).toMatchObject({
+      patternMatches: true,
+    });
+  });
 
   it("refuses the same retirement of a harness flag when its catalog entry lacks the retired mark", async () => {
     expect(await harnessRetirement(provenIdea(), false)).toMatchObject({
