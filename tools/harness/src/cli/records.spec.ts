@@ -13,6 +13,7 @@ const {
   outcomeCommands,
   decisionCommands,
   prCommands,
+  canaryCommands,
 } = vi.hoisted(() => {
   const HELP: CommandHelp = {
     purpose: "A stub command.",
@@ -40,6 +41,7 @@ const {
     outcomeCommands: { outcome: command("outcome") },
     decisionCommands: { make: command("decision make") },
     prCommands: { open: command("pr open") },
+    canaryCommands: { report: command("canary report") },
   };
 });
 
@@ -47,19 +49,23 @@ vi.mock("./idea-commands.js", () => ({ ideaRecordCommands: ideaCommands }));
 vi.mock("./release-records.js", () => ({
   releaseRecords: { flag: flagCommands, platform: platformCommands },
 }));
-vi.mock("../ruleset/index.js", () => ({ rulesetCommands }));
-vi.mock("./status-command.js", () => ({ statusCommand }));
-vi.mock("./judge-commands.js", () => ({
-  judgeCommands,
-  reviewCommands,
-  prCommands,
+vi.mock("./delivery-records.js", () => ({
+  deliveryRecords: {
+    ruleset: rulesetCommands,
+    status: { "": statusCommand },
+    judge: judgeCommands,
+    review: reviewCommands,
+    pr: prCommands,
+  },
 }));
+vi.mock("./canary-commands.js", () => ({ canaryCommands }));
 vi.mock("./outcome-commands.js", () => ({ outcomeCommands }));
 vi.mock("./decision-commands.js", () => ({ decisionCommands }));
 
 describe("records command map", () => {
   it("groups the delivery loop's records under exactly these domain words", () => {
     expect(Object.keys(records).sort()).toEqual([
+      "canary",
       "decision",
       "flag",
       "idea",
@@ -87,6 +93,10 @@ describe("records command map", () => {
     expect(records.judge).toBe(judgeCommands);
     expect(records.review).toBe(reviewCommands);
     expect(records.pr).toBe(prCommands);
+  });
+
+  it("maps canary to the canary report commands", () => {
+    expect(records.canary).toBe(canaryCommands);
   });
 
   it("gives status the empty command word, since it is the domain's only command", () => {
