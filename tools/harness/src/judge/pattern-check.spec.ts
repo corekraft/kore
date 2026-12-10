@@ -185,22 +185,40 @@ describe("patternCheckOf leaves unchecked a declaration whose verdict needs proo
   );
 });
 
-describe("patternCheckOf passes the declared pattern and the upstream-gate mode to withMode, and assesses its result", () => {
-  const MODED = { flags: [], upstreamMode: "enforce" };
+describe("the upstream-gate mode decides a feature-flagged verdict, as in the precheck", () => {
+  const PASSING = {
+    patternMatches: true,
+    clusterFacing: false,
+    unverified: [],
+  };
+  const HELD = {
+    patternMatches: false,
+    patternMismatch: "feature-flagged, but the upstream gate holds",
+    clusterFacing: false,
+    unverified: [],
+  };
 
   beforeEach(() => {
-    vi.mocked(withMode).mockReturnValue(MODED);
+    vi.mocked(withMode).mockImplementation((hints, mode, pattern) =>
+      pattern === "feature-flagged" ? { ...hints, upstreamMode: mode } : hints,
+    );
+    vi.mocked(assess).mockImplementation((_pattern, hints) =>
+      hints["upstreamMode"] === "enforce" ? PASSING : HELD,
+    );
   });
 
-  it("hands a feature-flagged diff's hints, mode and pattern to withMode, then assesses the result", async () => {
-    await patternCheckOf(input(gitRunner(), "feature-flagged", "enforce"));
-    expect(withMode).toHaveBeenCalledWith(HINTS, "enforce", "feature-flagged");
-    expect(assess).toHaveBeenCalledWith("feature-flagged", MODED, FILES);
+  it("passes a feature-flagged diff whose upstream gate holds once the mode is enforce", async () => {
+    expect(
+      await patternCheckOf(input(gitRunner(), "feature-flagged", "enforce")),
+    ).toStrictEqual({ status: "passes" });
   });
 
-  it("hands a dark-launched diff through withMode, then assesses the result", async () => {
-    await patternCheckOf(input(gitRunner(), "dark-launched", "enforce"));
-    expect(withMode).toHaveBeenCalledWith(HINTS, "enforce", "dark-launched");
-    expect(assess).toHaveBeenCalledWith("dark-launched", MODED, FILES);
+  it("refuses the same diff in audit mode, with the verdict's reason", async () => {
+    expect(
+      await patternCheckOf(input(gitRunner(), "feature-flagged", "audit")),
+    ).toStrictEqual({
+      status: "fails",
+      reason: "feature-flagged, but the upstream gate holds",
+    });
   });
 });
