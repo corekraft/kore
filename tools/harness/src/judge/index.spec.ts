@@ -118,6 +118,7 @@ const EXPORTED: readonly string[] = [
   "localFlagOn",
   "loopSelfChangeOn",
   "modesFrom",
+  "movedDeclaration",
   "noneReplayGate",
   "originRepoOf",
   "parseDeclaration",
@@ -171,6 +172,7 @@ it("each export is the unit's own export, not a copy or a wrapper", () => {
   expect(judge.PATTERNS).toBe(declaration.PATTERNS);
   expect(judge.parseDeclaration).toBe(declaration.parseDeclaration);
   expect(judge.auditDeclaration).toBe(declarationAudit.auditDeclaration);
+  expect(judge.movedDeclaration).toBe(declarationAudit.movedDeclaration);
   expect(judge.harnessFreshness).toBe(freshness.harnessFreshness);
   expect(judge.reviewCheck).toBe(checks.reviewCheck);
   expect(judge.precheck).toBe(precheck.precheck);

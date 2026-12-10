@@ -47,6 +47,7 @@ test("the cluster barrel exposes exactly the cluster domain's public entry point
     "credentialFromDocument",
     "decryptBackup",
     "encryptDump",
+    "exportRecipients",
     "exportRetainedData",
     "guardDestroy",
     "hasVerifiedExport",

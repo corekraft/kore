@@ -1,13 +1,13 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { beforeEach, expect, test, vi } from "vitest";
+import { beforeAll, beforeEach, expect, test, vi } from "vitest";
 
 vi.mock("./enrollment.js", () => ({
   enrollPlatformNamespaces: async () => undefined,
   enrollSharedGatewayRoute: async () => undefined,
 }));
-import { loadRepository } from "../config/index.js";
+import type { Repository } from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
 
 const events = vi.hoisted(() => [] as string[]);
@@ -134,13 +134,18 @@ function cluster(initial?: Gate) {
   return { box, runner };
 }
 
+let loaded: Repository;
+
+beforeAll(async () => {
+  loaded = await loadLocalGatewayFlagsOff();
+});
+
 async function run(
   initial: Gate | undefined,
-  mutate?: (r: Awaited<ReturnType<typeof loadRepository>>) => void,
+  mutate?: (r: Repository) => void,
 ) {
-  const base = await loadLocalGatewayFlagsOff();
   const root = await mkdtemp(join(tmpdir(), "kore-gate-"));
-  const repository = { ...base, root };
+  const repository = { ...structuredClone(loaded), root };
   mutate?.(repository);
   const { box, runner } = cluster(initial);
   let error: unknown;
@@ -189,8 +194,7 @@ test("a run that fails a readiness check leaves the gate closed and fails", asyn
 
 test("a run that fails a phase leaves a previously open gate closed", async () => {
   control.failConfiguration = true;
-  const base = await loadLocalGatewayFlagsOff();
-  const previous = { generation: platformGeneration(base), state: "open" };
+  const previous = { generation: platformGeneration(loaded), state: "open" };
 
   const { box, error } = await run(previous);
 
@@ -223,12 +227,11 @@ test("a run with no earlier gate writes nothing until the foundation is ready", 
 });
 
 test("readiness is evaluated in the same run as the opening, never from an earlier one", async () => {
-  const base = await loadLocalGatewayFlagsOff();
-  const generation = platformGeneration(base);
+  const generation = platformGeneration(loaded);
   control.unready = true;
 
   const { runner, error } = await run({ generation, state: "open" });
 
   expect(error).toBeDefined();
-  expect((await readAdmissionGate(base, runner))?.state).toBe("closed");
+  expect((await readAdmissionGate(loaded, runner))?.state).toBe("closed");
 });

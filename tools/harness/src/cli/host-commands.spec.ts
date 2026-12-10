@@ -16,6 +16,8 @@ vi.mock("../host-update/index.js", async (importOriginal) => ({
   readCommitFacts: vi.fn(),
 }));
 
+vi.mock("./host-rollout-command.js", () => ({ rollout: {} }));
+
 const JUDGE = "kore-judge[bot]";
 
 function commit(

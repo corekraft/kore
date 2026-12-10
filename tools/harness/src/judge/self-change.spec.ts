@@ -1,11 +1,18 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { FileSystem } from "../runtime/index.js";
 import type { PrComment } from "./checks.js";
+import { localFlagOn } from "./self-change-flag.js";
 import {
   authorMarker,
   challengeMarker,
+  challengeOf,
+  challengeRequired,
   readAuthor,
   selfChangeCheck,
+  type ChallengeRead,
 } from "./self-change.js";
+
+vi.mock("./self-change-flag.js");
 
 const HEAD = "a".repeat(40);
 const OLD = "b".repeat(40);
@@ -43,6 +50,7 @@ function check(comments: PrComment[], body = BODY) {
 
 beforeEach(() => {
   writers.clear();
+  vi.clearAllMocks();
 });
 
 describe("a self-change needs a challenger verdict from another model", () => {
@@ -52,6 +60,10 @@ describe("a self-change needs a challenger verdict from another model", () => {
 
   it("waits when no challenger has given a verdict", () => {
     expect(check([]).result).toBe("missing");
+  });
+
+  it("says the verdict command posts only while loop-self-change is on", () => {
+    expect(check([]).detail).toContain("while loop-self-change is on");
   });
 
   it("waits when the only verdict names an earlier head", () => {
@@ -101,8 +113,99 @@ describe("a self-change needs a challenger verdict from another model", () => {
   it("refuses a PR whose body names no author model", () => {
     expect(check([comment(OTHER, "agree")], "unmarked")).toMatchObject({
       result: "fail",
-      detail: expect.stringContaining("harness pr open"),
+      detail: expect.stringContaining("harness pr open --idea <n>"),
     });
+  });
+});
+
+describe("the loop-challenge check is asked only while light-path is on", () => {
+  const FS = {} as FileSystem;
+  const JUDGE_FILE = "tools/harness/src/judge/precheck.ts";
+  const read = (over: Partial<ChallengeRead> = {}): ChallengeRead => ({
+    fs: FS,
+    root: "/repo",
+    view: { body: BODY, comments: [], headSha: HEAD },
+    reviewers: ["owner"],
+    pattern: "activation",
+    paths: [],
+    readWriter: (text) => writers.get(text),
+    ...over,
+  });
+  const flagsOn = (on: readonly string[]) =>
+    vi
+      .mocked(localFlagOn)
+      .mockImplementation(async (_fs, _root, flag) => on.includes(flag));
+
+  it("asks for no challenge while light-path is off, even with loop-self-change on, so the checks are unchanged", async () => {
+    flagsOn(["loop-self-change"]);
+    expect(await challengeOf(read())).toEqual({});
+  });
+
+  it("asks for no challenge, and reads no flag, for a change that neither activates nor touches the judge", async () => {
+    flagsOn(["light-path"]);
+    const cli = read({
+      pattern: "feature-flagged",
+      paths: ["tools/harness/src/cli/pr.ts"],
+    });
+    expect(await challengeOf(cli)).toEqual({});
+    expect(localFlagOn).not.toHaveBeenCalled();
+  });
+
+  it("asks for a challenge for an activation or a change under the judge, which is missing with no verdict", async () => {
+    flagsOn(["light-path"]);
+    const missing = {
+      lightChallenge: {
+        result: "missing",
+        detail: expect.stringContaining("no challenger verdict"),
+      },
+    };
+    expect(await challengeOf(read())).toEqual(missing);
+    expect(
+      await challengeOf(
+        read({ pattern: "feature-flagged", paths: [JUDGE_FILE] }),
+      ),
+    ).toEqual(missing);
+  });
+
+  it("passes an activation whose challenger on another model agrees with its head", async () => {
+    flagsOn(["light-path"]);
+    const agreed = read({
+      view: {
+        body: BODY,
+        comments: [comment(OTHER, "agree")],
+        headSha: HEAD,
+      },
+    });
+    expect(await challengeOf(agreed)).toEqual({
+      lightChallenge: { result: "pass" },
+    });
+  });
+
+  it("lets a flag that cannot be read through, so no verdict is faked", async () => {
+    vi.mocked(localFlagOn).mockRejectedValue(
+      new Error("The light-path flag cannot be read"),
+    );
+    await expect(challengeOf(read())).rejects.toThrow("light-path");
+  });
+});
+
+describe("an activation or a change to the judge asks for a challenger verdict", () => {
+  it("asks for one for an activation, or for a change under the judge, whatever the other", () => {
+    expect(challengeRequired("activation", ["docs/a.md"])).toBe(true);
+    expect(
+      challengeRequired("no-behaviour-change", [
+        "tools/harness/src/judge/precheck.ts",
+      ]),
+    ).toBe(true);
+  });
+
+  it("asks for none for a change elsewhere, or for a directory only named like the judge", () => {
+    expect(
+      challengeRequired("feature-flagged", ["tools/harness/src/cli/pr.ts"]),
+    ).toBe(false);
+    expect(
+      challengeRequired("feature-flagged", ["tools/harness/src/judges/a.ts"]),
+    ).toBe(false);
   });
 });
 

@@ -40,6 +40,10 @@ test("usage opens with the product name and the usage heading", () => {
   ]);
 });
 
+test("usage lists the stage-ledger copy under backup, with its environment flag", () => {
+  expect(usage).toContain("kore backup ledger-copy --environment <name>");
+});
+
 test("usage describes the validate warnings and the environment exemptionCheck mode", () => {
   expect(usage).toContain(
     "environment exemptionCheck: audit|enforce, unset reads as audit",

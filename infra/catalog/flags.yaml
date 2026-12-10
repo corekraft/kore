@@ -227,7 +227,7 @@
       {
         "name": "undercurrent-delivery",
         "kind": "feature",
-        "applies": ["local"],
+        "applies": ["local", "vps"],
         "requires": ["platform-argocd-delivery"]
       },
       {
@@ -286,6 +286,11 @@
         "kind": "feature",
         "applies": ["local", "vps"],
         "requires": ["platform-argocd-delivery"]
+      },
+      {
+        "name": "golden-path-external-frontend",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example"]
       },
       {
         "name": "app-delivery",
@@ -667,6 +672,7 @@
         "kind": "harness",
         "applies": ["local"]
       },
+      { "name": "evidence-in-ci", "kind": "harness", "applies": ["local"] },
       {
         "name": "type-aware-lint-in-ci",
         "kind": "harness",

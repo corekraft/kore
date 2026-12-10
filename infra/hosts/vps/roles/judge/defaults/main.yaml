@@ -1,0 +1,8 @@
+judge_name: kore-judge
+judge_image: images:debian/13/cloud
+judge_cpus: 2
+judge_memory: 4GiB
+judge_disk: 40GiB
+judge_bridge: incusbr-judge
+judge_bridge_address: 10.78.0.1/24
+judge_address: 10.78.0.10

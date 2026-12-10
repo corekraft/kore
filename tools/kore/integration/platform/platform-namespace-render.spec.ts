@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 
-import { named, render, suborgOn } from "./suborg-render-support.js";
+import { named, networkOn, render, suborgOn } from "./suborg-render-support.js";
 
 const listenerOn: string[] = [
   ...suborgOn(true),
@@ -161,4 +161,136 @@ test("with the internal domain equal to the platform domain the chart adds no pl
   );
   assert.equal(object(rendered, "ListenerSet", "internal"), undefined);
   assert.equal(object(rendered, "Certificate", "internal-wildcard"), undefined);
+});
+
+const platformIngressPolicy = `apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: suborg-default-deny-ingress
+  namespace: platform
+spec:
+  podSelector: {}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector: {}
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kore-system
+          podSelector:
+            matchLabels:
+              gateway.networking.k8s.io/gateway-name: kore-gateway
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: observability
+    - from:
+        - ipBlock:
+            cidr: 169.254.7.127/32
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kore-dns
+      ports:
+        - port: 53
+          protocol: UDP
+        - port: 53
+          protocol: TCP`;
+
+const platformEgressPolicy = `apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: suborg-egress
+  namespace: platform
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - podSelector: {}
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kore-dns
+      ports:
+        - port: 53
+          protocol: UDP
+        - port: 53
+          protocol: TCP
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except:
+              - 10.42.0.0/16
+              - 10.96.0.0/12`;
+
+test("the platform namespace has no NetworkPolicy without both suborg-tenancy and suborg-network-policy", () => {
+  assert.doesNotMatch(render(...suborgOn(false)), /^kind: NetworkPolicy$/m);
+  assert.doesNotMatch(render(...networkOn), /^kind: NetworkPolicy$/m);
+});
+
+test("with both suborg flags on the platform ingress admits only its own pods, the gateway, observability, the node probe and DNS", () => {
+  assert.equal(
+    object(
+      render(...suborgOn(false), ...networkOn),
+      "NetworkPolicy",
+      "suborg-default-deny-ingress",
+    ),
+    platformIngressPolicy,
+  );
+});
+
+test("with both suborg flags on the platform egress allows everything except the pod range and the service range", () => {
+  assert.equal(
+    object(
+      render(...suborgOn(false), ...networkOn),
+      "NetworkPolicy",
+      "suborg-egress",
+    ),
+    platformEgressPolicy,
+  );
+});
+
+test("the platform ingress admits the external Gateway only while external-gateway is on", () => {
+  const externalGateway = /gateway-name: kore-gateway-external$/m;
+  assert.doesNotMatch(
+    object(
+      render(...suborgOn(false), ...networkOn),
+      "NetworkPolicy",
+      "suborg-default-deny-ingress",
+    ) ?? "",
+    externalGateway,
+  );
+  assert.match(
+    object(
+      render(
+        ...suborgOn(false),
+        ...networkOn,
+        "--set",
+        "features.external-gateway=true",
+      ),
+      "NetworkPolicy",
+      "suborg-default-deny-ingress",
+    ) ?? "",
+    externalGateway,
+  );
+});
+
+test("refuses to render the platform NetworkPolicies without the service CIDR", () => {
+  assert.throws(
+    () =>
+      render(
+        ...suborgOn(false),
+        "--set",
+        "features.suborg-network-policy=true",
+      ),
+    /suborgNetwork\.serviceCidr is required/,
+  );
 });

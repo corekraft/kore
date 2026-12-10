@@ -80,6 +80,16 @@ describe("overlaysReadable is true only when every overlay's features can be rea
     expect(overlaysReadable([probe, edited], OVERLAYS)).toBe(false);
   });
 
+  it("is false when an overlay edit adds only a componentValues layer", () => {
+    const layered = file("infra/environments/vps/environment.yaml", [
+      [
+        ctx('  "componentValues":'),
+        add('      "otel-collector": ["values/otel-disk.yaml"],'),
+      ],
+    ]);
+    expect(overlaysReadable([probe, layered], OVERLAYS)).toBe(false);
+  });
+
   it("is false when no overlay is given", () => {
     expect(overlaysReadable([probe], [])).toBe(false);
   });

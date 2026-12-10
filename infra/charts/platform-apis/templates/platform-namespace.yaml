@@ -59,3 +59,87 @@ spec:
 {{- end }}
 {{- end }}
 {{- end }}
+{{- if and (index $features "suborg-tenancy") (index $features "suborg-network-policy") }}
+{{- $net := .Values.suborgNetwork | default dict }}
+{{- $serviceCidr := required "suborgNetwork.serviceCidr is required while suborg-tenancy and suborg-network-policy are on: set cluster.serviceCidr in the environment overlay, which passes it to this chart" $net.serviceCidr }}
+{{- $podCidr := $net.podCidr | default "10.42.0.0/16" }}
+{{- $excluded := concat (list $podCidr $serviceCidr) ($net.apiServerCidrs | default (list)) }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: suborg-default-deny-ingress
+  namespace: platform
+spec:
+  podSelector: {}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector: {}
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kore-system
+          podSelector:
+            matchLabels:
+              gateway.networking.k8s.io/gateway-name: kore-gateway
+    {{- if index $features "external-gateway" }}
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kore-system
+          podSelector:
+            matchLabels:
+              gateway.networking.k8s.io/gateway-name: kore-gateway-external
+    {{- end }}
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: observability
+    - from:
+        - ipBlock:
+            cidr: 169.254.7.127/32
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kore-dns
+      ports:
+        - port: 53
+          protocol: UDP
+        - port: 53
+          protocol: TCP
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: suborg-egress
+  namespace: platform
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - podSelector: {}
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kore-dns
+      ports:
+        - port: 53
+          protocol: UDP
+        - port: 53
+          protocol: TCP
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except:
+              {{- range $cidr := $excluded }}
+              - {{ $cidr }}
+              {{- end }}
+{{- end }}

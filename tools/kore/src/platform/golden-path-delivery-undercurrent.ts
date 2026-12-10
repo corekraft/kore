@@ -1,0 +1,40 @@
+import { readFile } from "node:fs/promises";
+import type { Repository } from "../config/index.js";
+
+const undercurrentRecord = "infra/services/undercurrent.yaml";
+
+async function undercurrentRecordEnvironments(
+  root: string,
+): Promise<unknown[]> {
+  let manifest: { spec?: { environments?: unknown } };
+  try {
+    manifest = JSON.parse(
+      await readFile(`${root}/${undercurrentRecord}`, "utf8"),
+    );
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+      return [];
+    }
+    throw error;
+  }
+  const environments = manifest.spec?.environments;
+  return Array.isArray(environments) ? environments : [];
+}
+
+export async function undercurrentDeliveryValues(
+  repository: Repository,
+): Promise<{ undercurrentDelivery?: true }> {
+  const { name, features } = repository.environment;
+  if (features?.["undercurrent-delivery"] !== true) {
+    return {};
+  }
+  if (features?.["suborg-tenancy"] !== true) {
+    const environments = await undercurrentRecordEnvironments(repository.root);
+    if (!environments.includes(name)) {
+      throw new Error(
+        `undercurrent-delivery is on in ${name} but suborg-tenancy is off, so the sync delivers ${undercurrentRecord}, which does not name ${name} in spec.environments; turn suborg-tenancy on, or turn undercurrent-delivery off`,
+      );
+    }
+  }
+  return { undercurrentDelivery: true };
+}
