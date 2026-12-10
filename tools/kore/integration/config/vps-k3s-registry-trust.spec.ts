@@ -80,13 +80,12 @@ test("the registry address and the k3s-registry-trust flag come from the vps env
   }
 });
 
-test("k3s-registry-trust is listed and off in vps and managed-example until a live run on kore-vps and harness flag activate turn it on, and absent from local, which the manifest does not apply it to", async () => {
-  for (const name of ["managed-example", "vps"]) {
+test("k3s-registry-trust is on in vps after its live run on kore-vps, off in managed-example, and absent from local, which the manifest does not apply it to", async () => {
+  const expected = { vps: true, "managed-example": false, local: undefined };
+  for (const [name, value] of Object.entries(expected)) {
     const { environment } = await loadRepository(name);
-    assert.equal(environment.features?.["k3s-registry-trust"], false, name);
+    assert.equal(environment.features?.["k3s-registry-trust"], value, name);
   }
-  const local = await loadRepository("local");
-  assert.equal(local.environment.features?.["k3s-registry-trust"], undefined);
 });
 
 test("the registry CA is read from the TLS Secret kore names, so the role copies only those two constants and no path on the controller", async () => {
