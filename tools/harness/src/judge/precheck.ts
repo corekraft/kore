@@ -32,7 +32,7 @@ import {
   type Hints,
   type Pattern,
 } from "./precheck-pattern.js";
-import { withLiveRun } from "./live-run.js";
+import { withLiveRun, type LiveRunReport } from "./live-run.js";
 import { readAppChecks, type AppTarget } from "./precheck-app.js";
 import { apiFor, gh, readDiff, readPr } from "./pr-read.js";
 import { assess } from "./verdict.js";
@@ -43,7 +43,7 @@ export interface PrecheckOptions {
   ownerStop?: () => Promise<string | undefined>;
 }
 
-export interface Report {
+export interface Report extends LiveRunReport {
   pr: number;
   ok: boolean;
   head?: string;
@@ -54,7 +54,6 @@ export interface Report {
   checks?: Checks;
   charter?: Check;
   releaseProof?: Check;
-  liveRun?: Check;
   checklist?: ItemVerdict[];
   audited?: ItemVerdict[];
   hints?: Hints;
@@ -153,10 +152,12 @@ async function expandedOf(
   gathered: Checks,
   verdictFor: (expandProven: boolean) => ReturnType<typeof assess>,
 ) {
-  const bare = verdictFor(false);
-  const expand = bare.patternMatches ? undefined : await readExpandStep(read);
+  const unproven = verdictFor(false);
+  const expand = unproven.patternMatches
+    ? undefined
+    : await readExpandStep(read);
   const verdict =
-    expand === undefined ? bare : verdictFor(expand.result === "pass");
+    expand === undefined ? unproven : verdictFor(expand.result === "pass");
   const checks: Checks =
     expand === undefined ? gathered : { ...gathered, expandStep: expand };
   return { verdict, checks };

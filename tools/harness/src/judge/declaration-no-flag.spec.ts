@@ -150,12 +150,15 @@ describe("parseDeclaration refuses a No flag line under a pattern other than exp
     const result = parseDeclaration(
       body("Safety pattern: no-behaviour-change", `No flag: ${NO_FLAG}`),
     );
-    expect(result).toMatchObject({ ok: false });
-    const reason = (result as { reason: string }).reason;
-    expect(reason).toContain("Remove the `No flag:` line");
-    expect(reason).toContain(
-      "`expand-contract` or `branch-by-abstraction` for a first-install change",
-    );
+    expect(result).toMatchObject({
+      ok: false,
+      reason: expect.stringContaining("Remove the `No flag:` line"),
+    });
+    expect(result).toMatchObject({
+      reason: expect.stringContaining(
+        "`expand-contract` or `branch-by-abstraction` for a first-install change",
+      ),
+    });
   });
 
   it("does not tell the author to declare feature-flagged", () => {
