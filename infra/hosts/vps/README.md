@@ -61,6 +61,29 @@ Tailscale SSH is off on the VM (`tailscale_ssh: false`): its own sshd checks
 1. `gh auth login` with a fine-grained token limited to `corekraft/kore`.
 2. `claude` and sign in.
 
+## The judge host
+
+The role `judge` makes the virtual machine `kore-judge` only while the flag
+`judge-host` is on in the vps overlay. With the flag off, the playbook makes no
+machine. The playbook never deletes the machine.
+
+The machine runs no SSH server and is not on the tailnet. The host firewall
+drops each new connection that it forwards to the machine. A person reaches it
+only through kore-vps:
+
+1. `ssh debian@kore-vps`
+2. `sudo incus exec kore-judge -- su - judge`
+
+The harness is in `/opt/kore-harness`. It is a copy of the commit of the last
+hand apply, and that commit must be on `main`. The user `judge` cannot change
+it.
+
+| Part of the node (64 GiB) | Memory | Disk in the thin pool (1000 GiB) |
+| ------------------------- | ------ | -------------------------------- |
+| k3s (vps overlay)         | 20 GiB | none                             |
+| kore-agents               | 40 GiB | 800 GiB                          |
+| kore-judge                | 4 GiB  | 40 GiB                           |
+
 ## Published ports
 
 `port-table.yaml` is the one table of what the host publishes: each public or
