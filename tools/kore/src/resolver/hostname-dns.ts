@@ -4,7 +4,7 @@ export type DnsFact =
   | { hostname: string; state: "answering"; addresses: string[] }
   | { hostname: string; state: "absent" };
 
-const absentCodes = new Set(["ENOTFOUND", "ENODATA"]);
+const absentCodes = new Set(["ENOTFOUND"]);
 
 function errorCode(error: unknown): string | undefined {
   return error instanceof Error &&
