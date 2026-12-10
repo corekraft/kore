@@ -17,6 +17,7 @@ The platform DNS is the `kore-platform-dns` component, the `infra/charts/platfor
 1. The runs for `k3s-registry-trust`, `platform-organization-service-apis` and `platform-argocd-delivery` have passed first, in the order [the order of the next runs](https://github.com/corekraft/kore/issues/1404#issuecomment-7586533657) lists them, on the pinned commit `b862d07ab7b3489c580059e5321bc305bd808c72` with the v0.61.0 lock files. See [the order of the next runs](https://github.com/corekraft/kore/issues/1404#issuecomment-7586533657).
 2. The proof branch holds only this flag on, plus the flags that passed earlier in the order.
 3. The ConfigMap `kore-host-addresses` exists in `kore-system`, and command 1 passes before `up`. The host publishes it through `infra/hosts/vps/roles/k3s/templates/kore-host-addresses.yaml.j2`. With only `platform-dns` on, `up` does not check the ConfigMap, so command 1 is the only guard. The refusal that names the host command comes with `platform-dns-host-address`, which the [next idea](0203-prove-platform-dns-host-address-on-kore-vps.md) turns on.
+4. While `platform-argocd-delivery` is on, `kore platform up` writes the URL of `origin` and `HEAD` into Argo CD. The checkout must meet three conditions. Its `origin` URL is `https://github.com/corekraft/kore.git`, with no credential. Its `HEAD` is a commit of main. The proof flags stay uncommitted.
 
 ## Commands and what each must print
 
