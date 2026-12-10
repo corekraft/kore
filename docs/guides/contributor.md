@@ -961,6 +961,8 @@ events. A ledger written before the challenger was retired may hold
 gives the latest closed idea (`currentIdea`, `current`), the `trailingAverage`
 of the N ideas before it, `maxIncrease` (0.25) and `worsened`, or
 `{"status": "insufficient history", "closedIdeas", "needed"}`, never zero.
+`frictionPerIdea` leaves out the `judge-upstream-gate` `guard.audit` events, because a
+would-pass audit is not rework; `friction` still lists them.
 
 `rework` also has `followUpsPerWriterSession` and `mainFollowUpsPerWriterSession`,
 the orchestrator's follow-ups per writer session: a `session.send` to a pane
