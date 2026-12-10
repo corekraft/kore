@@ -34,7 +34,7 @@ type Workflow = {
 const workflow = (): Workflow =>
   JSON.parse(
     execFileSync("yq", ["-o=json", ".", WORKFLOW], { encoding: "utf8" }),
-  ) as Workflow;
+  );
 
 function scriptOf(job: string, id?: string): string {
   const steps = workflow().jobs[job]?.steps ?? [];
