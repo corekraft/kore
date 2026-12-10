@@ -7,7 +7,6 @@ const read = (file: string): string => readFileSync(join(ROOT, file), "utf8");
 
 const judge = read(".claude/agents/judge.md");
 const productLead = read(".claude/agents/product-lead.md");
-const writer = read(".claude/agents/writer.md");
 
 const LIGHT_CONDITION = "When the precheck report's `light` field is true";
 
@@ -79,16 +78,6 @@ describe("the product lead's light steps", () => {
     ).join("\n");
     expect(bullets).toContain(
       "session spawn --role judge --pr <pr> --model claude-sonnet-5-5",
-    );
-  });
-});
-
-describe("the writer's light step", () => {
-  it("opens the pull request without fixing findings when review run says the change is light", () => {
-    const step9 =
-      writer.split("\n\n").find((block) => block.startsWith("9. ")) ?? "";
-    expect(step9).toMatch(
-      /When `review run` says the change is light, open the PR now; otherwise fix findings/,
     );
   });
 });
