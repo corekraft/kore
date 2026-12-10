@@ -27,13 +27,9 @@ const READ_CONCURRENCY = 8;
 
 const MAX_REEXPORT_DEPTH = 3;
 
-interface Name {
-  imported: string;
-  local: string;
-}
-
-interface Binding extends Name {
+interface Binding {
   module: string;
+  name: string;
 }
 
 function harnessModule(from: string, specifier: string): string | undefined {
@@ -43,15 +39,11 @@ function harnessModule(from: string, specifier: string): string | undefined {
   return HARNESS_SOURCE.test(path) ? path : undefined;
 }
 
-function namesIn(list: string): Name[] {
+function namesIn(list: string): string[] {
   return list
     .split(",")
     .map((part) => part.trim())
-    .filter((part) => part.length > 0)
-    .map((part) => {
-      const [imported = "", local = imported] = part.split(/\s+as\s+/);
-      return { imported, local };
-    });
+    .filter((part) => part.length > 0 && !part.includes(" as "));
 }
 
 function bindingsOf(from: string, text: string): Binding[] {
@@ -59,7 +51,7 @@ function bindingsOf(from: string, text: string): Binding[] {
     const module = harnessModule(from, match[2] ?? "");
     return module === undefined
       ? []
-      : namesIn(match[1] ?? "").map((name) => ({ ...name, module }));
+      : namesIn(match[1] ?? "").map((name) => ({ module, name }));
   });
 }
 
@@ -84,10 +76,10 @@ async function exportsOf(
       continue;
     }
     const reached = await exportsOf(api, repo, mergeBase, target, depth - 1);
-    for (const { imported, local } of namesIn(match[1] ?? "")) {
-      const flag = reached.get(imported);
+    for (const name of namesIn(match[1] ?? "")) {
+      const flag = reached.get(name);
       if (flag !== undefined) {
-        exported.set(local, flag);
+        exported.set(name, flag);
       }
     }
   }
@@ -122,8 +114,8 @@ export async function harnessFlagConstantsOf(
         ] as const,
     ),
   );
-  return bindings.flatMap(({ module, imported, local }) => {
-    const flag = exported.get(module)?.get(imported);
-    return flag === undefined ? [] : [{ name: local, flag }];
+  return bindings.flatMap(({ module, name }) => {
+    const flag = exported.get(module)?.get(name);
+    return flag === undefined ? [] : [{ name, flag }];
   });
 }

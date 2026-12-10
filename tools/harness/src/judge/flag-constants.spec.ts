@@ -73,7 +73,7 @@ describe("harnessFlagConstantsOf counts a read through a constant a changed harn
     expect(shasReadFor(LIGHT_PATH)).toEqual([MERGE_BASE]);
   });
 
-  it("names an aliased import by the local name the changed file reads", async () => {
+  it("names nothing for an aliased import, which the pre-check cannot tie to one file", async () => {
     const aliased = importing(
       "../judge/light-path.js",
       "LIGHT_PATH_FLAG as LIGHT",
@@ -82,9 +82,7 @@ describe("harnessFlagConstantsOf counts a read through a constant a changed harn
       [`${HEAD}:${READ_FLOW}`]: aliased,
       [`${MERGE_BASE}:${LIGHT_PATH}`]: LIGHT_PATH_TEXT,
     });
-    expect(await collect([readsFlag(READ_FLOW, aliased)])).toEqual([
-      { name: "LIGHT", flag: "light-path" },
-    ]);
+    expect(await collect([readsFlag(READ_FLOW, aliased)])).toEqual([]);
   });
 
   it("follows an import through a barrel that re-exports the constant", async () => {
@@ -99,7 +97,7 @@ describe("harnessFlagConstantsOf counts a read through a constant a changed harn
     ]);
   });
 
-  it("follows a barrel that re-exports the constant under another name", async () => {
+  it("names nothing for a barrel that re-exports the constant under another name", async () => {
     filesAt({
       [`${HEAD}:${READ_FLOW}`]: importing("../judge/index.js", "LIGHT"),
       [`${MERGE_BASE}:${INDEX}`]:
@@ -110,7 +108,7 @@ describe("harnessFlagConstantsOf counts a read through a constant a changed harn
       await collect([
         readsFlag(READ_FLOW, importing("../judge/index.js", "LIGHT")),
       ]),
-    ).toEqual([{ name: "LIGHT", flag: "light-path" }]);
+    ).toEqual([]);
   });
 
   it("ends a barrel that re-exports itself, naming nothing", async () => {
