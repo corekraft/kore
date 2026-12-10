@@ -10,7 +10,7 @@ import { readTextOption } from "./text-option.js";
 export const CATEGORIES =
   "declaration, pattern-mismatch, failed-check, conflict, missing-proof, rule-break, scope, wrong-statement, other";
 export const USAGE =
-  'Run `harness judge send-back <pr> --reason "<why>" --category <category> [--repo <owner/name>]`.';
+  'Run `harness judge send-back <pr> [--json] --reason "<why>" --category <category> [--repo <owner/name>]`.';
 export const UNDERCURRENT = "corekraft/undercurrent";
 export const LOGGED_AT = "2026-01-02T03:04:05.000Z";
 

@@ -23,7 +23,7 @@ import { readTextOption } from "./text-option.js";
 import { carryJson, carryLines, trailFor } from "./judge-verdict.js";
 
 const SEND_BACK_USAGE =
-  'Run `harness judge send-back <pr> --reason "<why>" --category <category> [--repo <owner/name>]`.';
+  'Run `harness judge send-back <pr> [--json] --reason "<why>" --category <category> [--repo <owner/name>]`.';
 const CATEGORY_LIST = SEND_BACK_CATEGORIES.join(", ");
 function namedOf(context: CommandContext): string | undefined {
   const flag = context.options["repo"];
@@ -33,7 +33,7 @@ function namedOf(context: CommandContext): string | undefined {
 function sendBackUsage(named: string | undefined): string {
   return named === undefined
     ? SEND_BACK_USAGE
-    : `Run \`harness judge send-back <pr> --reason "<why>" --category <category> --repo ${named}\`.`;
+    : `Run \`harness judge send-back <pr> [--json] --reason "<why>" --category <category> --repo ${named}\`.`;
 }
 
 function sendBackRerun(pr: number, named: string | undefined): string {
