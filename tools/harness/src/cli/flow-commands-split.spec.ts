@@ -10,6 +10,7 @@ import { flowCommands } from "./flow-commands.js";
 import { openLedger } from "./ledger-commands.js";
 import { sendBackTierReportLines } from "./flow-lines-send-back-split.js";
 import { lightPathOn } from "./flow-light-path.js";
+import { mergedSessionReportLines } from "./flow-lines-merged-sessions.js";
 import {
   contextOf,
   emptyReport,
@@ -30,12 +31,14 @@ vi.mock("../ledger/index.js", async (importOriginal) => ({
 vi.mock("./ledger-commands.js");
 vi.mock("./flow-lines-send-back-split.js");
 vi.mock("./flow-light-path.js");
+vi.mock("./flow-lines-merged-sessions.js");
 
 const run = (context: CommandContext) => flowCommands.report?.run(context);
 
 beforeEach(() => {
   vi.mocked(sendBackTierReportLines).mockReturnValue([]);
   vi.mocked(lightPathOn).mockResolvedValue(false);
+  vi.mocked(mergedSessionReportLines).mockReturnValue([]);
 });
 
 describe("flow report: sessions and agent-minutes per merged change, behind light-path", () => {
@@ -62,9 +65,11 @@ describe("flow report: sessions and agent-minutes per merged change, behind ligh
     vi.mocked(isTimestamp).mockReturnValue(true);
     vi.mocked(lightPathOn).mockResolvedValue(true);
     ledgerOf();
-    vi.mocked(buildReport).mockReturnValue(
-      emptyReport({ mergedSessionsSplit: figures }),
-    );
+    const report = emptyReport({ mergedSessionsSplit: figures });
+    vi.mocked(buildReport).mockReturnValue(report);
+    vi.mocked(mergedSessionReportLines).mockReturnValue([
+      "SESSIONS-SPLIT-LINE",
+    ]);
     const { context, stdout } = contextOf({ "split-at": SPLIT_AT });
 
     await run(context);
@@ -76,9 +81,10 @@ describe("flow report: sessions and agent-minutes per merged change, behind ligh
         sessionsPerMerged: true,
       }),
     );
-    expect(stdout.mock.calls[0]?.[0]).toContain(
-      "Sessions per merged change, split at 2026-11-16T00:00:00.000Z: before 2 (2 sessions over 1 merged change), after 1 (1 session over 1 merged change)\n",
+    expect(mergedSessionReportLines).toHaveBeenCalledWith(
+      expect.objectContaining({ mergedSessionsSplit: figures }),
     );
+    expect(stdout.mock.calls[0]?.[0]).toContain("SESSIONS-SPLIT-LINE\n");
   });
 
   it("neither reads light-path nor asks for the split without --split-at", async () => {
@@ -108,9 +114,10 @@ describe("flow report: sessions and agent-minutes per merged change, behind ligh
       [],
       expect.not.objectContaining({ sessionsPerMerged: true }),
     );
-    expect(stdout.mock.calls[0]?.[0]).not.toContain(
-      "Sessions per merged change",
+    expect(mergedSessionReportLines).toHaveBeenCalledWith(
+      expect.not.objectContaining({ mergedSessionsSplit: expect.anything() }),
     );
+    expect(stdout.mock.calls[0]?.[0]).not.toContain("SESSIONS-SPLIT-LINE");
   });
 });
 

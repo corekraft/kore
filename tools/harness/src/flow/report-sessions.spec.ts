@@ -15,11 +15,16 @@ import {
   run,
 } from "./report-support.js";
 
+vi.mock("./bottleneck.js");
 vi.mock("./github-waits.js");
 vi.mock("./idea-metrics.js");
 vi.mock("./merged-sessions.js");
+vi.mock("./re-review-rates.js");
+vi.mock("./review-handoff.js");
 vi.mock("./select.js");
 vi.mock("./scope.js");
+vi.mock("./source-figures.js");
+vi.mock("./stage-of.js");
 vi.mock("./tally.js");
 vi.mock("./toil.js");
 
