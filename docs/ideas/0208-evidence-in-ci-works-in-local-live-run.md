@@ -24,7 +24,7 @@ outcome: confirmed
 - Evidence: https://github.com/corekraft/kore/actions/runs/48602587524 on https://github.com/corekraft/kore/pull/4618
 - Recorded: 2026-12-10
 
-With the flag on, pr open on proof pull request 4618 started the evidence workflow. The head got the kore/evidence status success and the Evidence section. The host made no checkout under .kore/evidence for that pull request.
+With the flag on, pr open on the pull request [proof only, do not merge: evidence-in-ci works in local](https://github.com/corekraft/kore/pull/4618) started the evidence workflow. The head got the kore/evidence status success and the Evidence section. The host made no checkout under .kore/evidence for that pull request.
 
 The first run refused a code profile without a diagram and a test, as the profile rules require. The writer then ran pr evidence with both, and that run succeeded.
 
