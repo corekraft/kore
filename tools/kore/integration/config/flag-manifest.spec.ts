@@ -229,9 +229,15 @@ test("a fixture that turns one of the not-applicable flags on for vps fails vali
   });
   assert.equal(
     message,
-    [
-      "flag otlp-route is on in the vps overlay but infra/catalog/flags.yaml marks it not applicable to vps (pods send OTLP to the in-cluster collector, and no route goes on a Gateway reachable without OTLP authentication (ADR 0174, ADR 0140).); keep it off there (ADR 0148)",
-      'flag otlp-route is on in the vps overlay but requires platform-shared-gateway, which is off there; set "platform-shared-gateway": true in the vps overlay, or turn otlp-route off (ADR 0148)',
-    ].join("\n"),
+    "flag otlp-route is on in the vps overlay but infra/catalog/flags.yaml marks it not applicable to vps (pods send OTLP to the in-cluster collector, and no route goes on a Gateway reachable without OTLP authentication (ADR 0174, ADR 0140).); keep it off there (ADR 0148)",
   );
+});
+
+test("the real vps overlay, with platform-shared-gateway on, passes validation", async () => {
+  const repository = await loadRepository("vps");
+  assert.equal(
+    repository.environment.features?.["platform-shared-gateway"],
+    true,
+  );
+  assert.deepEqual(await validateRepository(repository), []);
 });

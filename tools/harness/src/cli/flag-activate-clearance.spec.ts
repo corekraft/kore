@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   activationProofWithRunGate,
+  readManifestText,
   clearanceAccepted,
   clearanceProof,
   flagRequires,
@@ -27,6 +28,8 @@ vi.mock("../flag/index.js", async (importOriginal) => ({
     (_fs: unknown, _root: string, target: { environment: string }) =>
       Promise.resolve(target.environment),
   ),
+  readManifestText: vi.fn(),
+  parseManifest: vi.fn(() => []),
   readOverlay: vi.fn(),
   runGateOn: vi.fn().mockResolvedValue(false),
   withFlagOn: vi.fn(),
@@ -44,6 +47,7 @@ const flagContext = (environment: string) =>
   fakeContext({ options: { environment }, operand: FLAG });
 
 beforeEach(() => {
+  vi.mocked(readManifestText).mockResolvedValue('{"flags":[]}');
   vi.mocked(flagRequires).mockResolvedValue([]);
   vi.mocked(provenanceOn).mockResolvedValue(false);
   vi.mocked(readOverlay).mockResolvedValue({
