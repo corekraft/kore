@@ -9,6 +9,10 @@ const read = (path: string) => readFileSync(join(ROOT, path), "utf8");
 const LOCAL_CHECKS_SENTENCE =
   "Locally run only the related tests and typecheck; the full suites run in `full.yml`, which `harness queue merge` dispatches once per landing (AGENTS.md, Changes).";
 
+function paragraphWith(text: string, needle: string): string {
+  return text.split("\n\n").find((block) => block.includes(needle)) ?? "";
+}
+
 function section(text: string, heading: string): string {
   const start = text.indexOf(`## ${heading}`);
   expect(start, `missing "## ${heading}"`).toBeGreaterThan(-1);
@@ -56,15 +60,12 @@ describe("the writer definition", () => {
   });
 
   it("tells a writer a multi-line PR body goes in a --body-file that the Write tool made", () => {
-    const step =
-      writer.split("\n").find((line) => line.startsWith("3. ")) ?? "";
-    expect(step).toContain("`--body-file <path>`");
+    const step = paragraphWith(writer, "`--body-file <path>`");
     expect(step).toContain("with the Write tool");
   });
 
   it("tells a writer to pass --run for each check it ran, so pr open writes the Evidence section", () => {
-    const step =
-      writer.split("\n").find((line) => line.startsWith("3. ")) ?? "";
+    const step = paragraphWith(writer, "node skills/bin/harness.mjs pr open");
     expect(step).toContain("--run <command>");
   });
 
@@ -80,8 +81,10 @@ describe("the writer definition", () => {
   });
 
   it("tells a writer to run pr check after pr open, fix what it lists, push, and run it once more", () => {
-    const step =
-      writer.split("\n").find((line) => line.startsWith("3. ")) ?? "";
+    const step = paragraphWith(
+      writer,
+      "node skills/bin/harness.mjs pr check <pr>",
+    );
     expect(step).toContain("node skills/bin/harness.mjs pr check <pr>");
     expect(step).toContain(
       "Fix every failure it lists, push, and run it once more",
