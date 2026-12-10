@@ -1,0 +1,189 @@
+import { describe, expect, it, vi } from "vitest";
+import type { Runner } from "../runtime/index.js";
+import { batchedIssues } from "./source.js";
+
+const ROOT = "/repo";
+
+const TWO_ITEMS = JSON.stringify({
+  data: {
+    repository: {
+      item0: {
+        state: "CLOSED",
+        stateReason: "COMPLETED",
+        labels: { nodes: [{ name: "shape:impl" }] },
+        closedByPullRequestsReferences: {
+          nodes: [{ number: 2300, mergedAt: "2026-11-28T10:00:00Z" }],
+        },
+      },
+      item1: {
+        state: "OPEN",
+        stateReason: null,
+        labels: { nodes: [] },
+        closedByPullRequestsReferences: {
+          nodes: [{ number: 2301, mergedAt: null }],
+        },
+      },
+    },
+  },
+});
+
+function answering(answer: {
+  code?: number;
+  stdout?: string;
+  stderr?: string;
+}): Runner {
+  return {
+    run: vi.fn(() =>
+      Promise.resolve({
+        code: answer.code ?? 0,
+        stdout: answer.stdout ?? "",
+        stderr: answer.stderr ?? "",
+      }),
+    ),
+  } as unknown as Runner;
+}
+
+describe("batchedIssues", () => {
+  it("reads each item's state, reason, labels and closing pull requests from one answer", async () => {
+    const records = await batchedIssues(
+      answering({ stdout: TWO_ITEMS }),
+      ROOT,
+      [2278, 2279],
+    );
+    expect(records).toEqual(
+      new Map([
+        [
+          2278,
+          {
+            closed: true,
+            completed: true,
+            labels: ["shape:impl"],
+            pullRequests: [{ number: 2300, merged: true }],
+          },
+        ],
+        [
+          2279,
+          {
+            closed: false,
+            completed: false,
+            labels: [],
+            pullRequests: [{ number: 2301, merged: false }],
+          },
+        ],
+      ]),
+    );
+  });
+
+  it("asks gh for every item in one graphql query, naming the repository from the checkout", async () => {
+    const run = vi.fn(() =>
+      Promise.resolve({ code: 0, stdout: TWO_ITEMS, stderr: "" }),
+    );
+    await batchedIssues({ run } as unknown as Runner, ROOT, [2278, 2279]);
+    expect(run).toHaveBeenCalledTimes(1);
+    const [command, args] = run.mock.calls[0] as unknown as [string, string[]];
+    expect(command).toBe("gh");
+    expect(args).toEqual(
+      expect.arrayContaining([
+        "api",
+        "graphql",
+        "owner={owner}",
+        "name={repo}",
+      ]),
+    );
+    expect(args.join(" ")).toContain("issue(number: 2278)");
+    expect(args.join(" ")).toContain("issue(number: 2279)");
+  });
+});
+
+describe("batchedIssues, for reopened and unnamed items", () => {
+  it("never reads a reopened item as closed, even when a pull request that merged closed it earlier", async () => {
+    const records = await batchedIssues(
+      answering({
+        stdout: JSON.stringify({
+          data: {
+            repository: {
+              item0: {
+                state: "OPEN",
+                stateReason: "REOPENED",
+                labels: { nodes: [] },
+                closedByPullRequestsReferences: {
+                  nodes: [{ number: 2300, mergedAt: "2026-11-28T10:00:00Z" }],
+                },
+              },
+            },
+          },
+        }),
+      }),
+      ROOT,
+      [2278],
+    );
+    expect(records.get(2278)).toEqual({
+      closed: false,
+      completed: false,
+      labels: [],
+      pullRequests: [{ number: 2300, merged: true }],
+    });
+  });
+
+  it("makes no query when no capability names an item", async () => {
+    const run = vi.fn(() =>
+      Promise.resolve({ code: 0, stdout: "", stderr: "" }),
+    );
+    expect(await batchedIssues({ run } as unknown as Runner, ROOT, [])).toEqual(
+      new Map(),
+    );
+    expect(run).not.toHaveBeenCalled();
+  });
+});
+
+describe("batchedIssues, when GitHub cannot answer", () => {
+  it("names the batched query and gh's own error when it fails, and never guesses a state", async () => {
+    await expect(
+      batchedIssues(answering({ code: 1, stderr: "not found" }), ROOT, [2278]),
+    ).rejects.toThrow(
+      "gh api graphql for the capability items failed: not found",
+    );
+  });
+
+  it("names the fix when gh fails with no token: GH_TOKEN in CI, or gh auth login on a laptop", async () => {
+    await expect(
+      batchedIssues(answering({ code: 1, stderr: "HTTP 401" }), ROOT, [2278]),
+    ).rejects.toThrow(
+      "gh api graphql for the capability items failed: HTTP 401. Set GH_TOKEN to the workflow token in CI, or run gh auth login, then rerun.",
+    );
+  });
+});
+
+describe("batchedIssues, when the answer cannot be read", () => {
+  it("names the item GitHub could not read, so the reader knows what to check", async () => {
+    await expect(
+      batchedIssues(
+        answering({
+          code: 1,
+          stdout: JSON.stringify({
+            data: { repository: { item0: null } },
+            errors: [
+              {
+                type: "NOT_FOUND",
+                message:
+                  "Could not resolve to an Issue with the number of 9999.",
+              },
+            ],
+          }),
+        }),
+        ROOT,
+        [9999],
+      ),
+    ).rejects.toThrow(
+      "gh api graphql for the capability items could not read every item: Could not resolve to an Issue with the number of 9999. Check that each capability item is an issue of this repository, then rerun.",
+    );
+  });
+
+  it("names the version check when gh prints no JSON, so the reader knows the next step", async () => {
+    await expect(
+      batchedIssues(answering({ stdout: "not json" }), ROOT, [2278]),
+    ).rejects.toThrow(
+      "gh api graphql for the capability items did not print JSON. Check gh --version for a release that changed its output, check gh auth status, then rerun.",
+    );
+  });
+});
