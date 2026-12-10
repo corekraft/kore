@@ -6,7 +6,6 @@ import {
   type Span,
 } from "../flow/index.js";
 import type { LedgerEvent } from "../ledger/index.js";
-import { LIGHT_PATH_FLAG } from "../judge/index.js";
 import type { CommandContext } from "../runtime/index.js";
 
 type ReportOptions = Parameters<typeof buildReport>[1];
@@ -22,7 +21,7 @@ export async function lightPathOn({ deps }: CommandContext): Promise<boolean> {
     return false;
   }
   const overlay = await readOverlay(deps.fs, root, LOCAL);
-  return overlay.features[LIGHT_PATH_FLAG] === true;
+  return overlay.features["light-path"] === true;
 }
 
 function activeSecondsIn(events: LedgerEvent[], options: ReportOptions) {
