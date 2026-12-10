@@ -1,6 +1,5 @@
 package dev.kore.bff.signin
 
-import dev.kore.bff.flags.FlagReader
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.core.env.Environment
@@ -37,7 +36,7 @@ class SecurityConfiguration {
     fun filterChain(
         http: HttpSecurity,
         settings: SigninSettings,
-        flags: FlagReader,
+        environment: Environment,
         authorizedClients: OAuth2AuthorizedClientService,
     ): SecurityFilterChain =
         when (settings) {
@@ -46,27 +45,29 @@ class SecurityConfiguration {
                 .csrf { it.disable() }
                 .headers { it.disable() }
                 .build()
-            is SigninSettings.Enabled -> http
-                .authorizeHttpRequests {
-                    it.requestMatchers(*RoutePolicy.publicPatterns.toTypedArray())
-                        .permitAll()
-                        .anyRequest()
-                        .authenticated()
-                }
-                .oauth2Login {
-                    it.authorizedClientRepository(
-                        FlagGatedAuthorizedClients(
-                            noTokens = { flags.isOn(NO_TOKENS_FLAG) },
-                            keeping = AuthenticatedPrincipalOAuth2AuthorizedClientRepository(authorizedClients),
-                        ),
-                    )
-                }
-                .build()
+            is SigninSettings.Enabled -> {
+                val noTokens = NoTokensSetting.enabled { environment.getProperty(it) }
+                http
+                    .authorizeHttpRequests {
+                        it.requestMatchers(*RoutePolicy.publicPatterns.toTypedArray())
+                            .permitAll()
+                            .anyRequest()
+                            .authenticated()
+                    }
+                    .oauth2Login {
+                        it.authorizedClientRepository(
+                            FlagGatedAuthorizedClients(
+                                noTokens = { noTokens },
+                                keeping = AuthenticatedPrincipalOAuth2AuthorizedClientRepository(authorizedClients),
+                            ),
+                        )
+                    }
+                    .build()
+            }
         }
 
     companion object {
         const val REGISTRATION_ID = "golden-path"
-        const val NO_TOKENS_FLAG = "golden-path-bff-no-tokens"
     }
 
     private object NoClientRegistrations : ClientRegistrationRepository {
