@@ -12,6 +12,7 @@ const externalFlags = [
   "platform-shared-gateway",
   "service-listener-sets",
   "external-gateway",
+  "external-gateway-suborg-routes",
 ];
 
 function withFeatures(
@@ -260,7 +261,7 @@ test("service-listener-sets on with platform-shared-gateway off is refused, nami
   );
 });
 
-test("the two flags are listed false in every overlay", async () => {
+test("the external Gateway flags, and the suborg-routes flag, are listed false in every overlay", async () => {
   for (const name of ["local", "vps", "managed-example"]) {
     const repository = await loadRepository(name);
     assert.equal(
@@ -273,7 +274,31 @@ test("the two flags are listed false in every overlay", async () => {
       false,
       `${name} service-listener-sets`,
     );
+    assert.equal(
+      repository.environment.features?.["external-gateway-suborg-routes"],
+      false,
+      `${name} external-gateway-suborg-routes`,
+    );
   }
+});
+
+test("with the three older flags on and external-gateway-suborg-routes off, the HTTP listener admits routes from kore-system only, as on main", async () => {
+  const base = await loadRepository("vps");
+  const output = render(
+    withFeatures(base, {
+      "platform-shared-gateway": true,
+      "service-listener-sets": true,
+      "external-gateway": true,
+      "external-gateway-suborg-routes": false,
+      "acme-dns01": true,
+      "acme-issuers": true,
+    }),
+  );
+  const gateway = documentNamed(output, "Gateway", "kore-gateway-external");
+  assert.ok(gateway, "the external Gateway renders");
+  const listener = gateway.slice(gateway.indexOf("- name: http"));
+  assert.match(listener, /namespaces: \{from: Same\}/);
+  assert.doesNotMatch(listener, /Selector/);
 });
 
 test("the external Gateway's HTTP listener admits routes from shared-Gateway namespaces, so an HTTP-01 solver's route can live in its suborg namespace", async () => {
@@ -283,6 +308,7 @@ test("the external Gateway's HTTP listener admits routes from shared-Gateway nam
       "platform-shared-gateway": true,
       "service-listener-sets": true,
       "external-gateway": true,
+      "external-gateway-suborg-routes": true,
       "acme-dns01": true,
       "acme-issuers": true,
     }),

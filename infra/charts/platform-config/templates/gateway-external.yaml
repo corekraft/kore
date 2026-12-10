@@ -33,7 +33,7 @@ spec:
       protocol: HTTP
       allowedRoutes:
         kinds: [{kind: HTTPRoute}]
-{{- if and (index (.Values.features | default dict) "service-listener-sets") (include "platform-config.sharedGateway" .) }}
+{{- if and (index (.Values.features | default dict) "external-gateway-suborg-routes") (include "platform-config.sharedGateway" .) }}
         namespaces: {from: Selector, selector: {matchLabels: {platform.kore.dev/shared-gateway: "true"}}}
 {{- else }}
         namespaces: {from: Same}

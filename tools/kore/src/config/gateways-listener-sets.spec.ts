@@ -5,8 +5,7 @@ import { featureEnabled } from "./features.js";
 
 vi.mock("./features.js", () => ({
   featureEnabled: vi.fn(),
-  externalGatewayFlag: "external-gateway",
-  serviceListenerSetsFlag: "service-listener-sets",
+  externalGatewaySuborgRoutesFlag: "external-gateway-suborg-routes",
 }));
 
 const environment = fakeEnvironment({ name: "vps" });
@@ -21,24 +20,19 @@ beforeEach(() => {
   vi.resetAllMocks();
 });
 
-test("with external-gateway and service-listener-sets both on, the environment is refused, naming both flags, the overlay and the issue that removes the refusal", () => {
-  flagsOn("external-gateway", "service-listener-sets");
+test("with external-gateway-suborg-routes on, the environment is refused, naming that flag, the overlay and the issue that removes the refusal", () => {
+  flagsOn("external-gateway-suborg-routes");
   expect(externalGatewayListenerSetsErrors(environment)).toEqual([
-    "environment vps turns on external-gateway and service-listener-sets together, which lets port 80 admit any HTTPRoute from a labelled namespace until the admission policy enforces; turn external-gateway off in the vps overlay. Admission policy: limit port 80 of the external gateway to the redirect and solver routes (https://github.com/corekraft/kore/issues/4662) removes this refusal when it enforces",
+    "environment vps turns on external-gateway-suborg-routes, which lets port 80 admit any HTTPRoute from a labelled namespace until the admission policy enforces; turn external-gateway-suborg-routes off in the vps overlay. Admission policy: limit port 80 of the external gateway to the redirect and solver routes (https://github.com/corekraft/kore/issues/4662) removes this refusal when it enforces",
   ]);
 });
 
-test("with only external-gateway on, the environment is not refused", () => {
-  flagsOn("external-gateway");
+test("with external-gateway and service-listener-sets on and external-gateway-suborg-routes off, the environment is not refused, so the external-dns proof can turn them on", () => {
+  flagsOn("external-gateway", "service-listener-sets");
   expect(externalGatewayListenerSetsErrors(environment)).toEqual([]);
 });
 
-test("with only service-listener-sets on, the environment is not refused", () => {
-  flagsOn("service-listener-sets");
-  expect(externalGatewayListenerSetsErrors(environment)).toEqual([]);
-});
-
-test("with both flags off, the environment is not refused", () => {
+test("with every flag off, the environment is not refused", () => {
   flagsOn();
   expect(externalGatewayListenerSetsErrors(environment)).toEqual([]);
 });

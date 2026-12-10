@@ -1,8 +1,4 @@
-import {
-  externalGatewayFlag,
-  featureEnabled,
-  serviceListenerSetsFlag,
-} from "./features.js";
+import { externalGatewaySuborgRoutesFlag, featureEnabled } from "./features.js";
 import type { Environment } from "./types.js";
 
 const admissionPolicyIssue =
@@ -11,13 +7,10 @@ const admissionPolicyIssue =
 export function externalGatewayListenerSetsErrors(
   environment: Environment,
 ): string[] {
-  if (
-    !featureEnabled(environment, externalGatewayFlag) ||
-    !featureEnabled(environment, serviceListenerSetsFlag)
-  ) {
+  if (!featureEnabled(environment, externalGatewaySuborgRoutesFlag)) {
     return [];
   }
   return [
-    `environment ${environment.name} turns on ${externalGatewayFlag} and ${serviceListenerSetsFlag} together, which lets port 80 admit any HTTPRoute from a labelled namespace until the admission policy enforces; turn ${externalGatewayFlag} off in the ${environment.name} overlay. ${admissionPolicyIssue} removes this refusal when it enforces`,
+    `environment ${environment.name} turns on ${externalGatewaySuborgRoutesFlag}, which lets port 80 admit any HTTPRoute from a labelled namespace until the admission policy enforces; turn ${externalGatewaySuborgRoutesFlag} off in the ${environment.name} overlay. ${admissionPolicyIssue} removes this refusal when it enforces`,
   ];
 }

@@ -13,6 +13,7 @@ const gatewayNamespace = "kore-system";
 interface Flags {
   sharedGateway: boolean;
   serviceListenerSets: boolean;
+  suborgRoutes: boolean;
 }
 
 interface Namespace {
@@ -46,11 +47,13 @@ spec:
 async function render({
   sharedGateway,
   serviceListenerSets,
+  suborgRoutes,
 }: Flags): Promise<string> {
   const features = {
     "platform-shared-gateway": sharedGateway,
     "service-listener-sets": serviceListenerSets,
     "external-gateway": true,
+    "external-gateway-suborg-routes": suborgRoutes,
   };
   const { stdout } = await run("helm", [
     "template",
@@ -128,10 +131,11 @@ function admits(listener: string, namespace: Namespace): boolean {
   );
 }
 
-test("with service-listener-sets and platform-shared-gateway on, the port 80 listener admits a solver route from a labelled suborg namespace", async () => {
+test("with external-gateway-suborg-routes, service-listener-sets and platform-shared-gateway on, the port 80 listener admits a solver route from a labelled suborg namespace", async () => {
   const rendered = await render({
     sharedGateway: true,
     serviceListenerSets: true,
+    suborgRoutes: true,
   });
   const listener = httpListener(
     documentOf(rendered, "Gateway", "kore-gateway-external"),
@@ -145,6 +149,7 @@ test("the redirect route stays attached to the port 80 listener, and kore-system
     const rendered = await render({
       sharedGateway,
       serviceListenerSets: true,
+      suborgRoutes: true,
     });
     const redirect = documentOf(
       rendered,
@@ -175,6 +180,7 @@ test("a namespace without the shared-gateway label cannot attach a route to the 
     const rendered = await render({
       sharedGateway,
       serviceListenerSets: true,
+      suborgRoutes: true,
     });
     const listener = httpListener(
       documentOf(rendered, "Gateway", "kore-gateway-external"),
@@ -187,10 +193,30 @@ test("a namespace without the shared-gateway label cannot attach a route to the 
   }
 });
 
+test("with the three older flags on and external-gateway-suborg-routes off, the port 80 listener admits kore-system only, as on main", async () => {
+  const rendered = await render({
+    sharedGateway: true,
+    serviceListenerSets: true,
+    suborgRoutes: false,
+  });
+  const listener = httpListener(
+    documentOf(rendered, "Gateway", "kore-gateway-external"),
+  );
+  assert.equal(admits(listener, suborgNamespace), false);
+  assert.equal(
+    admits(listener, {
+      name: gatewayNamespace,
+      labels: labelsOf(rendered, gatewayNamespace),
+    }),
+    true,
+  );
+});
+
 test("with service-listener-sets off the external Gateway admits routes from kore-system only, and its port 80 listener is unchanged", async () => {
   const rendered = await render({
     sharedGateway: true,
     serviceListenerSets: false,
+    suborgRoutes: false,
   });
   assert.equal(
     documentOf(rendered, "Gateway", "kore-gateway-external")
