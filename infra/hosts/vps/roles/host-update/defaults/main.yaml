@@ -6,3 +6,5 @@ host_update_install_dir: /opt/kore-host-update
 host_update_state_dir: /var/lib/kore-host-update
 host_update_user: kore-update
 host_update_group: kore-update
+host_update_node_sha256:
+  "26.14.0": "a7fa9204c3f21869de0e3e6658ad8fbd119ade99de373d5791c3b72a7f34341c"
