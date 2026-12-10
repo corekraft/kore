@@ -33,7 +33,7 @@ describe("readFlagState reads the flags an app's state file declares", () => {
 
     await expect(readFlagState(fs, ROOT, "vps", "leads")).rejects.toThrow(
       new FlagError(
-        `${PATH} does not exist, so no app flag of leads is declared in vps. The platform writes this file through a pull request the judge merges, so do not write it by hand. Rerun once that pull request has merged.`,
+        `${PATH} does not exist, so no app flag of leads is declared in vps. The platform writes this file through a pull request the judge merges, so do not write it by hand. Ask the decider to add it in a pull request the judge merges, then rerun.`,
       ),
     );
   });
