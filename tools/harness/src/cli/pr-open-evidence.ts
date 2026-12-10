@@ -1,5 +1,6 @@
 import { JudgeError } from "../judge/index.js";
 import type { CommandContext } from "../runtime/index.js";
+import { evidenceInCiOn } from "./evidence-in-ci-flag.js";
 import { refuseBlocked, writeEvidenceFor } from "./pr-evidence-command.js";
 import { onActionsWhenOn } from "./pr-evidence-route.js";
 
@@ -35,12 +36,14 @@ export async function evidenceAfterOpen(
     ];
   }
   try {
-    const routed = await onActionsWhenOn(
-      runLineOnStderr(context),
-      pr,
-      { commands, tests: [] },
-      () => refuseBlocked(context, commands, []),
-    );
+    const routed = (await evidenceInCiOn(context))
+      ? await onActionsWhenOn(
+          runLineOnStderr(context),
+          pr,
+          { commands, tests: [] },
+          () => refuseBlocked(context, commands, []),
+        )
+      : undefined;
     if (routed !== undefined) {
       return routed === 0 ? [] : [workflowFailure(pr)];
     }

@@ -23,9 +23,15 @@ function stepStarting(opening: string): string {
 }
 
 describe("the evidence workflow in the writer definition", () => {
-  it("tells a writer that pr open runs its checks in the evidence workflow while the flag is on", () => {
+  it("tells a writer that pr open runs its checks on this host while evidence-in-ci is off, which every overlay keeps off", () => {
     expect(stepStarting("**Open the PR.**")).toContain(
-      "With the `evidence-on-actions` flag on, the checks run in the evidence workflow instead",
+      "With `evidence-in-ci` off, which every overlay keeps off, pr open runs the checks here.",
+    );
+  });
+
+  it("tells a writer that pr open runs its checks in the evidence workflow only while evidence-in-ci and evidence-on-actions are both on", () => {
+    expect(stepStarting("**Open the PR.**")).toContain(
+      "With `evidence-in-ci` and `evidence-on-actions` both on in the local overlay, the checks run in the evidence workflow,",
     );
   });
 
