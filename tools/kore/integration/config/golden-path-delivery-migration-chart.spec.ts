@@ -79,24 +79,23 @@ const valuesLine = /^ {10}values: '(.*)'$/m;
 const databasesValues =
   '{{ dict "databases" (dig "databases" (list) .spec) | toJson }}';
 
-async function renderMigrationValues(): Promise<string> {
+async function renderMigrationValues(...extra: string[]): Promise<string> {
   const rendered = await delivery(
     "--set",
     "serviceDatabases=true",
     "--set",
     "migrationHook=true",
+    ...extra,
   );
   return valuesLine.exec(rendered)![1]!;
 }
 
 async function evaluate(
   records: Record<string, object>,
+  expression: string = migrationValues,
 ): Promise<Record<string, unknown>> {
   const input = join(scratch, "input.json");
-  await writeFile(
-    input,
-    JSON.stringify({ expression: migrationValues, records }),
-  );
+  await writeFile(input, JSON.stringify({ expression, records }));
   const { stdout } = await run("helm", [
     "template",
     "expression",
@@ -180,4 +179,79 @@ test("the workload chart given the evaluated migration values refuses the render
       workloadValues,
     ]),
   ).rejects.toThrow("migration.backup.command");
+});
+
+test("with dynamicDdlCredential on and migrationHook off the ApplicationSet renders the same as with the value off, so the value adds nothing outside the hook", async () => {
+  const off = await delivery("--set", "serviceDatabases=true");
+  const on = await delivery(
+    "--set",
+    "serviceDatabases=true",
+    "--set",
+    "dynamicDdlCredential=true",
+  );
+  expect(on).toBe(off);
+});
+
+test("with dynamicDdlCredential on the migration value gives the workload the credential feature beside its two features, so the migration Job mounts the projected token", async () => {
+  const values = await renderMigrationValues(
+    "--set",
+    "dynamicDdlCredential=true",
+  );
+  const [withMigration] = Object.values(
+    await evaluate({ "with-migration": record(migrationSpec) }, values),
+  );
+  expect(withMigration).toEqual({
+    databases: [entry],
+    migration: {
+      enabled: true,
+      command,
+      connectionSecret: { name: "auth-db-connection" },
+      credentialSecret: { name: "auth-db-app" },
+    },
+    features: {
+      "app-delivery": true,
+      "database-backups": true,
+      "dynamic-ddl-credential": true,
+    },
+  });
+});
+
+test("the workload chart given the dynamicDdlCredential migration values renders the projected OpenBao token on the migration Job", async () => {
+  const values = await renderMigrationValues(
+    "--set",
+    "dynamicDdlCredential=true",
+  );
+  const [evaluated] = Object.values(
+    await evaluate({ "with-migration": record(migrationSpec) }, values),
+  );
+  const workloadValues = join(scratch, "workload-with-token.json");
+  await writeFile(
+    workloadValues,
+    JSON.stringify({
+      service: "auth",
+      frontend: { image: frontend },
+      bff: { image: bff },
+      ...(evaluated as object),
+      migration: {
+        ...(evaluated as { migration: object }).migration,
+        backup: { command: ["kore-backup", "--mode", "backup"] },
+      },
+    }),
+  );
+  const root = await findRoot();
+  const { stdout } = await run("helm", [
+    "template",
+    "golden-path-workload",
+    join(root, "infra/charts/golden-path-workload"),
+    "-f",
+    workloadValues,
+  ]);
+  const job = stdout
+    .split("\n---\n")
+    .find((doc) => /^kind: Job$/m.test(doc) && /openbao-token/.test(doc));
+  expect(job).toContain(
+    "      volumes:\n" +
+      "        - name: openbao-token\n" +
+      "          projected:\n",
+  );
 });

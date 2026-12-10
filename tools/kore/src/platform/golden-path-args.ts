@@ -41,6 +41,9 @@ export function goldenPathArgs(
     ...bffArgs(golden),
     ...(golden.serviceDatabases ? ["--set", "serviceDatabases=true"] : []),
     ...(golden.migrationHook ? ["--set", "migrationHook=true"] : []),
+    ...(golden.dynamicDdlCredential
+      ? ["--set", "dynamicDdlCredential=true"]
+      : []),
     ...(golden.undercurrentDelivery
       ? ["--set", "undercurrentDelivery=true"]
       : []),
