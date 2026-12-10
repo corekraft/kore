@@ -3,6 +3,7 @@ import { bundleMainRoot, type CliDeps } from "../runtime/index.js";
 import { gateNone, parseDeclaration, type Declaration } from "./declaration.js";
 import { hintsFor } from "./hints.js";
 import { flagSources, type Api } from "./manifest-source.js";
+import { overlayEditGatesOf } from "./overlay-edit-sources.js";
 import { patternNoneOn } from "./pattern-none-flag.js";
 import { provesAtBase } from "./proof-at-base.js";
 import { closedIssues } from "./none-evidence.js";
@@ -19,6 +20,7 @@ vi.mock("./manifest-source.js", () => ({
   flagSources: vi.fn(),
   gateTextsOf: vi.fn(),
 }));
+vi.mock("./overlay-edit-sources.js", () => ({ overlayEditGatesOf: vi.fn() }));
 vi.mock("./pattern-none-flag.js", () => ({ patternNoneOn: vi.fn() }));
 vi.mock("./proof-at-base.js", () => ({ provesAtBase: vi.fn() }));
 vi.mock("./none-evidence.js", () => ({ closedIssues: vi.fn() }));
@@ -184,5 +186,27 @@ describe("hintsOf adds the merge-base proof for none", () => {
     expect(provesAtBase).not.toHaveBeenCalled();
     expect(flagSources).not.toHaveBeenCalled();
     expect(hints).toEqual({ flags: [] });
+  });
+});
+
+describe("hintsOf adds the overlay edit gates that the reader gives for feature-flagged", () => {
+  const EDIT = { catalog: "{}", befores: new Map<string, string>() };
+
+  it("adds the overlay edit gate the reader gives to the hints", async () => {
+    vi.mocked(overlayEditGatesOf).mockResolvedValue({ overlayEdit: EDIT });
+    await hintsOf(
+      "feature-flagged",
+      vi.fn<Api>(),
+      "corekraft/kore",
+      { ...VIEW, body: "" },
+      [],
+    );
+    expect(hintsFor).toHaveBeenCalledWith(
+      "feature-flagged",
+      [],
+      [],
+      [],
+      expect.objectContaining({ overlayEdit: EDIT }),
+    );
   });
 });
