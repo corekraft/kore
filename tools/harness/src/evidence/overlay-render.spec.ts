@@ -1,8 +1,32 @@
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import type { Runner } from "../runtime/index.js";
-import { FakeRunner, type FakeResponse } from "../testing/index.js";
+import type { RunOptions, RunResult, Runner } from "../runtime/index.js";
 import { renderOverlay, type OverlayRender } from "./overlay-render.js";
+
+interface FakeResponse {
+  match: (command: string, args: readonly string[]) => boolean;
+  result: Partial<RunResult>;
+}
+
+class FakeRunner implements Runner {
+  readonly calls: {
+    command: string;
+    args: readonly string[];
+    options: RunOptions | undefined;
+  }[] = [];
+
+  constructor(private readonly responses: readonly FakeResponse[] = []) {}
+
+  run(
+    command: string,
+    args: readonly string[],
+    options?: RunOptions,
+  ): Promise<RunResult> {
+    this.calls.push({ command, args, options });
+    const hit = this.responses.find((r) => r.match(command, args));
+    return Promise.resolve({ stdout: "", stderr: "", code: 0, ...hit?.result });
+  }
+}
 
 vi.mock("./throwaway-admin.js", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),

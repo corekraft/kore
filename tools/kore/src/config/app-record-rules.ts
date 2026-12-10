@@ -39,7 +39,17 @@ function specEnvelope(spec: SchemaNode): SchemaNode {
       metadata: {
         type: "object",
         required: ["name"],
-        properties: { name: { type: "string" } },
+        properties: {
+          name: { type: "string" },
+          annotations: {
+            type: "object",
+            properties: {
+              "argocd.argoproj.io/compare-options": {
+                const: "IgnoreExtraneous",
+              },
+            },
+          },
+        },
       },
       spec,
     },

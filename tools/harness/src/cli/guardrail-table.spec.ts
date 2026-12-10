@@ -5,6 +5,7 @@ import { guardrailLedgerCommands } from "./guardrail-request-commands.js";
 vi.mock("../guardrail/index.js", () => ({
   GuardrailError: class GuardrailError extends Error {},
   GuardrailRequest: vi.fn(),
+  INVENTORY_PATH: ".claude/guardrails.yaml",
   guardrailCommands: { deny: { summary: "deny" } },
   pendingRequests: vi.fn(),
   readInventory: vi.fn(),
