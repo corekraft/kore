@@ -1,10 +1,24 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { LedgerEvent } from "../ledger/index.js";
 import {
   mainMergeReReviews,
   reReviewStarts,
   type FlaggedReReview,
 } from "./main-merge-re-reviews.js";
+
+vi.mock("./github-waits.js", () => ({
+  time: (event: LedgerEvent) => Date.parse(event.occurredAt),
+}));
+vi.mock("./scope.js", () => ({
+  inWindow: (window: [number, number], at: number) =>
+    at >= window[0] && at < window[1],
+}));
+vi.mock("./date-split.js", () => ({
+  splitSpanAt: (span: [number, number], at: Date) => ({
+    before: [span[0], at.getTime()],
+    after: [at.getTime(), span[1]],
+  }),
+}));
 
 const ALL: [number, number] = [-Infinity, Infinity];
 
