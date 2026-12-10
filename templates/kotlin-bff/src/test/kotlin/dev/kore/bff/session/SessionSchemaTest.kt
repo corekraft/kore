@@ -11,6 +11,7 @@ import java.lang.reflect.InvocationHandler
 import java.lang.reflect.Proxy
 import java.sql.Connection
 import java.sql.DatabaseMetaData
+import java.sql.ResultSet
 import java.sql.SQLException
 import java.sql.Statement
 import javax.sql.DataSource
@@ -64,6 +65,22 @@ class SessionSchemaTest {
     }
 
     @Test
+    fun `creates each session table exactly as the migration V1 defines it, so the two definitions cannot drift`() {
+        val migration = ClassPathResource("db/migration/V1__create_session_tables.sql")
+            .inputStream.bufferedReader().readText()
+
+        assertEquals(
+            tableStatements(migration.split(";")),
+            tableStatements(SessionSchema.STATEMENTS),
+        )
+    }
+
+    private fun tableStatements(statements: List<String>): List<String> =
+        statements
+            .map { it.replace(Regex("\\s+"), " ").trim().removeSuffix(";") }
+            .filter { it.startsWith("CREATE TABLE") }
+
+    @Test
     fun `every statement is idempotent`() {
         SessionSchema.STATEMENTS.forEach {
             assertTrue(it.contains("IF NOT EXISTS", ignoreCase = true), it)
@@ -74,6 +91,7 @@ class SessionSchemaTest {
         val calls = mutableListOf<String>()
         var failOn: String? = null
         var failure: Exception = SQLException("boom")
+        var existingTables: List<String> = emptyList()
 
         fun connection(product: String): DataSource {
             val statement = proxy<Statement> { method, args ->
@@ -87,7 +105,11 @@ class SessionSchemaTest {
                 }
             }
             val metaData = proxy<DatabaseMetaData> { method, _ ->
-                if (method.name == "getDatabaseProductName") product else null
+                when (method.name) {
+                    "getDatabaseProductName" -> product
+                    "getTables" -> tableRows()
+                    else -> null
+                }
             }
             val connection = proxy<Connection> { method, args ->
                 when (method.name) {
@@ -103,6 +125,18 @@ class SessionSchemaTest {
             }
             return proxy<DataSource> { method, _ ->
                 if (method.name == "getConnection") connection else null
+            }
+        }
+
+        private fun tableRows(): ResultSet {
+            val names = existingTables.iterator()
+            var current: String? = null
+            return proxy<ResultSet> { method, _ ->
+                when (method.name) {
+                    "next" -> names.hasNext().also { if (it) current = names.next() }
+                    "getString" -> current
+                    else -> null
+                }
             }
         }
 
@@ -154,5 +188,60 @@ class SessionSchemaTest {
         val recorder = Recorder()
         SessionSchema(recorder.connection("H2")).create()
         assertFalse(recorder.calls.any { it.contains("advisory") }, recorder.calls.toString())
+    }
+
+    @Test
+    fun `creates no table and no index when schema_migrations exists, so the migrations own the session tables`() {
+        val recorder = Recorder().apply {
+            existingTables = listOf("schema_migrations", "spring_session", "spring_session_attributes")
+        }
+        SessionSchema(recorder.connection("PostgreSQL")).create()
+        assertEquals(
+            listOf("autocommit:false", "execute:SELECT pg_advisory_xact_lock(1841)", "commit", "autocommit:true", "close"),
+            recorder.calls,
+        )
+    }
+
+    @Test
+    fun `refuses to start when schema_migrations exists but a session table is missing, and creates nothing`() {
+        val recorder = Recorder().apply { existingTables = listOf("schema_migrations", "spring_session") }
+        val error = assertThrows(IllegalStateException::class.java) {
+            SessionSchema(recorder.connection("PostgreSQL")).create()
+        }
+        assertEquals(
+            "schema_migrations exists but these session tables do not: SPRING_SESSION_ATTRIBUTES; the migrations did not finish, so run the migrate command before the app starts (locally: `gradle migrate` in the app's BFF folder)",
+            error.message,
+        )
+        assertTrue(recorder.calls.none { it.startsWith("execute:CREATE") }, recorder.calls.toString())
+        assertTrue(recorder.calls.contains("rollback"), recorder.calls.toString())
+        assertFalse(recorder.calls.contains("commit"))
+    }
+
+    @Test
+    fun `recognises schema_migrations whatever its letter case, since H2 stores unquoted names in upper case`() {
+        val recorder = Recorder().apply {
+            existingTables = listOf("SCHEMA_MIGRATIONS", "SPRING_SESSION", "SPRING_SESSION_ATTRIBUTES")
+        }
+        SessionSchema(recorder.connection("H2")).create()
+        assertEquals(listOf("autocommit:false", "commit", "autocommit:true", "close"), recorder.calls)
+    }
+
+    @Test
+    fun `still creates every table and index when only other tables exist`() {
+        val recorder = Recorder().apply { existingTables = listOf("spring_session") }
+        SessionSchema(recorder.connection("PostgreSQL")).create()
+        assertEquals(SessionSchema.STATEMENTS.size, recorder.calls.count { it.startsWith("execute:CREATE") })
+    }
+
+    @Test
+    fun `the indexes the V2 migration creates have the names and columns the app start creates`() {
+        val migration = ClassPathResource("db/migration/V2__add_session_indexes.sql")
+            .inputStream.bufferedReader().readText()
+        val pattern = Regex("""(SPRING_SESSION_IX[23]) ON SPRING_SESSION \((\w+)\)""")
+        val migrated = pattern.findAll(migration).map { "${it.groupValues[1]} ${it.groupValues[2]}" }.toList()
+        val appStart = pattern.findAll(SessionSchema.STATEMENTS.joinToString("\n"))
+            .map { "${it.groupValues[1]} ${it.groupValues[2]}" }.toList()
+        assertEquals(listOf("SPRING_SESSION_IX2 EXPIRY_TIME", "SPRING_SESSION_IX3 PRINCIPAL_NAME"), migrated)
+        assertEquals(migrated, appStart)
     }
 }
