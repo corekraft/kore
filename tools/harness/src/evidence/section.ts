@@ -218,6 +218,7 @@ interface DeclarationBounds {
 
 function declarationBoundsOf(
   lines: readonly string[],
+  declaration: RegExp,
 ): DeclarationBounds | undefined {
   let safety = -1;
   for (let i = 0; i < lines.length; i++) {
@@ -229,31 +230,47 @@ function declarationBoundsOf(
     return undefined;
   }
   let start = safety;
-  while (start > 0 && DECLARATION.test(lines[start - 1] ?? "")) {
+  while (start > 0 && declaration.test(lines[start - 1] ?? "")) {
     start--;
   }
   return { start, safety };
 }
 
+const WIDE_DECLARATION =
+  /^\s*((Refs|Closes)\s+#\d+|Idea:|Expand step:|Reason:|Pattern override:|No flag:|Live run:|Safety pattern:)/i;
+
 export function splitSummary(
   body: string,
 ): { summary: string; rest: string } | { error: string } {
   const lines = body.split("\n");
-  const bounds = declarationBoundsOf(lines);
+  const bounds = declarationBoundsOf(lines, WIDE_DECLARATION);
   if (bounds === undefined) {
     return {
       error:
-        "The PR body has no Safety pattern line, so its summary cannot be told apart from its declaration, and nothing was edited. Open the pull request with harness pr open, which writes one.",
+        "The PR body has no Safety pattern line, so its summary cannot be told apart from its declaration, and nothing was edited. Add one `Safety pattern: <pattern>` line as the last line of the pull request body, for example with gh pr edit <pr> --body-file, then rerun the command that refused.",
     };
   }
   const at = lines
     .slice(0, bounds.start)
     .findIndex((line) => EVIDENCE.test(line));
-  const cut = at < 0 ? bounds.start : at;
+  const cut = at < 0 ? bounds.start : declarationAbove(lines, at);
   return {
     summary: lines.slice(0, cut).join("\n"),
     rest: lines.slice(cut).join("\n"),
   };
+}
+
+function declarationAbove(lines: readonly string[], at: number): number {
+  let cut = at;
+  for (let i = at - 1; i >= 0; i--) {
+    const line = lines[i] ?? "";
+    if (WIDE_DECLARATION.test(line)) {
+      cut = i;
+    } else if (line.trim() !== "") {
+      break;
+    }
+  }
+  return cut;
 }
 
 export function spliceSection(
@@ -261,7 +278,7 @@ export function spliceSection(
   section: string,
 ): { body: string } | { error: string } {
   const lines = body.split("\n");
-  const bounds = declarationBoundsOf(lines);
+  const bounds = declarationBoundsOf(lines, DECLARATION);
   if (bounds === undefined) {
     return {
       error:
