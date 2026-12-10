@@ -125,7 +125,17 @@ test("a canary backup whose rows match the fixed rows passes and records a passi
   );
 });
 
-test("the drill restores the newest canary backup by its UTC stamp, whatever order the listing gives", async () => {
+test("the drill restores the newest canary backup by its UTC stamp when the older one is listed first", async () => {
+  const deps = drillDeps({ ...canaryObjects(OLDER), ...canaryObjects(NEWEST) });
+
+  const outcome = await runWeeklyRestoreDrill(JOB, deps);
+
+  expect(outcome.result).toBe("passed");
+  expect(deps.get).toHaveBeenCalledWith(NEWEST);
+  expect(deps.get).not.toHaveBeenCalledWith(OLDER);
+});
+
+test("the drill restores the newest canary backup by its UTC stamp when the newer one is listed first", async () => {
   const deps = drillDeps({ ...canaryObjects(NEWEST), ...canaryObjects(OLDER) });
 
   const outcome = await runWeeklyRestoreDrill(JOB, deps);
@@ -178,7 +188,7 @@ test("a backup whose manifest names another database is refused before anything 
   expect(deps.decrypt).not.toHaveBeenCalled();
 });
 
-test("a missed weekly run records a failed drill that names the missing backup", async () => {
+test("no canary backup under the prefix records a failed drill that names the prefix", async () => {
   const deps = drillDeps({});
 
   const outcome = await runWeeklyRestoreDrill(JOB, deps);
@@ -187,6 +197,27 @@ test("a missed weekly run records a failed drill that names the missing backup",
   expect(outcome.result === "failed" && outcome.reason).toMatch(
     /no canary backup under vps\/kore-backup\/canary-db\/canary\/.*nothing was decrypted/,
   );
+  expect(deps.record).toHaveBeenCalledWith({
+    database: "canary",
+    source: "weekly-canary",
+    result: "failed",
+  });
+});
+
+test("a missed weekly canary run is a failure even when backups of other databases exist", async () => {
+  const deps = drillDeps({
+    ...canaryObjects(
+      "vps/kore-backup/canary-db/app/2026-12-08T03-30-00Z.sql.age",
+    ),
+  });
+
+  const outcome = await runWeeklyRestoreDrill(JOB, deps);
+
+  expect(outcome.result).toBe("failed");
+  expect(outcome.result === "failed" && outcome.reason).toMatch(
+    /no canary backup under vps\/kore-backup\/canary-db\/canary\//,
+  );
+  expect(deps.decrypt).not.toHaveBeenCalled();
   expect(deps.record).toHaveBeenCalledWith({
     database: "canary",
     source: "weekly-canary",
