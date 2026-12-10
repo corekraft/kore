@@ -17,6 +17,7 @@ import {
   golden,
   withoutSourceHeaders,
   ofKind,
+  type Fixture,
 } from "./service-listener-sets-support.js";
 
 test("with the flag off the default render is byte-identical to main's golden", async () => {
@@ -255,6 +256,53 @@ test.each([
     ).rejects.toThrow(message);
   },
 );
+
+const platformRecord: Fixture = {
+  gateway: "internal",
+  internal: "auth.platform.kore.internal",
+  public: [],
+};
+
+test("with the internal and platform domains equal a platform service's route parents on the https-platform listener of the internal Gateway, and on no internal ListenerSet", async () => {
+  const rendered = await render(
+    ...workload,
+    ...gateways,
+    ...namesArgs(platformRecord),
+    "--set",
+    "ingress.internalListenerSet.namespace=platform",
+    "--set",
+    "ingress.internalGateway.sectionName=https-platform",
+    ...flagOn,
+    "--namespace",
+    "platform",
+  );
+  const [route] = ofKind(rendered, "HTTPRoute");
+  const parents = route!.slice(0, route!.indexOf("  hostnames:"));
+  expect(parents).toContain("name: kore-gateway\n");
+  expect(parents).toContain("sectionName: https-platform\n");
+  expect(parents).not.toContain("sectionName: https\n");
+  expect(parents).not.toContain("kind: ListenerSet\n");
+  expect(route).toContain(`    - "auth.platform.kore.internal"\n`);
+});
+
+test("with the internal and platform domains unequal a platform service's route keeps its https parent and its internal ListenerSet parent", async () => {
+  const rendered = await render(
+    ...workload,
+    ...gateways,
+    ...namesArgs(platformRecord),
+    "--set",
+    "ingress.internalListenerSet.namespace=platform",
+    ...flagOn,
+    "--namespace",
+    "platform",
+  );
+  const [route] = ofKind(rendered, "HTTPRoute");
+  const parents = route!.slice(0, route!.indexOf("  hostnames:"));
+  expect(parents).toContain("sectionName: https\n");
+  expect(parents).not.toContain("sectionName: https-platform\n");
+  expect(parents).toContain("kind: ListenerSet\n");
+  expect(parents).toContain("name: internal\n");
+});
 
 test("with the flag on a service whose release namespace is not its suborg namespace is refused, naming both", async () => {
   await expect(

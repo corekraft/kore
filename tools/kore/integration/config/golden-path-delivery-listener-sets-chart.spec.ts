@@ -160,6 +160,47 @@ test("with service-listener-sets on the values string names the service's routes
   });
 });
 
+const equalDomainsArgs = [
+  ...listenerArgs,
+  "--set-string",
+  "ingress.internalDomain=kore.internal",
+];
+
+test("with equal internal and platform domains a platform service's values parent its route on the https-platform listener", async () => {
+  const values = valuesLine.exec(await delivery(...equalDomainsArgs))![1]!;
+  await expect(
+    evaluate(values, acme, { organization: "platform", gateway: "internal" }),
+  ).resolves.toMatchObject({
+    ingress: {
+      names: { internal: "shop.platform.kore.internal" },
+      internalGateway: {
+        name: "kore-gateway",
+        namespace: "kore-system",
+        sectionName: "https-platform",
+      },
+      internalListenerSet: { namespace: "platform" },
+    },
+  });
+});
+
+test("with equal internal and platform domains a service of another organization keeps the https listener and its internal ListenerSet", async () => {
+  const values = valuesLine.exec(await delivery(...equalDomainsArgs))![1]!;
+  const result = (await evaluate(values, acme, {
+    organization: "canary",
+    gateway: "internal",
+  })) as { ingress: { internalGateway: Record<string, unknown> } };
+  expect(result.ingress.internalGateway).not.toHaveProperty("sectionName");
+});
+
+test("with unequal internal and platform domains a platform service keeps the https listener and its internal ListenerSet", async () => {
+  const values = valuesLine.exec(await delivery(...listenerArgs))![1]!;
+  const result = (await evaluate(values, acme, {
+    organization: "platform",
+    gateway: "internal",
+  })) as { ingress: { internalGateway: Record<string, unknown> } };
+  expect(result.ingress.internalGateway).not.toHaveProperty("sectionName");
+});
+
 test("an external record with no hostnames gets its default public name, on the environment domain", async () => {
   const values = valuesLine.exec(
     await delivery(...listenerArgs, ...externalArgs),
