@@ -62,6 +62,10 @@ describe("a self-change needs a challenger verdict from another model", () => {
     expect(check([]).result).toBe("missing");
   });
 
+  it("says the verdict command posts only while loop-self-change is on", () => {
+    expect(check([]).detail).toContain("while loop-self-change is on");
+  });
+
   it("waits when the only verdict names an earlier head", () => {
     expect(check([comment(OTHER, "agree", { head: OLD })]).result).toBe(
       "missing",
