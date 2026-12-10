@@ -1,0 +1,68 @@
+import {
+  appImageTrustFlag,
+  featureEnabled,
+  registryTailnetForwardFlag,
+  trustedAppSubjects,
+  type Repository,
+} from "../config/index.js";
+import { readAppImageLock, type AppImageService } from "./app-image-lock.js";
+import { appImageReference } from "./app-image-reference.js";
+import { tailnetForwardApplies } from "./registry.js";
+import { readServiceSourceRepository } from "./service-source-repository.js";
+
+export interface AppImageCopyData {
+  entry: AppImageService;
+  source: string;
+  subjects: string[];
+  references: Record<"frontend" | "bff", string>;
+}
+
+export async function prepareAppImageCopy(
+  repository: Repository,
+  service: string,
+): Promise<AppImageCopyData> {
+  const { environment } = repository;
+  const name = environment.name;
+  if (!featureEnabled(environment, registryTailnetForwardFlag)) {
+    throw new Error(
+      `The flag registry-tailnet-forward is off. To fix: record the live proof for registry-tailnet-forward, then turn it on in the ${name} overlay`,
+    );
+  }
+  if (!tailnetForwardApplies(repository)) {
+    throw new Error(
+      `The registry forward does not apply to the ${name} environment. To fix: record the live proof for registry-tailnet-forward, then turn it on in the ${name} overlay`,
+    );
+  }
+  if (!featureEnabled(environment, appImageTrustFlag)) {
+    throw new Error(
+      `The flag app-image-trust is off. To fix: record the live proof for app-image-trust, then turn it on in the ${name} overlay`,
+    );
+  }
+  const subjects = trustedAppSubjects(repository);
+  if (subjects.length === 0) {
+    throw new Error(
+      `The environment ${name} has no subject in trust.appSubjects. To fix: add the platform image workflow at its 40 hex commit to trust.appSubjects`,
+    );
+  }
+  const lock = await readAppImageLock(repository.root, name);
+  const entry: AppImageService | undefined = lock?.services[service];
+  if (entry === undefined) {
+    throw new Error(
+      `The app image lock of ${name} has no entry for the service ${service}. To fix: run kore images lock for the service, then copy again`,
+    );
+  }
+  const { repository: source } = await readServiceSourceRepository(
+    repository.root,
+    name,
+    service,
+  );
+  return {
+    entry,
+    source,
+    subjects,
+    references: {
+      frontend: appImageReference(repository, entry.components.frontend),
+      bff: appImageReference(repository, entry.components.bff),
+    },
+  };
+}

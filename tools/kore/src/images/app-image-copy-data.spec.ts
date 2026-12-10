@@ -1,0 +1,153 @@
+import { beforeEach, expect, test, vi } from "vitest";
+import {
+  appImageTrustFlag,
+  featureEnabled,
+  registryTailnetForwardFlag,
+  trustedAppSubjects,
+} from "../config/index.js";
+import { prepareAppImageCopy } from "./app-image-copy-data.js";
+import { readAppImageLock, type AppImageService } from "./app-image-lock.js";
+import { appImageReference } from "./app-image-reference.js";
+import { fakeRepository } from "./images-support.js";
+import { tailnetForwardApplies } from "./registry.js";
+import { readServiceSourceRepository } from "./service-source-repository.js";
+
+vi.mock("../config/index.js");
+vi.mock("./registry.js");
+vi.mock("./app-image-lock.js");
+vi.mock("./app-image-reference.js");
+vi.mock("./service-source-repository.js");
+
+const service = "board";
+
+const entry: AppImageService = {
+  commit: "0123456789abcdef0123456789abcdef01234567",
+  components: {
+    frontend: {
+      repository: "ghcr.io/corekraft/board/ui",
+      digest: `sha256:${"a".repeat(64)}`,
+    },
+    bff: {
+      repository: "ghcr.io/corekraft/board/api",
+      digest: `sha256:${"b".repeat(64)}`,
+    },
+  },
+};
+
+function flagsOff(...off: string[]) {
+  return (_environment: unknown, flag: string) => !off.includes(flag);
+}
+
+function refusal(text: string): Error {
+  return new Error(text);
+}
+
+const tailnetOffMessage =
+  "The flag registry-tailnet-forward is off. To fix: record the live proof for registry-tailnet-forward, then turn it on in the local overlay";
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  vi.mocked(featureEnabled).mockReturnValue(true);
+  vi.mocked(tailnetForwardApplies).mockReturnValue(true);
+  vi.mocked(trustedAppSubjects).mockReturnValue(["subject"]);
+  vi.mocked(readAppImageLock).mockResolvedValue({
+    version: 1,
+    services: { board: entry },
+  });
+  vi.mocked(readServiceSourceRepository).mockResolvedValue({
+    file: "record.yaml",
+    repository: "github.com/corekraft/board",
+  });
+  vi.mocked(appImageReference)
+    .mockReturnValueOnce("reference/")
+    .mockImplementationOnce((_repository, component) => component.repository);
+});
+
+test("returns the entry, the source, the subjects and the two references for a service", async () => {
+  const copy = await prepareAppImageCopy(fakeRepository(), service);
+
+  expect(copy).toEqual({
+    entry,
+    source: "github.com/corekraft/board",
+    subjects: ["subject"],
+    references: {
+      frontend: "reference/",
+      bff: "ghcr.io/corekraft/board/api",
+    },
+  });
+  expect(readAppImageLock).toHaveBeenCalledWith("/repo", "local");
+  expect(readServiceSourceRepository).toHaveBeenCalledWith(
+    "/repo",
+    "local",
+    service,
+  );
+});
+
+test("refuses a copy while registry-tailnet-forward is off, before it reads the lock", async () => {
+  vi.mocked(featureEnabled).mockImplementation(
+    flagsOff(registryTailnetForwardFlag),
+  );
+
+  await expect(prepareAppImageCopy(fakeRepository(), service)).rejects.toThrow(
+    refusal(tailnetOffMessage),
+  );
+  expect(readAppImageLock).not.toHaveBeenCalled();
+});
+
+test("refuses a copy when the registry forward does not apply to the environment", async () => {
+  vi.mocked(tailnetForwardApplies).mockReturnValue(false);
+
+  await expect(prepareAppImageCopy(fakeRepository(), service)).rejects.toThrow(
+    refusal(
+      "The registry forward does not apply to the local environment. To fix: record the live proof for registry-tailnet-forward, then turn it on in the local overlay",
+    ),
+  );
+  expect(readAppImageLock).not.toHaveBeenCalled();
+});
+
+test("refuses a copy while app-image-trust is off", async () => {
+  vi.mocked(featureEnabled).mockImplementation(flagsOff(appImageTrustFlag));
+
+  await expect(prepareAppImageCopy(fakeRepository(), service)).rejects.toThrow(
+    refusal(
+      "The flag app-image-trust is off. To fix: record the live proof for app-image-trust, then turn it on in the local overlay",
+    ),
+  );
+  expect(readAppImageLock).not.toHaveBeenCalled();
+});
+
+test("refuses a copy when no subject is trusted for the environment", async () => {
+  vi.mocked(trustedAppSubjects).mockReturnValue([]);
+
+  await expect(prepareAppImageCopy(fakeRepository(), service)).rejects.toThrow(
+    refusal(
+      "The environment local has no subject in trust.appSubjects. To fix: add the platform image workflow at its 40 hex commit to trust.appSubjects",
+    ),
+  );
+  expect(readAppImageLock).not.toHaveBeenCalled();
+});
+
+test("refuses a copy when the app image lock is missing", async () => {
+  vi.mocked(readAppImageLock).mockResolvedValue(undefined);
+
+  await expect(prepareAppImageCopy(fakeRepository(), service)).rejects.toThrow(
+    refusal(
+      "The app image lock of local has no entry for the service board. To fix: run kore images lock for the service, then copy again",
+    ),
+  );
+  expect(readServiceSourceRepository).not.toHaveBeenCalled();
+});
+
+test("refuses a copy when the lock has no entry for the service", async () => {
+  vi.mocked(readAppImageLock).mockResolvedValue({
+    version: 1,
+    services: {},
+  });
+
+  await expect(prepareAppImageCopy(fakeRepository(), service)).rejects.toThrow(
+    refusal(
+      "The app image lock of local has no entry for the service board. To fix: run kore images lock for the service, then copy again",
+    ),
+  );
+  expect(readServiceSourceRepository).not.toHaveBeenCalled();
+});
