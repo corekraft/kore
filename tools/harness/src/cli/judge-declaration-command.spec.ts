@@ -113,6 +113,15 @@ describe("harness judge declaration", () => {
       "read-only",
     );
   });
+
+  it("lists the No flag refusal in its purpose and in its exit 1 meaning", () => {
+    const help = declarationCommands.declaration?.help;
+    const refusal =
+      "a `No flag:` line under a pattern other than expand-contract or branch-by-abstraction";
+    expect(help?.purpose).toContain(refusal);
+    const exitOne = help?.exits.find((exit) => exit.code === 1)?.meaning ?? "";
+    expect(exitOne).toContain(refusal);
+  });
 });
 
 const clock = { now: () => new Date("2026-12-06T10:00:00.000Z") };
