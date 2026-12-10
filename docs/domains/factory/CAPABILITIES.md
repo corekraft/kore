@@ -49,6 +49,16 @@ capabilities:
       environments: {},
     },
     {
+      id: light-path,
+      title: "A pull request that declares no behaviour change or a feature flag may merge with one writer and one judge, behind the light-path flag",
+      status: decided,
+      flag: light-path,
+      products: [factory],
+      items: [4230],
+      decided-by: [247],
+      environments: {},
+    },
+    {
       id: judge-precheck,
       title: "The judge precheck classes named developer tooling as no behaviour change, and accepts a contract once its expand step is proven",
       status: decided,
@@ -210,6 +220,22 @@ before it merges.
 - **Products:** Factory delivery loop.
 - **Items:** none filed.
 - **Environments:** none.
+
+## light-path
+
+A pull request that declares the no-behaviour-change or feature-flagged pattern
+may merge with one writer and one judge, with no principles-review session in
+its path. The route is behind the `light-path` flag, which is off in local.
+
+- **Decided by**
+  [The light path has no effect while factory-merge is on](decisions/0247-the-light-path-has-no-effect-while-factory-merge-is-on.md#decision)
+  (accepted).
+- **Flag:** `light-path`, declared in `infra/catalog/flags.yaml`. It applies to
+  local only, and it is `false` there.
+- **Products:** Factory delivery loop.
+- **Items:** [Light path: a no-behaviour-change or flag-off pull request merges
+  with one writer and one judge](https://github.com/corekraft/kore/issues/4230).
+- **Environments:** none turned on.
 
 ## judge-precheck
 
