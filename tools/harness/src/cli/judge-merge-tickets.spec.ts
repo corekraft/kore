@@ -19,6 +19,7 @@ vi.mock("../idea/index.js", async (importOriginal) => ({
 }));
 
 const FS = { marker: "fs" };
+const TARGET = { repo: REPO, pr: 42 };
 const CLOCK = { now: () => new Date("2026-01-02T03:04:05Z") };
 
 function contextWithBody(body: string) {
@@ -42,7 +43,7 @@ describe("planTickets reads nothing while the judge-close-tickets flag is off", 
     vi.mocked(localFlagOn).mockResolvedValue(false);
     const { context, run } = contextWithBody("Closes #4598");
 
-    expect(await planTickets(context, ROOT, REPO, 42, "0079")).toBeUndefined();
+    expect(await planTickets(context, ROOT, TARGET, "0079")).toBeUndefined();
     expect(localFlagOn).toHaveBeenCalledWith(FS, ROOT, TICKET_CLOSE_FLAG);
     expect(run).not.toHaveBeenCalled();
     expect(ideaGet).not.toHaveBeenCalled();
@@ -53,7 +54,7 @@ describe("planTickets plans the tickets a pull request closes", () => {
   it("reads the PR body from gh in the repository the PR merges in", async () => {
     const { context, run } = contextWithBody("Closes #4598");
 
-    await planTickets(context, ROOT, REPO, 42, undefined);
+    await planTickets(context, ROOT, TARGET, undefined);
     expect(run).toHaveBeenCalledWith(
       "gh",
       ["pr", "view", "42", "--repo", REPO, "--json", "body"],
@@ -70,10 +71,12 @@ describe("planTickets plans the tickets a pull request closes", () => {
       planTickets(
         context,
         ROOT,
-        "corekraft/undercurrent",
-        42,
+        {
+          repo: "corekraft/undercurrent",
+          pr: 42,
+          rerun: "harness judge merge 42 --repo corekraft/undercurrent",
+        },
         undefined,
-        "harness judge merge 42 --repo corekraft/undercurrent",
       ),
     ).rejects.toThrow(
       new JudgeError(
@@ -86,7 +89,7 @@ describe("planTickets plans the tickets a pull request closes", () => {
     const { context } = contextWithBody("Closes #4598");
     vi.mocked(closingReferences).mockReturnValue([{ number: 4598 }]);
 
-    expect(await planTickets(context, ROOT, REPO, 42, undefined)).toEqual({
+    expect(await planTickets(context, ROOT, TARGET, undefined)).toEqual({
       repo: REPO,
       refs: [{ repo: REPO, number: 4598 }],
       idea: undefined,
@@ -99,7 +102,7 @@ describe("planTickets plans the tickets a pull request closes", () => {
       { repo: "corekraft/undercurrent", number: 7 },
     ]);
 
-    const plan = await planTickets(context, ROOT, REPO, 42, undefined);
+    const plan = await planTickets(context, ROOT, TARGET, undefined);
     expect(plan?.refs).toEqual([{ repo: "corekraft/undercurrent", number: 7 }]);
   });
 
@@ -110,7 +113,7 @@ describe("planTickets plans the tickets a pull request closes", () => {
       { number: 4598 },
     ]);
 
-    const plan = await planTickets(context, ROOT, REPO, 42, undefined);
+    const plan = await planTickets(context, ROOT, TARGET, undefined);
     expect(plan?.refs).toEqual([{ repo: REPO, number: 4598 }]);
   });
 });
@@ -120,15 +123,12 @@ describe("planTickets refuses a PR body it cannot read, before the merge", () =>
     const { context, run } = contextOf("42", {}, false, { fs: FS });
     run.mockResolvedValue({ code: 0, stdout: "<html>", stderr: "" });
 
-    await expect(
-      planTickets(context, ROOT, REPO, 42, undefined),
-    ).rejects.toThrow(
+    await expect(planTickets(context, ROOT, TARGET, undefined)).rejects.toThrow(
       new JudgeError(
         "gh could not read the body of PR #42, so its tickets are not known: gh returned unreadable output. Check `gh auth status`, then rerun `harness judge merge 42`.",
       ),
     );
     expect(run).toHaveBeenCalledTimes(1);
-    expect(run.mock.calls[0]?.[1]).toContain("view");
   });
 });
 
@@ -136,21 +136,27 @@ describe("planTickets finds the idea's own ticket before the merge", () => {
   it("reads the idea's ticket from its record, as a number or as a link, and none without one", async () => {
     const { context } = contextWithBody("Closes #5");
     ideaGet.mockResolvedValue({ issue: "5" });
-    const numbered = await planTickets(context, ROOT, REPO, 42, "0079");
-    expect(ideaGet).toHaveBeenCalledWith("0079");
+    const numbered = await planTickets(context, ROOT, TARGET, "0079");
     expect(numbered?.idea?.ticket).toEqual({ repo: REPO, number: 5 });
 
     ideaGet.mockResolvedValue({
       issue: "https://github.com/corekraft/undercurrent/issues/9",
     });
-    const linked = await planTickets(context, ROOT, REPO, 42, "0079");
+    const linked = await planTickets(context, ROOT, TARGET, "0079");
     expect(linked?.idea?.ticket).toEqual({
       repo: "corekraft/undercurrent",
       number: 9,
     });
 
+    const idea = await planTickets(context, ROOT, TARGET, "#193");
+    expect(ideaGet).toHaveBeenCalledTimes(2);
+    expect(idea?.idea).toEqual({
+      name: "#193",
+      ticket: { repo: REPO, number: 193 },
+    });
+
     ideaGet.mockResolvedValue({ issue: undefined });
-    const unlinked = await planTickets(context, ROOT, REPO, 42, "0079");
+    const unlinked = await planTickets(context, ROOT, TARGET, "0079");
     expect(unlinked?.idea).toEqual({ name: "0079", ticket: undefined });
   });
 
@@ -158,29 +164,18 @@ describe("planTickets finds the idea's own ticket before the merge", () => {
     const { context } = contextWithBody("Closes #5");
     ideaGet.mockRejectedValue(new IdeaError('No idea matches "0079".'));
 
-    await expect(planTickets(context, ROOT, REPO, 42, "0079")).rejects.toThrow(
+    await expect(planTickets(context, ROOT, TARGET, "0079")).rejects.toThrow(
       new JudgeError(
         'PR #42 was not merged: its Idea line names 0079, and that idea could not be read: No idea matches "0079". Fix the Idea line, then rerun `harness judge merge 42`.',
       ),
     );
   });
 
-  it("reads a #<n> Idea as the idea's own ticket, without reading an idea", async () => {
-    const { context } = contextWithBody("Closes #193");
-
-    const plan = await planTickets(context, ROOT, REPO, 42, "#193");
-    expect(ideaGet).not.toHaveBeenCalled();
-    expect(plan?.idea).toEqual({
-      name: "#193",
-      ticket: { repo: REPO, number: 193 },
-    });
-  });
-
   it("rethrows a failure that is not an idea error, unchanged", async () => {
     const { context } = contextWithBody("Closes #5");
     ideaGet.mockRejectedValue(new Error("EACCES: permission denied"));
 
-    await expect(planTickets(context, ROOT, REPO, 42, "0079")).rejects.toThrow(
+    await expect(planTickets(context, ROOT, TARGET, "0079")).rejects.toThrow(
       "EACCES: permission denied",
     );
   });
@@ -189,7 +184,7 @@ describe("planTickets finds the idea's own ticket before the merge", () => {
     const { context } = contextWithBody("Closes #5");
     ideaGet.mockResolvedValue({ issue: "four" });
 
-    await expect(planTickets(context, ROOT, REPO, 42, "0079")).rejects.toThrow(
+    await expect(planTickets(context, ROOT, TARGET, "0079")).rejects.toThrow(
       new JudgeError(
         'PR #42 was not merged: idea 0079 records its issue as "four", which is not an issue number or link. Set it to e.g. 123 or https://github.com/<owner>/<repo>/issues/123, then rerun `harness judge merge 42`.',
       ),

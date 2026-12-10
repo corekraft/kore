@@ -4,8 +4,6 @@ import type { CommandContext, Runner } from "../runtime/index.js";
 
 export const TICKET_CLOSE_FLAG = "judge-close-tickets";
 
-const ISSUE_REF = /^#(\d+)$/;
-
 const REPO_ISSUE_LINK =
   /^https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/issues\/(\d+)$/;
 
@@ -36,15 +34,9 @@ function ticketOf(issue: string, repo: string): TicketRef | undefined {
 }
 
 function uniqueRefs(refs: readonly TicketRef[]): TicketRef[] {
-  const seen = new Set<string>();
-  return refs.filter((ref) => {
-    const key = `${ref.repo}#${ref.number}`;
-    if (seen.has(key)) {
-      return false;
-    }
-    seen.add(key);
-    return true;
-  });
+  return [
+    ...new Map(refs.map((ref) => [`${ref.repo}#${ref.number}`, ref])).values(),
+  ];
 }
 
 async function gh(runner: Runner, root: string, args: readonly string[]) {
@@ -65,12 +57,16 @@ function bodyOf(stdout: string): string | undefined {
   }
 }
 
+interface Scope {
+  readonly repo: string;
+  readonly pr: number;
+  readonly rerun: string;
+}
+
 async function prBodyOf(
   context: CommandContext,
   root: string,
-  repo: string,
-  pr: number,
-  rerun: string,
+  { repo, pr, rerun }: Scope,
 ): Promise<string> {
   const done = await gh(context.deps.runner, root, [
     "pr",
@@ -95,12 +91,10 @@ async function prBodyOf(
 async function ideaPlanOf(
   context: CommandContext,
   root: string,
-  repo: string,
-  pr: number,
+  { repo, pr, rerun }: Scope,
   name: string,
-  rerun: string,
 ): Promise<IdeaPlan> {
-  const numbered = ISSUE_REF.exec(name);
+  const numbered = /^#(\d+)$/.exec(name);
   if (numbered !== null) {
     return { name, ticket: { repo, number: Number(numbered[1] ?? "") } };
   }
@@ -135,15 +129,19 @@ async function ideaPlanOf(
 export async function planTickets(
   context: CommandContext,
   root: string,
-  repo: string,
-  pr: number,
+  target: { repo: string; pr: number; rerun?: string },
   idea: string | undefined,
-  rerun = `harness judge merge ${pr}`,
 ): Promise<TicketPlan | undefined> {
+  const scope: Scope = {
+    repo: target.repo,
+    pr: target.pr,
+    rerun: target.rerun ?? `harness judge merge ${target.pr}`,
+  };
+  const { repo } = scope;
   if (!(await localFlagOn(context.deps.fs, root, TICKET_CLOSE_FLAG))) {
     return undefined;
   }
-  const body = await prBodyOf(context, root, repo, pr, rerun);
+  const body = await prBodyOf(context, root, scope);
   const refs = closingReferences(body).map((ref) => ({
     repo: ref.repo ?? repo,
     number: ref.number,
@@ -154,6 +152,6 @@ export async function planTickets(
     idea:
       idea === undefined
         ? undefined
-        : await ideaPlanOf(context, root, repo, pr, idea, rerun),
+        : await ideaPlanOf(context, root, scope, idea),
   };
 }
