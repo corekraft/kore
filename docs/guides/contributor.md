@@ -39,13 +39,17 @@ see [The harness bundle](#the-harness-bundle).
 4. **Commit** with a Conventional Commit, lowercase imperative subject
    (`feat(ci): guard release signer permissions`). Hooks run typecheck, lint,
    format, and only the unit tests of the staged files (each source file's own specs, or
-   `vitest related` when it has none, two workers); `--no-verify` is blocked. A staged config file
+   `vitest related` when it has none, two workers); `--no-verify` is blocked. While the
+   `related-tests-in-ci` flag is on in the local overlay, the hook runs typecheck and lint and no
+   related unit tests, and CI check runs them instead. A commit that deletes a file still runs
+   its related unit tests in the hook, because CI check runs none for a deleted file. A staged config file
    (`package.json`, `tsconfig.json`, `vitest.config.ts`, `package-lock.json`,
    kore's `src/test-setup-support.ts`) runs the whole package suite instead.
    Specs read `infra/` and `apps/` by path, so a staged file there runs the
    specs that name its directory (`tools/kore/.husky/related-tests.mjs`). To run the same
    typecheck, lint and related tests by hand, without a commit, use
-   `mise run test-related <files>`; it runs every step and reports each failure. The
+   `mise run test-related <files>`; it runs every step and reports each failure. With the
+   `related-tests-in-ci` flag on, it runs only the spec files among the files you name. The
    full suites with coverage thresholds run in `full.yml`, which `harness queue
 merge` dispatches once per landing for the head, and `check.yml` runs only the fast set and the scans, so the full suites and kb-check --strict run only in `full.yml`; the `main` ruleset requires
    `check` before merge (changes to that ruleset go through
@@ -1271,9 +1275,9 @@ answered, and that no `reserved` `session.send` has come after, gets one such li
 The `needs-info` label is not read, since a judgment-flow stop writes no `decision.routed`.
 
 Each checklist item of the precheck (`ci`, `scan`, `coverage`,
-`principles-review`, `expand-step`, `pattern-match`, `guardrail-activation`, `charter-review`) reads its mode from the
+`principles-review`, `expand-step`, `pattern-match`, `guardrail-activation`, `charter-review`, `live-run`) reads its mode from the
 guardrail inventory, `.claude/guardrails.yaml`, as the rule `judge-<item>` of kind
-`checklist`; every item is in `enforce` today except `guardrail-activation` and `charter-review`, which start in `audit`. A failing `enforce` item makes the
+`checklist`; every item is in `enforce` today except `guardrail-activation`, `charter-review` and `live-run`, which start in `audit`. A failing `enforce` item makes the
 report not ready, so the change goes back. A failing `audit` item is listed in the
 report (`audited` in the JSON form, an `audit:` line in the text) and never makes it
 not ready; each audit firing writes one `guard.audit` ledger event labelled with

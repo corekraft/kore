@@ -240,4 +240,19 @@ describe("judge command table", () => {
       "While the loop-self-change flag is on, a PR whose idea is a harness idea also gets the item loop-challenge",
     );
   });
+
+  it("says a No flag pull request runs the live-run item, and that its judge-live-run mode decides whether a failure sends the change back", () => {
+    const purpose = judgeCommands.precheck?.help?.purpose ?? "";
+    expect(purpose).toContain("With a `No flag:` line in its body");
+    expect(purpose).toContain(
+      "the live run check as the checklist item `live-run`",
+    );
+    expect(purpose).toContain("`Live run:` comment");
+    expect(purpose).toContain(
+      "the judge-live-run row of the inventory, audit today",
+    );
+    expect(purpose).toContain(
+      "in enforce, a failure makes the verdict not ready",
+    );
+  });
 });

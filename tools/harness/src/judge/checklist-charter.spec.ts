@@ -15,6 +15,7 @@ const ENFORCE: ItemModes = {
   "guardrail-activation": "enforce",
   evidence: "enforce",
   "charter-review": "enforce",
+  "live-run": "enforce",
 };
 
 const report: Report = {

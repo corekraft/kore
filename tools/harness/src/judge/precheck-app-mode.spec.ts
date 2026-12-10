@@ -29,6 +29,9 @@ import { fakeDeps } from "./precheck-support.js";
 import { readDiff, readPr } from "./pr-read.js";
 import { assess } from "./verdict.js";
 
+vi.mock("./live-run.js", () => ({
+  attachLiveRun: async (...[, , , report]: unknown[]) => report,
+}));
 vi.mock("./checks.js");
 vi.mock("./checks-app.js");
 vi.mock("./diff.js");
