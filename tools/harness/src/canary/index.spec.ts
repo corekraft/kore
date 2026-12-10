@@ -7,10 +7,11 @@ vi.mock("./command.js", () => ({ canaryReport: vi.fn() }));
 vi.mock("./counters.js", () => ({ countCanaryMinutes: vi.fn() }));
 
 describe("the canary barrel", () => {
-  it("exposes the report and the minute counter and no file's internals", () => {
+  it("exposes the report, the minute counter and the exclusions loader and no file's internals", () => {
     expect(Object.keys(barrel).sort()).toEqual([
       "canaryReport",
       "countCanaryMinutes",
+      "loadCanaryExclusions",
     ]);
   });
 
