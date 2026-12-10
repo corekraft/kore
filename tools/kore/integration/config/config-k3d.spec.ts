@@ -251,7 +251,7 @@ test("the environment schema accepts only the k3d and managed providers", async 
   assert.deepEqual(schema.properties.provider.enum, ["k3d", "managed"]);
 });
 
-test("the environment schema refuses an uppercase registry address, so an overlay the chart would refuse fails up front before any cluster change", async () => {
+test("the environment schema's registry address pattern refuses uppercase letters, matching the config check kore runs", async () => {
   const schema = JSON.parse(
     await readFile(
       new URL("../../../../infra/environments/schema.json", import.meta.url),
