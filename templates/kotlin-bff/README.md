@@ -105,7 +105,7 @@ To migrate a local PostgreSQL, set the five variables and `PGSSLMODE`, then run
 `gradle migrate` in `templates/kotlin-bff`. Each migration file holds no `SET`
 line: the command sets the lock and statement timeouts on each connection.
 
-Until the part that removes the app's table creation lands, the app still creates
+Until [Remove the session table creation from the app start](https://github.com/corekraft/kore/issues/3765) lands, the app still creates
 the same two tables at start, under the session store below. A database that the
 app has already started against has those tables but no `schema_migrations`
 history, so `migrate` refuses it. To recover, stop the app, then drop the two

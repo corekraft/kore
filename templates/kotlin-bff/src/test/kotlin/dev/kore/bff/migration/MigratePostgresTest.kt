@@ -1,7 +1,9 @@
 package dev.kore.bff.migration
 
 import dev.kore.bff.session.SessionSchema
+import org.flywaydb.core.api.FlywayException
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotEquals
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable
@@ -90,6 +92,19 @@ class MigratePostgresTest {
 
         assertEquals(2, database.count(SESSION_TABLES_SQL))
         assertEquals(1, database.count("SELECT COUNT(*) FROM schema_migrations WHERE success"))
+    }
+
+    @Test
+    fun `lets Flyway's refusal of a database with only unrelated tables propagate, without the session recovery`() {
+        val database = emptyDatabase()
+        database.dataSource().connection.use { connection ->
+            connection.createStatement().use { it.executeUpdate("CREATE TABLE unrelated (id INT)") }
+        }
+
+        val refusal = assertThrows(FlywayException::class.java) { migrate(database) }
+
+        assertNotEquals(RECOVERY, refusal.message)
+        assertEquals(0, database.count(SCHEMA_HISTORY_TABLE_SQL))
     }
 
     @Test

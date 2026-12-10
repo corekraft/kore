@@ -48,13 +48,25 @@ class MigrateTest {
                 "Found non-empty schema(s) \"public\" but no schema history table. " +
                     "Use baseline() or set baselineOnMigrate to true to initialize the schema history table with baseline on migrate.",
             ),
-        )
+        ) { true }
 
         assertEquals(RECOVERY, refusal?.message)
     }
 
     @Test
+    fun `lets Flyway's refusal of a database with only unrelated tables propagate, since no session table needs a drop`() {
+        assertNull(
+            recoveryFor(
+                FlywayException(
+                    "Found non-empty schema(s) \"public\" but no schema history table. " +
+                        "Use baseline() or set baselineOnMigrate to true to initialize the schema history table with baseline on migrate.",
+                ),
+            ) { false },
+        )
+    }
+
+    @Test
     fun `lets every other Flyway failure propagate unchanged`() {
-        assertNull(recoveryFor(FlywayException("Validate failed: Migration checksum mismatch")))
+        assertNull(recoveryFor(FlywayException("Validate failed: Migration checksum mismatch")) { true })
     }
 }
