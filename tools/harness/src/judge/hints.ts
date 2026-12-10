@@ -11,11 +11,14 @@ import {
 import { prereqSplit } from "./hints-prereq.js";
 import { readsFlag, type FlagConstant } from "./hints-reads.js";
 import {
+  editsOverlay,
   featureFlaggedGates,
   NO_GATE_TEXTS,
   OVERLAY,
+  overlayEditOf,
   overlaysReadable,
   type FeatureGates,
+  type OverlayEditReading,
 } from "./hints-feature.js";
 import { allQuiet, NOT_BEHAVIOUR } from "./source-kind.js";
 export { NOT_BEHAVIOUR };
@@ -184,8 +187,10 @@ function existingFlags(
   files: readonly ChangedFile[],
   overlays: readonly BaseOverlay[],
   constants: readonly FlagConstant[],
+  edit: OverlayEditReading,
+  gated: boolean,
 ): string[] {
-  if (!overlaysReadable(files, overlays)) {
+  if (!overlaysReadable(files, overlays, edit)) {
     return [];
   }
   const values = new Map<string, unknown[]>();
@@ -195,7 +200,11 @@ function existingFlags(
     }
   }
   const { kept, owners } = prereqSplit(files);
-  const reads = readsFlag(kept, constants, true);
+  const reads = readsFlag(
+    gated ? kept.filter((f) => !editsOverlay(f)) : kept,
+    constants,
+    true,
+  );
   const read = [...values.keys()].filter((n) => reads(n) || owners.includes(n));
   return read.length > 0 &&
     read.every((name) => values.get(name)?.every((v) => v === false))
@@ -228,16 +237,31 @@ const BUILDERS: Record<Pattern, Builder> = {
     if (flags.length > 0) {
       return { flags, flagPresentAndOff: flags.every((f) => !f.value) };
     }
-    const read = existingFlags(files, overlays, constants);
+    const edit = overlayEditOf(files, overlays, constants, gates.overlayEdit);
+    const read = existingFlags(
+      files,
+      overlays,
+      constants,
+      edit,
+      gates.overlayEdit !== undefined,
+    );
     if (read.length > 0) {
       return { flags, flagPresentAndOff: true, existingFlags: read };
     }
-    const { upstream, reached } = featureFlaggedGates(files, overlays, gates);
+    const { upstream, reached } = featureFlaggedGates(
+      files,
+      overlays,
+      gates,
+      edit,
+    );
     return {
       flags,
       flagPresentAndOff: false,
       ...(upstream.length > 0 ? { upstreamGates: upstream } : {}),
       ...(reached.length > 0 ? { componentGates: reached } : {}),
+      ...(gates.overlayEdit !== undefined && !edit.ok
+        ? { overlayEditRefusal: edit.reason }
+        : {}),
     };
   },
   "dark-launched": (files) => {

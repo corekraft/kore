@@ -26,12 +26,16 @@ async function golden(name: string): Promise<string> {
 }
 
 test.each([
-  ["local", "platform-config-overlay-local.yaml"],
-  ["managed-example", "platform-config-overlay-managed-example.yaml"],
-  ["vps", "platform-config-overlay-vps.yaml"],
+  ["local", "platform-config-overlay-local.yaml", {}],
+  ["managed-example", "platform-config-overlay-managed-example.yaml", {}],
+  [
+    "vps",
+    "platform-config-overlay-vps.yaml",
+    { "platform-shared-gateway": false },
+  ],
 ])(
   "with both new flags off the %s platform-config render is byte-identical to its golden fixture",
-  async (name, file) => {
+  async (name, file, overrides) => {
     const repository = await loadRepository(name);
     assert.equal(repository.environment.features?.["external-gateway"], false);
     assert.equal(
@@ -43,6 +47,7 @@ test.each([
         withFeatures(repository, {
           "suborg-gateway-listeners": false,
           "host-published-ports": false,
+          ...overrides,
         }),
       ),
       await golden(file),
