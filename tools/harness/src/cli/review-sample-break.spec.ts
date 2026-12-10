@@ -132,7 +132,7 @@ describe("the break filer turns the flag off through a pull request", () => {
     const fs = fsWith(OVERLAY_TEXT.replace("true", "false"));
 
     await expect(filerOf(runner, fs).turnOff(ISSUE)).rejects.toThrow(
-      "nothing to turn off",
+      "would change nothing",
     );
     expect(runner).not.toHaveBeenCalledWith(
       "gh",
