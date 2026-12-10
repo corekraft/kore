@@ -10,10 +10,13 @@ import {
   overlaysReadable,
   type FeatureGates,
 } from "./hints-feature.js";
+import { featuresOf } from "./overlay-features.js";
 import { nonTestSources } from "./source-kind.js";
 import { offEverywhere, upstreamGates } from "./upstream-gate.js";
 import { add, ctx, del, file, withSides } from "./tooling.fixtures.js";
 import type { ChangedFile } from "./diff.js";
+
+vi.mock("./overlay-features.js", () => ({ featuresOf: vi.fn() }));
 
 vi.mock("./component-reach.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./component-reach.js")>()),
@@ -74,6 +77,12 @@ const layerEdit = (
 });
 
 beforeEach(() => {
+  vi.mocked(featuresOf).mockImplementation((text) =>
+    text === undefined
+      ? null
+      : ((JSON.parse(text) as { features?: Record<string, unknown> })
+          .features ?? {}),
+  );
   vi.mocked(nonTestSources).mockReturnValue([probe]);
   vi.mocked(offEverywhere).mockReturnValue(OFF);
   vi.mocked(upstreamGates).mockReturnValue([]);
