@@ -47,6 +47,15 @@ test("with judge-host on, the host forwards no new connection to the judge bridg
   }
 });
 
+test("the network test playbook defines judge-host, so its render of the template does not fail", async () => {
+  const root = await findRoot();
+  const playbook = await readFile(
+    join(root, "infra/hosts/vps/test/render-firewall.yaml"),
+    "utf8",
+  );
+  assert.match(playbook, /^\s+kore_judge_host_flag: false$/m);
+});
+
 test("the judge drop comes before the tailnet accept in the forward chain", async () => {
   const template = await readHost("roles/network/templates/nftables.conf.j2");
   const forward = template.split("chain forward {")[1] ?? "";
