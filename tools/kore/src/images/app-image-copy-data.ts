@@ -30,7 +30,7 @@ export async function prepareAppImageCopy(
   }
   if (!tailnetForwardApplies(repository)) {
     throw new Error(
-      `The registry forward does not apply to the ${name} environment. To fix: copy in an environment whose provider is managed and whose registry runs in the cluster (has a clusterIP)`,
+      `The registry forward does not apply to the ${name} environment. The forward needs a managed environment whose registry is in-cluster (has a clusterIP). To fix: copy the app images in such an environment`,
     );
   }
   if (!featureEnabled(environment, appImageTrustFlag)) {

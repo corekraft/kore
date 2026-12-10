@@ -99,7 +99,7 @@ test("refuses a copy when the registry forward does not apply to the environment
 
   await expect(prepareAppImageCopy(fakeRepository(), service)).rejects.toThrow(
     refusal(
-      "The registry forward does not apply to the local environment. To fix: copy in an environment whose provider is managed and whose registry runs in the cluster (has a clusterIP)",
+      "The registry forward does not apply to the local environment. The forward needs a managed environment whose registry is in-cluster (has a clusterIP). To fix: copy the app images in such an environment",
     ),
   );
   expect(readAppImageLock).not.toHaveBeenCalled();
