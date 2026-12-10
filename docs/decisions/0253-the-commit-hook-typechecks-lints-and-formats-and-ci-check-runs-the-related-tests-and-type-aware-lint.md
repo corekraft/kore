@@ -30,7 +30,7 @@ With the four flags on in the local overlay (`related-tests-in-ci`, `type-aware-
 6. **The writer's local run names its specs.** With the flag on, `mise run test-related <files>` runs only the spec files among the files it is given, so a writer sees a new test fail before it pushes.
 7. **The evidence checks run in the workflow.** With `evidence-in-ci` and `evidence-on-actions` on, `pr open` and `pr evidence` start the evidence workflow for their `--run` checks, so those checks run on GitHub, not on the host. `pr evidence --args-json` still runs them on the host. This changes where the checks run, not what they check.
 8. **The full suites stay in CI full.** The full unit suites and coverage run once per landing in CI full, and the judge merges no head without a green full run.
-9. **Each flag turns on only after its recorded proof.** The two flags are on in local since [chore(flags): turn related-tests-in-ci on in local](https://github.com/corekraft/kore/pull/4622) and [chore(flags): turn evidence-in-ci on in local](https://github.com/corekraft/kore/pull/4625).
+9. **Each flag turns on only after its recorded proof.** The four flags are on in local. They were turned on by [feat(harness): turn evidence-on-actions on in local](https://github.com/corekraft/kore/pull/4160), [chore(flags): turn type-aware-lint-in-ci on in local](https://github.com/corekraft/kore/pull/4499), [chore(flags): turn related-tests-in-ci on in local](https://github.com/corekraft/kore/pull/4622) and [chore(flags): turn evidence-in-ci on in local](https://github.com/corekraft/kore/pull/4625).
 
 ## One-hour samples
 
