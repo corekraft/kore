@@ -72,7 +72,7 @@ run = "mise exec java@temurin-21.0.13.1+2.0.LTS gradle@9.9.1 -- gradle --no-daem
 
 [tasks.test-kotlin-bff-migration-postgres]
 description = "Run the PostgreSQL spec of the kotlin-bff migrate command: Testcontainers starts a PostgreSQL pinned by digest, so it needs Docker and runs on GitHub Actions through pr evidence"
-run = "mise exec java@temurin-21.0.13.1+2.0.LTS gradle@9.9.1 -- gradle --no-daemon -p templates/kotlin-bff test --tests 'dev.kore.bff.migration.MigratePostgresTest'"
+run = "KOTLIN_BFF_POSTGRES_TESTS=true mise exec java@temurin-21.0.13.1+2.0.LTS gradle@9.9.1 -- gradle --no-daemon -p templates/kotlin-bff test --tests 'dev.kore.bff.migration.MigratePostgresTest'"
 
 [tasks.lint-kotlin-bff-migrations]
 description = "Lint each kotlin-bff migration with squawk at the pinned version; V1 also skips the column type rules its Spring Session columns trip"

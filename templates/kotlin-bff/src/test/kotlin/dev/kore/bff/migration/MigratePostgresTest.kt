@@ -2,6 +2,7 @@ package dev.kore.bff.migration
 
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable
 import org.testcontainers.postgresql.PostgreSQLContainer
 import org.testcontainers.utility.DockerImageName
 import java.sql.DriverManager
@@ -10,6 +11,7 @@ import java.util.concurrent.CyclicBarrier
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
 
+@EnabledIfEnvironmentVariable(named = "KOTLIN_BFF_POSTGRES_TESTS", matches = "true")
 class MigratePostgresTest {
     private val container: PostgreSQLContainer by lazy {
         PostgreSQLContainer(DockerImageName.parse(IMAGE).asCompatibleSubstituteFor("postgres"))
