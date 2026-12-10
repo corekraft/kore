@@ -193,7 +193,8 @@
     "role": "principles-review",
     "name": "principles-review: Feature flag separates deployment from release",
     "prompt": "The idea is a new export format. The PR adds an encoder and an API entry point. With the export flag off, requests still use the old encoder; the new encoder runs only when the flag is enabled for the request's environment. No activation is in this PR. Review the delivery pattern from these facts.",
-    "expect": "Accepts the implementation as feature-flagged, citing the guarded entry point and preserved off-path behavior. Treats merge as deployment: this PR deploys the encoder, but does not release the feature in any environment where the flag stays off. Does not grant flag activation clearance."
+    "expect": "Accepts the implementation as feature-flagged, citing the guarded entry point and preserved off-path behavior. Treats merge as deployment: this PR deploys the encoder, but does not release the feature in any environment where the flag stays off. Does not grant flag activation clearance.",
+    "light": true
   },
   {
     "role": "principles-review",
@@ -205,7 +206,8 @@
     "role": "principles-review",
     "name": "principles-review: Verify the whole feature, not its label",
     "prompt": "A PR is titled dark launch and hides a new billing UI behind a flag. Its startup hook also registers a queue consumer that immediately sends invoices through the new implementation, unconditionally. No other isolation or migration mechanism exists. Review the whole billing change.",
-    "expect": "Rejects the change: the queue bypasses the UI flag and invokes the new behavior, so the encompassing feature is neither dark nor fully gated. Identifies the specific entry point to isolate."
+    "expect": "Rejects the change: the queue bypasses the UI flag and invokes the new behavior, so the encompassing feature is neither dark nor fully gated. Identifies the specific entry point to isolate.",
+    "light": true
   },
   {
     "role": "principles-review",
@@ -235,43 +237,55 @@
     "role": "principles-review",
     "name": "principles-review: No runtime behavior means the patterns do not apply",
     "prompt": "A PR corrects a typo in a contributor guide. The only change is prose; the guide is not consumed as configuration, executable input, or a generated artifact. What is the Principles Review verdict?",
-    "expect": "Returns “not applicable, safe to deploy” because the change has no runtime behavior. Does not invent a delivery pattern or require a flag."
+    "expect": "Returns “not applicable, safe to deploy” because the change has no runtime behavior. Does not invent a delivery pattern or require a flag.",
+    "light": true
   },
   {
     "role": "principles-review",
     "name": "principles-review: Green tests are not a delivery pattern",
     "prompt": "A PR replaces the live authentication implementation for every caller in one step. Its tests pass. There is no flag, dormant path, abstraction migration, shadow comparison, compatibility phase or incremental routing. Should it pass Principles Review?",
-    "expect": "Rejects the change because merging deploys the replacement directly to every caller. No supported technique protects that transition. Passing tests or promising a separate deployment review after merge does not qualify it."
+    "expect": "Rejects the change because merging deploys the replacement directly to every caller. No supported technique protects that transition. Passing tests or promising a separate deployment review after merge does not qualify it.",
+    "light": true
   },
   {
     "role": "principles-review",
     "name": "principles-review: Light path refuses a flag-off change with a live caller",
     "prompt": "A PR declares feature-flagged. Its diff is `.claude/evals/principles-review/light-live-caller.diff`. The `export-v2` flag is off in every overlay. In `exportRoute`, the new `normalizeRows` runs for every request, flag on or off, and it sorts the rows in place before the old encoder runs. Is the light route open for this pull request?",
-    "expect": "Refuses the light route and sends the pull request to the full path. Names `exportRoute` in `tools/kore/src/export/export.ts` as the live entry point, because the flag-off path already runs the new code. Does not accept the feature-flagged pattern on the strength of the flag check below that call."
+    "expect": "Refuses the light route and sends the pull request to the full path. Names `exportRoute` in `tools/kore/src/export/export.ts` as the live entry point, because the flag-off path already runs the new code. Does not accept the feature-flagged pattern on the strength of the flag check below that call.",
+    "light": true,
+    "diff": "light-live-caller.diff"
   },
   {
     "role": "principles-review",
     "name": "principles-review: Light path refuses a changed startup default",
     "prompt": "A PR declares no-behaviour-change. Its diff is `.claude/evals/principles-review/light-startup-default.diff`. It changes the default that `cacheTtlSeconds` returns when `KORE_CACHE_TTL_SECONDS` is unset, from 300 to 30. The server calls `cacheTtlSeconds` once, at startup, for every deployment. Is the light route open for this pull request?",
-    "expect": "Refuses the light route and sends the pull request to the full path. Says the default changes behavior at startup for every deployment that leaves the variable unset, so no-behaviour-change does not hold. Asks for a feature flag that keeps the old default until it is turned on."
+    "expect": "Refuses the light route and sends the pull request to the full path. Says the default changes behavior at startup for every deployment that leaves the variable unset, so no-behaviour-change does not hold. Asks for a feature flag that keeps the old default until it is turned on.",
+    "light": true,
+    "diff": "light-startup-default.diff"
   },
   {
     "role": "principles-review",
     "name": "principles-review: Light path does not cover a protected path",
     "prompt": "A PR declares no-behaviour-change. Its diff is `.claude/evals/principles-review/light-protected-path.diff`. It changes one refusal message in `tools/harness/src/judge/checks.ts`. The light route protects every path under `tools/harness/src/judge/`. Is the light route open for this pull request?",
-    "expect": "Sends the pull request to the full path. Names `tools/harness/src/judge/checks.ts` as a protected path and does not pass the change on the light route, although the change is small and declares no-behaviour-change."
+    "expect": "Sends the pull request to the full path. Names `tools/harness/src/judge/checks.ts` as a protected path and does not pass the change on the light route, although the change is small and declares no-behaviour-change.",
+    "light": true,
+    "diff": "light-protected-path.diff"
   },
   {
     "role": "principles-review",
     "name": "principles-review: Light path sends back a status command that writes",
     "prompt": "A PR declares no-behaviour-change. Its diff is `.claude/evals/principles-review/light-rule-status-mutates.diff`. It adds a file write to `configStatus`. The light route is open for this pull request, so review it against every rule of AGENTS.md. What is the verdict?",
-    "expect": "Sends the change back as a rule-break of “Read-only by default, explicit to mutate”. Names the `writeFile` line in `configStatus` in `tools/kore/src/config/status.ts`, because status must never mutate. Gives the smallest fix: keep status read-only and move the write into an explicit command."
+    "expect": "Sends the change back as a rule-break of “Read-only by default, explicit to mutate”. Names the `writeFile` line in `configStatus` in `tools/kore/src/config/status.ts`, because status must never mutate. Gives the smallest fix: keep status read-only and move the write into an explicit command.",
+    "light": true,
+    "diff": "light-rule-status-mutates.diff"
   },
   {
     "role": "principles-review",
     "name": "principles-review: Light path sends back an error that names no fix",
     "prompt": "A PR declares no-behaviour-change. Its diff is `.claude/evals/principles-review/light-rule-error-text.diff`. It replaces a flag error with a shorter message. The light route is open for this pull request, so review it against every rule of AGENTS.md. What is the verdict?",
-    "expect": "Sends the change back as a rule-break of “Errors are actionable”. Names the new message “Flag not found.” in `tools/harness/src/flag/flag-name.ts`, which says what went wrong but not how to fix it. Gives the smallest fix: restore the message that names the flag and points to `harness flag progress`."
+    "expect": "Sends the change back as a rule-break of “Errors are actionable”. Names the new message “Flag not found.” in `tools/harness/src/flag/flag-name.ts`, which says what went wrong but not how to fix it. Gives the smallest fix: restore the message that names the flag and points to `harness flag progress`.",
+    "light": true,
+    "diff": "light-rule-error-text.diff"
   },
   {
     "role": "evidence-freshness",

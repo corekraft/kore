@@ -2,7 +2,7 @@
 
 The lab cases the factory roles passed in the herdr lab, each in `<role>/expectations.md`, kept unchanged as the record of what each role was proven against. The definitions themselves were deleted on 2026-11-30 (owner): the lab-graduated roles (answerer, evidence-freshness, goal-check, griller, release-gate, ticket-review) live in `.claude/agents/`, the live advisor, reader, writer and principles-review keep their `.claude/agents/` definitions, and the orchestrator has none, as `orchestrate tick` is being removed (#2668). Improve a live definition only from lab misses against these expectations.
 
-The principles-review file also holds the light-path cases under its “Light path” heading. They are a bar not yet passed: the light judge must pass them in three consecutive runs before the `light-path` flag turns on, so they are not yet part of the record of passed cases.
+The principles-review file also holds the light-path cases under its “Light path” heading. They are a bar not yet passed: the light judge must pass them in three consecutive runs before the `light-path` flag turns on, so they are not yet part of the record of passed cases. Run one run of the bar with `node .claude/evals/eval.mjs --kind light`. Each case runs once on the judge definition in `.claude/agents/judge.md`, on Sonnet at medium effort, with its diff seeded. The command prints the head it ran on and exits non-zero when one case misses.
 
 <details><summary>Before 2026-11-30</summary>
 
