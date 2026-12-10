@@ -196,7 +196,9 @@ describe("the app-images workflow passes a public caller only when every package
     expect(result.status).not.toBe(0);
     expect(result.stderr).toContain("corekraft/kore/api");
   });
+});
 
+describe("the app-images workflow reads the caller's repository and image names", () => {
   it("reads the repository named by GITHUB_REPOSITORY, with GITHUB_TOKEN as the gh token", async () => {
     const result = checkRun(await text(), PRIVATE, []);
     expect(linesOf(result, "gh-calls")).toEqual([
