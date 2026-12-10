@@ -254,6 +254,7 @@ export interface GoldenPathDeliveryValues {
   revision: string;
   environment: string;
   templateImages: Record<string, { image: string; digest: string }>;
+  appImages?: Record<string, { frontend: string; bff: string }>;
   ingress: {
     platformDomain: string;
     gatewayClassName: string;

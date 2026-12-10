@@ -6,8 +6,8 @@ import {
   type Repository,
 } from "../config/index.js";
 import {
-  readAppImageLock,
   readServiceSourceRepository,
+  type AppImageLock,
 } from "../images/index.js";
 import { mergeApplicationImages } from "./golden-path-delivery-app-policy.js";
 
@@ -21,15 +21,12 @@ function lockedImagesEnabled(repository: Repository): boolean {
 
 export async function withLockedApplicationImages(
   repository: Repository,
+  lock: AppImageLock | undefined,
 ): Promise<Repository> {
-  if (!lockedImagesEnabled(repository)) {
+  if (!lockedImagesEnabled(repository) || lock === undefined) {
     return repository;
   }
   const environment = repository.environment.name;
-  const lock = await readAppImageLock(repository.root, environment);
-  if (lock === undefined) {
-    return repository;
-  }
   const locked: ApplicationImage[] = [];
   for (const [service, entry] of Object.entries(lock.services)) {
     const source = await readServiceSourceRepository(

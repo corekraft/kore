@@ -18,6 +18,10 @@ import {
   type Repository,
 } from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
+import {
+  appImageValues,
+  composeAppImageLock,
+} from "./golden-path-delivery-app-references.js";
 import { withLockedApplicationImages } from "./golden-path-delivery-app-lock.js";
 import { refuseUnacceptedDatabases } from "./golden-path-delivery-database-claims.js";
 import { git, koreRepositoryURL } from "./kore-repository.js";
@@ -250,7 +254,8 @@ export async function composeGoldenPathDelivery(
     return repository;
   }
   const templates = await lockedTemplateImages(repository, lockPath);
-  const locked = await withLockedApplicationImages(repository);
+  const appImageLock = await composeAppImageLock(repository);
+  const locked = await withLockedApplicationImages(repository, appImageLock);
   const previewRequest = previewValues(repository, preview);
   const repoURL = await koreRepositoryURL(
     repository,
@@ -265,6 +270,7 @@ export async function composeGoldenPathDelivery(
       revision,
       environment: committedEnvironment(repository.environment),
       templateImages: templates,
+      ...appImageValues(appImageLock),
       ingress: ingressValues(repository),
       ...serviceListenerSetsValues(repository),
       sharedGateway:

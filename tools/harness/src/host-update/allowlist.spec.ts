@@ -7,6 +7,7 @@ import {
   MAIN_BRANCH,
   REQUIRED_RUNS,
   SETTINGS_PREFIXES,
+  STOP_LABEL,
 } from "./allowlist.js";
 
 describe("the host update lists", () => {
@@ -39,5 +40,9 @@ describe("the host update lists", () => {
     expect(ACTIONS_APP).toBe("github-actions");
     expect(JUDGE_APP).toBe("kore-judge[bot]");
     expect(MAIN_BRANCH).toBe("main");
+  });
+
+  it("names the one label that holds the host update stopped", () => {
+    expect(STOP_LABEL).toBe("vps-host-update-stop");
   });
 });

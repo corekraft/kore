@@ -1,5 +1,44 @@
 # Changelog
 
+## [0.58.0](https://github.com/corekraft/kore/compare/v0.57.0...v0.58.0) (2026-12-10)
+
+
+### Features
+
+* **golden-path:** compose the locked app image references for local behind golden-path-app-images ([#4222](https://github.com/corekraft/kore/issues/4222)) ([ad34bd0](https://github.com/corekraft/kore/commit/ad34bd034ff33ae3568f491af876fd94adff2286))
+* **harness:** add the host update path getter and the stop switch reader ([#4240](https://github.com/corekraft/kore/issues/4240)) ([1f69135](https://github.com/corekraft/kore/commit/1f691355c36a3632500983883ba072abb3866f04))
+* **platform:** declare corekraft.ca as the vps platform domain ([#4152](https://github.com/corekraft/kore/issues/4152)) ([98b9736](https://github.com/corekraft/kore/commit/98b9736617652d5b19fd339354bdd0b8d7b4194a))
+* **platform:** turn k3s-packaged-addons-off on in vps ([#4060](https://github.com/corekraft/kore/issues/4060)) ([926f2d0](https://github.com/corekraft/kore/commit/926f2d0967714398a220ff0dd9f0e7c278784b92))
+
+
+### Bug fixes
+
+* **images:** name the copy fix when the copy check's verifier fails ([#4228](https://github.com/corekraft/kore/issues/4228)) ([63ee697](https://github.com/corekraft/kore/commit/63ee697f48f1ac4e33fdd61f98fb48a7ff5b6b98))
+
+
+### Refactoring
+
+* **harness:** move listDayFiles to its own module with its own spec ([#4227](https://github.com/corekraft/kore/issues/4227)) ([d7ca42a](https://github.com/corekraft/kore/commit/d7ca42a35242262665d6af9beadddc5b13e92167))
+
+## [0.57.0](https://github.com/corekraft/kore/compare/v0.56.0...v0.57.0) (2026-12-09)
+
+
+### Features
+
+* **harness:** turn judge-activation on in local ([#4208](https://github.com/corekraft/kore/issues/4208)) ([3a9b696](https://github.com/corekraft/kore/commit/3a9b696801b82b715728a20840a29723f9ce7324))
+* **platform:** turn in-cluster-ca on in vps ([#4197](https://github.com/corekraft/kore/issues/4197)) ([66688a9](https://github.com/corekraft/kore/commit/66688a97ebc7389a07df247772760af56dc09a96))
+
+
+### Bug fixes
+
+* **harness:** do not read a lone service name line as a flag in the feature-flagged check ([#4205](https://github.com/corekraft/kore/issues/4205)) ([c8a7385](https://github.com/corekraft/kore/commit/c8a7385ebf5b40aed888b10cbb1820c6282abdb2))
+
+
+### Documentation
+
+* **factory:** record the lone service name line rule as an idea and a decision ([#4207](https://github.com/corekraft/kore/issues/4207)) ([073cd8a](https://github.com/corekraft/kore/commit/073cd8ac55f8f9b1c71ba301ecd8e869cc2e9e4d))
+* **names-certificates:** record the in-cluster-ca proof in vps ([#4210](https://github.com/corekraft/kore/issues/4210)) ([3ab90d6](https://github.com/corekraft/kore/commit/3ab90d695dd4d53eee79fa7c261c19e4b76ad3b1))
+
 ## [0.56.0](https://github.com/corekraft/kore/compare/v0.55.0...v0.56.0) (2026-12-09)
 
 

@@ -64,12 +64,7 @@ test("the vps overlay validates with a flag turned on in a fixture, so no activa
   );
 });
 
-test("the vps overlay uses the local domain convention and the cluster's own local-path storage provisioner", async () => {
-  const { environment } = await loadRepository("vps");
-  assert.deepEqual(environment.platform, {
-    domain: "kore.internal",
-    organizationId: "platform",
-  });
+test("the vps overlay uses the cluster's own local-path storage provisioner", async () => {
   const root = await findRoot();
   const storage = await readFile(
     join(root, "infra/environments/vps/values/platform-storage.yaml"),
@@ -144,9 +139,7 @@ test("vps secrets encrypt to the environment's own age recipient, never to local
   for (const name of names.filter((n) => n.endsWith(".enc.yaml"))) {
     const text = await readFile(join(directory, name), "utf8");
     const recipients = [
-      ...new Set(
-        [...text.matchAll(/recipient: (age1\S+)/g)].map((m) => m[1]),
-      ),
+      ...new Set([...text.matchAll(/recipient: (age1\S+)/g)].map((m) => m[1])),
     ];
     assert.deepEqual(
       recipients,
