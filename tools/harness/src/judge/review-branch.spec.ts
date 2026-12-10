@@ -61,3 +61,26 @@ it("refuses an empty diff before spawning", async () => {
   expect(io.spawn).not.toHaveBeenCalled();
   expect(io.record).not.toHaveBeenCalled();
 });
+
+it("starts no reviewer when the light check gives a reason", async () => {
+  const io = { ...ports(), light: vi.fn(() => "the light reason") };
+  expect(await new BranchReview(io).run()).toEqual({
+    head: "a".repeat(40),
+    verdict: "skipped",
+    findings: [],
+    reason: "the light reason",
+  });
+  expect(io.light).toHaveBeenCalledWith("diff --git a/x b/x");
+  expect(io.spawn).not.toHaveBeenCalled();
+  expect(io.record).not.toHaveBeenCalled();
+});
+
+it("starts the reviewer when the light check gives no reason", async () => {
+  const io = { ...ports(), light: vi.fn(() => undefined) };
+  expect(await new BranchReview(io).run()).toEqual({
+    head: "a".repeat(40),
+    verdict: "none",
+    findings: [],
+  });
+  expect(io.spawn).toHaveBeenCalledTimes(1);
+});

@@ -141,6 +141,8 @@ const runHelp: CommandHelp = {
     worktree:
       "Review HEAD in this worktree against main; print the verdict without posting.",
     repo: "The PR form only: the repository the pull request is in, as owner/name. Its verdict is posted there and its AGENTS.md is the rules. Omit it for the kore origin. Refused with --branch or --worktree.",
+    pattern:
+      "With --branch or --worktree only: the change's safety pattern. With the light-path flag on and a light pattern (no-behaviour-change or feature-flagged) on a diff that touches no protected path and changes no flag value, no reviewer pane starts and the output says why. Refused with a PR number.",
   },
   operand:
     "The pull request number, a positive whole number; omit with --branch or --worktree.",
@@ -205,7 +207,12 @@ export const reviewCommands: Record<string, Command> = {
   run: {
     summary:
       "review a PR's head, --branch <ref>, or --worktree <path> with a Reviewer pane",
-    options: { branch: "string", worktree: "string", ...REPOSITORY_OPTIONS },
+    options: {
+      branch: "string",
+      worktree: "string",
+      pattern: "string",
+      ...REPOSITORY_OPTIONS,
+    },
     operand: "pr",
     help: runHelp,
     run: reviewRunRun,

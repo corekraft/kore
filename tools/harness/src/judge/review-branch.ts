@@ -8,15 +8,26 @@ export interface BranchReviewPorts {
   read(name: string): Promise<string>;
   close(name: string): Promise<void>;
   record(head: string, findings: number): Promise<void>;
+  light?(diff: string): string | undefined;
+}
+export interface BranchReviewResult {
+  head: string;
+  verdict: string;
+  findings: string[];
+  reason?: string;
 }
 export class BranchReview {
   constructor(private readonly ports: BranchReviewPorts) {}
-  async run(): Promise<{ head: string; verdict: string; findings: string[] }> {
+  async run(): Promise<BranchReviewResult> {
     const { head, diff } = await this.ports.snapshot();
     if (!diff.trim()) {
       throw new JudgeError(
         "Branch has no diff against main; commit a change before reviewing.",
       );
+    }
+    const reason = this.ports.light?.(diff);
+    if (reason !== undefined) {
+      return { head, verdict: "skipped", findings: [], reason };
     }
     const name = `branch-${head.slice(0, 12)}-reviewer`;
     await this.ports.spawn(

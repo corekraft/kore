@@ -8,6 +8,7 @@ import {
 import type { CommandContext } from "../runtime/index.js";
 import { senderFrom, type Sender } from "../sender/index.js";
 import { failed, prNumber } from "./judge-shared.js";
+import { localFlagOn } from "./pr-open-review.js";
 import { reviewRunRun } from "./review-run-command.js";
 import { branchReviewPorts, sessionReviewPorts } from "./review-run-io.js";
 
@@ -27,6 +28,9 @@ vi.mock("../sender/index.js", () => ({
 vi.mock("./judge-shared.js", () => ({
   prNumber: vi.fn<(operand: string | undefined, usage: string) => number>(),
   failed: vi.fn<(context: CommandContext, error: unknown) => number>(),
+}));
+vi.mock("./pr-open-review.js", () => ({
+  localFlagOn: vi.fn<(context: CommandContext, flag: string) => boolean>(),
 }));
 vi.mock("./review-run-io.js", () => ({
   branchReviewPorts: vi.fn(),
@@ -75,9 +79,76 @@ it("prints a branch verdict as JSON without using PR ports", async () => {
   const result = { head: "a".repeat(40), verdict: "none", findings: [] };
   vi.spyOn(BranchReview.prototype, "run").mockResolvedValue(result);
   expect(await reviewRunRun(context)).toBe(0);
-  expect(branchReviewPorts).toHaveBeenCalledWith(context, "HEAD", undefined);
+  expect(branchReviewPorts).toHaveBeenCalledWith(
+    context,
+    "HEAD",
+    undefined,
+    undefined,
+  );
   expect(sessionReviewPorts).not.toHaveBeenCalled();
   expect(stdout).toHaveBeenCalledWith(`${JSON.stringify(result)}\n`);
+});
+
+it("checks the light path against the worktree's flag and hands the check to the branch ports", async () => {
+  const context = contextOf();
+  delete context.operand;
+  context.options = { worktree: "/wt", pattern: "feature-flagged" };
+  vi.mocked(localFlagOn).mockResolvedValue(true);
+  vi.spyOn(BranchReview.prototype, "run").mockResolvedValue({
+    head: "a".repeat(40),
+    verdict: "none",
+    findings: [],
+  });
+  expect(await reviewRunRun(context)).toBe(0);
+  const reader = vi.mocked(localFlagOn).mock.calls[0]?.[0];
+  expect(await reader?.deps.root()).toBe("/wt");
+  expect(localFlagOn).toHaveBeenCalledWith(reader, "light-path");
+  const check = vi.mocked(branchReviewPorts).mock.calls[0]?.[3];
+  expect(check?.("diff --git a/x b/x")).toContain("feature-flagged");
+});
+
+it("says why no reviewer started when the light path skips the branch", async () => {
+  const context = contextOf();
+  delete context.operand;
+  context.options = { worktree: "/wt", pattern: "no-behaviour-change" };
+  vi.spyOn(BranchReview.prototype, "run").mockResolvedValue({
+    head: "a".repeat(40),
+    verdict: "skipped",
+    findings: [],
+    reason: "the light reason",
+  });
+  expect(await reviewRunRun(context)).toBe(0);
+  expect(stdout).toHaveBeenCalledWith(
+    `Branch head ${"a".repeat(40)}: no principles-review pane started. the light reason\n`,
+  );
+});
+
+it("refuses an unknown safety pattern before any port starts", async () => {
+  const context = contextOf();
+  context.options = { branch: "HEAD", pattern: "bogus" };
+  vi.mocked(failed).mockReturnValue(1);
+  expect(await reviewRunRun(context)).toBe(1);
+  expect(failed).toHaveBeenCalledWith(
+    expect.anything(),
+    expect.objectContaining({
+      message: expect.stringContaining('Unknown safety pattern "bogus"'),
+    }),
+  );
+  expect(branchReviewPorts).not.toHaveBeenCalled();
+});
+
+it("refuses --pattern with a PR before any port starts", async () => {
+  const context = contextOf();
+  context.options = { pattern: "feature-flagged" };
+  vi.mocked(failed).mockReturnValue(1);
+  expect(await reviewRunRun(context)).toBe(1);
+  expect(failed).toHaveBeenCalledWith(
+    expect.anything(),
+    expect.objectContaining({
+      message: expect.stringContaining("--branch or --worktree"),
+    }),
+  );
+  expect(sessionReviewPorts).not.toHaveBeenCalled();
 });
 
 describe("review run reviews the PR and prints what it posted", () => {

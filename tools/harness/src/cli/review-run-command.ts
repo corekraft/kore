@@ -1,18 +1,27 @@
 import {
   BranchReview,
   JudgeError,
+  LIGHT_PATH_FLAG,
   MAX_REVIEW_RUNS,
+  PATTERNS,
   ReviewRun,
+  lightSkipReason,
+  type BranchReviewResult,
+  type Pattern,
   type ReviewRunResult,
 } from "../judge/index.js";
 import type { CommandContext } from "../runtime/index.js";
 import { senderFrom } from "../sender/index.js";
 import { failed, prNumber } from "./judge-shared.js";
 import { targetOf } from "./judge-target.js";
+import { localFlagOn } from "./pr-open-review.js";
 import { branchReviewPorts, sessionReviewPorts } from "./review-run-io.js";
 
 const USAGE =
   "Run `harness review run <pr> [--repo owner/name] [--json]` or `harness review run --branch <ref> [--json]` or `harness review run --worktree <path> [--json]`.";
+
+const PATTERN_USAGE =
+  "--pattern goes with --branch or --worktree, not with a PR number. Run `harness review run --branch HEAD --pattern <pattern>`, or drop --pattern to review the PR.";
 
 function summaryOf(done: ReviewRunResult): string {
   const after = done.runs > 1 ? ` after ${done.runs} reviews` : "";
@@ -21,11 +30,48 @@ function summaryOf(done: ReviewRunResult): string {
     : `PR #${done.pr}: the verdict for head ${done.head} was already posted; nothing posted${after}\n`;
 }
 
+function branchSummary(done: BranchReviewResult): string {
+  if (done.reason !== undefined) {
+    return `Branch head ${done.head}: no principles-review pane started. ${done.reason}\n`;
+  }
+  return `Branch head ${done.head}: principles-review ${done.verdict}\n${done.findings.map((finding) => `${finding}\n`).join("")}`;
+}
+
+function patternOf(value: string | boolean | undefined): Pattern | undefined {
+  if (value === undefined) {
+    return undefined;
+  }
+  const pattern = PATTERNS.find((known) => known === value);
+  if (pattern === undefined) {
+    throw new JudgeError(
+      `Unknown safety pattern "${String(value)}". Pass one of ${PATTERNS.join(", ")} to --pattern.`,
+    );
+  }
+  return pattern;
+}
+
+async function lightSkipOf(
+  context: CommandContext,
+  pattern: Pattern | undefined,
+  worktree: string | undefined,
+): Promise<((diff: string) => string | undefined) | undefined> {
+  if (pattern === undefined) {
+    return undefined;
+  }
+  const root = worktree ?? (await context.deps.root());
+  const flagOn = await localFlagOn(
+    { ...context, deps: { ...context.deps, root: async () => root } },
+    LIGHT_PATH_FLAG,
+  );
+  return (diff) => lightSkipReason(diff, flagOn, pattern);
+}
+
 export async function reviewRunRun(context: CommandContext): Promise<number> {
   try {
     const branch = context.options["branch"];
     const worktree = context.options["worktree"];
     const repo = context.options["repo"];
+    const pattern = patternOf(context.options["pattern"]);
     if (branch !== undefined || worktree !== undefined) {
       if (
         context.operand !== undefined ||
@@ -34,19 +80,23 @@ export async function reviewRunRun(context: CommandContext): Promise<number> {
       ) {
         throw new JudgeError(USAGE);
       }
+      const worktreePath = typeof worktree === "string" ? worktree : undefined;
+      const light = await lightSkipOf(context, pattern, worktreePath);
       const done = await new BranchReview(
         await branchReviewPorts(
           context,
           typeof branch === "string" ? branch : "HEAD",
-          typeof worktree === "string" ? worktree : undefined,
+          worktreePath,
+          light,
         ),
       ).run();
       context.deps.stdout(
-        context.json
-          ? `${JSON.stringify(done)}\n`
-          : `Branch head ${done.head}: principles-review ${done.verdict}\n${done.findings.map((finding) => `${finding}\n`).join("")}`,
+        context.json ? `${JSON.stringify(done)}\n` : branchSummary(done),
       );
       return 0;
+    }
+    if (pattern !== undefined) {
+      throw new JudgeError(PATTERN_USAGE);
     }
     const pr = prNumber(context.operand, USAGE);
     const sender = senderFrom(context.deps.env, "review run");
