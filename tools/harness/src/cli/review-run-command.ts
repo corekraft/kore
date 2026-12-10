@@ -10,7 +10,7 @@ import {
   type Pattern,
   type ReviewRunResult,
 } from "../judge/index.js";
-import type { CommandContext } from "../runtime/index.js";
+import { mainRoot, type CommandContext } from "../runtime/index.js";
 import { senderFrom } from "../sender/index.js";
 import { failed, prNumber } from "./judge-shared.js";
 import { targetOf } from "./judge-target.js";
@@ -53,16 +53,18 @@ function patternOf(value: string | boolean | undefined): Pattern | undefined {
 async function lightSkipOf(
   context: CommandContext,
   pattern: Pattern | undefined,
-  worktree: string | undefined,
 ): Promise<((diff: string) => string | undefined) | undefined> {
   if (pattern === undefined) {
     return undefined;
   }
-  const root = worktree ?? (await context.deps.root());
-  const flagOn = await localFlagOn(
-    { ...context, deps: { ...context.deps, root: async () => root } },
-    LIGHT_PATH_FLAG,
-  );
+  const main = await mainRoot(context.deps);
+  const flagOn =
+    main === undefined
+      ? false
+      : await localFlagOn(
+          { ...context, deps: { ...context.deps, root: async () => main } },
+          LIGHT_PATH_FLAG,
+        );
   return (diff) => lightSkipReason(diff, flagOn, pattern);
 }
 
@@ -81,7 +83,7 @@ export async function reviewRunRun(context: CommandContext): Promise<number> {
         throw new JudgeError(USAGE);
       }
       const worktreePath = typeof worktree === "string" ? worktree : undefined;
-      const light = await lightSkipOf(context, pattern, worktreePath);
+      const light = await lightSkipOf(context, pattern);
       const done = await new BranchReview(
         await branchReviewPorts(
           context,

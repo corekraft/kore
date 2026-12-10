@@ -6,7 +6,7 @@ import {
   type ReviewPorts,
   type ReviewRunResult,
 } from "../judge/index.js";
-import type { CommandContext } from "../runtime/index.js";
+import { mainRoot, type CommandContext } from "../runtime/index.js";
 import { senderFrom, type Sender } from "../sender/index.js";
 import { failed, prNumber } from "./judge-shared.js";
 import { localFlagOn } from "./pr-open-review.js";
@@ -33,6 +33,10 @@ vi.mock("../sender/index.js", () => ({
 vi.mock("./judge-shared.js", () => ({
   prNumber: vi.fn<(operand: string | undefined, usage: string) => number>(),
   failed: vi.fn<(context: CommandContext, error: unknown) => number>(),
+}));
+vi.mock("../runtime/index.js", async (original) => ({
+  ...(await original<typeof import("../runtime/index.js")>()),
+  mainRoot: vi.fn<() => Promise<string | undefined>>(),
 }));
 vi.mock("./pr-open-review.js", () => ({
   localFlagOn: vi.fn<(context: CommandContext, flag: string) => boolean>(),
@@ -94,10 +98,11 @@ it("prints a branch verdict as JSON without using PR ports", async () => {
   expect(stdout).toHaveBeenCalledWith(`${JSON.stringify(result)}\n`);
 });
 
-it("checks the light path against the worktree's flag and hands the check to the branch ports", async () => {
+it("reads the light-path flag from the main checkout, not the worktree, and hands the check to the branch ports", async () => {
   const context = contextOf();
   delete context.operand;
   context.options = { worktree: "/wt", pattern: "feature-flagged" };
+  vi.mocked(mainRoot).mockResolvedValue("/main");
   vi.mocked(localFlagOn).mockResolvedValue(true);
   vi.spyOn(BranchReview.prototype, "run").mockResolvedValue({
     head: "a".repeat(40),
@@ -106,7 +111,7 @@ it("checks the light path against the worktree's flag and hands the check to the
   });
   expect(await reviewRunRun(context)).toBe(0);
   const reader = vi.mocked(localFlagOn).mock.calls[0]?.[0];
-  expect(await reader?.deps.root()).toBe("/wt");
+  expect(await reader?.deps.root()).toBe("/main");
   expect(localFlagOn).toHaveBeenCalledWith(reader, "light-path");
   const check = vi.mocked(branchReviewPorts).mock.calls[0]?.[3];
   vi.mocked(lightSkipReason).mockReturnValue("the light reason");
