@@ -77,6 +77,7 @@ export async function carriedTrail(
     head,
     earlierHeads,
     carryOn: true,
+    fetchFirst: on,
   });
   const carried = heads.filter((earlier) => earlier !== head);
   const carries = movedHeads(trail, carried).map((from): Carry => ({
