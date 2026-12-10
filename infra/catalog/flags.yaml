@@ -288,6 +288,11 @@
         "requires": ["platform-argocd-delivery"]
       },
       {
+        "name": "golden-path-external-frontend",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example"]
+      },
+      {
         "name": "app-delivery",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example"]

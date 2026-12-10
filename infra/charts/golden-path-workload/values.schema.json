@@ -204,7 +204,7 @@
       }
     },
     "features": {
-      "description": "The flags the chart gates on, by name. service-listener-sets (Services attach to the platform Gateways through ListenerSets and hostname claims) renders each service's route and ListenerSets from ingress.names, with no per-service Gateway or Certificate; off, every render is unchanged.",
+      "description": "The flags the chart gates on, by name. service-listener-sets (Services attach to the platform Gateways through ListenerSets and hostname claims) renders each service's route and ListenerSets from ingress.names, with no per-service Gateway or Certificate; off, every render is unchanged. golden-path-external-frontend reads externalFrontend; off, every render is unchanged.",
       "type": "object",
       "additionalProperties": { "type": "boolean" }
     },
@@ -232,7 +232,7 @@
       }
     },
     "externalFrontend": {
-      "description": "Declared by a service whose frontend is hosted outside the cluster, the escape hatch of static frontends served in the cluster as signed images. The declaration needs bff and refuses frontend. The chart renders the BFF alone and carries reason on the BFF as an annotation; reason must be a non-blank string saying why the frontend is outside the cluster. Absent, the frontend renders in the cluster as before.",
+      "description": "Declared by a service whose frontend is hosted outside the cluster, the escape hatch of static frontends served in the cluster as signed images. Read only while golden-path-external-frontend is on; off, the key is ignored and every render is unchanged. The declaration needs bff and refuses frontend. The chart renders the BFF alone and carries reason on the BFF as an annotation; reason must be a non-blank string saying why the frontend is outside the cluster. Absent, the frontend renders in the cluster as before.",
       "type": "object",
       "additionalProperties": false,
       "properties": {

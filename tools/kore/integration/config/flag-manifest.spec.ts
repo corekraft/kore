@@ -143,6 +143,7 @@ const vpsAppliedFlags = [
   "golden-path-service-identity",
   "golden-path-image-digest-env",
   "golden-path-app-images",
+  "golden-path-external-frontend",
   "app-delivery",
   "app-image-trust",
   "shadow-migration",

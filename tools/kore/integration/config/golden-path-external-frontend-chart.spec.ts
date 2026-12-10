@@ -9,11 +9,13 @@ const frontend = `ghcr.io/corekraft/kore/static-frontend-template@sha256:${"a".r
 const bff = `ghcr.io/corekraft/kore/kotlin-bff-template@sha256:${"b".repeat(64)}`;
 const host = "auth.acme.kore.internal";
 const chart = "infra/charts/golden-path-workload";
+const flag = "golden-path-external-frontend";
 const reason =
   "the frontend is on GitHub Pages, recorded in the service repository";
 const annotation = "platform.kore.dev/external-frontend";
 
 const bffOnly = ["--set", "service=auth", "--set", `bff.image=${bff}`];
+const flagOn = ["--set", `features.${flag}=true`];
 const declared = [
   "--set-json",
   `externalFrontend=${JSON.stringify({ reason })}`,
@@ -49,13 +51,13 @@ const deploymentNames = (stdout: string) =>
     .filter((doc) => /^kind: Deployment$/m.test(doc))
     .map((doc) => /^metadata:\n  name: (.+)$/m.exec(doc)?.[1]);
 
-test("a service that declares an external frontend renders no frontend Deployment and keeps its BFF", async () => {
-  const rendered = await render(...bffOnly, ...declared);
+test("with the flag on, a service that declares an external frontend renders no frontend Deployment and keeps its BFF", async () => {
+  const rendered = await render(...flagOn, ...bffOnly, ...declared);
   expect(deploymentNames(rendered)).toEqual(["auth-bff"]);
 });
 
-test("the BFF of a service that declares an external frontend carries the reason as an annotation", async () => {
-  const rendered = await render(...bffOnly, ...declared);
+test("with the flag on, the BFF of a service that declares an external frontend carries the reason as an annotation", async () => {
+  const rendered = await render(...flagOn, ...bffOnly, ...declared);
   const bffDeployment = documents(rendered).find(
     (doc) =>
       /^kind: Deployment$/m.test(doc) &&
@@ -64,8 +66,9 @@ test("the BFF of a service that declares an external frontend carries the reason
   expect(bffDeployment).toContain(`${annotation}: ${JSON.stringify(reason)}`);
 });
 
-test("a declaring service with ingress renders no frontend Service", async () => {
+test("with the flag on, a declaring service with ingress renders no frontend Service", async () => {
   const rendered = await render(
+    ...flagOn,
     ...bffOnly,
     ...declared,
     "--set",
@@ -84,8 +87,9 @@ test("a declaring service with ingress renders no frontend Service", async () =>
   ).toBe(false);
 });
 
-test("a service that declares no external frontend renders its frontend and no annotation", async () => {
+test("with the flag on, a service that declares no external frontend renders its frontend and no annotation", async () => {
   const rendered = await render(
+    ...flagOn,
     ...bffOnly,
     "--set",
     `frontend.image=${frontend}`,
@@ -94,8 +98,9 @@ test("a service that declares no external frontend renders its frontend and no a
   expect(rendered).not.toContain(annotation);
 });
 
-test("a declaration with no reason is refused before anything renders", async () => {
+test("with the flag on, a declaration with no reason is refused before anything renders", async () => {
   const message = await refusal(
+    ...flagOn,
     ...bffOnly,
     "--set-json",
     "externalFrontend={}",
@@ -103,8 +108,9 @@ test("a declaration with no reason is refused before anything renders", async ()
   expect(message).toContain("externalFrontend.reason");
 });
 
-test("a declaration with a blank reason is refused", async () => {
+test("with the flag on, a declaration with a blank reason is refused", async () => {
   const message = await refusal(
+    ...flagOn,
     ...bffOnly,
     "--set-json",
     'externalFrontend={"reason":"   "}',
@@ -112,12 +118,47 @@ test("a declaration with a blank reason is refused", async () => {
   expect(message).toContain("externalFrontend.reason");
 });
 
-test("a declaration that still names a frontend image is refused, and says to remove it", async () => {
+test("with the flag on, a declaration that still names a frontend image is refused, and says to remove it", async () => {
   const message = await refusal(
+    ...flagOn,
     ...bffOnly,
     "--set",
     `frontend.image=${frontend}`,
     ...declared,
   );
   expect(message).toContain("remove frontend");
+});
+
+test("with the flag off, a declaration renders the same manifests as no declaration, and no annotation", async () => {
+  const declaring = await render(...bffOnly, ...declared);
+  expect(declaring).toEqual(await render(...bffOnly));
+  expect(declaring).not.toContain(annotation);
+});
+
+test("with the flag off, a declaration that still names a frontend image renders both Deployments, as before", async () => {
+  const rendered = await render(
+    ...bffOnly,
+    "--set",
+    `frontend.image=${frontend}`,
+    ...declared,
+  );
+  expect(deploymentNames(rendered)).toEqual(["auth-bff", "auth-frontend"]);
+});
+
+test("with the flag off, a declaration with no reason is not refused", async () => {
+  const rendered = await render(
+    ...bffOnly,
+    "--set-json",
+    "externalFrontend={}",
+  );
+  expect(deploymentNames(rendered)).toEqual(["auth-bff"]);
+});
+
+test("with the flag off, a declaration with a blank reason is not refused", async () => {
+  const rendered = await render(
+    ...bffOnly,
+    "--set-json",
+    'externalFrontend={"reason":"   "}',
+  );
+  expect(deploymentNames(rendered)).toEqual(["auth-bff"]);
 });

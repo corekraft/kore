@@ -32,7 +32,7 @@
 {{- fail "signin.enabled needs signin.issuerUri, the platform realm's OIDC issuer; kore passes it while golden-path-signin is on" }}
 {{- end }}
 {{- end }}
-{{- $hostedOutside := kindIs "map" .Values.externalFrontend }}
+{{- $hostedOutside := and (index (.Values.features | default dict) "golden-path-external-frontend") (kindIs "map" .Values.externalFrontend) }}
 {{- if $hostedOutside }}
 {{- if not (regexMatch "\\S" (.Values.externalFrontend.reason | default "")) }}
 {{- fail "externalFrontend.reason is required when externalFrontend is set: write why the frontend is hosted outside the cluster, such as on GitHub Pages, or remove externalFrontend to serve the frontend in the cluster" }}
