@@ -39,15 +39,18 @@ describe("flow barrel", () => {
         "ladderClimbs",
         "ladderFalls",
         "ladderReport",
+        "mainMergeReReviews",
         "mergedSessions",
         "ownerDecisionWaits",
         "parseHarnessConfig",
         "prWaitOf",
         "promptStepOf",
         "proofActivationWaits",
+        "reReviewStarts",
         "revertedChanges",
         "slotWaits",
         "twoWayDoorShare",
+        "windowOf",
       ].sort(),
     );
   });

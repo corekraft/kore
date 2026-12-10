@@ -2,7 +2,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ReadyItem } from "../queue/index.js";
 import {
   approvedHead,
-  fullWorkflowPresent,
   gatherAppChecks,
   gatherChecks,
   readPr,
@@ -20,13 +19,14 @@ import {
   rankingOf,
 } from "./queue-lanes-ready.js";
 import { readMergeQueue } from "./queue-merge-read.js";
-import { evidenceAt } from "./queue-judge-reads.js";
+import { evidenceAt, fullRunsOf } from "./queue-judge-reads.js";
 import { itemsOf } from "../queue/index.js";
 
 vi.mock("./queue-gh.js", () => ({ listRows: vi.fn() }));
 vi.mock("./queue-judge-reads.js", () => ({
   judgeRead: (read: () => Promise<unknown>) => read(),
   evidenceAt: vi.fn(),
+  fullRunsOf: vi.fn(),
 }));
 vi.mock("./queue-bd.js", () => ({ bdPriorities: vi.fn() }));
 vi.mock("./queue-lanes-ready.js", () => ({
@@ -42,7 +42,6 @@ vi.mock("../queue/index.js", () => ({
 vi.mock("../judge/index.js", async (importOriginal) => ({
   JudgeError: (await importOriginal<typeof import("../judge/index.js")>())
     .JudgeError,
-  FULL_WORKFLOW: "full.yml",
   CI_JOB: "check",
   SCAN_JOB: "scan",
   job: vi.fn(),
@@ -50,7 +49,6 @@ vi.mock("../judge/index.js", async (importOriginal) => ({
   readPr: vi.fn(),
   gatherChecks: vi.fn(),
   gatherAppChecks: vi.fn(),
-  fullWorkflowPresent: vi.fn(),
   trailFromRecord: vi.fn(),
   approvedHead: vi.fn(),
   sendBackStanding: vi.fn(),
@@ -115,6 +113,7 @@ beforeEach(() => {
   vi.mocked(ownerLoginFor).mockResolvedValue("junners");
   vi.mocked(gatherChecks).mockResolvedValue(checksWith());
   vi.mocked(evidenceAt).mockImplementation(async (_scope, pull) => pull.head);
+  vi.mocked(fullRunsOf).mockResolvedValue([]);
 });
 
 describe("readMergeQueue", () => {
@@ -224,12 +223,10 @@ const checksWith = (
   principlesReview: { result: "pass" },
 });
 
-const rowsBy = (runs: Record<string, unknown>[] = []) =>
-  vi
-    .mocked(listRows)
-    .mockImplementation((_c, _r, _root, args) =>
-      Promise.resolve(args[0] === "run" ? runs : [unapproved]),
-    );
+const rowsBy = (runs: Record<string, unknown>[] = []) => {
+  vi.mocked(listRows).mockResolvedValue([unapproved]);
+  vi.mocked(fullRunsOf).mockResolvedValue(runs);
+};
 
 const unapproved = row({ reviews: [] });
 
@@ -293,22 +290,24 @@ describe("readMergeQueue: the full dispatch facts of an unapproved pull request"
 });
 
 describe("readMergeQueue: an app repository with no full.yml on its default branch", () => {
-  it("reads no full run list, so an unapproved pull request plans no dispatch", async () => {
-    vi.mocked(fullWorkflowPresent).mockResolvedValue(false);
+  it("asks for the app's full runs as an app read, so an app with no full.yml plans no dispatch", async () => {
     vi.mocked(gatherAppChecks).mockResolvedValue({
       checks: checksWith({ ci: "pass", coverage: "pass" }),
       unverified: [],
     });
-    rowsBy([{ databaseId: 9, headSha: HEAD, status: "in_progress" }]);
+    rowsBy();
     const [pr] = (
       await readMergeQueue(repoRead.context, repoRead.root, repoRead.repo, {
         app: true,
         platform: "corekraft/kore",
       })
     ).prs;
-    expect(
-      vi.mocked(listRows).mock.calls.some((call) => call[3][0] === "run"),
-    ).toBe(false);
+    expect(fullRunsOf).toHaveBeenCalledWith(
+      repoRead.context,
+      repoRead.repo,
+      repoRead.root,
+      true,
+    );
     expect(pr).toMatchObject({
       readyExceptCoverage: false,
       fullRunInFlight: false,

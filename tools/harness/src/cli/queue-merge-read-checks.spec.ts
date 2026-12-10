@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { evidenceAt } from "./queue-judge-reads.js";
+import { evidenceAt, fullRunsOf } from "./queue-judge-reads.js";
 import type { ReadyItem } from "../queue/index.js";
 import {
   approvedHead,
@@ -26,6 +26,7 @@ vi.mock("./queue-gh.js", () => ({ listRows: vi.fn() }));
 vi.mock("./queue-judge-reads.js", () => ({
   judgeRead: (read: () => Promise<unknown>) => read(),
   evidenceAt: vi.fn(),
+  fullRunsOf: vi.fn(),
 }));
 vi.mock("./queue-bd.js", () => ({ bdPriorities: vi.fn() }));
 vi.mock("./queue-lanes-ready.js", () => ({
@@ -122,6 +123,7 @@ beforeEach(() => {
   vi.mocked(listRows).mockResolvedValue([row()]);
   pendingOnly();
   vi.mocked(evidenceAt).mockImplementation(async (_scope, pull) => pull.head);
+  vi.mocked(fullRunsOf).mockResolvedValue([]);
 });
 
 describe("readMergeQueue: the required checks at the head of an approved PR", () => {

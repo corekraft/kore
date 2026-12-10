@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { approvalFor, approvalText, summary, trailOf } from "../judge/index.js";
+import { approvalFor, approvalText, summary } from "../judge/index.js";
 import { contextWith } from "./command-support.js";
+import { trailFor } from "./judge-verdict.js";
 import { CLOCK, reportOf, ROOT } from "./judge-command-support.js";
 import { ownerLoginFor } from "./judge-owner.js";
 import { mergeCommands } from "./judge-merge-commands.js";
@@ -19,9 +20,13 @@ vi.mock("../judge/index.js", async (importOriginal) => ({
   summary: vi.fn(),
   approvalFor: vi.fn(),
   approvalText: vi.fn(),
-  trailOf: vi.fn(),
 }));
 vi.mock("./judge-owner.js", () => ({ ownerLoginFor: vi.fn() }));
+vi.mock("./judge-verdict.js", () => ({
+  trailFor: vi.fn(async () => ({ approvals: [], sendBacks: [] })),
+  carryLines: vi.fn(() => ""),
+  carryJson: vi.fn(() => ({})),
+}));
 vi.mock("./judge-shared.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./judge-shared.js")>()),
   checkedPrecheck: vi.fn(),
@@ -39,7 +44,7 @@ const UNDERCURRENT = "corekraft/undercurrent";
 const KORE = "corekraft/kore";
 
 beforeEach(() => {
-  vi.mocked(trailOf).mockResolvedValue({
+  vi.mocked(trailFor).mockResolvedValue({
     approvals: [
       {
         kind: "judge",

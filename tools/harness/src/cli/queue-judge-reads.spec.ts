@@ -1,15 +1,22 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { JudgeError, verdictHeads } from "../judge/index.js";
+import {
+  fullRunListArgs,
+  fullWorkflowPresent,
+  JudgeError,
+  verdictHeads,
+} from "../judge/index.js";
 import { contextWith } from "./command-support.js";
 import { QueueError } from "./queue-error.js";
 import { gh } from "./queue-gh.js";
-import { evidenceAt, judgeRead } from "./queue-judge-reads.js";
+import { evidenceAt, fullRunsOf, judgeRead } from "./queue-judge-reads.js";
 
 vi.mock("./queue-gh.js", () => ({ gh: vi.fn() }));
 vi.mock("../judge/index.js", async (importOriginal) => ({
   JudgeError: (await importOriginal<typeof import("../judge/index.js")>())
     .JudgeError,
   verdictHeads: vi.fn(),
+  fullRunListArgs: (repo: string) => ["run", "list", "--repo", repo],
+  fullWorkflowPresent: vi.fn(),
 }));
 
 const HEAD = "a".repeat(40);
@@ -30,6 +37,12 @@ const commits = (...shas: string[]) =>
 const state = (value: string) =>
   JSON.stringify({ statuses: [{ context: "kore/evidence", state: value }] });
 const NONE = JSON.stringify({ statuses: [] });
+const RUN = {
+  databaseId: 9,
+  headSha: HEAD,
+  status: "in_progress",
+  url: "https://github.com/o/r/actions/runs/9",
+};
 
 function answersBy(answers: Record<string, string>): void {
   vi.mocked(gh).mockImplementation((_context, args) =>
@@ -136,6 +149,63 @@ describe("evidenceAt counts an earlier head's status when verdict-carry carries 
       ["api", status(OLDER)],
       "/repo",
     );
+  });
+});
+
+describe("fullRunsOf lists the full runs with the arguments the coverage check uses", () => {
+  it("lists the full runs of a platform repository with the coverage check's arguments", async () => {
+    vi.mocked(gh).mockResolvedValue(JSON.stringify([RUN]));
+    expect(await fullRunsOf(repoAt.context, "o/r", "/repo", false)).toEqual([
+      RUN,
+    ]);
+    expect(gh).toHaveBeenCalledWith(
+      repoAt.context,
+      fullRunListArgs("o/r"),
+      "/repo",
+    );
+  });
+
+  it("does not ask whether full.yml is present on a platform repository", async () => {
+    vi.mocked(gh).mockResolvedValue("[]");
+    await fullRunsOf(repoAt.context, "o/r", "/repo", false);
+    expect(fullWorkflowPresent).not.toHaveBeenCalled();
+  });
+
+  it("lists no runs and makes no list call on an app repository with no full.yml on its default branch", async () => {
+    vi.mocked(fullWorkflowPresent).mockResolvedValue(false);
+    expect(await fullRunsOf(repoAt.context, "o/r", "/repo", true)).toEqual([]);
+    expect(gh).not.toHaveBeenCalled();
+  });
+
+  it("lists the full runs of an app repository with full.yml on its default branch", async () => {
+    vi.mocked(fullWorkflowPresent).mockResolvedValue(true);
+    vi.mocked(gh).mockResolvedValue(JSON.stringify([RUN]));
+    expect(await fullRunsOf(repoAt.context, "o/r", "/repo", true)).toEqual([
+      RUN,
+    ]);
+  });
+
+  it("keeps only the rows of the list that are objects", async () => {
+    vi.mocked(gh).mockResolvedValue(JSON.stringify([RUN, 3, null]));
+    expect(await fullRunsOf(repoAt.context, "o/r", "/repo", false)).toEqual([
+      RUN,
+    ]);
+  });
+
+  it("refuses an unreadable run list, naming the gh command to run by hand", async () => {
+    vi.mocked(gh).mockResolvedValue("<html>not json</html>");
+    await expect(
+      fullRunsOf(repoAt.context, "o/r", "/repo", false),
+    ).rejects.toThrow(
+      "gh returned an unreadable run list: run `gh run list --repo o/r` by hand to see what it printed, then rerun the command.",
+    );
+  });
+
+  it("refuses a run list that is not a JSON array, naming the gh command to run by hand", async () => {
+    vi.mocked(gh).mockResolvedValue('{"runs": []}');
+    await expect(
+      fullRunsOf(repoAt.context, "o/r", "/repo", false),
+    ).rejects.toThrow("run `gh run list --repo o/r` by hand");
   });
 });
 

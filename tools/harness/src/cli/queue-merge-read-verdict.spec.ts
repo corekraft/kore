@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { evidenceAt } from "./queue-judge-reads.js";
+import { evidenceAt, fullRunsOf } from "./queue-judge-reads.js";
 import type { ReadyItem } from "../queue/index.js";
 import {
   approvedHead,
@@ -33,6 +33,7 @@ vi.mock("./queue-judge-reads.js", () => ({
     }
   },
   evidenceAt: vi.fn(),
+  fullRunsOf: vi.fn(),
 }));
 vi.mock("./queue-bd.js", () => ({ bdPriorities: vi.fn() }));
 vi.mock("./queue-lanes-ready.js", () => ({
@@ -126,6 +127,7 @@ beforeEach(() => {
   vi.mocked(approvedHead).mockReturnValue(true);
   vi.mocked(sendBackStanding).mockReturnValue(undefined);
   vi.mocked(evidenceAt).mockImplementation(async (_scope, pull) => pull.head);
+  vi.mocked(fullRunsOf).mockResolvedValue([]);
 });
 
 describe("readMergeQueue: the verdict a row is read with", () => {
