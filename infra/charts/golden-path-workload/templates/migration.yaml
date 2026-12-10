@@ -41,7 +41,8 @@
 {{- $connection := $migration.connectionSecret.name }}
 {{- $backupOn := and (index (.Values.features | default dict) "database-backups") (index (.Values.features | default dict) "app-delivery") }}
 {{- $shadow := $migration.shadow }}
-{{- $shadowOn := and (index (.Values.features | default dict) "app-delivery") $shadow.enabled }}
+{{- $appDelivery := index (.Values.features | default dict) "app-delivery" }}
+{{- $shadowOn := and $appDelivery $shadow.enabled }}
 {{- if $shadowOn }}
 {{- if not $shadow.database }}
 {{- fail "migration.shadow.database needs the shadow database the platform hands the shadow run, a copy of the live primary, for example \"auth_shadow\"" }}
@@ -137,7 +138,7 @@ metadata:
     argocd.argoproj.io/hook-delete-policy: BeforeHookCreation,HookSucceeded
     argocd.argoproj.io/sync-wave: "-3"
 spec:
-  backoffLimit: 3
+  backoffLimit: 6
   activeDeadlineSeconds: {{ $shadow.activeDeadlineSeconds }}
   template:
     metadata:
