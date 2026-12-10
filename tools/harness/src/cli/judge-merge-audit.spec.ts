@@ -4,11 +4,11 @@ import {
   approvalText,
   JudgeError,
   summary,
-  trailOf,
 } from "../judge/index.js";
 import { checkedPrecheck, failed, prNumber, record } from "./judge-shared.js";
 import { ownerLoginFor } from "./judge-owner.js";
 import { mergeCommands } from "./judge-merge-commands.js";
+import { trailFor } from "./judge-verdict.js";
 import { contextOf, reportOf } from "./judge-command-support.js";
 
 vi.mock("../judge/index.js", async (importOriginal) => ({
@@ -16,12 +16,16 @@ vi.mock("../judge/index.js", async (importOriginal) => ({
   summary: vi.fn(),
   approvalFor: vi.fn(),
   approvalText: vi.fn(),
-  trailOf: vi.fn(),
 }));
 vi.mock("./judge-owner.js", () => ({ ownerLoginFor: vi.fn() }));
+vi.mock("./judge-verdict.js", () => ({
+  trailFor: vi.fn(async () => ({ approvals: [], sendBacks: [] })),
+  carryLines: vi.fn(() => ""),
+  carryJson: vi.fn(() => ({})),
+}));
 
 beforeEach(() => {
-  vi.mocked(trailOf).mockResolvedValue({
+  vi.mocked(trailFor).mockResolvedValue({
     approvals: [
       {
         kind: "judge",

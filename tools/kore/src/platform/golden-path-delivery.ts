@@ -157,6 +157,14 @@ function bffNoTokensValues(repository: Repository): {
     : {};
 }
 
+function dynamicDdlCredentialValues(repository: Repository): {
+  dynamicDdlCredential?: true;
+} {
+  return repository.environment.features?.["dynamic-ddl-credential"] === true
+    ? { dynamicDdlCredential: true }
+    : {};
+}
+
 function suborgTenancyValues(repository: Repository): { suborgTenancy?: true } {
   const { name, features } = repository.environment;
   if (features?.["suborg-tenancy"] !== true) {
@@ -265,6 +273,7 @@ export async function composeGoldenPathDelivery(
       autoscaling: repository.environment.features?.[autoscalingFlag] === true,
       ...workloadFlagValues(repository),
       ...migrationHookValues(repository),
+      ...dynamicDdlCredentialValues(repository),
       ...(await undercurrentDeliveryValues(repository)),
       ...appDeliveryValues(repository),
       ...suborgTenancyValues(repository),

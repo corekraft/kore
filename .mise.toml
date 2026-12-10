@@ -22,6 +22,7 @@ zizmor = "1.31.1"
 ast-grep = "0.51.3"
 hadolint = "2.15.1"
 gradle = "9.9.1"
+"npm:squawk-cli" = "2.75.0"
 "github:theseus-rs/postgresql-binaries" = "17.12.0"
 "pipx:ansible-core" = "2.21.6"
 "pipx:ansible-lint" = "26.11.0"
@@ -64,6 +65,22 @@ run = "node --test templates/static-frontend/test/flags.spec.js"
 [tasks.test-kotlin-bff-flags]
 description = "Run the flag specs of the kotlin-bff template that the static frontend flag endpoint touches: the reader, the controller unit spec and the route spec, under pinned Gradle and Java"
 run = "mise exec java@temurin-21.0.13.1+2.0.LTS gradle@9.9.1 -- gradle --no-daemon -p templates/kotlin-bff test --tests 'dev.kore.bff.flags.FlagReaderTest' --tests 'dev.kore.bff.flags.FlagsControllerTest' --tests 'dev.kore.bff.flags.FlagsRouteTest'"
+
+[tasks.test-kotlin-bff-migration]
+description = "Run the unit specs of the kotlin-bff migrate command and of the session schema it leaves to the migrations: the PG settings, the Flyway configuration and the schema's skip rule, with no database and no Docker"
+run = "mise exec java@temurin-21.0.13.1+2.0.LTS gradle@9.9.1 -- gradle --no-daemon -p templates/kotlin-bff test --tests 'dev.kore.bff.migration.MigrationSettingsTest' --tests 'dev.kore.bff.migration.MigrateTest' --tests 'dev.kore.bff.session.SessionSchemaTest'"
+
+[tasks.test-kotlin-bff-migration-postgres]
+description = "Run the PostgreSQL spec of the kotlin-bff migrate command: Testcontainers starts a PostgreSQL pinned by digest, so it needs Docker and runs on GitHub Actions through pr evidence"
+run = "KOTLIN_BFF_POSTGRES_TESTS=true mise exec java@temurin-21.0.13.1+2.0.LTS gradle@9.9.1 -- gradle --no-daemon -p templates/kotlin-bff test --tests 'dev.kore.bff.migration.MigratePostgresTest'"
+
+[tasks.lint-kotlin-bff-migrations]
+description = "Lint each kotlin-bff migration with squawk at the pinned version. Every migration skips require-timeout-settings, because the migrate command's initSql sets lock_timeout and statement_timeout on each connection, so no migration file needs a SET line. V1 also skips the column type rules its Spring Session columns trip"
+run = 'mise install -q npm:squawk-cli && for m in templates/kotlin-bff/src/main/resources/db/migration/*.sql; do case "$m" in *V1__create_session_tables.sql) x="--exclude require-timeout-settings,ban-char-field,prefer-bigint-over-int,prefer-text-field";; *) x="--exclude require-timeout-settings";; esac; mise exec -- squawk $x "$m" || exit 1; done'
+
+[tasks.test-integration-kotlin-bff-template]
+description = "Run the integration spec of the kotlin-bff template alone: its pins, the migrate command, the migration file and the squawk wiring. No cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/config/kotlin-bff-template.spec.ts"
 
 [tasks.test-golden-path-bff-no-tokens-chart]
 description = "Render the golden-path charts with real helm and check that the no-tokens setting reaches the BFF only while sign-in is on. An integration spec that needs helm, so it is given to pr evidence as a --test rather than run on a laptop"
@@ -210,4 +227,4 @@ run = "hadolint apps/reference/Dockerfile templates/static-frontend/Dockerfile i
 
 [tasks.scan]
 description = "Run every security and quality scan"
-depends = ["scan-secrets", "scan-vulns", "scan-sast-test", "scan-sast", "scan-sast-audit", "scan-workflows", "scan-dockerfiles"]
+depends = ["scan-secrets", "scan-vulns", "scan-sast-test", "scan-sast", "scan-sast-audit", "scan-workflows", "scan-dockerfiles", "lint-kotlin-bff-migrations"]
