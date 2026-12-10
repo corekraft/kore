@@ -1,0 +1,65 @@
+main() {
+  set -euo pipefail
+  cloud-init status --wait >/dev/null || [ $? -eq 2 ]
+  export DEBIAN_FRONTEND=noninteractive
+  if ! dpkg -s ca-certificates curl git >/dev/null 2>&1; then
+    apt-get update
+    apt-get install -y --no-install-recommends ca-certificates curl git
+    echo judge-changed
+  fi
+  if dpkg -s openssh-server >/dev/null 2>&1; then
+    apt-get purge -y openssh-server
+    echo judge-changed
+  fi
+
+  user={{ judge_user }}
+  home=/home/$user
+  if ! id "$user" >/dev/null 2>&1; then
+    useradd --create-home --shell /bin/bash "$user"
+    echo judge-changed
+  fi
+  if id -nG "$user" | tr ' ' '\n' | grep -qx -e sudo -e docker; then
+    echo "$user must not be in the group sudo or docker" >&2
+    exit 1
+  fi
+
+  if ! echo "{{ agents_mise_sha256 }}  /usr/local/bin/mise" | sha256sum -c - >/dev/null 2>&1; then
+    curl -fsSL -o /var/cache/mise "https://github.com/jdx/mise/releases/download/v{{ agents_mise_version }}/mise-v{{ agents_mise_version }}-linux-x64"
+    echo "{{ agents_mise_sha256 }}  /var/cache/mise" | sha256sum -c - >/dev/null
+    install -m 0755 /var/cache/mise /usr/local/bin/mise
+    echo judge-changed
+  fi
+
+  install -d -o "$user" -g "$user" "$home/.config" "$home/.config/mise" "$home/.local" "$home/.local/bin"
+  cat >/var/cache/judge-mise.toml <<'TOOLS'
+[tools]
+node = "{{ agents_tools.node }}"
+gh = "{{ agents_tools.gh }}"
+claude = "{{ agents_tools.claude }}"
+sops = "{{ judge_sops_version }}"
+age = "{{ judge_age_version }}"
+TOOLS
+  if ! cmp -s /var/cache/judge-mise.toml "$home/.config/mise/config.toml"; then
+    install -o "$user" -g "$user" -m 0644 /var/cache/judge-mise.toml "$home/.config/mise/config.toml"
+    echo judge-changed
+  fi
+  runuser -l "$user" -c 'mise install --yes'
+
+  if [ "$(cat /var/cache/herdr-core.version 2>/dev/null)" != "{{ agents_herdr_core_version }}" ]; then
+    curl -fsSL -o /var/cache/herdr-core.tar.gz "https://releases.herdr.dev/core/{{ agents_herdr_core_version }}/herdr-core-linux-x86_64.tar.gz"
+    echo "{{ agents_herdr_core_sha256 }}  /var/cache/herdr-core.tar.gz" | sha256sum -c - >/dev/null
+    tar -xzf /var/cache/herdr-core.tar.gz -C "$home/.local/bin" herdr-core
+    chown "$user:$user" "$home/.local/bin/herdr-core"
+    chmod 0755 "$home/.local/bin/herdr-core"
+    ln -sfn herdr-core "$home/.local/bin/hc"
+    echo "{{ agents_herdr_core_version }}" >/var/cache/herdr-core.version
+    echo judge-changed
+  fi
+
+  if ! [ -s "$home/.config/sops/age/keys.txt" ]; then
+    install -d -o "$user" -g "$user" -m 0700 "$home/.config/sops" "$home/.config/sops/age"
+    runuser -l "$user" -c 'umask 077 && mise exec -- age-keygen -o ~/.config/sops/age/keys.txt'
+    echo judge-changed
+  fi
+}
+main </dev/null
