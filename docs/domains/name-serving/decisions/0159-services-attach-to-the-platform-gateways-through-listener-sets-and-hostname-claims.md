@@ -2,7 +2,7 @@
 status: accepted
 summary: A service attaches to the platform Gateways through a ListenerSet and a route in its own suborg namespace, rendered from its record; hostnames are claimed in the record, first merged wins and exclusive, checked by validation and the judge, by the Gateway's own listener match and conflict rule, and by a Gatekeeper constraint that reads claims from the Service object, with a reserved-name file the owner reviews.
 date: 2026-11-30
-last-verified: 2026-12-08
+last-verified: 2026-12-10
 ---
 
 # ADR 0159: Services attach to the platform Gateways through ListenerSets and hostname claims
@@ -68,3 +68,11 @@ Source: [the way-in ruling](https://github.com/corekraft/kore/issues/3481#issuec
 - **Removal.** Turning `service-listener-sets` on removes these listeners. The cleanup of the flag goes with that activation.
 - **No overlap.** The listeners render only while `service-listener-sets` is off. A suborg wildcard never has both a Gateway listener and a ListenerSet.
 - **Certificate.** The platform certificate chart renders one wildcard Certificate for each name. The ticket is [Names and certificates: a wildcard certificate for each declared suborg on the shared Gateway, behind suborg-gateway-listeners](https://github.com/corekraft/kore/issues/3852).
+
+## Amendment, 2026-12-10: certificates for own-zone public names
+
+The advisor decided this on [Names and certificates: certificates for the default and own-zone public names of an external service](https://github.com/corekraft/kore/issues/3809). It replaces the Certificates bullet of the amendment of 2026-12-07.
+
+- **Path.** Each public name of a `gateway: external` service that ends with `.<suborg>.<domain>` gets one Certificate in the suborg namespace. cert-manager solves it with DNS-01. The issuer is the `issuer` of `gateways.external`.
+- **Other names.** Claimed names and names under other domains stay on HTTP-01.
+- **Transparency log.** The log shows each such service name. The public DNS shows the same name.

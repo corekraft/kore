@@ -2,7 +2,7 @@
 status: accepted
 summary: A hostname under a domain the platform does not own is allowed only on the external Gateway and is served once an ACME HTTP-01 challenge through that Gateway has passed; external names use HTTP-01, internal names use DNS-01 wildcards per suborg, issuers start on staging and move to production by a recorded outcome, the ClusterIssuers carry no email, and the in-cluster CA stays only for vps before the domain exists.
 date: 2026-11-30
-last-verified: 2026-11-30
+last-verified: 2026-12-10
 ---
 
 # ADR 0157: A name under another domain is served after an HTTP-01 proof, and certificates come from ACME
@@ -40,3 +40,7 @@ The platform has no write access to a foreign zone, so DNS-01 cannot prove a for
 - Every suborg needs one ACME wildcard: at 50 certificates per week per registered domain, a burst of short-lived suborgs can use the limit. Sandbox suborgs use the in-cluster CA instead, so only suborgs that stay count against it; clients of a sandbox's names trust the CA's public certificate fetched from the cluster, as the proofs do.
 - The record's foreign-name wording is narrowed: a foreign name under an owned apex is not special, and a name that is not publicly reachable cannot be claimed at all.
 - Public certificates mean clients need no CA install for names served with them, so the pod trust ConfigMap (ADR 0135) is not needed for those names.
+
+## Amendment, 2026-12-10: own-zone public names use DNS-01
+
+An external name under `<suborg>.<domain>` takes a DNS-01 certificate, as [Services attach to the platform Gateways through ListenerSets and hostname claims](../../name-serving/decisions/0159-services-attach-to-the-platform-gateways-through-listener-sets-and-hostname-claims.md) says. Other external names keep HTTP-01.

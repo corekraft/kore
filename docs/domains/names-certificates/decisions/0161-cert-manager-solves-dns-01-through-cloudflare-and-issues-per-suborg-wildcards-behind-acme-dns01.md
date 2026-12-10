@@ -2,7 +2,7 @@
 status: accepted
 summary: Behind the flag acme-dns01, vps only, cert-manager gets a Let's Encrypt staging and a production ClusterIssuer that solve DNS-01 through Cloudflare for the platform zone, with the DNS-01 self-check pointed at public resolvers so the in-cluster rewrite cannot hide the challenge; platform names get per-suborg wildcard certificates, foreign names get HTTP-01 per-name certificates, and the first live proof uses staging then production under one outcome.
 date: 2026-11-30
-last-verified: 2026-11-30
+last-verified: 2026-12-10
 ---
 
 # ADR 0161: cert-manager solves DNS-01 through Cloudflare and issues per-suborg wildcards behind acme-dns01
@@ -114,3 +114,7 @@ On 2026-11-20 the owner accepted every recommendation:
 Still open, and concept 4's: if port 80 is refused, the fallback for a foreign
 name is the foreign owner CNAME-delegating `_acme-challenge` to the platform
 zone.
+
+## Amendment, 2026-12-10: own-zone public names
+
+While `service-listener-sets` is on, each own-zone public name of an external service gets its own DNS-01 Certificate, as [Services attach to the platform Gateways through ListenerSets and hostname claims](../../name-serving/decisions/0159-services-attach-to-the-platform-gateways-through-listener-sets-and-hostname-claims.md) says. Thus certificate transparency lists these service names. Internal names do not change.
