@@ -38,6 +38,19 @@ const related = fileURLToPath(
   new URL("../../tools/kore/.husky/related-tests.mjs", import.meta.url),
 );
 
+const relatedFlag = fileURLToPath(
+  new URL("../../tools/kore/.husky/related-tests-flag.mjs", import.meta.url),
+);
+
+const typeAwareFlag = fileURLToPath(
+  new URL("../../tools/kore/.husky/type-aware-lint-flag.mjs", import.meta.url),
+);
+
+const relatedInCiOn = {
+  "infra/environments/local/environment.yaml":
+    '{"features":{"related-tests-in-ci":true}}\n',
+};
+
 const sastStaged = fileURLToPath(
   new URL("../../tools/kore/.husky/sast-staged.mjs", import.meta.url),
 );
@@ -74,6 +87,19 @@ function commit(
     copyFileSync(testSlots, join(root, "tools/kore/.husky/test-slots.mjs"));
     copyFileSync(testWorkers, join(root, "tools/kore/.husky/test-workers.mjs"));
     copyFileSync(sastStaged, join(root, "tools/kore/.husky/sast-staged.mjs"));
+    copyFileSync(
+      relatedFlag,
+      join(root, "tools/kore/.husky/related-tests-flag.mjs"),
+    );
+    copyFileSync(
+      typeAwareFlag,
+      join(root, "tools/kore/.husky/type-aware-lint-flag.mjs"),
+    );
+    mkdirSync(join(root, "infra/environments/local"), { recursive: true });
+    writeFileSync(
+      join(root, "infra/environments/local/environment.yaml"),
+      '{"features":{"related-tests-in-ci":false}}\n',
+    );
     for (const [path, content] of Object.entries(seed)) {
       mkdirSync(dirname(join(root, path)), { recursive: true });
       writeFileSync(join(root, path), content);
@@ -86,7 +112,7 @@ function commit(
     );
     script(
       join(bin, "node"),
-      `echo "node $*" >> "${log}"\ncase "$1" in *related-tests.mjs|*test-lock.mjs|*sast-staged.mjs) exec "${process.execPath}" "$@";; esac\ncase " ${failing.join(" ")} " in *" node "*) exit 1;; esac\ncase " $* " in *" hook workflow-permissions "*) case " ${failing.join(" ")} " in *" node:workflow-permissions "*) exit 1;; esac;; esac`,
+      `echo "node $*" >> "${log}"\ncase "$1" in *related-tests.mjs|*related-tests-flag.mjs|*test-lock.mjs|*sast-staged.mjs) exec "${process.execPath}" "$@";; esac\ncase " ${failing.join(" ")} " in *" node "*) exit 1;; esac\ncase " $* " in *" hook workflow-permissions "*) case " ${failing.join(" ")} " in *" node:workflow-permissions "*) exit 1;; esac;; esac`,
     );
     if (withMise) {
       script(
@@ -169,9 +195,19 @@ test("every tool the hook runs goes through the pinned toolchain", () => {
   const tools = lines.filter((l) => !l.startsWith("mise "));
   assert.deepEqual(
     tools.map((l) => l.split(" ")[0]),
-    ["lint-staged", "node", "semgrep", "semgrep", "run", "node", "node", "run"],
+    [
+      "lint-staged",
+      "node",
+      "semgrep",
+      "semgrep",
+      "run",
+      "node",
+      "node",
+      "node",
+      "run",
+    ],
   );
-  assert.equal(lines.length, 17);
+  assert.equal(lines.length, 18);
   for (const [i, l] of lines.entries()) {
     if (l.startsWith("mise ") || lines[i - 1]?.includes("test-lock.mjs"))
       continue;
@@ -242,6 +278,43 @@ test("staging an apps file runs the specs that name apps/", () => {
   const line = result.npmCalls.match(/^kore run test:related .*$/m)?.[0] ?? "";
   assert.match(line, /src\/a\/ref\.spec\.ts/);
   assert.doesNotMatch(line, /charts\.spec/);
+});
+
+test("with related-tests-in-ci on, a staged source file typechecks and starts no related unit test", () => {
+  const result = commit(["tools/kore/src/config/service-data.ts"], [], {
+    seed: relatedInCiOn,
+  });
+  assert.equal(result.status, 0);
+  assert.match(result.calls, /run check/);
+  assert.doesNotMatch(result.calls, /test:(related|unit)/);
+});
+
+test("with related-tests-in-ci on, a staged spec starts no related unit test, since CI check runs it", () => {
+  const result = commit(["tools/kore/src/config/service-data.spec.ts"], [], {
+    seed: relatedInCiOn,
+  });
+  assert.equal(result.status, 0);
+  assert.doesNotMatch(result.calls, /test:(related|unit)/);
+});
+
+test("with related-tests-in-ci on, a staged package config still runs the full kore unit suite", () => {
+  const result = commit(["tools/kore/package.json"], [], {
+    seed: relatedInCiOn,
+  });
+  assert.equal(result.status, 0);
+  assert.match(result.npmCalls, /^kore run test:unit/m);
+});
+
+test("a malformed local overlay blocks the commit and names the file to fix", () => {
+  const result = commit(["tools/kore/src/config/service-data.ts"], [], {
+    seed: { "infra/environments/local/environment.yaml": "{ not json\n" },
+  });
+  assert.notEqual(result.status, 0);
+  assert.match(
+    result.stderr,
+    /infra\/environments\/local\/environment\.yaml.*related-tests-in-ci/s,
+  );
+  assert.doesNotMatch(result.calls, /test:(related|unit)/);
 });
 
 test("an infra file no spec reads still typechecks but runs no tests", () => {

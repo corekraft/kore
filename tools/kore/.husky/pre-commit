@@ -69,10 +69,15 @@ if printf '%s\n' "$staged" |
     }
     ;;
   related)
-      (cd "$repo_root/tools/kore" && run_on_lines "$related" pinned node "$repo_root/tools/kore/.husky/test-lock.mjs" npm run test:related --silent --) || {
-      echo "pre-commit: related unit tests failed; run 'npm run test:related -- <files>' in tools/kore, or 'npm run test:unit' for all, and fix them" >&2
-      exit 1
-    }
+      related_in_ci="$(pinned node "$repo_root/tools/kore/.husky/related-tests-flag.mjs")" || exit 1
+      if [ "$related_in_ci" = "true" ]; then
+        echo "pre-commit: related-tests-in-ci is on, so CI check runs the related unit tests of this commit; run 'mise run test-related <files>' to run the changed specs here" >&2
+      else
+        (cd "$repo_root/tools/kore" && run_on_lines "$related" pinned node "$repo_root/tools/kore/.husky/test-lock.mjs" npm run test:related --silent --) || {
+        echo "pre-commit: related unit tests failed; run 'npm run test:related -- <files>' in tools/kore, or 'npm run test:unit' for all, and fix them" >&2
+        exit 1
+      }
+      fi
     ;;
   esac
 fi
@@ -92,10 +97,15 @@ if printf '%s\n' "$staged" | grep -qE '^tools/harness/'; then
     }
     ;;
   related)
-      (cd "$repo_root/tools/harness" && run_on_lines "$related" pinned node "$repo_root/tools/kore/.husky/test-lock.mjs" npm run test:related --silent --) || {
-      echo "pre-commit: harness related tests failed; run 'npm run test:related -- <files>' in tools/harness, or 'npm run test:unit' for all, and fix them" >&2
-      exit 1
-    }
+      related_in_ci="$(pinned node "$repo_root/tools/kore/.husky/related-tests-flag.mjs")" || exit 1
+      if [ "$related_in_ci" = "true" ]; then
+        echo "pre-commit: related-tests-in-ci is on, so CI check runs the related harness tests of this commit; run 'mise run test-related <files>' to run the changed specs here" >&2
+      else
+        (cd "$repo_root/tools/harness" && run_on_lines "$related" pinned node "$repo_root/tools/kore/.husky/test-lock.mjs" npm run test:related --silent --) || {
+        echo "pre-commit: harness related tests failed; run 'npm run test:related -- <files>' in tools/harness, or 'npm run test:unit' for all, and fix them" >&2
+        exit 1
+      }
+      fi
     ;;
   esac
 fi
