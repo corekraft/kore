@@ -3,6 +3,8 @@ import { current, type Check, type PrView } from "./checks.js";
 import { TRAILING_HEAD, VERDICT_LINE } from "./review-verdict.js";
 
 const CLEAN = /^no violations\.?$/i;
+const FIX =
+  "Fix the findings and push a new head: on a light pull request, a later clean verdict on the same head does not clear this.";
 
 function verdictOf(body: string): string {
   return (VERDICT_LINE.exec(body)?.[1] ?? "").replace(TRAILING_HEAD, "").trim();
@@ -16,5 +18,5 @@ export function lightReview(view: PrView): Check {
     .find((verdict) => !CLEAN.test(verdict));
   return failed === undefined
     ? { result: "pass" }
-    : { result: "fail", detail: failed };
+    : { result: "fail", detail: `${failed}. ${FIX}` };
 }

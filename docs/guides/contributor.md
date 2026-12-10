@@ -1057,6 +1057,8 @@ as `app/kore-reviewer` for the Reviewer App; the owner names it in `reviewerLogi
 once the App posts (the owner's step). A reviewer login given to `harness judge precheck` (`harness judge precheck --help` names the option) overrides both, and
 `harness judge precheck` prints the reviewers it used in its text and JSON output.
 
+A light pull request is the exception. While the `light-path` flag is on, its precheck passes the principles-review check with no review comment, and a failed verdict from any author on its current head still fails it. The judge approves a light pull request only from a Sonnet session.
+
 `harness review run <pr>` posts that verdict itself. It reads the PR head once,
 spawns the principles-review Reviewer (Sonnet, medium, from its definition)
 through `session spawn`, collects its `VERDICT:` block with `session wait`, and

@@ -22,7 +22,8 @@ describe("lightReview passes a light pull request unless a failed verdict is on 
     const comments = [review("principles-review: 2 violations", "someone")];
     expect(lightReview(view({ comments }))).toEqual({
       result: "fail",
-      detail: "2 violations",
+      detail:
+        "2 violations. Fix the findings and push a new head: on a light pull request, a later clean verdict on the same head does not clear this.",
     });
   });
 
