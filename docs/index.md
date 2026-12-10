@@ -353,6 +353,7 @@ repository root; `mise run kb-check` keeps this list complete.
 - [`docs/domains/factory/decisions/0244-the-feature-flagged-check-does-not-read-a-lone-service-name-line-as-a-flag.md`](domains/factory/decisions/0244-the-feature-flagged-check-does-not-read-a-lone-service-name-line-as-a-flag.md) — For feature-flagged only, the judge precheck does not count a lone service name line as a quoted read of a flag.
 - [`docs/domains/host-node/decisions/0245-a-timer-on-kore-vps-applies-the-host-layer-and-holds-what-the-accept-rule-refuses.md`](domains/host-node/decisions/0245-a-timer-on-kore-vps-applies-the-host-layer-and-holds-what-the-accept-rule-refuses.md) — A pull timer on kore-vps applies the host layer of main, and a commit that the accept rule holds waits for a hand apply.
 - [`docs/domains/factory/decisions/0246-the-judge-runs-on-its-own-virtual-machine-that-no-agent-pane-can-reach.md`](domains/factory/decisions/0246-the-judge-runs-on-its-own-virtual-machine-that-no-agent-pane-can-reach.md) — The judge runs on its own virtual machine on kore-vps, and no agent pane on kore-agents can read its key.
+- [`docs/domains/platform-releases/decisions/0247-a-timer-on-kore-vps-rolls-out-the-platform-from-main.md`](domains/platform-releases/decisions/0247-a-timer-on-kore-vps-rolls-out-the-platform-from-main.md) — A pull timer on kore-vps runs platform up from main, and a held commit waits for a hand rollout.
 
 ## Proposed Decisions
 
