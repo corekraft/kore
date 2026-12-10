@@ -22,10 +22,11 @@ The shared Gateway serves the app Gateways on kore-vps. The app Gateways got no 
 
 Run every command from the Mac.
 
+0. `kubectl --context kore-vps --namespace kore-system get service kore-gateway-istio -o wide`, before `up`. It prints the node port 30443, which step 3a compares with.
 1. `kore platform up --environment vps --platform-chart-lock <platform-charts.lock.json> --platform-template-lock <template-images.lock.json>`, with the flag on. It exits 0.
 2. `kubectl --context kore-vps --namespace kore-system get gateway kore-gateway -o yaml`. The listeners `https` and `https-platform` show the condition `Programmed`.
 3. `kubectl --context kore-vps --namespace kore-system get certificate kore-platform-wildcard kore-keycloak`. Both show `Ready`.
-   3a. `kubectl --context kore-vps --namespace kore-system get service kore-gateway -o wide`. Its node port 30443 is unchanged from the value before the run.
+   3a. `kubectl --context kore-vps --namespace kore-system get service kore-gateway-istio -o wide`, after `up`. Its node port 30443 is unchanged from step 0.
 4. `kubectl --context kore-vps get namespaces -l platform.kore.dev/shared-gateway=true`. Each app namespace is listed.
 5. `kubectl --context kore-vps get httproute --all-namespaces`. Each `<service>-shared` route shows the condition `Accepted`.
 6. `kubectl --context kore-vps get gateway,service --all-namespaces`. No app namespace holds a Gateway or a `LoadBalancer` Service.
