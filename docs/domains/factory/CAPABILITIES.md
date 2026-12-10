@@ -55,7 +55,7 @@ capabilities:
       flag: light-path,
       products: [factory],
       items: [4230],
-      decided-by: [246],
+      decided-by: [247],
       environments: {},
     },
     {
@@ -228,7 +228,7 @@ may merge with one writer and one judge, with no principles-review session in
 its path. The route is behind the `light-path` flag, which is off in local.
 
 - **Decided by**
-  [The light path has no effect while factory-merge is on](decisions/0246-the-light-path-has-no-effect-while-factory-merge-is-on.md#decision)
+  [The light path has no effect while factory-merge is on](decisions/0247-the-light-path-has-no-effect-while-factory-merge-is-on.md#decision)
   (accepted).
 - **Flag:** `light-path`, declared in `infra/catalog/flags.yaml`. It applies to
   local only, and it is `false` there.
