@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { parseOutcome } from "./model.js";
 import { parseRun } from "./run.js";
 
+vi.mock("../flag/index.js");
 vi.mock("./run.js");
 
 const live = {
