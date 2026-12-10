@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { flagSources } from "./manifest-source.js";
+import { add, ctx, file } from "./tooling.fixtures.js";
 
 vi.mock("./overlay-features.js", () => ({ featuresOf: vi.fn(() => ({})) }));
 
@@ -48,6 +49,7 @@ describe("flagSources names a flag source it cannot read", () => {
       REPO,
       BASE,
       HEAD,
+      [],
     );
     expect(sources.constants).toEqual([]);
     expect(sources.unreadable).toEqual([FEATURES]);
@@ -65,10 +67,41 @@ describe("flagSources names a flag source it cannot read", () => {
       REPO,
       BASE,
       HEAD,
+      [],
     );
     expect(sources.constants).toEqual([
       { name: "JUDGE", flag: "judge-pattern-none" },
     ]);
     expect(sources.unreadable).toEqual([]);
+  });
+});
+
+describe("flagSources adds the harness flag constant a changed file imports", () => {
+  it("returns the imported constant beside the features constants, read at the merge base", async () => {
+    const sources = await flagSources(
+      apiWith(
+        {
+          [FEATURES]: 'export const JUDGE = "judge-pattern-none";\n',
+          "tools/harness/src/cli/flow-light-path.ts":
+            'import { LIGHT_PATH_FLAG } from "../judge/light-path.js";\n',
+          "tools/harness/src/judge/light-path.ts":
+            'export const LIGHT_PATH_FLAG = "light-path";\n',
+          "infra/environments/vps/environment.yaml": overlay('"features": {}'),
+        },
+        ["vps"],
+      ),
+      REPO,
+      BASE,
+      HEAD,
+      [
+        file("tools/harness/src/cli/flow-light-path.ts", [
+          [ctx("export {};"), add("localFlagOn(context, LIGHT_PATH_FLAG);")],
+        ]),
+      ],
+    );
+    expect(sources.constants).toEqual([
+      { name: "JUDGE", flag: "judge-pattern-none" },
+      { name: "LIGHT_PATH_FLAG", flag: "light-path" },
+    ]);
   });
 });
