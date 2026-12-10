@@ -38,6 +38,8 @@ function runnerWith(failing?: string) {
   });
 }
 
+const gitCall = (args: string[], cwd: string) => ["git", args, { cwd }];
+
 function fsWith(text = OVERLAY_TEXT) {
   return {
     readFile: vi.fn(async () => text),
@@ -171,8 +173,8 @@ describe("the break filer turns the flag off through a pull request", () => {
     const url = await filerOf(runner, fsWith()).turnOff(ISSUE);
 
     expect(url).toBe(PULL);
-    expect(runner).toHaveBeenCalledWith("git", ["add", OVERLAY], { cwd: DIR });
-    expect(runner).toHaveBeenCalledWith(
+    expect(runner.mock.calls).toContainEqual(gitCall(["add", OVERLAY], DIR));
+    expect(runner.mock.calls).toContainEqual([
       "git",
       [
         "commit",
@@ -182,7 +184,7 @@ describe("the break filer turns the flag off through a pull request", () => {
         expect.stringContaining(`Issue: [${BREAK_TITLE}](${ISSUE})`),
       ],
       { cwd: DIR },
-    );
+    ]);
     expect(runner).toHaveBeenCalledWith(
       "gh",
       expect.arrayContaining([
@@ -220,10 +222,8 @@ describe("the break filer signs the flag-off pull request and repeats it safely"
     await expect(filerOf(runner, fsWith()).turnOff(ISSUE)).rejects.toThrow(
       "KORE_AGENT is not set",
     );
-    expect(runner).not.toHaveBeenCalledWith(
-      "git",
-      expect.arrayContaining(["commit"]),
-      expect.anything(),
+    expect(runner.mock.calls).not.toContainEqual(
+      gitCall(expect.arrayContaining(["commit"]), expect.anything()),
     );
   });
 
@@ -231,11 +231,9 @@ describe("the break filer signs the flag-off pull request and repeats it safely"
     const runner = runnerWith();
     await filerOf(runner, fsWith()).turnOff(ISSUE);
 
-    expect(runner).toHaveBeenCalledWith("git", PRUNE, { cwd: ROOT });
-    expect(runner).toHaveBeenCalledWith(
-      "git",
-      ["push", "--force-with-lease", "origin", BRANCH],
-      { cwd: DIR },
+    expect(runner.mock.calls).toContainEqual(gitCall(PRUNE, ROOT));
+    expect(runner.mock.calls).toContainEqual(
+      gitCall(["push", "--force-with-lease", "origin", BRANCH], DIR),
     );
   });
 });
@@ -249,9 +247,9 @@ describe("the break filer clears what an interrupted run left behind", () => {
     expect(calls.indexOf(`worktree remove --force ${DIR}`)).toBeLessThan(
       calls.indexOf(`worktree add -B ${BRANCH} ${DIR} origin/main`),
     );
-    expect(runner).toHaveBeenCalledWith("git", ["worktree", "prune"], {
-      cwd: ROOT,
-    });
+    expect(runner.mock.calls).toContainEqual(
+      gitCall(["worktree", "prune"], ROOT),
+    );
   });
 
   it("refuses when origin/main does not set light-path to true, and opens no pull request", async () => {
@@ -273,13 +271,11 @@ describe("the break filer clears what an interrupted run left behind", () => {
     const filer = filerOf(runner, fsWith());
 
     await expect(filer.turnOff(ISSUE)).rejects.toThrow("`gh pr` failed");
-    expect(runner).toHaveBeenCalledWith(
-      "git",
-      ["worktree", "remove", "--force", DIR],
-      { cwd: ROOT },
+    expect(runner.mock.calls).toContainEqual(
+      gitCall(["worktree", "remove", "--force", DIR], ROOT),
     );
-    expect(runner).toHaveBeenCalledWith("git", ["branch", "-D", BRANCH], {
-      cwd: ROOT,
-    });
+    expect(runner.mock.calls).toContainEqual(
+      gitCall(["branch", "-D", BRANCH], ROOT),
+    );
   });
 });
