@@ -11,6 +11,8 @@ export interface AuditFinding {
   line?: number;
   detail: string;
   fix: string;
+  gate?: string;
+  flags?: string;
 }
 
 const RAW = ["api", "-H", "Accept: application/vnd.github.raw"] as const;

@@ -3,7 +3,7 @@ import { settledReads } from "./review-settled.js";
 
 vi.mock("../judge/index.js", () => {
   class ErrorStandIn extends Error {}
-  return { JudgeError: ErrorStandIn };
+  return { JudgeError: ErrorStandIn, UPSTREAM_RULE: "judge-upstream-gate" };
 });
 
 const harness = vi.fn<(...args: string[]) => Promise<string>>();

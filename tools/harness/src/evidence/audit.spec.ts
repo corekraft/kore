@@ -12,7 +12,10 @@ import { digestOf, sectionIn } from "./section.js";
 const { JudgeError } = vi.hoisted(() => ({
   JudgeError: class extends Error {},
 }));
-vi.mock("../judge/index.js", () => ({ JudgeError }));
+vi.mock("../judge/index.js", () => ({
+  UPSTREAM_RULE: "judge-upstream-gate",
+  JudgeError,
+}));
 
 interface FakeResponse {
   match: (command: string, args: readonly string[]) => boolean;

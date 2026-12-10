@@ -11,7 +11,10 @@ import { mergeBaseOf, runAtMergeBase } from "./merge-base.js";
 import { testFilesOf, verdictOf } from "./proof.js";
 import { FakeRunner, type FakeResponse } from "./write-support.js";
 
-vi.mock("../judge/index.js", () => ({ JudgeError: class extends Error {} }));
+vi.mock("../judge/index.js", () => ({
+  UPSTREAM_RULE: "judge-upstream-gate",
+  JudgeError: class extends Error {},
+}));
 vi.mock("./checkout.js", () => ({
   addCheckout: vi.fn(),
   checkoutDir: vi.fn(),
