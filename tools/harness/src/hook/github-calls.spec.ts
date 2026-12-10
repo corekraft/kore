@@ -21,7 +21,7 @@ function segmentsOf(
   commands: Record<string, { name: string; args: string[] }>,
 ) {
   vi.mocked(splitSegments).mockImplementation((command) =>
-    command.split(" | ").map((text) => [text]),
+    command.split(/ \| |\n/).map((text) => [text]),
   );
   vi.mocked(commandOf).mockImplementation(
     (segment) => commands[segment[0] ?? ""] ?? { name: "", args: [] },
