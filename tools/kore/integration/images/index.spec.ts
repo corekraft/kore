@@ -57,15 +57,15 @@ test("the pull Secret reaches the namespace through stdin, with the read credent
   expect(entry?.password).toBe(password);
 });
 
-test("a failed apply names no password, because the error is redacted", async () => {
+test("a failed apply reaches the caller with kubectl's error text unchanged, as on main", async () => {
   const repository = await loadRepository("local");
 
   await expect(
     applyRegistryPullSecret(
       repository,
-      recordingRunner([], `kubectl rejected the Secret carrying ${password}`),
+      recordingRunner([], "kubectl rejected the Secret"),
       "reference",
       credential,
     ),
-  ).rejects.toThrow("kubectl rejected the Secret carrying [REDACTED]");
+  ).rejects.toThrow("kubectl rejected the Secret");
 });
