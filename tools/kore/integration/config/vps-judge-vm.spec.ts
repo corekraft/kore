@@ -1,0 +1,70 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { test } from "vitest";
+import { findRoot, loadRepository } from "../../src/config/index.js";
+
+async function readRoot(path: string): Promise<string> {
+  const root = await findRoot();
+  return readFile(join(root, path), "utf8");
+}
+const readHost = (path: string) => readRoot(`infra/hosts/vps/${path}`);
+
+function size(text: string, key: string): number {
+  const value = new RegExp(`^${key}: (\\d+)(?:GiB|g)$`, "m").exec(text)?.[1];
+  assert.ok(value, key);
+  return Number(value);
+}
+
+test("the judge role runs after incus, only while judge-host is on", async () => {
+  assert.match(
+    await readHost("site.yaml"),
+    /^ {4}- incus\n {4}- role: judge\n {6}when: kore_judge_host_flag \| bool$/m,
+  );
+});
+
+test("the judge VM has 2 CPUs, 4 GiB of memory, 40 GiB of disk and only the judge bridge", async () => {
+  const defaults = await readHost("roles/judge/defaults/main.yaml");
+  assert.match(defaults, /^judge_cpus: 2$/m);
+  assert.match(defaults, /^judge_memory: 4GiB$/m);
+  assert.match(defaults, /^judge_disk: 40GiB$/m);
+  assert.match(defaults, /^judge_bridge: incusbr-judge$/m);
+  assert.match(
+    await readHost("roles/judge/templates/judge-instance.yaml.j2"),
+    /eth0:\n {4}name: eth0\n {4}network: \{\{ judge_bridge \}\}/,
+  );
+});
+
+test("the judge VM gets no SSH server, no SSH key and no tailnet, and no task deletes it", async () => {
+  const template = await readHost(
+    "roles/judge/templates/judge-instance.yaml.j2",
+  );
+  const tasks = await readHost("roles/judge/tasks/main.yaml");
+  assert.match(template, /users: \[\]/);
+  assert.doesNotMatch(template, /openssh|ssh_authorized_keys|sudo|tailscale/);
+  assert.doesNotMatch(tasks, /openssh|tailscale|delete/);
+});
+
+test("the root apply of the host updater does not hold the judge role", async () => {
+  assert.doesNotMatch(
+    await readRoot("tools/harness/src/host-update/allowlist.ts"),
+    /roles\/judge/,
+  );
+});
+
+test("the declared node holds the memory and the disk of the cluster and both VMs", async () => {
+  const incus = await readHost("roles/incus/defaults/main.yaml");
+  const judge = await readHost("roles/judge/defaults/main.yaml");
+  const { environment } = await loadRepository("vps");
+  const cluster = (environment.cluster?.memoryMB ?? 0) / 1024;
+  assert.ok(
+    cluster +
+      size(incus, "incus_agents_memory") +
+      size(judge, "judge_memory") <=
+      size(incus, "incus_node_memory"),
+  );
+  assert.ok(
+    size(incus, "incus_agents_disk") + size(judge, "judge_disk") <=
+      size(incus, "incus_thinpool_size"),
+  );
+});

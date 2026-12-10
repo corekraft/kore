@@ -1,0 +1,41 @@
+- name: Read the judge bridge
+  ansible.builtin.command: incus network show {{ judge_bridge }}
+  register: judge_bridge_info
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Create the judge bridge
+  ansible.builtin.command: >-
+    incus network create {{ judge_bridge }}
+    ipv4.address={{ judge_bridge_address }} ipv4.nat=true ipv6.address=none
+  when: judge_bridge_info.rc != 0
+  changed_when: true
+
+- name: Read the judge VM
+  ansible.builtin.command: incus info {{ judge_name }}
+  register: judge_info
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Create the judge VM
+  ansible.builtin.command:
+    argv:
+      - incus
+      - launch
+      - "{{ judge_image }}"
+      - "{{ judge_name }}"
+      - --vm
+    stdin: "{{ lookup('ansible.builtin.template', 'judge-instance.yaml.j2') }}"
+  when: judge_info.rc != 0
+  changed_when: true
+
+- name: Wait for the agent in the judge VM
+  ansible.builtin.command: incus exec {{ judge_name }} -- true
+  register: judge_agent
+  until: judge_agent.rc == 0
+  retries: 60
+  delay: 10
+  changed_when: false
+  when: not ansible_check_mode

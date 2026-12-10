@@ -17,6 +17,8 @@
     - network
     - neovim
     - incus
+    - role: judge
+      when: kore_judge_host_flag | bool
     - agent-panes
     - k3s
     - openbao

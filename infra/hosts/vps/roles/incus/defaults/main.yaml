@@ -1,3 +1,4 @@
+incus_node_memory: 64GiB
 incus_thinpool: incus
 incus_thinpool_size: 1000g
 
