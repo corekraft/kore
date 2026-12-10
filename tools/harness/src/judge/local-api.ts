@@ -8,7 +8,7 @@ type Git = (args: readonly string[]) => Promise<RunResult>;
 
 const FETCH_FIX = "Fetch the history of the PR's base branch.";
 
-function gitEnvOf(
+export function withoutGit(
   env: Readonly<Record<string, string | undefined>>,
 ): Record<string, string> {
   return Object.fromEntries(
@@ -44,7 +44,7 @@ export function localApi(
   const contentsPrefix = `repos/${repo}/contents/`;
   const comparePrefix = `repos/${repo}/compare/`;
   const git = (args: readonly string[]) =>
-    runner.run("git", args, { cwd: root, env: gitEnvOf(env) });
+    runner.run("git", args, { cwd: root, env: withoutGit(env) });
 
   const contentsAt = async (resource: string): Promise<string | undefined> => {
     const at = resource.lastIndexOf("?ref=");

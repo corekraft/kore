@@ -116,6 +116,7 @@ const EXPORTED: readonly string[] = [
   "originRepoOf",
   "parseDeclaration",
   "parseLabels",
+  "patternCheckOf",
   "patternNoneOn",
   "postReview",
   "precheck",
