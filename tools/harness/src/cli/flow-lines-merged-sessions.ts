@@ -11,6 +11,16 @@ const perMergedSide = (
     ? "no merged change"
     : `${perMerged} (${total} ${word}${total === 1 ? "" : "s"} over ${changes(merged)})`;
 
+export function mergedSessionReportLines({
+  mergedSessionsSplit,
+}: {
+  mergedSessionsSplit?: MergedSessions;
+}): string[] {
+  return mergedSessionsSplit === undefined
+    ? []
+    : mergedSessionLines(mergedSessionsSplit);
+}
+
 export function mergedSessionLines({
   at,
   before,

@@ -41,6 +41,7 @@ import {
   type LeadTime,
   type MergedChangeFigures,
 } from "./idea-metrics.js";
+import { mergedSessions, type MergedSessions } from "./merged-sessions.js";
 import { reviewHandoff } from "./review-handoff.js";
 import { reReviewRates } from "./re-review-rates.js";
 import { nameBottleneck, type Bottleneck } from "./bottleneck.js";
@@ -86,6 +87,7 @@ export interface FlowReport
   finishDetection: FinishDetection;
   stalledPanes: StalledPanes;
   terminal: TerminalFigures | null;
+  mergedSessionsSplit?: MergedSessions;
 }
 
 export interface ReportOptions extends ScopeOptions, ReportSettings {
@@ -93,6 +95,7 @@ export interface ReportOptions extends ScopeOptions, ReportSettings {
   minCompletedIdeas: number;
   hostDays?: number;
   windowEffort?: string;
+  sessionsPerMerged?: boolean;
 }
 
 type State = "active" | "waiting" | "closed";
@@ -214,6 +217,24 @@ function chargeIdea(
   return unmapped;
 }
 
+function mergedSessionsSplitIn(
+  events: LedgerEvent[],
+  options: ReportOptions,
+  tally: Tally,
+): { mergedSessionsSplit?: MergedSessions } {
+  const { splitAt } = options;
+  if (options.sessionsPerMerged !== true || splitAt === undefined) {
+    return {};
+  }
+  return {
+    mergedSessionsSplit: mergedSessions(
+      events,
+      { ...options, splitAt },
+      (span) => tally.activeSecondsIn(span),
+    ),
+  };
+}
+
 export function buildReport(
   events: LedgerEvent[],
   options: ReportOptions,
@@ -277,5 +298,6 @@ export function buildReport(
     tierShares: tierShares(named, window),
     unstampedSpawns: unstampedSpawns(named, window),
     ...sourceFigures(events, named, ownByIdea, window, asOf.getTime()),
+    ...mergedSessionsSplitIn(events, options, tally),
   };
 }

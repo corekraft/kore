@@ -24,11 +24,13 @@ import {
   costWaitingLines,
   finishLines,
   leadLines,
+  mergedSessionReportLines,
   seconds,
   sendBackCategoryLines,
 } from "./flow-lines.js";
 import { writerTierReportLines } from "./flow-lines-tiers.js";
 import {
+  lightPathOn,
   parseIdeas,
   parseWindowFlags,
   type Effort,
@@ -200,6 +202,7 @@ function text(report: Printed): string {
     ...questionLines(report.ownerQuestions),
     ...advisorFigureLines(report),
     ...perMergedChangeLines(report),
+    ...mergedSessionReportLines(report),
     ...costWaitingLines(report.costWaiting),
     report.bottleneck === null
       ? (report.bottleneckNote ?? "No bottleneck.")
@@ -257,9 +260,12 @@ const report: Command = {
       return fail(opened.error, 1);
     }
     const { events, skipped } = await opened.ledger.list({});
+    const sessionsPerMerged =
+      flags.splitAt !== undefined && (await lightPathOn(context));
     const printed: Printed = {
       ...buildReport(events, {
         ...flags,
+        ...(sessionsPerMerged ? { sessionsPerMerged } : {}),
         cost: {
           ...cost.cost,
           ...(flags.trailingIdeas === undefined
