@@ -137,7 +137,7 @@ metadata:
     argocd.argoproj.io/hook-delete-policy: BeforeHookCreation,HookSucceeded
     argocd.argoproj.io/sync-wave: "-3"
 spec:
-  backoffLimit: 3
+  backoffLimit: 6
   activeDeadlineSeconds: {{ $shadow.activeDeadlineSeconds }}
   template:
     metadata:
