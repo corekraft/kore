@@ -126,7 +126,7 @@
       "judge-evidence-valid": true,
       "pr-declaration-blocks": true,
       "evidence-on-actions": true,
-      "evidence-in-ci": false,
+      "evidence-in-ci": true,
       "type-aware-lint-in-ci": true,
       "related-tests-in-ci": false,
       "worktree-dependency-store": true,
