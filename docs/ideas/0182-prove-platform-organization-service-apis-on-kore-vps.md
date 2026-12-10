@@ -6,6 +6,7 @@ measurement: From the Mac, in order: kore status --environment vps --json; kubec
 safety-pattern: feature-flagged
 date: 2026-12-08
 issue: https://github.com/corekraft/kore/issues/4030
+outcome: confirmed
 ---
 
 # Idea 0182: Prove platform-organization-service-apis on kore-vps
@@ -48,3 +49,19 @@ None. Every step has a command.
 ## Safety
 
 `feature-flagged`. The flag is off in `infra/environments/vps/environment.yaml`. The proof branch turns it on. The flag turns on only after `harness outcome record` with a live-run outcome for `platform-organization-service-apis` in vps, then `harness flag activate`.
+
+## Outcome
+
+- Result: confirmed
+- Kind: verification
+- Source: live-run
+- Flag: platform-organization-service-apis
+- Environment: kore-vps
+- Run: organization-service-apis-kore-vps
+- Build: 154d4c102b729fdd5b1207a75421f9c70fa70934
+- Wiring: platform-organization-service-apis on; features sha256:aa6ff4376e1db4723c292e36f21949015baa9c29ca2750403e381e62a4d04692
+- Path: infra/charts/platform-apis
+- Evidence: https://github.com/corekraft/kore/issues/1404#issuecomment-7587144986
+- Recorded: 2026-12-10
+
+Step 4: kore platform up exited 0. Step 5: both custom resource definitions show. Step 6: kore status exited 0, ready, empty claims. Step 7: platform status exited 0, kore-platform-apis is ready, each earlier ready row stays ready.
