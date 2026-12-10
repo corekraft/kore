@@ -1,0 +1,81 @@
+import { sendBackBody } from "../judge/index.js";
+import type { CliDeps } from "../runtime/index.js";
+import { signedBody } from "../sender/index.js";
+import { FAILED } from "./output.js";
+import type { Refusal } from "./spawn-hc-gate.js";
+
+export const CONFLICT_TEXT =
+  "The branch conflicts with main. Merge `origin/main` into the branch, push, and rerun `harness pr evidence`.";
+
+const COMMAND = "session spawn";
+const CONFLICTING = "CONFLICTING";
+const RERUN = "harness session spawn --role judge";
+
+type Deps = Pick<CliDeps, "env" | "runner" | "root" | "stderr">;
+
+interface PrState {
+  headRefOid: string;
+  mergeable: string;
+}
+
+function stateOf(stdout: string): PrState | undefined {
+  let view: unknown;
+  try {
+    view = JSON.parse(stdout);
+  } catch {
+    return undefined;
+  }
+  if (typeof view !== "object" || view === null) {
+    return undefined;
+  }
+  const { headRefOid, mergeable } = view as Record<string, unknown>;
+  return typeof headRefOid === "string" && typeof mergeable === "string"
+    ? { headRefOid, mergeable }
+    : undefined;
+}
+
+export async function judgeConflictRefusal(
+  deps: Deps,
+  role: string,
+  pr: string | boolean | undefined,
+): Promise<Refusal | undefined> {
+  if (role !== "judge" || typeof pr !== "string") {
+    return undefined;
+  }
+  const root = await deps.root();
+  const read = await deps.runner.run(
+    "gh",
+    ["pr", "view", pr, "--json", "headRefOid,mergeable"],
+    { cwd: root },
+  );
+  const state = read.code === 0 ? stateOf(read.stdout) : undefined;
+  if (state === undefined) {
+    deps.stderr(
+      `Could not read the merge state of the pull request given to --pr ${pr} (${read.stderr.trim() || "gh printed no error text"}), so the judge starts without the conflict check. Check \`gh auth status\` and the number given to --pr.\n`,
+    );
+    return undefined;
+  }
+  if (state.mergeable !== CONFLICTING) {
+    return undefined;
+  }
+  const signed = signedBody(
+    deps.env,
+    COMMAND,
+    sendBackBody(CONFLICT_TEXT, state.headRefOid),
+  );
+  if ("error" in signed) {
+    return { error: signed.error, code: FAILED };
+  }
+  const posted = await deps.runner.run(
+    "gh",
+    ["pr", "comment", pr, "--body", signed.body],
+    { cwd: root },
+  );
+  if (posted.code !== 0) {
+    return {
+      error: `gh pr comment failed for the pull request given to --pr ${pr}: ${posted.stderr.trim()}. Check \`gh auth status\` and the number given to --pr, then rerun \`${RERUN}\`.`,
+      code: FAILED,
+    };
+  }
+  return { error: CONFLICT_TEXT, code: FAILED };
+}
