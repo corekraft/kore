@@ -63,7 +63,9 @@ describe("publicPathGetter", () => {
     expect(timeout).toHaveBeenCalledWith(TIMEOUT_MS);
     expect(fetcher.mock.calls[0]?.[1]?.signal).toBe(signal);
   });
+});
 
+describe("publicPathGetter failures", () => {
   it.each([
     ["404", 404],
     ["403, a rate limit", 403],
@@ -88,6 +90,24 @@ describe("publicPathGetter", () => {
 
     await expect(failure).rejects.toBeInstanceOf(HostUpdateReadError);
     await expect(failure).rejects.toThrow(WHAT);
+  });
+
+  it("names an unfinished request, not bad JSON, when reading the body fails", async () => {
+    const response = new Response("[]", { status: 200 });
+    vi.spyOn(response, "json").mockRejectedValue(new TypeError("terminated"));
+
+    const failure = readOf(answering(response));
+
+    await expect(failure).rejects.toBeInstanceOf(HostUpdateReadError);
+    await expect(failure).rejects.toThrow("did not finish");
+    await expect(failure).rejects.not.toThrow("not JSON");
+  });
+
+  it("gives no rate limit advice for a status other than 403 or 429", async () => {
+    const failure = readOf(answering(new Response("{}", { status: 404 })));
+
+    await expect(failure).rejects.toThrow("GitHub answered 404");
+    await expect(failure).rejects.not.toThrow("rate limit");
   });
 
   it("throws HostUpdateReadError for a network error", async () => {
