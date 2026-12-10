@@ -31,6 +31,11 @@ export function retireRefusals(facts: RetireFacts): string[] {
       `${flag} is not declared in ${FLAG_MANIFEST}, so it has no entry to retire`,
     ];
   }
+  if (entry.retired === true) {
+    return [
+      `${flag} is already retired; its entries stay until a later change can show that no older harness bundle reads them`,
+    ];
+  }
   if (entry.kind !== "feature") {
     return [
       `${flag} is a ${entry.kind} flag; only a feature flag retires (ADR 0149)`,

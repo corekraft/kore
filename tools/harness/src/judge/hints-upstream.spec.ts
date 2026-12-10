@@ -1,12 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { hintsFor, type BaseOverlay } from "./hints.js";
 import { featureFlaggedGates, type FeatureGates } from "./hints-feature.js";
+import { NO_OVERLAY_EDIT } from "./overlay-edit.js";
 import { add, ctx, file } from "./tooling.fixtures.js";
 
 vi.mock("./hints-feature.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./hints-feature.js")>()),
   featureFlaggedGates: vi.fn(),
   overlaysReadable: vi.fn(() => false),
+  overlayEditOf: vi.fn(() => NO_OVERLAY_EDIT),
 }));
 
 const PATH = "tools/kore/src/cli/commands-backup-data.ts";
@@ -41,6 +43,7 @@ describe("hintsFor feature-flagged reports the upstream gates that the feature g
       [routing, fromSpec],
       DECLARED_OFF,
       GATES,
+      NO_OVERLAY_EDIT,
     );
   });
 

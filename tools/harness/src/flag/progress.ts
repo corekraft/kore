@@ -44,7 +44,7 @@ function classify(
   entry: ManifestEntry,
   environment: string,
 ): { row: "feature" | "environment" } | ExcludedFlag | undefined {
-  if (!entry.applies.includes(environment)) {
+  if (!entry.applies.includes(environment) || entry.retired === true) {
     return undefined;
   }
   if (entry.notApplicable.includes(environment)) {

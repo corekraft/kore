@@ -82,6 +82,21 @@ describe("gatedOverlayEdits accepts a layer that an off flag gates, when the dif
   });
 });
 
+describe("gatedOverlayEdits refuses a layer that its flag cannot keep dark", () => {
+  it.each(["kore-image-policy", "oci-registry"])(
+    "refuses a layer of %s, which kore reads whether or not its flag is on",
+    (component) => {
+      vi.mocked(gatedLayers).mockReturnValue([
+        { component, path: LAYER, flag: FLAG },
+      ]);
+      expect(run()).toStrictEqual({
+        ok: false,
+        reason: `The change adds the componentValues layer ${LAYER} of ${component}. kore reads each ${component} layer whether or not its valuesFlags flag is on, so no flag can keep this layer dark. Remove the layer from this change and add it in its own pull request with a live run, then rerun.`,
+      });
+    },
+  );
+});
+
 describe("gatedOverlayEdits refuses a layer that no off flag gates", () => {
   it("refuses a layer with no valuesFlags entry, and says the entry must merge to main first", () => {
     vi.mocked(gatedLayers).mockReturnValue([

@@ -199,6 +199,23 @@ describe("progressOf excludes what does not apply, with the reason", () => {
     );
   });
 
+  it("leaves a retired flag out of the report on local, as neither a row nor an excluded flag", () => {
+    const report = progressOf(
+      input({
+        environment: "local",
+        path: "infra/environments/local/environment.yaml",
+        manifest: [
+          entry("retired-harness", "harness", ["local"], { retired: true }),
+        ],
+      }),
+    );
+    expect(report.excluded.map((row) => row.flag)).not.toContain(
+      "retired-harness",
+    );
+    const rows = [...report.features, ...report.environmentFlags];
+    expect(rows.map((row) => row.flag)).not.toContain("retired-harness");
+  });
+
   it("lists a harness flag as excluded on local, where only the harness reads it", () => {
     const report = progressOf(
       input({
