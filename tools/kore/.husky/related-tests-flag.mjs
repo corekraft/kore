@@ -3,6 +3,8 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { LOCAL_OVERLAY } from "./type-aware-lint-flag.mjs";
 
+export { LOCAL_OVERLAY };
+
 export const RELATED_TESTS_IN_CI_FLAG = "related-tests-in-ci";
 
 export function relatedTestsInCiOn(overlayText) {

@@ -170,16 +170,20 @@ describe("test-related with the related-tests-in-ci flag on, run locally", () =>
       false,
       true,
     );
-    assert.deepEqual(out[2], {
-      cwd: "tools/kore",
-      args: [
-        "run",
-        "test:related",
-        "--silent",
-        "--",
-        "src/config/service-data.spec.ts",
-      ],
-    });
+    assert.deepEqual(out, [
+      { cwd: "tools/kore", args: ["run", "check", "--silent"] },
+      { cwd: "tools/kore", args: ["run", "lint", "--silent"] },
+      {
+        cwd: "tools/kore",
+        args: [
+          "run",
+          "test:related",
+          "--silent",
+          "--",
+          "src/config/service-data.spec.ts",
+        ],
+      },
+    ]);
   });
 
   test("a changed source file and its changed spec run the spec once, and no other", () => {
@@ -191,12 +195,19 @@ describe("test-related with the related-tests-in-ci flag on, run locally", () =>
       false,
       true,
     );
-    assert.deepEqual(out[2]?.args, [
-      "run",
-      "test:related",
-      "--silent",
-      "--",
-      "src/config/service-data.spec.ts",
+    assert.deepEqual(out, [
+      { cwd: "tools/kore", args: ["run", "check", "--silent"] },
+      { cwd: "tools/kore", args: ["run", "lint", "--silent"] },
+      {
+        cwd: "tools/kore",
+        args: [
+          "run",
+          "test:related",
+          "--silent",
+          "--",
+          "src/config/service-data.spec.ts",
+        ],
+      },
     ]);
   });
 });
@@ -232,14 +243,29 @@ describe("test-related with the related-tests-in-ci flag on, run locally: which 
     ]);
   });
 
-  test("the run reports a failing changed spec through its exit code", () => {
+  test("a failing changed spec fails the run through its exit code, and the spec step is the one that ran", () => {
+    const seen: string[][] = [];
     const code = run(
       ["tools/kore/src/config/service-data.spec.ts"],
-      () => ({ status: 1 }),
+      (_cmd, args) => {
+        seen.push(args);
+        return { status: args[1] === "test:related" ? 1 : 0 };
+      },
       false,
       true,
     );
     assert.equal(code, 1);
+    assert.deepEqual(seen, [
+      ["run", "check", "--silent"],
+      ["run", "lint", "--silent"],
+      [
+        "run",
+        "test:related",
+        "--silent",
+        "--",
+        "src/config/service-data.spec.ts",
+      ],
+    ]);
   });
 });
 
