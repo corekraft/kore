@@ -6,8 +6,11 @@ import type { DrillEvidence } from "./backup-evidence.js";
 import { runBackup } from "./backup-run.js";
 import { fakeRunner } from "./cluster-support.js";
 
+vi.mock("./backup-config.js");
 vi.mock("./backup-drill.js");
 vi.mock("./backup-run.js");
+vi.mock("./backup-s3.js");
+vi.mock("./backup-tools.js");
 
 const NOW = new Date("2026-12-10T03:30:00.000Z");
 const WEEKLY_NOT_BUILT =
