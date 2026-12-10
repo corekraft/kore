@@ -221,7 +221,7 @@ test("with service-listener-sets off and external-gateway-suborg-routes off, eac
   }
 });
 
-test("with service-listener-sets on alone, each foreign name keeps its kore-system Certificate, as with both flags off, so kore waits on it", async () => {
+test("with service-listener-sets on alone, each foreign name keeps its kore-system Certificate, as with both flags off", async () => {
   const listenerSetsOnly = await renderCertificate(
     await withFlags("vps", {
       [dnsFlag]: true,
