@@ -51,6 +51,8 @@ function taskNamed(tasks: string[], name: string): string {
 const installing =
   /state: present|get_url|unarchive|ansible\.builtin\.(copy|template|apt|package)\b/;
 
+const statRead = /ansible\.builtin\.stat:/;
+
 test("the catalog declares host-update-shadow as a vps feature flag and no other environment", async () => {
   const { flags } = await loadRepository("vps");
   const entry = flagEntry(flags, flag);
@@ -112,7 +114,9 @@ test("with the flag off, the host-update role installs nothing", async () => {
 
 test("each task that installs runs only while the flag is on", async () => {
   const tasks = tasksOf(await readHost("roles/host-update/tasks/main.yaml"));
-  const installs = tasks.filter((task) => installing.test(task));
+  const installs = tasks.filter(
+    (task) => !isFlagOffTask(task) && !statRead.test(task),
+  );
   assert.ok(installs.length > 0);
   for (const task of installs) {
     assert.match(
