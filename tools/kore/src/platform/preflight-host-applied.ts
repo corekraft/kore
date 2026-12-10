@@ -7,7 +7,7 @@ const APPLIED_FILE = "/etc/kore-host-update/applied";
 const COMMIT = /^[0-9a-f]{40}$/;
 const NAME = "host layer";
 const FIX =
-  "run `mise run vps-apply` from a pushed commit of main with `host-update-shadow` on";
+  "run `mise run vps-apply` as `infra/hosts/vps/README.md` shows, from a clean checkout of a pushed commit of main";
 
 export async function hostAppliedProblems(
   repository: Repository,

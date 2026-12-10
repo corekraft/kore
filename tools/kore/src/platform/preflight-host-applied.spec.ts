@@ -12,7 +12,7 @@ vi.mock("./preflight-message.js");
 const COMMIT = "0123456789abcdef0123456789abcdef01234567";
 const FILE = "/etc/kore-host-update/applied";
 const FIX =
-  "run `mise run vps-apply` from a pushed commit of main with `host-update-shadow` on";
+  "run `mise run vps-apply` as `infra/hosts/vps/README.md` shows, from a clean checkout of a pushed commit of main";
 const repository: Repository = fakeRepository({}, "/repo");
 
 beforeEach(() => {
