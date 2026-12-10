@@ -111,9 +111,13 @@ export class BreakFiler {
     const branch = `light-sample/light-path-off-${issue}`;
     const dir = join(this.scratch, `light-path-off-${issue}`);
     await this.run("git", ["fetch", "origin"], this.root);
+    await this.runner.run("git", ["worktree", "remove", "--force", dir], {
+      cwd: this.root,
+    });
+    await this.runner.run("git", ["worktree", "prune"], { cwd: this.root });
     await this.run(
       "git",
-      ["worktree", "add", "-b", branch, dir, "origin/main"],
+      ["worktree", "add", "-B", branch, dir, "origin/main"],
       this.root,
     );
     try {
@@ -158,7 +162,7 @@ export class BreakFiler {
         "-m",
         FLAG_OFF_TITLE,
         "-m",
-        `Turns ${LIGHT_PATH_FLAG} off in the local overlay. Issue: ${issueUrl}`,
+        `Turns ${LIGHT_PATH_FLAG} off in the local overlay. Issue: [${BREAK_TITLE}](${issueUrl})`,
       ],
       dir,
     );
