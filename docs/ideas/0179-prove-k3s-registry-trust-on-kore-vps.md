@@ -6,6 +6,7 @@ measurement: From the Mac, in order: mise run vps-check; mise run vps-apply; mis
 safety-pattern: feature-flagged
 date: 2026-12-08
 issue: https://github.com/corekraft/kore/issues/4027
+outcome: confirmed
 ---
 
 # Idea 0179: Prove k3s-registry-trust on kore-vps
@@ -46,3 +47,19 @@ A fail stops the proof. Step 1 or 2 prints `failed` greater than 0, or the role 
 ## Safety
 
 `feature-flagged`. The flag is off in `infra/environments/vps/environment.yaml`. The live run uses a proof branch that turns it on. The flag turns on only after `harness outcome record` with a live-run outcome for `k3s-registry-trust` in vps, then `harness flag activate`.
+
+## Outcome
+
+- Result: confirmed
+- Kind: verification
+- Source: live-run
+- Flag: k3s-registry-trust
+- Environment: vps
+- Run: k3s-registry-trust-vps
+- Build: b1c1793970a1f084a0637ab9083e2f34985022c3
+- Wiring: k3s-registry-trust on; features sha256:567f9dc4dd529527d6f108459ba924ce742d4c0a226a7424c62d8cfdce336cef
+- Path: infra/hosts/vps/roles/k3s
+- Evidence: Run of 2026-12-10 from proof commit b1c179397: https://github.com/corekraft/kore/issues/1404#issuecomment-7587653106 ; outside check https://github.com/corekraft/kore/actions/runs/48556472472
+- Recorded: 2026-12-10
+
+Confirmed. Before the apply, the probe pull ended in an x509 error. vps-apply exited 0 and restarted k3s one time. The next vps-check gave changed=0 and failed=0. The registry-trust row is ready and the same probe ended in an authorization failure with no x509 error. Limits: four other flags were on in the overlay, so the run does not prove this flag alone. No image is in the vps registry, so the run did not meet the idea's successful pull; the decided probe replaces that check and the Pulled event check.

@@ -99,7 +99,7 @@ The sources are [the host update ruling](https://github.com/corekraft/kore/issue
 - An open issue with the label stops the run. A failed read also stops it. Close the issue to continue.
 - The switch does not end an apply that runs, and it does not undo a hostile run as root.
 - The last step is power off in the provider panel. That also stops the cluster and the agents VM.
-- This is the design. Main holds no code for this label yet.
+- This is the design. The shadow run on main reads the label. No timer starts it yet.
 - The shadow tickets build it:
   - [Write the shadow run of the host updater, with mocked host and GitHub](https://github.com/corekraft/kore/issues/4213).
   - [Install the shadow timer of the host updater on kore-vps, flag off](https://github.com/corekraft/kore/issues/4214).

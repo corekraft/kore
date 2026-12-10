@@ -4,7 +4,6 @@ import {
   castAudit,
   challengeOf,
   closingAudit,
-  gatherChecks,
   hostnameClaims,
   lengthAudit,
   type Checks,
@@ -13,9 +12,9 @@ import {
 } from "./checks.js";
 import { type Declaration } from "./declaration.js";
 import { declarationOf } from "./declaration-gate.js";
-import { parseDiff, type ChangedFile } from "./diff.js";
+import type { ChangedFile } from "./diff.js";
 import { hintsFor, type Hints } from "./hints.js";
-import { flagSources, withManifestSides, type Api } from "./manifest-source.js";
+import { flagSources, type Api } from "./manifest-source.js";
 import { precheck } from "./precheck.js";
 import {
   frictionFields,
@@ -24,9 +23,9 @@ import {
   verdictReport,
   withMode,
 } from "./precheck-pattern.js";
-import { lightFields } from "./precheck-light.js";
+import { gatheredOf } from "./precheck-checks.js";
 import { fakeDeps, NO_CLAIMS } from "./precheck-support.js";
-import { apiFor, readDiff, readPr } from "./pr-read.js";
+import { apiFor, readPr } from "./pr-read.js";
 import { assess } from "./verdict.js";
 
 vi.mock("./checks.js");
@@ -36,7 +35,7 @@ vi.mock("./hints.js");
 vi.mock("./manifest-source.js");
 vi.mock("./pr-read.js");
 vi.mock("./precheck-app.js");
-vi.mock("./precheck-light.js");
+vi.mock("./precheck-checks.js");
 vi.mock("./precheck-pattern.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./precheck-pattern.js")>()),
   frictionFields: vi.fn(),
@@ -52,7 +51,6 @@ const ROOT = "/repo";
 const REPO = "corekraft/kore";
 const HEAD = "abc1234def5678abc1234def5678abc1234def56";
 const REVIEWERS = ["reviewer-bot"];
-const RAW_DIFF = "diff --git a/a.ts b/a.ts\n";
 const PR_VIEW: PrView = {
   baseSha: "base0000",
   body: "Safety pattern: activation",
@@ -93,13 +91,15 @@ const run = () =>
 function ready(): void {
   vi.mocked(readPr).mockResolvedValue(PR_VIEW);
   vi.mocked(declarationOf).mockResolvedValue(ACTIVATION);
-  vi.mocked(readDiff).mockResolvedValue({ text: RAW_DIFF, local: false });
   vi.mocked(apiFor).mockReturnValue(vi.fn<Api>());
-  vi.mocked(parseDiff).mockReturnValue(FILES);
-  vi.mocked(withManifestSides).mockResolvedValue(FILES);
+  vi.mocked(gatheredOf).mockResolvedValue({
+    api: vi.fn<Api>(),
+    files: FILES,
+    base: PASSING,
+    light: false,
+  });
   vi.mocked(flagSources).mockResolvedValue({ overlays: [], constants: [] });
   vi.mocked(hintsFor).mockReturnValue(HINTS);
-  vi.mocked(gatherChecks).mockResolvedValue(PASSING);
   vi.mocked(lengthAudit).mockResolvedValue([]);
   vi.mocked(castAudit).mockReturnValue([]);
   vi.mocked(closingAudit).mockReturnValue([]);
@@ -109,7 +109,6 @@ function ready(): void {
     unverified: [],
   });
   vi.mocked(hostnameClaims).mockResolvedValue(NO_CLAIMS);
-  vi.mocked(lightFields).mockResolvedValue({ light: false });
   vi.mocked(hintsOf).mockResolvedValue(HINTS);
   vi.mocked(withMode).mockReturnValue(HINTS);
   vi.mocked(verdictReport).mockReturnValue({});
@@ -158,7 +157,12 @@ describe("precheck asks for a challenger verdict on an activation or a judge cha
       path: "tools/harness/src/cli/moved.ts",
       previousPath: "tools/harness/src/judge/precheck.ts",
     } as ChangedFile;
-    vi.mocked(withManifestSides).mockResolvedValue([moved]);
+    vi.mocked(gatheredOf).mockResolvedValue({
+      api: vi.fn<Api>(),
+      files: [moved],
+      base: PASSING,
+      light: false,
+    });
     await run();
     expect(challengeOf).toHaveBeenCalledWith(
       expect.objectContaining({ paths: [moved.path, moved.previousPath] }),

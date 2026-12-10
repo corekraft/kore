@@ -110,7 +110,7 @@
       "judge-pattern-none": true,
       "judge-activation": true,
       "judge-release-proof": false,
-      "workflow-permissions-unreadable-on": false,
+      "workflow-permissions-unreadable-on": true,
       "main-session-figures": true,
       "pane-result-summary": true,
       "signed-main-sends": true,
@@ -183,6 +183,7 @@
       "canary-prober": false,
       "proof-run-gate": true,
       "verdict-carry": false,
+      "flag-retire-local": false,
       "decision-advisor": true
     },
   "imageInventory": "audit",
