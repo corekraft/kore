@@ -44,3 +44,9 @@ The platform has no write access to a foreign zone, so DNS-01 cannot prove a for
 ## Amendment, 2026-12-10: own-zone public names use DNS-01
 
 An external name under `<suborg>.<domain>` takes a DNS-01 certificate, as [Services attach to the platform Gateways through ListenerSets and hostname claims](../../name-serving/decisions/0159-services-attach-to-the-platform-gateways-through-listener-sets-and-hostname-claims.md) says. Other external names keep HTTP-01.
+
+## Refinement, 2026-12-10: port 80 admits labelled suborg namespaces
+
+The port 80 listener of the external Gateway now accepts routes from namespaces with the shared gateway label `platform.kore.dev/shared-gateway: "true"`. Under the `service-listener-sets` flag, a route in such a namespace can attach to port 80, so that an HTTP-01 solver route from a suborg namespace can prove a foreign name. The change is in [feat(platform): admit HTTP-01 solver routes from shared-gateway namespaces on port 80](https://github.com/corekraft/kore/pull/4659), and the request for it is [Capability request: the external gateway accepts HTTP-01 solver routes from suborg namespaces under service-listener-sets](https://github.com/corekraft/kore/issues/4649).
+
+The listener admits any HTTPRoute from those namespaces, not only a solver route. So the rule above, that port 80 serves only a redirect to HTTPS and challenge paths, is not enforced by the listener alone. The admission policy of [Admission policy: limit port 80 of the external gateway to the redirect and solver routes](https://github.com/corekraft/kore/issues/4662) enforces that rule. It starts in audit mode, as every new policy does, and it must enforce before `service-listener-sets` turns on where a name has a claim.
