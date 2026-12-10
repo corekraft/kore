@@ -104,11 +104,9 @@ function appDeliveryValues(repository: Repository): {
   appDelivery?: true;
   registryAddress?: string;
 } {
-  return repository.environment.features?.[appDeliveryFlag] === true
-    ? {
-        appDelivery: true,
-        registryAddress: registryPlan(repository.environment).address,
-      }
+  const { environment } = repository;
+  return environment.features?.[appDeliveryFlag] === true
+    ? { appDelivery: true, registryAddress: registryPlan(environment).address }
     : {};
 }
 
