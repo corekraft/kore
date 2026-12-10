@@ -25,7 +25,7 @@ export async function prepareAppImageCopy(
   const name = environment.name;
   if (!featureEnabled(environment, registryTailnetForwardFlag)) {
     throw new Error(
-      `The flag registry-tailnet-forward is off. To fix: record the live-run outcome for registry-tailnet-forward in ${name}, then run harness flag activate registry-tailnet-forward for ${name}`,
+      `The flag registry-tailnet-forward is off in ${name}. The flag applies only to a managed environment. To fix: in a managed environment, record the live-run outcome for registry-tailnet-forward, then run harness flag activate registry-tailnet-forward --environment <that environment>. In ${name}, copy the app images in a managed environment instead.`,
     );
   }
   if (!tailnetForwardApplies(repository)) {
@@ -35,7 +35,7 @@ export async function prepareAppImageCopy(
   }
   if (!featureEnabled(environment, appImageTrustFlag)) {
     throw new Error(
-      `The flag app-image-trust is off. To fix: record the live-run outcome for app-image-trust in ${name}, then run harness flag activate app-image-trust for ${name}`,
+      `The flag app-image-trust is off. To fix: record the live-run outcome for app-image-trust in ${name}, then run harness flag activate app-image-trust --environment ${name}`,
     );
   }
   const subjects = trustedAppSubjects(repository);
