@@ -48,7 +48,51 @@ function hc(
 const argvs = (runner: { run: Mock }) =>
   runner.run.mock.calls.map((call) => call[1] as string[]);
 
+const AGENT_ROWS = JSON.stringify({
+  hidden_finished: 0,
+  terminals: [
+    {
+      address: "kore-agents/t938",
+      agent: "claude-code",
+      cwd: "/w",
+      name: "factory-lead",
+      state: "live",
+      status: { app: "claude-code", state: "working" },
+      turn: 0,
+    },
+    {
+      address: "t26z",
+      agent: "claude-code",
+      cwd: "/w",
+      name: "frontier-mac",
+      state: "live",
+      status: { app: "claude-code", msg: "Waiting", state: "idle" },
+      turn: 0,
+    },
+    {
+      address: "t8k2",
+      agent: "node",
+      cwd: "/w",
+      name: "main-sync",
+      state: "live",
+      turn: 0,
+    },
+  ],
+});
+
 describe("HcTerminals: list without labels", () => {
+  it("keeps the status that an hc ls row of an agent terminal carries, so a live count sees it", async () => {
+    const runner = scripted(ok(AGENT_ROWS));
+    const listed = await hc(runner).list({ withoutLabels: true });
+    expect(
+      Array.isArray(listed) && listed.map((t) => [t.id, t.status ?? "none"]),
+    ).toEqual([
+      ["kore-agents/t938", "working"],
+      ["t26z", "idle"],
+      ["t8k2", "none"],
+    ]);
+  });
+
   it("reads one hc ls and no terminal one by one, so a count costs one hc call", async () => {
     const runner = scripted(ok(HC_0_1_21.list));
     const listed = await hc(runner).list({ withoutLabels: true });
