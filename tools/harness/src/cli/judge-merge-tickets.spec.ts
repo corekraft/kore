@@ -190,3 +190,25 @@ describe("planTickets finds the idea's own ticket before the merge", () => {
     );
   });
 });
+
+describe("planTickets resolves a bare idea issue in the kore repository", () => {
+  const UNDERCURRENT_TARGET = { repo: "corekraft/undercurrent", pr: 42 };
+
+  it("reads a bare idea issue as a kore ticket, even when the PR merges in another repository", async () => {
+    const { context } = contextWithBody("Closes corekraft/undercurrent#5");
+    ideaGet.mockResolvedValue({ issue: "5" });
+
+    const plan = await planTickets(context, ROOT, UNDERCURRENT_TARGET, "0079");
+    expect(plan?.idea?.ticket).toEqual({ repo: REPO, number: 5 });
+  });
+
+  it("keeps a #<n> Idea in the PR's repository, as GitHub reads a number in a PR body", async () => {
+    const { context } = contextWithBody("Closes #193");
+
+    const plan = await planTickets(context, ROOT, UNDERCURRENT_TARGET, "#193");
+    expect(plan?.idea?.ticket).toEqual({
+      repo: "corekraft/undercurrent",
+      number: 193,
+    });
+  });
+});
