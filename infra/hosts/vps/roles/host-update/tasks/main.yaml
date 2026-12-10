@@ -123,7 +123,7 @@
     owner: root
     group: root
     mode: "0644"
-  when: kore_host_update_shadow_flag | bool
+  when: kore_host_update_shadow_flag | bool and not ansible_check_mode
 
 - name: Unpack the pinned Node archive
   ansible.builtin.unarchive:
@@ -197,7 +197,7 @@
   delegate_to: localhost
   become: false
   register: host_update_ancestor
-  failed_when: false
+  failed_when: host_update_ancestor.rc > 1
   changed_when: false
   check_mode: false
   when: kore_host_update_shadow_flag | bool
