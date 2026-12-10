@@ -17,7 +17,7 @@ vi.mock("./hints-feature.js", async (importOriginal) => {
   const original = await importOriginal<typeof import("./hints-feature.js")>();
   return {
     ...original,
-    editsOverlay: vi.fn(original.editsOverlay),
+    editsOverlay: vi.fn(),
     featureFlaggedGates: vi.fn(),
     overlayEditOf: vi.fn(),
     overlaysReadable: vi.fn(),
@@ -66,7 +66,7 @@ beforeEach(() => {
     (_files, _overlays, edit) => edit?.ok === true,
   );
   vi.mocked(featureFlaggedGates).mockReturnValue({ upstream: [], reached: [] });
-  vi.mocked(editsOverlay).mockReset();
+  vi.mocked(editsOverlay).mockReturnValue(false);
 });
 
 describe("hintsFor feature-flagged reads an overlay edit only as its gated layers allow", () => {
