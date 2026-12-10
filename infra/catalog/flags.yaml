@@ -624,6 +624,7 @@
       { "name": "role-tokens", "kind": "harness", "applies": ["local"] },
       { "name": "owner-writer", "kind": "harness", "applies": ["local"] },
       { "name": "light-path", "kind": "harness", "applies": ["local"] },
+      { "name": "merge-stage-split", "kind": "harness", "applies": ["local"] },
       { "name": "tick-self-update", "kind": "harness", "applies": ["local"] },
       { "name": "proof-provenance", "kind": "harness", "applies": ["local"] },
       {
