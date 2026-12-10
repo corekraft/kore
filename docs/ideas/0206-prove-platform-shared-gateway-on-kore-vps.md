@@ -6,6 +6,7 @@ measurement: A live run on kore-vps from the checkout of the live runner, checki
 safety-pattern: feature-flagged
 date: 2026-12-10
 issue: 4587
+outcome: confirmed
 ---
 
 # Idea 0206: Prove platform-shared-gateway on kore-vps
@@ -37,3 +38,27 @@ Fail: step 1 exits non-zero, or any step above does not show what it names.
 ## Safety
 
 `feature-flagged`. The flag is off in `infra/environments/vps/environment.yaml`. The proof branch turns it on. The flag turns on only after `harness outcome record` with a live-run outcome for `platform-shared-gateway` in vps, then `harness flag activate`.
+
+## Outcome
+
+- Result: confirmed
+- Kind: verification
+- Source: live-run
+- Flag: platform-shared-gateway
+- Environment: vps
+- Run: vps-shared-gateway-argocd
+- Build: 271645962df315538eca5032e45979995296c837
+- Wiring: platform-shared-gateway off; features sha256:dfd76e6e287b1d40a37bf86cb4fe022aee6367bb402f26f8d57a0fecf4db2751
+- Path: kore platform up on kore-vps: the shared Gateway kore-gateway, its listeners and the shared routes of the apps
+- Evidence: Run of 2026-12-10 from commit b862d07ab: https://github.com/corekraft/kore/issues/1404#issuecomment-7593220940 ; outside check https://github.com/corekraft/kore/actions/runs/48593874318
+- Recorded: 2026-12-10
+
+Confirmed. The run used commit b862d07ab7b3489c580059e5321bc305bd808c72, a commit of main, and the v0.61.0 lock files. It also used an overlay edit that is not committed. The edit turns on platform-organization-service-apis, k3s-registry-trust, platform-argocd-delivery and platform-shared-gateway. kore platform up exited 0.
+
+kore-gateway and its listeners https and https-platform show Programmed=True. Node port 30443 did not change. Both certificates are Ready. Each app namespace has the shared-gateway label and a shared route with Accepted=True. No app namespace holds a Gateway or a LoadBalancer Service.
+
+From the Mac, both app hosts gave HTTP 200 on ports 443 and 30443. The in-cluster CA verified each certificate. One run proves platform-shared-gateway and platform-argocd-delivery together. One pass item did not hold as written. Before up, the routes delivery-probe and golden-path-example had Accepted=True.
+
+Argo CD removed them. The routes delivery-probe-shared and golden-path-example-shared on kore-gateway replace them. Both have Accepted=True. The old app Gateways were not Programmed. No route was on kore-gateway before up.
+
+The advisor ruled this a pass: https://github.com/corekraft/kore/issues/1404#issuecomment-7593762924
