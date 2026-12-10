@@ -312,7 +312,7 @@ Dark launch means on only in `local`.
    names): the command refuses until then, removes the flag from the overlays and the
    manifest, records a `flag.retired` event, and prints each reference to delete
    ([ADR 0149](../domains/evidence-activation/decisions/0149-a-feature-flag-retires-after-it-soaks-on-in-every-environment-it-applies-to.md)).
-   While `flag-retire-local` is on, a flag proven and activated in `local` retires with no soak
+   With `flag-retire-local` on, a flag proven in `local` retires with no soak; a harness flag keeps its `local` entry as `true` and is marked `retired`
    ([A feature or harness flag retires once it is proven and activated in local](../domains/evidence-activation/decisions/0252-a-feature-or-harness-flag-retires-once-it-is-proven-and-activated-in-local.md)).
 
 A flag turned on outside local is an activation, not a dark launch. The pull

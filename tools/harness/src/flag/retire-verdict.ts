@@ -34,9 +34,10 @@ function isLocalRetirement(entry: ManifestEntry): boolean {
 }
 
 export function keepsLocalEntry(facts: RetireFacts): boolean {
-  const { entry } = facts;
   return (
-    facts.localRule && entry?.kind === "harness" && isLocalRetirement(entry)
+    facts.localRule &&
+    facts.entry?.kind === "harness" &&
+    isLocalRetirement(facts.entry)
   );
 }
 

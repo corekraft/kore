@@ -13,7 +13,7 @@ export const retireHelp: CommandHelp = {
       "The ledger file the flag.retired event and the activations are read from and recorded in, relative to the working directory; by default the shared ledger of the main checkout.",
   },
   operand:
-    "The feature flag to retire, as declared in the flag manifest (infra/catalog/flags.yaml).",
+    "The feature or harness flag to retire, as declared in the flag manifest (infra/catalog/flags.yaml).",
   examples: [
     {
       command: "harness flag retire suborg-tenancy",
@@ -30,7 +30,7 @@ export const retireHelp: CommandHelp = {
     {
       code: 0,
       meaning:
-        "the flag is retired: its overlay and manifest entries are removed, the flag.retired event is recorded, and the remaining references are printed",
+        "the flag is retired: its overlay and manifest entries are removed, or, for a harness flag under the local rule, its local overlay entry stays true and its manifest entry is marked retired; the flag.retired event is recorded, and the remaining references are printed",
     },
     {
       code: 1,
