@@ -140,6 +140,67 @@ test("the external Gateway's redirect sends port 80 to HTTPS and is attached to 
   assert.match(redirect, /scheme: https/);
 });
 
+test.each([
+  ["istio", "ConfigMap", false],
+  ["agentgateway", "AgentgatewayParameters", true],
+])(
+  "with external-gateway on and the %s gateway class, the external Service publishes port 443 to target 443 on the HTTPS node port, beside HTTP",
+  async (_gatewayClass, kind, ingressAgentgateway) => {
+    const base = await loadRepository("vps");
+    const output = render(
+      withFeatures(base, {
+        ...Object.fromEntries(externalFlags.map((f) => [f, true])),
+        "ingress-agentgateway": ingressAgentgateway,
+      }),
+    );
+    const service = documentNamed(
+      output,
+      kind,
+      "kore-gateway-external-service",
+    );
+    assert.ok(service, "the external Service renders");
+    assert.match(service, /port: 80\n\s+nodePort: 30080/);
+    assert.match(
+      service,
+      /port: 443\n\s+targetPort: 443\n\s+name: https\n\s+protocol: TCP\n\s+nodePort: 30444/,
+    );
+  },
+);
+
+test("with the HTTPS node port unset the external Service publishes port 80 alone", async () => {
+  const base = await loadRepository("vps");
+  const output = render(
+    withFeatures(base, {
+      ...Object.fromEntries(externalFlags.map((f) => [f, true])),
+      "ingress-agentgateway": false,
+    }),
+    ["--set", "externalGateway.service.httpsNodePort=null"],
+  );
+  const service = documentNamed(
+    output,
+    "ConfigMap",
+    "kore-gateway-external-service",
+  );
+  assert.ok(service, "the external Service renders");
+  assert.match(service, /nodePort: 30080/);
+  assert.doesNotMatch(service, /port: 443/);
+});
+
+test("with the HTTP node port unset no external Service renders, so port 443 has no node port of its own", async () => {
+  const base = await loadRepository("vps");
+  const output = render(
+    withFeatures(base, {
+      ...Object.fromEntries(externalFlags.map((f) => [f, true])),
+      "ingress-agentgateway": false,
+    }),
+    ["--set", "externalGateway.service.nodePort=null"],
+  );
+  assert.equal(
+    documentNamed(output, "ConfigMap", "kore-gateway-external-service"),
+    undefined,
+  );
+});
+
 test("the external Gateway's Service publishes the overlay's external node port for HTTP", async () => {
   const base = await loadRepository("vps");
   const output = render(
