@@ -583,6 +583,7 @@ decisions; read one only when planning that area, and expect it to change.
 - [`docs/ideas/0202-prove-platform-dns-on-kore-vps.md`](ideas/0202-prove-platform-dns-on-kore-vps.md) — The platform DNS rewrites the platform zone on kore-vps, and the platform-dns row reports ready
 - [`docs/ideas/0203-prove-platform-dns-host-address-on-kore-vps.md`](ideas/0203-prove-platform-dns-host-address-on-kore-vps.md) — With platform-dns-host-address on, kore platform up on kore-vps keeps the platform DNS ready
 - [`docs/ideas/0204-prove-review-at-open-works-in-local.md`](ideas/0204-prove-review-at-open-works-in-local.md) — review-at-open starts the principles review and posts a verdict on five pull requests in local
+- [`docs/ideas/0205-signer-guard-refuses-unreadable-on.md`](ideas/0205-signer-guard-refuses-unreadable-on.md) — The signer guard refuses an on: value it cannot read whole, behind workflow-permissions-unreadable-on
 
 ## Operations and Guides
 
