@@ -24,8 +24,19 @@ it("reviews the diff without a PR port and records the head", async () => {
     "branch-aaaaaaaaaaaa-reviewer",
     expect.stringContaining("diff --git a/x b/x"),
   );
-  expect(io.record).toHaveBeenCalledWith("a".repeat(40), 0);
+  expect(io.record).toHaveBeenCalledWith("a".repeat(40), 0, []);
   expect(io.close).toHaveBeenCalledWith("branch-aaaaaaaaaaaa-reviewer");
+});
+it("records the rule labels of the findings with the count", async () => {
+  const io = ports();
+  vi.mocked(readVerdict).mockReturnValueOnce([
+    "x:1 | Tests describe behavior | wrong | fix",
+    "y:2 | Tests describe behavior | wrong | fix",
+  ]);
+  await new BranchReview(io).run();
+  expect(io.record).toHaveBeenCalledWith("a".repeat(40), 2, [
+    "tests-describe-behavior",
+  ]);
 });
 it("returns findings without posting them", async () => {
   const io = ports();
@@ -36,7 +47,7 @@ it("returns findings without posting them", async () => {
     verdict: "findings",
     findings,
   });
-  expect(io.record).toHaveBeenCalledWith("a".repeat(40), 1);
+  expect(io.record).toHaveBeenCalledWith("a".repeat(40), 1, ["rule"]);
 });
 it("closes a blocked reviewer without recording a clean verdict", async () => {
   const io = ports();
