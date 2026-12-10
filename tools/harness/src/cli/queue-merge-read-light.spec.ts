@@ -21,7 +21,7 @@ import {
   rankingOf,
 } from "./queue-lanes-ready.js";
 import { readMergeQueue } from "./queue-merge-read.js";
-import { itemsOf } from "../queue/index.js";
+import { itemsOf, verdictCarryOn } from "../queue/index.js";
 
 vi.mock("./queue-gh.js", () => ({ gh: vi.fn(), listRows: vi.fn() }));
 vi.mock("./queue-bd.js", () => ({ bdPriorities: vi.fn() }));
@@ -31,7 +31,10 @@ vi.mock("./queue-lanes-ready.js", () => ({
   productsOf: vi.fn(),
   rankingOf: vi.fn(),
 }));
-vi.mock("../queue/index.js", () => ({ itemsOf: vi.fn() }));
+vi.mock("../queue/index.js", () => ({
+  itemsOf: vi.fn(),
+  verdictCarryOn: vi.fn(),
+}));
 vi.mock("../judge/index.js", async (importOriginal) => ({
   JudgeError: (await importOriginal<typeof import("../judge/index.js")>())
     .JudgeError,
@@ -108,6 +111,7 @@ beforeEach(() => {
   vi.mocked(rankingOf).mockResolvedValue(null);
   vi.mocked(bdPriorities).mockResolvedValue(new Map());
   vi.mocked(itemsOf).mockReturnValue(ITEMS);
+  vi.mocked(verdictCarryOn).mockResolvedValue(false);
   vi.mocked(readPr).mockResolvedValue(viewWith());
   vi.mocked(reviewersOf).mockResolvedValue(["junners"]);
   vi.mocked(ownerLoginFor).mockResolvedValue("junners");

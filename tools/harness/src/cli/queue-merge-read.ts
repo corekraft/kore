@@ -1,30 +1,29 @@
 import {
   itemsOf,
+  verdictCarryOn,
   type MergeQueueInput,
   type QueuedPr,
 } from "../queue/index.js";
 import {
+  CI_JOB,
   FULL_WORKFLOW,
   fullWorkflowPresent,
-  gatherAppChecks,
-  gatherChecks,
   approvedHead,
-  isLightPullRequest,
+  job,
   sendBackStanding,
-  JudgeError,
   readPr,
   RELEASE_BRANCH,
   releaseProofOn,
+  SCAN_JOB,
   trailFromRecord,
-  withLightReview,
-  type AppChecks,
-  type PrView,
 } from "../judge/index.js";
 import { ownerLoginFor, reviewersOf } from "./judge-owner.js";
 import type { CommandContext } from "../runtime/index.js";
 import { bdPriorities } from "./queue-bd.js";
-import { QueueError } from "./queue-error.js";
-import { gh, listRows } from "./queue-gh.js";
+import { checksOf, evidenceAt, judgeRead } from "./queue-merge-checks.js";
+import { listRows } from "./queue-gh.js";
+
+export { judgeRead };
 import {
   graphOf,
   openIssues,
@@ -32,7 +31,6 @@ import {
   rankingOf,
 } from "./queue-lanes-ready.js";
 
-const EVIDENCE_CONTEXT = "kore/evidence";
 const REFERENCE = /Refs #(\d+)/;
 const PULL_FIELDS = "number,headRefOid,mergeStateStatus,body,reviews,comments";
 const RELEASE_FIELDS = `${PULL_FIELDS},headRefName,isCrossRepository`;
@@ -42,13 +40,6 @@ export type ReadMode =
   | { readonly app: true; readonly platform: string };
 
 const PLATFORM: ReadMode = { app: false };
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-const recordOf = (value: unknown): Record<string, unknown> =>
-  isRecord(value) ? value : {};
 
 const APP_REFERENCE = /Refs ([\w.-]+\/[\w.-]+)#(\d+)/g;
 
@@ -77,34 +68,7 @@ interface ReadScope {
   readonly mode: ReadMode;
   readonly owner: string;
   readonly releaseGate: boolean;
-}
-
-function parsedStatus(text: string, head: string): unknown {
-  try {
-    const parsed: unknown = JSON.parse(text);
-    return parsed;
-  } catch {
-    throw new QueueError(
-      `gh returned unreadable commit status for ${head.slice(0, 7)}; rerun the command.`,
-    );
-  }
-}
-
-async function evidenceAt(
-  { context, repo, root }: ReadScope,
-  head: string,
-): Promise<string | undefined> {
-  const text = await gh(
-    context,
-    ["api", `repos/${repo}/commits/${head}/status`],
-    root,
-  );
-  const statuses = parsedStatus(text, head);
-  const list = recordOf(statuses)["statuses"];
-  const evidence = (Array.isArray(list) ? list : [])
-    .map(recordOf)
-    .find((status) => status["context"] === EVIDENCE_CONTEXT);
-  return evidence?.["state"] === "success" ? head : undefined;
+  readonly waitForChecks: boolean;
 }
 
 type Reviewers = () => Promise<string[]>;
@@ -118,30 +82,6 @@ const NO_FULL_FACTS: FullFacts = {
   readyExceptCoverage: false,
   fullRunInFlight: false,
 };
-
-type Checks = AppChecks["checks"];
-
-async function checksOf(
-  { context, root, mode }: ReadScope,
-  target: { repo: string; pr: number },
-  view: PrView,
-  reviewers: string[],
-): Promise<Checks> {
-  const { runner } = context.deps;
-  if (mode.app) {
-    const app = await gatherAppChecks(runner, root, target, view, reviewers);
-    return app.checks;
-  }
-  const gathered = await gatherChecks(runner, root, target, view, reviewers);
-  const light = await isLightPullRequest(
-    context,
-    root,
-    target.repo,
-    target.pr,
-    view,
-  );
-  return withLightReview(gathered, view, light);
-}
 
 async function fullFactsOf(
   scope: ReadScope,
@@ -189,17 +129,6 @@ async function fullFactsOf(
   };
 }
 
-export async function judgeRead<T>(read: () => Promise<T>): Promise<T> {
-  try {
-    return await read();
-  } catch (error) {
-    if (error instanceof JudgeError) {
-      throw new QueueError(error.message);
-    }
-    throw error;
-  }
-}
-
 async function evidenceHeadOf(
   scope: ReadScope,
   head: string,
@@ -220,6 +149,15 @@ const releaseRow = (
   row["headRefName"] === RELEASE_BRANCH &&
   row["isCrossRepository"] === false;
 
+async function pendingChecksOf(
+  { context, repo, root, mode }: ReadScope,
+  pr: number,
+): Promise<string[]> {
+  const view = await judgeRead(() => readPr(context, root, repo, pr));
+  const required = mode.app ? [CI_JOB] : [CI_JOB, SCAN_JOB];
+  return required.filter((name) => job(view, name).result === "pending");
+}
+
 async function queuedOf(
   scope: ReadScope,
   reviewers: Reviewers,
@@ -233,6 +171,10 @@ async function queuedOf(
   const held = sendBackStanding(trail, head) !== undefined;
   const behindMain = row["mergeStateStatus"] === "BEHIND";
   const release = releaseRow(scope, row);
+  const pendingChecks =
+    approved && scope.waitForChecks
+      ? await pendingChecksOf(scope, number)
+      : undefined;
   return {
     number,
     head,
@@ -250,6 +192,7 @@ async function queuedOf(
     ...(approved
       ? NO_FULL_FACTS
       : await fullFactsOf(scope, reviewers, number, head)),
+    ...(pendingChecks === undefined ? {} : { pendingChecks }),
   };
 }
 
@@ -290,7 +233,16 @@ export async function readMergeQueue(
     "PR list",
   );
   const owner = await judgeRead(() => ownerLoginFor(context, repo));
-  const scope = { context, repo, root, mode, owner, releaseGate };
+  const waitForChecks = await verdictCarryOn(context.deps.fs, root);
+  const scope = {
+    context,
+    repo,
+    root,
+    mode,
+    owner,
+    releaseGate,
+    waitForChecks,
+  };
   let trusted: Promise<string[]> | undefined;
   const reviewers: Reviewers = () => {
     trusted ??= reviewersOf(context, repo);

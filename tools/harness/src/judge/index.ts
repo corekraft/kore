@@ -30,9 +30,12 @@ export {
   type AppChecks,
 } from "./checks-app.js";
 export {
+  CI_JOB,
   FULL_JOB,
   FULL_WORKFLOW,
+  SCAN_JOB,
   gatherChecks,
+  job,
   reviewCheck,
   type Check,
   type PrComment,
@@ -165,6 +168,7 @@ export {
 } from "./self-change.js";
 export {
   LOOP_SELF_CHANGE_FLAG,
+  lightPathOn,
   localFlagOn,
   loopSelfChangeOn,
 } from "./self-change-flag.js";
