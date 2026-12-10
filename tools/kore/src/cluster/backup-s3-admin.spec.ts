@@ -18,17 +18,26 @@ const pathStyle = {
   pathStyle: true,
 };
 
+type Reply = Pick<Response, "ok" | "status" | "text">;
+
+function reply(status: number, body = ""): Response {
+  const fake: Reply = {
+    ok: status >= 200 && status < 300,
+    status,
+    text: async () => body,
+  };
+  return fake as Response;
+}
+
 function page(keys: string[], next?: string): Response {
   const contents = keys.map((key) => `<Contents><Key>${key}</Key></Contents>`);
   const tail =
     next === undefined
       ? "<IsTruncated>false</IsTruncated>"
       : `<IsTruncated>true</IsTruncated><NextContinuationToken>${next}</NextContinuationToken>`;
-  return new Response(
+  return reply(
+    200,
     `<ListBucketResult>${contents.join("")}${tail}</ListBucketResult>`,
-    {
-      status: 200,
-    },
   );
 }
 
@@ -97,9 +106,9 @@ test("a listing follows the continuation token across pages, with the query in c
 });
 
 test("a listing that says it is truncated but names no token is refused, not silently cut short", async () => {
-  const truncated = new Response(
+  const truncated = reply(
+    200,
     "<ListBucketResult><Contents><Key>vps/a.sql.age</Key></Contents><IsTruncated>true</IsTruncated></ListBucketResult>",
-    { status: 200 },
   );
   const admin = s3ObjectAdmin({
     target: pathStyle,
@@ -118,9 +127,7 @@ test("a refused listing names the status and how to fix it: the read credential'
     target: pathStyle,
     credentials: READ,
     now: () => NOW,
-    fetch: vi.fn<typeof fetch>(
-      async () => new Response("AccessDenied", { status: 403 }),
-    ),
+    fetch: vi.fn<typeof fetch>(async () => reply(403, "AccessDenied")),
   });
   const failure = await admin.list("vps/").catch((error: unknown) => error);
   expect(failure).toBeInstanceOf(Error);
@@ -131,9 +138,7 @@ test("a refused listing names the status and how to fix it: the read credential'
 });
 
 test("a removal sends one signed DELETE to the object's key and reports nothing", async () => {
-  const send = vi.fn<typeof fetch>(
-    async () => new Response(null, { status: 204 }),
-  );
+  const send = vi.fn<typeof fetch>(async () => reply(204));
   const admin = s3ObjectAdmin({
     target: pathStyle,
     credentials: READ,
@@ -153,7 +158,7 @@ test("an object already absent is not an error, so a rerun of a prune finishes",
     target: pathStyle,
     credentials: READ,
     now: () => NOW,
-    fetch: vi.fn<typeof fetch>(async () => new Response(null, { status: 404 })),
+    fetch: vi.fn<typeof fetch>(async () => reply(404)),
   });
   await expect(admin.remove(KEY)).resolves.toBeUndefined();
 });
@@ -163,9 +168,7 @@ test("a refused removal names the key, the status and the delete fix, and never 
     target: pathStyle,
     credentials: READ,
     now: () => NOW,
-    fetch: vi.fn<typeof fetch>(
-      async () => new Response("AccessDenied", { status: 403 }),
-    ),
+    fetch: vi.fn<typeof fetch>(async () => reply(403, "AccessDenied")),
   });
   const failure = await admin.remove(KEY).catch((error: unknown) => error);
   expect(failure).toBeInstanceOf(Error);
@@ -180,9 +183,7 @@ test("a refused removal names the prefix its own key sits under, not another env
     target: pathStyle,
     credentials: READ,
     now: () => NOW,
-    fetch: vi.fn<typeof fetch>(
-      async () => new Response("AccessDenied", { status: 403 }),
-    ),
+    fetch: vi.fn<typeof fetch>(async () => reply(403, "AccessDenied")),
   });
   const failure = await admin
     .remove("prod/app/2026-11-01T02-00-00Z.sql.age")
@@ -193,9 +194,7 @@ test("a refused removal names the prefix its own key sits under, not another env
 });
 
 test("a virtual-hosted target addresses the bucket in the host name, not the path", async () => {
-  const send = vi.fn<typeof fetch>(
-    async () => new Response(null, { status: 204 }),
-  );
+  const send = vi.fn<typeof fetch>(async () => reply(204));
   const admin = s3ObjectAdmin({
     target: { ...pathStyle, pathStyle: false },
     credentials: READ,
@@ -210,9 +209,8 @@ test("a virtual-hosted target addresses the bucket in the host name, not the pat
 });
 
 test("a read fetches one object's text by its key, signed with the read credential", async () => {
-  const send = vi.fn<typeof fetch>(
-    async () =>
-      new Response("-----BEGIN AGE ENCRYPTED FILE-----\n", { status: 200 }),
+  const send = vi.fn<typeof fetch>(async () =>
+    reply(200, "-----BEGIN AGE ENCRYPTED FILE-----\n"),
   );
   const admin = s3ObjectAdmin({
     target: pathStyle,
@@ -238,9 +236,7 @@ test("a refused read names the key, the status and the read fix, and never the c
     target: pathStyle,
     credentials: READ,
     now: () => NOW,
-    fetch: vi.fn<typeof fetch>(
-      async () => new Response("NoSuchKey", { status: 404 }),
-    ),
+    fetch: vi.fn<typeof fetch>(async () => reply(404, "NoSuchKey")),
   });
   const failure = await admin.get(KEY).catch((error: unknown) => error);
   expect(failure).toBeInstanceOf(Error);
