@@ -25,13 +25,13 @@ replication, and retention belong to its provider (plan: Managed cluster).
 
 ## Restore and disaster recovery
 
-| Loss                           | Recovery                                                                                                                         |
-| ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------- |
-| Registry pod or its claim      | `kore platform up --environment local` recreates the release; `kore local up` rebuilds, republishes, re-signs, and redeploys.    |
-| The whole profile              | `kore local up --environment local` on a fresh profile; restore retained data afterwards with `kore data restore`.               |
-| Registry credentials leaked    | `kore registry rotate-credentials --environment local --yes` ([ADR 0055](../domains/images/decisions/0055-registry-credential-rotation.md)).    |
-| Registry certificate or CA     | See [trust roots and rotation](trust-and-rotation.md#registry-certificate-and-ca).                                               |
-| Signing key lost with the node | The key is a cluster Secret; a fresh `kore local up` generates a new one and re-signs every image. No old signature is reusable. |
+| Loss                           | Recovery                                                                                                                                     |
+| ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| Registry pod or its claim      | `kore platform up --environment local` recreates the release; `kore local up` rebuilds, republishes, re-signs, and redeploys.                |
+| The whole profile              | `kore local up --environment local` on a fresh profile; restore retained data afterwards with `kore data restore`.                           |
+| Registry credentials leaked    | `kore registry rotate-credentials --environment local --yes` ([ADR 0055](../domains/images/decisions/0055-registry-credential-rotation.md)). |
+| Registry certificate or CA     | See [trust roots and rotation](trust-and-rotation.md#registry-certificate-and-ca).                                                           |
+| Signing key lost with the node | The key is a cluster Secret; a fresh `kore local up` generates a new one and re-signs every image. No old signature is reusable.             |
 
 Recovery objective for the local profile: **RPO** is "the last git commit" for
 images (nothing in the store is unique) and "the last `kore data export`" for
@@ -51,7 +51,8 @@ backup of its own ([ADR 0156](../decisions/0156-the-box-is-rebuilt-from-git-ghcr
   every digest a current record names, plus the revert targets the retention rule
   keeps. GHCR must keep those versions. A GitHub outage during a rebuild halts the
   copy, as it halts app delivery. **Planned**: the copy is the controller's step
-  of kore platform up --environment vps --recover, which is not built yet.
+  of kore platform up --environment vps --recover. That command creates the
+  recovery hold, but the copy step is not built yet.
 - **Credentials and the CA are regenerated.** The registry's push and read
   credentials and its CA are made again on install and never backed up. After a
   rebuild, k3s must trust the new CA. The k3s role reads it from the registry's
