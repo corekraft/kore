@@ -25,9 +25,12 @@ const LEDGER = ".kore/state/ledger.jsonl";
 const RETIRED_CODE = "tools/kore/src/gateway.ts";
 
 const activationLine = `${JSON.stringify({
+  schema: 1,
+  id: "activation-1",
   source: "claude",
   kind: "flag.activated",
   occurredAt: "2026-11-20T00:00:00.000Z",
+  recordedAt: "2026-11-20T00:00:00.000Z",
   idea: String(IDEA),
   label: `${FLAG}@local`,
 })}\n`;
