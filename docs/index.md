@@ -579,6 +579,8 @@ decisions; read one only when planning that area, and expect it to change.
 - [`docs/ideas/0199-writer-clears-context-between-tickets.md`](ideas/0199-writer-clears-context-between-tickets.md) — One writer session lands up to three tickets, with a context clear between them, so the host starts fewer sessions per merged pull request
 - [`docs/ideas/0200-proof-run-gate-works-in-local.md`](ideas/0200-proof-run-gate-works-in-local.md) — proof-run-gate works in local
 - [`docs/ideas/0201-type-aware-lint-in-ci-works-in-local-live-run.md`](ideas/0201-type-aware-lint-in-ci-works-in-local-live-run.md) — type-aware-lint-in-ci works in local (live run)
+- [`docs/ideas/0202-prove-platform-dns-on-kore-vps.md`](ideas/0202-prove-platform-dns-on-kore-vps.md) — The platform DNS rewrites the platform zone on kore-vps, and the platform-dns row reports ready
+- [`docs/ideas/0203-prove-platform-dns-host-address-on-kore-vps.md`](ideas/0203-prove-platform-dns-host-address-on-kore-vps.md) — With platform-dns-host-address on, kore platform up on kore-vps keeps the platform DNS ready
 
 ## Operations and Guides
 
