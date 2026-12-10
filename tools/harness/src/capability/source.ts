@@ -46,6 +46,8 @@ const ITEMS_WHAT = "gh api graphql for the capability items";
 const ITEMS_FIX =
   "Set GH_TOKEN to the workflow token in CI, or run gh auth login, then rerun.";
 
+const RATE_LIMITED = /rate limit|HTTP 40[39]\b/i;
+
 export interface BatchedIssue {
   closed: boolean;
   completed: boolean;
@@ -140,9 +142,15 @@ export async function batchedIssues(
       `${ITEMS_WHAT} could not read every item: ${messagesOf(errors)} Check that each capability item is an issue of this repository, then rerun.`,
     );
   }
-  if (errors.length > 0) {
+  if (
+    errors.length > 0 ||
+    (found.code !== 0 && RATE_LIMITED.test(found.stderr))
+  ) {
+    const reason = (
+      errors.length > 0 ? messagesOf(errors) : found.stderr.trim()
+    ).replace(/\.+$/, "");
     throw new CommandError(
-      `${ITEMS_WHAT} was refused: ${messagesOf(errors).replace(/\.+$/, "")}. A rate limit or query limit clears on its own, so wait and rerun. For any other message, check gh auth status, then rerun.`,
+      `${ITEMS_WHAT} was refused: ${reason}. A rate limit or query limit clears on its own, so wait and rerun. For any other message, check gh auth status, then rerun.`,
     );
   }
   if (found.code !== 0) {

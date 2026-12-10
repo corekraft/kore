@@ -2,6 +2,9 @@ import { describe, expect, it, vi } from "vitest";
 import type { Runner } from "../runtime/index.js";
 import { batchedIssues } from "./source.js";
 
+vi.mock("../flag/index.js", () => ({}));
+vi.mock("../idea/index.js", () => ({}));
+
 const ROOT = "/repo";
 
 const TWO_ITEMS = JSON.stringify({
@@ -171,6 +174,21 @@ describe("batchedIssues, when GitHub refuses the query", () => {
       ),
     ).rejects.toThrow(
       "gh api graphql for the capability items was refused: API rate limit exceeded. A rate limit or query limit clears on its own, so wait and rerun. For any other message, check gh auth status, then rerun.",
+    );
+  });
+
+  it("names the wait fix, not the token fix, when gh reports a secondary rate limit with no GraphQL errors", async () => {
+    await expect(
+      batchedIssues(
+        answering({
+          code: 1,
+          stderr: "HTTP 403: You have exceeded a secondary rate limit",
+        }),
+        ROOT,
+        [2278],
+      ),
+    ).rejects.toThrow(
+      "gh api graphql for the capability items was refused: HTTP 403: You have exceeded a secondary rate limit. A rate limit or query limit clears on its own, so wait and rerun. For any other message, check gh auth status, then rerun.",
     );
   });
 });
