@@ -13,7 +13,7 @@ guard-metric: outcomes.reverts.rate
 issue: https://github.com/corekraft/kore/issues/4233
 ---
 
-# Idea 0194: A No flag line lets a first-install change merge after one live run
+# Idea 0196: A No flag line lets a first-install change merge after one live run
 
 ## Why
 
@@ -21,4 +21,4 @@ A first-install change that no flag can hold had no rule that the tools read. Th
 
 ## How the result is recorded
 
-The 14-day window starts when [the last ticket of this work](https://github.com/corekraft/kore/issues/4233) merges. After the window ends, run `node skills/bin/harness.mjs evaluate --idea <idea number> --changed-by-pr <number of that pull request>`. The case is rare, so the result can be inconclusive.
+The 14-day window starts when [Tell the roles and the template how a No flag change proves itself](https://github.com/corekraft/kore/issues/4233) merges. After the window ends, run `node skills/bin/harness.mjs evaluate --idea <idea number> --changed-by-pr <number of that pull request>`. The case is rare, so the result can be inconclusive.

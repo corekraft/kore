@@ -14,7 +14,7 @@ Refines: [Live proof gates activation, not merge](0077-live-proof-gates-activati
 
 ## Context
 
-The principles review asks for a flag that is off. Some changes have an effect only when kore installs into an empty target. No flag can hold such a change. With a flag off, the first install stays broken. [The istio-cni values change](https://github.com/corekraft/kore/pull/3969) had a live run before merge.
+The principles review asks for a flag that is off. Some changes have an effect only when kore installs into an empty target. No flag can hold such a change. With a flag off, the first install stays broken. [feat(platform): give the vps overlay its istio-cni values file](https://github.com/corekraft/kore/pull/3969) had a live run before merge.
 
 ## Decision
 
@@ -33,6 +33,6 @@ The principles review asks for a flag that is off. Some changes have an effect o
 ## Consequences
 
 - The new checks apply only to a pull request with a `No flag:` line.
-- kore-vps is not an empty target for a part that it already installed. A later change of such a part waits for [the rehearsal k3s](https://github.com/corekraft/kore/issues/1506). Do not remove a part from kore-vps to make an empty target.
+- kore-vps is not an empty target for a part that it already installed. A later change of such a part waits for [A rehearsal k3s runs in an Incus VM from the same role, built only while rehearsing](https://github.com/corekraft/kore/issues/1506). Do not remove a part from kore-vps to make an empty target.
 - This record gives no consent to change a host or a cluster.
 - Not verified: how a rehearsal run uses the vps overlay with a kube context that is not production.
