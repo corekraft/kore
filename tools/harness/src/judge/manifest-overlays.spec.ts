@@ -1,5 +1,8 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { featuresOf } from "./overlay-features.js";
 import { baseOverlays, type Api } from "./manifest-source.js";
+
+vi.mock("./overlay-features.js", () => ({ featuresOf: vi.fn() }));
 
 const REPO = "corekraft/kore";
 const BASE = "1111111";
@@ -30,18 +33,21 @@ const fakeApi = (texts: Record<string, string>, environments: string[]) =>
     return texts[path] ?? "";
   });
 
+beforeEach(() => {
+  vi.mocked(featuresOf).mockImplementation((text) =>
+    text === undefined ? null : { read: text },
+  );
+});
+
 describe("baseOverlays reads each environment overlay at the merge base", () => {
   it("returns the features each overlay declares, read at the merge base and not at the head", async () => {
     const api = fakeApi(
-      {
-        [LOCAL]: '{"features": {"a": true}}',
-        [VPS]: '{"features": {"registry-tailnet-forward": false}}',
-      },
+      { [LOCAL]: "local-base-text", [VPS]: "vps-base-text" },
       ["local", "vps"],
     );
     expect(await baseOverlays(api, REPO, BASE, HEAD)).toEqual([
-      { environment: "local", features: { a: true } },
-      { environment: "vps", features: { "registry-tailnet-forward": false } },
+      { environment: "local", features: { read: "local-base-text" } },
+      { environment: "vps", features: { read: "vps-base-text" } },
     ]);
     const reads = api.mock.calls.filter(
       ([args]) => !args.some((a) => a.includes("/compare/")),
@@ -51,8 +57,22 @@ describe("baseOverlays reads each environment overlay at the merge base", () => 
     }
   });
 
+  it("hands each overlay's merge-base text to featuresOf and not the head text", async () => {
+    const api = fakeApi({ [VPS]: "vps-base-text" }, ["vps"]);
+    await baseOverlays(api, REPO, BASE, HEAD);
+    expect(featuresOf).toHaveBeenCalledWith("vps-base-text");
+  });
+
+  it("reports an overlay as unreadable when featuresOf cannot read its features", async () => {
+    vi.mocked(featuresOf).mockReturnValue(null);
+    const api = fakeApi({ [LOCAL]: "not json" }, ["local"]);
+    expect(await baseOverlays(api, REPO, BASE, HEAD)).toEqual([
+      { environment: "local", features: null },
+    ]);
+  });
+
   it("lists the environment directories through the contents API, never the recursive tree", async () => {
-    const api = fakeApi({ [VPS]: '{"features": {}}' }, ["vps"]);
+    const api = fakeApi({ [VPS]: "vps-base-text" }, ["vps"]);
     await baseOverlays(api, REPO, BASE, HEAD);
     const endpoints = api.mock.calls.flatMap(([args]) => args.join(" "));
     expect(endpoints.join("\n")).not.toContain("git/trees");
@@ -67,22 +87,6 @@ describe("baseOverlays reads each environment overlay at the merge base", () => 
   it("reads no overlay for an environment directory that has no environment.yaml", async () => {
     const api = fakeApi({}, ["vps"]);
     expect(await baseOverlays(api, REPO, BASE, HEAD)).toEqual([]);
-  });
-
-  it("reads an overlay with no features object as declaring no flag", async () => {
-    const api = fakeApi({ [LOCAL]: '{"name": "local"}' }, ["local"]);
-    expect(await baseOverlays(api, REPO, BASE, HEAD)).toEqual([
-      { environment: "local", features: {} },
-    ]);
-  });
-
-  it("reads an overlay that is not JSON as unreadable, so it declares nothing it can be trusted for", async () => {
-    const api = fakeApi({ [LOCAL]: "features: { a: true }  # comment" }, [
-      "local",
-    ]);
-    expect(await baseOverlays(api, REPO, BASE, HEAD)).toEqual([
-      { environment: "local", features: null },
-    ]);
   });
 
   it("reads no overlay when the base lists no environment", async () => {
