@@ -31,7 +31,7 @@ describe("the evidence workflow in the writer definition", () => {
 
   it("tells a writer that a rerun of pr evidence waits for the workflow, and that a fork head runs with --args-json", () => {
     expect(stepStarting("**Rerun evidence after each push.**")).toContain(
-      `A fork head is refused there, so run \`pr evidence <pr> --args-json '["--run","<command>"]'\` instead, which runs on this host.`,
+      `A fork head is refused by the flag's workflow, so with the flag on run \`pr evidence <pr> --args-json '["--run","<command>","--test","<command>","--diagram","<Mermaid text>"]'\` on this host, where a --diagram value is Mermaid text, not a file.`,
     );
   });
 });

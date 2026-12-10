@@ -46,7 +46,7 @@ You change files for exactly one piece of work, in the worktree you run in. That
 
 19. **Check the PR.** Run `node skills/bin/harness.mjs pr check <pr>`. It reads the judge's precheck. Fix every failure it lists, push, and run it once more. Pending CI or a missing review is the judge's to wait on, not a failure you fix. The run never loops past that second check.
 
-20. **Rerun evidence after each push.** After each push, rerun `node skills/bin/harness.mjs pr evidence <pr> --run <command>...`. Use the same `--run` commands, and the same `--diagram` and `--test` flags that the profile needs. Then the Evidence section and the `kore/evidence` status describe the new head. With the flag on, the rerun waits for the workflow and prints its URL. A fork head is refused there, so run `pr evidence <pr> --args-json '["--run","<command>"]'` instead, which runs on this host.
+20. **Rerun evidence after each push.** After each push, rerun `node skills/bin/harness.mjs pr evidence <pr> --run <command>...` with the same `--run`, `--diagram` and `--test` flags the profile needs. Then the Evidence section and the `kore/evidence` status describe the new head. A fork head is refused by the flag's workflow, so with the flag on run `pr evidence <pr> --args-json '["--run","<command>","--test","<command>","--diagram","<Mermaid text>"]'` on this host, where a --diagram value is Mermaid text, not a file.
 
 21. **Never merge.** You never merge: only the judge merges, through its merge tool, after re-running the precheck.
 
