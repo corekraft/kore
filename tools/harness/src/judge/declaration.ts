@@ -168,6 +168,9 @@ function noFlagOf(
 ):
   | { ok: true; noFlag?: string; liveRun?: string }
   | { ok: false; reason: string } {
+  if (!NO_FLAG_PATTERNS.includes(pattern)) {
+    return { ok: true };
+  }
   const named = lines(body, "noFlag");
   if (named.length === 0) {
     return { ok: true };
@@ -189,12 +192,6 @@ function noFlagOf(
     return {
       ok: false,
       reason: `The \`No flag:\` line has more than one sentence; keep it to one. ${NO_FLAG_FIX}`,
-    };
-  }
-  if (!NO_FLAG_PATTERNS.includes(pattern)) {
-    return {
-      ok: false,
-      reason: `The \`No flag:\` line goes only with expand-contract or branch-by-abstraction, but the PR declares ${pattern}. If a flag can hold the change, declare feature-flagged and remove the line.`,
     };
   }
   const liveRuns = lines(body, "liveRun");

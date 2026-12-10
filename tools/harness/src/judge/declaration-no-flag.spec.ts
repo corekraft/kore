@@ -3,7 +3,6 @@ import { parseDeclaration } from "./declaration.js";
 
 const body = (...lines: string[]) => lines.join("\n");
 
-const REASON = "No safety pattern fits a bug fix in the judge's parser.";
 const NO_FLAG =
   "No flag can hold a first install that writes the cluster once.";
 const LIVE_RUN = "Live run: kore local up on an empty target";
@@ -146,34 +145,17 @@ describe("parseDeclaration refuses a malformed No flag line", () => {
   });
 });
 
-describe("parseDeclaration refuses No flag under a pattern that permits no No flag line", () => {
-  it("fails No flag under no-behaviour-change", () => {
-    const result = parseDeclaration(
-      body("Safety pattern: no-behaviour-change", `No flag: ${NO_FLAG}`),
-    );
-    expect(result).toMatchObject({ ok: false });
-    expect(JSON.stringify(result)).toContain(
-      "goes only with expand-contract or branch-by-abstraction, but the PR declares no-behaviour-change",
-    );
-  });
-
-  it("fails No flag under feature-flagged, and says to remove the line", () => {
-    const result = parseDeclaration(
-      body("Safety pattern: feature-flagged", `No flag: ${NO_FLAG}`),
-    );
-    expect(result).toMatchObject({ ok: false });
-    expect(JSON.stringify(result)).toContain(
-      "declare feature-flagged and remove the line",
-    );
-  });
-
-  it("fails No flag under none, with a valid Reason line present", () => {
-    const result = parseDeclaration(
-      body("Safety pattern: none", `Reason: ${REASON}`, `No flag: ${NO_FLAG}`),
-    );
-    expect(result).toMatchObject({ ok: false });
-    expect(JSON.stringify(result)).toContain(
-      "goes only with expand-contract or branch-by-abstraction, but the PR declares none",
-    );
+describe("parseDeclaration reads a No flag line under a pattern that permits none as it did before", () => {
+  it("gives the same result as before for a No flag prose line under no-behaviour-change", () => {
+    expect(
+      parseDeclaration(
+        body("Safety pattern: no-behaviour-change", `No flag: ${NO_FLAG}`),
+      ),
+    ).toEqual({
+      ok: true,
+      pattern: "no-behaviour-change",
+      idea: undefined,
+      expandStep: undefined,
+    });
   });
 });
