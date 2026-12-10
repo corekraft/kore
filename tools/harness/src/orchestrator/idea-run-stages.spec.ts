@@ -54,6 +54,7 @@ function fakeHarness(answers: Answers = {}) {
       log.push("delivery");
       return Promise.resolve(answers.delivery ?? { pr: 50, merged: true });
     }),
+    lightPath: vi.fn<Harness["lightPath"]>(() => Promise.resolve(false)),
     review: vi.fn<Harness["review"]>(() => {
       log.push("review");
       return Promise.resolve();

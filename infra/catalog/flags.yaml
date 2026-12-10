@@ -126,6 +126,11 @@
         "applies": ["local", "vps", "managed-example"]
       },
       {
+        "name": "platform-recovery-hold",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example"]
+      },
+      {
         "name": "platform-shared-gateway",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example"]
@@ -215,6 +220,12 @@
       },
       {
         "name": "golden-path-bff-shared-session",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example"],
+        "requires": ["golden-path-signin"]
+      },
+      {
+        "name": "golden-path-bff-no-tokens",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example"],
         "requires": ["golden-path-signin"]
@@ -662,6 +673,7 @@
         "applies": ["local"]
       },
       { "name": "ledger-archive", "kind": "harness", "applies": ["local"] },
+      { "name": "github-read-cache", "kind": "harness", "applies": ["local"] },
       {
         "name": "judge-evidence-valid",
         "kind": "harness",
@@ -679,6 +691,11 @@
         "applies": ["local"]
       },
       {
+        "name": "related-tests-in-ci",
+        "kind": "harness",
+        "applies": ["local"]
+      },
+      {
         "name": "pr-declaration-blocks",
         "kind": "harness",
         "applies": ["local"]
@@ -689,6 +706,7 @@
         "kind": "harness",
         "applies": ["local"]
       },
-      { "name": "verdict-carry", "kind": "harness", "applies": ["local"] }
+      { "name": "verdict-carry", "kind": "harness", "applies": ["local"] },
+      { "name": "flag-retire-local", "kind": "harness", "applies": ["local"] }
     ]
 }

@@ -45,6 +45,7 @@ export class Tally {
   private readonly open = new Map<Stage, Span[]>(
     STAGES.map((stage) => [stage, []]),
   );
+  private readonly activeSpans: Span[] = [];
   private current = new Map<Stage, Span>();
 
   beginIdea() {
@@ -94,6 +95,17 @@ export class Tally {
       from,
       to,
     );
+    if (field === "activeMs") {
+      this.activeSpans.push([from, to]);
+    }
+  }
+
+  activeSecondsIn(span: Span): number {
+    const ms = this.activeSpans.reduce(
+      (sum, [from, to]) => sum + clipMs(span, from, to),
+      0,
+    );
+    return ms / 1000;
   }
 
   addToil(stage: Stage, kind: ToilKind, from: number, to: number) {

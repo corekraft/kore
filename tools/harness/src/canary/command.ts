@@ -21,6 +21,7 @@ export interface ReportRequest {
 export interface ReportPorts {
   runner: Runner;
   now: Date;
+  exclusions: () => Promise<CanaryExclusion[]>;
 }
 
 export interface CanaryReport {
@@ -114,10 +115,11 @@ export async function canaryReport(
   const context = requireContext(request.context);
   const from = requireFirstDay(request.from);
   const [fromDay, toDay] = rangeOf(from, request.to);
+  const exclusions = await ports.exclusions();
   const days = await readRange(ports.runner, { context, fromDay, toDay });
   const counters: CanaryCounters = countCanaryMinutes({
     lines: days.flatMap((day) => day.lines),
-    exclusions: [],
+    exclusions,
     fromDay,
     toDay,
     until: untilMinute(ports.now),
@@ -127,8 +129,20 @@ export async function canaryReport(
     from: fromDay,
     to: toDay,
     days: counters.days,
-    exclusions: [],
+    exclusions: usedExclusions(counters.days, exclusions),
     unreadable: counters.unreadable,
     duplicates: counters.duplicates,
   };
+}
+
+function usedExclusions(
+  days: readonly DayCounters[],
+  declared: readonly CanaryExclusion[],
+): CanaryExclusion[] {
+  const used = new Set(
+    days.flatMap((day) =>
+      day.excludedMinutes.map((minute) => minute.exclusion),
+    ),
+  );
+  return declared.filter((item) => used.has(item));
 }
