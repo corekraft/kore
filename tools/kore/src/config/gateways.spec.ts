@@ -1,6 +1,10 @@
 import { expect, test, vi } from "vitest";
 import { fakeEnvironment, malformed } from "./config-support.js";
-import { featureEnabled, serviceListenerSetsFlag } from "./features.js";
+import {
+  externalGatewayFlag,
+  featureEnabled,
+  serviceListenerSetsFlag,
+} from "./features.js";
 import {
   externalGateway,
   gatewayArgs,
@@ -124,6 +128,23 @@ test("service-listener-sets on with an issuer on gateways.internal has no valida
       }),
     ),
   ).toEqual([]);
+});
+
+test("external-gateway and service-listener-sets on together are refused by the gateway checks, naming both flags, the overlay and the issue that removes the refusal", () => {
+  expect(
+    gatewayErrors(
+      staging({
+        platform: { ...platform, internalDomain: "internal.example.com" },
+        features: {
+          [externalGatewayFlag]: true,
+          [serviceListenerSetsFlag]: true,
+        },
+        gateways: { internal, external },
+      }),
+    ),
+  ).toEqual([
+    "environment staging turns on external-gateway and service-listener-sets together, which lets port 80 admit any HTTPRoute from a labelled namespace until the admission policy enforces; turn one of the two flags off in the staging overlay. Admission policy: limit port 80 of the external gateway to the redirect and solver routes (https://github.com/corekraft/kore/issues/4662) removes this refusal when it enforces",
+  ]);
 });
 
 test("service-listener-sets off needs no issuer, so the single gateway field alone is valid", () => {
