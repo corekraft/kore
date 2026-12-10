@@ -854,7 +854,10 @@ side; send-backs, failed review rounds, rework and violations are placed by the 
 recorded, as in the unsplit figures. TIME must lie inside the since and until bounds when they are given (equal to a
 bound is allowed and leaves one side empty); the bounds still clip both sides, so a change merged
 before the since bound is on neither. Without the split-at option the report has neither key and prints no such
-lines. `version` moved to 39 when `reviewRounds` joined the report and to 40 when `violationsByRule` and
+lines. With the light-path flag on in the local overlay, the split also adds `mergedSessionsSplit`, with `at`,
+`before` and `after`, each side giving the sessions and agent-minutes per merged change; the text prints them as
+`Sessions per merged change, split at TIME:` and `Agent-minutes per merged change, split at TIME:`. With the flag
+off the report has no `mergedSessionsSplit` key and prints neither line. `version` moved to 39 when `reviewRounds` joined the report and to 40 when `violationsByRule` and
 `breakEven` did; the split keys do not move it.
 The cut itself is `splitSpanAt` and `splitFiguresAt` in `tools/harness/src/flow/date-split.ts`: a
 figure that reads a span can be read on either side of a date by passing it to `splitFiguresAt`.

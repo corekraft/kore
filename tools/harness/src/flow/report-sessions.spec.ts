@@ -12,7 +12,6 @@ import {
   cover,
   fakeLife,
   fakeTally,
-  run,
 } from "./report-support.js";
 
 vi.mock("./bottleneck.js");
@@ -59,10 +58,14 @@ describe("buildReport sessions per merged change: split at the caller's time, on
     );
   });
 
-  it("leaves the sessions split out, and computes none, when not asked", () => {
+  it("leaves the sessions split out, and computes none, when not asked, even with a split time", () => {
     fakeTally();
 
-    const r = run([]);
+    const r = buildReport([], {
+      asOf: ASOF,
+      minCompletedIdeas: 1,
+      splitAt: new Date(500),
+    });
 
     expect("mergedSessionsSplit" in r).toBe(false);
     expect(mergedSessions).not.toHaveBeenCalled();
