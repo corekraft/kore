@@ -34,7 +34,8 @@ import {
   REPORT_ONLY_CHECKS,
 } from "./precheck-pattern.js";
 import { readAppChecks, type AppTarget } from "./precheck-app.js";
-import { finishReport } from "./precheck-finish.js";
+import { withLiveRun } from "./live-run.js";
+import { lightFields } from "./precheck-light.js";
 import { apiFor, gh, readDiff, readPr } from "./pr-read.js";
 import { assess } from "./verdict.js";
 
@@ -46,9 +47,6 @@ export interface PrecheckOptions {
   ownerStop?: () => Promise<string | undefined>;
   readWriter?: ReadWriter | undefined;
 }
-
-const filesWithSides = (api: Api, repo: string, view: PrView, text: string) =>
-  withManifestSides(parseDiff(text), api, repo, view.baseSha, view.headSha);
 
 async function diffChanges(
   api: Api,
@@ -253,7 +251,13 @@ export async function precheck(...args: PrecheckArgs): Promise<Report> {
   const read = await readDiff(context, root, repo, pr, view);
   const base = await gatherChecks(runner, root, { repo, pr }, view, reviewers);
   const api = apiFor(context, root, repo, pr, read.local);
-  const files = await filesWithSides(api, repo, view, read.text);
+  const files = await withManifestSides(
+    parseDiff(read.text),
+    api,
+    repo,
+    view.baseSha,
+    view.headSha,
+  );
   const hints = withMode(
     await hintsOf(
       declaration.pattern,
@@ -285,8 +289,7 @@ export async function precheck(...args: PrecheckArgs): Promise<Report> {
     verdictFor,
   );
   const changes = await diffChanges(api, repo, files, view, declaration.idea);
-  const fin = { context, root, repo, api, declaration, files, diff: read.text };
-  return finishReport(fin, {
+  return withLiveRun(api, repo, declaration, {
     pr,
     head: view.headSha,
     reviewers: [...reviewers],
@@ -301,5 +304,6 @@ export async function precheck(...args: PrecheckArgs): Promise<Report> {
     unverified: [...verdict.unverified, ...unavailable],
     ...(hostnames.touches ? { hostnames } : {}),
     ...frictionFields(view.body),
+    ...(await lightFields(context, root, declaration, files, read.text)),
   });
 }

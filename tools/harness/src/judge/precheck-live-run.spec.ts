@@ -12,8 +12,8 @@ import {
 import { parseDeclaration, type Declaration } from "./declaration.js";
 import { parseDiff, type ChangedFile } from "./diff.js";
 import { hintsFor, type Hints } from "./hints.js";
+import { withLiveRun } from "./live-run.js";
 import { flagSources, withManifestSides, type Api } from "./manifest-source.js";
-import { finishReport } from "./precheck-finish.js";
 import { precheck } from "./precheck.js";
 import { fakeDeps, NO_CLAIMS } from "./precheck-support.js";
 import { apiFor, readDiff, readPr } from "./pr-read.js";
@@ -23,8 +23,9 @@ vi.mock("./checks.js");
 vi.mock("./declaration.js");
 vi.mock("./diff.js");
 vi.mock("./hints.js");
+vi.mock("./live-run.js");
 vi.mock("./manifest-source.js");
-vi.mock("./precheck-finish.js");
+vi.mock("./precheck-light.js");
 vi.mock("./release-evidence.js");
 vi.mock("./pr-read.js");
 vi.mock("./verdict.js");
@@ -95,33 +96,32 @@ function ready(): void {
     unverified: [],
   });
   vi.mocked(hostnameClaims).mockResolvedValue(NO_CLAIMS);
-  vi.mocked(finishReport).mockImplementation(async (_read, report) => report);
+  vi.mocked(withLiveRun).mockImplementation(
+    async (_api, _repo, _decl, report) => report,
+  );
 }
 
-describe("precheck hands a No flag change to the finish step", () => {
-  it("gives the API, the repository, the declaration, the files and the diff with the report", async () => {
+describe("precheck hands a No flag change to the live run check", () => {
+  it("gives the API, the repository, the declaration and the report to the live run check", async () => {
     ready();
     await run();
-    expect(finishReport).toHaveBeenCalledWith(
-      expect.objectContaining({
-        root: ROOT,
-        repo: REPO,
-        api: API,
-        declaration: NO_FLAG_DECLARED,
-        files: FILES,
-        diff: RAW_DIFF,
-      }),
+    expect(withLiveRun).toHaveBeenCalledWith(
+      API,
+      REPO,
+      NO_FLAG_DECLARED,
       expect.objectContaining({ pr: 42, head: HEAD, ok: true }),
     );
   });
 
-  it("returns the report the finish step returns, so a failed live run is not ok", async () => {
+  it("returns the report the live run check returns, so a failed live run is not ok", async () => {
     ready();
-    vi.mocked(finishReport).mockImplementation(async (_read, report) => ({
-      ...report,
-      ok: false,
-      liveRun: LIVE_RUN_FAILED,
-    }));
+    vi.mocked(withLiveRun).mockImplementation(
+      async (_api, _repo, _decl, report) => ({
+        ...report,
+        ok: false,
+        liveRun: LIVE_RUN_FAILED,
+      }),
+    );
     expect(await run()).toMatchObject({
       pr: 42,
       ok: false,

@@ -31,7 +31,6 @@ vi.mock("./manifest-source.js");
 vi.mock("./release-evidence.js");
 vi.mock("./pr-read.js");
 vi.mock("./precheck-light.js");
-vi.mock("./live-run.js", () => ({ withLiveRun: (...a: unknown[]) => a[3] }));
 vi.mock("./verdict.js");
 
 const ROOT = "/repo";
