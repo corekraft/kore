@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { reviewCheck } from "./checks.js";
+import { reviewCheck } from "./checks-review.js";
 import { HEAD, REVIEWERS, review, view } from "./checks-support.js";
 
 describe("reviewCheck passes or fails a trusted verdict", () => {
