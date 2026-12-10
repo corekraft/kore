@@ -14,13 +14,13 @@ export async function decryptBackup(
     Buffer.byteLength(ciphertext) !== manifest.artifact.bytes
   ) {
     throw new DecryptRefusedError(
-      "the stored object does not match its manifest (digest or size differs); nothing was decrypted; check the stored object for a partial or changed upload, then pick another backup, or run the backup job again to write a new one",
+      "the stored object does not match its manifest (digest or size differs); nothing was decrypted",
     );
   }
   const { postgresMajor } = manifest.dump;
   if (postgresMajor !== serverMajor) {
     throw new DecryptRefusedError(
-      `the backup was taken from PostgreSQL ${postgresMajor} and this server is ${serverMajor}; restore needs the same major, so nothing was decrypted; restore into a PostgreSQL ${postgresMajor} server`,
+      `the backup was taken from PostgreSQL ${postgresMajor} and this server is ${serverMajor}; restore needs the same major, so nothing was decrypted`,
     );
   }
   return await decrypt(ciphertext);
