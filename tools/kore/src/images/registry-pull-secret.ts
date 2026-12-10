@@ -3,6 +3,7 @@ import type { Runner } from "../runtime/index.js";
 import {
   registryAddress,
   registryPullSecret,
+  withSecretsRedacted,
   type RegistryCredential,
 } from "./registry-auth.js";
 
@@ -12,30 +13,32 @@ export async function applyRegistryPullSecret(
   namespace: string,
   credential: RegistryCredential,
 ): Promise<void> {
-  await runner.run(
-    "kubectl",
-    [
-      "--context",
-      repository.environment.kubeContext,
-      "apply",
-      "--server-side",
-      "--field-manager=kore-app",
-      "--force-conflicts",
-      "--filename=-",
-    ],
-    {
-      capture: true,
-      input: JSON.stringify({
-        apiVersion: "v1",
-        kind: "List",
-        items: [
-          registryPullSecret(
-            registryAddress(repository),
-            credential,
-            namespace,
-          ),
-        ],
-      }),
-    },
-  );
+  await withSecretsRedacted([credential.password], async () => {
+    await runner.run(
+      "kubectl",
+      [
+        "--context",
+        repository.environment.kubeContext,
+        "apply",
+        "--server-side",
+        "--field-manager=kore-app",
+        "--force-conflicts",
+        "--filename=-",
+      ],
+      {
+        capture: true,
+        input: JSON.stringify({
+          apiVersion: "v1",
+          kind: "List",
+          items: [
+            registryPullSecret(
+              registryAddress(repository),
+              credential,
+              namespace,
+            ),
+          ],
+        }),
+      },
+    );
+  });
 }

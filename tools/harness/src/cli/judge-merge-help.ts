@@ -45,7 +45,7 @@ export const mergeHelp: CommandHelp = {
   effects: {
     kind: "mutates",
     detail:
-      "re-runs the precheck and appends its precheck, guard.audit and guard.pass events to the shared ledger, as judge precheck does (the judge-charter-review and judge-loop-challenge results included), except that with --repo naming another repository (app mode) it appends nothing; then squash-merges the PR on GitHub with the verified head as the match-head-commit, so a head that moved is refused; for a release pull request with judge-release-proof on, it also removes the label autorelease: pending before the merge and puts it back after, with gh pr edit; nothing else changes",
+      "re-runs the precheck and appends its precheck, guard.audit and guard.pass events to the shared ledger, as judge precheck does (the judge-charter-review and judge-loop-challenge results included, and in enforce the judge-upstream-gate pass), except that with --repo naming another repository (app mode) it appends nothing; then squash-merges the PR on GitHub with the verified head as the match-head-commit, so a head that moved is refused; for a release pull request with judge-release-proof on, it also removes the label autorelease: pending before the merge and puts it back after, with gh pr edit; nothing else changes",
   },
   seeAlso: ["judge precheck", "judge approve", "judge send-back"],
 };
