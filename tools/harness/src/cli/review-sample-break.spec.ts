@@ -8,6 +8,7 @@ vi.mock("../sender/index.js", () => ({ signedBody: vi.fn() }));
 
 const ROOT = "/repo";
 const SCRATCH = "/scratch";
+const PRUNE = ["fetch", "--prune", "origin"];
 const DIR = "/scratch/light-path-off-12";
 const BRANCH = "light-sample/light-path-off-12";
 const ISSUE = "https://github.com/corekraft/kore/issues/12";
@@ -226,10 +227,11 @@ describe("the break filer signs the flag-off pull request and repeats it safely"
     );
   });
 
-  it("replaces a flag-off branch that a failed run left on the remote", async () => {
+  it("prunes deleted remote branches, then replaces a flag-off branch that a failed run left on the remote", async () => {
     const runner = runnerWith();
     await filerOf(runner, fsWith()).turnOff(ISSUE);
 
+    expect(runner).toHaveBeenCalledWith("git", PRUNE, { cwd: ROOT });
     expect(runner).toHaveBeenCalledWith(
       "git",
       ["push", "--force-with-lease", "origin", BRANCH],
@@ -239,15 +241,6 @@ describe("the break filer signs the flag-off pull request and repeats it safely"
 });
 
 describe("the break filer clears what an interrupted run left behind", () => {
-  it("prunes the remote branch that a closed pull request deleted, so the lease push is not stale", async () => {
-    const runner = runnerWith();
-    await filerOf(runner, fsWith()).turnOff(ISSUE);
-
-    expect(runner).toHaveBeenCalledWith("git", ["fetch", "--prune", "origin"], {
-      cwd: ROOT,
-    });
-  });
-
   it("clears a worktree that an interrupted run left behind before it adds its own", async () => {
     const runner = runnerWith();
     await filerOf(runner, fsWith()).turnOff(ISSUE);
