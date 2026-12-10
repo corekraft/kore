@@ -17,6 +17,96 @@ const MANIFEST = `${JSON.stringify(
   2,
 )}\n`;
 
+const CATALOG = `{
+  "$schema": "./schemas/flags.schema.json",
+  "flags":
+    [
+      {
+        "name": "agentgateway-mesh-enrollment",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example"]
+      },
+      {
+        "name": "loop-owner-stop",
+        "kind": "harness",
+        "applies": ["local"],
+        "requires":
+          [
+            "other-flag"
+          ]
+      },
+      { "name": "other-flag", "kind": "harness", "applies": ["local"] }
+    ]
+}
+`;
+
+const CATALOG_WITH_RETIRED_ENTRY = `{
+  "$schema": "./schemas/flags.schema.json",
+  "flags":
+    [
+      {
+        "name": "agentgateway-mesh-enrollment",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example"]
+      },
+      {
+        "name": "loop-owner-stop",
+        "kind": "harness",
+        "applies": ["local"],
+        "retired": true
+      },
+      { "name": "other-flag", "kind": "harness", "applies": ["local"] }
+    ]
+}
+`;
+
+const ONE_LINE_CATALOG = `{
+  "flags":
+    [
+      { "name": "loop-owner-stop", "kind": "harness", "applies": ["local"], "requires": ["other-flag"] },
+      { "name": "other-flag", "kind": "harness", "applies": ["local"] }
+    ]
+}
+`;
+
+const ONE_LINE_CATALOG_WITH_RETIRED_ENTRY = `{
+  "flags":
+    [
+      { "name": "loop-owner-stop", "kind": "harness", "applies": ["local"], "retired": true },
+      { "name": "other-flag", "kind": "harness", "applies": ["local"] }
+    ]
+}
+`;
+
+const REQUIRES_FIRST_CATALOG = `{
+  "flags":
+    [
+      {
+        "requires":
+          [
+            "other-flag"
+          ],
+        "name": "loop-owner-stop",
+        "kind": "harness",
+        "applies": ["local"]
+      }
+    ]
+}
+`;
+
+const REQUIRES_FIRST_CATALOG_RETIRED = `{
+  "flags":
+    [
+      {
+        "name": "loop-owner-stop",
+        "kind": "harness",
+        "applies": ["local"],
+        "retired": true
+      }
+    ]
+}
+`;
+
 function entriesOf(text: string): Record<string, unknown>[] {
   const document: unknown = JSON.parse(text);
   if (
@@ -46,6 +136,35 @@ describe("withRetiredMark", () => {
       "other-flag",
     ]);
     expect(entries[1]).not.toHaveProperty("retired");
+  });
+
+  it("changes only the lines of the retired flag in a catalog whose entries span several lines", () => {
+    expect(withRetiredMark(CATALOG, "loop-owner-stop")).toBe(
+      CATALOG_WITH_RETIRED_ENTRY,
+    );
+  });
+
+  it("changes only the one-line entry of the retired flag, and keeps every other line", () => {
+    expect(withRetiredMark(ONE_LINE_CATALOG, "loop-owner-stop")).toBe(
+      ONE_LINE_CATALOG_WITH_RETIRED_ENTRY,
+    );
+  });
+
+  it("sets an existing retired key to true, without writing a second one", () => {
+    const text = ONE_LINE_CATALOG_WITH_RETIRED_ENTRY.replace(
+      '"retired": true',
+      '"retired": false',
+    );
+
+    expect(withRetiredMark(text, "loop-owner-stop")).toBe(
+      ONE_LINE_CATALOG_WITH_RETIRED_ENTRY,
+    );
+  });
+
+  it("drops requires from the first position without touching the members after it", () => {
+    expect(withRetiredMark(REQUIRES_FIRST_CATALOG, "loop-owner-stop")).toBe(
+      REQUIRES_FIRST_CATALOG_RETIRED,
+    );
   });
 
   it("refuses a flag the manifest does not declare, and names it", () => {
