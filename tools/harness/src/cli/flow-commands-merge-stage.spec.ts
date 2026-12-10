@@ -2,7 +2,25 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { buildReport } from "../flow/index.js";
 import type { CommandContext } from "../runtime/index.js";
 import { flowCommands } from "./flow-commands.js";
-import { mergeStageLines } from "./flow-lines-merge-stage.js";
+import { parseWindowFlags } from "./flow-commands-flags.js";
+import {
+  advisorFigureLines,
+  costWaitingLines,
+  finishLines,
+  leadLines,
+  mergedSessionReportLines,
+  mergeStageLines,
+  perMergedChangeLines,
+  questionLines,
+  reReviewLines,
+  reviewHandoffLines,
+  reviewMissLines,
+  reworkLines,
+  sendBackCategoryLines,
+  frictionLine,
+  metricLine,
+} from "./flow-lines.js";
+import { writerTierReportLines } from "./flow-lines-tiers.js";
 import { mergeStageSplitOn } from "./flow-merge-stage.js";
 import { openLedger } from "./ledger-commands.js";
 import { contextOf, emptyReport, ledgerOf } from "./flow-commands-support.js";
@@ -15,7 +33,9 @@ vi.mock("../flow/index.js", async (importOriginal) => ({
 }));
 vi.mock("./ledger-commands.js");
 vi.mock("./flow-merge-stage.js");
-vi.mock("./flow-lines-merge-stage.js");
+vi.mock("./flow-commands-flags.js");
+vi.mock("./flow-lines.js");
+vi.mock("./flow-lines-tiers.js");
 
 const run = (context: CommandContext) => flowCommands.report?.run(context);
 
@@ -27,7 +47,23 @@ const FIGURES = {
 
 beforeEach(() => {
   vi.mocked(openLedger).mockReset();
+  vi.mocked(parseWindowFlags).mockReturnValue({});
+  vi.mocked(frictionLine).mockReturnValue("");
+  vi.mocked(metricLine).mockReturnValue("");
+  vi.mocked(advisorFigureLines).mockReturnValue([]);
+  vi.mocked(costWaitingLines).mockReturnValue([]);
+  vi.mocked(finishLines).mockReturnValue([]);
+  vi.mocked(leadLines).mockReturnValue([]);
+  vi.mocked(mergedSessionReportLines).mockReturnValue([]);
   vi.mocked(mergeStageLines).mockReturnValue([]);
+  vi.mocked(perMergedChangeLines).mockReturnValue([]);
+  vi.mocked(questionLines).mockReturnValue([]);
+  vi.mocked(reReviewLines).mockReturnValue([]);
+  vi.mocked(reviewHandoffLines).mockReturnValue([]);
+  vi.mocked(reviewMissLines).mockReturnValue([]);
+  vi.mocked(reworkLines).mockReturnValue([]);
+  vi.mocked(sendBackCategoryLines).mockReturnValue([]);
+  vi.mocked(writerTierReportLines).mockReturnValue([]);
   ledgerOf();
 });
 
