@@ -76,3 +76,4 @@ The advisor decided this on [Names and certificates: certificates for the defaul
 - **Path.** Each public name of a `gateway: external` service that ends with `.<suborg>.<domain>` gets one Certificate in the suborg namespace. cert-manager solves it with DNS-01. The issuer is the `issuer` of `gateways.external`.
 - **Other names.** Claimed names and names under other domains stay on HTTP-01.
 - **Transparency log.** The log shows each such service name. The public DNS shows the same name.
+- **Why.** One Certificate for each public name in the suborg namespace needs no cross-namespace Secret and no copied wildcard key. DNS-01 can be Ready before a public A record exists. Both outweigh the wildcard's keeping service names out of certificate transparency, which this amendment gives up.
