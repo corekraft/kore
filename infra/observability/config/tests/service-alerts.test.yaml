@@ -32,6 +32,11 @@
                       { "summary": "Service shop has no available replica" }
                   }
                 ]
+            },
+            {
+              "eval_time": "4m",
+              "alertname": "ServiceUnavailable",
+              "exp_alerts": []
             }
           ]
       },
@@ -87,6 +92,11 @@
                       }
                   }
                 ]
+            },
+            {
+              "eval_time": "9m",
+              "alertname": "ServiceHighErrorRatio",
+              "exp_alerts": []
             }
           ]
       },
