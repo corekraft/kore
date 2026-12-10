@@ -106,11 +106,7 @@ describe("closingReferences reads the tickets a body closes, and only those", ()
     ]);
   });
 
-  it("reads nothing from a Refs line, which closes no ticket", () => {
-    expect(closingReferences("Refs #54\nIdea: 0010")).toEqual([]);
-  });
-
-  it("reads nothing from a keyword inside an HTML comment", () => {
-    expect(closingReferences("<!-- Closes #54 -->\nRefs #54")).toEqual([]);
+  it("reads nothing from a Refs line or from a keyword inside an HTML comment", () => {
+    expect(closingReferences("Refs #54\n<!-- Closes #55 -->")).toEqual([]);
   });
 });

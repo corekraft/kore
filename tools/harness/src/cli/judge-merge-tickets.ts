@@ -1,4 +1,4 @@
-import { IdeaRepository } from "../idea/index.js";
+import { IdeaError, IdeaRepository } from "../idea/index.js";
 import { closingReferences, JudgeError, localFlagOn } from "../judge/index.js";
 import type { CommandContext, Runner } from "../runtime/index.js";
 
@@ -22,9 +22,6 @@ export interface TicketPlan {
   readonly refs: readonly TicketRef[];
   readonly idea: IdeaPlan | undefined;
 }
-
-const messageOf = (error: unknown): string =>
-  error instanceof Error ? error.message : String(error);
 
 function ticketOf(issue: string, repo: string): TicketRef | undefined {
   if (/^\d+$/.test(issue)) {
@@ -99,16 +96,27 @@ async function ideaPlanOf(
     context.deps.clock,
     root,
   );
+  let issue: string | undefined;
   try {
-    const record = await repository.get(name);
-    const ticket =
-      record.issue === undefined ? undefined : ticketOf(record.issue, repo);
-    return { name, ticket };
+    issue = (await repository.get(name)).issue;
   } catch (error) {
+    if (!(error instanceof IdeaError)) {
+      throw error;
+    }
     throw new JudgeError(
-      `PR #${pr} was not merged: its Idea line names ${name}, and that idea could not be read: ${messageOf(error)}. Fix the Idea line, then rerun \`harness judge merge ${pr}\`.`,
+      `PR #${pr} was not merged: its Idea line names ${name}, and that idea could not be read: ${error.message} Fix the Idea line, then rerun \`harness judge merge ${pr}\`.`,
     );
   }
+  if (issue === undefined) {
+    return { name, ticket: undefined };
+  }
+  const ticket = ticketOf(issue, repo);
+  if (ticket === undefined) {
+    throw new JudgeError(
+      `PR #${pr} was not merged: idea ${name} records its issue as "${issue}", which is not an issue number or link. Set it to e.g. 123 or https://github.com/<owner>/<repo>/issues/123, then rerun \`harness judge merge ${pr}\`.`,
+    );
+  }
+  return { name, ticket };
 }
 
 export async function planTickets(
