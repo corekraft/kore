@@ -28,8 +28,13 @@ describe("pr evidence's help record, for the throwaway admin password", () => {
     );
   });
 
-  it("says that a merge base whose tree git cannot read refuses before anything runs", () => {
-    expect(refusalOf(1)).toMatch(/whose tree it cannot read/);
+  it("lists a merge base whose tree git cannot read under the refusals before posting, not before anything ran", () => {
+    const meaning = refusalOf(1);
+    const unreadable = meaning.indexOf("whose tree git cannot read");
+    expect(unreadable).toBeGreaterThan(-1);
+    expect(unreadable).toBeGreaterThan(
+      meaning.indexOf("Refused before posting"),
+    );
   });
 
   it("says that a built CLI which cannot print its usage stops the contract render with an error that names the rebuild, and posts nothing", () => {
