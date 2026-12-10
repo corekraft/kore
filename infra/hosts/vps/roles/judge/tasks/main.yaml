@@ -50,3 +50,21 @@
   delay: 10
   changed_when: false
   when: not ansible_check_mode
+
+- name: Read the pinned tool versions of the agents role
+  ansible.builtin.include_vars:
+    file: "{{ role_path }}/../agents/defaults/main.yaml"
+
+- name: Converge the inside of the judge VM
+  ansible.builtin.command:
+    argv:
+      - incus
+      - exec
+      - "{{ judge_name }}"
+      - --
+      - bash
+      - -s
+    stdin: "{{ lookup('ansible.builtin.template', 'judge-converge.sh.j2') }}"
+  register: judge_converge
+  changed_when: "'judge-changed' in judge_converge.stdout"
+  when: not ansible_check_mode
