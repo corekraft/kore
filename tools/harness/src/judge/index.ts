@@ -177,6 +177,7 @@ export {
   authorMarker,
   challengeMarker,
   readAuthor,
+  readAuthors,
   selfChangeCheck,
   type ChallengeVerdict,
 } from "./self-change.js";

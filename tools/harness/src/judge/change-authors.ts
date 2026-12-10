@@ -10,24 +10,62 @@ export interface ChangeCommit {
 export type ChangeWriters =
   { readonly models: readonly string[] } | { readonly unknown: string };
 
-const TRAILER = /^co-authored-by:\s*claude\s+([a-z]+)\s+(\d+(?:\.\d+)*)\s*</gim;
+const COMMIT_LIMIT = 250;
+const CLAUDE_TRAILER = /^co-authored-by:\s*claude\b.*$/gim;
+const MODEL_TRAILER =
+  /^co-authored-by:\s*claude\s+([a-z]+)\s+(\d+(?:\.\d+)*)\s*</i;
+
+function claudeTrailers(message: string): {
+  models: string[];
+  unreadable: number;
+} {
+  const models: string[] = [];
+  let unreadable = 0;
+  for (const line of message.match(CLAUDE_TRAILER) ?? []) {
+    const named = MODEL_TRAILER.exec(line);
+    if (named === null) {
+      unreadable += 1;
+    } else {
+      const [, family = "", version = ""] = named;
+      models.push(
+        `claude-${family.toLowerCase()}-${version.replaceAll(".", "-")}`,
+      );
+    }
+  }
+  return { models, unreadable };
+}
 
 export function trailerModels(message: string): string[] {
-  return [...message.matchAll(TRAILER)].map(
-    ([, family = "", version = ""]) =>
-      `claude-${family.toLowerCase()}-${version.replaceAll(".", "-")}`,
-  );
+  return claudeTrailers(message).models;
+}
+
+function unnamedCommit(commit: ChangeCommit, named: number): string {
+  const sha = commit.sha.slice(0, 8);
+  return named === 0
+    ? `commit ${sha} names no known model in a Co-Authored-By trailer, so its writer cannot be counted; add the trailer that names the model that wrote it, then push.`
+    : `commit ${sha} has a Co-Authored-By trailer for Claude that names no known model, so a writer could go uncounted; name the model in that trailer or remove it, then push.`;
 }
 
 export function changeWriters(
   authors: readonly { readonly model: string }[],
   commits: readonly ChangeCommit[],
 ): ChangeWriters {
+  if (commits.length === 0) {
+    return {
+      unknown:
+        "the pull request has no commits to read, so its writers cannot be counted; push a commit, then rerun.",
+    };
+  }
+  if (commits.length >= COMMIT_LIMIT) {
+    return {
+      unknown: `the pull request has ${COMMIT_LIMIT} or more commits, and the commits API returns at most ${COMMIT_LIMIT}, so its writers cannot be counted; split the change into smaller pull requests.`,
+    };
+  }
   const models = new Set(authors.map((author) => author.model));
   for (const commit of commits) {
-    const named = trailerModels(commit.message);
-    if (named.length === 0 && commit.parents < 2) {
-      return { unknown: commit.sha.slice(0, 8) };
+    const { models: named, unreadable } = claudeTrailers(commit.message);
+    if (commit.parents < 2 && (named.length === 0 || unreadable > 0)) {
+      return { unknown: unnamedCommit(commit, named.length) };
     }
     named.forEach((model) => models.add(model));
   }

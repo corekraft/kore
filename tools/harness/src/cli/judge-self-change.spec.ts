@@ -4,6 +4,7 @@ import { IdeaError, IdeaRepository } from "../idea/index.js";
 import {
   JudgeError,
   loopSelfChangeOn,
+  readChangeCommits,
   readPr,
   selfChangeCheck,
   type Report,
@@ -25,6 +26,7 @@ vi.mock("../idea/index.js", async (importOriginal) => ({
 vi.mock("../judge/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../judge/index.js")>()),
   loopSelfChangeOn: vi.fn(),
+  readChangeCommits: vi.fn(),
   readPr: vi.fn(),
   selfChangeCheck: vi.fn(),
 }));
@@ -62,6 +64,7 @@ beforeEach(() => {
   });
   get.mockResolvedValue({ harness: { metric: "m" } });
   vi.mocked(readPr).mockResolvedValue({ headSha: HEAD } as never);
+  vi.mocked(readChangeCommits).mockResolvedValue([]);
   vi.mocked(selfChangeCheck).mockReturnValue({ result: "pass" });
   vi.mocked(readInventory).mockResolvedValue({ guardrails: [] });
   vi.mocked(modeOf).mockReturnValue("enforce");
@@ -167,5 +170,19 @@ describe("the self-change gate's inventory read", () => {
     vi.mocked(readInventory).mockRejectedValue(bug);
 
     await expect(guard(report())).rejects.toBe(bug);
+  });
+});
+
+describe("the self-change gate checks the verdicts against the PR's commits", () => {
+  it("passes every commit the PR holds to the check", async () => {
+    const commits = [{ sha: "c".repeat(40), parents: 1, message: "Fix" }];
+    vi.mocked(readChangeCommits).mockResolvedValue(commits);
+    await guard(report());
+    expect(selfChangeCheck).toHaveBeenCalledWith(
+      expect.anything(),
+      ["owner"],
+      expect.anything(),
+      commits,
+    );
   });
 });
