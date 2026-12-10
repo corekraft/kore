@@ -313,4 +313,16 @@ describe("evidenceAudits counts an earlier head's status when verdict-carry carr
     );
     expect(findings[0]?.detail).toContain(MIDDLE.slice(0, 12));
   });
+
+  it("warns stale on a carried status whose digest does not match the Evidence section", async () => {
+    vi.mocked(verdictHeads).mockResolvedValue([HEAD, OLDER]);
+    vi.mocked(digestOf).mockReturnValue(OTHER);
+    const findings = await evidenceAudits(github({ [OLDER]: [EVIDENCE] }), {
+      ...INPUT,
+      carry: CARRY,
+    });
+    expect(findings).toHaveLength(1);
+    expect(findings[0]?.item).toBe(STALE_ITEM);
+    expect(findings[0]?.detail).toContain(OLDER.slice(0, 12));
+  });
 });
