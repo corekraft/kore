@@ -6,7 +6,3 @@
 \.enc\.yaml$
 (^|/)infra/charts/keycloak-operator/templates/crd-keycloaks\.yaml$
 ^CHANGELOG\.md$
-^templates/kotlin-bff/src/main/kotlin/dev/kore/bff/migration/MigrationSettings\.kt$
-^templates/kotlin-bff/src/test/kotlin/dev/kore/bff/migration/MigrateTest\.kt$
-^templates/kotlin-bff/src/test/kotlin/dev/kore/bff/migration/MigrationSettingsTest\.kt$
-^templates/kotlin-bff/src/test/kotlin/dev/kore/bff/migration/MigratePostgresTest\.kt$
