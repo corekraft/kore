@@ -19,8 +19,12 @@ vi.mock("../judge/index.js", async (importOriginal) => ({
   approvedAfter: vi.fn(() => false),
   readPr: vi.fn(),
   sentBackAt: vi.fn(() => undefined),
-  trailOf: vi.fn(async () => ({ approvals: [], sendBacks: [] })),
   sendBackBody: vi.fn(),
+}));
+vi.mock("./judge-verdict.js", () => ({
+  trailFor: vi.fn(async () => ({ approvals: [], sendBacks: [] })),
+  carryLines: vi.fn(() => ""),
+  carryJson: vi.fn(() => ({})),
 }));
 vi.mock("../sender/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../sender/index.js")>()),

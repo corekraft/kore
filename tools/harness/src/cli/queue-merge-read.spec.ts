@@ -21,9 +21,14 @@ import {
   rankingOf,
 } from "./queue-lanes-ready.js";
 import { readMergeQueue } from "./queue-merge-read.js";
+import { evidenceAt } from "./queue-judge-reads.js";
 import { itemsOf } from "../queue/index.js";
 
 vi.mock("./queue-gh.js", () => ({ gh: vi.fn(), listRows: vi.fn() }));
+vi.mock("./queue-judge-reads.js", () => ({
+  judgeRead: (read: () => Promise<unknown>) => read(),
+  evidenceAt: vi.fn(),
+}));
 vi.mock("./queue-bd.js", () => ({ bdPriorities: vi.fn() }));
 vi.mock("./queue-lanes-ready.js", () => ({
   openIssues: vi.fn(),
@@ -31,7 +36,10 @@ vi.mock("./queue-lanes-ready.js", () => ({
   productsOf: vi.fn(),
   rankingOf: vi.fn(),
 }));
-vi.mock("../queue/index.js", () => ({ itemsOf: vi.fn(), verdictCarryOn: vi.fn() }));
+vi.mock("../queue/index.js", () => ({
+  itemsOf: vi.fn(),
+  verdictCarryOn: vi.fn(),
+}));
 vi.mock("../judge/index.js", async (importOriginal) => ({
   JudgeError: (await importOriginal<typeof import("../judge/index.js")>())
     .JudgeError,
@@ -115,6 +123,7 @@ beforeEach(() => {
   vi.mocked(ownerLoginFor).mockResolvedValue("junners");
   vi.mocked(gatherChecks).mockResolvedValue(checksWith());
   vi.mocked(gh).mockResolvedValue(statusAt("success"));
+  vi.mocked(evidenceAt).mockImplementation(async (_scope, head) => head);
 });
 
 describe("readMergeQueue", () => {
@@ -168,30 +177,19 @@ describe("readMergeQueue", () => {
       await readMergeQueue(repoRead.context, repoRead.root, repoRead.repo)
     ).prs;
     expect(pr).toMatchObject({ behindMain: true, evidenceHead: undefined });
-    expect(gh).not.toHaveBeenCalled();
+    expect(evidenceAt).not.toHaveBeenCalled();
   });
 });
 
 describe("readMergeQueue: evidence and priorities", () => {
-  it("reads the kore/evidence status at the head, and names no evidence unless it succeeded", async () => {
+  it("names no evidence for an approved pull request whose kore/evidence status failed", async () => {
     vi.mocked(listRows).mockResolvedValue([row()]);
-    vi.mocked(gh).mockResolvedValue(statusAt("failure"));
+    vi.mocked(evidenceAt).mockResolvedValueOnce(undefined);
     const [pr] = (
       await readMergeQueue(repoRead.context, repoRead.root, repoRead.repo)
     ).prs;
-    expect(vi.mocked(gh).mock.calls[0]?.[1]).toEqual([
-      "api",
-      `repos/o/r/commits/${HEAD}/status`,
-    ]);
-    expect(pr?.evidenceHead).toBeUndefined();
-  });
-
-  it("refuses an unreadable commit status, naming the head and the rerun", async () => {
-    vi.mocked(listRows).mockResolvedValue([row()]);
-    vi.mocked(gh).mockResolvedValue("<html>not json</html>");
-    await expect(
-      readMergeQueue(repoRead.context, repoRead.root, repoRead.repo),
-    ).rejects.toThrow(`unreadable commit status for ${HEAD.slice(0, 7)}`);
+    expect(pr).toMatchObject({ approved: true, evidenceHead: undefined });
+    expect(evidenceAt).toHaveBeenCalledWith(expect.anything(), HEAD);
   });
 
   it("leaves a pull request with no referenced issue out of the priorities, and reports the ranking", async () => {
@@ -274,7 +272,7 @@ describe("readMergeQueue: the full dispatch facts of an unapproved pull request"
 
   it("is not ready except coverage without a kore/evidence success on the head", async () => {
     rowsBy();
-    vi.mocked(gh).mockResolvedValue(statusAt("failure"));
+    vi.mocked(evidenceAt).mockResolvedValue(undefined);
     expect(await factsOf()).toMatchObject({ readyExceptCoverage: false });
   });
 
