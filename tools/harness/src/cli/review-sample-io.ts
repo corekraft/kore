@@ -22,8 +22,10 @@ const BREAK_TITLE = "Light path turned off after a sampled rule break";
 function firstUrl(listed: string): string | undefined {
   return (JSON.parse(listed) as { url: string }[])[0]?.url;
 }
-const UNBUILT =
-  "Filing a break issue is not built into this command yet, so nothing was written and the limit stands. The sample cannot turn the light path off until it is.";
+const LIST_LIMIT = 500;
+const UNBUILT_ISSUE = `Filing a break issue is not built yet, so nothing was written and the light path stays on. Open an issue titled \`${BREAK_TITLE}\` by hand; the sample then reuses it and turns the flag off.`;
+const UNBUILT_FLAG_OFF =
+  "Turning the light path off through a pull request is not built yet, so nothing was written and the light path stays on. Set `light-path` to false in `infra/environments/local/environment.yaml` through a pull request by hand; the sample then sees the flag off.";
 
 type Ledger = Awaited<ReturnType<typeof openJudgeLedger>>;
 type Gh = (...args: string[]) => Promise<string>;
@@ -66,11 +68,16 @@ async function listMerges(
       "--search",
       `merged:>=${since.toISOString().slice(0, 10)}`,
       "--limit",
-      "500",
+      String(LIST_LIMIT),
       "--json",
       "number,title,url,mergedAt,body,files",
     ),
   );
+  if (listed.length >= LIST_LIMIT) {
+    throw new JudgeError(
+      `The listing returned ${LIST_LIMIT} merged pull requests, the most one listing gives, so the window may be cut short and the rule-break rate would be measured on part of it. Page the listing in listMerges so it reads every merge of the window, then run the sample again.`,
+    );
+  }
   const { events } = await ledger.list({ kind: "review.run" });
   const verdicts = new Map(
     events.flatMap((event) =>
@@ -139,7 +146,7 @@ async function recordVerdict(
   });
   if (!event.ok) {
     throw new JudgeError(
-      `The review.run event for ${LABEL}${pr} was rejected: ${event.message} Fix the ledger, then rerun \`harness review sample\`.`,
+      `The review.run event for ${LABEL}${pr} was rejected: ${event.message} Fix the ledger, then run the sample again.`,
     );
   }
 }
@@ -149,7 +156,7 @@ function ghOf(context: CommandContext, root: string): Gh {
     const done = await context.deps.runner.run("gh", args, { cwd: root });
     if (done.code !== 0) {
       throw new JudgeError(
-        `\`gh ${args[0] ?? ""}\` failed: ${done.stderr.trim() || "no output"}. Fix that, then rerun \`harness review sample\`.`,
+        `\`gh ${args[0] ?? ""}\` failed: ${done.stderr.trim() || "no output"}. Fix that, then run the sample again.`,
       );
     }
     return done.stdout;
@@ -187,7 +194,7 @@ export async function samplePorts(
           "url",
         ),
       ),
-    fileIssue: () => Promise.reject(new JudgeError(UNBUILT)),
+    fileIssue: () => Promise.reject(new JudgeError(UNBUILT_ISSUE)),
     openFlagOff: async () =>
       firstUrl(
         await gh(
@@ -201,6 +208,6 @@ export async function samplePorts(
           "url",
         ),
       ),
-    turnOff: () => Promise.reject(new JudgeError(UNBUILT)),
+    turnOff: () => Promise.reject(new JudgeError(UNBUILT_FLAG_OFF)),
   };
 }
