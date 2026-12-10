@@ -32,10 +32,9 @@ const FIGURES = {
   unattributed: 2,
 };
 
-function contextOf(
-  options: Record<string, string | boolean> = {},
-  json = false,
-) {
+type Options = Record<string, string | boolean>;
+
+function contextOf(options: Options = {}, json = false) {
   const h = testHarness({ files: {} });
   h.deps.clock = { now: () => NOW } as unknown as CliDeps["clock"];
   const context: CommandContext = { json, options, deps: h.deps };
