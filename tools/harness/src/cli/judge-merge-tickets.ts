@@ -4,6 +4,8 @@ import type { CommandContext, Runner } from "../runtime/index.js";
 
 export const TICKET_CLOSE_FLAG = "judge-close-tickets";
 
+const ISSUE_REF = /^#(\d+)$/;
+
 const REPO_ISSUE_LINK =
   /^https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/issues\/(\d+)$/;
 
@@ -91,6 +93,10 @@ async function ideaPlanOf(
   pr: number,
   name: string,
 ): Promise<IdeaPlan> {
+  const numbered = ISSUE_REF.exec(name);
+  if (numbered !== null) {
+    return { name, ticket: { repo, number: Number(numbered[1] ?? "") } };
+  }
   const repository = new IdeaRepository(
     context.deps.fs,
     context.deps.clock,

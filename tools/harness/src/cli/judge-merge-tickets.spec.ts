@@ -6,13 +6,13 @@ import { planTickets, TICKET_CLOSE_FLAG } from "./judge-merge-tickets.js";
 
 const { ideaGet } = vi.hoisted(() => ({ ideaGet: vi.fn() }));
 
-vi.mock("../judge/index.js", () => ({
-  JudgeError: class extends Error {},
+vi.mock("../judge/index.js", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
   closingReferences: vi.fn(),
   localFlagOn: vi.fn(),
 }));
-vi.mock("../idea/index.js", () => ({
-  IdeaError: class extends Error {},
+vi.mock("../idea/index.js", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
   IdeaRepository: class {
     get = ideaGet;
   },
@@ -169,6 +169,17 @@ describe("planTickets finds the idea's own ticket before the merge", () => {
     expect((error as Error).message).toBe(
       'PR #42 was not merged: its Idea line names 0079, and that idea could not be read: No idea matches "0079". Fix the Idea line, then rerun `harness judge merge 42`.',
     );
+  });
+
+  it("reads a #<n> Idea as the idea's own ticket, without reading an idea", async () => {
+    const { context } = contextWithBody("Closes #193");
+
+    const plan = await planTickets(context, ROOT, REPO, 42, "#193");
+    expect(ideaGet).not.toHaveBeenCalled();
+    expect(plan?.idea).toEqual({
+      name: "#193",
+      ticket: { repo: REPO, number: 193 },
+    });
   });
 
   it("rethrows a failure that is not an idea error, unchanged", async () => {
