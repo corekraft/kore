@@ -32,8 +32,12 @@ import {
   type Hints,
   type Pattern,
 } from "./precheck-pattern.js";
-import { withLiveRun, type LiveRunReport } from "./live-run.js";
 import { readAppChecks, type AppTarget } from "./precheck-app.js";
+import {
+  finishReport,
+  readyOf,
+  type FinishedFields,
+} from "./precheck-finish.js";
 import { apiFor, gh, readDiff, readPr } from "./pr-read.js";
 import { assess } from "./verdict.js";
 
@@ -43,7 +47,7 @@ export interface PrecheckOptions {
   ownerStop?: () => Promise<string | undefined>;
 }
 
-export interface Report extends LiveRunReport {
+export interface Report extends FinishedFields {
   pr: number;
   ok: boolean;
   head?: string;
@@ -94,17 +98,6 @@ async function diffChanges(
     ...(audits.length === 0 ? {} : { audits }),
   };
 }
-
-const readyOf = (
-  verdict: { patternMatches: boolean },
-  checks: Checks,
-  hostnames: HostnameClaimReport,
-  release: Check | undefined,
-): boolean =>
-  verdict.patternMatches &&
-  Object.values(checks).every((c) => c.result === "pass") &&
-  hostnames.refusals.length === 0 &&
-  release?.result !== "fail";
 
 const claimsOf = (read: {
   context: CommandContext;
@@ -254,8 +247,7 @@ export async function precheck(...args: PrecheckArgs): Promise<Report> {
   }
   const { runner } = context.deps;
   const read = await readDiff(context, root, repo, pr, view);
-  const target = { repo, pr };
-  const gathered = await gatherChecks(runner, root, target, view, reviewers);
+  const base = await gatherChecks(runner, root, { repo, pr }, view, reviewers);
   const api = apiFor(context, root, repo, pr, read.local);
   const files = await withManifestSides(
     parseDiff(read.text),
@@ -289,24 +281,27 @@ export async function precheck(...args: PrecheckArgs): Promise<Report> {
   const hostnames = await claimsOf({ context, api, root, repo, view, files });
   const { verdict, checks } = await expandedOf(
     { context, root, repo, pr, view, reviewers, declaration },
-    gathered,
+    base,
     verdictFor,
   );
   const changes = await diffChanges(api, repo, files, view, declaration.idea);
-  return withLiveRun(api, repo, declaration, {
-    pr,
-    head: view.headSha,
-    reviewers: [...reviewers],
-    ok: readyOf(verdict, checks, hostnames, releaseProof),
-    pattern: declaration.pattern,
-    idea: declaration.idea,
-    declaration: { ok: true },
-    checks,
-    ...(releaseProof === undefined ? {} : { releaseProof }),
-    hints,
-    ...verdictReport(verdict, changes),
-    unverified: [...verdict.unverified, ...unavailable],
-    ...(hostnames.touches ? { hostnames } : {}),
-    ...frictionFields(view.body),
-  });
+  return finishReport(
+    { context, root, repo, api, declaration, files, rawDiff: read.text },
+    {
+      pr,
+      head: view.headSha,
+      reviewers: [...reviewers],
+      ok: readyOf(verdict, checks, hostnames, releaseProof),
+      pattern: declaration.pattern,
+      idea: declaration.idea,
+      declaration: { ok: true },
+      checks,
+      ...(releaseProof === undefined ? {} : { releaseProof }),
+      hints,
+      ...verdictReport(verdict, changes),
+      unverified: [...verdict.unverified, ...unavailable],
+      ...(hostnames.touches ? { hostnames } : {}),
+      ...frictionFields(view.body),
+    },
+  );
 }

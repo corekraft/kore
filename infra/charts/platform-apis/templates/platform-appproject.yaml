@@ -1,0 +1,18 @@
+{{- $features := .Values.features | default dict }}
+{{- if and (index $features "suborg-tenancy") (index $features "suborg-delivery-project") }}
+{{- $delivery := .Values.suborgDelivery | default dict }}
+{{- $repoURL := required "suborgDelivery.repoURL is required while suborg-tenancy and suborg-delivery-project are on: kore composes it from the git origin before it renders the platform (platform render, platform up, local up), so this render did not compose it; render through kore, with the origin set to the https URL of the repository" $delivery.repoURL }}
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: platform
+  namespace: argocd
+spec:
+  description: The services of the tenant root platform, deployed only into its own namespace (A suborg is the namespace, quota and trust boundary of its services)
+  sourceRepos:
+    - {{ $repoURL | quote }}
+  destinations:
+    - server: https://kubernetes.default.svc
+      namespace: platform
+  clusterResourceWhitelist: []
+{{- end }}
