@@ -55,3 +55,17 @@ test("kore-config-delivery is handed syncWindow when the delivery values carry i
 test("kore-config-delivery is handed no syncWindow while the delivery values omit it, so the AppProject is unchanged", () => {
   expect(deliveryArgs(delivery).join(" ")).not.toContain("syncWindow");
 });
+
+test("kore-config-delivery is handed maintenanceHold when the delivery values carry it, so its AppProject denies every sync while the hold is set", () => {
+  expect(
+    deliveryArgs({ ...delivery, syncWindow: true, maintenanceHold: true }).join(
+      " ",
+    ),
+  ).toContain("--set maintenanceHold=true");
+});
+
+test("kore-config-delivery is handed no maintenanceHold while the delivery values omit it, so an ordinary up holds nothing", () => {
+  expect(
+    deliveryArgs({ ...delivery, syncWindow: true }).join(" "),
+  ).not.toContain("maintenanceHold");
+});

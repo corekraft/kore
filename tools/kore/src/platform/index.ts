@@ -80,3 +80,8 @@ export type {
 export type { ReleaseFiles } from "./rollout-backup-gate-pins.js";
 export { platformUpGated } from "./rollout-backup-gate-up.js";
 export type { PlatformUpGatedInput } from "./rollout-backup-gate-up.js";
+export {
+  holdDelivery,
+  platformUpWithRecovery,
+} from "./platform-up-recovery.js";
+export { recoveryHoldFor } from "./recovery-hold-up.js";

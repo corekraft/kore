@@ -84,6 +84,9 @@ function chartDeliveryArgs(
       : []),
     ...(delivery.pvcOwnership === true ? ["--set", "pvcOwnership=true"] : []),
     ...(delivery.syncWindow === true ? ["--set", "syncWindow=true"] : []),
+    ...(delivery.maintenanceHold === true
+      ? ["--set", "maintenanceHold=true"]
+      : []),
     ...(delivery.serviceClassInstances === true
       ? ["--set", "serviceClassInstances=true"]
       : []),
