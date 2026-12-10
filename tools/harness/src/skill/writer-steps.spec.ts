@@ -23,9 +23,9 @@ function stepStarting(opening: string): string {
 }
 
 describe("the evidence workflow in the writer definition", () => {
-  it("tells a writer that pr open runs its checks on this host while evidence-in-ci is off, which every overlay keeps off", () => {
+  it("tells a writer that pr open runs its checks on this host while evidence-in-ci is off", () => {
     expect(stepStarting("**Open the PR.**")).toContain(
-      "With `evidence-in-ci` off, which every overlay keeps off, pr open runs the checks here.",
+      "With `evidence-in-ci` off, pr open runs the checks here.",
     );
   });
 
