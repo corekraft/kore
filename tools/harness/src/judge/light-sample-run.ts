@@ -28,10 +28,12 @@ export interface LightSamplePorts {
   readonly merges: () => Promise<readonly SampledMerge[]>;
   readonly review: (pr: number) => Promise<SampleReview>;
   readonly lightPathOn: () => Promise<boolean>;
+  readonly openIssue: () => Promise<string | undefined>;
   readonly fileIssue: (
     breaks: readonly SampleBreak[],
     measure: LightSampleMeasure,
   ) => Promise<string>;
+  readonly openFlagOff: () => Promise<string | undefined>;
   readonly turnOff: (issueUrl: string) => Promise<string>;
 }
 
@@ -91,6 +93,8 @@ export async function runLightSample(
   if (dryRun || !measure.limitPassed || !(await ports.lightPathOn())) {
     return run;
   }
-  const issue = await ports.fileIssue(breaks, measure);
-  return { ...run, issue, flagOff: await ports.turnOff(issue) };
+  const issue =
+    (await ports.openIssue()) ?? (await ports.fileIssue(breaks, measure));
+  const flagOff = (await ports.openFlagOff()) ?? (await ports.turnOff(issue));
+  return { ...run, issue, flagOff };
 }
