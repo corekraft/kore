@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "vitest";
 import { findRoot, loadRepository } from "../../src/config/index.js";
@@ -59,20 +59,41 @@ test("a rerun starts the judge VM when it is stopped, before it waits for the ag
   assert.ok(tasks.indexOf("incus start") < tasks.indexOf("Wait for the agent"));
 });
 
-test("the root apply of the host updater does not hold the judge role", async () => {
-  assert.doesNotMatch(
-    await readRoot("tools/harness/src/host-update/allowlist.ts"),
-    /roles\/judge/,
+function applyPrefixes(allowlist: string): string[] {
+  const block = /APPLY_PREFIXES[^=]*= \[([\s\S]*?)\];/.exec(allowlist)?.[1];
+  assert.ok(
+    block,
+    "APPLY_PREFIXES in tools/harness/src/host-update/allowlist.ts",
   );
+  return [...block.matchAll(/"([^"]+)"/g)].map((match) => match[1] ?? "");
+}
+
+test("the root apply of the host updater holds no file of the judge role", async () => {
+  const root = await findRoot();
+  const allowlist = await readRoot(
+    "tools/harness/src/host-update/allowlist.ts",
+  );
+  const judgeDir = "infra/hosts/vps/roles/judge";
+  const judgePaths = (
+    await readdir(join(root, judgeDir), { recursive: true })
+  ).map((path) => `${judgeDir}/${path}`);
+  const covering = applyPrefixes(allowlist).filter((prefix) =>
+    judgePaths.some((path) => path.startsWith(prefix)),
+  );
+  assert.deepEqual(covering, []);
 });
 
-test("the declared node holds the memory and the disk of the cluster and both VMs", async () => {
+test("the declared node holds the memory of the cluster and both VMs, and the thin pool holds both VM disks", async () => {
   const incus = await readHost("roles/incus/defaults/main.yaml");
   const judge = await readHost("roles/judge/defaults/main.yaml");
   const { environment } = await loadRepository("vps");
-  const cluster = (environment.cluster?.memoryMB ?? 0) / 1024;
+  const clusterMemoryMB = environment.cluster?.memoryMB;
   assert.ok(
-    cluster +
+    clusterMemoryMB,
+    "Declare environment.cluster.memoryMB in infra/environments/vps/environment.yaml; the memory check counts it.",
+  );
+  assert.ok(
+    clusterMemoryMB / 1024 +
       size(incus, "incus_agents_memory") +
       size(judge, "judge_memory") <=
       size(incus, "incus_node_memory"),
