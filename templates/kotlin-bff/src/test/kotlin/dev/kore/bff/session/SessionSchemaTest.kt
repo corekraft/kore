@@ -65,6 +65,22 @@ class SessionSchemaTest {
     }
 
     @Test
+    fun `creates each session table exactly as the migration V1 defines it, so the two definitions cannot drift`() {
+        val migration = ClassPathResource("db/migration/V1__create_session_tables.sql")
+            .inputStream.bufferedReader().readText()
+
+        assertEquals(
+            tableStatements(migration.split(";")),
+            tableStatements(SessionSchema.STATEMENTS),
+        )
+    }
+
+    private fun tableStatements(statements: List<String>): List<String> =
+        statements
+            .map { it.replace(Regex("\\s+"), " ").trim().removeSuffix(";") }
+            .filter { it.startsWith("CREATE TABLE") }
+
+    @Test
     fun `every statement is idempotent`() {
         SessionSchema.STATEMENTS.forEach {
             assertTrue(it.contains("IF NOT EXISTS", ignoreCase = true), it)
