@@ -111,9 +111,23 @@ test("the Cloudflare provider adds the one zone as a zone-id filter, the domain 
     `excludeDomains[0]=internal.${exampleDomain}`,
     "--set-string",
     `extraArgs.default-targets=${exampleIPv4}`,
+    "--set",
+    "extraArgs.force-default-targets=true",
     "--set-string",
     `extraArgs.zone-id-filter=${exampleZone}`,
   ]);
+});
+
+test("the Cloudflare provider forces the default targets, so a route on a ListenerSet publishes the public address", () => {
+  expect(externalDnsHelmArgs(managed, "external-dns", runTime)).toContain(
+    "extraArgs.force-default-targets=true",
+  );
+});
+
+test("the inmemory provider in local never forces the default targets, so its arguments do not change", () => {
+  expect(externalDnsHelmArgs(local, "external-dns", {})).not.toContain(
+    "extraArgs.force-default-targets=true",
+  );
 });
 
 test("the Helm arguments never set pod annotations or a ServiceMonitor: the scrape is a values-file setting (external-dns.yaml)", () => {
