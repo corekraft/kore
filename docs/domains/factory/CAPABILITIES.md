@@ -55,7 +55,7 @@ capabilities:
       flag: light-path,
       products: [factory],
       items: [4230],
-      decided-by: [247],
+      decided-by: [249],
       environments: {},
     },
     {
