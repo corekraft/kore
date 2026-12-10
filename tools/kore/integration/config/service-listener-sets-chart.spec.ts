@@ -17,7 +17,8 @@ import {
   golden,
   withoutSourceHeaders,
   ofKind,
-  type Fixture,
+  platformRecord,
+  withoutSetting,
 } from "./service-listener-sets-support.js";
 
 test("with the flag off the default render is byte-identical to main's golden", async () => {
@@ -207,21 +208,6 @@ test("with the flag on a ListenerSet and its route's ListenerSet parent name the
   );
 });
 
-const withoutSetting = (args: string[], prefix: string): string[] => {
-  const kept: string[] = [];
-  for (let i = 0; i < args.length; i++) {
-    if (
-      (args[i] === "--set" || args[i] === "--set-json") &&
-      args[i + 1]?.startsWith(prefix)
-    ) {
-      i++;
-      continue;
-    }
-    kept.push(args[i]!);
-  }
-  return kept;
-};
-
 test.each([
   [
     "ingress.names",
@@ -256,12 +242,6 @@ test.each([
     ).rejects.toThrow(message);
   },
 );
-
-const platformRecord: Fixture = {
-  gateway: "internal",
-  internal: "auth.platform.kore.internal",
-  public: [],
-};
 
 test("with the internal and platform domains equal a platform service's route parents on the https-platform listener of the internal Gateway, and on no internal ListenerSet", async () => {
   const rendered = await render(
