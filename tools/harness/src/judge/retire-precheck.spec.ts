@@ -160,6 +160,21 @@ describe("retirementRefusals", () => {
   });
 });
 
+describe("retirementRefusals for an outcome that does not prove the flag", () => {
+  it.each([
+    ["unrecorded", "no idea record at the head records an outcome for"],
+    ["elsewhere", "the idea records at the head record an outcome for"],
+    ["unconfirmed", "the local outcome for"],
+  ] as const)(
+    "refuses a retirement whose outcome at the head is %s",
+    (outcome, reason) => {
+      expect(retirementRefusals({ ...ready, outcome })).toEqual([
+        expect.stringContaining(`${reason} ${FLAG}`),
+      ]);
+    },
+  );
+});
+
 describe("retirementMismatch", () => {
   it("names each refused flag with its reasons in the expand-contract mismatch", () => {
     expect(
