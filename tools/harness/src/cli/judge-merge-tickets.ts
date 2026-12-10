@@ -53,8 +53,13 @@ async function gh(runner: Runner, root: string, args: readonly string[]) {
 
 function bodyOf(stdout: string): string | undefined {
   try {
-    const parsed = JSON.parse(stdout) as { body?: unknown };
-    return typeof parsed.body === "string" ? parsed.body : undefined;
+    const parsed: unknown = JSON.parse(stdout);
+    return typeof parsed === "object" &&
+      parsed !== null &&
+      "body" in parsed &&
+      typeof parsed.body === "string"
+      ? parsed.body
+      : undefined;
   } catch {
     return undefined;
   }
@@ -65,6 +70,7 @@ async function prBodyOf(
   root: string,
   repo: string,
   pr: number,
+  rerun: string,
 ): Promise<string> {
   const done = await gh(context.deps.runner, root, [
     "pr",
@@ -80,7 +86,7 @@ async function prBodyOf(
     const why =
       done.code === 0 ? "gh returned unreadable output" : done.stderr.trim();
     throw new JudgeError(
-      `gh could not read the body of PR #${pr}, so its tickets are not known: ${why}. Check \`gh auth status\`, then rerun \`harness judge merge ${pr}\`.`,
+      `gh could not read the body of PR #${pr}, so its tickets are not known: ${why}. Check \`gh auth status\`, then rerun \`${rerun}\`.`,
     );
   }
   return body;
@@ -92,6 +98,7 @@ async function ideaPlanOf(
   repo: string,
   pr: number,
   name: string,
+  rerun: string,
 ): Promise<IdeaPlan> {
   const numbered = ISSUE_REF.exec(name);
   if (numbered !== null) {
@@ -110,7 +117,7 @@ async function ideaPlanOf(
       throw error;
     }
     throw new JudgeError(
-      `PR #${pr} was not merged: its Idea line names ${name}, and that idea could not be read: ${error.message} Fix the Idea line, then rerun \`harness judge merge ${pr}\`.`,
+      `PR #${pr} was not merged: its Idea line names ${name}, and that idea could not be read: ${error.message} Fix the Idea line, then rerun \`${rerun}\`.`,
     );
   }
   if (issue === undefined) {
@@ -119,7 +126,7 @@ async function ideaPlanOf(
   const ticket = ticketOf(issue, repo);
   if (ticket === undefined) {
     throw new JudgeError(
-      `PR #${pr} was not merged: idea ${name} records its issue as "${issue}", which is not an issue number or link. Set it to e.g. 123 or https://github.com/<owner>/<repo>/issues/123, then rerun \`harness judge merge ${pr}\`.`,
+      `PR #${pr} was not merged: idea ${name} records its issue as "${issue}", which is not an issue number or link. Set it to e.g. 123 or https://github.com/<owner>/<repo>/issues/123, then rerun \`${rerun}\`.`,
     );
   }
   return { name, ticket };
@@ -131,11 +138,12 @@ export async function planTickets(
   repo: string,
   pr: number,
   idea: string | undefined,
+  rerun = `harness judge merge ${pr}`,
 ): Promise<TicketPlan | undefined> {
   if (!(await localFlagOn(context.deps.fs, root, TICKET_CLOSE_FLAG))) {
     return undefined;
   }
-  const body = await prBodyOf(context, root, repo, pr);
+  const body = await prBodyOf(context, root, repo, pr, rerun);
   const refs = closingReferences(body).map((ref) => ({
     repo: ref.repo ?? repo,
     number: ref.number,
@@ -146,6 +154,6 @@ export async function planTickets(
     idea:
       idea === undefined
         ? undefined
-        : await ideaPlanOf(context, root, repo, pr, idea),
+        : await ideaPlanOf(context, root, repo, pr, idea, rerun),
   };
 }

@@ -62,16 +62,23 @@ describe("planTickets plans the tickets a pull request closes", () => {
     expect(closingReferences).toHaveBeenCalledWith("Closes #4598");
   });
 
-  it("refuses before the merge when gh cannot read the PR body", async () => {
+  it("refuses before the merge when gh cannot read the PR body, and names the rerun for that repository", async () => {
     const { context, run } = contextOf("42", {}, false, { fs: FS });
     run.mockResolvedValue({ code: 1, stdout: "", stderr: "rate limited\n" });
 
-    const error = await planTickets(context, ROOT, REPO, 42, undefined).catch(
-      (caught: unknown) => caught,
-    );
-    expect(error).toBeInstanceOf(JudgeError);
-    expect((error as Error).message).toBe(
-      "gh could not read the body of PR #42, so its tickets are not known: rate limited. Check `gh auth status`, then rerun `harness judge merge 42`.",
+    await expect(
+      planTickets(
+        context,
+        ROOT,
+        "corekraft/undercurrent",
+        42,
+        undefined,
+        "harness judge merge 42 --repo corekraft/undercurrent",
+      ),
+    ).rejects.toThrow(
+      new JudgeError(
+        "gh could not read the body of PR #42, so its tickets are not known: rate limited. Check `gh auth status`, then rerun `harness judge merge 42 --repo corekraft/undercurrent`.",
+      ),
     );
   });
 
@@ -113,15 +120,15 @@ describe("planTickets refuses a PR body it cannot read, before the merge", () =>
     const { context, run } = contextOf("42", {}, false, { fs: FS });
     run.mockResolvedValue({ code: 0, stdout: "<html>", stderr: "" });
 
-    const error = await planTickets(context, ROOT, REPO, 42, undefined).catch(
-      (caught: unknown) => caught,
+    await expect(
+      planTickets(context, ROOT, REPO, 42, undefined),
+    ).rejects.toThrow(
+      new JudgeError(
+        "gh could not read the body of PR #42, so its tickets are not known: gh returned unreadable output. Check `gh auth status`, then rerun `harness judge merge 42`.",
+      ),
     );
     expect(run).toHaveBeenCalledTimes(1);
     expect(run.mock.calls[0]?.[1]).toContain("view");
-    expect(error).toBeInstanceOf(JudgeError);
-    expect((error as Error).message).toBe(
-      "gh could not read the body of PR #42, so its tickets are not known: gh returned unreadable output. Check `gh auth status`, then rerun `harness judge merge 42`.",
-    );
   });
 });
 
@@ -151,12 +158,10 @@ describe("planTickets finds the idea's own ticket before the merge", () => {
     const { context } = contextWithBody("Closes #5");
     ideaGet.mockRejectedValue(new IdeaError('No idea matches "0079".'));
 
-    const error = await planTickets(context, ROOT, REPO, 42, "0079").catch(
-      (caught: unknown) => caught,
-    );
-    expect(error).toBeInstanceOf(JudgeError);
-    expect((error as Error).message).toBe(
-      'PR #42 was not merged: its Idea line names 0079, and that idea could not be read: No idea matches "0079". Fix the Idea line, then rerun `harness judge merge 42`.',
+    await expect(planTickets(context, ROOT, REPO, 42, "0079")).rejects.toThrow(
+      new JudgeError(
+        'PR #42 was not merged: its Idea line names 0079, and that idea could not be read: No idea matches "0079". Fix the Idea line, then rerun `harness judge merge 42`.',
+      ),
     );
   });
 
@@ -184,12 +189,10 @@ describe("planTickets finds the idea's own ticket before the merge", () => {
     const { context } = contextWithBody("Closes #5");
     ideaGet.mockResolvedValue({ issue: "four" });
 
-    const error = await planTickets(context, ROOT, REPO, 42, "0079").catch(
-      (caught: unknown) => caught,
-    );
-    expect(error).toBeInstanceOf(JudgeError);
-    expect((error as Error).message).toBe(
-      'PR #42 was not merged: idea 0079 records its issue as "four", which is not an issue number or link. Set it to e.g. 123 or https://github.com/<owner>/<repo>/issues/123, then rerun `harness judge merge 42`.',
+    await expect(planTickets(context, ROOT, REPO, 42, "0079")).rejects.toThrow(
+      new JudgeError(
+        'PR #42 was not merged: idea 0079 records its issue as "four", which is not an issue number or link. Set it to e.g. 123 or https://github.com/<owner>/<repo>/issues/123, then rerun `harness judge merge 42`.',
+      ),
     );
   });
 });
