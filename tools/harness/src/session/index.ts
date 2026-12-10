@@ -28,6 +28,7 @@ export { endReported } from "./end-reported.js";
 export { startLedgerWatch } from "./spawn-hc-watch.js";
 export { readReport, reportPath } from "./report-file.js";
 export { panes } from "./panes.js";
+export { nodeLinkTree } from "./link-tree.js";
 import { check, checkHelp } from "./check.js";
 import { execCommand } from "./exec.js";
 import { prune } from "./prune.js";
