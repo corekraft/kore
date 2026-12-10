@@ -1,6 +1,16 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { JudgeError } from "../judge/index.js";
 import { featureNamesOf, flagNamesOf } from "./pr-open-flag-names.js";
+import { proseOf } from "./pr-open-prose.js";
+
+vi.mock("./pr-open-prose.js", () => ({
+  proseOf: vi.fn<typeof proseOf>(),
+}));
+
+beforeEach(() => {
+  vi.mocked(proseOf).mockReset();
+  vi.mocked(proseOf).mockImplementation((body) => body.split("\n"));
+});
 
 describe("flagNamesOf reads each backticked flag-shaped name in a PR body", () => {
   it("reads a backticked kebab-case name with a hyphen as a flag candidate", () => {
@@ -19,11 +29,6 @@ describe("flagNamesOf reads each backticked flag-shaped name in a PR body", () =
     expect(
       flagNamesOf("Declared `no-behaviour-change` and `expand-contract`."),
     ).toEqual([]);
-  });
-
-  it("reads no name inside a fenced code block", () => {
-    const body = ["```", "`platform-dns`", "```"].join("\n");
-    expect(flagNamesOf(body)).toEqual([]);
   });
 
   it("reads each name once, however often the body repeats it", () => {

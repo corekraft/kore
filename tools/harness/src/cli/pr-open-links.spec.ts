@@ -1,5 +1,15 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { proseOf } from "./pr-open-prose.js";
 import { linkPathsOf } from "./pr-open-links.js";
+
+vi.mock("./pr-open-prose.js", () => ({
+  proseOf: vi.fn<typeof proseOf>(),
+}));
+
+beforeEach(() => {
+  vi.mocked(proseOf).mockReset();
+  vi.mocked(proseOf).mockImplementation((body) => body.split("\n"));
+});
 
 describe("linkPathsOf reads the repository path each link in a PR body names", () => {
   it("reads a relative link's path, without its anchor or query", () => {
@@ -23,14 +33,10 @@ describe("linkPathsOf reads the repository path each link in a PR body names", (
     expect(linkPathsOf(body)).toEqual([]);
   });
 
-  it("reads no link inside a code span or a fenced code block", () => {
-    const body = [
-      "Write `[link](docs/not-read.md)` as text.",
-      "```",
-      "[block](docs/also-not-read.md)",
-      "```",
-    ].join("\n");
-    expect(linkPathsOf(body)).toEqual([]);
+  it("reads no link inside a code span", () => {
+    expect(linkPathsOf("Write `[link](docs/not-read.md)` as text.")).toEqual(
+      [],
+    );
   });
 
   it("keeps a link that climbs out of the repository, so the reference gate can refuse it", () => {
