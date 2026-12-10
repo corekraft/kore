@@ -5,6 +5,7 @@ import {
   helmInstalledComponents,
   keycloakHostname,
   platformPlan,
+  registryPlan,
 } from "../config/index.js";
 import { composeGoldenPathDelivery } from "./golden-path-delivery.js";
 import {
@@ -64,6 +65,11 @@ beforeEach(() => {
     domain: "kore.internal",
     organizationId: "platform",
   });
+  vi.mocked(registryPlan).mockReturnValue({
+    address: "registry.kore.internal:5000",
+    host: "registry.kore.internal",
+    port: "5000",
+  });
   vi.mocked(readFile).mockResolvedValue(JSON.stringify(lock));
 });
 
@@ -83,4 +89,24 @@ test("with app-delivery off the values carry no appDelivery, so the flag-off App
     "template.lock.json",
   );
   expect(composed.goldenPathDelivery).not.toHaveProperty("appDelivery");
+});
+
+test("with app-delivery on the values carry the environment's registry address, so each Application pulls its release from that registry", async () => {
+  const composed = await composeGoldenPathDelivery(
+    withFlag(true),
+    git(),
+    "template.lock.json",
+  );
+  expect(composed.goldenPathDelivery?.registryAddress).toBe(
+    "registry.kore.internal:5000",
+  );
+});
+
+test("with app-delivery off the values carry no registry address, so the flag-off render is unchanged", async () => {
+  const composed = await composeGoldenPathDelivery(
+    withFlag(false),
+    git(),
+    "template.lock.json",
+  );
+  expect(composed.goldenPathDelivery).not.toHaveProperty("registryAddress");
 });
