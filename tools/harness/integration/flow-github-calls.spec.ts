@@ -55,7 +55,7 @@ function contextOf(json: boolean) {
   return { context, deps: h.deps, out: () => h.out() };
 }
 
-describe("flow github-calls over a real ledger file", () => {
+describe("flow github-calls over a ledger file", () => {
   it("prints the window's requests, its callers and each merged pull request's requests as text", async () => {
     const { context, out } = contextOf(false);
 
