@@ -298,7 +298,7 @@ jobs:
               exit 1
             fi
             if [[ "$listed" != "200" ]]; then
-              echo "$ref: the tag list answers $listed for the caller's token, not 200, so the package is missing or the caller cannot read it, and nothing is pushed. Create the package as private in the package settings of the caller's repository on GitHub, grant the caller's repository access to it, then rerun the workflow." >&2
+              echo "$ref: the tag list answers $listed for the caller's token, not 200, so the package is missing or the caller cannot read it, and nothing is pushed. Push a first image to $ref from outside this workflow, confirm in the package settings that the package is private, grant the caller's repository Actions write access to the package, then rerun the workflow." >&2
               exit 1
             fi
             if ! anonymous="$(curl -sS -o /dev/null -w '%{http_code}' "https://ghcr.io/token?service=ghcr.io&scope=repository:$ref:pull")"; then
@@ -308,7 +308,7 @@ jobs:
             case "$anonymous" in
               401|403) ;;
               200)
-                echo "$ref: an anonymous pull token request answers 200, so the package is public, and a public caller would publish it openly. Make the package private, then rerun the workflow." >&2
+                echo "$ref: an anonymous pull token request answers 200, so the package is public, and a public caller would publish it openly. GitHub cannot be made private again once public, so delete the public package or rename the image in images.json, push a first image from outside this workflow so it is created private, then rerun the workflow. What was already published stays public until the package is deleted." >&2
                 exit 1
                 ;;
               *)

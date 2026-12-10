@@ -160,6 +160,10 @@ describe("the app-images workflow passes a public caller only when every package
     expect(result.status).not.toBe(0);
     expect(result.stderr).toContain("corekraft/kore/api");
     expect(result.stderr).toContain("200");
+    expect(result.stderr).toContain("cannot be made private");
+    expect(result.stderr).toContain(
+      "stays public until the package is deleted",
+    );
   });
 
   it("stops and names the package whose authenticated tag list is 404", async () => {
@@ -168,7 +172,7 @@ describe("the app-images workflow passes a public caller only when every package
     ]);
     expect(result.status).not.toBe(0);
     expect(result.stderr).toContain("corekraft/kore/api");
-    expect(result.stderr).toContain("Create the package as private");
+    expect(result.stderr).toContain("Push a first image to corekraft/kore/api");
   });
 
   it("stops at the second name when the first passes and the second fails", async () => {
