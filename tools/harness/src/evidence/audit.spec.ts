@@ -260,6 +260,9 @@ describe("evidenceAudits reads gh's answers and names a read that fails", () => 
       },
     ]);
     await expect(evidenceAudits(runner, INPUT)).rejects.toThrow(JudgeError);
+    await expect(evidenceAudits(runner, INPUT)).rejects.not.toBeInstanceOf(
+      EvidenceReadError,
+    );
   });
 
   it("asks the repository the statuses of the head, named by owner and name", async () => {
