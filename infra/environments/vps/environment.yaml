@@ -97,7 +97,7 @@
       "image-copy": false,
       "otlp-route": false,
       "in-cluster-ca": true,
-      "k3s-registry-trust": false,
+      "k3s-registry-trust": true,
       "k3s-kubelet-reserves": false,
       "k3s-packaged-addons-off": true,
       "k3s-upgrade-window": false,
