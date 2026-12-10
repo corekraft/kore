@@ -32,7 +32,7 @@ const READ: FinishRead = {
   api: API,
   declaration: DECLARATION,
   files: FILES,
-  rawDiff: RAW_DIFF,
+  diff: RAW_DIFF,
 };
 const REPORT = { pr: 42, head: "abc1234", ok: true, unverified: ["gating"] };
 const LIGHT_OFF = {

@@ -12,7 +12,7 @@ export interface FinishRead {
   api: Api;
   declaration: Extract<Declaration, { ok: true }>;
   files: readonly ChangedFile[];
-  rawDiff: string;
+  diff: string;
 }
 
 interface Finishable {
@@ -31,7 +31,7 @@ export async function finishReport<T extends Finishable>(
     read.root,
     read.declaration,
     read.files,
-    read.rawDiff,
+    read.diff,
   );
   return withLiveRun(read.api, read.repo, read.declaration, {
     ...report,

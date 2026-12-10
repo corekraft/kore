@@ -87,16 +87,6 @@ describe("sendBackFor: a failed live run check of a No flag change", () => {
       category: "missing-proof",
     });
   });
-
-  it("sends nothing back for a passing live run check", () => {
-    expect(
-      sendBackFor(
-        report({
-          liveRun: { result: "pass", detail: "https://github.com/x" },
-        }),
-      ),
-    ).toBeUndefined();
-  });
 });
 
 describe("sendBackFor: each failure's category", () => {

@@ -285,23 +285,21 @@ export async function precheck(...args: PrecheckArgs): Promise<Report> {
     verdictFor,
   );
   const changes = await diffChanges(api, repo, files, view, declaration.idea);
-  return finishReport(
-    { context, root, repo, api, declaration, files, rawDiff: read.text },
-    {
-      pr,
-      head: view.headSha,
-      reviewers: [...reviewers],
-      ok: readyOf(verdict, checks, hostnames, releaseProof),
-      pattern: declaration.pattern,
-      idea: declaration.idea,
-      declaration: { ok: true },
-      checks,
-      ...(releaseProof === undefined ? {} : { releaseProof }),
-      hints,
-      ...verdictReport(verdict, changes),
-      unverified: [...verdict.unverified, ...unavailable],
-      ...(hostnames.touches ? { hostnames } : {}),
-      ...frictionFields(view.body),
-    },
-  );
+  const fin = { context, root, repo, api, declaration, files, diff: read.text };
+  return finishReport(fin, {
+    pr,
+    head: view.headSha,
+    reviewers: [...reviewers],
+    ok: readyOf(verdict, checks, hostnames, releaseProof),
+    pattern: declaration.pattern,
+    idea: declaration.idea,
+    declaration: { ok: true },
+    checks,
+    ...(releaseProof === undefined ? {} : { releaseProof }),
+    hints,
+    ...verdictReport(verdict, changes),
+    unverified: [...verdict.unverified, ...unavailable],
+    ...(hostnames.touches ? { hostnames } : {}),
+    ...frictionFields(view.body),
+  });
 }

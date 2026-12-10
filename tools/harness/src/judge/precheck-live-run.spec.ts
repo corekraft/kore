@@ -109,7 +109,7 @@ describe("precheck hands a No flag change to the finish step", () => {
         api: API,
         declaration: NO_FLAG_DECLARED,
         files: FILES,
-        rawDiff: RAW_DIFF,
+        diff: RAW_DIFF,
       }),
       expect.objectContaining({ pr: 42, head: HEAD, ok: true }),
     );
