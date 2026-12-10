@@ -195,6 +195,35 @@ describe("applyChecklist", () => {
   });
 });
 
+describe("applyChecklist and a live run check that fails", () => {
+  it("keeps the change not ready, though every checklist item passes", () => {
+    const out = applyChecklist(
+      {
+        pr: 42,
+        ok: false,
+        reviewers: [],
+        pattern: "expand-contract",
+        idea: undefined,
+        declaration: { ok: true },
+        checks: {
+          ci: { result: "pass" },
+          scan: { result: "pass" },
+          coverage: { result: "pass" },
+          principlesReview: { result: "pass" },
+        },
+        patternMatches: true,
+        liveRun: { result: "fail", detail: "add a Live run line" },
+      },
+      ENFORCE,
+    );
+    expect(out.ok).toBe(false);
+    expect(out.liveRun).toEqual({
+      result: "fail",
+      detail: "add a Live run line",
+    });
+  });
+});
+
 describe("modes today", () => {
   it("name each item's rule in the inventory with a judge- prefix", () => {
     expect(ITEMS.map(ruleOf)).toEqual([

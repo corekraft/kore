@@ -158,7 +158,7 @@ export function applyChecklist(
   );
   return {
     ...report,
-    ok: checklist.ok,
+    ok: checklist.ok && report.liveRun?.result !== "fail",
     checklist: checklist.items,
     audited: checklist.audited,
   };
