@@ -107,6 +107,7 @@ const EXPORTED: readonly string[] = [
   "diffStat",
   "findingsFrom",
   "frictionOf",
+  "fullRunListArgs",
   "fullWorkflowPresent",
   "gateFor",
   "gatherAppChecks",

@@ -106,6 +106,21 @@ describe("gatherAppChecks when full.yml is on the default branch", () => {
     expect(coverage).toHaveBeenCalledWith(runner, ROOT, TARGET, PR);
   });
 
+  it("hands coverage the full runs it is given", async () => {
+    const runs = [
+      {
+        databaseId: 9,
+        headSha: PR.headSha,
+        status: "completed",
+        url: "https://github.com/corekraft/kore/actions/runs/9",
+      },
+    ];
+    runner.run.mockResolvedValueOnce(PRESENT);
+    const target = { ...TARGET, runs };
+    await gatherAppChecks(runner, ROOT, target, PR, REVIEWERS);
+    expect(coverage).toHaveBeenCalledWith(runner, ROOT, target, PR);
+  });
+
   it("takes the principles review from reviewCheck with the reviewers", async () => {
     const missing = { result: "missing", detail: "no review" } as const;
     vi.mocked(reviewCheck).mockReturnValueOnce(missing);
