@@ -61,17 +61,38 @@ class MigratePostgresTest {
     }
 
     @Test
-    fun `a second run on a migrated database changes nothing and records one applied migration`() {
+    fun `creates the two indexes the app start names, and both are valid`() {
+        val database = emptyDatabase()
+
+        migrate(database)
+
+        assertEquals(2, database.count(VALID_INDEXES_SQL))
+    }
+
+    @Test
+    fun `the app start after the migrations creates nothing, so the tables and indexes stay as the migrations left them`() {
+        val database = emptyDatabase()
+
+        migrate(database)
+        SessionSchema(database.dataSource()).create()
+
+        assertEquals(2, database.count(SESSION_TABLES_SQL))
+        assertEquals(2, database.count(VALID_INDEXES_SQL))
+        assertEquals(2, database.count("SELECT COUNT(*) FROM schema_migrations WHERE success"))
+    }
+
+    @Test
+    fun `a second run on a migrated database changes nothing and records each migration once`() {
         val database = emptyDatabase()
 
         migrate(database)
         migrate(database)
 
-        assertEquals(1, database.count("SELECT COUNT(*) FROM schema_migrations WHERE success"))
+        assertEquals(2, database.count("SELECT COUNT(*) FROM schema_migrations WHERE success"))
     }
 
     @Test
-    fun `eight runs that start at the same moment all succeed and leave both tables`() {
+    fun `eight runs that start at the same moment all succeed and leave both tables and both indexes`() {
         val database = emptyDatabase()
         val runs = 8
         val barrier = CyclicBarrier(runs)
@@ -91,7 +112,8 @@ class MigratePostgresTest {
         }
 
         assertEquals(2, database.count(SESSION_TABLES_SQL))
-        assertEquals(1, database.count("SELECT COUNT(*) FROM schema_migrations WHERE success"))
+        assertEquals(2, database.count(VALID_INDEXES_SQL))
+        assertEquals(2, database.count("SELECT COUNT(*) FROM schema_migrations WHERE success"))
     }
 
     @Test
@@ -125,6 +147,10 @@ class MigratePostgresTest {
         const val SESSION_TABLES_SQL =
             "SELECT COUNT(*) FROM information_schema.tables " +
                 "WHERE table_name IN ('spring_session', 'spring_session_attributes')"
+
+        const val VALID_INDEXES_SQL =
+            "SELECT COUNT(*) FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid " +
+                "WHERE c.relname IN ('spring_session_ix2', 'spring_session_ix3') AND i.indisvalid"
 
         const val IMAGE =
             "ghcr.io/cloudnative-pg/postgresql:17.4@sha256:3c0ba08ea353c9705a755c113e4ae395be76553e0ed68076e5410cb09b9d17d9"

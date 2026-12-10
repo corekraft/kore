@@ -16,7 +16,7 @@ class SessionSchema(private val dataSource: DataSource) : InitializingBean {
             try {
                 connection.createStatement().use { statement ->
                     if (isPostgreSql(connection)) statement.execute(LOCK)
-                    STATEMENTS.forEach { statement.execute(it) }
+                    if (!schemaHistoryExists(connection)) STATEMENTS.forEach { statement.execute(it) }
                 }
                 connection.commit()
                 committed = true
@@ -35,8 +35,15 @@ class SessionSchema(private val dataSource: DataSource) : InitializingBean {
     private fun isPostgreSql(connection: Connection): Boolean =
         connection.metaData.databaseProductName == "PostgreSQL"
 
+    private fun schemaHistoryExists(connection: Connection): Boolean =
+        connection.metaData.getTables(null, connection.schema, "%", arrayOf("TABLE")).use { tables ->
+            generateSequence { if (tables.next()) tables.getString("TABLE_NAME") else null }
+                .any { it.equals(SCHEMA_HISTORY, ignoreCase = true) }
+        }
+
     companion object {
         const val LOCK = "SELECT pg_advisory_xact_lock(1841)"
+        const val SCHEMA_HISTORY = "schema_migrations"
 
         val STATEMENTS: List<String> = listOf(
             """

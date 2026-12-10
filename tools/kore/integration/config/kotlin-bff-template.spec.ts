@@ -227,7 +227,10 @@ test("nothing deploys the Kotlin BFF template yet", async () => {
 
 test("the Kotlin BFF template runs Flyway through a migrate command, with exact pins, and never as a Spring Boot module", async () => {
   const script = await read(build);
-  assert.match(script, /implementation\("org\.flywaydb:flyway-core:12\.4\.0"\)/);
+  assert.match(
+    script,
+    /implementation\("org\.flywaydb:flyway-core:12\.4\.0"\)/,
+  );
   assert.match(
     script,
     /implementation\("org\.flywaydb:flyway-database-postgresql:12\.4\.0"\)/,
@@ -256,6 +259,19 @@ test("the first Kotlin BFF template migration has no SET line, no comment and no
 test("kore's migration classifier classes the first Kotlin BFF template migration as expand", async () => {
   const path = "templates/migrations/V1__create_session_tables.sql";
   const sql = await read(path);
+  assert.deepEqual(classifyMigrationFile(path, sql), {
+    path,
+    class: "expand",
+  });
+});
+
+test("the second Kotlin BFF template migration creates the two session indexes concurrently, and kore's classifier calls it expand", async () => {
+  const path = "templates/migrations/V2__add_session_indexes.sql";
+  const sql = await read(path);
+  assert.deepEqual(sql.trim().split("\n"), [
+    "CREATE INDEX CONCURRENTLY IF NOT EXISTS SPRING_SESSION_IX2 ON SPRING_SESSION (EXPIRY_TIME);",
+    "CREATE INDEX CONCURRENTLY IF NOT EXISTS SPRING_SESSION_IX3 ON SPRING_SESSION (PRINCIPAL_NAME);",
+  ]);
   assert.deepEqual(classifyMigrationFile(path, sql), {
     path,
     class: "expand",

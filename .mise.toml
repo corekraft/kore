@@ -67,8 +67,8 @@ description = "Run the flag specs of the kotlin-bff template that the static fro
 run = "mise exec java@temurin-21.0.13.1+2.0.LTS gradle@9.9.1 -- gradle --no-daemon -p templates/kotlin-bff test --tests 'dev.kore.bff.flags.FlagReaderTest' --tests 'dev.kore.bff.flags.FlagsControllerTest' --tests 'dev.kore.bff.flags.FlagsRouteTest'"
 
 [tasks.test-kotlin-bff-migration]
-description = "Run the unit specs of the kotlin-bff migrate command: the PG settings and the Flyway configuration, with no database and no Docker"
-run = "mise exec java@temurin-21.0.13.1+2.0.LTS gradle@9.9.1 -- gradle --no-daemon -p templates/kotlin-bff test --tests 'dev.kore.bff.migration.MigrationSettingsTest' --tests 'dev.kore.bff.migration.MigrateTest'"
+description = "Run the unit specs of the kotlin-bff migrate command and of the session schema it leaves to the migrations: the PG settings, the Flyway configuration and the schema's skip rule, with no database and no Docker"
+run = "mise exec java@temurin-21.0.13.1+2.0.LTS gradle@9.9.1 -- gradle --no-daemon -p templates/kotlin-bff test --tests 'dev.kore.bff.migration.MigrationSettingsTest' --tests 'dev.kore.bff.migration.MigrateTest' --tests 'dev.kore.bff.session.SessionSchemaTest'"
 
 [tasks.test-kotlin-bff-migration-postgres]
 description = "Run the PostgreSQL spec of the kotlin-bff migrate command: Testcontainers starts a PostgreSQL pinned by digest, so it needs Docker and runs on GitHub Actions through pr evidence"
