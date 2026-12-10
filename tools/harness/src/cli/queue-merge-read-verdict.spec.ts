@@ -190,7 +190,18 @@ describe("readMergeQueue: the verdict a row is read with", () => {
 });
 
 describe("readMergeQueue: the carried verdict", () => {
-  const CARRIED = { approvals: [], sendBacks: [] };
+  const CARRIED = {
+    approvals: [
+      {
+        kind: "judge" as const,
+        login: "kore-judge",
+        commit: HEAD,
+        at: "2026-01-02T03:00:00Z",
+        carriedFrom: OLD,
+      },
+    ],
+    sendBacks: [],
+  };
 
   beforeEach(() => {
     vi.mocked(job).mockReturnValue({ result: "pass" } as never);
