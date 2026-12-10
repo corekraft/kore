@@ -106,7 +106,12 @@ class SigninOnFlowTest {
 
         assertEquals(302, callback.statusCode())
         assertFalse(callback.headers().firstValue("Location").orElse("").contains("error"))
-        assertNull(authorizedClients.loadAuthorizedClient<OAuth2AuthorizedClient>(FakeIssuer.CLIENT_ID, FakeIssuer.SUBJECT))
+        assertNull(
+            authorizedClients.loadAuthorizedClient<OAuth2AuthorizedClient>(
+                SecurityConfiguration.REGISTRATION_ID,
+                FakeIssuer.SUBJECT,
+            ),
+        )
 
         val storedSession = jdbc.queryForList("SELECT ATTRIBUTE_BYTES FROM SPRING_SESSION_ATTRIBUTES", ByteArray::class.java)
             .map { String(it ?: ByteArray(0), Charsets.ISO_8859_1) }
