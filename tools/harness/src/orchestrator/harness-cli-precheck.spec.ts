@@ -96,3 +96,24 @@ describe("HarnessCli precheck", () => {
     ]);
   });
 });
+
+describe("HarnessCli precheck on the flag-off path", () => {
+  beforeEach(() => {
+    vi.mocked(sendBackFor).mockReset();
+  });
+
+  it("hands the helper a report with no pr field and does not refuse it, as before the light path", async () => {
+    vi.mocked(sendBackFor).mockReturnValue({
+      reason: "The precheck failed: review: fail",
+      category: "failed-check",
+    });
+    const bare = { ok: false, declaration: { ok: true }, checks: {} };
+    const { cli } = setup({ code: 1, stdout: JSON.stringify(bare) });
+    await expect(cli.precheck(9)).resolves.toEqual({
+      sendBack: true,
+      reason: "The precheck failed: review: fail",
+      category: "failed-check",
+    });
+    expect(vi.mocked(sendBackFor)).toHaveBeenCalledWith(bare);
+  });
+});

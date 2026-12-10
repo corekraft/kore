@@ -3,15 +3,12 @@ import type { CommandContext, Runner } from "../runtime/index.js";
 import {
   castAudit,
   closingAudit,
-  gatherChecks,
   hostnameClaims,
   lengthAudit,
   readIdentity,
   type Checks,
   type PrView,
 } from "./checks.js";
-import { parseDiff } from "./diff.js";
-import { withManifestSides } from "./manifest-source.js";
 import {
   declarationOf,
   frictionOf,
@@ -20,15 +17,16 @@ import {
   type Hints,
   type Pattern,
 } from "./precheck-pattern.js";
+import { gatheredOf } from "./precheck-checks.js";
 import { precheck } from "./precheck.js";
 import { fakeDeps, NO_CLAIMS } from "./precheck-support.js";
-import { apiFor, readDiff, readPr } from "./pr-read.js";
+import { apiFor, readPr } from "./pr-read.js";
 import { assess } from "./verdict.js";
 
+vi.mock("./precheck-checks.js");
 vi.mock("./live-run.js", () => ({
-  withLiveRun: async (...[, , , report]: unknown[]) => report,
+  attachLiveRun: async (...[, , , report]: unknown[]) => report,
 }));
-vi.mock("./precheck-light.js");
 vi.mock("./checks.js");
 vi.mock("./diff.js");
 vi.mock("./manifest-source.js");
@@ -70,13 +68,15 @@ beforeEach(() => {
     body: "",
     headSha: HEAD,
   } as PrView);
-  vi.mocked(readDiff).mockResolvedValue({ text: "", local: true });
   vi.mocked(apiFor).mockReturnValue(API);
-  vi.mocked(parseDiff).mockReturnValue([]);
-  vi.mocked(withManifestSides).mockResolvedValue([]);
+  vi.mocked(gatheredOf).mockResolvedValue({
+    api: API,
+    files: [],
+    base: PASSING,
+    light: false,
+  });
   vi.mocked(hintsOf).mockResolvedValue({} as Hints);
   vi.mocked(frictionOf).mockReturnValue([]);
-  vi.mocked(gatherChecks).mockResolvedValue(PASSING);
   vi.mocked(lengthAudit).mockResolvedValue([]);
   vi.mocked(castAudit).mockReturnValue([]);
   vi.mocked(closingAudit).mockReturnValue([]);

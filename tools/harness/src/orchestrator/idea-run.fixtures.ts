@@ -38,9 +38,14 @@ export class ScriptedHarness implements Harness {
       waits?: ("done" | "blocked")[];
       counts?: number[];
       prechecks?: PrecheckVerdict[];
+      light?: boolean[];
       reviewFailsOn?: number;
     } = {},
   ) {}
+
+  lightPath(): Promise<boolean> {
+    return Promise.resolve(this.script.light?.shift() ?? false);
+  }
 
   queue(): Promise<QueueItem[]> {
     this.calls.push("queue");

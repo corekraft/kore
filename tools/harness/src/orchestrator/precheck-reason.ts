@@ -17,6 +17,7 @@ export interface PrecheckReport {
   checks?: Record<string, Check>;
   checklist?: ChecklistItem[];
   patternMismatch?: string;
+  light?: boolean;
 }
 
 export interface SendBack {

@@ -11,7 +11,7 @@ import {
 } from "./checks.js";
 import { parseDiff, type ChangedFile } from "./diff.js";
 import type { Hints } from "./hints.js";
-import { withLiveRun } from "./live-run.js";
+import { attachLiveRun } from "./live-run.js";
 import type { Declaration } from "./declaration.js";
 import {
   declarationOf,
@@ -103,7 +103,7 @@ function ready(): void {
     unverified: [],
   });
   vi.mocked(hostnameClaims).mockResolvedValue(NO_CLAIMS);
-  vi.mocked(withLiveRun).mockImplementation(
+  vi.mocked(attachLiveRun).mockImplementation(
     async (_api, _repo, _declaration, report) => report,
   );
 }
@@ -112,7 +112,7 @@ describe("precheck hands a No flag change to the live run check", () => {
   it("gives the API, the repository, the declaration and the report to the live run check", async () => {
     ready();
     await run();
-    expect(withLiveRun).toHaveBeenCalledWith(
+    expect(attachLiveRun).toHaveBeenCalledWith(
       API,
       REPO,
       NO_FLAG_DECLARED,
@@ -122,7 +122,7 @@ describe("precheck hands a No flag change to the live run check", () => {
 
   it("returns the live run result on the report and leaves ok to the checklist mode", async () => {
     ready();
-    vi.mocked(withLiveRun).mockImplementation(
+    vi.mocked(attachLiveRun).mockImplementation(
       async (_api, _repo, _declaration, report) => ({
         ...report,
         liveRun: LIVE_RUN_FAILED,
