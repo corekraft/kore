@@ -1,12 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { parseDiff } from "./diff.js";
-import { localApi } from "./local-api.js";
+import { localApi, withoutGit } from "./local-api.js";
 import { hintsOf, withManifestSides, withMode } from "./precheck-pattern.js";
 import { assess } from "./verdict.js";
 import { patternCheckOf } from "./pattern-check.js";
-
 vi.mock("./diff.js", () => ({ parseDiff: vi.fn() }));
-vi.mock("./local-api.js", () => ({ localApi: vi.fn() }));
+vi.mock("./local-api.js", () => ({
+  localApi: vi.fn(),
+  withoutGit: () => ({ PATH: "/usr/bin" }),
+}));
 vi.mock("./precheck-pattern.js", () => ({
   hintsOf: vi.fn(),
   withManifestSides: vi.fn(),
@@ -14,6 +16,7 @@ vi.mock("./precheck-pattern.js", () => ({
 }));
 vi.mock("./verdict.js", () => ({ assess: vi.fn() }));
 
+const CLEAN = withoutGit({});
 const BASE = "9914f8400aaa";
 const HEAD = "f23464810bbb";
 const DIFF = "diff --git a/x b/x\n";
@@ -94,7 +97,7 @@ describe("patternCheckOf reads the diff from origin/main to HEAD, following rena
     expect(runner).toHaveBeenCalledWith(
       "git",
       ["diff", "--no-color", "--no-ext-diff", "-M", "origin/main...HEAD"],
-      { cwd: "/repo" },
+      { cwd: "/repo", env: CLEAN },
     );
     expect(parseDiff).toHaveBeenCalledWith(DIFF);
   });
