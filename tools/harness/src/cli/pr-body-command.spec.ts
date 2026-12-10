@@ -1,7 +1,7 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import type { CommandContext } from "../runtime/index.js";
 import { splitSummary } from "../evidence/index.js";
-import { readAuthor, authorMarker } from "../judge/index.js";
+import { authorMarker, parseDeclaration, readAuthor } from "../judge/index.js";
 import { signedBody, withoutSender } from "../sender/index.js";
 import { failed, prNumber, repoOf } from "./judge-shared.js";
 import { readPrBody } from "./pr-open-body.js";
@@ -12,6 +12,7 @@ vi.mock("../judge/index.js", () => ({
   JudgeError: class JudgeFault extends Error {},
   readAuthor: vi.fn(),
   authorMarker: vi.fn(),
+  parseDeclaration: vi.fn(),
 }));
 vi.mock("../sender/index.js", () => ({
   signedBody: vi.fn(),
@@ -29,6 +30,12 @@ const SUMMARY = "Rewritten summary.";
 const REST =
   "## Evidence\nHead: `abc`\n\n### Run\n\nRefs #2877\nSafety pattern: no-behaviour-change\n";
 const OPENED = `sender: writer fix-x (pr open)\nOld summary.\n\n${REST}`;
+const DECLARED = {
+  ok: true as const,
+  pattern: "no-behaviour-change" as const,
+  idea: undefined,
+  expandStep: undefined,
+};
 const EDIT_ARGS = [
   "pr",
   "edit",
@@ -84,6 +91,7 @@ beforeEach(() => {
     rest: REST,
   });
   vi.mocked(readAuthor).mockReturnValue(undefined);
+  vi.mocked(parseDeclaration).mockReturnValue(DECLARED);
   vi.mocked(signedBody).mockImplementation((_env, command, body) => ({
     body: `sender: writer fix-x (${command})\n${body}`,
   }));
@@ -165,6 +173,36 @@ it("refuses a body with no Safety pattern line and edits nothing", async () => {
   await prBodyRun(context);
 
   expect(failed).toHaveBeenCalledWith(context, refusal("Safety pattern"));
+  expect(run).toHaveBeenCalledTimes(1);
+});
+
+it("refuses a summary that would leave the body with a declaration the precheck cannot read, and edits nothing", async () => {
+  vi.mocked(parseDeclaration)
+    .mockReturnValueOnce(DECLARED)
+    .mockReturnValueOnce({
+      ok: false,
+      reason: "The PR declares 2 safety patterns; declare exactly one.",
+    });
+  const { context, run } = fixture({ body: SUMMARY });
+
+  await prBodyRun(context);
+
+  expect(failed).toHaveBeenCalledWith(
+    context,
+    refusal("declares 2 safety patterns"),
+  );
+  expect(run).toHaveBeenCalledTimes(1);
+});
+
+it("refuses a summary that would change the declaration the precheck reads, and edits nothing", async () => {
+  vi.mocked(parseDeclaration)
+    .mockReturnValueOnce(DECLARED)
+    .mockReturnValueOnce({ ...DECLARED, idea: "0042" });
+  const { context, run } = fixture({ body: SUMMARY });
+
+  await prBodyRun(context);
+
+  expect(failed).toHaveBeenCalledWith(context, refusal("Idea"));
   expect(run).toHaveBeenCalledTimes(1);
 });
 

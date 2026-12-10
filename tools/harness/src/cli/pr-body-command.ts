@@ -1,5 +1,10 @@
 import { splitSummary } from "../evidence/index.js";
-import { authorMarker, JudgeError, readAuthor } from "../judge/index.js";
+import {
+  authorMarker,
+  JudgeError,
+  parseDeclaration,
+  readAuthor,
+} from "../judge/index.js";
 import type { Command, CommandContext, CommandHelp } from "../runtime/index.js";
 import { signedBody, withoutSender } from "../sender/index.js";
 import { failed, prNumber, repoOf } from "./judge-shared.js";
@@ -82,6 +87,21 @@ function rewrittenBody(current: string, summary: string): string {
   return `${marker}${text === "" ? "" : `${text}\n\n`}${parts.rest}`;
 }
 
+function declarationFault(current: string, next: string): string | undefined {
+  const before = parseDeclaration(withoutSender(current));
+  if (!before.ok) {
+    return undefined;
+  }
+  const after = parseDeclaration(next);
+  if (!after.ok) {
+    return `The new summary would leave the PR body with no declaration the judge's precheck can read: ${after.reason} Take that line out of the summary, then rerun harness pr body. Nothing was edited.`;
+  }
+  if (JSON.stringify(after) !== JSON.stringify(before)) {
+    return "The new summary would change the declaration the judge's precheck reads, such as its Idea, Expand step, Reason, No flag, Live run or Safety pattern line. Take that line out of the summary, then rerun harness pr body. Nothing was edited.";
+  }
+  return undefined;
+}
+
 export async function prBodyRun(context: CommandContext): Promise<number> {
   const { deps } = context;
   try {
@@ -94,11 +114,12 @@ export async function prBodyRun(context: CommandContext): Promise<number> {
         `PR #${pr} is ${view.state.toLowerCase()}, so its summary cannot be rewritten. Only an open pull request's body can change; open a new one with harness pr open.`,
       );
     }
-    const signed = signedBody(
-      deps.env,
-      COMMAND,
-      rewrittenBody(view.body, summary),
-    );
+    const next = rewrittenBody(view.body, summary);
+    const fault = declarationFault(view.body, next);
+    if (fault !== undefined) {
+      throw new JudgeError(fault);
+    }
+    const signed = signedBody(deps.env, COMMAND, next);
     if ("error" in signed) {
       throw new JudgeError(signed.error);
     }
@@ -123,7 +144,7 @@ export async function prBodyRun(context: CommandContext): Promise<number> {
 
 const bodyHelp: CommandHelp = {
   purpose:
-    "Replaces the summary of an open pull request's body with the one given. The sender line is written again to name pr body. The declaration lines (Refs or Closes, Idea, Expand step, Reason, Pattern override and Safety pattern), the Evidence section and the author marker stay exactly as the body holds them, so the judge's precheck reads the same declaration. Refuses a pull request that is not open, a missing summary, a summary that carries guardrail approval syntax, and a body with no Safety pattern line, and edits nothing in those cases.",
+    "Replaces the summary of an open pull request's body with the one given. The sender line is written again to name pr body. The declaration lines (Refs or Closes, Idea, Expand step, Reason, Pattern override and Safety pattern), the Evidence section and the author marker stay exactly as the body holds them, so the judge's precheck reads the same declaration. Refuses a pull request that is not open, a missing summary, a summary that carries guardrail approval syntax, a body with no Safety pattern line, and a summary that would change or break the declaration the judge's precheck reads, and edits nothing in those cases.",
   when: "When an open pull request's scope has widened and its summary no longer says what the change does, so the judge would send it back for the summary alone.",
   whenNot:
     "When the declaration or the Evidence section is wrong: pr body keeps both as they are. Reopen the pull request with pr open to change its declaration, or rerun pr evidence to rewrite its Evidence section.",
@@ -145,7 +166,7 @@ const bodyHelp: CommandHelp = {
     {
       code: 1,
       meaning:
-        "refused before the body was edited: no summary, a pull request that is not open, a body with no Safety pattern line, a summary that carries guardrail approval syntax, or a gh read or edit that failed",
+        "refused before the body was edited: no summary, a pull request that is not open, a body with no Safety pattern line, a summary that carries guardrail approval syntax, a summary that would change or break the declaration the precheck reads, or a gh read or edit that failed",
     },
   ],
   effects: {
