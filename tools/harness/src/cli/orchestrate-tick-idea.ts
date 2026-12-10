@@ -2,6 +2,7 @@ import {
   HarnessCli,
   HarnessCliError,
   IdeaRun,
+  lightPathFlagOn,
   tickFlagOn,
   type Measured,
   type RunResult,
@@ -103,8 +104,9 @@ async function legacyRun(
     deps.fs,
     await paneEndsFor(deps),
   );
-  return new IdeaRun(harness, retroHook(deps, root, harness)).run(
-    idea,
-    outcome,
-  );
+  return new IdeaRun(
+    harness,
+    retroHook(deps, root, harness),
+    await lightPathFlagOn(deps.fs, root),
+  ).run(idea, outcome);
 }

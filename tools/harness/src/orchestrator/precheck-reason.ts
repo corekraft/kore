@@ -11,6 +11,7 @@ export interface PrecheckReport {
   declaration: { ok: boolean; reason?: string };
   checks?: Record<string, Check>;
   patternMismatch?: string;
+  light?: boolean;
 }
 
 export interface SendBack {

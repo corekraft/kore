@@ -3,6 +3,7 @@ import {
   HarnessCli,
   HarnessCliError,
   IdeaRun,
+  lightPathFlagOn,
   tickFlagOn,
 } from "../orchestrator/index.js";
 import { retroHook } from "./orchestrate-retro.js";
@@ -16,6 +17,7 @@ vi.mock("../orchestrator/index.js", () => ({
   HarnessCli: vi.fn(),
   IdeaRun: vi.fn(),
   HarnessCliError: class extends Error {},
+  lightPathFlagOn: vi.fn(),
   tickFlagOn: vi.fn(),
 }));
 
@@ -136,6 +138,16 @@ describe("orchestrate tick --idea --loop with the orchestrator-tick flag off", (
     expect(retroHook).toHaveBeenCalledWith(context.deps, ROOT, harness);
     expect(vi.mocked(IdeaRun).mock.calls[0]?.[1]).toBe(hook);
     expect(hook).not.toHaveBeenCalled();
+  });
+
+  it("tells IdeaRun the light path is on only while the light-path flag is on", async () => {
+    vi.mocked(lightPathFlagOn).mockResolvedValue(true);
+    const { context } = setup({ idea: "0042" });
+
+    await idea(context);
+
+    expect(lightPathFlagOn).toHaveBeenCalledWith(context.deps.fs, ROOT);
+    expect(vi.mocked(IdeaRun).mock.calls[0]?.[2]).toBe(true);
   });
 
   it("exits non-zero when the run stops short of an outcome", async () => {

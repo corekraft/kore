@@ -24,6 +24,7 @@ export {
 } from "./retro-launch.js";
 export { retroBrief } from "./retro-launch.js";
 export { retroFlagOn } from "./retro-flag.js";
+export { lightPathFlagOn } from "./light-path-flag.js";
 export { judgmentBrief, readerBrief, rebriefBrief } from "./judgment-briefs.js";
 export {
   RetroFiling,
