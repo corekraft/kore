@@ -247,3 +247,40 @@ test("with service-listener-sets off, the render is the golden render", async ()
     withoutSourceHeaders(golden).trimEnd(),
   );
 });
+
+const issuerArgs = [
+  "--set-string",
+  "ingress.externalGateway.issuer=letsencrypt-staging",
+];
+
+test("an external service gets the zone of its suborg and the external issuer", async () => {
+  const values = valuesLine.exec(
+    await delivery(...listenerArgs, ...externalArgs, ...issuerArgs),
+  )![1]!;
+  await expect(
+    evaluate(values, acme, { organization: "canary", gateway: "external" }),
+  ).resolves.toMatchObject({
+    externalCertificates: {
+      ownZone: "canary.kore.internal",
+      ownZoneIssuer: "letsencrypt-staging",
+    },
+  });
+});
+
+test("an internal service gets no certificate values", async () => {
+  const values = valuesLine.exec(
+    await delivery(...listenerArgs, ...externalArgs, ...issuerArgs),
+  )![1]!;
+  await expect(
+    evaluate(values, acme, { organization: "canary", gateway: "internal" }),
+  ).resolves.not.toHaveProperty("externalCertificates");
+});
+
+test("with no external issuer an external service gets no certificate values", async () => {
+  const values = valuesLine.exec(
+    await delivery(...listenerArgs, ...externalArgs),
+  )![1]!;
+  await expect(
+    evaluate(values, acme, { organization: "canary", gateway: "external" }),
+  ).resolves.not.toHaveProperty("externalCertificates");
+});

@@ -86,6 +86,12 @@ function listenerArgs(golden: GoldenPathDeliveryValues): string[] {
           `ingress.externalGateway.name=${externalGateway.name}`,
           "--set-string",
           `ingress.externalGateway.namespace=${externalGateway.namespace}`,
+          ...(externalGateway.issuer === undefined
+            ? []
+            : [
+                "--set-string",
+                `ingress.externalGateway.issuer=${externalGateway.issuer}`,
+              ]),
         ]),
   ];
 }
