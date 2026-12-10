@@ -71,16 +71,17 @@ test("builds the Secret from the registry address of the environment and the giv
   );
 });
 
-test("runs the apply inside the redaction of the read password, so a failed apply names no password", async () => {
+test("runs the apply only inside the redaction of the read password, so a failed apply names no password", async () => {
   const { runner, run } = fakeRunner();
+  vi.mocked(withSecretsRedacted).mockImplementationOnce(async () => undefined);
 
   await applyRegistryPullSecret(fakeRepository(), runner, "reference", read);
 
-  expect(withSecretsRedacted).toHaveBeenCalledExactlyOnceWith(
+  expect(withSecretsRedacted).toHaveBeenCalledWith(
     ["NEW-READ"],
     expect.any(Function),
   );
-  expect(run).toHaveBeenCalledOnce();
+  expect(run).not.toHaveBeenCalled();
 });
 
 test("keeps the read password out of the kubectl arguments", async () => {
