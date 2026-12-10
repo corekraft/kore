@@ -1,5 +1,10 @@
-import { JudgeError, NONE, type PatternCheck } from "../judge/index.js";
-import type { CommandContext } from "../runtime/index.js";
+import {
+  activationOn,
+  JudgeError,
+  NONE,
+  type PatternCheck,
+} from "../judge/index.js";
+import { bundleMainRoot, type CommandContext } from "../runtime/index.js";
 import { checklistModes, repoOf } from "./judge-shared.js";
 import { openedBody } from "./pr-author-marker.js";
 import { checkPattern, refusalOf, reportOf } from "./pr-open-pattern.js";
@@ -39,6 +44,7 @@ export async function gatedBody(
       pattern: input.pattern,
       patternOverride: input.patternOverride,
       mode: (await checklistModes(context))["pattern-match"],
+      activation: await activationOn(deps.fs, await bundleMainRoot(deps)),
     });
     if (warning !== undefined) {
       deps.stderr(`warning: ${warning}\n`);

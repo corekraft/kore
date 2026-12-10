@@ -61,6 +61,7 @@ vi.mock("./self-change-flag.js");
 vi.mock("./send-back.js");
 
 const EXPORTED: readonly string[] = [
+  "ACTIVATION",
   "ACTIVATION_FLAG",
   "BranchReview",
   "CHALLENGE_VERDICTS",
