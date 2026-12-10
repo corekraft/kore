@@ -94,6 +94,11 @@ export {
   type BranchReviewResult,
 } from "./review-branch.js";
 export { LIGHT_PATH_FLAG, classifyLightPath } from "./light-path.js";
+export {
+  mainMergeCheck,
+  VERDICT_CARRY_FLAG,
+  type MainMergeCheck,
+} from "./verdict-carry.js";
 export { lightSkipReason } from "./light-diff.js";
 export {
   SAMPLE_LIMIT_PERCENT,

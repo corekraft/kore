@@ -5,6 +5,7 @@ import {
   buildReport,
   parseHarnessConfig,
   type FlowReport,
+  type MainMergeSplit,
   type MergedSessions,
   type Scope,
   type ScopeOptions,
@@ -16,6 +17,7 @@ import {
   frictionLine,
   metricLine,
   advisorFigureLines,
+  mainMergeLines,
   mergedSessionLines,
   questionLines,
   reReviewLines,
@@ -30,7 +32,11 @@ import {
   sendBackCategoryLines,
   writerTierReportLines,
 } from "./flow-lines.js";
-import { mergedSessionsReport } from "./flow-commands-merged-sessions.js";
+import {
+  mainMergeReport,
+  mergedSessionsReport,
+} from "./flow-commands-merged-sessions.js";
+
 import {
   parseIdeas,
   parseWindowFlags,
@@ -41,6 +47,7 @@ import { openLedger } from "./ledger-commands.js";
 interface Printed extends FlowReport {
   skippedLines: number;
   mergedSessions?: MergedSessions;
+  mainMerge?: MainMergeSplit;
 }
 
 interface Flags extends ScopeOptions {
@@ -207,6 +214,7 @@ function text(report: Printed): string {
     ...(report.mergedSessions === undefined
       ? []
       : mergedSessionLines(report.mergedSessions)),
+    ...(report.mainMerge === undefined ? [] : mainMergeLines(report.mainMerge)),
     ...costWaitingLines(report.costWaiting),
     report.bottleneck === null
       ? (report.bottleneckNote ?? "No bottleneck.")
@@ -279,6 +287,7 @@ const report: Command = {
       }),
       skippedLines: skipped,
       ...(await mergedSessionsReport(context, events, flags)),
+      ...(await mainMergeReport(context, events, flags)),
     };
     deps.stdout(json ? `${JSON.stringify(printed)}\n` : text(printed));
     return 0;

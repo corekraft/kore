@@ -10,6 +10,7 @@ export interface VerdictHeadsInput {
 }
 
 const BASE_BRANCH = "main";
+export const VERDICT_CARRY_FLAG = "verdict-carry";
 const SHA = /^[0-9a-f]{40}$/;
 const RAW_DIFF = ["diff", "--raw", "--no-renames", "--full-index"];
 
@@ -151,4 +152,45 @@ export async function verdictHeads(
     }
   }
   return [input.head, ...carried];
+}
+
+export type MainMergeCheck = (
+  earlier: string,
+  head: string,
+) => Promise<boolean>;
+
+async function fullCommit(
+  runner: Runner,
+  root: string,
+  name: string,
+): Promise<string | undefined> {
+  const found = (
+    await git(runner, root, [
+      "rev-parse",
+      "--verify",
+      "--end-of-options",
+      `${name}^{commit}`,
+    ])
+  )?.trim();
+  return found !== undefined && SHA.test(found) ? found : undefined;
+}
+
+export async function mainMergeCheck(
+  runner: Runner,
+  root: string,
+  repo: string,
+): Promise<MainMergeCheck> {
+  const main = await mainSha(runner, repo);
+  return async (earlier, head) => {
+    if (main === undefined) {
+      return false;
+    }
+    const from = await fullCommit(runner, root, earlier);
+    const to = await fullCommit(runner, root, head);
+    return (
+      from !== undefined &&
+      to !== undefined &&
+      (await carries(runner, root, main, from, to))
+    );
+  };
 }

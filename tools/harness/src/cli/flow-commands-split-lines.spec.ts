@@ -1,10 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { buildReport, type MergedSessions } from "../flow/index.js";
 import { flowCommands } from "./flow-commands.js";
-import { mergedSessionsReport } from "./flow-commands-merged-sessions.js";
+import {
+  mainMergeReport,
+  mergedSessionsReport,
+} from "./flow-commands-merged-sessions.js";
 import { parseIdeas, parseWindowFlags } from "./flow-commands-flags.js";
 import { contextOf, emptyReport, ledgerOf } from "./flow-commands-support.js";
-import { mergedSessionLines } from "./flow-lines.js";
+import { mainMergeLines, mergedSessionLines } from "./flow-lines.js";
 
 vi.mock("../flow/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../flow/index.js")>()),
@@ -12,6 +15,7 @@ vi.mock("../flow/index.js", async (importOriginal) => ({
   parseHarnessConfig: vi.fn(),
 }));
 vi.mock("./flow-commands-merged-sessions.js", () => ({
+  mainMergeReport: vi.fn(() => Promise.resolve({})),
   mergedSessionsReport: vi.fn(),
 }));
 vi.mock("./flow-commands-flags.js", () => ({
@@ -24,6 +28,7 @@ vi.mock("./flow-lines.js", () => ({
   finishLines: vi.fn(() => []),
   frictionLine: vi.fn(() => ""),
   leadLines: vi.fn(() => []),
+  mainMergeLines: vi.fn(() => []),
   mergedSessionLines: vi.fn(),
   metricLine: vi.fn(() => ""),
   perMergedChangeLines: vi.fn(() => []),
@@ -52,6 +57,9 @@ const FIGURES: MergedSessions = {
   after: EMPTY_SIDE,
 };
 const LINE = "Sessions per merged change, split at a time";
+const MAIN_SIDE = { reReviews: 0, afterMainMerge: 0, mergeStageWaitSeconds: 0 };
+const MAIN_LINE =
+  "Re-reviews that follow a merge of main alone, split at a time";
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -81,5 +89,21 @@ describe("flow report: the split lines reach the output", () => {
     expect(await flowCommands.report?.run(context)).toBe(0);
     expect(mergedSessionLines).not.toHaveBeenCalled();
     expect(stdout).toHaveBeenCalledWith(expect.not.stringContaining(LINE));
+  });
+
+  it("prints the main-merge line the split figures produce, and none when they are absent", async () => {
+    const { context, stdout } = contextOf({ "split-at": AT });
+    const MAIN_MERGE = { at: AT, before: MAIN_SIDE, after: MAIN_SIDE };
+    vi.mocked(mainMergeReport).mockResolvedValue({ mainMerge: MAIN_MERGE });
+    vi.mocked(mainMergeLines).mockReturnValue([MAIN_LINE]);
+
+    expect(await flowCommands.report?.run(context)).toBe(0);
+    expect(mainMergeLines).toHaveBeenCalledWith(MAIN_MERGE);
+    expect(stdout).toHaveBeenCalledWith(expect.stringContaining(MAIN_LINE));
+
+    vi.mocked(mainMergeLines).mockClear();
+    vi.mocked(mainMergeReport).mockResolvedValue({});
+    expect(await flowCommands.report?.run(context)).toBe(0);
+    expect(mainMergeLines).not.toHaveBeenCalled();
   });
 });

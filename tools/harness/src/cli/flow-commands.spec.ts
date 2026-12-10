@@ -29,6 +29,7 @@ vi.mock("../ledger/index.js", async (importOriginal) => ({
   isTimestamp: vi.fn(),
 }));
 vi.mock("./flow-commands-merged-sessions.js", () => ({
+  mainMergeReport: vi.fn(() => Promise.resolve({})),
   mergedSessionsReport: vi.fn(() => Promise.resolve({})),
 }));
 vi.mock("./ledger-commands.js");

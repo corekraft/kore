@@ -155,3 +155,12 @@ export {
 } from "./two-way-door-share.js";
 
 export { mergedSessions, type MergedSessions } from "./merged-sessions.js";
+export { windowOf } from "./scope.js";
+export {
+  mainMergeReReviews,
+  reReviewStarts,
+  type FlaggedReReview,
+  type MainMergeFigure,
+  type MainMergeSplit,
+  type ReReviewStart,
+} from "./main-merge-re-reviews.js";

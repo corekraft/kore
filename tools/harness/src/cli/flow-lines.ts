@@ -69,6 +69,7 @@ export { reReviewLines } from "./flow-lines-re-review.js";
 export { leadLines, seconds } from "./flow-lines-lead.js";
 export { writerTierReportLines } from "./flow-lines-tiers.js";
 export { mergedSessionLines } from "./flow-lines-merged-sessions.js";
+export { mainMergeLines } from "./flow-lines-main-merge.js";
 
 export function questionLines(q: FlowReport["ownerQuestions"]): string[] {
   if (q.perMerged === null) {
