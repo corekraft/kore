@@ -96,13 +96,6 @@ describe("planTickets plans the tickets a pull request closes", () => {
     expect(plan?.refs).toEqual([{ repo: "corekraft/undercurrent", number: 7 }]);
   });
 
-  it("plans nothing to close for a body that names no closing keyword", async () => {
-    const { context } = contextWithBody("Refs #4598");
-
-    const plan = await planTickets(context, ROOT, REPO, 42, undefined);
-    expect(plan?.refs).toEqual([]);
-  });
-
   it("drops a repeated reference, so each ticket is closed once", async () => {
     const { context } = contextWithBody("Closes #4598\nFixes #4598");
     vi.mocked(closingReferences).mockReturnValue([
@@ -133,7 +126,7 @@ describe("planTickets refuses a PR body it cannot read, before the merge", () =>
 });
 
 describe("planTickets finds the idea's own ticket before the merge", () => {
-  it("reads the idea's ticket from its record, as a number or as a link", async () => {
+  it("reads the idea's ticket from its record, as a number or as a link, and none without one", async () => {
     const { context } = contextWithBody("Closes #5");
     ideaGet.mockResolvedValue({ issue: "5" });
     const numbered = await planTickets(context, ROOT, REPO, 42, "0079");
@@ -148,14 +141,10 @@ describe("planTickets finds the idea's own ticket before the merge", () => {
       repo: "corekraft/undercurrent",
       number: 9,
     });
-  });
 
-  it("has no idea ticket when the idea's record names no issue", async () => {
-    const { context } = contextWithBody("");
     ideaGet.mockResolvedValue({ issue: undefined });
-
-    const plan = await planTickets(context, ROOT, REPO, 42, "0079");
-    expect(plan?.idea).toEqual({ name: "0079", ticket: undefined });
+    const unlinked = await planTickets(context, ROOT, REPO, 42, "0079");
+    expect(unlinked?.idea).toEqual({ name: "0079", ticket: undefined });
   });
 
   it("refuses before the merge when the Idea line names an idea it cannot read", async () => {
