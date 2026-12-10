@@ -19,6 +19,15 @@ describe("assess: a hint that contradicts the pattern fails it", () => {
     });
   });
 
+  it("feature-flagged names the overlay edit reader's refusal in the mismatch", () => {
+    const hints = { flagPresentAndOff: false, overlayEditRefusal: "R" };
+    expect(assess("feature-flagged", hints, [])).toMatchObject({
+      patternMismatch: expect.stringMatching(
+        /overlay edit it cannot accept: R$/,
+      ),
+    });
+  });
+
   it("feature-flagged without a flag present and off is a mismatch", () => {
     expect(
       assess("feature-flagged", { flagPresentAndOff: false }, []),

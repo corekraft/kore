@@ -11,6 +11,7 @@ export interface ManifestEntry {
   requires: string[];
   pending: boolean;
   notApplicable: string[];
+  retired?: boolean;
   reason?: string;
 }
 
@@ -50,6 +51,7 @@ function entryOf(raw: unknown): ManifestEntry {
     requires: (entry["requires"] as string[] | undefined) ?? [],
     pending: entry["pending"] === true,
     notApplicable: (entry["notApplicable"] as string[] | undefined) ?? [],
+    ...(entry["retired"] === true ? { retired: true } : {}),
     ...(typeof entry["reason"] === "string" ? { reason: entry["reason"] } : {}),
   };
 }
