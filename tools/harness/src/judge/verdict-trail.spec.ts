@@ -17,6 +17,7 @@ vi.mock("./send-back.js", () => ({
   sendBackHead: vi.fn(),
   sendBackReason: vi.fn(),
 }));
+vi.mock("./verdict-trail-carry.js", () => ({ carriedTrail: vi.fn() }));
 
 const HEAD = "abc1234def5678abc1234def5678abc1234def56";
 const OLD = "0123456789abcdef0123456789abcdef01234567";
