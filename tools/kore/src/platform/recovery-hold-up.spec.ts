@@ -2,7 +2,7 @@ import { beforeEach, expect, test, vi } from "vitest";
 import type { Repository } from "../config/index.js";
 import { featureEnabled } from "../config/index.js";
 import { refuseGate } from "../cluster/index.js";
-import { readAppImageLock } from "../images/index.js";
+import { readAppImageLock, type AppImageService } from "../images/index.js";
 import { decideRecoveryHold, type RecoveryHold } from "./recovery-hold.js";
 import { recoveryHoldFor, renderRecoveryHold } from "./recovery-hold-up.js";
 import { fakeRepository } from "./platform-support.js";
@@ -15,6 +15,19 @@ vi.mock("./recovery-hold.js");
 const delivering = {
   "platform-argocd-delivery": true,
   "platform-sync-window": true,
+};
+const appImageService: AppImageService = {
+  commit: "a".repeat(40),
+  components: {
+    frontend: {
+      repository: "ghcr.io/corekraft/undercurrent/ui",
+      digest: `sha256:${"a".repeat(64)}`,
+    },
+    bff: {
+      repository: "ghcr.io/corekraft/undercurrent/api",
+      digest: `sha256:${"b".repeat(64)}`,
+    },
+  },
 };
 const vps = (features: Record<string, boolean>): Repository =>
   fakeRepository({ name: "vps", provider: "managed", features }, "/repo");
@@ -31,9 +44,7 @@ const frontendHeld: RecoveryHold = {
 
 beforeEach(() => {
   vi.mocked(featureEnabled).mockImplementation(
-    (environment, flag) =>
-      (environment.features as Record<string, boolean> | undefined)?.[flag] ===
-      true,
+    (environment, flag) => environment.features?.[flag] === true,
   );
   vi.mocked(decideRecoveryHold).mockResolvedValue(frontendHeld);
   vi.mocked(readAppImageLock).mockResolvedValue(undefined);
@@ -67,8 +78,7 @@ test("a recover refuses while platform-sync-window is off, and names the flag to
 test("a recover refuses through the database gate before any decision, while database-backups is on", async () => {
   vi.mocked(featureEnabled).mockImplementation(
     (environment, flag) =>
-      flag === "database-backups" ||
-      (environment.features as Record<string, boolean>)[flag] === true,
+      flag === "database-backups" || environment.features?.[flag] === true,
   );
   vi.mocked(refuseGate).mockImplementation(() => {
     throw new Error("kore platform up --recover is not built yet");
@@ -84,7 +94,7 @@ test("a recover refuses through the database gate before any decision, while dat
 test("a recover refuses while the app image lock names services, since kore has no copy check to lift the hold", async () => {
   vi.mocked(readAppImageLock).mockResolvedValueOnce({
     version: 1,
-    services: { frontend: {} as never, bff: {} as never },
+    services: { frontend: appImageService, bff: appImageService },
   });
 
   await expect(recoveryHoldFor(vps(delivering), true)).rejects.toThrow(
