@@ -163,6 +163,21 @@ describe("pollReadCache when the poll fails", () => {
     expect(d.fs.writeFile).not.toHaveBeenCalled();
   });
 
+  it("writes nothing when GitHub's answer has no count or node list for the pull requests", async () => {
+    const d = deps();
+    vi.mocked(acquire).mockResolvedValue(heldLock());
+    vi.mocked(repositoryGraphql).mockResolvedValue({
+      pulls: {},
+      ready: { totalCount: 0, nodes: [] },
+    });
+
+    expect(await pollReadCache(d)).toEqual({
+      ok: false,
+      message: expect.stringMatching(/gh auth status/),
+    });
+    expect(d.fs.writeFile).not.toHaveBeenCalled();
+  });
+
   it("refuses a pull request with no head commit, and says to check gh auth status", async () => {
     const d = deps();
     vi.mocked(acquire).mockResolvedValue(heldLock());

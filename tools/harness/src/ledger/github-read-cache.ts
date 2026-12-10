@@ -89,8 +89,11 @@ function readList<T>(
   parse: (raw: Raw) => T | undefined,
 ): T[] | string {
   const { totalCount, nodes } = rec(connection);
+  if (typeof totalCount !== "number" || !Array.isArray(nodes)) {
+    return `GitHub's read of ${what} had no count or node list, so the cache is not written. Rerun the poll; if it repeats, check gh auth status.`;
+  }
   const raws = items(nodes);
-  if (typeof totalCount === "number" && totalCount > raws.length) {
+  if (totalCount > raws.length) {
     return `GitHub holds ${totalCount} ${what}, but the read returned ${raws.length}, so the cache would miss some and is not written. Split the read in github-read-cache.ts into pages, then rerun.`;
   }
   const out: T[] = [];
