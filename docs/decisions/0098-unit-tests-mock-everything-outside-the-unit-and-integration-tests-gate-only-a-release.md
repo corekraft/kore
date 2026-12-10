@@ -88,3 +88,34 @@ Rejected:
   packages. Plans 2, 11, 12 and 13 are paused until it is done.
 - Plan 7 keeps its direction: a function module is tested as a class with one
   method, so converting it to a class later does not change the rule.
+
+## Refinement, 2026-12-10: the integration jobs run by path
+
+The [integration check decision](https://github.com/corekraft/kore/issues/4415#issuecomment-7576783658)
+keeps the `integration` check required and splits its two heavy jobs by path,
+as [Split the integration jobs by path and run them on main](https://github.com/corekraft/kore/issues/4430)
+built them in [the integration workflow](../../.github/workflows/integration.yml).
+On a pull request, a job runs only when a changed file matches its rule. The
+aggregate `integration` check passes when every job it needs passed or was
+skipped by the filter. This refines the gates above: a merge is gated by
+integration for every path below, not only for `.claude/hooks` and
+`tools/kore/.husky`.
+
+- **Both jobs** (`integration-kore` and `integration-harness`) run for
+  `.claude/hooks/**`, `.claude/evals/**`, `ast-grep/**` and
+  `.github/workflows/integration.yml`.
+- **`integration-harness`** also runs for `tools/harness/**`,
+  `tools/kore/.husky/**`, `tools/kore/package.json`,
+  `tools/kore/scripts/nightly.sh` and `tools/kore/vitest.integration.config.ts`.
+- **`integration-kore`** also runs for `tools/kore/**`,
+  `tools/harness/src/session/panes-core.ts`,
+  `tools/harness/src/session/panes-window-check.ts` and
+  `tools/harness/osv-scanner.toml`, and for each pull request that deletes or
+  renames a file under `tools/harness/`.
+- **Each push to `main`** runs both jobs, one run at a time; a run in progress
+  is not cancelled. A manual `workflow_dispatch` run starts both jobs.
+
+`tools/harness` is in the harness rule because the hooks run a bundle that each
+checkout builds from `tools/harness/src`. A change there changes what
+`.claude/hooks` runs in every checkout, so it gates a merge as a change to
+the hooks does. Integration tests still never gate a commit.
