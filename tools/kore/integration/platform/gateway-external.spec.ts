@@ -63,7 +63,12 @@ test.each([
       false,
     );
     assert.equal(
-      render(withFeatures(repository, { "suborg-gateway-listeners": false })),
+      render(
+        withFeatures(repository, {
+          "suborg-gateway-listeners": false,
+          "host-published-ports": false,
+        }),
+      ),
       await golden(file),
     );
   },
