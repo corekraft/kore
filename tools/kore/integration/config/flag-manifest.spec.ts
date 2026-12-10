@@ -164,6 +164,7 @@ const vpsAppliedFlags = [
   "k3s-packaged-addons-off",
   "k3s-upgrade-window",
   "kernel-reboot-in-window",
+  "platform-rollout-apply",
   "registry-tailnet-forward",
   "image-copy",
   "canary-prober",

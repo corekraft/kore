@@ -7,6 +7,7 @@ import { gatedBody } from "./pr-open-prepare.js";
 import { fixture, REQUIRED, refusedWith } from "./pr-open-support.js";
 
 vi.mock("../judge/index.js", () => ({
+  UPSTREAM_RULE: "judge-upstream-gate",
   JudgeError: class JudgeError extends Error {},
   NONE: "none",
   patternCheckOf: vi.fn(() => Promise.resolve({ status: "unchecked" })),

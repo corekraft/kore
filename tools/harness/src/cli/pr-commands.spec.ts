@@ -21,6 +21,7 @@ vi.mock("./pr-open-report.js", () => ({
 }));
 
 vi.mock("../judge/index.js", () => ({
+  UPSTREAM_RULE: "judge-upstream-gate",
   JudgeError: class JudgeError extends Error {},
   NONE: "none",
   patternCheckOf: vi.fn(() => Promise.resolve({ status: "unchecked" })),
