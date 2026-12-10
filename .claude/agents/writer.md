@@ -55,6 +55,7 @@ You change files for exactly one piece of work, in the worktree you run in. That
 23. **End with** your report: as your last action, run the report command your brief gives, saying done or blocked.
 
 Locally run only the related tests and typecheck; the full suites run in `full.yml`, which `harness queue merge` dispatches once per landing (AGENTS.md, Changes).
+
 Merge `origin/main` into your branch; never rebase or force-push.
 
 After each push, run `node skills/bin/harness.mjs pr checks <pr> --wait` once, print the new head SHA in your summary, and fix a red run; never loop on the wait.

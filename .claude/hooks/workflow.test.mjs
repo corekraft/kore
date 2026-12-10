@@ -94,10 +94,54 @@ test("check.yml runs the fast set and the scans only", () => {
   ]);
 });
 
-test("check.yml runs the type-aware lint of each changed package", () => {
+test("check.yml runs the type-aware lint of each changed package only when the type-aware-lint-in-ci flag is on", () => {
   const text = check();
-  assert.match(text, /for pkg in kore harness; do/);
-  assert.match(text, /npm --prefix "tools\/\$pkg" run lint$/m);
+  const start = text.indexOf("      - name: Type-aware lint of each changed package");
+  const end = text.indexOf("      - name: Audit unit spec mocks");
+  assert.ok(start > 0 && end > start, "check.yml has no type-aware lint step");
+  assert.equal(
+    text.slice(start, end),
+    [
+      "      - name: Type-aware lint of each changed package",
+      "        env:",
+      '          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}',
+      '          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}',
+      "        run: |",
+      '          on="$(node --input-type=module -e \'import { readTypeAwareLintInCi } from "./tools/kore/.husky/type-aware-lint-flag.mjs"; process.stdout.write(String(readTypeAwareLintInCi(process.cwd())))\')"',
+      '          if [ "$on" != "true" ]; then',
+      '            echo "type-aware-lint-in-ci is off: check runs no type-aware lint here."',
+      "            exit 0",
+      "          fi",
+      '          files="$(git diff --name-only --diff-filter=ACMR "$BASE_SHA" "$HEAD_SHA")"',
+      '          if printf \'%s\\n\' "$files" | grep -q "^tools/kore/"; then',
+      "            npm --prefix tools/kore run lint:ci",
+      "          fi",
+      '          if printf \'%s\\n\' "$files" | grep -q "^tools/harness/"; then',
+      "            npm --prefix tools/harness run lint",
+      "          fi",
+      "",
+    ].join("\n"),
+  );
+});
+
+test("the kore lint:ci script lints src and integration, a wider file set only the flag-on check run uses", () => {
+  const pkg = JSON.parse(
+    readFileSync(join(root, "tools", "kore", "package.json"), "utf8"),
+  );
+  assert.equal(
+    pkg.scripts["lint:ci"],
+    "oxlint --type-aware --deny-warnings src integration",
+  );
+});
+
+test("the kore lint script keeps the text it has on main while the flag is off, so the commit hook lints the same files", () => {
+  const pkg = JSON.parse(
+    readFileSync(join(root, "tools", "kore", "package.json"), "utf8"),
+  );
+  assert.equal(
+    pkg.scripts.lint,
+    "oxlint --type-aware --deny-warnings src/**/*.ts integration",
+  );
 });
 
 test("full.yml is dispatch-only, so a pull request or a push never runs the full suites", () => {

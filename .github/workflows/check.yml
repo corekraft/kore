@@ -48,12 +48,18 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
+          on="$(node --input-type=module -e 'import { readTypeAwareLintInCi } from "./tools/kore/.husky/type-aware-lint-flag.mjs"; process.stdout.write(String(readTypeAwareLintInCi(process.cwd())))')"
+          if [ "$on" != "true" ]; then
+            echo "type-aware-lint-in-ci is off: check runs no type-aware lint here."
+            exit 0
+          fi
           files="$(git diff --name-only --diff-filter=ACMR "$BASE_SHA" "$HEAD_SHA")"
-          for pkg in kore harness; do
-            if printf '%s\n' "$files" | grep -q "^tools/$pkg/"; then
-              npm --prefix "tools/$pkg" run lint
-            fi
-          done
+          if printf '%s\n' "$files" | grep -q "^tools/kore/"; then
+            npm --prefix tools/kore run lint:ci
+          fi
+          if printf '%s\n' "$files" | grep -q "^tools/harness/"; then
+            npm --prefix tools/harness run lint
+          fi
       - name: Audit unit spec mocks
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
