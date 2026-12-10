@@ -46,6 +46,7 @@ fun flywayConfiguration(settings: MigrationSettings): FluentConfiguration =
     Flyway.configure()
         .dataSource(settings.dataSource())
         .locations("classpath:db/migration")
+        .failOnMissingLocations(true)
         .table("schema_migrations")
         .initSql("SET lock_timeout = '5s'; SET statement_timeout = '60s'")
         .configuration(mapOf("flyway.postgresql.transactional.lock" to "false"))

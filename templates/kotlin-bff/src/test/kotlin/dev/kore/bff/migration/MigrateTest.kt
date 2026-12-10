@@ -5,6 +5,7 @@ import org.flywaydb.database.postgresql.PostgreSQLConfigurationExtension
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class MigrateTest {
@@ -28,6 +29,11 @@ class MigrateTest {
     @Test
     fun `sets a lock timeout and a statement timeout on each connection, so no migration file needs a SET line`() {
         assertEquals("SET lock_timeout = '5s'; SET statement_timeout = '60s'", configuration.initSql)
+    }
+
+    @Test
+    fun `fails when the migrations are missing from the classpath, instead of migrating nothing`() {
+        assertTrue(configuration.isFailOnMissingLocations)
     }
 
     @Test
