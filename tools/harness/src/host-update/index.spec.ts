@@ -4,6 +4,7 @@ import { JUDGE_APP, MAIN_BRANCH } from "./allowlist.js";
 import { readCommitFacts as sourceReadCommitFacts } from "./history.js";
 import * as hostUpdate from "./index.js";
 import { HostUpdateReadError } from "./read-error.js";
+import { readStopSwitch as sourceReadStopSwitch } from "./stop-switch.js";
 
 vi.mock("./accept-rule.js", () => ({ judgeRange: vi.fn() }));
 vi.mock("./allowlist.js", () => ({
@@ -12,6 +13,7 @@ vi.mock("./allowlist.js", () => ({
 }));
 vi.mock("./git-history.js", () => ({}));
 vi.mock("./history.js", () => ({ readCommitFacts: vi.fn() }));
+vi.mock("./stop-switch.js", () => ({ readStopSwitch: vi.fn() }));
 
 describe("the host-update entry point", () => {
   it("exposes the range judge from the accept rule", () => {
@@ -20,6 +22,10 @@ describe("the host-update entry point", () => {
 
   it("exposes the commit reader from the history module", () => {
     expect(hostUpdate.readCommitFacts).toBe(sourceReadCommitFacts);
+  });
+
+  it("exposes the stop switch reader from the stop switch module", () => {
+    expect(hostUpdate.readStopSwitch).toBe(sourceReadStopSwitch);
   });
 
   it("exposes the judge app and main branch names from the allowlist", () => {

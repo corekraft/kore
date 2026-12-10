@@ -41,6 +41,19 @@ async function ghJson(
   return value;
 }
 
+export type PathGetter = (path: string, what: string) => Promise<unknown>;
+
+export function ghPathGetter(runner: Runner, root: string): PathGetter {
+  return (path, what) =>
+    ghJson(
+      runner,
+      root,
+      ["api", "--method", "GET", path],
+      `could not read ${what}`,
+      `gh returned an unreadable answer for ${what}`,
+    );
+}
+
 export async function readRepositoryName(
   runner: Runner,
   root: string,
