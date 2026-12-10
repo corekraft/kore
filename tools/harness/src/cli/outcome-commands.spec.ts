@@ -87,6 +87,15 @@ describe("outcome record", () => {
     );
   });
 
+  it("passes --run to the outcome parser, and declares it as a string option", async () => {
+    const { ctx } = context({ ...RECORD_FLAGS, run: "run-2026-12-10" });
+    expect(await outcomeCommands.record?.run(ctx)).toBe(0);
+    expect(parseOutcome).toHaveBeenCalledWith(
+      expect.objectContaining({ run: "run-2026-12-10" }),
+    );
+    expect(outcomeCommands.record?.options?.["run"]).toBe("string");
+  });
+
   it("logs one ledger event for the idea, labelled by its result and numbered by its issue", async () => {
     const ledger = withLedger();
     const { ctx } = context(RECORD_FLAGS);

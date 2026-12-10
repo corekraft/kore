@@ -5,6 +5,7 @@ import { parseOutcome, renderSection } from "./model.js";
 import { outcome } from "./outcome-support.js";
 
 vi.mock("../flag/index.js");
+vi.mock("./run.js");
 
 const valid = {
   kind: "experiment",
