@@ -20,7 +20,7 @@ function runLineOnStderr(context: CommandContext): CommandContext {
 }
 
 function workflowFailure(pr: number): string {
-  return `The evidence workflow run for this pull request did not succeed, so its Evidence section may name a failing command or none. Read its log with the gh run view command printed above, fix it, then rerun harness pr evidence ${pr} --run <command>... --diagram <file> --test '<command>'... with the --diagram and --test its profile needs.`;
+  return `The evidence workflow run for this pull request did not succeed, so its Evidence section may name a failing command or none. Read its log with the gh run view command printed above, fix it, then rerun harness pr evidence ${pr} --run <command>... --diagram <file> --test '<command>'... with the --diagram and --test its profile needs. A fork head is refused by the workflow, so for a fork head run harness pr evidence ${pr} --args-json '["--run","<command>","--test","<command>","--diagram","<Mermaid text>"]' on this host instead, where a --diagram value is Mermaid text, not a file.`;
 }
 
 export async function evidenceAfterOpen(

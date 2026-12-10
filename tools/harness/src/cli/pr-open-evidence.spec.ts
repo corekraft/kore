@@ -60,10 +60,10 @@ describe("pr open runs its evidence in the evidence workflow while evidence-on-a
     expect(writeEvidenceFor).not.toHaveBeenCalled();
   });
 
-  it("warns when the workflow run did not succeed, and names the rerun with the --diagram and --test its profile needs", async () => {
+  it("warns when the workflow run did not succeed, and names the rerun with the --diagram and --test its profile needs, and the --args-json rerun on this host for a fork head", async () => {
     vi.mocked(onActionsWhenOn).mockResolvedValue(1);
     expect(await evidenceAfterOpen(context, URL, ["npm run lint"])).toEqual([
-      "The evidence workflow run for this pull request did not succeed, so its Evidence section may name a failing command or none. Read its log with the gh run view command printed above, fix it, then rerun harness pr evidence 2203 --run <command>... --diagram <file> --test '<command>'... with the --diagram and --test its profile needs.",
+      `The evidence workflow run for this pull request did not succeed, so its Evidence section may name a failing command or none. Read its log with the gh run view command printed above, fix it, then rerun harness pr evidence 2203 --run <command>... --diagram <file> --test '<command>'... with the --diagram and --test its profile needs. A fork head is refused by the workflow, so for a fork head run harness pr evidence 2203 --args-json '["--run","<command>","--test","<command>","--diagram","<Mermaid text>"]' on this host instead, where a --diagram value is Mermaid text, not a file.`,
     ]);
   });
 
