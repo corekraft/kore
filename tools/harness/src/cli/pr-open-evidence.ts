@@ -1,10 +1,26 @@
 import { JudgeError } from "../judge/index.js";
 import type { CommandContext } from "../runtime/index.js";
-import { writeEvidenceFor } from "./pr-evidence-command.js";
+import { refuseBlocked, writeEvidenceFor } from "./pr-evidence-command.js";
+import { onActionsWhenOn } from "./pr-evidence-route.js";
 
 function numberOf(url: string): number | undefined {
   const match = /\/pull\/(\d+)\/?$/.exec(url);
   return match === null ? undefined : Number(match[1]);
+}
+
+function runLineOnStderr(context: CommandContext): CommandContext {
+  return {
+    ...context,
+    json: false,
+    deps: {
+      ...context.deps,
+      stdout: (text: string) => context.deps.stderr(text),
+    },
+  };
+}
+
+function workflowFailure(pr: number): string {
+  return `The evidence workflow run for this pull request did not succeed, so its Evidence section may name a failing command or none. Read its log with the gh run view command printed above, fix it, then rerun harness pr evidence ${pr} --run <command>... --diagram <file> --test '<command>'... with the --diagram and --test its profile needs.`;
 }
 
 export async function evidenceAfterOpen(
@@ -19,6 +35,15 @@ export async function evidenceAfterOpen(
     ];
   }
   try {
+    const routed = await onActionsWhenOn(
+      runLineOnStderr(context),
+      pr,
+      { commands, tests: [] },
+      () => refuseBlocked(context, commands, []),
+    );
+    if (routed !== undefined) {
+      return routed === 0 ? [] : [workflowFailure(pr)];
+    }
     const result = await writeEvidenceFor(context, pr, commands);
     const failures = result.runs.filter((run) => run.code !== 0).length;
     return failures === 0

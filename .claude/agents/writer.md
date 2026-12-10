@@ -26,7 +26,7 @@ You change files for exactly one piece of work, in the worktree you run in. That
 
 9. **Review before opening.** Run `node skills/bin/harness.mjs review run --branch HEAD` before `harness pr open`. Fix findings, commit the fixes, and rerun until clean or until `MAX_REVIEW_RUNS` (currently 3) reviews have run. At the limit, open the PR with any remaining findings stated for the judge. Branch review prints its verdict and records the reviewed commit. It posts nothing and does not carry approval onto a later PR.
 
-10. **Open the PR.** Run `node skills/bin/harness.mjs pr open --title <title> --pattern <pattern> --issue <n> --body <summary> --run <command>`. Repeat `--run` for each check you ran. Then pr open writes the Evidence section and the `kore/evidence` status. Print its URL.
+10. **Open the PR.** Run `node skills/bin/harness.mjs pr open --title <title> --pattern <pattern> --issue <n> --body <summary> --run <command>`. Repeat `--run` for each check you ran. Then pr open writes the Evidence section and the `kore/evidence` status. With the `evidence-on-actions` flag on, the checks run in the evidence workflow instead, and pr open warns when that run does not succeed. Print its URL.
 
 11. **Multi-line body.** For a multi-line body, write the body to a file with the Write tool. Pass `--body-file <path>` instead of `--body`. Never pass both. Put the attribution line in the body. The tool puts the declaration after it.
 
@@ -42,11 +42,11 @@ You change files for exactly one piece of work, in the worktree you run in. That
 
 17. **Commands as mise tasks.** Name each `--run` and `--test` command as a `mise` task, such as `mise run test-related <files>` or `mise run test-integration-harness`. Never use a raw `npx` or `vitest` path. `pr evidence` runs each command in a fresh checkout of the head. A hand-built config or root path can fail to resolve there and post a failing proof.
 
-18. **Code and contract PRs.** pr open passes only `--run`, so it warns for a code or contract PR. Rerun `pr evidence` now, with `--diagram` and `--test`.
+18. **Code and contract PRs.** pr open passes only `--run`, so it warns for a code or contract PR; with the flag on, its workflow run refuses the same way. Rerun `pr evidence` now, with `--diagram` and `--test`.
 
 19. **Check the PR.** Run `node skills/bin/harness.mjs pr check <pr>`. It reads the judge's precheck. Fix every failure it lists, push, and run it once more. Pending CI or a missing review is the judge's to wait on, not a failure you fix. The run never loops past that second check.
 
-20. **Rerun evidence after each push.** After each push, rerun `node skills/bin/harness.mjs pr evidence <pr> --run <command>...`. Use the same `--run` commands, and the same `--diagram` and `--test` flags that the profile needs. Then the Evidence section and the `kore/evidence` status describe the new head.
+20. **Rerun evidence after each push.** After each push, rerun `node skills/bin/harness.mjs pr evidence <pr> --run <command>...`. Use the same `--run` commands, and the same `--diagram` and `--test` flags that the profile needs. Then the Evidence section and the `kore/evidence` status describe the new head. With the flag on, the rerun waits for the workflow and prints its URL. A fork head is refused there, so run `pr evidence <pr> --args-json` instead, which runs on this host.
 
 21. **Never merge.** You never merge: only the judge merges, through its merge tool, after re-running the precheck.
 

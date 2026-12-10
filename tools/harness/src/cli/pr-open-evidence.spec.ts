@@ -1,11 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { JudgeError } from "../judge/index.js";
 import type { CommandContext } from "../runtime/index.js";
-import { writeEvidenceFor } from "./pr-evidence-command.js";
+import { refuseBlocked, writeEvidenceFor } from "./pr-evidence-command.js";
+import { onActionsWhenOn } from "./pr-evidence-route.js";
 import { evidenceAfterOpen } from "./pr-open-evidence.js";
 
 vi.mock("./pr-evidence-command.js", () => ({
+  refuseBlocked: vi.fn(),
   writeEvidenceFor: vi.fn(),
+}));
+vi.mock("./pr-evidence-route.js", () => ({
+  onActionsWhenOn: vi.fn(),
 }));
 
 const URL = "https://github.com/corekraft/kore/pull/2203";
@@ -19,6 +24,64 @@ const context = {} as CommandContext;
 
 beforeEach(() => {
   vi.mocked(writeEvidenceFor).mockReset();
+  vi.mocked(refuseBlocked).mockReset();
+  vi.mocked(onActionsWhenOn).mockReset();
+  vi.mocked(onActionsWhenOn).mockResolvedValue(undefined);
+});
+
+describe("pr open runs its evidence in the evidence workflow while evidence-on-actions is on", () => {
+  it("starts the workflow for the PR's --run commands, and writes nothing on this host", async () => {
+    vi.mocked(onActionsWhenOn).mockResolvedValue(0);
+    expect(await evidenceAfterOpen(context, URL, ["npm test"])).toEqual([]);
+    expect(onActionsWhenOn).toHaveBeenCalledWith(
+      expect.anything(),
+      2203,
+      { commands: ["npm test"], tests: [] },
+      expect.any(Function),
+    );
+    expect(writeEvidenceFor).not.toHaveBeenCalled();
+  });
+
+  it("refuses a run with no --run before the workflow starts, through the same check pr evidence uses", async () => {
+    vi.mocked(refuseBlocked).mockRejectedValue(
+      new JudgeError("Missing --run. Run `harness pr evidence <pr> --run`."),
+    );
+    vi.mocked(onActionsWhenOn).mockImplementation(
+      async (_c, _pr, _in, refuse) => {
+        await refuse();
+        return 0;
+      },
+    );
+    const warnings = await evidenceAfterOpen(context, URL, []);
+    expect(refuseBlocked).toHaveBeenCalledWith(context, [], []);
+    expect(warnings).toEqual([
+      "pr evidence did not write the Evidence section: Missing --run. Run `harness pr evidence <pr> --run`.",
+    ]);
+    expect(writeEvidenceFor).not.toHaveBeenCalled();
+  });
+
+  it("warns when the workflow run did not succeed, and names the rerun with the --diagram and --test its profile needs", async () => {
+    vi.mocked(onActionsWhenOn).mockResolvedValue(1);
+    expect(await evidenceAfterOpen(context, URL, ["npm run lint"])).toEqual([
+      "The evidence workflow run for this pull request did not succeed, so its Evidence section may name a failing command or none. Read its log with the gh run view command printed above, fix it, then rerun harness pr evidence 2203 --run <command>... --diagram <file> --test '<command>'... with the --diagram and --test its profile needs.",
+    ]);
+  });
+
+  it("prints the workflow's run line on stderr, so the PR URL stays the only line pr open prints on stdout", async () => {
+    const stdout = vi.fn<(text: string) => void>();
+    const stderr = vi.fn<(text: string) => void>();
+    const withDeps = {
+      json: true,
+      deps: { stdout, stderr },
+    } as unknown as CommandContext;
+    vi.mocked(onActionsWhenOn).mockImplementation(async (routed) => {
+      routed.deps.stdout('{"pr":2203,"conclusion":"success"}\n');
+      return 0;
+    });
+    await evidenceAfterOpen(withDeps, URL, ["npm test"]);
+    expect(stdout).not.toHaveBeenCalled();
+    expect(stderr).toHaveBeenCalledWith('{"pr":2203,"conclusion":"success"}\n');
+  });
 });
 
 describe("pr open runs pr evidence for the PR it just opened", () => {

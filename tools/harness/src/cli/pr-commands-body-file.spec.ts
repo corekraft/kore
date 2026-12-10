@@ -25,6 +25,10 @@ vi.mock("./pr-open-review.js", () => ({
   startReviewAtOpen: vi.fn<() => Promise<undefined>>(),
 }));
 
+vi.mock("./pr-open-evidence.js", () => ({
+  evidenceAfterOpen: vi.fn<() => Promise<string[]>>(() => Promise.resolve([])),
+}));
+
 const FROM_FILE = {
   title: "feat: add pr open",
   pattern: "no-behaviour-change",

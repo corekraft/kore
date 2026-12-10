@@ -18,6 +18,24 @@ describe("the pr check step of the writer definition", () => {
   });
 });
 
+function stepStarting(opening: string): string {
+  return numberedSteps(writer).find((step) => step.includes(opening)) ?? "";
+}
+
+describe("the evidence workflow in the writer definition", () => {
+  it("tells a writer that pr open runs its checks in the evidence workflow while the flag is on", () => {
+    expect(stepStarting("**Open the PR.**")).toContain(
+      "With the `evidence-on-actions` flag on, the checks run in the evidence workflow instead",
+    );
+  });
+
+  it("tells a writer that a rerun of pr evidence waits for the workflow, and that a fork head runs with --args-json", () => {
+    expect(stepStarting("**Rerun evidence after each push.**")).toContain(
+      "A fork head is refused there, so run `pr evidence <pr> --args-json` instead, which runs on this host.",
+    );
+  });
+});
+
 describe("the numbered steps of the writer definition", () => {
   it("keeps every step to 80 words or fewer", () => {
     const steps = numberedSteps(writer);
