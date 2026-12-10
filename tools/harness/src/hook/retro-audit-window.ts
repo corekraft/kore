@@ -1,11 +1,19 @@
 import type { LedgerEvent } from "../ledger/index.js";
 import type { Runner } from "../runtime/index.js";
 import { factoryFigures } from "./retro-audit-factory.js";
+import { JUDGE_ID } from "./retro-audit-judge-id.js";
+import {
+  upstreamFigures,
+  type ReadFollowUps,
+  type UpstreamFigures,
+} from "./retro-audit-upstream.js";
 
 export const JUDGE_RULES: readonly string[] = [
   "judge-charter-review",
   "judge-loop-challenge",
 ];
+
+const noFollowUps: ReadFollowUps = () => Promise.resolve(undefined);
 
 export interface PrState {
   state: string;
@@ -39,8 +47,6 @@ interface Warning {
   number: number;
   at: number;
 }
-
-const JUDGE_ID = /^judge\.(audit|pass):(\d+):([^:]+):(.+)$/;
 
 const empty = (rule: string): WindowFigures => ({
   rule,
@@ -157,9 +163,14 @@ export async function windowFigures(
   events: readonly LedgerEvent[],
   since: number,
   readPr: ReadPr,
-): Promise<WindowFigures[]> {
+  ports: { readFollowUps: ReadFollowUps; now: number } = {
+    readFollowUps: noFollowUps,
+    now: Date.now(),
+  },
+): Promise<(WindowFigures | UpstreamFigures)[]> {
   return [
     ...(await judgeFigures(events, since, readPr)),
+    await upstreamFigures(events, since, { readPr, ...ports }),
     factoryFigures(events, since),
   ];
 }

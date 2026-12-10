@@ -206,3 +206,22 @@ describe("windowFigures lists the factory-budget row last, from the factory figu
     });
   });
 });
+
+describe("windowFigures carries the judge-upstream-gate row with its sample", () => {
+  it("counts a would-pass judge-upstream-gate warning in its own row, never as a heeded one", async () => {
+    const events = [
+      judge("guard.audit", "judge-upstream-gate", 42, "abc1234", WARN),
+    ];
+
+    const figures = await windowFigures(events, SINCE, reader({}));
+
+    expect(figures.find((f) => f.rule === "judge-upstream-gate")).toMatchObject(
+      {
+        warnings: 1,
+        heeded: 0,
+        overridden: 0,
+        sample: "unreadable",
+      },
+    );
+  });
+});
