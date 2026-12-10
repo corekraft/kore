@@ -23,6 +23,8 @@ const CREATED = { path: "/main/.claude/worktrees/x", branch: "x" };
 const HARNESS = "/main/.claude/worktrees/x/tools/harness";
 const KORE = "/main/.claude/worktrees/x/tools/kore";
 const ADD = "git worktree add -b x /main/.claude/worktrees/x HEAD";
+const ADD_WITHOUT_CHECKOUT_HOOK =
+  "git -c core.hooksPath=/dev/null worktree add -b x /main/.claude/worktrees/x HEAD";
 const BUILD = "npm run build --silent";
 
 const runnerFailing = () => fakeRunner(() => ok());
@@ -80,7 +82,7 @@ describe("place with --worktree and the worktree-dependency-store flag on", () =
         { main: "/main", dir: HARNESS, name: "harness" },
       ],
     ]);
-    expect(lines(fake.run)).toEqual([ADD, BUILD]);
+    expect(lines(fake.run)).toEqual([ADD_WITHOUT_CHECKOUT_HOOK, BUILD]);
   });
 
   it("stops at a failed install, leaving the worktree behind with a removal hint and no build", async () => {
@@ -92,7 +94,7 @@ describe("place with --worktree and the worktree-dependency-store flag on", () =
       error: `npm ci failed for kore in the new worktree: npm said no. ${removeHint(CREATED)}`,
     });
     expect(installDependencies).toHaveBeenCalledTimes(1);
-    expect(lines(fake.run)).toEqual([ADD]);
+    expect(lines(fake.run)).toEqual([ADD_WITHOUT_CHECKOUT_HOOK]);
   });
 });
 
