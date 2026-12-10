@@ -45,6 +45,7 @@ describe("hook retro-scan", () => {
       "image-digest",
       "judge-charter-review",
       "judge-loop-challenge",
+      "judge-upstream-gate",
       "sample-audit",
       "unquoted-glob",
     ]);
