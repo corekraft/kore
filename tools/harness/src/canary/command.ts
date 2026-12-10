@@ -51,25 +51,35 @@ function requireContext(context: string | undefined): string {
   return context;
 }
 
-function requireDay(flag: string, value: string | undefined): string {
+function checkDay(value: string, refusal: (got: string) => string): string {
+  if (!isRealDay(value)) {
+    throw new CommandError(refusal(value));
+  }
+  return value;
+}
+
+function requireFirstDay(value: string | undefined): string {
   if (value === undefined) {
     throw new CommandError(
       "The canary report needs a first day. Pass --from <yyyy-mm-dd>, such as --from 2026-12-06.",
     );
   }
-  if (!isRealDay(value)) {
-    throw new CommandError(
-      `--${flag} must be a day in the form yyyy-mm-dd, such as 2026-12-06, got ${value}. Pass --${flag} <yyyy-mm-dd>.`,
-    );
-  }
-  return value;
+  return checkDay(
+    value,
+    (got) =>
+      `--from must be a day in the form yyyy-mm-dd, such as 2026-12-06, got ${got}. Pass --from <yyyy-mm-dd>.`,
+  );
 }
 
 function rangeOf(from: string, to: string | undefined): [string, string] {
   if (to === undefined) {
     return [from, from];
   }
-  requireDay("to", to);
+  checkDay(
+    to,
+    (got) =>
+      `--to must be a day in the form yyyy-mm-dd, such as 2026-12-06, got ${got}. Pass --to <yyyy-mm-dd>.`,
+  );
   if (to < from) {
     throw new CommandError(
       `--to must not be before --from, got --to ${to} and --from ${from}. Pass a --to on or after ${from}, or leave out --to for the single day --from.`,
@@ -102,7 +112,7 @@ export async function canaryReport(
   ports: ReportPorts,
 ): Promise<CanaryReport> {
   const context = requireContext(request.context);
-  const from = requireDay("from", request.from);
+  const from = requireFirstDay(request.from);
   const [fromDay, toDay] = rangeOf(from, request.to);
   const days = await readRange(ports.runner, { context, fromDay, toDay });
   const counters: CanaryCounters = countCanaryMinutes({

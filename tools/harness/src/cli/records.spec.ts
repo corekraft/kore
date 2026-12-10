@@ -49,12 +49,14 @@ vi.mock("./idea-commands.js", () => ({ ideaRecordCommands: ideaCommands }));
 vi.mock("./release-records.js", () => ({
   releaseRecords: { flag: flagCommands, platform: platformCommands },
 }));
-vi.mock("../ruleset/index.js", () => ({ rulesetCommands }));
-vi.mock("./status-command.js", () => ({ statusCommand }));
-vi.mock("./judge-commands.js", () => ({
-  judgeCommands,
-  reviewCommands,
-  prCommands,
+vi.mock("./delivery-records.js", () => ({
+  deliveryRecords: {
+    ruleset: rulesetCommands,
+    status: { "": statusCommand },
+    judge: judgeCommands,
+    review: reviewCommands,
+    pr: prCommands,
+  },
 }));
 vi.mock("./canary-commands.js", () => ({ canaryCommands }));
 vi.mock("./outcome-commands.js", () => ({ outcomeCommands }));

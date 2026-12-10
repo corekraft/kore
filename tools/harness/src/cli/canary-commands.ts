@@ -16,11 +16,12 @@ const report: Command = {
   },
   help: reportHelp,
   async run({ options, deps }) {
+    const { context, from, to } = options;
     const result = await canaryReport(
       {
-        context: textOf(options["context"]),
-        from: textOf(options["from"]),
-        to: textOf(options["to"]),
+        context: textOf(context),
+        from: textOf(from),
+        to: textOf(to),
       },
       { runner: deps.runner, now: deps.clock.now() },
     );
