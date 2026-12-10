@@ -107,16 +107,14 @@ describe("the refusals of pr evidence commands", () => {
   });
 });
 
-const runnerAnswering = (
-  regular: number,
-  executable: number,
-): { run: ReturnType<typeof vi.fn>; port: Runner } => {
-  const run = vi.fn(async (_command: string, args: string[]) => ({
+const runnerAnswering = (regular: number, executable: number) => {
+  const run = vi.fn<Runner["run"]>(async (_command, args) => ({
     code: args[0] === "-f" ? regular : executable,
     stdout: "",
     stderr: "",
   }));
-  return { run, port: { run } as unknown as Runner };
+  const port: Runner = { run };
+  return { run, port };
 };
 
 describe("the refusals of named tests that are file paths", () => {
@@ -174,7 +172,20 @@ describe("the refusals of named tests that are file paths", () => {
 });
 
 describe("the command a refusal names for a test file", () => {
+  const refusalFor = (path: string, advice: string): string =>
+    `test 1 is the file ${path}, which is not executable, so it cannot run as a test. ${advice}`;
+
   it.each([
+    [
+      "a unit spec of tools/harness",
+      "tools/harness/src/cli/pr-evidence-command.spec.ts",
+      "mise run test-related tools/harness/src/cli/pr-evidence-command.spec.ts",
+    ],
+    [
+      "a unit spec of tools/kore",
+      "tools/kore/src/app.spec.ts",
+      "mise run test-related tools/kore/src/app.spec.ts",
+    ],
     [
       "an integration spec of tools/harness",
       "tools/harness/integration/evidence/pr-evidence.spec.ts",
@@ -185,20 +196,33 @@ describe("the command a refusal names for a test file", () => {
       "tools/kore/integration/app-status.spec.ts",
       "npm --prefix tools/kore run test:integration -- integration/app-status.spec.ts",
     ],
+  ])("names the command that runs %s", async (_what, path, command) => {
+    const { port } = runnerAnswering(0, 1);
+    expect(await testFileRefusalsOf([path], port, "/repo")).toEqual([
+      refusalFor(path, `Give a command that runs it, such as ${command}.`),
+    ]);
+  });
+
+  it.each([
     [
-      "a file outside both packages",
+      "a harness test that is not a spec",
+      "tools/harness/tests/barrel-rule.test.mjs",
+    ],
+    ["a kore test that is not a spec", "tools/kore/tests/check.test.mjs"],
+    [
+      "a hook test outside both packages",
       ".claude/hooks/build-harness-bundle.test.mjs",
-      "node --test .claude/hooks/build-harness-bundle.test.mjs",
     ],
   ])(
-    "names the command that runs %s, and never test-related for it",
-    async (_what, path, command) => {
+    "names no tool for %s, and asks the writer for the command that runs the test",
+    async (_what, path) => {
       const { port } = runnerAnswering(0, 1);
-      const reasons = await testFileRefusalsOf([path], port, "/repo");
-      expect(reasons).toEqual([
-        `test 1 is the file ${path}, which is not executable, so it cannot run as a test. Give a command that runs it, such as ${command}.`,
+      expect(await testFileRefusalsOf([path], port, "/repo")).toEqual([
+        refusalFor(
+          path,
+          "Give the command that runs this test: a shell line that runs the file, not its bare path.",
+        ),
       ]);
-      expect(reasons[0]).not.toMatch(/test-related/);
     },
   );
 });
