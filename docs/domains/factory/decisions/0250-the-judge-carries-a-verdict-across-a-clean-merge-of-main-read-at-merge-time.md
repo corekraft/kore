@@ -63,7 +63,12 @@ percent of the wait. The question came from [Keep review, challenger and evidenc
    is still pending (`check`, and `scan` outside app mode) a `wait-checks` step
    that names the checks, and the run goes on to the next pull request. With the
    flag off, the plan is unchanged. Turning the flag on therefore also turns on
-   this queue behaviour, under the same local-only scope. The work is
+   this queue behaviour, under the same local-only scope. The wait is needed
+   because `judge merge` refuses a head whose `check` job is not green, and a
+   refused land stops the whole queue run, so a land attempt on a pending check
+   would block every pull request behind it. The wait shares the flag because
+   both changes alter which pull request lands in local, so one recorded live
+   outcome and one activation cover both. The work is
    [Make the merge queue wait for the required checks before it lands](https://github.com/corekraft/kore/issues/4282).
 
 ## Consequences
