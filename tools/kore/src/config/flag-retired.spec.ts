@@ -63,7 +63,7 @@ test("refuses a retired flag that is not a harness flag", () => {
   );
 
   expect(errors).toEqual([
-    "flag ingress-agentgateway is marked retired but is a feature flag; only a harness flag keeps its entries after retirement",
+    "flag ingress-agentgateway is marked retired but is a feature flag; only a harness flag keeps its entries after retirement. Remove the retired mark from ingress-agentgateway in infra/catalog/flags.yaml, then rerun.",
   ]);
 });
 

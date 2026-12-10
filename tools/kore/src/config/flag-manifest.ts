@@ -201,7 +201,7 @@ function retiredErrors(entry: FlagEntry): string[] {
   }
   if (entry.retired === true && entry.kind !== "harness") {
     return [
-      `flag ${entry.name} is marked retired but is a ${entry.kind} flag; only a harness flag keeps its entries after retirement`,
+      `flag ${entry.name} is marked retired but is a ${entry.kind} flag; only a harness flag keeps its entries after retirement. Remove the retired mark from ${entry.name} in ${flagManifestPath}, then rerun.`,
     ];
   }
   return [];
