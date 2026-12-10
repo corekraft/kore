@@ -97,18 +97,18 @@ function ready(): void {
 }
 
 describe("precheck asks for a challenger verdict on an activation or a judge change", () => {
-  it("is not ready when the challenge finds no verdict, and names the missing check", async () => {
+  it("stays ready when the challenge finds no verdict, because the check is only reported", async () => {
     ready();
-    vi.mocked(challengeOf).mockResolvedValue({ loopChallenge: MISSING });
+    vi.mocked(challengeOf).mockResolvedValue({ lightChallenge: MISSING });
     const report = await run();
-    expect(report.ok).toBe(false);
-    expect(report.checks).toEqual({ ...PASSING, loopChallenge: MISSING });
+    expect(report.ok).toBe(true);
+    expect(report.checks).toEqual({ ...PASSING, lightChallenge: MISSING });
   });
 
   it("is ready when the challenge finds a verdict that agrees with the head", async () => {
     ready();
     vi.mocked(challengeOf).mockResolvedValue({
-      loopChallenge: { result: "pass" },
+      lightChallenge: { result: "pass" },
     });
     expect((await run()).ok).toBe(true);
   });

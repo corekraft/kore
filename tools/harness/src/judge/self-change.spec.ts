@@ -154,7 +154,7 @@ describe("the loop-challenge check is asked only while light-path is on", () => 
   it("asks for a challenge for an activation or a change under the judge, which is missing with no verdict", async () => {
     flagsOn(["light-path"]);
     const missing = {
-      loopChallenge: {
+      lightChallenge: {
         result: "missing",
         detail: expect.stringContaining("no challenger verdict"),
       },
@@ -177,7 +177,7 @@ describe("the loop-challenge check is asked only while light-path is on", () => 
       },
     });
     expect(await challengeOf(agreed)).toEqual({
-      loopChallenge: { result: "pass" },
+      lightChallenge: { result: "pass" },
     });
   });
 

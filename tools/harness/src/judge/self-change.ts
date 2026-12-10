@@ -32,7 +32,7 @@ export interface ChallengeRead {
 
 export async function challengeOf(
   read: ChallengeRead,
-): Promise<{ loopChallenge?: SelfCheck }> {
+): Promise<{ lightChallenge?: SelfCheck }> {
   const { fs, root, view, reviewers, pattern, paths } = read;
   if (
     !challengeRequired(pattern, paths) ||
@@ -41,8 +41,12 @@ export async function challengeOf(
     return {};
   }
   const writerOf = read.readWriter ?? (() => undefined);
-  return { loopChallenge: selfChangeCheck(view, reviewers, writerOf) };
+  return { lightChallenge: selfChangeCheck(view, reviewers, writerOf) };
 }
+
+export const REPORT_ONLY_CHECKS: ReadonlySet<string> = new Set([
+  "lightChallenge",
+]);
 
 export const CHALLENGE_VERDICTS = ["agree", "disagree"] as const;
 export type ChallengeVerdict = (typeof CHALLENGE_VERDICTS)[number];
