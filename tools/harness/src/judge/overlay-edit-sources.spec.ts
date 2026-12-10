@@ -5,7 +5,7 @@ import {
   overlayEditGatesOf,
   overlayEditSourcesOf,
 } from "./overlay-edit-sources.js";
-import { overlayLayersOn } from "./overlay-layers-flag.js";
+import { OVERLAY_LAYERS_FLAG, overlayLayersOn } from "./overlay-layers-flag.js";
 import { file } from "./tooling.fixtures.js";
 
 vi.mock("./hostname-claims-tree.js", () => ({
@@ -13,8 +13,8 @@ vi.mock("./hostname-claims-tree.js", () => ({
   fileAt: vi.fn(),
 }));
 vi.mock("./manifest-source.js", () => ({ mergeBaseOf: vi.fn() }));
-vi.mock("./overlay-layers-flag.js", () => ({
-  OVERLAY_LAYERS_FLAG: "judge-overlay-layers",
+vi.mock("./overlay-layers-flag.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./overlay-layers-flag.js")>()),
   overlayLayersOn: vi.fn(),
 }));
 
@@ -59,7 +59,7 @@ describe("overlayEditGatesOf gives the overlay edit sources only while the overl
   it("asks the local overlay whether the overlay layers flag is on, by its name", async () => {
     vi.mocked(overlayLayersOn).mockReturnValue(false);
     await gate();
-    expect(overlayLayersOn).toHaveBeenCalledWith([], "judge-overlay-layers");
+    expect(overlayLayersOn).toHaveBeenCalledWith([], OVERLAY_LAYERS_FLAG);
   });
 
   it("gives nothing and reads no overlay text with the flag off", async () => {
