@@ -1,0 +1,89 @@
+import { describe, expect, it } from "vitest";
+import { errno, fakeFileSystem } from "./flag-support.js";
+import {
+  flagStatePath,
+  readFlagState,
+  renderFlagState,
+} from "./app-flag-state.js";
+import { FlagError } from "./overlay.js";
+
+const ROOT = "/repo";
+const PATH = "infra/environments/vps/flags/leads.json";
+
+describe("flagStatePath names the state file of an app in an environment", () => {
+  it("puts the file under the environment's flags directory, named for the app", () => {
+    expect(flagStatePath("vps", "leads")).toBe(PATH);
+  });
+});
+
+describe("readFlagState reads the flags an app's state file declares", () => {
+  it("returns the path and each flag with its state", async () => {
+    const fs = fakeFileSystem({
+      [`${ROOT}/${PATH}`]: '{"flags": {"leads.new-checkout": false}}',
+    });
+
+    expect(await readFlagState(fs, ROOT, "vps", "leads")).toEqual({
+      path: PATH,
+      flags: { "leads.new-checkout": false },
+    });
+  });
+
+  it("refuses an app with no state file, and says how to create it", async () => {
+    const fs = fakeFileSystem({});
+
+    await expect(readFlagState(fs, ROOT, "vps", "leads")).rejects.toThrow(
+      new FlagError(
+        `${PATH} does not exist, so no app flag of leads is declared in vps. Create it with {"flags": {"<flag>": false}} for each flag the app declares, then rerun.`,
+      ),
+    );
+  });
+
+  it("refuses a state file that is not JSON, and never reads it as no flags", async () => {
+    const fs = fakeFileSystem({ [`${ROOT}/${PATH}`]: "flags: {}" });
+
+    await expect(readFlagState(fs, ROOT, "vps", "leads")).rejects.toThrow(
+      FlagError,
+    );
+  });
+
+  it("refuses a state file with a key other than flags, since a Helm values file takes any key", async () => {
+    const fs = fakeFileSystem({
+      [`${ROOT}/${PATH}`]: '{"flags": {}, "replicaCount": 9}',
+    });
+
+    await expect(readFlagState(fs, ROOT, "vps", "leads")).rejects.toThrow(
+      `${PATH} has the key replicaCount; the only key it may hold is flags. Remove it, then rerun.`,
+    );
+  });
+
+  it("refuses a flag whose state is not a boolean", async () => {
+    const fs = fakeFileSystem({
+      [`${ROOT}/${PATH}`]: '{"flags": {"leads.new-checkout": "on"}}',
+    });
+
+    await expect(readFlagState(fs, ROOT, "vps", "leads")).rejects.toThrow(
+      `${PATH} sets leads.new-checkout to "on"; a flag is true or false. Set it to a JSON boolean, then rerun.`,
+    );
+  });
+
+  it("rethrows a read it cannot explain, rather than reading the file as absent", async () => {
+    const fs = fakeFileSystem(
+      {},
+      {
+        readFile: () => Promise.reject(errno("EACCES", "permission denied")),
+      },
+    );
+
+    await expect(readFlagState(fs, ROOT, "vps", "leads")).rejects.toThrow(
+      "permission denied",
+    );
+  });
+});
+
+describe("renderFlagState writes the flags as the state file's one key", () => {
+  it("renders the flags under the flags key, one JSON object ending in a newline", () => {
+    expect(renderFlagState({ "leads.new-checkout": true })).toBe(
+      '{\n  "flags": {\n    "leads.new-checkout": true\n  }\n}\n',
+    );
+  });
+});
