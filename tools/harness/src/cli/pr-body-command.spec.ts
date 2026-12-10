@@ -54,6 +54,7 @@ function fixture(options: Record<string, string | boolean>) {
   const run = vi.fn<(...args: unknown[]) => Promise<unknown>>();
   run.mockResolvedValueOnce(viewOf("OPEN"));
   run.mockResolvedValueOnce({ code: 0, stdout: "", stderr: "" });
+  const stdout = vi.fn();
   const context = {
     json: false,
     options,
@@ -64,11 +65,11 @@ function fixture(options: Record<string, string | boolean>) {
       fs: { readFile: vi.fn() },
       cwd: "/work",
       env: ENV,
-      stdout: vi.fn(),
+      stdout,
       stderr: vi.fn(),
     },
   } as unknown as CommandContext;
-  return { context, run };
+  return { context, run, stdout };
 }
 
 beforeEach(() => {
@@ -124,12 +125,12 @@ it("keeps the author marker of the change above the new summary", async () => {
 });
 
 it("prints the rewrite as JSON when --json is given", async () => {
-  const { context } = fixture({ body: SUMMARY });
+  const { context, stdout } = fixture({ body: SUMMARY });
   const jsonContext = { ...context, json: true } as CommandContext;
 
   expect(await prBodyRun(jsonContext)).toBe(0);
 
-  expect(context.deps.stdout).toHaveBeenCalledWith(
+  expect(stdout).toHaveBeenCalledWith(
     `${JSON.stringify({ pr: 2877, rewritten: true })}\n`,
   );
 });
