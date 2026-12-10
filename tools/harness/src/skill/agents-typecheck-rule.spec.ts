@@ -11,6 +11,7 @@ const rule = agents.slice(start, agents.indexOf("\n- ", start + 1));
 describe("the typecheck, lint and format rule in AGENTS.md", () => {
   it("is a bullet of Changes", () => {
     expect(start).toBeGreaterThan(agents.indexOf("## Changes"));
+    expect(start).toBeLessThan(agents.indexOf("## Agent skills"));
   });
 
   it("names the flags that move its checks to CI check", () => {
