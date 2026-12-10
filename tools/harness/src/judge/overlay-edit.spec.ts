@@ -106,6 +106,7 @@ describe("gatedOverlayEdits refuses a layer that no off flag gates", () => {
   });
 
   it("refuses when an overlay's features cannot be read, rather than naming a flag as not off", () => {
+    vi.mocked(offEverywhere).mockReturnValue(new Set());
     const result = gatedOverlayEdits(
       [edit()],
       BEFORES,
