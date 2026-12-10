@@ -13,6 +13,7 @@ import {
   type RetirementFacts,
   unrelatedDropsOf,
   unrelatedMismatch,
+  unrelatedOverlayDropsOf,
 } from "./retire-precheck.js";
 import {
   readBaseRules,
@@ -114,6 +115,14 @@ export async function retirementOf(
     head: head.fields,
     merged: await expandMerged(read),
   };
+  const overlayDrops = unrelatedOverlayDropsOf(
+    read.files,
+    flags,
+    shared.rules.entries.map((entry) => entry.name),
+  );
+  if (overlayDrops.length > 0) {
+    return { accepted: false, mismatch: unrelatedMismatch(overlayDrops) };
+  }
   const refused: { flag: string; reasons: string[] }[] = [];
   for (const flag of flags) {
     const proof = await activationProof(

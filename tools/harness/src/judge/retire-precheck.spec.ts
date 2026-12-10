@@ -9,6 +9,7 @@ import {
   type RetirementFacts,
   unrelatedDropsOf,
   unrelatedMismatch,
+  unrelatedOverlayDropsOf,
 } from "./retire-precheck.js";
 
 const FLAG = "ingress-agentgateway";
@@ -96,13 +97,13 @@ describe("retirementRefusals", () => {
     expect(retirementRefusals(ready)).toEqual([]);
   });
 
-  it("accepts a harness flag that applies to local, as the rule covers feature and harness flags", () => {
+  it("refuses the deletion of a harness flag, which keeps its catalog entry marked retired", () => {
     expect(
       retirementRefusals({
         ...ready,
         entry: entry({ kind: "harness" }),
       }),
-    ).toEqual([]);
+    ).toEqual([expect.stringContaining("keeps its catalog entry")]);
   });
 
   it("refuses a retirement while flag-retire-local is off at the base", () => {
@@ -179,18 +180,17 @@ describe("retirementRefusals for an outcome that does not prove the flag", () =>
 });
 
 describe("retirementRefusals for a local proof that the main chart lock refused", () => {
-  it("names that the main chart lock refused the local outcome, and that precheck reads no chart lock", () => {
+  it("names each reason the local proof was refused, that precheck reads no chart lock, and what to correct", () => {
     const reasons = retirementRefusals({
       ...ready,
       outcome: "unconfirmed",
-      proofRefused: [
-        "the local run is refused by the main chart lock; pass --chart-lock with the release lock",
-      ],
+      proofRefused: ["a Charts line names no lock kind"],
     });
     expect(reasons).toEqual([
-      expect.stringContaining("precheck reads no chart lock"),
+      expect.stringContaining("a Charts line names no lock kind"),
     ]);
-    expect(reasons.join(" ")).not.toContain("--chart-lock");
+    expect(reasons[0]).toContain("precheck reads no chart lock");
+    expect(reasons[0]).toContain("correct the outcome record");
   });
 });
 
@@ -227,10 +227,44 @@ describe("unrelatedDropsOf", () => {
   });
 });
 
+describe("unrelatedOverlayDropsOf", () => {
+  const VPS_OVERLAY = "infra/environments/vps/environment.yaml";
+
+  it("names a catalog flag that an environment overlay removes, when no retirement covers it", () => {
+    const files = [fileWith(VPS_OVERLAY, [`    "${OTHER}": true,`])];
+    expect(unrelatedOverlayDropsOf(files, [FLAG], [OTHER, FLAG])).toEqual([
+      OTHER,
+    ]);
+  });
+
+  it("names no flag that an overlay removes and adds back in the same diff", () => {
+    const files = [
+      fileWith(
+        VPS_OVERLAY,
+        [`    "${OTHER}": true,`],
+        [`    "${OTHER}": false,`],
+      ),
+    ];
+    expect(unrelatedOverlayDropsOf(files, [FLAG], [OTHER])).toEqual([]);
+  });
+
+  it("names no key that the catalog does not declare, such as a setting", () => {
+    const files = [fileWith(VPS_OVERLAY, [`    "hostname": "x",`])];
+    expect(unrelatedOverlayDropsOf(files, [FLAG], [OTHER])).toEqual([]);
+  });
+
+  it("names no retired flag that the local overlay removes", () => {
+    const files = [fileWith(OVERLAY, [`    "${FLAG}": true,`])];
+    expect(unrelatedOverlayDropsOf(files, [FLAG], [FLAG])).toEqual([]);
+  });
+});
+
 describe("unrelatedMismatch", () => {
-  it("names each unrelated removal and says which step retires it", () => {
+  it("names each unrelated removal, from the catalog or an overlay, and says which step retires it", () => {
     const message = unrelatedMismatch([OTHER, "second-flag"]);
-    expect(message).toContain(`removes ${OTHER}, second-flag from`);
+    expect(message).toContain(
+      `removes ${OTHER}, second-flag from the flag catalog or an environment overlay`,
+    );
     expect(message).toContain("retire each flag in its own contract step");
   });
 });

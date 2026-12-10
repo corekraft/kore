@@ -60,6 +60,11 @@ function entryRefusals(flag: string, entry: ManifestEntry | undefined) {
       `${flag} is an environment flag, and an environment flag is a setting that does not retire; keep it as an environment setting`,
     ];
   }
+  if (entry.kind === "harness") {
+    return [
+      `${flag} is a harness flag, and a retired harness flag keeps its catalog entry marked retired with its local overlay entry left true; keep both entries and mark the catalog entry retired instead of deleting it`,
+    ];
+  }
   return entry.applies.includes(LOCAL_ENVIRONMENT) &&
     !entry.notApplicable.includes(LOCAL_ENVIRONMENT)
     ? []
@@ -97,11 +102,9 @@ function outcomeRefusal(facts: RetirementFacts): string | undefined {
   if (facts.outcome === "proven") {
     return undefined;
   }
-  if (
-    facts.outcome === "unconfirmed" &&
-    (facts.proofRefused ?? []).length > 0
-  ) {
-    return `the local outcome for ${facts.flag} is refused by the main chart lock, and precheck reads no chart lock, so it cannot confirm the retirement`;
+  const refused = facts.proofRefused ?? [];
+  if (facts.outcome === "unconfirmed" && refused.length > 0) {
+    return `the local outcome for ${facts.flag} is refused (${refused.join("; ")}), and precheck reads no chart lock, so it cannot confirm the retirement here; correct the outcome record, or record a local outcome that does not depend on the main chart lock`;
   }
   return OUTCOME_REFUSAL[facts.outcome](facts.flag);
 }
@@ -117,8 +120,28 @@ export function unrelatedDropsOf(
   );
 }
 
+const ENVIRONMENT_OVERLAY = /^infra\/environments\/[^/]+\/environment\.yaml$/;
+
+export function unrelatedOverlayDropsOf(
+  files: readonly ChangedFile[],
+  retired: readonly string[],
+  catalog: readonly string[],
+): string[] {
+  const dropped = files
+    .filter((f) => ENVIRONMENT_OVERLAY.test(f.path))
+    .flatMap((overlay) => {
+      const kept = new Set(namesOn(overlay, "added", OVERLAY_KEY));
+      return namesOn(overlay, "removed", OVERLAY_KEY).filter(
+        (name) => !kept.has(name),
+      );
+    });
+  return [...new Set(dropped)].filter(
+    (name) => catalog.includes(name) && !retired.includes(name),
+  );
+}
+
 export function unrelatedMismatch(names: readonly string[]): string {
-  return `expand-contract, but the diff also removes ${names.join(", ")} from the flag catalog, and no retirement in this pull request covers ${names.length === 1 ? "it" : "them"}; retire each flag in its own contract step, or keep its catalog entry`;
+  return `expand-contract, but the diff also removes ${names.join(", ")} from the flag catalog or an environment overlay, and no retirement in this pull request covers ${names.length === 1 ? "it" : "them"}; retire each flag in its own contract step, or keep its catalog entry and overlay entry`;
 }
 
 export function retirementRefusals(facts: RetirementFacts): string[] {
