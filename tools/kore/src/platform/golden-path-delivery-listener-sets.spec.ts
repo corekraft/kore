@@ -8,7 +8,7 @@ import {
   keycloakHostname,
   platformPlan,
 } from "../config/index.js";
-import { claimedNameValues } from "./golden-path-delivery-claimed-names.js";
+import { derivedValues } from "./golden-path-delivery-derived.js";
 import { composeGoldenPathDelivery } from "./golden-path-delivery.js";
 import { git, koreRepositoryURL } from "./kore-repository.js";
 import {
@@ -19,7 +19,7 @@ import {
 
 vi.mock("node:fs/promises");
 vi.mock("../config/index.js");
-vi.mock("./golden-path-delivery-claimed-names.js");
+vi.mock("./golden-path-delivery-derived.js");
 vi.mock("./golden-path-delivery-app-references.js");
 vi.mock("./golden-path-delivery-database-claims.js");
 vi.mock("./kore-repository.js");
@@ -90,11 +90,11 @@ beforeEach(() => {
   vi.mocked(koreRepositoryURL).mockResolvedValue(
     "https://github.com/corekraft/kore.git",
   );
-  vi.mocked(claimedNameValues).mockResolvedValue({});
+  vi.mocked(derivedValues).mockResolvedValue({});
 });
 
-test("with service-listener-sets on, the composed values carry the claimed names read at the revision", async () => {
-  vi.mocked(claimedNameValues).mockResolvedValue({
+test("with service-listener-sets on, the derived values are merged into the composed values", async () => {
+  vi.mocked(derivedValues).mockResolvedValue({
     claimedNames: { shop: ["shop.example.com"] },
   });
   const composed = await composeGoldenPathDelivery(
@@ -105,12 +105,13 @@ test("with service-listener-sets on, the composed values carry the claimed names
   expect(composed.goldenPathDelivery).toMatchObject({
     claimedNames: { shop: ["shop.example.com"] },
   });
-  expect(claimedNameValues).toHaveBeenCalledWith(
+  expect(derivedValues).toHaveBeenCalledWith(
     expect.objectContaining({
       goldenPathDelivery: expect.objectContaining({ revision: sha }),
     }),
     expect.anything(),
     sha,
+    expect.anything(),
   );
 });
 
