@@ -187,7 +187,7 @@ test("a namespace without the shared-gateway label cannot attach a route to the 
   }
 });
 
-test("with service-listener-sets off the external Gateway renders as on main, admitting routes from kore-system only", async () => {
+test("with service-listener-sets off the external Gateway admits routes from kore-system only, and its port 80 listener is unchanged", async () => {
   const rendered = await render({
     sharedGateway: true,
     serviceListenerSets: false,
