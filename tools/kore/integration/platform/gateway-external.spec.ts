@@ -6,7 +6,7 @@ import {
   validateRepository,
   type Repository,
 } from "../../src/config/index.js";
-import { render } from "./gateway-service-support.js";
+import { documentNamed, render } from "./gateway-service-support.js";
 
 const externalFlags = [
   "platform-shared-gateway",
@@ -25,20 +25,6 @@ function withFeatures(
       features: { ...repository.environment.features, ...features },
     },
   };
-}
-
-function documentNamed(
-  output: string,
-  kind: string,
-  name: string,
-): string | undefined {
-  return output
-    .split(/^---$/m)
-    .find(
-      (document) =>
-        new RegExp(`^kind: ${kind}$`, "m").test(document) &&
-        new RegExp(`^  name: ${name}$`, "m").test(document),
-    );
 }
 
 async function golden(name: string): Promise<string> {

@@ -21,6 +21,20 @@ export function render(
   );
 }
 
+export function documentNamed(
+  output: string,
+  kind: string,
+  name: string,
+): string | undefined {
+  return output
+    .split(/^---$/m)
+    .find(
+      (document) =>
+        new RegExp(`^kind: ${kind}$`, "m").test(document) &&
+        new RegExp(`^  name: ${name}$`, "m").test(document),
+    );
+}
+
 export interface ServicePort {
   name?: string;
   port: number;
