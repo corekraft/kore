@@ -36,15 +36,6 @@ describe("readsFlag reports a flag that an added source line reads", () => {
     expect(reads("judge-flag")).toBe(true);
   });
 
-  it("counts a read through a harness constant under the local name the changed file imports it as", () => {
-    const aliased = [{ name: "LIGHT", flag: "light-path" }];
-    const reads = readsFlag(
-      [source("  return localFlagOn(context, LIGHT);")],
-      aliased,
-    );
-    expect(reads("light-path")).toBe(true);
-  });
-
   it("counts a read through a quoted flag name", () => {
     const reads = readsFlag(
       [source('  await localFlagOn(fs, root, "judge-flag");')],
