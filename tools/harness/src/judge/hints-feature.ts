@@ -7,6 +7,7 @@ import {
   type ComponentReader,
 } from "./component-reach.js";
 import { nonTestSources } from "./source-kind.js";
+import { CATALOG_PATH } from "./hostname-claims-tree.js";
 import { readsFlag, type FlagConstant } from "./hints-reads.js";
 import {
   gatedOverlayEdits,
@@ -31,12 +32,21 @@ export interface FeatureGates extends GateTexts {
   readonly catalog?: string | undefined;
 }
 
+const CATALOG_AND_OVERLAY: OverlayEditReading = {
+  ok: false,
+  reason: `The diff edits ${CATALOG_PATH} and an environment overlay together, so the valuesFlags that gate an added layer cannot be read as they will stand at head. Merge the catalog edit in a separate pull request first, then rerun.`,
+};
+
 export function overlayEditOf(
   files: readonly ChangedFile[],
   overlays: readonly { features: Record<string, unknown> | null }[],
   constants: readonly FlagConstant[],
   gates: FeatureGates,
 ): OverlayEditReading {
+  const catalogEdited = files.some((f) => f.path === CATALOG_PATH);
+  if (catalogEdited && files.some((f) => OVERLAY.test(f.path))) {
+    return CATALOG_AND_OVERLAY;
+  }
   return gatedOverlayEdits(
     files,
     gates.overlayBefores ?? new Map(),

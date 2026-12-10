@@ -129,6 +129,7 @@ describe("overlayEditOf reads the overlay edit with the base overlay texts, the 
 
   beforeEach(() => {
     vi.mocked(readsFlag).mockReturnValue(READS);
+    vi.mocked(gatedOverlayEdits).mockClear();
     vi.mocked(gatedOverlayEdits).mockReturnValue({ ok: true, value: [] });
   });
 
@@ -146,6 +147,19 @@ describe("overlayEditOf reads the overlay edit with the base overlay texts, the 
       "{}",
       READS,
     );
+  });
+
+  it("refuses an overlay edit that the same diff pairs with a catalog edit, without reading its layers", () => {
+    const layered = file("infra/environments/vps/environment.yaml", [
+      [ctx('  "componentValues":'), add('      "otel": ["otel.yaml"],')],
+    ]);
+    const catalog = file("infra/catalog/components.yaml", [
+      [ctx("components:"), add("  - name: otel")],
+    ]);
+    expect(
+      overlayEditOf([layered, catalog], OVERLAYS, CONSTANTS, GATES),
+    ).toMatchObject({ ok: false });
+    expect(gatedOverlayEdits).not.toHaveBeenCalled();
   });
 
   it("returns the reading that the gated-layer check gives, unchanged", () => {

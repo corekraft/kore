@@ -111,6 +111,14 @@ const GATING = JSON.stringify({
 });
 const UNGATED = JSON.stringify({ components: [{ name: "prometheus" }] });
 const diff = `${SOURCE_DIFF}\n${LAYER_DIFF}`;
+const CATALOG_DIFF = [
+  `diff --git a/${CATALOG} b/${CATALOG}`,
+  `--- a/${CATALOG}`,
+  `+++ b/${CATALOG}`,
+  "@@ -1 +1 @@",
+  '-  "components": []',
+  `+  "components": [{ "name": "prometheus" }]`,
+].join("\n");
 
 describe("judge precheck passes a feature-flagged diff whose overlay edit adds a layer an off flag gates", () => {
   it("matches when the flag is off in every overlay and the catalog gates the added layer", async () => {
@@ -131,6 +139,14 @@ describe("judge precheck refuses a feature-flagged diff whose overlay edit adds 
 
   it("refuses a layer whose flag is on in an overlay, with the mismatch main gives", async () => {
     const report = await precheckOf({ diff, catalog: GATING, vpsFlag: true });
+    expect(report).toMatchObject({ patternMismatch: MAIN_MISMATCH });
+  });
+
+  it("refuses a layer added beside an edit to the component catalog, with the mismatch main gives", async () => {
+    const report = await precheckOf({
+      diff: `${diff}\n${CATALOG_DIFF}`,
+      catalog: GATING,
+    });
     expect(report).toMatchObject({ patternMismatch: MAIN_MISMATCH });
   });
 
