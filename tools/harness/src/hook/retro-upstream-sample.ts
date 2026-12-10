@@ -92,14 +92,16 @@ function rowsOf(stdout: string): Row[] | undefined {
   return Array.isArray(rows) && rows.every(isRow) ? rows : undefined;
 }
 
+const namesPr = (text: string, pr: number): boolean =>
+  [...text.matchAll(/#(\d+)/g)].some((m) => Number(m[1]) === pr);
+
 function followUpTimes(pr: number, rows: readonly Row[]): number[] {
-  const named = new RegExp(`#${pr}(?!\\d)`);
   return rows
     .filter(
       (row) =>
         row.number !== pr &&
         FOLLOW_UP_TITLE.test(row.title) &&
-        named.test(`${row.title}\n${row.body ?? ""}`),
+        namesPr(`${row.title}\n${row.body ?? ""}`, pr),
     )
     .map((row) => Date.parse(row.mergedAt));
 }
