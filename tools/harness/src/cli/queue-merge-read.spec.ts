@@ -25,8 +25,8 @@ import { evidenceAt } from "./queue-judge-reads.js";
 import { itemsOf } from "../queue/index.js";
 
 vi.mock("./queue-gh.js", () => ({ gh: vi.fn(), listRows: vi.fn() }));
-vi.mock("./queue-judge-reads.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("./queue-judge-reads.js")>()),
+vi.mock("./queue-judge-reads.js", () => ({
+  judgeRead: (read: () => Promise<unknown>) => read(),
   evidenceAt: vi.fn(),
 }));
 vi.mock("./queue-bd.js", () => ({ bdPriorities: vi.fn() }));
@@ -182,6 +182,16 @@ describe("readMergeQueue", () => {
 });
 
 describe("readMergeQueue: evidence and priorities", () => {
+  it("names no evidence for an approved pull request whose kore/evidence status failed", async () => {
+    vi.mocked(listRows).mockResolvedValue([row()]);
+    vi.mocked(evidenceAt).mockResolvedValueOnce(undefined);
+    const [pr] = (
+      await readMergeQueue(repoRead.context, repoRead.root, repoRead.repo)
+    ).prs;
+    expect(pr).toMatchObject({ approved: true, evidenceHead: undefined });
+    expect(evidenceAt).toHaveBeenCalledWith(expect.anything(), HEAD);
+  });
+
   it("leaves a pull request with no referenced issue out of the priorities, and reports the ranking", async () => {
     vi.mocked(listRows).mockResolvedValue([row({ body: "No reference." })]);
     vi.mocked(gh).mockResolvedValue(statusAt("success"));
