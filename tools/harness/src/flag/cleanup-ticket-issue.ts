@@ -59,13 +59,23 @@ async function gh(
   return done.stdout;
 }
 
+function parseIssues(text: string): (CleanupTicket & { body: string })[] {
+  try {
+    return JSON.parse(text) as (CleanupTicket & { body: string })[];
+  } catch {
+    throw new FlagError(
+      "gh issue list printed text that is not JSON. Check `gh auth status`, then rerun the same command.",
+    );
+  }
+}
+
 export async function findTicket(
   context: CommandContext,
   base: string,
   flag: string,
 ): Promise<CleanupTicket | undefined> {
   const marker = ticketMarker(flag);
-  const issues = JSON.parse(
+  const issues = parseIssues(
     await gh(context, base, [
       "issue",
       "list",
@@ -78,7 +88,7 @@ export async function findTicket(
       "--limit",
       "100",
     ]),
-  ) as (CleanupTicket & { body: string })[];
+  );
   const found = issues.find((issue) =>
     issue.body.split("\n").some((line) => line.trim() === marker),
   );

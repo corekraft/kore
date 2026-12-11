@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { CliDeps, CommandContext } from "../runtime/index.js";
 import {
   createTicket,
@@ -6,13 +6,21 @@ import {
   ticketMarker,
 } from "./cleanup-ticket-issue.js";
 import { FlagError } from "./overlay.js";
+import { formatSender, senderFrom } from "../sender/index.js";
+
+vi.mock("../sender/index.js", () => ({
+  senderFrom: vi.fn(),
+  formatSender: vi.fn(),
+}));
 
 const FLAG = "ingress-agentgateway";
 const TICKET_URL = "https://github.com/corekraft/kore/issues/9001";
+const SENDER_LINE = "sender: MOCKED SENDER LINE (flag activate)";
 const OK = { code: 0, stdout: "", stderr: "" };
 
 interface Answers {
   list?: unknown[];
+  listText?: string;
   create?: { code: number; stdout: string; stderr: string };
   env?: Record<string, string>;
 }
@@ -23,7 +31,7 @@ function fakeContext(answers: Answers = {}) {
       if (args[1] === "list") {
         return Promise.resolve({
           ...OK,
-          stdout: JSON.stringify(answers.list ?? []),
+          stdout: answers.listText ?? JSON.stringify(answers.list ?? []),
         });
       }
       if (args[1] === "create") {
@@ -34,19 +42,26 @@ function fakeContext(answers: Answers = {}) {
       return Promise.reject(new Error(`unexpected call ${args.join(" ")}`));
     },
   );
-  const deps = { runner: { run }, env: answers.env ?? {} };
+  const env = answers.env ?? {};
+  const deps = { runner: { run }, env };
   const context = {
     json: false,
     options: {},
     deps: deps as unknown as CliDeps,
   } satisfies CommandContext;
-  return { context, run };
+  return { context, run, env };
 }
 
 function createInput(run: ReturnType<typeof fakeContext>["run"]): string {
   const call = run.mock.calls.find(([, args]) => args[1] === "create");
   return (call?.[2] as { input: string } | undefined)?.input ?? "";
 }
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.mocked(senderFrom).mockReturnValue({ command: "flag activate" });
+  vi.mocked(formatSender).mockReturnValue(SENDER_LINE);
+});
 
 describe("cleanup ticket search", () => {
   it("finds the issue whose body has the flag's marker on a line of its own", async () => {
@@ -84,15 +99,23 @@ describe("cleanup ticket search", () => {
       ]),
     );
   });
+
+  it("names gh auth status when the issue list is not JSON, instead of a bare parse error", async () => {
+    const { context } = fakeContext({ listText: "<html>rate limited</html>" });
+    await expect(findTicket(context, "/repo", FLAG)).rejects.toThrow(
+      /gh issue list printed text that is not JSON.*gh auth status/,
+    );
+  });
 });
 
 describe("cleanup ticket creation", () => {
-  it("opens a retirement ticket with the four labels, from a body that opens with a sender line", async () => {
-    const { context, run } = fakeContext();
+  it("opens a retirement ticket with the four labels, from a body that opens with the sender line", async () => {
+    const { context, run, env } = fakeContext();
     expect(await createTicket(context, "/repo", FLAG)).toEqual({
       number: 9001,
       url: TICKET_URL,
     });
+    expect(senderFrom).toHaveBeenCalledWith(env, "flag activate");
     const args = run.mock.calls.find(([, a]) => a[1] === "create")?.[1];
     expect(args).toEqual(
       expect.arrayContaining([
@@ -106,27 +129,16 @@ describe("cleanup ticket creation", () => {
       ]),
     );
     const body = createInput(run);
-    expect(body.split("\n")[0]).toBe(
-      "sender: the main session (flag activate)",
-    );
+    expect(body.split("\n")[0]).toBe(SENDER_LINE);
     expect(body).toContain(`harness flag retire ${FLAG}`);
     expect(body).toContain(ticketMarker(FLAG));
   });
 
-  it("names the spawned session in the sender line when the role and name are set", async () => {
-    const { context, run } = fakeContext({
-      env: { KORE_ROLE: "advisor", KORE_AGENT: "cleanup-advisor" },
-    });
-    await createTicket(context, "/repo", FLAG);
-    expect(createInput(run).split("\n")[0]).toBe(
-      "sender: advisor cleanup-advisor (flag activate)",
-    );
-  });
-
-  it("refuses a sender line that cannot name its session, before any issue is opened", async () => {
-    const { context, run } = fakeContext({ env: { KORE_ROLE: "advisor" } });
+  it("refuses a sender line that cannot be formed, before any issue is opened", async () => {
+    vi.mocked(senderFrom).mockReturnValueOnce({ error: "MOCKED SENDER ERROR" });
+    const { context, run } = fakeContext();
     await expect(createTicket(context, "/repo", FLAG)).rejects.toThrow(
-      /KORE_AGENT/,
+      "MOCKED SENDER ERROR",
     );
     expect(run).not.toHaveBeenCalled();
   });
