@@ -13,6 +13,7 @@ export const vpsAppliedFlags = [
   "platform-release-failure-logs",
   "window-verdict-alerts",
   "event-push-target",
+  "platform-alert-keep",
   "service-probes",
   "platform-organization-service-apis",
   "platform-argocd-delivery",

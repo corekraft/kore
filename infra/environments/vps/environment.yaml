@@ -70,6 +70,7 @@
       "collector-health-alerts": false,
       "window-verdict-alerts": false,
       "event-push-target": false,
+      "platform-alert-keep": false,
       "service-probes": false,
       "platform-organization-service-apis": true,
       "platform-argocd-delivery": true,
