@@ -8,7 +8,6 @@ import {
   flagRequires,
   parseReleaseLock,
   proofEnvironments,
-  runGateOn,
   type ActivationProof,
   type Overlay,
   type ReleaseLock,
@@ -107,11 +106,7 @@ export async function activationFor(
     repo,
     flag,
     outcomeEnvironment,
-    {
-      release,
-      production,
-      gateOn: () => runGateOn(deps.fs, base),
-    },
+    { release, production },
   );
   if (found.proof !== undefined) {
     return found;
