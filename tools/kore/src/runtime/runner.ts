@@ -26,7 +26,7 @@ export interface Runner {
   ): Promise<RunResult>;
 }
 
-const alertSetting = /^(alerting|grafana\.ini\.smtp)=/;
+const alertSetting = /^(alerting|grafana\\\.ini\.smtp)=/;
 const emailAddress = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g;
 
 function keptCall(

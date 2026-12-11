@@ -322,7 +322,7 @@ describe("ProcessRunner: a kubeconfig held in memory", () => {
   });
 });
 
-const alerts = ["alerting=ops@mail.test", "grafana.ini.smtp=pw@mail.test"];
+const alerts = ["alerting=ops@mail.test", "grafana\\.ini.smtp=pw@mail.test"];
 
 describe("ProcessRunner: alert settings in a command's error", () => {
   it("masks each alert setting and every address in a failed command's error", async () => {
@@ -332,12 +332,12 @@ describe("ProcessRunner: alert settings in a command's error", () => {
 
     const error = await result.catch((caught: unknown) => caught);
     expect((error as Error).message).toBe(
-      "helm alerting=<redacted> grafana.ini.smtp=<redacted> failed (1): <redacted>, <redacted>",
+      "helm alerting=<redacted> grafana\\.ini.smtp=<redacted> failed (1): <redacted>, <redacted>",
     );
     expect(JSON.stringify(error)).not.toContain("mail.test");
   });
 
-  it("keeps no address or mail host in a timed-out command's error", async () => {
+  it("keeps no address in a timed-out command's error", async () => {
     const result = runner().run("helm", alerts, { timeoutMs: 1000 });
     const dog = lastWatchdog();
     child.stderr.emit("data", Buffer.from("ops@mail.test"));
