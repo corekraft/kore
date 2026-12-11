@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { approvalFor, type Trail } from "../judge/index.js";
+import { approvalFor, type Carry } from "../judge/index.js";
 import { contextOf, REPO, ROOT } from "./judge-command-support.js";
 import { repoOf } from "./judge-shared.js";
 import { appModeOf } from "./judge-target.js";
@@ -21,8 +21,11 @@ const APPROVAL = {
   commit: "abc1234",
   at: "2026-01-02T03:00:00Z",
 } as const;
-type Carry = NonNullable<Trail["carries"]>[number];
-const CARRY = { head: "def5678" } as unknown as Carry;
+const CARRY: Carry = {
+  from: "0123456789",
+  to: "abc1234",
+  outcome: "carried",
+};
 
 beforeEach(() => {
   vi.mocked(trailFor).mockResolvedValue({ approvals: [], sendBacks: [] });
