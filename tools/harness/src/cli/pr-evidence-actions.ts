@@ -2,6 +2,7 @@ import { evidenceArguments } from "../evidence/index.js";
 import { JudgeError } from "../judge/index.js";
 import type { CommandContext } from "../runtime/index.js";
 import { repoOf } from "./judge-shared.js";
+import { writerLineOnBody } from "./pr-evidence-author-line.js";
 
 export const EVIDENCE_WORKFLOW = "evidence.yml";
 
@@ -148,6 +149,7 @@ export async function evidenceOnActions(
 ): Promise<number> {
   const { deps, json } = context;
   const args = argumentsOf(request);
+  await writerLineOnBody(context, pr);
   const repo = await repoOf(context);
   const nonce = deps.clock.now().getTime().toString(36);
   const inputs = {
