@@ -1,10 +1,19 @@
 import { describe, expect, it } from "vitest";
 import {
+  briefPathOf,
   fileStopStore,
   parseStopRecord,
   stopRecordPath,
   STOP_RECORD_VERSION,
 } from "./panes-record.js";
+
+describe("briefPathOf names the brief file of a pane under the checkout's .kore/brief", () => {
+  it("is the pane's name as a markdown file in .kore/brief under the root", () => {
+    expect(briefPathOf("/repo", "issue-1")).toBe(
+      "/repo/.kore/brief/issue-1.md",
+    );
+  });
+});
 
 const LISTED = {
   terminal: "t1",
