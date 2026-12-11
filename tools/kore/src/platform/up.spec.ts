@@ -10,6 +10,7 @@ import {
   orphanCheckDeferred,
 } from "./bootstrap.js";
 import { assertNoOrphanedReleases } from "./gated-release.js";
+import { checkOrphansOrRemove } from "./rollout-removal.js";
 import {
   awaitArgocdDelivery,
   awaitSigninApplications,
@@ -28,6 +29,7 @@ vi.mock("./bootstrap.js");
 vi.mock("./handover.js");
 vi.mock("./enrollment.js");
 vi.mock("./gated-release.js");
+vi.mock("./rollout-removal.js");
 vi.mock("./platform-state.js");
 
 const local = fakeRepository({ provider: "k3d" });
@@ -51,6 +53,9 @@ let order: string[];
 
 beforeEach(() => {
   order = [];
+  vi.mocked(checkOrphansOrRemove).mockImplementation((repo, runner) =>
+    assertNoOrphanedReleases(repo, runner),
+  );
   const record = (name: string) => async () => void order.push(name);
   vi.mocked(bootstrapControllers).mockImplementation(async (repo) => {
     order.push("bootstrap");
@@ -289,15 +294,12 @@ test("up hands the orphan check to itself and runs it after the configuration, b
 test("up runs the removal in place of the deferred orphan check, after the configuration, on an on-host run with the flag on", async () => {
   vi.mocked(orphanCheckDeferred).mockReturnValue(true);
   vi.mocked(featureEnabled).mockReturnValue(true);
-  const onHostLocal = { ...local, catalog: { components: [] } } as typeof local;
-  const { runner } = fakeRunner((_c, args) => {
-    if (args.includes("list")) {
-      order.push("removal");
-    }
-    return "[]";
+  vi.mocked(checkOrphansOrRemove).mockImplementation(async () => {
+    order.push("removal");
   });
-  await platformUp(onHostLocal, runner, { onHost: true });
-  expect(assertNoOrphanedReleases).not.toHaveBeenCalled();
+  const { runner } = fakeRunner();
+  await platformUp(local, runner, { onHost: true });
+  expect(checkOrphansOrRemove).toHaveBeenCalledWith(local, runner, true);
   expect(order.slice(2, 4)).toEqual(["configure", "removal"]);
 });
 
