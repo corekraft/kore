@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseTranscript } from "../../src/testing/index.js";
-import { SessionAnalysis } from "../../src/hook/retro-session.js";
+import { parseTranscript, SessionAnalysis } from "../../src/hook/index.js";
 
 const AGENT_SETTING = JSON.stringify({
   type: "agent-setting",
