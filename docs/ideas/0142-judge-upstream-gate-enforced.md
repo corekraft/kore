@@ -1,10 +1,15 @@
 ---
 summary: judge-upstream-gate stays in audit. A replay over the history of main found no would-pass pull request, and the replay decision stops the work until the audit window counts 10 would-pass pull requests.
 hypothesis: In enforce, a feature-flagged pull request whose only gate is a refusal on a flag off in every overlay passes the precheck without an owner merge. In audit the verdict does not change. This is unproven: the replay found no such pull request on main.
-expected-outcome: The audit window counts 10 would-pass pull requests, each with no false positive over a closed 14-day window. That count opens the work again.
+expected-outcome: The audit window counts 10 would-pass pull requests. Plan slices C and D again only if it does, and then run them before any move to enforce.
 measurement: The audit window's warning count for judge-upstream-gate, one per pull request. The count is not a flow metric, so the idea names no flow metric. False positives and the sample are not counted yet.
 safety-pattern: no-behaviour-change
 date: 2026-12-08
+kind: harness
+hypothesis-metric: rework.sendBacksPerIdea
+hypothesis-direction: down
+hypothesis-window: 14d
+guard-metric: rework.frictionPerIdea
 issue: 2049
 parent: #3183
 ---
@@ -15,7 +20,7 @@ parent: #3183
 
 The rule `judge-upstream-gate` stays in audit. Audit mode changes no verdict.
 
-The replay decision, [Make judge-upstream-gate safe to enforce, then move it to enforce](https://github.com/corekraft/kore/issues/3954#issuecomment-7625774298), stops the sample wiring and slices C and D, and closes that ticket as not planned. The work opens again only when the audit window counts 10 would-pass pull requests, each with no false positive over a closed 14-day window. Then the work is planned again, and slices C and D run before any move to enforce.
+The replay decision, [Make judge-upstream-gate safe to enforce, then move it to enforce](https://github.com/corekraft/kore/issues/3954#issuecomment-7625774298), stops the sample wiring and slices C and D, and closes that ticket as not planned. Plan them again only if the audit window counts 10 would-pass pull requests, and then run C and D before any move to enforce. While the rule has 0 would-pass pull requests, the audit window cannot fill, so the count cannot reach 10.
 
 The loop moves the rule with `guardrail promote`. Promote cannot succeed for this rule today, because every merged warning reads as overridden. The reason is in the [decision record for the rule](../domains/factory/decisions/0233-the-judge-precheck-matches-feature-flagged-to-a-diff-gated-upstream-by-a-refusal.md#moving-the-rule-to-enforce).
 

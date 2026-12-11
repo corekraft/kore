@@ -44,7 +44,7 @@ The rule is the guardrail row `judge-upstream-gate` in [`.claude/guardrails.yaml
 
 ### Moving the rule to enforce
 
-The loop moves the row with `guardrail promote`. It does not use `guardrail request` and `guardrail activate`. Promote cannot succeed for this rule today:
+The loop moves the row with `guardrail promote`. It does not use `guardrail request` and `guardrail activate`. The rule note in `.claude/guardrails.yaml` is wrong, because it names `guardrail request` and `guardrail activate`. Promote cannot succeed for this rule today:
 
 - Promote refuses unless the audit window has at least five warnings and every one is heeded (`tools/harness/src/guardrail/evidence.ts`).
 - A warning is heeded only when the newest judge result before the merge is a pass at the merged head (`tools/harness/src/hook/retro-audit-window.ts`).
@@ -54,7 +54,7 @@ So every merged warning reads as overridden, and promote refuses. The rule stays
 
 ### Status of the work
 
-The replay decision, [Make judge-upstream-gate safe to enforce, then move it to enforce](https://github.com/corekraft/kore/issues/3954#issuecomment-7625774298), found 0 would-pass pull requests in 2206 commits of main. It stops the sample wiring and slices C and D, and it closes that ticket as not planned. The work opens again only when the audit window counts 10 would-pass pull requests, each with no false positive over a closed 14-day window. Then the work is planned again, and slices C and D run before any move to enforce. The idea that enforces the rule records the replay in full: [the idea that enforces it](../../../../docs/ideas/0142-judge-upstream-gate-enforced.md).
+The replay decision, [Make judge-upstream-gate safe to enforce, then move it to enforce](https://github.com/corekraft/kore/issues/3954#issuecomment-7625774298), found 0 would-pass pull requests in 2206 commits of main. It stops the sample wiring and slices C and D, and it closes that ticket as not planned. Plan them again only if the audit window counts 10 would-pass pull requests, and then run C and D before any move to enforce. The idea that enforces the rule records the replay in full: [the idea that enforces it](../../../../docs/ideas/0142-judge-upstream-gate-enforced.md).
 
 ### Fail closed
 
@@ -96,8 +96,8 @@ This record changes the advisor's matcher, which [The delivery loop improves its
 
 The first version of this record made three claims that the code does not support.
 
-- **The enforce condition.** The old condition was "once its audit window shows no false positive". The new condition is 10 would-pass pull requests, each with no false positive over a closed 14-day window, and the whole-diff and parsed-reading checks planned again before the move. The reason: the replay over main found 0 would-pass pull requests, so a sample cannot come from history, and the cases below show that the match passes more than the first version said.
-- **The route.** The first version named `guardrail request` and `guardrail activate` as the loop's route. The route is `guardrail promote`, which cannot succeed for this rule today, as the section above shows.
+- **The enforce condition.** The old condition was "once its audit window shows no false positive". The new condition is that the audit window counts 10 would-pass pull requests, and the whole-diff and parsed-reading checks are planned again before the move. The reason: the replay over main found 0 would-pass pull requests, so a sample cannot come from history, and the cases below show that the match passes more than the first version said.
+- **The route.** The first version named no command for the route. The version on origin/main names neither `guardrail request` nor `guardrail activate`. The route is `guardrail promote`, which cannot succeed for this rule today, as the section above shows.
 - **The proof and the fail-closed claims.** The first version said that the added call can only refuse, that nothing the diff adds runs after such a call, and that the check fails closed on the cases it listed. The check passes the cases below, and the limits and the fail-closed list now say what it reads. The rule stays in audit.
 
 ### Cases the check passes
