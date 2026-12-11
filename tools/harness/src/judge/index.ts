@@ -196,17 +196,3 @@ export {
   localFlagOn,
   loopSelfChangeOn,
 } from "./self-change-flag.js";
-export {
-  JUDGE_HOST,
-  JUDGE_LABEL,
-  JUDGE_REPOSITORY,
-  QUEUE_FLAG,
-  QUEUE_REPOSITORIES,
-  type Candidate,
-  headKey,
-  judgeBrief,
-  judgedLine,
-  nextCandidate,
-  parseCandidates,
-  parseJudged,
-} from "./queue.js";

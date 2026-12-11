@@ -17,26 +17,36 @@ export function parseCandidates(
   repo: string,
   stdout: string,
 ): Candidate[] | undefined {
+  let rows: unknown;
   try {
-    const rows: { number?: unknown; headRefOid?: unknown }[] =
-      JSON.parse(stdout);
-    if (
-      !Array.isArray(rows) ||
-      !rows.every(
-        (row) =>
-          Number.isInteger(row.number) && typeof row.headRefOid === "string",
-      )
-    ) {
-      return undefined;
-    }
-    return rows.map((row) => ({
-      repo,
-      number: row.number as number,
-      head: row.headRefOid as string,
-    }));
+    rows = JSON.parse(stdout);
   } catch {
     return undefined;
   }
+  if (!Array.isArray(rows)) {
+    return undefined;
+  }
+  const candidates: Candidate[] = [];
+  for (const row of rows) {
+    if (!isListedHead(row)) {
+      return undefined;
+    }
+    candidates.push({ repo, number: row.number, head: row.headRefOid });
+  }
+  return candidates;
+}
+
+function isListedHead(
+  row: unknown,
+): row is { number: number; headRefOid: string } {
+  return (
+    typeof row === "object" &&
+    row !== null &&
+    "number" in row &&
+    Number.isInteger(row.number) &&
+    "headRefOid" in row &&
+    typeof row.headRefOid === "string"
+  );
 }
 
 export const headKey = (c: Candidate): string =>
