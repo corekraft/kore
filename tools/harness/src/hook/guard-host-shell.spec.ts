@@ -3,7 +3,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { environments, FlagError, readOverlay } from "../flag/index.js";
 import type { CliDeps, FileSystem } from "../runtime/index.js";
 import { platformDomainOf } from "./guard-leak.js";
-import { sessionIdentity, sessionNotice } from "./guard-identity.js";
+import {
+  sessionIdentity,
+  sessionLookupFailure,
+  sessionNotice,
+} from "./guard-identity.js";
 import {
   hostFacts,
   terminalNotice,
@@ -183,6 +187,17 @@ describe("terminalRoleFacts: the role of the hc terminal this hook runs in", () 
     vi.mocked(sessionIdentity).mockResolvedValue(undefined);
 
     expect(await terminalRoleFacts(deps({ env: {} }))).toStrictEqual({});
+  });
+
+  it("names the failed lookup when the terminal's lookup failed, so the reader's rules can name it", async () => {
+    vi.mocked(sessionIdentity).mockResolvedValue(undefined);
+    vi.mocked(sessionLookupFailure).mockResolvedValue(
+      "hc could not name terminal t7: no terminal t7",
+    );
+
+    expect(await terminalRoleFacts(deps({ env: {} }))).toStrictEqual({
+      lookupFailure: "hc could not name terminal t7: no terminal t7",
+    });
   });
 });
 

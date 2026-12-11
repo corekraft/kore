@@ -53,7 +53,7 @@ function failed(
     error instanceof CommandError
       ? ""
       : " (unexpected; fixing it is on the harness)";
-  const code = options["strict"] === true ? 1 : faultCode;
+  const code = options["strict"] === true ? Math.max(1, faultCode) : faultCode;
   deps.stderr(
     `[hook:${name}] ${code === 0 ? "failed open" : "failed"}: ${reason}${hint}\n`,
   );

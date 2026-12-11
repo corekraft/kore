@@ -25,6 +25,8 @@ const ctx: GuardContext = {
   denyRules: [],
 };
 const BLOCK: Verdict = block("destructive", "stop");
+const readerBreaks = (role: unknown) =>
+  role === "reader" ? block("secret-path", "no reads of host secrets") : null;
 
 beforeEach(() => {
   vi.mocked(checkRole).mockReturnValue(null);
@@ -149,5 +151,103 @@ describe("evaluate: the role the context names", () => {
     await evaluate(write, ctx);
 
     expect(vi.mocked(checkRole).mock.calls[0]?.[0]).toBe("writer");
+  });
+});
+
+describe("evaluate: the reader's rules when a lookup of the call's session failed", () => {
+  const LOOKUP = "hc could not name terminal t7: no terminal t7";
+  const failed = { ...ctx, lookupFailure: LOOKUP };
+  const grepHome = {
+    tool_name: "Bash",
+    tool_input: { command: "grep -r token ~" },
+  };
+
+  it("warns under audit, names the failed lookup, and lets the call run", async () => {
+    vi.mocked(checkRole).mockImplementation(readerBreaks);
+
+    expect(
+      await evaluate(grepHome, { ...failed, modeOf: () => "audit" }),
+    ).toMatchObject({
+      action: "warn",
+      rule: "role-lookup-fallback",
+      message: expect.stringContaining(LOOKUP),
+    });
+    expect(checkRole).toHaveBeenCalledWith(
+      "reader",
+      "Bash",
+      { command: "grep -r token ~" },
+      ROOT,
+      { cwd: ROOT, helpExempt: false },
+    );
+  });
+
+  it("blocks under enforce, and the block names the failed lookup", async () => {
+    vi.mocked(checkRole).mockImplementation(readerBreaks);
+
+    expect(await evaluate(grepHome, failed)).toMatchObject({
+      action: "block",
+      rule: "role-lookup-fallback",
+      message: expect.stringContaining(LOOKUP),
+    });
+  });
+
+  it("lets a call the reader's rules do not break run, so the fallback never denies every call", async () => {
+    vi.mocked(checkRole).mockReturnValue(null);
+
+    expect(
+      await evaluate(
+        { tool_name: "Read", tool_input: { file_path: "docs/index.md" } },
+        failed,
+      ),
+    ).toEqual(allow);
+    expect(
+      await evaluate(
+        {
+          tool_name: "Bash",
+          tool_input: {
+            command:
+              "node skills/bin/harness.mjs session report --outcome done --summary x",
+          },
+        },
+        failed,
+      ),
+    ).toEqual(allow);
+  });
+});
+
+describe("evaluate: where the reader's rules do not apply", () => {
+  const rolesChecked = () =>
+    vi.mocked(checkRole).mock.calls.map((call) => call[0]);
+
+  it("keeps a bound agent_type role over the failed lookup, with its own rule", async () => {
+    vi.mocked(checkRole).mockImplementation((role) =>
+      role === "writer" ? block("role-no-merge", "no flag activation") : null,
+    );
+
+    expect(
+      await evaluate(
+        {
+          tool_name: "Bash",
+          agent_type: "writer",
+          tool_input: {
+            command: "node skills/bin/harness.mjs flag activate x",
+          },
+        },
+        { ...ctx, lookupFailure: "hc could not name terminal t7" },
+      ),
+    ).toMatchObject({ action: "block", rule: "role-no-merge" });
+    expect(rolesChecked()).not.toContain("reader");
+  });
+
+  it("applies no reader rules when no lookup failed and the context names no role", async () => {
+    vi.mocked(checkRole).mockImplementation(readerBreaks);
+
+    expect(
+      await evaluate(
+        { tool_name: "Bash", tool_input: { command: "grep -r token ~" } },
+        ctx,
+      ),
+    ).toEqual(allow);
+    expect(rolesChecked()).not.toContain("reader");
   });
 });

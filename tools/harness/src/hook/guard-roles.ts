@@ -30,3 +30,14 @@ export const DELIVERY_ROLES = new Set<string>([
 ]);
 
 export const AUDIT_ROLES = new Set<string>(["decision-page"]);
+
+const READ_ONLY_ROLE_SET = new Set<string>(READ_ONLY_ROLES);
+
+export function boundRole(agentType: unknown): string | undefined {
+  if (typeof agentType !== "string") {
+    return undefined;
+  }
+  return DELIVERY_ROLES.has(agentType) || READ_ONLY_ROLE_SET.has(agentType)
+    ? agentType
+    : undefined;
+}

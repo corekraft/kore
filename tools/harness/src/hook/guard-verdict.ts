@@ -34,6 +34,7 @@ export interface GuardContext {
   readonly verifiedBash?: boolean;
   readonly helpExempt?: boolean;
   readonly role?: string;
+  readonly lookupFailure?: string;
   readonly platformDomain?: string;
   readFile(path: string): Promise<string>;
   globMatches(pattern: string, directory?: string): Promise<boolean>;

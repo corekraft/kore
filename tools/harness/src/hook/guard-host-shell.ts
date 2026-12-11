@@ -2,7 +2,11 @@ import { homedir } from "node:os";
 import { localFlagOn } from "./guard-local-flag.js";
 import { platformDomainOf } from "./guard-leak.js";
 import type { CliDeps, FileSystem } from "../runtime/index.js";
-import { sessionIdentity, sessionNotice } from "./guard-identity.js";
+import {
+  sessionIdentity,
+  sessionLookupFailure,
+  sessionNotice,
+} from "./guard-identity.js";
 
 export { helpExemptOn } from "./guard-help.js";
 
@@ -38,9 +42,13 @@ export async function hostFacts(
 
 export async function terminalRoleFacts(
   deps: CliDeps,
-): Promise<{ role?: string }> {
+): Promise<{ role?: string; lookupFailure?: string }> {
   const identity = await sessionIdentity(deps);
-  return identity === undefined ? {} : { role: identity.role };
+  const failure = await sessionLookupFailure(deps);
+  return {
+    ...(identity === undefined ? {} : { role: identity.role }),
+    ...(failure === undefined ? {} : { lookupFailure: failure }),
+  };
 }
 
 export async function terminalNotice(deps: CliDeps): Promise<string> {

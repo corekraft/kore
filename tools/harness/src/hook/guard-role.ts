@@ -1,25 +1,14 @@
 import { checkDelivery } from "./guard-role-delivery.js";
 import {
   AUDIT_ROLES,
+  boundRole,
   DELIVERY_ROLES,
-  READ_ONLY_ROLES,
   REPORTING_ROLES,
 } from "./guard-roles.js";
 import { checkProtected } from "./guard-role-protected.js";
 import { type Finding, weigh } from "./guard-verdict.js";
 
-const READ_ONLY_ROLE_SET = new Set<string>(READ_ONLY_ROLES);
-
 type Place = { root: string; cwd: string };
-
-function boundRole(agentType: unknown): string | undefined {
-  if (typeof agentType !== "string") {
-    return undefined;
-  }
-  return DELIVERY_ROLES.has(agentType) || READ_ONLY_ROLE_SET.has(agentType)
-    ? agentType
-    : undefined;
-}
 
 function boundFinding(
   role: string,

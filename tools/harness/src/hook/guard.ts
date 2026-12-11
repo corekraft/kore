@@ -152,7 +152,7 @@ const guardHelp: CommandHelp = {
     "To check whether a rule change would block calls already made, run harness guardrail replay; to see each rule's mode, run harness guardrail status.",
   flags: {
     strict:
-      "Accepted for uniformity: a fault already exits 1 here, so --strict changes nothing.",
+      "Accepted for uniformity: a fault already exits 2 here, so --strict changes nothing.",
   },
   examples: [
     {
@@ -168,13 +168,9 @@ const guardHelp: CommandHelp = {
         "the call is allowed, or only warned about (the warning is printed as additionalContext on stdout); empty or malformed stdin is allowed too, so a broken payload never blocks",
     },
     {
-      code: 1,
-      meaning:
-        "a fault the guard cannot read past; the host shows it, and the call is not blocked",
-    },
-    {
       code: 2,
-      meaning: "the call is blocked; stderr names the rule and why",
+      meaning:
+        "the call is blocked: a rule blocks it, or a lookup or a rule threw, and stderr names the rule or the failed lookup and why",
     },
   ],
   effects: {
@@ -189,5 +185,5 @@ export const guardHook = hookCommand(
   "guard",
   "block or warn on tool calls that break a mechanical rule (PreToolUse)",
   ({ deps, payload }) => guard(payload, deps),
-  { faultCode: 1, help: guardHelp },
+  { faultCode: 2, help: guardHelp },
 );

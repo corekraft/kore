@@ -10,6 +10,7 @@ import type { Terminal, TerminalError, Terminals } from "../terminal/index.js";
 import {
   hcTerminalId,
   sessionIdentity,
+  sessionLookupFailure,
   sessionNotice,
 } from "./guard-identity.js";
 
@@ -232,6 +233,72 @@ describe("sessionIdentity over one run's records", () => {
   });
 });
 
+describe("sessionLookupFailure: the lookup of this call's session that failed", () => {
+  it("names no failure outside an hc terminal", async () => {
+    expect(
+      await sessionLookupFailure(asCliDeps({ env: {} }), terminals()),
+    ).toBeUndefined();
+    expect(get).not.toHaveBeenCalled();
+  });
+
+  it("names no failure when the terminal's record reads", async () => {
+    expect(await sessionLookupFailure(hcDeps(), terminals())).toBeUndefined();
+  });
+
+  it("names no failure when hc is unreachable and the record reads", async () => {
+    get.mockResolvedValue(UNAVAILABLE);
+
+    expect(await sessionLookupFailure(hcDeps(), terminals())).toBeUndefined();
+  });
+
+  it("names no failure when the terminal has no session record", async () => {
+    vi.mocked(recordsOfTerminal).mockResolvedValue({
+      record: undefined,
+      unreadable: [],
+    });
+
+    expect(await sessionLookupFailure(hcDeps(), terminals())).toBeUndefined();
+  });
+
+  it("names no failure when hc's name is not a session name", async () => {
+    get.mockResolvedValue(named("../other/hc-writer"));
+    vi.mocked(sessionNameError).mockReturnValue("not a session name");
+
+    expect(await sessionLookupFailure(hcDeps(), terminals())).toBeUndefined();
+  });
+
+  it("names the failed lookup when hc answers with an error other than unavailable", async () => {
+    get.mockResolvedValue(NOT_FOUND);
+
+    expect(await sessionLookupFailure(hcDeps(), terminals())).toBe(
+      "hc could not name terminal t7: no terminal t7",
+    );
+  });
+
+  it("names the failed lookup when the main checkout cannot be found", async () => {
+    vi.mocked(openRegistry).mockRejectedValue(
+      new CommandError(
+        "Cannot find the main checkout to keep session state in.",
+      ),
+    );
+
+    expect(await sessionLookupFailure(hcDeps(), terminals())).toBe(
+      "the session registry could not be read: Cannot find the main checkout to keep session state in.",
+    );
+  });
+
+  it("names the failed lookup when the terminal's record cannot be read", async () => {
+    vi.mocked(recordsOfTerminal).mockResolvedValue({
+      record: undefined,
+      unreadable: [UNREADABLE],
+    });
+
+    expect(await sessionLookupFailure(hcDeps(), terminals())).toBe(
+      "The session record /main/.kore/state/sessions/hc-writer.json for hc terminal t7 cannot be read (is not a valid session record; delete it and spawn the session again.)",
+    );
+  });
+});
+
 describe("sessionNotice: the terminal's own record cannot be read", () => {
   it("names the unreadable file and the fix, and no identity, when it is the terminal's own record", async () => {
     vi.mocked(recordsOfTerminal).mockResolvedValue({
@@ -241,7 +308,7 @@ describe("sessionNotice: the terminal's own record cannot be read", () => {
 
     expect(await sessionIdentity(hcDeps(), terminals())).toBeUndefined();
     expect(await sessionNotice(hcDeps(), terminals())).toBe(
-      "[guard] The session record /main/.kore/state/sessions/hc-writer.json for hc terminal t7 cannot be read (is not a valid session record; delete it and spawn the session again.), so the guard keeps the role from the call's payload. Fix it: remove that file, or spawn the session again with `harness session spawn`.",
+      "[guard] The session record /main/.kore/state/sessions/hc-writer.json for hc terminal t7 cannot be read (is not a valid session record; delete it and spawn the session again.), so the guard keeps the role from the call's payload, or applies the reader role's rules when the payload names none. Fix it: remove that file, or spawn the session again with `harness session spawn`.",
     );
   });
 
