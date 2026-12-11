@@ -99,22 +99,47 @@ const sharedGateway = [
   "--set",
   "ingress.sharedGateway.domain=acme.kore.internal",
 ];
-const toggles = [
-  "--set",
-  "signin.enabled=true",
-  "--set-string",
-  "signin.issuerUri=https://keycloak.kore.internal/realms/platform",
-  "--set",
-  "safetyDefaults=true",
-  "--set",
-  "autoscaling.enabled=true",
-  "--set",
-  "serviceIdentity=true",
+export interface TaggedToggle {
+  flag: string;
+  args: readonly string[];
+}
+
+export const TAGGED_TOGGLES: readonly TaggedToggle[] = [
+  {
+    flag: "golden-path-signin",
+    args: [
+      "--set",
+      "signin.enabled=true",
+      "--set-string",
+      "signin.issuerUri=https://keycloak.kore.internal/realms/platform",
+    ],
+  },
+  {
+    flag: "golden-path-safety-defaults",
+    args: ["--set", "safetyDefaults=true"],
+  },
+  {
+    flag: "autoscaling-defaults",
+    args: ["--set", "autoscaling.enabled=true"],
+  },
+  {
+    flag: "golden-path-service-identity",
+    args: ["--set", "serviceIdentity=true"],
+  },
 ];
+
+const toggles = TAGGED_TOGGLES.flatMap(({ args }) => args);
+
+export const WORKLOAD_FIXTURE = {
+  chart: "infra/charts/golden-path-workload",
+  workload,
+  gateways: [ownGateway, sharedGateway],
+  toggles: TAGGED_TOGGLES,
+};
 
 export const CHART_FIXTURES: ChartFixtures = new Map([
   [
-    "infra/charts/golden-path-workload",
+    WORKLOAD_FIXTURE.chart,
     [
       [...workload, ...ownGateway],
       [...workload, ...sharedGateway],
