@@ -27,6 +27,9 @@ vi.mock("../cluster/index.js");
 vi.mock("../config/index.js");
 vi.mock("./gated-release.js");
 vi.mock("./gated-uninstall.js");
+vi.mock("./probe.js", () => ({
+  errorMessage: (error: unknown) => (error as Error).message,
+}));
 
 const ok = (resources: string[] = []): RetainedDataRead => ({
   ok: true,
