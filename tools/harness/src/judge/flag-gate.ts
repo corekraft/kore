@@ -51,10 +51,16 @@ function filesRefusal(
   return null;
 }
 
+function fixAt(commit: string, range: GateRange, fix: string): string {
+  return commit === range.base
+    ? `Land the fix on the base branch first, then rebase this branch and rerun.`
+    : `${fix} Then rerun.`;
+}
+
 function templatesRefusal(deps: RefusalDeps, range: GateRange): string | null {
   for (const commit of [range.base, range.head]) {
     if (deps.templatesAt(commit).some((text) => UNSAFE_TEMPLATE.test(text))) {
-      return `A template at ${commit} uses lookup or .Capabilities, so a render cannot show what a cluster returns. Remove that read from the chart, then rerun.`;
+      return `A template at ${commit} uses lookup or .Capabilities, so a render cannot show what a cluster returns. ${fixAt(commit, range, "Remove that read from the chart.")}`;
     }
   }
   return null;
@@ -64,7 +70,7 @@ function overlaysRefusal(deps: RefusalDeps, range: GateRange): string | null {
   for (const commit of [range.base, range.head]) {
     for (const text of deps.overlaysAt(commit)) {
       if (featuresOf(text) === null) {
-        return `An overlay at ${commit} could not be read, so its flags are unknown. Check that its environment file has a features map, then rerun.`;
+        return `An overlay at ${commit} could not be read: its file is missing, is not JSON, or its features value is not an object, so its flags are unknown. ${fixAt(commit, range, "Make the overlay file a JSON object whose features value is an object.")}`;
       }
     }
   }

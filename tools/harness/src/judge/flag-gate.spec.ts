@@ -122,6 +122,15 @@ describe("the flag-gate refuses an overlay whose flags it cannot read", () => {
     expect(reason).toContain(BASE);
   });
 
+  it("tells the writer to land a base-commit fix on the base branch, not this change", () => {
+    const deps = inputs({
+      overlaysAt: vi.fn((commit: string) =>
+        commit === BASE ? [undefined] : [OVERLAY],
+      ),
+    });
+    expect(refusalFor([edited(VALUES)], deps)).toContain("base branch first");
+  });
+
   it("refuses an overlay that cannot be read at the head", () => {
     const deps = inputs({
       overlaysAt: vi.fn((commit: string) =>
