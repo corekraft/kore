@@ -183,3 +183,84 @@ test("reads the workflow at the SHA it was given, from the kore repository", () 
     `api -H Accept: application/vnd.github.raw repos/corekraft/kore/contents/.github/workflows/app-images.yml?ref=${koreSha}`,
   );
 });
+
+const workflowPath = fileURLToPath(
+  new URL("../../../../.github/workflows/app-images.yml", import.meta.url),
+);
+const buildOnlyFixture = fileURLToPath(
+  new URL("./fixtures/app-images-build-only", import.meta.url),
+);
+const callerPath = join(buildOnlyFixture, "app-images.yml");
+
+function stepScript(body: string, name: string): string {
+  const lines = body.split("\n");
+  const start = lines.indexOf(`      - name: ${name}`);
+  if (start < 0) {
+    throw new Error(`the workflow has no step named "${name}"`);
+  }
+  const next = lines.findIndex(
+    (line, index) => index > start && line.startsWith("      - name:"),
+  );
+  const end = next < 0 ? lines.length : next;
+  const run = lines.findIndex(
+    (line, index) => index > start && index < end && line === "        run: |",
+  );
+  if (run < 0) {
+    throw new Error(`the step "${name}" has no run script`);
+  }
+  const runLines: string[] = [];
+  for (const line of lines.slice(run + 1, end)) {
+    if (line !== "" && !line.startsWith("          ")) {
+      break;
+    }
+    runLines.push(line.slice(10));
+  }
+  return runLines.join("\n");
+}
+
+function runBuildJibStep(app: string) {
+  const stepPath = join(dir, "step.sh");
+  writeFileSync(
+    stepPath,
+    stepScript(
+      readFileSync(workflowPath, "utf8"),
+      "Read the Jib entries of images.json and check their names",
+    ),
+  );
+  const path = process.env["PATH"] ?? "";
+  return spawnSync("bash", [stepPath], {
+    encoding: "utf8",
+    env: cleanGitEnv({
+      PATH: path,
+      HOME: dir,
+      RUNNER_TEMP: dir,
+      GITHUB_OUTPUT: join(dir, "github-output"),
+      APP: app,
+    }),
+  });
+}
+
+test("the build-jib step exits non-zero on the build-only images.json, and names the absent context", () => {
+  const result = runBuildJibStep(buildOnlyFixture);
+  expect(result.status).not.toBe(0);
+  expect(result.stderr).toMatch(
+    /needs gradlew and build.gradle.kts in the context absent of the Jib image stop/,
+  );
+});
+
+test("the caller has one job, app-images", () => {
+  const lines = readFileSync(callerPath, "utf8").split("\n");
+  const jobs = lines
+    .slice(lines.indexOf("jobs:") + 1)
+    .flatMap((line) => /^ {2}([a-z][\w-]*):$/.exec(line)?.[1] ?? []);
+  expect(jobs).toEqual(["app-images"]);
+});
+
+test("the caller starts only on a push to the branch build-only", () => {
+  const text = readFileSync(callerPath, "utf8");
+  const onBlock = text.slice(
+    text.indexOf("on:\n"),
+    text.indexOf("\n\npermissions:"),
+  );
+  expect(onBlock).toBe("on:\n  push:\n    branches: [build-only]");
+});
