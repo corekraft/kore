@@ -148,3 +148,22 @@ the file at most every 30 seconds, so a change reaches a flag in up to that
 long. A missing file, a malformed file, a file that is not a JSON object, a flag
 it does not name and a value that is not `true` all read as off. The reader
 never writes the file.
+
+## OpenAPI contract
+
+`openapi/bff.openapi.json` is the OpenAPI 3.1 contract of the routes the app
+serves under `/api`. It sits outside `src/main`, so the build never puts it in
+the jar or the image. It describes `GET /api/flags` only. The sign-in probe
+`GET /api/whoami` exists only while sign-in is on, so it is not part of the
+contract.
+
+`BffContractTest` checks the contract against the running app, with sign-in
+off and no database:
+
+- The file names exactly the `/api` routes the app's own classes serve, by path
+  and method, in both directions.
+- Each operation answers a status and a content type its responses name.
+- Each body matches the schema of its response. The check reads the JSON Schema
+  keywords `type`, `properties`, `required`, `additionalProperties` and `items`.
+
+Run it with `mise run test-kotlin-bff-contract`. It needs no Docker.

@@ -211,6 +211,12 @@
         "step": 11,
         "capability": "endpoint",
         "components": ["kore-canary-prober"]
+      },
+      {
+        "name": "service-probes",
+        "step": 11,
+        "capability": "endpoint",
+        "components": ["kore-service-probes"]
       }
     ]
 }

@@ -98,6 +98,32 @@ test("with the run-time domain set, the flag has no error", () => {
   ).toEqual([]);
 });
 
+const declared: Environment = {
+  ...managed,
+  platform: { domain: exampleDomain, organizationId: "platform" },
+};
+
+test("with the flag on and the overlay declaring a real platform domain, no run-time variable is needed, so the flag has no error", () => {
+  expect(acmeDns01Errors(declared, {})).toEqual([]);
+});
+
+test("with the flag on and the overlay declaring a real platform domain, the platform certificate takes that domain as its zone without the variable", () => {
+  expect(acmeDns01Values(declared, "kore-local-tls", {}, [], [])).toEqual({
+    zone: exampleDomain,
+    suborgs: ["platform"],
+  });
+});
+
+test("with the flag on and an empty platform domain in the overlay, the flag refuses naming the variable and says no domain is declared", () => {
+  const undeclared: Environment = {
+    ...managed,
+    platform: { domain: "", organizationId: "platform" },
+  };
+  expect(acmeDns01Errors(undeclared, {})).toEqual([
+    "environment vps turns on acme-dns01, which needs the platform domain: the overlay declares no platform domain; set KORE_PLATFORM_DOMAIN in the shell that runs kore to the platform domain, or turn acme-dns01 off",
+  ]);
+});
+
 test("a chart argument is never built while the placeholder is in force, so a render cannot carry the placeholder zone", () => {
   expect(() => acmeDns01HelmArgs(managed, "kore-local-tls", {})).toThrow(
     /KORE_PLATFORM_DOMAIN/,
