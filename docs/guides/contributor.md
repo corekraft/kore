@@ -76,7 +76,10 @@ merge` dispatches once per landing for the head, and `check.yml` runs only the f
    `test_workers` input of 2, 3 or 4 to measure another count). The
    test-budget hook scales the one-second spec file budget with the workers a
    run used: one second at two or fewer, two seconds at four, in proportion
-   between (ADR 0200, #2584). The 100 ms test budget and the package
+   between (ADR 0200, #2584). A spec file over its budget by up to a fifth
+   passes with a warning, so a loaded runner does not fail the run; see
+   [The spec file budget scales with the vitest worker count](../decisions/0200-the-spec-file-budget-scales-with-the-vitest-worker-count.md#refinement-2026-12-11-a-margin-over-the-spec-file-budget).
+   The 100 ms test budget and the package
    budget do not scale: 120 s for each package, 200 s for tools/harness
    (ADR 0106, #2238). The
    hook runs its tests under a host-wide semaphore
@@ -129,9 +132,11 @@ merge` dispatches once per landing for the head, and `check.yml` runs only the f
   the integration tier (#373). A pull request that touches only `.claude/` files
   other than hooks and evals, `skills/` or `.codex/` runs no hook test before
   merge; the nightly integration job covers them after merge (owner decision).
-- The unit run has a budget: a test over 100 ms, a spec file over 1 s, or (once
-  every list below is empty) a package run over 2 min fails, naming the test and
-  its time. The `test-budget` hook (`harness hook test-budget`, run by
+- The unit run has a budget: a test over 100 ms, a spec file over its budget by
+  more than a fifth (1 s at two workers, see
+  [The spec file budget scales with the vitest worker count](../decisions/0200-the-spec-file-budget-scales-with-the-vitest-worker-count.md#refinement-2026-12-11-a-margin-over-the-spec-file-budget)),
+  or (once every list below is empty) a package run over 2 min fails, naming the
+  test and its time. The `test-budget` hook (`harness hook test-budget`, run by
   `test:budget` after each unit run) reads the report the unit run's
   `BudgetReporter` writes to `test-results/unit.json`, and prints the ten
   slowest tests every run. A spec file's time counts its environment setup,
