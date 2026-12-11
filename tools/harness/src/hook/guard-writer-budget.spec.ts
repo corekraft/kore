@@ -1,6 +1,7 @@
 import { createHash, type Hash } from "node:crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { CliDeps } from "../runtime/index.js";
+vi.mock("./io.js", () => ({ hookCommand: vi.fn() }));
 import {
   GuardrailError,
   denyRules,

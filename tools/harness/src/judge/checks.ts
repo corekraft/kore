@@ -1,5 +1,5 @@
 import type { Runner } from "../runtime/index.js";
-import { reviewCheck } from "./checks-review.js";
+import { principlesCheck, type CarryOption } from "./checks-review.js";
 import {
   FULL_JOB,
   FULL_WORKFLOW,
@@ -84,12 +84,14 @@ export interface PrView {
   headCommittedAt: string | undefined;
   headSha: string;
   rollup: RollupCheck[];
+  commitShas?: readonly string[];
 }
 
 export type GatherTarget = {
   repo: string;
   pr: number;
   runs?: readonly FullRunRow[];
+  carry?: CarryOption;
 };
 
 export const CI_JOB = "check";
@@ -134,6 +136,9 @@ export function parsePrView(stdout: string): PrView | undefined {
       body: text(view["body"]),
       comments: list("comments").map(parseComment),
       headSha: text(view["headRefOid"]),
+      commitShas: list("commits")
+        .map((c) => text(c["oid"]))
+        .filter((sha) => sha !== ""),
       headCommittedAt: list("commits")
         .map((c) => text(c["committedDate"]))
         .filter((d) => d !== "")
@@ -281,6 +286,11 @@ export async function gatherChecks(
     ci: job(view, CI_JOB),
     scan: job(view, SCAN_JOB),
     coverage: await coverage(runner, root, target, view),
-    principlesReview: reviewCheck(view, reviewers),
+    principlesReview: await principlesCheck(
+      { runner, root, repo: target.repo },
+      view,
+      reviewers,
+      target.carry,
+    ),
   };
 }
