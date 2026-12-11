@@ -128,6 +128,7 @@ const EXPORTED: readonly string[] = [
   "isLightPullRequest",
   "job",
   "koreBuildRefusal",
+  "lightHeadsOf",
   "lightPathOn",
   "lightSkipReason",
   "localFlagOn",

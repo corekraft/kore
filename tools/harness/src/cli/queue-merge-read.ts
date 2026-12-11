@@ -12,6 +12,7 @@ import {
   carriedTrailOf,
   isLightPullRequest,
   job,
+  lightHeadsOf,
   sendBackStanding,
   readPr,
   RELEASE_BRANCH,
@@ -119,7 +120,15 @@ async function checksOf(
     target.pr,
     view,
   );
-  return withLightReview(gathered, view, light);
+  const heads = light
+    ? await lightHeadsOf(
+        { runner, root, repo: target.repo },
+        view,
+        reviewers,
+        target.carry,
+      )
+    : [view.headSha];
+  return withLightReview(gathered, view, light, heads);
 }
 
 async function fullFactsOf(

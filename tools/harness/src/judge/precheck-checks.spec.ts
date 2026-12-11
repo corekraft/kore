@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { carryOf } from "./carry-option.js";
 import { gatherChecks, type Checks } from "./checks.js";
-import { view } from "./checks-support.js";
+import { OTHER_HEAD, view } from "./checks-support.js";
 import { parseDiff, type ChangedFile } from "./diff.js";
-import { withLightReview } from "./light-review.js";
+import { lightHeadsOf, withLightReview } from "./light-review.js";
 import { gatheredOf, type GatherRead } from "./precheck-checks.js";
 import { lightFields } from "./precheck-light.js";
 import { withManifestSides, type Api } from "./precheck-pattern.js";
@@ -48,10 +48,11 @@ beforeEach(() => {
   vi.mocked(carryOf).mockResolvedValue(CARRY_OFF);
   vi.mocked(lightFields).mockResolvedValue({ light: false });
   vi.mocked(withLightReview).mockImplementation((checks) => checks);
+  vi.mocked(lightHeadsOf).mockResolvedValue([PR.headSha]);
 });
 
 describe("gatheredOf gives a light pull request its light review of principles-review", () => {
-  it("hands the gathered checks, the view and the light verdict to withLightReview", async () => {
+  it("hands the gathered checks, the view, the light verdict and the heads it counts to withLightReview", async () => {
     vi.mocked(lightFields).mockResolvedValue({ light: true });
 
     await gatheredOf(READ);
@@ -60,7 +61,37 @@ describe("gatheredOf gives a light pull request its light review of principles-r
       NO_REVIEW_COMMENT,
       PR,
       true,
+      [PR.headSha],
     );
+  });
+
+  it("hands withLightReview the heads the verdict carry counts, so a finding on a carried earlier head is read", async () => {
+    vi.mocked(lightFields).mockResolvedValue({ light: true });
+    vi.mocked(carryOf).mockResolvedValue(CARRY_ON);
+    vi.mocked(lightHeadsOf).mockResolvedValue([PR.headSha, OTHER_HEAD]);
+
+    await gatheredOf(READ);
+
+    expect(lightHeadsOf).toHaveBeenCalledExactlyOnceWith(
+      { runner, root: "/repo", repo: "corekraft/kore" },
+      PR,
+      ["reviewer-bot"],
+      CARRY_ON,
+    );
+    expect(withLightReview).toHaveBeenCalledExactlyOnceWith(
+      NO_REVIEW_COMMENT,
+      PR,
+      true,
+      [PR.headSha, OTHER_HEAD],
+    );
+  });
+
+  it("reads no carried heads for a pull request that is not light, so no carry read runs for it", async () => {
+    vi.mocked(carryOf).mockResolvedValue(CARRY_ON);
+
+    await gatheredOf(READ);
+
+    expect(lightHeadsOf).not.toHaveBeenCalled();
   });
 
   it("takes the base checks from withLightReview, not from the gathered checks", async () => {
@@ -91,6 +122,7 @@ describe("gatheredOf gives a light pull request its light review of principles-r
       NO_REVIEW_COMMENT,
       PR,
       false,
+      [PR.headSha],
     );
   });
 });
