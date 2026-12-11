@@ -198,12 +198,14 @@ test("the issuers are gated by the flag in the readiness list, so none is waited
   }
 });
 
-test("with the flag on and two suborgs, the render holds exactly four wildcard Certificates: a platform and an internal wildcard for each suborg", async () => {
+test("with the flag on and two suborgs, the render holds exactly six wildcard Certificates: a pair for platform, and an outer and an internal wildcard for each suborg", async () => {
   const rendered = await renderCertificate(await withAcme("vps", true), [
     "reference",
     "team-a",
   ]);
   assert.deepEqual(wildcards(rendered).map(dnsNames), [
+    ["*.platform.example.com"],
+    ["*.platform.internal.example.com"],
     ["*.reference.example.com"],
     ["*.reference.internal.example.com"],
     ["*.team-a.example.com"],
@@ -211,7 +213,7 @@ test("with the flag on and two suborgs, the render holds exactly four wildcard C
   ]);
 });
 
-test("the issuance count is two per suborg: a render holds 2N wildcard Certificates for N suborgs", async () => {
+test("the issuance count is two per suborg and one pair for platform: a render holds 2 * (N + 1) wildcard Certificates for N suborgs", async () => {
   for (const suborgs of [
     [],
     ["reference"],
@@ -223,7 +225,7 @@ test("the issuance count is two per suborg: a render holds 2N wildcard Certifica
     );
     assert.equal(
       wildcards(rendered).length,
-      2 * suborgs.length,
+      2 * (suborgs.length + 1),
       suborgs.join(","),
     );
   }
@@ -247,7 +249,7 @@ test("every wildcard Certificate is issued by the staging issuer, and no Certifi
   );
 });
 
-test("no per-service Certificate exists for a platform or internal name: every Certificate but the Gateway's own names a wildcard of a listed suborg", async () => {
+test("no per-service Certificate exists for a platform or internal name: every Certificate but the Gateway's own names a wildcard of platform or of a listed suborg", async () => {
   const rendered = await renderCertificate(await withAcme("vps", true), [
     "reference",
     "team-a",
@@ -255,10 +257,13 @@ test("no per-service Certificate exists for a platform or internal name: every C
   const perName = certificates(rendered).filter(
     (document) => !/^  name: kore-local$/m.test(document),
   );
-  assert.equal(perName.length, 4);
+  assert.equal(perName.length, 6);
   for (const document of perName) {
     for (const name of dnsNames(document)) {
-      assert.match(name, /^\*\.(reference|team-a)(\.internal)?\.example\.com$/);
+      assert.match(
+        name,
+        /^\*\.(platform|reference|team-a)(\.internal)?\.example\.com$/,
+      );
     }
   }
   assert.match(
@@ -267,9 +272,12 @@ test("no per-service Certificate exists for a platform or internal name: every C
   );
 });
 
-test("a suborg with no Organization manifest renders nothing: with no suborg names the render holds no wildcard and the issuers still render", async () => {
+test("a suborg with no Organization manifest renders nothing: with no suborg names the render holds only the platform pair, and the issuers still render", async () => {
   const rendered = await renderCertificate(await withAcme("vps", true), []);
-  assert.deepEqual(wildcards(rendered), []);
+  assert.deepEqual(wildcards(rendered).map(dnsNames), [
+    ["*.platform.example.com"],
+    ["*.platform.internal.example.com"],
+  ]);
   assert.equal(clusterIssuers(rendered).length, 2);
 });
 
@@ -281,7 +289,7 @@ test("with the flag off, suborg names change nothing: the render is byte-identic
   );
 });
 
-test("vps loads no suborg names, because it has no Organization manifest yet, so its render holds no wildcard", async () => {
+test("vps loads no suborg names, because it has no Organization manifest yet", async () => {
   const repository = await loadRepository("vps");
   assert.deepEqual(repository.suborgs, []);
 });
@@ -293,6 +301,8 @@ test("suborgs x and x-internal render distinct Certificates and secrets, because
   ]);
   const pairs = wildcards(rendered);
   assert.deepEqual(pairs.map(dnsNames), [
+    ["*.platform.example.com"],
+    ["*.platform.internal.example.com"],
     ["*.x.example.com"],
     ["*.x.internal.example.com"],
     ["*.x-internal.example.com"],
@@ -300,6 +310,8 @@ test("suborgs x and x-internal render distinct Certificates and secrets, because
   ]);
   const names = pairs.map((document) => /^  name: (.+)$/m.exec(document)![1]);
   assert.deepEqual(names, [
+    "suborg-wildcard-platform",
+    "suborg-internal-wildcard-platform",
     "suborg-wildcard-x",
     "suborg-internal-wildcard-x",
     "suborg-wildcard-x-internal",
