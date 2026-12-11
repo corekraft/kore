@@ -1,0 +1,182 @@
+{
+  "rule_files":
+    ["../files/rules/services.yaml", "rendered/service-alerts.rules.yaml"],
+  "evaluation_interval": "1m",
+  "tests":
+    [
+      {
+        "name": "ServiceUnavailable fires when the shop has no available replica for five minutes",
+        "input_series":
+          [
+            {
+              "series": 'kube_deployment_status_replicas_available{namespace="shop--local", deployment="shop-api"}',
+              "values": "0x40"
+            }
+          ],
+        "alert_rule_test":
+          [
+            {
+              "eval_time": "10m",
+              "alertname": "ServiceUnavailable",
+              "exp_alerts":
+                [
+                  {
+                    "exp_labels":
+                      {
+                        "namespace": "shop--local",
+                        "service": "shop",
+                        "severity": "critical",
+                        "enforcement": "notify-only"
+                      },
+                    "exp_annotations":
+                      { "summary": "Service shop has no available replica" }
+                  }
+                ]
+            },
+            {
+              "eval_time": "4m",
+              "alertname": "ServiceUnavailable",
+              "exp_alerts": []
+            }
+          ]
+      },
+      {
+        "name": "ServiceUnavailable stays silent with one available replica, the lowest count that is not below the limit",
+        "input_series":
+          [
+            {
+              "series": 'kube_deployment_status_replicas_available{namespace="shop--local", deployment="shop-api"}',
+              "values": "1x40"
+            }
+          ],
+        "alert_rule_test":
+          [
+            {
+              "eval_time": "30m",
+              "alertname": "ServiceUnavailable",
+              "exp_alerts": []
+            }
+          ]
+      },
+      {
+        "name": "ServiceHighErrorRatio fires when one request in ten is a server error for ten minutes",
+        "input_series":
+          [
+            {
+              "series": 'istio_requests_total{destination_service_namespace="shop--local", response_code="503"}',
+              "values": "0+1x40"
+            },
+            {
+              "series": 'istio_requests_total{destination_service_namespace="shop--local", response_code="200"}',
+              "values": "0+9x40"
+            }
+          ],
+        "alert_rule_test":
+          [
+            {
+              "eval_time": "15m",
+              "alertname": "ServiceHighErrorRatio",
+              "exp_alerts":
+                [
+                  {
+                    "exp_labels":
+                      {
+                        "namespace": "shop--local",
+                        "service": "shop",
+                        "severity": "warning",
+                        "enforcement": "notify-only"
+                      },
+                    "exp_annotations":
+                      {
+                        "summary": "Service shop answers more than 5 percent of requests with a server error"
+                      }
+                  }
+                ]
+            },
+            {
+              "eval_time": "9m",
+              "alertname": "ServiceHighErrorRatio",
+              "exp_alerts": []
+            }
+          ]
+      },
+      {
+        "name": "ServiceHighErrorRatio stays silent at four percent server errors, just under the five percent limit",
+        "input_series":
+          [
+            {
+              "series": 'istio_requests_total{destination_service_namespace="shop--local", response_code="503"}',
+              "values": "0+1x40"
+            },
+            {
+              "series": 'istio_requests_total{destination_service_namespace="shop--local", response_code="200"}',
+              "values": "0+24x40"
+            }
+          ],
+        "alert_rule_test":
+          [
+            {
+              "eval_time": "30m",
+              "alertname": "ServiceHighErrorRatio",
+              "exp_alerts": []
+            }
+          ]
+      },
+      {
+        "name": "ServiceRestartLoop fires when a container restarts more than three times in fifteen minutes",
+        "input_series":
+          [
+            {
+              "series": 'kube_pod_container_status_restarts_total{namespace="shop--local", pod="shop-api-abc", container="api"}',
+              "values": "0+1x40"
+            }
+          ],
+        "alert_rule_test":
+          [
+            {
+              "eval_time": "15m",
+              "alertname": "ServiceRestartLoop",
+              "exp_alerts":
+                [
+                  {
+                    "exp_labels":
+                      {
+                        "namespace": "shop--local",
+                        "service": "shop",
+                        "severity": "warning",
+                        "enforcement": "notify-only"
+                      },
+                    "exp_annotations":
+                      {
+                        "summary": "Containers of service shop restarted more than 3 times in 15 minutes"
+                      }
+                  }
+                ]
+            },
+            {
+              "eval_time": "6m",
+              "alertname": "ServiceRestartLoop",
+              "exp_alerts": []
+            }
+          ]
+      },
+      {
+        "name": "ServiceRestartLoop stays silent at about two and a quarter restarts in fifteen minutes, just under the limit",
+        "input_series":
+          [
+            {
+              "series": 'kube_pod_container_status_restarts_total{namespace="shop--local", pod="shop-api-abc", container="api"}',
+              "values": "0+0.15x40"
+            }
+          ],
+        "alert_rule_test":
+          [
+            {
+              "eval_time": "30m",
+              "alertname": "ServiceRestartLoop",
+              "exp_alerts": []
+            }
+          ]
+      }
+    ]
+}

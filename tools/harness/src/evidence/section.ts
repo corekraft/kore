@@ -237,7 +237,11 @@ function declarationBoundsOf(
 }
 
 const WIDE_DECLARATION =
-  /^\s*((Refs|Closes)\s+#\d+|Idea:|Expand step:|Reason:|Pattern override:|No flag:|Live run:|Safety pattern:)/i;
+  /^\s*((Refs|Closes)\s+#\d+|Idea:|Expand step:|Reason:|Pattern override:|No flag:|Live run:|Decision:|Safety pattern:)/i;
+
+export function isDeclarationLine(line: string): boolean {
+  return WIDE_DECLARATION.test(line) || EVIDENCE.test(line);
+}
 
 export function splitSummary(
   body: string,
@@ -253,7 +257,7 @@ export function splitSummary(
   const at = lines
     .slice(0, bounds.start)
     .findIndex((line) => EVIDENCE.test(line));
-  const cut = at < 0 ? bounds.start : declarationAbove(lines, at);
+  const cut = declarationAbove(lines, at < 0 ? bounds.start : at);
   return {
     summary: lines.slice(0, cut).join("\n"),
     rest: lines.slice(cut).join("\n"),
