@@ -618,6 +618,18 @@
           }
       },
       {
+        "image": "quay.io/prometheus/blackbox-exporter:v0.30.0@sha256:d3ba6493692667093eba46635d7ab4ea31bc462825572990faac0bb824bdbd95",
+        "name": "blackbox-exporter",
+        "component": "kore-service-probes",
+        "evidence":
+          {
+            "method": "registry-digest",
+            "source": "crane digest quay.io/prometheus/blackbox-exporter:v0.30.0 resolves to this index digest. No cosign signature published (cosign verify: no signatures found). The exporter that the service-probes flag renders.",
+            "checked": "2026-12-11",
+            "provenance": { "signed": false }
+          }
+      },
+      {
         "image": "docker.io/grafana/tempo:2.9.0@sha256:65a5789759435f1ef696f1953258b9bbdb18eb571d5ce711ff812d2e128288a4",
         "name": "tempo",
         "component": "tempo",

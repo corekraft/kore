@@ -70,6 +70,11 @@
         "applies": ["local", "vps", "managed-example"]
       },
       {
+        "name": "service-probes",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example"]
+      },
+      {
         "name": "platform-organization-service-apis",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example"]
