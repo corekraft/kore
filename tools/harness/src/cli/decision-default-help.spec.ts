@@ -81,6 +81,15 @@ describe("the decision default help names the counter-arguments and the dated wa
     );
   });
 
+  it("names the zero-cost release flag, off by default, and says a grouped amount or a thing to buy stays held", () => {
+    expect(decisionDefaultHelp.purpose).toMatch(
+      /decision-money-screen-zero-cost flag on \(off by default\), the money screen releases a brief whose only cost is zero/,
+    );
+    expect(decisionDefaultHelp.purpose).toContain(
+      "a grouped amount or a thing to buy stays held either way",
+    );
+  });
+
   it("says a held no-default brief and a held brief in doubt both take no advisor action", () => {
     expect(decisionDefaultHelp.purpose).toContain(
       "With either advisor flag on, a no-default brief or a brief in doubt that the screen holds takes no advisor action",

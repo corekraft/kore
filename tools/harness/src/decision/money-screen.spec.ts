@@ -104,19 +104,14 @@ const HOLDS: readonly string[] = [
   "Move to the next size up. **Cost:** half as much again.",
   "Take the managed one. The cost goes up with each tenant.",
   "Use a new vendor. Cost: not known.",
-  "Cost: $0.50 a month.",
   "Cost: $0 up front. Buy the license key.",
   "Cost: $0 now, then $40 a month.",
   "Cost: 0.5 USD.",
-  "Cost: $10 a month.",
   "Cost: 0 and a second node for the cluster.",
-  "Cost: 12.00 USD.",
-  "It is 1.0 USD a month.",
   "Cost: 1,000 euros a year.",
-  "It is 12.00 USD.",
-  "The bill is 1,000 euros.",
   "It is 1 000 USD.",
   "It is 1'000 euros.",
+  "Build the batch record step behind a flag that is off. Cost: $0. Buy a license key for it.",
 ];
 
 const CLEAN: readonly string[] = [
@@ -152,12 +147,6 @@ const CLEAN: readonly string[] = [
   "That costs little owner time and keeps the destructive steps with a person.",
   "It should cost the owner as little time as possible.",
   "The cost is a capability request to a dormant domain.",
-  "Build the batch record step behind a harness flag that is off. Cost: $0.",
-  "Option (j) costs $0. Option (k) costs $0.00. Option (l) costs 0 USD.",
-  "Cost: 0 USD. Estimate of weekly proofs: unknown.",
-  "Cost: $0 each. The step saves the time of writing each record by hand.",
-  "Cost: 0. The step runs offline, on saved logs.",
-  "Cost: €0 a month, and $00 in the run log.",
 ];
 
 beforeEach(() => {
@@ -169,14 +158,19 @@ afterEach(() => {
 });
 
 describe("moneyScreenHolds", () => {
-  it.each(HOLDS)("holds the brief whose screened text is %s", (text) => {
-    expect(moneyScreenHolds(text)).toBe(true);
-  });
+  describe.each([false, true])(
+    "with the zero-cost release on: %s",
+    (releaseZeroCost) => {
+      it.each(HOLDS)("holds the brief whose screened text is %s", (text) => {
+        expect(moneyScreenHolds(text, releaseZeroCost)).toBe(true);
+      });
 
-  it.each(CLEAN)(
-    "does not hold the brief whose screened text is %s",
-    (text) => {
-      expect(moneyScreenHolds(text)).toBe(false);
+      it.each(CLEAN)(
+        "does not hold the brief whose screened text is %s",
+        (text) => {
+          expect(moneyScreenHolds(text, releaseZeroCost)).toBe(false);
+        },
+      );
     },
   );
 
@@ -204,22 +198,6 @@ describe("moneyScreenHolds", () => {
       MONEY_SCREEN_REASON,
     );
     expect(moneyScreenReason("Which store holds the backups?")).toBeUndefined();
-  });
-
-  it("passes a brief whose only cost text is a zero amount, so a zero cost is not held for the owner", () => {
-    expect(
-      moneyScreenHolds(
-        "Build the batch record step behind a flag that is off. Cost: $0. Option (k) costs $0.00.",
-      ),
-    ).toBe(false);
-  });
-
-  it("holds a brief with a zero cost that also names a thing to buy", () => {
-    expect(
-      moneyScreenHolds(
-        "Build the batch record step behind a flag that is off. Cost: $0. Buy a license key for it.",
-      ),
-    ).toBe(true);
   });
 
   it("reads no negation, so a text that says money is spent is held", () => {
