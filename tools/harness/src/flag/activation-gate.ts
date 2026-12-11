@@ -7,7 +7,6 @@ import { failedRuns, withRunGate } from "./run-gate.js";
 export interface RunGateTarget {
   release: ReleaseLock | undefined;
   production: boolean;
-  gateOn: () => Promise<boolean>;
 }
 
 export function activationProof(
@@ -28,12 +27,11 @@ export async function activationProofWithRunGate(
 ): Promise<ActivationProof> {
   const judge = lockJudge(target.release);
   const failed = await failedRuns(repo);
-  const gated = failed.size > 0 && (await target.gateOn());
   return scan(
     repo,
     flag,
     environment,
-    gated ? withRunGate(judge, failed) : judge,
+    failed.size > 0 ? withRunGate(judge, failed) : judge,
     target.production,
   );
 }
