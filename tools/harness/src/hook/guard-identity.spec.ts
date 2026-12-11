@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { CommandError, type CliDeps } from "../runtime/index.js";
 import {
   recordsOfTerminal,
+  sessionNameError,
   SessionRegistry,
   type SessionRecord,
 } from "../session/index.js";
@@ -17,6 +18,7 @@ const openRegistry = vi.hoisted(() => vi.fn());
 vi.mock("../session/index.js", () => ({
   SessionRegistry: { open: openRegistry },
   recordsOfTerminal: vi.fn(),
+  sessionNameError: vi.fn(),
 }));
 
 const asCliDeps = (parts: object) => parts as CliDeps;
@@ -109,8 +111,25 @@ describe("sessionIdentity in an hc terminal", () => {
       idea: "#1776",
       checked: true,
     });
-    expect(recordsOfTerminal).toHaveBeenCalledWith(expect.anything(), "t7");
     expect(get).toHaveBeenCalledWith("t7");
+  });
+
+  it("reads only the record hc's name points to, never every record", async () => {
+    await sessionIdentity(hcDeps(), terminals());
+
+    expect(vi.mocked(recordsOfTerminal).mock.calls).toEqual([
+      [expect.anything(), "t7", "hc-writer"],
+    ]);
+  });
+
+  it("searches every record when hc is unreachable, as it has no name to read by", async () => {
+    get.mockResolvedValue(UNAVAILABLE);
+
+    await sessionIdentity(hcDeps(), terminals());
+
+    expect(vi.mocked(recordsOfTerminal).mock.calls).toEqual([
+      [expect.anything(), "t7", undefined],
+    ]);
   });
 
   it("keeps the record's role, unchecked, when hc is unreachable", async () => {
@@ -136,11 +155,35 @@ describe("sessionIdentity in an hc terminal", () => {
       checked: true,
     });
   });
+});
 
-  it("names no identity when hc says the terminal does not exist", async () => {
+describe("sessionIdentity when hc and the records do not agree on a session", () => {
+  it("names no identity, and reads no record, when hc says the terminal does not exist", async () => {
     get.mockResolvedValue(NOT_FOUND);
 
     expect(await sessionIdentity(hcDeps(), terminals())).toBeUndefined();
+    expect(recordsOfTerminal).not.toHaveBeenCalled();
+  });
+
+  it("names no identity, and reads no record, when hc gives the terminal no name", async () => {
+    get.mockResolvedValue({
+      id: "t7",
+      state: "live",
+      labels: {},
+      cwd: "/work/tree",
+    });
+
+    expect(await sessionIdentity(hcDeps(), terminals())).toBeUndefined();
+    expect(recordsOfTerminal).not.toHaveBeenCalled();
+  });
+
+  it("names no identity, and reads no record, when hc's name is not a session name", async () => {
+    get.mockResolvedValue(named("../other/hc-writer"));
+    vi.mocked(sessionNameError).mockReturnValue("not a session name");
+
+    expect(await sessionIdentity(hcDeps(), terminals())).toBeUndefined();
+    expect(sessionNameError).toHaveBeenCalledWith("../other/hc-writer");
+    expect(recordsOfTerminal).not.toHaveBeenCalled();
   });
 
   it("names no identity when hc names the terminal for another session", async () => {
@@ -149,16 +192,18 @@ describe("sessionIdentity in an hc terminal", () => {
     expect(await sessionIdentity(hcDeps(), terminals())).toBeUndefined();
   });
 
-  it("names no identity, and asks hc nothing, when no record names the terminal", async () => {
+  it("names no identity, and searches no further, when hc's name has no record for the terminal", async () => {
     vi.mocked(recordsOfTerminal).mockResolvedValue({
       record: undefined,
       unreadable: [],
     });
 
     expect(await sessionIdentity(hcDeps(), terminals())).toBeUndefined();
-    expect(get).not.toHaveBeenCalled();
+    expect(recordsOfTerminal).toHaveBeenCalledTimes(1);
   });
+});
 
+describe("sessionIdentity over one run's records", () => {
   it("names no identity when the main checkout cannot be found", async () => {
     vi.mocked(openRegistry).mockRejectedValue(
       new CommandError(
@@ -198,7 +243,6 @@ describe("sessionNotice: the terminal's own record cannot be read", () => {
     expect(await sessionNotice(hcDeps(), terminals())).toBe(
       "[guard] The session record /main/.kore/state/sessions/hc-writer.json for hc terminal t7 cannot be read (is not a valid session record; delete it and spawn the session again.), so the guard keeps the role from the call's payload. Fix it: remove that file, or spawn the session again with `harness session spawn`.",
     );
-    expect(get).not.toHaveBeenCalled();
   });
 
   it("names no notice when no unreadable file names the terminal", async () => {

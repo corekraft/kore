@@ -109,7 +109,8 @@ proof.
 
 Limits sit on the slow stages, not on the number of agents:
 
-- at most 2 open pull requests per product;
+- no limit on open pull requests per product (the owner removed the limit of 2
+  on 2026-12-09);
 - at most about 4 approved but unlanded pull requests across all products;
 - flags merged dark but not yet proven held to about 1.5 times the weekly
   proof capacity.

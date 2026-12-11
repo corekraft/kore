@@ -17,6 +17,7 @@ export function catalogErrors(
       environment.provider,
       environment.providerOwnedCRDGroups,
       components,
+      environment.features,
     ),
     ...components.flatMap((component) => [
       ...crdNameFormatErrors(component.name, component.ownsCRDs ?? []),

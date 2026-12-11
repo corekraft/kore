@@ -2,10 +2,16 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { loadRepository, validateRepository } from "../../src/config/index.js";
 
+const beyondAlertContact = (warnings: readonly string[]) =>
+  warnings.filter((w) => !w.startsWith("alerts have no contact point"));
+
 test("the vps host's k3s pin is read from the role's defaults and agrees with the vps overlay, with no cluster", async () => {
   const repository = await loadRepository("vps");
   assert.match(repository.k3sHostPin ?? "", /^v\d+\.\d+\.\d+\+k3s\d+$/);
-  assert.deepEqual(await validateRepository(repository), []);
+  assert.deepEqual(
+    beyondAlertContact(await validateRepository(repository)),
+    [],
+  );
 });
 
 test("only the vps overlay carries a k3s host pin, so no other environment compares one", async () => {

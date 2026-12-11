@@ -14,6 +14,9 @@ import {
 const run = promisify(execFile);
 const dnsFlag = "acme-dns01";
 const issuersFlag = "acme-issuers";
+const listenerSetsFlag = "service-listener-sets";
+const externalGatewayFlag = "external-gateway";
+const suborgRoutesFlag = "external-gateway-suborg-routes";
 const chartPath = "infra/charts/platform-certificate";
 const exampleDomain = "example.com";
 const runTime = { KORE_PLATFORM_DOMAIN: exampleDomain };
@@ -22,6 +25,14 @@ const foreignNames = [
   "shop.example.org",
   "payments-checkout-service-east.example.net",
 ];
+
+function withoutInClusterCa(base: Repository): Record<string, boolean> {
+  const features = { ...base.environment.features };
+  if (features["in-cluster-ca"] === true) {
+    features["in-cluster-ca"] = false;
+  }
+  return features;
+}
 
 async function withFlags(
   name: string,
@@ -32,7 +43,7 @@ async function withFlags(
     ...base,
     environment: {
       ...base.environment,
-      features: { ...base.environment.features, ...features },
+      features: { ...withoutInClusterCa(base), ...features },
     },
   };
 }
@@ -193,6 +204,77 @@ test("with no foreign name, the render adds no foreign Certificate and, with acm
   assert.equal(rendered.includes("platform.kore.dev/acme-challenge"), false);
   for (const issuer of issuersOf(rendered)) {
     assert.equal(/^\s*http01:/m.test(issuer), false);
+  }
+});
+
+test("with service-listener-sets off and external-gateway-suborg-routes off, each foreign name keeps its kore-system Certificate, as on main", async () => {
+  const rendered = await renderCertificate(
+    await withFlags("vps", {
+      [dnsFlag]: true,
+      [listenerSetsFlag]: false,
+      [suborgRoutesFlag]: false,
+    }),
+    foreignNames,
+  );
+  for (const name of foreignNames) {
+    assert.equal(certificatesFor(rendered, name).length, 1, name);
+  }
+});
+
+test("with service-listener-sets on alone, each foreign name keeps its kore-system Certificate, as with both flags off", async () => {
+  const listenerSetsOnly = await renderCertificate(
+    await withFlags("vps", {
+      [dnsFlag]: true,
+      [listenerSetsFlag]: true,
+      [suborgRoutesFlag]: false,
+    }),
+    foreignNames,
+  );
+  const bothOff = await renderCertificate(
+    await withFlags("vps", {
+      [dnsFlag]: true,
+      [listenerSetsFlag]: false,
+      [suborgRoutesFlag]: false,
+    }),
+    foreignNames,
+  );
+  assert.deepEqual(
+    documentsOf(listenerSetsOnly, "Certificate"),
+    documentsOf(bothOff, "Certificate"),
+  );
+  for (const name of foreignNames) {
+    assert.equal(certificatesFor(listenerSetsOnly, name).length, 1, name);
+  }
+});
+
+test("with service-listener-sets and external-gateway-suborg-routes on, a foreign name renders no Certificate here, since the workload chart renders each claimed name's", async () => {
+  const on = await withFlags("vps", {
+    [dnsFlag]: true,
+    [listenerSetsFlag]: true,
+    [externalGatewayFlag]: true,
+    [suborgRoutesFlag]: true,
+  });
+  const withNames = await renderCertificate(on, foreignNames);
+  const without = await renderCertificate(on, []);
+  assert.deepEqual(
+    documentsOf(withNames, "Certificate"),
+    documentsOf(without, "Certificate"),
+  );
+  for (const name of foreignNames) {
+    assert.equal(withNames.includes(name), false, name);
+  }
+});
+
+test("with service-listener-sets on and acme-issuers off, the issuers keep the HTTP-01 solver while foreign names are passed", async () => {
+  const on = await withFlags("vps", {
+    [dnsFlag]: true,
+    [issuersFlag]: false,
+    [listenerSetsFlag]: true,
+  });
+  const issuers = issuersOf(await renderCertificate(on, foreignNames));
+  assert.equal(issuers.length, 2);
+  for (const issuer of issuers) {
+    assert.match(issuer, /^\s*http01:/m);
   }
 });
 

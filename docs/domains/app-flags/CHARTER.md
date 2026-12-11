@@ -55,8 +55,10 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
   come as a filed capability request. A manifest may name the `canary` rollout
   kind, and the platform refuses it until then.
 - **An app's run-time view of its own outcomes.** App flags does not offer it
-  today. If #1566's spike chooses an `outcomes.json` beside `flags.json`, it
-  would come as a filed capability request against this domain.
+  today. The spike [Spike: choose how an app reads its own outcomes, read-only](https://github.com/corekraft/kore/issues/1566)
+  chose the git record, with no run-time file in v1, as recorded in
+  [An app reads its own flag outcomes from the git record](decisions/0213-an-app-reads-its-own-flag-outcomes-from-the-git-record.md).
+  A run-time file would come as a filed capability request against this domain.
 
 ## Next to other domains
 
@@ -156,5 +158,5 @@ This domain's ADRs, from
 [`docs/decisions/classification.yaml`](../../decisions/classification.yaml):
 [ADR 0169](decisions/0169-an-app-declares-its-flags-and-the-platform-holds-their-state.md)
 (`accepted`) and
-[ADR 0213](decisions/0213-an-app-reads-its-own-flag-outcomes-from-a-file-the-platform-renders-beside-its-flag-state.md)
-(`proposed`). Both sit in `decisions/` here.
+[ADR 0213](decisions/0213-an-app-reads-its-own-flag-outcomes-from-the-git-record.md)
+(`accepted`). Both sit in `decisions/` here.

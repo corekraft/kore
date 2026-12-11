@@ -37,6 +37,9 @@ spec:
             seccompProfile: {type: RuntimeDefault}
           volumes:
             - {name: canary-prober-logs, persistentVolumeClaim: {claimName: canary-prober-logs}}
+{{- if .Values.localCa }}
+            - {name: local-ca, configMap: {name: {{ .Values.localCa.configMap | quote }}}}
+{{- end }}
           containers:
             - name: prober
               image: {{ $image | quote }}
@@ -44,8 +47,14 @@ spec:
               env:
                 - {name: CANARY_BASE_URL, value: {{ $baseURL | quote }}}
                 - {name: CANARY_LOG_DIR, value: {{ .Values.logDirectory | quote }}}
+{{- if .Values.localCa }}
+                - {name: NODE_EXTRA_CA_CERTS, value: "/etc/kore/local-ca/bundle.crt"}
+{{- end }}
               volumeMounts:
                 - {name: canary-prober-logs, mountPath: {{ .Values.logDirectory | quote }}}
+{{- if .Values.localCa }}
+                - {name: local-ca, mountPath: "/etc/kore/local-ca", readOnly: true}
+{{- end }}
               resources:
                 requests: {cpu: 10m, memory: {{ .Values.resources.memory | quote }}}
                 limits: {memory: {{ .Values.resources.memory | quote }}}

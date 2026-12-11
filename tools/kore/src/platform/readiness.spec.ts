@@ -302,7 +302,7 @@ test("each owned CRD is checked after the readiness resources, as crd/<name>", a
 });
 
 test("a status read runs at the 3s then 15s bounds, with capture on and the shared budget, and reports no failure when every check passes", async () => {
-  const budget = { spent: false };
+  const budget = { failedRetries: 0 };
   vi.mocked(retryBudget).mockReturnValue(budget);
   const { runner, run } = waitOn([]);
 

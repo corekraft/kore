@@ -14,14 +14,18 @@ function isBlank(line: string): boolean {
 }
 
 function endOfNested(lines: string[], start: number, indent: number): number {
-  let index = start;
-  while (
-    index < lines.length &&
-    (isBlank(lines[index]!) || indentOf(lines[index]!) > indent)
-  ) {
-    index++;
+  let end = start;
+  for (let index = start; index < lines.length; index++) {
+    const line = lines[index]!;
+    if (isBlank(line)) {
+      continue;
+    }
+    if (indentOf(line) <= indent) {
+      break;
+    }
+    end = index + 1;
   }
-  return index;
+  return end;
 }
 
 function redactSecretBlock(

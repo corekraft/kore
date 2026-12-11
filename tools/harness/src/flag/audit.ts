@@ -3,7 +3,8 @@ import type { Clock, FileSystem } from "../runtime/index.js";
 import { UNRECORDED_WINDOWS, type ProofSources } from "./app-windows.js";
 import { clearanceAccepted } from "./clearance.js";
 import { clearanceProof, findProof } from "./proof.js";
-import { environments, readOverlay, type Overlay } from "./overlay.js";
+import { proofEnvironments } from "./proof-names-switch.js";
+import { readOverlays } from "./read-overlays.js";
 
 export interface UnprovenFlag {
   flag: string;
@@ -32,10 +33,7 @@ export async function proofAudit(
 ): Promise<ProofAudit> {
   const repo = new IdeaRepository(fs, clock, base);
   const audit: ProofAudit = { unproven: [], waived: [] };
-  const overlays: Overlay[] = [];
-  for (const name of await environments(fs, base)) {
-    overlays.push(await readOverlay(fs, base, name));
-  }
+  const overlays = await readOverlays(fs, base);
   const platform = new Set(overlays.flatMap((o) => Object.keys(o.features)));
   const sources: ProofSources = {
     isAppFlag: (flag) => !platform.has(flag),
@@ -45,18 +43,13 @@ export async function proofAudit(
     if (environment !== undefined && overlay.environment !== environment) {
       continue;
     }
+    const names = await proofEnvironments(fs, base, overlay, overlays);
     for (const [flag, on] of Object.entries(overlay.features)) {
       if (!on) {
         continue;
       }
       const proof =
-        (await findProof(
-          repo,
-          flag,
-          overlay.environment,
-          sources,
-          overlay.production,
-        )) ??
+        (await findProof(repo, flag, names, sources, overlay.production)) ??
         (await clearanceProof(repo, flag, overlay.environment, () =>
           clearanceAccepted(fs, base),
         ));

@@ -1,6 +1,9 @@
 import {
+  externalGatewaySuborgRoutesFlag,
+  featureEnabled,
   foreignCertificateName,
   type Component,
+  type Environment,
   type Repository,
 } from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
@@ -18,10 +21,15 @@ const unreachableCause =
 const unservedCause = /wrong status code|invalid response|unexpected/i;
 
 export function foreignCertificateResources(
-  repository: Pick<Repository, "foreignNames">,
+  repository: Pick<Repository, "foreignNames"> & {
+    environment: Pick<Environment, "features">;
+  },
   component: Pick<Component, "name">,
 ): string[] {
   if (component.name !== platformCertificateComponent) {
+    return [];
+  }
+  if (featureEnabled(repository.environment, externalGatewaySuborgRoutesFlag)) {
     return [];
   }
   return (repository.foreignNames ?? []).map(

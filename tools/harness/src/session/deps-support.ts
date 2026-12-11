@@ -103,7 +103,7 @@ export interface FakeRegistry {
   unavailable: Mock<(name: string) => Promise<string | undefined>>;
   create: Mock<(record: SessionRecord) => Promise<void>>;
   findByTerminal: Mock<
-    (terminal: string) => Promise<SessionRecord | undefined>
+    (terminal: string, name?: string) => Promise<SessionRecord | undefined>
   >;
 }
 

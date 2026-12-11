@@ -98,9 +98,12 @@ describe("the committed inventory", () => {
       "judge-charter-review",
       "judge-evidence",
       "judge-guardrail-activation",
+      "judge-live-run",
       "judge-loop-challenge",
+      "judge-upstream-gate",
       "kubectl-exec",
       "platform-domain-leak",
+      "pr-open-flag-names",
       "role-hc-raw",
       "writer-token-budget",
     ]);

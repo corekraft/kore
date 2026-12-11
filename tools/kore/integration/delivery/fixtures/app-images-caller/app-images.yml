@@ -14,8 +14,56 @@ jobs:
       id-token: write
       packages: write
 
-  verify:
+  app-signed:
     needs: app-images
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write
+      packages: write
+    env:
+      REGISTRY: ghcr.io
+      REPO: ${{ github.repository }}
+      SHA: ${{ github.sha }}
+      PLATFORM: ${{ github.workspace }}/platform
+    outputs:
+      digest: ${{ steps.sign.outputs.digest }}
+    steps:
+      - name: Check out the platform at the pinned commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: corekraft/kore
+          ref: "@KORE_SHA@"
+          path: platform
+          persist-credentials: false
+      - name: Install cosign from the platform's pinned tools
+        uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b
+        with:
+          working_directory: platform
+          install: true
+          install_args: cosign
+          cache: false
+      - name: Log in to the registry
+        env:
+          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ACTOR: ${{ github.actor }}
+        run: printf '%s' "$REGISTRY_TOKEN" | docker login "$REGISTRY" --username "$ACTOR" --password-stdin
+      - name: Build, push and sign the app-signed fixture image
+        id: sign
+        run: |
+          set -euo pipefail
+          work="$(mktemp -d)"
+          printf '%s\n' "$SHA" > "$work/sha.txt"
+          printf 'FROM scratch\nCOPY sha.txt /sha.txt\n' > "$work/Dockerfile"
+          ref="$REGISTRY/${REPO,,}/app-signed"
+          docker buildx build --provenance=false --push --metadata-file "$work/meta.json" --tag "$ref" "$work"
+          digest="$(jq -r '."containerimage.digest"' "$work/meta.json")"
+          (cd "$PLATFORM" && mise exec -- cosign sign --yes "$ref@$digest")
+          printf 'digest=%s\n' "$digest" >> "$GITHUB_OUTPUT"
+
+  verify:
+    needs: [app-images, app-signed]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -30,6 +78,8 @@ jobs:
       SHA: ${{ github.sha }}
       RUN_ID: ${{ github.run_id }}
       IDENTITY: https://github.com/corekraft/kore/.github/workflows/app-images.yml@@KORE_SHA@
+      APP_SIGNED_DIGEST: ${{ needs.app-signed.outputs.digest }}
+      APP_IDENTITY: https://github.com/${{ github.workflow_ref }}
     steps:
       - name: Check out the platform at the pinned commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1

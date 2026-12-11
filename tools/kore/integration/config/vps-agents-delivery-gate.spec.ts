@@ -24,7 +24,7 @@ test("the converge start checks for the clone first and fails with the clone mes
   assert.ok(start > refuse, "the start runs after the refusal");
   assert.match(
     tasks,
-    /msg: "The repository is not cloned at .*Clone corekraft\/kore there and rerun the agents role\."\n {2}when: agents_delivery_enabled and not agents_repo\.stat\.exists/,
+    /msg: >-\n {6}The repository is not cloned at .*\n {6}has no working directory\. Clone corekraft\/kore there and rerun the agents role\.\n {2}when: agents_delivery_enabled and not agents_repo\.stat\.exists/,
   );
 });
 

@@ -16,7 +16,11 @@ import {
   trustCommand,
 } from "./commands-local.js";
 import { dnsCommand } from "./commands-dns.js";
-import { appImagesCommand, evalCommand } from "./commands-delivery.js";
+import {
+  appImagesCommand,
+  evalCommand,
+  imagesCommand,
+} from "./commands-delivery.js";
 import {
   doctorCommand,
   journalCommand,
@@ -52,7 +56,7 @@ export const COMMANDS: ReadonlyMap<string, CommandSpec> = new Map<
     },
   ],
   ["data", { mutations: ["export", "restore"], run: dataCommand }],
-  ["backup", { mutations: ["prune"], run: backupCommand }],
+  ["backup", { mutations: ["prune", "ledger-copy"], run: backupCommand }],
   ["app", { mutations: ["up", "down"], run: appCommand }],
   ["local", { mutations: ["up", "down"], run: localCommand }],
   ["signer", { mutations: ["swap-key"], run: signerCommand }],
@@ -69,6 +73,7 @@ export const COMMANDS: ReadonlyMap<string, CommandSpec> = new Map<
   ["dns", { mutations: ["install", "uninstall"], run: dnsCommand }],
   ["eval", { mutations: [], noAction: true, run: evalCommand }],
   ["app-images", { mutations: [], noAction: true, run: appImagesCommand }],
+  ["images", { mutations: ["lock", "copy-app"], run: imagesCommand }],
 ]);
 
 export function isMutating(

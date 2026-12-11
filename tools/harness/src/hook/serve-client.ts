@@ -33,8 +33,25 @@ export type Outcome =
   | { kind: "stale" }
   | { kind: "unavailable" };
 
-export function socketFor(bundle: string, dir: string): string {
-  const digest = createHash("sha256").update(bundle).digest("hex").slice(0, 16);
+const SESSION_ID = /^[A-Za-z0-9._-]{1,128}$/;
+
+export function sessionOf(stdin: string): string {
+  let value: unknown;
+  try {
+    value = JSON.parse(stdin);
+  } catch {
+    return "";
+  }
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    return "";
+  }
+  const session = (value as Record<string, unknown>)["session_id"];
+  return typeof session === "string" && SESSION_ID.test(session) ? session : "";
+}
+
+export function socketFor(bundle: string, dir: string, session = ""): string {
+  const key = session === "" ? bundle : `${bundle}\n${session}`;
+  const digest = createHash("sha256").update(key).digest("hex").slice(0, 16);
   return `${dir.replace(/\/+$/, "")}/${digest}.sock`;
 }
 

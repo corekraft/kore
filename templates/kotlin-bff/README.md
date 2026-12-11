@@ -45,6 +45,16 @@ except the health probes (`/actuator/health`) and the sign-in routes needs a
 signed-in session; an unauthenticated request is redirected to sign-in and
 never served.
 
+## Flags
+
+`GET /api/flags` answers the application's own flags, read from the flags file
+the platform mounts at `/etc/kore/flags` (the `kore.flags.directory` setting).
+The answer is a JSON object with one boolean per flag the file sets to a boolean.
+A flag the file does not name, or sets to anything but a JSON boolean, is left
+out, so a reader treats it as off. A missing or unreadable file answers `{}`.
+The file is re-read at most every 30 seconds. With sign-in on, the route needs a
+signed-in session like every other `/api` path.
+
 ## Session store
 
 With sign-in on and `GOLDEN_PATH_BFF_SHARED_SESSION=true`, the session and the
@@ -66,8 +76,12 @@ start and names it and the flag. `application.yaml` holds no connection value.
   so the AOT training and verify runs need no database.
 - With sign-in on and the flag off, the context starts with no datasource and the
   sessions in memory.
-- The tables are created at start by an idempotent script under a PostgreSQL
-  advisory lock, so replicas that start together do not race.
+- The `migrate` command creates the two session tables (see Migrations below).
+  The app creates nothing once `schema_migrations` exists. If a session table is
+  missing then, the app refuses to start and names the migrate command. Only a
+  database that `migrate` has never run against gets the tables created at start,
+  by an idempotent script under a PostgreSQL advisory lock, so replicas that start
+  together do not race.
 - A session lasts 30 minutes from its last request, and each replica deletes
   expired rows every five minutes.
 - The database is not part of `/actuator/health`: a database blip does not
@@ -80,6 +94,49 @@ high-availability claims wait for the live runs on issue 1841.
 
 Pinned sign-in dependencies and their evidence are in
 [`infra/catalog/compatibility.md`](../../infra/catalog/compatibility.md).
+
+## Migrations
+
+Flyway runs only in the `migrate` command, `dev.kore.bff.migration.MigrateKt`,
+never at app start. The migration files live in
+`src/main/resources/db/migration`, on the classpath as `db/migration`, and are
+recorded in the `schema_migrations` table. The command reads `PGHOST`, `PGPORT`, `PGDATABASE`,
+`PGUSER`, `PGPASSWORD` and `PGSSLMODE`, the variables the platform Job sets. A
+missing or blank variable stops it and names that variable. The password is
+never printed.
+
+To migrate a local PostgreSQL, set the five variables and `PGSSLMODE`, then run
+`gradle migrate` in `templates/kotlin-bff`. Each migration file holds no `SET`
+line: the command sets the lock and statement timeouts on each connection.
+
+The `migrate` command creates the two session tables, `SPRING_SESSION` and
+`SPRING_SESSION_ATTRIBUTES`, and their two indexes, `SPRING_SESSION_IX2` and
+`SPRING_SESSION_IX3`. The app creates them at start only on a database that
+`migrate` has never run against, as described under Session store. `migrate`
+refuses two states of a database, and each refusal names the steps to run on it:
+
+- **A database the app started against before `migrate` ran.** It holds the
+  session tables but no `schema_migrations` history. To recover, stop the app,
+  drop the two session tables, and run the migrate command again (locally:
+  `gradle migrate` in the app's BFF folder) before the app starts again. The
+  tables hold only sessions, so every signed-in user signs in again. Drop the
+  attributes table with the session table in one statement:
+  `DROP TABLE SPRING_SESSION_ATTRIBUTES, SPRING_SESSION;`.
+- **A session migration that did not finish, or a session index left INVALID.**
+  A failed session migration is recorded in `schema_migrations`. An index that a
+  build is still creating is listed in `pg_stat_progress_create_index`, and
+  `migrate` does not refuse it. To recover from a failed build, run these steps
+  on that database, in order, and then run the migrate command again (locally:
+  `gradle migrate` in the app's BFF folder):
+  1. `DROP INDEX CONCURRENTLY IF EXISTS SPRING_SESSION_IX2;`
+  2. `DROP INDEX CONCURRENTLY IF EXISTS SPRING_SESSION_IX3;`
+  3. `DELETE FROM schema_migrations WHERE success = false;`
+
+  Dropping a session index that is valid is harmless, because the migration
+  builds it again.
+
+A failed migration of any other version is not refused with these steps. Flyway
+reports it unchanged.
 
 ## App flags
 

@@ -39,7 +39,12 @@ export {
   renderedCrdNames,
 } from "./crd-ownership.js";
 export type { CrdClaims, CrdOwnership } from "./crd-ownership.js";
-export { localSigner, noMatchPolicy, trustedSigners } from "./image-trust.js";
+export {
+  localSigner,
+  noMatchPolicy,
+  trustedAppSubjects,
+  trustedSigners,
+} from "./image-trust.js";
 export {
   promoteConstraint,
   recordPromotionEvidence,
@@ -56,7 +61,8 @@ export type {
   AuditReport,
   PromotionRecord,
 } from "./policy-promotion.js";
-export { internalGateway } from "./gateways.js";
+export { internalDomain, internalGateway } from "./gateways.js";
+export { externalGatewaySuborgRoutesErrors } from "./gateways-suborg-routes.js";
 export {
   backstageHostname,
   gatewayEntryPort,
@@ -86,7 +92,10 @@ export {
 } from "./run-time.js";
 export type { RunTimeFile } from "./run-time.js";
 export { registryByName, registryHostname } from "./registry-name.js";
-export { foreignCertificateName } from "./foreign-certificates.js";
+export {
+  foreignCertificateName,
+  foreignCertificateNames,
+} from "./foreign-certificates.js";
 export {
   registryConsumers,
   registryHelmArgs,
@@ -118,7 +127,9 @@ export {
   agentgatewayMeshEnrollmentFlag,
   apiserverReadyFlag,
   appDeliveryFlag,
+  appImageTrustFlag,
   autoscalingFlag,
+  databaseBackupsFlag,
   componentGatedOff,
   readinessGatedOff,
   driftListingMappingsFlag,
@@ -128,8 +139,10 @@ export {
   gatewayClassChangeFlag,
   gatewayRollbackOrderFlag,
   gatewayClassName,
+  goldenPathAppImagesFlag,
   goldenPathDatabasesFlag,
   ingressFlag,
+  gatewayNamespaceMarksFlag,
   keycloakRealmWaitFlag,
   keycloakWaitFlag,
   localImageReuseFlag,
@@ -137,15 +150,20 @@ export {
   platformArgocdDeliveryFlag,
   platformDnsFlag,
   platformPortalFlag,
+  platformRecoveryHoldFlag,
+  platformSyncWindowFlag,
   portalStagedInstallFlag,
   releaseRecoveryArgocdRefusalFlag,
   startsAfterDelivery,
   imageCopyFlag,
   registryPruneFlag,
   registryTailnetForwardFlag,
+  externalGatewaySuborgRoutesFlag,
   revertKeepFlag,
+  serviceListenerSetsFlag,
   signinAwaitsPortal,
   suborgDeliveryProjectFlag,
+  suborgImagePolicyFlag,
 } from "./features.js";
 export {
   backupCopyNamespace,
@@ -156,6 +174,7 @@ export {
 } from "./chart-delivery.js";
 export type { ChartDeliveryValues } from "./chart-delivery.js";
 export type {
+  ApplicationImage,
   GoldenPathDeliveryValues,
   GoldenPathPreviewValues,
 } from "./types.js";
@@ -205,6 +224,10 @@ export {
   type DatabaseEntry,
   type ServiceDatabases,
 } from "./database-backup.js";
+export {
+  platformOwnedClaims,
+  type PlatformOwnedClaim,
+} from "./backup-claims.js";
 export { serviceNamespace } from "./service-namespace.js";
 export {
   checkCrossFileRules,

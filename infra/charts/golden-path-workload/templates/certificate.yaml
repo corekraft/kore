@@ -50,3 +50,29 @@ spec:
 {{- end }}
 {{- end }}
 {{- end }}
+{{- if index (.Values.features | default dict) "service-listener-sets" }}
+{{- $external := .Values.externalCertificates }}
+{{- with .Values.ingress }}
+{{- if and $external.ownZone $external.ownZoneIssuer (eq (.gateway | default "internal") "external") .names }}
+{{- range .names.public }}
+{{- if and (hasSuffix (printf ".%s" $external.ownZone) .) (not (contains "*" .)) (not (has . $external.names)) }}
+{{- $certificate := printf "%s-external-%s" $.Values.service (. | sha256sum | trunc 8) }}
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: {{ $certificate }}
+  labels:
+    app.kubernetes.io/part-of: {{ $.Values.service }}
+spec:
+  secretName: {{ printf "%s-tls" $certificate }}
+  dnsNames:
+    - {{ . | quote }}
+  issuerRef:
+    kind: ClusterIssuer
+    name: {{ $external.ownZoneIssuer }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- end }}

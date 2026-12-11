@@ -3,7 +3,8 @@ import { loopOwnerStopOn, standingHoldOf } from "../decision/index.js";
 import { ghJson } from "../ledger/index.js";
 import { bundleMainRoot } from "../runtime/index.js";
 import { contextWith } from "./command-support.js";
-import { ownerStopOf, stopFlagOn } from "./owner-stop-gate.js";
+import { ownerLogin } from "./poll-helpers.js";
+import { ownerStopOf, stopFlagOn, stopReasonOf } from "./owner-stop-gate.js";
 
 vi.mock("../decision/index.js", () => ({
   loopOwnerStopOn: vi.fn(),
@@ -11,6 +12,10 @@ vi.mock("../decision/index.js", () => ({
 }));
 vi.mock("../flag/index.js", () => ({ FlagError: class extends Error {} }));
 vi.mock("../runtime/index.js", () => ({ bundleMainRoot: vi.fn() }));
+vi.mock("./poll-helpers.js", () => ({
+  DEFAULT_REPO: "corekraft/kore",
+  ownerLogin: vi.fn(),
+}));
 vi.mock("../ledger/index.js", () => ({
   ghJson: vi.fn(),
   OWNER_ITEMS_ISSUE: 1923,
@@ -23,6 +28,7 @@ const read = () => ownerStopOf(context(), REPO, OWNER);
 
 beforeEach(() => {
   vi.resetAllMocks();
+  vi.mocked(ownerLogin).mockResolvedValue(OWNER);
   vi.mocked(bundleMainRoot).mockResolvedValue("/main");
   vi.mocked(loopOwnerStopOn).mockResolvedValue(true);
   vi.mocked(ghJson).mockResolvedValue({
@@ -114,5 +120,38 @@ describe("the owner stop gate", () => {
         /cannot tell whether the owner's hold all stands.*gh auth status/,
       ) as unknown,
     });
+  });
+});
+
+describe("the owner stop reason", () => {
+  const reason = () => stopReasonOf(context());
+
+  it("reads no owner login and reports no stop while loop-owner-stop is off", async () => {
+    vi.mocked(loopOwnerStopOn).mockResolvedValue(false);
+
+    expect(await reason()).toBeUndefined();
+    expect(ownerLogin).not.toHaveBeenCalled();
+    expect(ghJson).not.toHaveBeenCalled();
+  });
+
+  it("names the standing hold when the owner's hold all stands", async () => {
+    vi.mocked(standingHoldOf).mockReturnValue({
+      at: "2026-12-04T10:00:00Z",
+      url: "https://example.com/c/1",
+    });
+
+    expect(await reason()).toContain("https://example.com/c/1");
+  });
+
+  it("reports no stop when no hold stands", async () => {
+    vi.mocked(standingHoldOf).mockReturnValue(undefined);
+
+    expect(await reason()).toBeUndefined();
+  });
+
+  it("throws the owner login error, so a stop that cannot be read refuses", async () => {
+    vi.mocked(ownerLogin).mockResolvedValue({ error: "no login here" });
+
+    await expect(reason()).rejects.toThrow("no login here");
   });
 });

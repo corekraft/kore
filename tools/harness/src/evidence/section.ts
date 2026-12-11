@@ -152,6 +152,38 @@ export function hasDeclaration(body: string): boolean {
   return body.split("\n").some((line) => SAFETY.test(line));
 }
 
+const FENCE_OPEN = /^ {0,3}(`{3,}|~{3,})/;
+
+function closesFence(line: string, open: string): boolean {
+  const close = /^ {0,3}(`{3,}|~{3,})[ \t]*$/.exec(line);
+  const run = close?.[1] ?? "";
+  return run[0] === open[0] && run.length >= open.length;
+}
+
+function endOfSection(
+  lines: readonly string[],
+  from: number,
+  limit: number,
+): number {
+  let fence: string | undefined;
+  for (let i = from; i < limit; i++) {
+    const line = lines[i] ?? "";
+    if (fence !== undefined) {
+      if (closesFence(line, fence)) {
+        fence = undefined;
+      }
+    } else {
+      const open = FENCE_OPEN.exec(line);
+      if (open !== null) {
+        fence = open[1] ?? "";
+      } else if (line.startsWith("## ")) {
+        return i;
+      }
+    }
+  }
+  return limit;
+}
+
 export function sectionIn(body: string): string | undefined {
   const lines = body.replace(/\r\n/g, "\n").split("\n");
   let safety = -1;
@@ -171,10 +203,7 @@ export function sectionIn(body: string): string | undefined {
   if (at < 0) {
     return undefined;
   }
-  let end = at + 1;
-  while (end < start && !(lines[end] ?? "").startsWith("## ")) {
-    end++;
-  }
+  const end = endOfSection(lines, at + 1, start);
   const section = lines.slice(at, end);
   while (section.length > 0 && (section.at(-1) ?? "").trim() === "") {
     section.pop();
@@ -182,11 +211,15 @@ export function sectionIn(body: string): string | undefined {
   return section.join("\n");
 }
 
-export function spliceSection(
-  body: string,
-  section: string,
-): { body: string } | { error: string } {
-  const lines = body.split("\n");
+interface DeclarationBounds {
+  start: number;
+  safety: number;
+}
+
+function declarationBoundsOf(
+  lines: readonly string[],
+  declaration: RegExp,
+): DeclarationBounds | undefined {
   let safety = -1;
   for (let i = 0; i < lines.length; i++) {
     if (SAFETY.test(lines[i] ?? "")) {
@@ -194,22 +227,69 @@ export function spliceSection(
     }
   }
   if (safety < 0) {
+    return undefined;
+  }
+  let start = safety;
+  while (start > 0 && declaration.test(lines[start - 1] ?? "")) {
+    start--;
+  }
+  return { start, safety };
+}
+
+const WIDE_DECLARATION =
+  /^\s*((Refs|Closes)\s+#\d+|Idea:|Expand step:|Reason:|Pattern override:|No flag:|Live run:|Safety pattern:)/i;
+
+export function splitSummary(
+  body: string,
+): { summary: string; rest: string } | { error: string } {
+  const lines = body.split("\n");
+  const bounds = declarationBoundsOf(lines, WIDE_DECLARATION);
+  if (bounds === undefined) {
+    return {
+      error:
+        "The PR body has no Safety pattern line, so its summary cannot be told apart from its declaration, and nothing was edited. Add one `Safety pattern: <pattern>` line as the last line of the pull request body, for example with gh pr edit <pr> --body-file, then rerun the command that refused.",
+    };
+  }
+  const at = lines
+    .slice(0, bounds.start)
+    .findIndex((line) => EVIDENCE.test(line));
+  const cut = at < 0 ? bounds.start : declarationAbove(lines, at);
+  return {
+    summary: lines.slice(0, cut).join("\n"),
+    rest: lines.slice(cut).join("\n"),
+  };
+}
+
+function declarationAbove(lines: readonly string[], at: number): number {
+  let cut = at;
+  for (let i = at - 1; i >= 0; i--) {
+    const line = lines[i] ?? "";
+    if (WIDE_DECLARATION.test(line)) {
+      cut = i;
+    } else if (line.trim() !== "") {
+      break;
+    }
+  }
+  return cut;
+}
+
+export function spliceSection(
+  body: string,
+  section: string,
+): { body: string } | { error: string } {
+  const lines = body.split("\n");
+  const bounds = declarationBoundsOf(lines, DECLARATION);
+  if (bounds === undefined) {
     return {
       error:
         "The PR body has no Safety pattern line, so there is no declaration to place the Evidence section before. Open the PR with harness pr open, which writes one.",
     };
   }
-  let start = safety;
-  while (start > 0 && DECLARATION.test(lines[start - 1] ?? "")) {
-    start--;
-  }
+  const { start, safety } = bounds;
   const before = lines.slice(0, start);
   const at = before.findIndex((line) => EVIDENCE.test(line));
   if (at >= 0) {
-    let end = at + 1;
-    while (end < before.length && !(before[end] ?? "").startsWith("## ")) {
-      end++;
-    }
+    const end = endOfSection(before, at + 1, before.length);
     before.splice(at, end - at);
   }
   while (before.length > 0 && (before.at(-1) ?? "").trim() === "") {

@@ -23,6 +23,10 @@ const backstage = fakeComponent({
   name: "kore-platform-backstage",
   phase: "configuration",
 });
+const prober = fakeComponent({
+  name: "kore-canary-prober",
+  phase: "observability",
+});
 
 let order: string[];
 
@@ -39,7 +43,20 @@ beforeEach(() => {
   });
   vi.mocked(enabledComponents).mockReturnValue([policy, keycloak, backstage]);
   vi.mocked(startsAfterDelivery).mockImplementation(
-    (_environment, component) => component !== policy,
+    (_environment, component) => component !== policy && component !== prober,
+  );
+});
+
+test("the canary prober, which bootstrap installs, is prepared once the delivery has run, so its CA exists, and is not installed a second time", async () => {
+  vi.mocked(enabledComponents).mockReturnValue([prober, policy]);
+  const { runner } = fakeRunner();
+  await reconcileStagedConfigurations(repository, runner);
+
+  expect(order).toEqual(["prepare:kore-canary-prober"]);
+  expect(prepareConfigurationRelease).toHaveBeenCalledWith(
+    repository,
+    runner,
+    prober,
   );
 });
 

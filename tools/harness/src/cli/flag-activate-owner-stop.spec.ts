@@ -3,20 +3,14 @@ import type { Command } from "../runtime/index.js";
 import { contextWith } from "./command-support.js";
 import { underOwnerStop } from "./flag-activate-owner-stop.js";
 import { guarded } from "./flag-command-helpers.js";
-import { ownerStopOf, stopFlagOn } from "./owner-stop-gate.js";
-import { ownerLogin } from "./poll-helpers.js";
+import { stopReasonOf } from "./owner-stop-gate.js";
 
 vi.mock("../flag/index.js", () => ({ FlagError: class extends Error {} }));
 vi.mock("./flag-command-helpers.js", () => ({
   guarded: vi.fn(),
 }));
 vi.mock("./owner-stop-gate.js", () => ({
-  ownerStopOf: vi.fn(),
-  stopFlagOn: vi.fn(),
-}));
-vi.mock("./poll-helpers.js", () => ({
-  DEFAULT_REPO: "corekraft/kore",
-  ownerLogin: vi.fn(),
+  stopReasonOf: vi.fn(),
 }));
 
 const FLAG = "ingress-agentgateway";
@@ -33,9 +27,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   inner.mockResolvedValue(0);
   vi.mocked(guarded).mockImplementation((_context, action) => action());
-  vi.mocked(stopFlagOn).mockResolvedValue(true);
-  vi.mocked(ownerLogin).mockResolvedValue("owner-login");
-  vi.mocked(ownerStopOf).mockResolvedValue({ stopped: true, reason: REASON });
+  vi.mocked(stopReasonOf).mockResolvedValue(REASON);
 });
 
 describe("flag activate under the owner's stop", () => {
@@ -45,16 +37,12 @@ describe("flag activate under the owner's stop", () => {
     await expect(done()).rejects.toThrow(
       `Not turning ${FLAG} on, since a loop session may not activate a flag during the owner's stop. ${REASON}`,
     );
-    expect(ownerStopOf).toHaveBeenCalledWith(
-      context,
-      "corekraft/kore",
-      "owner-login",
-    );
+    expect(stopReasonOf).toHaveBeenCalledWith(context);
     expect(inner).not.toHaveBeenCalled();
   });
 
   it("runs the activation for a loop session once no hold stands", async () => {
-    vi.mocked(ownerStopOf).mockResolvedValue({ stopped: false });
+    vi.mocked(stopReasonOf).mockResolvedValue(undefined);
     const { done, context } = run({ KORE_ROLE: "lead" });
 
     expect(await done()).toBe(0);
@@ -65,31 +53,12 @@ describe("flag activate under the owner's stop", () => {
     const { done } = run({});
 
     expect(await done()).toBe(0);
-    expect(ownerStopOf).not.toHaveBeenCalled();
+    expect(stopReasonOf).not.toHaveBeenCalled();
     expect(inner).toHaveBeenCalled();
   });
 
-  it("reads nothing from GitHub, not even the owner's login, while loop-owner-stop is off", async () => {
-    vi.mocked(stopFlagOn).mockResolvedValue(false);
-    const { done } = run({ KORE_ROLE: "lead" });
-
-    expect(await done()).toBe(0);
-    expect(ownerLogin).not.toHaveBeenCalled();
-    expect(ownerStopOf).not.toHaveBeenCalled();
-    expect(inner).toHaveBeenCalled();
-  });
-
-  it.each([
-    [
-      "the hold cannot be read",
-      () => vi.mocked(ownerStopOf).mockResolvedValue({ error: "unreadable" }),
-    ],
-    [
-      "the owner's login cannot be read",
-      () => vi.mocked(ownerLogin).mockResolvedValue({ error: "unreadable" }),
-    ],
-  ])("refuses a loop session when %s", async (_name, arrange) => {
-    arrange();
+  it("refuses a loop session when the stop cannot be read", async () => {
+    vi.mocked(stopReasonOf).mockRejectedValue(new Error("unreadable"));
     const { done } = run({ KORE_ROLE: "lead" });
 
     await expect(done()).rejects.toThrow("unreadable");

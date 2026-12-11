@@ -13,6 +13,7 @@ const bff = `ghcr.io/corekraft/kore/kotlin-bff-template@sha256:${"b".repeat(64)}
 const releaseFrontend = `ghcr.io/corekraft/kore/static-frontend-template@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef`;
 const releaseBff = `ghcr.io/corekraft/kore/kotlin-bff-template@sha256:fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210`;
 const revision = "c".repeat(40);
+const registryAddress = "registry.kore.internal:5000";
 const lockEntries = JSON.stringify({
   "static-frontend": {
     image: "ghcr.io/corekraft/kore/static-frontend-template",
@@ -68,6 +69,8 @@ const delivery = (...set: string[]) =>
     `revision=${revision}`,
     "--set",
     "environment=local",
+    "--set-string",
+    `registryAddress=${registryAddress}`,
     "--set-json",
     `templateImages=${lockEntries}`,
     ...set,
@@ -260,6 +263,52 @@ test("a preview is not rendered while app-delivery is off, so no preview Applica
   const dark = await delivery("--set-json", `preview=${preview}`);
   expect(dark).toHaveLength(1);
   expect(dark[0]).not.toContain("--preview");
+});
+
+test("the ApplicationSet with app-delivery on passes each Application its release repository: the registry address and its service's name", async () => {
+  const on = (await delivery("--set", "appDelivery=true"))[0]!;
+  expect(on).toContain(
+    `- name: releaseRepository\n              value: '${registryAddress}/corekraft/{{ .metadata.name }}'`,
+  );
+});
+
+test("the ApplicationSet with app-delivery off passes no release repository, so the flag-off render is unchanged", async () => {
+  const off = (await delivery())[0]!;
+  expect(off).not.toContain("releaseRepository");
+});
+
+test("the preview Application passes its service's release repository under the registry address, so the candidate pulls from that registry", async () => {
+  const docs = await delivery(
+    "--set",
+    "appDelivery=true",
+    "--set-json",
+    `preview=${preview}`,
+  );
+  const app = docs.find((doc) =>
+    doc.includes('name: "golden-path-auth--preview"'),
+  )!;
+  expect(app).toContain(
+    `- name: releaseRepository\n          value: "${registryAddress}/corekraft/auth"`,
+  );
+});
+
+test("app-delivery on without a registry address fails the render and names registryAddress, so no Application is rendered without a release repository", async () => {
+  await expect(
+    helm(
+      "golden-path-delivery",
+      [],
+      "--set",
+      "repoURL=https://github.com/corekraft/kore.git",
+      "--set",
+      `revision=${revision}`,
+      "--set",
+      "environment=local",
+      "--set",
+      "appDelivery=true",
+      "--set-json",
+      `templateImages=${lockEntries}`,
+    ),
+  ).rejects.toThrow(/registryAddress/);
 });
 
 test("a preview is removed from the render once it is no longer requested", async () => {

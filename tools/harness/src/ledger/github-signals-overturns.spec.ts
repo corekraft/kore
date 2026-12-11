@@ -6,6 +6,7 @@ import {
   fakeLedger,
   fakeRunner,
   recordsEverything,
+  indexOf,
 } from "./ledger-support.js";
 import { OWNER, REPO, T, defaultSignals } from "./github-signals-support.js";
 import { decisionIssues, fromOverturns } from "./github-overturns.js";
@@ -14,7 +15,9 @@ import type { PollShare } from "./github-rate.js";
 import { readPollCursor, writePollCursor } from "./poll-cursor.js";
 import type { Runner } from "../runtime/index.js";
 import { pollSignals } from "./github-signals.js";
+import { pollIndexOf } from "./poll-index.js";
 
+vi.mock("./poll-index.js", () => ({ pollIndexOf: vi.fn() }));
 vi.mock("./github-windowed.js", () => ({ readWindowed: vi.fn() }));
 vi.mock("./github-overturns.js", () => ({
   decisionIssues: vi.fn(),
@@ -67,15 +70,11 @@ function setup(
 ) {
   const runner = fakeRunner();
   const fake = fakeLedger();
-  const listed: Partial<Record<string, LedgerEvent[]>> = {
-    "decision.made": decisions,
-    "decision.defaulted": defaulted,
-  };
-  fake.list.mockImplementation((filter) =>
-    Promise.resolve({
-      events: listed[filter.kind ?? ""] ?? [],
-      skipped: 0,
-    }),
+  vi.mocked(pollIndexOf).mockResolvedValue(
+    indexOf([
+      ...decisions,
+      ...defaulted.filter((e) => e.wouldDefault !== true),
+    ]),
   );
   recordsEverything(fake.record);
   const fs = fakeFileSystem();
@@ -103,7 +102,8 @@ describe("pollSignals: the owner's replies to advisor decisions", () => {
   it("reads the decisions from the ledger's decision.made events, not a time window", async () => {
     const { fake, poll } = setup();
     await poll();
-    expect(fake.list).toHaveBeenCalledWith({ kind: "decision.made" });
+    expect(pollIndexOf).toHaveBeenCalledTimes(1);
+    expect(fake.list).not.toHaveBeenCalled();
   });
 
   it("reads the comments of each decided issue, and records the overturns they hold", async () => {
@@ -113,7 +113,7 @@ describe("pollSignals: the owner's replies to advisor decisions", () => {
 
     await poll();
 
-    expect(decisionIssues).toHaveBeenCalledWith([DECISION]);
+    expect(decisionIssues).toHaveBeenCalledWith([{ number: DECISION.number }]);
     expect(fromOverturns).toHaveBeenCalledWith(
       runner,
       REPO,
@@ -174,13 +174,12 @@ describe("pollSignals: the decisions a default closed name their issues (#2265)"
       number: 863,
       wouldDefault: false,
     };
-    const { runner, fake, poll } = setup([], undefined, [CLOSED]);
+    const { runner, poll } = setup([], undefined, [CLOSED]);
     vi.mocked(decisionIssues).mockReturnValue([863]);
 
     await poll();
 
-    expect(fake.list).toHaveBeenCalledWith({ kind: "decision.defaulted" });
-    expect(decisionIssues).toHaveBeenCalledWith([CLOSED]);
+    expect(decisionIssues).toHaveBeenCalledWith([{ number: CLOSED.number }]);
     expect(fromOverturns).toHaveBeenCalledWith(
       runner,
       REPO,
@@ -205,7 +204,7 @@ describe("pollSignals: the decisions a default closed name their issues (#2265)"
 
     await poll();
 
-    expect(decisionIssues).toHaveBeenCalledWith([DECISION]);
+    expect(decisionIssues).toHaveBeenCalledWith([{ number: DECISION.number }]);
   });
 });
 

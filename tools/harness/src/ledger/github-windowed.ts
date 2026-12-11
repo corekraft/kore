@@ -17,7 +17,7 @@ interface Stepped {
 async function fromWindow(
   runner: Runner,
   repo: string,
-  have: Set<string>,
+  have: ReadonlySet<string>,
   start: string,
   now: number,
 ): Promise<Stepped | string> {
@@ -125,7 +125,7 @@ const earliest = (...times: (string | undefined)[]): string | undefined =>
 export async function readWindowed(
   deps: WindowedDeps,
   known: { kind: string; occurredAt: string }[],
-  have: Set<string>,
+  have: ReadonlySet<string>,
   resume: Pick<PollCursor, "signals" | "actions">,
 ): Promise<Windowed | string> {
   const since = windowStart(known, deps.clock, deps.since);

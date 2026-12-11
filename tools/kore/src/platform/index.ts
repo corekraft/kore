@@ -1,10 +1,12 @@
 export { bootstrapControllers, closeGateIfDegraded } from "./bootstrap.js";
 export type { GateCheckResult } from "./bootstrap.js";
+export { throwawayEnvironment } from "./external-dns-proof.live.js";
 export { readinessFailureSummary } from "./readiness-manifest.js";
 export { platformStop, platformDestroy } from "./lifecycle.js";
 export { uninstallGatedRelease } from "./gated-uninstall.js";
 export type { UninstallOptions, UninstallResult } from "./gated-uninstall.js";
 export { platformRender } from "./render.js";
+export { helmRenderer, platformRequests } from "./platform-requests.js";
 export { applyProbePatches } from "./patches.js";
 export { platformStatusReport } from "./crd-ownership-status.js";
 export type { CrdOwnershipStatus } from "./crd-ownership-status.js";

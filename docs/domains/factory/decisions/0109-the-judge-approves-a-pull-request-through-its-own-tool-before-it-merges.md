@@ -53,3 +53,11 @@ in the answers to the parked questions on
 [#1485](https://github.com/corekraft/kore/issues/1485#issuecomment-7054603903).
 Every other pull request keeps the judge path above, as ADR 0187 changes it.
 The rule is in [ADR 0211](../../../decisions/0211-app-delivery-answers-revise-the-bump-judge-app-flag-activation-and-the-copy-transport.md).
+
+## Refinement, 2026-12-10: an approval may carry across a clean merge of main
+
+Behind the `verdict-carry` flag, which is off, a judge-signed approval given on
+an earlier head counts for a later head when a merge of main alone left the
+pull request's own change the same. The judge still approves through its own
+tool, and a carried approval posts nothing new. A bare owner review does not
+carry: it counts at its exact head only. The tests are in [The judge carries a verdict across a clean merge of main, read at merge time](0250-the-judge-carries-a-verdict-across-a-clean-merge-of-main-read-at-merge-time.md).

@@ -41,7 +41,9 @@ import {
   type LeadTime,
   type MergedChangeFigures,
 } from "./idea-metrics.js";
+import { mergedSessions, type MergedSessions } from "./merged-sessions.js";
 import { reviewHandoff } from "./review-handoff.js";
+import { mergeStageSplitIn, type MergeStageSplit } from "./merge-stage.js";
 import { reReviewRates } from "./re-review-rates.js";
 import { nameBottleneck, type Bottleneck } from "./bottleneck.js";
 import { sourceFigures, type TerminalFigures } from "./source-figures.js";
@@ -86,6 +88,8 @@ export interface FlowReport
   finishDetection: FinishDetection;
   stalledPanes: StalledPanes;
   terminal: TerminalFigures | null;
+  mergedSessionsSplit?: MergedSessions;
+  mergeStageSplit?: MergeStageSplit;
 }
 
 export interface ReportOptions extends ScopeOptions, ReportSettings {
@@ -93,6 +97,8 @@ export interface ReportOptions extends ScopeOptions, ReportSettings {
   minCompletedIdeas: number;
   hostDays?: number;
   windowEffort?: string;
+  sessionsPerMerged?: boolean;
+  mergeStage?: boolean;
 }
 
 type State = "active" | "waiting" | "closed";
@@ -214,6 +220,24 @@ function chargeIdea(
   return unmapped;
 }
 
+function mergedSessionsSplitIn(
+  events: LedgerEvent[],
+  options: ReportOptions,
+  tally: Tally,
+): { mergedSessionsSplit?: MergedSessions } {
+  const { splitAt } = options;
+  if (options.sessionsPerMerged !== true || splitAt === undefined) {
+    return {};
+  }
+  return {
+    mergedSessionsSplit: mergedSessions(
+      events,
+      { ...options, splitAt },
+      (span) => tally.activeSecondsIn(span),
+    ),
+  };
+}
+
 export function buildReport(
   events: LedgerEvent[],
   options: ReportOptions,
@@ -237,9 +261,7 @@ export function buildReport(
     const outcome = firstClosed(own);
     completed += outcome !== undefined && inWindow(window, outcome) ? 1 : 0;
   }
-  if (scope.ideas === null) {
-    unmapped += unattributed;
-  }
+  unmapped += scope.ideas === null ? unattributed : 0;
   return {
     version: REPORT_VERSION,
     asOf: asOf.toISOString(),
@@ -277,5 +299,11 @@ export function buildReport(
     tierShares: tierShares(named, window),
     unstampedSpawns: unstampedSpawns(named, window),
     ...sourceFigures(events, named, ownByIdea, window, asOf.getTime()),
+    ...mergedSessionsSplitIn(
+      scope.ideas === null ? events : [...ownByIdea.values()].flat(),
+      options,
+      tally,
+    ),
+    ...mergeStageSplitIn(events, window, options),
   };
 }

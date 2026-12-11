@@ -184,6 +184,7 @@ async function flagOn(split: boolean): Promise<void> {
     ...overlay.features,
     "platform-hostname-ownership": true,
     "service-listener-sets": true,
+    "suborg-tenancy": true,
   };
   if (split) {
     overlay.platform = {

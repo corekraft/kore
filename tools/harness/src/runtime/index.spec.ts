@@ -3,6 +3,8 @@ import * as runtime from "./index.js";
 import * as clock from "./clock.js";
 import * as errors from "./errors.js";
 import * as filesystem from "./filesystem.js";
+import * as foreignCheckout from "./foreign-checkout.js";
+import * as gitLocationCache from "./git-location-cache.js";
 import * as hostRoot from "./host-root.js";
 import * as hostLoad from "./host-load.js";
 import * as links from "./links.js";
@@ -17,6 +19,8 @@ import * as stdin from "./stdin.js";
 vi.mock("./clock.js");
 vi.mock("./errors.js");
 vi.mock("./filesystem.js");
+vi.mock("./foreign-checkout.js");
+vi.mock("./git-location-cache.js");
 vi.mock("./links.js");
 vi.mock("./line-stream.js");
 vi.mock("./host-root.js");
@@ -32,10 +36,12 @@ it("exposes exactly the runtime entry points", () => {
   expect(Object.keys(runtime).sort()).toEqual([
     "CommandError",
     "DEFAULT_REPOSITORY",
+    "GitLocationCache",
     "ProcessLineStream",
     "ProcessRunner",
     "REPOSITORY_OPTIONS",
     "bundleMainRoot",
+    "foreignCheckout",
     "hostLocksDirectory",
     "localDate",
     "mainRoot",
@@ -61,10 +67,12 @@ it("re-exports each entry point from the unit that defines it, unchanged", () =>
   expect(runtime.nodeFileSystem).toBe(filesystem.nodeFileSystem);
   expect(runtime.nodeLinks).toBe(links.nodeLinks);
   expect(runtime.ProcessRunner).toBe(runner.ProcessRunner);
+  expect(runtime.GitLocationCache).toBe(gitLocationCache.GitLocationCache);
   expect(runtime.ProcessLineStream).toBe(lineStream.ProcessLineStream);
   expect(runtime.hostLocksDirectory).toBe(hostRoot.hostLocksDirectory);
   expect(runtime.mainRoot).toBe(mainRoot.mainRoot);
   expect(runtime.bundleMainRoot).toBe(mainRoot.bundleMainRoot);
+  expect(runtime.foreignCheckout).toBe(foreignCheckout.foreignCheckout);
   expect(runtime.resolveRoot).toBe(root.resolveRoot);
   expect(runtime.readStdin).toBe(stdin.readStdin);
   expect(runtime.DEFAULT_REPOSITORY).toBe(repository.DEFAULT_REPOSITORY);

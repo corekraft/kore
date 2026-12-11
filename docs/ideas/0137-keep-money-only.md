@@ -24,3 +24,5 @@ The metric is the count of decisions that the advisor makes. The owner-routed co
 The two advisor flags move the same count. The [comparison of every past brief](https://github.com/corekraft/kore/issues/3754#issuecomment-7489280440) separates them: the owner's list goes from 102 to 110 with the two advisor flags, and to 58 when this flag is on too.
 
 The overturned count cannot see a money brief that the factory decides. So a session that did not write this change reads each released brief when the window ends. One money brief refutes the idea.
+
+**Note, 2026-12-08.** The owner [decided to turn on `decision-start-advisor` now](https://github.com/corekraft/kore/issues/3861#issuecomment-7516798612), before this window ends. [The decision schedule starts the advisor](0141-decision-schedule-starts-the-advisor.md) moves the same count. From that start, the count cannot show the effect of this idea alone. The read of each released brief decides the outcome. Do not record an outcome or revert the change from `harness evaluate` alone.

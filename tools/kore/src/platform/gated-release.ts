@@ -2,6 +2,30 @@ import type { Component, Repository } from "../config/index.js";
 import { componentGatedOff, enabledComponents } from "../config/index.js";
 import { CommandError, type Runner } from "../runtime/index.js";
 import { errorMessage, helmReleaseStatus } from "./probe.js";
+import { isTransientApiError, pause } from "./readiness-poll.js";
+
+const RELEASE_STATUS_RETRIES = 2;
+
+async function releaseStatusWithRetry(
+  repository: Repository,
+  runner: Runner,
+  component: Component,
+): Promise<void> {
+  for (let retry = 0; ; retry++) {
+    try {
+      await helmReleaseStatus(repository, runner, component);
+      return;
+    } catch (error) {
+      if (
+        retry >= RELEASE_STATUS_RETRIES ||
+        !isTransientApiError(errorMessage(error))
+      ) {
+        throw error;
+      }
+      await pause();
+    }
+  }
+}
 
 export async function gatedReleaseProblem(
   repository: Repository,
@@ -14,7 +38,7 @@ export async function gatedReleaseProblem(
   const { name, namespace, featureFlag } = component;
   const { name: environment } = repository.environment;
   try {
-    await helmReleaseStatus(repository, runner, component);
+    await releaseStatusWithRetry(repository, runner, component);
   } catch (error) {
     if (
       error instanceof CommandError &&

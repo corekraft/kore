@@ -20,6 +20,10 @@ const portal = fakeComponent({
   name: "kore-platform-backstage",
   namespace: "backstage",
 });
+const prober = fakeComponent({
+  name: "kore-canary-prober",
+  namespace: "canary-prober",
+});
 const other = fakeComponent({ name: "policy", namespace: "kore-system" });
 
 let order: string[];
@@ -54,10 +58,25 @@ test("with platform-dns on the portal's pods get the local CA, in the portal's n
   );
 });
 
-test("the local CA is applied for no other component, nor for the portal with platform-dns off", async () => {
+test("with platform-dns on the canary prober's pods get the local CA, in the prober's namespace", async () => {
+  const { runner } = fakeRunner();
+  await prepareConfigurationRelease(repository, runner, prober);
+  expect(order).toEqual([
+    "ca:canary-prober",
+    "shared-gateway:kore-canary-prober",
+  ]);
+  expect(ensureLocalCaTrust).toHaveBeenCalledWith(
+    repository,
+    runner,
+    "canary-prober",
+  );
+});
+
+test("the local CA is applied for no component but the portal and the canary prober, nor for either with platform-dns off", async () => {
   await prepareConfigurationRelease(repository, fakeRunner().runner, other);
   vi.mocked(featureEnabled).mockReturnValue(false);
   await prepareConfigurationRelease(repository, fakeRunner().runner, portal);
+  await prepareConfigurationRelease(repository, fakeRunner().runner, prober);
   expect(ensureLocalCaTrust).not.toHaveBeenCalled();
 });
 

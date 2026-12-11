@@ -1,5 +1,6 @@
 import type { Repository } from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
+import { gatewayNodePortProblems } from "./preflight-gateway-node-port.js";
 import { reasonOf, type MissingPrerequisite } from "./preflight-message.js";
 
 const NAMESPACE = "kore-system";
@@ -10,6 +11,16 @@ const FIX =
   "run mise run vps-apply from kore-agents with host-published-ports on in the vps overlay, which publishes the host's addresses to the cluster, then rerun the preflight";
 
 export async function hostAddressProblems(
+  repository: Repository,
+  runner: Runner,
+): Promise<MissingPrerequisite[]> {
+  return [
+    ...(await gatewayNodePortProblems(repository)),
+    ...(await configMapProblems(repository, runner)),
+  ];
+}
+
+async function configMapProblems(
   repository: Repository,
   runner: Runner,
 ): Promise<MissingPrerequisite[]> {

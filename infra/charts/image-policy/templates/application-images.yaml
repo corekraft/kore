@@ -4,8 +4,15 @@
 {{- fail "suborg-image-policy needs a keyless trust (the platform workflow identity); set trust.type keyless in the kore-image-policy values overlay, or turn suborg-image-policy off" }}
 {{- end }}
 {{- $rules := .Files.Get "policies/application-images.rego" }}
+{{- $attestations := .Files.Get "policies/application-attestations.rego" }}
+{{- $binding := .Files.Get "policies/application-attestation-binding.rego" }}
+{{- $appImageTrust := index $features "app-image-trust" }}
+{{- $subjects := .Values.trust.subjects }}
+{{- if $appImageTrust }}
+{{- $subjects = concat $subjects (.Values.trust.appSubjects | default list) }}
+{{- end }}
 {{- range .Values.applicationImages }}
-{{- $record := dict "repository" (required "applicationImages[].repository is required: the record's repository that signs its images" .repository) "issuer" $.Values.trust.issuer "subjects" $.Values.trust.subjects }}
+{{- $record := dict "repository" (required "applicationImages[].repository is required: the record's repository that signs its images" .repository) "issuer" $.Values.trust.issuer "subjects" $subjects }}
 ---
 apiVersion: policy.sigstore.dev/v1beta1
 kind: ClusterImagePolicy
@@ -23,7 +30,7 @@ spec:
       keyless:
         url: https://fulcio.sigstore.dev
         identities:
-          {{- range $.Values.trust.subjects }}
+          {{- range $subjects }}
           - issuer: {{ $.Values.trust.issuer | quote }}
             subject: {{ . | quote }}
           {{- end }}
@@ -38,5 +45,48 @@ spec:
     type: rego
     data: |
 {{ printf "%s\nrecord := %s\n" $rules (toJson $record) | indent 6 }}
+{{- if $appImageTrust }}
+---
+apiVersion: policy.sigstore.dev/v1beta1
+kind: ClusterImagePolicy
+metadata:
+  name: {{ printf "kore-app-attestations-%s" .service }}
+  labels: {app.kubernetes.io/managed-by: Helm}
+spec:
+  mode: warn
+  images:
+    {{- range .digests }}
+    - glob: {{ printf "**@%s" . | quote }}
+    {{- end }}
+  authorities:
+    - name: platform-attestations
+      keyless:
+        url: https://fulcio.sigstore.dev
+        identities:
+          {{- range $subjects }}
+          - issuer: {{ $.Values.trust.issuer | quote }}
+            subject: {{ . | quote }}
+          {{- end }}
+      ctlog:
+        url: https://rekor.sigstore.dev
+      {{- with $.Values.trust.signaturePullSecret }}
+      source:
+        - signaturePullSecrets:
+            - name: {{ . | quote }}
+      {{- end }}
+      attestations:
+        {{- range $predicate := list "urn:kore:eval-result:v1" "urn:kore:flags-manifest:v1" "urn:kore:migration-plan:v1" }}
+        - name: {{ $predicate | quote }}
+          predicateType: {{ $predicate | quote }}
+          policy:
+            type: rego
+            data: |
+{{ printf "%s\nisCompliant := attestationCompliant\n" $attestations | indent 14 }}
+        {{- end }}
+  policy:
+    type: rego
+    data: |
+{{ printf "%s\nrecord := %s\nisCompliant := bindingCompliant\n" $binding (toJson $record) | indent 6 }}
+{{- end }}
 {{- end }}
 {{- end }}

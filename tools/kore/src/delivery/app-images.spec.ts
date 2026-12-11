@@ -16,19 +16,35 @@ const GOOD_IMAGES = JSON.stringify([
   },
 ]);
 
+function insideApp(path: string): string {
+  return path === "." ? "/srv/app" : `/srv/app/${path}`;
+}
+
 function input(over: Partial<AppImagesInput> = {}): AppImagesInput {
   const paths: Record<string, "file" | "directory"> = {
     web: "directory",
     ".": "directory",
     "web/Dockerfile": "file",
     "api/Dockerfile": "file",
+    bff: "directory",
+    "bff/gradlew": "file",
+    "bff/build.gradle.kts": "file",
   };
   return {
     versionText: "1.2.3\n",
     imagesText: GOOD_IMAGES,
     migrations: true,
     kindOf: (path) => Promise.resolve(paths[path]),
+    realPathOf: (path) =>
+      Promise.resolve(paths[path] === undefined ? undefined : insideApp(path)),
     ...over,
+  };
+}
+
+function linkedTo(path: string, target: string): Partial<AppImagesInput> {
+  return {
+    realPathOf: (found) =>
+      Promise.resolve(found === path ? target : insideApp(found)),
   };
 }
 
@@ -206,6 +222,34 @@ describe("planAppImages refuses an image path it cannot use in the app", () => {
   });
 });
 
+describe("planAppImages refuses a path whose real place is outside the app", () => {
+  test("refuses a context that links out, naming the image, the path and the fix", async () => {
+    await expect(refused(linkedTo("web", "/srv/elsewhere"))).rejects.toThrow(
+      'images.json[0] image "web" context web leaves the app through a link to /srv/elsewhere; replace the link with a folder inside the app',
+    );
+  });
+
+  test("refuses a dockerfile that links out, naming the image, the path and the fix", async () => {
+    await expect(
+      refused(linkedTo("api/Dockerfile", "/srv/Dockerfile")),
+    ).rejects.toThrow(
+      'images.json[1] image "api" dockerfile api/Dockerfile leaves the app through a link to /srv/Dockerfile; replace the link with a file inside the app',
+    );
+  });
+
+  test("refuses a link to /srv/app-old, a sibling whose name only starts with the app's", async () => {
+    await expect(refused(linkedTo("web", "/srv/app-old"))).rejects.toThrow(
+      "leaves the app through a link to /srv/app-old",
+    );
+  });
+
+  test("accepts a context whose link stays inside the app", async () => {
+    await expect(
+      planAppImages(input(linkedTo("web", "/srv/app/api"))),
+    ).resolves.toMatchObject({ version: "1.2.3" });
+  });
+});
+
 describe("planAppImages fails closed on the migration carrier", () => {
   test("refuses no carrier when migrations/ exists, since a plan needs one image to carry it", async () => {
     const images = JSON.stringify([
@@ -261,5 +305,22 @@ describe("planAppImages fails closed on the migration carrier", () => {
     await expect(
       refused({ imagesText: images, migrations: false }),
     ).rejects.toThrow("at most one image may carry the plan; found 2");
+  });
+});
+
+describe("planAppImages accepts a Jib image with no dockerfile", () => {
+  test("plans a jib entry with no problem and keeps builder in its output", async () => {
+    const images = JSON.stringify([
+      { name: "bff", context: "bff", builder: "jib", carriesPlan: true },
+    ]);
+    await expect(planAppImages(input({ imagesText: images }))).resolves.toEqual(
+      {
+        version: "1.2.3",
+        migrations: true,
+        images: [
+          { name: "bff", context: "bff", builder: "jib", carriesPlan: true },
+        ],
+      },
+    );
   });
 });

@@ -38,6 +38,19 @@ const related = fileURLToPath(
   new URL("../../tools/kore/.husky/related-tests.mjs", import.meta.url),
 );
 
+const relatedFlag = fileURLToPath(
+  new URL("../../tools/kore/.husky/related-tests-flag.mjs", import.meta.url),
+);
+
+const typeAwareFlag = fileURLToPath(
+  new URL("../../tools/kore/.husky/type-aware-lint-flag.mjs", import.meta.url),
+);
+
+const relatedInCiOn = {
+  "infra/environments/local/environment.yaml":
+    '{"features":{"related-tests-in-ci":true}}\n',
+};
+
 const sastStaged = fileURLToPath(
   new URL("../../tools/kore/.husky/sast-staged.mjs", import.meta.url),
 );
@@ -74,6 +87,19 @@ function commit(
     copyFileSync(testSlots, join(root, "tools/kore/.husky/test-slots.mjs"));
     copyFileSync(testWorkers, join(root, "tools/kore/.husky/test-workers.mjs"));
     copyFileSync(sastStaged, join(root, "tools/kore/.husky/sast-staged.mjs"));
+    copyFileSync(
+      relatedFlag,
+      join(root, "tools/kore/.husky/related-tests-flag.mjs"),
+    );
+    copyFileSync(
+      typeAwareFlag,
+      join(root, "tools/kore/.husky/type-aware-lint-flag.mjs"),
+    );
+    mkdirSync(join(root, "infra/environments/local"), { recursive: true });
+    writeFileSync(
+      join(root, "infra/environments/local/environment.yaml"),
+      '{"features":{"related-tests-in-ci":false}}\n',
+    );
     for (const [path, content] of Object.entries(seed)) {
       mkdirSync(dirname(join(root, path)), { recursive: true });
       writeFileSync(join(root, path), content);
@@ -86,7 +112,7 @@ function commit(
     );
     script(
       join(bin, "node"),
-      `echo "node $*" >> "${log}"\ncase "$1" in *related-tests.mjs|*test-lock.mjs|*sast-staged.mjs) exec "${process.execPath}" "$@";; esac\ncase " ${failing.join(" ")} " in *" node "*) exit 1;; esac\ncase " $* " in *" hook workflow-permissions "*) case " ${failing.join(" ")} " in *" node:workflow-permissions "*) exit 1;; esac;; esac`,
+      `echo "node $*" >> "${log}"\ncase "$1" in *related-tests.mjs|*related-tests-flag.mjs|*test-lock.mjs|*sast-staged.mjs) exec "${process.execPath}" "$@";; esac\ncase " ${failing.join(" ")} " in *" node "*) exit 1;; esac\ncase " $* " in *" hook workflow-permissions "*) case " ${failing.join(" ")} " in *" node:workflow-permissions "*) exit 1;; esac;; esac`,
     );
     if (withMise) {
       script(
@@ -112,7 +138,10 @@ function commit(
       );
     }
     if (deleting.length > 0) {
-      for (const file of deleting) writeFileSync(join(root, file), "deleted\n");
+      for (const file of deleting) {
+        mkdirSync(dirname(join(root, file)), { recursive: true });
+        writeFileSync(join(root, file), "deleted\n");
+      }
       spawnSync("git", ["add", "--", ...deleting], opts);
       spawnSync(
         "git",
@@ -169,9 +198,19 @@ test("every tool the hook runs goes through the pinned toolchain", () => {
   const tools = lines.filter((l) => !l.startsWith("mise "));
   assert.deepEqual(
     tools.map((l) => l.split(" ")[0]),
-    ["lint-staged", "node", "semgrep", "semgrep", "run", "node", "node", "run"],
+    [
+      "lint-staged",
+      "node",
+      "semgrep",
+      "semgrep",
+      "run",
+      "node",
+      "node",
+      "node",
+      "run",
+    ],
   );
-  assert.equal(lines.length, 17);
+  assert.equal(lines.length, 19);
   for (const [i, l] of lines.entries()) {
     if (l.startsWith("mise ") || lines[i - 1]?.includes("test-lock.mjs"))
       continue;
@@ -244,6 +283,75 @@ test("staging an apps file runs the specs that name apps/", () => {
   assert.doesNotMatch(line, /charts\.spec/);
 });
 
+test("with related-tests-in-ci on, a staged kore source file typechecks and starts no related unit test", () => {
+  const result = commit(["tools/kore/src/a.ts"], [], { seed: relatedInCiOn });
+  assert.equal(result.status, 0);
+  assert.match(result.npmCalls, /^kore run check --silent$/m);
+  assert.doesNotMatch(result.calls, /test-lock\.mjs/);
+  assert.doesNotMatch(result.npmCalls, /test:(related|unit)/);
+});
+
+test("with related-tests-in-ci on, a staged spec starts no related unit test, since CI check runs it", () => {
+  const result = commit(["tools/kore/src/a.spec.ts"], [], {
+    seed: relatedInCiOn,
+  });
+  assert.equal(result.status, 0);
+  assert.doesNotMatch(result.npmCalls, /test:(related|unit)/);
+});
+
+test("with related-tests-in-ci on, a commit that deletes a kore source file still runs its related unit tests, since CI check sees no deletions", () => {
+  const result = commit([], [], {
+    seed: relatedInCiOn,
+    deleting: ["tools/kore/src/a.ts"],
+  });
+  assert.equal(result.status, 0);
+  assert.match(
+    result.npmCalls,
+    /^kore run test:related --silent -- src\/a\.ts$/m,
+  );
+});
+
+test("with related-tests-in-ci on, a staged package config still runs the full kore unit suite", () => {
+  const result = commit(["tools/kore/package.json"], [], {
+    seed: relatedInCiOn,
+  });
+  assert.equal(result.status, 0);
+  assert.match(result.npmCalls, /^kore run test:unit --silent$/m);
+});
+
+test("with related-tests-in-ci on, a staged harness source file typechecks harness and starts no related harness test", () => {
+  const result = commit(["tools/harness/src/a.ts"], [], {
+    seed: relatedInCiOn,
+  });
+  assert.equal(result.status, 0);
+  assert.match(result.npmCalls, /^harness run check --silent$/m);
+  assert.doesNotMatch(result.npmCalls, /test:(related|unit)/);
+});
+
+test("with related-tests-in-ci off, a staged kore source file still runs its related tests", () => {
+  const result = commit(["tools/kore/src/a.ts"]);
+  assert.equal(result.status, 0);
+  assert.match(
+    result.npmCalls,
+    /^kore run test:related --silent -- src\/a\.ts$/m,
+  );
+});
+
+test("an unreadable local overlay warns, then runs the related tests as the hook did before the flag", () => {
+  const result = commit(["tools/kore/src/a.ts"], [], {
+    seed: { "infra/environments/local/environment.yaml": "{ not json\n" },
+  });
+  assert.equal(result.status, 0);
+  assert.match(
+    result.stderr,
+    /'related-tests-in-ci' flag could not be read, so the related unit tests run here/,
+  );
+  assert.match(
+    result.npmCalls,
+    /^kore run test:related --silent -- src\/a\.ts$/m,
+  );
+});
+
 test("an infra file no spec reads still typechecks but runs no tests", () => {
   const result = commit(["infra/policies/p.rego"], [], {
     seed: { "tools/kore/src/a/charts.spec.ts": 'join(root, "infra/charts")' },
@@ -299,6 +407,101 @@ for (const file of ["tools/harness/src/a.ts", "tools/harness/tests/a.ts"]) {
     assert.doesNotMatch(result.npmCalls, /^kore /m);
   });
 }
+
+function relatedLine(result, pkg) {
+  return result.npmCalls.match(
+    new RegExp(`^${pkg} run test:related .*$`, "m"),
+  )?.[0];
+}
+
+test("a staged source file runs its own specs, named like it or starting with its name and a hyphen, not the specs that import it", () => {
+  const result = commit(["tools/harness/src/session/registry.ts"], [], {
+    seed: {
+      "tools/harness/src/session/registry.spec.ts": "x\n",
+      "tools/harness/src/session/registry-find.spec.ts": "x\n",
+      "tools/harness/src/session/registryx.spec.ts": "x\n",
+      "tools/harness/src/session/registry.live.spec.ts": "x\n",
+      "tools/harness/src/session/registry-live.live.spec.ts": "x\n",
+      "tools/harness/src/session/report.spec.ts": "x\n",
+      "tools/harness/src/session/nested/registry.spec.ts": "x\n",
+    },
+  });
+  assert.equal(result.status, 0);
+  assert.equal(
+    relatedLine(result, "harness"),
+    "harness run test:related --silent -- src/session/registry-find.spec.ts src/session/registry.spec.ts",
+  );
+});
+
+test("a staged source file with no own spec keeps the run of the specs that import it", () => {
+  const result = commit(["tools/harness/src/session/lonely.ts"], [], {
+    seed: { "tools/harness/src/session/other.spec.ts": "x\n" },
+  });
+  assert.equal(result.status, 0);
+  assert.equal(
+    relatedLine(result, "harness"),
+    "harness run test:related --silent -- src/session/lonely.ts",
+  );
+});
+
+test("a staged spec file runs itself and no other spec", () => {
+  const result = commit(["tools/kore/src/cluster/flags.spec.ts"], [], {
+    seed: { "tools/kore/src/cluster/flags-extra.spec.ts": "x\n" },
+  });
+  assert.equal(result.status, 0);
+  assert.equal(
+    relatedLine(result, "kore"),
+    "kore run test:related --silent -- src/cluster/flags.spec.ts",
+  );
+});
+
+test("a staged live spec runs no unit test, since a live spec needs a cluster", () => {
+  const result = commit(["tools/kore/src/cluster/flags.live.spec.ts"]);
+  assert.equal(result.status, 0);
+  assert.doesNotMatch(result.npmCalls, /test:(related|unit)/);
+});
+
+test("a source file and its staged spec run the spec once", () => {
+  const result = commit(
+    ["tools/kore/src/cluster/flags.ts", "tools/kore/src/cluster/flags.spec.ts"],
+    [],
+    { seed: { "tools/kore/src/cluster/flags-extra.spec.ts": "x\n" } },
+  );
+  assert.equal(
+    relatedLine(result, "kore"),
+    "kore run test:related --silent -- src/cluster/flags-extra.spec.ts src/cluster/flags.spec.ts",
+  );
+});
+
+test("a test-support file runs only its own specs, never the specs that import it as a fixture", () => {
+  const result = commit(
+    [
+      "tools/harness/src/session/registry.ts",
+      "tools/harness/src/session/deps-support.ts",
+    ],
+    [],
+    {
+      seed: {
+        "tools/harness/src/session/registry.spec.ts": "x\n",
+        "tools/harness/src/session/deps-support.spec.ts": "x\n",
+        "tools/harness/src/session/exec.spec.ts":
+          'import "./deps-support.js"\n',
+      },
+    },
+  );
+  assert.equal(result.status, 0);
+  assert.equal(
+    relatedLine(result, "harness"),
+    "harness run test:related --silent -- src/session/deps-support.spec.ts src/session/registry.spec.ts",
+  );
+});
+
+test("staging only a test-support file typechecks but runs no related tests", () => {
+  const result = commit(["tools/harness/src/session/deps-support.ts"]);
+  assert.equal(result.status, 0);
+  assert.match(result.npmCalls, /^harness run check/m);
+  assert.doesNotMatch(result.npmCalls, /test:(related|unit)/);
+});
 
 for (const file of [
   "tools/harness/package.json",

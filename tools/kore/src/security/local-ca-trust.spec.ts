@@ -140,7 +140,7 @@ test("a missing cluster CA ConfigMap stops the apply, because the bundle would d
   await expect(
     ensureLocalCaTrust(repository, runner, "backstage"),
   ).rejects.toThrow(
-    "the cluster CA is missing (ConfigMap kube-system/kube-root-ca.crt, key ca.crt); the portal's trust bundle needs it beside the local CA, so check access to the cluster k3d-kore-local, then rerun",
+    "the cluster CA is missing (ConfigMap kube-system/kube-root-ca.crt, key ca.crt); the trust bundle that the portal and the canary prober mount needs it beside the local CA, so check access to the cluster k3d-kore-local, then rerun",
   );
   expect(run.mock.calls.some(([, args]) => args.includes("apply"))).toBe(false);
 });

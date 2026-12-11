@@ -82,7 +82,7 @@ describe("judge precheck hints and options", () => {
       "no-behaviour-change",
       ["behaviouralPaths", "noBehaviouralDiff", "toolingPaths"],
     ],
-    ["feature-flagged", ["flagPresentAndOff", "flags"]],
+    ["feature-flagged", ["flagPresentAndOff", "flags", "upstreamMode"]],
     ["dark-launched", ["flagOnlyInLocal", "flags"]],
     ["branch-by-abstraction", ["deletedFiles", "oldPathRetained"]],
     [

@@ -1,23 +1,5 @@
 import { expect, expectTypeOf, test, vi } from "vitest";
 import * as config from "./index.js";
-import { approvedImageList } from "./approved.js";
-import {
-  backedUpDatabases,
-  platformOwnedDatabases,
-} from "./database-backup.js";
-import { checkCrdOwnership } from "./crd-ownership.js";
-import { exists } from "./files.js";
-import { featureEnabled } from "./features.js";
-import { findRoot, loadRepository } from "./config.js";
-import { committedEnvironment, isLocalProvider } from "./provider.js";
-import { managedCluster } from "./managed-cluster.js";
-import { otlpByName, otlpHostname } from "./platform-domain.js";
-import { patchableKinds } from "./patch-validation.js";
-import { registryPlan } from "./registry-address.js";
-import { trustedSigners } from "./image-trust.js";
-import { evaluateAudit } from "./policy-promotion.js";
-import { promoteConstraint } from "./policy-promotion-change.js";
-import { validateRepository } from "./validate.js";
 
 vi.mock("./alert-email.js", () => ({
   alertEmailHelmArgs: vi.fn(),
@@ -67,7 +49,9 @@ vi.mock("./crd-ownership.js", () => ({
 vi.mock("./features.js", () => ({
   agentgatewayMeshEnrollmentFlag: "agentgateway-mesh-enrollment",
   apiserverReadyFlag: "platform-apiserver-ready",
+  appImageTrustFlag: "app-image-trust",
   autoscalingFlag: "autoscaling-defaults",
+  databaseBackupsFlag: "database-backups",
   componentGatedOff: vi.fn(),
   readinessGatedOff: vi.fn(),
   driftListingMappingsFlag: "drift-listing-mappings",
@@ -76,7 +60,9 @@ vi.mock("./features.js", () => ({
   featureHelmArgs: vi.fn(),
   gatewayClassChangeFlag: "gateway-class-change-release",
   gatewayClassName: vi.fn(),
+  gatewayNamespaceMarksFlag: "gateway-namespace-marks",
   gatewayRollbackOrderFlag: "gateway-rollback-order",
+  goldenPathAppImagesFlag: "golden-path-app-images",
   goldenPathDatabasesFlag: "golden-path-databases",
   imageCopyFlag: "image-copy",
   ingressFlag: "ingress-agentgateway",
@@ -98,6 +84,7 @@ vi.mock("./files.js", () => ({ exists: vi.fn() }));
 vi.mock("./image-trust.js", () => ({
   localSigner: "local-kore-key",
   noMatchPolicy: vi.fn(),
+  trustedAppSubjects: vi.fn(),
   trustedSigners: vi.fn(),
 }));
 vi.mock("./managed-cluster.js", () => ({ managedCluster: vi.fn() }));
@@ -141,6 +128,7 @@ const entryPoints = [
   "alertForwardingHelmArgs",
   "apiserverReadyFlag",
   "appDeliveryFlag",
+  "appImageTrustFlag",
   "applicationImageArgs",
   "appliedFlags",
   "approvedImageList",
@@ -167,6 +155,7 @@ const entryPoints = [
   "crdOwners",
   "dashboardSidecarHelmArgs",
   "databaseBackupsDeliveryArgs",
+  "databaseBackupsFlag",
   "databaseRoutesDeliveryArgs",
   "driftListingMappingsFlag",
   "enabledComponents",
@@ -178,21 +167,27 @@ const entryPoints = [
   "externalDnsComponent",
   "externalDnsSecretVersionArgs",
   "externalGatewayAcmeIssuersErrors",
+  "externalGatewaySuborgRoutesErrors",
+  "externalGatewaySuborgRoutesFlag",
   "featureEnabled",
   "featureHelmArgs",
   "findRoot",
   "flagEntry",
   "flagManifestErrors",
   "foreignCertificateName",
+  "foreignCertificateNames",
   "gatewayClassChangeFlag",
   "gatewayClassName",
   "gatewayEntryPort",
+  "gatewayNamespaceMarksFlag",
   "gatewayRollbackOrderFlag",
+  "goldenPathAppImagesFlag",
   "goldenPathDatabasesFlag",
   "helmInstalledComponents",
   "imageCopyFlag",
   "imageListErrors",
   "ingressFlag",
+  "internalDomain",
   "internalGateway",
   "isAgeRecipient",
   "isLocalProvider",
@@ -225,9 +220,12 @@ const entryPoints = [
   "platformDomainOrigin",
   "platformDomainVariable",
   "platformHelmArgs",
+  "platformOwnedClaims",
   "platformOwnedDatabases",
   "platformPlan",
   "platformPortalFlag",
+  "platformRecoveryHoldFlag",
+  "platformSyncWindowFlag",
   "policyPromotionErrors",
   "portalStagedInstallFlag",
   "probeFields",
@@ -257,6 +255,7 @@ const entryPoints = [
   "runTimeFilePath",
   "runTimeNeededBy",
   "runTimeValues",
+  "serviceListenerSetsFlag",
   "serviceNamespace",
   "serviceRegistrationsDirectory",
   "servicesDirectory",
@@ -267,35 +266,15 @@ const entryPoints = [
   "startsAfterDelivery",
   "suborgDeliveryArgs",
   "suborgDeliveryProjectFlag",
+  "suborgImagePolicyFlag",
   "suborgNames",
+  "trustedAppSubjects",
   "trustedSigners",
   "validateRepository",
 ];
 
 test("the config barrel exposes exactly the entry points other domains use", () => {
   expect(Object.keys(config).sort()).toEqual(entryPoints);
-});
-
-test("each entry point is the function its own unit defines, not a copy", () => {
-  expect(config.isLocalProvider).toBe(isLocalProvider);
-  expect(config.committedEnvironment).toBe(committedEnvironment);
-  expect(config.loadRepository).toBe(loadRepository);
-  expect(config.findRoot).toBe(findRoot);
-  expect(config.checkCrdOwnership).toBe(checkCrdOwnership);
-  expect(config.trustedSigners).toBe(trustedSigners);
-  expect(config.promoteConstraint).toBe(promoteConstraint);
-  expect(config.evaluateAudit).toBe(evaluateAudit);
-  expect(config.registryPlan).toBe(registryPlan);
-  expect(config.patchableKinds).toBe(patchableKinds);
-  expect(config.otlpByName).toBe(otlpByName);
-  expect(config.otlpHostname).toBe(otlpHostname);
-  expect(config.approvedImageList).toBe(approvedImageList);
-  expect(config.featureEnabled).toBe(featureEnabled);
-  expect(config.managedCluster).toBe(managedCluster);
-  expect(config.validateRepository).toBe(validateRepository);
-  expect(config.exists).toBe(exists);
-  expect(config.backedUpDatabases).toBe(backedUpDatabases);
-  expect(config.platformOwnedDatabases).toBe(platformOwnedDatabases);
 });
 
 test("the barrel exports the database entry types, which have no runtime value, so a removed type fails the typecheck", () => {

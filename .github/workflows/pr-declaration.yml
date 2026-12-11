@@ -9,6 +9,7 @@ permissions:
 
 jobs:
   pr-declaration:
+    if: "${{ !(startsWith(github.event.pull_request.head.ref, 'release-please--') && startsWith(github.event.pull_request.title, 'chore(main): release')) }}"
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -29,7 +30,6 @@ jobs:
       - name: Build harness bundle
         run: mise run harness-build
       - name: Audit the PR body declaration
-        continue-on-error: true
         env:
           PR_BODY: ${{ github.event.pull_request.body }}
         run: printf '%s' "$PR_BODY" | node skills/bin/harness.mjs judge declaration

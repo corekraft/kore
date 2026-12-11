@@ -95,13 +95,13 @@ tls-registry
 {{- end -}}
 
 {{- define "platform-config.servicePorts" -}}
-{{- if .Values.gateway.service.nodePort }}
+{{- if include "platform-config.gatewayNodePort" . }}
 - port: {{ include "platform-config.servicePort" . }}
   {{- if include "platform-config.sharedGateway" . }}
   name: {{ include "platform-config.servicePortName" . }}
   targetPort: {{ .Values.gateway.port }}
   {{- end }}
-  nodePort: {{ .Values.gateway.service.nodePort }}
+  nodePort: {{ include "platform-config.gatewayNodePort" . }}
 {{- end }}
 {{- if and (include "platform-config.databaseRoutes" .) .Values.gateway.database.nodePort }}
 - port: {{ .Values.gateway.database.port }}
@@ -112,4 +112,16 @@ tls-registry
 
 {{- define "platform-config.databasePortName" -}}
 postgres
+{{- end -}}
+
+{{- define "platform-config.hostPublishedPorts" -}}
+{{- if and (index (.Values.features | default dict) "host-published-ports") .Values.gateway.hostPublished.nodePort -}}true{{- end -}}
+{{- end -}}
+
+{{- define "platform-config.gatewayNodePort" -}}
+{{- if .Values.gateway.service.nodePort -}}{{ .Values.gateway.service.nodePort }}{{- else if include "platform-config.hostPublishedPorts" . -}}{{ .Values.gateway.hostPublished.nodePort }}{{- end -}}
+{{- end -}}
+
+{{- define "platform-config.gatewayServiceType" -}}
+{{- if .Values.gateway.service.type -}}{{ .Values.gateway.service.type }}{{- else if include "platform-config.hostPublishedPorts" . -}}NodePort{{- end -}}
 {{- end -}}

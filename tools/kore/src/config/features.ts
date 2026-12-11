@@ -58,7 +58,9 @@ export function valuesGatedOff(
   return flag !== undefined && !featureEnabled(environment, flag);
 }
 
-export function enabledComponents(repository: Repository): Component[] {
+export function enabledComponents(
+  repository: Pick<Repository, "catalog" | "environment">,
+): Component[] {
   return orderedComponents(repository.catalog).filter(
     (component) => !componentGatedOff(repository.environment, component),
   );
@@ -90,6 +92,8 @@ export const platformArgocdDeliveryFlag = "platform-argocd-delivery";
 
 export const platformSyncWindowFlag = "platform-sync-window";
 
+export const platformRecoveryHoldFlag = "platform-recovery-hold";
+
 export const releaseRecoveryArgocdRefusalFlag =
   "release-recovery-argocd-refusal";
 
@@ -102,6 +106,8 @@ export const platformHostnameOwnershipFlag = "platform-hostname-ownership";
 export const registryByNameFlag = "registry-by-name";
 
 export const inClusterCaFlag = "in-cluster-ca";
+
+export const gatewayNamespaceMarksFlag = "gateway-namespace-marks";
 
 export const registryTailnetForwardFlag = "registry-tailnet-forward";
 
@@ -150,6 +156,8 @@ export const externalGatewayFlag = "external-gateway";
 
 export const externalGatewayLimitsFlag = "external-gateway-limits";
 
+export const externalGatewaySuborgRoutesFlag = "external-gateway-suborg-routes";
+
 export const externalDnsFlag = "external-dns";
 
 export const acmeDns01Flag = "acme-dns01";
@@ -176,11 +184,14 @@ export const otlpRouteFlag = "otlp-route";
 export const goldenPathSafetyDefaultsFlag = "golden-path-safety-defaults";
 
 export const goldenPathServiceIdentityFlag = "golden-path-service-identity";
+export const goldenPathAppImagesFlag = "golden-path-app-images";
 export const goldenPathDatabasesFlag = "golden-path-databases";
 export const workloadDefaultsAdmissionFlag = "workload-defaults-admission";
 
 export const pvcOwnershipAdmissionFlag = "pvc-ownership-admission";
 
 export const appDeliveryFlag = "app-delivery";
+
+export const appImageTrustFlag = "app-image-trust";
 
 export const goldenPathSigninFlag = "golden-path-signin";

@@ -17,31 +17,62 @@ export function firstTime(
 
 export type GithubWait = [stage: Stage, start: number, stop: number];
 
+function earliestByNumber(events: LedgerEvent[], kind: string) {
+  const earliest = new Map<number | undefined, number>();
+  for (const event of events.filter((e) => e.kind === kind)) {
+    const known = earliest.get(event.number);
+    earliest.set(
+      event.number,
+      known === undefined ? time(event) : Math.min(known, time(event)),
+    );
+  }
+  return earliest;
+}
+
+function mergeSpans(
+  events: LedgerEvent[],
+  fallback: number,
+): [start: number, stop: number][] {
+  const mergedAt = earliestByNumber(events, "pr.merged");
+  const openings = earliestByNumber(events, "pr.opened");
+  const starts = [...openings.values()].sort((a, b) => a - b);
+  const spans: [number, number][] = [];
+  for (const [number, start] of openings) {
+    const next = starts.find((other) => other > start);
+    const stop = mergedAt.get(number) ?? next ?? fallback;
+    if (stop > start) {
+      spans.push([start, stop]);
+    }
+  }
+  return spans
+    .sort((a, b) => a[0] - b[0])
+    .reduce<[number, number][]>((joined, [start, stop]) => {
+      const last = joined.at(-1);
+      if (last !== undefined && start <= last[1]) {
+        last[1] = Math.max(last[1], stop);
+      } else {
+        joined.push([start, stop]);
+      }
+      return joined;
+    }, []);
+}
+
 export function githubSpans(events: LedgerEvent[], asOf: number): GithubWait[] {
   const closed = firstTime(events, (e) => e.kind === "issue.closed");
-  const waits: [Stage, number | undefined, number | undefined][] = [
-    [
-      "await approval",
-      firstTime(events, (e) => e.kind === "issue.opened"),
-      firstTime(
-        events,
-        (e) => e.kind === "issue.labelled" && e.label === APPROVAL_LABEL,
-      ),
-    ],
-    [
-      "merge",
-      firstTime(events, (e) => e.kind === "pr.opened"),
-      firstTime(events, (e) => e.kind === "pr.merged"),
-    ],
-  ];
+  const approval = firstTime(events, (e) => e.kind === "issue.opened");
+  const approved = firstTime(
+    events,
+    (e) => e.kind === "issue.labelled" && e.label === APPROVAL_LABEL,
+  );
   const spans: GithubWait[] = [];
-  for (const [stage, start, end] of waits) {
-    if (start !== undefined) {
-      const stop = end ?? closed ?? asOf;
-      if (stop > start) {
-        spans.push([stage, start, stop]);
-      }
+  if (approval !== undefined) {
+    const stop = approved ?? closed ?? asOf;
+    if (stop > approval) {
+      spans.push(["await approval", approval, stop]);
     }
+  }
+  for (const [start, stop] of mergeSpans(events, closed ?? asOf)) {
+    spans.push(["merge", start, stop]);
   }
   return spans;
 }

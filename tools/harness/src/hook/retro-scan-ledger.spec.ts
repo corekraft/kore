@@ -96,3 +96,33 @@ describe("scan hands a ledger-counted rule to the classifier, and lists it when 
     );
   });
 });
+
+describe("scan carries the upstream gate's false positives and sample into its audit row", () => {
+  it("lists the rule's false positives and sample beside its figures, and no sample for a rule without one", async () => {
+    vi.mocked(classifyAudit).mockReturnValue("not-promotable");
+
+    const report = await scan([], {
+      auditRules: [RULE, "bare-glob"],
+      ledgerAudits: [
+        {
+          ...figures(3, 0),
+          rule: "judge-upstream-gate",
+          falsePositives: 1,
+          sample: "false positive",
+        },
+      ],
+    });
+
+    expect(report.rules.audit).toContainEqual(
+      expect.objectContaining({
+        rule: "judge-upstream-gate",
+        warnings: 3,
+        heeded: 0,
+        falsePositives: 1,
+        sample: "false positive",
+      }),
+    );
+    const bare = report.rules.audit.find((r) => r.rule === "bare-glob");
+    expect(bare).not.toHaveProperty("sample");
+  });
+});

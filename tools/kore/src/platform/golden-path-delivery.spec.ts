@@ -7,6 +7,7 @@ import {
   keycloakHostname,
   platformPlan,
 } from "../config/index.js";
+import { withLockedApplicationImages } from "./golden-path-delivery-app-lock.js";
 import { composeGoldenPathDelivery } from "./golden-path-delivery.js";
 import { git, koreRepositoryURL } from "./kore-repository.js";
 import {
@@ -17,8 +18,11 @@ import {
 
 vi.mock("node:fs/promises");
 vi.mock("../config/index.js");
+vi.mock("./golden-path-delivery-app-references.js");
 vi.mock("./kore-repository.js");
+vi.mock("./golden-path-delivery-app-lock.js");
 vi.mock("./golden-path-delivery-database-claims.js");
+vi.mock("./golden-path-delivery-undercurrent.js");
 
 const sha = "a".repeat(40);
 const digest = (c: string) => `sha256:${c.repeat(64)}`;
@@ -48,6 +52,9 @@ const repoURL = "https://github.com/corekraft/kore.git";
 const runner = fakeRunner().runner;
 
 beforeEach(() => {
+  vi.mocked(withLockedApplicationImages).mockImplementation(
+    async (repo) => repo,
+  );
   vi.mocked(helmInstalledComponents).mockReturnValue([
     fakeComponent({ name: "kore-golden-path-delivery" }),
   ]);

@@ -56,6 +56,7 @@ export const copyFacts: BackupFacts = {
 export async function vpsRepository(
   on: boolean,
   backupFacts?: BackupFacts,
+  platformPortal = false,
 ): Promise<Repository> {
   const repository = await loadRepository("vps");
   const handed = backupFacts !== undefined;
@@ -63,7 +64,11 @@ export async function vpsRepository(
     ...repository,
     environment: {
       ...repository.environment,
-      features: { ...repository.environment.features, "database-backups": on },
+      features: {
+        ...repository.environment.features,
+        "database-backups": on,
+        "platform-portal": platformPortal,
+      },
       ...(handed ? { backup: backupDeclaration } : {}),
     },
     backupFacts,

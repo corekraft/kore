@@ -6,7 +6,7 @@ capabilities:
   [
     {
       id: migration-before-rollout,
-      title: "An application's migrations run as a PreSync hook before the rollout, so a failed migration keeps the old pods serving",
+      title: "An application's migrations run as a Sync-phase hook before the rollout, so a failed migration keeps the old pods serving",
       status: decided,
       flag: app-delivery,
       products: [database-change, golden-path, ship-an-app],

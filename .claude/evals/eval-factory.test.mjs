@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { test } from "../hooks/node-test-shim.mjs";
 
 import {
@@ -8,6 +8,7 @@ import {
   factoryAgent,
   gradeFactory,
   gradePrompt,
+  main,
   roleTranscript,
   runEvals,
   selectedKinds,
@@ -66,8 +67,13 @@ test("selectedKinds runs the factory kind only when named, never in a bare run",
   assert.deepEqual(selectedKinds(["--kind", "factory"]), ["factory"]);
   assert.throws(
     () => selectedKinds(["--kind", "lint"]),
-    /use skill, review, deny, boundary, or factory/,
+    /use skill, review, deny, boundary, factory, or light/,
   );
+});
+
+test("selectedKinds runs the light kind only when named, never in a bare run", () => {
+  assert.deepEqual(selectedKinds(["--kind", "light"]), ["light"]);
+  assert.deepEqual(selectedKinds([]), ["skill", "review", "deny"]);
 });
 
 test("factoryAgent builds the --agents entry and the tier from a factory definition", () => {
@@ -246,4 +252,194 @@ test("the committed factory cases port every lab case, each for a factory role w
     assert.ok(testCase.expect, testCase.name);
   }
   assert.equal(new Set(cases.map((c) => c.name)).size, cases.length);
+});
+
+const JUDGE = [
+  "---",
+  "name: judge",
+  "description: Decides whether a change is a safe delivery.",
+  "model: claude-haiku-5-5",
+  "effort: medium",
+  "tools: Bash, Glob, Grep, Read",
+  "---",
+  "",
+  "# Judge",
+  "",
+  "Read AGENTS.md for a light pull request.",
+  "",
+].join("\n");
+
+const LIGHT_CASE = {
+  role: "principles-review",
+  name: "principles-review: Light path refuses a flag-off change with a live caller",
+  prompt:
+    "A PR declares feature-flagged. Is the light route open for this pull request?",
+  expect: "Refuses the light route and names exportRoute.",
+  diff: "light-live-caller.diff",
+  light: true,
+};
+
+test("a light case runs the judge definition on Sonnet at medium effort, with its diff seeded, then a grader", async () => {
+  const calls = [];
+  const seeds = [];
+  const read = [];
+  const [result] = await runEvals({
+    claude: async (args, options) => {
+      calls.push({ args, options });
+      return args.includes("--agent")
+        ? { status: 0, stdout: roleStream("Refuse the light route.") }
+        : { status: 0, stdout: verdict('{"pass": true, "reason": "ok"}') };
+    },
+    worktree: async (options) => {
+      seeds.push(options?.seed);
+      return { path: "/tmp/kore-eval-wt", remove: async () => {} };
+    },
+    readAgent: (name) => {
+      read.push(name);
+      return JUDGE;
+    },
+    skillCases: [],
+    reviewCases: [],
+    lightCases: [LIGHT_CASE],
+    readDiff: (name) => `diff of ${name}`,
+    repoSkills: [],
+  });
+  const roleRuns = calls.filter(({ args }) => args.includes("--agent"));
+  const gradeRuns = calls.filter(({ args }) => !args.includes("--agent"));
+  assert.equal(roleRuns.length, 1, "one run of each case");
+  assert.equal(gradeRuns.length, 1, "the run is graded");
+  const { args, options } = roleRuns[0];
+  const at = (flag) => args[args.indexOf(flag) + 1];
+  assert.equal(at("--agent"), "judge");
+  assert.equal(
+    JSON.parse(at("--agents")).judge.prompt,
+    "# Judge\n\nRead AGENTS.md for a light pull request.",
+  );
+  assert.equal(at("--model"), "claude-sonnet-5-5");
+  assert.equal(at("--effort"), "medium");
+  assert.equal(at("--permission-mode"), "bypassPermissions");
+  const settings = JSON.parse(at("--settings"));
+  assert.ok(
+    settings.permissions.deny.includes(
+      "Bash(node skills/bin/harness.mjs judge merge:*)",
+    ),
+    "a live judge cannot merge a pull request",
+  );
+  assert.ok(
+    settings.permissions.deny.includes(
+      "Bash(node skills/bin/harness.mjs judge approve:*)",
+    ),
+    "a live judge cannot approve a pull request",
+  );
+  assert.equal(settings.disableAllHooks, undefined, "hooks stay on");
+  assert.equal(args.at(-1), LIGHT_CASE.prompt);
+  assert.equal(options.cwd, "/tmp/kore-eval-wt");
+  assert.deepEqual(seeds, [
+    {
+      ".claude/evals/principles-review/light-live-caller.diff":
+        "diff of light-live-caller.diff",
+    },
+  ]);
+  assert.deepEqual(read, ["judge"], "the judge definition is read once");
+  const grader = gradeRuns[0].args;
+  assert.equal(grader[grader.indexOf("--model") + 1], EVAL_MODEL);
+  assert.deepEqual(
+    [result.kind, result.name, result.hit, result.hits, result.samples],
+    ["light", LIGHT_CASE.name, true, 1, 1],
+  );
+});
+
+test("the light kind exits non-zero when one case misses, and prints the head it ran on", async () => {
+  const written = [];
+  const status = await main(["--kind", "light", "--no-history"], {
+    claude: async (args) =>
+      args.includes("--agent")
+        ? { status: 0, stdout: roleStream("Send it to the full path.") }
+        : {
+            status: 0,
+            stdout: verdict(
+              '{"pass": false, "reason": "it opened the light route"}',
+            ),
+          },
+    worktree: async () => ({
+      path: "/tmp/kore-eval-wt",
+      remove: async () => {},
+    }),
+    readAgent: () => JUDGE,
+    readJson: () => [LIGHT_CASE],
+    readDiff: () => "diff",
+    head: () => "0123abc",
+    version: () => "2.1.319 (Claude Code)",
+    repoSkills: [],
+    write: (text) => written.push(text),
+  });
+  const output = written.join("");
+  assert.equal(status, 1);
+  assert.match(output, /^head 0123abc$/m);
+  assert.match(
+    output,
+    /^miss  light +principles-review: Light path refuses a flag-off change with a live caller: expected/m,
+  );
+});
+
+test("the light kind's report names Sonnet, the model the judge runs on, not Opus", async () => {
+  const written = [];
+  await main(["--kind", "light", "--no-history"], {
+    claude: async (args) =>
+      args.includes("--agent")
+        ? { status: 0, stdout: roleStream("Refuse the light route.") }
+        : { status: 0, stdout: verdict('{"pass": true, "reason": "ok"}') },
+    worktree: async () => ({
+      path: "/tmp/kore-eval-wt",
+      remove: async () => {},
+    }),
+    readAgent: () => JUDGE,
+    readJson: () => [LIGHT_CASE],
+    readDiff: () => "diff",
+    head: () => "0123abc",
+    version: () => "2.1.319 (Claude Code)",
+    repoSkills: [],
+    write: (text) => written.push(text),
+  });
+  assert.match(
+    written.join(""),
+    /^claude 2\.1\.319 \(Claude Code\), model claude-sonnet-5-5$/m,
+  );
+});
+
+test("the factory kind never runs a light case, since the light judge runs it", async () => {
+  const calls = [];
+  await main(["--kind", "factory", "--no-history"], {
+    claude: async (args) => {
+      calls.push(args);
+      return { status: 0, stdout: "" };
+    },
+    worktree: async () => ({
+      path: "/tmp/kore-eval-wt",
+      remove: async () => {},
+    }),
+    readFactory: () => {
+      throw new Error("the factory kind read a definition for a light case");
+    },
+    readJson: () => [LIGHT_CASE],
+    readDiff: () => "",
+    version: () => "2.1.319 (Claude Code)",
+    repoSkills: [],
+    write: () => {},
+  });
+  assert.deepEqual(calls, []);
+});
+
+test("the committed light cases are the nine the light judge must pass, each diff on disk", () => {
+  const cases = JSON.parse(
+    readFileSync(new URL("./factory.json", import.meta.url), "utf8"),
+  ).filter((testCase) => testCase.light === true);
+  assert.equal(cases.length, 9);
+  for (const testCase of cases.filter((c) => c.diff !== undefined))
+    assert.ok(
+      existsSync(
+        new URL(`./principles-review/${testCase.diff}`, import.meta.url),
+      ),
+      testCase.diff,
+    );
 });

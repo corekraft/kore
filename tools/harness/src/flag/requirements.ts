@@ -61,6 +61,10 @@ export async function flagRequires(
         `Cannot read ${FLAG_MANIFEST} (${cause instanceof Error ? cause.message : String(cause)}); flag activation reads the requirements there. Restore the manifest, then rerun.`,
       );
     });
+  return requiresIn(text, flag);
+}
+
+export function requiresIn(text: string, flag: string): string[] {
   const requires = entriesOf(text).find((e) => e.name === flag)?.requires;
   if (requires === undefined) {
     return [];

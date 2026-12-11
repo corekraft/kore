@@ -6,6 +6,7 @@ import {
 } from "../cluster/index.js";
 import { terminalConfirm } from "../resolver/index.js";
 import { backupCommand } from "./commands-backup.js";
+import { ledgerCopy } from "./commands-backup-ledger.js";
 import type { ActionHandler } from "./context.js";
 import { mutateAction } from "./context.js";
 import { fakeContext, fakeRepository, sharedRunner } from "./cli-support.js";
@@ -15,6 +16,7 @@ vi.mock("../cluster/index.js");
 vi.mock("../resolver/index.js");
 vi.mock("./context.js");
 vi.mock("./output.js");
+vi.mock("./commands-backup-ledger.js");
 
 const declared = {
   target: {
@@ -107,6 +109,30 @@ test("the prune's admin is built against the declared target, for whichever cred
     target: declared.target,
     credentials: READ,
   });
+});
+
+test("ledger-copy is a mutation of the environment that copies the stage ledger from stdin, and prints what it stored", async () => {
+  vi.mocked(ledgerCopy).mockResolvedValue({
+    status: "copied",
+    environment: "vps",
+    bucket: "backups",
+  });
+  const context = fakeContext({
+    command: "backup",
+    action: "ledger-copy",
+    repository,
+    json: true,
+  });
+
+  expect(await backupCommand(context)).toBe(0);
+  expect(mutateAction).toHaveBeenCalledWith(context, expect.any(Object));
+  await actionsOf()["ledger-copy"]!(context, sharedRunner);
+
+  expect(ledgerCopy).toHaveBeenCalledWith(repository, sharedRunner);
+  expect(print).toHaveBeenCalledWith(
+    { status: "copied", environment: "vps", bucket: "backups" },
+    true,
+  );
 });
 
 test("inside a pod the prune is told so, and refuses to run", async () => {

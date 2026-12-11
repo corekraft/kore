@@ -163,7 +163,7 @@ function expectedMinutes(day: string, until: string): string[] {
   return minutes;
 }
 
-function dayRange(fromDay: string, toDay: string): string[] {
+export function dayRange(fromDay: string, toDay: string): string[] {
   const days: string[] = [];
   const last = Date.parse(`${toDay}T00:00Z`);
   for (

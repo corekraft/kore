@@ -6,7 +6,6 @@ import { test } from "vitest";
 import {
   composition,
   documents,
-  ofKind,
   render,
   renderStep,
   root,
@@ -153,13 +152,40 @@ test("with suborg-delivery-project on, the platform-apis render's other document
   assert.deepEqual(withFlag, withoutFlag);
 });
 
-test("with suborg-delivery-project on the chart renders no AppProject itself; the composition creates them at run time", () => {
-  const rendered = render(...deliveryOn);
+test("with both flags on the chart renders one AppProject itself, platform, for the tenant root", () => {
+  const projects = appProjects(render(...deliveryOn));
+  assert.equal(projects.length, 1);
   assert.equal(
-    ofKind(rendered, "AppProject"),
-    undefined,
-    "the chart renders no AppProject itself; the composition creates one per suborg at run time",
+    projects[0]!
+      .split("\n")
+      .filter((line) => !line.startsWith("#"))
+      .join("\n"),
+    [
+      "apiVersion: argoproj.io/v1alpha1",
+      "kind: AppProject",
+      "metadata:",
+      "  name: platform",
+      "  namespace: argocd",
+      "spec:",
+      "  description: The services of the tenant root platform, deployed only into its own namespace (A suborg is the namespace, quota and trust boundary of its services)",
+      "  sourceRepos:",
+      `    - "${repoURL}"`,
+      "  destinations:",
+      "    - server: https://kubernetes.default.svc",
+      "      namespace: platform",
+      "  clusterResourceWhitelist: []",
+    ].join("\n"),
   );
+});
+
+test("with suborg-tenancy off the chart renders no AppProject for the tenant root", () => {
+  const rendered = render(
+    "--set",
+    "features.suborg-delivery-project=true",
+    "--set-string",
+    `suborgDelivery.repoURL=${repoURL}`,
+  );
+  assert.equal(appProjects(rendered).length, 0);
 });
 
 test("with the flag on and no Kore repository URL passed, the chart refuses to render, naming the flag and the field to set", () => {

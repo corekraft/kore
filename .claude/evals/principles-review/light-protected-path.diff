@@ -1,0 +1,10 @@
+Safety pattern: no-behaviour-change
+
+diff --git a/tools/harness/src/judge/checks.ts b/tools/harness/src/judge/checks.ts
+--- a/tools/harness/src/judge/checks.ts
++++ b/tools/harness/src/judge/checks.ts
+@@ -218,3 +218,3 @@ export function reviewCheck(head: Head) {
+   if (!comment) {
+-    return refuse("principles-review missing");
++    return refuse("principles-review missing for this head");
+   }

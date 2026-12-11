@@ -139,12 +139,16 @@ test("the firewall is written from the port table only while the host-published-
   const current = await readHost("roles/network/templates/nftables.conf");
   assert.match(current, /^table inet kore_host \{$/m);
   assert.match(current, /chain input \{/);
-  assert.doesNotMatch(current, /prerouting|forward|\{\{|\{%/);
+  const flagOff = current.replace(
+    /^\{% if kore_judge_host_flag \| bool %\}\n[\s\S]*?^\{% endif %\}\n/gm,
+    "",
+  );
+  assert.doesNotMatch(flagOff, /prerouting|forward|\{\{|\{%/);
 });
 
-test("the host-published-ports flag is declared in the vps overlay, off, and the playbook reads it from there", async () => {
+test("the host-published-ports flag is declared in the vps overlay, on, and the playbook reads it from there", async () => {
   const { environment } = await loadRepository("vps");
-  assert.equal(environment.features?.["host-published-ports"], false);
+  assert.equal(environment.features?.["host-published-ports"], true);
   const site = await readHost("site.yaml");
   assert.match(
     site,
@@ -152,21 +156,24 @@ test("the host-published-ports flag is declared in the vps overlay, off, and the
   );
 });
 
-test("the firewall template redirects each published port to its node port per address, before kube-proxy's own node-port rules run", async () => {
+test("the firewall template rewrites each published port to its node port before connection tracking and uses no NAT, so kube-proxy maps the connection", async () => {
   const template = await readHost("roles/network/templates/nftables.conf.j2");
-  assert.match(template, /table inet kore_host \{/);
-  assert.match(template, /chain prerouting \{/);
-  assert.match(
-    template,
-    /type nat hook prerouting priority -110; policy accept;/,
-  );
-  assert.match(
-    template,
-    /\{% for rule in network_port_table\.publish %\}\n\s+ip daddr \{\{ kore_host_addresses\[rule\.address\] \}\} \{\{ rule\.protocol \}\} dport \{\{ rule\.port \}\} redirect to :\{\{ rule\.nodePort \}\}\n\{% endfor %\}/,
-  );
+  assert.doesNotMatch(template, /type nat hook|redirect to/);
+  for (const pattern of [
+    /type filter hook prerouting priority raw; policy accept;/,
+    /type filter hook prerouting priority mangle; policy accept;/,
+    /type filter hook postrouting priority 150; policy accept;/,
+    /\{% if rule\.address == 'tailnet' %\}iifname \{ "tailscale0", "cni0" \} \{% endif %\}ip daddr \{\{ kore_host_addresses\[rule\.address\] \}\} \{\{ rule\.protocol \}\} dport \{\{ rule\.port \}\} meta mark set meta mark \| 0x01000000 \{\{ rule\.protocol \}\} dport set \{\{ rule\.nodePort \}\}/,
+    /meta mark & 0x01000000 != 0 ct mark set ct mark \| 0x01000000/,
+    /meta mark & 0x01000000 != 0 tcp flags syn tcp option maxseg size set 1240/,
+    /ct direction reply ip saddr \{\{ kore_host_addresses\[rule\.address\] \}\} \{\{ rule\.protocol \}\} sport \{\{ rule\.nodePort \}\} \{\{ rule\.protocol \}\} sport set \{\{ rule\.port \}\}/,
+    /ct mark & 0x01000000 != 0 ct direction reply tcp flags syn tcp option maxseg size set 1240/,
+  ]) {
+    assert.match(template, pattern);
+  }
 });
 
-test("the forward path drops every node port on a non-tailnet interface except the external Gateway's, and never sets the forward policy to drop", async () => {
+test("the forward path accepts a published connection before the node-port drop, then drops every other node port on a non-tailnet interface except the external Gateway's, and never sets the forward policy to drop", async () => {
   const template = await readHost("roles/network/templates/nftables.conf.j2");
   const forward = template.split("chain forward {")[1]?.split("\n  }")[0];
   assert.ok(forward, "the kore_host table has a forward chain");
@@ -177,12 +184,37 @@ test("the forward path drops every node port on a non-tailnet interface except t
   assert.match(forward, /iifname "tailscale0" accept/);
   assert.match(
     forward,
-    /iifname != "tailscale0" meta l4proto \{ tcp, udp \} ct original proto-dst 30000-32767 ct original proto-dst != \{ \{\{ external_node_ports \| join\(', '\) \}\} \} drop/,
+    /iifname != "tailscale0" meta l4proto \{ tcp, udp \} ct direction original ct original proto-dst 30000-32767 ct original proto-dst != \{ \{\{ external_node_ports \| join\(', '\) \}\} \} drop/,
   );
   assert.match(
     template,
     /\{% set external_node_ports = network_port_table\.publish \| selectattr\('service', 'equalto', 'kore-gateway-external'\) \| map\(attribute='nodePort'\) \| unique \| list %\}/,
   );
+  const accept = forward.indexOf("ct mark & 0x01000000 != 0 accept");
+  assert.ok(accept >= 0 && accept < forward.indexOf("proto-dst 30000-32767"));
+});
+
+test("a reply on cni0 for a tailnet node-port connection is not dropped, because the node-port drop matches only the original direction", async () => {
+  const template = await readHost("roles/network/templates/nftables.conf.j2");
+  const forward = template.split("chain forward {")[1]?.split("\n  }")[0];
+  assert.ok(forward, "the kore_host table has a forward chain");
+  const drop = forward
+    .split("\n")
+    .find((line) => line.includes("proto-dst 30000-32767"));
+  assert.ok(drop, "the forward chain drops node ports");
+  assert.match(drop, /ct direction original/);
+  assert.doesNotMatch(drop, /ct direction reply/);
+  assert.match(drop, /iifname != "tailscale0"/);
+});
+
+test("the reply fix reaches the host only through the host-published-ports flag, which the vps overlay keeps on", async () => {
+  const tasks = await readHost("roles/network/tasks/main.yaml");
+  assert.match(
+    tasks,
+    /src: "\{\{ 'nftables\.conf\.j2' if kore_host_ports_flag \| bool else 'nftables\.conf' \}\}"/,
+  );
+  const { environment } = await loadRepository("vps");
+  assert.equal(environment.features?.["host-published-ports"], true);
 });
 
 test("the firewall still filters the input chain the same way and keeps the rollback timer that guards the first apply", async () => {

@@ -16,7 +16,10 @@ export function clusterResolutionArgs(
   if (!featureEnabled(environment, platformDnsFlag)) {
     return [];
   }
-  if (component === "kore-platform-backstage") {
+  if (
+    component === "kore-platform-backstage" ||
+    component === "kore-canary-prober"
+  ) {
     return ["--set-string", `localCa.configMap=${localCaConfigMap}`];
   }
   if (component === "kore-platform-dns") {

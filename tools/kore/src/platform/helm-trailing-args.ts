@@ -11,6 +11,7 @@ import {
   type Repository,
 } from "../config/index.js";
 import { backupFactsHelmArgs } from "./backup-facts-values.js";
+import { canaryProberHelmArgs } from "./canary-prober-values.js";
 import { goldenPathArgs } from "./golden-path-args.js";
 import { platformChartArgs } from "./platform-chart-args.js";
 
@@ -25,6 +26,7 @@ export function trailingArgs(
     ...applicationImageArgs(repository, component.name),
     ...alertAndServiceArgs(repository, component),
     ...backupFactsHelmArgs(repository, component),
+    ...canaryProberHelmArgs(repository, component),
     ...dashboardSidecarHelmArgs(repository.environment, component.name),
     ...prometheusPortalHelmArgs(repository.environment, component.name),
     ...keycloakOperatorProbeHelmArgs(repository.environment, component.name),

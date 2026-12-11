@@ -36,6 +36,7 @@ test("local with platform-argocd-delivery turned off is owned entirely by kore a
       features: {
         ...repository.environment.features,
         [platformArgocdDeliveryFlag]: false,
+        "undercurrent-delivery": false,
       },
     },
   };

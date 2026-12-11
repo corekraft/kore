@@ -61,13 +61,40 @@ Tailscale SSH is off on the VM (`tailscale_ssh: false`): its own sshd checks
 1. `gh auth login` with a fine-grained token limited to `corekraft/kore`.
 2. `claude` and sign in.
 
+## The judge host
+
+The role `judge` makes the virtual machine `kore-judge` only while the flag
+`judge-host` is on in the vps overlay. With the flag off, the playbook makes no
+machine. The playbook never deletes the machine.
+
+The machine runs no SSH server and is not on the tailnet. The host firewall
+drops each new connection that it forwards to the machine. A person reaches it
+only through kore-vps:
+
+1. `ssh debian@kore-vps`
+2. `sudo incus exec kore-judge -- su - judge`
+
+The harness is in `/opt/kore-harness`. It is a copy of the commit of the last
+hand apply, and that commit must be on `main`. The user `judge` cannot change
+it.
+
+| Part of the node (64 GiB) | Memory | Disk in the thin pool (1000 GiB) |
+| ------------------------- | ------ | -------------------------------- |
+| k3s (vps overlay)         | 20 GiB | none                             |
+| kore-agents               | 40 GiB | 800 GiB                          |
+| kore-judge                | 4 GiB  | 40 GiB                           |
+
 ## Published ports
 
 `port-table.yaml` is the one table of what the host publishes: each public or
 tailnet port, the node port it maps to and the Service that owns it. The
-`network` role redirects each port to its node port, per address, and drops
-every other node port that arrives off the tailnet, except the external
-Gateway's. The host's public and tailnet addresses come from the play's facts
+`network` role rewrites each published port to its node port before connection
+tracking, per address, and puts the port back on the reply. It uses no NAT,
+because kube-proxy does not see a connection that the host already mapped. A
+tailnet port answers only the tailnet and the pods. A rewritten connection carries the mark bit `0x01000000`, which only
+published ports use, and its TCP segments are limited to 1240 bytes, because a
+path MTU error does not return to a rewritten connection. The role drops every other
+node port that arrives off the tailnet, except the external Gateway's. The host's public and tailnet addresses come from the play's facts
 (`kore_host_addresses` in `site.yaml`); the `k3s` role publishes them to the
 cluster as the `kore-host-addresses` ConfigMap. Neither address is in the
 repository, and that task's output is suppressed. All of it sits behind the
@@ -156,9 +183,12 @@ override, `-e kernel_reboot_outside_window_override=true`, which is printed when
 used. It never bypasses the flag or the reboot-required check.
 
 Before the reboot it stops the agent panes with `kore-agent-panes stop`, and after
-it restarts them with `kore-agent-panes restart`. With a live pane the stop refuses, stops nothing,
-and the run ends before the reboot. Do not add `--yes` by hand, even though the refusal suggests it:
-let each pane's creator close it, then run the playbook again. Consent for the window waits on #3634.
+it restarts them with `kore-agent-panes restart`. While `kernel-reboot-in-window` is on, with a live pane another session created, the stop refuses, stops nothing,
+and the run ends before the reboot. While the flag is on, do not add `--yes` by hand: it does not stop another session's
+pane, and the refusal does not suggest it. Let each pane's creator close it, then run the playbook
+again. The consent for stopping panes in the reboot window is recorded in
+[The scheduled reboot window stops other sessions' terminals after a notice and a grace period](../../../docs/domains/factory/decisions/0234-the-scheduled-reboot-window-stops-other-sessions-terminals-after-a-notice-and-a-grace-period.md),
+behind the same flag. While the flag is on and the clock is inside the window, the playbook stops the panes with `kore-agent-panes stop --window`; outside the window it stops them as before, without `--window`.
 The `agent-panes` role installs that
 wrapper on kore-vps, and it runs `harness panes` as the agent inside the kore-agents VM
 through incus. Until `mise run vps-apply` has installed it, the run refuses before any change.
@@ -184,11 +214,36 @@ so the rerun runs every step again, reboot included. To discard a marker, remove
 and every release are Ready on their own: the next run then starts a new reboot,
 which refuses while `/var/run/reboot-required` is absent.
 
+## The host-update role
+
+The `host-update` role is the last role of the play. It runs in one of two
+states, chosen by the `host-update-shadow` flag in
+`infra/environments/vps/environment.yaml`.
+
+With the flag on, the role installs the path of the shadow run: the `git`
+package, the `kore-update` system user and group (shell `/usr/sbin/nologin`, no
+sudo rights), the pinned Node archive from nodejs.org, checked against the
+sha256 in `host_update_node_sha256`, and the host updater, copied from the
+checkout after `mise run harness-build` in it. The Node version is read from
+`agents_tools.node` of the agents role. The config directory holds the file
+`applied`: the commit of the checkout, written only when the checkout is clean
+and its commit is on `origin/main`, and removed otherwise. The config directory
+is mode `0755` and the file `applied` is mode `0644`, both owned by root.
+The role also installs the service `kore-host-update-shadow.service`, which runs
+the host updater as `kore-update` with its state in `/var/lib/kore-host-update`,
+and the timer `kore-host-update-shadow.timer`, which runs the service every
+`host_update_interval` (15 minutes by default). The role reloads systemd, then
+enables and starts the timer.
+
+With the flag off, the role removes the shadow units, the config, install and
+state directories, and the `kore-update` user and group. It never removes the
+`git` package.
+
 ## The OpenBao static seal key
 
 The `openbao` role places the static seal key that OpenBao unseals itself with
 after a reboot ([ADR 0168](../../../docs/domains/secrets/decisions/0168-the-openbao-static-seal-key-is-a-recorded-exception-to-no-plaintext-on-disk.md),
-the one recorded exception to no plaintext on disk). It runs last in the play and
+the one recorded exception to no plaintext on disk). It runs after `k3s` and
 does nothing while the `openbao` flag in `infra/environments/vps/environment.yaml`
 is off (off until a live run and `harness flag activate`).
 

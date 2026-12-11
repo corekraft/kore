@@ -9,3 +9,5 @@ export type {
 } from "./app-images.js";
 export { gitAppSource } from "./app-source.js";
 export type { AppSource, GitAppSourceOptions } from "./app-source.js";
+export { classifyMigrationFile } from "./migration-file.js";
+export type { MigrationFile } from "./migration-file.js";

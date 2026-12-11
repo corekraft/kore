@@ -4,6 +4,7 @@ import * as charterFlag from "./charter-flag.js";
 import * as charterGather from "./charter-gather.js";
 import * as checklist from "./checklist.js";
 import * as checks from "./checks.js";
+import * as closingAudit from "./closing-audit.js";
 import * as declarationAudit from "./declaration-audit.js";
 import * as declaration from "./declaration.js";
 import * as diffSelect from "./diff-select.js";
@@ -12,9 +13,15 @@ import * as freshness from "./freshness.js";
 import * as judge from "./index.js";
 import * as hostnameValidate from "./hostname-claims-validate.js";
 import * as precheck from "./precheck.js";
+import * as precheckSummary from "./precheck-summary.js";
 import * as prDiff from "./pr-diff.js";
 import * as prRead from "./pr-read.js";
 import * as prBody from "./pr-body.js";
+import * as releaseGate from "./release-gate.js";
+import * as releaseGather from "./release-gather.js";
+import * as releaseOrigin from "./release-origin.js";
+import * as releaseProof from "./release-proof.js";
+import * as releaseProofFlag from "./release-proof-flag.js";
 import * as reviewFindings from "./review-findings.js";
 import * as reviewPost from "./review-post.js";
 import * as reviewRun from "./review-run.js";
@@ -36,9 +43,15 @@ vi.mock("./freshness.js");
 vi.mock("./diff-select.js");
 vi.mock("./errors.js");
 vi.mock("./precheck.js");
+vi.mock("./precheck-summary.js");
 vi.mock("./pr-diff.js");
 vi.mock("./pr-read.js");
 vi.mock("./pr-body.js");
+vi.mock("./release-gate.js");
+vi.mock("./release-gather.js");
+vi.mock("./release-origin.js");
+vi.mock("./release-proof-flag.js");
+vi.mock("./release-proof.js");
 vi.mock("./review-findings.js");
 vi.mock("./review-post.js");
 vi.mock("./review-run.js");
@@ -49,20 +62,36 @@ vi.mock("./self-change-flag.js");
 vi.mock("./send-back.js");
 
 const EXPORTED: readonly string[] = [
+  "ACTIVATION",
+  "ACTIVATION_FLAG",
   "BranchReview",
   "CHALLENGE_VERDICTS",
+  "CI_JOB",
   "FULL_JOB",
   "FULL_WORKFLOW",
   "JudgeError",
   "KORE_CLI",
+  "LIGHT_PATH_FLAG",
   "LOOP_SELF_CHANGE_FLAG",
   "MAX_REVIEW_RUNS",
   "NONE",
   "PATTERNS",
   "PATTERN_NONE_FLAG",
+  "RELEASE_BRANCH",
+  "RELEASE_LABEL",
   "REPLAY_COMMAND",
   "REPLAY_WINDOW",
   "ReviewRun",
+  "SAMPLE_LIMIT_PERCENT",
+  "SAMPLE_MINIMUM",
+  "SAMPLE_WINDOW_DAYS",
+  "SCAN_JOB",
+  "UPSTREAM_RULE",
+  "VERDICT_CARRY_FLAG",
+  "activationGate",
+  "activationOn",
+  "activeReleaseRun",
+  "apiFor",
   "applyChecklist",
   "approvalFor",
   "approvalText",
@@ -72,50 +101,78 @@ const EXPORTED: readonly string[] = [
   "authorCheck",
   "authorMarker",
   "bundledRuleSources",
+  "carriedTrailOf",
   "challengeMarker",
+  "changeWriters",
   "charterGuardOn",
+  "classifyLightPath",
   "cliBuilt",
+  "closingReferences",
   "diffStat",
   "findingsFrom",
   "frictionOf",
+  "fullRunListArgs",
   "fullWorkflowPresent",
   "gateFor",
   "gatherAppChecks",
   "gatherChecks",
+  "gatherReleaseFacts",
   "guardCharter",
   "harnessFreshness",
   "hasJudgeApproval",
   "hasSentBack",
   "hostnameClaims",
+  "isLightPullRequest",
+  "job",
   "koreBuildRefusal",
+  "lightPathOn",
+  "lightSkipReason",
   "localFlagOn",
   "loopSelfChangeOn",
+  "mainMergeCheck",
   "modesFrom",
+  "movedDeclaration",
   "noneReplayGate",
+  "originRepoOf",
   "parseDeclaration",
   "parseLabels",
+  "patternCheckOf",
   "patternNoneOn",
   "postReview",
   "precheck",
+  "proveRelease",
   "readAuthor",
+  "readAuthors",
+  "readChangeCommits",
   "readPr",
   "readPrDiff",
+  "readReleasePull",
   "readTrail",
+  "recordSendBackEvent",
+  "releaseCheckGaps",
+  "releaseContentProof",
+  "releaseProofOn",
   "renderPrBody",
   "reviewBody",
   "reviewCheck",
   "reviewerBrief",
   "reviewersFor",
   "ruleLabels",
+  "runLightSample",
   "runNoneReplay",
   "selectDiff",
   "selfChangeCheck",
   "sendBackBody",
+  "sendBackLabel",
+  "sendBackLedgerOf",
   "sendBackStanding",
   "sentBackAt",
   "summary",
   "trailFromRecord",
   "trailOf",
+  "upstreamGateModeOf",
+  "verdictHeads",
+  "withLightReview",
 ];
 
 it("the judge barrel exposes exactly the names its callers import", () => {
@@ -132,13 +189,25 @@ it("each export is the unit's own export, not a copy or a wrapper", () => {
   expect(judge.PATTERNS).toBe(declaration.PATTERNS);
   expect(judge.parseDeclaration).toBe(declaration.parseDeclaration);
   expect(judge.auditDeclaration).toBe(declarationAudit.auditDeclaration);
+  expect(judge.movedDeclaration).toBe(declarationAudit.movedDeclaration);
   expect(judge.harnessFreshness).toBe(freshness.harnessFreshness);
   expect(judge.reviewCheck).toBe(checks.reviewCheck);
   expect(judge.precheck).toBe(precheck.precheck);
   expect(judge.renderPrBody).toBe(prBody.renderPrBody);
   expect(judge.readPr).toBe(prRead.readPr);
+  expect(judge.closingReferences).toBe(closingAudit.closingReferences);
+  expect(judge.activeReleaseRun).toBe(releaseGather.activeReleaseRun);
+  expect(judge.gatherReleaseFacts).toBe(releaseGather.gatherReleaseFacts);
+  expect(judge.proveRelease).toBe(releaseProof.proveRelease);
+  expect(judge.apiFor).toBe(prRead.apiFor);
+  expect(judge.readReleasePull).toBe(releaseGate.readReleasePull);
+  expect(judge.releaseCheckGaps).toBe(releaseGate.releaseCheckGaps);
+  expect(judge.releaseContentProof).toBe(releaseGate.releaseContentProof);
+  expect(judge.RELEASE_LABEL).toBe(releaseGate.RELEASE_LABEL);
+  expect(judge.RELEASE_BRANCH).toBe(releaseOrigin.RELEASE_BRANCH);
+  expect(judge.releaseProofOn).toBe(releaseProofFlag.releaseProofOn);
   expect(judge.readPrDiff).toBe(prDiff.readPrDiff);
-  expect(judge.summary).toBe(precheck.summary);
+  expect(judge.summary).toBe(precheckSummary.summary);
   expect(judge.findingsFrom).toBe(reviewFindings.findingsFrom);
   expect(judge.postReview).toBe(reviewPost.postReview);
   expect(judge.ReviewRun).toBe(reviewRun.ReviewRun);
@@ -156,8 +225,10 @@ it("each export is the unit's own export, not a copy or a wrapper", () => {
   expect(judge.CHALLENGE_VERDICTS).toBe(selfChange.CHALLENGE_VERDICTS);
   expect(judge.authorMarker).toBe(selfChange.authorMarker);
   expect(judge.readAuthor).toBe(selfChange.readAuthor);
+  expect(judge.readAuthors).toBe(selfChange.readAuthors);
   expect(judge.challengeMarker).toBe(selfChange.challengeMarker);
   expect(judge.selfChangeCheck).toBe(selfChange.selfChangeCheck);
+  expect(judge.lightPathOn).toBe(selfChangeFlag.lightPathOn);
   expect(judge.localFlagOn).toBe(selfChangeFlag.localFlagOn);
   expect(judge.loopSelfChangeOn).toBe(selfChangeFlag.loopSelfChangeOn);
   expect(judge.LOOP_SELF_CHANGE_FLAG).toBe(

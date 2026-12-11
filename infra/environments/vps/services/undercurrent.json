@@ -1,0 +1,28 @@
+{
+  "apiVersion": "platform.kore.dev/v1alpha1",
+  "kind": "Service",
+  "metadata":
+    {
+      "name": "undercurrent",
+      "annotations":
+        { "argocd.argoproj.io/compare-options": "IgnoreExtraneous" }
+    },
+  "spec":
+    {
+      "organization": "platform",
+      "repository": "github.com/corekraft/undercurrent",
+      "environments": ["vps"],
+      "gateway": "internal",
+      "components": { "frontend": {}, "bff": {} },
+      "databases":
+        [
+          {
+            "name": "undercurrent-db",
+            "version": 18,
+            "size": "1Gi",
+            "retentionPolicy": "Retain",
+            "backup": false
+          }
+        ]
+    }
+}

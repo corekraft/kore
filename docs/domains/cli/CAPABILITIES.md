@@ -1,7 +1,7 @@
 ---
 status: active
 summary: The capabilities the Kore CLI offers, each with its status written by harness capability status from its evidence, its flag or the reason it has none, the products it serves and its items.
-last-verified: 2026-11-29
+last-verified: 2026-12-09
 capabilities:
   [
     {
@@ -48,6 +48,83 @@ capabilities:
       decided-by: [36],
       environments: {},
     },
+    {
+      id: command-table,
+      title: Every command is named in one table that says which of its actions mutate,
+      status: decided,
+      flag: none,
+      flag-reason: Older than flags; it orders the command table and changes nothing a cluster runs by itself,
+      products: [cli],
+      items: [2522],
+      decided-by: [238],
+      environments: {},
+    },
+    {
+      id: structured-output,
+      title: A command that reports state prints JSON when it is given --json,
+      status: decided,
+      flag: none,
+      flag-reason: Older than flags; it changes only how a report is printed,
+      products: [cli],
+      items: [2522],
+      decided-by: [238],
+      environments: {},
+    },
+    {
+      id: named-context-mutation,
+      title: A mutating action names its environment and its configured context,
+      status: decided,
+      flag: none,
+      flag-reason: Older than flags; it refuses a mutation with no environment and changes nothing a cluster runs by itself,
+      products: [cli],
+      items: [2522],
+      decided-by: [238],
+      environments: {},
+    },
+    {
+      id: environment-lock,
+      title: One mutation at a time per cluster and a live holder is named,
+      status: decided,
+      flag: none,
+      flag-reason: Older than flags; it orders mutations and changes nothing a cluster runs by itself,
+      products: [cli, local-environment],
+      items: [2522],
+      decided-by: [238],
+      environments: {},
+    },
+    {
+      id: operation-journal,
+      title: Every mutating operation is journaled with secrets redacted and kore journal reads it back,
+      status: decided,
+      flag: none,
+      flag-reason: Older than flags; it records operations and changes nothing a cluster runs by itself,
+      products: [cli],
+      items: [2522],
+      decided-by: [238],
+      environments: {},
+    },
+    {
+      id: injectable-runner,
+      title: External tool calls go through one injectable runner so commands run without a cluster,
+      status: decided,
+      flag: none,
+      flag-reason: Older than flags; it is the seam external calls pass through and changes nothing a cluster runs by itself,
+      products: [cli, catalog-engine],
+      items: [2522],
+      decided-by: [238],
+      environments: {},
+    },
+    {
+      id: doctor,
+      title: kore doctor reports the host's and the environment's prerequisites read-only,
+      status: decided,
+      flag: none,
+      flag-reason: A read-only report; it changes nothing a cluster runs by itself,
+      products: [cli, local-environment],
+      items: [2522],
+      decided-by: [238],
+      environments: {},
+    },
   ]
 ---
 
@@ -59,7 +136,7 @@ from its evidence, never by hand
 Refinements of 2026-11-29). What each one offers and refuses is in the
 [charter](CHARTER.md).
 
-None of the four has a flag. Each is older than flags or a read-only check,
+None of the eleven has a flag. Each is older than flags or a read-only check,
 and none changes what a cluster runs by itself. None has a `shape:impl` item,
 so the status command does not count any as `built` yet, though each is built
 and runs today.
@@ -140,24 +217,101 @@ stay up about five seconds with no `address already in use` or fatal log line.
 - **Items:** none filed; it was built with ADR 0036.
 - **Environments:** none.
 
-## Not yet a capability
+## command-table
 
-Each is built and serves an AGENTS.md rule, but no accepted ADR decides it, so
-the status command would refuse it. #2522 asks for the decision; once it closes,
-each is added with `flag: none`, `decided-by` naming the new ADR and #2522
-among its items.
+Every command is one entry in one table, and the entry names the actions that
+mutate. An action the entry does not list is refused before any lock or journal
+entry is written.
 
-- **`command-table`**: one table names every command and which actions mutate;
-  usage text and the operator guide stay in step with it.
-- **`structured-output`**: a command that reports state prints JSON with
-  `--json`.
-- **`named-context-mutation`**: a mutating action needs `--environment`, and
-  every kubectl and Helm call names the overlay's configured context.
-- **`environment-lock`**: one mutation at a time per environment.
-- **`operation-journal`**: every mutating operation appended to the
-  environment's journal, redacted, and read back by `kore journal`.
-- **`injectable-runner`**: every external process through one runner, with a
-  watchdog, a kubectl request timeout and a bounded retry of transient
-  mutations.
-- **`doctor`**: `kore doctor` reports prerequisites read-only, each with its
-  fix.
+- **Decided by** [The Kore CLI's built mechanics are decided as capabilities](decisions/0238-the-kore-cli-s-built-mechanics-are-decided-as-capabilities.md)
+  (accepted).
+- **Flag:** none. Older than flags; it orders the command table.
+- **Products:** the Kore CLI itself.
+- **Items:** [Decide the Kore CLI's built capabilities: command table, output, contexts, lock, journal, runner and doctor](https://github.com/corekraft/kore/issues/2522).
+- **Environments:** none.
+
+## structured-output
+
+A command that reports state prints one JSON value when it is given `--json`,
+in place of its text.
+
+- **Decided by** [The Kore CLI's built mechanics are decided as capabilities](decisions/0238-the-kore-cli-s-built-mechanics-are-decided-as-capabilities.md)
+  (accepted).
+- **Flag:** none. It changes only how a report prints.
+- **Products:** the Kore CLI itself.
+- **Items:** [Decide the Kore CLI's built capabilities: command table, output, contexts, lock, journal, runner and doctor](https://github.com/corekraft/kore/issues/2522).
+- **Environments:** none.
+
+## named-context-mutation
+
+A mutating action needs `--environment`, and the command is refused without it.
+The mutation runs under that environment's lock, and its journal entry records
+the overlay's configured kube context.
+
+- **Decided by** [The Kore CLI's built mechanics are decided as capabilities](decisions/0238-the-kore-cli-s-built-mechanics-are-decided-as-capabilities.md)
+  (accepted).
+- **Flag:** none. It refuses a mutation with no environment and changes nothing
+  a cluster runs by itself.
+- **Products:** the Kore CLI itself.
+- **Items:** [Decide the Kore CLI's built capabilities: command table, output, contexts, lock, journal, runner and doctor](https://github.com/corekraft/kore/issues/2522).
+- **Environments:** none.
+
+## environment-lock
+
+One mutation at a time per cluster. A mutation takes the lock keyed by the
+cluster name, waits for a live holder, and then refuses, naming the holder. An
+environment with no cluster is keyed by its own name. The wait and the refusal
+are decided by [Worktrees sharing a cluster share its locks, tags and forward](../local-environment/decisions/0094-worktrees-sharing-a-cluster-share-its-locks-tags-and-forward.md).
+
+- **Decided by** [The Kore CLI's built mechanics are decided as capabilities](decisions/0238-the-kore-cli-s-built-mechanics-are-decided-as-capabilities.md)
+  (accepted), which cites that record and does not restate it.
+- **Flag:** none. Older than flags; it orders mutations.
+- **Products:** the Kore CLI itself; Local environment, whose cluster shares the
+  lock.
+- **Items:** [Decide the Kore CLI's built capabilities: command table, output, contexts, lock, journal, runner and doctor](https://github.com/corekraft/kore/issues/2522).
+- **Environments:** none.
+
+## operation-journal
+
+Each mutating operation is appended to the environment's journal, with
+secret-looking arguments redacted. `kore journal` reads it back, and an
+operation that started and never ended reads as interrupted.
+
+- **Decided by** [The Kore CLI's built mechanics are decided as capabilities](decisions/0238-the-kore-cli-s-built-mechanics-are-decided-as-capabilities.md)
+  (accepted).
+- **Flag:** none. It records operations and changes nothing a cluster runs by
+  itself.
+- **Products:** the Kore CLI itself.
+- **Items:** [Decide the Kore CLI's built capabilities: command table, output, contexts, lock, journal, runner and doctor](https://github.com/corekraft/kore/issues/2522).
+- **Environments:** none.
+
+## injectable-runner
+
+A command runs its external tools through one runner interface, so a unit test
+can run it with a fake runner and start no process. Transient kubectl mutations
+are retried in that layer, as [Restart readiness and transient kubectl retry](../catalog-engine/decisions/0065-restart-readiness-and-transient-kubectl-retry.md)
+decides. The runner's watchdog and the recovery of a dead owner's lock are not
+decided here.
+
+- **Decided by** [The Kore CLI's built mechanics are decided as capabilities](decisions/0238-the-kore-cli-s-built-mechanics-are-decided-as-capabilities.md)
+  (accepted).
+- **Flag:** none. It is the seam external calls pass through and changes nothing
+  a cluster runs by itself.
+- **Products:** the Kore CLI itself; the catalog engine, whose retry runs in it.
+- **Items:** [Decide the Kore CLI's built capabilities: command table, output, contexts, lock, journal, runner and doctor](https://github.com/corekraft/kore/issues/2522).
+- **Environments:** none.
+
+## doctor
+
+`kore doctor` reports the host's tools and the environment's prerequisites and
+run-time values. It is read-only: each check reads a version or a listing, and
+it exits 1 when a check fails.
+
+- **Decided by** [The Kore CLI's built mechanics are decided as capabilities](decisions/0238-the-kore-cli-s-built-mechanics-are-decided-as-capabilities.md)
+  (accepted).
+- **Flag:** none. A read-only report; it changes nothing a cluster runs by
+  itself.
+- **Products:** the Kore CLI itself; Local environment, whose prerequisites it
+  reports.
+- **Items:** [Decide the Kore CLI's built capabilities: command table, output, contexts, lock, journal, runner and doctor](https://github.com/corekraft/kore/issues/2522).
+- **Environments:** none.

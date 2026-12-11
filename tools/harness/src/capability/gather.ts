@@ -2,16 +2,20 @@ import { VPS_ENVIRONMENT } from "../flag/index.js";
 import type { Capability } from "../kb/index.js";
 import type { FlagFacts, ItemFacts } from "./evidence.js";
 
+export interface ClosingPullRequest {
+  number: number;
+  merged: boolean;
+}
+
 export interface IssueRecord {
   closed: boolean;
   completed: boolean;
   labels: readonly string[];
-  pullRequests: readonly number[];
+  pullRequests: readonly ClosingPullRequest[];
 }
 
 export interface EvidenceSource {
-  issue(number: number): Promise<IssueRecord>;
-  pullRequestMerged(number: number): Promise<boolean>;
+  issues(numbers: readonly number[]): Promise<ReadonlyMap<number, IssueRecord>>;
   declaredFlags(): Promise<ReadonlySet<string>>;
   activations(): Promise<ReadonlySet<string>>;
   liveRun(flag: string): Promise<boolean>;
@@ -22,20 +26,11 @@ export interface GatheredFacts {
   flags: ReadonlyMap<string, FlagFacts>;
 }
 
-async function itemFactsOf(
-  number: number,
-  source: EvidenceSource,
-): Promise<ItemFacts> {
-  const issue = await source.issue(number);
-  let shippedByMerge = false;
-  if (issue.closed && issue.completed) {
-    for (const pullRequest of issue.pullRequests) {
-      if (await source.pullRequestMerged(pullRequest)) {
-        shippedByMerge = true;
-        break;
-      }
-    }
-  }
+function itemFactsOf(number: number, issue: IssueRecord): ItemFacts {
+  const shippedByMerge =
+    issue.closed &&
+    issue.completed &&
+    issue.pullRequests.some((pullRequest) => pullRequest.merged);
   return {
     number,
     labels: [...issue.labels],
@@ -59,9 +54,9 @@ export async function gatherFacts(
   source: EvidenceSource,
 ): Promise<GatheredFacts> {
   const items = new Map<number, ItemFacts>();
-  const numbers = new Set(capabilities.flatMap((item) => item.items));
-  for (const number of numbers) {
-    items.set(number, await itemFactsOf(number, source));
+  const numbers = [...new Set(capabilities.flatMap((item) => item.items))];
+  for (const [number, issue] of await source.issues(numbers)) {
+    items.set(number, itemFactsOf(number, issue));
   }
   const flags = new Map<string, FlagFacts>();
   const names = flagNamesOf(capabilities);

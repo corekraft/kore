@@ -1,5 +1,16 @@
 export { imageForApplication, loadImageLock } from "./image-lock.js";
 export type { ImageLockEntry, LockedImage } from "./image-lock.js";
+export {
+  readAppImageLock,
+  removeAppImageLock,
+  writeAppImageService,
+} from "./app-image-lock.js";
+export type {
+  AppImageComponent,
+  AppImageLock,
+  AppImageService,
+} from "./app-image-lock.js";
+export { appImageReference } from "./app-image-reference.js";
 export { platformImageLockErrors } from "./platform-image-lock.js";
 export { managedLockErrors } from "./managed-lock.js";
 export { renderedImages, unapprovedImages } from "./rendered-images.js";
@@ -36,6 +47,7 @@ export {
   withSecretsRedacted,
 } from "./registry-auth.js";
 export type { RegistryCredential } from "./registry-auth.js";
+export { applyRegistryPullSecret } from "./registry-pull-secret.js";
 export {
   ensureRegistryTrust,
   loadRegistryCa,
@@ -48,6 +60,14 @@ export {
 } from "./k3d-registry-trust.js";
 export { withRegistryClient } from "./registry-client.js";
 export { copyAndVerifyCandidate } from "./registry-copy.js";
+export { verifyAppImageService } from "./app-image-verify.js";
+export { readServiceSourceRepository } from "./service-source-repository.js";
+export { lockAppImage } from "./app-image-locking.js";
+export type { AppImageLockRequest } from "./app-image-locking.js";
+export { copyAppImageService } from "./app-image-copy.js";
+export type { AppImageCopyResult } from "./app-image-copy.js";
+export type { ServiceSourceRepository } from "./service-source-repository.js";
+export type { AppImageVerdict } from "./app-image-verify.js";
 export type { CopyCandidate, CopyVerdict } from "./registry-copy.js";
 export {
   publishedDigest,

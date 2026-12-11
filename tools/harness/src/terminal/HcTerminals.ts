@@ -138,7 +138,10 @@ export class HcTerminals implements Terminals {
     const found: Terminal[] = [];
     for (const row of raw.terminals) {
       if (filter.childrenOf === undefined || row.parent === filter.childrenOf) {
-        const terminal = await this.get(row.address);
+        const terminal =
+          filter.withoutLabels === true
+            ? toTerminal(row)
+            : await this.get(row.address);
         if (isError(terminal)) {
           return terminal;
         }

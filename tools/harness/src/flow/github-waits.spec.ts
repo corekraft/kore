@@ -121,6 +121,58 @@ describe("githubSpans", () => {
   });
 });
 
+describe("githubSpans merge waits", () => {
+  it("ends each pull request's wait at its own merge, in the order they merged", () => {
+    const first = at(0, "pr.opened", { number: 1 });
+    const second = at(50, "pr.opened", { number: 2 });
+    const secondMerged = at(70, "pr.merged", { number: 2 });
+    const firstMerged = at(200, "pr.merged", { number: 1 });
+    expect(
+      githubSpans([first, second, secondMerged, firstMerged], 5000),
+    ).toEqual([["merge", time(first), time(firstMerged)]]);
+  });
+
+  it("counts a pull request's overlap with another of the idea once", () => {
+    const first = at(0, "pr.opened", { number: 1 });
+    const second = at(50, "pr.opened", { number: 2 });
+    const firstMerged = at(100, "pr.merged", { number: 1 });
+    const secondMerged = at(150, "pr.merged", { number: 2 });
+    expect(
+      githubSpans([first, second, firstMerged, secondMerged], 5000),
+    ).toEqual([["merge", time(first), time(secondMerged)]]);
+  });
+
+  it("keeps a gap between two pull requests of one idea out of the wait", () => {
+    const first = at(0, "pr.opened", { number: 1 });
+    const firstMerged = at(100, "pr.merged", { number: 1 });
+    const second = at(400, "pr.opened", { number: 2 });
+    const secondMerged = at(450, "pr.merged", { number: 2 });
+    expect(
+      githubSpans([first, firstMerged, second, secondMerged], 5000),
+    ).toEqual([
+      ["merge", time(first), time(firstMerged)],
+      ["merge", time(second), time(secondMerged)],
+    ]);
+  });
+
+  it("ends the wait of a pull request that never merged when the idea's next pull request opens", () => {
+    const closedUnmerged = at(0, "pr.opened", { number: 1 });
+    const next = at(60, "pr.opened", { number: 2 });
+    const nextMerged = at(100, "pr.merged", { number: 2 });
+    expect(githubSpans([closedUnmerged, next, nextMerged], 5000)).toEqual([
+      ["merge", time(closedUnmerged), time(nextMerged)],
+    ]);
+  });
+
+  it("stops a never-merged last pull request at the issue's close", () => {
+    const opened = at(0, "pr.opened", { number: 1 });
+    const closed = at(80, "issue.closed");
+    expect(githubSpans([opened, closed], 5000)).toEqual([
+      ["merge", time(opened), time(closed)],
+    ]);
+  });
+});
+
 describe("githubWaits", () => {
   const wait: GithubWait = ["merge", 100, 300];
 

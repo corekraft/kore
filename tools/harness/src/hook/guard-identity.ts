@@ -1,6 +1,7 @@
 import { CommandError, type CliDeps } from "../runtime/index.js";
 import {
   recordsOfTerminal,
+  sessionNameError,
   SessionRegistry,
   terminalsFor,
   type TerminalRecords,
@@ -55,9 +56,16 @@ async function resolve(deps: CliDeps, terminals: Terminals): Promise<Resolved> {
   if (id === undefined) {
     return {};
   }
+  const live = await terminals.get(id);
+  const unreachable = "error" in live && live.error.kind === "unavailable";
+  const name = "error" in live ? undefined : live.name;
+  if (!unreachable && !isSessionName(name)) {
+    return {};
+  }
   let found: TerminalRecords;
   try {
-    found = await recordsOfTerminal(await SessionRegistry.open(deps), id);
+    const registry = await SessionRegistry.open(deps);
+    found = await recordsOfTerminal(registry, id, name);
   } catch (error) {
     if (error instanceof CommandError) {
       return {};
@@ -74,15 +82,16 @@ async function resolve(deps: CliDeps, terminals: Terminals): Promise<Resolved> {
     role: record.role,
     ...(record.idea === undefined ? {} : { idea: record.idea }),
   };
-  const live = await terminals.get(id);
-  if ("error" in live) {
-    return live.error.kind === "unavailable"
-      ? { identity: { ...identity, checked: false } }
-      : {};
+  if (unreachable) {
+    return { identity: { ...identity, checked: false } };
   }
-  return live.name === record.name
+  return name === record.name
     ? { identity: { ...identity, checked: true } }
     : {};
+}
+
+function isSessionName(name: string | undefined): boolean {
+  return name !== undefined && sessionNameError(name) === undefined;
 }
 
 function unreadableNotice(record: UnreadableRecord, id: string): string {

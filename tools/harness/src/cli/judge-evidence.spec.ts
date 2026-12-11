@@ -1,13 +1,19 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { judgeEvidence } from "../evidence/index.js";
 import { JudgeError, type AuditFinding } from "../judge/index.js";
+import { verdictCarryOn } from "../queue/index.js";
 import { contextWith, fakeLedger } from "./command-support.js";
 import { CLOCK, reportOf } from "./judge-command-support.js";
+import { judgeEvidenceValidOn } from "./judge-evidence-valid-flag.js";
 import { recordEvidence, withEvidence } from "./judge-evidence.js";
 
 vi.mock("../evidence/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../evidence/index.js")>()),
   judgeEvidence: vi.fn(),
+}));
+vi.mock("../queue/index.js", () => ({ verdictCarryOn: vi.fn() }));
+vi.mock("./judge-evidence-valid-flag.js", () => ({
+  judgeEvidenceValidOn: vi.fn(),
 }));
 
 const HEAD = "0123456789abcdef0123456789abcdef01234567";
@@ -35,6 +41,7 @@ const written = (fake: ReturnType<typeof fakeLedger>) =>
 
 beforeEach(() => {
   vi.mocked(judgeEvidence).mockResolvedValue([]);
+  vi.mocked(judgeEvidenceValidOn).mockResolvedValue(false);
 });
 
 describe("withEvidence reads the change evidence onto the judge's report", () => {
@@ -59,14 +66,25 @@ describe("withEvidence reads the change evidence onto the judge's report", () =>
     expect(judgeEvidence).not.toHaveBeenCalled();
   });
 
-  it("turns a failed read into an unreadable finding, so the audit item never stops the judge", async () => {
-    vi.mocked(judgeEvidence).mockRejectedValue(new JudgeError("HTTP 403."));
+  it("lets the evidence read carry a status across a clean merge of main when verdict-carry is on", async () => {
+    vi.mocked(verdictCarryOn).mockResolvedValueOnce(true);
+    await withEvidence(context(), "/r", "o/k", CHECKED);
+    expect(judgeEvidence).toHaveBeenCalledWith(
+      runner,
+      expect.objectContaining({ carryOn: true }),
+    );
+  });
+
+  it("turns unreadable output into an evidence-unreadable finding, so the audit item never stops the judge", async () => {
+    vi.mocked(judgeEvidence).mockRejectedValue(
+      new JudgeError("gh returned unreadable output for PR #42."),
+    );
     const out = await withEvidence(context(), "/r", "o/k", CHECKED);
     expect(out.evidence).toEqual([
       {
         item: "evidence-unreadable",
         file: "kore/evidence status",
-        detail: "HTTP 403.",
+        detail: "gh returned unreadable output for PR #42.",
         fix: "check `gh auth status`, then rerun harness judge precheck 42",
       },
     ]);
@@ -78,6 +96,44 @@ describe("withEvidence reads the change evidence onto the judge's report", () =>
     await expect(withEvidence(context(), "/r", "o/k", CHECKED)).rejects.toBe(
       bug,
     );
+  });
+});
+
+describe("withEvidence under the judge-evidence-valid flag", () => {
+  it("asks for the proof check and marks the report for an evidence review when the flag is on", async () => {
+    vi.mocked(judgeEvidenceValidOn).mockResolvedValue(true);
+    const c = context();
+    expect(await withEvidence(c, "/r", "o/k", CHECKED)).toEqual({
+      ...CHECKED,
+      evidence: [],
+      evidenceReview: true,
+    });
+    expect(judgeEvidenceValidOn).toHaveBeenCalledWith(c);
+    expect(judgeEvidence).toHaveBeenCalledWith(runner, {
+      pr: 42,
+      repo: "o/k",
+      root: "/r",
+      head: HEAD,
+      valid: true,
+    });
+  });
+
+  it("neither asks for the proof check nor marks the report when the flag is off", async () => {
+    const out = await withEvidence(context(), "/r", "o/k", CHECKED);
+    expect(out).not.toHaveProperty("evidenceReview");
+    expect(vi.mocked(judgeEvidence).mock.calls[0]?.[1]).not.toHaveProperty(
+      "valid",
+    );
+  });
+
+  it("reads no flag for a report that stopped at its declaration", async () => {
+    await withEvidence(
+      context(),
+      "/r",
+      "o/k",
+      reportOf({ declaration: { ok: false } }),
+    );
+    expect(judgeEvidenceValidOn).not.toHaveBeenCalled();
   });
 });
 

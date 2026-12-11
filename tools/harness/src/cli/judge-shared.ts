@@ -4,18 +4,22 @@ import { DEFAULT_LEDGER, Ledger } from "../ledger/index.js";
 import { bundleMainRoot, type CommandContext } from "../runtime/index.js";
 import { recordEvidence, withEvidence } from "./judge-evidence.js";
 import { guardSelfChange } from "./judge-self-change.js";
-import { GuardrailError, readInventory } from "../guardrail/index.js";
 import {
   JudgeError,
+  UPSTREAM_RULE,
   applyChecklist,
   charterGuardOn,
   guardCharter,
-  modesFrom,
   precheck,
   reviewersFor,
-  type ItemModes,
   type Report,
 } from "../judge/index.js";
+export { checklistModes } from "./judge-modes.js";
+import {
+  checklistModes,
+  precheckReaders,
+  upstreamGateMode,
+} from "./judge-modes.js";
 
 export const FAILED = 1;
 
@@ -41,29 +45,6 @@ export async function openJudgeLedger({
     deps.ids,
     resolve(main, DEFAULT_LEDGER),
   );
-}
-
-export async function checklistModes({
-  deps,
-}: CommandContext): Promise<ItemModes> {
-  const main = await bundleMainRoot(deps);
-  if (main === undefined) {
-    throw new JudgeError(
-      "Cannot find the main checkout from the harness bundle's location, so there is no guardrail inventory to read checklist modes from. Run the built skills/bin/harness.mjs (mise run harness-build) from inside the repository.",
-    );
-  }
-  try {
-    return modesFrom(
-      await readInventory((path) => deps.fs.readFile(path), main),
-    );
-  } catch (error) {
-    if (error instanceof GuardrailError) {
-      throw new JudgeError(
-        `${error.message} The judge reads each checklist item's mode from the inventory; fix it, then rerun.`,
-      );
-    }
-    throw error;
-  }
 }
 
 async function activatedBy(
@@ -131,7 +112,10 @@ export async function checkedPrecheck(...args: CheckedArgs): Promise<Report> {
     return applyChecklist(read, modes, await activatedBy(context, read));
   }
   const owner = await charterOwnerOf(context, repo);
-  const read = await precheck(context, root, repo, pr, reviewers);
+  const read = await precheck(context, root, repo, pr, reviewers, {
+    upstreamGate: await upstreamGateMode(context),
+    ...precheckReaders(context),
+  });
   const report = await withEvidence(
     context,
     root,
@@ -152,9 +136,16 @@ async function recordAudits(
   ledger: Ledger,
   report: Report,
 ): Promise<void> {
-  const failing = (report.audited ?? []).filter(
-    ({ rule }) => !TRACKED.includes(rule),
-  );
+  const failing = [
+    ...new Set([
+      ...(report.audited ?? [])
+        .map(({ rule }) => rule)
+        .filter((rule) => !TRACKED.includes(rule)),
+      ...(report.audits ?? [])
+        .map(({ item }) => item)
+        .filter((item) => item === UPSTREAM_RULE),
+    ]),
+  ];
   if (failing.length === 0 || report.head === undefined) {
     return;
   }
@@ -162,7 +153,8 @@ async function recordAudits(
     (await ledger.list({ kind: "guard.audit" })).events.map((e) => e.id),
   );
   const idea = report.idea;
-  for (const { rule } of failing) {
+  const upstream = report.audits?.find(({ item }) => item === UPSTREAM_RULE);
+  for (const rule of failing) {
     const id = `judge.audit:${report.pr}:${report.head}:${rule}`;
     if (logged.has(id)) {
       continue;
@@ -175,6 +167,9 @@ async function recordAudits(
       id,
       ...(idea !== undefined && /^[\w.:/#@-]{1,128}$/.test(idea)
         ? { idea }
+        : {}),
+      ...(rule === UPSTREAM_RULE
+        ? { gate: upstream?.gate, flags: upstream?.flags }
         : {}),
     });
     if (!event.ok) {
@@ -204,6 +199,9 @@ export async function recordTracked(
     ...(report.checklist ?? [])
       .filter(({ rule, result }) => TRACKED.includes(rule) && result === "pass")
       .map(({ rule }) => ({ kind: "guard.pass", rule, tag: "pass" })),
+    ...(report.upstreamPass === undefined
+      ? []
+      : [{ kind: "guard.pass", rule: UPSTREAM_RULE, tag: "pass" }]),
   ];
   const events = results.length === 0 ? [] : (await ledger.list({})).events;
   for (const { kind, rule, tag } of results) {

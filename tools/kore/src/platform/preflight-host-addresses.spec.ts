@@ -1,13 +1,16 @@
 import { beforeEach, expect, test, vi } from "vitest";
 import type { Runner } from "../runtime/index.js";
 import { fakeRepository, fakeRunner } from "./platform-support.js";
+import { gatewayNodePortProblems } from "./preflight-gateway-node-port.js";
 import { reasonOf } from "./preflight-message.js";
 import { hostAddressProblems } from "./preflight-host-addresses.js";
 
 vi.mock("./preflight-message.js");
+vi.mock("./preflight-gateway-node-port.js");
 
 beforeEach(() => {
   vi.mocked(reasonOf).mockReturnValue("REASON");
+  vi.mocked(gatewayNodePortProblems).mockResolvedValue([]);
 });
 
 const vps = (features: Record<string, boolean> | undefined) =>
@@ -96,4 +99,17 @@ test("a read that does not succeed is named as a prerequisite with the reason th
   expect(problem?.problem).toContain("did not succeed");
   expect(problem?.problem).toContain("kore-host-addresses");
   expect(problem?.problem).toContain("REASON");
+});
+
+test("the internal Gateway node port guard runs even with external-gateway off, and its refusal is returned", async () => {
+  const refusal = {
+    name: "internal Gateway node port",
+    problem: "P",
+    fix: "F",
+  };
+  vi.mocked(gatewayNodePortProblems).mockResolvedValue([refusal]);
+  const { runner } = fakeRunner();
+  expect(
+    await hostAddressProblems(vps({ "external-gateway": false }), runner),
+  ).toEqual([refusal]);
 });

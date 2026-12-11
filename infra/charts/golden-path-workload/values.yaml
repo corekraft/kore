@@ -19,9 +19,17 @@ databases: []
 
 safetyDefaults: false
 
+imageDigestEnv: false
+
+imageLockOnly: false
+
 serviceIdentity: false
 
 bffSharedSession: false
+
+imagePullSecret: ""
+
+releaseRepository: ""
 
 rolloutDefaults:
   minReadySeconds: 10
@@ -52,6 +60,8 @@ migration:
 externalCertificates:
   issuer: ""
   names: []
+  ownZone: ""
+  ownZoneIssuer: ""
   http01:
     labelKey: platform.kore.dev/acme-challenge
     labelValue: "http01"

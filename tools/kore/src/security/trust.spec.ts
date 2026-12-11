@@ -7,6 +7,7 @@ import { internalGateway, isLocalProvider } from "../config/index.js";
 import { CommandError } from "../runtime/index.js";
 import { errno, fakeRepository, fakeRunner } from "./security-support.js";
 import {
+  ensureGatewayNamespace,
   installLocalTrust,
   issuerManifest,
   removeLocalTrustArtifacts,
@@ -77,6 +78,14 @@ test("local trust hands the gateway namespace to Helm ownership and creates cert
   expect(run.mock.calls.slice(0, 2)).toEqual([
     ["kubectl", applyArgs, { capture: true, input: gatewayNamespace }],
     ["kubectl", applyArgs, { capture: true, input: certManagerNamespace }],
+  ]);
+});
+
+test("the gateway namespace part alone applies the Helm ownership marks under the trust field manager and nothing else", async () => {
+  const { runner, run } = fakeRunner(trustReply);
+  await ensureGatewayNamespace(repository, runner);
+  expect(run.mock.calls).toEqual([
+    ["kubectl", applyArgs, { capture: true, input: gatewayNamespace }],
   ]);
 });
 

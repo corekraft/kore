@@ -41,7 +41,7 @@ export function primeReadinessFakes(): void {
       return errorMessage(error);
     }
   });
-  vi.mocked(retryBudget).mockReturnValue({ spent: false });
+  vi.mocked(retryBudget).mockReturnValue({ failedRetries: 0 });
 }
 
 export function fakeRunner(

@@ -21,7 +21,7 @@ function outcomeOf(conclusion: unknown): "success" | "failure" | undefined {
 }
 
 export interface Stretch {
-  have: Set<string>;
+  have: ReadonlySet<string>;
   since?: string;
   until?: string;
 }

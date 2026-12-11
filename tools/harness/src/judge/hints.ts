@@ -1,8 +1,28 @@
-import { isCharterPath } from "./charter-paths.js";
 import type { ChangedFile } from "./diff.js";
 import type { Pattern } from "./declaration.js";
 import { isTooling } from "./tooling.js";
-import { addsSource, CODE, TEST_FILE, unreadable } from "./none-files.js";
+import {
+  addsSource,
+  CODE,
+  TEST_FILE,
+  touchesCharter,
+  unreadable,
+} from "./none-files.js";
+import { prereqSplit } from "./hints-prereq.js";
+import { readsFlag, type FlagConstant } from "./hints-reads.js";
+import {
+  editsOverlay,
+  featureFlaggedGates,
+  NO_GATE_TEXTS,
+  OVERLAY,
+  overlayEditOf,
+  overlaysReadable,
+  type FeatureGates,
+  type OverlayEditReading,
+} from "./hints-feature.js";
+import { allQuiet, NOT_BEHAVIOUR } from "./source-kind.js";
+export { NOT_BEHAVIOUR };
+export type { FlagConstant };
 
 export interface FlagChange {
   flag: string;
@@ -17,21 +37,12 @@ export interface BaseOverlay {
   features: Record<string, unknown> | null;
 }
 
-export interface FlagConstant {
-  name: string;
-  flag: string;
-}
-
-const OVERLAY = /^infra\/environments\/([^/]+)\/environment\.yaml$/;
 const ENTRY = /"?([\w.-]+)"?\s*:\s*(true|false)\b/g;
 const INLINE = /^\s*"?features"?\s*:\s*\{(.*)\}\s*,?\s*$/;
 const OPEN = /^\s*"?features"?\s*:\s*\{(.*)$/;
 const KEY_ONLY = /^\s*"?features"?\s*:\s*$/;
 const BRACE = /^\s*\{(.*)$/;
 const CLOSE = /^[^"]*\}/;
-export const NOT_BEHAVIOUR =
-  /(\.md$|\.spec\.[cm]?[jt]sx?$|\.test\.[cm]?[jt]sx?$|^docs\/)/;
-
 const CLUSTER = /^(apps|infra|catalog)\/|(^|\/)charts?\//;
 
 export function clusterFacing(files: readonly ChangedFile[]): boolean {
@@ -140,19 +151,6 @@ const netRemovedLines = (files: readonly ChangedFile[]) =>
 const named = (f: ChangedFile) =>
   f.path === f.previousPath ? f.path : `${f.previousPath} -> ${f.path}`;
 
-const allQuiet = (f: ChangedFile) =>
-  [f.path, f.previousPath].every((p) => NOT_BEHAVIOUR.test(p));
-
-const TEST_SUPPORT =
-  /(\.fixtures\.[cm]?[jt]sx?$|-fixtures\.[cm]?[jt]sx?$|-support\.[cm]?[jt]sx?$|\.live\.[cm]?[jt]sx?$)/;
-
-const TESTING_DIR = /(^|\/)testing\//;
-
-const testSupport = (f: ChangedFile) =>
-  [f.path, f.previousPath].every(
-    (p) => TEST_SUPPORT.test(p) || TESTING_DIR.test(p),
-  );
-
 const TEST_CHANGE = /\.(spec|test)\.[cm]?[jt]sx?$/;
 
 const EXTERNAL_ACTS =
@@ -185,42 +183,14 @@ function flagsOutsideLocal(
   return [...new Set([...added, ...read])];
 }
 
-const quoted = (name: string) => [`"${name}"`, `'${name}'`, `\`${name}\``];
-
-const IDENTIFIER = /[\w$]+/g;
-
-const identifiersIn = (line: string): string[] => line.match(IDENTIFIER) ?? [];
-
-function readsFlag(
-  files: readonly ChangedFile[],
-  constants: readonly FlagConstant[],
-): (name: string) => boolean {
-  const source = files
-    .filter((f) => !allQuiet(f) && !testSupport(f))
-    .flatMap((f) => f.added);
-  return (name) => {
-    const names = constants.filter((c) => c.flag === name).map((c) => c.name);
-    return source.some(
-      (line) =>
-        quoted(name).some((q) => line.includes(q)) ||
-        identifiersIn(line).some((id) => names.includes(id)),
-    );
-  };
-}
-
 function existingFlags(
   files: readonly ChangedFile[],
   overlays: readonly BaseOverlay[],
   constants: readonly FlagConstant[],
+  edit: OverlayEditReading,
+  gated: boolean,
 ): string[] {
-  const edited = files.some((f) =>
-    [f.path, f.previousPath].some((p) => OVERLAY.test(p)),
-  );
-  if (
-    edited ||
-    overlays.length === 0 ||
-    overlays.some((o) => o.features === null)
-  ) {
+  if (!overlaysReadable(files, overlays, edit)) {
     return [];
   }
   const values = new Map<string, unknown[]>();
@@ -229,21 +199,27 @@ function existingFlags(
       values.set(name, [...(values.get(name) ?? []), value]);
     }
   }
-  const read = [...values.keys()].filter(readsFlag(files, constants));
+  const { kept, owners } = prereqSplit(files);
+  const reads = readsFlag(
+    gated ? kept.filter((f) => !editsOverlay(f)) : kept,
+    constants,
+    true,
+  );
+  const read = [...values.keys()].filter((n) => reads(n) || owners.includes(n));
   return read.length > 0 &&
     read.every((name) => values.get(name)?.every((v) => v === false))
     ? read
     : [];
 }
 
-const BUILDERS: Record<
-  Pattern,
-  (
-    files: readonly ChangedFile[],
-    overlays: readonly BaseOverlay[],
-    constants: readonly FlagConstant[],
-  ) => Hints
-> = {
+type Builder = (
+  files: readonly ChangedFile[],
+  overlays: readonly BaseOverlay[],
+  constants: readonly FlagConstant[],
+  gates: FeatureGates,
+) => Hints;
+
+const BUILDERS: Record<Pattern, Builder> = {
   "no-behaviour-change": (files) => {
     const toolingPaths = files.filter(isTooling).map(named);
     const exempt = clusterFacing(files) ? () => false : imageQuiet;
@@ -256,15 +232,37 @@ const BUILDERS: Record<
       noBehaviouralDiff: behaviouralPaths.length === 0,
     };
   },
-  "feature-flagged": (files, overlays, constants) => {
+  "feature-flagged": (files, overlays, constants, gates) => {
     const flags = flagChanges(files);
     if (flags.length > 0) {
       return { flags, flagPresentAndOff: flags.every((f) => !f.value) };
     }
-    const read = existingFlags(files, overlays, constants);
-    return read.length > 0
-      ? { flags, flagPresentAndOff: true, existingFlags: read }
-      : { flags, flagPresentAndOff: false };
+    const edit = overlayEditOf(files, overlays, constants, gates.overlayEdit);
+    const read = existingFlags(
+      files,
+      overlays,
+      constants,
+      edit,
+      gates.overlayEdit !== undefined,
+    );
+    if (read.length > 0) {
+      return { flags, flagPresentAndOff: true, existingFlags: read };
+    }
+    const { upstream, reached } = featureFlaggedGates(
+      files,
+      overlays,
+      gates,
+      edit,
+    );
+    return {
+      flags,
+      flagPresentAndOff: false,
+      ...(upstream.length > 0 ? { upstreamGates: upstream } : {}),
+      ...(reached.length > 0 ? { componentGates: reached } : {}),
+      ...(gates.overlayEdit !== undefined && !edit.ok
+        ? { overlayEditRefusal: edit.reason }
+        : {}),
+    };
   },
   "dark-launched": (files) => {
     const flags = flagChanges(files);
@@ -289,11 +287,10 @@ const BUILDERS: Record<
       additiveOnly: net === 0 && deleted.length === 0,
     };
   },
+  activation: () => ({}),
   none: (files, overlays, constants) => ({
     flagsOutsideLocal: flagsOutsideLocal(files, overlays, constants),
-    charterPaths: files
-      .filter((f) => [f.path, f.previousPath].some(isCharterPath))
-      .map(named),
+    charterPaths: files.filter(touchesCharter).map(named),
     clusterFacing: clusterFacing(files),
     testChanged: files.some((f) => TEST_CHANGE.test(f.path)),
     externalPaths: files
@@ -316,6 +313,7 @@ export function hintsFor(
   files: readonly ChangedFile[],
   overlays: readonly BaseOverlay[] = [],
   constants: readonly FlagConstant[] = [],
+  gates: FeatureGates = NO_GATE_TEXTS,
 ): Hints {
-  return BUILDERS[pattern](files, overlays, constants);
+  return BUILDERS[pattern](files, overlays, constants, gates);
 }

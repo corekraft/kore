@@ -3,6 +3,7 @@ gateway:
   port: 443
   certificateSecret: kore-local-tls
   service: {}
+  hostPublished: { nodePort: 30443 }
   platformCertificateSecret: kore-platform-wildcard-tls
   keycloakCertificateSecret: keycloak-tls
   sharedServicePort: 443
@@ -18,7 +19,7 @@ gateway:
     guaranteed: { cpu: 2000m, memory: 1024Mi }
 externalGateway:
   port: 80
-  service: { nodePort: null }
+  service: { nodePort: null, httpsNodePort: null }
 issuer: { name: kore-local-ca }
 suborgListeners: { names: [], domain: "" }
 secrets: { sourceNamespace: kore-secret-source, storeName: platform-secrets }

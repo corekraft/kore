@@ -243,17 +243,28 @@ test("only the Crossplane Functions release declares Function packages", async (
   assert.match(functions, /name: function-auto-ready/);
 });
 
-test("local istio-cni reads and writes the CNI directories k3s uses", async () => {
-  const repository = await loadRepository("local");
+test("vps istio-cni lists its overlay values file after the mirror file", async () => {
+  const repository = await loadRepository("vps");
   assert.deepEqual(repository.environment.componentValues?.["istio-cni"], [
-    "infra/environments/local/values/istio-cni.yaml",
+    "infra/environments/vps/values/mirror/istio-cni.yaml",
+    "infra/environments/vps/values/istio-cni.yaml",
   ]);
-  const values = JSON.parse(
-    await readFile(
-      join(repository.root, "infra/environments/local/values/istio-cni.yaml"),
-      "utf8",
-    ),
-  );
-  assert.equal(values.cniConfDir, "/var/lib/rancher/k3s/agent/etc/cni/net.d");
-  assert.equal(values.cniBinDir, "/var/lib/rancher/k3s/data/cni");
 });
+
+test.each(["local", "vps"])(
+  "%s istio-cni reads and writes the CNI directories k3s uses",
+  async (name) => {
+    const repository = await loadRepository(name);
+    const files = repository.environment.componentValues?.["istio-cni"] ?? [];
+    const values = Object.assign(
+      {},
+      ...(await Promise.all(
+        files.map(async (path) =>
+          JSON.parse(await readFile(join(repository.root, path), "utf8")),
+        ),
+      )),
+    );
+    assert.equal(values.cniConfDir, "/var/lib/rancher/k3s/agent/etc/cni/net.d");
+    assert.equal(values.cniBinDir, "/var/lib/rancher/k3s/data/cni");
+  },
+);

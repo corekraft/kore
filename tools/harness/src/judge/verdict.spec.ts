@@ -19,6 +19,15 @@ describe("assess: a hint that contradicts the pattern fails it", () => {
     });
   });
 
+  it("feature-flagged names the overlay edit reader's refusal in the mismatch", () => {
+    const hints = { flagPresentAndOff: false, overlayEditRefusal: "R" };
+    expect(assess("feature-flagged", hints, [])).toMatchObject({
+      patternMismatch: expect.stringMatching(
+        /overlay edit it cannot accept: R$/,
+      ),
+    });
+  });
+
   it("feature-flagged without a flag present and off is a mismatch", () => {
     expect(
       assess("feature-flagged", { flagPresentAndOff: false }, []),
@@ -64,8 +73,8 @@ describe("assess: a hint that contradicts the pattern fails it", () => {
   });
 });
 
-describe("assess: a dark launch that turns a flag on outside local goes to the owner", () => {
-  it("names each non-local flag and environment, and says the owner activates it", () => {
+describe("assess: a dark launch that turns a flag on outside local is an activation", () => {
+  it("names each non-local flag and environment, and says to declare the activation pattern and turn it on through harness flag activate", () => {
     expect(
       assess(
         "dark-launched",
@@ -85,7 +94,7 @@ describe("assess: a dark launch that turns a flag on outside local goes to the o
     ).toMatchObject({
       patternMatches: false,
       patternMismatch:
-        "dark-launched, but the diff turns on decision-research-first in staging: a flag turned on outside local is an activation: the owner activates it",
+        "dark-launched, but the diff turns on decision-research-first in staging: a flag turned on outside local is an activation: declare Safety pattern: activation, and it turns on through harness flag activate",
     });
   });
 });

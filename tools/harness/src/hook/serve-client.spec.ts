@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   askServer,
+  sessionOf,
   socketFor,
   type ClientNet,
   type ClientSocket,
@@ -197,5 +198,48 @@ describe("the hook server's socket path", () => {
     expect(socketFor("/repo/skills/bin/harness.mjs", "/tmp/kore-hook-1/")).toBe(
       "/tmp/kore-hook-1/0123456789abcdef.sock",
     );
+  });
+});
+
+describe("the hook server's socket per session", () => {
+  it("names a session's socket by the digest of the bundle and the session together", async () => {
+    const { createHash } = await import("node:crypto");
+    const update = vi.fn(() => ({ digest: () => "fedcba98765432100000" }));
+    vi.mocked(createHash).mockReturnValue({ update } as never);
+    expect(
+      socketFor("/repo/skills/bin/harness.mjs", "/run/kore-hook", "s-1"),
+    ).toBe("/run/kore-hook/fedcba9876543210.sock");
+    expect(update).toHaveBeenCalledWith("/repo/skills/bin/harness.mjs\ns-1");
+  });
+
+  it("keeps the bundle's own socket for a hook that names no session", async () => {
+    const { createHash } = await import("node:crypto");
+    const update = vi.fn(() => ({ digest: () => "0123456789abcdef9999" }));
+    vi.mocked(createHash).mockReturnValue({ update } as never);
+    socketFor("/repo/skills/bin/harness.mjs", "/run/kore-hook", "");
+    expect(update).toHaveBeenCalledWith("/repo/skills/bin/harness.mjs");
+  });
+});
+
+describe("the session a hook names", () => {
+  it("reads the session id from the hook's input", () => {
+    expect(sessionOf('{"session_id":"3f2a-b9.c_d","tool_name":"Bash"}')).toBe(
+      "3f2a-b9.c_d",
+    );
+  });
+
+  it("names no session for input that is not a JSON object with a plain string id", () => {
+    for (const stdin of [
+      "",
+      "not json",
+      "[]",
+      '{"tool_name":"Bash"}',
+      '{"session_id":42}',
+      '{"session_id":""}',
+      '{"session_id":"../escape"}',
+      `{"session_id":"${"a".repeat(129)}"}`,
+    ]) {
+      expect(sessionOf(stdin)).toBe("");
+    }
   });
 });

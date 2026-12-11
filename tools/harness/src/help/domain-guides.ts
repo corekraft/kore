@@ -29,11 +29,21 @@ export const domainGuides: Record<DomainName, DomainGuide> = {
       "Reads, requests changes to and activates the guardrails that block or warn on tool calls, and generates the settings deny list.",
     flow: "Run guardrail status to read each guardrail, guardrail request to ask a person to approve a mode change, and guardrail activate to apply it only after that approval; guardrail replay checks a rule change against recorded calls first, and guardrail deny keeps the settings deny list in step with the inventory.",
   },
+  canary: {
+    purpose:
+      "Counts the canary prober's minutes, up, down or excluded, for each UTC day of a range read from the log reader of a named kubectl context; it only reads.",
+    flow: "Run canary report --from <yyyy-mm-dd> --context <name>, with --to for the last day of a range; it prints one JSON object and writes no file.",
+  },
   hook: {
     purpose:
       "The commands the agent host runs on session, prompt and tool events, and the repository checks mise runs; a usage error here exits 1, so a typo cannot block a tool call.",
     flow: "Each host event names its command in .claude/settings.json: SessionStart runs context and record session-start, UserPromptSubmit runs delta, PreToolUse runs guard, and PostToolUse, PostToolUseFailure and Stop run feedback; run one by hand with stdin from /dev/null to see its output.",
     seeAlso: ["guardrail status", "retro due"],
+  },
+  host: {
+    purpose:
+      "Judges the commits of main against the accept rule of the host update, and against the holds of the rollout timer of kore-vps, except its image-signer hold, and reports what each rule accepts or holds. It applies nothing and reaches no host.",
+    flow: "Run host accept with --since for the applied commit; each held commit is named with its reasons, and a held range leaves the host where it is. Run host rollout with --since, --release and --host-applied to judge the commits after the applied commit against the rollout timer's holds; it reports only, and needs all three flags.",
   },
   session: {
     purpose:
@@ -43,8 +53,8 @@ export const domainGuides: Record<DomainName, DomainGuide> = {
   },
   panes: {
     purpose:
-      "Stops every live agent pane on this host before a kernel reboot, recording each, and starts again only the panes that record lists afterwards.",
-    flow: "Run panes stop --yes before the reboot, and panes restart after the host is back. Stop carries an earlier record forward and stops only the panes still live. Restart reruns each recorded launch and names any pane it cannot run.",
+      "Stops live agent panes on this host before a kernel reboot, recording each, and starts again only the panes that record lists afterwards. While the kernel-reboot-in-window flag is on, a session stops only the panes it created outside the scheduled reboot window, and the window stop, behind the same flag, notifies every live pane and stops the rest after a grace period.",
+    flow: "Run panes stop --yes before the reboot, and panes restart after the host is back. While kernel-reboot-in-window is on, run panes stop --window in the scheduled reboot window instead, which notifies each live pane, waits a grace period and stops the rest; outside the window, panes stop --yes stops only the panes this session created. Stop carries an earlier record forward and stops only the panes still live. Restart reruns each recorded launch and names any pane it cannot run.",
     seeAlso: ["session spawn", "session prune"],
   },
   triage: {
@@ -110,7 +120,7 @@ export const domainGuides: Record<DomainName, DomainGuide> = {
   judge: {
     purpose:
       "The judge's gate on a pull request: its verdict, its diff and its body audit, and the approve, merge and send-back that only the judge pane runs.",
-    flow: "Run judge precheck to read a PR's verdict, judge diff to read its change and judge declaration to audit a body on stdin, or with a PR number and --repo that PR's body; once the precheck passes, judge approve then judge merge, and judge send-back returns a failing change to its writer.",
+    flow: "Run judge precheck to read a PR's verdict, judge diff to read its change, judge release-proof to prove that a release pull request holds only its release, and judge declaration to audit a body on stdin, or with a PR number and --repo that PR's body; once the precheck passes, judge approve then judge merge, and judge send-back returns a failing change to its writer.",
   },
   review: {
     purpose:
@@ -151,7 +161,7 @@ export const domainGuides: Record<DomainName, DomainGuide> = {
   orchestrate: {
     purpose:
       "Drives approved ideas to a recorded outcome through the writer, the judge and the send-back loop.",
-    flow: "Run orchestrate tick --idea <n> --loop for one idea to take it through writer and judge; orchestrate tick alone advances each approved idea one step per pass behind the orchestrator-tick flag; orchestrate plan records a work plan for a tick.",
+    flow: "Run orchestrate tick --idea <n> --loop for one idea to take it through writer and judge; orchestrate tick alone advances each approved idea one step per pass behind the orchestrator-tick flag; orchestrate plan records a work plan for a tick; orchestrate self-update [--every <seconds>] pulls main and rebuilds the bundle on a host that runs no tick.",
   },
   approve: {
     purpose:

@@ -12,38 +12,39 @@ class FlagReader(
     private val directory: Path,
     private val now: () -> Instant,
 ) {
-    private var onFlags: Set<String> = emptySet()
+    private var flagStates: Map<String, Boolean> = emptyMap()
     private var readAt: Instant? = null
 
+    fun isOn(flag: String): Boolean = states()[flag] == true
+
     @Synchronized
-    fun isOn(flag: String): Boolean {
+    fun states(): Map<String, Boolean> {
         val current = now()
         val last = readAt
         if (last == null || Duration.between(last, current) >= REREAD_EVERY) {
-            onFlags = read()
+            flagStates = read()
             readAt = current
         }
-        return flag in onFlags
+        return flagStates
     }
 
-    private fun read(): Set<String> {
+    private fun read(): Map<String, Boolean> {
         val bytes = try {
             Files.readAllBytes(directory.resolve(FILE))
         } catch (missing: NoSuchFileException) {
-            return emptySet()
+            return emptyMap()
         }
         val root = try {
             MAPPER.readTree(bytes)
         } catch (malformed: JacksonException) {
-            return emptySet()
+            return emptyMap()
         }
         if (!root.isObject) {
-            return emptySet()
+            return emptyMap()
         }
         return root.properties()
-            .filter { (_, value) -> value.isBoolean && value.booleanValue() }
-            .map { (name, _) -> name }
-            .toSet()
+            .filter { (_, value) -> value.isBoolean }
+            .associate { (name, value) -> name to value.booleanValue() }
     }
 
     companion object {

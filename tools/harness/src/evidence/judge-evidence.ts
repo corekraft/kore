@@ -1,7 +1,12 @@
 import { JudgeError, type AuditFinding } from "../judge/index.js";
 import type { Runner } from "../runtime/index.js";
 import { evidenceAudits } from "./audit.js";
-import { PROFILE_ITEM, profileFindings } from "./profile-match.js";
+import { EvidenceReadError } from "./read-error.js";
+import {
+  PROFILE_ITEM,
+  profileFindings,
+  unprovenFindings,
+} from "./profile-match.js";
 import { changeOf, profileOf, type Change, type Profile } from "./profile.js";
 import { sectionIn } from "./section.js";
 
@@ -10,6 +15,8 @@ export interface JudgeEvidenceInput {
   repo: string;
   root: string;
   head: string;
+  valid?: boolean;
+  carryOn?: boolean;
 }
 
 const FIX = "Check `gh auth status`, then rerun.";
@@ -22,7 +29,7 @@ const fieldOf = (value: unknown, key: string): unknown =>
 async function readView(
   runner: Runner,
   input: JudgeEvidenceInput,
-): Promise<{ body: string; labels: string[]; paths: string[] }> {
+): Promise<{ body: string; base: string; labels: string[]; paths: string[] }> {
   const done = await runner.run(
     "gh",
     [
@@ -32,12 +39,12 @@ async function readView(
       "--repo",
       input.repo,
       "--json",
-      "body,labels,files",
+      "body,labels,files,baseRefName",
     ],
     { cwd: input.root },
   );
   if (done.code !== 0) {
-    throw new JudgeError(
+    throw new EvidenceReadError(
       `gh pr view failed for PR #${input.pr}: ${done.stderr.trim()}. ${FIX}`,
     );
   }
@@ -53,10 +60,12 @@ async function readView(
       `gh returned unreadable output for PR #${input.pr}. ${FIX}`,
     );
   }
+  const base = fieldOf(view, "baseRefName");
   const labels = fieldOf(view, "labels");
   const files = fieldOf(view, "files");
   return {
     body,
+    base: typeof base === "string" ? base : "",
     labels: (Array.isArray(labels) ? labels : []).flatMap((label: unknown) => {
       const name = fieldOf(label, "name");
       return typeof name === "string" ? [name] : [];
@@ -93,15 +102,21 @@ export async function judgeEvidence(
   runner: Runner,
   input: JudgeEvidenceInput,
 ): Promise<AuditFinding[]> {
-  const { body, labels, paths } = await readView(runner, input);
-  const audits = await evidenceAudits(runner, { ...input, body });
+  const { body, base, labels, paths } = await readView(runner, input);
+  const audits = await evidenceAudits(runner, {
+    ...input,
+    body,
+    ...(input.carryOn === true ? { carry: { base } } : {}),
+  });
   const section = sectionIn(body);
   if (section === undefined) {
     return audits;
   }
   const change = await changeOf(runner, input, paths);
   const profile = profileFor(input.pr, labels, body, change);
+  const unproven =
+    input.valid === true ? unprovenFindings(input.pr, section) : [];
   return "item" in profile
-    ? [...audits, profile]
-    : [...audits, ...profileFindings(input.pr, profile, section)];
+    ? [...audits, profile, ...unproven]
+    : [...audits, ...profileFindings(input.pr, profile, section), ...unproven];
 }

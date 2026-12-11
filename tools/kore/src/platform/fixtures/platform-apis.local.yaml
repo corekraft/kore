@@ -224,6 +224,18 @@ spec:
                       type: integer
                       minimum: 1
                       description: "requests through the shared gateway the soak must see before a contract step; omit it to turn the count off"
+                migration:
+                  type: object
+                  description: "the app's migration: the command its migration Job runs from the BFF image; omit it for an app with no migration"
+                  required: [command]
+                  properties:
+                    command:
+                      type: array
+                      minItems: 1
+                      description: "the migrate command, as argv: the Job runs it in the BFF image"
+                      items:
+                        type: string
+                        minLength: 1
                 gateway:
                   type: string
                   enum: [internal, external]
@@ -243,7 +255,11 @@ spec:
                           description: "the database's name, a DNS label"
                         }
                       version:
-                        { type: integer, enum: [16, 17, 18], description: "the PostgreSQL major" }
+                        {
+                          type: integer,
+                          enum: [16, 17, 18],
+                          description: "the PostgreSQL major"
+                        }
                       size:
                         {
                           type: string,

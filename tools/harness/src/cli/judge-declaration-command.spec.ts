@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   auditDeclaration,
+  movedDeclaration,
   parseDeclaration,
   patternNoneOn,
 } from "../judge/index.js";
@@ -10,14 +11,23 @@ import {
   recordDeclaration,
 } from "./judge-declaration-command.js";
 import { openJudgeLedger } from "./judge-shared.js";
+import { prDeclarationBlocksOn } from "./pr-declaration-blocks-flag.js";
 
 vi.mock("../judge/index.js", async (original) => ({
   ...(await original<typeof import("../judge/index.js")>()),
   auditDeclaration: vi.fn(),
+  movedDeclaration: vi.fn(),
   parseDeclaration: vi.fn(),
   patternNoneOn: vi.fn(),
 }));
+vi.mock("../runtime/index.js", async (original) => ({
+  ...(await original<typeof import("../runtime/index.js")>()),
+  readRepository: vi.fn(() => ({ ok: true, value: undefined })),
+}));
 vi.mock("./judge-shared.js");
+vi.mock("./pr-declaration-blocks-flag.js", () => ({
+  prDeclarationBlocksOn: vi.fn(),
+}));
 
 function contextOf(body: string) {
   const stdout = vi.fn();
@@ -40,6 +50,7 @@ const DECLARES_NONE = {
 beforeEach(() => {
   vi.mocked(parseDeclaration).mockReturnValue({ ok: false, reason: "no" });
   vi.mocked(patternNoneOn).mockResolvedValue(false);
+  vi.mocked(prDeclarationBlocksOn).mockResolvedValue(false);
 });
 
 describe("harness judge declaration", () => {
@@ -47,17 +58,36 @@ describe("harness judge declaration", () => {
     const { context, stdout, stderr } = contextOf("BODY");
     vi.mocked(auditDeclaration).mockReturnValue({ ok: true });
     expect(await declarationCommands.declaration?.run(context)).toBe(0);
-    expect(auditDeclaration).toHaveBeenCalledWith("BODY", false);
+    expect(auditDeclaration).toHaveBeenCalledWith("BODY", false, false);
     expect(stdout).toHaveBeenCalledWith("PR body declaration: ok\n");
     expect(stderr).not.toHaveBeenCalled();
   });
 
-  it("names the problem on stderr and exits 1 when the audit fails", async () => {
+  it("names the problem on stderr and exits 1 when the audit fails and pr-declaration-blocks is on", async () => {
     const { context, stdout, stderr } = contextOf("BODY");
+    vi.mocked(prDeclarationBlocksOn).mockResolvedValue(true);
     vi.mocked(auditDeclaration).mockReturnValue({ ok: false, reason: "why" });
     expect(await declarationCommands.declaration?.run(context)).toBe(1);
     expect(stderr).toHaveBeenCalledWith("PR body declaration: why\n");
     expect(stdout).not.toHaveBeenCalled();
+  });
+
+  it("still names the problem on stderr but exits 0 when pr-declaration-blocks is off, so the workflow stays green", async () => {
+    const { context, stdout, stderr } = contextOf("BODY");
+    vi.mocked(prDeclarationBlocksOn).mockResolvedValue(false);
+    vi.mocked(auditDeclaration).mockReturnValue({ ok: false, reason: "why" });
+    expect(await declarationCommands.declaration?.run(context)).toBe(0);
+    expect(stderr).toHaveBeenCalledWith("PR body declaration: why\n");
+    expect(stdout).not.toHaveBeenCalled();
+  });
+
+  it("exits 0 with ok on stdout when the audit passes, even with the flag on", async () => {
+    const { context, stdout, stderr } = contextOf("BODY");
+    vi.mocked(prDeclarationBlocksOn).mockResolvedValue(true);
+    vi.mocked(auditDeclaration).mockReturnValue({ ok: true });
+    expect(await declarationCommands.declaration?.run(context)).toBe(0);
+    expect(stdout).toHaveBeenCalledWith("PR body declaration: ok\n");
+    expect(stderr).not.toHaveBeenCalled();
   });
 
   it("reads the judge-pattern-none flag for a body that declares none, and passes its value", async () => {
@@ -67,7 +97,7 @@ describe("harness judge declaration", () => {
     vi.mocked(auditDeclaration).mockReturnValue({ ok: true });
     await declarationCommands.declaration?.run(context);
     expect(patternNoneOn).toHaveBeenCalled();
-    expect(auditDeclaration).toHaveBeenCalledWith("BODY", true);
+    expect(auditDeclaration).toHaveBeenCalledWith("BODY", true, false);
   });
 
   it("reads no flag for a body that declares another pattern", async () => {
@@ -88,6 +118,41 @@ describe("harness judge declaration", () => {
     expect(declarationCommands.declaration?.help?.effects.kind).toBe(
       "read-only",
     );
+  });
+
+  it("lists the No flag refusal in its purpose and in its exit 1 meaning", () => {
+    const help = declarationCommands.declaration?.help;
+    const refusal =
+      "a `No flag:` line under a pattern other than expand-contract or branch-by-abstraction";
+    expect(help?.purpose).toContain(refusal);
+    const exitOne = help?.exits.find((exit) => exit.code === 1)?.meaning ?? "";
+    expect(exitOne).toContain(refusal);
+  });
+});
+
+describe("harness judge declaration --move", () => {
+  const moveContext = () => {
+    const { context: reading, stdout, stderr } = contextOf("BODY");
+    return { context: { ...reading, options: { move: true } }, stdout, stderr };
+  };
+
+  it("prints the body with the Safety pattern line moved to the end, and exits 0, when the line is the only problem", async () => {
+    const { context, stdout, stderr } = moveContext();
+    vi.mocked(movedDeclaration).mockReturnValue({ ok: true, body: "MOVED\n" });
+    expect(await declarationCommands.declaration?.run(context)).toBe(0);
+    expect(movedDeclaration).toHaveBeenCalledWith("BODY", false, false);
+    expect(stdout).toHaveBeenCalledWith("MOVED\n");
+    expect(stderr).not.toHaveBeenCalled();
+  });
+
+  it("names the other problem on stderr and exits 1 when the line cannot be moved", async () => {
+    const { context, stdout, stderr } = moveContext();
+    vi.mocked(movedDeclaration).mockReturnValue({ ok: false, reason: "why" });
+    expect(await declarationCommands.declaration?.run(context)).toBe(1);
+    expect(stderr).toHaveBeenCalledWith(
+      "PR body declaration was not moved: why Fix that problem, then rerun `harness judge declaration --move`.\n",
+    );
+    expect(stdout).not.toHaveBeenCalled();
   });
 });
 

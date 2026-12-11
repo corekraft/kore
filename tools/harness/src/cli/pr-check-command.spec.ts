@@ -11,11 +11,16 @@ import {
   repoOf,
   reviewersOf,
 } from "./judge-shared.js";
+import { mockAudits } from "./pr-check-mocks.js";
 import { prCheckCommand, prCheckRun } from "./pr-check-command.js";
 
 vi.mock("../judge/index.js", () => ({
+  UPSTREAM_RULE: "judge-upstream-gate",
   JudgeError: class JudgeFault extends Error {},
   authorCheck: vi.fn<(report: unknown) => AuthorCheck>(),
+}));
+vi.mock("./pr-check-mocks.js", () => ({
+  mockAudits: vi.fn<() => Promise<unknown[]>>(),
 }));
 vi.mock("./judge-shared.js", () => ({
   FAILED: 1,
@@ -66,6 +71,7 @@ function arrange({
   vi.mocked(checkedPrecheck).mockResolvedValue(report(idea));
   vi.mocked(authorCheck).mockReturnValue(view);
   vi.mocked(openJudgeLedger).mockResolvedValue({ record } as unknown as Ledger);
+  vi.mocked(mockAudits).mockResolvedValue([]);
   vi.mocked(failed).mockReset();
   vi.mocked(failed).mockReturnValue(1);
   const context = {

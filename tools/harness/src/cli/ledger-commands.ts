@@ -277,14 +277,14 @@ const pollGithubCommand: Command = {
     }
     const sinceText = typeof since === "string" ? since : undefined;
     if (typeof every === "string") {
-      await pollEveryPeriod(
+      const failed = await pollEveryPeriod(
         context,
         opened.ledger,
         repoName,
         sinceText,
         Number(every) * 1000,
       );
-      return 0;
+      return failed === undefined ? 0 : reject(context, failed, "every");
     }
     const result = await pollOnce(context, opened.ledger, repoName, sinceText);
     if (!result.ok) {

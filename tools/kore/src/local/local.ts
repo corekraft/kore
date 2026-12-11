@@ -7,6 +7,7 @@ import {
   loadImageLock,
   pruneRegistryTagsInCluster,
   pruneStaleImageTags,
+  removeAppImageLock,
   RegistryPruneError,
   type BuiltLocalImage,
   type ImageLockEntry,
@@ -169,6 +170,7 @@ export async function localDown(
       async () => {
         await rm(state("local-images.lock.json"), { force: true });
         await rm(state("local-signing.pub"), { force: true });
+        await removeAppImageLock(repository.root, repository.environment.name);
       },
     );
   } else {

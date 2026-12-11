@@ -12,6 +12,8 @@ Source: [`infra/plans/18-product-lanes.md` § Live proofs on kore-vps](../../inf
 
 Refines: [ADR 0188](../domains/evidence-activation/decisions/0188-local-proof-clears-a-flag-for-every-non-local-environment.md)
 
+Refined by: [A vps flag may turn on by the merge that is its live run](0239-a-vps-flag-may-turn-on-by-the-merge-that-is-its-live-run.md)
+
 ## Context
 
 Live proofs run on kore-agents, the host that also runs every agent session.
@@ -97,3 +99,64 @@ render today, so an exact comparison could not detect such a change now either.
 
 The contract profile of `pr evidence`, which also compares offline renders, is
 not covered by this refinement.
+
+## Refinement, 2026-12-08: live runs go only to kore-vps, never to kore-agents
+
+The owner decided on 2026-12-08 that live runs happen only on kore-vps. The
+local cluster used CPU that the agents need. The owner wrote:
+
+> modify the instructions. I think it becomes a bottleneck Because of the CPU. I think it should only be live against core VPS. And then we continue delivering changes on Core VPS.
+
+This ends the 2026-12-01 exception above. No live run runs on kore-agents, and
+no cluster starts there. The tailnet blocks agents on kore-agents from
+kore-vps. No agent works around that block.
+
+- **Where a live run runs.** Only on kore-vps. The main session on the Mac runs
+  each command against kore-vps, one at a time. A lane queues a kore-vps run
+  with the `live-proof` label and the line `Environment: vps`. The live runner
+  of the [Capability Tiers Plan](../../infra/plans/19-capability-tiers.md) on
+  kore-agents ends.
+- **Who runs a live proof and records its outcome.** The main session on the
+  Mac runs each command against kore-vps, one at a time, records each outcome
+  with `harness outcome record`, and then removes `live-proof`. There is no
+  live-proof writer, and the live runner has no successor on kore-agents. The
+  owner did not decide this; the owner decided only where a run happens. The
+  advisor decided it on 2026-12-09 in
+  [the scope ruling](https://github.com/corekraft/kore/issues/3958#issuecomment-7539211293).
+  This holds until a later decision names another runner, and a revert undoes
+  it. It grants no permission to turn on a flag.
+- **A live proof waits** on [Deliver kore onto the vps environment](https://github.com/corekraft/kore/issues/1404).
+- **Offline rehearsals and unit tests stay.**
+
+## Refinement, 2026-12-10: a cluster-free replay on files can prove a harness flag in local
+
+The words "never on the agents' host" in this decision, and in the 2026-12-08
+refinement above, are about live runs on a cluster. A replay on files can prove
+a harness flag in local, on the agents' host. Such a replay runs only harness
+code. It starts no cluster, no container and no deployment.
+
+The reason is the ban's own reason. The ban exists because a local cluster takes
+CPU that the agents need. A replay that starts no cluster takes none of it, and
+a cluster run would prove nothing more about this harness code.
+
+The advisor decided this on 2026-12-10, in
+[the proof-method decision](https://github.com/corekraft/kore/issues/4290#issuecomment-7575092552),
+for the replay of [Prove proof-run-gate in local and record the outcome](https://github.com/corekraft/kore/issues/4290).
+The replay's record keeps these rules:
+
+- **Source live-run.** Activation takes no replay source. The record's evidence
+  says that the run was a replay on the agents' host with no cluster, and it
+  names that host and the commit.
+- **Each input named.** The evidence names each input that the replay made
+  or injected. The test records count as inputs too.
+- **A throwaway clone.** The gate is on only in a throwaway clone. The clone's
+  own harness bundle runs, with `KORE_ROOT` unset or set to the clone, so no
+  test event reaches the shared ledger. No test record leaves the clone.
+- **Both results or none.** If the replay does not show both the refusal and
+  the acceptance, record the outcome as refuted or inconclusive. Do not
+  activate the flag.
+
+The reading covers a replay of this kind only. It permits no cluster, container
+or deployment on the agents' host, and no live run there. The
+[Evidence and activation charter](../domains/evidence-activation/CHARTER.md)
+carries the same line.

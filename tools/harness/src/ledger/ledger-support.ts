@@ -10,6 +10,7 @@ import { stableRead } from "./archive-store.js";
 import { withAppendLock } from "./append-lock.js";
 import { history } from "./history.js";
 import type { Ledger, RecordResult } from "./ledger.js";
+import type { PollIndex } from "./poll-index.js";
 import type { EventInput, LedgerEvent } from "./schema.js";
 
 export const PATH = "/repo/.kore/state/ledger.jsonl";
@@ -57,6 +58,16 @@ export function fakeClock(at = NOW): FakeClock {
 export function fakeIds(first = "id-1"): { next: Mock<IdSource["next"]> } {
   return { next: vi.fn<IdSource["next"]>(() => first) };
 }
+
+export const indexOf = (events: LedgerEvent[]): PollIndex => ({
+  githubIds: new Set(
+    events.filter((e) => e.source === "github").map((e) => e.id),
+  ),
+  latestGithub: events.filter((e) => e.source === "github"),
+  decided: events
+    .filter((e) => e.kind.startsWith("decision."))
+    .map((e) => ({ number: e.number as number })),
+});
 
 export interface FakeLedger {
   ledger: Ledger;

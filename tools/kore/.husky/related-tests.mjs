@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync } from "node:fs";
-import { dirname, join, relative } from "node:path";
+import { basename, dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "../../..");
@@ -78,6 +78,49 @@ function readers(pkgDir, staged) {
   return out;
 }
 
+function isSpec(file) {
+  return file.endsWith(".spec.ts") && !file.endsWith(".live.spec.ts");
+}
+
+function ownSpecs(pkgDir, file) {
+  const name = basename(file, ".ts");
+  const dir = dirname(file);
+  let entries = [];
+  try {
+    entries = readdirSync(join(root, pkgDir, dir));
+  } catch {
+    return [];
+  }
+  return entries
+    .filter(
+      (entry) =>
+        isSpec(entry) &&
+        (entry === `${name}.spec.ts` || entry.startsWith(`${name}-`)),
+    )
+    .map((entry) => join(dir, entry));
+}
+
+function selectRelated(pkgDir, tsFiles) {
+  const selected = new Set();
+  for (const file of tsFiles) {
+    if (file.endsWith(".live.spec.ts")) {
+      continue;
+    }
+    if (file.endsWith(".spec.ts")) {
+      selected.add(file);
+      continue;
+    }
+    const own = ownSpecs(pkgDir, file);
+    for (const spec of own) {
+      selected.add(spec);
+    }
+    if (own.length === 0 && !file.endsWith("-support.ts")) {
+      selected.add(file);
+    }
+  }
+  return selected;
+}
+
 export function plan(name, staged) {
   const pkg = PACKAGES[name];
   const prefix = `${pkg.dir}/`;
@@ -87,7 +130,10 @@ export function plan(name, staged) {
   if (own.some((f) => pkg.full.includes(f))) {
     return { mode: "full", files: [] };
   }
-  const files = new Set(own.filter((f) => f.endsWith(".ts")));
+  const files = selectRelated(
+    pkg.dir,
+    own.filter((f) => f.endsWith(".ts")),
+  );
   if (pkg.readsRepository) {
     for (const spec of readers(pkg.dir, staged)) {
       files.add(spec);

@@ -69,6 +69,27 @@ describe("localApi reads a file at a commit from local git, not gh", () => {
   });
 });
 
+describe("localApi leaves a folder listing to gh", () => {
+  it("passes a contents read with --jq to gh, because git show does not print the listing that the filter reads", async () => {
+    const { api, run, fallback } = setup({
+      "git show head2222:infra/environments": ok(
+        "tree head2222:infra/environments\n\nlocal/\n",
+      ),
+    });
+    fallback.mockResolvedValue("local\n");
+    const args = [
+      "api",
+      `repos/${REPO}/contents/infra/environments?ref=${SHA}`,
+      "--jq",
+      '.[] | select(.type == "dir") | .name',
+    ];
+
+    expect(await api(args)).toBe("local\n");
+    expect(fallback).toHaveBeenCalledExactlyOnceWith(args);
+    expect(run).not.toHaveBeenCalled();
+  });
+});
+
 describe("localApi answers a compare from local git", () => {
   it("names the merge base from git merge-base for the --jq merge-base form", async () => {
     const { api, fallback } = setup({

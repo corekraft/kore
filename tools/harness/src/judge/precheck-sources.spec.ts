@@ -3,31 +3,38 @@ import type { CommandContext, Runner } from "../runtime/index.js";
 import {
   castAudit,
   closingAudit,
-  gatherChecks,
   hostnameClaims,
   lengthAudit,
   type Checks,
   type PrView,
 } from "./checks.js";
 import { parseDeclaration, type Declaration } from "./declaration.js";
-import { parseDiff, type ChangedFile } from "./diff.js";
+import type { ChangedFile } from "./diff.js";
 import {
   hintsFor,
   type BaseOverlay,
   type FlagConstant,
   type Hints,
 } from "./hints.js";
-import { flagSources, withManifestSides, type Api } from "./manifest-source.js";
+import { flagSources, gateTextsOf, type Api } from "./manifest-source.js";
+import { gatheredOf } from "./precheck-checks.js";
 import { precheck } from "./precheck.js";
 import { fakeDeps, NO_CLAIMS } from "./precheck-support.js";
-import { apiFor, readDiff, readPr } from "./pr-read.js";
+import { readPr } from "./pr-read.js";
 import { assess } from "./verdict.js";
 
+vi.mock("./precheck-checks.js");
+vi.mock("./live-run.js", () => ({
+  attachLiveRun: async (...[, , , report]: unknown[]) => report,
+}));
 vi.mock("./checks.js");
 vi.mock("./declaration.js");
-vi.mock("./diff.js");
 vi.mock("./hints.js");
 vi.mock("./manifest-source.js");
+vi.mock("./overlay-edit-sources.js", () => ({
+  overlayEditGatesOf: vi.fn(async () => ({})),
+}));
+vi.mock("./release-evidence.js");
 vi.mock("./pr-read.js");
 vi.mock("./verdict.js");
 
@@ -54,6 +61,10 @@ const HINTS: Hints = { flags: [], flagPresentAndOff: true };
 const FILES: ChangedFile[] = [];
 const OVERLAYS: BaseOverlay[] = [{ environment: "vps", features: {} }];
 const CONSTANTS: FlagConstant[] = [{ name: "pruneFlag", flag: "prune" }];
+const GATE_TEXTS = {
+  before: new Map<string, string>(),
+  after: new Map<string, string>(),
+};
 const DECLARED: Declaration = {
   ok: true,
   pattern: "feature-flagged",
@@ -78,11 +89,13 @@ const run = () => precheck(context(), ROOT, REPO, 42, ["reviewer-bot"]);
 function ready(declared: Declaration = DECLARED): void {
   vi.mocked(readPr).mockResolvedValue(PR_VIEW);
   vi.mocked(parseDeclaration).mockReturnValue(declared);
-  vi.mocked(readDiff).mockResolvedValue({ text: "", local: false });
-  vi.mocked(parseDiff).mockReturnValue(FILES);
-  vi.mocked(withManifestSides).mockResolvedValue(FILES);
+  vi.mocked(gatheredOf).mockResolvedValue({
+    api: API,
+    files: FILES,
+    base: PASSING,
+    light: false,
+  });
   vi.mocked(hintsFor).mockReturnValue(HINTS);
-  vi.mocked(gatherChecks).mockResolvedValue(PASSING);
   vi.mocked(lengthAudit).mockResolvedValue([]);
   vi.mocked(castAudit).mockReturnValue([]);
   vi.mocked(closingAudit).mockReturnValue([]);
@@ -92,7 +105,6 @@ function ready(declared: Declaration = DECLARED): void {
     unverified: [],
   });
   vi.mocked(hostnameClaims).mockResolvedValue(NO_CLAIMS);
-  vi.mocked(apiFor).mockReturnValue(API);
 }
 
 describe("precheck gives a feature-flagged diff its base overlays and flag constants", () => {
@@ -102,16 +114,18 @@ describe("precheck gives a feature-flagged diff its base overlays and flag const
       overlays: OVERLAYS,
       constants: CONSTANTS,
     });
+    vi.mocked(gateTextsOf).mockResolvedValue(GATE_TEXTS);
     await run();
     expect(hintsFor).toHaveBeenCalledExactlyOnceWith(
       "feature-flagged",
       FILES,
       OVERLAYS,
       CONSTANTS,
+      GATE_TEXTS,
     );
     expect(assess).toHaveBeenCalledExactlyOnceWith(
       "feature-flagged",
-      HINTS,
+      { ...HINTS, upstreamMode: "audit" },
       FILES,
       false,
       undefined,
@@ -127,6 +141,7 @@ describe("precheck gives a feature-flagged diff its base overlays and flag const
       FILES,
       [],
       [],
+      expect.anything(),
     );
   });
 });

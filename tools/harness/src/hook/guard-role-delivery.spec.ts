@@ -1,12 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { reportShell, unquotedReport } from "./guard-role-allow.js";
+import { judgingSegment, mergingSegment } from "./guard-role-merging.js";
+import { withoutDataHeredocs } from "./guard-role-heredoc.js";
 import {
-  mergesPr,
-  runsJudgeTool,
-  withSubstitutions,
-} from "./guard-role-merge.js";
-import { pushesByTracking, pushesToMain } from "./guard-role-push.js";
-import { takesRoute, takesWriterRoute } from "./guard-role-routes.js";
+  isScriptWord,
+  pathsIn,
+  withoutAssignments,
+  withoutSedScript,
+} from "./guard-role-reach.js";
 import { harnessAllowed, writes } from "./guard-role-writes.js";
 import { commandOf, splitSegments } from "./guard-shell.js";
 import { checkDeliveryBash, runsInline } from "./guard-role-delivery.js";
@@ -16,9 +17,9 @@ import { REPORTING_ROLES } from "./guard-roles.js";
 
 vi.mock("node:path");
 vi.mock("./guard-role-allow.js");
-vi.mock("./guard-role-merge.js");
-vi.mock("./guard-role-push.js");
-vi.mock("./guard-role-routes.js");
+vi.mock("./guard-role-merging.js");
+vi.mock("./guard-role-reach.js");
+vi.mock("./guard-role-heredoc.js");
 vi.mock("./guard-role-writes.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./guard-role-writes.js")>()),
   harnessAllowed: vi.fn(),
@@ -65,15 +66,18 @@ const listed = (role: string, command: string): readonly string[] => {
 beforeEach(() => {
   vi.mocked(splitSegments).mockImplementation(splitWords);
   vi.mocked(commandOf).mockImplementation(words);
-  vi.mocked(withSubstitutions).mockImplementation(splitWords);
   vi.mocked(resolve).mockImplementation(join);
   vi.mocked(isAbsolute).mockImplementation((path) => path.startsWith("/"));
   vi.mocked(relative).mockImplementation(relativeTo);
-  for (const check of [mergesPr, pushesToMain, takesRoute, takesWriterRoute]) {
-    vi.mocked(check).mockReturnValue(false);
-  }
-  vi.mocked(pushesByTracking).mockReturnValue(false);
-  vi.mocked(runsJudgeTool).mockReturnValue(false);
+  vi.mocked(mergingSegment).mockReturnValue(undefined);
+  vi.mocked(withoutDataHeredocs).mockImplementation((command) => command);
+  vi.mocked(withoutAssignments).mockImplementation((tokens) => [...tokens]);
+  vi.mocked(withoutSedScript).mockImplementation((args) => [...args]);
+  vi.mocked(isScriptWord).mockReturnValue(false);
+  vi.mocked(pathsIn).mockImplementation((word) =>
+    word.startsWith("/") || word.startsWith("..") ? [word] : [],
+  );
+  vi.mocked(judgingSegment).mockReturnValue(undefined);
   vi.mocked(harnessAllowed).mockReturnValue(true);
   vi.mocked(writes).mockReturnValue(false);
   vi.mocked(unquotedReport).mockReturnValue(undefined);
@@ -98,21 +102,25 @@ describe("runsInline: an interpreter given code, or an editor told to edit in pl
 });
 
 describe("checkDeliveryBash: the merge and push routes every role refuses", () => {
-  it.each([
-    ["a merge", mergesPr],
-    ["a push to main", pushesToMain],
-    ["a route past the ruleset", takesRoute],
-  ])("blocks %s for the writer and every reporting role", (_name, check) => {
-    vi.mocked(check).mockReturnValue(true);
+  it("blocks the segment the merging check names, for the writer and every reporting role", () => {
+    vi.mocked(mergingSegment).mockReturnValue(["gh", "pr", "merge", "1"]);
+
     for (const role of ["writer", "judge"]) {
       expect(bash(role, "gh pr merge 1")).toMatchObject({
         rule: "role-no-merge",
       });
     }
+    expect(mergingSegment).toHaveBeenCalledWith("gh pr merge 1", ROOT);
+  });
+
+  it("asks the merging check about the whole command, command substitutions included", () => {
+    bash("judge", "echo $(gh pr merge 1)");
+
+    expect(mergingSegment).toHaveBeenCalledWith("echo $(gh pr merge 1)", ROOT);
   });
 
   it("blocks a judge command by anyone but the judge", () => {
-    vi.mocked(runsJudgeTool).mockReturnValue(true);
+    vi.mocked(judgingSegment).mockReturnValue(["node", "judge"]);
 
     expect(
       bash("writer", "node skills/bin/harness.mjs judge merge 1"),
@@ -122,24 +130,6 @@ describe("checkDeliveryBash: the merge and push routes every role refuses", () =
     expect(
       bash("judge", "node skills/bin/harness.mjs judge merge 1"),
     ).toBeNull();
-  });
-
-  it("blocks a writer's route the writer's shell reaches, for the judge's shell too", () => {
-    vi.mocked(takesWriterRoute).mockReturnValue(true);
-
-    for (const role of ["writer", "judge"]) {
-      expect(bash(role, "gh auth token")).toMatchObject({
-        rule: "role-no-merge",
-      });
-    }
-  });
-
-  it("blocks a push that tracks main for the writer and the judge alike", () => {
-    vi.mocked(pushesByTracking).mockReturnValue(true);
-
-    for (const role of ["writer", "judge"]) {
-      expect(bash(role, "git push")).toMatchObject({ rule: "role-no-merge" });
-    }
   });
 });
 
@@ -174,19 +164,6 @@ describe("checkDeliveryBash: the judge's shell takes the writer's checks (#2859)
 
   it("lets the judge's shell run a command substitution that is not a merge", () => {
     expect(bash("judge", "echo $(ls)")).toBeNull();
-  });
-
-  it("blocks a merge that only a command substitution runs, for the judge's shell too", () => {
-    const merge = ["gh", "pr", "merge", "1"];
-    vi.mocked(withSubstitutions).mockReturnValue([
-      ["echo", "$(gh", "pr", "merge", "1)"],
-      merge,
-    ]);
-    vi.mocked(mergesPr).mockImplementation((segment) => segment === merge);
-
-    expect(bash("judge", "echo $(gh pr merge 1)")).toMatchObject({
-      rule: "role-no-merge",
-    });
   });
 
   it("lets the judge's shell set an environment variable and run a wrapping command", () => {
@@ -247,7 +224,6 @@ describe("checkDeliveryBash: a writer's shell and the worktree", () => {
     vi.mocked(writes).mockReturnValue(true);
     const message = ["git", "commit", "-m", "see /etc/x"];
     vi.mocked(splitSegments).mockReturnValue([message]);
-    vi.mocked(withSubstitutions).mockReturnValue([message]);
 
     expect(bash("writer", "git commit")).toBeNull();
   });

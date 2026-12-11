@@ -237,3 +237,69 @@ test("a group that a catalog component owns by name or by claim cannot also be p
     ],
   );
 });
+
+const k3sGroups = {
+  "k3s.cattle.io": "k3s ships its addon CRDs",
+  "helm.cattle.io": "k3s ships its Helm controller CRDs",
+};
+const k3sHostFeatures = { "k3s-kubelet-reserves": false };
+
+test("a managed host that lists the k3s host flag may declare the two k3s groups, with reasons", () => {
+  assert.deepEqual(
+    providerCrdGroupErrors("managed", k3sGroups, [], k3sHostFeatures),
+    [],
+  );
+});
+
+test("a managed host without the k3s host flag still refuses both k3s groups", () => {
+  assert.deepEqual(
+    providerCrdGroupErrors("managed", k3sGroups, [], {
+      "k3s-packaged-addons-off": false,
+    }),
+    [
+      "environment.providerOwnedCRDGroups: k3s.cattle.io is not shipped by managed; claim it in a catalog component with ownsCRDGroups instead",
+      "environment.providerOwnedCRDGroups: helm.cattle.io is not shipped by managed; claim it in a catalog component with ownsCRDGroups instead",
+    ],
+  );
+});
+
+test("a managed host with the k3s host flag still refuses a group the k3s host does not ship, and points at ownsCRDGroups", () => {
+  assert.deepEqual(
+    providerCrdGroupErrors(
+      "managed",
+      { "monitoring.coreos.com": "x" },
+      [],
+      k3sHostFeatures,
+    ),
+    [
+      "environment.providerOwnedCRDGroups: monitoring.coreos.com is not shipped by managed; claim it in a catalog component with ownsCRDGroups instead",
+    ],
+  );
+});
+
+test("a managed host with the k3s host flag refuses a k3s group that a component owns by name, and accepts one that owns an unrelated group", () => {
+  assert.deepEqual(
+    providerCrdGroupErrors(
+      "managed",
+      { "k3s.cattle.io": "x" },
+      [owner("kore-a", ["addons.k3s.cattle.io"])],
+      k3sHostFeatures,
+    ),
+    [
+      "environment.providerOwnedCRDGroups: k3s.cattle.io is also owned by kore-a; a group has one owner",
+    ],
+  );
+  assert.deepEqual(
+    providerCrdGroupErrors(
+      "managed",
+      { "k3s.cattle.io": "x" },
+      [owner("kore-a", ["widgets.example.com"])],
+      k3sHostFeatures,
+    ),
+    [],
+  );
+});
+
+test("the k3d provider accepts both k3s groups when no features are declared", () => {
+  assert.deepEqual(providerCrdGroupErrors("k3d", k3sGroups, []), []);
+});

@@ -36,22 +36,24 @@ const ISSUE: IssueRecord = {
 function source(
   tables: {
     issues?: Record<number, Partial<IssueRecord>>;
-    merged?: number[];
     declared?: string[];
     activations?: string[];
     liveRuns?: string[];
   } = {},
 ): { [K in keyof EvidenceSource]: Mock } {
-  const merged = new Set(tables.merged ?? []);
   const declared = new Set(tables.declared ?? []);
   const activations = new Set(tables.activations ?? []);
   const liveRuns = new Set(tables.liveRuns ?? []);
   return {
-    issue: vi.fn((number: number) =>
-      Promise.resolve({ ...ISSUE, ...tables.issues?.[number] }),
-    ),
-    pullRequestMerged: vi.fn((number: number) =>
-      Promise.resolve(merged.has(number)),
+    issues: vi.fn((numbers: readonly number[]) =>
+      Promise.resolve(
+        new Map(
+          numbers.map((number): [number, IssueRecord] => [
+            number,
+            { ...ISSUE, ...tables.issues?.[number] },
+          ]),
+        ),
+      ),
     ),
     declaredFlags: vi.fn(() => Promise.resolve(declared)),
     activations: vi.fn(() => Promise.resolve(activations)),
@@ -67,18 +69,25 @@ describe("items", () => {
           closed: true,
           completed: true,
           labels: ["shape:impl"],
-          pullRequests: [900],
+          pullRequests: [{ number: 900, merged: true }],
         },
         2: {
           closed: true,
           completed: true,
           labels: ["shape:impl"],
-          pullRequests: [901],
+          pullRequests: [{ number: 901, merged: false }],
         },
-        3: { closed: true, completed: false, pullRequests: [902] },
-        4: { closed: false, labels: ["shape:impl"], pullRequests: [903] },
+        3: {
+          closed: true,
+          completed: false,
+          pullRequests: [{ number: 902, merged: true }],
+        },
+        4: {
+          closed: false,
+          labels: ["shape:impl"],
+          pullRequests: [{ number: 903, merged: true }],
+        },
       },
-      merged: [900, 902, 903],
     });
     const facts = await gatherFacts(
       [capability("kb-check", { items: [1, 2, 3, 4] })],
@@ -103,10 +112,9 @@ describe("items", () => {
       closed: false,
       shippedByMerge: false,
     });
-    expect(evidence.pullRequestMerged).not.toHaveBeenCalledWith(902);
   });
 
-  it("are read once each, however many capabilities name them", async () => {
+  it("are read in one batched call, however many capabilities name them", async () => {
     const evidence = source();
     await gatherFacts(
       [
@@ -115,7 +123,8 @@ describe("items", () => {
       ],
       evidence,
     );
-    expect(evidence.issue.mock.calls).toEqual([[7], [8]]);
+    expect(evidence.issues).toHaveBeenCalledTimes(1);
+    expect(evidence.issues).toHaveBeenCalledWith([7, 8]);
   });
 });
 

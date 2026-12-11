@@ -1,0 +1,68 @@
+import { FLAG_MANIFEST, requiresIn } from "../flag/index.js";
+import type { Api } from "./manifest-source.js";
+import type { OverlayPair } from "./activation-rule.js";
+
+const RAW = ["api", "-H", "Accept: application/vnd.github.raw"] as const;
+const OVERLAY = /^infra\/environments\/([^/]+)\/environment\.yaml$/;
+
+type Obj = Record<string, unknown>;
+
+function objectOf(text: string): Obj | undefined {
+  try {
+    const value: unknown = JSON.parse(text);
+    return typeof value === "object" && value !== null && !Array.isArray(value)
+      ? (value as Obj)
+      : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+async function sideOf(read: () => Promise<string>): Promise<Obj | undefined> {
+  try {
+    return objectOf(await read());
+  } catch {
+    return undefined;
+  }
+}
+
+export async function readOverlayPair(
+  api: Api,
+  repo: string,
+  base: string,
+  head: string,
+  path: string,
+): Promise<OverlayPair> {
+  const environment = OVERLAY.exec(path)?.[1] ?? "";
+  const at = (ref: string) => () =>
+    api([...RAW, `repos/${repo}/contents/${path}?ref=${ref}`]);
+  return {
+    environment,
+    path,
+    before: await sideOf(at(base)),
+    after: await sideOf(at(head)),
+  };
+}
+
+export async function catalogRequires(
+  api: Api,
+  repo: string,
+  head: string,
+): Promise<(flag: string) => Promise<string[]>> {
+  const text = await api([
+    ...RAW,
+    `repos/${repo}/contents/${FLAG_MANIFEST}?ref=${head}`,
+  ]);
+  return async (flag) => requiresIn(text, flag);
+}
+
+export async function commentBody(
+  api: Api,
+  repo: string,
+  id: string,
+): Promise<string | undefined> {
+  const body = (
+    await api(["api", `repos/${repo}/issues/comments/${id}`, "--jq", ".body"])
+  ).trim();
+  return body === "" ? undefined : body;
+}

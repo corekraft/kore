@@ -3,6 +3,7 @@ import type { Pattern } from "./declaration.js";
 import { NONE_PROVEN, type ProvenPaths } from "./identity.js";
 import { clusterFacing, type FlagChange, type Hints } from "./hints.js";
 import { isFixTitle, type ClosedIssue } from "./none-evidence.js";
+import { UPSTREAM_RULE, type UpstreamGate } from "./upstream-gate.js";
 
 export { clusterFacing };
 
@@ -11,6 +12,73 @@ export interface Assessment {
   patternMismatch?: string;
   clusterFacing: boolean;
   unverified: string[];
+  upstreamAudit?: {
+    file: string;
+    detail: string;
+    rule: string;
+    gate: string;
+    flags: string;
+  };
+  upstreamPass?: { file: string; rule: string };
+}
+
+const isUpstreamGate = (value: unknown): value is UpstreamGate =>
+  typeof value === "object" &&
+  value !== null &&
+  "name" in value &&
+  "path" in value &&
+  "flags" in value;
+
+const upstreamGatesOf = (hints: Hints): UpstreamGate[] => {
+  const gates = hints["upstreamGates"];
+  return Array.isArray(gates) && gates.every(isUpstreamGate) ? gates : [];
+};
+
+const LEDGER_TEXT = 400;
+
+const moreOf = (left: number, separator: string) =>
+  left === 0 ? "" : `${separator}and ${left} more`;
+
+function fitted(items: readonly string[], separator: string): string {
+  for (let kept = items.length; ; kept -= 1) {
+    const text = `${items.slice(0, kept).join(separator)}${moreOf(items.length - kept, separator)}`;
+    if (text.length <= LEDGER_TEXT || kept === 0) {
+      return text;
+    }
+  }
+}
+
+function upstreamAuditOf(gates: readonly UpstreamGate[]) {
+  return {
+    file: gates.map((g) => g.path).join(", "),
+    rule: UPSTREAM_RULE,
+    gate: fitted(
+      gates.map((g) => `${g.name} in ${g.path}`),
+      "; ",
+    ),
+    flags: fitted([...new Set(gates.flatMap((g) => g.flags))].sort(), ", "),
+    detail: `would pass: ${gates.map((g) => `${g.name} refuses on ${g.flags.join(", ")} before any other statement`).join("; ")}; reported, not sent back`,
+  };
+}
+
+function upstreamPassOf(gates: readonly UpstreamGate[]) {
+  return {
+    file: gates.map((g) => g.path).join(", "),
+    rule: UPSTREAM_RULE,
+  };
+}
+
+function upstreamReportOf(
+  held: boolean,
+  enforced: boolean,
+  gates: readonly UpstreamGate[],
+): Pick<Assessment, "upstreamAudit" | "upstreamPass"> {
+  if (!held) {
+    return {};
+  }
+  return enforced
+    ? { upstreamPass: upstreamPassOf(gates) }
+    : { upstreamAudit: upstreamAuditOf(gates) };
 }
 
 const listed = (hints: Hints, key: string): string[] =>
@@ -130,7 +198,33 @@ function noneMismatch(hints: Hints): string | undefined {
   return failed.length === 0 ? undefined : `none, but ${failed.join("; ")}`;
 }
 
+interface ActivationHint {
+  flips: unknown[];
+  refusals: string[];
+}
+
+function activationMismatch(hints: Hints): string | undefined {
+  const read = hints["activation"] as ActivationHint | undefined;
+  if (read === undefined) {
+    return "activation, but the judge read no flag activation to check";
+  }
+  if (read.refusals.length > 0) {
+    return `activation, but ${read.refusals.join("; ")}`;
+  }
+  return read.flips.length > 0
+    ? undefined
+    : "activation, but it turns no flag on outside local";
+}
+
+function overlayEditSuffix(hints: Hints): string {
+  const refusal = hints["overlayEditRefusal"];
+  return typeof refusal === "string"
+    ? `; the overlay edit it cannot accept: ${refusal}`
+    : "";
+}
+
 const MISMATCH: Record<Pattern, (hints: Hints) => string | undefined> = {
+  activation: activationMismatch,
   none: noneMismatch,
   "no-behaviour-change": (h) =>
     h["noBehaviouralDiff"] === true
@@ -139,7 +233,7 @@ const MISMATCH: Record<Pattern, (hints: Hints) => string | undefined> = {
   "feature-flagged": (h) =>
     h["flagPresentAndOff"] === true
       ? undefined
-      : "feature-flagged, but the diff adds no flag that is off in an environment overlay, and reads no declared flag that is off in every overlay",
+      : `feature-flagged, but the diff adds no flag that is off in an environment overlay, and reads no declared flag that is off in every overlay${overlayEditSuffix(h)}`,
   "dark-launched": (h) => {
     if (h["flagOnlyInLocal"] === true) {
       return undefined;
@@ -147,7 +241,7 @@ const MISMATCH: Record<Pattern, (hints: Hints) => string | undefined> = {
     const flags = (h["flags"] as FlagChange[] | undefined) ?? [];
     const outside = flags.filter((f) => f.value && f.environment !== "local");
     return outside.length > 0
-      ? `dark-launched, but the diff turns on ${outside.map((f) => `${f.flag} in ${f.environment}`).join(", ")}: a flag turned on outside local is an activation: the owner activates it`
+      ? `dark-launched, but the diff turns on ${outside.map((f) => `${f.flag} in ${f.environment}`).join(", ")}: a flag turned on outside local is an activation: declare Safety pattern: activation, and it turns on through harness flag activate`
       : "dark-launched, but the diff adds no flag that is on only in the local overlay";
   },
   "branch-by-abstraction": (h) =>
@@ -161,6 +255,7 @@ const MISMATCH: Record<Pattern, (hints: Hints) => string | undefined> = {
 };
 
 const UNVERIFIED: Record<Pattern, string[]> = {
+  activation: ["the linked run record shows the idea's expected result"],
   none: ["no safety pattern declared; revertable fix proven by its test"],
   "no-behaviour-change": ["behaviour equivalence not verified"],
   "feature-flagged": ["gating not verified"],
@@ -199,7 +294,11 @@ export function assess(
 ): Assessment {
   const excused = expandProven && pattern === "expand-contract";
   const effective = afterIdentity(pattern, hints, identityProven);
-  const mismatch = excused ? undefined : MISMATCH[pattern](effective);
+  const found = excused ? undefined : MISMATCH[pattern](effective);
+  const gates = pattern === "feature-flagged" ? upstreamGatesOf(effective) : [];
+  const held = found !== undefined && gates.length > 0;
+  const enforced = effective["upstreamMode"] === "enforce";
+  const mismatch = held && enforced ? undefined : found;
   const unproven =
     pattern === "no-behaviour-change"
       ? files.filter((f) => !identityProven.has(f.path))
@@ -221,5 +320,6 @@ export function assess(
       ...(equivalenceProven ? [] : UNVERIFIED[pattern]),
       ...(cluster ? [live] : []),
     ],
+    ...upstreamReportOf(held, enforced, gates),
   };
 }

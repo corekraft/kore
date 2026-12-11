@@ -2,9 +2,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { outcomeSection } from "../idea/index.js";
 import { fakeRepository, type FakeIdea } from "./flag-support.js";
 import type { ProofSources, WindowRecord } from "./app-windows.js";
+import { namedBy, namesOf } from "./environment-names.js";
 import { findProof } from "./proof.js";
 
 vi.mock("../idea/index.js");
+vi.mock("./environment-names.js");
 
 const APP_FLAG = "leads.new-checkout";
 const PLATFORM_FLAG = "automatic-revert";
@@ -17,6 +19,9 @@ const window = (overrides: Partial<WindowRecord> = {}): WindowRecord => ({
   environment: ENVIRONMENT,
   kind: "verification",
   result: "confirmed",
+  digest: `sha256:${"a".repeat(64)}`,
+  start: "2026-11-23T10:00:00.000Z",
+  end: "2026-11-23T11:00:00.000Z",
   ...overrides,
 });
 
@@ -52,6 +57,12 @@ const idea = (number: string, body: string): FakeIdea => ({
 beforeEach(() => {
   vi.mocked(outcomeSection).mockImplementation((text) =>
     text === "" ? undefined : text,
+  );
+  vi.mocked(namesOf).mockImplementation((environment) =>
+    typeof environment === "string" ? [environment] : environment,
+  );
+  vi.mocked(namedBy).mockImplementation(
+    (value, candidates) => value !== undefined && candidates.includes(value),
   );
 });
 
@@ -97,6 +108,30 @@ describe("findProof counts a platform window for an app flag", () => {
       APP_FLAG,
       ENVIRONMENT,
       sources(true, []),
+    );
+    expect(found).toBeUndefined();
+  });
+});
+
+describe("findProof counts a platform window under the overlay's name or kubeContext", () => {
+  const names = ["vps", "kore-vps"];
+
+  it("counts a confirmed window recorded under the kubeContext", async () => {
+    const found = await findProof(
+      fakeRepository([]),
+      APP_FLAG,
+      names,
+      sources(true, [window({ environment: "kore-vps" })]),
+    );
+    expect(found).toEqual({ source: "platform-window", path: WINDOW_PATH });
+  });
+
+  it("refuses a confirmed window recorded under another environment's kubeContext", async () => {
+    const found = await findProof(
+      fakeRepository([]),
+      APP_FLAG,
+      names,
+      sources(true, [window({ environment: "k3d-kore-local" })]),
     );
     expect(found).toBeUndefined();
   });

@@ -37,9 +37,21 @@
         }
       }
     },
+    "localCa": {
+      "type": "object",
+      "description": "The ConfigMap, in this namespace, that carries the local CA the prober trusts (key bundle.crt), which kore passes only while platform-dns is on. Without it nothing is mounted.",
+      "required": ["configMap"],
+      "additionalProperties": false,
+      "properties": {
+        "configMap": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
     "features": {
       "type": "object",
-      "description": "The flags the chart gates on, by name. kore passes every environment flag to a local chart; the prober renders the same whatever they are.",
+      "description": "Flags by name. kore passes none to this chart; a map that is handed in is accepted, and the prober renders the same whatever it holds.",
       "additionalProperties": { "type": "boolean" }
     }
   }

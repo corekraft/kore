@@ -4,6 +4,7 @@ import {
   gatewayClassName,
   helmInstalledComponents,
   platformPlan,
+  registryPlan,
 } from "../config/index.js";
 import { composeGoldenPathDelivery } from "./golden-path-delivery.js";
 import { git, koreRepositoryURL } from "./kore-repository.js";
@@ -15,6 +16,7 @@ import {
 
 vi.mock("node:fs/promises");
 vi.mock("../config/index.js");
+vi.mock("./golden-path-delivery-app-references.js");
 vi.mock("./kore-repository.js");
 vi.mock("./golden-path-delivery-database-claims.js");
 
@@ -64,6 +66,11 @@ beforeEach(() => {
   vi.mocked(platformPlan).mockReturnValue({
     domain: "kore.internal",
     organizationId: "platform",
+  });
+  vi.mocked(registryPlan).mockReturnValue({
+    address: "registry.kore.internal:5000",
+    host: "registry.kore.internal",
+    port: "5000",
   });
   vi.mocked(readFile).mockResolvedValue(JSON.stringify(lock));
   vi.mocked(koreRepositoryURL).mockResolvedValue(

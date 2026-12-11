@@ -70,6 +70,7 @@ export interface Waited {
 export interface ListFilter {
   labels?: Record<string, string>;
   childrenOf?: string;
+  withoutLabels?: boolean;
 }
 
 export interface EventFilter {

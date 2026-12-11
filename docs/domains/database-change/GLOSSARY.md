@@ -26,7 +26,7 @@ adds files and never edits or removes one.
 _Avoid_: Schema script, changeset
 
 **Migration hook**:
-The PreSync Job that runs a release's migrations from the release's own image,
+The Sync-phase hook Job that runs a release's migrations from the release's own image,
 with the **Migration credential**, before its new pods roll. A failure fails
 the sync and the old pods keep serving.
 _Avoid_: Init container, startup migration

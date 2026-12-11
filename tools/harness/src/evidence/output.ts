@@ -48,8 +48,24 @@ export function mermaid(text: string): string {
   return fencedAs("mermaid", insideOfMermaidFence(body) ?? body);
 }
 
+const ESCAPE = String.fromCharCode(27);
+
+const COLOR_CODE = /^\[[0-9;]*m/;
+
+const CARET_COLOR_CODE = /\^\[\[[0-9;]*m/g;
+
+const withoutColorCode = (part: string): string =>
+  COLOR_CODE.test(part) ? part.replace(COLOR_CODE, "") : `${ESCAPE}${part}`;
+
+const withoutEscapeColors = (output: string): string => {
+  const [first = "", ...rest] = output.split(ESCAPE);
+  return [first, ...rest.map(withoutColorCode)].join("");
+};
+
 export function renderOutput(output: string): string {
-  const text = output.replace(/\n$/, "");
+  const text = withoutEscapeColors(output)
+    .replaceAll(CARET_COLOR_CODE, "")
+    .replace(/\n$/, "");
   if (text === "") {
     return "(no output)";
   }

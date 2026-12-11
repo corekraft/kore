@@ -1,12 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { IdeaRepository } from "../idea/index.js";
 import type { Clock, FileSystem } from "../runtime/index.js";
-import {
-  FlagError,
-  environments,
-  readOverlay,
-  type Overlay,
-} from "./overlay.js";
+import { proofEnvironments } from "./proof-names-switch.js";
+import { FlagError, type Overlay } from "./overlay.js";
+import { readOverlays } from "./read-overlays.js";
 import { findProof } from "./proof.js";
 import {
   proofAudit,
@@ -19,12 +16,10 @@ import {
 import { fakeFileSystem } from "./flag-support.js";
 
 vi.mock("../idea/index.js");
-vi.mock("./overlay.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("./overlay.js")>()),
-  environments: vi.fn(),
-  readOverlay: vi.fn(),
-}));
+vi.mock("./proof-names-switch.js");
+vi.mock("./read-overlays.js");
 vi.mock("./proof.js");
+vi.mock("./clearance.js");
 
 const BASE = "/repo";
 const fs: FileSystem = fakeFileSystem();
@@ -45,13 +40,14 @@ function overlayFor(
 }
 
 function overlays(byEnvironment: Record<string, Overlay>): void {
-  vi.mocked(environments).mockResolvedValue(Object.keys(byEnvironment));
-  vi.mocked(readOverlay).mockImplementation((_fs, _root, environment) =>
-    Promise.resolve(byEnvironment[environment] as Overlay),
-  );
+  vi.mocked(readOverlays).mockResolvedValue(Object.values(byEnvironment));
 }
 
 beforeEach(() => {
+  vi.resetAllMocks();
+  vi.mocked(proofEnvironments).mockImplementation((_fs, _root, overlay) =>
+    Promise.resolve(overlay.environment),
+  );
   vi.mocked(findProof).mockResolvedValue(undefined);
 });
 
@@ -115,15 +111,14 @@ describe("unprovenFlags", () => {
     expect(IdeaRepository).toHaveBeenCalledWith(fs, clock, BASE);
   });
 
-  it("returns nothing and reads no overlay when there are no environments", async () => {
+  it("returns nothing when there are no environments", async () => {
     overlays({});
     expect(await unprovenFlags(fs, clock, BASE)).toEqual([]);
-    expect(readOverlay).not.toHaveBeenCalled();
+    expect(readOverlays).toHaveBeenCalledWith(fs, BASE);
   });
 
   it("lets an unreadable overlay fail the audit rather than pass it", async () => {
-    vi.mocked(environments).mockResolvedValue(["local"]);
-    vi.mocked(readOverlay).mockRejectedValue(new FlagError("bad overlay"));
+    vi.mocked(readOverlays).mockRejectedValue(new FlagError("bad overlay"));
     await expect(unprovenFlags(fs, clock, BASE)).rejects.toThrow("bad overlay");
   });
 });
@@ -306,5 +301,22 @@ describe("vpsLine", () => {
     ).toBe(
       "Flag openbao is on in vps (infra/environments/vps/environment.yaml) with no live-run outcome. Set it back to false, then turn it on with `harness flag activate openbao --environment vps` once a live run is recorded.",
     );
+  });
+});
+
+describe("proof lookup under the overlay's kubeContext", () => {
+  it("looks for a vps flag's proof under the names the switch gives it, from the overlays already read", async () => {
+    const vps = {
+      ...overlayFor("vps", { "on-flag": true }, true),
+      kubeContext: "kore-vps",
+    };
+    const local = overlayFor("local", {});
+    overlays({ local, vps });
+    vi.mocked(proofEnvironments).mockResolvedValue(["vps", "kore-vps"]);
+    await unprovenFlags(fs, clock, BASE);
+    expect(proofEnvironments).toHaveBeenCalledWith(fs, BASE, vps, [local, vps]);
+    expect(
+      vi.mocked(findProof).mock.calls.map((call) => call.slice(1, 3)),
+    ).toEqual([["on-flag", ["vps", "kore-vps"]]]);
   });
 });

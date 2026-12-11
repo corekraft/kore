@@ -3,8 +3,8 @@ import {
   approvalText,
   JudgeError,
   summary,
-  trailOf,
   type Approval,
+  type Carry,
   type ItemVerdict,
   type Report,
 } from "../judge/index.js";
@@ -22,16 +22,33 @@ import {
   reviewersOf,
   checkedPrecheck,
 } from "./judge-shared.js";
-import { ownerLoginFor } from "./judge-owner.js";
 import { appModeOf } from "./judge-target.js";
 import { mergeHelp } from "./judge-merge-help.js";
+import {
+  mergeRelease,
+  refuseMerged,
+  type ReleaseMerge,
+} from "./judge-merge-release.js";
 import { sendBackCommand } from "./judge-send-back-commands.js";
+import { carryJson, carryLines, trailFor } from "./judge-verdict.js";
 
 const MERGE_USAGE =
   "Run `harness judge merge <pr> [--json] [--reviewer <login>[,<login>]] [--repo <owner/name>]`.";
 
 function approvalJson(approval: Approval) {
-  return { kind: approval.kind, by: approval.login, at: approval.at };
+  return {
+    kind: approval.kind,
+    by: approval.login,
+    at: approval.at,
+    ...(approval.carriedFrom === undefined
+      ? {}
+      : { carriedFrom: approval.carriedFrom }),
+  };
+}
+
+interface Verdict {
+  readonly approval: Approval;
+  readonly carries: readonly Carry[];
 }
 
 interface Scope {
@@ -42,19 +59,43 @@ interface Scope {
   readonly app: boolean;
 }
 
-async function approvalOf(scope: Scope, head: string): Promise<Approval> {
+async function verdictOf(scope: Scope, head: string): Promise<Verdict> {
   const { context, root, repo, pr, app } = scope;
   const hint = repoHint(app, repo);
-  const trail = await trailOf(context, {
+  const trail = await trailFor(context, {
     root,
     repo,
     pr,
-    owner: await ownerLoginFor(context, repo),
     rerun: `harness judge merge ${pr}${hint}`,
   });
-  return approvalFor(trail, head, pr, {
-    merge: `harness judge merge ${pr}${hint}`,
-  });
+  const carries = trail.carries ?? [];
+  try {
+    return {
+      approval: approvalFor(trail, head, pr, {
+        merge: `harness judge merge ${pr}${hint}`,
+      }),
+      carries,
+    };
+  } catch (error) {
+    printCarriesOf(context, pr, carries);
+    throw error;
+  }
+}
+
+function printCarriesOf(
+  context: CommandContext,
+  pr: number,
+  carries: readonly Carry[],
+): void {
+  if (carries.length === 0) {
+    return;
+  }
+  const { deps, json } = context;
+  deps.stdout(
+    json
+      ? `${JSON.stringify({ pr, merged: false, ...carryJson(carries) })}\n`
+      : carryLines(carries),
+  );
 }
 
 function refused(
@@ -134,6 +175,34 @@ function behindMessage(pr: number, hint: string): string {
   return `PR #${pr} was not merged: its branch is behind main. Next step: the orchestrator tells the writer to merge origin/main into its branch (never rebase or force-push), or run \`gh pr update-branch ${pr}${hint}\`; then rerun \`harness judge merge ${pr}${hint}\` once its checks pass.`;
 }
 
+async function squashMerge(
+  { context, root, repo, pr, head }: ReleaseMerge,
+  app: boolean,
+): Promise<void> {
+  const done = await context.deps.runner.run(
+    "gh",
+    [
+      "pr",
+      "merge",
+      String(pr),
+      "--repo",
+      repo,
+      "--squash",
+      "--match-head-commit",
+      head,
+    ],
+    { cwd: root },
+  );
+  if (done.code !== 0) {
+    if ((await mergeStateOf(context, root, repo, pr)) === "BEHIND") {
+      throw new JudgeError(behindMessage(pr, repoHint(app, repo)));
+    }
+    throw new JudgeError(
+      `gh pr merge failed for PR #${pr}: ${done.stderr.trim()}. If the head moved, rerun \`harness judge merge ${pr}${repoHint(app, repo)}\` to verify the new commit.`,
+    );
+  }
+}
+
 async function runMerge(context: CommandContext): Promise<number> {
   const { deps, json } = context;
   try {
@@ -148,40 +217,25 @@ async function runMerge(context: CommandContext): Promise<number> {
     if (!app) {
       await record(context, report);
     }
+    if (report.releaseProof !== undefined) {
+      await refuseMerged({ context, root, repo, pr });
+    }
     if (!report.ok || report.head === undefined || report.head === "") {
       return refused(context, report, pr, app, repo);
     }
-    const approval = await approvalOf(
+    const { approval, carries } = await verdictOf(
       { context, root, repo, pr, app },
       report.head,
     );
-    const done = await deps.runner.run(
-      "gh",
-      [
-        "pr",
-        "merge",
-        String(pr),
-        "--repo",
-        repo,
-        "--squash",
-        "--match-head-commit",
-        report.head,
-      ],
-      { cwd: root },
-    );
-    if (done.code !== 0) {
-      if ((await mergeStateOf(context, root, repo, pr)) === "BEHIND") {
-        throw new JudgeError(behindMessage(pr, repoHint(app, repo)));
-      }
-      throw new JudgeError(
-        `gh pr merge failed for PR #${pr}: ${done.stderr.trim()}. If the head moved, rerun \`harness judge merge ${pr}${repoHint(app, repo)}\` to verify the new commit.`,
-      );
-    }
+    const scope = { context, root, repo, pr, head: report.head };
+    await (report.releaseProof === undefined
+      ? squashMerge(scope, app)
+      : mergeRelease(scope));
     const { audited, unverified } = resultsOf(report, app);
     deps.stdout(
       json
-        ? `${JSON.stringify({ pr, merged: true, head: report.head, approval: approvalJson(approval), ...(audited.length === 0 ? {} : { audited }), ...(unverified.length === 0 ? {} : { unverified }) })}\n`
-        : `PR #${pr}: squash-merged at ${report.head} on ${approvalText(approval)}\n${auditLines(audited)}${unverifiedLines(unverified)}`,
+        ? `${JSON.stringify({ pr, merged: true, head: report.head, approval: approvalJson(approval), ...carryJson(carries), ...(audited.length === 0 ? {} : { audited }), ...(unverified.length === 0 ? {} : { unverified }) })}\n`
+        : `PR #${pr}: squash-merged at ${report.head} on ${approvalText(approval)}\n${carryLines(carries)}${auditLines(audited)}${unverifiedLines(unverified)}`,
     );
     return 0;
   } catch (error) {

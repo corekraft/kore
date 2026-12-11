@@ -14,6 +14,7 @@ vi.mock("./tier.js");
 
 it("the idea barrel exposes exactly the names its callers import", () => {
   expect(Object.keys(idea).sort()).toEqual([
+    "IDEA_FILE",
     "IdeaError",
     "IdeaRepository",
     "SAFETY_PATTERNS",
@@ -25,6 +26,7 @@ it("the idea barrel exposes exactly the names its callers import", () => {
     "issueTarget",
     "numberedIssue",
     "outcomeSection",
+    "parseIdea",
   ]);
 });
 

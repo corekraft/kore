@@ -35,7 +35,10 @@ vi.mock("../idea/index.js", () => ({
   IdeaRepository: vi.fn(),
   IdeaError: class IdeaError extends Error {},
 }));
-vi.mock("../judge/index.js", () => ({ JudgeError: class extends Error {} }));
+vi.mock("../judge/index.js", () => ({
+  UPSTREAM_RULE: "judge-upstream-gate",
+  JudgeError: class extends Error {},
+}));
 vi.mock("./guardrail-activate-commands.js", () => ({ activate: {} }));
 vi.mock("./ledger-commands.js", () => ({ openLedger: vi.fn() }));
 vi.mock("./judge-shared.js", () => ({ repoOf: vi.fn() }));

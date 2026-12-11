@@ -17,6 +17,26 @@ const LAB_ROLES = [
 const read = (role: string) =>
   readFileSync(join(ROOT, `.claude/agents/${role}.md`), "utf8");
 
+describe("the ticket reviewer's safety pattern check", () => {
+  const markdown = read("ticket-review");
+
+  it("requires one Safety pattern line on each ticket", () => {
+    expect(markdown).toContain("Safety pattern: <pattern>");
+  });
+
+  it("returns a ticket with no Safety pattern line, naming the pattern that fits", () => {
+    expect(markdown).toMatch(
+      /Safety pattern[^\n]*missing[^\n]*return[^\n]*pattern that fits/i,
+    );
+  });
+
+  it("returns a ticket whose named pattern cannot fit the described change", () => {
+    expect(markdown).toMatch(
+      /pattern[^\n]*cannot fit[^\n]*return[^\n]*feature-flagged/i,
+    );
+  });
+});
+
 describe("every lab-graduated definition", () => {
   it.each(LAB_ROLES)(
     "%s has the description claude needs to start it",

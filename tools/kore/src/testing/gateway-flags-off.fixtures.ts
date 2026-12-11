@@ -13,12 +13,17 @@ const gatewayFlags = [
   "drift-listing-mappings",
 ] as const;
 
+const localGatewayFlag = "suborg-gateway-listeners";
+
 export function withGatewayFlagsOff(repository: Repository): Repository {
   const features: Record<string, boolean> = {
     ...repository.environment.features,
   };
   for (const flag of gatewayFlags) {
     features[flag] = false;
+  }
+  if (features[localGatewayFlag] !== undefined) {
+    features[localGatewayFlag] = false;
   }
   return {
     ...repository,

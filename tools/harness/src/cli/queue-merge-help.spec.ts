@@ -25,6 +25,15 @@ describe("the queue merge help record", () => {
     expect(queueMergeHelp.effects.detail).not.toContain("gh pr merge");
   });
 
+  it("says the verdict-carry flag carries an earlier head's kore/evidence status, and carries none past a commit list that stops short of the head", () => {
+    expect(queueMergeHelp.purpose).toContain(
+      "a head with no kore/evidence status of its own takes the status of an earlier head",
+    );
+    expect(queueMergeHelp.purpose).toContain(
+      "names no evidence when the pull request's commit list does not reach the head",
+    );
+  });
+
   it("says the full suites run on the head before the land, by a dispatch of full.yml's full job, and that a land waits for it", () => {
     expect(queueMergeHelp.purpose).toContain("full.yml");
     expect(queueMergeHelp.purpose).not.toContain("check.yml");

@@ -18,7 +18,14 @@ type Schema = {
   $defs?: Record<string, Schema>;
 };
 
+let cachedServiceSpec: Schema | undefined;
+
 function serviceSpec(): Schema {
+  cachedServiceSpec ??= renderServiceSpec();
+  return cachedServiceSpec;
+}
+
+function renderServiceSpec(): Schema {
   const rendered = execFileSync(
     "helm",
     [
@@ -118,6 +125,24 @@ test("soak is an optional object with exactly duration and minRequests, and no C
     "duration",
     "minRequests",
   ]);
+});
+
+test("migration is an optional object whose only field is command, required, with no CRD default", () => {
+  const migration = serviceSpec().properties?.migration;
+  expect(migration?.type).toBe("object");
+  expect(migration?.required).toEqual(["command"]);
+  expect(migration?.default).toBeUndefined();
+  expect(Object.keys(migration?.properties ?? {})).toEqual(["command"]);
+});
+
+test("migration.command is an array of at least one string, and each string is non-empty", () => {
+  const command = serviceSpec().properties?.migration?.properties?.command;
+  expect(command).toMatchObject({
+    type: "array",
+    minItems: 1,
+    items: { type: "string", minLength: 1 },
+  });
+  expect(command?.default).toBeUndefined();
 });
 
 test("soak.duration is a whole number of minutes, hours or days with no CRD default, and soak.minRequests is a whole number of at least one", () => {

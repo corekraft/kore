@@ -12,6 +12,7 @@ vi.mock("./commands-dns.js", () => ({ dnsCommand: vi.fn() }));
 vi.mock("./commands-delivery.js", () => ({
   evalCommand: vi.fn(),
   appImagesCommand: vi.fn(),
+  imagesCommand: vi.fn(),
 }));
 vi.mock("./commands-ops.js", () => ({ opsCommand: vi.fn() }));
 vi.mock("./commands-policy.js", () => ({ policyCommand: vi.fn() }));
@@ -39,10 +40,31 @@ test("usage opens with the product name and the usage heading", () => {
   ]);
 });
 
+test("usage lists the stage-ledger copy under backup, with its environment flag", () => {
+  expect(usage).toContain("kore backup ledger-copy --environment <name>");
+});
+
 test("usage describes the validate warnings and the environment exemptionCheck mode", () => {
   expect(usage).toContain(
     "environment exemptionCheck: audit|enforce, unset reads as audit",
   );
+});
+
+test("usage describes images copy-app: its two flags, the copy of the locked images, and that a second run copies nothing", () => {
+  const line = usage
+    .split("\n")
+    .find((candidate) => candidate.includes("kore images copy-app"));
+  expect(line).toBeDefined();
+  expect(line).toContain("registry-tailnet-forward");
+  expect(line).toContain("app-image-trust");
+  expect(line).toContain("copies the locked images");
+  expect(line).toContain("a second run copies nothing");
+  expect(line).toContain("--json");
+});
+
+test("usage shows both app-images entry forms: a Dockerfile image and a Jib image", () => {
+  expect(usage).toContain("{name, context, dockerfile, carriesPlan}");
+  expect(usage).toContain('{name, context, builder: "jib", carriesPlan}');
 });
 
 test("usage does not mention the removed tunnel command", () => {

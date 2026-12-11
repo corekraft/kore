@@ -10,6 +10,7 @@ import {
   type CommandContext,
   type CommandHelp,
 } from "../runtime/index.js";
+import { releaseProofCommands } from "./judge-release-proof-command.js";
 import { failed, prNumber, repoOf } from "./judge-shared.js";
 
 const DIFF_USAGE =
@@ -109,6 +110,7 @@ const diffHelp: CommandHelp = {
 };
 
 export const diffCommands: Record<string, Command> = {
+  ...releaseProofCommands,
   diff: {
     summary:
       "print a PR's diff, or with --stat its per-file line counts, limited to --path globs",

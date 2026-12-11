@@ -1,6 +1,7 @@
 import { join } from "node:path";
 import {
   serviceRegistrationsDirectory,
+  servicesDirectory,
   type Component,
   type Repository,
 } from "../config/index.js";
@@ -9,10 +10,65 @@ import { git } from "./kore-repository.js";
 
 type TemplateImages = Record<string, { image: string; digest: string }>;
 
-interface ServiceRecord {
+export interface ServiceRecord {
   file: string;
   name: string;
+  organization: string;
+  gateway?: unknown;
+  hostnames?: unknown;
   databases: unknown;
+  migration: unknown;
+}
+
+function templateTruthy(value: unknown): boolean {
+  if (Array.isArray(value)) {
+    return value.length > 0;
+  }
+  if (value !== null && typeof value === "object") {
+    return Object.keys(value).length > 0;
+  }
+  return Boolean(value);
+}
+
+function migrationCommand(record: ServiceRecord): unknown {
+  const command = (record.migration as { command?: unknown } | null)?.command;
+  return templateTruthy(command) ? command : undefined;
+}
+
+function claimedPrimaryArguments(
+  repository: Repository,
+  record: ServiceRecord,
+): string[] {
+  const golden = repository.goldenPathDelivery;
+  if (!golden?.signin || !golden.bffSharedSession) {
+    return [];
+  }
+  return [
+    "--set-string",
+    `ingress.host=${record.name}.${record.organization}.${golden.ingress.platformDomain}`,
+    "--set-string",
+    `ingress.gatewayClassName=${golden.ingress.gatewayClassName}`,
+    "--set",
+    "signin.enabled=true",
+    "--set-string",
+    `signin.issuerUri=${golden.signin.issuerUri}`,
+    "--set",
+    "bffSharedSession=true",
+  ];
+}
+
+function migrationArguments(record: ServiceRecord, command: unknown): string[] {
+  return [
+    "--set-json",
+    `migration=${JSON.stringify({
+      enabled: true,
+      command,
+      connectionSecret: { name: `${record.name}-db-connection` },
+      credentialSecret: { name: `${record.name}-db-app` },
+    })}`,
+    "--set-json",
+    `features=${JSON.stringify({ "app-delivery": true, "database-backups": true })}`,
+  ];
 }
 
 async function serviceRecord(
@@ -22,7 +78,16 @@ async function serviceRecord(
   file: string,
 ): Promise<ServiceRecord> {
   const text = await git(repository, runner, ["show", `${revision}:${file}`]);
-  let manifest: { metadata: { name: string }; spec?: { databases?: unknown } };
+  let manifest: {
+    metadata: { name: string };
+    spec?: {
+      organization?: unknown;
+      gateway?: unknown;
+      hostnames?: unknown;
+      databases?: unknown;
+      migration?: unknown;
+    };
+  };
   try {
     manifest = JSON.parse(text) as typeof manifest;
   } catch (error) {
@@ -30,28 +95,49 @@ async function serviceRecord(
       `${file} at ${revision}: registrations must use JSON-compatible YAML; fix it and commit: ${String(error)}`,
     );
   }
+  const organization = manifest.spec?.organization;
   return {
     file,
     name: manifest.metadata.name,
+    organization: typeof organization === "string" ? organization : "platform",
+    gateway: manifest.spec?.gateway,
+    hostnames: manifest.spec?.hostnames,
     databases: manifest.spec?.databases,
+    migration: manifest.spec?.migration,
   };
 }
 
-async function serviceRecords(
+function specFiles(repository: Repository) {
+  const golden = repository.goldenPathDelivery;
+  if (golden?.suborgTenancy) {
+    return {
+      directory: servicesDirectory(golden.environment),
+      isSpec: (file: string) =>
+        file.endsWith(".json") && !file.endsWith(".release.json"),
+    };
+  }
+  return {
+    directory: serviceRegistrationsDirectory,
+    isSpec: (file: string) => file.endsWith(".yaml"),
+  };
+}
+
+export async function serviceRecords(
   repository: Repository,
   runner: Runner,
   revision: string,
 ): Promise<ServiceRecord[]> {
+  const { directory, isSpec } = specFiles(repository);
   const listing = await git(repository, runner, [
     "ls-tree",
     "--name-only",
     revision,
     "--",
-    `${serviceRegistrationsDirectory}/`,
+    `${directory}/`,
   ]);
   const records: ServiceRecord[] = [];
   for (const file of listing.split("\n")) {
-    if (file.endsWith(".yaml")) {
+    if (isSpec(file)) {
       records.push(await serviceRecord(repository, runner, revision, file));
     }
   }
@@ -63,12 +149,28 @@ export async function refuseUnacceptedDatabases(
   runner: Runner,
   revision: string,
   images: TemplateImages,
+  migrationHook = false,
 ): Promise<void> {
   const reference = (name: string) =>
     `${images[name]!.image}@${images[name]!.digest}`;
   const refused: string[] = [];
   for (const record of await serviceRecords(repository, runner, revision)) {
-    if (record.databases === undefined || record.databases === null) {
+    const command = migrationHook ? migrationCommand(record) : undefined;
+    if (
+      migrationHook &&
+      record.migration !== undefined &&
+      command === undefined
+    ) {
+      refused.push(
+        `${record.file}: spec.migration must be an object with a non-empty command, the migrate command the Job runs, for example ["node", "--experimental-strip-types", "src/migrate-main.ts"]; fix the record, commit and rerun, or remove spec.migration`,
+      );
+      continue;
+    }
+    const databases =
+      record.databases === undefined || record.databases === null
+        ? []
+        : ["--set-json", `databases=${JSON.stringify(record.databases)}`];
+    if (command === undefined && databases.length === 0) {
       continue;
     }
     try {
@@ -84,8 +186,9 @@ export async function refuseUnacceptedDatabases(
           `frontend.image=${reference("static-frontend")}`,
           "--set-string",
           `bff.image=${reference("kotlin-bff")}`,
-          "--set-json",
-          `databases=${JSON.stringify(record.databases)}`,
+          ...claimedPrimaryArguments(repository, record),
+          ...databases,
+          ...(command === undefined ? [] : migrationArguments(record, command)),
         ],
         { capture: true },
       );
@@ -93,8 +196,12 @@ export async function refuseUnacceptedDatabases(
       if (!(error instanceof CommandError)) {
         throw error;
       }
+      const stderr = error.result.stderr.trim();
+      const backup = stderr.includes("migration.backup.command")
+        ? " Delivery does not pass migration.backup.command yet, so remove spec.migration from the record, or keep one of the three flags off, until the backup command exists."
+        : "";
       refused.push(
-        `${record.file}: the workload chart does not accept spec.databases, so the sync of ${record.name} would fail; fix the entries, commit and rerun: ${error.result.stderr.trim()}`,
+        `${record.file}: the workload chart does not accept the record's databases or migration, so the sync of ${record.name} would fail; fix the record, commit and rerun: ${stderr}${backup}`,
       );
     }
   }
@@ -103,15 +210,16 @@ export async function refuseUnacceptedDatabases(
   }
 }
 
-interface Claim {
+export interface Claim {
   metadata: {
     name: string;
     namespace: string;
+    labels?: Record<string, string>;
     annotations?: Record<string, string>;
   };
 }
 
-async function claimsKeptThroughSync(
+export async function claimsKeptThroughSync(
   repository: Repository,
   runner: Runner,
 ): Promise<Claim[]> {
@@ -180,16 +288,19 @@ export async function refuseRemovedPrimaryDatabase(
     golden.revision,
   )) {
     const primary = `${record.name}-db`;
-    const namespace = `${record.name}--${golden.environment}`;
-    const isApplied = applied.some(
+    const namespaces = [`${record.name}--${golden.environment}`];
+    if (record.organization !== "platform") {
+      namespaces.push(record.organization);
+    }
+    const held = applied.find(
       ({ metadata }) =>
-        metadata.name === primary && metadata.namespace === namespace,
+        metadata.name === primary && namespaces.includes(metadata.namespace),
     );
     const stillPassed =
       golden.serviceDatabases === true && lists(record.databases, primary);
-    if (isApplied && !stillPassed) {
+    if (held !== undefined && !stillPassed) {
       removed.push(
-        `${record.file}: the primary database ${primary} in ${namespace} is applied, and this delivery no longer passes it; with sign-in and the shared session on, the session claim would take its name with retention Delete and no sync annotation. Keep golden-path-databases on, keep the spec.databases entry named ${primary}, commit and rerun`,
+        `${record.file}: the primary database ${primary} in ${held.metadata.namespace} is applied, and this delivery no longer passes it; with sign-in and the shared session on, the session claim would take its name with retention Delete and no sync annotation. Keep golden-path-databases on, keep the spec.databases entry named ${primary}, commit and rerun`,
       );
     }
   }

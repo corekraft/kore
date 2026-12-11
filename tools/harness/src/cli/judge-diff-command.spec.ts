@@ -7,6 +7,7 @@ import {
 } from "../judge/index.js";
 import { failed, prNumber, repoOf } from "./judge-shared.js";
 import { diffCommands } from "./judge-diff-command.js";
+import { releaseProofCommands } from "./judge-release-proof-command.js";
 import { contextOf, REPO, ROOT } from "./judge-command-support.js";
 
 vi.mock("../judge/index.js", async (importOriginal) => ({
@@ -20,6 +21,10 @@ vi.mock("./judge-shared.js", async (importOriginal) => ({
   failed: vi.fn(),
   prNumber: vi.fn(),
   repoOf: vi.fn(),
+}));
+
+vi.mock("./judge-release-proof-command.js", () => ({
+  releaseProofCommands: { "release-proof": { summary: "the proof" } },
 }));
 
 const RAW = "diff --git a/a.ts b/a.ts\n+x\n";
@@ -45,6 +50,14 @@ beforeEach(() => {
   vi.mocked(repoOf).mockResolvedValue(REPO);
   vi.mocked(selectDiff).mockReturnValue("SELECTED");
   vi.mocked(diffStat).mockReturnValue(STAT);
+});
+
+describe("the read commands of the judge", () => {
+  it("holds release-proof beside diff", () => {
+    expect(diffCommands["release-proof"]).toBe(
+      releaseProofCommands["release-proof"],
+    );
+  });
 });
 
 describe("harness judge diff", () => {

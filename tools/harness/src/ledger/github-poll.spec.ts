@@ -6,6 +6,7 @@ import {
   fakeLedger,
   fakeRunner,
   recordsEverything,
+  indexOf,
 } from "./ledger-support.js";
 import {
   ISSUE,
@@ -28,7 +29,9 @@ import { isTimestamp } from "./schema.js";
 import { readyEvents } from "./github-poll-ready.js";
 import { readPollCursor, writePollCursor } from "./poll-cursor.js";
 import { pollGithub } from "./github-poll.js";
+import { pollIndexOf } from "./poll-index.js";
 
+vi.mock("./poll-index.js", () => ({ pollIndexOf: vi.fn() }));
 vi.mock("./poll-lock.js", () => ({ acquire: vi.fn() }));
 vi.mock("./schema.js", () => ({ isTimestamp: vi.fn() }));
 vi.mock("./github-poll-ready.js", () => ({ readyEvents: vi.fn() }));
@@ -43,7 +46,7 @@ function setup(gh: Gh, since?: string) {
   const runner = fakeRunner();
   answerGh(runner, gh);
   const { ledger, list, record } = fakeLedger();
-  list.mockResolvedValue({ events: [], skipped: 0 });
+  vi.mocked(pollIndexOf).mockResolvedValue(indexOf([]));
   recordsEverything(record);
   const fs = fakeFileSystem();
   const clock = fakeClock();
@@ -116,14 +119,13 @@ describe("pollGithub: the lock", () => {
 
 describe("pollGithub: what it asks GitHub for", () => {
   it("lists by the updated day of the latest recorded GitHub event", async () => {
-    const { runner, fake, poll } = setup({});
-    fake.list.mockResolvedValue({
-      events: [
+    const { runner, poll } = setup({});
+    vi.mocked(pollIndexOf).mockResolvedValue(
+      indexOf([
         known("github:issue.opened:1", "2026-01-10T00:00:00Z"),
         known("github:pr.opened:2", "2026-01-12T08:00:00Z"),
-      ],
-      skipped: 0,
-    });
+      ]),
+    );
     await poll();
     expect(runner.run.mock.calls[0]?.[1]).toEqual(ISSUE_LIST_ARGS);
   });
@@ -187,10 +189,9 @@ describe("pollGithub: what it records from label events", () => {
 
   it("records nothing again for a label removal the ledger already holds, so re-polling adds no duplicate", async () => {
     const { fake, poll } = setup({ events: UNLABEL_EVENT });
-    fake.list.mockResolvedValue({
-      events: [known("github:issue.unlabelled:5", "2026-01-08T00:00:00Z")],
-      skipped: 0,
-    });
+    vi.mocked(pollIndexOf).mockResolvedValue(
+      indexOf([known("github:issue.unlabelled:5", "2026-01-08T00:00:00Z")]),
+    );
     expect(await poll()).toEqual({ ok: true, recorded: 0, events: [] });
     expect(fake.record).not.toHaveBeenCalled();
   });
@@ -211,10 +212,9 @@ describe("pollGithub: the issue.ready events it records", () => {
   it("records nothing again for a readiness the ledger already holds", async () => {
     const { fake, poll } = setup({});
     vi.mocked(readyEvents).mockResolvedValue({ events: [READY] });
-    fake.list.mockResolvedValue({
-      events: [known(READY.id ?? "", READY.occurredAt)],
-      skipped: 0,
-    });
+    vi.mocked(pollIndexOf).mockResolvedValue(
+      indexOf([known(READY.id ?? "", READY.occurredAt)]),
+    );
     expect(await poll()).toEqual({ ok: true, recorded: 0, events: [] });
     expect(fake.record).not.toHaveBeenCalled();
   });
@@ -245,10 +245,9 @@ describe("pollGithub: what it leaves out", () => {
 
   it("does not record what the ledger already holds", async () => {
     const { fake, poll } = setup({ issues: [ISSUE] });
-    fake.list.mockResolvedValue({
-      events: [known("github:issue.opened:7", "2026-01-05T00:00:00Z")],
-      skipped: 0,
-    });
+    vi.mocked(pollIndexOf).mockResolvedValue(
+      indexOf([known("github:issue.opened:7", "2026-01-05T00:00:00Z")]),
+    );
     await poll();
     expect(fake.record.mock.calls.map((c) => c[0].kind)).toEqual([
       "issue.closed",

@@ -3,6 +3,7 @@ import {
   chmodSync,
   mkdirSync,
   mkdtempSync,
+  readFileSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
@@ -111,4 +112,35 @@ test("a registry read that is refused tells the person to grant the verify job p
     `grant the verify job packages: read in ${callerFile}`,
   );
   expect(result.stderr).not.toMatch(/make the registry login/);
+});
+
+const caller = readFileSync(
+  new URL("./fixtures/app-images-caller/app-images.yml", import.meta.url),
+  "utf8",
+);
+const appSignedJob = caller.slice(
+  caller.indexOf("  app-signed:"),
+  caller.indexOf("  verify:"),
+);
+
+test("the app-signed job runs only after app-images succeeds, so a run whose app-images job fails makes no app signature", () => {
+  expect(appSignedJob).toMatch(/^ {4}needs: app-images$/m);
+});
+
+test("the verify job waits for the app-signed job and gives it the app digest and the caller's own workflow identity", () => {
+  expect(caller).toMatch(/^ {4}needs: \[app-images, app-signed\]$/m);
+  expect(caller).toContain(
+    "APP_SIGNED_DIGEST: ${{ needs.app-signed.outputs.digest }}",
+  );
+  expect(caller).toContain(
+    "APP_IDENTITY: https://github.com/${{ github.workflow_ref }}",
+  );
+});
+
+test("the app-signed job holds the permissions it needs and prints no line that the verify job would read as a pushed digest", () => {
+  expect(appSignedJob).toMatch(/^ {6}contents: read$/m);
+  expect(appSignedJob).toMatch(/^ {6}id-token: write$/m);
+  expect(appSignedJob).toMatch(/^ {6}packages: write$/m);
+  expect(appSignedJob).toContain("--provenance=false");
+  expect(appSignedJob).not.toContain('{"name":');
 });

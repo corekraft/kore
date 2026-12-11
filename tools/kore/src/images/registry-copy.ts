@@ -14,7 +14,7 @@ import { loadRegistryCa } from "./registry-tls.js";
 const digestPattern = /^sha256:[0-9a-f]{64}$/;
 const unknownManifestPattern = /MANIFEST_UNKNOWN|manifest unknown/;
 const oidcIssuer = "https://token.actions.githubusercontent.com";
-const attestationTypes = [
+export const attestationTypes = [
   "urn:kore:eval-result:v1",
   "urn:kore:flags-manifest:v1",
   "urn:kore:migration-plan:v1",

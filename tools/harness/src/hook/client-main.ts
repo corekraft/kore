@@ -1,5 +1,6 @@
 import {
   askServer,
+  sessionOf,
   socketFor,
   type ClientNet,
   type Timers,
@@ -81,13 +82,14 @@ function unchanged(io: ClientIo, socket: string, probed: TrustEntry): boolean {
 
 function socketOf(
   bundle: string,
+  session: string,
   io: ClientIo,
 ): { socket: string; trust: ReturnType<typeof trustSocket> } {
   if (io.uid === undefined) {
     return { socket: "", trust: { kind: "refused", reason: "no user id" } };
   }
   const dir = socketDirFor(io.runtimeDir, io.uid, io.tmpdir);
-  const socket = socketFor(bundle, dir);
+  const socket = socketFor(bundle, dir, session);
   const trust = trustSocket(dir, socket, {
     uid: io.uid,
     lstat: io.lstat,
@@ -102,7 +104,7 @@ export async function clientMain(
 ): Promise<HookOutput> {
   const [bundle = "", ...argv] = args;
   const stdin = await io.readStdin();
-  const { socket, trust } = socketOf(bundle, io);
+  const { socket, trust } = socketOf(bundle, sessionOf(stdin), io);
   if (trust.kind === "refused") {
     return bundleRun(io, bundle, argv, stdin);
   }

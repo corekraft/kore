@@ -128,6 +128,56 @@ describe("planMergeQueue: what may land", () => {
   });
 });
 
+describe("planMergeQueue: a pending required check", () => {
+  it("gives an approved head with a pending required check no land step, and the queue goes on to the next PR", () => {
+    const plan = planMergeQueue({
+      prs: [pr(1, { pendingChecks: ["check"] }), pr(2)],
+      priorities: priorities(item(101, 0), item(102, 1)),
+      ranked: false,
+    });
+
+    expect(plan.steps).toEqual([
+      {
+        pr: 1,
+        action: "wait-checks",
+        reason:
+          "required check pending at the head: check. The queue lands the head once they pass.",
+      },
+      { pr: 2, action: "land", reason: LANDS },
+    ]);
+    expect(plan.landing).toBe(2);
+  });
+
+  it("names every pending required check in the wait reason", () => {
+    const plan = planMergeQueue({
+      prs: [pr(1, { pendingChecks: ["check", "scan"] })],
+      priorities: priorities(item(101, 0)),
+      ranked: false,
+    });
+
+    expect(plan.steps).toEqual([
+      {
+        pr: 1,
+        action: "wait-checks",
+        reason:
+          "required check pending at the head: check, scan. The queue lands the head once they pass.",
+      },
+    ]);
+    expect(plan.landing).toBeUndefined();
+  });
+
+  it("lands an approved head whose required checks are all finished, as before", () => {
+    const plan = planMergeQueue({
+      prs: [pr(1, { pendingChecks: [] })],
+      priorities: priorities(item(101, 0)),
+      ranked: false,
+    });
+
+    expect(plan.steps).toEqual([{ pr: 1, action: "land", reason: LANDS }]);
+    expect(plan.landing).toBe(1);
+  });
+});
+
 describe("planMergeQueue: a head the judge sent back", () => {
   const HELD =
     "the judge sent this head back: the judge must judge the head again, and approve it only if it passes";
@@ -206,5 +256,30 @@ describe("planMergeQueue: approval and evidence", () => {
     expect(
       planMergeQueue({ prs: [], priorities: new Map(), ranked: false }),
     ).toEqual({ steps: [], landing: undefined });
+  });
+});
+
+describe("planMergeQueue: a release pull request behind main", () => {
+  const plan = (overrides: Partial<QueuedPr>) =>
+    planMergeQueue({
+      prs: [pr(1, { behindMain: true, ...overrides })],
+      priorities: priorities(),
+      ranked: false,
+    }).steps;
+
+  it("lands it as a current one, and never merges main into it", () => {
+    expect(plan({ release: true })).toEqual([
+      { pr: 1, action: "land", reason: LANDS },
+    ]);
+  });
+
+  it("still waits for its evidence at the head, as for a current one", () => {
+    expect(plan({ release: true, evidenceHead: OLD })).toMatchObject([
+      { action: "wait-evidence" },
+    ]);
+  });
+
+  it("still merges main into any other pull request behind main", () => {
+    expect(plan({})).toMatchObject([{ action: "merge-main" }]);
   });
 });

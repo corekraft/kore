@@ -1,4 +1,6 @@
 import {
+  databaseBackupsFlag,
+  platformOwnedClaims,
   serviceNamespace,
   type Component,
   type Repository,
@@ -17,19 +19,30 @@ const copyKey = "backupCopyDocuments";
 function takesFacts(repository: Repository, component: Component): boolean {
   return (
     component.name === factsComponent &&
-    repository.environment.features?.["database-backups"] === true &&
+    repository.environment.features?.[databaseBackupsFlag] === true &&
     repository.backupFacts !== undefined
   );
 }
 
 function copyDatabases(repository: Repository): BackedUpDatabase[] {
-  return Object.entries(repository.backupFacts?.services ?? {}).flatMap(
-    ([service, fact]) =>
-      (fact.backedUpDatabases ?? []).map((database) => ({
-        database,
-        claimNamespace: serviceNamespace(service, repository.environment.name),
-      })),
+  const serviceCopies = Object.entries(
+    repository.backupFacts?.services ?? {},
+  ).flatMap(([service, fact]) =>
+    (fact.backedUpDatabases ?? []).map((database) => ({
+      database,
+      claimNamespace: serviceNamespace(service, repository.environment.name),
+    })),
   );
+  return [
+    ...serviceCopies,
+    ...platformOwnedClaims(
+      repository,
+      serviceCopies.map((copy) => copy.database),
+    ).map(({ cluster, namespace }) => ({
+      database: cluster,
+      claimNamespace: namespace,
+    })),
+  ];
 }
 
 function copyDocuments(repository: Repository) {

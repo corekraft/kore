@@ -87,6 +87,25 @@ test("kore-config-delivery is handed each release's values-file text as JSON, so
   ]);
 });
 
+test("kore-config-delivery is handed the platform mirror as platformMirror only when the composed values carry one", () => {
+  const mirror = "ghcr.io/corekraft/kore/mirror";
+  const mirrored = helmUpgradeArgs(
+    { ...repository, chartDelivery: { ...delivery, platformMirror: mirror } },
+    fakeComponent({ name: "kore-config-delivery" }),
+  );
+  expect(mirrored.slice(-2)).toEqual([
+    "--set-string",
+    `platformMirror=${mirror}`,
+  ]);
+  const unmirrored = helmUpgradeArgs(
+    { ...repository, chartDelivery: delivery },
+    fakeComponent({ name: "kore-config-delivery" }),
+  );
+  expect(unmirrored).not.toContainEqual(
+    expect.stringMatching(/^platformMirror=/),
+  );
+});
+
 test("no other component gets delivery values, and kore-config-delivery gets none before they are composed", () => {
   const withValues = { ...repository, chartDelivery: delivery };
   expect(helmUpgradeArgs(withValues, fakeComponent())).not.toContain(

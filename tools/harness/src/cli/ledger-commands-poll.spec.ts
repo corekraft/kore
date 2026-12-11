@@ -152,6 +152,14 @@ describe("ledger poll-github: --every hands the period to the loop (#2408)", () 
     expect(pollEveryPeriod).not.toHaveBeenCalled();
   });
 
+  it("refuses --every with the reason the loop gives, as exit 1 that names every", async () => {
+    vi.mocked(pollEveryPeriod).mockResolvedValue("start the bundle");
+    const { context, deps } = ctx({ every: "300" });
+
+    expect(await poll(context)).toBe(1);
+    expect(deps.stderr).toHaveBeenCalledWith("start the bundle\n");
+  });
+
   it("gives the loop the context, the ledger, the repo, --since and the period in milliseconds", async () => {
     const { context } = ctx({ every: "300", since: SINCE });
 

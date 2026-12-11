@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   FlagError,
   progressOf,
+  proofEnvironments,
   readManifest,
   readOverlay,
   recordedProofs,
@@ -21,6 +22,7 @@ vi.mock("./flag-command-helpers.js");
 vi.mock("../flag/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../flag/index.js")>()),
   progressOf: vi.fn(),
+  proofEnvironments: vi.fn(),
   readManifest: vi.fn(),
   readOverlay: vi.fn(),
   recordedProofs: vi.fn(),
@@ -70,6 +72,7 @@ function stringOption(options: CommandContext["options"], key: string) {
 
 beforeEach(() => {
   vi.mocked(guarded).mockImplementation((_context, action) => action());
+  vi.mocked(proofEnvironments).mockResolvedValue("vps");
   vi.mocked(root).mockResolvedValue("/repo");
   vi.mocked(text).mockImplementation(stringOption);
   vi.mocked(releaseLock).mockResolvedValue(undefined);
@@ -177,10 +180,44 @@ describe("flag progress registration", () => {
     expect(flagCommands["progress"]).toBe(progress);
   });
 
+  it("says in its help that an outcome is matched by the overlay's name or kubeContext", () => {
+    expect(progress.help.purpose).toMatch(
+      /matched by the overlay's name or its kubeContext \(vps by kore-vps\)/,
+    );
+  });
+
   it("takes --environment and --chart-lock as strings, so the parser accepts them", () => {
     expect(progress.options).toEqual({
       environment: "string",
       "chart-lock": "string",
     });
+  });
+});
+
+describe("flag progress reads a kore-vps live run for the vps overlay", () => {
+  it("reads the proofs under the names the switch gives the overlay", async () => {
+    const vps = {
+      environment: "vps",
+      path: PATH,
+      text: "",
+      features: { "in-cluster-ca": true },
+      production: true,
+      kubeContext: "kore-vps",
+    };
+    vi.mocked(readOverlay).mockResolvedValue(vps);
+    vi.mocked(proofEnvironments).mockResolvedValue(["vps", "kore-vps"]);
+    const { context } = progressContext();
+    expect(await progress.run(context)).toBe(0);
+    expect(proofEnvironments).toHaveBeenCalledWith(
+      context.deps.fs,
+      "/repo",
+      vps,
+    );
+    expect(recordedProofs).toHaveBeenCalledWith(
+      expect.anything(),
+      ["vps", "kore-vps"],
+      undefined,
+      true,
+    );
   });
 });

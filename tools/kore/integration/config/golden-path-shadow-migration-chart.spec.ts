@@ -220,7 +220,7 @@ test("the backup, shadow and migration hooks together render as their golden fix
 test("the shadow Job has a finite backoff, a deadline, its own ServiceAccount and the hardened security context", async () => {
   const docs = await render(...both, ...migrationOn, ...shadowOn);
   const found = shadowJob(docs);
-  expect(found).toContain("  backoffLimit: 3\n");
+  expect(found).toContain("  backoffLimit: 6\n");
   expect(found).toContain("  activeDeadlineSeconds: 1800\n");
   expect(found).toContain("      serviceAccountName: auth-shadow\n");
   expect(found).toContain("      automountServiceAccountToken: false\n");

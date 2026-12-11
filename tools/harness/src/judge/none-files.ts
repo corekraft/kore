@@ -1,3 +1,4 @@
+import { isCharterPath } from "./charter-paths.js";
 import type { ChangedFile } from "./diff.js";
 
 export const TEST_FILE = /\.(spec|test)\.[cm]?[jt]sx?$/;
@@ -21,3 +22,6 @@ const readablePath = (path: string): boolean =>
 
 export const unreadable = (f: ChangedFile) =>
   ![f.path, f.previousPath].every(readablePath);
+
+export const touchesCharter = (f: ChangedFile) =>
+  [f.path, f.previousPath].some(isCharterPath);

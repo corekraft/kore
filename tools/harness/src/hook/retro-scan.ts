@@ -44,6 +44,8 @@ interface AuditFigures {
   heeded: number;
   overridden: number;
   unresolved: number;
+  falsePositives?: number;
+  sample?: string;
 }
 
 interface Evidence {
@@ -84,6 +86,10 @@ class Tally {
   readonly subagents = new Map<string, number>();
   readonly phraseSessions = new Map<string, Evidence[]>();
   readonly ruleStats: Map<string, RuleStats>;
+  readonly samples = new Map<
+    string,
+    { falsePositives: number; sample: string }
+  >();
   readonly bare: BareTally;
   readonly main = new MainSessionTally();
 
@@ -105,6 +111,12 @@ class Tally {
       stats.overridden += figure.overridden;
       stats.unresolved += figure.unresolved;
       this.ruleStats.set(figure.rule, stats);
+      if (figure.sample !== undefined) {
+        this.samples.set(figure.rule, {
+          falsePositives: figure.falsePositives ?? 0,
+          sample: figure.sample,
+        });
+      }
     }
   }
 
@@ -226,7 +238,7 @@ class Tally {
       .sort(([a], [b]) => a.localeCompare(b))
       .map(([rule, stats]) => {
         const status = classifyAudit(stats.warnings, stats.heeded);
-        return { rule, status, ...stats };
+        return { rule, status, ...stats, ...this.samples.get(rule) };
       });
     return {
       promotable: audit

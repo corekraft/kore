@@ -7,6 +7,7 @@ import {
   fakeLedger,
   fakeRunner,
   recordsEverything,
+  indexOf,
 } from "./ledger-support.js";
 import { heldLock } from "./github-poll-support.js";
 import {
@@ -24,7 +25,9 @@ import { readWindowed } from "./github-windowed.js";
 import { acquire } from "./poll-lock.js";
 import { readPollCursor, writePollCursor } from "./poll-cursor.js";
 import { pollSignals } from "./github-signals.js";
+import { pollIndexOf } from "./poll-index.js";
 
+vi.mock("./poll-index.js", () => ({ pollIndexOf: vi.fn() }));
 vi.mock("./github-windowed.js", () => ({ readWindowed: vi.fn() }));
 vi.mock("./github-overturns.js", () => ({
   decisionIssues: vi.fn(),
@@ -54,7 +57,7 @@ function setup(
 ) {
   const runner = fakeRunner();
   const fake = fakeLedger();
-  fake.list.mockResolvedValue({ events: known, skipped: 0 });
+  vi.mocked(pollIndexOf).mockResolvedValue(indexOf(known));
   recordsEverything(fake.record);
   const fs = fakeFileSystem();
   const clock = fakeClock();

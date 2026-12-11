@@ -6,6 +6,7 @@ owns:
   [
     "docs/domains/images/**",
     "tools/kore/src/images/**",
+    "tools/kore/src/cli/commands-images*",
     "tools/kore/integration/images/local-*",
     "tools/kore/integration/images/registry-*",
     "tools/kore/integration/images/approved-images-*",

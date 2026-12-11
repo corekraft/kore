@@ -6,12 +6,14 @@ import {
 } from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
 import { errorMessage } from "./probe.js";
-import { ReadinessTimeout, pollUntil } from "./readiness-poll.js";
+import {
+  ReadinessTimeout,
+  isTransientApiError,
+  pollUntil,
+} from "./readiness-poll.js";
 
 const BOUND = "3m";
 const READYZ = "/readyz";
-const STARTING =
-  /connection to the server [^\n]*was refused|connection refused|Unable to connect to the server|EOF|TLS handshake timeout|ServiceUnavailable|\(503\)|i\/o timeout|timed out|Client\.Timeout/i;
 
 export async function waitForApiserverReady(
   repository: Repository,
@@ -35,7 +37,7 @@ export async function waitForApiserverReady(
           ? undefined
           : `/readyz replied: ${stdout.trim()}`;
       } catch (error) {
-        if (STARTING.test(errorMessage(error))) {
+        if (isTransientApiError(errorMessage(error))) {
           return errorMessage(error);
         }
         throw error;

@@ -6,6 +6,7 @@ import {
   keycloakHostname,
   platformPlan,
 } from "../config/index.js";
+import { withLockedApplicationImages } from "./golden-path-delivery-app-lock.js";
 import { refuseUnacceptedDatabases } from "./golden-path-delivery-database-claims.js";
 import { composeGoldenPathDelivery } from "./golden-path-delivery.js";
 import { git, koreRepositoryURL } from "./kore-repository.js";
@@ -16,13 +17,17 @@ import {
 } from "./platform-support.js";
 
 vi.mock("node:fs/promises");
+vi.mock("./golden-path-delivery-app-references.js");
+vi.mock("./golden-path-delivery-app-lock.js");
 vi.mock("./golden-path-delivery-database-claims.js");
 vi.mock("./kore-repository.js");
 vi.mock("../config/index.js", () => ({
   appDeliveryFlag: "app-delivery",
   autoscalingFlag: "autoscaling-defaults",
+  goldenPathAppImagesFlag: "golden-path-app-images",
   goldenPathDatabasesFlag: "golden-path-databases",
   organizationServiceApisFlag: "platform-organization-service-apis",
+  suborgImagePolicyFlag: "suborg-image-policy",
   platformArgocdDeliveryFlag: "platform-argocd-delivery",
   platformPortalFlag: "platform-portal",
   committedEnvironment: vi.fn(),
@@ -65,6 +70,9 @@ function compose(on: boolean, runner = fakeRunner().runner) {
 }
 
 beforeEach(() => {
+  vi.mocked(withLockedApplicationImages).mockImplementation(
+    async (repo) => repo,
+  );
   vi.mocked(git).mockResolvedValue(sha);
   vi.mocked(koreRepositoryURL).mockResolvedValue(
     "https://github.com/corekraft/kore.git",
@@ -100,6 +108,7 @@ test("with the flag on, the records at the delivered revision are checked agains
     runner,
     sha,
     lock.entries,
+    false,
   );
 });
 

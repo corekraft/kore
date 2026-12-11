@@ -1,11 +1,19 @@
 import type { CommandContext, FileSystem } from "../runtime/index.js";
 import {
+  activationProofWithRunGate,
   assertMayTurnOn,
+  clearanceAccepted,
+  clearanceProof,
   FlagError,
   flagRequires,
   parseReleaseLock,
+  proofEnvironments,
+  runGateOn,
+  type ActivationProof,
   type Overlay,
+  type ReleaseLock,
 } from "../flag/index.js";
+import { IdeaRepository } from "../idea/index.js";
 import { noneReplayGate, PATTERN_NONE_FLAG } from "../judge/index.js";
 
 export const FAILED = 1;
@@ -76,4 +84,40 @@ export async function assertCanTurnOn(
 ): Promise<void> {
   assertMayTurnOn(overlay, flag, await flagRequires(fs, base, flag));
   await assertReplayed(fs, base, flag);
+}
+
+export interface ActivationAsk {
+  flag: string;
+  environment: string;
+  overlay: Overlay;
+  release: ReleaseLock | undefined;
+}
+
+export async function activationFor(
+  context: CommandContext,
+  base: string,
+  ask: ActivationAsk,
+): Promise<ActivationProof> {
+  const { deps } = context;
+  const { flag, environment, overlay, release } = ask;
+  const repo = new IdeaRepository(deps.fs, deps.clock, base);
+  const outcomeEnvironment = await proofEnvironments(deps.fs, base, overlay);
+  const production = overlay.production === true;
+  const found = await activationProofWithRunGate(
+    repo,
+    flag,
+    outcomeEnvironment,
+    {
+      release,
+      production,
+      gateOn: () => runGateOn(deps.fs, base),
+    },
+  );
+  if (found.proof !== undefined) {
+    return found;
+  }
+  const cleared = await clearanceProof(repo, flag, environment, () =>
+    clearanceAccepted(deps.fs, base),
+  );
+  return { proof: cleared, refused: found.refused };
 }

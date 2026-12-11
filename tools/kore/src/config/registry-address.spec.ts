@@ -134,6 +134,25 @@ test("a registry address that is neither host nor host and port is refused, show
   ]);
 });
 
+test("an uppercase registry address is refused while app-delivery is on, naming the lowercase form to write", () => {
+  const environment = fakeEnvironment({
+    registry: { address: "Registry.Example:5000" },
+    features: { "app-delivery": true },
+  });
+  expect(registryAddressErrors(fakeRepository({ environment }))).toEqual([
+    'registry.address must use lowercase letters in environment local while app-delivery is on, got "Registry.Example:5000"; write "registry.example:5000"',
+  ]);
+});
+
+test("an uppercase registry address passes while app-delivery is off, as it did before the lowercase rule", () => {
+  const environment = fakeEnvironment({
+    registry: { address: "Registry.Example:5000" },
+    features: { "app-delivery": false },
+  });
+  expect(registryAddressErrors(fakeRepository({ environment }))).toEqual([]);
+  expect(registryPlan(environment).address).toBe("Registry.Example:5000");
+});
+
 test("a managed cluster's service range must be an IPv4 CIDR", () => {
   const environment = fakeEnvironment({
     provider: "managed",

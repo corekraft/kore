@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { Command, CommandHelp } from "../runtime/index.js";
 
-const { budget, specs } = vi.hoisted(() => {
+const { budget, specs, mocks } = vi.hoisted(() => {
   const HELP: CommandHelp = {
     purpose: "A stub command.",
     when: "In a test.",
@@ -24,17 +24,29 @@ const { budget, specs } = vi.hoisted(() => {
     options: {},
     run: vi.fn(),
   };
-  return { budget: budgetCommand, specs: specsCommand };
+  const mocksCommand: Command = {
+    help: HELP,
+    summary: "mocks",
+    options: {},
+    run: vi.fn(),
+  };
+  return { budget: budgetCommand, specs: specsCommand, mocks: mocksCommand };
 });
 
 vi.mock("./test-budget.js", () => ({ testBudgetHook: budget }));
+vi.mock("./mock-lint-hook.js", () => ({ mockLintHook: mocks }));
 vi.mock("./unit-specs.js", () => ({ unitSpecsHook: specs }));
 
 const { testHooks } = await import("./test-hooks.js");
 
 describe("the unit-run hooks", () => {
-  it("runs harness hook test-budget as the budget and unit-specs as the one-spec check, and no other hook", () => {
-    expect(Object.keys(testHooks)).toEqual(["test-budget", "unit-specs"]);
+  it("runs harness hook test-budget as the budget unit-specs as the one-spec check and unit-spec-mocks as the mock audit, and no other hook", () => {
+    expect(Object.keys(testHooks)).toEqual([
+      "test-budget",
+      "unit-spec-mocks",
+      "unit-specs",
+    ]);
+    expect(testHooks["unit-spec-mocks"]).toBe(mocks);
     expect(testHooks["test-budget"]).toBe(budget);
     expect(testHooks["unit-specs"]).toBe(specs);
   });

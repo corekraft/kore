@@ -7,11 +7,17 @@ import type { Runner } from "../runtime/index.js";
 import { reconcileConfiguration } from "./reconcile.js";
 import { prepareConfigurationRelease } from "./release-prerequisites.js";
 
+const installedBeforeItsCaExists = "kore-canary-prober";
+
 export async function reconcileStagedConfigurations(
   repository: Repository,
   runner: Runner,
 ): Promise<void> {
   for (const component of enabledComponents(repository)) {
+    if (component.name === installedBeforeItsCaExists) {
+      await prepareConfigurationRelease(repository, runner, component);
+      continue;
+    }
     if (!startsAfterDelivery(repository.environment, component)) {
       continue;
     }

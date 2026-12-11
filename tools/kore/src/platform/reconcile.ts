@@ -1,4 +1,8 @@
-import type { Component, Repository } from "../config/index.js";
+import {
+  featureEnabled,
+  type Component,
+  type Repository,
+} from "../config/index.js";
 import { CommandError, type Runner } from "../runtime/index.js";
 import { FailFastError, withFailFast, type WatchOptions } from "./fail-fast.js";
 import {
@@ -13,6 +17,7 @@ import {
   envOption,
   helmEnv,
   manifestSource,
+  refuseMovedServiceNamespace,
   refuseRemovedPrimaryDatabase,
   releaseGatewayClassChange,
   withAbsoluteChart,
@@ -67,6 +72,9 @@ async function applyComponent(
   }
   assertChartDelivery(repository, component);
   assertGoldenPathDelivery(repository, component);
+  if (featureEnabled(repository.environment, "service-namespace-move-guard")) {
+    await refuseMovedServiceNamespace(repository, runner, component);
+  }
   await refuseRemovedPrimaryDatabase(repository, runner, component);
   await assertAcmeTokenSecret(repository, runner, component);
   await releaseGatewayClassChange(repository, runner, component);

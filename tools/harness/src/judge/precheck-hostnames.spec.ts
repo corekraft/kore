@@ -3,7 +3,6 @@ import type { CommandContext, Runner } from "../runtime/index.js";
 import {
   castAudit,
   closingAudit,
-  gatherChecks,
   hostnameClaims,
   lengthAudit,
   parsePrView,
@@ -11,18 +10,23 @@ import {
   type PrView,
 } from "./checks.js";
 import { parseDeclaration, type Declaration } from "./declaration.js";
-import { parseDiff } from "./diff.js";
 import { hintsFor, type Hints } from "./hints.js";
-import { flagSources, withManifestSides } from "./manifest-source.js";
-import { precheck, summary } from "./precheck.js";
+import { flagSources } from "./manifest-source.js";
+import { summary } from "./precheck-summary.js";
+import { gatheredOf } from "./precheck-checks.js";
+import { precheck } from "./precheck.js";
 import { fakeDeps } from "./precheck-support.js";
 import { assess } from "./verdict.js";
 
+vi.mock("./precheck-checks.js");
+vi.mock("./live-run.js", () => ({
+  attachLiveRun: async (...[, , , report]: unknown[]) => report,
+}));
 vi.mock("./checks.js");
 vi.mock("./declaration.js");
-vi.mock("./diff.js");
 vi.mock("./hints.js");
 vi.mock("./manifest-source.js");
+vi.mock("./release-evidence.js");
 vi.mock("./verdict.js");
 
 const REPO = "corekraft/kore";
@@ -61,11 +65,14 @@ function ready(): void {
     idea: "#10",
     expandStep: undefined,
   } as Declaration);
-  vi.mocked(parseDiff).mockReturnValue([]);
-  vi.mocked(withManifestSides).mockResolvedValue([]);
+  vi.mocked(gatheredOf).mockResolvedValue({
+    api: vi.fn(),
+    files: [],
+    base: PASSING,
+    light: false,
+  });
   vi.mocked(flagSources).mockResolvedValue({ overlays: [], constants: [] });
   vi.mocked(hintsFor).mockReturnValue({} as Hints);
-  vi.mocked(gatherChecks).mockResolvedValue(PASSING);
   vi.mocked(lengthAudit).mockResolvedValue([]);
   vi.mocked(castAudit).mockReturnValue([]);
   vi.mocked(closingAudit).mockReturnValue([]);

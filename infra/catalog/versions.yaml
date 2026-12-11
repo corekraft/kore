@@ -31,6 +31,7 @@
     {
       "actions/checkout": "v7.0.1",
       "actions/download-artifact": "v7.0.0",
+      "actions/setup-java": "v6.3.0",
       "actions/upload-artifact": "v7.0.2",
       "googleapis/release-please-action": "v5.0.0",
       "jdx/mise-action": "v5.2.7"

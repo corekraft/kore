@@ -28,7 +28,8 @@ export function healthyGatewayOutput(
       },
     });
   }
-  return args.includes("--selector")
+  return args.includes("--selector") &&
+    args.some((arg) => arg.includes("gateway"))
     ? JSON.stringify({
         items: [
           { status: { loadBalancer: { ingress: [{ ip: "10.0.0.1" }] } } },
@@ -101,6 +102,20 @@ export function healthyClusterOutput(args: readonly string[]): string {
     healthyWebhookOutput(args) ??
     healthyOpenbaoOutput(args) ??
     healthyXrdOutput(args) ??
+    healthyPlacementOutput(args) ??
     "ready"
   );
+}
+
+export function healthyPlacementOutput(
+  args: readonly string[],
+): string | undefined {
+  return args.some((arg) =>
+    [
+      "deployments.apps,services,serviceaccounts",
+      "postgresqlinstances.platform.kore.dev",
+    ].includes(arg),
+  )
+    ? JSON.stringify({ items: [] })
+    : undefined;
 }

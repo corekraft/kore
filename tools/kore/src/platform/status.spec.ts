@@ -71,7 +71,7 @@ beforeEach(() => {
     error instanceof Error ? error.message : String(error),
   );
   vi.mocked(readinessFailure).mockResolvedValue(undefined);
-  vi.mocked(retryBudget).mockReturnValue({ spent: false });
+  vi.mocked(retryBudget).mockReturnValue({ failedRetries: 0 });
   vi.mocked(registryTrustProblem).mockResolvedValue(undefined);
   vi.mocked(imageInventoryStatus).mockResolvedValue(inventoryRow);
   vi.mocked(admissionGateStatus).mockResolvedValue(gateRow);
@@ -289,7 +289,7 @@ test("a component that passes its readiness is ready with the installed-and-read
 });
 
 test("every component in one status run shares the same retry budget", async () => {
-  const budget = { spent: false };
+  const budget = { failedRetries: 0 };
   vi.mocked(retryBudget).mockReturnValue(budget);
   vi.mocked(orderedComponents).mockReturnValue([
     component("gateway"),

@@ -1,0 +1,23 @@
+apiVersion: v1
+kind: Secret
+metadata:
+    name: backup-write-read
+type: Opaque
+stringData:
+    AWS_ACCESS_KEY_ID: ENC[AES256_GCM,data:9bX85Zzhz1bM8TCh9iiCcBohStar5851jUnAxREWLes=,iv:tf53Ug1rMGMRjnuMYSnaVSghlKSlz+BSY8USLMjoazU=,tag:CBy39YsClTvc1fhaRzrSog==,type:str]
+    AWS_SECRET_ACCESS_KEY: ENC[AES256_GCM,data:f+xsBxVMNe1zi9gTmDzAkrhsGorelnLZsgRwpoHD85ptE06/J1S4zmGzRLQjo8o5mQB9MyLqYf7aWOLKjJ1qfg==,iv:9jIGC558ZfjdAhmcPJoU+n6ISD7ov0roOR+KNagMFZ4=,tag:X8/koO5JwhxYKQyAF8li9A==,type:str]
+sops:
+    age:
+        - enc: |
+            -----BEGIN AGE ENCRYPTED FILE-----
+            YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSBUTTVFbXNudlo5Vkkvejdy
+            cDUxMWxhYTlxbVdDRFhYM2ZxT2h1SWNCYVQ4CkYxQnZLU2RWQ3JlS0dRdTg2cncz
+            OHdxNmpxL0hDNWhFYit2MWpiYlJweFkKLS0tIFNPaXFmUTJMNUtFKzdEK1ZQdGRn
+            K3hYTnlPV2NpdDZPUEgwMUdLMEpLbTgKeYbd6KTS1nteT8wgYdGdym/qL2e+w8hj
+            lv7yoRqbVWcku3UlPQOLCA5ydwa5SyU+OELojZyE+u76GlS3HpL8MA==
+            -----END AGE ENCRYPTED FILE-----
+          recipient: age1x9t7jczgl5xx3djfgy4x2cygnvj8k9qxjhnu0zxh79kr4aty3cgs6wulrg
+    encrypted_regex: ^(data|stringData)$
+    lastmodified: "2026-12-09T06:33:14Z"
+    mac: ENC[AES256_GCM,data:2q/f1ZPxn3uJQvRrX/+G0o1Ek79S1lnpL5JVlvrxPp/y6niciLCztzRTbron/q0ya4jsFEPOpGQeU+d/uCwdvQf8Gsj8oVxfvite0YfPR4aELTT7yGRVM+77i5oqG1Agk2AVB4iWQn/mc7lnk5yjDUdmNPB6Lj1Om+1lmt7zsbA=,iv:TwYsAmrtYEO8dq+Ld0x42hdkF/PIWehaC83tq4hE8Zg=,tag:9xgEVFuUipxBGM7kSH6S9w==,type:str]
+    version: 3.13.3

@@ -1,0 +1,28 @@
+---
+status: accepted
+summary: A pull request that turns a flag on outside local declares the activation pattern, and the judge's precheck passes it only with a confirmed outcome on the head for each flag and environment, accepted by the flag activation gate, and a Decision line for a production overlay; the pattern is off until judge-activation is on in local.
+date: 2026-12-09
+last-verified: 2026-12-09
+---
+
+# ADR 0242: A flag turned on outside local is an activation the judge checks with its proof
+
+Source: [Let the judge land a flag activation outside local that carries its proof and decision](https://github.com/corekraft/kore/issues/4070). The specification is part two of [The activation decision](https://github.com/corekraft/kore/issues/1404#issuecomment-7538719398), which the advisor decided on [the tracking issue](https://github.com/corekraft/kore/issues/1404).
+
+## Context
+
+The judge's dark-launch pattern covers a change whose flags are on only in the local overlay. A flag turned on outside local matched no pattern, so the judge sent it to the owner. [The owner keeps only money](../../../decisions/0222-the-owner-keeps-only-money.md) gives a production activation to the factory, so the judge now lands it itself, with its proof and its decision on the record.
+
+## Decision
+
+- **A pattern for the pull request.** A pull request declares `Safety pattern: activation`. It is a declaration only, not an idea safety pattern. The judge refuses it as an unknown pattern while the `judge-activation` flag is off in the local overlay, and nothing else changes.
+- **Only the flip.** The diff may turn a flag from false to true outside local. It changes no other overlay value, turns no flag on in local, and adds no source file. It may change idea records and spec files beside it.
+- **The proof is the activation gate's.** For each flag and environment, the head holds a confirmed verification outcome that the flag activation gate accepts. The judge uses that gate and does not copy it, so a refuted or missing outcome refuses, as it does for the flag activation command.
+- **The decision for production.** An overlay marked production needs exactly one `Decision:` line linking a comment in this repository, an advisor decision or a challenged brief that covers the flag and environment. The precheck refuses a missing or unreadable link, and the judge reads that the decision covers them.
+- **The owner's stop.** The precheck refuses every activation while the owner's hold all stands.
+- **Reads both sides.** The judge reads each overlay at the merge base and at the head, and does not rely on the diff lines alone.
+
+## Consequences
+
+- An activation reaches main through the judge, with its outcome and its decision on the record. A writer who declares it before the flag is on gets the unknown-pattern message.
+- The flag stays off in local until a recorded outcome shows the gate works for this pattern, as [the activation idea](../../../ideas/0192-judge-activation-works-in-local.md) records.

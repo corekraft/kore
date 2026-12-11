@@ -1,9 +1,16 @@
-import { judgeEvidence, MISSING_ITEM } from "../evidence/index.js";
+import {
+  EvidenceReadError,
+  judgeEvidence,
+  MISSING_ITEM,
+} from "../evidence/index.js";
 import { JudgeError, type AuditFinding, type Report } from "../judge/index.js";
 import type { Kind, Ledger } from "../ledger/index.js";
+import { verdictCarryOn } from "../queue/index.js";
 import type { CommandContext } from "../runtime/index.js";
+import { judgeEvidenceValidOn } from "./judge-evidence-valid-flag.js";
 
 const UNREADABLE_ITEM = "evidence-unreadable";
+const READ_FAILED_ITEM = "evidence-read-failed";
 const IDEA = /^[\w.:/#@-]{1,128}$/;
 
 export async function withEvidence(
@@ -16,6 +23,8 @@ export async function withEvidence(
   if (report.checks === undefined || head === undefined) {
     return report;
   }
+  const valid = await judgeEvidenceValidOn(context);
+  const carryOn = await verdictCarryOn(context.deps.fs, root);
   let evidence: AuditFinding[];
   try {
     evidence = await judgeEvidence(context.deps.runner, {
@@ -23,21 +32,32 @@ export async function withEvidence(
       repo,
       root,
       head,
+      ...(valid ? { valid } : {}),
+      ...(carryOn ? { carryOn } : {}),
     });
   } catch (error) {
     if (!(error instanceof JudgeError)) {
       throw error;
     }
     evidence = [
-      {
-        item: UNREADABLE_ITEM,
-        file: "kore/evidence status",
-        detail: error.message,
-        fix: `check \`gh auth status\`, then rerun harness judge precheck ${pr}`,
-      },
+      error instanceof EvidenceReadError
+        ? {
+            item: READ_FAILED_ITEM,
+            file: "kore/evidence status",
+            detail: error.message,
+            fix: `check \`gh auth status\`, then rerun harness judge precheck ${pr}`,
+          }
+        : {
+            item: UNREADABLE_ITEM,
+            file: "kore/evidence status",
+            detail: error.message,
+            fix: `check \`gh auth status\`, then rerun harness judge precheck ${pr}`,
+          },
     ];
   }
-  return { ...report, evidence };
+  return valid
+    ? { ...report, evidence, evidenceReview: true }
+    : { ...report, evidence };
 }
 
 async function recordOnce(
@@ -83,7 +103,14 @@ export async function recordEvidence(
     return;
   }
   const at = { ...report, head };
-  const reasons = [...new Set(evidence.map((f) => f.item))];
+  const reasons = [
+    ...new Set(
+      evidence.map((f) => f.item).filter((item) => item !== READ_FAILED_ITEM),
+    ),
+  ];
+  if (reasons.length === 0) {
+    return;
+  }
   await recordOnce(
     context,
     ledger,

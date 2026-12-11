@@ -6,10 +6,12 @@ export interface QueuedPr {
   readonly approved: boolean;
   readonly held?: boolean;
   readonly behindMain: boolean;
+  readonly release?: boolean;
   readonly evidenceHead: string | undefined;
   readonly issue: number | undefined;
   readonly readyExceptCoverage: boolean;
   readonly fullRunInFlight: boolean;
+  readonly pendingChecks?: readonly string[];
 }
 
 export interface MergeQueueInput {
@@ -19,7 +21,12 @@ export interface MergeQueueInput {
 }
 
 export type QueueAction =
-  "merge-main" | "wait-evidence" | "dispatch-full" | "land" | "skip";
+  | "merge-main"
+  | "wait-evidence"
+  | "wait-checks"
+  | "dispatch-full"
+  | "land"
+  | "skip";
 
 export interface QueueStep {
   readonly pr: number;
@@ -56,7 +63,7 @@ function actionOf(pr: QueuedPr): { action: QueueAction; reason: string } {
   if (!pr.approved) {
     return unapprovedActionOf(pr);
   }
-  if (pr.behindMain) {
+  if (pr.behindMain && pr.release !== true) {
     return {
       action: "merge-main",
       reason: "behind main: merge origin/main in, then rerun the evidence",
@@ -69,6 +76,12 @@ function actionOf(pr: QueuedPr): { action: QueueAction; reason: string } {
     return {
       action: "wait-evidence",
       reason: "evidence is older than the head: rerun pr evidence at the head",
+    };
+  }
+  if (pr.pendingChecks !== undefined && pr.pendingChecks.length > 0) {
+    return {
+      action: "wait-checks",
+      reason: `required check pending at the head: ${pr.pendingChecks.join(", ")}. The queue lands the head once they pass.`,
     };
   }
   return { action: "land", reason: LANDS };

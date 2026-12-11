@@ -11,7 +11,10 @@ import { mergeBaseOf, runAtMergeBase } from "./merge-base.js";
 import { testFilesOf, verdictOf } from "./proof.js";
 import { FakeRunner, type FakeResponse } from "./write-support.js";
 
-vi.mock("../judge/index.js", () => ({ JudgeError: class extends Error {} }));
+vi.mock("../judge/index.js", () => ({
+  UPSTREAM_RULE: "judge-upstream-gate",
+  JudgeError: class extends Error {},
+}));
 vi.mock("./checkout.js", () => ({
   addCheckout: vi.fn(),
   checkoutDir: vi.fn(),
@@ -51,6 +54,10 @@ const git = (
 ): FakeResponse => ({
   match: (command, args) => command === "git" && args[0] === name,
   result: { stdout: "", code: 0, ...result },
+});
+
+const lockListed = git("ls-tree", {
+  stdout: "100644 blob 0a1b2c\ttools/harness/package-lock.json\n",
 });
 
 const gitCalls = (runner: FakeRunner, name: string) =>
@@ -109,6 +116,7 @@ describe("mergeBaseOf reads the merge base of the head and the base commit", () 
 describe("runAtMergeBase applies the changed test files at the merge base and runs the tests there", () => {
   it("lists the PR's added or changed paths, keeps its test files, and applies them from the head", async () => {
     const runner = new FakeRunner([
+      lockListed,
       git("diff", {
         stdout: "src/a.spec.ts\nsrc/a.ts\n",
       }),
@@ -132,7 +140,7 @@ describe("runAtMergeBase applies the changed test files at the merge base and ru
   });
 
   it("adds the merge-base checkout before the tests run, and removes it after", async () => {
-    const runner = new FakeRunner([git("diff", { stdout: "" })]);
+    const runner = new FakeRunner([lockListed, git("diff", { stdout: "" })]);
     await runAtMergeBase(runner, SITE, HEAD, MERGE_BASE, TEST_ONLY);
     expect(addCheckout).toHaveBeenCalledWith(
       runner,
@@ -146,7 +154,10 @@ describe("runAtMergeBase applies the changed test files at the merge base and ru
   });
 
   it("applies no file when the PR changes no test file, so the tests run unchanged", async () => {
-    const runner = new FakeRunner([git("diff", { stdout: "src/a.ts\n" })]);
+    const runner = new FakeRunner([
+      lockListed,
+      git("diff", { stdout: "src/a.ts\n" }),
+    ]);
     const proof = await runAtMergeBase(runner, SITE, HEAD, MERGE_BASE, NONE);
     expect(gitCalls(runner, "checkout")).toEqual([]);
     expect(proof).toEqual({ base: MERGE_BASE, applied: [], runs: [] });
@@ -159,7 +170,7 @@ describe("runAtMergeBase returns each named test's run with the verdict its resu
       { command: "npx vitest run a", code: 0, output: "ok\n" },
     ]);
     vi.mocked(verdictOf).mockReturnValue("passes");
-    const runner = new FakeRunner([git("diff", { stdout: "" })]);
+    const runner = new FakeRunner([lockListed, git("diff", { stdout: "" })]);
     const proof = await runAtMergeBase(
       runner,
       SITE,
@@ -181,7 +192,7 @@ describe("runAtMergeBase returns each named test's run with the verdict its resu
 describe("runAtMergeBase installs the dependencies the PR's paths touch, as the head checkout does", () => {
   it("names the packages the PR's paths touch and installs them in the merge-base checkout", async () => {
     vi.mocked(touchedPackages).mockReturnValue(["tools/harness"]);
-    const runner = new FakeRunner([git("diff", { stdout: "" })]);
+    const runner = new FakeRunner([lockListed, git("diff", { stdout: "" })]);
     await runAtMergeBase(runner, SITE, HEAD, MERGE_BASE, TEST_ONLY);
     expect(touchedPackages).toHaveBeenCalledWith(PATHS);
     expect(installDependencies).toHaveBeenCalledWith(
@@ -195,7 +206,10 @@ describe("runAtMergeBase installs the dependencies the PR's paths touch, as the 
 
   it("installs after the test files are applied, and before the setup and the tests run", async () => {
     vi.mocked(touchedPackages).mockReturnValue(["tools/harness"]);
-    const runner = new FakeRunner([git("diff", { stdout: "src/a.spec.ts\n" })]);
+    const runner = new FakeRunner([
+      lockListed,
+      git("diff", { stdout: "src/a.spec.ts\n" }),
+    ]);
     let checkoutsAtInstall = 0;
     vi.mocked(installDependencies).mockImplementation(async () => {
       checkoutsAtInstall = gitCalls(runner, "checkout").length;
@@ -214,7 +228,7 @@ describe("runAtMergeBase installs the dependencies the PR's paths touch, as the 
         "Cannot install the tools/harness dependencies in the checkout of PR #2195's head 0123456789ab",
       ),
     );
-    const runner = new FakeRunner([git("diff", { stdout: "" })]);
+    const runner = new FakeRunner([lockListed, git("diff", { stdout: "" })]);
     await expect(
       runAtMergeBase(runner, SITE, HEAD, MERGE_BASE, TEST_ONLY),
     ).rejects.toThrow("Cannot install the tools/harness dependencies");
@@ -225,7 +239,7 @@ describe("runAtMergeBase installs the dependencies the PR's paths touch, as the 
 
 describe("runAtMergeBase runs the --run setup at the merge base before the tests, and keeps no setup run", () => {
   it("runs each setup command in the merge-base checkout before the named tests, in order", async () => {
-    const runner = new FakeRunner([git("diff", { stdout: "" })]);
+    const runner = new FakeRunner([lockListed, git("diff", { stdout: "" })]);
     vi.mocked(runCommands).mockImplementation(async (_runner, _dir, commands) =>
       commands.map((command) => ({ command, code: 0, output: "ok\n" })),
     );
@@ -237,7 +251,7 @@ describe("runAtMergeBase runs the --run setup at the merge base before the tests
   });
 
   it("keeps only the named tests' runs as the proof, not the setup's", async () => {
-    const runner = new FakeRunner([git("diff", { stdout: "" })]);
+    const runner = new FakeRunner([lockListed, git("diff", { stdout: "" })]);
     vi.mocked(runCommands).mockImplementation(async (_runner, _dir, commands) =>
       commands.map((command) => ({ command, code: 0, output: "ok\n" })),
     );
@@ -265,6 +279,7 @@ describe("runAtMergeBase refuses what it cannot apply, and always removes its ch
 
   it("refuses when a test file cannot be applied, and still removes the checkout without running a test", async () => {
     const runner = new FakeRunner([
+      lockListed,
       git("diff", { stdout: "src/a.spec.ts\n" }),
       git("checkout", { code: 1, stderr: "pathspec did not match" }),
     ]);
