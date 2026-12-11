@@ -197,7 +197,7 @@ describe("guard evaluation edges", () => {
     expect(verdict.action).toBe("allow");
   });
 
-  it("rethrows an unexpected read error so the hook fails open with its cause", async () => {
+  it("rethrows an unexpected read error, so the hook blocks the call and names its cause", async () => {
     const denied = {
       root: "/repo",
       cwd: "/repo",

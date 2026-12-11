@@ -185,5 +185,10 @@ export const guardHook = hookCommand(
   "guard",
   "block or warn on tool calls that break a mechanical rule (PreToolUse)",
   ({ deps, payload }) => guard(payload, deps),
-  { faultCode: 2, help: guardHelp },
+  {
+    faultCode: 2,
+    faultHint:
+      "correct the cause named above, or rebuild with `mise run harness-build` in a terminal outside this session",
+    help: guardHelp,
+  },
 );
