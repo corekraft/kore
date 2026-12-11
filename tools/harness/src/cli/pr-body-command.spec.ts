@@ -150,6 +150,31 @@ it("keeps the author marker of the change above the new summary", async () => {
   );
 });
 
+it("keeps every author marker of a change with two authors, in the order the body holds them", async () => {
+  const first = "<!-- loop-change-author session=a model=b -->";
+  const second = "<!-- loop-change-author session=c model=d -->";
+  vi.mocked(readAuthors).mockImplementation((text) =>
+    text === OPENED
+      ? [
+          { session: "a", model: "b" },
+          { session: "c", model: "d" },
+        ]
+      : [],
+  );
+  vi.mocked(authorMarker).mockImplementation(({ session }) =>
+    session === "a" ? first : second,
+  );
+  const { context } = fixture({ body: SUMMARY });
+
+  await prBodyRun(context);
+
+  expect(signedBody).toHaveBeenCalledWith(
+    ENV,
+    "pr body",
+    `${first}\n${second}\n${SUMMARY}\n\n${REST}`,
+  );
+});
+
 it("prints the rewrite as JSON when --json is given", async () => {
   const { context, stdout } = fixture({ body: SUMMARY }, true);
 

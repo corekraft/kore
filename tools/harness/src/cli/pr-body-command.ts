@@ -84,13 +84,6 @@ async function viewOfPr(
   return viewOf(done.stdout, pr);
 }
 
-function onlyAuthorOf(
-  body: string,
-): { session: string; model: string } | undefined {
-  const authors = readAuthors(body);
-  return authors.length === 1 ? authors[0] : undefined;
-}
-
 function reservedLineIn(summary: string): string | undefined {
   return summary
     .split("\n")
@@ -108,10 +101,11 @@ function rewrittenBody(current: string, summary: string): string {
   if ("error" in parts) {
     throw new JudgeError(parts.error);
   }
-  const author = onlyAuthorOf(current);
-  const marker = author === undefined ? "" : `${authorMarker(author)}\n`;
+  const markers = readAuthors(current)
+    .map((author) => `${authorMarker(author)}\n`)
+    .join("");
   const text = summary.trim();
-  return `${marker}${text === "" ? "" : `${text}\n\n`}${parts.rest}`;
+  return `${markers}${text === "" ? "" : `${text}\n\n`}${parts.rest}`;
 }
 
 function declarationFault(current: string, next: string): string | undefined {
