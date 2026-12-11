@@ -14,6 +14,12 @@ import {
 
 vi.mock("./features.js");
 vi.mock("./platform-domain.js");
+vi.mock("./gateways.js");
+vi.mock("./service-namespace.js");
+vi.mock("./backup-claims.js");
+
+const onlyMirror = (_environment: unknown, flag: string) =>
+  flag === "postgresql-image-mirror";
 
 const mirror = "ghcr.io/corekraft/kore/mirror";
 const repository = fakeRepository({
@@ -59,7 +65,7 @@ beforeEach(() => {
 });
 
 test("with postgresql-image-mirror on and the overlay naming a platformMirror, the values carry the mirror the PostgreSQL API's Application takes", () => {
-  vi.mocked(featureEnabled).mockReturnValue(true);
+  vi.mocked(featureEnabled).mockImplementation(onlyMirror);
   expect(chartDeliveryValues(mirrored, lock)).toMatchObject({
     platformMirror: mirror,
   });
@@ -73,7 +79,7 @@ test("with postgresql-image-mirror off the values carry no platform mirror, even
 });
 
 test("with postgresql-image-mirror on but no platformMirror in the overlay, the values carry no platform mirror", () => {
-  vi.mocked(featureEnabled).mockReturnValue(true);
+  vi.mocked(featureEnabled).mockImplementation(onlyMirror);
   expect(chartDeliveryValues(repository, lock)).not.toHaveProperty(
     "platformMirror",
   );
