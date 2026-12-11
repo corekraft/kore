@@ -40,6 +40,7 @@
   "registry": { "address": "10.96.0.50:5000" },
   "features":
     {
+      "judge-queue": false,
       "loop-scorecard": true,
       "lane-factory-budget": true,
       "lane-critical-path-order": true,
