@@ -18,6 +18,7 @@ export interface KeepInput {
   readonly text: string;
   readonly screened: string;
   readonly moneyOnly?: boolean;
+  readonly zeroCostOn?: boolean;
 }
 
 export interface NoDefaultRouting extends KeepInput {
@@ -53,12 +54,16 @@ function namesExternalOrSpend(text: string): boolean {
   return entry === undefined || entry.pattern.test(text);
 }
 
-function keepsMoneyAndCharter({ text, screened }: KeepInput): boolean {
+function keepsMoneyAndCharter({
+  text,
+  screened,
+  zeroCostOn,
+}: KeepInput): boolean {
   return (
     matchedBy(text, true) !== undefined ||
     namesExternalOrSpend(text) ||
     CHARTER_FILES.test(text) ||
-    moneyScreenHolds(screened)
+    moneyScreenHolds(screened, zeroCostOn === true)
   );
 }
 
@@ -73,5 +78,5 @@ function keepsReserved(input: KeepInput): boolean {
   if (reserved !== undefined && !TWO_WAY_CATEGORIES.includes(reserved)) {
     return true;
   }
-  return moneyScreenHolds(input.screened);
+  return moneyScreenHolds(input.screened, input.zeroCostOn === true);
 }

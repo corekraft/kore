@@ -12,6 +12,7 @@ export interface ScreenInput {
   readonly verdicts: readonly string[];
   readonly carried?: Carried | undefined;
   readonly moneyScreenOn?: boolean;
+  readonly zeroCostOn?: boolean;
   readonly noDefaultAdvisorOn?: boolean;
   readonly doubtOn?: boolean;
 }
@@ -57,6 +58,9 @@ export function screenHold(
   current: readonly string[],
 ): string | undefined {
   return screenOn(input)
-    ? moneyScreenReason(screenedFor(input, brief, current))
+    ? moneyScreenReason(
+        screenedFor(input, brief, current),
+        input.zeroCostOn === true,
+      )
     : undefined;
 }

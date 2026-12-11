@@ -32,6 +32,26 @@ describe("touchedPackages names the packages whose files a change touches", () =
     );
   });
 
+  it("names tools/harness for a change under .claude/, whose evidence run installs its dependencies", () => {
+    expect(touchedPackages([".claude/agents/writer.md"])).toEqual([
+      "tools/harness",
+    ]);
+  });
+
+  it("names tools/harness for a change to AGENTS.md, whose evidence run installs its dependencies", () => {
+    expect(touchedPackages(["AGENTS.md"])).toEqual(["tools/harness"]);
+  });
+
+  it("names tools/harness for a change to the pull request template, whose evidence run installs its dependencies", () => {
+    expect(touchedPackages([".github/pull_request_template.md"])).toEqual([
+      "tools/harness",
+    ]);
+  });
+
+  it("names nothing for a change under docs/, which installs no package", () => {
+    expect(touchedPackages(["docs/x.md"])).toEqual([]);
+  });
+
   it("names nothing for a change outside every package", () => {
     expect(touchedPackages(["docs/x.md", ".mise.toml"])).toEqual([]);
   });

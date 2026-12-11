@@ -20,7 +20,28 @@ export interface CleanupTicket {
 export const ticketMarker = (flag: string): string =>
   `cleanup-ticket-flag: ${flag}`;
 
-function ticketBody(flag: string, sender: string): string {
+const MARKER_LINE = /^cleanup-ticket-flag: \S+$/;
+
+export interface PredecessorTicket extends CleanupTicket {
+  title: string;
+}
+
+function edgeLines(predecessor: PredecessorTicket | undefined): string[] {
+  return predecessor === undefined
+    ? []
+    : [
+        "## Edges",
+        "",
+        `- Needed to build: [${predecessor.title}](${predecessor.url})`,
+        "",
+      ];
+}
+
+function ticketBody(
+  flag: string,
+  sender: string,
+  predecessor: PredecessorTicket | undefined,
+): string {
   return [
     sender,
     "",
@@ -36,6 +57,7 @@ function ticketBody(flag: string, sender: string): string {
     "- [ ] The off path, the chart conditions and the `requires` entries of the flag are gone.",
     "- [ ] The off-path tests of the flag are gone.",
     "",
+    ...edgeLines(predecessor),
     ticketMarker(flag),
     "",
   ].join("\n");
@@ -59,9 +81,9 @@ async function gh(
   return done.stdout;
 }
 
-function parseIssues(text: string): (CleanupTicket & { body: string })[] {
+function parseIssues<T>(text: string): T[] {
   try {
-    return JSON.parse(text) as (CleanupTicket & { body: string })[];
+    return JSON.parse(text) as T[];
   } catch {
     throw new FlagError(
       "gh issue list printed text that is not JSON. Check `gh auth status`, then rerun the same command.",
@@ -75,7 +97,7 @@ export async function findTicket(
   flag: string,
 ): Promise<CleanupTicket | undefined> {
   const marker = ticketMarker(flag);
-  const issues = parseIssues(
+  const issues = parseIssues<CleanupTicket & { body: string }>(
     await gh(context, base, [
       "issue",
       "list",
@@ -97,10 +119,48 @@ export async function findTicket(
     : { number: found.number, url: found.url };
 }
 
+interface ListedActivation extends PredecessorTicket {
+  body: string;
+  createdAt: string;
+}
+
+export async function findPredecessor(
+  context: CommandContext,
+  base: string,
+): Promise<PredecessorTicket | undefined> {
+  const issues = parseIssues<ListedActivation>(
+    await gh(context, base, [
+      "issue",
+      "list",
+      "--label",
+      "product-evidence-activation",
+      "--state",
+      "open",
+      "--json",
+      "number,url,title,body,createdAt",
+      "--limit",
+      "100",
+    ]),
+  );
+  const newest = issues
+    .filter((issue) =>
+      issue.body.split("\n").some((line) => MARKER_LINE.test(line.trim())),
+    )
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
+  return newest === undefined
+    ? undefined
+    : {
+        number: newest.number,
+        url: newest.url,
+        title: newest.title,
+      };
+}
+
 export async function createTicket(
   context: CommandContext,
   base: string,
   flag: string,
+  predecessor?: PredecessorTicket,
 ): Promise<CleanupTicket> {
   const sender = senderFrom(context.deps.env, "flag activate");
   if ("error" in sender) {
@@ -119,7 +179,7 @@ export async function createTicket(
         "--body-file",
         "-",
       ],
-      ticketBody(flag, formatSender(sender)),
+      ticketBody(flag, formatSender(sender), predecessor),
     )
   ).trim();
   const number = ISSUE_URL.exec(url)?.[1];

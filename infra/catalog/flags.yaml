@@ -658,6 +658,11 @@
         "kind": "harness",
         "applies": ["local"]
       },
+      {
+        "name": "decision-money-screen-zero-cost",
+        "kind": "harness",
+        "applies": ["local"]
+      },
       { "name": "owner-page-gate", "kind": "harness", "applies": ["local"] },
       { "name": "loop-triage", "kind": "harness", "applies": ["local"] },
       {
@@ -766,6 +771,11 @@
       },
       { "name": "verdict-carry", "kind": "harness", "applies": ["local"] },
       { "name": "flag-retire-local", "kind": "harness", "applies": ["local"] },
-      { "name": "judge-close-tickets", "kind": "harness", "applies": ["local"] }
+      {
+        "name": "judge-close-tickets",
+        "kind": "harness",
+        "applies": ["local"]
+      },
+      { "name": "judge-expand-proof", "kind": "harness", "applies": ["local"] }
     ]
 }
