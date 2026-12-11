@@ -11,11 +11,13 @@ import { openLedger } from "./ledger-commands.js";
 import { noOutcomeMessage } from "./flag-activate-messages.js";
 import { provenanceOn } from "./outcome-provenance.js";
 import { activate } from "./flag-activate-command.js";
+import { recordedLabels } from "./flag-activation-records.js";
 import type { CommandContext } from "../runtime/index.js";
 import { fakeContext, fakeLedger, NOW } from "./command-support.js";
 
 vi.mock("../idea/index.js", () => ({ IdeaRepository: vi.fn() }));
 vi.mock("./ledger-commands.js", () => ({ openLedger: vi.fn() }));
+vi.mock("./flag-activation-records.js", () => ({ recordedLabels: vi.fn() }));
 vi.mock("./flag-activate-messages.js", () => ({ noOutcomeMessage: vi.fn() }));
 vi.mock("./outcome-provenance.js", () => ({ provenanceOn: vi.fn() }));
 vi.mock("../flag/index.js", async (importOriginal) => ({
@@ -73,6 +75,7 @@ beforeEach(() => {
   vi.mocked(withFlagOn).mockReturnValue("TURNED ON");
   vi.mocked(provenanceOn).mockResolvedValue(false);
   vi.mocked(openLedger).mockResolvedValue({ ledger: fakeLedger().ledger });
+  vi.mocked(recordedLabels).mockResolvedValue(new Set());
 });
 
 describe("flag activate refusals before any write", () => {
@@ -280,24 +283,17 @@ describe("flag activate under an owner waiver", () => {
 
   it("does not rewrite a flag already on with its event recorded", async () => {
     vi.mocked(readOverlay).mockResolvedValue(overlay(true));
-    const recorded = fakeLedger([
-      { kind: "flag.activated", label: `${FLAG}@local`, occurredAt: NOW },
-    ]);
+    vi.mocked(recordedLabels).mockResolvedValue(new Set([`${FLAG}@local`]));
+    const recorded = fakeLedger();
     vi.mocked(openLedger).mockResolvedValue({ ledger: recorded.ledger });
     const { context, writeFile } = flagContext();
     expect(await activate.run(context)).toBe(0);
     expect(writeFile).not.toHaveBeenCalled();
     expect(recorded.write).not.toHaveBeenCalled();
   });
-  it("repairs a missing event on a flag already on, without rewriting the overlay, when only its merge's pending record exists", async () => {
+  it("repairs a missing event on a flag already on, without rewriting the overlay", async () => {
     vi.mocked(readOverlay).mockResolvedValue(overlay(true));
-    const unrecorded = fakeLedger([
-      {
-        kind: "flag.activation-pending",
-        label: `${FLAG}@local`,
-        occurredAt: NOW,
-      },
-    ]);
+    const unrecorded = fakeLedger();
     vi.mocked(openLedger).mockResolvedValue({ ledger: unrecorded.ledger });
     const { context, writeFile } = flagContext();
     expect(await activate.run(context)).toBe(0);

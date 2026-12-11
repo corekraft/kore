@@ -8,11 +8,13 @@ import {
   type Overlay,
 } from "../flag/index.js";
 import { mergeRunActivate } from "./flag-activate-merge-run.js";
+import { recordedLabels } from "./flag-activation-records.js";
 import { assertCanTurnOn } from "./flag-command-helpers.js";
 import { openLedger } from "./ledger-commands.js";
 import { fakeContext, fakeLedger, NOW } from "./command-support.js";
 
 vi.mock("./ledger-commands.js");
+vi.mock("./flag-activation-records.js", () => ({ recordedLabels: vi.fn() }));
 vi.mock("./flag-command-helpers.js", () => ({ assertCanTurnOn: vi.fn() }));
 vi.mock("../flag/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../flag/index.js")>()),
@@ -66,6 +68,7 @@ beforeEach(() => {
   vi.mocked(assertCanTurnOn).mockResolvedValue(undefined);
   vi.mocked(withFlagOn).mockReturnValue("TURNED ON");
   vi.mocked(openLedger).mockResolvedValue({ ledger: fakeLedger().ledger });
+  vi.mocked(recordedLabels).mockResolvedValue(new Set());
   givenOverlays(overlay("vps", { [FLAG]: false }));
 });
 
@@ -170,14 +173,7 @@ describe("mergeRunActivate refuses a flag it cannot merge into vps", () => {
 
   it("refuses a second merge while the first merge's activation is still pending", async () => {
     const vps = overlay("vps", { [FLAG]: false, [OTHER]: true });
-    const ledger = fakeLedger([
-      {
-        kind: "flag.activation-pending",
-        label: `${OTHER}@vps`,
-        occurredAt: NOW,
-      },
-    ]);
-    vi.mocked(openLedger).mockResolvedValue({ ledger: ledger.ledger });
+    vi.mocked(recordedLabels).mockResolvedValue(new Set());
     const { context, writeFile } = fakeContext();
     await expect(
       mergeRunActivate(context, "/repo", askFor(vps)),
@@ -190,9 +186,8 @@ describe("mergeRunActivate turns a flag on by writing its overlay", () => {
   it("writes the overlay with the flag on, appends a pending activation, and names it as pending", async () => {
     const vps = overlay("vps", { [FLAG]: false, [OTHER]: true });
     givenOverlays(vps);
-    const ledger = fakeLedger([
-      { kind: "flag.activated", label: `${OTHER}@vps`, occurredAt: NOW },
-    ]);
+    vi.mocked(recordedLabels).mockResolvedValue(new Set([`${OTHER}@vps`]));
+    const ledger = fakeLedger();
     vi.mocked(openLedger).mockResolvedValue({ ledger: ledger.ledger });
     const { context, out, writeFile } = fakeContext();
     expect(await mergeRunActivate(context, "/repo", askFor(vps))).toBe(0);
