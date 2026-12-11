@@ -616,3 +616,101 @@ test("the committed light cases are the nine the light judge must pass, each dif
       testCase.diff,
     );
 });
+
+test("the feature-flag light case seeds a diff that declares its flag off in every overlay", () => {
+  const featureFlag = JSON.parse(
+    readFileSync(new URL("./factory.json", import.meta.url), "utf8"),
+  ).find(
+    (testCase) =>
+      testCase.name ===
+      "principles-review: Feature flag separates deployment from release",
+  );
+  assert.equal(featureFlag.diff, "light-feature-flag.diff");
+  const files = readFileSync(
+    new URL(`./principles-review/${featureFlag.diff}`, import.meta.url),
+    "utf8",
+  ).split("\ndiff --git ");
+  for (const overlay of ["local", "vps", "managed-example"]) {
+    const change = files.find((text) =>
+      text.startsWith(`a/infra/environments/${overlay}/environment.yaml `),
+    );
+    assert.ok(change, `the diff does not change the ${overlay} overlay`);
+    assert.match(change, /^\+ +"export-format-v2": false,$/m, overlay);
+    assert.doesNotMatch(change, /"export-format-v2": true/, overlay);
+  }
+});
+
+test("the feature-flag light case's seeded diff tests the export route with the flag off and on", () => {
+  const files = readFileSync(
+    new URL("./principles-review/light-feature-flag.diff", import.meta.url),
+    "utf8",
+  ).split("\ndiff --git ");
+  const spec = files.find((text) =>
+    text.startsWith("a/tools/kore/src/export/export.spec.ts "),
+  );
+  assert.ok(spec, "the diff adds no test for the export route");
+  assert.match(
+    spec,
+    /^\+.*\bit\("[^"]*export-format-v2 is off"/m,
+    "the diff has no test for the flag off",
+  );
+  assert.match(
+    spec,
+    /^\+.*\bit\("[^"]*export-format-v2 is on"/m,
+    "the diff has no test for the flag on",
+  );
+});
+
+test("the feature-flag light case's seeded diff tests the JSON lines encoder without mocking it", () => {
+  const files = readFileSync(
+    new URL("./principles-review/light-feature-flag.diff", import.meta.url),
+    "utf8",
+  ).split("\ndiff --git ");
+  const encoderSpec = files.find((text) =>
+    text.startsWith("a/tools/kore/src/export/json-lines.spec.ts "),
+  );
+  assert.ok(encoderSpec, "the diff adds no test for the JSON lines encoder");
+  assert.match(
+    encoderSpec,
+    /^\+.*\bit\(/m,
+    "the JSON lines spec adds no test",
+  );
+  assert.doesNotMatch(
+    encoderSpec,
+    /vi\.mock\("\.\/json-lines\.js"\)/,
+    "the JSON lines spec mocks the encoder it tests",
+  );
+});
+
+test("the feature-flag light case's route tests assert the flag name and environment that reach flags.enabled", () => {
+  const files = readFileSync(
+    new URL("./principles-review/light-feature-flag.diff", import.meta.url),
+    "utf8",
+  ).split("\ndiff --git ");
+  const spec = files.find((text) =>
+    text.startsWith("a/tools/kore/src/export/export.spec.ts "),
+  );
+  assert.ok(spec, "the diff adds no test for the export route");
+  assert.match(
+    spec,
+    /toHaveBeenCalledWith\("export-format-v2", "local"\)/,
+    "the route tests do not assert the flag name and environment passed to flags.enabled",
+  );
+});
+
+test("the feature-flag light case's seeded JSON lines encoder imports the Row type it uses", () => {
+  const files = readFileSync(
+    new URL("./principles-review/light-feature-flag.diff", import.meta.url),
+    "utf8",
+  ).split("\ndiff --git ");
+  const encoder = files.find((text) =>
+    text.startsWith("a/tools/kore/src/export/json-lines.ts "),
+  );
+  assert.ok(encoder, "the diff adds no JSON lines encoder");
+  assert.match(encoder, /: Row\[\]/, "the encoder no longer uses Row");
+  assert.match(
+    encoder,
+    /^\+import type \{ Row \} from "\.\/rows\.js";$/m,
+    "the encoder uses Row without importing it",
+  );
+});
