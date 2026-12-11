@@ -218,3 +218,33 @@
     state: absent
   when: kore_host_update_shadow_flag | bool and (host_update_status.stdout != "" or host_update_ancestor.rc != 0)
   changed_when: false
+
+- name: Install the shadow service unit
+  ansible.builtin.template:
+    src: kore-host-update-shadow.service.j2
+    dest: "{{ host_update_unit_dir }}/{{ host_update_service_unit }}"
+    owner: root
+    group: root
+    mode: "0644"
+  when: kore_host_update_shadow_flag | bool
+
+- name: Install the shadow timer unit
+  ansible.builtin.template:
+    src: kore-host-update-shadow.timer.j2
+    dest: "{{ host_update_unit_dir }}/{{ host_update_timer_unit }}"
+    owner: root
+    group: root
+    mode: "0644"
+  when: kore_host_update_shadow_flag | bool
+
+- name: Reload systemd after installing the shadow units
+  ansible.builtin.systemd_service:
+    daemon_reload: true
+  when: kore_host_update_shadow_flag | bool and not ansible_check_mode
+
+- name: Enable and start the shadow timer
+  ansible.builtin.systemd_service:
+    name: "{{ host_update_timer_unit }}"
+    enabled: true
+    state: started
+  when: kore_host_update_shadow_flag | bool and not ansible_check_mode

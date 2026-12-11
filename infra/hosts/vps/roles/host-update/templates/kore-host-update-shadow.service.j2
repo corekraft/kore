@@ -1,0 +1,13 @@
+[Unit]
+Description=Run the shadow host updater on kore-vps
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User={{ host_update_user }}
+Group={{ host_update_group }}
+ExecStart={{ host_update_install_dir }}/node-v{{ agents_tools.node }}-linux-x64/bin/node {{ host_update_install_dir }}/host-update.mjs
+StateDirectory=kore-host-update
+NoNewPrivileges=true
+ProtectSystem=strict
