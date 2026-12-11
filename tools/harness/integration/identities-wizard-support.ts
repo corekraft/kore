@@ -38,6 +38,16 @@ export interface Sandbox {
   present: string;
   values: string;
   sshStdin: string;
+  overlay: string;
+}
+
+export function setJudgeQueue(box: Sandbox, on: boolean): void {
+  writeFileSync(box.overlay, `{\n  "judge-queue": ${on}\n}\n`);
+}
+
+function writeFixture(path: string, body: string): string {
+  writeFileSync(path, body);
+  return path;
 }
 
 export function sandbox(): Sandbox {
@@ -49,8 +59,7 @@ export function sandbox(): Sandbox {
   for (const dir of [bin, home, cwd]) {
     spawnSync("mkdir", ["-p", dir]);
   }
-  const pem = join(root, "downloaded.pem");
-  writeFileSync(pem, PEM);
+  const pem = writeFixture(join(root, "downloaded.pem"), PEM);
   const calls = join(root, "calls.log");
   const securityStdin = join(root, "security-stdin.log");
   const present = join(root, "present.txt");
@@ -58,6 +67,10 @@ export function sandbox(): Sandbox {
   const values = join(root, "values.txt");
   writeFileSync(values, "");
   const sshStdin = join(root, "ssh-stdin.log");
+  const overlay = writeFixture(
+    join(root, "environment.yaml"),
+    '{\n  "some-other-flag": true\n}\n',
+  );
   const shim = (name: string, body: string) => {
     const path = join(bin, name);
     writeFileSync(
@@ -92,6 +105,7 @@ export function sandbox(): Sandbox {
     present,
     values,
     sshStdin,
+    overlay,
   };
 }
 
@@ -104,9 +118,57 @@ export function runWizard(box: Sandbox, args: string[], input: string) {
       PATH: `${box.bin}:/usr/bin:/bin`,
       HOME: box.home,
       TERM: "dumb",
+      KORE_LOCAL_OVERLAY: box.overlay,
     },
   });
 }
 
 export const read = (path: string) =>
   existsSync(path) ? readFileSync(path, "utf8") : "";
+
+export const HOST = "agent@kore-agents";
+export const VPS = "agent@kore-vps";
+export const YES = "\ny\n";
+
+export const AGENT_NAMES = [
+  "kore.writer.app-id",
+  "kore.writer.installation-id",
+  "kore.writer.private-key",
+  "kore.reviewer.app-id",
+  "kore.reviewer.installation-id",
+  "kore.reviewer.private-key",
+  "kore.orchestrator.app-id",
+  "kore.orchestrator.installation-id",
+  "kore.orchestrator.private-key",
+];
+
+export const JUDGE_NAMES = [
+  "kore.judge.pat",
+  "kore.judge.app-id",
+  "kore.judge.installation-id",
+  "kore.judge.private-key",
+];
+
+export const EVERY_ITEM: Record<string, string> = Object.fromEntries(
+  [...AGENT_NAMES, ...JUDGE_NAMES].map((item, index) => [
+    item,
+    `SecretValue${index}`,
+  ]),
+);
+
+export function stock(box: Sandbox, items: Record<string, string>): void {
+  writeFileSync(
+    box.values,
+    Object.entries(items)
+      .map(([item, value]) => `${item}=${value}`)
+      .join("\n") + "\n",
+  );
+}
+
+export const sentKeys = (box: Sandbox): string[] =>
+  Object.keys(JSON.parse(read(box.sshStdin)) as Record<string, string>).sort();
+
+export const sshCalls = (box: Sandbox): string[] =>
+  read(box.calls)
+    .split("\n")
+    .filter((line) => line.startsWith("ssh "));

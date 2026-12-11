@@ -47,6 +47,24 @@ rotating any item on the Mac.
 An item the keychain lacks is skipped and named. A value outside letters, digits
 and `_+/=.:-` is refused, without printing it.
 
+## Send the judge identity to the judge host
+
+The judge runs on its own virtual machine, `kore-judge`, on kore-vps, and no
+agent pane can reach it ([The judge runs on its own virtual machine that no agent
+pane can reach](../domains/factory/decisions/0246-the-judge-runs-on-its-own-virtual-machine-that-no-agent-pane-can-reach.md)).
+That machine runs no SSH server, so its identities go through kore-vps with
+`incus exec`. The VM's store is `~/.config/kore/identities.sops.json`, for the
+user `judge`:
+
+```bash
+bash tools/harness/wizards/identities.sh --judge agent@kore-vps --dry-run
+bash tools/harness/wizards/identities.sh --judge agent@kore-vps
+```
+
+While the flag `judge-queue` is on in the local overlay, a `--transfer` sends no
+judge item, and it removes the judge items the host held. `--no-judge` does the
+same with the flag off. A flag that the overlay does not name is off.
+
 ## Check it
 
 On the host, `harness review run <pr>` spawns a reviewer with its minted token.

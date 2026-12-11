@@ -1,17 +1,23 @@
 import { existsSync, readdirSync, writeFileSync } from "node:fs";
 import { afterEach, describe, expect, it } from "vitest";
 import {
+  AGENT_NAMES,
+  EVERY_ITEM,
+  HOST,
+  JUDGE_NAMES,
   PAT,
+  YES,
   read,
   removeScratch,
   runWizard,
   sandbox,
-  type Sandbox,
+  sentKeys,
+  setJudgeQueue,
+  stock,
 } from "./identities-wizard-support.js";
 
 afterEach(removeScratch);
 
-const HOST = "agent@kore-agents";
 const APP_KEY = Buffer.from("-----BEGIN PRIVATE KEY-----\nMIIfake\n").toString(
   "base64",
 );
@@ -22,17 +28,6 @@ const ITEMS: Record<string, string> = {
   "kore.reviewer.private-key": APP_KEY,
   "kore.judge.pat": PAT,
 };
-
-function stock(box: Sandbox, items: Record<string, string>): void {
-  writeFileSync(
-    box.values,
-    Object.entries(items)
-      .map(([item, value]) => `${item}=${value}`)
-      .join("\n") + "\n",
-  );
-}
-
-const YES = "\ny\n";
 
 describe("identities wizard --transfer arguments", () => {
   it("in a dry run reads, asks and sends nothing, and says what it would do", () => {
@@ -53,7 +48,7 @@ describe("identities wizard --transfer arguments", () => {
     expect(result.status).toBe(2);
     expect(result.stderr).toContain("--transfer needs a host");
     expect(result.stderr).toContain(
-      "Usage: identities.sh [--dry-run] [--transfer <user@host>]",
+      "Usage: identities.sh [--dry-run] [--transfer <user@host> [--no-judge]] [--judge <user@vps>]",
     );
     expect(existsSync(box.calls)).toBe(false);
   });
@@ -201,5 +196,99 @@ describe("identities wizard --transfer stops before it sends", () => {
 
     expect(result.status).not.toBe(0);
     expect(read(box.sshStdin)).toBe("");
+  });
+});
+
+describe("identities wizard --transfer with the judge-queue flag off", () => {
+  it("sends every identity, the judge's included, as it did before the flag", () => {
+    const box = sandbox();
+    stock(box, EVERY_ITEM);
+    setJudgeQueue(box, false);
+
+    const result = runWizard(box, ["--transfer", HOST], YES);
+
+    expect(result.status).toBe(0);
+    expect(sentKeys(box)).toEqual([...AGENT_NAMES, ...JUDGE_NAMES].sort());
+    expect(result.stdout).not.toContain("removes from");
+  });
+
+  it("reads a flag the overlay does not name as off", () => {
+    const box = sandbox();
+    stock(box, EVERY_ITEM);
+
+    const result = runWizard(box, ["--transfer", HOST], YES);
+
+    expect(result.status).toBe(0);
+    expect(sentKeys(box)).toEqual([...AGENT_NAMES, ...JUDGE_NAMES].sort());
+  });
+});
+
+describe("identities wizard --transfer with the judge-queue flag on", () => {
+  it("sends each agent identity and no judge item to kore-agents", () => {
+    const box = sandbox();
+    stock(box, EVERY_ITEM);
+    setJudgeQueue(box, true);
+
+    const result = runWizard(box, ["--transfer", HOST], YES);
+
+    expect(result.status).toBe(0);
+    expect(sentKeys(box)).toEqual([...AGENT_NAMES].sort());
+    expect(sentKeys(box).some((key) => key.startsWith("kore.judge."))).toBe(
+      false,
+    );
+  });
+
+  it("names the judge items it removes from kore-agents", () => {
+    const box = sandbox();
+    stock(box, EVERY_ITEM);
+    setJudgeQueue(box, true);
+
+    const result = runWizard(box, ["--transfer", HOST], YES);
+
+    expect(result.stdout).toContain(`removes from ${HOST}`);
+    for (const item of JUDGE_NAMES) {
+      expect(result.stdout).toContain(item);
+    }
+  });
+
+  it("dry run names the items and the host, and changes nothing", () => {
+    const box = sandbox();
+    setJudgeQueue(box, true);
+
+    const result = runWizard(box, ["--transfer", HOST, "--dry-run"], "");
+
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain(HOST);
+    expect(result.stdout).toContain(`removes from ${HOST}`);
+    for (const item of [...AGENT_NAMES, ...JUDGE_NAMES]) {
+      expect(result.stdout).toContain(item);
+    }
+    expect(existsSync(box.calls)).toBe(false);
+    expect(readdirSync(box.cwd)).toEqual([]);
+    expect(readdirSync(box.home)).toEqual([]);
+  });
+});
+
+describe("identities wizard --transfer --no-judge", () => {
+  it("sends every identity but the judge, even with the flag off", () => {
+    const box = sandbox();
+    stock(box, EVERY_ITEM);
+    setJudgeQueue(box, false);
+
+    const result = runWizard(box, ["--transfer", HOST, "--no-judge"], YES);
+
+    expect(result.status).toBe(0);
+    expect(sentKeys(box)).toEqual([...AGENT_NAMES].sort());
+    expect(result.stdout).toContain(`removes from ${HOST}`);
+  });
+
+  it("refuses --no-judge without --transfer, and runs nothing", () => {
+    const box = sandbox();
+
+    const result = runWizard(box, ["--no-judge"], "");
+
+    expect(result.status).toBe(2);
+    expect(result.stderr).toContain("--no-judge goes with --transfer");
+    expect(existsSync(box.calls)).toBe(false);
   });
 });
