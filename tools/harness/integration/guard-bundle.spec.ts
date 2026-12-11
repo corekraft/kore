@@ -1,6 +1,12 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import {
+  copyFileSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  utimesSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { dirname, resolve } from "node:path";
@@ -133,29 +139,46 @@ const timeInTurns = (fns: (() => void)[], rounds = 9): number[] => {
 const project = mkdtempSync(join(tmpdir(), "guard-timing-"));
 afterAll(() => rmSync(project, { recursive: true, force: true }));
 
-const runRecording = (payload: unknown) => {
-  const { KORE_ROOT: _root, ...env } = inherited;
-  return spawnSync("node", [guardBundle, "hook", "guard"], {
+const launcher = join(checkout, ".claude", "hooks", "harness.sh");
+const { KORE_HARNESS_BUNDLE: _bundle, ...hookEnv } = inherited;
+
+const runHook = (payload: unknown) =>
+  spawnSync("sh", [launcher, "hook", "guard"], {
     input: JSON.stringify(payload),
     encoding: "utf8",
-    env: { ...env, CLAUDE_PROJECT_DIR: project },
+    env: { ...hookEnv, CLAUDE_PROJECT_DIR: project },
   });
+
+const installBundles = () => {
+  const bin = join(project, "skills", "bin");
+  mkdirSync(bin, { recursive: true });
+  const full = join(bin, "harness.mjs");
+  const guard = join(bin, "harness-guard.mjs");
+  copyFileSync(fullBundle, full);
+  utimesSync(full, new Date("2020-01-01"), new Date("2020-01-01"));
+  copyFileSync(guardBundle, guard);
+  utimesSync(guard, new Date("2021-01-01"), new Date("2021-01-01"));
 };
 
-it("cli: the guard-only bundle adds at most 150 ms to the bare node startup, recording its events", () => {
+it("cli: the guard hook, run through the launcher with its compile cache warm, adds at most 150 ms to the bare node startup", () => {
   mkdirSync(join(project, "infra", "plans"), { recursive: true });
   execFileSync("git", ["-C", project, "init", "-q"], {
     env: cleanGitEnv(),
   });
+  installBundles();
   const call = (command: string) => ({
     session_id: "timing",
     tool_name: "Bash",
     tool_input: { command },
   });
+  const allowedCall = call("git status");
+  const blockedCall = call("k3d cluster delete kore-local");
+  assert.equal(runHook(allowedCall).status, 0);
+  assert.equal(runHook(blockedCall).status, 2);
   const [baseline = 0, allowed = 0, blocked = 0] = timeInTurns([
     () => spawnSync("node", ["-e", "0"]),
-    () => runRecording(call("git status")),
-    () => runRecording(call("k3d cluster delete kore-local")),
+    () => runHook(allowedCall),
+    () => runHook(blockedCall),
   ]);
   for (const [path, ms] of [
     ["an allowed call", allowed],

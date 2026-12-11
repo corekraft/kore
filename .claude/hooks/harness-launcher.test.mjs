@@ -2,10 +2,13 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import {
   chmodSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
+  statSync,
   utimesSync,
   writeFileSync,
 } from "node:fs";
@@ -317,6 +320,77 @@ test("with the hook server on, the guard call goes through the client to the ful
       "hook",
       "guard",
     ]);
+  } finally {
+    s.cleanup();
+  }
+});
+
+const CACHE_FOLDER = join(".kore", "compile-cache");
+const DENY = "process.stderr.write('denied\\n');\nprocess.exit(2);\n";
+
+function garble(dir) {
+  for (const name of readdirSync(dir, { recursive: true })) {
+    const path = join(dir, name);
+    if (statSync(path).isFile()) {
+      writeFileSync(path, "garbage\n");
+    }
+  }
+}
+
+test("the guard-only bundle is compiled through a compile cache under the checkout's .kore folder", () => {
+  const s = sandbox();
+  try {
+    place(s.project, "harness.mjs", named("full"), FULL_SECONDS);
+    place(s.project, "harness-guard.mjs", named("guard"), NEWER_SECONDS);
+    const result = run(s.project, ["hook", "guard"]);
+    assert.equal(result.status, 0, result.stderr);
+    assert.ok(existsSync(join(s.project, CACHE_FOLDER)));
+  } finally {
+    s.cleanup();
+  }
+});
+
+test("a hook other than guard leaves no compile cache behind", () => {
+  const s = sandbox();
+  try {
+    place(s.project, "harness.mjs", named("full"), FULL_SECONDS);
+    place(s.project, "harness-guard.mjs", named("guard"), NEWER_SECONDS);
+    const result = run(s.project, ["hook", "context"]);
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(existsSync(join(s.project, ".kore")), false);
+  } finally {
+    s.cleanup();
+  }
+});
+
+test("a cache folder that cannot be made leaves the guard's allow and block as they are", () => {
+  const s = sandbox();
+  try {
+    writeFileSync(join(s.project, ".kore"), "");
+    const bundle = join(s.project, "skills", "bin", "harness.mjs");
+    writeFileSync(bundle, DENY);
+    assert.equal(run(s.project, ["hook", "guard"]).status, 2);
+    writeFileSync(bundle, echoBundle);
+    const allowed = run(s.project, ["hook", "guard"]);
+    assert.equal(allowed.status, 0, allowed.stderr);
+    assert.deepEqual(JSON.parse(allowed.stdout), ["hook", "guard"]);
+  } finally {
+    s.cleanup();
+  }
+});
+
+test("a corrupt compile cache still blocks a call the bundle denies", () => {
+  const s = sandbox();
+  try {
+    const bundle = join(s.project, "skills", "bin", "harness.mjs");
+    writeFileSync(bundle, DENY);
+    assert.equal(run(s.project, ["hook", "guard"]).status, 2);
+    const cache = join(s.project, CACHE_FOLDER);
+    assert.ok(existsSync(cache), "the first run wrote the cache");
+    garble(cache);
+    const result = run(s.project, ["hook", "guard"]);
+    assert.equal(result.status, 2, result.stderr);
+    assert.match(result.stderr, /denied/);
   } finally {
     s.cleanup();
   }
