@@ -293,17 +293,17 @@ workflow_sign_job() {
 check_build_only_workflow() {
   local workflow="$1" sign
   if grep -q 'continue-on-error' <<< "$workflow"; then
-    fail "the workflow at this SHA has continue-on-error, so a failed sign job could pass and the proof would not show it. Fix: remove continue-on-error from .github/workflows/app-images.yml on main, then rerun build-only with the 40-character kore main SHA that the caller pins to"
+    fail "the workflow at this SHA has continue-on-error, so a failed sign job could pass and the proof would not show it. Fix: remove continue-on-error from .github/workflows/app-images.yml on main, then rerun build-only with the 40-character SHA of the new main commit"
   fi
   sign="$(workflow_sign_job "$workflow")"
   if [[ -z "$sign" ]]; then
-    fail "the workflow at this SHA has no sign job. Fix: restore the sign job in .github/workflows/app-images.yml on main, then rerun build-only with the 40-character kore main SHA that the caller pins to"
+    fail "the workflow at this SHA has no sign job. Fix: restore the sign job in .github/workflows/app-images.yml on main, then rerun build-only with the 40-character SHA of the new main commit"
   fi
   if grep -Eq '^    if:' <<< "$sign"; then
-    fail "the workflow at this SHA: the sign job has an if:, so it may skip and the proof would not show a signature. Fix: remove the if: from the sign job in .github/workflows/app-images.yml on main, then rerun build-only with the 40-character kore main SHA that the caller pins to"
+    fail "the workflow at this SHA: the sign job has an if:, so it may skip and the proof would not show a signature. Fix: remove the if: from the sign job in .github/workflows/app-images.yml on main, then rerun build-only with the 40-character SHA of the new main commit"
   fi
   if ! grep -Eq '^    needs: +build-jib *$' <<< "$sign"; then
-    fail "the workflow at this SHA: the sign job does not need build-jib. Fix: set needs: build-jib on the sign job in .github/workflows/app-images.yml on main, then rerun build-only with the 40-character kore main SHA that the caller pins to"
+    fail "the workflow at this SHA: the sign job does not need build-jib. Fix: set needs: build-jib on the sign job in .github/workflows/app-images.yml on main, then rerun build-only with the 40-character SHA of the new main commit"
   fi
 }
 
