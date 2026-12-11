@@ -94,6 +94,15 @@ tests:
         object: objects/wd-compliant.yaml
         inventory: [objects/wi-ns-app.yaml, objects/wd-pdb-other-selector.yaml]
         assertions: [{ violations: 1, message: PodDisruptionBudget }]
+      - name: rejects-budget-that-selects-pods-only-by-match-expressions
+        object: objects/wd-compliant.yaml
+        inventory:
+          [objects/wi-ns-app.yaml, objects/wd-pdb-match-expressions.yaml]
+        assertions: [{ violations: 1, message: PodDisruptionBudget }]
+      - name: rejects-budget-that-matches-in-another-namespace
+        object: objects/wd-compliant.yaml
+        inventory: [objects/wi-ns-app.yaml, objects/wd-pdb-other-namespace.yaml]
+        assertions: [{ violations: 1, message: PodDisruptionBudget }]
       - name: admits-sign-in-bff-with-the-single-replica-label
         object: objects/wd-bff-labelled.yaml
         inventory: [objects/wi-ns-app.yaml, objects/wd-pdb.yaml]
