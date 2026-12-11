@@ -25,4 +25,9 @@ export type {
 export { publicPathGetter } from "./public-path-getter.js";
 export { HostUpdateReadError } from "./read-error.js";
 export { runShadow, type ShadowInput, type ShadowPaths } from "./shadow.js";
-export { readStopSwitch, type StopSwitch } from "./stop-switch.js";
+export {
+  readRolloutStopSwitch,
+  readStopSwitch,
+  type StopSwitch,
+} from "./stop-switch.js";
+export { readRolloutRelease, type RolloutRelease } from "./rollout-release.js";
