@@ -5,12 +5,14 @@ const {
   rulesetCommands,
   statusCommand,
   judgeCommands,
+  expandProofCommands,
   reviewCommands,
   prCommands,
 } = vi.hoisted(() => ({
   rulesetCommands: { ruleset: {} },
   statusCommand: {},
   judgeCommands: { judge: {} },
+  expandProofCommands: { "expand-proof": {} },
   reviewCommands: { review: {} },
   prCommands: { pr: {} },
 }));
@@ -22,6 +24,7 @@ vi.mock("./judge-commands.js", () => ({
   reviewCommands,
   prCommands,
 }));
+vi.mock("./judge-expand-proof-command.js", () => ({ expandProofCommands }));
 
 describe("delivery records command map", () => {
   it("groups the delivery loop's records under exactly these domain words", () => {
@@ -34,11 +37,17 @@ describe("delivery records command map", () => {
     ]);
   });
 
-  it("maps ruleset, judge, review and pr to their own command maps", () => {
+  it("maps ruleset, review and pr to their own command maps", () => {
     expect(deliveryRecords.ruleset).toBe(rulesetCommands);
-    expect(deliveryRecords.judge).toBe(judgeCommands);
     expect(deliveryRecords.review).toBe(reviewCommands);
     expect(deliveryRecords.pr).toBe(prCommands);
+  });
+
+  it("maps judge to its command map with expand-proof added", () => {
+    expect(deliveryRecords.judge).toEqual({
+      judge: {},
+      "expand-proof": {},
+    });
   });
 
   it("gives status the empty command word, since it is the domain's only command", () => {

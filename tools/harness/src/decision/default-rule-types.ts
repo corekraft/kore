@@ -25,6 +25,7 @@ export interface DefaultInput {
   readonly noDefaultAdvisorOn?: boolean;
   readonly doubtOn?: boolean;
   readonly moneyScreenOn?: boolean;
+  readonly zeroCostOn?: boolean;
   readonly moneyOnlyOn?: boolean;
   readonly oneWayWait?: boolean;
   readonly carried?: Carried | undefined;

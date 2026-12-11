@@ -139,6 +139,9 @@ const PATTERNS: readonly RegExp[] = [
   USAGE_BASED,
 ];
 
+const ZERO_AMOUNT =
+  /(?<![\d.,'’  ])(?<!\d[   ])(?:[$€£₱] ?0+(?:[.,]0+)?(?![.,]?\d)|\b(?:USD|EUR|GBP|PHP) ?0+(?:[.,]0+)?(?![.,]?\d)|\b0+(?:[.,]0+)? ?(?:USD|EUR|GBP|PHP|dollars?|euros?|pesos?)\b|\bcosts?:? 0+(?:[.,]0+)?(?![.,]?\d))(?: (?:a|an|per|each|every) (?:hour|day|month|quarter|year|seat|user))?/gi;
+
 const DOTTED_NAME = /(?<=\w)\.(?=\w)/g;
 
 export const MONEY_SCREEN_REASON =
@@ -175,9 +178,15 @@ function failureMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-export function moneyScreenReason(screened: string): string | undefined {
+export function moneyScreenReason(
+  screened: string,
+  releaseZeroCost = false,
+): string | undefined {
   try {
-    const flat = screened.replace(DOTTED_NAME, " ");
+    const unzeroed = releaseZeroCost
+      ? screened.replace(ZERO_AMOUNT, " ")
+      : screened;
+    const flat = unzeroed.replace(DOTTED_NAME, " ");
     if (
       screened.trim() === "" ||
       PATTERNS.some((pattern) => pattern.test(flat))
@@ -190,6 +199,9 @@ export function moneyScreenReason(screened: string): string | undefined {
   }
 }
 
-export function moneyScreenHolds(screened: string): boolean {
-  return moneyScreenReason(screened) !== undefined;
+export function moneyScreenHolds(
+  screened: string,
+  releaseZeroCost = false,
+): boolean {
+  return moneyScreenReason(screened, releaseZeroCost) !== undefined;
 }

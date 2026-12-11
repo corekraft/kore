@@ -58,6 +58,7 @@
       "window-verdict-alerts": false,
       "event-push-target": false,
       "platform-alert-keep": false,
+      "platform-rollout-remove": false,
       "service-probes": false,
       "role-tokens": true,
       "loop-triage": true,
@@ -185,6 +186,7 @@
       "decision-keep-money-only": true,
       "decision-start-advisor": true,
       "decision-default-money-screen": true,
+      "decision-money-screen-zero-cost": false,
       "owner-page-gate": false,
       "flag-activate-accepts-clearance": true,
       "flag-activate-accepts-merge-run": false,
@@ -196,6 +198,7 @@
       "proof-run-gate": true,
       "verdict-carry": false,
       "judge-close-tickets": false,
+      "judge-expand-proof": false,
       "flag-retire-local": true,
       "decision-advisor": true
     },

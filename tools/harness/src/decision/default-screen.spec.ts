@@ -113,7 +113,21 @@ describe("screenHold holds a text the money screen names, and only while the scr
   it("returns the money screen's reason for the joined text while the screen is on", () => {
     vi.mocked(challengerTextOf).mockReturnValue([COUNTER]);
     expect(screenHold(input({ doubtOn: true }), BRIEF, CURRENT)).toBe(HOLD);
-    expect(moneyScreenReason).toHaveBeenCalledWith(`${SCREENED} ${COUNTER}`);
+    expect(moneyScreenReason).toHaveBeenCalledWith(
+      `${SCREENED} ${COUNTER}`,
+      false,
+    );
+  });
+
+  it("passes the zero-cost release to the money screen only when the input turns it on", () => {
+    screenHold(
+      input({ moneyScreenOn: true, zeroCostOn: true }),
+      BRIEF,
+      CURRENT,
+    );
+    expect(moneyScreenReason).toHaveBeenLastCalledWith(SCREENED, true);
+    screenHold(input({ moneyScreenOn: true }), BRIEF, CURRENT);
+    expect(moneyScreenReason).toHaveBeenLastCalledWith(SCREENED, false);
   });
 
   it("returns nothing and reads no money screen while every flag is off", () => {

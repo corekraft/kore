@@ -108,6 +108,7 @@
       "kernel-reboot-in-window": false,
       "platform-rollout-apply": false,
       "platform-rollout-shadow": false,
+      "platform-rollout-remove": false,
       "host-published-ports": true,
       "gateway-namespace-marks": true,
       "platform-hostname-ownership": false,
