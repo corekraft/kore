@@ -12,11 +12,13 @@ import { openLedger } from "./ledger-commands.js";
 import { noOutcomeMessage } from "./flag-activate-messages.js";
 import { provenanceOn } from "./outcome-provenance.js";
 import { activate } from "./flag-activate-command.js";
+import { recordedLabels } from "./flag-activation-records.js";
 import type { CommandContext } from "../runtime/index.js";
 import { fakeContext, fakeLedger, NOW } from "./command-support.js";
 
 vi.mock("../idea/index.js", () => ({ IdeaRepository: vi.fn() }));
 vi.mock("./ledger-commands.js", () => ({ openLedger: vi.fn() }));
+vi.mock("./flag-activation-records.js", () => ({ recordedLabels: vi.fn() }));
 vi.mock("./flag-activate-messages.js", () => ({ noOutcomeMessage: vi.fn() }));
 vi.mock("./outcome-provenance.js", () => ({ provenanceOn: vi.fn() }));
 vi.mock("../flag/index.js", async (importOriginal) => ({
@@ -74,6 +76,7 @@ beforeEach(() => {
   vi.mocked(withFlagOn).mockReturnValue("TURNED ON");
   vi.mocked(provenanceOn).mockResolvedValue(false);
   vi.mocked(openLedger).mockResolvedValue({ ledger: fakeLedger().ledger });
+  vi.mocked(recordedLabels).mockResolvedValue(new Set());
 });
 
 describe("flag activate refusals before any write", () => {
