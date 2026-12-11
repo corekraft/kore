@@ -38,6 +38,7 @@ import {
   mergeStageSplitOn,
   parseIdeas,
   parseWindowFlags,
+  reportProofsOf,
   type Effort,
 } from "./flow-commands-flags.js";
 import { openLedger } from "./ledger-commands.js";
@@ -276,6 +277,7 @@ const report: Command = {
         ...flags,
         ...(sessionsPerMerged ? { sessionsPerMerged } : {}),
         ...(mergeStage ? { mergeStage } : {}),
+        proofs: await reportProofsOf(context),
         cost: {
           ...cost.cost,
           ...(flags.trailingIdeas === undefined
