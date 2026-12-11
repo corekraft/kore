@@ -168,17 +168,16 @@ describe("closeTickets names the outcome command for the idea's own ticket", () 
     );
     const idea = { name: "#4598", ticket: { repo: REPO, number: 4598 } };
 
-    const outcome = await closeTickets(
-      context,
-      ROOT,
-      planOf([{ number: 4598 }, { number: 4599 }], idea),
-    );
-    expect(outcome.leftOpen).toEqual([
-      { url: TICKET, command: "harness idea list" },
-    ]);
-    expect(outcome.closed).toEqual([
-      "https://github.com/corekraft/kore/issues/4599",
-    ]);
+    await expect(
+      closeTickets(
+        context,
+        ROOT,
+        planOf([{ number: 4598 }, { number: 4599 }], idea),
+      ),
+    ).resolves.toMatchObject({
+      leftOpen: [{ url: TICKET, command: "harness idea list" }],
+      closed: ["https://github.com/corekraft/kore/issues/4599"],
+    });
   });
 
   it("leaves the idea's ticket open when a reference names its repository in another case", async () => {
