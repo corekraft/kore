@@ -1,5 +1,6 @@
-import type { FileSystem } from "../runtime/index.js";
+import type { FileSystem, Runner } from "../runtime/index.js";
 import { changeWriters, type ChangeCommit } from "./change-authors.js";
+import { carriedHeads, type CarryOption } from "./checks-review.js";
 import { ACTIVATION, type Pattern } from "./declaration.js";
 import { LIGHT_PATH_FLAG } from "./light-path.js";
 import { localFlagOn } from "./self-change-flag.js";
@@ -21,6 +22,11 @@ export function challengeRequired(
   );
 }
 
+export interface CarryRead extends CarryOption {
+  readonly runner: Runner;
+  readonly repo: string;
+}
+
 export interface ChallengeRead {
   fs: FileSystem;
   root: string;
@@ -30,12 +36,13 @@ export interface ChallengeRead {
   paths: readonly string[];
   readWriter?: ReadWriter | undefined;
   readCommits: () => Promise<readonly ChangeCommit[]>;
+  carry?: CarryRead | undefined;
 }
 
 export async function challengeOf(
   read: ChallengeRead,
 ): Promise<{ lightChallenge?: SelfCheck }> {
-  const { fs, root, view, reviewers, pattern, paths } = read;
+  const { fs, root, view, reviewers, pattern, paths, carry } = read;
   if (
     !challengeRequired(pattern, paths) ||
     !(await localFlagOn(fs, root, LIGHT_PATH_FLAG))
@@ -44,8 +51,17 @@ export async function challengeOf(
   }
   const writerOf = read.readWriter ?? (() => undefined);
   const commits = await read.readCommits();
+  const heads =
+    carry === undefined
+      ? [view.headSha]
+      : await carriedHeads(
+          { runner: carry.runner, root, repo: carry.repo },
+          view.headSha,
+          earlierMarkerHeads(view, reviewers),
+          carry,
+        );
   return {
-    lightChallenge: selfChangeCheck(view, reviewers, writerOf, commits),
+    lightChallenge: selfChangeCheck(view, reviewers, writerOf, commits, heads),
   };
 }
 
@@ -96,17 +112,32 @@ export interface SelfChangeView {
   headSha: string;
 }
 
+function earlierMarkerHeads(
+  view: SelfChangeView,
+  reviewers: readonly string[],
+): string[] {
+  const named = view.comments
+    .filter((comment) => reviewers.includes(comment.author))
+    .flatMap((comment) =>
+      [...comment.body.matchAll(MARKER)].map((marker) => marker[2] ?? ""),
+    );
+  return [...new Set(named)].filter(
+    (head) => head !== "" && head !== view.headSha,
+  );
+}
+
 function verdictsOn(
   view: SelfChangeView,
   reviewers: readonly string[],
   writerOf: ReadWriter,
+  heads: readonly string[],
 ) {
   return view.comments
     .filter((comment) => reviewers.includes(comment.author))
     .flatMap((comment) => {
       const markers = [...comment.body.matchAll(MARKER)];
       const [, verdict, head] = markers[0] ?? [];
-      if (markers.length !== 1 || head !== view.headSha) {
+      if (markers.length !== 1 || !heads.includes(head ?? "")) {
         return [];
       }
       const writer = writerOf(comment.body);
@@ -122,6 +153,7 @@ export function selfChangeCheck(
   reviewers: readonly string[],
   writerOf: ReadWriter,
   commits: readonly ChangeCommit[],
+  heads: readonly string[] = [view.headSha],
 ): SelfCheck {
   const authors = readAuthors(view.body);
   if (authors.length === 0) {
@@ -142,7 +174,12 @@ export function selfChangeCheck(
   const sessions = new Set(authors.map((author) => author.session));
   const head = view.headSha.slice(0, 8);
   const covered = new Set<string>();
-  for (const { writer, verdict } of verdictsOn(view, reviewers, writerOf)) {
+  for (const { writer, verdict } of verdictsOn(
+    view,
+    reviewers,
+    writerOf,
+    heads,
+  )) {
     if (sessions.has(writer.session)) {
       return {
         result: "fail",
