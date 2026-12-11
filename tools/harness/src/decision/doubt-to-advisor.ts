@@ -11,6 +11,7 @@ export interface DoubtRouting {
   readonly text: string;
   readonly screened: string;
   readonly moneyOnly?: boolean;
+  readonly zeroCostOn?: boolean;
 }
 
 export function advisorTakesDoubt(input: DoubtRouting): boolean {
@@ -22,5 +23,6 @@ export function advisorTakesDoubt(input: DoubtRouting): boolean {
     text: input.text,
     screened: input.screened,
     ...(input.moneyOnly === true ? { moneyOnly: true } : {}),
+    zeroCostOn: input.zeroCostOn === true,
   });
 }

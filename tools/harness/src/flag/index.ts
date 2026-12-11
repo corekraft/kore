@@ -1,11 +1,7 @@
 export { FlagError, environments, readOverlay, withFlagOn } from "./overlay.js";
 export type { Overlay } from "./overlay.js";
 export { proofEnvironments } from "./proof-names-switch.js";
-export {
-  CLEARANCE_FLAG,
-  LOCAL_ENVIRONMENT,
-  clearanceAccepted,
-} from "./clearance.js";
+export { LOCAL_ENVIRONMENT, clearanceAccepted } from "./clearance.js";
 export { parseManifest } from "./manifest.js";
 export {
   FLAG_MANIFEST,

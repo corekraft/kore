@@ -61,7 +61,16 @@ describe("advisorTakesDoubt", () => {
       category: "architecture",
       text: TEXT,
       screened: SCREENED,
+      zeroCostOn: false,
     });
+  });
+
+  it("hands the zero-cost release to the keep rule when the routing turns it on", () => {
+    vi.mocked(ownerKeeps).mockReturnValue(false);
+    advisorTakesDoubt(routing({ zeroCostOn: true }));
+    expect(ownerKeeps).toHaveBeenCalledWith(
+      expect.objectContaining({ zeroCostOn: true }),
+    );
   });
 
   it("is false when the screened text is held, since the keep rule owns the money screen", () => {
@@ -81,6 +90,7 @@ describe("advisorTakesDoubt", () => {
       text: TEXT,
       screened: SCREENED,
       moneyOnly: true,
+      zeroCostOn: false,
     });
   });
 
