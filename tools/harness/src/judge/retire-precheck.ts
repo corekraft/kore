@@ -70,7 +70,7 @@ export function overlayOffFlagsOf(
     if (added.length === 0) {
       return lines.some((line) => line.kind === "removed");
     }
-    const value = OVERLAY_VALUE.exec(added[added.length - 1].text)?.[1];
+    const value = OVERLAY_VALUE.exec(added.at(-1)?.text ?? "")?.[1];
     return value !== "true";
   });
 }

@@ -1,4 +1,8 @@
-import { activationProof, LOCAL_ENVIRONMENT } from "../flag/index.js";
+import {
+  activationProof,
+  type ActivationProof,
+  LOCAL_ENVIRONMENT,
+} from "../flag/index.js";
 import { DEFAULT_LEDGER, Ledger } from "../ledger/index.js";
 import { bundleMainRoot, type CommandContext } from "../runtime/index.js";
 import type { ChangedFile } from "./diff.js";
@@ -79,8 +83,7 @@ function factsOf(
   flag: string,
   mode: RetirementMode,
   shared: Shared,
-  proven: boolean,
-  refused: readonly string[],
+  proof: ActivationProof,
   overlayAtHead: boolean,
 ): RetirementFacts {
   return {
@@ -91,8 +94,8 @@ function factsOf(
     onAtBase: shared.rules.features[flag] === true,
     entry: shared.rules.entries.find((entry) => entry.name === flag),
     activated: shared.labels.has(`${flag}@${LOCAL_ENVIRONMENT}`),
-    outcome: outcomeOf(flag, proven, shared.head),
-    proofRefused: refused,
+    outcome: outcomeOf(flag, proof.proof !== undefined, shared.head),
+    proofRefused: proof.refused,
     expandStep: shared.expandStep,
     expandMerged: shared.merged,
   };
@@ -118,9 +121,9 @@ export async function retirementOf(
     return undefined;
   }
   const retiredNames = flags.map(({ flag }) => flag);
-  const removedNames = flags
-    .filter(({ mode }) => mode === "removed")
-    .map(({ flag }) => flag);
+  const removedNames = flags.flatMap(({ flag, mode }) =>
+    mode === "removed" ? [flag] : [],
+  );
   const overlayOff = overlayOffFlagsOf(read.files, retiredNames);
   const unrelated = unrelatedDropsOf(read.files, retiredNames);
   if (unrelated.length > 0) {
@@ -146,7 +149,6 @@ export async function retirementOf(
   }
   const refused: { flag: string; reasons: string[] }[] = [];
   for (const { flag, mode } of flags) {
-    const overlayAtHead = !overlayOff.includes(flag);
     const proof = await activationProof(
       head.records,
       flag,
@@ -154,14 +156,7 @@ export async function retirementOf(
       undefined,
     );
     const reasons = retirementRefusals(
-      factsOf(
-        flag,
-        mode,
-        shared,
-        proof.proof !== undefined,
-        proof.refused,
-        overlayAtHead,
-      ),
+      factsOf(flag, mode, shared, proof, !overlayOff.includes(flag)),
     );
     if (reasons.length > 0) {
       refused.push({ flag, reasons });
