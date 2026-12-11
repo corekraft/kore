@@ -5,7 +5,11 @@ import {
   type Repository,
 } from "../config/index.js";
 import { CommandError, type Runner } from "../runtime/index.js";
-import { FailFastError, withFailFast, type WatchOptions } from "./fail-fast.js";
+import {
+  FailFastError,
+  withFailFast,
+  type ReconcileOptions,
+} from "./fail-fast.js";
 import {
   desiredFingerprint,
   helmReleaseArgs,
@@ -35,6 +39,7 @@ import { waitFor } from "./readiness.js";
 import { upgradeRecovering } from "./upgrade-recovery.js";
 
 export { recoverUndeployedRelease } from "./upgrade-recovery.js";
+export type { ReconcileOptions } from "./fail-fast.js";
 
 async function helmRuntime(
   repository: Repository,
@@ -53,7 +58,7 @@ async function applyComponent(
   repository: Repository,
   runner: Runner,
   component: Component,
-  watch: WatchOptions,
+  watch: ReconcileOptions,
   deliveryInstalled: boolean,
 ): Promise<void> {
   if (component.kind === "manifest") {
@@ -116,7 +121,7 @@ export async function reconcileComponent(
   repository: Repository,
   runner: Runner,
   component: Component,
-  watch: WatchOptions = {},
+  watch: ReconcileOptions = {},
   deliveryInstalled = false,
 ): Promise<void> {
   try {
@@ -238,7 +243,7 @@ export async function reconcileIfNeeded(
   requested: Repository,
   runner: Runner,
   component: Component,
-  watch: WatchOptions = {},
+  watch: ReconcileOptions = {},
 ): Promise<void> {
   const repository = await withGoldenPathAppImages(
     requested,
@@ -266,7 +271,7 @@ export async function reconcileConfiguration(
   requested: Repository,
   runner: Runner,
   component: Component,
-  watch: WatchOptions = {},
+  watch: ReconcileOptions = {},
   deliveryInstalled = false,
 ): Promise<void> {
   const repository = await withGoldenPathAppImages(

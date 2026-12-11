@@ -58,6 +58,7 @@ export interface BootstrapOptions {
   orphanCheck?: "bootstrap" | "caller";
   recover?: boolean | undefined;
   refuseLiveHold?: boolean | undefined;
+  onHost?: boolean | undefined;
 }
 
 export async function bootstrapControllers(
@@ -93,6 +94,7 @@ export async function bootstrapControllers(
       runner,
       component,
       gatekeeperInstalled,
+      { onHost: options.onHost },
     );
     gatekeeperInstalled ||= component.name === "gatekeeper";
   }

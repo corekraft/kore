@@ -1,7 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Terminal, Terminals } from "../terminal/index.js";
+import { sessionNameOf } from "./panes-exec-argv.js";
 import type { PaneRef } from "./panes-record.js";
 import { launchOf, manualStep, relaunchOn } from "./panes-launch.js";
+
+vi.mock("./panes-exec-argv.js", () => ({ sessionNameOf: vi.fn() }));
 
 const BRIEF_PATH = "/repo/.kore/brief/issue-1.md";
 const POINTER = `Your brief is longer than one command line can carry, so it is in ${BRIEF_PATH}. Read that file in full and do the work it describes.`;
@@ -20,63 +23,65 @@ const SHAPE = [
   "issue-1",
 ];
 const KNOWN = [...SHAPE, POINTER];
-const INLINE_BRIEF = "Work the ticket and do not print the lead's notes";
 
-describe("launchOf records only the known session exec shape", () => {
-  it("keeps the argv of a session exec launch whose brief is in its brief file", () => {
+beforeEach(() => {
+  vi.mocked(sessionNameOf).mockReset();
+});
+
+describe("launchOf records a launch only when its session name is read", () => {
+  it("keeps the argv of a launch whose session name is read", () => {
+    vi.mocked(sessionNameOf).mockReturnValue("issue-1");
+
     expect(launchOf(KNOWN)).toEqual({ argv: KNOWN });
   });
 
-  it("marks a session exec launch with a short inline brief as manual, and records none of the brief", () => {
-    const launch = launchOf([...SHAPE, INLINE_BRIEF]);
+  it("copies the argv it records, so a later change to hc's array does not reach the record", () => {
+    vi.mocked(sessionNameOf).mockReturnValue("issue-1");
+    const argv = [...KNOWN];
 
-    expect(launch).toEqual({ manual: expect.stringContaining("session exec") });
-    expect(JSON.stringify(launch)).not.toContain(INLINE_BRIEF);
+    const launch = launchOf(argv);
+
+    expect(launch).toEqual({ argv: KNOWN });
+    expect("argv" in launch && launch.argv).not.toBe(argv);
   });
 
-  it("marks a launch of any other shape as manual, even one with no secret in it", () => {
-    const argv = ["env", "KORE_ROLE=lead", "claude", "--agent", "lead"];
+  it("reads the session name from the whole launch argv, not a part of it", () => {
+    vi.mocked(sessionNameOf).mockReturnValue("issue-1");
 
-    expect(launchOf(argv)).toEqual({
-      manual: expect.stringContaining("not the known session exec shape"),
-    });
+    launchOf(KNOWN);
+
+    expect(sessionNameOf).toHaveBeenCalledExactlyOnceWith(KNOWN);
   });
 
-  it("marks a launch whose brief file names another session as manual", () => {
-    const other = KNOWN.map((item) =>
-      item === POINTER ? POINTER.replace("issue-1.md", "issue-2.md") : item,
-    );
-
-    expect(launchOf(other)).toEqual({ manual: expect.any(String) });
-  });
-
-  it("marks a launch with an extra argument as manual", () => {
-    expect(launchOf([...KNOWN, "--extra"])).toEqual({
-      manual: expect.any(String),
-    });
-  });
-
-  it("marks a held launch as manual, because restart would start it without its brief", () => {
-    expect(launchOf([...SHAPE, "--hold"])).toEqual({
-      manual: expect.stringContaining("held"),
-    });
-  });
-
-  it("marks a secret-named variable as manual without echoing its value, because only the known shape is recorded", () => {
+  it("marks a launch whose session name is not read as manual, and records none of its argv", () => {
+    vi.mocked(sessionNameOf).mockReturnValue(undefined);
     const secret = "hunter2-not-real";
+
     const launch = launchOf(["env", `GH_TOKEN=${secret}`, "node"]);
 
-    expect(launch).toEqual({ manual: expect.any(String) });
+    expect(launch).toEqual({
+      manual: expect.stringContaining("not the known session exec shape"),
+    });
     expect(JSON.stringify(launch)).not.toContain(secret);
   });
 
-  it("refuses a launch hc did not report, and an empty one", () => {
+  it("marks a held launch as manual, and does not read its session name", () => {
+    const launch = launchOf([...SHAPE, "--hold"]);
+
+    expect(launch).toEqual({
+      manual: expect.stringContaining("held"),
+    });
+    expect(sessionNameOf).not.toHaveBeenCalled();
+  });
+
+  it("refuses a launch hc did not report, and an empty one, without reading a session name", () => {
     expect(launchOf(undefined)).toEqual({
       manual: "hc reported no launch argv for this terminal",
     });
     expect(launchOf([])).toEqual({
       manual: "hc reported no launch argv for this terminal",
     });
+    expect(sessionNameOf).not.toHaveBeenCalled();
   });
 });
 

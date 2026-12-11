@@ -152,6 +152,7 @@ export {
   platformDnsFlag,
   platformPortalFlag,
   platformRecoveryHoldFlag,
+  platformRolloutRemoveFlag,
   platformSyncWindowFlag,
   portalStagedInstallFlag,
   releaseRecoveryArgocdRefusalFlag,
