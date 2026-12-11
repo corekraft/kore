@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { flagEntry, loadRepository } from "../../src/config/index.js";
-import { vpsAppliedFlags } from "./flag-manifest-support.js";
+import {
+  appliedFlags,
+  flagEntry,
+  loadRepository,
+} from "../../src/config/index.js";
 
 const flag = "platform-rollout-shadow";
 
@@ -17,6 +20,7 @@ test("the vps overlay turns platform-rollout-shadow off, so the shadow rollout t
   assert.equal(environment.features?.[flag], false);
 });
 
-test("platform-rollout-shadow is one of the vps applied flags the flag manifest asserts", () => {
-  assert.ok(vpsAppliedFlags.includes(flag));
+test("platform-rollout-shadow is one of the flags that apply to vps in the loaded manifest", async () => {
+  const { flags } = await loadRepository("vps");
+  assert.ok(appliedFlags(flags, "vps").includes(flag));
 });
