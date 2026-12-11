@@ -40,3 +40,20 @@ do not scale with the worker count.
   worker count.
 - The package run budget does not grow with workers. A runner whose package
   run exceeds two minutes fails the check and must speed up or split its specs.
+
+## Refinement, 2026-12-11: a margin over the spec file budget
+
+Source: [Unit test-budget check fails CI on 14-100 ms overruns under load](https://github.com/corekraft/kore/issues/2053)
+
+The spec file budget above is a hard line, so a spec file that overran it by a
+few milliseconds on a loaded runner failed the `check` job and needed a rerun.
+Two pull requests failed this way without touching the file: a 14 ms overrun
+of one second, and a 102 ms overrun of one second. A third failed at two
+seconds, 28 ms over, and a fourth at 114 ms over.
+
+A spec file over its budget by no more than a fifth of that budget, at the
+worker count its run used, passes and prints a warning on stdout, which names
+the overrun and the margin. A spec file over that margin fails, as the decision
+above says. The margin does not apply to the 100 ms per-test budget, which
+still fails a slow test at once, nor to the package run budget, nor to a spec
+file on an unconverted list.

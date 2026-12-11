@@ -110,16 +110,16 @@ describe("harness hook test-budget: spec files", () => {
     expect(err).toBe("");
   });
 
-  it("fails a spec file over the four-worker budget, naming that budget", async () => {
+  it("fails a spec file over the four-worker budget and its margin, naming that budget", async () => {
     const { code, err } = await run(
       REPO,
-      [one("security/scan.spec.ts", "scans", 5, 2100)],
+      [one("security/scan.spec.ts", "scans", 5, 2500)],
       {},
       { workers: 4 },
     );
     expect(code).toBe(1);
     expect(err).toBe(
-      "test-budget: tools/kore/src/security/scan.spec.ts took 2100 ms, 100 ms over the 2000 ms spec file budget at 4 workers (ADR 0200 scales it from 1000 ms at two), import and collection included; mock what the file imports, or split the spec (ADR 0098)\n",
+      "test-budget: tools/kore/src/security/scan.spec.ts took 2500 ms, 500 ms over the 2000 ms spec file budget at 4 workers (ADR 0200 scales it from 1000 ms at two), import and collection included; mock what the file imports, or split the spec (ADR 0098)\n",
     );
   });
 

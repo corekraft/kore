@@ -5,6 +5,7 @@ import type { BudgetReport } from "./test-budget-reporter.js";
 
 const TEST_MS = 100;
 const SPEC_MS = 1000;
+const SPEC_MARGIN_PERCENT = 20;
 const BASE_WORKERS = 2;
 const PACKAGE_MS = 120_000;
 const HARNESS_PACKAGE_MS = 200_000;
@@ -17,6 +18,13 @@ type SpecResult = BudgetReport["files"][number];
 export function specBudgetMs(workers: number): number {
   return SPEC_MS * Math.max(1, workers / BASE_WORKERS);
 }
+
+export function specMarginMs(workers: number): number {
+  return (specBudgetMs(workers) * SPEC_MARGIN_PERCENT) / 100;
+}
+
+const workerText = (workers: number) =>
+  `${workers} ${workers === 1 ? "worker" : "workers"}`;
 
 interface Placement {
   listDir: string;
@@ -152,12 +160,26 @@ function specProblems(
       );
     }
   }
-  if (spec.ms > specMs) {
+  if (spec.ms > specMs + specMarginMs(workers)) {
     problems.push(
-      `test-budget: ${file} took ${whole(spec.ms)} ms, ${whole(spec.ms - specMs)} ms over the ${specMs} ms spec file budget at ${workers} ${workers === 1 ? "worker" : "workers"} (ADR 0200 scales it from ${SPEC_MS} ms at two), import and collection included; mock what the file imports, or split the spec (ADR 0098)`,
+      `test-budget: ${file} took ${whole(spec.ms)} ms, ${whole(spec.ms - specMs)} ms over the ${specMs} ms spec file budget at ${workerText(workers)} (ADR 0200 scales it from ${SPEC_MS} ms at two), import and collection included; mock what the file imports, or split the spec (ADR 0098)`,
     );
   }
   return problems;
+}
+
+function specWarnings(
+  spec: SpecResult,
+  file: string,
+  workers: number,
+): string[] {
+  const specMs = specBudgetMs(workers);
+  const margin = specMarginMs(workers);
+  return spec.ms > specMs && spec.ms <= specMs + margin
+    ? [
+        `test-budget: ${file} took ${whole(spec.ms)} ms, ${whole(spec.ms - specMs)} ms over the ${specMs} ms spec file budget at ${workerText(workers)}, within the ${margin} ms margin, so it passes; mock what the file imports, or split the spec before it goes over the margin`,
+      ]
+    : [];
 }
 
 function packageLimitMs(packageDir: string): number {
@@ -213,22 +235,25 @@ async function check(
   const lists = await readLists(deps, srcDir);
   const problems = await staleEntries(deps, lists, relative);
   const workers = report.workers ?? BASE_WORKERS;
+  const warnings: string[] = [];
   for (const spec of results) {
     if (await isConverted(deps, lists, spec.name, srcDir)) {
       problems.push(...specProblems(spec, relative(spec.name), workers));
+      warnings.push(...specWarnings(spec, relative(spec.name), workers));
     }
   }
   problems.push(...packageProblems(report, lists, packageDir));
+  const warned = warnings.map((line) => `${line}\n`).join("");
   return {
     code: problems.length === 0 ? 0 : 1,
-    stdout: slowestLines(results, relative),
+    stdout: `${warned}${slowestLines(results, relative)}`,
     ...(problems.length === 0 ? {} : { stderr: `${problems.join("\n")}\n` }),
   };
 }
 
 const testBudgetHelp: CommandHelp = {
   purpose:
-    "Checks the speed budget of a unit run. A converted test over 100 ms, a converted spec file over its budget (1 s at two workers, scaled up with the workers the run used), or the package's unit run over its limit (120 s, or 200 s for tools/harness; once every unconverted list is empty) fails and names what was slow. It prints the ten slowest tests on stdout whether it passes or fails.",
+    "Checks the speed budget of a unit run. A converted test over 100 ms, a converted spec file over its budget by more than a 20% margin (1 s at two workers, scaled up with the workers the run used), or the package's unit run over its limit (120 s, or 200 s for tools/harness; once every unconverted list is empty) fails and names what was slow. A spec file over its budget by less than the margin passes with a warning on stdout. It prints the ten slowest tests on stdout whether it passes or fails.",
   when: "The package's test:budget script runs it after npm run test:unit writes the report; run it by hand after a unit run to see the slowest tests.",
   whenNot:
     "To check that each converted source file has its spec, use harness hook unit-specs; to run the tests, use the package's npm run test:unit.",
