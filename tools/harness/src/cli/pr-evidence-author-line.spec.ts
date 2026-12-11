@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { JudgeError } from "../judge/index.js";
-import type { CommandContext } from "../runtime/index.js";
+import { contextWith } from "./command-support.js";
 import { repoOf } from "./judge-shared.js";
 import { evidenceSigned, writerAuthorOf } from "./pr-author-marker.js";
 import { writerLineOnBody } from "./pr-evidence-author-line.js";
@@ -21,13 +21,11 @@ const OLD = "sender: writer w1 (pr open)\nSummary.\n";
 const SIGNED = "sender: writer w1 (pr evidence)\nMARK\nSummary.\n";
 
 const run = vi.fn<(...args: unknown[]) => Promise<unknown>>();
-const context = {
-  deps: {
-    env: ENV,
-    runner: { run },
-    root: () => Promise.resolve("/repo"),
-  },
-} as unknown as CommandContext;
+const context = contextWith({
+  env: ENV,
+  runner: { run },
+  root: () => Promise.resolve("/repo"),
+});
 
 const reply = (code: number, stdout = "", stderr = "") => ({
   code,
@@ -35,8 +33,11 @@ const reply = (code: number, stdout = "", stderr = "") => ({
   stderr,
 });
 
+const isArgs = (value: unknown): value is string[] =>
+  Array.isArray(value) && value.every((item) => typeof item === "string");
+
 const editCalls = () =>
-  run.mock.calls.filter(([, args]) => (args as string[])[1] === "edit");
+  run.mock.calls.filter(([, args]) => isArgs(args) && args[1] === "edit");
 
 beforeEach(() => {
   vi.resetAllMocks();
