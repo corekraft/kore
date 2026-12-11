@@ -14,8 +14,6 @@ import {
 import type { Runner } from "../runtime/index.js";
 import { appImageValues } from "./golden-path-delivery-app-references.js";
 
-type AppImages = NonNullable<GoldenPathDeliveryValues["appImages"]>;
-
 export async function applyGoldenPathAppImages(
   repository: Repository,
   runner: Runner,
@@ -69,17 +67,14 @@ export async function applyGoldenPathAppImages(
 
 function withAppImages(
   repository: Repository,
-  appImages: AppImages | undefined,
+  appImages: GoldenPathDeliveryValues["appImages"],
 ): Repository {
-  const { goldenPathDelivery } = repository;
-  if (goldenPathDelivery === undefined) {
+  if (repository.goldenPathDelivery === undefined) {
     return repository;
   }
-  const delivery: GoldenPathDeliveryValues = { ...goldenPathDelivery };
-  if (appImages === undefined || Object.keys(appImages).length === 0) {
-    delete delivery.appImages;
-  } else {
-    delivery.appImages = appImages;
-  }
-  return { ...repository, goldenPathDelivery: delivery };
+  const { appImages: _previous, ...rest } = repository.goldenPathDelivery;
+  return {
+    ...repository,
+    goldenPathDelivery: appImages === undefined ? rest : { ...rest, appImages },
+  };
 }

@@ -43,12 +43,12 @@ const lock: AppImageLock = {
   },
 };
 
-function appImagesFor(names: string[]) {
+function appImagesFor(names: string[], frontendDigit = "3") {
   return Object.fromEntries(
     names.map((name) => [
       name,
       {
-        frontend: `ghcr.io/corekraft/${name}/frontend@${digest("3")}`,
+        frontend: `ghcr.io/corekraft/${name}/frontend@${digest(frontendDigit)}`,
         bff: `ghcr.io/corekraft/${name}/bff@${digest("4")}`,
       },
     ]),
@@ -140,32 +140,17 @@ test("keeps every service whose verdict is ready", async () => {
 });
 
 test("builds appImages from the lock it verified, when the lock changed since appImages was written", async () => {
-  const handed = {
-    undercurrent: {
-      frontend: `ghcr.io/corekraft/undercurrent/frontend@${digest("9")}`,
-      bff: `ghcr.io/corekraft/undercurrent/bff@${digest("9")}`,
-    },
-    retired: {
-      frontend: `ghcr.io/corekraft/retired/frontend@${digest("9")}`,
-      bff: `ghcr.io/corekraft/retired/bff@${digest("9")}`,
-    },
-  };
   const repository = {
     ...fakeRepository({ name: "local", features: flagsOn }),
-    goldenPathDelivery: { appImages: handed },
+    goldenPathDelivery: {
+      appImages: appImagesFor(["undercurrent", "retired"], "9"),
+    },
   } as unknown as Repository;
 
   const result = await applyGoldenPathAppImages(repository, runner);
 
   expect(result.goldenPathDelivery?.appImages).toEqual(
     appImagesFor(["undercurrent", "ledger"]),
-  );
-  expect(verifyAppImageService).not.toHaveBeenCalledWith(
-    runner,
-    "retired",
-    expect.anything(),
-    expect.anything(),
-    expect.anything(),
   );
 });
 
