@@ -1,8 +1,12 @@
-import { CommandError, type Runner } from "../runtime/index.js";
-import { NOT_YET_THERE } from "./readiness-poll.js";
+import {
+  CommandError,
+  CommandTimeoutError,
+  type Runner,
+} from "../runtime/index.js";
 
 const INSTANCE_LABEL = "app.kubernetes.io/instance";
 const LOG_LINES = "20";
+const MISSING_NAMESPACE = /namespaces? "[^"]*" not found/;
 const LOGS_NOT_THERE_YET = /not found|waiting to start/i;
 
 interface ContainerStatus {
@@ -71,7 +75,11 @@ async function listPods(runner: Runner, base: string[]): Promise<PodItem[]> {
     );
     return (JSON.parse(stdout) as { items: PodItem[] }).items;
   } catch (error) {
-    if (NOT_YET_THERE.test(String(error))) {
+    if (
+      error instanceof CommandError &&
+      !(error instanceof CommandTimeoutError) &&
+      MISSING_NAMESPACE.test(error.result.stderr)
+    ) {
       return [];
     }
     throw error;
@@ -91,9 +99,12 @@ async function logsOf(
     );
     return stdout.trim();
   } catch (error) {
+    if (error instanceof CommandTimeoutError) {
+      throw error;
+    }
     if (
       error instanceof CommandError &&
-      LOGS_NOT_THERE_YET.test(error.message)
+      LOGS_NOT_THERE_YET.test(error.result.stderr)
     ) {
       return "";
     }

@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { CommandError } from "../runtime/index.js";
+import { CommandError, CommandTimeoutError } from "../runtime/index.js";
 import { releasePodLogs } from "./fail-fast-logs.js";
 import { runnerFake } from "./gate-unit-support.js";
 
@@ -117,7 +117,7 @@ test("a restarted container's previous logs are read too, since its current run 
   );
 });
 
-test("a pod whose logs cannot be read keeps no text, and the other pods are still read", async () => {
+test("a pod whose container is not found keeps no text, and the other pods are still read", async () => {
   const { runner } = runnerFake((_command, args) => {
     if (args.includes("pods")) {
       return {
@@ -208,6 +208,45 @@ test("a namespace that does not exist yet reads as no pods, so there are no logs
   });
 
   await expect(releasePodLogs(runner, base, "registry")).resolves.toEqual([]);
+});
+
+test("a failed discovery of the pod resource is rethrown, even though its message says not found", async () => {
+  const discovery = new CommandError("kubectl", [], {
+    stdout: "",
+    stderr: 'no matches for kind "Pod" in version "v1"',
+    code: 1,
+  });
+  const { runner } = runnerFake(() => {
+    throw discovery;
+  });
+
+  await expect(releasePodLogs(runner, base, "registry")).rejects.toBe(
+    discovery,
+  );
+});
+
+test("a log read that times out is rethrown, even when its partial output says not found", async () => {
+  const timedOut = new CommandTimeoutError(
+    "kubectl",
+    [],
+    { stdout: "", stderr: "container not found", code: 1 },
+    10_000,
+    false,
+  );
+  const { runner } = runnerFake((_command, args) => {
+    if (args.includes("pods")) {
+      return {
+        stdout: JSON.stringify({
+          items: [podOf("registry-1", [{ ready: false }])],
+        }),
+        stderr: "",
+        code: 0,
+      };
+    }
+    throw timedOut;
+  });
+
+  await expect(releasePodLogs(runner, base, "registry")).rejects.toBe(timedOut);
 });
 
 test("a refusal to list pods, such as forbidden access, is rethrown and never read as no pods", async () => {
