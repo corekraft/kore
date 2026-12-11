@@ -210,7 +210,7 @@ test("a namespace that does not exist yet reads as no pods, so there are no logs
   await expect(releasePodLogs(runner, base, "registry")).resolves.toEqual([]);
 });
 
-test("a failed discovery of the pod resource is rethrown, even though its message says not found", async () => {
+test("a failed discovery of the pod resource, such as no matches for kind, is rethrown and never read as no pods", async () => {
   const discovery = new CommandError("kubectl", [], {
     stdout: "",
     stderr: 'no matches for kind "Pod" in version "v1"',
