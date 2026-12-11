@@ -123,12 +123,17 @@ async function namesOf(
 
 const mixed = { trial: suborg("trial", true), "team-b": suborg("team-b") };
 
-test("with acme-dns01 on, a sandbox suborg gets no wildcard Certificate and a non-sandbox suborg keeps its own pair", async () => {
+test("with acme-dns01 on, a sandbox suborg gets no wildcard Certificate and a non-sandbox suborg keeps its own pair beside the platform pair", async () => {
   const names = await namesOf(mixed, true);
   assert.deepEqual(names, ["team-b"]);
   assert.deepEqual(
     wildcards(await renderCertificate(await withAcme(true), names)),
-    [["*.team-b.example.com"], ["*.team-b.internal.example.com"]],
+    [
+      ["*.platform.example.com"],
+      ["*.platform.internal.example.com"],
+      ["*.team-b.example.com"],
+      ["*.team-b.internal.example.com"],
+    ],
   );
 });
 
@@ -151,11 +156,14 @@ test("with acme-dns01 on, a sandbox record changes nothing else: the render is b
   );
 });
 
-test("with acme-dns01 on and only a sandbox suborg, the render holds no suborg wildcard and the issuers still render", async () => {
+test("with acme-dns01 on and only a sandbox suborg, the render holds only the platform pair, no sandbox wildcard, and the issuers still render", async () => {
   const rendered = await renderCertificate(
     await withAcme(true),
     await namesOf({ trial: suborg("trial", true) }, true),
   );
-  assert.deepEqual(wildcards(rendered), []);
+  assert.deepEqual(wildcards(rendered), [
+    ["*.platform.example.com"],
+    ["*.platform.internal.example.com"],
+  ]);
   assert.equal(rendered.split(/^kind: ClusterIssuer$/m).length - 1, 2);
 });
