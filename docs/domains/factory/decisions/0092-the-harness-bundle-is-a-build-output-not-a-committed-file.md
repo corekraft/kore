@@ -96,3 +96,17 @@ the guard until the first build, and the hint says how. A stale local bundle
 is possible after pulling harness changes outside git's hooks; run
 `mise run harness-build`, or any harness test run, which rebuilds it. Nothing in the repository proves a
 bundle is current, because CI always builds its own from source.
+
+## Refinement, 2026-12-11: the guard hook runs a guard-only bundle
+
+The build now writes a second bundle beside the full one, `harness-guard.mjs`,
+which holds the guard and its runtime only. Its startup is measurably cheaper
+than the full bundle's, and the guard runs on every tool call, so the launcher
+runs it for exactly `hook guard`, when it exists and is not older than the full
+bundle. Every other hook, and the hook server path, keeps the full bundle.
+
+The guard-only bundle is found beside whichever bundle the launcher selected,
+so `KORE_HARNESS_BUNDLE` selects it too. A read-only location therefore has to
+hold both files. A copy that holds only the full bundle still works: the guard
+falls back to it. Post-checkout builds when either bundle is missing, so a
+fresh worktree gets both.
