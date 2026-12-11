@@ -43,6 +43,8 @@ vi.mock("./flag-activate-owner-stop.js", () => ({
 vi.mock("./outcome-provenance.js");
 vi.mock("../flag/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../flag/index.js")>()),
+  readManifestText: vi.fn(() => Promise.resolve('{"flags":[]}')),
+  parseManifest: vi.fn(() => []),
   clearanceAccepted: vi.fn(),
   flagRequires: vi.fn(),
   isWaiverRefusal: vi.fn(),

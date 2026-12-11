@@ -29,7 +29,7 @@ capabilities:
     {
       id: operator-sign-in,
       title: "Platform operators sign in to the platform's tools through one Keycloak realm whose groups mirror the organizations",
-      status: decided,
+      status: proven,
       flag: platform-portal,
       products: [identity, portal, golden-path],
       items: [],

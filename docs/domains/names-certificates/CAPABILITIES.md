@@ -87,7 +87,7 @@ capabilities:
     {
       id: platform-dns-host-resolver,
       title: The platform DNS and the host resolver answer the platform zone on loopback,
-      status: decided,
+      status: proven,
       flag: platform-dns,
       products: [names-certificates, local-environment, name-serving],
       items: [],
@@ -97,7 +97,7 @@ capabilities:
     {
       id: pod-platform-names-and-local-ca,
       title: Pods resolve platform names through the bundled DNS and trust the local CA from a ConfigMap,
-      status: decided,
+      status: proven,
       flag: platform-dns,
       products: [names-certificates, local-environment, name-serving],
       items: [],
@@ -107,7 +107,7 @@ capabilities:
     {
       id: internal-names-on-the-tailnet,
       title: Internal names resolve on the vps tailnet through split DNS to the platform DNS,
-      status: decided,
+      status: proven,
       flag: platform-dns,
       products: [names-certificates, host-node, names-on-vps],
       items: [1645],

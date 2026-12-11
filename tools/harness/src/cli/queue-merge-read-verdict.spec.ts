@@ -3,6 +3,7 @@ import { evidenceAt, fullRunsOf } from "./queue-judge-reads.js";
 import type { ReadyItem } from "../queue/index.js";
 import {
   approvedHead,
+  carriedTrailOf,
   JudgeError,
   gatherChecks,
   job,
@@ -56,7 +57,10 @@ vi.mock("../judge/index.js", async (importOriginal) => ({
   readPr: vi.fn(),
   gatherChecks: vi.fn(),
   gatherAppChecks: vi.fn(),
+  isLightPullRequest: vi.fn(),
+  withLightReview: (checks: unknown) => checks,
   fullWorkflowPresent: vi.fn(),
+  carriedTrailOf: vi.fn(),
   trailFromRecord: vi.fn(),
   approvedHead: vi.fn(),
   sendBackStanding: vi.fn(),
@@ -179,6 +183,56 @@ describe("readMergeQueue: the verdict a row is read with", () => {
       );
     });
     await expect(read()).rejects.toThrow("wrapped by judgeRead");
+  });
+});
+
+describe("readMergeQueue: the carried verdict", () => {
+  const CARRIED = {
+    approvals: [
+      {
+        kind: "judge" as const,
+        login: "kore-judge",
+        commit: HEAD,
+        at: "2026-01-02T03:00:00Z",
+        carriedFrom: OLD,
+      },
+    ],
+    sendBacks: [],
+  };
+
+  beforeEach(() => {
+    vi.mocked(job).mockReturnValue({ result: "pass" } as never);
+  });
+
+  it("reads each row's trail through the verdict carry when verdict-carry is on", async () => {
+    vi.mocked(verdictCarryOn).mockResolvedValue(true);
+    vi.mocked(carriedTrailOf).mockResolvedValue(CARRIED);
+    vi.mocked(listRows).mockResolvedValue([row()]);
+    await read();
+    expect(carriedTrailOf).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ root: "/repo", repo: "o/r" }),
+      expect.objectContaining({ number: 7 }),
+      7,
+      "junners",
+    );
+  });
+
+  it("takes approved and held from the carried trail, so a carried judge approval counts on the head", async () => {
+    vi.mocked(verdictCarryOn).mockResolvedValue(true);
+    vi.mocked(carriedTrailOf).mockResolvedValue(CARRIED);
+    vi.mocked(listRows).mockResolvedValue([row()]);
+    await read();
+    expect(approvedHead).toHaveBeenCalledWith(CARRIED, HEAD);
+    expect(sendBackStanding).toHaveBeenCalledWith(CARRIED, HEAD);
+  });
+
+  it("reads the uncarried trail and asks for no carry when verdict-carry is off", async () => {
+    vi.mocked(verdictCarryOn).mockResolvedValue(false);
+    vi.mocked(listRows).mockResolvedValue([row()]);
+    await read();
+    expect(carriedTrailOf).not.toHaveBeenCalled();
+    expect(approvedHead).toHaveBeenCalledWith(TRAIL, HEAD);
   });
 });
 

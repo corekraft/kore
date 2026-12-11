@@ -5,6 +5,7 @@ import { earlierReview, type EarlierReview } from "./review-delta.js";
 import { postReview } from "./review-post.js";
 import { VERDICT_HEAD_LENGTH } from "./review-verdict.js";
 import { readVerdict } from "./review-verdict-read.js";
+import { ruleLabels } from "./review-rules.js";
 
 export const MAX_REVIEW_RUNS = 3;
 
@@ -16,7 +17,12 @@ export interface ReviewPorts {
   wait(name: string): Promise<{ outcome: "done" | "blocked" }>;
   read(name: string): Promise<string>;
   close(name: string): Promise<void>;
-  record(pr: number, label: string, findings?: number): Promise<void>;
+  record(
+    pr: number,
+    label: string,
+    findings?: number,
+    rules?: readonly string[],
+  ): Promise<void>;
 }
 
 export interface ReviewRunResult {
@@ -113,6 +119,7 @@ export class ReviewRun {
         pr,
         `${done.posted ? "posted" : "unchanged"}:${short(reviewed)}`,
         done.count,
+        ruleLabels(findings),
       );
       return { pr, head: done.head, posted: done.posted, runs };
     }

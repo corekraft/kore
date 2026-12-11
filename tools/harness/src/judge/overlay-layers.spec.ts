@@ -127,6 +127,28 @@ describe("catalogComponents reads the components of the catalog with their value
     });
   });
 
+  it("reads the declaration that a component's layers are filtered by valuesFlags", () => {
+    const declared = JSON.stringify({
+      components: [
+        {
+          name: "prometheus",
+          valuesFlags: { [RELOAD]: "collector-health" },
+          layersFilteredByValuesFlags: true,
+        },
+      ],
+    });
+    expect(catalogComponents(declared)).toStrictEqual({
+      ok: true,
+      value: [
+        {
+          name: "prometheus",
+          valuesFlags: { [RELOAD]: "collector-health" },
+          layersFilteredByValuesFlags: true,
+        },
+      ],
+    });
+  });
+
   it("refuses when the catalog text cannot be read at the base commit", () => {
     const result = catalogComponents(undefined);
     expect(result.ok).toBe(false);
@@ -151,34 +173,65 @@ describe("catalogComponents reads the components of the catalog with their value
 
 describe("gatedLayers names the flag each added layer's valuesFlags entry gives", () => {
   const components: CatalogComponent[] = [
-    { name: "prometheus", valuesFlags: { [RELOAD]: "collector-health" } },
+    {
+      name: "prometheus",
+      valuesFlags: { [RELOAD]: "collector-health" },
+      layersFilteredByValuesFlags: true,
+    },
     { name: "otel" },
   ];
 
-  it("names the flag that gates an added layer", () => {
+  it("names the flag that gates an added layer, and that its component filters its layers", () => {
     expect(
       gatedLayers([{ component: "prometheus", path: RELOAD }], components),
     ).toStrictEqual([
-      { component: "prometheus", path: RELOAD, flag: "collector-health" },
+      {
+        component: "prometheus",
+        path: RELOAD,
+        flag: "collector-health",
+        filtered: true,
+      },
     ]);
   });
 
-  it("leaves a layer with no valuesFlags entry ungated, with no flag", () => {
+  it("leaves a layer with no valuesFlags entry with no flag, and still names its component's filter", () => {
     expect(
       gatedLayers([{ component: "prometheus", path: PROM }], components),
-    ).toStrictEqual([{ component: "prometheus", path: PROM, flag: undefined }]);
+    ).toStrictEqual([
+      { component: "prometheus", path: PROM, flag: undefined, filtered: true },
+    ]);
   });
 
-  it("leaves a layer of a component the catalog does not list ungated", () => {
+  it("leaves a layer of a component the catalog does not list unfiltered, with no flag", () => {
     expect(
       gatedLayers([{ component: "loki", path: RELOAD }], components),
-    ).toStrictEqual([{ component: "loki", path: RELOAD, flag: undefined }]);
+    ).toStrictEqual([
+      { component: "loki", path: RELOAD, flag: undefined, filtered: false },
+    ]);
   });
 
   it("keeps a layer's flag apart from the same path under another component", () => {
     const other: CatalogComponent[] = [{ name: "otel" }, ...components];
     expect(
       gatedLayers([{ component: "otel", path: RELOAD }], other),
-    ).toStrictEqual([{ component: "otel", path: RELOAD, flag: undefined }]);
+    ).toStrictEqual([
+      { component: "otel", path: RELOAD, flag: undefined, filtered: false },
+    ]);
+  });
+
+  it("marks a layer unfiltered when its component does not declare the filter, even with a valuesFlags entry", () => {
+    const undeclared: CatalogComponent[] = [
+      { name: "oci", valuesFlags: { [RELOAD]: "collector-health" } },
+    ];
+    expect(
+      gatedLayers([{ component: "oci", path: RELOAD }], undeclared),
+    ).toStrictEqual([
+      {
+        component: "oci",
+        path: RELOAD,
+        flag: "collector-health",
+        filtered: false,
+      },
+    ]);
   });
 });

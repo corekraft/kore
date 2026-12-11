@@ -9,6 +9,8 @@ import {
   gatherAppChecks,
   gatherChecks,
   approvedHead,
+  carriedTrailOf,
+  isLightPullRequest,
   job,
   sendBackStanding,
   readPr,
@@ -16,6 +18,7 @@ import {
   releaseProofOn,
   SCAN_JOB,
   trailFromRecord,
+  withLightReview,
   type AppChecks,
   type FullRunRow,
   type GatherTarget,
@@ -42,7 +45,7 @@ import {
 
 const REFERENCE = /Refs #(\d+)/;
 const PULL_FIELDS =
-  "number,headRefOid,mergeStateStatus,body,reviews,comments,baseRefName";
+  "number,baseRefName,headRefOid,mergeStateStatus,body,reviews,comments";
 const RELEASE_FIELDS = `${PULL_FIELDS},headRefName,isCrossRepository`;
 
 export type ReadMode =
@@ -108,7 +111,15 @@ async function checksOf(
     const app = await gatherAppChecks(runner, root, target, view, reviewers);
     return app.checks;
   }
-  return gatherChecks(runner, root, target, view, reviewers);
+  const gathered = await gatherChecks(runner, root, target, view, reviewers);
+  const light = await isLightPullRequest(
+    context,
+    root,
+    target.repo,
+    target.pr,
+    view,
+  );
+  return withLightReview(gathered, view, light);
 }
 
 async function fullFactsOf(
@@ -175,7 +186,9 @@ async function queuedOf(
 ): Promise<QueuedPr> {
   const { pr: number, head } = pull;
   const trail = await judgeRead(async () =>
-    trailFromRecord(row, number, scope.owner),
+    scope.carryOn
+      ? await carriedTrailOf(scope.context, scope, row, number, scope.owner)
+      : trailFromRecord(row, number, scope.owner),
   );
   const approved = approvedHead(trail, head);
   const held = sendBackStanding(trail, head) !== undefined;

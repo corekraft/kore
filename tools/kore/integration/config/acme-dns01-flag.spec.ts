@@ -155,6 +155,9 @@ test("with the flag on, the platform certificate keeps its in-cluster CA: the Ga
   );
 });
 
+const beyondAlertContact = (warnings: readonly string[]) =>
+  warnings.filter((w) => !w.startsWith("alerts have no contact point"));
+
 test("local refuses acme-dns01 on, naming the flag and the fix, because a k3d zone is not public", async () => {
   await assert.rejects(
     validateRepository(await withAcme("local", true)),
@@ -163,7 +166,8 @@ test("local refuses acme-dns01 on, naming the flag and the fix, because a k3d zo
 });
 
 test("the vps overlay validates with acme-dns01 off, so the placeholder domain is never refused for a dark flag", async () => {
-  assert.deepEqual(await validateRepository(await loadRepository("vps")), []);
+  const warnings = await validateRepository(await loadRepository("vps"));
+  assert.deepEqual(beyondAlertContact(warnings), []);
 });
 
 test("the issuers are gated by the flag in the readiness list, so none is waited on while the flag is off", async () => {

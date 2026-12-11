@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Runner } from "../runtime/index.js";
 import { gatherChecks } from "./checks.js";
+import { reviewCheck } from "./checks-review.js";
 import {
   HEAD,
   OTHER_HEAD,
@@ -41,6 +42,11 @@ vi.mock("./full-run-args.js", () => ({
   ghCause: (stderr: string) => stderr.trim() || "gh printed no error text",
   typed: (args: string[]) => `\`gh ${args.join(" ")}\``,
   rerun: (pr: number) => `then rerun \`harness pr check ${pr}\`.`,
+}));
+
+vi.mock("./checks-review.js", () => ({
+  reviewCheck: vi.fn(() => ({ result: "pass" })),
+  current: vi.fn(),
 }));
 
 const runner = { run: vi.fn<Runner["run"]>() };
@@ -94,6 +100,19 @@ describe("gatherChecks reads CI, scan and the review", () => {
       coverage: { result: "pass" },
       principlesReview: { result: "pass" },
     });
+  });
+
+  it("reads the principles review from the review check with the head and the reviewers, and returns its result", async () => {
+    vi.mocked(reviewCheck).mockReturnValueOnce({
+      result: "unverified",
+      detail: "stubbed",
+    });
+    const pr = view({ comments: clean });
+    expect((await gather(pr)).principlesReview).toEqual({
+      result: "unverified",
+      detail: "stubbed",
+    });
+    expect(reviewCheck).toHaveBeenCalledWith(pr, REVIEWERS);
   });
 
   it("fails CI with its conclusion as the detail", async () => {

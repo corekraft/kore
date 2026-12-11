@@ -170,6 +170,12 @@
         "applies": ["local", "vps", "managed-example"],
         "requires": ["external-gateway"]
       },
+      {
+        "name": "external-gateway-suborg-routes",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example"],
+        "requires": ["service-listener-sets", "external-gateway"]
+      },
       { "name": "acme-dns01", "kind": "feature", "applies": ["vps"] },
       { "name": "domain-expiry-alert", "kind": "feature", "applies": ["vps"] },
       {
@@ -391,6 +397,13 @@
         "reason": "The migration DDL credential is issued by OpenBao, which holds application secrets on vps only (ADR 0218, ADR 0167)."
       },
       {
+        "name": "postgresql-image-mirror",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example"],
+        "notApplicable": ["local"],
+        "reason": "The local overlay names no platformMirror, so there is no mirror repository to hand the PostgreSQL chart."
+      },
+      {
         "name": "registry-tag-pruning",
         "kind": "feature",
         "applies": ["local"]
@@ -477,6 +490,7 @@
         "applies": ["local", "vps", "managed-example"]
       },
       { "name": "judge-host", "kind": "feature", "applies": ["vps"] },
+      { "name": "host-update-shadow", "kind": "feature", "applies": ["vps"] },
       { "name": "automatic-retro", "kind": "harness", "applies": ["local"] },
       { "name": "automatic-approval", "kind": "harness", "applies": ["local"] },
       { "name": "automatic-revert", "kind": "harness", "applies": ["local"] },
@@ -495,6 +509,11 @@
       { "name": "judge-activation", "kind": "harness", "applies": ["local"] },
       {
         "name": "judge-release-proof",
+        "kind": "harness",
+        "applies": ["local"]
+      },
+      {
+        "name": "judge-overlay-layers",
         "kind": "harness",
         "applies": ["local"]
       },
@@ -623,6 +642,7 @@
       { "name": "role-tokens", "kind": "harness", "applies": ["local"] },
       { "name": "owner-writer", "kind": "harness", "applies": ["local"] },
       { "name": "light-path", "kind": "harness", "applies": ["local"] },
+      { "name": "merge-stage-split", "kind": "harness", "applies": ["local"] },
       { "name": "tick-self-update", "kind": "harness", "applies": ["local"] },
       { "name": "proof-provenance", "kind": "harness", "applies": ["local"] },
       {
@@ -672,6 +692,11 @@
         "kind": "harness",
         "applies": ["local"]
       },
+      {
+        "name": "kore-ledger-copy-timer",
+        "kind": "harness",
+        "applies": ["local"]
+      },
       { "name": "ledger-archive", "kind": "harness", "applies": ["local"] },
       { "name": "github-read-cache", "kind": "harness", "applies": ["local"] },
       {
@@ -707,6 +732,7 @@
         "applies": ["local"]
       },
       { "name": "verdict-carry", "kind": "harness", "applies": ["local"] },
-      { "name": "flag-retire-local", "kind": "harness", "applies": ["local"] }
+      { "name": "flag-retire-local", "kind": "harness", "applies": ["local"] },
+      { "name": "judge-close-tickets", "kind": "harness", "applies": ["local"] }
     ]
 }

@@ -2,14 +2,17 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   BranchReview,
   classifyLightPath,
+  JudgeError,
   parseDeclaration,
   type BranchReviewPorts,
   type ReviewPorts,
 } from "../judge/index.js";
 import { readOverlay } from "../flag/index.js";
 import type { CommandContext } from "../runtime/index.js";
+import { dayOf, readDayWindows } from "./decision-two-way-digest-windows.js";
 import { openJudgeLedger } from "./judge-shared.js";
 import { samplePorts } from "./review-sample-io.js";
+import { BreakFiler } from "./review-sample-break.js";
 import { sessionReviewPorts } from "./review-run-io.js";
 
 vi.mock("../judge/index.js", async (original) => ({
@@ -22,8 +25,19 @@ vi.mock("../flag/index.js", () => ({
   LOCAL_ENVIRONMENT: "local",
   readOverlay: vi.fn(),
 }));
+vi.mock("./decision-two-way-digest-windows.js", () => ({
+  dayOf: vi.fn(),
+  readDayWindows: vi.fn(),
+}));
 vi.mock("./judge-shared.js", () => ({ openJudgeLedger: vi.fn() }));
 vi.mock("./review-run-io.js", () => ({ sessionReviewPorts: vi.fn() }));
+vi.mock("./review-sample-break.js", async (original) => ({
+  ...(await original<typeof import("./review-sample-break.js")>()),
+  BreakFiler: vi.fn(),
+}));
+
+const ISSUE = "https://github.com/corekraft/kore/issues/12";
+const PULL = "https://github.com/corekraft/kore/pull/40";
 
 const NOW = new Date("2026-12-10T12:00:00Z");
 const LIGHT = {
@@ -52,6 +66,10 @@ let ledger: {
   record: ReturnType<typeof vi.fn>;
 };
 let runner: ReturnType<typeof vi.fn>;
+let breakFiler: {
+  fileIssue: ReturnType<typeof vi.fn>;
+  turnOff: ReturnType<typeof vi.fn>;
+};
 
 function contextOf(): CommandContext {
   return {
@@ -64,21 +82,17 @@ function contextOf(): CommandContext {
   } as unknown as CommandContext;
 }
 
-beforeEach(() => {
-  vi.resetAllMocks();
-  ledger = {
-    list: vi.fn(async () => ({
-      events: [{ label: "light-sample:7", findings: 2 }],
-    })),
-    record: vi.fn(async () => ({ ok: true })),
-  };
-  runner = vi.fn(async (_command: string, args: string[]) => ({
-    code: 0,
-    stderr: "",
-    stdout: stdoutFor(args[1]),
-  }));
-  vi.mocked(openJudgeLedger).mockResolvedValue(ledger as never);
-  vi.mocked(sessionReviewPorts).mockResolvedValue({} as ReviewPorts);
+type WindowRead = (
+  from: string,
+  to: string,
+) => Promise<{ entries: unknown[]; full: boolean } | string>;
+
+async function readOneWindow(from: string, to: string, read: WindowRead) {
+  const got = await read(from, to);
+  return typeof got === "string" ? got : got.entries;
+}
+
+function stubReview(): void {
   vi.mocked(parseDeclaration).mockImplementation(
     (body: string) =>
       ({
@@ -102,6 +116,51 @@ beforeEach(() => {
       },
     };
   } as never);
+}
+
+function windowReader() {
+  const call = vi.mocked(readDayWindows).mock.calls[0];
+  if (call === undefined) {
+    throw new Error("The sample never asked the window reader for its days.");
+  }
+  return call[2];
+}
+
+function refuserOf() {
+  const call = vi.mocked(readDayWindows).mock.calls[0];
+  if (call === undefined) {
+    throw new Error("The sample never asked the window reader for its days.");
+  }
+  return call[3];
+}
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  ledger = {
+    list: vi.fn(async () => ({
+      events: [{ label: "light-sample:7", findings: 2 }],
+    })),
+    record: vi.fn(async () => ({ ok: true })),
+  };
+  runner = vi.fn(async (_command: string, args: string[]) => ({
+    code: 0,
+    stderr: "",
+    stdout: stdoutFor(args[1]),
+  }));
+  breakFiler = {
+    fileIssue: vi.fn(async () => ISSUE),
+    turnOff: vi.fn(async () => PULL),
+  };
+  vi.mocked(BreakFiler).mockImplementation(function () {
+    return breakFiler;
+  } as never);
+  vi.mocked(openJudgeLedger).mockResolvedValue(ledger as never);
+  vi.mocked(sessionReviewPorts).mockResolvedValue({} as ReviewPorts);
+  vi.mocked(dayOf).mockImplementation((ms: number) =>
+    new Date(ms).toISOString().slice(0, 10),
+  );
+  vi.mocked(readDayWindows).mockImplementation(readOneWindow as never);
+  stubReview();
 });
 
 describe("the sample's ports read and write the repository", () => {
@@ -146,39 +205,94 @@ describe("the sample's ports read and write the repository", () => {
     expect(readOverlay).toHaveBeenCalledWith({}, "/repo", "local");
   });
 
-  it("refuses to file a break issue until it is built, and writes nothing", async () => {
+  it("files the break issue through the break filer, and returns its URL", async () => {
+    const ports = await samplePorts(contextOf());
+    const measure = { sampled: 60, ruleBreaks: 3, limitPassed: true };
+
+    expect(await ports.fileIssue([], measure)).toBe(ISSUE);
+    expect(breakFiler.fileIssue).toHaveBeenCalledWith([], measure);
+  });
+
+  it("turns the flag off through the break filer, for the issue it is given", async () => {
     const ports = await samplePorts(contextOf());
 
-    await expect(
-      ports.fileIssue([], { sampled: 60, ruleBreaks: 3, limitPassed: true }),
-    ).rejects.toThrow(
-      "set `light-path` to false in `infra/environments/local/environment.yaml`",
-    );
-    expect(ledger.record).not.toHaveBeenCalled();
+    expect(await ports.turnOff(ISSUE)).toBe(PULL);
+    expect(breakFiler.turnOff).toHaveBeenCalledWith(ISSUE);
   });
 });
 
-describe("the sample's refusals and reruns", () => {
-  it("refuses to turn the flag off through a pull request until it is built, and writes nothing", async () => {
+describe("the sample reads its window whole and refuses a window it cannot read", () => {
+  it("reads the seven days up to today through the window reader", async () => {
     const ports = await samplePorts(contextOf());
 
-    await expect(
-      ports.turnOff("https://github.com/corekraft/kore/issues/1"),
-    ).rejects.toThrow("infra/environments/local/environment.yaml");
-    expect(ledger.record).not.toHaveBeenCalled();
+    await ports.merges();
+
+    expect(readDayWindows).toHaveBeenCalledWith(
+      "2026-12-03",
+      "2026-12-10",
+      expect.any(Function),
+      expect.any(Function),
+    );
   });
 
-  it("refuses a listing that may be cut short, and counts no merge", async () => {
+  it("asks GitHub for the merges of each window by its date range, at the listing limit", async () => {
+    const ports = await samplePorts(contextOf());
+    await ports.merges();
+
+    await windowReader()("2026-12-03", "2026-12-06");
+
+    expect(runner).toHaveBeenLastCalledWith(
+      "gh",
+      expect.arrayContaining([
+        "--search",
+        "merged:2026-12-03..2026-12-06",
+        "--limit",
+        "500",
+      ]),
+      expect.anything(),
+    );
+  });
+
+  it("marks a window full only when its listing fills the limit", async () => {
+    const ports = await samplePorts(contextOf());
+    await ports.merges();
+    const read = windowReader();
     runner.mockResolvedValueOnce({
       code: 0,
       stderr: "",
       stdout: JSON.stringify(Array.from({ length: 500 }, () => LIGHT)),
     });
-    const ports = await samplePorts(contextOf());
 
-    await expect(ports.merges()).rejects.toThrow("may be cut short");
+    expect(await read("2026-12-09", "2026-12-09")).toMatchObject({
+      full: true,
+    });
+    expect(await read("2026-12-09", "2026-12-09")).toMatchObject({
+      full: false,
+    });
   });
 
+  it("names the day and the count in the refusal for a day that alone fills the listing", async () => {
+    const ports = await samplePorts(contextOf());
+    await ports.merges();
+
+    const refuse = refuserOf();
+
+    expect(refuse?.("2026-12-09", 500)).toContain(
+      "printed 500 merged pull requests on 2026-12-09",
+    );
+  });
+
+  it("stops the sample with a judge error when the window reader refuses", async () => {
+    vi.mocked(readDayWindows).mockResolvedValueOnce(
+      "gh pr list printed 500 merged pull requests on 2026-12-09",
+    );
+    const ports = await samplePorts(contextOf());
+
+    await expect(ports.merges()).rejects.toBeInstanceOf(JudgeError);
+  });
+});
+
+describe("the sample's reruns", () => {
   it("finds the break issue already open, so a rerun reuses it", async () => {
     runner.mockResolvedValueOnce({
       code: 0,

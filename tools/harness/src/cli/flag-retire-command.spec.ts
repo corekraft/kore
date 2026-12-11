@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   FlagError,
+  keepsLocalEntry,
   parseManifest,
   readManifestText,
   remainingReferences,
@@ -22,6 +23,7 @@ vi.mock("../flag/index.js", () => ({
   parseManifest: vi.fn(),
   readManifestText: vi.fn(),
   remainingReferences: vi.fn(),
+  keepsLocalEntry: vi.fn(),
   retireRefusals: vi.fn(),
 }));
 vi.mock("./flag-command-helpers.js", () => ({
@@ -55,6 +57,7 @@ const EDITS: RetireEdits = {
       text: "OVERLAY WITHOUT",
     },
   ],
+  kept: [],
   manifest: {
     path: "infra/catalog/flags.yaml",
     original: MANIFEST_TEXT,
@@ -102,6 +105,8 @@ const facts = (): RetireFacts => ({
   reverts: [],
   soakDays: 14,
   now: new Date(NOW),
+  localRule: false,
+  requiredBy: [],
 });
 
 let ledger = recordingLedger();
@@ -116,6 +121,7 @@ beforeEach(() => {
   vi.mocked(openLedger).mockResolvedValue({ ledger: ledger.ledger });
   vi.mocked(retireFactsOf).mockResolvedValue(facts());
   vi.mocked(retireRefusals).mockReturnValue([]);
+  vi.mocked(keepsLocalEntry).mockReturnValue(false);
   vi.mocked(retireEdits).mockResolvedValue(EDITS);
   vi.mocked(retiredEvent).mockReturnValue(EVENT);
   vi.mocked(remainingReferences).mockResolvedValue([]);
@@ -145,6 +151,7 @@ describe("flag retire: the guard and the facts it judges", () => {
       release: LOCK,
       flag: FLAG,
       entry: ENTRY,
+      manifest: [ENTRY],
     });
     expect(retireRefusals).toHaveBeenCalledWith(facts());
   });

@@ -23,6 +23,9 @@ export { guardCharter } from "./charter-gather.js";
 export { applyChecklist, modesFrom, type ItemModes } from "./checklist.js";
 export type { ItemVerdict } from "./checks.js";
 export { JudgeError } from "./errors.js";
+export { closingReferences, type ClosingReference } from "./closing-audit.js";
+export { isLightPullRequest } from "./light-pull-request.js";
+export { withLightReview } from "./light-review.js";
 export {
   fullWorkflowPresent,
   gatherAppChecks,
@@ -135,6 +138,7 @@ export { originRepoOf } from "./origin-repo.js";
 export {
   approvalFor,
   approvalText,
+  carriedTrailOf,
   gateFor,
   hasJudgeApproval,
   approvedAfter,
@@ -173,9 +177,16 @@ export {
   authorMarker,
   challengeMarker,
   readAuthor,
+  readAuthors,
   selfChangeCheck,
   type ChallengeVerdict,
 } from "./self-change.js";
+export {
+  changeWriters,
+  readChangeCommits,
+  type ChangeCommit,
+  type ChangeWriters,
+} from "./change-authors.js";
 export {
   LOOP_SELF_CHANGE_FLAG,
   lightPathOn,

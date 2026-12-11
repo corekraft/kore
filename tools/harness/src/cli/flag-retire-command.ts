@@ -1,5 +1,6 @@
 import {
   FlagError,
+  keepsLocalEntry,
   parseManifest,
   readManifestText,
   remainingReferences,
@@ -27,10 +28,22 @@ function retirementText(
   edits: RetireEdits,
   references: Reference[],
 ): string {
-  const files = [...edits.overlays.map((o) => o.path), edits.manifest.path];
+  const overlays = edits.overlays.map((o) => o.path);
+  const changes =
+    edits.kept.length === 0
+      ? [`removed from ${[...overlays, edits.manifest.path].join(", ")}`]
+      : [
+          ...overlays.map((path) => `removed from ${path}`),
+          `marked retired in ${edits.manifest.path}`,
+        ];
   const lines = [
-    `Retired flag ${flag}: removed from ${files.join(", ")}; flag.retired recorded.`,
+    `Retired flag ${flag}: ${changes.join("; ")}; flag.retired recorded.`,
   ];
+  if (edits.kept.length > 0) {
+    lines.push(
+      `Kept ${flag} in ${edits.kept.join(", ")}: the local overlay keeps it true, and the catalog marks it retired, so an older harness bundle still reads it on.`,
+    );
+  }
   if (references.length === 0) {
     lines.push(`No remaining reference to ${flag}.`);
   } else {
@@ -51,6 +64,7 @@ function retirementJson(
     flag,
     retired: true,
     overlays: edits.overlays.map((o) => o.path),
+    ...(edits.kept.length > 0 ? { kept: edits.kept } : {}),
     manifest: edits.manifest.path,
     references,
   })}\n`;
@@ -61,7 +75,8 @@ async function retireFlag(context: CommandContext): Promise<number> {
   const flag = retireTarget(context);
   const base = await root(context);
   const manifestText = await readManifestText(deps.fs, base);
-  const entry = parseManifest(manifestText).find((e) => e.name === flag);
+  const manifest = parseManifest(manifestText);
+  const entry = manifest.find((e) => e.name === flag);
   const opened = await openLedger(context);
   if ("error" in opened) {
     throw new FlagError(opened.error);
@@ -74,6 +89,7 @@ async function retireFlag(context: CommandContext): Promise<number> {
     release: await releaseLock(context, base),
     flag,
     entry,
+    manifest,
   });
   const reasons = retireRefusals(facts);
   if (reasons.length > 0) {
@@ -81,7 +97,13 @@ async function retireFlag(context: CommandContext): Promise<number> {
       `${flag} is not eligible to retire: ${reasons.join("; ")}. No file or ledger event was written.`,
     );
   }
-  const edits = await retireEdits(deps.fs, base, flag, manifestText);
+  const edits = await retireEdits(
+    deps.fs,
+    base,
+    flag,
+    manifestText,
+    keepsLocalEntry(facts),
+  );
   const event = retiredEvent(flag, deps.clock.now());
   await remainingReferences(deps.runner, base, flag);
   const references = await writeEditsThen(deps.fs, base, edits, async () => {
@@ -94,10 +116,13 @@ async function retireFlag(context: CommandContext): Promise<number> {
     }
     return left;
   });
+  const unkept = references.filter(
+    (reference) => !edits.kept.includes(reference.path),
+  );
   deps.stdout(
     json
-      ? retirementJson(flag, edits, references)
-      : retirementText(flag, edits, references),
+      ? retirementJson(flag, edits, unkept)
+      : retirementText(flag, edits, unkept),
   );
   return 0;
 }
@@ -105,7 +130,7 @@ async function retireFlag(context: CommandContext): Promise<number> {
 export const retire: Command = {
   help: retireHelp,
   summary:
-    "retire a feature flag that has soaked on in every environment it applies to, and list what still names it",
+    "retire a feature flag that has soaked on in every environment it applies to, or a feature or harness flag proven and activated in local, and list what still names it",
   operand: "flag",
   options: { ledger: "string", "chart-lock": "string" },
   run: (context) => guarded(context, () => retireFlag(context)),

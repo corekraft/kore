@@ -6,6 +6,7 @@ measurement: From the Mac, in order: kore platform status --environment vps --js
 safety-pattern: feature-flagged
 date: 2026-12-08
 issue: https://github.com/corekraft/kore/issues/4031
+outcome: confirmed
 ---
 
 # Idea 0183: Prove platform-portal on kore-vps
@@ -48,3 +49,21 @@ None. Every step has a command.
 ## Safety
 
 `feature-flagged`. The flag is off in `infra/environments/vps/environment.yaml`. The proof branch turns it on. The flag turns on only after `harness outcome record` with a live-run outcome for `platform-portal` in vps, then `harness flag activate`.
+
+## Outcome
+
+- Result: confirmed
+- Kind: verification
+- Source: live-run
+- Flag: platform-portal
+- Environment: vps
+- Run: vps-dns-portal
+- Build: 4797b5327cc293f8a7814f79850fd75f585a273f
+- Wiring: platform-portal off; features sha256:f5e8469c99d5b3f7f772d3133eb1343941bf222e0c97f415f04c377bd48e734d
+- Path: kore platform up on kore-vps: the Keycloak operator, the Keycloak provider, the platform Keycloak and Backstage
+- Evidence: Combined run of 2026-12-11 from commit 4797b5327: https://github.com/corekraft/kore/issues/1404#issuecomment-7609953538 ; pre-install reads https://github.com/corekraft/kore/issues/1404#issuecomment-7598744089 ; outside check https://github.com/corekraft/kore/actions/runs/48713863551
+- Recorded: 2026-12-11
+
+Confirmed. The run used commit 4797b5327cc293f8a7814f79850fd75f585a273f, a commit of main, and the v0.66.0 lock files. It also used an overlay edit that is not committed. The edit turns on platform-dns, platform-portal, portal-staged-install and postgresql-image-mirror. One kore platform up exited 0 and proves platform-dns and platform-portal together. The Keycloak CRD exists, the keycloak statefulset is 1/1, and the claim platform is Ready in kore status. The rows keycloak-operator, keycloak-provider, kore-platform-keycloak and kore-platform-backstage are ready. The reads before the first install are from the run of 2026-12-10, which installed the CRD and failed at Backstage with platform-dns off.
+
+I corrected the Build line by hand. The record command wrote the commit of the checkout that recorded the outcome, `2516c3734`. The run used `4797b5327cc293f8a7814f79850fd75f585a273f`.
