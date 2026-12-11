@@ -91,9 +91,9 @@ the rules and the dashboards, and metric attributes pass an allowlist.
 - **Products:** Telemetry itself; Signals and alerts, which reads the signals this
   pipeline carries (the map's row); Evidence and activation, whose evidence set the
   recording rules produce (the map's row).
-- **Items:** none open. The [agentgateway data-plane series](https://github.com/corekraft/kore/issues/2145)
-  is not an item here, because no accepted ADR decides it. It is listed under
-  [not yet a capability](#not-yet-a-capability).
+- **Items:** none open. [Record agentgateway data-plane evidence from the pod scrape only, not the duplicate service scrape](https://github.com/corekraft/kore/issues/2145)
+  is closed, and it is not an item here, because no accepted ADR decides the series.
+  It is listed under [not yet a capability](#not-yet-a-capability).
 - **Environments:** none recorded.
 
 ## mesh-identity-in-metrics
@@ -161,7 +161,7 @@ accepted ADR or a closed decision item decides it (ADR 0193, Refinements of
   run over a captured OTLP file, and the BFF's capture and baseline. None is
   decided.
 - **The agentgateway data-plane series**
-  ([the issue](https://github.com/corekraft/kore/issues/2145)). The per-route
-  recording rules the evidence set reads. No accepted ADR decides them, so they are
+  ([Record agentgateway data-plane evidence from the pod scrape only, not the duplicate service scrape](https://github.com/corekraft/kore/issues/2145),
+  closed). The per-route recording rules the evidence set reads. No accepted ADR decides them, so they are
   not an item of the pipeline capability. The charter's open question says how
   they are placed.
