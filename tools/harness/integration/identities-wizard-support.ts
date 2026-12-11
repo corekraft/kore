@@ -164,5 +164,7 @@ export function stock(box: Sandbox, items: Record<string, string>): void {
   );
 }
 
-export const sentKeys = (box: Sandbox): string[] =>
-  Object.keys(JSON.parse(read(box.sshStdin)) as Record<string, string>).sort();
+export function sentKeys(box: Sandbox): string[] {
+  const sent: Record<string, string> = JSON.parse(read(box.sshStdin));
+  return Object.keys(sent).sort();
+}
