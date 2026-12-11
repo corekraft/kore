@@ -12,7 +12,6 @@ import {
   type AppImageLock,
 } from "../images/index.js";
 import type { Runner } from "../runtime/index.js";
-import { appImageValues } from "./golden-path-delivery-app-references.js";
 
 export async function applyGoldenPathAppImages(
   repository: Repository,
@@ -59,9 +58,18 @@ export async function applyGoldenPathAppImages(
       );
     }
   }
+  const appImages = Object.fromEntries(
+    Object.entries(verified).map(([service, entry]) => [
+      service,
+      {
+        frontend: `${entry.components.frontend.repository}@${entry.components.frontend.digest}`,
+        bff: `${entry.components.bff.repository}@${entry.components.bff.digest}`,
+      },
+    ]),
+  );
   return withAppImages(
     repository,
-    appImageValues({ version: 1, services: verified }).appImages,
+    Object.keys(appImages).length === 0 ? undefined : appImages,
   );
 }
 

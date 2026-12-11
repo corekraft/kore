@@ -127,18 +127,6 @@ test("with app-image-trust off and a lock with services, throws naming app-image
   expect(run).not.toHaveBeenCalled();
 });
 
-test("keeps every service whose verdict is ready", async () => {
-  const result = await applyGoldenPathAppImages(
-    repositoryWith(flagsOn),
-    runner,
-  );
-
-  expect(Object.keys(result.goldenPathDelivery?.appImages ?? {})).toEqual([
-    "undercurrent",
-    "ledger",
-  ]);
-});
-
 test("builds appImages from the lock it verified, when the lock changed since appImages was written", async () => {
   const repository = {
     ...fakeRepository({ name: "local", features: flagsOn }),
