@@ -202,7 +202,8 @@
       "judge-expand-proof": false,
       "flag-cleanup-tickets": false,
       "flag-retire-local": true,
-      "decision-advisor": true
+      "decision-advisor": true,
+      "judge-queue": false
     },
   "imageInventory": "audit",
   "exemptionCheck": "audit",
