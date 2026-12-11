@@ -12,7 +12,8 @@ vi.mock("../evidence/index.js", () => ({
   reachesCluster: vi.fn(),
   writeEvidence: vi.fn(),
 }));
-vi.mock("../sender/index.js", () => ({
+vi.mock("../sender/index.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../sender/index.js")>()),
   signedBody: vi.fn(),
   withoutSender: vi.fn(),
 }));
@@ -22,9 +23,7 @@ vi.mock("../judge/index.js", () => ({
 }));
 vi.mock("../hook/index.js", () => ({
   evaluate: vi.fn(),
-  hostFacts: vi.fn(() =>
-    Promise.resolve({ home: "/home/agent", verifiedBash: false }),
-  ),
+  hostFacts: vi.fn(async () => ({ home: "/home/agent", verifiedBash: false })),
   terminalRoleFacts: vi.fn(() => Promise.resolve({})),
 }));
 vi.mock("../guardrail/index.js", () => ({

@@ -4,11 +4,18 @@ import {
   JudgeError,
   lightPathOn,
   loopSelfChangeOn,
+  readAuthors,
 } from "../judge/index.js";
 import { bundleMainRoot } from "../runtime/index.js";
 import { signedBody } from "../sender/index.js";
 import { contextWith } from "./command-support.js";
-import { openedBody, withAuthorMarker } from "./pr-author-marker.js";
+import {
+  evidenceSigned,
+  openedBody,
+  withAuthorLine,
+  withAuthorMarker,
+  writerAuthorOf,
+} from "./pr-author-marker.js";
 
 vi.mock("../judge/index.js");
 vi.mock("../sender/index.js", async (importOriginal) => ({
@@ -35,6 +42,97 @@ beforeEach(() => {
   vi.mocked(loopSelfChangeOn).mockResolvedValue(true);
   vi.mocked(lightPathOn).mockResolvedValue(false);
   vi.mocked(authorMarker).mockReturnValue("MARK");
+  vi.mocked(readAuthors).mockReturnValue([]);
+});
+
+describe("a writer adds its author line and replaces none", () => {
+  const OTHER = "sender: writer w2 (pr evidence)\nHAIKU LINE\nSummary.\n";
+
+  it("keeps the author line of another writer and adds its own after the sender", () => {
+    vi.mocked(readAuthors).mockReturnValue([
+      { session: "w1", model: "claude-haiku-5-5" },
+    ]);
+    expect(
+      withAuthorLine(OTHER, { session: "w2", model: "claude-sonnet-5-5" }),
+    ).toBe("sender: writer w2 (pr evidence)\nMARK\nHAIKU LINE\nSummary.\n");
+  });
+
+  it("leaves the body as it is when the session's own line is already there", () => {
+    vi.mocked(readAuthors).mockReturnValue([
+      { session: "w2", model: "claude-sonnet-5-5" },
+    ]);
+    expect(
+      withAuthorLine(OTHER, { session: "w2", model: "claude-sonnet-5-5" }),
+    ).toBe(OTHER);
+  });
+});
+
+describe("pr evidence signs the body with the writer's author line", () => {
+  const EVIDENCE = "sender: writer w1 (pr open)\nSummary.\n";
+
+  it("adds the writer's line, then signs the body under a new sender line", () => {
+    vi.mocked(signedBody).mockReturnValue({ body: "SIGNED" });
+    expect(
+      evidenceSigned(ENV, EVIDENCE, {
+        session: "w2",
+        model: "claude-sonnet-5-5",
+      }),
+    ).toEqual({ body: "SIGNED" });
+    expect(signedBody).toHaveBeenCalledWith(
+      ENV,
+      "pr evidence",
+      "MARK\nSummary.\n",
+    );
+  });
+
+  it("signs the body without an author line when no writer session names one", () => {
+    vi.mocked(signedBody).mockReturnValue({ body: "SIGNED" });
+    evidenceSigned(ENV, EVIDENCE, undefined);
+    expect(signedBody).toHaveBeenCalledWith(ENV, "pr evidence", "Summary.\n");
+  });
+});
+
+describe("a writer session gets its author line for pr evidence", () => {
+  const WRITER_ENV = { ...ENV, KORE_ROLE: "writer" };
+
+  it("gives the writer's session and model while loop-self-change is on", async () => {
+    expect(
+      await writerAuthorOf(contextWith({ env: WRITER_ENV, fs: {} }, {}, false)),
+    ).toEqual({
+      session: "w1",
+      model: "claude-haiku-5-5",
+    });
+  });
+
+  it("gives the writer's session and model while light-path is on", async () => {
+    vi.mocked(loopSelfChangeOn).mockResolvedValue(false);
+    vi.mocked(lightPathOn).mockResolvedValue(true);
+    expect(
+      await writerAuthorOf(contextWith({ env: WRITER_ENV, fs: {} }, {}, false)),
+    ).toEqual({
+      session: "w1",
+      model: "claude-haiku-5-5",
+    });
+  });
+
+  it("gives nothing to a session that is not a writer", async () => {
+    expect(
+      await writerAuthorOf(
+        contextWith(
+          { env: { ...WRITER_ENV, KORE_ROLE: "challenger" }, fs: {} },
+          {},
+          false,
+        ),
+      ),
+    ).toBeUndefined();
+  });
+
+  it("gives nothing while both flags are off", async () => {
+    vi.mocked(loopSelfChangeOn).mockResolvedValue(false);
+    expect(
+      await writerAuthorOf(contextWith({ env: WRITER_ENV, fs: {} }, {}, false)),
+    ).toBeUndefined();
+  });
 });
 
 describe("pr open records the author's model for the challenger check", () => {

@@ -20,7 +20,8 @@ vi.mock("../evidence/index.js", () => ({
   reachesCluster: vi.fn(),
   writeEvidence: vi.fn(),
 }));
-vi.mock("../sender/index.js", () => ({
+vi.mock("../sender/index.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../sender/index.js")>()),
   signedBody: vi.fn(),
   withoutSender: vi.fn(),
 }));
