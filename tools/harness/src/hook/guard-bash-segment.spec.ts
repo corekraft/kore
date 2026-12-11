@@ -15,6 +15,7 @@ import {
   checkKubectlExec,
   checkNoVerify,
   checkHcWrite,
+  checkRoleComment,
 } from "./guard-commands.js";
 import { checkBashSegment } from "./guard-bash-segment.js";
 import {
@@ -41,6 +42,7 @@ vi.mock("./guard-commands.js", () => ({
   checkHcWrite: vi.fn(),
   checkDestructive: vi.fn(),
   checkEvidenceStatus: vi.fn(),
+  checkRoleComment: vi.fn(),
   checkIdeaIssueBody: vi.fn(),
   checkIdeaIssueClose: vi.fn(),
   checkKubectlExec: vi.fn(),
@@ -94,6 +96,7 @@ beforeEach(() => {
     checkIdeaIssueClose,
     checkKubectlExec,
     checkNoVerify,
+    checkRoleComment,
   ]) {
     vi.mocked(check).mockReturnValue(null);
   }
@@ -201,5 +204,24 @@ describe("checkBashSegment rules", () => {
     const findings = await checkBashSegment(segment, ctx);
     expect(checkKubectlExec).toHaveBeenCalledWith("kubectl", segment.slice(1));
     expect(findings).toContainEqual(hit("kubectl-exec"));
+  });
+});
+
+describe("checkBashSegment writer comments", () => {
+  it("runs the role-bare-comment rule on a gh comment with the caller's role, and returns its finding", async () => {
+    vi.mocked(checkRoleComment).mockReturnValue(hit("role-bare-comment"));
+    const segment = ["gh", "pr", "comment", "12", "--body", "hi"];
+    const findings = await checkBashSegment(segment, {
+      ...ctx,
+      role: "writer",
+    });
+    expect(checkRoleComment).toHaveBeenCalledWith(
+      "gh",
+      segment.slice(1),
+      "writer",
+    );
+    expect(findings.filter((finding) => finding !== null)).toEqual([
+      hit("role-bare-comment"),
+    ]);
   });
 });
