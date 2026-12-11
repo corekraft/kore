@@ -35,7 +35,7 @@ test("every flag the vps overlay lists is declared in the flag manifest as apply
   );
 });
 
-test("database-routes, otlp-route and registry-by-name are not applicable to vps and stay off there, while platform-dns applies to vps and stays off", async () => {
+test("database-routes, otlp-route and registry-by-name are not applicable to vps and stay off there, while platform-dns applies to vps and is on there", async () => {
   const { environment, flags } = await loadRepository("vps");
   for (const name of ["database-routes", "otlp-route", "registry-by-name"]) {
     assert.ok(notApplicableReason(flags, name, "vps"), name);
@@ -43,7 +43,7 @@ test("database-routes, otlp-route and registry-by-name are not applicable to vps
     assert.equal(appliedFlags(flags, "vps").includes(name), false, name);
   }
   assert.notEqual(flagEntry(flags, "platform-dns")?.pending, true);
-  assert.equal(environment.features?.["platform-dns"], false);
+  assert.equal(environment.features?.["platform-dns"], true);
   assert.ok(appliedFlags(flags, "vps").includes("platform-dns"));
 });
 
