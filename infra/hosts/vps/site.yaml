@@ -10,6 +10,9 @@
     kore_judge_host_flag: >-
       {{ (lookup('ansible.builtin.file', playbook_dir ~ '/../../environments/vps/environment.yaml')
       | from_yaml).features['judge-host'] | default(false) }}
+    kore_host_update_shadow_flag: >-
+      {{ (lookup('ansible.builtin.file', playbook_dir ~ '/../../environments/vps/environment.yaml')
+      | from_yaml).features['host-update-shadow'] | default(false) }}
   roles:
     - base
     - tailscale
@@ -22,6 +25,7 @@
     - agent-panes
     - k3s
     - openbao
+    - host-update
 
 - name: Converge the agents VM
   hosts: kore-agents

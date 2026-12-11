@@ -1,5 +1,6 @@
 import type { Runner } from "../runtime/index.js";
 import { JudgeError } from "./errors.js";
+import { fetchFromGitHub } from "./pr-diff.js";
 
 export interface VerdictHeadsInput {
   root: string;
@@ -8,6 +9,8 @@ export interface VerdictHeadsInput {
   head: string;
   earlierHeads: readonly string[];
   carryOn: boolean;
+  fetchFirst?: boolean;
+  warn?: (line: string) => void;
 }
 
 const BASE_BRANCH = "main";
@@ -135,11 +138,31 @@ async function carries(
   return await mergesOnlyMain(runner, root, main, earlier, head);
 }
 
+async function fetchedMainAndHead(
+  runner: Runner,
+  input: VerdictHeadsInput,
+): Promise<boolean> {
+  const fetched = await fetchFromGitHub(runner, input.root, input.repo, [
+    BASE_BRANCH,
+    input.head,
+  ]);
+  if (fetched.code === 0) {
+    return true;
+  }
+  input.warn?.(
+    `git could not fetch ${BASE_BRANCH} and head ${input.head.slice(0, 7)} from github.com/${input.repo} to carry the judge's verdicts: ${fetched.stderr.trim()}. Fix access to github.com/${input.repo}, then rerun the command, which carries nothing until then.`,
+  );
+  return false;
+}
+
 export async function verdictHeads(
   runner: Runner,
   input: VerdictHeadsInput,
 ): Promise<string[]> {
   if (!input.carryOn || input.base !== BASE_BRANCH) {
+    return [input.head];
+  }
+  if (input.fetchFirst === true && !(await fetchedMainAndHead(runner, input))) {
     return [input.head];
   }
   const main = await mainSha(runner, input.repo);

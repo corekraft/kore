@@ -9,6 +9,7 @@ on:
         type: choice
         options:
           - seed-probe
+          - seed-probe-linked
           - frontend
           - bff
 
@@ -34,7 +35,7 @@ jobs:
           cd "$dir"
           printf '%s\n' 'FROM scratch' > Dockerfile
           echo "$GITHUB_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          docker buildx build --provenance=false --sbom=false --push --tag "ghcr.io/corekraft/undercurrent/$NAME:seed" .
+          docker buildx build --provenance=false --sbom=false --label org.opencontainers.image.source=https://github.com/corekraft/undercurrent --push --tag "ghcr.io/corekraft/undercurrent/$NAME:seed" .
 
   check:
     name: check

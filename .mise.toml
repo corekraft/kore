@@ -163,6 +163,10 @@ run = ".claude/hooks/harness.sh hook kb-check"
 description = "Opt-in: check skill triggering and principles-review with live claude runs (costs tokens)"
 run = "node .claude/evals/eval.mjs"
 
+[tasks.eval-light]
+description = "Opt-in: run the nine light-path cases once on the judge definition, on Sonnet at medium effort, with live claude runs (costs tokens). Prints the head and the model, and exits non-zero when one case misses"
+run = "node .claude/evals/eval.mjs --kind light"
+
 [tasks.validate]
 description = "Validate catalogs, environments, and release ordering for every environment"
 run = [

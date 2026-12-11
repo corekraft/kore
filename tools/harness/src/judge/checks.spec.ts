@@ -1,6 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { parsePrView } from "./checks.js";
 import { COMMITTED, RUN_URL } from "./checks-support.js";
+
+vi.mock("./checks-review.js", () => ({
+  current: vi.fn(),
+  reviewCheck: vi.fn(),
+}));
 
 describe("parsePrView reads the PR's identity", () => {
   it("refuses output that is not JSON, so the caller can name the gh failure", () => {

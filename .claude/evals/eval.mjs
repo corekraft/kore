@@ -845,6 +845,13 @@ function realDeps() {
   };
 }
 
+function modelsOf(kinds) {
+  const models = kinds.map((kind) =>
+    kind === "light" ? LIGHT_MODEL : EVAL_MODEL,
+  );
+  return [...new Set(models)].join(", ");
+}
+
 export async function main(argv, deps) {
   if (argv.includes("--trend")) {
     const history = existsSync(deps.historyFile)
@@ -897,7 +904,7 @@ export async function main(argv, deps) {
   });
   const meta = {
     version: deps.version(),
-    model: EVAL_MODEL,
+    model: modelsOf(kinds),
     ...(kinds.includes("light") ? { head: deps.head() } : {}),
   };
   if (!argv.includes("--no-history")) {

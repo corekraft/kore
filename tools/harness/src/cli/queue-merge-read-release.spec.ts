@@ -42,7 +42,8 @@ vi.mock("./judge-owner.js", () => ({
 }));
 
 const HEAD = "a".repeat(40);
-const FIELDS = "number,headRefOid,mergeStateStatus,body,reviews,comments";
+const FIELDS =
+  "number,baseRefName,headRefOid,mergeStateStatus,body,reviews,comments";
 
 const releaseRow = (overrides: Record<string, unknown> = {}) => ({
   number: 7,

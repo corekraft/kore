@@ -9,6 +9,27 @@ const CLOSING =
 
 const COMMENT = /<!--[\s\S]*?-->/g;
 
+export interface ClosingReference {
+  readonly repo?: string;
+  readonly number: number;
+}
+
+function referenceOf(text: string): ClosingReference {
+  const hash = text.lastIndexOf("#");
+  const repo = text.slice(0, hash);
+  return {
+    ...(repo === "" ? {} : { repo }),
+    number: Number(text.slice(hash + 1)),
+  };
+}
+
+export function closingReferences(body: string): ClosingReference[] {
+  const visible = body.replace(COMMENT, "");
+  return [...visible.matchAll(CLOSING)].map((match) =>
+    referenceOf(match[1] ?? ""),
+  );
+}
+
 export function closingAudit(
   body: string,
   idea: string | undefined,

@@ -58,6 +58,11 @@
       "description": "Only while dynamic-ddl-credential is on, kore passes true, and the PostgreSQL API's Application takes it as a Helm parameter, so the composition issues the migration DDL credential on demand from OpenBao (ADR 0218). Absent, the Application carries none.",
       "type": "boolean"
     },
+    "platformMirror": {
+      "description": "Only while postgresql-image-mirror is on and the environment names a platformMirror, kore passes that mirror, and the PostgreSQL API's Application takes it as the platform.mirror.repository Helm parameter, so the composition takes cnpg-postgresql-16, -17 and -18 from the mirror. Absent, the Application carries none.",
+      "type": "string",
+      "minLength": 1
+    },
     "inClusterCa": {
       "description": "Only while in-cluster-ca is on, kore passes true, and the AppProject admits the cert-manager ClusterIssuer kind and the cert-manager namespace that kore-local-tls renders the CA into (ADR 0142). Absent, the project is unchanged.",
       "type": "boolean"

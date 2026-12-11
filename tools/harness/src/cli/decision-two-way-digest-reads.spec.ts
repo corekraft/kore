@@ -3,16 +3,19 @@ import { revertedChanges } from "../flow/index.js";
 import { ghJson, ghList, ghPagesUpTo, type Ledger } from "../ledger/index.js";
 import { readDigestSource } from "./decision-two-way-digest-reads.js";
 import { readFalls } from "./decision-two-way-digest-falls.js";
+import { readDayWindows } from "./decision-two-way-digest-windows.js";
 import { REPO, SINCE, context } from "./decision-two-way-digest-support.js";
 
 vi.mock("../decision/index.js");
 vi.mock("../ledger/index.js");
 vi.mock("../flow/index.js");
 vi.mock("./decision-two-way-digest-falls.js");
+vi.mock("./decision-two-way-digest-windows.js");
 
 const listOfKind = vi.fn();
 const LEDGER = { listOfKind } as unknown as Ledger;
 const HINT = "Read a later window with decision two-way-digest --since <day>.";
+const LIMIT = 1000;
 
 const MERGED = {
   number: 2362,
@@ -24,6 +27,14 @@ const MERGED = {
   labels: [{ name: "product-harness" }],
   reviews: [],
   comments: [],
+};
+
+const COMMIT = {
+  sha: "b".repeat(40),
+  commit: {
+    message: 'Revert "Change 2300 (#2300)"',
+    committer: { date: "2026-11-26T08:00:00Z" },
+  },
 };
 
 const DEFAULTED = {
@@ -56,6 +67,15 @@ beforeEach(() => {
   vi.mocked(ghPagesUpTo).mockResolvedValue({ entries: [] });
   vi.mocked(revertedChanges).mockReturnValue([]);
   vi.mocked(readFalls).mockResolvedValue([]);
+  vi.mocked(readDayWindows).mockImplementation(
+    async (from, to, read, refuse) => {
+      const got = await read(from, to);
+      if (typeof got === "string") {
+        return got;
+      }
+      return got.full ? refuse(from, got.entries.length) : got.entries;
+    },
+  );
 });
 
 describe("readDigestSource", () => {
@@ -86,15 +106,22 @@ describe("readDigestSource", () => {
     });
   });
 
-  it("lists the merged pull requests from the window's first day on, and reads no issue when the ledger has no default", async () => {
+  it("reads the merged pull requests in windows from the window's first day through today, and reads no issue when the ledger has no default", async () => {
     const { ctx } = context({ since: SINCE });
 
     await readDigestSource(ctx, LEDGER, REPO, SINCE, HINT);
 
+    expect(readDayWindows).toHaveBeenCalledWith(
+      SINCE,
+      "2026-11-30",
+      expect.any(Function),
+      expect.any(Function),
+    );
+    expect(vi.mocked(ghList)).toHaveBeenCalledTimes(1);
     expect(vi.mocked(ghList)).toHaveBeenCalledWith(
       expect.anything(),
       "pr list",
-      expect.arrayContaining(["--search", "merged:>=2026-11-22"]),
+      expect.arrayContaining(["--search", "merged:2026-11-22..2026-11-30"]),
     );
     expect(ghJson).not.toHaveBeenCalled();
   });
@@ -119,27 +146,66 @@ describe("readDigestSource", () => {
     expect(vi.mocked(readFalls)).not.toHaveBeenCalled();
   });
 
-  it("refuses a pull request listing at the limit with the caller's words, since the rest would be missing", async () => {
-    vi.mocked(ghList).mockResolvedValue(
-      Array.from({ length: 1000 }, () => MERGED),
-    );
-    const { ctx } = context({ since: SINCE });
-
-    const source = await readDigestSource(ctx, LEDGER, REPO, SINCE, HINT);
-
-    expect(source).toBe(
-      `gh pr list printed 1000 merged pull requests since 2026-11-22, the most one listing reads, so some would be missing. ${HINT}`,
-    );
-  });
-
   it("never tells its caller to pass a --since the caller may not have, whatever the listing limit", async () => {
     vi.mocked(ghList).mockResolvedValue(
-      Array.from({ length: 1000 }, () => MERGED),
+      Array.from({ length: LIMIT }, () => MERGED),
     );
     const { ctx } = context({ since: SINCE });
 
     const source = await readDigestSource(ctx, LEDGER, REPO, SINCE, HINT);
 
     expect(source).not.toMatch(/Pass a later --since/);
+  });
+});
+
+describe("readDigestSource: the commits on main", () => {
+  it("reads the commits on main in one window from --since through today, and hands them on to the reverted check", async () => {
+    vi.mocked(ghPagesUpTo).mockResolvedValue({ entries: [COMMIT] });
+    const { ctx } = context({ since: SINCE });
+
+    await readDigestSource(ctx, LEDGER, REPO, SINCE, HINT);
+
+    expect(ghPagesUpTo).toHaveBeenCalledWith(
+      expect.anything(),
+      "api commits",
+      `repos/${REPO}/commits?sha=main&since=2026-11-22T00:00:00Z&until=2026-11-30T23:59:59Z`,
+      SINCE,
+    );
+    expect(revertedChanges).toHaveBeenCalledWith(expect.any(Array), [
+      {
+        sha: "b".repeat(40),
+        at: "2026-11-26T08:00:00Z",
+        message: 'Revert "Change 2300 (#2300)"',
+      },
+    ]);
+  });
+});
+
+describe("readDigestSource: a window past the listing limit", () => {
+  it("hands back the day's refusal with the listing's count and the caller's words", async () => {
+    vi.mocked(ghList).mockResolvedValue(
+      Array.from({ length: LIMIT }, () => MERGED),
+    );
+    const { ctx } = context({ since: SINCE });
+
+    const source = await readDigestSource(ctx, LEDGER, REPO, SINCE, HINT);
+
+    expect(source).toBe(
+      `gh pr list printed ${LIMIT} merged pull requests on 2026-11-22, the most one listing reads, so some would be missing. ${HINT}`,
+    );
+  });
+
+  it("hands back the commit listing's refusal with its count and the caller's words", async () => {
+    vi.mocked(ghPagesUpTo).mockResolvedValue({
+      entries: Array.from({ length: LIMIT }, () => COMMIT),
+      warning: "gh api commits reached back only to 2026-11-20.",
+    });
+    const { ctx } = context({ since: SINCE });
+
+    const source = await readDigestSource(ctx, LEDGER, REPO, SINCE, HINT);
+
+    expect(source).toBe(
+      `gh api commits printed ${LIMIT} commits on 2026-11-22, the most one listing reads, so some would be missing. ${HINT}`,
+    );
   });
 });

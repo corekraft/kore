@@ -26,7 +26,7 @@ vi.mock("./judge-owner.js", () => ({
 vi.mock("../judge/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../judge/index.js")>()),
   summary: vi.fn(),
-  readTrail: vi.fn(() => ({ approvals: [], sendBacks: [] })),
+  carriedTrailOf: vi.fn(async () => ({ approvals: [], sendBacks: [] })),
   hasJudgeApproval: vi.fn(() => false),
 }));
 vi.mock("./judge-shared.js", async (importOriginal) => ({

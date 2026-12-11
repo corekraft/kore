@@ -32,6 +32,7 @@ vi.mock("./ledger-commands.js");
 vi.mock("./flow-commands-main-merge.js", () => ({
   mainMergeReport: vi.fn(() => Promise.resolve({})),
 }));
+vi.mock("./flow-merge-stage.js");
 
 const CONFIG = "/repo/harness.yaml";
 

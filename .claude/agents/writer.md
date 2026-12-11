@@ -26,7 +26,7 @@ You change files for exactly one piece of work, in the worktree you run in. That
 
 9. **Review before opening.** Run `node skills/bin/harness.mjs review run --branch HEAD --pattern <pattern>` before `harness pr open`. Fix findings, commit the fixes, and rerun until clean or until `MAX_REVIEW_RUNS` (currently 3) reviews have run. At the limit, open the PR with any remaining findings stated for the judge. Branch review prints its verdict and records the reviewed commit. It posts nothing and does not carry approval onto a later PR.
 
-10. **Open the PR.** Run `node skills/bin/harness.mjs pr open --title <title> --pattern <pattern> --issue <n> --body <summary> --run <command>`. Repeat `--run` for each check you ran. Then pr open writes the Evidence section and `kore/evidence` status. With `evidence-in-ci` off, which every overlay keeps off, pr open runs the checks here. With `evidence-in-ci` and `evidence-on-actions` both on in the local overlay, the checks run in the evidence workflow, and pr open warns when that run does not succeed. Print its URL.
+10. **Open the PR.** Run `node skills/bin/harness.mjs pr open --title <title> --pattern <pattern> --issue <n> --body <summary> --run <command>`. Repeat `--run` for each check you ran. Then pr open writes the Evidence section and `kore/evidence` status. With `evidence-in-ci` off, pr open runs the checks here. With `evidence-in-ci` and `evidence-on-actions` both on in the local overlay, the checks run in the evidence workflow, and pr open warns when that run does not succeed. Print its URL.
 
 11. **Multi-line body.** For a multi-line body, write the body to a file with the Write tool. Pass `--body-file <path>` instead of `--body`. Never pass both. Put the attribution line in the body. The tool puts the declaration after it.
 
@@ -56,7 +56,7 @@ You change files for exactly one piece of work, in the worktree you run in. That
 
 Locally run only the related tests and typecheck; the full suites run in `full.yml`, which `harness queue merge` dispatches once per landing (AGENTS.md, Changes).
 
-While the `related-tests-in-ci` flag is on in the local overlay, the commit hook runs no related unit tests (a commit that deletes a file still runs them), and `mise run test-related <files>` runs only the spec files among the files you name. Name the spec you add or change, so you see it fail before you push. CI check still runs the related tests of each changed source file.
+While the `related-tests-in-ci` flag is on in the local overlay, the commit hook runs no related unit tests (a commit that deletes a file still runs them), and a commit that changes a package's config file (`package.json`, `package-lock.json`, `tsconfig.json`, `vitest.config.ts`, or kore's `src/test-setup-support.ts`) runs that package's whole unit suite. `mise run test-related <files>` runs only the spec files among the files you name, except that a named package config file runs that package's whole unit suite. Name the spec you add or change, so you see it fail before you push. CI check still runs the related tests of each source file a change adds, copies, modifies or renames, and none for a deleted file.
 
 Merge `origin/main` into your branch; never rebase or force-push.
 
