@@ -1,22 +1,67 @@
 import { describe, expect, it } from "vitest";
-import {
-  CATALOG,
-  entry,
-  FLAG,
-  fileWith,
-  OTHER,
-  OVERLAY,
-  ready,
-} from "./retire-precheck.fixtures.js";
+import type { ManifestEntry } from "../flag/index.js";
+import type { ChangedFile } from "./diff.js";
 import {
   outcomeOf,
   retiredFlagsOf,
   retirementMismatch,
   retirementRefusals,
+  type RetirementFacts,
   unrelatedDropsOf,
   unrelatedMismatch,
   unrelatedOverlayDropsOf,
 } from "./retire-precheck.js";
+
+const FLAG = "ingress-agentgateway";
+const OTHER = "vps-only-flag";
+const OVERLAY = "infra/environments/local/environment.yaml";
+const CATALOG = "infra/catalog/flags.yaml";
+
+const fileWith = (
+  path: string,
+  removed: string[],
+  added: string[] = [],
+): ChangedFile => ({
+  path,
+  previousPath: path,
+  status: "modified",
+  deleted: false,
+  added,
+  addedLines: [],
+  removed: removed.length,
+  netRemoved: removed.length,
+  after: [],
+  trail: [
+    ...removed.map((text) => ({
+      kind: "removed" as const,
+      text,
+      start: false,
+    })),
+    ...added.map((text) => ({ kind: "added" as const, text, start: false })),
+  ],
+});
+
+const entry = (overrides: Partial<ManifestEntry> = {}): ManifestEntry => ({
+  name: FLAG,
+  kind: "feature",
+  applies: ["local"],
+  requires: [],
+  pending: false,
+  notApplicable: [],
+  ...overrides,
+});
+
+const ready: RetirementFacts = {
+  flag: FLAG,
+  mode: "removed",
+  ruleOn: true,
+  onAtBase: true,
+  entry: entry(),
+  activated: true,
+  outcome: "proven",
+  expandStep: 547,
+  expandMerged: true,
+};
 
 describe("retiredFlagsOf", () => {
   it("names a flag that the diff removes from both the local overlay and the catalog", () => {
