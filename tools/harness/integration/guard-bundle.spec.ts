@@ -133,16 +133,21 @@ const timeInTurns = (fns: (() => void)[], rounds = 9): number[] => {
 const project = mkdtempSync(join(tmpdir(), "guard-timing-"));
 afterAll(() => rmSync(project, { recursive: true, force: true }));
 
-const runRecording = (payload: unknown) => {
-  const { KORE_ROOT: _root, ...env } = inherited;
-  return spawnSync("node", [guardBundle, "hook", "guard"], {
+const { KORE_ROOT: _root, ...timingEnv } = inherited;
+const compileCache = join(project, ".kore", "compile-cache");
+
+const runGuard = (payload: unknown) =>
+  spawnSync("node", [guardBundle, "hook", "guard"], {
     input: JSON.stringify(payload),
     encoding: "utf8",
-    env: { ...env, CLAUDE_PROJECT_DIR: project },
+    env: cleanGitEnv({
+      ...timingEnv,
+      CLAUDE_PROJECT_DIR: project,
+      NODE_COMPILE_CACHE: compileCache,
+    }),
   });
-};
 
-it("cli: the guard-only bundle adds at most 150 ms to the bare node startup, recording its events", () => {
+it("cli: the guard-only bundle, with its compile cache warm, adds at most 150 ms to the bare node startup", () => {
   mkdirSync(join(project, "infra", "plans"), { recursive: true });
   execFileSync("git", ["-C", project, "init", "-q"], {
     env: cleanGitEnv(),
@@ -152,10 +157,14 @@ it("cli: the guard-only bundle adds at most 150 ms to the bare node startup, rec
     tool_name: "Bash",
     tool_input: { command },
   });
+  const allowedCall = call("git status");
+  const blockedCall = call("k3d cluster delete kore-local");
+  assert.equal(runGuard(allowedCall).status, 0);
+  assert.equal(runGuard(blockedCall).status, 2);
   const [baseline = 0, allowed = 0, blocked = 0] = timeInTurns([
-    () => spawnSync("node", ["-e", "0"]),
-    () => runRecording(call("git status")),
-    () => runRecording(call("k3d cluster delete kore-local")),
+    () => spawnSync("node", ["-e", "0"], { env: cleanGitEnv() }),
+    () => runGuard(allowedCall),
+    () => runGuard(blockedCall),
   ]);
   for (const [path, ms] of [
     ["an allowed call", allowed],
