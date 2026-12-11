@@ -37,6 +37,7 @@ dependencies {
 
 tasks.test {
     useJUnitPlatform()
+    inputs.dir("openapi")
 }
 
 tasks.register<JavaExec>("migrate") {

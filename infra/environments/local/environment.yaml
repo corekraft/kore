@@ -158,6 +158,7 @@
       "app-image-trust": false,
       "shadow-migration": false,
       "app-sizing": false,
+      "platform-release-failure-logs": false,
       "workload-defaults-admission": false,
       "pvc-ownership-admission": false,
       "decision-two-way-check": true,

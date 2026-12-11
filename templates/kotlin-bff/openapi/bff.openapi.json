@@ -1,0 +1,31 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Kotlin BFF",
+    "version": "1.0.0",
+    "description": "The routes the golden-path BFF serves under /api. The sign-in probe /api/whoami exists only while sign-in is on, so it is not part of this contract."
+  },
+  "paths": {
+    "/api/flags": {
+      "get": {
+        "operationId": "getFlags",
+        "summary": "The application's own flags",
+        "responses": {
+          "200": {
+            "description": "One boolean per flag the flags file sets to a boolean. Empty when the file is missing or unreadable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
