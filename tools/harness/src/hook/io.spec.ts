@@ -131,6 +131,21 @@ describe("hook I/O faults", () => {
       "[hook:demo] failed: boom (unexpected; fixing it is on the harness)\n",
     );
   });
+
+  it("keeps a blocking fault code under --strict, so strict never lets a faulted call through", async () => {
+    const h = testHarness();
+    h.deps.stdin = () => Promise.resolve("");
+    const code = await hookCommand(
+      "demo",
+      "demo hook",
+      () => Promise.reject(new Error("boom")),
+      { help: stubHelp, faultCode: 2 },
+    ).run({ json: false, options: { strict: true }, deps: h.deps });
+    expect(code).toBe(2);
+    expect(h.err()).toBe(
+      "[hook:demo] failed: boom (unexpected; fixing it is on the harness)\n",
+    );
+  });
 });
 
 describe("hook I/O help", () => {
