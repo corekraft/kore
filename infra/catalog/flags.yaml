@@ -75,6 +75,11 @@
         "applies": ["local", "vps", "managed-example"]
       },
       {
+        "name": "platform-alert-keep",
+        "kind": "feature",
+        "applies": ["local", "vps"]
+      },
+      {
         "name": "service-probes",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example"]
@@ -212,7 +217,8 @@
       {
         "name": "platform-hostname-ownership",
         "kind": "feature",
-        "applies": ["local", "vps", "managed-example"]
+        "applies": ["local", "vps", "managed-example"],
+        "requires": ["policy-inventory"]
       },
       {
         "name": "platform-portal",
@@ -343,7 +349,14 @@
       {
         "name": "workload-defaults-admission",
         "kind": "feature",
-        "applies": ["local", "vps", "managed-example"]
+        "applies": ["local", "vps", "managed-example"],
+        "requires": ["policy-inventory"]
+      },
+      {
+        "name": "policy-inventory",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example"],
+        "requires": ["platform-organization-service-apis"]
       },
       {
         "name": "pvc-ownership-admission",
@@ -776,6 +789,7 @@
         "kind": "harness",
         "applies": ["local"]
       },
-      { "name": "judge-expand-proof", "kind": "harness", "applies": ["local"] }
+      { "name": "judge-expand-proof", "kind": "harness", "applies": ["local"] },
+      { "name": "flag-cleanup-tickets", "kind": "harness", "applies": ["local"] }
     ]
 }
