@@ -34,6 +34,8 @@ import {
 import { readAppChecks, type AppTarget } from "./precheck-app.js";
 import { attachLiveRun } from "./live-run.js";
 import { gatheredOf } from "./precheck-checks.js";
+import { retirementOf, withRetirement } from "./retire-gather.js";
+import type { RetireRead } from "./retire-gather.js";
 import { apiFor, gh, readPr } from "./pr-read.js";
 import { assess } from "./verdict.js";
 
@@ -124,11 +126,15 @@ const readExpandStep = (read: {
       });
 
 async function expandedOf(
-  read: Parameters<typeof readExpandStep>[0],
+  read: Parameters<typeof readExpandStep>[0] & RetireRead,
   gathered: Checks,
   verdictFor: (expandProven: boolean) => ReturnType<typeof assess>,
 ) {
   const unproven = verdictFor(false);
+  const retirement = await retirementOf(read);
+  if (retirement?.accepted === true) {
+    return { verdict: verdictFor(true), checks: gathered };
+  }
   const expand = unproven.patternMatches
     ? undefined
     : await readExpandStep(read);
@@ -136,7 +142,7 @@ async function expandedOf(
     expand === undefined ? unproven : verdictFor(expand.result === "pass");
   const checks: Checks =
     expand === undefined ? gathered : { ...gathered, expandStep: expand };
-  return { verdict, checks };
+  return { verdict: withRetirement(verdict, retirement), checks };
 }
 
 const invalidReport = (
@@ -280,7 +286,7 @@ export async function precheck(...args: PrecheckArgs): Promise<Report> {
     assess(declaration.pattern, hints, files, expandProven, proven);
   const hostnames = await claimsOf({ context, api, root, repo, view, files });
   const { verdict, checks } = await expandedOf(
-    { context, root, repo, pr, view, reviewers, declaration },
+    { context, root, repo, pr, view, reviewers, declaration, api, files },
     { ...base, ...challenge },
     verdictFor,
   );

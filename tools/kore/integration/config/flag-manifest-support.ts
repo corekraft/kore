@@ -76,6 +76,7 @@ export const vpsAppliedFlags = [
   "k3s-upgrade-window",
   "kernel-reboot-in-window",
   "platform-rollout-apply",
+  "platform-rollout-shadow",
   "registry-tailnet-forward",
   "image-copy",
   "canary-prober",

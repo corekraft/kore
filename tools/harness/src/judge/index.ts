@@ -8,6 +8,7 @@ export {
 export { PATTERN_NONE_FLAG, patternNoneOn } from "./pattern-none-flag.js";
 export { ACTIVATION_FLAG, activationOn } from "./activation-flag.js";
 export { activationGate, type ProofTarget } from "./activation-gate.js";
+export { headOutcomes } from "./activation-outcomes.js";
 export { runNoneReplay } from "./none-replay-run.js";
 export { bundledRuleSources } from "./rule-bundle.js";
 export {
@@ -176,7 +177,6 @@ export {
   CHALLENGE_VERDICTS,
   authorMarker,
   challengeMarker,
-  readAuthor,
   readAuthors,
   selfChangeCheck,
   type ChallengeVerdict,

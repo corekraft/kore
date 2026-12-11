@@ -15,6 +15,7 @@ import { changeWriters, type ChangeCommit } from "./change-authors.js";
 
 vi.mock("./self-change-flag.js");
 vi.mock("./change-authors.js");
+vi.mock("./checks-review.js", () => ({ carriedHeads: vi.fn() }));
 
 const HEAD = "a".repeat(40);
 const OLD = "b".repeat(40);
