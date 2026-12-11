@@ -1,5 +1,6 @@
 import {
   featureEnabled,
+  goldenPathAppImagesFlag,
   type Component,
   type Repository,
 } from "../config/index.js";
@@ -227,7 +228,8 @@ async function withGoldenPathAppImages(
   runner: Runner,
   component: Component,
 ): Promise<Repository> {
-  return component.name === goldenPathDeliveryRelease
+  return component.name === goldenPathDeliveryRelease &&
+    featureEnabled(repository.environment, goldenPathAppImagesFlag)
     ? applyGoldenPathAppImages(repository, runner)
     : repository;
 }

@@ -26,14 +26,17 @@ vi.mock("./probe.js");
 vi.mock("./readiness.js");
 vi.mock("./upgrade-recovery.js");
 
-const repository = fakeRepository();
+const flagOff = fakeRepository();
+const flagOn = fakeRepository({
+  features: { "golden-path-app-images": true },
+});
 const chart = fakeComponent();
 const goldenPath = fakeComponent({ name: goldenPathDeliveryRelease });
 const deployed = (description: string) =>
   JSON.stringify([{ revision: 1, status: "deployed", description }]);
 const withAppImages = (tag: string): Repository =>
   ({
-    ...repository,
+    ...flagOn,
     goldenPathDelivery: {
       appImages: {
         undercurrent: { frontend: `frontend@${tag}`, bff: `bff@${tag}` },
@@ -65,13 +68,20 @@ beforeEach(() => {
   vi.mocked(waitFor).mockResolvedValue();
 });
 
-test("the golden-path release runs the app image check before the skip decision, and a release matching the checked state is only waited on", async () => {
+test("with golden-path-app-images off, the golden-path release never runs the app image check, in either reconcile", async () => {
+  const { runner } = fakeRunner(() => deployed("fp-desired"));
+  await reconcileIfNeeded(flagOff, runner, goldenPath);
+  await reconcileConfiguration(flagOff, runner, goldenPath);
+  expect(applyGoldenPathAppImages).not.toHaveBeenCalled();
+});
+
+test("with golden-path-app-images on, the golden-path release runs the app image check before the skip decision, and a release matching the checked state is only waited on", async () => {
   const checked = withAppImages("new");
   vi.mocked(applyGoldenPathAppImages).mockResolvedValue(checked);
   vi.mocked(desiredFingerprint).mockImplementation(fingerprintOf);
   const { runner, run } = fakeRunner(() => deployed(fingerprintOf(checked)));
-  await reconcileIfNeeded(repository, runner, goldenPath);
-  expect(applyGoldenPathAppImages).toHaveBeenCalledWith(repository, runner);
+  await reconcileIfNeeded(flagOn, runner, goldenPath);
+  expect(applyGoldenPathAppImages).toHaveBeenCalledWith(flagOn, runner);
   expect(
     vi.mocked(applyGoldenPathAppImages).mock.invocationCallOrder[0]!,
   ).toBeLessThan(run.mock.invocationCallOrder[0]!);
@@ -79,43 +89,45 @@ test("the golden-path release runs the app image check before the skip decision,
   expect(waitFor).toHaveBeenCalledWith(checked, runner, goldenPath);
 });
 
-test("a changed app image list stops the skip of reconcileIfNeeded, so the golden-path release is upgraded", async () => {
+test("with golden-path-app-images on, a changed app image list stops the skip of reconcileIfNeeded, so the golden-path release is upgraded", async () => {
   vi.mocked(applyGoldenPathAppImages).mockResolvedValue(withAppImages("new"));
   vi.mocked(desiredFingerprint).mockImplementation(fingerprintOf);
   const { runner, run } = fakeRunner(() =>
     deployed(fingerprintOf(withAppImages("old"))),
   );
-  await reconcileIfNeeded(repository, runner, goldenPath);
+  await reconcileIfNeeded(flagOn, runner, goldenPath);
   expect(commands(run)).toEqual(["history", "upgrade"]);
 });
 
-test("the golden-path configuration runs the app image check and upgrades when the app image list changed", async () => {
+test("with golden-path-app-images on, the golden-path configuration runs the app image check and upgrades when the app image list changed", async () => {
   vi.mocked(applyGoldenPathAppImages).mockResolvedValue(withAppImages("new"));
   vi.mocked(desiredFingerprint).mockImplementation(fingerprintOf);
   const { runner, run } = fakeRunner(() =>
     deployed(fingerprintOf(withAppImages("old"))),
   );
-  await reconcileConfiguration(repository, runner, goldenPath);
-  expect(applyGoldenPathAppImages).toHaveBeenCalledWith(repository, runner);
+  await reconcileConfiguration(flagOn, runner, goldenPath);
+  expect(applyGoldenPathAppImages).toHaveBeenCalledWith(flagOn, runner);
   expect(commands(run)).toEqual(["history", "upgrade"]);
 });
 
-test("a component other than the golden-path release never runs the app image check, in either reconcile", async () => {
+test("a component other than the golden-path release never runs the app image check, flag on or off, in either reconcile", async () => {
   const { runner } = fakeRunner(() => deployed("fp-desired"));
-  await reconcileIfNeeded(repository, runner, chart);
-  await reconcileConfiguration(repository, runner, chart);
+  await reconcileIfNeeded(flagOn, runner, chart);
+  await reconcileConfiguration(flagOn, runner, chart);
+  await reconcileIfNeeded(flagOff, runner, chart);
+  await reconcileConfiguration(flagOff, runner, chart);
   expect(applyGoldenPathAppImages).not.toHaveBeenCalled();
 });
 
-test("an app image check error reaches the caller before any cluster call, in both reconcile hooks", async () => {
+test("with golden-path-app-images on, an app image check error reaches the caller before any cluster call, in both reconcile hooks", async () => {
   const failure = new Error("app image digest is not signed");
   vi.mocked(applyGoldenPathAppImages).mockRejectedValue(failure);
   const { runner, run } = fakeRunner();
-  await expect(reconcileIfNeeded(repository, runner, goldenPath)).rejects.toBe(
+  await expect(reconcileIfNeeded(flagOn, runner, goldenPath)).rejects.toBe(
     failure,
   );
-  await expect(
-    reconcileConfiguration(repository, runner, goldenPath),
-  ).rejects.toBe(failure);
+  await expect(reconcileConfiguration(flagOn, runner, goldenPath)).rejects.toBe(
+    failure,
+  );
   expect(run).not.toHaveBeenCalled();
 });
