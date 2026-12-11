@@ -17,9 +17,13 @@ import type { BudgetReport } from "./test-budget-reporter.js";
 vi.mock("./io.js");
 vi.mock("./test-budget-checkout.js");
 
-const [, , handler] = vi.mocked(hookCommand).mock.calls[0] as Parameters<
-  typeof hookCommand
->;
+const hookCall = vi.mocked(hookCommand).mock.calls[0];
+if (hookCall === undefined) {
+  throw new Error(
+    "hookCommand was never called on import of ./test-budget.js. Check that test-budget.ts registers its hook with hookCommand at module scope.",
+  );
+}
+const [, , handler] = hookCall;
 
 const REPORT_PATH = `${ROOT}/report.json`;
 
@@ -28,9 +32,7 @@ async function run(
   specs: Spec[],
   workers?: number,
 ): Promise<{ code: number; out: string; err: string }> {
-  const report = JSON.parse(
-    reportOf(specs, undefined, workers),
-  ) as BudgetReport;
+  const report: BudgetReport = JSON.parse(reportOf(specs, undefined, workers));
   vi.mocked(checkoutOf).mockResolvedValueOnce(ROOT);
   vi.mocked(loadReport).mockResolvedValueOnce({ root: ROOT, report });
   const { deps } = depsOf(world);
