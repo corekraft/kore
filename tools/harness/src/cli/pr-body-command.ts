@@ -3,7 +3,7 @@ import {
   authorMarker,
   JudgeError,
   parseDeclaration,
-  readAuthor,
+  readAuthors,
 } from "../judge/index.js";
 import type { Command, CommandContext, CommandHelp } from "../runtime/index.js";
 import { signedBody, withoutSender } from "../sender/index.js";
@@ -84,10 +84,17 @@ async function viewOfPr(
   return viewOf(done.stdout, pr);
 }
 
+function onlyAuthorOf(
+  body: string,
+): { session: string; model: string } | undefined {
+  const authors = readAuthors(body);
+  return authors.length === 1 ? authors[0] : undefined;
+}
+
 function reservedLineIn(summary: string): string | undefined {
   return summary
     .split("\n")
-    .find((line) => isDeclarationLine(line) || readAuthor(line) !== undefined);
+    .find((line) => isDeclarationLine(line) || readAuthors(line).length > 0);
 }
 
 function rewrittenBody(current: string, summary: string): string {
@@ -101,7 +108,7 @@ function rewrittenBody(current: string, summary: string): string {
   if ("error" in parts) {
     throw new JudgeError(parts.error);
   }
-  const author = readAuthor(current);
+  const author = onlyAuthorOf(current);
   const marker = author === undefined ? "" : `${authorMarker(author)}\n`;
   const text = summary.trim();
   return `${marker}${text === "" ? "" : `${text}\n\n`}${parts.rest}`;

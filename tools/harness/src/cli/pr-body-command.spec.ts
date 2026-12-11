@@ -1,7 +1,7 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import type { CommandContext, Runner } from "../runtime/index.js";
 import { isDeclarationLine, splitSummary } from "../evidence/index.js";
-import { authorMarker, parseDeclaration, readAuthor } from "../judge/index.js";
+import { authorMarker, parseDeclaration, readAuthors } from "../judge/index.js";
 import { signedBody, withoutSender } from "../sender/index.js";
 import { fakeContext } from "./command-support.js";
 import { failed, prNumber, repoOf } from "./judge-shared.js";
@@ -14,7 +14,7 @@ vi.mock("../evidence/index.js", () => ({
 }));
 vi.mock("../judge/index.js", () => ({
   JudgeError: class JudgeFault extends Error {},
-  readAuthor: vi.fn(),
+  readAuthors: vi.fn(),
   authorMarker: vi.fn(),
   parseDeclaration: vi.fn(),
 }));
@@ -107,7 +107,7 @@ beforeEach(() => {
     rest: REST,
   });
   vi.mocked(isDeclarationLine).mockReturnValue(false);
-  vi.mocked(readAuthor).mockReturnValue(undefined);
+  vi.mocked(readAuthors).mockReturnValue([]);
   vi.mocked(parseDeclaration).mockReturnValue(DECLARED);
   vi.mocked(signedBody).mockImplementation((_env, command, body) => ({
     body: `sender: writer fix-x (${command})\n${body}`,
@@ -135,8 +135,8 @@ it("replaces the summary, signs it as a pr body sender, and keeps the declaratio
 
 it("keeps the author marker of the change above the new summary", async () => {
   const marker = "<!-- loop-change-author session=a model=b -->";
-  vi.mocked(readAuthor).mockImplementation((text) =>
-    text === OPENED ? { session: "a", model: "b" } : undefined,
+  vi.mocked(readAuthors).mockImplementation((text) =>
+    text === OPENED ? [{ session: "a", model: "b" }] : [],
   );
   vi.mocked(authorMarker).mockReturnValue(marker);
   const { context } = fixture({ body: SUMMARY });
@@ -239,8 +239,8 @@ it("refuses a summary that carries an Evidence heading, naming that heading, and
 it("refuses a summary that carries an author marker, naming that marker, and edits nothing", async () => {
   const marker = "<!-- loop-change-author session=a model=b -->";
   vi.mocked(readPrBody).mockResolvedValue(`Summary.\n${marker}`);
-  vi.mocked(readAuthor).mockImplementation((text) =>
-    text === marker ? { session: "a", model: "b" } : undefined,
+  vi.mocked(readAuthors).mockImplementation((text) =>
+    text === marker ? [{ session: "a", model: "b" }] : [],
   );
   const { context, run } = fixture({ body: SUMMARY });
 
