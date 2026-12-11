@@ -14,6 +14,9 @@ import {
 } from "../flag/index.js";
 import { IdeaRepository } from "../idea/index.js";
 import { noneReplayGate, PATTERN_NONE_FLAG } from "../judge/index.js";
+import { measuringOn } from "./flag-activate-measures.js";
+
+export { measuringOn };
 
 export const FAILED = 1;
 

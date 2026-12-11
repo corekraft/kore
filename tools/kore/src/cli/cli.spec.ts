@@ -6,6 +6,7 @@ import {
   withRequestTimeout,
   withTransientRetry,
 } from "../runtime/index.js";
+import { measuringPointer } from "../local/index.js";
 import { main } from "./cli.js";
 import { COMMANDS, isMutating } from "./commands.js";
 import type { CommandSpec } from "./context.js";
@@ -29,6 +30,7 @@ vi.mock("../config/index.js");
 vi.mock("../runtime/index.js");
 vi.mock("./flags.js");
 vi.mock("./mutation.js");
+vi.mock("../local/index.js");
 
 const repository = fakeRepository();
 const mutate = vi.fn();
@@ -106,6 +108,33 @@ test("a read-only action defaults to the local environment and never asks for --
   expect(await main(["cluster", "status"])).toBe(0);
   expect(requireEnvironment).not.toHaveBeenCalled();
   expect(loadRepository).toHaveBeenCalledWith("local");
+});
+
+test("a failed local up names the flags measuring in local after its own message", async () => {
+  table.set("local", {
+    mutations: ["up"],
+    run: vi.fn(() => Promise.reject(new Error("platform did not converge"))),
+  });
+  vi.mocked(isMutating).mockReturnValue(true);
+  vi.mocked(measuringPointer).mockResolvedValue("POINTER");
+  await expect(main(["local", "up", "--environment", "local"])).rejects.toThrow(
+    "platform did not converge\nPOINTER",
+  );
+  expect(measuringPointer).toHaveBeenCalledWith(
+    expect.objectContaining({ root: repository.root }),
+  );
+});
+
+test("a failed command other than local up keeps its own message, and the pointer is not asked", async () => {
+  table.set("cluster", {
+    mutations: ["up"],
+    run: vi.fn(() => Promise.reject(new Error("cluster did not converge"))),
+  });
+  vi.mocked(isMutating).mockReturnValue(true);
+  await expect(
+    main(["cluster", "up", "--environment", "local"]),
+  ).rejects.toThrow(/^cluster did not converge$/);
+  expect(measuringPointer).not.toHaveBeenCalled();
 });
 
 test("a command with no action reads its arguments after the command name only", async () => {

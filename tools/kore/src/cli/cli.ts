@@ -1,5 +1,7 @@
 #!/usr/bin/env node
+import { readFile } from "node:fs/promises";
 import { loadRepository } from "../config/index.js";
+import { measuringPointer } from "../local/index.js";
 import {
   ProcessRunner,
   withHelmDeadline,
@@ -63,7 +65,24 @@ export async function main(argv = process.argv.slice(2)): Promise<number> {
       runner,
     }),
   };
-  return await spec.run(context);
+  try {
+    return await spec.run(context);
+  } catch (error) {
+    const pointer =
+      command === "local" && action === "up"
+        ? await measuringPointer({
+            root: repository.root,
+            environment: repository.environment,
+            readText: (path) => readFile(path, "utf8"),
+          })
+        : undefined;
+    if (pointer === undefined) {
+      throw error;
+    }
+    throw new Error(
+      `${error instanceof Error ? error.message : String(error)}\n${pointer}`,
+    );
+  }
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
