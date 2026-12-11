@@ -184,6 +184,7 @@
       "decision-default-money-screen": true,
       "owner-page-gate": false,
       "flag-activate-accepts-clearance": true,
+      "flag-activate-accepts-merge-run": false,
       "loop-owner-stop": true,
       "loop-self-change": true,
       "ledger-archive": true,
