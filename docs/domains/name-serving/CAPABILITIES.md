@@ -77,7 +77,7 @@ capabilities:
     {
       id: platform-shared-gateway,
       title: "The platform's shared Gateway in kore-system with a wildcard HTTPS listener that admits routes only from namespaces labelled platform.kore.dev/shared-gateway",
-      status: live,
+      status: proven,
       flag: platform-shared-gateway,
       products: [name-serving, names-certificates, golden-path, portal],
       items: [1210, 1359],

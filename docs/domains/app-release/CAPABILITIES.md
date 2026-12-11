@@ -7,7 +7,7 @@ capabilities:
     {
       id: service-delivery-by-digest,
       title: Each golden-path service delivered from git by signed digest,
-      status: live,
+      status: proven,
       flag: platform-argocd-delivery,
       products: [app-release, ship-an-app, golden-path],
       items: [1110, 1300],
