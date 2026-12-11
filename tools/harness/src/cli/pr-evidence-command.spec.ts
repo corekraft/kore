@@ -9,10 +9,7 @@ import { failed, prNumber, repoOf } from "./judge-shared.js";
 import { evidenceSigned, writerAuthorOf } from "./pr-author-marker.js";
 
 vi.mock("./pr-evidence-route.js", () => ({ onActionsWhenOn: vi.fn() }));
-vi.mock("./pr-author-marker.js", () => ({
-  evidenceSigned: vi.fn(),
-  writerAuthorOf: vi.fn(),
-}));
+vi.mock("./pr-author-marker.js");
 vi.mock("../evidence/index.js", () => ({
   reachesCluster: vi.fn(),
   writeEvidence: vi.fn(),
@@ -169,10 +166,12 @@ describe("pr evidence hands the guard and the body the facts they read", () => {
   });
 
   it("signs the body through the writer's author line, handing it the writer", async () => {
+    let signed: unknown;
     const author = { session: "w1", model: "claude-haiku-5-5" };
     vi.mocked(writerAuthorOf).mockResolvedValue(author);
+    vi.mocked(evidenceSigned).mockReturnValue({ body: "SIGNED BODY" });
     vi.mocked(writeEvidence).mockImplementation((_runner, input) => {
-      input.sign("sender: the main session (pr open)\nSummary.\n");
+      signed = input.sign("sender: the main session (pr open)\nSummary.\n");
       return Promise.resolve({ head: HEAD, runs: [], profile: PROFILE });
     });
     const { context } = fixture(["npm test"]);
@@ -182,6 +181,7 @@ describe("pr evidence hands the guard and the body the facts they read", () => {
       "sender: the main session (pr open)\nSummary.\n",
       author,
     );
+    expect(signed).toEqual({ body: "SIGNED BODY" });
   });
 });
 

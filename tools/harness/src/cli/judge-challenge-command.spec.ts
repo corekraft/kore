@@ -235,15 +235,22 @@ describe("harness judge challenge with several writer models", () => {
     );
   });
 
-  it("counts a writer model that only a commit trailer names", async () => {
+  it("names a writer model that only a commit trailer names in the comment", async () => {
     vi.mocked(readAuthors).mockReturnValue([AUTHOR]);
     vi.mocked(readChangeCommits).mockResolvedValue([
       { sha: "b".repeat(40), parents: 1, message: "feat: x" },
     ]);
-    expect(await challenge()).toBe(0);
+    vi.mocked(changeWriters).mockReturnValue({
+      models: [AUTHOR.model, SONNET_AUTHOR.model],
+    });
+    const haiku = { ...ENV, KORE_AGENT: "c2", KORE_MODEL: AUTHOR.model };
+    expect(await challenge(haiku)).toBe(0);
     expect(changeWriters).toHaveBeenCalledWith(
       [AUTHOR],
       [{ sha: "b".repeat(40), parents: 1, message: "feat: x" }],
+    );
+    expect(run.mock.calls[0]?.[1]).toContain(
+      "sender\nWRITER\nVERDICT\nCovers the author models: claude-sonnet-5-5.\nholds",
     );
   });
 });
