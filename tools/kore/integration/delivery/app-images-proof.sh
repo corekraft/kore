@@ -312,7 +312,7 @@ build_only() {
   if [[ ! "$sha" =~ ^[0-9a-f]{40}$ ]]; then
     fail "build-only needs the 40-character kore main SHA that the caller pins to; got \"$sha\""
   fi
-  visibility="$(gh repo view "$REPO" --json isPrivate --jq .isPrivate 2>/dev/null)" \
+  visibility="$(gh repo view "$REPO" --json isPrivate --jq .isPrivate)" \
     || fail "gh could not read $REPO, so build-only pushed nothing. Fix: log gh in with an account that can read $REPO; build-only creates no repository"
   if [[ "$visibility" != "true" ]]; then
     fail "$REPO is public, so build-only refuses it; the proof needs a private repository. Fix: make $REPO private, then rerun build-only"
@@ -320,7 +320,7 @@ build_only() {
   workflow="$(gh api -H 'Accept: application/vnd.github.raw' "repos/corekraft/kore/contents/.github/workflows/app-images.yml?ref=$sha")" \
     || fail "gh could not read .github/workflows/app-images.yml of kore at $sha, so build-only pushed nothing. Fix: check that the SHA is a commit of corekraft/kore and that gh can read it, then rerun build-only"
   check_build_only_workflow "$workflow"
-  fail "build-only: the checks passed for kore $sha, and nothing was pushed; this change adds no run, and slice two adds the build-only run"
+  fail "build-only: the checks passed for kore $sha, and nothing was pushed; the build-only run is not added yet; see The build-only run itself, https://github.com/corekraft/kore/issues/4747"
 }
 
 case "${1:-}" in

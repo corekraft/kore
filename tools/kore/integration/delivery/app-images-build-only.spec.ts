@@ -175,11 +175,11 @@ test("refuses a workflow with continue-on-error, and pushes nothing", () => {
   expectNothingPushed();
 });
 
-test("with each check true, exits with an error that says slice two adds the run, and pushes nothing", () => {
+test("with each check true, exits with an error that says the build-only run is not added yet, and pushes nothing", () => {
   const result = buildOnly(koreSha);
   expect(result.status).toBe(1);
   expect(result.stderr).toMatch(/checks passed/);
-  expect(result.stderr).toMatch(/slice two adds the build-only run/);
+  expect(result.stderr).toMatch(/the build-only run is not added yet/);
   expectNothingPushed();
 });
 
