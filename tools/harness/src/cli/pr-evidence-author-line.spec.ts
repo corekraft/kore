@@ -107,7 +107,7 @@ describe("writerLineOnBody writes the writer's signed body, with its author line
     expect(editCalls()).toEqual([]);
   });
 
-  it("refuses with the reason when gh cannot write the body, so no workflow starts", async () => {
+  it("refuses with the reason when gh cannot write the body", async () => {
     run.mockReset();
     run.mockResolvedValueOnce(reply(0, JSON.stringify({ body: OLD })));
     run.mockResolvedValueOnce(reply(1, "", "forbidden"));
