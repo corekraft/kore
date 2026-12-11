@@ -49,18 +49,34 @@ test("a release that helm status reads, in any state, gets no label", async () =
   ).resolves.toEqual([]);
 });
 
-test("a helm status call that fails for another reason gets no label, so a probe error never labels a release", async () => {
+test("a helm status call that fails for another reason gets no label, warns with the release, the namespace and the error class, and does not stop the run", async () => {
   const { runner, run } = fakeRunner();
   run.mockRejectedValueOnce(
     new CommandError("helm", [], {
-      stdout: "",
+      stdout: "release-values-marker",
       stderr: "connection refused",
       code: 1,
     }),
   );
-  await expect(
-    rolloutLabelArgs(repository, runner, chart, onHost),
-  ).resolves.toEqual([]);
+  const write = vi
+    .spyOn(process.stderr, "write")
+    .mockImplementation(() => true);
+  const args = await rolloutLabelArgs(
+    repository,
+    runner,
+    fakeComponent({ name: "shop", namespace: "shop-system" }),
+    onHost,
+  );
+  const warning = write.mock.calls.map(([text]) => String(text)).join("");
+  write.mockRestore();
+  expect(args).toEqual([]);
+  expect(warning).toContain("warning: ");
+  expect(warning).toContain("release shop");
+  expect(warning).toContain("namespace shop-system");
+  expect(warning).toContain("CommandError");
+  expect(warning).toContain("adds no label");
+  expect(warning).not.toContain("connection refused");
+  expect(warning).not.toContain("release-values-marker");
 });
 
 test("a fault that is not a command error propagates, so a programming fault is not hidden as a missing label", async () => {

@@ -40,8 +40,12 @@ export async function rolloutLabelArgs(
     if (!(error instanceof CommandError)) {
       throw error;
     }
-    return /release: not found/.test(error.result.stderr)
-      ? ["--labels", "kore.dev/added-by=rollout-timer"]
-      : [];
+    if (/release: not found/.test(error.result.stderr)) {
+      return ["--labels", "kore.dev/added-by=rollout-timer"];
+    }
+    process.stderr.write(
+      `warning: helm status for release ${component.name} in namespace ${component.namespace} failed with ${error.constructor.name}, so this run adds no label to it and goes on. Run helm status ${component.name} --namespace ${component.namespace} to see the cause.\n`,
+    );
+    return [];
   }
 }
