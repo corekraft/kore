@@ -197,6 +197,7 @@
       "proof-run-gate": true,
       "verdict-carry": false,
       "judge-close-tickets": false,
+      "judge-expand-proof": false,
       "flag-cleanup-tickets": false,
       "flag-retire-local": true,
       "decision-advisor": true

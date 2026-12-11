@@ -123,6 +123,7 @@ const EXPORTED: readonly string[] = [
   "hasSentBack",
   "headOutcomes",
   "hostnameClaims",
+  "isJudgeAccount",
   "isLightPullRequest",
   "job",
   "koreBuildRefusal",
