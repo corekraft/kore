@@ -26,7 +26,7 @@ export type { ItemVerdict } from "./checks.js";
 export { JudgeError } from "./errors.js";
 export { closingReferences, type ClosingReference } from "./closing-audit.js";
 export { isLightPullRequest } from "./light-pull-request.js";
-export { withLightReview } from "./light-review.js";
+export { lightHeadsOf, withLightReview } from "./light-review.js";
 export {
   fullWorkflowPresent,
   gatherAppChecks,
@@ -178,10 +178,12 @@ export {
   CHALLENGE_VERDICTS,
   authorMarker,
   challengeMarker,
+  challengedHeads,
   readAuthors,
   selfChangeCheck,
   type ChallengeVerdict,
 } from "./self-change.js";
+export { carryOf } from "./carry-option.js";
 export {
   changeWriters,
   readChangeCommits,
