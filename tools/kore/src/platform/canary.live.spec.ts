@@ -4,6 +4,7 @@ import test from "node:test";
 import { loadRepository, type Repository } from "../config/index.js";
 import { readAppImageLock } from "../images/index.js";
 import {
+  CommandError,
   ProcessRunner,
   environmentStatePath,
   type Runner,
@@ -98,6 +99,9 @@ async function recordSince(
         return minute;
       }
     } catch (error) {
+      if (!(error instanceof CommandError)) {
+        throw error;
+      }
       lastError = messageOf(error);
     }
     if (Date.now() >= deadline) {
@@ -157,7 +161,7 @@ async function assertServiceServesLock(
   const service = lock?.services["undercurrent"];
   if (service === undefined) {
     throw new Error(
-      `The app image lock has no entry for the undercurrent service. Add it to ${environmentStatePath(repository.root, "vps", "app-images.lock.json")}, then rerun this spec.`,
+      `The app image lock has no entry for the undercurrent service. Run kore images lock --environment vps --service undercurrent --commit <40 hex> --frontend sha256:<hex> --bff sha256:<hex>, which writes the entry to ${environmentStatePath(repository.root, "vps", "app-images.lock.json")}, then rerun this spec.`,
     );
   }
   const lockedDigest = service.components.bff.digest;
