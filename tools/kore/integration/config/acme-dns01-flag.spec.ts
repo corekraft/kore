@@ -289,7 +289,7 @@ test("with the flag off, suborg names change nothing: the render is byte-identic
   );
 });
 
-test("vps loads no suborg names, because it has no Organization manifest yet, so its render holds no wildcard", async () => {
+test("vps loads no suborg names, because it has no Organization manifest yet", async () => {
   const repository = await loadRepository("vps");
   assert.deepEqual(repository.suborgs, []);
 });
