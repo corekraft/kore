@@ -1,4 +1,4 @@
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -149,6 +149,30 @@ describe("the commit hook leaves a commit alone when git does not write a new me
     expect(messageOf()).not.toContain("Co-Authored-By");
   });
 
+  it("adds no trailer to a commit with -m that follows a squash merge", () => {
+    branchWithFeatureAndMain();
+    git(["merge", "-q", "--squash", "feat"]);
+    git(["commit", "-q", "-m", "Squashed feat"], HAIKU);
+    expect(messageOf()).toBe("Squashed feat");
+  });
+
+  it("adds no trailer to a commit with -m that concludes a conflicted merge", () => {
+    writeFileSync(join(dir, "a.txt"), "base\n");
+    git(["add", "a.txt"]);
+    git(["commit", "-q", "-m", "Base"]);
+    git(["checkout", "-q", "-b", "feat"]);
+    writeFileSync(join(dir, "a.txt"), "feat\n");
+    git(["commit", "-q", "-am", "Feat change"]);
+    git(["checkout", "-q", "main"]);
+    writeFileSync(join(dir, "a.txt"), "main\n");
+    git(["commit", "-q", "-am", "Main change"]);
+    expect(() => git(["merge", "-q", "feat"])).toThrow();
+    writeFileSync(join(dir, "a.txt"), "resolved\n");
+    git(["add", "a.txt"]);
+    git(["commit", "-q", "-m", "Resolve the merge"], HAIKU);
+    expect(messageOf()).toBe("Resolve the merge");
+  });
+
   it("adds no trailer to a commit that a cherry-pick makes", () => {
     git(["checkout", "-q", "-b", "feat"]);
     const sha = commitFile("feat.txt", "Feat work");
@@ -165,5 +189,24 @@ describe("the commit hook leaves a commit alone when git does not write a new me
     git(["checkout", "-q", "topic"]);
     git(["rebase", "-q", "main"], HAIKU);
     expect(messageOf()).toBe("Topic work");
+  });
+});
+
+describe("the commit hook stops a commit whose repository git cannot read, and names git's error", () => {
+  it("exits non-zero, with git's own error, when the hook runs outside a repository", () => {
+    const outside = mkdtempSync(join(tmpdir(), "commit-trailer-outside-"));
+    try {
+      const message = join(outside, "COMMIT_EDITMSG");
+      writeFileSync(message, "Fix the probe\n");
+      const run = spawnSync("sh", ["-e", HOOK, message, "message"], {
+        cwd: outside,
+        encoding: "utf8",
+        env: cleanGitEnv({ ...process.env, KORE_MODEL: HAIKU }),
+      });
+      expect(run.status).not.toBe(0);
+      expect(run.stderr).toContain("not a git repository");
+    } finally {
+      rmSync(outside, { recursive: true, force: true });
+    }
   });
 });
