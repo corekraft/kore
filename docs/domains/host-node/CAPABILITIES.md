@@ -63,7 +63,7 @@ capabilities:
     {
       id: node-registry-ca-trust,
       title: "The k3s role installs the in-cluster registry's public CA on the node from its Secret, with no by-hand export",
-      status: proven,
+      status: live,
       flag: k3s-registry-trust,
       products: [host-node, images, ship-an-app],
       items: [],
