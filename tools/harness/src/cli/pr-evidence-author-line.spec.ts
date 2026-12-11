@@ -119,3 +119,29 @@ describe("writerLineOnBody writes the writer's signed body, with its author line
     );
   });
 });
+
+describe("writerLineOnBody refuses a PR view it cannot read", () => {
+  it("refuses gh output that is not JSON, and writes nothing", async () => {
+    run.mockReset();
+    run.mockResolvedValueOnce(reply(0, "nope"));
+
+    await expect(writerLineOnBody(context, 2192)).rejects.toThrow(
+      new JudgeError(
+        "gh returned unreadable output for PR #2192. Check `gh auth status`, then rerun harness pr evidence.",
+      ),
+    );
+    expect(editCalls()).toEqual([]);
+  });
+
+  it("refuses a PR view that carries no body text, and writes nothing", async () => {
+    run.mockReset();
+    run.mockResolvedValueOnce(reply(0, "{}"));
+
+    await expect(writerLineOnBody(context, 2192)).rejects.toThrow(
+      new JudgeError(
+        "gh returned no body for PR #2192. Check `gh auth status`, then rerun harness pr evidence.",
+      ),
+    );
+    expect(editCalls()).toEqual([]);
+  });
+});
