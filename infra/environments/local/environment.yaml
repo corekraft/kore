@@ -95,6 +95,7 @@
       "database-backups": false,
       "openbao-snapshots": false,
       "dynamic-ddl-credential": false,
+      "postgresql-image-mirror": false,
       "registry-by-name": true,
       "otlp-route": true,
       "platform-hostname-ownership": false,
