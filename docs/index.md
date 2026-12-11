@@ -596,6 +596,7 @@ decisions; read one only when planning that area, and expect it to change.
 - [`docs/ideas/0213-prove-host-update-shadow-on-kore-vps.md`](ideas/0213-prove-host-update-shadow-on-kore-vps.md) — With host-update-shadow on, the shadow timer on kore-vps records what the host updater would do
 - [`docs/ideas/0214-mirror-the-platform-postgresql-image-on-kore-vps.md`](ideas/0214-mirror-the-platform-postgresql-image-on-kore-vps.md) — On kore-vps, the platform database instances take their PostgreSQL image from the kore mirror.
 - [`docs/ideas/0215-install-the-portal-in-stages-on-kore-vps.md`](ideas/0215-install-the-portal-in-stages-on-kore-vps.md) — On kore-vps, kore platform up installs platform Keycloak and Backstage after the delivery releases.
+- [`docs/ideas/0216-judge-release-proof-lands-a-release.md`](ideas/0216-judge-release-proof-lands-a-release.md) — judge-release-proof lands a release pull request in local
 
 ## Operations and Guides
 
