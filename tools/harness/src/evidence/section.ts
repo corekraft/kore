@@ -239,6 +239,10 @@ function declarationBoundsOf(
 const WIDE_DECLARATION =
   /^\s*((Refs|Closes)\s+#\d+|Idea:|Expand step:|Reason:|Pattern override:|No flag:|Live run:|Decision:|Safety pattern:)/i;
 
+export function isDeclarationLine(line: string): boolean {
+  return WIDE_DECLARATION.test(line) || EVIDENCE.test(line);
+}
+
 export function splitSummary(
   body: string,
 ): { summary: string; rest: string } | { error: string } {

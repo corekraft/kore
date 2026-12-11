@@ -1,4 +1,4 @@
-import { splitSummary } from "../evidence/index.js";
+import { isDeclarationLine, splitSummary } from "../evidence/index.js";
 import {
   authorMarker,
   JudgeError,
@@ -20,25 +20,33 @@ interface View {
   state: string;
 }
 
-function viewOf(stdout: string, pr: number): View {
-  let view: unknown;
+function parsedJson(stdout: string): unknown {
   try {
-    view = JSON.parse(stdout);
+    return JSON.parse(stdout);
   } catch {
-    view = undefined;
+    return undefined;
   }
-  const record = view as Record<string, unknown> | null;
-  if (
-    typeof record !== "object" ||
-    record === null ||
-    typeof record["body"] !== "string" ||
-    typeof record["state"] !== "string"
-  ) {
+}
+
+function isView(value: unknown): value is View {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "body" in value &&
+    typeof value.body === "string" &&
+    "state" in value &&
+    typeof value.state === "string"
+  );
+}
+
+function viewOf(stdout: string, pr: number): View {
+  const view = parsedJson(stdout);
+  if (!isView(view)) {
     throw new JudgeError(
       `gh returned unreadable output for PR #${pr}. Check \`gh auth status\`, then rerun harness pr body.`,
     );
   }
-  return { body: record["body"], state: record["state"] };
+  return { body: view.body, state: view.state };
 }
 
 async function summaryOf(context: CommandContext): Promise<string> {
@@ -76,7 +84,19 @@ async function viewOfPr(
   return viewOf(done.stdout, pr);
 }
 
+function reservedLineIn(summary: string): string | undefined {
+  return summary
+    .split("\n")
+    .find((line) => isDeclarationLine(line) || readAuthor(line) !== undefined);
+}
+
 function rewrittenBody(current: string, summary: string): string {
+  const reserved = reservedLineIn(summary);
+  if (reserved !== undefined) {
+    throw new JudgeError(
+      `The new summary carries the line "${reserved.trim()}", which the PR body keeps for its declaration, its Evidence section or its author marker. Take that line out of the summary, then rerun harness pr body. Nothing was edited.`,
+    );
+  }
   const parts = splitSummary(withoutSender(current));
   if ("error" in parts) {
     throw new JudgeError(parts.error);
@@ -146,7 +166,7 @@ export async function prBodyRun(context: CommandContext): Promise<number> {
 
 const bodyHelp: CommandHelp = {
   purpose:
-    "Replaces the summary of an open pull request's body with the one given. The sender line is written again to name pr body. The declaration lines (Refs or Closes, Idea, Expand step, Reason, Pattern override, No flag, Live run, Decision and Safety pattern), the Evidence section and the author marker stay exactly as the body holds them, so the judge's precheck reads the same declaration. Refuses a pull request that is not open, a missing summary, a summary that carries guardrail approval syntax, a body with no Safety pattern line, and a summary that would change or break the declaration the judge's precheck reads, and edits nothing in those cases.",
+    "Replaces the summary of an open pull request's body with the one given. The sender line is written again to name pr body. The declaration lines (Refs or Closes, Idea, Expand step, Reason, Pattern override, No flag, Live run, Decision and Safety pattern), the Evidence section and the author marker stay exactly as the body holds them, so the judge's precheck reads the same declaration. Refuses a pull request that is not open, a missing summary, a summary that carries guardrail approval syntax, a summary that carries a declaration line, an Evidence heading or an author marker, a body with no Safety pattern line, and a summary that would change or break the declaration the judge's precheck reads, and edits nothing in those cases.",
   when: "When an open pull request's scope has widened and its summary no longer says what the change does, so the judge would send it back for the summary alone.",
   whenNot:
     "When the declaration or the Evidence section is wrong: pr body keeps both as they are. Reopen the pull request with pr open to change its declaration, or rerun pr evidence to rewrite its Evidence section.",
@@ -168,7 +188,7 @@ const bodyHelp: CommandHelp = {
     {
       code: 1,
       meaning:
-        "refused before the body was edited: no summary, a pull request that is not open, a body with no Safety pattern line, a summary that carries guardrail approval syntax, a summary that would change or break the declaration the precheck reads, or a gh read or edit that failed",
+        "refused before the body was edited: no summary, a pull request that is not open, a body with no Safety pattern line, a summary that carries guardrail approval syntax, a summary that carries a declaration line, an Evidence heading or an author marker, a summary that would change or break the declaration the precheck reads, or a gh read or edit that failed",
     },
   ],
   effects: {

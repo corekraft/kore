@@ -1,13 +1,17 @@
 import { beforeEach, expect, it, vi } from "vitest";
-import type { CommandContext } from "../runtime/index.js";
-import { splitSummary } from "../evidence/index.js";
+import type { CommandContext, Runner } from "../runtime/index.js";
+import { isDeclarationLine, splitSummary } from "../evidence/index.js";
 import { authorMarker, parseDeclaration, readAuthor } from "../judge/index.js";
 import { signedBody, withoutSender } from "../sender/index.js";
+import { fakeContext } from "./command-support.js";
 import { failed, prNumber, repoOf } from "./judge-shared.js";
 import { readPrBody } from "./pr-open-body.js";
-import { prBodyRun } from "./pr-body-command.js";
+import { prBodyCommand, prBodyRun } from "./pr-body-command.js";
 
-vi.mock("../evidence/index.js", () => ({ splitSummary: vi.fn() }));
+vi.mock("../evidence/index.js", () => ({
+  splitSummary: vi.fn(),
+  isDeclarationLine: vi.fn(),
+}));
 vi.mock("../judge/index.js", () => ({
   JudgeError: class JudgeFault extends Error {},
   readAuthor: vi.fn(),
@@ -45,10 +49,21 @@ const EDIT_ARGS = [
   "--body-file",
   "-",
 ];
+const DECLARATION_NAMES = [
+  "Refs or Closes",
+  "Idea",
+  "Expand step",
+  "Reason",
+  "Pattern override",
+  "No flag",
+  "Live run",
+  "Decision",
+  "Safety pattern",
+];
 
 const refusal = (fragment: string) =>
   expect.objectContaining({
-    message: expect.stringContaining(fragment) as unknown,
+    message: expect.stringContaining(fragment),
   });
 
 const viewOf = (state: string) => ({
@@ -57,25 +72,25 @@ const viewOf = (state: string) => ({
   stderr: "",
 });
 
-function fixture(options: Record<string, string | boolean>) {
-  const run = vi.fn<(...args: unknown[]) => Promise<unknown>>();
+function fixture(options: Record<string, string | boolean>, json = false) {
+  const run = vi.fn<Runner["run"]>();
   run.mockResolvedValueOnce(viewOf("OPEN"));
   run.mockResolvedValueOnce({ code: 0, stdout: "", stderr: "" });
-  const stdout = vi.fn();
-  const context = {
-    json: false,
+  const stdout = vi.fn<(text: string) => void>();
+  const { deps } = fakeContext();
+  const context: CommandContext = {
+    json,
     options,
     operand: "2877",
     deps: {
+      ...deps,
       runner: { run },
       root: () => Promise.resolve("/repo"),
-      fs: { readFile: vi.fn() },
       cwd: "/work",
       env: ENV,
       stdout,
-      stderr: vi.fn(),
     },
-  } as unknown as CommandContext;
+  };
   return { context, run, stdout };
 }
 
@@ -91,6 +106,7 @@ beforeEach(() => {
     summary: "Old summary.\n",
     rest: REST,
   });
+  vi.mocked(isDeclarationLine).mockReturnValue(false);
   vi.mocked(readAuthor).mockReturnValue(undefined);
   vi.mocked(parseDeclaration).mockReturnValue(DECLARED);
   vi.mocked(signedBody).mockImplementation((_env, command, body) => ({
@@ -119,7 +135,9 @@ it("replaces the summary, signs it as a pr body sender, and keeps the declaratio
 
 it("keeps the author marker of the change above the new summary", async () => {
   const marker = "<!-- loop-change-author session=a model=b -->";
-  vi.mocked(readAuthor).mockReturnValue({ session: "a", model: "b" });
+  vi.mocked(readAuthor).mockImplementation((text) =>
+    text === OPENED ? { session: "a", model: "b" } : undefined,
+  );
   vi.mocked(authorMarker).mockReturnValue(marker);
   const { context } = fixture({ body: SUMMARY });
 
@@ -133,10 +151,9 @@ it("keeps the author marker of the change above the new summary", async () => {
 });
 
 it("prints the rewrite as JSON when --json is given", async () => {
-  const { context, stdout } = fixture({ body: SUMMARY });
-  const jsonContext = { ...context, json: true } as CommandContext;
+  const { context, stdout } = fixture({ body: SUMMARY }, true);
 
-  expect(await prBodyRun(jsonContext)).toBe(0);
+  expect(await prBodyRun(context)).toBe(0);
 
   expect(stdout).toHaveBeenCalledWith(
     `${JSON.stringify({ pr: 2877, rewritten: true })}\n`,
@@ -185,6 +202,51 @@ it("refuses a body with no Safety pattern line and edits nothing", async () => {
   await prBodyRun(context);
 
   expect(failed).toHaveBeenCalledWith(context, refusal("Safety pattern"));
+  expect(run).toHaveBeenCalledTimes(1);
+});
+
+it("refuses a summary that carries a declaration line, naming that line, and edits nothing", async () => {
+  vi.mocked(readPrBody).mockResolvedValue(
+    "Summary.\nSafety pattern: feature-flagged",
+  );
+  vi.mocked(isDeclarationLine).mockImplementation((line) =>
+    line.startsWith("Safety pattern:"),
+  );
+  const { context, run } = fixture({ body: SUMMARY });
+
+  await prBodyRun(context);
+
+  expect(failed).toHaveBeenCalledWith(
+    context,
+    refusal('"Safety pattern: feature-flagged"'),
+  );
+  expect(run).toHaveBeenCalledTimes(1);
+});
+
+it("refuses a summary that carries an Evidence heading, naming that heading, and edits nothing", async () => {
+  vi.mocked(readPrBody).mockResolvedValue("Summary.\n\n## Evidence");
+  vi.mocked(isDeclarationLine).mockImplementation(
+    (line) => line === "## Evidence",
+  );
+  const { context, run } = fixture({ body: SUMMARY });
+
+  await prBodyRun(context);
+
+  expect(failed).toHaveBeenCalledWith(context, refusal('"## Evidence"'));
+  expect(run).toHaveBeenCalledTimes(1);
+});
+
+it("refuses a summary that carries an author marker, naming that marker, and edits nothing", async () => {
+  const marker = "<!-- loop-change-author session=a model=b -->";
+  vi.mocked(readPrBody).mockResolvedValue(`Summary.\n${marker}`);
+  vi.mocked(readAuthor).mockImplementation((text) =>
+    text === marker ? { session: "a", model: "b" } : undefined,
+  );
+  const { context, run } = fixture({ body: SUMMARY });
+
+  await prBodyRun(context);
+
+  expect(failed).toHaveBeenCalledWith(context, refusal(marker));
   expect(run).toHaveBeenCalledTimes(1);
 });
 
@@ -240,4 +302,10 @@ it("reports a failed gh pr edit and names the rerun", async () => {
     context,
     refusal("rerun harness pr body"),
   );
+});
+
+it("names every declaration line the split keeps in its help", () => {
+  for (const name of DECLARATION_NAMES) {
+    expect(prBodyCommand.help.purpose).toContain(name);
+  }
 });
