@@ -129,6 +129,14 @@ test("rule unit tests exist and run through a pinned promtool", async () => {
     "infra/observability/config/tests/platform.test.yaml",
   );
   assert.match(tests, /KoreCollectorQueueNearCapacity/);
+  assert.match(
+    mise,
+    /render-service-alert-rules\.mjs .*service-alerts\.rules\.yaml/,
+  );
+  assert.match(
+    mise,
+    /promtool test rules infra\/observability\/config\/tests\/service-alerts\.test\.yaml/,
+  );
 });
 
 test("signals carry cluster, environment, and part-of attributes from environment config", async () => {
