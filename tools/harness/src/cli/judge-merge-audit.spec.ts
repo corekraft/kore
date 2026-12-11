@@ -11,6 +11,10 @@ import { mergeCommands } from "./judge-merge-commands.js";
 import { trailFor } from "./judge-verdict.js";
 import { contextOf, reportOf } from "./judge-command-support.js";
 
+vi.mock("./judge-merge-tickets.js", () => ({
+  planTickets: vi.fn(),
+  closeTickets: vi.fn(),
+}));
 vi.mock("../judge/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../judge/index.js")>()),
   summary: vi.fn(),

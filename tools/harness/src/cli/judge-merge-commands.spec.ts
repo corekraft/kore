@@ -40,6 +40,10 @@ vi.mock("./judge-merge-release.js", () => ({
   mergeRelease: vi.fn(),
   refuseMerged: vi.fn(),
 }));
+vi.mock("./judge-merge-tickets.js", () => ({
+  planTickets: vi.fn(),
+  closeTickets: vi.fn(),
+}));
 
 const JUDGE_APPROVED: Trail = {
   approvals: [
