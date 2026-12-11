@@ -46,3 +46,26 @@ describe("pr evidence's help record, for the throwaway admin password", () => {
     expect(refusalOf(1)).toMatch(/Refused before posting/);
   });
 });
+
+describe("pr evidence's help record, for the writer's author line", () => {
+  it("says that a refusal of the arguments or of the signer changes nothing on this host", () => {
+    expect(prEvidenceHelp.effects.detail).toMatch(
+      /a refusal of the arguments or of the signer changes nothing/,
+    );
+    expect(prEvidenceHelp.effects.detail).not.toMatch(
+      /a refusal made on this host changes nothing/,
+    );
+  });
+
+  it("says that a stop on this host after the author line is written keeps that line in the body, naming a failed dispatch and a run that does not appear or finish", () => {
+    expect(prEvidenceHelp.effects.detail).toMatch(
+      /a stop on this host after the author line is written, such as a failed gh workflow run, a run that never appears or a run that does not finish, keeps that line in the body/,
+    );
+  });
+
+  it("says in its exits that a stop after the author line is written exits 1 and keeps the line in the body", () => {
+    expect(refusalOf(1)).toMatch(
+      /With evidence-on-actions on, a stop after the author line is written, a failed gh workflow run, a run that never appears or a run that does not finish, also exits 1, and that line stays in the body/,
+    );
+  });
+});

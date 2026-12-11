@@ -261,6 +261,7 @@ test("the managed-example overlay validates with and without flags", async () =>
         "ingress-agentgateway": false,
         "external-dns": false,
         "event-push-target": false,
+        "service-probes": false,
         openbao: false,
         "otlp-route": false,
         "platform-argocd-delivery": false,

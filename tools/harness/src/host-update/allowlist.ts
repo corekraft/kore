@@ -1,6 +1,7 @@
 export const JUDGE_APP = "kore-judge[bot]";
 export const MAIN_BRANCH = "main";
 export const STOP_LABEL = "vps-host-update-stop";
+export const ROLLOUT_STOP_LABEL = "vps-rollout-stop";
 export const ACTIONS_APP = "github-actions";
 export const APPLY_PREFIXES: readonly string[] = [
   "infra/hosts/vps/roles/base/files/",

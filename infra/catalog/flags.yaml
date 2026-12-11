@@ -75,6 +75,11 @@
         "applies": ["local", "vps", "managed-example"]
       },
       {
+        "name": "service-probes",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example"]
+      },
+      {
         "name": "platform-organization-service-apis",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example"]
@@ -529,6 +534,11 @@
         "applies": ["local"]
       },
       {
+        "name": "judge-integration-check",
+        "kind": "harness",
+        "applies": ["local"]
+      },
+      {
         "name": "workflow-permissions-unreadable-on",
         "kind": "harness",
         "applies": ["local"]
@@ -673,7 +683,8 @@
       {
         "name": "flag-proof-kube-context",
         "kind": "harness",
-        "applies": ["local"]
+        "applies": ["local"],
+        "retired": true
       },
       {
         "name": "flag-activate-accepts-clearance",

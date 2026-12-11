@@ -21,6 +21,7 @@ interface NodePortSetting {
   component: string;
   path: readonly string[];
   service: string;
+  flag?: string;
 }
 
 const nodePortSettings: NodePortSetting[] = [
@@ -39,7 +40,20 @@ const nodePortSettings: NodePortSetting[] = [
     path: ["gateway", "service", "nodePort"],
     service: "kore-gateway",
   },
+  {
+    component: "kore-platform-dns",
+    path: ["service", "nodePort"],
+    service: "platform-dns",
+    flag: "platform-dns-host-address",
+  },
 ];
+
+function settingApplies(
+  features: Record<string, boolean> | undefined,
+  setting: NodePortSetting,
+): boolean {
+  return setting.flag === undefined || features?.[setting.flag] === true;
+}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -119,11 +133,13 @@ export async function hostPortTableErrors(
   }
   const { publish = [] } = await loadJSON<PortTable>(tablePath);
   const checks = await Promise.all(
-    nodePortSettings.flatMap((setting) =>
-      (environment.componentValues?.[setting.component] ?? []).map((path) =>
-        unpublishedPortErrors(root, path, setting, publish),
+    nodePortSettings
+      .filter((setting) => settingApplies(environment.features, setting))
+      .flatMap((setting) =>
+        (environment.componentValues?.[setting.component] ?? []).map((path) =>
+          unpublishedPortErrors(root, path, setting, publish),
+        ),
       ),
-    ),
   );
   const typeChecks = await Promise.all(
     (environment.componentValues?.[gatewayComponent] ?? []).map((path) =>

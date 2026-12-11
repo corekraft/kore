@@ -1,6 +1,7 @@
 import type { CommandContext } from "../runtime/index.js";
 import { gatherChecks, type Checks, type PrView } from "./checks.js";
 import { parseDiff, type ChangedFile } from "./diff.js";
+import { integrationGateOn } from "./integration-check.js";
 import { withLightReview } from "./light-review.js";
 import { lightFields, type LightFields } from "./precheck-light.js";
 import { withManifestSides, type Pattern } from "./precheck-pattern.js";
@@ -25,10 +26,11 @@ export interface Gathered extends LightFields {
 export async function gatheredOf(read: GatherRead): Promise<Gathered> {
   const { context, root, repo, pr, view, reviewers, declaration } = read;
   const diff = await readDiff(context, root, repo, pr, view);
+  const integrationOn = await integrationGateOn(context.deps.fs, root);
   const gathered = await gatherChecks(
     context.deps.runner,
     root,
-    { repo, pr },
+    { repo, pr, ...(integrationOn ? { integration: true } : {}) },
     view,
     reviewers,
   );

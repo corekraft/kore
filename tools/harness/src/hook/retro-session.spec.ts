@@ -272,3 +272,36 @@ describe("session analysis: the skills it records", () => {
     ]);
   });
 });
+
+describe("session analysis: the slash commands it records", () => {
+  const tag = "<command-name>/retro</command-name>";
+  const user = (content: unknown): TranscriptEvent => ({
+    line: 1,
+    type: "user",
+    message: { content },
+  });
+  const slashOf = (event: TranscriptEvent) =>
+    new SessionAnalysis(session([event])).slashCommands;
+
+  it("records a command the user typed when the message is a string", () => {
+    expect(slashOf(user(tag))).toEqual(["retro"]);
+  });
+
+  it("records a command the user typed when the message is an array of text blocks", () => {
+    expect(slashOf(user([{ type: "text", text: tag }]))).toEqual(["retro"]);
+  });
+
+  it("records nothing for a command tag inside a tool result", () => {
+    const result = { type: "tool_result", tool_use_id: "t1", content: tag };
+    expect(slashOf(user([result]))).toEqual([]);
+  });
+
+  it("records nothing for a command tag the agent writes in its own text", () => {
+    const reply: TranscriptEvent = {
+      line: 1,
+      type: "assistant",
+      message: { content: [{ type: "text", text: tag }] },
+    };
+    expect(slashOf(reply)).toEqual([]);
+  });
+});

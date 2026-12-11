@@ -2,8 +2,9 @@
 mode="${1:-if-missing}"
 repo_root="$(git rev-parse --show-toplevel)"
 bundle="$repo_root/skills/bin/harness.mjs"
+guard_bundle="$repo_root/skills/bin/harness-guard.mjs"
 
-if [ "$mode" != always ] && [ -f "$bundle" ]; then
+if [ "$mode" != always ] && [ -f "$bundle" ] && [ -f "$guard_bundle" ]; then
   exit 0
 fi
 [ -f "$repo_root/tools/harness/package.json" ] || exit 0

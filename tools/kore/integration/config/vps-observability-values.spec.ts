@@ -108,6 +108,39 @@ test("with prometheus-disk-alerts on the vps Prometheus render loads the disk ru
   ]);
 });
 
+const diskDir = "/etc/kore/disk-rules";
+
+test("with prometheus-disk-alerts on, the vps config reloader mounts the disk rules ConfigMap and watches its directory, so a change to the disk rules reloads Prometheus", async () => {
+  const prometheus = await vpsRender("prometheus", {
+    "prometheus-disk-alerts": true,
+  });
+  const reloader = prometheus["configmapReload"]["prometheus"];
+  assert.deepEqual(reloader["extraConfigmapMounts"], [
+    platformMount,
+    diskMount,
+  ]);
+  assert.deepEqual(reloader["extraVolumeDirs"], ["/etc/kore/rules", diskDir]);
+});
+
+test("with prometheus-disk-alerts on and agentgateway-pod-scrape-rules on, the vps config reloader watches the platform rules directory and the disk rules directory", async () => {
+  const prometheus = await vpsRender("prometheus", {
+    "prometheus-disk-alerts": true,
+    "agentgateway-data-plane-metrics": true,
+    "agentgateway-pod-scrape-rules": true,
+  });
+  const reloader = prometheus["configmapReload"]["prometheus"];
+  assert.deepEqual(reloader["extraVolumeDirs"], ["/etc/kore/rules", diskDir]);
+});
+
+test("with prometheus-disk-alerts off, the vps config reloader mounts no disk rules ConfigMap and watches no disk rules directory", async () => {
+  const prometheus = await vpsRender("prometheus", {
+    "prometheus-disk-alerts": false,
+  });
+  const reloader = prometheus["configmapReload"]?.["prometheus"] ?? {};
+  assert.equal(reloader["extraConfigmapMounts"], undefined);
+  assert.equal(reloader["extraVolumeDirs"], undefined);
+});
+
 test("the vps Prometheus render keeps metrics 15 days inside a size limit of 80 percent of a 20 GiB volume", async () => {
   const { server } = await vpsRender("prometheus");
   assert.equal(server.retention, "15d");

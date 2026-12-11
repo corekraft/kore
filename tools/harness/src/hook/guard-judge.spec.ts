@@ -45,6 +45,18 @@ describe("judgedOf reads the guard's exit code and output", () => {
     });
   });
 
+  it("fails naming the fault when the guard exits 2 on a fault, not a block with no rule", () => {
+    expect(() =>
+      judgedOf(
+        result(2, "", "[hook:guard] failed: EACCES: denied (unexpected)\n"),
+      ),
+    ).toThrow(
+      new GuardJudgeError(
+        "the guard exited 2: [hook:guard] failed: EACCES: denied (unexpected)",
+      ),
+    );
+  });
+
   it("fails naming the exit code when the guard itself did not run", () => {
     expect(() => judgedOf(result(1, "", "TypeError: boom\n"))).toThrow(
       new GuardJudgeError("the guard exited 1: TypeError: boom"),
