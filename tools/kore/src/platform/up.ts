@@ -26,32 +26,34 @@ import {
 import { writePlatformState } from "./platform-state.js";
 
 export async function platformUp(
-  repository: Repository,
+  initial: Repository,
   runner: Runner,
   options: { recover?: boolean | undefined; onHost?: boolean | undefined } = {},
 ): Promise<void> {
   const onHost =
     options.onHost === true &&
-    featureEnabled(repository.environment, platformRolloutRemoveFlag);
-  const filled = await bootstrapControllers(repository, runner, {
+    featureEnabled(initial.environment, platformRolloutRemoveFlag);
+  const repository = await bootstrapControllers(initial, runner, {
     orphanCheck: "caller",
     recover: options.recover,
     refuseLiveHold: true,
     onHost,
   });
-  if (isLocalProvider(filled.environment)) {
-    await installLocalTrust(filled, runner);
-  } else if (featureEnabled(filled.environment, gatewayNamespaceMarksFlag)) {
-    await ensureGatewayNamespace(filled, runner);
+  if (isLocalProvider(repository.environment)) {
+    await installLocalTrust(repository, runner);
+  } else if (
+    featureEnabled(repository.environment, gatewayNamespaceMarksFlag)
+  ) {
+    await ensureGatewayNamespace(repository, runner);
   }
-  await reconcileConfigurations(filled, runner, { onHost });
-  if (orphanCheckDeferred(filled)) {
-    await assertNoOrphanedReleases(filled, runner);
+  await reconcileConfigurations(repository, runner, { onHost });
+  if (orphanCheckDeferred(repository)) {
+    await assertNoOrphanedReleases(repository, runner);
   }
-  await awaitArgocdDelivery(filled, runner);
-  await reconcileStagedConfigurations(filled, runner, { onHost });
-  await awaitSigninApplications(filled, runner);
-  await enrollPlatformNamespaces(filled, runner);
-  await openApplicationAdmission(filled, runner);
-  await writePlatformState(filled, "ready");
+  await awaitArgocdDelivery(repository, runner);
+  await reconcileStagedConfigurations(repository, runner, { onHost });
+  await awaitSigninApplications(repository, runner);
+  await enrollPlatformNamespaces(repository, runner);
+  await openApplicationAdmission(repository, runner);
+  await writePlatformState(repository, "ready");
 }
