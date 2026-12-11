@@ -98,3 +98,26 @@ pattern. Such a change declares `no-behaviour-change`.
 - Cluster-facing detection also looks at the old path of a rename, for every
   pattern: a file moved out of `apps`, `infra`, `catalog` or a chart is still
   cluster-facing, so a live run is still required for those diffs.
+
+## Refinement, 2026-12-11: the root `.gitignore` and test folders under `infra`
+
+This refinement replaces two bullets of the Decision above. The rest of the
+Decision stands.
+
+- The root `.gitignore` is tooling in any change. The bullet that counted only
+  the `test-results/` line is replaced. A pull request that declares
+  no-behaviour-change, [Promtool-test the service alert rules](https://github.com/corekraft/kore/pull/4704),
+  adds an ignore line for a rendered test output folder. The precheck read that
+  line as behaviour and asked for a live run, although no cluster reads it. The
+  change is reversible.
+- A file in a `tests/` folder under `infra/` is tooling, unless its path has a
+  `templates/` segment. Helm renders `templates/`, including the test hooks in
+  `templates/tests/`, so those stay product. Before this rule, a search found no
+  chart, overlay or Argo CD application that reads a file from a `tests/` folder
+  under `infra/`. The `gator verify` task reads the gatekeeper `tests/` folder,
+  and the `promtool` tasks read the observability `tests/` folder. Both run
+  outside a cluster.
+
+A chart, a value file, a manifest, an environment overlay and a service manifest
+under `infra/` still count as product, and so does a root path such as
+`tests/service-alerts.test.yaml`, which is outside `infra/`.

@@ -11,10 +11,11 @@ const MEASUREMENT_HELPER =
   /^tools\/kore\/src\/platform\/(footprint-measurement|footprint-parse|footprint-verdict|ingress-host-parse|ingress-host|ingress-rated-measurement|ingress-measurement|route-load|golden-path-routes|golden-path-scale-check)\.ts$/;
 
 const UNCONVERTED = /(^|\/)unconverted\.txt$/;
+const INFRA_TEST_FOLDER = /^infra\/(?:.+\/)?tests\//;
+const RENDERED_TEMPLATE = /(^|\/)templates\//;
 export const MANIFEST = "tools/kore/package.json";
 export const VERSIONS = "infra/catalog/versions.yaml";
 const GITIGNORE = ".gitignore";
-const TEST_RESULTS_IGNORE = "test-results/";
 const LOCKFILE = "tools/kore/package-lock.json";
 const ROOT_TOOLING_SECTION = /^ {6}"devDependencies"\s*:/;
 const ROOT_KEY = /^ {6}"[^"]+"\s*:/;
@@ -101,15 +102,6 @@ function versionsIsTooling(file: ChangedFile): boolean {
   );
 }
 
-function gitignoreIsTooling(trail: readonly TrailLine[]): boolean {
-  const changed = trail.filter((line) => line.kind !== "context");
-  return (
-    changed.length === 1 &&
-    changed[0]?.kind === "added" &&
-    changed[0].text === TEST_RESULTS_IGNORE
-  );
-}
-
 class Entry {
   private name: string | undefined;
   private headerChanged = false;
@@ -193,11 +185,15 @@ function lockfileIsTooling(trail: readonly TrailLine[]): boolean {
   return entry.settled();
 }
 
+const isInfraTestFolder = (path: string) =>
+  INFRA_TEST_FOLDER.test(path) && !RENDERED_TEMPLATE.test(path);
+
 const pathIsTooling = (path: string) =>
   TOOLING_PATH.test(path) ||
   TEST_SUPPORT.test(path) ||
   MEASUREMENT_HELPER.test(path) ||
-  UNCONVERTED.test(path);
+  UNCONVERTED.test(path) ||
+  isInfraTestFolder(path);
 
 export function isTooling(file: ChangedFile): boolean {
   if (file.path !== file.previousPath) {
@@ -210,7 +206,7 @@ export function isTooling(file: ChangedFile): boolean {
     return versionsIsTooling(file);
   }
   if (file.path === GITIGNORE) {
-    return gitignoreIsTooling(file.trail);
+    return true;
   }
   if (file.path === LOCKFILE) {
     return lockfileIsTooling(file.trail);
