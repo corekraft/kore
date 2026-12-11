@@ -263,6 +263,7 @@ test("a fixture that turns one of the not-applicable flags on for vps fails vali
 
 test("platform-alert-keep is a feature flag for local and vps, and each of those overlays lists it false", async () => {
   const { flags } = await loadRepository("vps");
+  assert.equal(flagEntry(flags, "platform-alert-keep")?.kind, "feature");
   assert.deepEqual(flagEntry(flags, "platform-alert-keep")?.applies, [
     "local",
     "vps",
