@@ -1142,4 +1142,9 @@
       "home": "factory",
       "why": "The judge carries a verdict across a clean merge of main, read at merge time, behind a flag that is off, and posts nothing.",
     },
+  "0254":
+    {
+      "home": "platform-releases",
+      "why": "The rollout timer on kore-vps removes a release only when five conditions hold.",
+    },
 }

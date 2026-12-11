@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { CliDeps, CommandContext } from "../runtime/index.js";
 import {
   createTicket,
+  findPredecessor,
   findTicket,
   ticketMarker,
 } from "./cleanup-ticket-issue.js";
@@ -160,6 +161,98 @@ describe("cleanup ticket creation", () => {
     });
     await expect(createTicket(context, "/repo", FLAG)).rejects.toThrow(
       "not an issue URL",
+    );
+  });
+
+  it("names the predecessor under Edges as Needed to build, by its title and link", async () => {
+    const { context, run } = fakeContext();
+    await createTicket(context, "/repo", FLAG, PREDECESSOR);
+    const body = createInput(run);
+    expect(body).toContain("## Edges");
+    expect(body).toContain(
+      `- Needed to build: [${PREDECESSOR.title}](${PREDECESSOR.url})`,
+    );
+  });
+
+  it("writes no Edges section when there is no predecessor", async () => {
+    const { context, run } = fakeContext();
+    await createTicket(context, "/repo", FLAG);
+    expect(createInput(run)).not.toContain("Needed to build");
+  });
+});
+
+const PREDECESSOR = {
+  number: 9000,
+  url: "https://github.com/corekraft/kore/issues/9000",
+  title: "Retire flag ingress-old: delete its off path",
+};
+
+describe("cleanup ticket predecessor", () => {
+  it("names the newest open activation ticket that has a marker line", async () => {
+    const { context } = fakeContext({
+      list: [
+        {
+          number: 9010,
+          url: "https://github.com/corekraft/kore/issues/9010",
+          title: "older",
+          body: `${ticketMarker("flag-a")}\n`,
+          createdAt: "2026-12-01T00:00:00Z",
+        },
+        {
+          number: 9011,
+          url: "https://github.com/corekraft/kore/issues/9011",
+          title: "newest without a marker",
+          body: "no marker here",
+          createdAt: "2026-12-05T00:00:00Z",
+        },
+        {
+          number: 9012,
+          url: "https://github.com/corekraft/kore/issues/9012",
+          title: "newest with a marker",
+          body: `Intro\n${ticketMarker("flag-b")}\n`,
+          createdAt: "2026-12-03T00:00:00Z",
+        },
+      ],
+    });
+    expect(await findPredecessor(context, "/repo")).toEqual({
+      number: 9012,
+      url: "https://github.com/corekraft/kore/issues/9012",
+      title: "newest with a marker",
+    });
+  });
+
+  it("finds no predecessor when no open activation ticket has a marker line", async () => {
+    const { context } = fakeContext({
+      list: [
+        {
+          number: 9011,
+          url: TICKET_URL,
+          title: "unrelated",
+          body: "no marker",
+          createdAt: "2026-12-05T00:00:00Z",
+        },
+      ],
+    });
+    expect(await findPredecessor(context, "/repo")).toBeUndefined();
+  });
+
+  it("lists only open issues with the product-evidence-activation label", async () => {
+    const { context, run } = fakeContext();
+    await findPredecessor(context, "/repo");
+    expect(run.mock.calls[0]?.[1]).toEqual(
+      expect.arrayContaining([
+        "--label",
+        "product-evidence-activation",
+        "--state",
+        "open",
+      ]),
+    );
+  });
+
+  it("names gh auth status when the predecessor list is not JSON", async () => {
+    const { context } = fakeContext({ listText: "<html>rate limited</html>" });
+    await expect(findPredecessor(context, "/repo")).rejects.toThrow(
+      /gh issue list printed text that is not JSON.*gh auth status/,
     );
   });
 });
