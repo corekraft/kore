@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { IdentityContext, IdentityEntry } from "./identity-check.js";
 import { ChartLinkError, exitedWithFailure } from "./identity-helm.js";
 import {
+  CHART_FIXTURES,
   IdentityChartSplit,
   TAGGED_TOGGLES,
   type ChartFixtures,
@@ -288,6 +289,16 @@ describe("IdentityChartSplit fails closed on helm errors and unsupported entries
       0,
     );
     expect(split.proven([], context).size).toBe(0);
+  });
+});
+
+describe("the identity fixtures render the migration job on, so an edit of its template shows", () => {
+  it("includes a golden-path-workload fixture whose render turns the migration job on", () => {
+    const fixtures =
+      CHART_FIXTURES.get("infra/charts/golden-path-workload") ?? [];
+    expect(
+      fixtures.some((args) => args.includes("migration.enabled=true")),
+    ).toBe(true);
   });
 });
 

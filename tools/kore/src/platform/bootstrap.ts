@@ -17,6 +17,7 @@ import type { Runner } from "../runtime/index.js";
 import { closeExistingAdmissionGate } from "./admission-gate.js";
 import { bootstrapComponent } from "./bootstrap-component.js";
 import { assertNoOrphanedReleases } from "./gated-release.js";
+import { liveAlertEmail } from "./live-alert-email.js";
 import { refuseWhileHoldLive } from "./recovery-hold-refusal.js";
 export {
   closeGateIfDegraded,
@@ -65,7 +66,7 @@ export async function bootstrapControllers(
   repository: Repository,
   runner: Runner,
   options: BootstrapOptions = {},
-): Promise<void> {
+): Promise<Repository> {
   if (
     options.recover &&
     featureEnabled(repository.environment, "database-backups")
@@ -76,32 +77,32 @@ export async function bootstrapControllers(
   if (options.refuseLiveHold === true) {
     await refuseWhileHoldLive(repository, runner);
   }
-  await closeApplicationAdmission(repository, runner);
-  const deferred = orphanCheckDeferred(repository);
+  const filled = featureEnabled(repository.environment, "platform-alert-keep")
+    ? await liveAlertEmail(repository, runner)
+    : repository;
+  await closeApplicationAdmission(filled, runner);
+  const deferred = orphanCheckDeferred(filled);
   if (!deferred) {
-    await assertNoOrphanedReleases(repository, runner);
+    await assertNoOrphanedReleases(filled, runner);
   }
   let gatekeeperInstalled = false;
-  for (const component of enabledComponents(repository)) {
+  for (const component of enabledComponents(filled)) {
     if (
       component.phase === "configuration" ||
       component.phase === "enforcement"
     ) {
       continue;
     }
-    await bootstrapComponent(
-      repository,
-      runner,
-      component,
-      gatekeeperInstalled,
-      { onHost: options.onHost },
-    );
+    await bootstrapComponent(filled, runner, component, gatekeeperInstalled, {
+      onHost: options.onHost,
+    });
     gatekeeperInstalled ||= component.name === "gatekeeper";
   }
-  if (isLocalProvider(repository.environment)) {
-    await ensureLocalSigningPublicKey(repository, runner);
+  if (isLocalProvider(filled.environment)) {
+    await ensureLocalSigningPublicKey(filled, runner);
   }
   if (deferred && options.orphanCheck !== "caller") {
-    await assertNoOrphanedReleases(repository, runner);
+    await assertNoOrphanedReleases(filled, runner);
   }
+  return filled;
 }

@@ -26,14 +26,14 @@ import {
 import { writePlatformState } from "./platform-state.js";
 
 export async function platformUp(
-  repository: Repository,
+  initial: Repository,
   runner: Runner,
   options: { recover?: boolean | undefined; onHost?: boolean | undefined } = {},
 ): Promise<void> {
   const onHost =
     options.onHost === true &&
-    featureEnabled(repository.environment, platformRolloutRemoveFlag);
-  await bootstrapControllers(repository, runner, {
+    featureEnabled(initial.environment, platformRolloutRemoveFlag);
+  const repository = await bootstrapControllers(initial, runner, {
     orphanCheck: "caller",
     recover: options.recover,
     refuseLiveHold: true,

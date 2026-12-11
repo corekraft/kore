@@ -245,6 +245,12 @@
       "rules": {
         "import/max-dependencies": "off"
       }
+    },
+    {
+      "files": ["src/platform/bootstrap.ts"],
+      "rules": {
+        "import/max-dependencies": ["error", { "max": 9 }]
+      }
     }
   ]
 }
