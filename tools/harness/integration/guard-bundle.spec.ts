@@ -147,7 +147,7 @@ const runGuard = (payload: unknown) =>
     }),
   });
 
-it("cli: the guard-only bundle, with its compile cache warm, adds at most 150 ms to the bare node startup, recording its events", () => {
+it("cli: the guard-only bundle, with its compile cache warm, adds at most 150 ms to the bare node startup", () => {
   mkdirSync(join(project, "infra", "plans"), { recursive: true });
   execFileSync("git", ["-C", project, "init", "-q"], {
     env: cleanGitEnv(),
