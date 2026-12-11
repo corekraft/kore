@@ -14,6 +14,8 @@ import { assertCanTurnOn } from "./flag-command-helpers.js";
 import { recordedLabels } from "./flag-activation-records.js";
 import { openLedger } from "./ledger-commands.js";
 
+const MERGE_RUN_FLAG = "flag-activate-accepts-merge-run";
+
 interface MergeRunAsk {
   flag: string;
   environment: string;
@@ -27,9 +29,9 @@ async function assertMergeRunOpen(
   { flag, environment, overlay, source }: MergeRunAsk,
 ): Promise<void> {
   const local = await readOverlay(deps.fs, base, LOCAL_ENVIRONMENT);
-  if (local.features["flag-activate-accepts-merge-run"] !== true) {
+  if (local.features[MERGE_RUN_FLAG] !== true) {
     throw new FlagError(
-      `--source merge-run is not available: flag-activate-accepts-merge-run is off in ${local.path}, so ${overlay.path} is unchanged. Run \`harness flag activate ${flag} --environment ${environment}\` without --source.`,
+      `--source merge-run is not available: ${MERGE_RUN_FLAG} is off in ${local.path}, so ${overlay.path} is unchanged. Run \`harness flag activate ${flag} --environment ${environment}\` without --source.`,
     );
   }
   if (source !== "merge-run") {
