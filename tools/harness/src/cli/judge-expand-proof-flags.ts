@@ -43,12 +43,12 @@ function unreadableFiles(pr: number): JudgeError {
   );
 }
 
-function unreadablePatch(): string {
-  return `GitHub gave no readable patch for ${FLAG_MANIFEST}, so the flags it adds cannot be read. GitHub omits the patch of a large diff, and a rerun gets the same omission, so this expand PR stays refused. Move the flag catalog change to a smaller expand PR.`;
+function unreadablePatch(pr: number): string {
+  return `GitHub gave no readable patch for ${FLAG_MANIFEST}, so the flags it adds cannot be read. GitHub omits the patch of a large diff, and a rerun gets the same omission, so this command cannot prove expand PR ${pr}. Send its contract back as missing proof with \`harness judge send-back <contract-pr> --reason "<why>" --category missing-proof\`, and name expand PR ${pr} to the lead.`;
 }
 
 function unverified(name: string, pr: number): string {
-  return `flag ${name}, added to ${FLAG_MANIFEST} by the expand PR, has no confirmed local verification outcome on main. Record one with \`harness outcome record --idea <idea> --kind verification --source live-run --result confirmed --flag ${name} --environment local --evidence <run> --summary <text>\`, merge it to main, then rerun \`harness judge expand-proof ${pr}\`.`;
+  return `flag ${name}, added to ${FLAG_MANIFEST} by the expand PR, has no confirmed local verification outcome on main. Record one with \`harness outcome record --idea <idea> --kind verification --source live-run --result confirmed --flag ${name} --environment local --evidence <run> --summary <text> --path <flagged path>\`, merge it to main, then rerun \`harness judge expand-proof ${pr}\`.`;
 }
 
 export async function flagRefusals(
@@ -71,7 +71,7 @@ export async function flagRefusals(
   }
   const added = row[1] === null ? undefined : flagsAdded(row[1]);
   if (added === undefined) {
-    return [unreadablePatch()];
+    return [unreadablePatch(pr)];
   }
   if (added.length === 0) {
     return [];
