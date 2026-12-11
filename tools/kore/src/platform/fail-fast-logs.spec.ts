@@ -164,8 +164,13 @@ test("a pod labelled for another release is not reported, and an unlabelled pod 
   ]);
 });
 
-test("any other failure to read a pod's logs is rethrown, never read as empty logs", async () => {
-  const unreadable = new Error("kubectl exploded");
+test("a refusal to read a pod's logs, such as forbidden access, is rethrown and never read as empty logs", async () => {
+  const refused = new CommandError("kubectl", [], {
+    stdout: "",
+    stderr:
+      'pods "registry-1" is forbidden: User "jun" cannot get resource "pods/log"',
+    code: 1,
+  });
   const { runner } = runnerFake((_command, args) => {
     if (args.includes("pods")) {
       return {
@@ -176,12 +181,21 @@ test("any other failure to read a pod's logs is rethrown, never read as empty lo
         code: 0,
       };
     }
-    throw unreadable;
+    throw refused;
   });
 
-  await expect(releasePodLogs(runner, base, "registry")).rejects.toBe(
-    unreadable,
+  await expect(releasePodLogs(runner, base, "registry")).rejects.toBe(refused);
+});
+
+test("a pod that failed has its logs read, even when no container restarted", async () => {
+  const { runner } = clusterWith(
+    [podOf("job-1", [{ ready: false }], "Failed")],
+    () => "job output",
   );
+
+  await expect(releasePodLogs(runner, base, "registry")).resolves.toEqual([
+    { pod: "job-1", ready: false, text: "job output" },
+  ]);
 });
 
 test("a namespace that does not exist yet reads as no pods, so there are no logs", async () => {

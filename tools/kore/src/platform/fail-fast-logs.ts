@@ -3,6 +3,7 @@ import { NOT_YET_THERE } from "./readiness-poll.js";
 
 const INSTANCE_LABEL = "app.kubernetes.io/instance";
 const LOG_LINES = "20";
+const LOGS_NOT_THERE_YET = /not found|waiting to start/i;
 
 interface ContainerStatus {
   name: string;
@@ -45,7 +46,11 @@ function running(pod: PodItem): boolean {
 }
 
 function started(pod: PodItem): boolean {
-  return running(pod) || allContainers(pod).some(hasRestarted);
+  return (
+    running(pod) ||
+    pod.status?.phase === "Failed" ||
+    allContainers(pod).some(hasRestarted)
+  );
 }
 
 function ready(pod: PodItem): boolean {
@@ -86,7 +91,10 @@ async function logsOf(
     );
     return stdout.trim();
   } catch (error) {
-    if (error instanceof CommandError) {
+    if (
+      error instanceof CommandError &&
+      LOGS_NOT_THERE_YET.test(error.message)
+    ) {
       return "";
     }
     throw error;
