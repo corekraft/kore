@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { flagRefusals } from "./judge-expand-proof-flags.js";
+import { flagRefusals, refusalsOf } from "./judge-expand-proof-flags.js";
 import {
   flagsAdded,
   verifiedFlagsOnMain,
@@ -13,6 +13,7 @@ vi.mock("./judge-expand-proof-outcomes.js", () => ({
 const REPO = "corekraft/kore";
 const CATALOG = "infra/catalog/flags.yaml";
 const PATCH = '+      "name": "new-flag",\n';
+const LOCAL = ["local", "k3d-kore-local"];
 
 function apiReturning(output: string) {
   return vi.fn(async (_args: readonly string[]) => output);
@@ -30,7 +31,7 @@ beforeEach(() => {
 
 describe("flagRefusals passes an expand PR that adds no flag", () => {
   it("passes, and reads no flag name, when the expand PR does not change the flag catalog", async () => {
-    expect(await flagRefusals(apiReturning(""), REPO, 42)).toEqual({
+    expect(await flagRefusals(apiReturning(""), REPO, 42, LOCAL)).toEqual({
       kind: "passed",
     });
     expect(flagsAdded).not.toHaveBeenCalled();
@@ -40,7 +41,7 @@ describe("flagRefusals passes an expand PR that adds no flag", () => {
     vi.mocked(flagsAdded).mockReturnValue(["new-flag"]);
     vi.mocked(verifiedFlagsOnMain).mockResolvedValue(new Set(["new-flag"]));
     expect(
-      await flagRefusals(apiReturning(catalogRow(PATCH)), REPO, 42),
+      await flagRefusals(apiReturning(catalogRow(PATCH)), REPO, 42, LOCAL),
     ).toEqual({ kind: "passed" });
   });
 
@@ -51,6 +52,7 @@ describe("flagRefusals passes an expand PR that adds no flag", () => {
         apiReturning(catalogRow('-  "name": "old",\n')),
         REPO,
         42,
+        LOCAL,
       ),
     ).toEqual({ kind: "passed" });
     expect(verifiedFlagsOnMain).not.toHaveBeenCalled();
@@ -62,7 +64,7 @@ describe("flagRefusals names each added flag with no confirmed local verificatio
     vi.mocked(flagsAdded).mockReturnValue(["new-flag"]);
     vi.mocked(verifiedFlagsOnMain).mockResolvedValue(new Set());
     expect(
-      await flagRefusals(apiReturning(catalogRow(PATCH)), REPO, 42),
+      await flagRefusals(apiReturning(catalogRow(PATCH)), REPO, 42, LOCAL),
     ).toEqual({ kind: "unverified", names: ["new-flag"] });
   });
 
@@ -70,30 +72,32 @@ describe("flagRefusals names each added flag with no confirmed local verificatio
     vi.mocked(flagsAdded).mockReturnValue(["a-flag", "b-flag"]);
     vi.mocked(verifiedFlagsOnMain).mockResolvedValue(new Set(["b-flag"]));
     expect(
-      await flagRefusals(apiReturning(catalogRow(PATCH)), REPO, 42),
+      await flagRefusals(apiReturning(catalogRow(PATCH)), REPO, 42, LOCAL),
     ).toEqual({ kind: "unverified", names: ["a-flag"] });
   });
 
-  it("reads the verified flags of main for the repository", async () => {
+  it("reads the verified flags of main for the repository and the environment names", async () => {
     const api = apiReturning(catalogRow(PATCH));
     vi.mocked(flagsAdded).mockReturnValue(["new-flag"]);
     vi.mocked(verifiedFlagsOnMain).mockResolvedValue(new Set(["new-flag"]));
-    await flagRefusals(api, REPO, 42);
-    expect(verifiedFlagsOnMain).toHaveBeenCalledWith(api, REPO);
+    await flagRefusals(api, REPO, 42, LOCAL);
+    expect(verifiedFlagsOnMain).toHaveBeenCalledWith(api, REPO, LOCAL);
   });
 });
 
 describe("flagRefusals refuses a catalog patch it cannot read", () => {
   it("refuses with the unreadable-patch refusal when GitHub gives no patch for the catalog, and reads no outcome", async () => {
     expect(
-      await flagRefusals(apiReturning(catalogRow(null)), REPO, 42),
+      await flagRefusals(apiReturning(catalogRow(null)), REPO, 42, LOCAL),
     ).toEqual({ kind: "unreadable-patch", refusal: UNREADABLE_PATCH });
     expect(verifiedFlagsOnMain).not.toHaveBeenCalled();
   });
 
   it("refuses an empty patch the same way, because it names no flag to read", async () => {
     vi.mocked(flagsAdded).mockReturnValue(undefined);
-    expect(await flagRefusals(apiReturning(catalogRow("")), REPO, 42)).toEqual({
+    expect(
+      await flagRefusals(apiReturning(catalogRow("")), REPO, 42, LOCAL),
+    ).toEqual({
       kind: "unreadable-patch",
       refusal: UNREADABLE_PATCH,
     });
@@ -104,7 +108,7 @@ describe("flagRefusals refuses a catalog patch it cannot read", () => {
 describe("flagRefusals reads GitHub's answer for the changed files", () => {
   it("asks GitHub for the changed files with a jq filter that reads each file in the array", async () => {
     const api = apiReturning("");
-    await flagRefusals(api, REPO, 42);
+    await flagRefusals(api, REPO, 42, LOCAL);
     expect(api).toHaveBeenCalledWith([
       "api",
       "--paginate",
@@ -115,9 +119,35 @@ describe("flagRefusals reads GitHub's answer for the changed files", () => {
   });
 
   it("reports unreadable files, and reads no outcome, when a changed-file row is not JSON", async () => {
-    expect(await flagRefusals(apiReturning("not json\n"), REPO, 42)).toEqual({
-      kind: "unreadable-files",
-    });
+    expect(
+      await flagRefusals(apiReturning("not json\n"), REPO, 42, LOCAL),
+    ).toEqual({ kind: "unreadable-files" });
     expect(verifiedFlagsOnMain).not.toHaveBeenCalled();
+  });
+});
+
+describe("refusalsOf words each refusal for the person who ran the command", () => {
+  it("gives no refusal for a passed check", () => {
+    expect(refusalsOf(42, { kind: "passed" })).toEqual([]);
+  });
+
+  it("names harness judge expand-proof with the PR in the unreadable-output refusal", () => {
+    expect(refusalsOf(42, { kind: "unreadable-files" })).toEqual([
+      "gh returned unreadable output for the changed files of expand PR #42. Check `gh auth status`, then rerun `harness judge expand-proof 42`.",
+    ]);
+  });
+
+  it("gives the unreadable-patch refusal the check already carries", () => {
+    expect(
+      refusalsOf(42, { kind: "unreadable-patch", refusal: UNREADABLE_PATCH }),
+    ).toEqual([UNREADABLE_PATCH]);
+  });
+
+  it("gives one unverified-flag refusal per flag, each naming the flag and harness judge expand-proof", () => {
+    const names = ["a-flag", "b-flag"];
+    expect(refusalsOf(42, { kind: "unverified", names })).toEqual([
+      "flag a-flag, added to infra/catalog/flags.yaml by expand PR #42, has no confirmed local verification outcome on main. Record one with `harness outcome record --idea <idea> --kind verification --source live-run --result confirmed --flag a-flag --environment local --evidence <run> --summary <text> --path <flagged path>`, merge it to main, then rerun `harness judge expand-proof 42`.",
+      "flag b-flag, added to infra/catalog/flags.yaml by expand PR #42, has no confirmed local verification outcome on main. Record one with `harness outcome record --idea <idea> --kind verification --source live-run --result confirmed --flag b-flag --environment local --evidence <run> --summary <text> --path <flagged path>`, merge it to main, then rerun `harness judge expand-proof 42`.",
+    ]);
   });
 });

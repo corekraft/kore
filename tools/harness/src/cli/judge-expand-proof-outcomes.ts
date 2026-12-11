@@ -1,4 +1,9 @@
-import { LOCAL_ENVIRONMENT, outcomeFields } from "../flag/index.js";
+import {
+  namedBy,
+  namesOf,
+  outcomeFields,
+  type OutcomeEnvironment,
+} from "../flag/index.js";
 import { outcomeSection } from "../idea/index.js";
 import { headOutcomes } from "../judge/index.js";
 
@@ -25,6 +30,7 @@ export function flagsAdded(patch: string): string[] | undefined {
 export async function verifiedFlagsOnMain(
   api: Api,
   repo: string,
+  environment: OutcomeEnvironment,
 ): Promise<Set<string>> {
   const records = headOutcomes(api, repo, MAIN);
   const found = new Set<string>();
@@ -39,7 +45,7 @@ export async function verifiedFlagsOnMain(
       flag !== undefined &&
       fields.get("Kind") === "verification" &&
       fields.get("Result") === "confirmed" &&
-      fields.get("Environment") === LOCAL_ENVIRONMENT
+      namedBy(fields.get("Environment"), namesOf(environment))
     ) {
       found.add(flag);
     }

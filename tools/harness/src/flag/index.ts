@@ -45,6 +45,7 @@ export {
 export { isRunRefusal } from "./run-gate.js";
 export type { OutcomeRecords } from "./outcome-records.js";
 export type { OutcomeEnvironment } from "./environment-names.js";
+export { namedBy, namesOf } from "./environment-names.js";
 export {
   clearanceProof,
   findProof,

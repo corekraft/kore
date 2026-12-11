@@ -47,7 +47,7 @@ const JUDGE_ACCOUNTS: readonly string[] = KNOWN_APP_LOGINS.map(
   normalizeLogin,
 ).filter((login) => login === "kore-judge");
 
-const isJudgeAccount = (login: string): boolean =>
+export const isJudgeAccount = (login: string): boolean =>
   JUDGE_ACCOUNTS.includes(normalizeLogin(login));
 
 const trusted = (login: string, owner: string): boolean =>
