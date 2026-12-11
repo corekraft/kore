@@ -7,10 +7,12 @@ import {
 import { isTimestamp } from "../ledger/index.js";
 import type { CommandContext } from "../runtime/index.js";
 import { flowCommands } from "./flow-commands.js";
+import { mainMergeReport } from "./flow-commands-main-merge.js";
 import { openLedger } from "./ledger-commands.js";
 import { sendBackTierReportLines } from "./flow-lines-send-back-split.js";
 import { lightPathOn } from "./flow-light-path.js";
 import { mergedSessionReportLines } from "./flow-lines-merged-sessions-report.js";
+import { mainMergeLines } from "./flow-lines-main-merge.js";
 import {
   contextOf,
   emptyReport,
@@ -33,6 +35,12 @@ vi.mock("./flow-merge-stage.js");
 vi.mock("./flow-lines-send-back-split.js");
 vi.mock("./flow-light-path.js");
 vi.mock("./flow-lines-merged-sessions-report.js");
+vi.mock("./flow-commands-main-merge.js", () => ({
+  mainMergeReport: vi.fn(() => Promise.resolve({})),
+}));
+vi.mock("./flow-lines-main-merge.js", () => ({
+  mainMergeLines: vi.fn(() => ["MAIN-MERGE-SENTINEL"]),
+}));
 
 const run = (context: CommandContext) => flowCommands.report?.run(context);
 
@@ -181,5 +189,55 @@ describe("flow report: the split date (#1047)", () => {
       }),
     );
     expect(stdout.mock.calls[0]?.[0]).toContain("TIER-AND-SPLIT-LINE\n");
+  });
+});
+
+describe("flow report: the re-reviews that follow a merge of main alone, behind verdict-carry", () => {
+  const SPLIT_AT = "2026-11-16T00:00:00Z";
+  const mainMerge = {
+    at: "2026-11-16T00:00:00.000Z",
+    before: { reReviews: 1, afterMainMerge: 1, mergeStageWaitSeconds: 40 },
+    after: { reReviews: 1, afterMainMerge: 0, mergeStageWaitSeconds: 90 },
+  };
+
+  it("prints the lines the main-merge module gives for the figures the command gives", async () => {
+    vi.mocked(isTimestamp).mockReturnValue(true);
+    ledgerOf();
+    vi.mocked(buildReport).mockReturnValue(emptyReport());
+    vi.mocked(mainMergeReport).mockResolvedValueOnce({ mainMerge });
+    const { context, stdout } = contextOf({ "split-at": SPLIT_AT });
+
+    await run(context);
+
+    expect(mainMergeLines).toHaveBeenCalledWith(mainMerge);
+    expect(stdout.mock.calls[0]?.[0]).toContain("MAIN-MERGE-SENTINEL\n");
+  });
+
+  it("prints no main-merge line when the command gives none, as with the flag off", async () => {
+    vi.mocked(isTimestamp).mockReturnValue(true);
+    ledgerOf();
+    vi.mocked(buildReport).mockReturnValue(emptyReport());
+    vi.mocked(mainMergeReport).mockResolvedValueOnce({});
+    vi.mocked(mainMergeLines).mockClear();
+    const { context, stdout } = contextOf({ "split-at": SPLIT_AT });
+
+    await run(context);
+
+    expect(mainMergeLines).not.toHaveBeenCalled();
+    expect(stdout.mock.calls[0]?.[0]).not.toContain("MAIN-MERGE-SENTINEL");
+  });
+
+  it("carries the figures as mainMerge in the --json report", async () => {
+    vi.mocked(isTimestamp).mockReturnValue(true);
+    ledgerOf();
+    vi.mocked(buildReport).mockReturnValue(emptyReport());
+    vi.mocked(mainMergeReport).mockResolvedValueOnce({ mainMerge });
+    const { context, stdout } = contextOf({ "split-at": SPLIT_AT }, true);
+
+    await run(context);
+
+    expect(JSON.parse(stdout.mock.calls[0]?.[0] as string)).toMatchObject({
+      mainMerge,
+    });
   });
 });
