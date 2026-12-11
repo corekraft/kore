@@ -55,7 +55,7 @@ export async function readPr(
       "view",
       String(pr),
       "--json",
-      "baseRefOid,body,closingIssuesReferences,comments,commits,headRefOid,statusCheckRollup,title",
+      "baseRefName,baseRefOid,body,closingIssuesReferences,comments,commits,headRefOid,statusCheckRollup,title",
       "--repo",
       repo,
     ],

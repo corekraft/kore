@@ -32,8 +32,9 @@ import {
   type Report,
 } from "./precheck-pattern.js";
 import { readAppChecks, type AppTarget } from "./precheck-app.js";
+import { invalidReport } from "./precheck-report.js";
 import { attachLiveRun } from "./live-run.js";
-import { gatheredOf } from "./precheck-checks.js";
+import { gatheredOf, type Gathered } from "./precheck-checks.js";
 import { retirementOf, withRetirement } from "./retire-gather.js";
 import type { RetireRead } from "./retire-gather.js";
 import { apiFor, gh, readPr } from "./pr-read.js";
@@ -145,19 +146,6 @@ async function expandedOf(
   return { verdict: withRetirement(verdict, retirement), checks };
 }
 
-const invalidReport = (
-  pr: number,
-  reviewers: readonly string[],
-  reason: string,
-): Report => ({
-  pr,
-  ok: false,
-  reviewers: [...reviewers],
-  pattern: undefined,
-  idea: undefined,
-  declaration: { ok: false, reason },
-});
-
 async function appPrecheck(
   context: CommandContext,
   target: AppTarget,
@@ -194,8 +182,10 @@ async function provenOf(read: {
   files: ChangedFile[];
   reviewers: readonly string[];
   readWriter?: ReadWriter | undefined;
+  carry?: Gathered["carry"];
 }) {
-  const { context, root, repo, pr, pattern, view, files, reviewers } = read;
+  const { context, root, repo, pr, pattern, view, files, reviewers, carry } =
+    read;
   const unavailable: string[] = [];
   const identical = await readIdentity(
     { runner: context.deps.runner, root, pattern },
@@ -220,6 +210,7 @@ async function provenOf(read: {
     view,
     reviewers,
     pattern,
+    carry: carry && { ...carry, runner: context.deps.runner, repo },
     paths: files.flatMap((file) =>
       file.previousPath === "" || file.previousPath === file.path
         ? [file.path]
@@ -251,7 +242,7 @@ export async function precheck(...args: PrecheckArgs): Promise<Report> {
   if (!declaration.ok) {
     return invalidReport(pr, reviewers, declaration.reason);
   }
-  const { api, files, base, ...light } = await gatheredOf({
+  const { api, files, base, carry, ...light } = await gatheredOf({
     context,
     root,
     repo,
@@ -276,6 +267,7 @@ export async function precheck(...args: PrecheckArgs): Promise<Report> {
     root,
     repo,
     pr,
+    carry,
     pattern: declaration.pattern,
     view,
     files,
