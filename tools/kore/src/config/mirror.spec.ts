@@ -8,11 +8,13 @@ import {
   fakeEnvironment,
   fakeRepository,
 } from "./config-support.js";
+import { valuesGatedOff } from "./features.js";
 import { manifestImages } from "./manifest-images.js";
 import { managedMirrorErrors, mirrorRewriteErrors } from "./mirror.js";
 
 vi.mock("node:fs/promises");
 vi.mock("node:path");
+vi.mock("./features.js");
 vi.mock("./manifest-images.js");
 
 const listDir =
@@ -256,7 +258,7 @@ test("a missing manifest source adds no rewrite, and its absence is reported els
   expect(errors[0]).toMatch(/^alpha: no managed rewrite/);
 });
 
-function gatedRepository(features: Record<string, boolean>) {
+function gatedRepository() {
   return fakeRepository({
     root: "/repo",
     catalog: {
@@ -269,7 +271,6 @@ function gatedRepository(features: Record<string, boolean>) {
     },
     environment: fakeEnvironment({
       platformMirror: MIRROR,
-      features,
       componentValues: { "kore-ui": ["env/ui.json", "env/ui-disk.json"] },
     }),
   });
@@ -278,9 +279,18 @@ function gatedRepository(features: Record<string, boolean>) {
 test("an overlay layer its flag gates off is not read, so the rewrites it holds do not count", async () => {
   files["/repo/env/ui.json"] = overlayJson(`${MIRROR}/alpha`);
   files["/repo/env/ui-disk.json"] = overlayJson(`${MIRROR}/beta`);
-  const errors = await managedMirrorErrors(
-    gatedRepository({ "disk-alerts": false }),
-    [approved("alpha", A), approved("beta", B)],
+  vi.mocked(valuesGatedOff).mockImplementation(
+    (_environment, _component, path) => path === "env/ui-disk.json",
+  );
+  const repository = gatedRepository();
+  const errors = await managedMirrorErrors(repository, [
+    approved("alpha", A),
+    approved("beta", B),
+  ]);
+  expect(valuesGatedOff).toHaveBeenCalledWith(
+    repository.environment,
+    repository.catalog.components[0],
+    "env/ui-disk.json",
   );
   expect(readFile).not.toHaveBeenCalledWith("/repo/env/ui-disk.json", "utf8");
   expect(errors).toEqual([
@@ -291,10 +301,11 @@ test("an overlay layer its flag gates off is not read, so the rewrites it holds 
 test("an overlay layer its flag gates on is read, and its rewrites count", async () => {
   files["/repo/env/ui.json"] = overlayJson(`${MIRROR}/alpha`);
   files["/repo/env/ui-disk.json"] = overlayJson(`${MIRROR}/beta`);
-  const errors = await managedMirrorErrors(
-    gatedRepository({ "disk-alerts": true }),
-    [approved("alpha", A), approved("beta", B)],
-  );
+  vi.mocked(valuesGatedOff).mockReturnValue(false);
+  const errors = await managedMirrorErrors(gatedRepository(), [
+    approved("alpha", A),
+    approved("beta", B),
+  ]);
   expect(readFile).toHaveBeenCalledWith("/repo/env/ui-disk.json", "utf8");
   expect(errors).toEqual([]);
 });

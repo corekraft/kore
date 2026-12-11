@@ -1,8 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { imageListErrors } from "../../src/config/approved.js";
-import { componentValues, loadRepository } from "../../src/config/index.js";
-import { checkRecovery } from "../../src/ops/recovery.js";
+import {
+  componentValues,
+  imageListErrors,
+  loadRepository,
+} from "../../src/config/index.js";
+import { checkRecovery } from "../../src/ops/index.js";
 
 const DISK_LAYER = "infra/environments/vps/values/prometheus-disk-alerts.yaml";
 
