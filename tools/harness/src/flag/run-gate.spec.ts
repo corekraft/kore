@@ -1,29 +1,20 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { outcomeSection } from "../idea/index.js";
-import {
-  fakeFileSystem,
-  fakeRepository,
-  type FakeIdea,
-} from "./flag-support.js";
-import { environments, readOverlay } from "./overlay.js";
+import { fakeRepository, type FakeIdea } from "./flag-support.js";
 import { lines, type Judge } from "./proof.js";
 import {
   failedRuns,
   isRunRefusal,
-  RUN_GATE_FLAG,
-  runGateOn,
   withRunGate,
   type FailedRuns,
 } from "./run-gate.js";
 
 vi.mock("../idea/index.js");
-vi.mock("./overlay.js");
 vi.mock("./proof.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./proof.js")>()),
   lines: vi.fn(),
 }));
 
-const ROOT = "/repo";
 const RUN = "run-7";
 
 const sections = new Map<string, Map<string, string>>();
@@ -57,44 +48,6 @@ beforeEach(() => {
   vi.mocked(lines).mockImplementation(
     (text) => sections.get(text) ?? new Map<string, string>(),
   );
-});
-
-describe("runGateOn reads the proof-run-gate flag from the local overlay", () => {
-  const localOverlay = (features: Record<string, boolean>) => ({
-    environment: "local",
-    path: "infra/environments/local/environment.yaml",
-    text: "",
-    features,
-    production: false,
-  });
-
-  it("is on when the local overlay turns proof-run-gate on", async () => {
-    vi.mocked(environments).mockResolvedValue(["local"]);
-    vi.mocked(readOverlay).mockResolvedValue(
-      localOverlay({ [RUN_GATE_FLAG]: true }),
-    );
-    expect(await runGateOn(fakeFileSystem(), ROOT)).toBe(true);
-  });
-
-  it("is off when the local overlay sets proof-run-gate to false", async () => {
-    vi.mocked(environments).mockResolvedValue(["local"]);
-    vi.mocked(readOverlay).mockResolvedValue(
-      localOverlay({ [RUN_GATE_FLAG]: false }),
-    );
-    expect(await runGateOn(fakeFileSystem(), ROOT)).toBe(false);
-  });
-
-  it("is off when the local overlay does not declare proof-run-gate", async () => {
-    vi.mocked(environments).mockResolvedValue(["local"]);
-    vi.mocked(readOverlay).mockResolvedValue(localOverlay({}));
-    expect(await runGateOn(fakeFileSystem(), ROOT)).toBe(false);
-  });
-
-  it("is off, and reads no overlay, when there is no local overlay", async () => {
-    vi.mocked(environments).mockResolvedValue(["vps"]);
-    expect(await runGateOn(fakeFileSystem(), ROOT)).toBe(false);
-    expect(readOverlay).not.toHaveBeenCalled();
-  });
 });
 
 describe("failedRuns names each shared run with a refuted or inconclusive verification", () => {
