@@ -77,3 +77,11 @@ The advisor decided this on [Names and certificates: certificates for the defaul
 - **Other names.** Claimed names and names under other domains stay on HTTP-01.
 - **Transparency log.** The log shows each such service name. The public DNS shows the same name.
 - **Why.** One Certificate for each public name in the suborg namespace needs no cross-namespace Secret and no copied wildcard key. DNS-01 can be Ready before a public A record exists. Both outweigh the wildcard's keeping service names out of certificate transparency, which this amendment gives up.
+
+## Amendment, 2026-12-10: the platform namespace routes to the shared Gateway when the domains are equal
+
+The change is [Route a platform app to the listener https-platform when the internal and platform domains are equal](https://github.com/corekraft/kore/issues/4459). It is an exception to the route attachment of the Decision.
+
+- **Exception.** While `service-listener-sets` is on and the internal domain equals the platform domain, a service of the organization `platform` parents its route on the `https-platform` listener of the internal Gateway alone. It has no ListenerSet parent for its suborg.
+- **Why.** With equal domains the chart creates no ListenerSet `internal` in the namespace `platform`. Its names `<service>.platform.<internalDomain>` then match only the shared Gateway's `https-platform` listener, whose hostname is `*.platform.<platformDomain>`.
+- **Other cases.** Other organizations, and the namespace `platform` while the domains differ, keep the parents of the Decision.

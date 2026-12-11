@@ -297,7 +297,7 @@
           }
         },
         "internalListenerSet": {
-          "description": "The suborg namespace. Its internal ListenerSet, whose listener named internal holds the internal name, is in it, and so is each external ListenerSet and its Certificate the chart renders for the service (Services attach to the platform Gateways through ListenerSets and hostname claims). Read only while service-listener-sets is on. Every route parents on the internal ListenerSet, since a Gateway parent never attaches to a ListenerSet listener.",
+          "description": "The suborg namespace. Its internal ListenerSet, whose listener named internal holds the internal name, is in it, and so is each external ListenerSet and its Certificate the chart renders for the service (Services attach to the platform Gateways through ListenerSets and hostname claims). Read only while service-listener-sets is on. Every route parents on the internal ListenerSet, unless internalGateway.sectionName is set, since a Gateway parent never attaches to a ListenerSet listener.",
           "type": "object",
           "required": ["namespace"],
           "additionalProperties": false,
@@ -312,7 +312,12 @@
           "additionalProperties": false,
           "properties": {
             "name": { "type": "string", "minLength": 1 },
-            "namespace": { "type": "string", "minLength": 1 }
+            "namespace": { "type": "string", "minLength": 1 },
+            "sectionName": {
+              "description": "The listener of the internal Gateway the route parents on. Kore sets it to https-platform only for the namespace platform while the internal and platform domains are equal, because that namespace then has no internal ListenerSet and its names sit under the https-platform listener of the shared Gateway. Unset, the route parents on the https listener and on the internal ListenerSet. Read only while `service-listener-sets` is on.",
+              "type": "string",
+              "minLength": 1
+            }
           }
         },
         "externalGateway": {
