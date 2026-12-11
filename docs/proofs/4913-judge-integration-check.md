@@ -1,6 +1,6 @@
 # Report: the judge refuses a head whose integration check is not green
 
-Status: **pending**. No live read has recorded a verdict yet. The first read runs on the head that pushed this line, while its `integration` check is still running.
+Status: **pending**. No live read has recorded a verdict yet. The pending read runs on the head that pushed this line, as a second attempt, while its `integration` check is still running.
 
 This report carries the live proof of [judge-integration-check refuses a head whose integration check is not green](../ideas/0219-judge-integration-check-refuses-a-head-not-green.md). The proof's issue is [judge-integration-check refuses a head whose integration check is not green](https://github.com/corekraft/kore/issues/4913).
 
