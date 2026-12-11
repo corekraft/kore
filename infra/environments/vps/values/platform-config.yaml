@@ -2,7 +2,6 @@
   "environment": "vps",
   "gateway": { "port": 443, "certificateSecret": "kore-local-tls" },
   "issuer": { "name": "kore-local-ca" },
-  "acmeDns01": { "certificateIssuer": "letsencrypt-production" },
   "secrets": { "sourceNamespace": "external", "storeName": "platform-secrets" },
   "externalGateway":
     {
