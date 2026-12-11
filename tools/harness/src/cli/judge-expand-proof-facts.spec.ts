@@ -98,6 +98,22 @@ describe("expandProofRefusals reads the merge and the check run", () => {
       "no check run named check from github-actions ran on merge commit abc123",
     );
   });
+
+  it("asks to wait, not to fix, when the check run has not finished", async () => {
+    const queued = JSON.stringify({
+      check_runs: [
+        { name: "check", conclusion: null, app: { slug: "github-actions" } },
+      ],
+    });
+    const refusals = await expandProofRefusals(
+      apiOf(mergedRoutes([["commits/abc123/check-runs", queued]])),
+      REPO,
+      42,
+    );
+    expect(refusals.join("\n")).toContain(
+      "the check run named check on merge commit abc123 of expand PR #42 has not finished; wait for it to finish",
+    );
+  });
 });
 
 describe("expandProofRefusals reads the added files on main", () => {
@@ -105,7 +121,10 @@ describe("expandProofRefusals reads the added files on main", () => {
     const refusals = await expandProofRefusals(
       apiOf(
         mergedRoutes([
-          ["contents/tools/harness/src/cli/new.ts?ref=main", new Error("404")],
+          [
+            "contents/tools/harness/src/cli/new.ts?ref=main",
+            new Error("HTTP 404: Not Found"),
+          ],
         ]),
       ),
       REPO,
@@ -141,7 +160,10 @@ describe("expandProofRefusals reads the added files on main", () => {
       apiOf(
         mergedRoutes([
           ["pulls/42/files", `${spaced}\n`],
-          ["contents/tools/harness/my%20new.ts?ref=main", new Error("404")],
+          [
+            "contents/tools/harness/my%20new.ts?ref=main",
+            new Error("HTTP 404: Not Found"),
+          ],
         ]),
       ),
       REPO,
@@ -149,6 +171,22 @@ describe("expandProofRefusals reads the added files on main", () => {
     );
     expect(refusals.join("\n")).toContain(
       "tools/harness/my new.ts, added by expand PR #42, is not on main",
+    );
+  });
+});
+
+describe("expandProofRefusals reads GitHub's answers", () => {
+  it("throws, rather than refusing the file, when GitHub fails for a reason other than a missing file", async () => {
+    const api = apiOf(
+      mergedRoutes([
+        [
+          "contents/tools/harness/src/cli/new.ts?ref=main",
+          new Error("HTTP 500: server error"),
+        ],
+      ]),
+    );
+    await expect(expandProofRefusals(api, REPO, 42)).rejects.toThrow(
+      "HTTP 500: server error",
     );
   });
 

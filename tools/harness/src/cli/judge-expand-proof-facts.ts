@@ -8,6 +8,7 @@ type Row = readonly [status: string, file: string];
 const MAIN = "main";
 const CHECK = "check";
 const CI_APP = "github-actions";
+const NOT_FOUND = /HTTP 404|Not Found/;
 const FILES_JQ = ".[] | [.status, .filename] | @json";
 
 const rerun = (pr: number) =>
@@ -71,8 +72,11 @@ async function onMain(api: Api, repo: string, file: string): Promise<boolean> {
       ".path",
     ]);
     return true;
-  } catch {
-    return false;
+  } catch (error) {
+    if (error instanceof Error && NOT_FOUND.test(error.message)) {
+      return false;
+    }
+    throw error;
   }
 }
 
@@ -130,6 +134,11 @@ async function checkRefusals(
       `no check run named ${CHECK} from ${CI_APP} ran on merge commit ${sha} of expand PR #${pr}; rerun the check on main. ${rerun(pr)}`,
     ];
   }
+  if (runs.some((run) => typeof run["conclusion"] !== "string")) {
+    return [
+      `the check run named ${CHECK} on merge commit ${sha} of expand PR #${pr} has not finished; wait for it to finish. ${rerun(pr)}`,
+    ];
+  }
   return runs.some((run) => run["conclusion"] !== "success")
     ? [
         `the check run named ${CHECK} on merge commit ${sha} of expand PR #${pr} did not succeed; fix it on main. ${rerun(pr)}`,
@@ -147,7 +156,7 @@ async function fileRefusals(
   for (const [status, file] of rows) {
     if (status === "added" && !(await onMain(api, repo, file))) {
       refusals.push(
-        `${file}, added by expand PR #${pr}, is not on main, or GitHub cannot read it there; merge the PR into main first. ${rerun(pr)}`,
+        `${file}, added by expand PR #${pr}, is not on main: it was removed or renamed after the merge. Restore it on main, then rerun \`harness judge expand-proof ${pr}\`.`,
       );
     }
   }
