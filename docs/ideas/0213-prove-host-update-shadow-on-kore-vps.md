@@ -6,6 +6,7 @@ measurement: On kore-vps, read the file /var/lib/kore-host-update/record.jsonl a
 safety-pattern: feature-flagged
 date: 2026-12-11
 issue: https://github.com/corekraft/kore/issues/4713
+outcome: confirmed
 ---
 
 # Idea 0213: Prove host-update-shadow on kore-vps
@@ -31,3 +32,18 @@ With the flag off, the same apply removes the timer, the service, the user and t
 ## Safety
 
 `feature-flagged`. The flag is off in `infra/environments/vps/environment.yaml`. The flag turns on only after `harness outcome record` with a live-run outcome for `host-update-shadow` in vps, then `harness flag activate`.
+
+## Outcome
+
+- Result: confirmed
+- Kind: verification
+- Source: live-run
+- Flag: host-update-shadow
+- Environment: vps
+- Build: b22e6d70f2186a543bf90059b2bafbfd31e93f6e
+- Wiring: host-update-shadow off; features sha256:5d4af20312b50ffef962713066d9a16092d7fdcd86bb3056327b1c73ab829438
+- Path: infra/hosts/vps/roles/host-update via kore-host-update-shadow.timer on kore-vps
+- Evidence: kore-vps 2026-12-11, commit 4545d438c from a clean clone, flag set by extra var: runs at 01:20Z current/clear, 01:35Z stopped/open, 01:50Z hold/clear; unit user kore-update
+- Recorded: 2026-12-11
+
+The timer recorded one line for each run and ran as kore-update. The open stop issue gave the verdict stopped with the switch open. After the close, the switch was clear and the verdict was hold, because main had moved to a commit that the accept rule holds. The overlay flag stayed off during the run.
