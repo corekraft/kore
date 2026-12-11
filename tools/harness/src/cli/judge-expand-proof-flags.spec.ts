@@ -27,7 +27,7 @@ function unverified(name: string): string {
   return `flag ${name}, added to ${CATALOG} by the expand PR, has no confirmed local verification outcome on main. Record one with \`harness outcome record --idea <idea> --kind verification --source live-run --result confirmed --flag ${name} --environment local --evidence <run> --summary <text>\`, merge it to main, then rerun \`harness judge expand-proof 42\`.`;
 }
 
-const UNREADABLE_PATCH = `GitHub gave no readable patch for ${CATALOG}, so the flags it adds cannot be read. A diff GitHub omits is too large to read. Check \`gh auth status\`, then rerun \`harness judge expand-proof 42\`.`;
+const UNREADABLE_PATCH = `GitHub gave no readable patch for ${CATALOG}, so the flags it adds cannot be read. GitHub omits the patch of a large diff, and a rerun gets the same omission, so this expand PR stays refused. Move the flag catalog change to a smaller expand PR.`;
 
 beforeEach(() => {
   vi.resetAllMocks();

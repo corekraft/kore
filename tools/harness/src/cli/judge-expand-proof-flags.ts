@@ -43,8 +43,8 @@ function unreadableFiles(pr: number): JudgeError {
   );
 }
 
-function unreadablePatch(pr: number): string {
-  return `GitHub gave no readable patch for ${FLAG_MANIFEST}, so the flags it adds cannot be read. A diff GitHub omits is too large to read. Check \`gh auth status\`, then rerun \`harness judge expand-proof ${pr}\`.`;
+function unreadablePatch(): string {
+  return `GitHub gave no readable patch for ${FLAG_MANIFEST}, so the flags it adds cannot be read. GitHub omits the patch of a large diff, and a rerun gets the same omission, so this expand PR stays refused. Move the flag catalog change to a smaller expand PR.`;
 }
 
 function unverified(name: string, pr: number): string {
@@ -71,7 +71,7 @@ export async function flagRefusals(
   }
   const added = row[1] === null ? undefined : flagsAdded(row[1]);
   if (added === undefined) {
-    return [unreadablePatch(pr)];
+    return [unreadablePatch()];
   }
   if (added.length === 0) {
     return [];
