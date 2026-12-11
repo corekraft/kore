@@ -175,6 +175,7 @@ const entryPoints = [
   "featureHelmArgs",
   "findRoot",
   "flagEntry",
+  "flagManifestErrors",
   "foreignCertificateName",
   "foreignCertificateNames",
   "gatewayClassChangeFlag",

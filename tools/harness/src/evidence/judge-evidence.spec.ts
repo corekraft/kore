@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { JudgeError, type AuditFinding } from "../judge/index.js";
-import { FakeRunner } from "../testing/index.js";
 import { evidenceAudits } from "./audit.js";
 import { judgeEvidence } from "./judge-evidence.js";
 import { EvidenceReadError } from "./read-error.js";
@@ -11,15 +10,19 @@ import {
 } from "./profile-match.js";
 import { changeOf, profileOf, type Profile } from "./profile.js";
 import { sectionIn } from "./section.js";
+import { FakeRunner } from "./write-support.js";
 
-vi.mock("./audit.js");
-vi.mock("./profile.js");
+vi.mock("../judge/index.js", () => ({
+  JudgeError: class JudgeFault extends Error {},
+}));
+vi.mock("./audit.js", () => ({ evidenceAudits: vi.fn() }));
+vi.mock("./profile.js", () => ({ changeOf: vi.fn(), profileOf: vi.fn() }));
 vi.mock("./profile-match.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./profile-match.js")>()),
   profileFindings: vi.fn(),
   unprovenFindings: vi.fn(),
 }));
-vi.mock("./section.js");
+vi.mock("./section.js", () => ({ sectionIn: vi.fn() }));
 
 const HEAD = "0123456789abcdef0123456789abcdef01234567";
 const INPUT = { pr: 12, repo: "corekraft/kore", root: "/repo", head: HEAD };
