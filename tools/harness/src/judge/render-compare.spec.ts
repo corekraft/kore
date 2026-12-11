@@ -66,12 +66,15 @@ function verdictOf(
   return renderCompare([edited(MIGRATION)], table, RANGE, deps);
 }
 
+function featuresOf(text: string): Record<string, unknown> {
+  const parsed: { features: Record<string, unknown> } = JSON.parse(text);
+  return parsed.features;
+}
+
 beforeEach(() => {
   vi.mocked(refusalOf).mockReturnValue(null);
   vi.mocked(strictFeaturesOf).mockImplementation((text) =>
-    text === undefined
-      ? null
-      : (JSON.parse(text) as { features: Record<string, unknown> }).features,
+    text === undefined ? null : featuresOf(text),
   );
 });
 
@@ -209,12 +212,17 @@ describe("the render comparison refuses a render it cannot compare", () => {
 describe("the render comparison refuses what the gate refuses, and renders nothing", () => {
   it("returns the gate's reason and does not render", () => {
     vi.mocked(refusalOf).mockReturnValue("a template uses lookup");
-    const deps = depsWith(restartPolicyAt(() => true));
-    const verdict = renderCompare([edited(MIGRATION)], TABLE, RANGE, deps);
+    const renderAt = vi.fn(restartPolicyAt(() => true));
+    const verdict = renderCompare(
+      [edited(MIGRATION)],
+      TABLE,
+      RANGE,
+      depsWith(renderAt),
+    );
     expect(verdict).toEqual({
       passes: false,
       reason: "a template uses lookup",
     });
-    expect(deps.renderAt).not.toHaveBeenCalled();
+    expect(renderAt).not.toHaveBeenCalled();
   });
 });
