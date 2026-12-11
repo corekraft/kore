@@ -130,16 +130,9 @@ export const TAGGED_TOGGLES: readonly TaggedToggle[] = [
 
 const toggles = TAGGED_TOGGLES.flatMap(({ args }) => args);
 
-export const WORKLOAD_FIXTURE = {
-  chart: "infra/charts/golden-path-workload",
-  workload,
-  gateways: [ownGateway, sharedGateway],
-  toggles: TAGGED_TOGGLES,
-};
-
 export const CHART_FIXTURES: ChartFixtures = new Map([
   [
-    WORKLOAD_FIXTURE.chart,
+    "infra/charts/golden-path-workload",
     [
       [...workload, ...ownGateway],
       [...workload, ...sharedGateway],
