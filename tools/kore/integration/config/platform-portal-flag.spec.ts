@@ -189,6 +189,21 @@ test("vps declares platform-portal on with portal-staged-install, so Keycloak an
   ]);
 });
 
+for (const name of ["managed-example"]) {
+  test(`${name} declares portal-staged-install off, so no release is staged until its live proof`, async () => {
+    const repository = await loadRepository(name);
+    await validateRepository(repository);
+    assert.equal(
+      repository.environment.features?.[portalStagedInstallFlag],
+      false,
+    );
+    const staged = repository.catalog.components.filter((c) =>
+      startsAfterDelivery(repository.environment, c),
+    );
+    assert.deepEqual(staged, []);
+  });
+}
+
 test("only the platform Keycloak and Backstage declare they start after the Argo CD delivery, and each is gated by platform-portal", async () => {
   const repository = await loadRepository("local");
   const declared = repository.catalog.components.filter(
