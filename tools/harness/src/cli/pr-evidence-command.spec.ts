@@ -6,8 +6,10 @@ import { signedBody, withoutSender } from "../sender/index.js";
 import { prEvidenceRun, writeEvidenceFor } from "./pr-evidence-command.js";
 import { JudgeError } from "../judge/index.js";
 import { failed, prNumber, repoOf } from "./judge-shared.js";
+import { evidenceSigned, writerAuthorOf } from "./pr-author-marker.js";
 
 vi.mock("./pr-evidence-route.js", () => ({ onActionsWhenOn: vi.fn() }));
+vi.mock("./pr-author-marker.js");
 vi.mock("../evidence/index.js", () => ({
   reachesCluster: vi.fn(),
   writeEvidence: vi.fn(),
@@ -22,9 +24,7 @@ vi.mock("../judge/index.js", () => ({
 }));
 vi.mock("../hook/index.js", () => ({
   evaluate: vi.fn(),
-  hostFacts: vi.fn(() =>
-    Promise.resolve({ home: "/home/agent", verifiedBash: false }),
-  ),
+  hostFacts: vi.fn(async () => ({ home: "/home/agent", verifiedBash: false })),
   terminalRoleFacts: vi.fn(() => Promise.resolve({})),
 }));
 vi.mock("../guardrail/index.js", () => ({
@@ -165,23 +165,21 @@ describe("pr evidence hands the guard and the body the facts they read", () => {
     expect(captured?.modeOf("bare-glob")).toBe("enforce");
   });
 
-  it("signs the body with a sender line for pr evidence, replacing any earlier one", async () => {
+  it("signs the body through the writer's author line, handing it the writer", async () => {
     let signed: unknown;
-    vi.mocked(withoutSender).mockReturnValue("Summary.\n");
-    vi.mocked(signedBody).mockReturnValue({ body: "SIGNED BODY" });
+    const author = { session: "w1", model: "claude-haiku-5-5" };
+    vi.mocked(writerAuthorOf).mockResolvedValue(author);
+    vi.mocked(evidenceSigned).mockReturnValue({ body: "SIGNED BODY" });
     vi.mocked(writeEvidence).mockImplementation((_runner, input) => {
       signed = input.sign("sender: the main session (pr open)\nSummary.\n");
       return Promise.resolve({ head: HEAD, runs: [], profile: PROFILE });
     });
     const { context } = fixture(["npm test"]);
     expect(await prEvidenceRun(context)).toBe(0);
-    expect(withoutSender).toHaveBeenCalledWith(
-      "sender: the main session (pr open)\nSummary.\n",
-    );
-    expect(signedBody).toHaveBeenCalledWith(
+    expect(evidenceSigned).toHaveBeenCalledWith(
       context.deps.env,
-      "pr evidence",
-      "Summary.\n",
+      "sender: the main session (pr open)\nSummary.\n",
+      author,
     );
     expect(signed).toEqual({ body: "SIGNED BODY" });
   });

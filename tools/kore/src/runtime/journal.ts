@@ -3,6 +3,7 @@ import { appendFile, mkdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import {
   CommandError,
+  redactionMarker,
   type RunOptions,
   type RunResult,
   type Runner,
@@ -58,9 +59,9 @@ export interface OperationSummary {
 }
 
 const sensitiveFlag = /password|secret|token|key/i;
-const redacted = "<redacted>";
+const redacted = redactionMarker;
 
-export const redactionMarker = redacted;
+export { redactionMarker };
 
 export function isSensitiveName(name: string): boolean {
   return sensitiveFlag.test(name);

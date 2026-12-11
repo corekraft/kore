@@ -29,21 +29,26 @@ export function acmeDns01Errors(
   ];
 }
 
-export function acmeDns01HelmArgs(
+export const platformOrganization = "platform";
+
+export interface AcmeDns01Values {
+  zone: string;
+  suborgs: string[];
+  foreignNames?: string[];
+}
+
+export function acmeDns01Values(
   environment: Environment,
   component: string,
   env: NodeJS.ProcessEnv,
   suborgs: readonly string[] = [],
   foreignNames: readonly string[] = [],
-): string[] {
-  if (!featureEnabled(environment, acmeDns01Flag)) {
-    return [];
-  }
-  if (component === certManagerComponent) {
-    return ["--set-json", `extraArgs=${JSON.stringify(acmeResolverArgs)}`];
-  }
-  if (component !== platformCertificateComponent) {
-    return [];
+): AcmeDns01Values | undefined {
+  if (
+    component !== platformCertificateComponent ||
+    !featureEnabled(environment, acmeDns01Flag)
+  ) {
+    return undefined;
   }
   const errors = acmeDns01Errors(environment, env);
   if (errors.length > 0) {
@@ -51,14 +56,45 @@ export function acmeDns01HelmArgs(
   }
   const domain =
     runTimeDomain(environment, env) ?? environment.platform?.domain;
+  return {
+    zone: domain ?? "",
+    suborgs: [...new Set([platformOrganization, ...suborgs])],
+    ...(foreignNames.length > 0 ? { foreignNames: [...foreignNames] } : {}),
+  };
+}
+
+export function acmeDns01HelmArgs(
+  environment: Environment,
+  component: string,
+  env: NodeJS.ProcessEnv,
+  suborgs: readonly string[] = [],
+  foreignNames: readonly string[] = [],
+): string[] {
+  if (component === certManagerComponent) {
+    return featureEnabled(environment, acmeDns01Flag)
+      ? ["--set-json", `extraArgs=${JSON.stringify(acmeResolverArgs)}`]
+      : [];
+  }
+  const values = acmeDns01Values(
+    environment,
+    component,
+    env,
+    suborgs,
+    foreignNames,
+  );
+  if (values === undefined) {
+    return [];
+  }
   return [
     "--set-string",
-    `acmeDns01.zone=${domain ?? ""}`,
-    ...(suborgs.length > 0
-      ? ["--set-json", `acmeDns01.suborgs=${JSON.stringify(suborgs)}`]
-      : []),
-    ...(foreignNames.length > 0
-      ? ["--set-json", `acmeDns01.foreignNames=${JSON.stringify(foreignNames)}`]
-      : []),
+    `acmeDns01.zone=${values.zone}`,
+    "--set-json",
+    `acmeDns01.suborgs=${JSON.stringify(values.suborgs)}`,
+    ...(values.foreignNames === undefined
+      ? []
+      : [
+          "--set-json",
+          `acmeDns01.foreignNames=${JSON.stringify(values.foreignNames)}`,
+        ]),
   ];
 }

@@ -321,3 +321,53 @@ describe("ProcessRunner: a kubeconfig held in memory", () => {
     await expect(result).rejects.toBe(failure);
   });
 });
+
+const alerts = ["alerting=ops@mail.test", "grafana\\.ini.smtp=pw@mail.test"];
+
+describe("ProcessRunner: alert settings in a command's error", () => {
+  it("masks each alert setting and every address in a failed command's error", async () => {
+    const result = runner().run("helm", alerts);
+    child.stderr.emit("data", Buffer.from("ops@mail.test, ops@mail.test"));
+    child.emit("close", 1);
+
+    const error = await result.catch((caught: unknown) => caught);
+    expect(error).toHaveProperty(
+      "message",
+      "helm alerting=<redacted> grafana\\.ini.smtp=<redacted> failed (1): <redacted>, <redacted>",
+    );
+    expect(JSON.stringify(error)).not.toContain("mail.test");
+  });
+
+  it("keeps no address in a timed-out command's error", async () => {
+    const result = runner().run("helm", alerts, { timeoutMs: 1000 });
+    const dog = lastWatchdog();
+    child.stderr.emit("data", Buffer.from("ops@mail.test"));
+    dog.expired = true;
+    dog.options.settled();
+
+    const error = await result.catch((caught: unknown) => caught);
+    expect(error).toHaveProperty(
+      "message",
+      expect.not.stringContaining("mail.test"),
+    );
+    expect(JSON.stringify(error)).not.toContain("mail.test");
+  });
+
+  it("gives a command without alert settings the same message as before", async () => {
+    const result = runner().run("helm", ["upgrade"]);
+    child.stderr.emit("data", Buffer.from("ops@mail.test"));
+    child.emit("close", 1);
+
+    const error = await result.catch((caught: unknown) => caught);
+    expect(error).toHaveProperty(
+      "message",
+      "helm upgrade failed (1): ops@mail.test",
+    );
+  });
+
+  it("starts the process with the full alert settings", () => {
+    void runner().run("helm", alerts);
+
+    expect(spawn).toHaveBeenCalledWith("helm", alerts, expect.any(Object));
+  });
+});
