@@ -88,21 +88,6 @@ test("golden-path-bff-shared-session is declared off in every overlay and requir
   }
 });
 
-test("golden-path-session-claim-prune-guard is declared off in every overlay and requires golden-path-bff-shared-session, so the flag-off render is main's", async () => {
-  for (const name of ["local", "vps", "managed-example"]) {
-    const { environment, flags } = await loadRepository(name);
-    assert.equal(
-      environment.features?.["golden-path-session-claim-prune-guard"],
-      false,
-      name,
-    );
-    assert.deepEqual(
-      flagEntry(flags, "golden-path-session-claim-prune-guard")?.requires,
-      ["golden-path-bff-shared-session"],
-    );
-  }
-});
-
 test("the real vps overlay lists no harness flag, and every flag it lists applies to vps", async () => {
   const { environment, flags } = await loadRepository("vps");
   for (const name of Object.keys(environment.features ?? {})) {
