@@ -1,0 +1,115 @@
+import { CommandError, type Runner } from "../runtime/index.js";
+import { NOT_YET_THERE } from "./readiness-poll.js";
+
+const INSTANCE_LABEL = "app.kubernetes.io/instance";
+const LOG_LINES = "20";
+
+interface ContainerStatus {
+  name: string;
+  ready?: boolean;
+  restartCount?: number;
+}
+interface PodItem {
+  metadata: { name: string; labels?: Record<string, string> };
+  status?: { phase?: string; containerStatuses?: ContainerStatus[] };
+}
+
+function belongsToRelease(pod: PodItem, release: string): boolean {
+  const instance = pod.metadata.labels?.[INSTANCE_LABEL];
+  return instance === undefined || instance === release;
+}
+
+export interface PodLogs {
+  pod: string;
+  ready: boolean;
+  text: string;
+}
+
+function started(pod: PodItem): boolean {
+  return pod.status?.phase === "Running";
+}
+
+function ready(pod: PodItem): boolean {
+  return (
+    started(pod) &&
+    (pod.status?.containerStatuses ?? []).every(
+      (status) => status.ready === true,
+    )
+  );
+}
+
+async function listPods(runner: Runner, base: string[]): Promise<PodItem[]> {
+  try {
+    const { stdout } = await runner.run(
+      "kubectl",
+      [...base, "get", "pods", "--output", "json"],
+      { capture: true },
+    );
+    return (JSON.parse(stdout) as { items: PodItem[] }).items;
+  } catch (error) {
+    if (error instanceof CommandError || NOT_YET_THERE.test(String(error))) {
+      return [];
+    }
+    throw error;
+  }
+}
+
+async function logsOf(
+  runner: Runner,
+  base: string[],
+  target: string[],
+): Promise<string> {
+  try {
+    const { stdout } = await runner.run(
+      "kubectl",
+      [...base, "logs", ...target, "--tail", LOG_LINES],
+      { capture: true },
+    );
+    return stdout.trim();
+  } catch (error) {
+    if (error instanceof CommandError) {
+      return "";
+    }
+    throw error;
+  }
+}
+
+async function podLogs(
+  runner: Runner,
+  base: string[],
+  pod: PodItem,
+): Promise<string> {
+  const name = pod.metadata.name;
+  const restarted = (pod.status?.containerStatuses ?? []).filter(
+    (status) => (status.restartCount ?? 0) > 0,
+  );
+  const current = await logsOf(runner, base, [
+    name,
+    "--all-containers",
+    "--prefix",
+  ]);
+  const previous = await Promise.all(
+    restarted.map((status) =>
+      logsOf(runner, base, [name, "--container", status.name, "--previous"]),
+    ),
+  );
+  return [current, ...previous].filter((text) => text !== "").join("\n");
+}
+
+export async function releasePodLogs(
+  runner: Runner,
+  base: string[],
+  release: string,
+): Promise<PodLogs[]> {
+  const pods = (await listPods(runner, base)).filter((pod) =>
+    belongsToRelease(pod, release),
+  );
+  return Promise.all(
+    pods.map(async (pod) => {
+      const isReady = ready(pod);
+      const text =
+        !isReady && started(pod) ? await podLogs(runner, base, pod) : "";
+      return { pod: pod.metadata.name, ready: isReady, text };
+    }),
+  );
+}
