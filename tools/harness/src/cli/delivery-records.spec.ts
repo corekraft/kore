@@ -36,7 +36,8 @@ describe("delivery records command map", () => {
 
   it("maps ruleset, judge, review and pr to their own command maps", () => {
     expect(deliveryRecords.ruleset).toBe(rulesetCommands);
-    expect(deliveryRecords.judge).toBe(judgeCommands);
+    expect(deliveryRecords.judge).toMatchObject(judgeCommands);
+    expect(deliveryRecords.judge).toHaveProperty("expand-proof");
     expect(deliveryRecords.review).toBe(reviewCommands);
     expect(deliveryRecords.pr).toBe(prCommands);
   });
