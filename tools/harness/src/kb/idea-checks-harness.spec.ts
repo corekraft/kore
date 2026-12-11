@@ -42,6 +42,22 @@ test("a complete harness idea naming a flow report metric is clean", () => {
   expect(finding).not.toHaveBeenCalled();
 });
 
+test("a harness idea naming the vps proof-activation seconds, a flow metric, is clean", () => {
+  const keys = new Map(HARNESS);
+  keys.set("hypothesis-metric", {
+    value: "proofActivation.vps.seconds",
+    line: 9,
+  });
+  vi.mocked(frontmatter).mockReturnValue({ keys, errors: [] });
+  expect(
+    checkIdea(FILE, "# Idea\n", IDEAS, [
+      ...METRICS,
+      "proofActivation.vps.seconds",
+    ]),
+  ).toEqual([]);
+  expect(finding).not.toHaveBeenCalled();
+});
+
 test.each([
   ["hypothesis-metric", "friction.total"],
   ["hypothesis-direction", "down"],
