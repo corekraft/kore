@@ -45,7 +45,7 @@ describe("launchOf records a launch only when its session name is read", () => {
     expect("argv" in launch && launch.argv).not.toBe(argv);
   });
 
-  it("hands the argv to the session name reader, unchanged", () => {
+  it("reads the session name from the whole launch argv, not a part of it", () => {
     vi.mocked(sessionNameOf).mockReturnValue("issue-1");
 
     launchOf(KNOWN);
