@@ -17,6 +17,7 @@ import { hintsFor, type Hints } from "./hints.js";
 import { flagSources } from "./manifest-source.js";
 import { precheck } from "./precheck.js";
 import { gatheredOf } from "./precheck-checks.js";
+import { invalidReport } from "./precheck-report.js";
 import { fakeDeps, NO_CLAIMS } from "./precheck-support.js";
 import { readPr } from "./pr-read.js";
 import type { Api } from "./manifest-source.js";
@@ -31,6 +32,7 @@ vi.mock("./hints.js");
 vi.mock("./manifest-source.js");
 vi.mock("./release-evidence.js");
 vi.mock("./precheck-checks.js");
+vi.mock("./precheck-report.js");
 vi.mock("./pr-read.js");
 vi.mock("./verdict.js");
 
@@ -104,18 +106,18 @@ function ready(): void {
 describe("precheck stops at a PR whose declaration is invalid", () => {
   it("reports not ready from the declaration alone, reading no diff and no check", async () => {
     ready();
+    const REFUSED = { pr: 42, ok: false };
+    vi.mocked(invalidReport).mockReturnValue(REFUSED as never);
     vi.mocked(parseDeclaration).mockReturnValue({
       ok: false,
       reason: "The PR declares no safety pattern.",
     });
-    expect(await run()).toEqual({
-      pr: 42,
-      ok: false,
-      reviewers: REVIEWERS,
-      pattern: undefined,
-      idea: undefined,
-      declaration: { ok: false, reason: "The PR declares no safety pattern." },
-    });
+    expect(await run()).toBe(REFUSED);
+    expect(invalidReport).toHaveBeenCalledWith(
+      42,
+      REVIEWERS,
+      "The PR declares no safety pattern.",
+    );
     expect(gatheredOf).not.toHaveBeenCalled();
     expect(assess).not.toHaveBeenCalled();
   });

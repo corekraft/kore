@@ -51,18 +51,27 @@ export async function challengeOf(
   }
   const writerOf = read.readWriter ?? (() => undefined);
   const commits = await read.readCommits();
-  const heads =
-    carry === undefined
-      ? [view.headSha]
-      : await carriedHeads(
-          { runner: carry.runner, root, repo: carry.repo },
-          view.headSha,
-          earlierMarkerHeads(view, reviewers),
-          carry,
-        );
+  const heads = await challengedHeads(root, view, reviewers, carry);
   return {
     lightChallenge: selfChangeCheck(view, reviewers, writerOf, commits, heads),
   };
+}
+
+export async function challengedHeads(
+  root: string,
+  view: SelfChangeView,
+  reviewers: readonly string[],
+  carry?: CarryRead,
+): Promise<string[]> {
+  if (carry === undefined) {
+    return [view.headSha];
+  }
+  return carriedHeads(
+    { runner: carry.runner, root, repo: carry.repo },
+    view.headSha,
+    earlierMarkerHeads(view, reviewers),
+    carry,
+  );
 }
 
 export const CHALLENGE_VERDICTS = ["agree", "disagree"] as const;

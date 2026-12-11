@@ -4,11 +4,11 @@ import {
   coverage,
   FULL_WORKFLOW,
   job,
-  reviewCheck,
   type Checks,
   type GatherTarget,
   type PrView,
 } from "./checks.js";
+import { principlesCheck } from "./checks-review.js";
 
 export interface AppChecks {
   checks: Checks;
@@ -40,7 +40,12 @@ export async function gatherAppChecks(
 ): Promise<AppChecks> {
   const present = await fullWorkflowPresent(runner, root, target.repo);
   const ci = job(view, CI_JOB);
-  const principlesReview = reviewCheck(view, reviewers);
+  const principlesReview = await principlesCheck(
+    { runner, root, repo: target.repo },
+    view,
+    reviewers,
+    target.carry,
+  );
   if (!present) {
     return {
       checks: { ci, coverage: ci, principlesReview },

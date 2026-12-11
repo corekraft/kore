@@ -12,6 +12,7 @@ import {
   carriedTrailOf,
   isLightPullRequest,
   job,
+  lightHeadsOf,
   sendBackStanding,
   readPr,
   RELEASE_BRANCH,
@@ -119,7 +120,15 @@ async function checksOf(
     target.pr,
     view,
   );
-  return withLightReview(gathered, view, light);
+  const heads = light
+    ? await lightHeadsOf(
+        { runner, root, repo: target.repo },
+        view,
+        reviewers,
+        target.carry,
+      )
+    : [view.headSha];
+  return withLightReview(gathered, view, light, heads);
 }
 
 async function fullFactsOf(
@@ -132,8 +141,13 @@ async function fullFactsOf(
   const view = await judgeRead(() => readPr(context, root, repo, pr));
   const trusted = await judgeRead(reviewers);
   const runs = await scope.fullRuns();
+  const carry = {
+    base: view.baseRefName ?? "",
+    carryOn: scope.carryOn,
+    warn: (line: string) => context.deps.stderr(`${line}\n`),
+  };
   const checks = await judgeRead(() =>
-    checksOf(scope, { repo, pr, runs }, view, trusted),
+    checksOf(scope, { repo, pr, runs, carry }, view, trusted),
   );
   const evidence = mode.app ? head : await evidenceAt(scope, pull);
   return {
