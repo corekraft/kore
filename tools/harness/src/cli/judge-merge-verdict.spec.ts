@@ -98,4 +98,42 @@ describe("verdictOf returns the approval the trail gives for the head", () => {
     ).rejects.toThrow("no judge approval on abc1234");
     expect(stdout).toHaveBeenCalledWith("carried from def5678\n");
   });
+
+  it("prints no carry lines when the refused head has no carries", async () => {
+    const { context, stdout } = contextOf("42");
+    vi.mocked(approvalFor).mockImplementation(() => {
+      throw new Error("no judge approval on abc1234");
+    });
+
+    await expect(
+      verdictOf(
+        { context, root: ROOT, repo: REPO, pr: 42, app: false },
+        "abc1234",
+      ),
+    ).rejects.toThrow("no judge approval on abc1234");
+    expect(stdout).not.toHaveBeenCalled();
+  });
+});
+
+describe("verdictOf names the --repo rerun in app mode", () => {
+  it("asks the trail and the approval gate for the rerun that names the repository", async () => {
+    const { context } = contextOf("42");
+    const repo = "corekraft/undercurrent";
+    const rerun = `harness judge merge 42 --repo ${repo}`;
+
+    await verdictOf(
+      { context, root: ROOT, repo, pr: 42, app: true },
+      "abc1234",
+    );
+
+    expect(trailFor).toHaveBeenCalledWith(context, {
+      root: ROOT,
+      repo,
+      pr: 42,
+      rerun,
+    });
+    expect(approvalFor).toHaveBeenCalledWith(expect.anything(), "abc1234", 42, {
+      merge: rerun,
+    });
+  });
 });
