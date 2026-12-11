@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { withoutSender } from "../sender/index.js";
 import { reviewCheck } from "./checks-review.js";
-import { HEAD, REVIEWERS, review, view } from "./checks-support.js";
+import { HEAD, OTHER_HEAD, REVIEWERS, review, view } from "./checks-support.js";
 
 vi.mock("../sender/index.js", () => ({
   withoutSender: vi.fn((body: string) => body),
@@ -149,6 +149,74 @@ describe("reviewCheck refuses a verdict it cannot trust", () => {
   it("does not trust a verdict that names an older head, even when it is newer", () => {
     const comments = [review("principles-review: No violations. head 1111111")];
     expect(reviewCheck(view({ comments }), REVIEWERS).result).toBe(
+      "unverified",
+    );
+  });
+});
+
+describe("reviewCheck reads a verdict named on a carried head as the head's", () => {
+  const EARLIER = OTHER_HEAD.slice(0, 8);
+  const CARRIED = [HEAD, OTHER_HEAD];
+
+  it("passes a clean verdict named on a carried head", () => {
+    const comments = [
+      review(
+        `principles-review: No violations. head ${EARLIER}`,
+        "reviewer-bot",
+        "2026-11-14T09:00:00Z",
+      ),
+    ];
+    expect(reviewCheck(view({ comments }), REVIEWERS, CARRIED)).toEqual({
+      result: "pass",
+    });
+  });
+
+  it("blocks on a finding named on a carried head that came after the head's pass", () => {
+    const comments = [
+      review(
+        "principles-review: No violations.",
+        "reviewer-bot",
+        "2026-11-14T11:00:00Z",
+      ),
+      review(
+        `principles-review: 2 violations head ${EARLIER}`,
+        "reviewer-bot",
+        "2026-11-14T12:00:00Z",
+      ),
+    ];
+    expect(reviewCheck(view({ comments }), REVIEWERS, CARRIED)).toEqual({
+      result: "fail",
+      detail: "2 violations",
+    });
+  });
+
+  it("keeps a pass on the head ahead of an older finding on a carried head", () => {
+    const comments = [
+      review(
+        `principles-review: 1 violation head ${EARLIER}`,
+        "reviewer-bot",
+        "2026-11-14T09:30:00Z",
+      ),
+      review(
+        "principles-review: No violations.",
+        "reviewer-bot",
+        "2026-11-14T11:00:00Z",
+      ),
+    ];
+    expect(reviewCheck(view({ comments }), REVIEWERS, CARRIED)).toEqual({
+      result: "pass",
+    });
+  });
+
+  it("does not count a verdict named on an earlier head that is not carried", () => {
+    const comments = [
+      review(
+        `principles-review: No violations. head ${EARLIER}`,
+        "reviewer-bot",
+        "2026-11-14T09:00:00Z",
+      ),
+    ];
+    expect(reviewCheck(view({ comments }), REVIEWERS, [HEAD]).result).toBe(
       "unverified",
     );
   });
