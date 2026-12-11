@@ -9,6 +9,7 @@ import {
   platformHelmArgs,
   readinessGatedOff,
   validateRepository,
+  componentValues,
   featureHelmArgs,
   type Repository,
 } from "../../src/config/index.js";
@@ -41,16 +42,24 @@ async function withAcme(name: string, on: boolean): Promise<Repository> {
 async function renderCertificate(
   repository: Repository,
   suborgs: readonly string[] = [],
+  withComponentValues = false,
 ): Promise<string> {
   const component = repository.catalog.components.find(
     (c) => c.name === "kore-local-tls",
   )!;
+  const valuesArgs = withComponentValues
+    ? componentValues(repository, component).flatMap((file) => [
+        "--values",
+        join(repository.root, file),
+      ])
+    : [];
   const { stdout } = await run("helm", [
     "template",
     component.name,
     join(repository.root, chartPath),
     "--namespace",
     component.namespace,
+    ...valuesArgs,
     ...featureHelmArgs(repository.environment),
     ...platformHelmArgs(
       repository.environment,
@@ -231,7 +240,7 @@ test("the issuance count is two per suborg and one pair for platform: a render h
   }
 });
 
-test("every wildcard Certificate is issued by the staging issuer, and no Certificate references production (production waits for a staging Ready outcome)", async () => {
+test("the chart defaults issue every wildcard Certificate from the staging issuer, and no Certificate references production", async () => {
   const rendered = await renderCertificate(await withAcme("vps", true), [
     "reference",
   ]);
@@ -244,6 +253,27 @@ test("every wildcard Certificate is issued by the staging issuer, and no Certifi
   assert.equal(
     certificates(rendered).some((document) =>
       /name: letsencrypt-production/.test(document),
+    ),
+    false,
+  );
+});
+
+test("with the flag on and the vps values, every wildcard Certificate is issued by the production issuer, and none by staging", async () => {
+  const rendered = await renderCertificate(
+    await withAcme("vps", true),
+    ["reference"],
+    true,
+  );
+  assert.ok(wildcards(rendered).length > 0);
+  for (const document of wildcards(rendered)) {
+    assert.match(
+      document,
+      /issuerRef:\n\s+kind: ClusterIssuer\n\s+name: letsencrypt-production/,
+    );
+  }
+  assert.equal(
+    certificates(rendered).some((document) =>
+      /name: letsencrypt-staging/.test(document),
     ),
     false,
   );
