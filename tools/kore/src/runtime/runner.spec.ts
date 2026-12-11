@@ -331,7 +331,8 @@ describe("ProcessRunner: alert settings in a command's error", () => {
     child.emit("close", 1);
 
     const error = await result.catch((caught: unknown) => caught);
-    expect((error as Error).message).toBe(
+    expect(error).toHaveProperty(
+      "message",
       "helm alerting=<redacted> grafana\\.ini.smtp=<redacted> failed (1): <redacted>, <redacted>",
     );
     expect(JSON.stringify(error)).not.toContain("mail.test");
@@ -345,7 +346,10 @@ describe("ProcessRunner: alert settings in a command's error", () => {
     dog.options.settled();
 
     const error = await result.catch((caught: unknown) => caught);
-    expect((error as Error).message).not.toContain("mail.test");
+    expect(error).toHaveProperty(
+      "message",
+      expect.not.stringContaining("mail.test"),
+    );
     expect(JSON.stringify(error)).not.toContain("mail.test");
   });
 
@@ -355,7 +359,8 @@ describe("ProcessRunner: alert settings in a command's error", () => {
     child.emit("close", 1);
 
     const error = await result.catch((caught: unknown) => caught);
-    expect((error as Error).message).toBe(
+    expect(error).toHaveProperty(
+      "message",
       "helm upgrade failed (1): ops@mail.test",
     );
   });
