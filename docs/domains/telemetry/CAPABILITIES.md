@@ -1,6 +1,6 @@
 ---
 status: active
-summary: The capabilities Telemetry offers, each with its status written by harness capability status from its evidence, its flag, the products it serves and its items; apps' OTLP path, the pipeline's wiring, the mesh's metric identity and the host's by-name route are decided by accepted ADRs 0010, 0019, 0062 and 0146, and the proposed ADRs and the paused OBI and Weaver items are not yet capabilities.
+summary: The capabilities Telemetry offers, each with its status written by harness capability status from its evidence, its flag, the products it serves and its items; apps' OTLP path, the pipeline's wiring, the mesh's metric identity and the host's by-name route are decided by accepted ADRs 0010, 0019, 0062 and 0146, and the proposed ADRs, the agentgateway data-plane series and the paused OBI and Weaver items are not yet capabilities.
 last-verified: 2026-11-30
 capabilities:
   [
@@ -22,7 +22,7 @@ capabilities:
       flag: none,
       flag-reason: "No flag in infra/catalog/flags.yaml names the pipeline; ADR 0019 wires it as a release of the observability phase, not behind a flag",
       products: [telemetry, signals-alerts, evidence-activation],
-      items: [2145],
+      items: [],
       decided-by: [19],
       environments: {},
     },
@@ -91,9 +91,9 @@ the rules and the dashboards, and metric attributes pass an allowlist.
 - **Products:** Telemetry itself; Signals and alerts, which reads the signals this
   pipeline carries (the map's row); Evidence and activation, whose evidence set the
   recording rules produce (the map's row).
-- **Items:** #2145 (open, `ready-for-agent`): the agentgateway data-plane
-  recording rules per route, which the evidence set reads. Its placement is an open
-  question in the charter.
+- **Items:** none open. The [agentgateway data-plane series](https://github.com/corekraft/kore/issues/2145)
+  is not an item here, because no accepted ADR decides it. It is listed under
+  [not yet a capability](#not-yet-a-capability).
 - **Environments:** none recorded.
 
 ## mesh-identity-in-metrics
@@ -160,3 +160,8 @@ accepted ADR or a closed decision item decides it (ADR 0193, Refinements of
 - **The Weaver items** (#1179 to #1182, paused): the pinned checker, its audit-only
   run over a captured OTLP file, and the BFF's capture and baseline. None is
   decided.
+- **The agentgateway data-plane series**
+  ([the issue](https://github.com/corekraft/kore/issues/2145)). The per-route
+  recording rules the evidence set reads. No accepted ADR decides them, so they are
+  not an item of the pipeline capability. The charter's open question says how
+  they are placed.
