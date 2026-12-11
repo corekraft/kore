@@ -263,10 +263,16 @@ test("with the migration off a claim takes no sync wave, from an entry or from t
     ...signinOn,
     ...sharedSessionOn,
   );
-  expect(claimAnnotations(fromSession, "auth-db")).toBeUndefined();
+  expect(claimAnnotations(fromSession, "auth-db")).toBe(retained);
 });
 
-test("the shared session's claim takes the early wave and no other annotation, and satisfies the migration alone", async () => {
+test("the shared session's claim keeps Prune=false and Delete=false with the migration off, so a pruned record never reaches its database", async () => {
+  const docs = await render(...workload, ...signinOn, ...sharedSessionOn);
+  expect(ofKind(docs, "PostgreSQLInstance")).toHaveLength(1);
+  expect(claimAnnotations(docs, "auth-db")).toBe(retained);
+});
+
+test("the shared session's claim takes the early wave after the annotation that keeps it through a sync, and satisfies the migration alone", async () => {
   const docs = await render(
     ...workload,
     ...signinOn,
@@ -274,7 +280,7 @@ test("the shared session's claim takes the early wave and no other annotation, a
     ...migrationOn,
   );
   expect(ofKind(docs, "PostgreSQLInstance")).toHaveLength(1);
-  expect(claimAnnotations(docs, "auth-db")).toBe(claimWave);
+  expect(claimAnnotations(docs, "auth-db")).toBe(`${retained}\n${claimWave}`);
 });
 
 test("no Deployment or Service takes a sync wave, so the workload rolls out after every hook", async () => {

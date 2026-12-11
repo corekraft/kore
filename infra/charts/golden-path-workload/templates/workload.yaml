@@ -364,10 +364,11 @@ metadata:
   name: {{ $.Values.service }}-db
   labels:
     app.kubernetes.io/part-of: {{ $.Values.service }}
-  {{- if $.Values.migration.enabled }}
   annotations:
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+    {{- if $.Values.migration.enabled }}
     argocd.argoproj.io/sync-wave: "-6"
-  {{- end }}
+    {{- end }}
 spec:
   serviceClass: standard
   storageSize: {{ $.Values.database.storageSize }}

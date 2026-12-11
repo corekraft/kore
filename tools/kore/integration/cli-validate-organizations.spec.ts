@@ -255,6 +255,22 @@ test("kore validate refuses a suborg internal zone outside the internal domain, 
   );
 });
 
+test("kore validate refuses a removed suborg that a legacy registration still names, naming the registration", async () => {
+  await records({
+    [`${dir}/team-a.json`]: suborg("team-a"),
+    "infra/services/checkout.yaml": JSON.stringify({
+      apiVersion: "platform.kore.dev/v1alpha1",
+      kind: "Service",
+      metadata: { name: "checkout" },
+      spec: { organization: "team-a", environments: ["local"] },
+    }),
+  });
+  await rm(join(root, dir, "team-a.json"));
+  await expect(main(["validate"])).rejects.toThrow(
+    'infra/services/checkout.yaml: spec.organization "team-a" is neither platform nor a suborg declared for every environment in spec.environments',
+  );
+});
+
 test("kore validate on a one-domain platform with the flag on passes a suborg whose internal zone is its public zone", async () => {
   await flagOn(false);
   await records({
