@@ -20,6 +20,18 @@ describe("touchedPackages names the packages whose files a change touches", () =
     ]);
   });
 
+  it("names tools/harness for a change to the YAML lint suite under ast-grep, which the harness tier runs", () => {
+    expect(
+      touchedPackages(["ast-grep/tests/lint-yaml-flow.integration.test.mjs"]),
+    ).toEqual(["tools/harness"]);
+  });
+
+  it("names tools/kore for a change under infra/, whose validate task needs tools/kore's tsc", () => {
+    expect(touchedPackages(["infra/hosts/vps/site.yaml", "docs/x.md"])).toEqual(
+      ["tools/kore"],
+    );
+  });
+
   it("names nothing for a change outside every package", () => {
     expect(touchedPackages(["docs/x.md", ".mise.toml"])).toEqual([]);
   });
