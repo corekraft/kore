@@ -12,11 +12,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, expect, test } from "vitest";
-import {
-  buildOnlyGhStub,
-  cleanGitEnv,
-  gitStub,
-} from "./app-images-proof-support.js";
+import { buildOnlyGhStub, cleanGitEnv } from "./app-images-proof-support.js";
 
 const script = fileURLToPath(new URL("./app-images-proof.sh", import.meta.url));
 const koreSha = "a".repeat(40);
@@ -24,7 +20,6 @@ const koreSha = "a".repeat(40);
 let dir: string;
 let bin: string;
 let log: string;
-let gitLog: string;
 let remote: string;
 
 function stub(name: string, lines: string[]): void {
@@ -41,7 +36,6 @@ function buildOnly(sha: string) {
       HOME: dir,
       STUB_DIR: dir,
       STUB_LOG: log,
-      STUB_GIT_LOG: gitLog,
       KORE_PROOF_STATE: join(dir, "state"),
       KORE_PROOF_REMOTE: remote,
     }),
@@ -54,14 +48,7 @@ function calls(): string[] {
     : [];
 }
 
-function gitCalls(): string[] {
-  return existsSync(gitLog)
-    ? readFileSync(gitLog, "utf8").split("\n").filter(Boolean)
-    : [];
-}
-
 function expectNothingPushed(): void {
-  expect(gitCalls()).toEqual([]);
   expect(
     spawnSync("git", ["--git-dir", remote, "for-each-ref"], {
       encoding: "utf8",
@@ -99,13 +86,11 @@ beforeEach(() => {
   bin = join(dir, "bin");
   mkdirSync(bin);
   log = join(dir, "calls.log");
-  gitLog = join(dir, "git.log");
   remote = join(dir, "example-app-images.git");
   execFileSync("git", ["init", "--bare", "--quiet", "-b", "main", remote], {
     env: cleanGitEnv(),
   });
   stub("gh", buildOnlyGhStub);
-  stub("git", gitStub);
   setVisibility("true");
   setWorkflow(passingWorkflow);
 });
@@ -137,6 +122,14 @@ test("refuses a repository that gh cannot find, creates none and pushes nothing"
   expect(result.stderr).toMatch(
     /gh could not read corekraft\/example-app-images/,
   );
+  expectNothingPushed();
+});
+
+test("refuses a workflow with no sign job, and pushes nothing", () => {
+  setWorkflow(passingWorkflow.replace(/  sign:[\s\S]*$/, ""));
+  const result = buildOnly(koreSha);
+  expect(result.status).toBe(1);
+  expect(result.stderr).toMatch(/has no sign job/);
   expectNothingPushed();
 });
 
