@@ -1,4 +1,4 @@
-import { featuresOf } from "./overlay-features.js";
+import { strictFeaturesOf } from "./overlay-features.js";
 
 export interface GateFile {
   path: string;
@@ -118,7 +118,7 @@ function templatesRefusal(deps: RefusalDeps, range: GateRange): string | null {
 function overlaysRefusal(deps: RefusalDeps, range: GateRange): string | null {
   for (const commit of [range.base, range.head]) {
     for (const text of deps.overlaysAt(commit)) {
-      if (featuresOf(text) === null) {
+      if (strictFeaturesOf(text) === null) {
         return `An overlay at ${commit} could not be read: its file is missing, is not JSON, or its features value is not an object, so its flags are unknown. ${fixAt(commit, range, "Make the overlay file a JSON object whose features value is an object.")}`;
       }
     }

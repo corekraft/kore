@@ -5,9 +5,9 @@ import {
   type GateRange,
   type RefusalDeps,
 } from "./flag-gate.js";
-import { featuresOf } from "./overlay-features.js";
+import { strictFeaturesOf } from "./overlay-features.js";
 
-vi.mock("./overlay-features.js", () => ({ featuresOf: vi.fn() }));
+vi.mock("./overlay-features.js", () => ({ strictFeaturesOf: vi.fn() }));
 
 const CHART = "infra/charts/golden-path-workload";
 const BASE = "base-sha";
@@ -45,7 +45,7 @@ function refusalFor(files: GateFile[], deps: RefusalDeps = inputs()) {
 }
 
 beforeEach(() => {
-  vi.mocked(featuresOf).mockImplementation((text) =>
+  vi.mocked(strictFeaturesOf).mockImplementation((text) =>
     text === undefined ? null : {},
   );
 });
@@ -214,6 +214,18 @@ describe("the flag-gate refuses an overlay whose flags it cannot read", () => {
     const deps = inputs({
       overlaysAt: vi.fn((commit: string) =>
         commit === HEAD ? [OVERLAY, undefined] : [OVERLAY],
+      ),
+    });
+    expect(refusalFor([edited(VALUES)], deps)).toContain(HEAD);
+  });
+
+  it("refuses an overlay that is JSON but not an object, such as an array", () => {
+    vi.mocked(strictFeaturesOf).mockImplementation((text) =>
+      text === "[]" ? null : {},
+    );
+    const deps = inputs({
+      overlaysAt: vi.fn((commit: string) =>
+        commit === HEAD ? [OVERLAY, "[]"] : [OVERLAY],
       ),
     });
     expect(refusalFor([edited(VALUES)], deps)).toContain(HEAD);
