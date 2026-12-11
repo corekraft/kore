@@ -13,6 +13,7 @@ import {
   fakeComponent,
   fakeRepository,
   fakeRunner,
+  type Run,
 } from "./platform-support.js";
 
 vi.mock("./fail-fast.js", async (importOriginal) => ({
@@ -34,19 +35,26 @@ const chart = fakeComponent();
 const goldenPath = fakeComponent({ name: goldenPathDeliveryRelease });
 const deployed = (description: string) =>
   JSON.stringify([{ revision: 1, status: "deployed", description }]);
-const withAppImages = (tag: string): Repository =>
-  ({
-    ...flagOn,
-    goldenPathDelivery: {
-      appImages: {
-        undercurrent: { frontend: `frontend@${tag}`, bff: `bff@${tag}` },
-      },
+const withAppImages = (tag: string): Repository => ({
+  ...flagOn,
+  goldenPathDelivery: {
+    repoURL: "https://github.com/corekraft/kore.git",
+    revision: "a".repeat(40),
+    environment: "vps",
+    templateImages: {},
+    appImages: {
+      undercurrent: { frontend: `frontend@${tag}`, bff: `bff@${tag}` },
     },
-  }) as unknown as Repository;
+    ingress: {
+      platformDomain: "kore.internal",
+      gatewayClassName: "agentgateway",
+    },
+  },
+});
 const fingerprintOf = (repo: Repository) =>
   `fp-${JSON.stringify(repo.goldenPathDelivery?.appImages ?? {})}`;
-const commands = (run: { mock: { calls: unknown[][] } }) =>
-  run.mock.calls.map(([, args]) => (args as string[])[0]);
+const commands = (run: { mock: { calls: Parameters<Run>[] } }) =>
+  run.mock.calls.map(([, args]) => args[0]);
 
 beforeEach(() => {
   vi.mocked(withFailFast).mockImplementation((_repo, runner, _c, run) =>
