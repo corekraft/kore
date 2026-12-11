@@ -113,6 +113,7 @@ describe("expandProofRefusals reads the merge and the check run", () => {
     expect(refusals.join("\n")).toContain(
       "the check run named check on merge commit abc123 of expand PR #42 has not finished; wait for it to finish",
     );
+    expect(refusals.join("\n")).not.toContain("did not succeed");
   });
 });
 
