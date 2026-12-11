@@ -11,13 +11,37 @@ const PATH = "/repo/.kore/state/github-read-cache.json";
 const LOCK = `${PATH}.lock`;
 const READ_START = "2026-01-02T03:00:00.000Z";
 
+const CHECK_URL = "https://github.com/corekraft/kore/actions/runs/1";
+
 const pull = {
   number: 7,
   headRefOid: "abc123",
   mergeable: "MERGEABLE",
   reviewDecision: "APPROVED",
   labels: { nodes: [{ name: "shape:impl" }] },
-  commits: { nodes: [{ commit: { statusCheckRollup: { state: "SUCCESS" } } }] },
+  commits: {
+    nodes: [
+      {
+        commit: {
+          statusCheckRollup: {
+            state: "SUCCESS",
+            contexts: {
+              totalCount: 2,
+              nodes: [
+                {
+                  name: "check",
+                  status: "COMPLETED",
+                  conclusion: "SUCCESS",
+                  detailsUrl: CHECK_URL,
+                },
+                { context: "scan", state: "FAILURE", targetUrl: CHECK_URL },
+              ],
+            },
+          },
+        },
+      },
+    ],
+  },
 };
 
 const issue = {
@@ -113,6 +137,10 @@ describe("pollReadCache writes what GitHub holds", () => {
           mergeable: "MERGEABLE",
           reviewDecision: "APPROVED",
           checks: "SUCCESS",
+          checkRuns: [
+            { name: "check", outcome: "pass", url: CHECK_URL },
+            { name: "scan", outcome: "fail", url: CHECK_URL },
+          ],
           labels: ["shape:impl"],
         },
       ],

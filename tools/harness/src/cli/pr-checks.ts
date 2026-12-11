@@ -1,10 +1,11 @@
+import { checkOutcome, type CheckOutcome } from "../ledger/index.js";
 import { JudgeError } from "../judge/index.js";
 import type { Clock, Runner } from "../runtime/index.js";
 
 export const CHECKS_BOUND_MS = 540_000;
 export const CHECKS_POLL_MS = 15_000;
 
-export type Outcome = "pass" | "fail" | "pending";
+export type Outcome = CheckOutcome;
 export type Settled = "green" | "red" | "pending";
 
 export interface CheckRun {
@@ -27,31 +28,13 @@ function text(value: unknown): string {
   return typeof value === "string" ? value : "";
 }
 
-function outcomeOf(entry: Record<string, unknown>): Outcome {
-  if (!("status" in entry) && typeof entry["state"] === "string") {
-    const state = entry["state"].toUpperCase();
-    if (state === "SUCCESS") {
-      return "pass";
-    }
-    return state === "PENDING" || state === "EXPECTED" ? "pending" : "fail";
-  }
-  if (text(entry["status"]).toUpperCase() !== "COMPLETED") {
-    return "pending";
-  }
-  return ["SUCCESS", "NEUTRAL", "SKIPPED"].includes(
-    text(entry["conclusion"]).toUpperCase(),
-  )
-    ? "pass"
-    : "fail";
-}
-
 export function checkRuns(view: Record<string, unknown>): CheckRun[] {
   const rollup = Array.isArray(view["statusCheckRollup"])
     ? (view["statusCheckRollup"] as Record<string, unknown>[])
     : [];
   return rollup.map((entry) => ({
     name: text(entry["name"] ?? entry["context"]),
-    outcome: outcomeOf(entry),
+    outcome: checkOutcome(entry),
     url: text(entry["detailsUrl"] ?? entry["targetUrl"]),
   }));
 }
