@@ -1,5 +1,11 @@
-import type { Terminal, TerminalError, Terminals } from "../terminal/index.js";
-import { causeOf, labelsOf, launchOf } from "./panes-launch.js";
+import type { TerminalError, Terminals } from "../terminal/index.js";
+import {
+  briefKeeper,
+  type BriefKeeper,
+  type WriteBrief,
+} from "./panes-brief.js";
+import { causeOf } from "./panes-launch.js";
+import { panesOf } from "./panes-live.js";
 import {
   STOP_RECORD_VERSION,
   type PaneRef,
@@ -36,10 +42,13 @@ export interface StopPorts {
   rebootWindow?: boolean;
   maintenance?: () => Promise<MaintenanceRead>;
   pause?: (ms: number) => Promise<void>;
+  writeBrief?: WriteBrief;
 }
 
 export const WINDOW_FLAG_REFUSAL =
   "harness panes stop --window is off: the kernel-reboot-in-window flag is off in the vps overlay (infra/environments/vps/environment.yaml), so no agent pane was notified or stopped. Leave out --window until that flag is on.";
+
+type Run = StopPorts & { briefs: BriefKeeper };
 
 export type StopOutcome =
   | { refused: string }
@@ -57,25 +66,8 @@ export {
   type RestartPorts,
 } from "./panes-restart-core.js";
 
-const SESSION_LABEL = "kore-session";
-
 function isNotFound(error: TerminalError): boolean {
   return error.error.kind === "not-found";
-}
-
-function paneOf(terminal: Terminal): PaneRef | undefined {
-  const name = terminal.labels[SESSION_LABEL];
-  if (terminal.state !== "live" || name === undefined) {
-    return undefined;
-  }
-  return {
-    terminal: terminal.id,
-    name,
-    cwd: terminal.cwd,
-    labels: labelsOf(terminal.labels),
-    ...(terminal.parent === undefined ? {} : { parent: terminal.parent }),
-    launch: launchOf(terminal.argv),
-  };
 }
 
 function consentMessage(panes: PaneRef[]): string {
@@ -121,20 +113,18 @@ export async function stopPanes(ports: StopPorts): Promise<StopOutcome> {
     };
   }
   const self = ports.terminals.self();
-  const live = listed.flatMap((terminal) => {
-    const pane = paneOf(terminal);
-    return pane === undefined ? [] : [pane];
-  });
+  const run: Run = { ...ports, briefs: briefKeeper(ports.writeBrief) };
+  const live = panesOf(listed, run.briefs);
   const kept = live.filter((pane) => pane.terminal === self);
   const others = live.filter((pane) => pane.terminal !== self);
   if (ports.window === true) {
-    return stopInWindow(ports, carried, self, kept, others);
+    return stopInWindow(run, carried, self, kept, others);
   }
-  return stopOutside(ports, carried, self, kept, others);
+  return stopOutside(run, carried, self, kept, others);
 }
 
 async function stopOutside(
-  ports: StopPorts,
+  ports: Run,
   carried: PaneRef[],
   self: string | undefined,
   kept: PaneRef[],
@@ -216,7 +206,7 @@ async function waitForGrace(
 }
 
 async function stopInWindow(
-  ports: StopPorts,
+  ports: Run,
   carried: PaneRef[],
   self: string | undefined,
   kept: PaneRef[],
@@ -252,10 +242,9 @@ async function stopInWindow(
       refused: `cannot list the agent panes after the grace period: ${causeOf(listed)}. The notice was sent and nothing was stopped; check that hc runs (hc ls --all), then rerun harness panes stop --window.`,
     };
   }
-  const live = listed.flatMap((terminal) => {
-    const pane = paneOf(terminal);
-    return pane !== undefined && pane.terminal !== self ? [pane] : [];
-  });
+  const live = panesOf(listed, ports.briefs).filter(
+    (pane) => pane.terminal !== self,
+  );
   const unnoticed = live.find(
     (pane) => !others.some((other) => other.terminal === pane.terminal),
   );
@@ -287,13 +276,14 @@ async function stopInWindow(
 }
 
 async function stopEach(
-  ports: StopPorts,
+  ports: Run,
   carried: PaneRef[],
   panes: PaneRef[],
 ): Promise<{ stopped: PaneRef[]; failed?: PaneFailure }> {
   const stopped: PaneRef[] = [];
   let record = carried;
-  for (const pane of panes) {
+  for (const listed of panes) {
+    const pane = await ports.briefs.keep(listed);
     const before = record;
     record = [...record.filter((other) => other.name !== pane.name), pane];
     await saveRecord(ports.store, ports.now, record);
