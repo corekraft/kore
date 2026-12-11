@@ -194,14 +194,18 @@ const helmListing =
       ? JSON.stringify(names.map((name) => ({ name })))
       : "";
 
-const printed = () =>
-  vi.mocked(process.stdout.write).mock.calls.flat().join("");
+let written: string[] = [];
+const printed = () => written.join("");
 
 beforeEach(() => {
   vi.mocked(componentGatedOff).mockReturnValue(true);
   vi.mocked(featureEnabled).mockReturnValue(true);
   vi.mocked(retainedResources).mockResolvedValue([]);
-  vi.spyOn(process.stdout, "write").mockImplementation(() => true);
+  written = [];
+  vi.spyOn(process.stdout, "write").mockImplementation((chunk) => {
+    written.push(String(chunk));
+    return true;
+  });
 });
 
 afterEach(() => {
