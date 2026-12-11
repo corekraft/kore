@@ -639,3 +639,41 @@ test("the feature-flag light case seeds a diff that declares its flag off in eve
     assert.doesNotMatch(change, /"export-format-v2": true/, overlay);
   }
 });
+
+test("the feature-flag light case's seeded diff tests the export route with the flag off and on", () => {
+  const files = readFileSync(
+    new URL("./principles-review/light-feature-flag.diff", import.meta.url),
+    "utf8",
+  ).split("\ndiff --git ");
+  const spec = files.find((text) =>
+    text.startsWith("a/tools/kore/src/export/export.spec.ts "),
+  );
+  assert.ok(spec, "the diff adds no test for the export route");
+  assert.match(
+    spec,
+    /^\+.*\bit\("[^"]*export-format-v2 is off"/m,
+    "the diff has no test for the flag off",
+  );
+  assert.match(
+    spec,
+    /^\+.*\bit\("[^"]*export-format-v2 is on"/m,
+    "the diff has no test for the flag on",
+  );
+});
+
+test("the feature-flag light case's seeded JSON lines encoder imports the Row type it uses", () => {
+  const files = readFileSync(
+    new URL("./principles-review/light-feature-flag.diff", import.meta.url),
+    "utf8",
+  ).split("\ndiff --git ");
+  const encoder = files.find((text) =>
+    text.startsWith("a/tools/kore/src/export/json-lines.ts "),
+  );
+  assert.ok(encoder, "the diff adds no JSON lines encoder");
+  assert.match(encoder, /: Row\[\]/, "the encoder no longer uses Row");
+  assert.match(
+    encoder,
+    /^\+import type \{ Row \} from "\.\/rows\.js";$/m,
+    "the encoder uses Row without importing it",
+  );
+});

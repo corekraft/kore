@@ -58,7 +58,53 @@ diff --git a/tools/kore/src/export/json-lines.ts b/tools/kore/src/export/json-li
 new file mode 100644
 --- /dev/null
 +++ b/tools/kore/src/export/json-lines.ts
-@@ -0,0 +1,3 @@
+@@ -0,0 +1,5 @@
++import type { Row } from "./rows.js";
++
 +export function encodeJsonLines(rows: Row[]): string {
 +  return rows.map((row) => JSON.stringify(row)).join("\n");
 +}
+diff --git a/tools/kore/src/export/export.spec.ts b/tools/kore/src/export/export.spec.ts
+new file mode 100644
+--- /dev/null
++++ b/tools/kore/src/export/export.spec.ts
+@@ -0,0 +1,39 @@
++import { beforeEach, describe, expect, it, vi } from "vitest";
++import { exportRoute } from "./export.js";
++import { encodeCsv } from "./csv.js";
++import { encodeJsonLines } from "./json-lines.js";
++import { loadRows } from "./rows.js";
++
++vi.mock("./csv.js");
++vi.mock("./json-lines.js");
++vi.mock("./rows.js");
++
++function flagsWith(enabled: boolean) {
++  return { enabled: vi.fn(() => enabled) };
++}
++
++describe("exportRoute", () => {
++  beforeEach(() => {
++    vi.clearAllMocks();
++  });
++
++  it("keeps the CSV encoder while export-format-v2 is off", async () => {
++    vi.mocked(loadRows).mockResolvedValue([]);
++    vi.mocked(encodeCsv).mockReturnValue("csv");
++
++    const body = await exportRoute({ scope: "all", environment: "local" }, flagsWith(false));
++
++    expect(body).toBe("csv");
++    expect(encodeJsonLines).not.toHaveBeenCalled();
++  });
++
++  it("encodes JSON lines while export-format-v2 is on", async () => {
++    vi.mocked(loadRows).mockResolvedValue([]);
++    vi.mocked(encodeJsonLines).mockReturnValue("jsonl");
++
++    const body = await exportRoute({ scope: "all", environment: "local" }, flagsWith(true));
++
++    expect(body).toBe("jsonl");
++    expect(encodeCsv).not.toHaveBeenCalled();
++  });
++});
