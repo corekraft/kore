@@ -57,12 +57,12 @@ beforeEach(() => {
 });
 
 function messageOf(failing: Promise<unknown>) {
-  return failing.catch((error: unknown) => (error as Error).message);
+  return failing.catch((error: unknown) =>
+    error instanceof Error ? error.message : String(error),
+  );
 }
 
-function logsOf(text: string) {
-  return [{ pod: "backstage-1", ready: false, text }];
-}
+const logsOf = (text: string) => [{ pod: "backstage-1", ready: false, text }];
 
 const upgradeError = () =>
   new CommandError("helm", ["upgrade"], {
