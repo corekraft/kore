@@ -233,7 +233,7 @@ const activateHelp: CommandHelp = {
     "chart-lock":
       "The release's platform-charts.lock.json, for a live run that recorded a main chart lock: the run counts only when its charts equal this release lock. A relative path is read from the repository root.",
     source:
-      "Only merge-run, on vps: the merge that carries the flag is its run.",
+      "Only merge-run, on vps: the merge that carries the flag is its run, so no outcome is needed and no event is recorded. Needs flag-activate-accepts-merge-run on in local.",
   },
   operand:
     "The feature flag to turn on, as declared in the environment overlay.",
@@ -271,7 +271,7 @@ const activateHelp: CommandHelp = {
   effects: {
     kind: "mutates",
     detail:
-      "when the flag is off, rewrites its false entry to true in infra/environments/<environment>/environment.yaml and appends one flag.activated event to the ledger; a refused run writes nothing",
+      "when the flag is off, rewrites its false entry to true in infra/environments/<environment>/environment.yaml and appends one flag.activated event to the ledger; with --source merge-run it rewrites the entry and appends no event; a refused run writes nothing",
   },
   seeAlso: ["flag audit", "outcome record", "judge replay-none"],
 };
@@ -279,7 +279,7 @@ const activateHelp: CommandHelp = {
 export const activate: Command = {
   help: activateHelp,
   summary:
-    "turn a flag on in an environment overlay, only after a recorded verification outcome",
+    "turn a flag on in an environment overlay, only after a recorded verification outcome, or with --source merge-run by the merge that carries it",
   operand: "flag",
   options: {
     environment: "string",

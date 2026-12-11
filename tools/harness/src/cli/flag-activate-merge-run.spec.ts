@@ -24,7 +24,6 @@ vi.mock("../flag/index.js", async (importOriginal) => ({
 const FLAG = "ingress-agentgateway";
 const OTHER = "platform-shared-gateway";
 const VPS_PATH = "infra/environments/vps/environment.yaml";
-const FAILED = 1;
 
 function overlay(
   environment: string,
@@ -68,7 +67,7 @@ describe("flag activate --source merge-run refuses a request it may not serve", 
   it("refuses while the merge-run flag is off in local, leaving the overlay unchanged", async () => {
     setOverlays(overlay("vps", { [FLAG]: false }), false);
     const { context, err, writeFile } = mergeRun();
-    expect(await activate.run(context)).toBe(FAILED);
+    expect(await activate.run(context)).toBe(1);
     expect(err()).toBe(
       `--source merge-run is not available: flag-activate-accepts-merge-run is off in infra/environments/local/environment.yaml, so ${VPS_PATH} is unchanged. Run \`harness flag activate ${FLAG} --environment vps\` without --source.\n`,
     );
@@ -77,17 +76,19 @@ describe("flag activate --source merge-run refuses a request it may not serve", 
 
   it("refuses a source other than merge-run and names the value it was given", async () => {
     const { context, err, writeFile } = mergeRun("vps", "clearance");
-    expect(await activate.run(context)).toBe(FAILED);
-    expect(err()).toBe("--source takes only merge-run; it is `clearance`.\n");
+    expect(await activate.run(context)).toBe(1);
+    expect(err()).toBe(
+      "--source takes only merge-run; it is `clearance`. Pass --source merge-run, or omit --source, then rerun.\n",
+    );
     expect(writeFile).not.toHaveBeenCalled();
   });
 
   it("refuses merge-run in an environment other than vps, leaving its overlay unchanged", async () => {
     setOverlays(overlay("managed-example", { [FLAG]: false }));
     const { context, err, writeFile } = mergeRun("managed-example");
-    expect(await activate.run(context)).toBe(FAILED);
+    expect(await activate.run(context)).toBe(1);
     expect(err()).toBe(
-      "--source merge-run is for the vps environment only, and only when its overlay is marked production; managed-example is not, so infra/environments/managed-example/environment.yaml is unchanged.\n",
+      "--source merge-run is for the vps environment only, and only when its overlay is marked production; managed-example is not, so infra/environments/managed-example/environment.yaml is unchanged. Rerun without --source to use a live run.\n",
     );
     expect(writeFile).not.toHaveBeenCalled();
   });
@@ -97,7 +98,7 @@ describe("flag activate --source merge-run checks a flag before it writes its ov
   it("refuses a flag the overlay does not declare, through the same check as a plain activation", async () => {
     setOverlays(overlay("vps", {}));
     const { context, err, writeFile } = mergeRun();
-    expect(await activate.run(context)).toBe(FAILED);
+    expect(await activate.run(context)).toBe(1);
     expect(err()).toContain(`${VPS_PATH} does not declare flag "${FLAG}".`);
     expect(writeFile).not.toHaveBeenCalled();
   });
@@ -107,9 +108,9 @@ describe("flag activate --source merge-run checks a flag before it writes its ov
       { name: FLAG, applies: ["local"] },
     ] as never);
     const { context, err, writeFile } = mergeRun();
-    expect(await activate.run(context)).toBe(FAILED);
+    expect(await activate.run(context)).toBe(1);
     expect(err()).toBe(
-      `${FLAG} does not apply to vps (infra/catalog/flags.yaml lists local), so ${VPS_PATH} is unchanged.\n`,
+      `${FLAG} does not apply to vps (infra/catalog/flags.yaml lists local), so ${VPS_PATH} is unchanged. Pass a flag that applies to vps, or check the flag name, then rerun.\n`,
     );
     expect(writeFile).not.toHaveBeenCalled();
   });
@@ -117,9 +118,9 @@ describe("flag activate --source merge-run checks a flag before it writes its ov
   it("refuses a flag that is already on in vps, since there is no merge to run", async () => {
     setOverlays(overlay("vps", { [FLAG]: true }));
     const { context, err, writeFile } = mergeRun();
-    expect(await activate.run(context)).toBe(FAILED);
+    expect(await activate.run(context)).toBe(1);
     expect(err()).toBe(
-      `${FLAG} is already on in vps, so there is no merge to run; ${VPS_PATH} is unchanged.\n`,
+      `${FLAG} is already on in vps, so there is no merge to run; ${VPS_PATH} is unchanged. Rerun without --source; that path repairs a missing ledger event.\n`,
     );
     expect(writeFile).not.toHaveBeenCalled();
   });
@@ -127,7 +128,7 @@ describe("flag activate --source merge-run checks a flag before it writes its ov
   it("refuses a second flag that is on in vps with no recorded activation", async () => {
     setOverlays(overlay("vps", { [FLAG]: false, [OTHER]: true }));
     const { context, err, writeFile } = mergeRun();
-    expect(await activate.run(context)).toBe(FAILED);
+    expect(await activate.run(context)).toBe(1);
     expect(err()).toBe(
       `One new flag per merge: ${OTHER} is on in vps with no recorded activation, so ${VPS_PATH} is unchanged. Turn them off or record their activation, then rerun.\n`,
     );

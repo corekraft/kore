@@ -12,8 +12,6 @@ import {
 import { assertCanTurnOn } from "./flag-command-helpers.js";
 import { openLedger } from "./ledger-commands.js";
 
-export const MERGE_RUN_FLAG = "flag-activate-accepts-merge-run";
-
 interface MergeRunAsk {
   flag: string;
   environment: string;
@@ -27,17 +25,19 @@ async function assertMergeRunOpen(
   { flag, environment, overlay, source }: MergeRunAsk,
 ): Promise<void> {
   const local = await readOverlay(deps.fs, base, LOCAL_ENVIRONMENT);
-  if (local.features[MERGE_RUN_FLAG] !== true) {
+  if (local.features["flag-activate-accepts-merge-run"] !== true) {
     throw new FlagError(
-      `--source merge-run is not available: ${MERGE_RUN_FLAG} is off in ${local.path}, so ${overlay.path} is unchanged. Run \`harness flag activate ${flag} --environment ${environment}\` without --source.`,
+      `--source merge-run is not available: flag-activate-accepts-merge-run is off in ${local.path}, so ${overlay.path} is unchanged. Run \`harness flag activate ${flag} --environment ${environment}\` without --source.`,
     );
   }
   if (source !== "merge-run") {
-    throw new FlagError(`--source takes only merge-run; it is \`${source}\`.`);
+    throw new FlagError(
+      `--source takes only merge-run; it is \`${source}\`. Pass --source merge-run, or omit --source, then rerun.`,
+    );
   }
   if (overlay.environment !== VPS_ENVIRONMENT || overlay.production !== true) {
     throw new FlagError(
-      `--source merge-run is for the vps environment only, and only when its overlay is marked production; ${environment} is not, so ${overlay.path} is unchanged.`,
+      `--source merge-run is for the vps environment only, and only when its overlay is marked production; ${environment} is not, so ${overlay.path} is unchanged. Rerun without --source to use a live run.`,
     );
   }
 }
@@ -54,12 +54,12 @@ async function assertMergeRunApplies(
   const applies = entry?.applies ?? [];
   if (!applies.includes(environment)) {
     throw new FlagError(
-      `${flag} does not apply to ${environment} (infra/catalog/flags.yaml lists ${applies.join(", ") || "no environment"}), so ${overlay.path} is unchanged.`,
+      `${flag} does not apply to ${environment} (infra/catalog/flags.yaml lists ${applies.join(", ") || "no environment"}), so ${overlay.path} is unchanged. Pass a flag that applies to ${environment}, or check the flag name, then rerun.`,
     );
   }
   if (overlay.features[flag] === true) {
     throw new FlagError(
-      `${flag} is already on in ${environment}, so there is no merge to run; ${overlay.path} is unchanged.`,
+      `${flag} is already on in ${environment}, so there is no merge to run; ${overlay.path} is unchanged. Rerun without --source; that path repairs a missing ledger event.`,
     );
   }
 }
