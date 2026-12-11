@@ -51,8 +51,12 @@ test("with in-cluster-ca on, the vps certificate release creates the cluster's o
   assert.deepEqual(docs.map(({ kind, name }) => `${kind}/${name}`).sort(), [
     "Certificate/kore-local",
     "Certificate/kore-local-ca",
+    "Certificate/suborg-internal-wildcard-platform",
+    "Certificate/suborg-wildcard-platform",
     "ClusterIssuer/kore-local-ca",
     "ClusterIssuer/kore-local-selfsigned",
+    "ClusterIssuer/letsencrypt-production",
+    "ClusterIssuer/letsencrypt-staging",
   ]);
   const byName = (kind: string, name: string) =>
     docs.find((d) => d.kind === kind && d.name === name)!;
@@ -107,7 +111,17 @@ async function withoutSuborgListeners(
   };
 }
 
-test("with in-cluster-ca off the certificate release creates no issuer, for vps with the flag off and for local, whose CA kore trust install owns from the mkcert root", async () => {
+test("with in-cluster-ca off the certificate release creates no in-cluster CA: vps renders its Let's Encrypt issuers and wildcards with acme-dns01 on, and local, whose CA kore trust install owns from the mkcert root, renders the gateway certificate alone", async () => {
+  const expected: Record<string, string[]> = {
+    vps: [
+      "Certificate/kore-local",
+      "Certificate/suborg-internal-wildcard-platform",
+      "Certificate/suborg-wildcard-platform",
+      "ClusterIssuer/letsencrypt-production",
+      "ClusterIssuer/letsencrypt-staging",
+    ],
+    local: ["Certificate/kore-local"],
+  };
   for (const environment of ["vps", "local"]) {
     const docs = documents(
       certificateRender(
@@ -118,8 +132,9 @@ test("with in-cluster-ca off the certificate release creates no issuer, for vps 
       ),
     );
     assert.deepEqual(
-      docs.map(({ kind, name }) => `${kind}/${name}`),
-      ["Certificate/kore-local"],
+      docs.map(({ kind, name }) => `${kind}/${name}`).sort(),
+      expected[environment],
+      environment,
     );
   }
 });

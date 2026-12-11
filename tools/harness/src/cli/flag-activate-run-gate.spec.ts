@@ -4,7 +4,6 @@ import {
   FlagError,
   isRunRefusal,
   readOverlay,
-  RUN_GATE_FLAG,
   withFlagOn,
 } from "../flag/index.js";
 import { openLedger } from "./ledger-commands.js";
@@ -70,7 +69,7 @@ beforeEach(() => {
     environment: "local",
     path: OVERLAY,
     text: "",
-    features: { [FLAG]: false, [RUN_GATE_FLAG]: false },
+    features: { [FLAG]: false },
     production: false,
   });
   vi.mocked(activationFor).mockResolvedValue({
