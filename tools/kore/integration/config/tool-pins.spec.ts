@@ -26,6 +26,26 @@ test("opentofu in .mise.toml is compared with tofu in the tool catalog, and a ve
   );
 });
 
+test("a GitHub-backed tool pinned in .mise.toml under its backend name, such as Weaver, matches its tool-catalog name at the same version", () => {
+  assert.deepEqual(
+    comparePinnedTools(
+      { "github:open-telemetry/weaver": "0.29.0" },
+      { weaver: "0.29.0" },
+    ),
+    [],
+  );
+});
+
+test("a GitHub-backed tool whose version differs between .mise.toml and the tool catalog is named with both versions", () => {
+  assert.deepEqual(
+    comparePinnedTools(
+      { "github:open-telemetry/weaver": "0.29.1" },
+      { weaver: "0.29.0" },
+    ),
+    ["weaver: .mise.toml pins 0.29.1, infra/catalog/versions.yaml pins 0.29.0"],
+  );
+});
+
 test("a tool pinned only in .mise.toml fails and is named", () => {
   assert.deepEqual(comparePinnedTools({ gh: "2.99.0" }, {}), [
     "gh is pinned in .mise.toml but not in infra/catalog/versions.yaml; add it to the catalog or allow it",
@@ -43,7 +63,10 @@ test("docker, which is a host prerequisite mise does not install, may live only 
 });
 
 test("ansible-lint, a developer tool the platform catalog does not mirror, may live only in .mise.toml", () => {
-  assert.deepEqual(comparePinnedTools({ "pipx:ansible-lint": "26.11.0" }, {}), []);
+  assert.deepEqual(
+    comparePinnedTools({ "pipx:ansible-lint": "26.11.0" }, {}),
+    [],
+  );
 });
 
 test("psql, a host client the platform catalog does not mirror, may live only in .mise.toml under its backend name", () => {

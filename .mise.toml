@@ -24,6 +24,7 @@ hadolint = "2.15.1"
 gradle = "9.9.1"
 "npm:squawk-cli" = "2.75.0"
 "github:theseus-rs/postgresql-binaries" = "17.12.0"
+"github:open-telemetry/weaver" = "0.29.0"
 "pipx:ansible-core" = "2.21.6"
 "pipx:ansible-lint" = "26.11.0"
 
