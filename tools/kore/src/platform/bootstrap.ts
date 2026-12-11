@@ -4,7 +4,6 @@ import {
   featureEnabled,
   gatewayRollbackOrderFlag,
   isLocalProvider,
-  platformAlertKeepFlag,
 } from "../config/index.js";
 import {
   assertExpectedCluster,
@@ -78,7 +77,7 @@ export async function bootstrapControllers(
   if (options.refuseLiveHold === true) {
     await refuseWhileHoldLive(input, runner);
   }
-  const repository = featureEnabled(input.environment, platformAlertKeepFlag)
+  const repository = featureEnabled(input.environment, "platform-alert-keep")
     ? await liveAlertEmail(input, runner)
     : input;
   await closeApplicationAdmission(repository, runner);
