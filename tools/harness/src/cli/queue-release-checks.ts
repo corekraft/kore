@@ -34,6 +34,14 @@ function gh(target: Target, args: readonly string[]): Promise<RunResult> {
   return target.context.deps.runner.run("gh", args, { cwd: target.root });
 }
 
+function reopenStep({ pr, repo }: Target): string {
+  return `Run \`gh pr reopen ${pr} --repo ${repo}\` to reopen it. If GitHub refuses that because the branch moved, run \`gh workflow run release.yaml --ref main\` instead.`;
+}
+
+function reopenFailure(target: Target, cause: string): JudgeError {
+  return new JudgeError(`${cause} ${reopenStep(target)}`);
+}
+
 async function pullOf(target: Target): Promise<PullState> {
   const { pr, repo } = target;
   const done = await gh(target, [
@@ -102,6 +110,55 @@ async function refuseUnready(target: Target, before: PullState): Promise<void> {
   }
 }
 
+async function pullAfterReopen(target: Target): Promise<PullState> {
+  try {
+    return await pullOf(target);
+  } catch (error) {
+    if (!(error instanceof JudgeError)) {
+      throw error;
+    }
+    throw reopenFailure(
+      target,
+      `PR #${target.pr} was reopened, but reading it again failed: ${error.message}`,
+    );
+  }
+}
+
+async function closeAndReopen(target: Target, head: string): Promise<void> {
+  const { pr, repo } = target;
+  const closed = await gh(target, ["pr", "close", String(pr), "--repo", repo]);
+  if (closed.code !== 0) {
+    throw new JudgeError(
+      `gh pr close failed for PR #${pr}: ${closed.stderr.trim()}. Nothing was reopened. Read the pull request with \`gh pr view ${pr}\`, check \`gh auth status\`, then ${rerun(pr)}.`,
+    );
+  }
+  const reopened = await gh(target, [
+    "pr",
+    "reopen",
+    String(pr),
+    "--repo",
+    repo,
+  ]);
+  if (reopened.code !== 0) {
+    throw reopenFailure(
+      target,
+      `gh pr reopen failed for PR #${pr}: ${reopened.stderr.trim()}. PR #${pr} is closed now.`,
+    );
+  }
+  const after = await pullAfterReopen(target);
+  if (after.state !== "OPEN") {
+    throw reopenFailure(
+      target,
+      `gh pr reopen returned, but PR #${pr} is ${after.state.toLowerCase()}.`,
+    );
+  }
+  if (after.head !== head) {
+    throw new JudgeError(
+      `PR #${pr} was closed and reopened, but its head moved from ${head} to ${after.head} while it was closed. The release content proof passed on ${head}, so this command stops here. Run \`harness judge release-proof ${pr}\` on ${after.head}. If the branch moved, run \`gh workflow run release.yaml --ref main\`.`,
+    );
+  }
+}
+
 async function release(context: CommandContext): Promise<void> {
   const { deps } = context;
   const pr = prNumber(context.operand, USAGE);
@@ -129,8 +186,9 @@ async function release(context: CommandContext): Promise<void> {
     );
   }
   await refuseUnready(target, before);
-  throw new JudgeError(
-    `PR #${pr} passes every refusal, but nothing was closed: closing and reopening it is the next build of this command, which is not built yet. Leave the pull request open until that build lands.`,
+  await closeAndReopen(target, before.head);
+  deps.stdout(
+    `PR #${pr} was closed and reopened at head ${before.head}. Its checks start now: read them with \`gh pr checks ${pr}\`.\n`,
   );
 }
 
