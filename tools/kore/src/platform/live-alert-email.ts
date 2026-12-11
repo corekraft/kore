@@ -2,7 +2,6 @@ import {
   alertEmailErrors,
   featureEnabled,
   platformAlertKeepFlag,
-  platformPortalFlag,
   type Repository,
 } from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
@@ -98,10 +97,7 @@ export async function liveAlertEmail(
   env: NodeJS.ProcessEnv = process.env,
 ): Promise<Repository> {
   const { environment } = repository;
-  if (
-    !featureEnabled(environment, platformAlertKeepFlag) ||
-    !featureEnabled(environment, platformPortalFlag)
-  ) {
+  if (!featureEnabled(environment, platformAlertKeepFlag)) {
     return repository;
   }
   const block: AlertEmail = environment.alertEmail ?? {};

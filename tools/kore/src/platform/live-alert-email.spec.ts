@@ -15,7 +15,7 @@ vi.mock("../config/index.js", async (importOriginal) => ({
 
 const fixedError =
   "the alert delivery settings of the live release are not readable or not complete; set the KORE_ALERT_ variables or environment.alertEmail";
-const portal = { "platform-portal": true, "platform-alert-keep": true };
+const features = { "platform-alert-keep": true };
 const addresses = ["ops@example.com", "oncall@example.com"];
 const smtp = { host: "smtp.example.com", port: 587, from: "kore@example.com" };
 const liveValues = {
@@ -38,7 +38,7 @@ const liveValues = {
 
 function repositoryWith(alertEmail?: Record<string, unknown>): Repository {
   return fakeRepository({
-    features: portal,
+    features,
     ...(alertEmail === undefined ? {} : { alertEmail }),
   });
 }
@@ -52,15 +52,11 @@ function runnerFailing(message: string) {
   return { runner: { run } as Runner, run };
 }
 
-test("leaves the repository as it is and reads nothing when the alert keep flag or the portal flag is off", async () => {
-  const keepOff = fakeRepository({ features: { "platform-portal": true } });
-  const portalOff = fakeRepository({
-    features: { "platform-alert-keep": true },
-  });
+test("leaves the repository as it is and reads nothing when the alert keep flag is off", async () => {
+  const repository = fakeRepository({ features: {} });
   const { runner, run } = runnerReplying(JSON.stringify(liveValues));
 
-  expect(await liveAlertEmail(keepOff, runner, {})).toBe(keepOff);
-  expect(await liveAlertEmail(portalOff, runner, {})).toBe(portalOff);
+  expect(await liveAlertEmail(repository, runner, {})).toBe(repository);
   expect(run).not.toHaveBeenCalled();
 });
 
