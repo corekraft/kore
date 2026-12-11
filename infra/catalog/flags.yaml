@@ -678,7 +678,8 @@
       {
         "name": "flag-proof-kube-context",
         "kind": "harness",
-        "applies": ["local"]
+        "applies": ["local"],
+        "retired": true
       },
       {
         "name": "flag-activate-accepts-clearance",
