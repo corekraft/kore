@@ -148,7 +148,7 @@ function outcomeRefusal(facts: RetirementFacts): string | undefined {
     facts.outcome === "unconfirmed" &&
     (facts.proofRefused ?? []).length > 0
   ) {
-    return `the local outcome for ${facts.flag} is refused by the main chart lock, and precheck reads no chart lock, so it cannot confirm the retirement`;
+    return `the local outcome for ${facts.flag} is refused by the main chart lock, and precheck reads no chart lock, so it cannot confirm the retirement; record a local outcome that the main chart lock accepts, then rerun the precheck`;
   }
   return OUTCOME_REFUSAL[facts.outcome](facts.flag);
 }

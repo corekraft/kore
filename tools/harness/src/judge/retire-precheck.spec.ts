@@ -148,6 +148,9 @@ describe("retirementRefusals for a local proof that the main chart lock refused"
       expect.stringContaining("precheck reads no chart lock"),
     ]);
     expect(reasons.join(" ")).not.toContain("--chart-lock");
+    expect(reasons.join(" ")).toContain(
+      "record a local outcome that the main chart lock accepts",
+    );
   });
 });
 
