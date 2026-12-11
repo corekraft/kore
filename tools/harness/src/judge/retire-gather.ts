@@ -5,12 +5,14 @@ import type { ChangedFile } from "./diff.js";
 import type { Api } from "./manifest-source.js";
 import { parseExpandPr } from "./parse-expand-pr.js";
 import {
+  markedFlagsOf,
   outcomeOf,
   retiredFlagsOf,
   retirementMismatch,
   retirementRefusals,
   RULE_FLAG,
   type RetirementFacts,
+  type RetirementMode,
   unrelatedDropsOf,
   unrelatedMismatch,
   unrelatedOverlayDropsOf,
@@ -74,12 +76,14 @@ async function expandMerged(read: RetireRead): Promise<boolean> {
 
 function factsOf(
   flag: string,
+  mode: RetirementMode,
   shared: Shared,
   proven: boolean,
   refused: readonly string[],
 ): RetirementFacts {
   return {
     flag,
+    mode,
     ruleOn: shared.rules.features[RULE_FLAG] === true,
     onAtBase: shared.rules.features[flag] === true,
     entry: shared.rules.entries.find((entry) => entry.name === flag),
@@ -94,14 +98,24 @@ function factsOf(
 export async function retirementOf(
   read: RetireRead,
 ): Promise<RetirementVerdict | undefined> {
-  const flags =
+  const flags: { flag: string; mode: RetirementMode }[] =
     read.declaration.pattern === "expand-contract"
-      ? retiredFlagsOf(read.files)
+      ? [
+          ...retiredFlagsOf(read.files).map((flag) => ({
+            flag,
+            mode: "removed" as const,
+          })),
+          ...markedFlagsOf(read.files).map((flag) => ({
+            flag,
+            mode: "marked" as const,
+          })),
+        ]
       : [];
   if (flags.length === 0) {
     return undefined;
   }
-  const unrelated = unrelatedDropsOf(read.files, flags);
+  const retiredNames = flags.map(({ flag }) => flag);
+  const unrelated = unrelatedDropsOf(read.files, retiredNames);
   if (unrelated.length > 0) {
     return { accepted: false, mismatch: unrelatedMismatch(unrelated) };
   }
@@ -117,14 +131,14 @@ export async function retirementOf(
   };
   const overlayDrops = unrelatedOverlayDropsOf(
     read.files,
-    flags,
+    retiredNames,
     shared.rules.entries.map((entry) => entry.name),
   );
   if (overlayDrops.length > 0) {
     return { accepted: false, mismatch: unrelatedMismatch(overlayDrops) };
   }
   const refused: { flag: string; reasons: string[] }[] = [];
-  for (const flag of flags) {
+  for (const { flag, mode } of flags) {
     const proof = await activationProof(
       head.records,
       flag,
@@ -132,7 +146,7 @@ export async function retirementOf(
       undefined,
     );
     const reasons = retirementRefusals(
-      factsOf(flag, shared, proof.proof !== undefined, proof.refused),
+      factsOf(flag, mode, shared, proof.proof !== undefined, proof.refused),
     );
     if (reasons.length > 0) {
       refused.push({ flag, reasons });
