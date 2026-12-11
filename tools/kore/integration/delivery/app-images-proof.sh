@@ -282,9 +282,51 @@ seed_main() {
   rm -rf "$dir"
 }
 
+workflow_sign_job() {
+  awk '
+    /^  sign:/ { on = 1; next }
+    /^  [^ ]/ || /^[^ #]/ { on = 0 }
+    on
+  ' <<< "$1"
+}
+
+check_build_only_workflow() {
+  local workflow="$1" sign
+  if grep -q 'continue-on-error' <<< "$workflow"; then
+    fail "the workflow at this SHA has continue-on-error, so a failed sign job could pass and the proof would not show it. Fix: remove continue-on-error from .github/workflows/app-images.yml on main, then rerun build-only with the 40-character SHA of the new main commit"
+  fi
+  sign="$(workflow_sign_job "$workflow")"
+  if [[ -z "$sign" ]]; then
+    fail "the workflow at this SHA has no sign job. Fix: restore the sign job in .github/workflows/app-images.yml on main, then rerun build-only with the 40-character SHA of the new main commit"
+  fi
+  if grep -Eq '^    if:' <<< "$sign"; then
+    fail "the workflow at this SHA: the sign job has an if:, so it may skip and the proof would not show a signature. Fix: remove the if: from the sign job in .github/workflows/app-images.yml on main, then rerun build-only with the 40-character SHA of the new main commit"
+  fi
+  if ! grep -Eq '^    needs: +build-jib *$' <<< "$sign"; then
+    fail "the workflow at this SHA: the sign job does not need build-jib. Fix: set needs: build-jib on the sign job in .github/workflows/app-images.yml on main, then rerun build-only with the 40-character SHA of the new main commit"
+  fi
+}
+
+build_only() {
+  local sha="$1" visibility workflow
+  if [[ ! "$sha" =~ ^[0-9a-f]{40}$ ]]; then
+    fail "build-only needs the 40-character kore main SHA that the caller pins to; got \"$sha\""
+  fi
+  visibility="$(gh repo view "$REPO" --json isPrivate --jq .isPrivate)" \
+    || fail "gh could not read $REPO, so build-only pushed nothing. Fix: log gh in with an account that can read $REPO, or if the repository does not exist, create it as a private repository, then rerun build-only; build-only creates no repository"
+  if [[ "$visibility" != "true" ]]; then
+    fail "$REPO is public, so build-only refuses it; the proof needs a private repository. Fix: make $REPO private, then rerun build-only"
+  fi
+  workflow="$(gh api -H 'Accept: application/vnd.github.raw' "repos/corekraft/kore/contents/.github/workflows/app-images.yml?ref=$sha")" \
+    || fail "gh could not read .github/workflows/app-images.yml of kore at $sha, so build-only pushed nothing. Fix: check that the SHA is a commit of corekraft/kore and that gh can read it, then rerun build-only"
+  check_build_only_workflow "$workflow"
+  fail "build-only: the checks passed for kore $sha, and nothing was pushed; the build-only run is not added yet; see The build-only run itself, https://github.com/corekraft/kore/issues/4747"
+}
+
 case "${1:-}" in
   rehearse) rehearse ;;
   run) run_proof "${2:-}" ;;
+  build-only) build_only "${2:-}" ;;
   seed) seed_main ;;
-  *) fail "usage: app-images-proof.sh rehearse | run <40-character kore main SHA> | seed" ;;
+  *) fail "usage: app-images-proof.sh rehearse | run <40-character kore main SHA> | build-only <40-character kore main SHA> | seed" ;;
 esac
