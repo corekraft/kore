@@ -267,6 +267,7 @@ test("the managed-example overlay validates with and without flags", async () =>
         "platform-argocd-delivery": false,
         "platform-dns": false,
         "platform-hostname-ownership": false,
+        "policy-inventory": false,
         "platform-organization-service-apis": false,
         "platform-portal": false,
         "platform-shared-gateway": false,

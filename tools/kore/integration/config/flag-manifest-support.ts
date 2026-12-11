@@ -59,6 +59,7 @@ export const vpsAppliedFlags = [
   "shadow-migration",
   "app-sizing",
   "workload-defaults-admission",
+  "policy-inventory",
   "pvc-ownership-admission",
   "release-recovery-argocd-refusal",
   "host-published-ports",
