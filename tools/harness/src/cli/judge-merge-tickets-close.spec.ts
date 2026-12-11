@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { IdeaError } from "../idea/index.js";
 import { contextOf, REPO, ROOT } from "./judge-command-support.js";
 import { closeTickets, type TicketPlan } from "./judge-merge-tickets.js";
 
@@ -153,6 +154,30 @@ describe("closeTickets names the outcome command for the idea's own ticket", () 
     expect(outcome.leftOpen).toEqual([
       { url: TICKET, command: "harness idea list" },
     ]);
+  });
+
+  it("names the idea list and still closes the other tickets when an idea record cannot be read", async () => {
+    const { context, run } = contextOf("42", {}, false, { fs: FS });
+    ideaList.mockRejectedValue(
+      new IdeaError("the idea record 0079 has no front matter"),
+    );
+    run.mockImplementation(async (_cmd: string, args: string[]) =>
+      args[1] === "view"
+        ? viewReturns("OPEN")
+        : { code: 0, stdout: "", stderr: "" },
+    );
+    const idea = { name: "#4598", ticket: { repo: REPO, number: 4598 } };
+
+    await expect(
+      closeTickets(
+        context,
+        ROOT,
+        planOf([{ number: 4598 }, { number: 4599 }], idea),
+      ),
+    ).resolves.toMatchObject({
+      leftOpen: [{ url: TICKET, command: "harness idea list" }],
+      closed: ["https://github.com/corekraft/kore/issues/4599"],
+    });
   });
 
   it("leaves the idea's ticket open when a reference names its repository in another case", async () => {

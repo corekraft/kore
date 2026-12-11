@@ -1,5 +1,6 @@
 import {
   featureEnabled,
+  goldenPathAppImagesFlag,
   type Component,
   type Repository,
 } from "../config/index.js";
@@ -11,10 +12,12 @@ import {
   type HelmRuntime,
 } from "./fingerprint.js";
 import {
+  applyGoldenPathAppImages,
   assertAcmeTokenSecret,
   assertChartDelivery,
   assertGoldenPathDelivery,
   envOption,
+  goldenPathDeliveryRelease,
   helmEnv,
   manifestSource,
   refuseMovedServiceNamespace,
@@ -220,12 +223,28 @@ async function releaseMatchesDesiredState(
   );
 }
 
-export async function reconcileIfNeeded(
+async function withGoldenPathAppImages(
   repository: Repository,
+  runner: Runner,
+  component: Component,
+): Promise<Repository> {
+  return component.name === goldenPathDeliveryRelease &&
+    featureEnabled(repository.environment, goldenPathAppImagesFlag)
+    ? applyGoldenPathAppImages(repository, runner)
+    : repository;
+}
+
+export async function reconcileIfNeeded(
+  requested: Repository,
   runner: Runner,
   component: Component,
   watch: WatchOptions = {},
 ): Promise<void> {
+  const repository = await withGoldenPathAppImages(
+    requested,
+    runner,
+    component,
+  );
   if (
     (await componentIsInstalled(repository, runner, component)) &&
     (component.kind === "manifest" ||
@@ -244,12 +263,17 @@ export async function reconcileIfNeeded(
 }
 
 export async function reconcileConfiguration(
-  repository: Repository,
+  requested: Repository,
   runner: Runner,
   component: Component,
   watch: WatchOptions = {},
   deliveryInstalled = false,
 ): Promise<void> {
+  const repository = await withGoldenPathAppImages(
+    requested,
+    runner,
+    component,
+  );
   if (
     component.kind !== "manifest" &&
     (await componentIsInstalled(repository, runner, component)) &&
