@@ -227,10 +227,11 @@ function runBuildJibStep(app: string) {
       "Read the Jib entries of images.json and check their names",
     ),
   );
+  const path = process.env["PATH"] ?? "";
   return spawnSync("bash", [stepPath], {
     encoding: "utf8",
     env: cleanGitEnv({
-      PATH: process.env["PATH"] ?? "",
+      PATH: path,
       HOME: dir,
       RUNNER_TEMP: dir,
       GITHUB_OUTPUT: join(dir, "github-output"),
