@@ -12,7 +12,7 @@ describe("isTooling: a test folder under infra", () => {
     "infra/apis/postgresql/tests/contract.md",
     "infra/tests/values.yaml",
   ])(
-    "%s is tooling: a file in a test folder under infra changes no cluster",
+    "%s is tooling: a file in a test folder under infra changes no rendered manifest",
     (path) => {
       expect(isTooling(file(path))).toBe(true);
     },
