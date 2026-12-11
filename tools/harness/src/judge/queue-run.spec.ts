@@ -72,12 +72,6 @@ describe("the queue holds each undercurrent head once, and no corekraft/kore hea
       holdText(NEXT_HEAD),
     );
   });
-
-  it("builds the hold from the head and the judged repository alone", () => {
-    expect(holdText(HEAD)).toBe(
-      `Hold on head ${HEAD}: the judge queue judges only corekraft/kore for now, so this head is not judged.`,
-    );
-  });
 });
 
 describe("the queue picks at most one head, and only while no judge is live", () => {

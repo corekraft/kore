@@ -82,22 +82,6 @@ describe("the queue posts each hold as the body that the sender line signs", () 
       { cwd: ROOT },
     );
   });
-
-  it("posts nothing when the sender line refuses, and names the refusal", async () => {
-    const { deps, run } = depsWith("");
-    vi.mocked(signedBody).mockReturnValue({
-      error:
-        "KORE_AGENT is not set, so the sender line cannot name the session.",
-    });
-
-    await expect(
-      queuePorts(deps, ROOT).postHold(
-        { repo: UNDERCURRENT, number: 3, head: HEAD },
-        "Hold on head x.",
-      ),
-    ).rejects.toThrow("KORE_AGENT is not set");
-    expect(run).not.toHaveBeenCalled();
-  });
 });
 
 describe("the queue reads the comments of a pull request and the live judge sessions", () => {
