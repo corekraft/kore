@@ -3,6 +3,14 @@ import type {
   IdentityEntry,
   IdentitySplit,
 } from "./identity-check.js";
+import {
+  MIGRATION,
+  OWN_GATEWAY,
+  RENDER_CHART,
+  SHARED_GATEWAY,
+  TAGGED_TOGGLES,
+  WORKLOAD,
+} from "../judge/index.js";
 
 export type ChartFixtures = ReadonlyMap<string, readonly (readonly string[])[]>;
 
@@ -75,85 +83,18 @@ function chartRoot(entries: readonly IdentityEntry[]): string | undefined {
     : undefined;
 }
 
-const frontend = `ghcr.io/corekraft/kore/static-frontend-template@sha256:${"a".repeat(64)}`;
-const bff = `ghcr.io/corekraft/kore/kotlin-bff-template@sha256:${"b".repeat(64)}`;
-
-const workload = [
-  "--set",
-  "service=auth",
-  "--set",
-  `frontend.image=${frontend}`,
-  "--set",
-  `bff.image=${bff}`,
-  "--set",
-  "ingress.host=auth.acme.kore.internal",
-  "--set",
-  "ingress.gatewayClassName=agentgateway",
-];
-const ownGateway = ["--set", "ingress.issuer=kore-local-ca"];
-const sharedGateway = [
-  "--set",
-  "ingress.sharedGateway.name=kore-shared",
-  "--set",
-  "ingress.sharedGateway.namespace=kore-system",
-  "--set",
-  "ingress.sharedGateway.domain=acme.kore.internal",
-];
-export interface TaggedToggle {
-  flag: string;
-  args: readonly string[];
-}
-
-export const TAGGED_TOGGLES: readonly TaggedToggle[] = [
-  {
-    flag: "golden-path-signin",
-    args: [
-      "--set",
-      "signin.enabled=true",
-      "--set-string",
-      "signin.issuerUri=https://keycloak.kore.internal/realms/platform",
-    ],
-  },
-  {
-    flag: "golden-path-safety-defaults",
-    args: ["--set", "safetyDefaults=true"],
-  },
-  {
-    flag: "autoscaling-defaults",
-    args: ["--set", "autoscaling.enabled=true"],
-  },
-  {
-    flag: "golden-path-service-identity",
-    args: ["--set", "serviceIdentity=true"],
-  },
-];
-
 const toggles = TAGGED_TOGGLES.flatMap(({ args }) => args);
-
-const migration = [
-  "--set",
-  "migration.enabled=true",
-  "--set",
-  "features.app-delivery=true",
-  "--set-json",
-  `migration.command=${JSON.stringify(["node", "--experimental-strip-types", "src/migrate-main.ts"])}`,
-  "--set",
-  "migration.credentialSecret.name=auth-db-ddl",
-  "--set",
-  "migration.connectionSecret.name=auth-db-connection",
-  "--set-json",
-  'databases=[{"name":"auth-db","version":17,"size":"1Gi","retentionPolicy":"Retain"}]',
-];
 
 export const CHART_FIXTURES: ChartFixtures = new Map([
   [
-    "infra/charts/golden-path-workload",
+    RENDER_CHART,
     [
-      [...workload, ...ownGateway],
-      [...workload, ...sharedGateway],
-      [...workload, ...ownGateway, ...toggles],
-      [...workload, ...sharedGateway, ...toggles],
-      [...workload, ...ownGateway, ...migration],
+      [...WORKLOAD, ...OWN_GATEWAY],
+      [...WORKLOAD, ...SHARED_GATEWAY],
+      [...WORKLOAD, ...OWN_GATEWAY, ...toggles],
+      [...WORKLOAD, ...SHARED_GATEWAY, ...toggles],
+      [...WORKLOAD, ...OWN_GATEWAY, ...MIGRATION],
     ],
   ],
 ]);
+export { TAGGED_TOGGLES };
