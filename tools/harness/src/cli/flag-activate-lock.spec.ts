@@ -46,7 +46,7 @@ vi.mock("../flag/index.js", async (importOriginal) => ({
   readManifestText: vi.fn(() => Promise.resolve('{"flags":[]}')),
   parseManifest: vi.fn(() => []),
   clearanceAccepted: vi.fn(),
-  exitAfterCleanupTicket: vi.fn(() => Promise.resolve(0)),
+  exitAfterActivation: vi.fn(() => Promise.resolve(0)),
   flagRequires: vi.fn(),
   isWaiverRefusal: vi.fn(),
   readOverlay: vi.fn(),

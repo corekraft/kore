@@ -21,7 +21,7 @@ vi.mock("./outcome-provenance.js", () => ({ provenanceOn: vi.fn() }));
 vi.mock("../flag/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../flag/index.js")>()),
   activationProofWithRunGate: vi.fn(),
-  exitAfterCleanupTicket: vi.fn(() => Promise.resolve(0)),
+  exitAfterActivation: vi.fn(() => Promise.resolve(0)),
   flagRequires: vi.fn(),
   readManifestText: vi.fn(),
   parseManifest: vi.fn(() => []),

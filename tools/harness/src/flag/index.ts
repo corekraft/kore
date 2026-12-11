@@ -55,7 +55,7 @@ export {
   recordedProofs,
 } from "./proof.js";
 export { datedProofs } from "./dated-proofs.js";
-export { exitAfterCleanupTicket } from "./cleanup-ticket-activation.js";
+export { exitAfterActivation } from "./cleanup-sweep-activation.js";
 export type { DatedProof } from "./dated-proofs.js";
 export { readManifest, readManifestText } from "./manifest.js";
 export type { FlagKind, ManifestEntry } from "./manifest.js";

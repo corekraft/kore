@@ -18,7 +18,7 @@ import {
   clearanceAccepted,
   isRunRefusal,
   isWaiverRefusal,
-  exitAfterCleanupTicket,
+  exitAfterActivation,
   parseManifest,
   readManifestText,
   readOverlay,
@@ -217,12 +217,14 @@ async function activateFlag(context: CommandContext): Promise<number> {
     );
   }
   deps.stdout(activationReport(flag, environment, proof, refused, json));
-  return await exitAfterCleanupTicket(context, base, flag, overlay);
+  return await exitAfterActivation(context, base, flag, overlay, () =>
+    releaseLock(context, base),
+  );
 }
 
 const activateHelp: CommandHelp = {
   purpose:
-    "Turns a feature flag on in an environment overlay (infra/environments/<environment>/environment.yaml) and records a flag.activated ledger event. It turns the flag on only when a confirmed verification outcome for that flag and environment is recorded, from a live run or an owner waiver; without one it changes nothing. With --source merge-run in vps, the merge that carries the flag is the run: the overlay turns on and a flag.activation-pending event is recorded; no outcome is read, and the activation is recorded when this command later runs without --source. An outcome is matched by the overlay's name or its kubeContext (vps by kore-vps), and every environment overlay is read; the kubeContext counts only when it is not REQUIRED, is not the name of a different overlay, and no other overlay sets it. An outcome under any other environment does not count. A non-local environment also takes a recorded release-gate clearance of local proof for the flag, in place of its own live run (local proof clears a flag for every non-local environment). With loop-owner-stop on in the main checkout's local overlay (off by default), a loop session, one with KORE_ROLE set, is refused for every environment while the owner's hold all on #1923 stands, until the owner writes an untagged resume. In an environment the overlay marks production (ADR 0147) an owner waiver is not accepted: a live run turns the flag on there, or a clearance of local proof (local proof clears a flag for every non-local environment). With flag-cleanup-tickets on in the local overlay, a feature or harness flag turned on in local also opens one cleanup ticket; a ticket that cannot open only warns, and a rerun of the same command opens it. " +
+    "Turns a feature flag on in an environment overlay (infra/environments/<environment>/environment.yaml) and records a flag.activated ledger event. It turns the flag on only when a confirmed verification outcome for that flag and environment is recorded, from a live run or an owner waiver; without one it changes nothing. With --source merge-run in vps, the merge that carries the flag is the run: the overlay turns on and a flag.activation-pending event is recorded; no outcome is read, and the activation is recorded when this command later runs without --source. An outcome is matched by the overlay's name or its kubeContext (vps by kore-vps), and every environment overlay is read; the kubeContext counts only when it is not REQUIRED, is not the name of a different overlay, and no other overlay sets it. An outcome under any other environment does not count. A non-local environment also takes a recorded release-gate clearance of local proof for the flag, in place of its own live run (local proof clears a flag for every non-local environment). With loop-owner-stop on in the main checkout's local overlay (off by default), a loop session, one with KORE_ROLE set, is refused for every environment while the owner's hold all on #1923 stands, until the owner writes an untagged resume. In an environment the overlay marks production (ADR 0147) an owner waiver is not accepted: a live run turns the flag on there, or a clearance of local proof (local proof clears a flag for every non-local environment). With flag-cleanup-tickets on in the local overlay, a feature or harness flag turned on in local also opens one cleanup ticket; a ticket that cannot open only warns, and a rerun of the same command opens it. A rerun on a flag already on also sweeps the backlog: it opens one cleanup ticket for each other feature or harness flag that is on in local with a recorded outcome and has no cleanup ticket yet, one at a time in name order. It skips an environment flag, a flag with no recorded outcome, and a flag that an open ticket deletes, and names each skip and its reason on stderr. A sweep ticket that cannot open stops the sweep with a warning that names the command to run again, and the exit stays 0. " +
     'A confirmed live run is refused when its shared run, named by its Run line, holds a refuted or inconclusive verification; the refusal names the failed flag and its record, and a rerun under a new run name counts. For judge-pattern-none it also refuses until harness judge replay-none has recorded a pass under the current none rule ("A change no pattern fits declares none, with one reason", docs/decisions/0224-a-change-no-pattern-fits-declares-none-with-one-reason.md).',
   when: "After a live run of the flag in the environment has been recorded with harness outcome record, to turn the flag on in that environment. With --source merge-run in vps, after the merge that carries the flag, to turn it on with no outcome.",
   whenNot:
@@ -256,7 +258,7 @@ const activateHelp: CommandHelp = {
     {
       code: 0,
       meaning:
-        "the flag is on in the overlay and its proof is named; with --source merge-run, the flag is on and the merge is its run, with no proof named; a rerun on a flag already on only repairs a missing ledger event. With flag-cleanup-tickets on in local, a cleanup ticket that cannot open is a warning on stderr that names the command to run again, and the exit stays 0",
+        "the flag is on in the overlay and its proof is named; with --source merge-run, the flag is on and the merge is its run, with no proof named; a rerun on a flag already on only repairs a missing ledger event. With flag-cleanup-tickets on in local, a cleanup ticket that cannot open is a warning on stderr that names the command to run again, and the exit stays 0; a rerun on a flag already on also sweeps the cleanup backlog, with its skips and tickets named on stderr, and the exit stays 0",
     },
     {
       code: 1,
@@ -271,7 +273,7 @@ const activateHelp: CommandHelp = {
   effects: {
     kind: "mutates",
     detail:
-      "when the flag is off, rewrites its false entry to true in infra/environments/<environment>/environment.yaml and appends one flag.activated event to the ledger; with --source merge-run it rewrites the entry and appends one flag.activation-pending event, and restores the entry if that append fails; a refused run writes nothing",
+      "when the flag is off, rewrites its false entry to true in infra/environments/<environment>/environment.yaml and appends one flag.activated event to the ledger; with --source merge-run it rewrites the entry and appends one flag.activation-pending event, and restores the entry if that append fails; a refused run writes nothing. With flag-cleanup-tickets on in local, a rerun on a flag already on opens the missing cleanup tickets as GitHub issues, one at a time",
   },
   seeAlso: ["flag audit", "outcome record", "judge replay-none"],
 };
