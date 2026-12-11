@@ -6,6 +6,7 @@ const {
   statusCommand,
   judgeCommands,
   expandProofCommands,
+  judgeQueueCommands,
   reviewCommands,
   prCommands,
 } = vi.hoisted(() => ({
@@ -13,11 +14,13 @@ const {
   statusCommand: {},
   judgeCommands: { judge: {} },
   expandProofCommands: { "expand-proof": {} },
+  judgeQueueCommands: { queue: {} },
   reviewCommands: { review: {} },
   prCommands: { pr: {} },
 }));
 
 vi.mock("../ruleset/index.js", () => ({ rulesetCommands }));
+vi.mock("./judge-queue-command.js", () => ({ judgeQueueCommands }));
 vi.mock("./status-command.js", () => ({ statusCommand }));
 vi.mock("./judge-commands.js", () => ({
   judgeCommands,
@@ -43,10 +46,11 @@ describe("delivery records command map", () => {
     expect(deliveryRecords.pr).toBe(prCommands);
   });
 
-  it("maps judge to its command map with expand-proof added", () => {
+  it("maps judge to its command map with expand-proof and the judge queue added", () => {
     expect(deliveryRecords.judge).toEqual({
       judge: {},
       "expand-proof": {},
+      queue: {},
     });
   });
 
