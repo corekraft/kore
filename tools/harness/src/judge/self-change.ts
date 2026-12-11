@@ -90,14 +90,6 @@ export function readAuthors(body: string): Author[] {
   }));
 }
 
-export function readAuthor(body: string): Author | undefined {
-  const found = [...body.matchAll(AUTHOR)];
-  const [, session, model] = found[0] ?? [];
-  return found.length === 1 && session !== undefined && model !== undefined
-    ? { session, model }
-    : undefined;
-}
-
 export interface SelfChangeView {
   body: string;
   comments: { author: string; body: string; createdAt: string }[];
