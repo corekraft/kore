@@ -141,6 +141,7 @@
       "worktree-dependency-store": true,
       "golden-path-signin": true,
       "golden-path-bff-shared-session": false,
+      "golden-path-session-claim-prune-guard": false,
       "golden-path-bff-no-tokens": false,
       "golden-path-databases": false,
       "golden-path-template-admission": false,

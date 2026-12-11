@@ -149,6 +149,16 @@ function bffSharedSessionValues(repository: Repository): {
     : {};
 }
 
+function sessionClaimPruneGuardValues(repository: Repository): {
+  goldenPathSessionClaimPruneGuard?: true;
+} {
+  return repository.environment.features?.[
+    "golden-path-session-claim-prune-guard"
+  ] === true
+    ? { goldenPathSessionClaimPruneGuard: true }
+    : {};
+}
+
 function bffNoTokensValues(repository: Repository): {
   bffNoTokens?: true;
 } {
@@ -224,6 +234,7 @@ function workloadFlagValues(repository: Repository) {
     ...imageDigestEnvValues(repository),
     ...serviceIdentityValues(repository),
     ...bffSharedSessionValues(repository),
+    ...sessionClaimPruneGuardValues(repository),
     ...bffNoTokensValues(repository),
     ...(repository.environment.features?.["golden-path-external-frontend"] ===
     true

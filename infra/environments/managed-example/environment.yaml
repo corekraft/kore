@@ -93,6 +93,7 @@
       "portal-staged-install": false,
       "golden-path-signin": false,
       "golden-path-bff-shared-session": false,
+      "golden-path-session-claim-prune-guard": false,
       "golden-path-bff-no-tokens": false,
       "golden-path-databases": false,
       "golden-path-template-admission": false,

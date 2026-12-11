@@ -247,6 +247,12 @@
         "requires": ["golden-path-signin"]
       },
       {
+        "name": "golden-path-session-claim-prune-guard",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example"],
+        "requires": ["golden-path-bff-shared-session"]
+      },
+      {
         "name": "golden-path-bff-no-tokens",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example"],
@@ -776,7 +782,12 @@
         "kind": "harness",
         "applies": ["local"]
       },
-      { "name": "proof-run-gate", "kind": "harness", "applies": ["local"], "retired": true },
+      {
+        "name": "proof-run-gate",
+        "kind": "harness",
+        "applies": ["local"],
+        "retired": true
+      },
       {
         "name": "worktree-dependency-store",
         "kind": "harness",
