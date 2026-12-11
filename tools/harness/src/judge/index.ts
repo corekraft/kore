@@ -196,3 +196,9 @@ export {
   localFlagOn,
   loopSelfChangeOn,
 } from "./self-change-flag.js";
+export {
+  JUDGE_DEFAULTS_PATH,
+  JUDGE_LABEL,
+  QUEUE_FLAG,
+  judgeHostOf,
+} from "./queue.js";
