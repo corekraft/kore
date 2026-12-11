@@ -164,7 +164,7 @@ description = "Opt-in: check skill triggering and principles-review with live cl
 run = "node .claude/evals/eval.mjs"
 
 [tasks.eval-light]
-description = "Opt-in: run the nine light-path cases once on the judge definition, on Sonnet at medium effort, with live claude runs (costs tokens). Prints the head and the model, and exits non-zero when one case misses"
+description = "Opt-in: run the nine light-path cases once on the judge definition, on Sonnet at medium effort, with live claude runs (costs tokens). Prints the head and the model, exits non-zero when one case misses, and saves each judge answer, tool calls and grader reason under .kore/eval-light/. Pass -- --case \"<name of a light case>\" to run that one case as a diagnostic, which counts for no measure and adds no history line"
 run = "node .claude/evals/eval.mjs --kind light"
 
 [tasks.validate]
