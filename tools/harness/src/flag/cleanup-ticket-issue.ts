@@ -1,0 +1,122 @@
+import type { CommandContext } from "../runtime/index.js";
+import { formatSender, senderFrom } from "../sender/index.js";
+import { LOCAL_ENVIRONMENT } from "./clearance.js";
+import { FlagError } from "./overlay.js";
+
+export const CLEANUP_TICKET_LABELS = [
+  "ready-for-agent",
+  "shape:dev-tooling",
+  "product-evidence-activation",
+  "tier:9",
+];
+
+const ISSUE_URL = /\/issues\/(\d+)\s*$/;
+
+export interface CleanupTicket {
+  number: number;
+  url: string;
+}
+
+export const ticketMarker = (flag: string): string =>
+  `cleanup-ticket-flag: ${flag}`;
+
+function ticketBody(flag: string, sender: string): string {
+  return [
+    sender,
+    "",
+    "**Shape:** dev-tooling",
+    "",
+    "## What to build",
+    "",
+    `\`harness flag activate\` turned \`${flag}\` on in ${LOCAL_ENVIRONMENT} after its proof. Run \`harness flag retire ${flag}\`, then delete the off path, the chart conditions, the \`requires\` entries and the off-path tests of this flag.`,
+    "",
+    "## Acceptance criteria",
+    "",
+    `- [ ] \`harness flag retire ${flag}\` has run, and its entries are marked retired.`,
+    "- [ ] The off path, the chart conditions and the `requires` entries of the flag are gone.",
+    "- [ ] The off-path tests of the flag are gone.",
+    "",
+    ticketMarker(flag),
+    "",
+  ].join("\n");
+}
+
+async function gh(
+  context: CommandContext,
+  base: string,
+  args: string[],
+  input?: string,
+): Promise<string> {
+  const done = await context.deps.runner.run("gh", args, {
+    cwd: base,
+    ...(input === undefined ? {} : { input }),
+  });
+  if (done.code !== 0) {
+    throw new FlagError(
+      `gh ${args.slice(0, 2).join(" ")} failed: ${done.stderr.trim()}. Check \`gh auth status\`, then rerun the same command.`,
+    );
+  }
+  return done.stdout;
+}
+
+export async function findTicket(
+  context: CommandContext,
+  base: string,
+  flag: string,
+): Promise<CleanupTicket | undefined> {
+  const marker = ticketMarker(flag);
+  const issues = JSON.parse(
+    await gh(context, base, [
+      "issue",
+      "list",
+      "--search",
+      `"${marker}" in:body`,
+      "--state",
+      "all",
+      "--json",
+      "number,url,body",
+      "--limit",
+      "100",
+    ]),
+  ) as (CleanupTicket & { body: string })[];
+  const found = issues.find((issue) =>
+    issue.body.split("\n").some((line) => line.trim() === marker),
+  );
+  return found === undefined
+    ? undefined
+    : { number: found.number, url: found.url };
+}
+
+export async function createTicket(
+  context: CommandContext,
+  base: string,
+  flag: string,
+): Promise<CleanupTicket> {
+  const sender = senderFrom(context.deps.env, "flag activate");
+  if ("error" in sender) {
+    throw new FlagError(sender.error);
+  }
+  const url = (
+    await gh(
+      context,
+      base,
+      [
+        "issue",
+        "create",
+        "--title",
+        `Retire flag ${flag}: delete its off path`,
+        ...CLEANUP_TICKET_LABELS.flatMap((label) => ["--label", label]),
+        "--body-file",
+        "-",
+      ],
+      ticketBody(flag, formatSender(sender)),
+    )
+  ).trim();
+  const number = ISSUE_URL.exec(url)?.[1];
+  if (number === undefined) {
+    throw new FlagError(
+      `gh issue create printed "${url}", not an issue URL. Find the ticket on GitHub before running the command again, so a second one is not opened.`,
+    );
+  }
+  return { number: Number(number), url };
+}
