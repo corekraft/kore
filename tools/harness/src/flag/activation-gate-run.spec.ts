@@ -29,11 +29,7 @@ const failing: FailedRuns = new Map([
 ]);
 const ANSWER = { proof: undefined, refused: [] };
 
-const target = (gateOn: () => Promise<boolean>) => ({
-  release: RELEASE,
-  production: false,
-  gateOn,
-});
+const target = { release: RELEASE, production: false };
 
 beforeEach(() => {
   vi.mocked(lockJudge).mockReturnValue(lockedJudge);
@@ -42,12 +38,10 @@ beforeEach(() => {
   vi.mocked(scan).mockResolvedValue(ANSWER);
 });
 
-describe("activationProofWithRunGate asks the gate flag only when a shared run failed", () => {
-  it("reads the failed shared runs and, with none, scans with the lock judge without asking the gate", async () => {
-    const gateOn = vi.fn(async () => true);
-    await activationProofWithRunGate(repo, FLAG, ENVIRONMENT, target(gateOn));
+describe("activationProofWithRunGate wraps the lock judge only when a shared run failed", () => {
+  it("reads the failed shared runs and, with none, scans with the lock judge, unwrapped", async () => {
+    await activationProofWithRunGate(repo, FLAG, ENVIRONMENT, target);
     expect(failedRuns).toHaveBeenCalledWith(repo);
-    expect(gateOn).not.toHaveBeenCalled();
     expect(withRunGate).not.toHaveBeenCalled();
     expect(scan).toHaveBeenCalledWith(
       repo,
@@ -58,14 +52,9 @@ describe("activationProofWithRunGate asks the gate flag only when a shared run f
     );
   });
 
-  it("wraps the lock judge with the failed shared runs while the gate is on", async () => {
+  it("wraps the lock judge with the failed shared runs when one failed", async () => {
     vi.mocked(failedRuns).mockResolvedValue(failing);
-    await activationProofWithRunGate(
-      repo,
-      FLAG,
-      ENVIRONMENT,
-      target(async () => true),
-    );
+    await activationProofWithRunGate(repo, FLAG, ENVIRONMENT, target);
     expect(withRunGate).toHaveBeenCalledWith(lockedJudge, failing);
     expect(scan).toHaveBeenCalledWith(
       repo,
@@ -76,23 +65,10 @@ describe("activationProofWithRunGate asks the gate flag only when a shared run f
     );
   });
 
-  it("scans with the lock judge, unwrapped, while the gate is off", async () => {
+  it("returns the scan's answer unchanged", async () => {
     vi.mocked(failedRuns).mockResolvedValue(failing);
     expect(
-      await activationProofWithRunGate(
-        repo,
-        FLAG,
-        ENVIRONMENT,
-        target(async () => false),
-      ),
+      await activationProofWithRunGate(repo, FLAG, ENVIRONMENT, target),
     ).toBe(ANSWER);
-    expect(withRunGate).not.toHaveBeenCalled();
-    expect(scan).toHaveBeenCalledWith(
-      repo,
-      FLAG,
-      ENVIRONMENT,
-      lockedJudge,
-      false,
-    );
   });
 });
