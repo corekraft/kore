@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { compareOutsideValues, featuresOf } from "./overlay-features.js";
+import {
+  compareOutsideValues,
+  featuresOf,
+  strictFeaturesOf,
+} from "./overlay-features.js";
 
 const BASE =
   '{"name": "vps", "nodeCount": 1, "kubeContext": "kore-vps", "registry": {"address": "10.0.0.1:5000"}, "features": {"prometheus-disk-alerts": false}, "componentValues": {"otel-collector": ["values/otel.yaml"]}}';
@@ -25,6 +29,34 @@ describe("featuresOf reads the features object of an environment overlay", () =>
 
   it("reads no features when no text is given, so the caller cannot tell", () => {
     expect(featuresOf(undefined)).toBeNull();
+  });
+});
+
+describe("strictFeaturesOf reads no features from an overlay that is not a JSON object", () => {
+  it.each([
+    ["an empty array", "[]"],
+    ["null", "null"],
+    ["a JSON string", '"vps"'],
+    ["a number", "7"],
+    ["a boolean", "true"],
+  ])("reads no features when the overlay is %s", (_name, text) => {
+    expect(strictFeaturesOf(text)).toBeNull();
+  });
+
+  it("reads no features when the text is not JSON, or no text is given", () => {
+    expect(strictFeaturesOf('{"features": {')).toBeNull();
+    expect(strictFeaturesOf(undefined)).toBeNull();
+  });
+
+  it("reads the same features as featuresOf when the overlay is an object", () => {
+    for (const text of [
+      BASE,
+      '{"name": "vps"}',
+      '{"features": ["gateway"]}',
+      '{"features": {"prometheus-disk-alerts": true}}',
+    ]) {
+      expect(strictFeaturesOf(text)).toStrictEqual(featuresOf(text));
+    }
   });
 });
 
