@@ -1,5 +1,6 @@
 import { Ledger } from "../ledger/index.js";
 import { openLedger } from "./ledger-commands.js";
+import { mergeRunActivate } from "./flag-activate-merge-run.js";
 import { noOutcomeMessage } from "./flag-activate-messages.js";
 import { provenanceOn } from "./outcome-provenance.js";
 import type {
@@ -76,6 +77,21 @@ function activationTarget(context: CommandContext) {
     );
   }
   return { flag, environment };
+}
+
+async function activateByMergeRun(
+  context: CommandContext,
+  source: string,
+): Promise<number> {
+  const { flag, environment } = activationTarget(context);
+  const base = await root(context);
+  const overlay = await readOverlay(context.deps.fs, base, environment);
+  return await mergeRunActivate(context, base, {
+    flag,
+    environment,
+    overlay,
+    source,
+  });
 }
 
 const BASIS: Record<ProofSource, string> = {
@@ -216,6 +232,8 @@ const activateHelp: CommandHelp = {
       "The ledger file the flag.activated event is recorded in, relative to the working directory; by default the shared ledger of the main checkout.",
     "chart-lock":
       "The release's platform-charts.lock.json, for a live run that recorded a main chart lock: the run counts only when its charts equal this release lock. A relative path is read from the repository root.",
+    source:
+      "Only merge-run, on vps: the merge that carries the flag is its run.",
   },
   operand:
     "The feature flag to turn on, as declared in the environment overlay.",
@@ -263,6 +281,17 @@ export const activate: Command = {
   summary:
     "turn a flag on in an environment overlay, only after a recorded verification outcome",
   operand: "flag",
-  options: { environment: "string", ledger: "string", "chart-lock": "string" },
-  run: (context) => guarded(context, () => activateFlag(context)),
+  options: {
+    environment: "string",
+    ledger: "string",
+    "chart-lock": "string",
+    source: "string",
+  },
+  run: (context) =>
+    guarded(context, () => {
+      const source = text(context.options, "source");
+      return source === undefined
+        ? activateFlag(context)
+        : activateByMergeRun(context, source);
+    }),
 };
