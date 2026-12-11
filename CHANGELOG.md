@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.66.0](https://github.com/corekraft/kore/compare/v0.65.0...v0.66.0) (2026-12-11)
+
+
+### Features
+
+* **postgresql:** pass the platform mirror to PostgreSQL through Argo CD behind postgresql-image-mirror ([#4711](https://github.com/corekraft/kore/issues/4711)) ([8ddc16e](https://github.com/corekraft/kore/commit/8ddc16e3efb0a446304e1a072849a95b86dfa9f3))
+* **vps:** turn host-update-shadow on in vps after its confirmed proof ([#4715](https://github.com/corekraft/kore/issues/4715)) ([ad0007f](https://github.com/corekraft/kore/commit/ad0007f181ea58970f0a57cef4bc5aeadd9c0b30))
+
+
+### Documentation
+
+* **agents:** split the typecheck and test rule between the commit hook and CI check ([#4705](https://github.com/corekraft/kore/issues/4705)) ([4545d43](https://github.com/corekraft/kore/commit/4545d438c5253145985b10d48e7c39507ebd51d1))
+* **ideas:** record the confirmed vps proof of host-update-shadow ([#4714](https://github.com/corekraft/kore/issues/4714)) ([a7aac27](https://github.com/corekraft/kore/commit/a7aac279adb36abde883000e46a941a653a93256))
+
 ## [0.65.0](https://github.com/corekraft/kore/compare/v0.64.0...v0.65.0) (2026-12-11)
 
 
