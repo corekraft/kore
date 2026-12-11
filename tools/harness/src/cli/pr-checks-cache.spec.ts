@@ -211,7 +211,9 @@ describe("checksReader reads the cache only while github-read-cache is on", () =
     expect(await read()).toEqual(report("pending"));
     expect(direct).not.toHaveBeenCalled();
   });
+});
 
+describe("checksReader confirms a cached result with GitHub before it reports it", () => {
   it("reads GitHub once before it reports a cached green result, and reports what that read says", async () => {
     const { deps } = readerDeps({ [PATH]: cacheText() }, true);
     const direct = vi.fn().mockResolvedValue(report("red"));

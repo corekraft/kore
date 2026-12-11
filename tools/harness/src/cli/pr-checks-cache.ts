@@ -55,7 +55,8 @@ export async function readCachedChecks(
       `The read cache at ${path} cannot be read, so pr checks read GitHub directly. ${REFRESH}`,
     );
   }
-  const read = typeof cache.polledAt === "string" ? Date.parse(cache.polledAt) : NaN;
+  const read =
+    typeof cache.polledAt === "string" ? Date.parse(cache.polledAt) : NaN;
   const age = deps.clock.now().getTime() - read;
   if (!(age >= 0 && age <= CACHE_MAX_AGE_MS)) {
     return refuse(

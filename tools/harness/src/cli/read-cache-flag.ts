@@ -3,9 +3,14 @@ import type { FileSystem } from "../runtime/index.js";
 
 export const READ_CACHE_FLAG = "github-read-cache";
 
-export async function readCacheOn(fs: FileSystem, base: string): Promise<boolean> {
+export async function readCacheOn(
+  fs: FileSystem,
+  base: string,
+): Promise<boolean> {
   if (!(await environments(fs, base)).includes("local")) {
     return false;
   }
-  return (await readOverlay(fs, base, "local")).features[READ_CACHE_FLAG] === true;
+  return (
+    (await readOverlay(fs, base, "local")).features[READ_CACHE_FLAG] === true
+  );
 }
