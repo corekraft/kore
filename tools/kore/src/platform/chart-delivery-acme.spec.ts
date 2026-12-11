@@ -13,6 +13,7 @@ vi.mock("node:fs/promises");
 vi.mock("../config/index.js");
 vi.mock("../images/index.js");
 vi.mock("./backup-facts-values.js");
+vi.mock("./release-lock.js");
 vi.mock("./suborg-listeners.js");
 
 const delivered = {

@@ -125,6 +125,7 @@ const entryPoints = [
   "RunTimeFileError",
   "absolute",
   "acmeCertificateIssuer",
+  "acmeDns01Values",
   "agentgatewayMeshEnrollmentFlag",
   "alertEmailHelmArgs",
   "alertForwardingHelmArgs",
