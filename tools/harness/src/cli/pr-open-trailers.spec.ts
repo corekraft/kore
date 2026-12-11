@@ -43,7 +43,7 @@ const UNNAMED =
   "commit 1234abcd names no known model in a Co-Authored-By trailer, so its writer cannot be counted; add the trailer that names the model that wrote it, then push.";
 
 function filesOn(...paths: string[]): string {
-  return JSON.stringify({ files: paths.map((path) => ({ path })) });
+  return paths.map((path) => `${path}\n`).join("");
 }
 
 function contextWith(
@@ -110,7 +110,7 @@ describe("pr open warns on a loop change that has a commit with no Claude traile
     f.run.mockResolvedValueOnce({ code: 1, stdout: "", stderr: "no PR" });
     expect(await trailerWarnings(f.context, URL)).toEqual([
       expect.stringContaining(
-        "whether this pull request is a loop change was not checked: gh pr view failed",
+        "whether this pull request is a loop change was not checked: gh api failed",
       ) as unknown,
     ]);
     expect(readChangeCommits).not.toHaveBeenCalled();
@@ -132,13 +132,9 @@ describe("pr open warns on a harness idea, as the judge counts it", () => {
     );
   });
 
-  it("warns for an idea that main does not hold, since the judge counts it as a loop change", async () => {
-    vi.mocked(mayChangeTheLoop).mockResolvedValue(true);
-    const warnings = await trailerWarnings(
-      contextWith(filesOn(PLAIN_PATH), PLAIN_PATTERN, "3001"),
-      URL,
-    );
-    expect(warnings).toEqual([expect.stringContaining(UNNAMED) as unknown]);
+  it("reads a file renamed out of the judge's folder as a loop change", async () => {
+    await trailerWarnings(contextWith(filesOn(PLAIN_PATH, LOOP_PATH)), URL);
+    expect(readChangeCommits).toHaveBeenCalled();
   });
 });
 

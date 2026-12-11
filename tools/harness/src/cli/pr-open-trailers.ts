@@ -40,28 +40,10 @@ async function isLoopChange(
   return main !== undefined && (await mayChangeTheLoop(context, main, idea));
 }
 
-function pathsOf(stdout: string, pr: number): string[] {
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(stdout);
-  } catch {
-    throw new JudgeError(
-      `gh pr view printed unreadable output for the pull request. Check \`gh auth status\`, then run \`harness pr check ${pr}\`.`,
-    );
-  }
-  const files =
-    typeof parsed === "object" && parsed !== null
-      ? Reflect.get(parsed, "files")
-      : undefined;
-  return Array.isArray(files)
-    ? files.flatMap((file: unknown) => {
-        const path =
-          typeof file === "object" && file !== null
-            ? Reflect.get(file, "path")
-            : undefined;
-        return typeof path === "string" ? [path] : [];
-      })
-    : [];
+const FILE_PATHS_JQ = ".[] | .filename, (.previous_filename // empty)";
+
+function pathsOf(stdout: string): string[] {
+  return stdout.split("\n").filter((line) => line.trim() !== "");
 }
 
 async function changedPaths(
@@ -70,15 +52,21 @@ async function changedPaths(
 ): Promise<string[]> {
   const done = await context.deps.runner.run(
     "gh",
-    ["pr", "view", String(pr), "--repo", repo, "--json", "files"],
+    [
+      "api",
+      `repos/${repo}/pulls/${pr}/files`,
+      "--paginate",
+      "--jq",
+      FILE_PATHS_JQ,
+    ],
     { cwd: root },
   );
   if (done.code !== 0) {
     throw new JudgeError(
-      `gh pr view failed: ${done.stderr.trim()}. Check \`gh auth status\`, then run \`harness pr check ${pr}\`.`,
+      `gh api failed for the changed files: ${done.stderr.trim()}. Check \`gh auth status\`, then run \`harness pr check ${pr}\`.`,
     );
   }
-  return pathsOf(done.stdout, pr);
+  return pathsOf(done.stdout);
 }
 
 function patternOf(context: CommandContext): string {
