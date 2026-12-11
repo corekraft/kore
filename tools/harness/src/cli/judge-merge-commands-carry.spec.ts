@@ -10,6 +10,10 @@ import {
 } from "./judge-merge-verdict.js";
 import { contextOf, reportOf } from "./judge-command-support.js";
 
+vi.mock("./judge-merge-tickets.js", () => ({
+  planTickets: vi.fn(),
+  closeTickets: vi.fn(),
+}));
 vi.mock("../judge/index.js", () => ({
   UPSTREAM_RULE: "judge-upstream-gate",
   JudgeError: class extends Error {},
