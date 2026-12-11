@@ -3,7 +3,12 @@ import type { Runner } from "../runtime/index.js";
 
 const PACKAGES = ["tools/kore", "tools/harness"];
 const EXTRA_ROOTS_BY_PACKAGE: Readonly<Record<string, readonly string[]>> = {
-  "tools/harness": ["ast-grep/"],
+  "tools/harness": [
+    "ast-grep/",
+    ".claude/",
+    "AGENTS.md",
+    ".github/pull_request_template.md",
+  ],
   "tools/kore": ["infra/"],
 };
 

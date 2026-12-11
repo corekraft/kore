@@ -77,6 +77,7 @@ describe("decisionRoute with decision-keep-money-only on", () => {
         text: "T",
         screened: "S",
         moneyOnly: true,
+        zeroCostOn: false,
       });
     },
   );

@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { briefFixture } from "./brief-support.js";
+import { moneyScreenReason } from "./money-screen.js";
 import {
   checkRoute,
   type RouteDecision,
@@ -97,5 +98,16 @@ describe("decisionRoute with the two-way check off", () => {
       audited: "advisor",
       reasons: ["no reserved category is declared"],
     });
+  });
+
+  it("reads the money screen with the zero-cost release only when the route input turns it on", () => {
+    vi.mocked(checkRoute).mockReturnValue(ADVISOR);
+    const gate = { on: true, text: "T", screened: "S" };
+
+    decisionRoute({ ...INPUT, zeroCostOn: true }, true, gate);
+    expect(moneyScreenReason).toHaveBeenLastCalledWith("S", true);
+
+    decisionRoute(INPUT, true, gate);
+    expect(moneyScreenReason).toHaveBeenLastCalledWith("S", false);
   });
 });
