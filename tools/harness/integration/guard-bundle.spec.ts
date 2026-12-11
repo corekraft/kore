@@ -142,7 +142,7 @@ const runRecording = (payload: unknown) => {
   });
 };
 
-it("cli: the guard adds at most 150 ms to the bare node startup, recording its events", () => {
+it("cli: the guard-only bundle adds at most 150 ms to the bare node startup, recording its events", () => {
   mkdirSync(join(project, "infra", "plans"), { recursive: true });
   execFileSync("git", ["-C", project, "init", "-q"], {
     env: cleanGitEnv(),
