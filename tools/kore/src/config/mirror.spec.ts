@@ -3,7 +3,11 @@ import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { beforeEach, expect, test, vi } from "vitest";
 import type { ApprovedEntry } from "./approved.js";
-import { fakeEnvironment, fakeRepository } from "./config-support.js";
+import {
+  fakeComponent,
+  fakeEnvironment,
+  fakeRepository,
+} from "./config-support.js";
 import { manifestImages } from "./manifest-images.js";
 import { managedMirrorErrors, mirrorRewriteErrors } from "./mirror.js";
 
@@ -250,4 +254,47 @@ test("a missing manifest source adds no rewrite, and its absence is reported els
   expect(manifestImages).not.toHaveBeenCalled();
   expect(errors).toHaveLength(1);
   expect(errors[0]).toMatch(/^alpha: no managed rewrite/);
+});
+
+function gatedRepository(features: Record<string, boolean>) {
+  return fakeRepository({
+    root: "/repo",
+    catalog: {
+      components: [
+        fakeComponent({
+          name: "kore-ui",
+          valuesFlags: { "env/ui-disk.json": "disk-alerts" },
+        }),
+      ],
+    },
+    environment: fakeEnvironment({
+      platformMirror: MIRROR,
+      features,
+      componentValues: { "kore-ui": ["env/ui.json", "env/ui-disk.json"] },
+    }),
+  });
+}
+
+test("an overlay layer its flag gates off is not read, so the rewrites it holds do not count", async () => {
+  files["/repo/env/ui.json"] = overlayJson(`${MIRROR}/alpha`);
+  files["/repo/env/ui-disk.json"] = overlayJson(`${MIRROR}/beta`);
+  const errors = await managedMirrorErrors(
+    gatedRepository({ "disk-alerts": false }),
+    [approved("alpha", A), approved("beta", B)],
+  );
+  expect(readFile).not.toHaveBeenCalledWith("/repo/env/ui-disk.json", "utf8");
+  expect(errors).toEqual([
+    "beta: no managed rewrite to ghcr.io/corekraft/kore/mirror/beta; add it to the environment's mirror overlay or record why it is exempt",
+  ]);
+});
+
+test("an overlay layer its flag gates on is read, and its rewrites count", async () => {
+  files["/repo/env/ui.json"] = overlayJson(`${MIRROR}/alpha`);
+  files["/repo/env/ui-disk.json"] = overlayJson(`${MIRROR}/beta`);
+  const errors = await managedMirrorErrors(
+    gatedRepository({ "disk-alerts": true }),
+    [approved("alpha", A), approved("beta", B)],
+  );
+  expect(readFile).toHaveBeenCalledWith("/repo/env/ui-disk.json", "utf8");
+  expect(errors).toEqual([]);
 });
