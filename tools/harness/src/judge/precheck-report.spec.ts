@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { verdictReport, withMode } from "./precheck-pattern.js";
+import { invalidReport } from "./precheck-report.js";
 
 const PATH = "tools/kore/src/cli/commands-backup-data.ts";
 const UPSTREAM = {
@@ -96,5 +97,22 @@ describe("withMode gives the upstream mode to feature-flagged hints only", () =>
   it("leaves the hints of every other pattern as they are", () => {
     const hints = { behaviouralPaths: [] };
     expect(withMode(hints, "enforce", "no-behaviour-change")).toBe(hints);
+  });
+});
+
+describe("invalidReport refuses a declaration with its reason and a copy of the reviewers", () => {
+  it("returns a report that is not ok, with the declaration reason and a copy of the reviewers", () => {
+    const reviewers = ["junners"];
+    expect(
+      invalidReport(42, reviewers, "The PR declares no safety pattern."),
+    ).toEqual({
+      pr: 42,
+      ok: false,
+      reviewers: ["junners"],
+      pattern: undefined,
+      idea: undefined,
+      declaration: { ok: false, reason: "The PR declares no safety pattern." },
+    });
+    expect(invalidReport(42, reviewers, "r").reviewers).not.toBe(reviewers);
   });
 });

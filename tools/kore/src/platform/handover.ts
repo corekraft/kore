@@ -9,7 +9,7 @@ import {
 } from "../config/index.js";
 import { CommandError, type Runner } from "../runtime/index.js";
 import { helmReleaseStatus } from "./probe.js";
-import { reconcileConfiguration } from "./reconcile.js";
+import { reconcileConfiguration, type ReconcileOptions } from "./reconcile.js";
 import { prepareConfigurationRelease } from "./release-prerequisites.js";
 import {
   platformKeycloakRelease,
@@ -25,6 +25,7 @@ export { reconcileStagedConfigurations } from "./staged-configuration.js";
 export async function reconcileConfigurations(
   repository: Repository,
   runner: Runner,
+  options: ReconcileOptions = {},
 ): Promise<void> {
   const candidates = helmInstalledComponents(repository, false);
   for (const component of candidates) {
@@ -39,7 +40,7 @@ export async function reconcileConfigurations(
     if (await handedToArgocd(repository, runner, candidates, component)) {
       continue;
     }
-    await reconcileConfiguration(repository, runner, component);
+    await reconcileConfiguration(repository, runner, component, options);
   }
 }
 

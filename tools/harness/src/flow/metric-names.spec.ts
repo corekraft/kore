@@ -1,5 +1,9 @@
 import { beforeEach, expect, test, vi } from "vitest";
-import { flowMetricNames, metricPaths } from "./metric-names.js";
+import {
+  flowMetricNames,
+  metricPaths,
+  proofActivationMetric,
+} from "./metric-names.js";
 import { buildReport, type FlowReport } from "./report.js";
 
 vi.mock("./report.js");
@@ -57,9 +61,28 @@ test("metric paths leave out the version, dates, scope and per-row lists, which 
   }
 });
 
-test("the flow metric names come from a report built on an empty ledger", () => {
-  expect(flowMetricNames()).toEqual(metricPaths(REPORT));
+test("the flow metric names come from a report built on an empty ledger, plus the vps proof-activation path", () => {
+  expect(flowMetricNames()).toEqual([
+    ...metricPaths(REPORT),
+    "proofActivation.vps.seconds",
+  ]);
   expect(vi.mocked(buildReport).mock.calls).toEqual([
     [[], { asOf: new Date("2026-01-01T00:00:00.000Z"), minCompletedIdeas: 1 }],
   ]);
+});
+
+test("the proof-activation seconds of an environment are a metric named by that environment", () => {
+  const withProof: FlowReport = {
+    ...REPORT,
+    proofActivation: { vps: { seconds: 3600 } },
+  };
+  expect(metricPaths(withProof)).toContain("proofActivation.vps.seconds");
+});
+
+test("an environment with no proof record names no proof-activation metric in the report", () => {
+  expect(metricPaths(REPORT)).not.toContain("proofActivation.vps.seconds");
+});
+
+test("the proof-activation metric of an environment is its path under the environment's name", () => {
+  expect(proofActivationMetric("vps")).toBe("proofActivation.vps.seconds");
 });

@@ -29,7 +29,11 @@ async function localWith(value: boolean): Promise<Repository> {
     ...repository,
     environment: {
       ...repository.environment,
-      features: { ...repository.environment.features, [flag]: value },
+      features: {
+        ...repository.environment.features,
+        [flag]: value,
+        "policy-inventory": value,
+      },
     },
   };
 }

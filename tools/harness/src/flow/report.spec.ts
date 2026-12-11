@@ -52,13 +52,12 @@ describe("buildReport scope and ideas", () => {
     const tally = fakeTally();
     vi.mocked(tally.stages).mockReturnValue([]);
     const r = run([]);
-    expect(r.version).toBe(44);
+    expect(r.version).toBe(45);
     expect(r.asOf).toBe("1970-01-01T00:00:01.000Z");
     expect(r.scope).toBe(SCOPE);
     expect(r.stages).toEqual([]);
     expect(scopeOf).toHaveBeenCalledWith({ asOf: ASOF, minCompletedIdeas: 1 });
   });
-
   it("counts a completed idea only when its outcome is inside the window", () => {
     fakeTally();
     const own1 = [ev(1, "issue.opened")];

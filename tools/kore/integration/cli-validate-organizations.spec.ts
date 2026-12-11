@@ -183,6 +183,7 @@ async function flagOn(split: boolean): Promise<void> {
   overlay.features = {
     ...overlay.features,
     "platform-hostname-ownership": true,
+    "policy-inventory": true,
     "service-listener-sets": true,
     "suborg-tenancy": true,
   };
@@ -252,6 +253,22 @@ test("kore validate refuses a suborg internal zone outside the internal domain, 
   });
   await expect(main(["validate"])).rejects.toThrow(
     `${dir}/api.json.spec.internalZone "api.example.org" is outside the internal domain internal.example.com: set it to api.internal.example.com, the suborg's default internal zone`,
+  );
+});
+
+test("kore validate refuses a removed suborg that a legacy registration still names, naming the registration", async () => {
+  await records({
+    [`${dir}/team-a.json`]: suborg("team-a"),
+    "infra/services/checkout.yaml": JSON.stringify({
+      apiVersion: "platform.kore.dev/v1alpha1",
+      kind: "Service",
+      metadata: { name: "checkout" },
+      spec: { organization: "team-a", environments: ["local"] },
+    }),
+  });
+  await rm(join(root, dir, "team-a.json"));
+  await expect(main(["validate"])).rejects.toThrow(
+    'infra/services/checkout.yaml: spec.organization "team-a" is neither platform nor a suborg declared for every environment in spec.environments',
   );
 });
 
