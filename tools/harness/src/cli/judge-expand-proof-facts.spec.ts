@@ -136,6 +136,18 @@ describe("expandProofRefusals reads the added files on main", () => {
     );
   });
 
+  it("does not look up a file the PR modified or removed, so its absence from main is no refusal", async () => {
+    const modified = JSON.stringify([
+      "modified",
+      "tools/harness/src/cli/old.ts",
+    ]);
+    const api = apiOf(mergedRoutes([["pulls/42/files", `${modified}\n`]]));
+    expect(await expandProofRefusals(api, REPO, 42)).toEqual([]);
+    expect(
+      api.mock.calls.some(([args]) => args.join(" ").includes("old.ts")),
+    ).toBe(false);
+  });
+
   it("looks up an added file whose name has a space with the space encoded", async () => {
     const spaced = JSON.stringify(["added", "tools/harness/my new.ts"]);
     const api = apiOf(

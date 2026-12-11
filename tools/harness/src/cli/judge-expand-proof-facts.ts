@@ -11,12 +11,23 @@ const CI_APP = "github-actions";
 const NOT_FOUND = /HTTP 404|Not Found/;
 const FILES_JQ = ".[] | [.status, .filename] | @json";
 
-const rerun = (pr: number) =>
-  `Then rerun \`harness judge expand-proof ${pr}\`.`;
+const again = (pr: number) => `Then check expand PR #${pr} again.`;
 
 function unreadable(what: string, pr: number): JudgeError {
   return new JudgeError(
-    `gh returned unreadable output for ${what} of expand PR #${pr}. Check \`gh auth status\`, then rerun \`harness judge expand-proof ${pr}\`.`,
+    `gh returned unreadable output for ${what} of expand PR #${pr}. Check \`gh auth status\`, then check expand PR #${pr} again.`,
+  );
+}
+
+function isObj(value: unknown): value is Obj {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isRow(value: unknown): value is Row {
+  return (
+    Array.isArray(value) &&
+    value.length === 2 &&
+    value.every((cell) => typeof cell === "string")
   );
 }
 
@@ -30,17 +41,21 @@ function parseJson(text: string, what: string, pr: number): unknown {
 
 function objectOf(text: string, what: string, pr: number): Obj {
   const value = parseJson(text, what, pr);
-  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+  if (!isObj(value)) {
     throw unreadable(what, pr);
   }
-  return value as Obj;
+  return value;
 }
 
 function listOf(value: unknown, what: string, pr: number): Obj[] {
   if (!Array.isArray(value)) {
     throw unreadable(what, pr);
   }
-  return value as Obj[];
+  const items: unknown[] = value;
+  if (!items.every(isObj)) {
+    throw unreadable(what, pr);
+  }
+  return items;
 }
 
 function linesOf(text: string): string[] {
@@ -49,14 +64,10 @@ function linesOf(text: string): string[] {
 
 function rowOf(line: string, pr: number): Row {
   const row = parseJson(line, "the changed files", pr);
-  const ok =
-    Array.isArray(row) &&
-    row.length === 2 &&
-    row.every((cell) => typeof cell === "string");
-  if (!ok) {
+  if (!isRow(row)) {
     throw unreadable("the changed files", pr);
   }
-  return row as unknown as Row;
+  return row;
 }
 
 function encodedPath(file: string): string {
@@ -99,12 +110,14 @@ async function mergeCommitOf(
     pr,
   );
   const merge = view["mergeCommit"];
-  const sha =
-    typeof merge === "object" && merge !== null
-      ? (merge as Obj)["oid"]
-      : undefined;
+  const sha = isObj(merge) ? merge["oid"] : undefined;
   const merged = view["state"] === "MERGED" && view["baseRefName"] === MAIN;
   return merged && typeof sha === "string" ? sha : undefined;
+}
+
+function isCiRun(run: Obj): boolean {
+  const app = run["app"];
+  return run["name"] === CHECK && isObj(app) && app["slug"] === CI_APP;
 }
 
 async function checkRefusals(
@@ -124,24 +137,20 @@ async function checkRefusals(
     )["check_runs"],
     "the check runs",
     pr,
-  ).filter(
-    (run) =>
-      run["name"] === CHECK &&
-      (run["app"] as Obj | undefined)?.["slug"] === CI_APP,
-  );
+  ).filter(isCiRun);
   if (runs.length === 0) {
     return [
-      `no check run named ${CHECK} from ${CI_APP} ran on merge commit ${sha} of expand PR #${pr}; rerun the check on main. ${rerun(pr)}`,
+      `no check run named ${CHECK} from ${CI_APP} ran on merge commit ${sha} of expand PR #${pr}; get one from ${CI_APP} on that merge commit, then check again.`,
     ];
   }
   if (runs.some((run) => typeof run["conclusion"] !== "string")) {
     return [
-      `the check run named ${CHECK} on merge commit ${sha} of expand PR #${pr} has not finished; wait for it to finish. ${rerun(pr)}`,
+      `the check run named ${CHECK} on merge commit ${sha} of expand PR #${pr} has not finished; wait for it to finish. ${again(pr)}`,
     ];
   }
   return runs.some((run) => run["conclusion"] !== "success")
     ? [
-        `the check run named ${CHECK} on merge commit ${sha} of expand PR #${pr} did not succeed; fix it on main. ${rerun(pr)}`,
+        `the check run named ${CHECK} on merge commit ${sha} of expand PR #${pr} did not succeed; rerun the failed check on merge commit ${sha}, and the proof stays refused if it fails again.`,
       ]
     : [];
 }
@@ -156,7 +165,7 @@ async function fileRefusals(
   for (const [status, file] of rows) {
     if (status === "added" && !(await onMain(api, repo, file))) {
       refusals.push(
-        `${file}, added by expand PR #${pr}, is not on main: it was removed or renamed after the merge. Restore it on main, then rerun \`harness judge expand-proof ${pr}\`.`,
+        `${file}, added by expand PR #${pr}, is not on main: it was removed or renamed after the merge. Restore it on main, then check expand PR #${pr} again.`,
       );
     }
   }
@@ -171,7 +180,7 @@ export async function expandProofRefusals(
   const sha = await mergeCommitOf(api, repo, pr);
   if (sha === undefined) {
     return [
-      `expand PR #${pr} is not merged into main, so it proves nothing yet; merge it into main. ${rerun(pr)}`,
+      `expand PR #${pr} is not merged into main, so it proves nothing yet; merge it into main. ${again(pr)}`,
     ];
   }
   const rows = linesOf(
