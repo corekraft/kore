@@ -23,6 +23,7 @@ export interface RetirementFacts {
   proofRefused?: readonly string[];
   expandStep: number | undefined;
   expandMerged: boolean;
+  overlayAtHead: boolean;
 }
 
 const OVERLAY_KEY = /^\s*"([^"]+)"\s*:/;
@@ -52,6 +53,26 @@ export function retiredFlagsOf(files: readonly ChangedFile[]): string[] {
   return [...new Set(namesOn(overlay, "removed", OVERLAY_KEY))].filter(
     (name) => dropped.has(name) && !kept.has(name),
   );
+}
+
+const OVERLAY_VALUE = /:\s*(\w+)\s*,?\s*$/;
+
+export function overlayOffFlagsOf(
+  files: readonly ChangedFile[],
+  names: readonly string[],
+): string[] {
+  const overlay = files.find((f) => f.path === LOCAL_OVERLAY);
+  return names.filter((name) => {
+    const lines = (overlay?.trail ?? []).filter(
+      (line) => OVERLAY_KEY.exec(line.text)?.[1] === name,
+    );
+    const added = lines.filter((line) => line.kind === "added");
+    if (added.length === 0) {
+      return lines.some((line) => line.kind === "removed");
+    }
+    const value = OVERLAY_VALUE.exec(added[added.length - 1].text)?.[1];
+    return value !== "true";
+  });
 }
 
 export function markedFlagsOf(files: readonly ChangedFile[]): string[] {
@@ -102,10 +123,15 @@ function modeRefusals(facts: RetirementFacts): string[] {
     return [];
   }
   if (mode === "marked") {
-    return entry.kind === "harness"
+    if (entry.kind !== "harness") {
+      return [
+        `${flag} is not a harness flag, so a retired mark does not retire it; a feature flag retires by removing its local overlay entry and its catalog entry instead`,
+      ];
+    }
+    return facts.overlayAtHead
       ? []
       : [
-          `${flag} is not a harness flag, so a retired mark does not retire it; a feature flag retires by removing its local overlay entry and its catalog entry instead`,
+          `${flag} is not true in the local overlay at the head; a retired harness flag keeps its local overlay entry true, so restore "${flag}": true there`,
         ];
   }
   return entry.kind === "harness"

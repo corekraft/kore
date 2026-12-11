@@ -6,6 +6,7 @@ import { parseExpandPr } from "./parse-expand-pr.js";
 import {
   markedFlagsOf,
   outcomeOf,
+  overlayOffFlagsOf,
   retiredFlagsOf,
   retirementMismatch,
   retirementRefusals,
@@ -33,6 +34,7 @@ vi.mock("./parse-expand-pr.js", () => ({ parseExpandPr: vi.fn() }));
 vi.mock("./retire-precheck.js", () => ({
   RULE_FLAG: "flag-retire-local",
   markedFlagsOf: vi.fn(),
+  overlayOffFlagsOf: vi.fn(),
   outcomeOf: vi.fn(),
   retiredFlagsOf: vi.fn(),
   retirementMismatch: vi.fn(),
@@ -74,6 +76,7 @@ beforeEach(() => {
   });
   vi.mocked(bundleMainRoot).mockResolvedValue("/main");
   vi.mocked(markedFlagsOf).mockReturnValue([FLAG]);
+  vi.mocked(overlayOffFlagsOf).mockReturnValue([]);
   vi.mocked(retiredFlagsOf).mockReturnValue([]);
   vi.mocked(unrelatedDropsOf).mockReturnValue([]);
   vi.mocked(unrelatedOverlayDropsOf).mockReturnValue([]);
@@ -153,5 +156,32 @@ describe("withRetirement for a mark-only diff that already matches the pattern",
         { accepted: false, mismatch: REFUSAL },
       ),
     ).toEqual({ patternMatches: false, patternMismatch: REFUSAL });
+  });
+});
+
+describe("retirementOf for the local overlay entries of a retirement", () => {
+  it("passes only the removed flags to the overlay-drop check, since a marked flag keeps its overlay entry", async () => {
+    vi.mocked(retiredFlagsOf).mockReturnValue([OTHER]);
+    const read = readOf();
+    await retirementOf(read);
+
+    expect(unrelatedOverlayDropsOf).toHaveBeenCalledWith(
+      read.files,
+      [OTHER],
+      [],
+    );
+  });
+
+  it("refuses a marked flag whose local overlay entry is not true at the head", async () => {
+    vi.mocked(overlayOffFlagsOf).mockReturnValue([FLAG]);
+    await retirementOf(readOf());
+
+    expect(retirementRefusals).toHaveBeenCalledWith(
+      expect.objectContaining({
+        flag: FLAG,
+        mode: "marked",
+        overlayAtHead: false,
+      }),
+    );
   });
 });

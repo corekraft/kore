@@ -7,6 +7,7 @@ import { parseExpandPr } from "./parse-expand-pr.js";
 import {
   markedFlagsOf,
   outcomeOf,
+  overlayOffFlagsOf,
   retiredFlagsOf,
   retirementMismatch,
   retirementRefusals,
@@ -80,10 +81,12 @@ function factsOf(
   shared: Shared,
   proven: boolean,
   refused: readonly string[],
+  overlayAtHead: boolean,
 ): RetirementFacts {
   return {
     flag,
     mode,
+    overlayAtHead,
     ruleOn: shared.rules.features[RULE_FLAG] === true,
     onAtBase: shared.rules.features[flag] === true,
     entry: shared.rules.entries.find((entry) => entry.name === flag),
@@ -115,6 +118,10 @@ export async function retirementOf(
     return undefined;
   }
   const retiredNames = flags.map(({ flag }) => flag);
+  const removedNames = flags
+    .filter(({ mode }) => mode === "removed")
+    .map(({ flag }) => flag);
+  const overlayOff = overlayOffFlagsOf(read.files, retiredNames);
   const unrelated = unrelatedDropsOf(read.files, retiredNames);
   if (unrelated.length > 0) {
     return { accepted: false, mismatch: unrelatedMismatch(unrelated) };
@@ -131,7 +138,7 @@ export async function retirementOf(
   };
   const overlayDrops = unrelatedOverlayDropsOf(
     read.files,
-    retiredNames,
+    removedNames,
     shared.rules.entries.map((entry) => entry.name),
   );
   if (overlayDrops.length > 0) {
@@ -139,6 +146,7 @@ export async function retirementOf(
   }
   const refused: { flag: string; reasons: string[] }[] = [];
   for (const { flag, mode } of flags) {
+    const overlayAtHead = !overlayOff.includes(flag);
     const proof = await activationProof(
       head.records,
       flag,
@@ -146,7 +154,14 @@ export async function retirementOf(
       undefined,
     );
     const reasons = retirementRefusals(
-      factsOf(flag, mode, shared, proof.proof !== undefined, proof.refused),
+      factsOf(
+        flag,
+        mode,
+        shared,
+        proof.proof !== undefined,
+        proof.refused,
+        overlayAtHead,
+      ),
     );
     if (reasons.length > 0) {
       refused.push({ flag, reasons });

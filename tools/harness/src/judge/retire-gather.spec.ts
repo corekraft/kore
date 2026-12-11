@@ -33,6 +33,7 @@ vi.mock("./parse-expand-pr.js", () => ({ parseExpandPr: vi.fn() }));
 vi.mock("./retire-precheck.js", () => ({
   RULE_FLAG: "flag-retire-local",
   markedFlagsOf: vi.fn(() => []),
+  overlayOffFlagsOf: vi.fn(() => []),
   outcomeOf: vi.fn(),
   retiredFlagsOf: vi.fn(),
   retirementMismatch: vi.fn(),

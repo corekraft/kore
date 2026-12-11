@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { ChangedFile } from "./diff.js";
-import { markedFlagsOf, retirementRefusals } from "./retire-precheck.js";
+import {
+  markedFlagsOf,
+  overlayOffFlagsOf,
+  retirementRefusals,
+} from "./retire-precheck.js";
 import {
   CATALOG,
   entry,
@@ -119,5 +123,55 @@ describe("retirementRefusals for a retired mark", () => {
         entry: entry({ kind: "harness" }),
       }),
     ).toEqual([expect.stringContaining("marking its catalog entry retired")]);
+  });
+});
+
+describe("overlayOffFlagsOf", () => {
+  it("names a flag whose local overlay entry the diff sets to false", () => {
+    const files = [
+      fileWith(OVERLAY, [`    "${FLAG}": true,`], [`    "${FLAG}": false,`]),
+    ];
+    expect(overlayOffFlagsOf(files, [FLAG])).toEqual([FLAG]);
+  });
+
+  it("names a flag whose local overlay entry the diff removes and does not add back", () => {
+    const files = [fileWith(OVERLAY, [`    "${FLAG}": true,`])];
+    expect(overlayOffFlagsOf(files, [FLAG])).toEqual([FLAG]);
+  });
+
+  it("names no flag whose local overlay entry the diff leaves true", () => {
+    const files = [
+      fileWith(OVERLAY, [`    "${FLAG}": true,`], [`    "${FLAG}": true,`]),
+    ];
+    expect(overlayOffFlagsOf(files, [FLAG])).toEqual([]);
+  });
+
+  it("names no flag whose local overlay entry the diff does not touch", () => {
+    const files = [fileWith(OVERLAY, [`    "${OTHER}": true,`])];
+    expect(overlayOffFlagsOf(files, [FLAG])).toEqual([]);
+  });
+});
+
+describe("retirementRefusals for the local overlay entry of a retired mark", () => {
+  it("accepts a retired mark whose local overlay entry stays true at the head", () => {
+    expect(
+      retirementRefusals({
+        ...ready,
+        mode: "marked",
+        entry: entry({ kind: "harness" }),
+        overlayAtHead: true,
+      }),
+    ).toEqual([]);
+  });
+
+  it("refuses a retired mark whose local overlay entry is not true at the head", () => {
+    expect(
+      retirementRefusals({
+        ...ready,
+        mode: "marked",
+        entry: entry({ kind: "harness" }),
+        overlayAtHead: false,
+      }),
+    ).toEqual([expect.stringContaining("keeps its local overlay entry true")]);
   });
 });

@@ -53,4 +53,5 @@ export const ready: RetirementFacts = {
   outcome: "proven",
   expandStep: 547,
   expandMerged: true,
+  overlayAtHead: true,
 };
