@@ -123,6 +123,45 @@ test("a flag turned on with every flag it requires on has no error", () => {
   expect(flagManifestErrors(repository)).toEqual([]);
 });
 
+const inventoryChain: FlagManifest = {
+  flags: [
+    {
+      name: "platform-organization-service-apis",
+      kind: "feature",
+      applies: ["local"],
+    },
+    {
+      name: "policy-inventory",
+      kind: "feature",
+      applies: ["local"],
+      requires: ["platform-organization-service-apis"],
+    },
+    {
+      name: "workload-defaults-admission",
+      kind: "feature",
+      applies: ["local"],
+      requires: ["policy-inventory"],
+    },
+  ],
+};
+
+test("a policy-inventory turned on while platform-organization-service-apis is off is refused, naming that flag", () => {
+  const repository = repositoryOf(
+    {
+      name: "local",
+      features: {
+        "platform-organization-service-apis": false,
+        "policy-inventory": true,
+        "workload-defaults-admission": true,
+      },
+    },
+    inventoryChain,
+  );
+  expect(flagManifestErrors(repository)).toEqual([
+    'flag policy-inventory is on in the local overlay but requires platform-organization-service-apis, which is off there; set "platform-organization-service-apis": true in the local overlay, or turn policy-inventory off (ADR 0148)',
+  ]);
+});
+
 test("a flag turned off needs nothing, whether or not the flags it requires are on", () => {
   const repository = repositoryOf(
     {

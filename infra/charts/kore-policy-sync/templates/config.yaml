@@ -7,3 +7,5 @@ spec:
       - { group: gateway.networking.k8s.io, version: v1, kind: HTTPRoute }
       - { group: "", version: v1, kind: Namespace }
       - { group: platform.kore.dev, version: v1alpha1, kind: Organization }
+      - { group: policy, version: v1, kind: PodDisruptionBudget }
+      - { group: autoscaling, version: v2, kind: HorizontalPodAutoscaler }
