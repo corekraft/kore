@@ -399,7 +399,9 @@
       {
         "name": "postgresql-image-mirror",
         "kind": "feature",
-        "applies": ["local", "vps", "managed-example"]
+        "applies": ["local", "vps", "managed-example"],
+        "notApplicable": ["local"],
+        "reason": "The local overlay names no platformMirror, so there is no mirror repository to hand the PostgreSQL chart."
       },
       {
         "name": "registry-tag-pruning",
@@ -731,10 +733,6 @@
       },
       { "name": "verdict-carry", "kind": "harness", "applies": ["local"] },
       { "name": "flag-retire-local", "kind": "harness", "applies": ["local"] },
-      {
-        "name": "judge-close-tickets",
-        "kind": "harness",
-        "applies": ["local"]
-      }
+      { "name": "judge-close-tickets", "kind": "harness", "applies": ["local"] }
     ]
 }
