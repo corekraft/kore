@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import {
   absolute,
+  acmeDns01Values,
   chartDeliveryValues,
   componentValues,
   configDeliveryRelease,
@@ -44,6 +45,16 @@ async function valuesTexts(
   const listeners = suborgListenersValueText(repository, component, domain);
   if (listeners !== undefined) {
     texts.push(listeners);
+  }
+  const acme = acmeDns01Values(
+    repository.environment,
+    component.name,
+    process.env,
+    repository.suborgs ?? [],
+    repository.foreignNames ?? [],
+  );
+  if (acme !== undefined) {
+    texts.push(JSON.stringify({ acmeDns01: acme }));
   }
   return texts;
 }

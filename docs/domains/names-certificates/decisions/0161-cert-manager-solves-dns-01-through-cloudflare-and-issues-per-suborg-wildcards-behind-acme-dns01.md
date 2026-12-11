@@ -122,3 +122,7 @@ zone.
 ## Amendment, 2026-12-10: own-zone public names
 
 While `service-listener-sets` is on, each own-zone public name of an external service gets its own DNS-01 Certificate, as [Services attach to the platform Gateways through ListenerSets and hostname claims](../../name-serving/decisions/0159-services-attach-to-the-platform-gateways-through-listener-sets-and-hostname-claims.md) says. Thus certificate transparency lists these service names. Internal names do not change.
+
+## Amendment, 2026-12-11: the root organization platform
+
+The root organization `platform` has no Organization record, so the suborg list has no entry for it. Its wildcards come from the same list as the others: the platform certificate takes `platform` once, with the names of the records. Argo CD delivery hands the same list, as [fix(delivery): give the acme-dns01 zone, suborgs and foreign names to kore-local-tls under Argo delivery](https://github.com/corekraft/kore/issues/4786) requires. While `suborg-tenancy`, `service-listener-sets` and `platform-hostname-ownership` are all on, `platform` gets only the outer wildcard, because the composition makes no wildcard for a root organization. No Gateway listener moves to these certificates.
