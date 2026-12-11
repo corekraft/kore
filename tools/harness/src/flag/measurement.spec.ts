@@ -6,7 +6,6 @@ import type { FileSystem } from "../runtime/index.js";
 
 vi.mock("./manifest.js");
 
-const HARNESS = { kind: "harness" as const };
 const LOCAL = { environment: "local", production: false };
 const FS = {} as FileSystem;
 
@@ -23,6 +22,8 @@ function manifestEntry(
     notApplicable: [],
   };
 }
+
+const HARNESS = manifestEntry("review-delta", "harness");
 
 describe("measuringRule", () => {
   it("measures every flag the manifest declares, and no undeclared flag", async () => {
@@ -56,8 +57,8 @@ describe("measuresInLocal", () => {
   });
 
   it.each([
-    ["a feature flag", { kind: "feature" as const }],
-    ["an environment flag", { kind: "environment" as const }],
+    ["a feature flag", manifestEntry("ingress-agentgateway", "feature")],
+    ["an environment flag", manifestEntry("node-port-range", "environment")],
   ])("measures %s in local with no verification outcome", (_, entry) => {
     expect(measuresInLocal(entry, LOCAL)).toBe(true);
   });

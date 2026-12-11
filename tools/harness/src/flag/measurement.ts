@@ -11,7 +11,7 @@ interface MeasuredOverlay {
 }
 
 export function measuresInLocal(
-  entry: Pick<ManifestEntry, "kind"> | undefined,
+  entry: ManifestEntry | undefined,
   overlay: MeasuredOverlay,
 ): boolean {
   return (
