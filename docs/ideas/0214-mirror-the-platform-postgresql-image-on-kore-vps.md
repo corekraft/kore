@@ -35,10 +35,12 @@ The [combined run](https://github.com/corekraft/kore/issues/1404#issuecomment-76
 - Flag: postgresql-image-mirror
 - Environment: vps
 - Run: vps-dns-portal
-- Build: 22deb76d0ffde14bd9db8dbbd346910c66af7102
+- Build: 4797b5327cc293f8a7814f79850fd75f585a273f
 - Wiring: postgresql-image-mirror off; features sha256:f5e8469c99d5b3f7f772d3133eb1343941bf222e0c97f415f04c377bd48e734d
 - Path: kore platform up on kore-vps: the PostgreSQL instances of the platform Keycloak and Backstage
 - Evidence: Combined run of 2026-12-11 from commit 4797b5327: https://github.com/corekraft/kore/issues/1404#issuecomment-7609953538 ; pod image reads of 2026-12-11
 - Recorded: 2026-12-11
 
 Confirmed. keycloak-db-1 and backstage-db-1 run the PostgreSQL image of the kore mirror by digest, the image inventory is ready and the up exited 0.
+
+I corrected the Build line by hand. The record command wrote the commit of the checkout that recorded the outcome, `22deb76d0`. The run used `4797b5327cc293f8a7814f79850fd75f585a273f`.

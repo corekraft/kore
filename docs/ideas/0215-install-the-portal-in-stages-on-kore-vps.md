@@ -6,6 +6,7 @@ measurement: Read the up log, the pod states and the node kernel log after a kor
 safety-pattern: feature-flagged
 date: 2026-12-11
 issue: https://github.com/corekraft/kore/issues/4720
+outcome: confirmed
 ---
 
 # Idea 0215: Install the portal in stages on kore-vps
@@ -38,3 +39,21 @@ Nobody measured the CPU of the k3s API server on kore-vps. Nobody compared an in
 ## Safety
 
 `feature-flagged`. The flag turns on only after `harness outcome record` with a live-run outcome for `portal-staged-install` in vps, then `harness flag activate`.
+
+## Outcome
+
+- Result: confirmed
+- Kind: verification
+- Source: live-run
+- Flag: portal-staged-install
+- Environment: vps
+- Run: vps-dns-portal
+- Build: 4797b5327cc293f8a7814f79850fd75f585a273f
+- Wiring: portal-staged-install off; features sha256:f5e8469c99d5b3f7f772d3133eb1343941bf222e0c97f415f04c377bd48e734d
+- Path: kore platform up on kore-vps: the platform Keycloak and Backstage install after the delivery releases
+- Evidence: Combined run of 2026-12-11 from commit 4797b5327: https://github.com/corekraft/kore/issues/1404#issuecomment-7609953538 ; first install of 2026-12-10 for the order, read again on 2026-12-11
+- Recorded: 2026-12-11
+
+Confirmed. The up logs show the staged order and no API timeout, and no pod shows OOMKilled. The k3s API server CPU was not measured, and no install without stages was compared.
+
+I corrected the Build line by hand. The record command wrote the commit of the checkout that recorded the outcome, `ca5221851`. The run used `4797b5327cc293f8a7814f79850fd75f585a273f`.
