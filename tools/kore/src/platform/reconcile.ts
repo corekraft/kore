@@ -34,6 +34,7 @@ import {
   errorMessage,
   externalDnsSecretVersion,
   helmReleaseStatus,
+  rolloutLabelArgs,
 } from "./probe.js";
 import { waitFor } from "./readiness.js";
 import { upgradeRecovering } from "./upgrade-recovery.js";
@@ -87,12 +88,7 @@ async function applyComponent(
   await assertAcmeTokenSecret(repository, runner, component);
   await releaseGatewayClassChange(repository, runner, component);
   const runtime = await helmRuntime(repository, runner, component);
-  const rolloutLabel =
-    watch.onHost === true &&
-    featureEnabled(repository.environment, "platform-rollout-remove") &&
-    !(await componentIsInstalled(repository, runner, component))
-      ? ["--labels", "kore.dev/added-by=rollout-timer"]
-      : [];
+  const labels = await rolloutLabelArgs(repository, runner, component, watch);
   const upgrade = () =>
     withFailFast(
       repository,
@@ -103,7 +99,7 @@ async function applyComponent(
           "helm",
           withAbsoluteChart(repository, component, [
             ...helmReleaseArgs(repository, component, runtime),
-            ...rolloutLabel,
+            ...labels,
             "--description",
             desiredFingerprint(repository, component, runtime),
           ]),
