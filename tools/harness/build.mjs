@@ -65,10 +65,16 @@ async function bundleTo(entry, destination, define) {
   }
 }
 
-await bundleTo(resolve(here, "src/main.ts"), outfile, {
+const define = {
   __HARNESS_COMMIT__: JSON.stringify(commit),
   __HARNESS_RULE_SOURCES__: JSON.stringify(JSON.stringify(ruleSources)),
-});
+};
+await bundleTo(resolve(here, "src/main.ts"), outfile, define);
+await bundleTo(
+  resolve(here, "src/hook/guard-only.ts"),
+  resolve(dirname(outfile), "harness-guard.mjs"),
+  define,
+);
 if (client !== undefined) {
   await bundleTo(resolve(here, "src/hook/client-entry.ts"), client, {});
 }
