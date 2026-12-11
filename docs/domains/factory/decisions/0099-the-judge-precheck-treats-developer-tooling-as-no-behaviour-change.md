@@ -62,8 +62,7 @@ Tooling is:
 - The root `.gitignore`, in any change. An ignore line changes no behaviour, so
   the precheck reads every root `.gitignore` change as tooling, whether it adds
   a line or removes one. A nested `.gitignore` is product. The rule changed on
-  2026-12-11; the [refinement below](#refinement-2026-12-11-the-root-gitignore-and-test-folders-under-infra)
-  records why.
+  2026-12-11; the refinement below records why.
 - A file in a `tests/` folder under `infra/`, unless its path has a `templates/`
   segment. Helm renders `templates/`, including the test hooks in
   `templates/tests/`, so those stay product. The rule changed on 2026-12-11; the
