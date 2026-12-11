@@ -9,14 +9,19 @@ import {
   tasksOf,
 } from "./vps-host-update-support.js";
 
-test("every stop, removal and reload runs only while the flag is off, except the applied record, which is removed only while it is on", async () => {
+test("every stop, removal and reload runs only while the flag is off, except the applied record, which is removed only while it is on, and the reload after the shadow units are installed, which runs only while it is on", async () => {
   const tasks = tasksOf(await readHost("roles/host-update/tasks/main.yaml"));
   const changing = tasks.filter((task) =>
     /state: (absent|stopped)|daemon_reload: true/.test(task),
   );
   assert.ok(changing.length > 0);
   for (const task of changing) {
-    if (task.includes("/applied")) {
+    if (
+      task.includes("/applied") ||
+      task.startsWith(
+        "- name: Reload systemd after installing the shadow units\n",
+      )
+    ) {
       assert.match(
         task,
         /when: kore_host_update_shadow_flag \| bool/,

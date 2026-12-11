@@ -229,6 +229,11 @@ checkout after `mise run harness-build` in it. The Node version is read from
 `applied`: the commit of the checkout, written only when the checkout is clean
 and its commit is on `origin/main`, and removed otherwise. The config directory
 is mode `0755` and the file `applied` is mode `0644`, both owned by root.
+The role also installs the service `kore-host-update-shadow.service`, which runs
+the host updater as `kore-update` with its state in `/var/lib/kore-host-update`,
+and the timer `kore-host-update-shadow.timer`, which runs the service every
+`host_update_interval` (15 minutes by default). The role reloads systemd, then
+enables and starts the timer.
 
 With the flag off, the role removes the shadow units, the config, install and
 state directories, and the `kore-update` user and group. It never removes the
