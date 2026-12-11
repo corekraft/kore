@@ -364,11 +364,16 @@ metadata:
   name: {{ $.Values.service }}-db
   labels:
     app.kubernetes.io/part-of: {{ $.Values.service }}
+  {{- $pruneGuard := index ($.Values.features | default dict) "golden-path-session-claim-prune-guard" }}
+  {{- if or $pruneGuard $.Values.migration.enabled }}
   annotations:
+    {{- if $pruneGuard }}
     argocd.argoproj.io/sync-options: Prune=false,Delete=false
+    {{- end }}
     {{- if $.Values.migration.enabled }}
     argocd.argoproj.io/sync-wave: "-6"
     {{- end }}
+  {{- end }}
 spec:
   serviceClass: standard
   storageSize: {{ $.Values.database.storageSize }}

@@ -39,6 +39,7 @@ export const vpsAppliedFlags = [
   "drift-listing-mappings",
   "golden-path-signin",
   "golden-path-bff-shared-session",
+  "golden-path-session-claim-prune-guard",
   "golden-path-bff-no-tokens",
   "golden-path-databases",
   "undercurrent-delivery",
