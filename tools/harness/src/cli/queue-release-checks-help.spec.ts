@@ -2,14 +2,15 @@ import { describe, expect, it } from "vitest";
 import { releaseChecksHelp } from "./queue-release-checks-help.js";
 
 describe("the release checks help record", () => {
-  it("names each refusal that gates the close, and says this build closes nothing", () => {
+  it("names each refusal that gates the close, and says it closes then reopens the pull request and reads it again", () => {
     for (const gate of [
       "judge-release-proof",
       "release content proof",
       "check, scan and integration",
       "no release run on main is active",
       "GITHUB_TOKEN",
-      "This build does not close or reopen the pull request yet",
+      "closes the pull request, reopens it, and reads it again",
+      "a head that moved",
     ]) {
       expect(releaseChecksHelp.purpose, gate).toContain(gate);
     }
@@ -31,14 +32,14 @@ describe("the release checks help record", () => {
     );
   });
 
-  it("is read-only and writes nothing, with examples that run the command and exit code 1 alone", () => {
-    expect(releaseChecksHelp.effects.kind).toBe("read-only");
-    expect(releaseChecksHelp.effects.detail).toContain("writes nothing");
+  it("mutates the pull request only after every refusal passes, with examples that run the command and exits 0 or 1", () => {
+    expect(releaseChecksHelp.effects.kind).toBe("mutates");
+    expect(releaseChecksHelp.effects.detail).toContain("closes and reopens");
     for (const example of releaseChecksHelp.examples) {
       expect(example.command.startsWith("harness queue release-checks ")).toBe(
         true,
       );
     }
-    expect(releaseChecksHelp.exits.map((exit) => exit.code)).toEqual([1]);
+    expect(releaseChecksHelp.exits.map((exit) => exit.code)).toEqual([0, 1]);
   });
 });

@@ -18,6 +18,7 @@ export interface Block {
 export interface TranscriptEvent {
   line: number;
   type?: string;
+  agentSetting?: string;
   timestamp?: string;
   cwd?: string;
   isSidechain?: boolean;
@@ -148,6 +149,9 @@ function typedText(content: unknown): string {
     .map((block) => block.text)
     .join("\n");
 }
+
+export const isAgentSetting = (event: TranscriptEvent): boolean =>
+  event.type === "agent-setting" && Boolean(event.agentSetting);
 
 export function humanText(event: TranscriptEvent): string | null {
   const notTyped =

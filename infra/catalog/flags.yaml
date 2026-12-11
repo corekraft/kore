@@ -545,6 +545,11 @@
         "applies": ["local"]
       },
       { "name": "gated-help-exempt", "kind": "harness", "applies": ["local"] },
+      {
+        "name": "retro-launch-prompt-exclusion",
+        "kind": "harness",
+        "applies": ["local"]
+      },
       { "name": "judge-pattern-none", "kind": "harness", "applies": ["local"] },
       { "name": "judge-activation", "kind": "harness", "applies": ["local"] },
       {

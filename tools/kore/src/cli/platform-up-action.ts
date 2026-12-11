@@ -1,0 +1,42 @@
+import { featureEnabled, platformRolloutRemoveFlag } from "../config/index.js";
+import {
+  composePlatformDelivery,
+  platformUp,
+  platformUpGated,
+} from "../platform/index.js";
+import type { CommandContext } from "./context.js";
+import { boolFlag, stringFlag } from "./flags.js";
+
+export async function platformUpAction(
+  context: CommandContext,
+  mutationRunner: CommandContext["runner"],
+): Promise<void> {
+  const locks = {
+    chartLock: stringFlag(context.parsed, "platform-chart-lock"),
+    templateLock: stringFlag(context.parsed, "platform-template-lock"),
+  };
+  await platformUpGated({
+    repository: context.repository,
+    runner: mutationRunner,
+    locks,
+    onHost: boolFlag(context.parsed, "on-host"),
+    recover: context.parsed.flags.has("recover"),
+    up: async (options = { onHost: false }) =>
+      await platformUp(
+        await composePlatformDelivery(
+          context.repository,
+          mutationRunner,
+          locks,
+        ),
+        mutationRunner,
+        {
+          onHost:
+            options.onHost &&
+            featureEnabled(
+              context.repository.environment,
+              platformRolloutRemoveFlag,
+            ),
+        },
+      ),
+  });
+}

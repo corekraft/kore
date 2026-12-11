@@ -5,6 +5,7 @@ import {
   briefSessionName,
   callSignature,
   humanText,
+  isAgentSetting,
   isOrchestratorBrief,
   ownWords,
   phrasesOf,
@@ -126,6 +127,10 @@ const LEADING_TAG =
 const tagsIn = (text: string): string[] =>
   [...text.matchAll(GUARD_TAG)].map((match) => match[1] ?? "");
 
+export interface AnalysisOptions {
+  launchPromptExclusion?: boolean;
+}
+
 export class SessionAnalysis {
   readonly guards: Record<string, GuardCounts> = {};
   readonly failures: { tool: string; error: string }[] = [];
@@ -144,13 +149,17 @@ export class SessionAnalysis {
   private readonly calls = new Map<string, string>();
   private readonly excerpts = new Map<string, string>();
   private failedSinceHuman = false;
+  private launchOpen = false;
+  private readonly launchPromptExclusion: boolean;
 
-  constructor(session: Transcript) {
+  constructor(session: Transcript, options: AnalysisOptions = {}) {
+    this.launchPromptExclusion = options.launchPromptExclusion === true;
     for (const event of session.events) {
       for (const block of blocksOf(event)) {
         this.block(event, block);
       }
       this.attachment(event);
+      this.launchOpen ||= isAgentSetting(event);
       this.human(event);
       this.slash(event);
     }
@@ -278,7 +287,9 @@ export class SessionAnalysis {
       this.sessionName = briefSessionName(text);
     }
     const own = ownWords(text);
-    const brief = isOrchestratorBrief(text);
+    const launch = this.launchPromptExclusion && this.launchOpen;
+    this.launchOpen = false;
+    const brief = launch || isOrchestratorBrief(text);
     if (!brief && (this.failedSinceHuman || readsAsCorrection(own))) {
       for (const phrase of phrasesOf(own)) {
         this.phrases.push({ phrase, line: event.line });
