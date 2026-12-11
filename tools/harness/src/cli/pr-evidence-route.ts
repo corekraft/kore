@@ -1,6 +1,7 @@
 import { JudgeError } from "../judge/index.js";
 import type { CliDeps, CommandContext } from "../runtime/index.js";
 import { evidenceOnActionsOn } from "./evidence-on-actions-flag.js";
+import { writerLineOnBody } from "./pr-evidence-author-line.js";
 import { evidenceOnActions } from "./pr-evidence-actions.js";
 
 export interface RouteInputs {
@@ -40,6 +41,7 @@ export async function onActionsWhenOn(
   }
   await refuse();
   const diagram = await diagramText(context.deps, inputs.diagram);
+  await writerLineOnBody(context, pr);
   return evidenceOnActions(context, pr, {
     commands: inputs.commands,
     tests: inputs.tests,

@@ -1,0 +1,104 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { JudgeError } from "../judge/index.js";
+import type { CommandContext } from "../runtime/index.js";
+import { repoOf } from "./judge-shared.js";
+import { withAuthorLine, writerAuthorOf } from "./pr-author-marker.js";
+import { writerLineOnBody } from "./pr-evidence-author-line.js";
+
+vi.mock("./judge-shared.js", () => ({ repoOf: vi.fn() }));
+vi.mock("./pr-author-marker.js", () => ({
+  writerAuthorOf: vi.fn(),
+  withAuthorLine: vi.fn(),
+}));
+
+const WRITER = { session: "w1", model: "claude-haiku-5-5" };
+const OLD = "sender: writer w1 (pr open)\nSummary.\n";
+const NEW = "sender: writer w1 (pr open)\nMARK\nSummary.\n";
+
+const run = vi.fn<(...args: unknown[]) => Promise<unknown>>();
+const context = {
+  deps: {
+    runner: { run },
+    root: () => Promise.resolve("/repo"),
+  },
+} as unknown as CommandContext;
+
+const reply = (code: number, stdout = "", stderr = "") => ({
+  code,
+  stdout,
+  stderr,
+});
+
+const editCalls = () =>
+  run.mock.calls.filter(([, args]) => (args as string[])[1] === "edit");
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  vi.mocked(repoOf).mockResolvedValue("corekraft/kore");
+  vi.mocked(writerAuthorOf).mockResolvedValue(WRITER);
+  vi.mocked(withAuthorLine).mockReturnValue(NEW);
+  run.mockResolvedValueOnce(reply(0, JSON.stringify({ body: OLD })));
+  run.mockResolvedValueOnce(reply(0));
+});
+
+describe("writerLineOnBody adds the writer's author line to the PR body", () => {
+  it("writes the body with the writer's line, after reading it", async () => {
+    await writerLineOnBody(context, 2192);
+
+    expect(withAuthorLine).toHaveBeenCalledWith(OLD, WRITER);
+    expect(run).toHaveBeenNthCalledWith(
+      1,
+      "gh",
+      ["pr", "view", "2192", "--repo", "corekraft/kore", "--json", "body"],
+      { cwd: "/repo" },
+    );
+    expect(editCalls()).toEqual([
+      [
+        "gh",
+        ["pr", "edit", "2192", "--repo", "corekraft/kore", "--body-file", "-"],
+        { cwd: "/repo", input: NEW },
+      ],
+    ]);
+  });
+
+  it("writes nothing when the body already holds the writer's line", async () => {
+    vi.mocked(withAuthorLine).mockReturnValue(OLD);
+
+    await writerLineOnBody(context, 2192);
+
+    expect(editCalls()).toEqual([]);
+  });
+
+  it("reads and writes nothing for a session that is not a writer", async () => {
+    vi.mocked(writerAuthorOf).mockResolvedValue(undefined);
+
+    await writerLineOnBody(context, 2192);
+
+    expect(run).not.toHaveBeenCalled();
+    expect(withAuthorLine).not.toHaveBeenCalled();
+  });
+
+  it("refuses with the reason when gh cannot read the body, and writes nothing", async () => {
+    run.mockReset();
+    run.mockResolvedValueOnce(reply(1, "", "no PR"));
+
+    await expect(writerLineOnBody(context, 2192)).rejects.toThrow(
+      new JudgeError(
+        "gh pr view failed for PR #2192: no PR. Check `gh auth status`, then rerun harness pr evidence.",
+      ),
+    );
+    expect(editCalls()).toEqual([]);
+  });
+
+  it("refuses with the reason when gh cannot write the body, so no workflow starts", async () => {
+    run.mockReset();
+    run.mockResolvedValueOnce(reply(0, JSON.stringify({ body: OLD })));
+    run.mockResolvedValueOnce(reply(1, "", "forbidden"));
+
+    await expect(writerLineOnBody(context, 2192)).rejects.toThrow(
+      new JudgeError(
+        "gh pr edit failed for PR #2192: forbidden. Check `gh auth status`, then rerun harness pr evidence.",
+      ),
+    );
+  });
+});
