@@ -14,6 +14,9 @@ the plans and ADRs record why. Find them through
   verification outcome for that flag and environment, a recorded release-gate
   clearance of local proof (when the clearance path is enabled), or an owner
   waiver ([ADR 0188](docs/domains/evidence-activation/decisions/0188-local-proof-clears-a-flag-for-every-non-local-environment.md)).
+  In local, `harness flag activate` also turns a declared harness flag on under
+  the measurement proof, with no recorded outcome
+  ([Local turns a harness flag on to measure it](docs/domains/evidence-activation/decisions/0256-local-turns-a-harness-flag-on-to-measure-it.md)).
   Inside the owner's charter, the loop runs it itself after a confirmed
   outcome, in a production environment too once the advisor or a challenged
   brief decides it

@@ -5,7 +5,7 @@ date: 2026-12-11
 last-verified: 2026-12-11
 ---
 
-# ADR 0255: Local turns a harness flag on to measure it
+# ADR 0256: Local turns a harness flag on to measure it
 
 Source: [`infra/plans/11-agent-delivery-loop.md` § Step 4](../../../../infra/plans/11-agent-delivery-loop.md#step-4-feature-flags-and-activation-proof), and [harness flag activate turns a flag on in local without an outcome, so it can be measured](https://github.com/corekraft/kore/issues/3032), where the owner's decision of 2026-12-01 is recorded.
 
@@ -30,6 +30,5 @@ A feature or environment flag changes what runs in a cluster, and `kore local up
 
 - A harness flag can be on in local with no outcome. Such a flag can be measured, and it is not yet named by a failed `kore local up`.
 - A feature or environment flag still needs an outcome in local until the widening lands with the failure pointer.
-- AGENTS.md does not state this local exception yet. The widening that lands later adds the rule to the _It just works_ rule of [AGENTS.md](../../../../AGENTS.md#platform).
 - Other environments and production keep their gate. No live-run requirement and no release-gate clearance is removed for them.
 - The record is a local exception to the outcome gate. Reverting it restores the gate for local as well.
