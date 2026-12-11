@@ -15,15 +15,15 @@ Refines: [The judge precheck treats a chart template change with identical rende
 
 A change to a chart's templates that sits behind a flag renders the same bytes as its base while the flag is off. The identical-render record already treats such a change as no behaviour change, but only for the no-behaviour-change pattern. The flag-read records pass a diff that quotes or reads a flag declared off in every overlay, but they never render the chart, so they do not show that the flag gates the change.
 
-A first option compared identical renders and nothing else. A challenger showed that this option passes any template line that no fixture executes, gated or not. It also showed that the option reaches fewer pull requests than its brief claimed, because most changes that touch a chart also touch kore code, and kore code is refused. This record takes the smaller option: the render comparison also needs one flag-tagged toggle whose flag-on render differs from its base. That condition ties the change to the flag.
+A first option compared identical renders and nothing else. A challenger showed that this option passes any template line that no fixture executes, gated or not. It also showed that the option reaches fewer pull requests than its brief claimed, because most changes that touch a chart also touch kore code, and kore code is refused. This record takes the smaller option: the render comparison also needs one flag-tagged toggle whose flag-on render differs from its base. That condition ties only a part of the diff to the flag: the lines that the toggle's branch controls, not every edited line.
 
 ## Decision
 
 For `feature-flagged` only, the judge precheck matches a diff when all of these hold.
 
-1. **One fixtured chart.** Every changed path is a `templates/` file or the `values.yaml` of one chart, or a test file or golden fixture of that chart. Every changed path, on both sides of a rename, sits under that chart.
+1. **One fixtured chart.** Every changed path is a `templates/` file or the `values.yaml` of one chart, or a test file or golden fixture that belongs to that chart. A test file belongs to a chart when one of its `helm template` calls renders that chart. A golden fixture belongs to a chart when its file name starts with the chart's name. Kore keeps these files in `tools/kore/integration/config/`, so a belonging test file is the one kore TypeScript the match admits. Every changed path, on both sides of a rename, meets this rule.
 2. **A tagged toggle.** The identity check's fixture table tags at least one toggle with the flag that sets it. The flag is named from the kore code that sets the toggle's value. A toggle whose flag cannot be named from that code does not count.
-3. **Flag-off renders match.** For the tagged toggle, `helm template` at the base and at the head prints the same bytes for each fixture, with the toggle's flag off. The renders include the case where every other tagged toggle is on, for both gateway shapes.
+3. **Flag-off renders match.** With the toggle's flag off, the render leaves the toggle's value unset, as the golden-path ApplicationSet does. For the tagged toggle, `helm template` at the base and at the head prints the same bytes for each fixture. The renders include the case where every other tagged toggle is on, for both gateway shapes.
 4. **Flag-on render differs.** With the toggle's flag on, the head render differs from the base render for at least one fixture.
 5. **Off everywhere.** The flag is off in every overlay. The overlays are read at the base and at the head. A flag that an overlay omits takes its catalog default, and a flag that any overlay sets to anything other than `false` fails.
 
@@ -33,7 +33,7 @@ The verdict keeps the line `gating not verified`, so the judge reads the diff fo
 
 The match fails, and the diff stays a mismatch, when any of these holds:
 
-- a changed path is outside the chart's `templates/` files, its `values.yaml`, and its test files and golden fixtures. Kore TypeScript, `values.schema.json`, `Chart.yaml`, `crds/` and harness code each fail the match;
+- a changed path is outside the chart's `templates/` files, its `values.yaml`, and the test files and golden fixtures that belong to it. Kore TypeScript fails the match, except a test file that belongs to the chart; `values.schema.json`, `Chart.yaml`, `crds/` and harness code each fail the match;
 - a changed file is deleted, renamed, or has its mode changed;
 - a `helm template` render fails on either side, or the render of a fixture is missing;
 - an overlay cannot be read;
@@ -63,7 +63,7 @@ A render comparison shows what `helm template` prints for each fixture. It does 
 - **Real inputs.** A value file or a service record that no fixture carries is not checked.
 - **What a cluster does.** A render is output text. It does not show how a cluster applies it, what a `crds/` change does, or what a value set that `values.schema.json` now refuses would break.
 - **Merge permission or activation.** The match grants no merge, and no flag is turned on. The live-run proof that AGENTS.md requires before a flag turns on still applies, and only `harness flag activate` turns a platform flag on.
-- **Any pull request.** This record frees no pull request by itself. [fix(golden-path): set the safety defaults grace period to 45 seconds](https://github.com/corekraft/kore/pull/4746) is one case the rule may fit, but nothing is built, and in audit mode the rule changes no verdict. That pull request still needs its own review and merge.
+- **Any pull request.** This record frees no pull request by itself. [fix(golden-path): set the safety defaults grace period to 45 seconds](https://github.com/corekraft/kore/pull/4746) is one case the rule may fit, but nothing is built, and in audit mode the rule changes no verdict.
 
 ## Consequences
 
