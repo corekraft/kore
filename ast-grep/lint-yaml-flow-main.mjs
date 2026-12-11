@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { relative, resolve } from "node:path";
-import * as prettier from "../tools/kore/node_modules/prettier/index.mjs";
+import * as prettier from "../tools/harness/node_modules/prettier/index.mjs";
 import { fixMultilineFlow, multilineFlow } from "./lint-yaml-flow.mjs";
 
 const exemptions = JSON.parse(
