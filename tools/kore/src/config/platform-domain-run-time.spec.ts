@@ -102,7 +102,7 @@ test("with acme-dns01 on, the suborg names reach the platform certificate's Helm
   const args = platformHelmArgs(on, "kore-local-tls", overridden, [
     "reference",
   ]);
-  const index = args.indexOf(`acmeDns01.suborgs=["reference"]`);
+  const index = args.indexOf(`acmeDns01.suborgs=["platform","reference"]`);
   expect(index).toBeGreaterThan(0);
   expect(args[index - 1]).toBe("--set-json");
 });
