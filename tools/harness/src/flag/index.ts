@@ -76,6 +76,7 @@ export type { ReleaseLock } from "./release-lock.js";
 export {
   VPS_ENVIRONMENT,
   proofAudit,
+  measuringLine,
   unprovenFlags,
   unprovenLine,
   vpsLine,

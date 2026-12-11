@@ -127,7 +127,11 @@ beforeEach(() => {
   vi.mocked(activationFor).mockResolvedValue({ proof: PROOF, refused: [] });
   vi.mocked(withFlagOn).mockReturnValue("TURNED ON");
   vi.mocked(openLedger).mockResolvedValue({ ledger: fakeLedger().ledger });
-  vi.mocked(proofAudit).mockResolvedValue({ unproven: [], waived: [] });
+  vi.mocked(proofAudit).mockResolvedValue({
+    unproven: [],
+    waived: [],
+    measuring: [],
+  });
   vi.mocked(unprovenLine).mockImplementation((u) => `line ${u.flag}`);
   vi.mocked(waivedLine).mockImplementation((w) => `waived ${w.flag}`);
   vi.mocked(isWaiverRefusal).mockReturnValue(false);
