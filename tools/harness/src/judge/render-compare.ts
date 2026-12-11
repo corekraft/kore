@@ -31,10 +31,6 @@ class Refused extends Error {}
 
 const FLAG_NAME = /^[a-z][a-z0-9-]*$/u;
 
-function refuse(message: string): never {
-  throw new Refused(message);
-}
-
 function rendererOf(
   deps: RenderCompareDeps,
 ): (commit: string, args: readonly string[]) => string {
@@ -51,7 +47,7 @@ function rendererOf(
       return text;
     } catch (error) {
       if (error instanceof RenderFailedError) {
-        return refuse(
+        throw new Refused(
           `The chart does not render at ${commit}: ${error.message}. Fix the chart so it renders at both commits, then rerun.`,
         );
       }
@@ -85,7 +81,7 @@ function toggleReason(
   renderOf: (commit: string, args: readonly string[]) => string,
 ): string | null {
   if (!FLAG_NAME.test(toggle.flag)) {
-    refuse(
+    throw new Refused(
       `A toggle has no flag name, so no flag can be tied to the change. Name the flag that the chart reads from kore code, then rerun.`,
     );
   }
