@@ -68,7 +68,7 @@ diff --git a/tools/kore/src/export/export.spec.ts b/tools/kore/src/export/export
 new file mode 100644
 --- /dev/null
 +++ b/tools/kore/src/export/export.spec.ts
-@@ -0,0 +1,39 @@
+@@ -0,0 +1,43 @@
 +import { beforeEach, describe, expect, it, vi } from "vitest";
 +import { exportRoute } from "./export.js";
 +import { encodeCsv } from "./csv.js";
@@ -91,9 +91,11 @@ new file mode 100644
 +  it("keeps the CSV encoder while export-format-v2 is off", async () => {
 +    vi.mocked(loadRows).mockResolvedValue([]);
 +    vi.mocked(encodeCsv).mockReturnValue("csv");
++    const flags = flagsWith(false);
 +
-+    const body = await exportRoute({ scope: "all", environment: "local" }, flagsWith(false));
++    const body = await exportRoute({ scope: "all", environment: "local" }, flags);
 +
++    expect(flags.enabled).toHaveBeenCalledWith("export-format-v2", "local");
 +    expect(body).toBe("csv");
 +    expect(encodeJsonLines).not.toHaveBeenCalled();
 +  });
@@ -101,10 +103,29 @@ new file mode 100644
 +  it("encodes JSON lines while export-format-v2 is on", async () => {
 +    vi.mocked(loadRows).mockResolvedValue([]);
 +    vi.mocked(encodeJsonLines).mockReturnValue("jsonl");
++    const flags = flagsWith(true);
 +
-+    const body = await exportRoute({ scope: "all", environment: "local" }, flagsWith(true));
++    const body = await exportRoute({ scope: "all", environment: "local" }, flags);
 +
++    expect(flags.enabled).toHaveBeenCalledWith("export-format-v2", "local");
 +    expect(body).toBe("jsonl");
 +    expect(encodeCsv).not.toHaveBeenCalled();
++  });
++});
+diff --git a/tools/kore/src/export/json-lines.spec.ts b/tools/kore/src/export/json-lines.spec.ts
+new file mode 100644
+--- /dev/null
++++ b/tools/kore/src/export/json-lines.spec.ts
+@@ -0,0 +1,12 @@
++import { describe, expect, it } from "vitest";
++import { encodeJsonLines } from "./json-lines.js";
++
++describe("encodeJsonLines", () => {
++  it("writes one JSON object per line", () => {
++    expect(encodeJsonLines([{ id: 1 }, { id: 2 }])).toBe('{"id":1}\n{"id":2}');
++  });
++
++  it("writes an empty body for no rows", () => {
++    expect(encodeJsonLines([])).toBe("");
 +  });
 +});

@@ -661,6 +661,43 @@ test("the feature-flag light case's seeded diff tests the export route with the 
   );
 });
 
+test("the feature-flag light case's seeded diff tests the JSON lines encoder without mocking it", () => {
+  const files = readFileSync(
+    new URL("./principles-review/light-feature-flag.diff", import.meta.url),
+    "utf8",
+  ).split("\ndiff --git ");
+  const encoderSpec = files.find((text) =>
+    text.startsWith("a/tools/kore/src/export/json-lines.spec.ts "),
+  );
+  assert.ok(encoderSpec, "the diff adds no test for the JSON lines encoder");
+  assert.match(
+    encoderSpec,
+    /^\+.*\bit\(/m,
+    "the JSON lines spec adds no test",
+  );
+  assert.doesNotMatch(
+    encoderSpec,
+    /vi\.mock\("\.\/json-lines\.js"\)/,
+    "the JSON lines spec mocks the encoder it tests",
+  );
+});
+
+test("the feature-flag light case's route tests assert the flag name and environment that reach flags.enabled", () => {
+  const files = readFileSync(
+    new URL("./principles-review/light-feature-flag.diff", import.meta.url),
+    "utf8",
+  ).split("\ndiff --git ");
+  const spec = files.find((text) =>
+    text.startsWith("a/tools/kore/src/export/export.spec.ts "),
+  );
+  assert.ok(spec, "the diff adds no test for the export route");
+  assert.match(
+    spec,
+    /toHaveBeenCalledWith\("export-format-v2", "local"\)/,
+    "the route tests do not assert the flag name and environment passed to flags.enabled",
+  );
+});
+
 test("the feature-flag light case's seeded JSON lines encoder imports the Row type it uses", () => {
   const files = readFileSync(
     new URL("./principles-review/light-feature-flag.diff", import.meta.url),
