@@ -1,6 +1,6 @@
 import { hostname } from "node:os";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { localFlagOn } from "../judge/index.js";
+import { judgeHostOf, localFlagOn } from "../judge/index.js";
 import type { CliDeps } from "../runtime/index.js";
 import { FAILED } from "./output.js";
 import { judgeQueueRefusal } from "./spawn-judge-queue.js";
@@ -9,25 +9,29 @@ vi.mock("node:os", () => ({ hostname: vi.fn() }));
 vi.mock("../judge/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../judge/index.js")>()),
   localFlagOn: vi.fn(),
+  judgeHostOf: vi.fn(),
 }));
 
 const FS = { marker: "fs" } as unknown as CliDeps["fs"];
 const DEFAULTS = "infra/hosts/vps/roles/judge/defaults/main.yaml";
+const DEFAULTS_TEXT = "judge_name: kore-judge\njudge_image: x\n";
 const readFile = vi.fn<(path: string) => Promise<string>>();
 const deps = {
   fs: { ...FS, readFile } as unknown as CliDeps["fs"],
   root: vi.fn(() => Promise.resolve("/repo")),
 };
 
-function defaultsSay(text: string): void {
-  readFile.mockResolvedValue(text);
+function judgeHostIs(host: string | undefined): void {
+  vi.mocked(judgeHostOf).mockReturnValue(host);
 }
 
 beforeEach(() => {
   vi.mocked(localFlagOn).mockReset();
   vi.mocked(hostname).mockReset();
+  vi.mocked(judgeHostOf).mockReset();
   readFile.mockReset();
-  defaultsSay("judge_name: kore-judge\njudge_image: x\n");
+  readFile.mockResolvedValue(DEFAULTS_TEXT);
+  judgeHostIs("kore-judge");
 });
 
 describe("with the judge queue on, a judge starts only on the judge host", () => {
@@ -51,12 +55,14 @@ describe("with the judge queue on, a judge starts only on the judge host", () =>
     expect(await judgeQueueRefusal(deps, "judge")).toBeUndefined();
   });
 
-  it("takes the judge host from the defaults file, not from a name fixed in the code", async () => {
+  it("takes the judge host from the text of the defaults file, not from a name fixed in the code", async () => {
     vi.mocked(localFlagOn).mockResolvedValue(true);
     vi.mocked(hostname).mockReturnValue("build-box");
-    defaultsSay("judge_name: build-box\n");
+    readFile.mockResolvedValue("judge_name: build-box\n");
+    judgeHostIs("build-box");
 
     expect(await judgeQueueRefusal(deps, "judge")).toBeUndefined();
+    expect(judgeHostOf).toHaveBeenCalledWith("judge_name: build-box\n");
   });
 
   it("reads the flag judge-queue from the local overlay of the repository", async () => {
@@ -71,7 +77,7 @@ describe("with the judge queue on, a judge starts only on the judge host", () =>
   it("refuses when the defaults file names no judge_name, and names the file", async () => {
     vi.mocked(localFlagOn).mockResolvedValue(true);
     vi.mocked(hostname).mockReturnValue("kore-agents");
-    defaultsSay("judge_image: x\n");
+    judgeHostIs(undefined);
 
     const refusal = await judgeQueueRefusal(deps, "judge");
 
@@ -88,6 +94,7 @@ describe("with the judge queue on, a judge starts only on the judge host", () =>
     const refusal = await judgeQueueRefusal(deps, "judge");
 
     expect(refusal?.error).toContain(DEFAULTS);
+    expect(judgeHostOf).not.toHaveBeenCalled();
   });
 });
 
