@@ -2,8 +2,9 @@ import { JudgeError } from "../judge/index.js";
 import type { Runner } from "../runtime/index.js";
 
 const PACKAGES = ["tools/kore", "tools/harness"];
-const ROOTS_RUN_BY_HARNESS_TIER: Readonly<Record<string, readonly string[]>> = {
+const EXTRA_ROOTS_BY_PACKAGE: Readonly<Record<string, readonly string[]>> = {
   "tools/harness": ["ast-grep/"],
+  "tools/kore": ["infra/"],
 };
 
 export function touchedPackages(
@@ -11,7 +12,7 @@ export function touchedPackages(
   packages: readonly string[] = PACKAGES,
 ): string[] {
   return packages.filter((pkg) => {
-    const roots = [`${pkg}/`, ...(ROOTS_RUN_BY_HARNESS_TIER[pkg] ?? [])];
+    const roots = [`${pkg}/`, ...(EXTRA_ROOTS_BY_PACKAGE[pkg] ?? [])];
     return paths.some((path) => roots.some((root) => path.startsWith(root)));
   });
 }
