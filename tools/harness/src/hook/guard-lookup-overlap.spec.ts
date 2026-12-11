@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { CliDeps } from "../runtime/index.js";
+vi.mock("./io.js", () => ({ hookCommand: vi.fn() }));
 import { asCall, evaluate, type GuardCall } from "./guard-evaluate.js";
 import { guard } from "./guard.js";
 import {
