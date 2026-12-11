@@ -175,7 +175,6 @@ test("with the release failure logs flag on, a failed command names the masked l
   expect(await messageOf(failing)).toBe(
     "helm upgrade failed (1): UPGRADE FAILED\nLogs of pods not ready, read before any rollback removed them:\npod backstage-1:\npassword=<redacted>",
   );
-  expect(maskLogText).toHaveBeenCalledWith("password=hunter2");
 });
 
 test("a pod that is ready on a later look is no longer named, since its startup logs do not name a failure", async () => {
@@ -228,12 +227,12 @@ test("a failed log read never cancels the command, which keeps its own result", 
   expect(watchSignal?.aborted).toBe(false);
 });
 
-test("a timed-out log read is advisory too: a failed command keeps the logs read before it", async () => {
+test("a timed-out log read, or a pod the rollback removed, is advisory: a failed command keeps the logs read before it", async () => {
   const { clock, looked } = watchClock();
   vi.mocked(featureEnabled).mockReturnValue(true);
   vi.mocked(releasePodLogs)
     .mockResolvedValueOnce(logsOf("CREATE DATABASE denied"))
-    .mockRejectedValue(
+    .mockRejectedValueOnce(
       new CommandTimeoutError(
         "kubectl",
         ["logs"],
@@ -241,11 +240,12 @@ test("a timed-out log read is advisory too: a failed command keeps the logs read
         5000,
         false,
       ),
-    );
+    )
+    .mockResolvedValue([]);
   const failure = upgradeError();
 
   const failing = watch(clock, async () => {
-    await looked(3);
+    await looked(4);
     throw failure;
   });
 

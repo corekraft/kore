@@ -72,6 +72,13 @@ test("a sensitive pair nested under a key that is not sensitive is replaced", ()
     "error: DB_PASSWORD=<redacted>",
   );
   expect(maskLogText("env: token=abc123")).toBe("env: token=<redacted>");
+  expect(maskLogText("ERROR: token: abc123")).toBe("ERROR: token: <redacted>");
+  expect(maskLogText("INFO: DB_PASSWORD = x")).toBe(
+    "INFO: DB_PASSWORD = <redacted>",
+  );
+  expect(maskLogText("msg: password: hunter2")).toBe(
+    "msg: password: <redacted>",
+  );
 });
 
 test("a sensitive pair inside a URL's query or a quoted value is replaced", () => {
