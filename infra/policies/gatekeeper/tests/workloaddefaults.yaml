@@ -24,11 +24,9 @@ tests:
       - name: admits-absent-replicas-under-an-autoscaler-of-two
         object: objects/wd-absent-replicas.yaml
         inventory:
-          [
-            objects/wi-ns-app.yaml,
-            objects/wd-pdb.yaml,
-            objects/wd-hpa-min-two.yaml
-          ]
+          - objects/wi-ns-app.yaml
+          - objects/wd-pdb.yaml
+          - objects/wd-hpa-min-two.yaml
         assertions: [{ violations: 0 }]
       - name: rejects-absent-replicas-without-an-autoscaler
         object: objects/wd-absent-replicas.yaml
@@ -37,20 +35,16 @@ tests:
       - name: rejects-absent-replicas-under-an-autoscaler-of-one
         object: objects/wd-absent-replicas.yaml
         inventory:
-          [
-            objects/wi-ns-app.yaml,
-            objects/wd-pdb.yaml,
-            objects/wd-hpa-min-one.yaml
-          ]
+          - objects/wi-ns-app.yaml
+          - objects/wd-pdb.yaml
+          - objects/wd-hpa-min-one.yaml
         assertions: [{ violations: 1, message: HorizontalPodAutoscaler }]
       - name: rejects-absent-replicas-under-an-autoscaler-of-another-workload
         object: objects/wd-absent-replicas.yaml
         inventory:
-          [
-            objects/wi-ns-app.yaml,
-            objects/wd-pdb.yaml,
-            objects/wd-hpa-other-target.yaml
-          ]
+          - objects/wi-ns-app.yaml
+          - objects/wd-pdb.yaml
+          - objects/wd-hpa-other-target.yaml
         assertions: [{ violations: 1, message: HorizontalPodAutoscaler }]
       - name: rejects-rolling-update-allowing-an-unavailable-pod
         object: objects/wd-rolling-unavailable.yaml
