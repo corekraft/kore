@@ -120,19 +120,23 @@ const checkRunsOf = (
 
 const pullOf = (raw: Raw): CachedPull | string | undefined => {
   const { number, headRefOid: head, mergeable, reviewDecision } = raw;
-  if (!Number.isSafeInteger(number) || typeof head !== "string") {
+  if (
+    typeof number !== "number" ||
+    !Number.isSafeInteger(number) ||
+    typeof head !== "string"
+  ) {
     return undefined;
   }
   if (typeof mergeable !== "string") {
     return undefined;
   }
-  const checkRuns = checkRunsOf(raw, number as number);
+  const checkRuns = checkRunsOf(raw, number);
   if (checkRuns === undefined || typeof checkRuns === "string") {
     return checkRuns;
   }
   const review = typeof reviewDecision === "string" ? reviewDecision : null;
   return {
-    number: number as number,
+    number,
     head,
     mergeable,
     reviewDecision: review,
