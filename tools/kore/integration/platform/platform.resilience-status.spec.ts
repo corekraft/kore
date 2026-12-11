@@ -118,6 +118,7 @@ test("the same status run is fully ready once the controller is back", async () 
       "keycloak-provider",
       "kore-canary-prober",
       "kore-event-push-target",
+      "kore-service-probes",
       "kore-hostname-ownership-templates",
       "kore-policy-sync",
       "kore-hostname-ownership",

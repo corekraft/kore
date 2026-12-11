@@ -4,9 +4,11 @@ import { JudgeError } from "../judge/index.js";
 import type { CommandContext } from "../runtime/index.js";
 import { evidenceOnActions } from "./pr-evidence-actions.js";
 import { repoOf } from "./judge-shared.js";
+import { writerLineOnBody } from "./pr-evidence-author-line.js";
 
 vi.mock("../evidence/index.js", () => ({ evidenceArguments: vi.fn() }));
 vi.mock("./judge-shared.js", () => ({ repoOf: vi.fn() }));
+vi.mock("./pr-evidence-author-line.js", () => ({ writerLineOnBody: vi.fn() }));
 
 type Reply = { code: number; stdout: string; stderr: string };
 const ok = (stdout = ""): Reply => ({ code: 0, stdout, stderr: "" });
@@ -63,6 +65,49 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(repoOf).mockResolvedValue("corekraft/kore");
   vi.mocked(evidenceArguments).mockReturnValue({ commands: ["x"], tests: [] });
+  vi.mocked(writerLineOnBody).mockResolvedValue(undefined);
+});
+
+describe("evidenceOnActions adds a writer's author line before it dispatches the workflow", () => {
+  it("writes the writer's line to the PR body before the workflow is dispatched", async () => {
+    const { context, run } = fixture([
+      ok(),
+      listed(),
+      view("completed", "success"),
+    ]);
+
+    await evidenceOnActions(context, 2192, { commands: ["x"], tests: [] });
+
+    expect(writerLineOnBody).toHaveBeenCalledWith(context, 2192);
+    expect(
+      vi.mocked(writerLineOnBody).mock.invocationCallOrder[0],
+    ).toBeLessThan(run.mock.invocationCallOrder[0] ?? 0);
+  });
+
+  it("adds no line and dispatches nothing when the arguments are refused", async () => {
+    const { context, run } = fixture([]);
+
+    await expect(
+      evidenceOnActions(context, 2192, {
+        commands: ["x".repeat(60_001)],
+        tests: [],
+      }),
+    ).rejects.toThrow("The evidence arguments are");
+    expect(writerLineOnBody).not.toHaveBeenCalled();
+    expect(run).not.toHaveBeenCalled();
+  });
+
+  it("dispatches nothing when the line cannot be written, and names the reason", async () => {
+    vi.mocked(writerLineOnBody).mockRejectedValue(
+      new JudgeError("gh pr edit failed for PR #2192: forbidden."),
+    );
+    const { context, run } = fixture([]);
+
+    await expect(
+      evidenceOnActions(context, 2192, { commands: ["x"], tests: [] }),
+    ).rejects.toThrow("gh pr edit failed for PR #2192: forbidden.");
+    expect(run).not.toHaveBeenCalled();
+  });
 });
 
 describe("evidenceOnActions starts the workflow on main and waits for it", () => {

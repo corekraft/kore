@@ -60,12 +60,22 @@
         "applies": ["local", "vps", "managed-example"]
       },
       {
+        "name": "platform-release-failure-logs",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example"]
+      },
+      {
         "name": "window-verdict-alerts",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example"]
       },
       {
         "name": "event-push-target",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example"]
+      },
+      {
+        "name": "service-probes",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example"]
       },
@@ -673,7 +683,8 @@
       {
         "name": "flag-proof-kube-context",
         "kind": "harness",
-        "applies": ["local"]
+        "applies": ["local"],
+        "retired": true
       },
       {
         "name": "flag-activate-accepts-clearance",

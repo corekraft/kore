@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { beforeEach, expect, test, vi } from "vitest";
-import { exists } from "../config/index.js";
+import { componentValues, exists } from "../config/index.js";
 import {
   checkRecovery,
   loadRecovery,
@@ -39,6 +39,9 @@ const problems = (...objectives: Objective[]): string[] =>
 
 beforeEach(() => {
   vi.mocked(join).mockImplementation((...parts: string[]) => parts.join("/"));
+  vi.mocked(componentValues).mockImplementation(
+    (_repository, component) => component.values ?? [],
+  );
 });
 
 test("a stateful component with a tested export objective passes", () => {

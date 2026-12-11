@@ -1,5 +1,6 @@
 import { acmeDns01Flag, featureEnabled } from "./features.js";
 import { platformDomainVariable, runTimeDomain } from "./run-time-domain.js";
+import { placeholderPlatformDomain } from "./service-names.js";
 import type { Environment } from "./types.js";
 
 export const certManagerComponent = "cert-manager";
@@ -13,6 +14,22 @@ export const acmeResolverArgs: readonly string[] = [
   "--dns01-recursive-nameservers-only",
 ];
 
+function overlayDeclaresRealDomain(environment: Environment): boolean {
+  const domain = environment.platform?.domain;
+  return (
+    domain !== undefined &&
+    domain !== "" &&
+    domain !== placeholderPlatformDomain
+  );
+}
+
+function overlayDomainProblem(environment: Environment): string {
+  const domain = environment.platform?.domain;
+  return domain === undefined || domain === ""
+    ? "the overlay declares no platform domain"
+    : `the overlay holds the placeholder ${domain}`;
+}
+
 export function acmeDns01Errors(
   environment: Environment,
   env: NodeJS.ProcessEnv,
@@ -20,12 +37,13 @@ export function acmeDns01Errors(
   if (
     !featureEnabled(environment, acmeDns01Flag) ||
     environment.provider !== "managed" ||
-    runTimeDomain(environment, env) !== undefined
+    runTimeDomain(environment, env) !== undefined ||
+    overlayDeclaresRealDomain(environment)
   ) {
     return [];
   }
   return [
-    `environment ${environment.name} turns on ${acmeDns01Flag}, which needs the platform domain: the overlay holds the placeholder ${environment.platform?.domain ?? ""}; set ${platformDomainVariable} in the shell that runs kore to the platform domain, or turn ${acmeDns01Flag} off`,
+    `environment ${environment.name} turns on ${acmeDns01Flag}, which needs the platform domain: ${overlayDomainProblem(environment)}; set ${platformDomainVariable} in the shell that runs kore to the platform domain, or turn ${acmeDns01Flag} off`,
   ];
 }
 

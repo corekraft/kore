@@ -267,14 +267,25 @@ test.each(["local", "vps"])(
   },
 );
 
-test("with prometheus-disk-alerts on and agentgateway-pod-scrape-rules on, the vps config reloader still watches /etc/kore/rules, because the disk layer replaces only the server's lists", async () => {
+test("with prometheus-disk-alerts on and agentgateway-pod-scrape-rules on, the vps config reloader keeps the rules mount and watch beside the disk rules mount, because the disk layer sets the reloader's lists in full", async () => {
   const rendered = await renderedPrometheus("vps", {
     "prometheus-disk-alerts": true,
     [dataPlane]: true,
     [podRules]: true,
   });
-  assert.deepEqual(reloaderOf(rendered).extraConfigmapMounts, [ruleMountEntry]);
-  assert.ok(reloaderOf(rendered).extraVolumeDirs.includes(ruleDir));
+  assert.deepEqual(reloaderOf(rendered).extraConfigmapMounts, [
+    ruleMountEntry,
+    {
+      name: "kore-prometheus-disk-rules",
+      mountPath: "/etc/kore/disk-rules",
+      configMap: "kore-prometheus-disk-rules",
+      readOnly: true,
+    },
+  ]);
+  assert.deepEqual(reloaderOf(rendered).extraVolumeDirs, [
+    ruleDir,
+    "/etc/kore/disk-rules",
+  ]);
 });
 
 test.each(["local", "vps", "managed-example"])(

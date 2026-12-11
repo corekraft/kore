@@ -36,6 +36,7 @@ function script(path, body) {
 
 function repo({
   bundle = false,
+  guardBundle = bundle,
   modules = false,
   failBuild = false,
   mise = true,
@@ -57,13 +58,16 @@ function repo({
   writeFileSync(join(root, "tools/harness/package.json"), "{}");
   if (modules) mkdirSync(join(root, "tools/harness/node_modules"));
   if (bundle) writeFileSync(join(root, "skills/bin/harness.mjs"), "// old\n");
+  if (guardBundle) {
+    writeFileSync(join(root, "skills/bin/harness-guard.mjs"), "// old guard\n");
+  }
   const bin = join(root, "fakebin");
   const log = join(root, "calls.log");
   script(
     join(bin, "npm"),
     `echo "npm $* (in $(basename "$PWD"))" >> "${log}"
 if [ "$1 $2" = "run build" ]; then
-  ${failBuild ? "echo build broke >&2; exit 1" : `echo "// built" > "${root}/skills/bin/harness.mjs"`}
+  ${failBuild ? "echo build broke >&2; exit 1" : `echo "// built" > "${root}/skills/bin/harness.mjs"; echo "// built" > "${root}/skills/bin/harness-guard.mjs"`}
 fi`,
   );
   if (mise)
@@ -80,6 +84,7 @@ fi`,
       }),
     calls: () => (existsSync(log) ? readFileSync(log, "utf8") : ""),
     bundle: () => join(root, "skills/bin/harness.mjs"),
+    guard: () => join(root, "skills/bin/harness-guard.mjs"),
     cleanup: () => rmSync(root, { recursive: true, force: true }),
   };
 }
@@ -115,6 +120,17 @@ test("post-checkout builds a missing bundle on a branch checkout, as in a new wo
   try {
     assert.equal(r.run("post-checkout", "0000", "1111", "1").status, 0);
     assert.equal(readFileSync(r.bundle(), "utf8"), "// built\n");
+  } finally {
+    r.cleanup();
+  }
+});
+
+test("post-checkout builds both bundles when only the full bundle is present", () => {
+  const r = repo({ bundle: true, guardBundle: false, modules: true });
+  try {
+    assert.equal(r.run("post-checkout", "0000", "1111", "1").status, 0);
+    assert.match(r.calls(), /npm run build --silent/);
+    assert.equal(readFileSync(r.guard(), "utf8"), "// built\n");
   } finally {
     r.cleanup();
   }

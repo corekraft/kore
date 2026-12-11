@@ -19,6 +19,19 @@ import {
 const GUARD_TAG = /\[guard:([a-z0-9-]+)\]/g;
 const SLASH_COMMAND = /<command-name>\/?([a-z0-9:-]+)<\/command-name>/;
 
+const typedContent = (content: unknown): string => {
+  if (typeof content === "string") {
+    return content;
+  }
+  if (!Array.isArray(content)) {
+    return "";
+  }
+  return (content as Block[])
+    .filter((block) => block.type === "text")
+    .map((block) => block.text ?? "")
+    .join("\n");
+};
+
 type Ordered =
   | { kind: "call"; id: string; name: string; signature: string }
   | { kind: "human" };
@@ -275,11 +288,10 @@ export class SessionAnalysis {
   }
 
   private slash(event: TranscriptEvent): void {
-    const content = event.message?.content;
-    if (typeof content !== "string" || event.type !== "user") {
+    if (event.type !== "user") {
       return;
     }
-    const match = SLASH_COMMAND.exec(content);
+    const match = SLASH_COMMAND.exec(typedContent(event.message?.content));
     if (match) {
       this.slashCommands.push(match[1] ?? "");
     }
