@@ -29,6 +29,27 @@ export function featuresOf(text: string | undefined): OverlayFeatures | null {
   }
 }
 
+function isJsonObject(text: string): boolean {
+  try {
+    const value: unknown = JSON.parse(text);
+    return typeof value === "object" && value !== null && !Array.isArray(value);
+  } catch (error) {
+    if (error instanceof SyntaxError) {
+      return false;
+    }
+    throw error;
+  }
+}
+
+export function strictFeaturesOf(
+  text: string | undefined,
+): OverlayFeatures | null {
+  if (text === undefined || !isJsonObject(text)) {
+    return null;
+  }
+  return featuresOf(text);
+}
+
 function parseObject(text: string | undefined): OverlayFeatures | undefined {
   if (text === undefined) {
     return undefined;

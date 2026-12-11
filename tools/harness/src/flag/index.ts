@@ -1,11 +1,7 @@
 export { FlagError, environments, readOverlay, withFlagOn } from "./overlay.js";
 export type { Overlay } from "./overlay.js";
 export { proofEnvironments } from "./proof-names-switch.js";
-export {
-  CLEARANCE_FLAG,
-  LOCAL_ENVIRONMENT,
-  clearanceAccepted,
-} from "./clearance.js";
+export { LOCAL_ENVIRONMENT, clearanceAccepted } from "./clearance.js";
 export { parseManifest } from "./manifest.js";
 export {
   FLAG_MANIFEST,
@@ -46,7 +42,7 @@ export {
   activationProof,
   activationProofWithRunGate,
 } from "./activation-gate.js";
-export { isRunRefusal, RUN_GATE_FLAG, runGateOn } from "./run-gate.js";
+export { isRunRefusal } from "./run-gate.js";
 export type { OutcomeRecords } from "./outcome-records.js";
 export type { OutcomeEnvironment } from "./environment-names.js";
 export {

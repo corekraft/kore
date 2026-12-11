@@ -1,0 +1,15 @@
+name: app-images
+
+on:
+  push:
+    branches: [build-only]
+
+permissions: {}
+
+jobs:
+  app-images:
+    uses: corekraft/kore/.github/workflows/app-images.yml@@KORE_SHA@
+    permissions:
+      contents: read
+      id-token: write
+      packages: write

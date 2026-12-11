@@ -15,14 +15,14 @@ import {
   wildcards,
   withAcme,
 } from "./acme-dns01-flag-support.js";
-test("vps declares acme-dns01 off, so no Let's Encrypt issuer is rendered (dark until a live outcome)", async () => {
+test("vps declares acme-dns01 on, so the staging and production Let's Encrypt issuers both render", async () => {
   const repository = await loadRepository("vps");
-  assert.equal(repository.environment.features?.[flag], false);
-  assert.equal(featureEnabled(repository.environment, flag), false);
-  assert.deepEqual(
-    clusterIssuers(await renderCertificate(await withAcme("vps", false))),
-    [],
-  );
+  assert.equal(repository.environment.features?.[flag], true);
+  assert.equal(featureEnabled(repository.environment, flag), true);
+  const names = clusterIssuers(
+    await renderCertificate(await withAcme("vps", true)),
+  ).map((issuer) => /^  name: (\S+)$/m.exec(issuer)?.[1]);
+  assert.deepEqual(names, ["letsencrypt-staging", "letsencrypt-production"]);
 });
 
 for (const name of ["local", "managed-example"]) {
@@ -96,8 +96,8 @@ test("local refuses acme-dns01 on, naming the flag and the fix, because a k3d zo
   );
 });
 
-test("the vps overlay validates with acme-dns01 off, so the placeholder domain is never refused for a dark flag", async () => {
-  const warnings = await validateRepository(await loadRepository("vps"));
+test("a vps copy with acme-dns01 off validates, so the placeholder domain is never refused for a dark flag", async () => {
+  const warnings = await validateRepository(await withAcme("vps", false));
   assert.deepEqual(beyondAlertContact(warnings), []);
 });
 

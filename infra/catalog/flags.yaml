@@ -689,7 +689,8 @@
       {
         "name": "flag-activate-accepts-clearance",
         "kind": "harness",
-        "applies": ["local"]
+        "applies": ["local"],
+        "retired": true
       },
       {
         "name": "flag-activate-accepts-merge-run",
@@ -752,7 +753,7 @@
         "kind": "harness",
         "applies": ["local"]
       },
-      { "name": "proof-run-gate", "kind": "harness", "applies": ["local"] },
+      { "name": "proof-run-gate", "kind": "harness", "applies": ["local"], "retired": true },
       {
         "name": "worktree-dependency-store",
         "kind": "harness",

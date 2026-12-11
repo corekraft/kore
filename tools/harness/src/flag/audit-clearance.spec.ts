@@ -65,7 +65,7 @@ describe("unprovenFlags under a release-gate clearance (ADR 0188)", () => {
     expect(await unprovenFlags(fs, clock, BASE)).toEqual([]);
   });
 
-  it("lists the flag while the clearance flag is off, as before", async () => {
+  it("lists the flag when no local overlay accepts a clearance, as before", async () => {
     overlayAt(overlayFor("managed-example"));
     clearanceWhen(false);
     expect(await unprovenFlags(fs, clock, BASE)).toEqual([
