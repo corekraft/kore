@@ -110,7 +110,7 @@
       "platform-hostname-ownership": false,
       "platform-portal": false,
       "undercurrent-delivery": false,
-      "portal-staged-install": false,
+      "portal-staged-install": true,
       "golden-path-signin": false,
       "golden-path-bff-shared-session": false,
       "golden-path-bff-no-tokens": false,
