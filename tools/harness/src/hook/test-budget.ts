@@ -162,7 +162,7 @@ function specProblems(
   }
   if (spec.ms > specMs + specMarginMs(workers)) {
     problems.push(
-      `test-budget: ${file} took ${whole(spec.ms)} ms, ${whole(spec.ms - specMs)} ms over the ${specMs} ms spec file budget at ${workerText(workers)} (ADR 0200 scales it from ${SPEC_MS} ms at two), import and collection included; mock what the file imports, or split the spec (ADR 0098)`,
+      `test-budget: ${file} took ${whole(spec.ms)} ms, ${whole(spec.ms - specMs)} ms over the ${specMs} ms spec file budget and its ${specMarginMs(workers)} ms margin at ${workerText(workers)} (ADR 0200 scales it from ${SPEC_MS} ms at two), import and collection included; mock what the file imports, or split the spec (ADR 0098)`,
     );
   }
   return problems;
@@ -286,7 +286,7 @@ const testBudgetHelp: CommandHelp = {
     {
       code: 1,
       meaning:
-        "a test, spec file or package run over budget, a stale unconverted-list entry, a report that is missing or holds other paths, a missing --package or --report, or a fault; stderr names each",
+        "a test, a spec file over its budget and margin, or a package run over budget, a stale unconverted-list entry, a report that is missing or holds other paths, a missing --package or --report, or a fault; stderr names each",
     },
   ],
   effects: {

@@ -81,12 +81,13 @@ describe("harness hook test-budget: spec file margin", () => {
   });
 
   it("fails a spec file one millisecond past the margin", async () => {
-    const { code, err } = await run(REPO, [
+    const { code, out, err } = await run(REPO, [
       one("security/scan.spec.ts", "scans", 5, 1201),
     ]);
     expect(code).toBe(1);
+    expect(out).not.toContain("so it passes");
     expect(err).toBe(
-      `test-budget: ${SCAN} took 1201 ms, 201 ms over the 1000 ms spec file budget at 2 workers (ADR 0200 scales it from 1000 ms at two), import and collection included; mock what the file imports, or split the spec (ADR 0098)\n`,
+      `test-budget: ${SCAN} took 1201 ms, 201 ms over the 1000 ms spec file budget and its 200 ms margin at 2 workers (ADR 0200 scales it from 1000 ms at two), import and collection included; mock what the file imports, or split the spec (ADR 0098)\n`,
     );
   });
 

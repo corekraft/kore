@@ -88,7 +88,7 @@ describe("harness hook test-budget: spec files", () => {
     ]);
     expect(code).toBe(1);
     expect(err).toBe(
-      "test-budget: tools/kore/src/security/scan.spec.ts took 1250 ms, 250 ms over the 1000 ms spec file budget at 2 workers (ADR 0200 scales it from 1000 ms at two), import and collection included; mock what the file imports, or split the spec (ADR 0098)\n",
+      "test-budget: tools/kore/src/security/scan.spec.ts took 1250 ms, 250 ms over the 1000 ms spec file budget and its 200 ms margin at 2 workers (ADR 0200 scales it from 1000 ms at two), import and collection included; mock what the file imports, or split the spec (ADR 0098)\n",
     );
   });
 
@@ -119,7 +119,7 @@ describe("harness hook test-budget: spec files", () => {
     );
     expect(code).toBe(1);
     expect(err).toBe(
-      "test-budget: tools/kore/src/security/scan.spec.ts took 2500 ms, 500 ms over the 2000 ms spec file budget at 4 workers (ADR 0200 scales it from 1000 ms at two), import and collection included; mock what the file imports, or split the spec (ADR 0098)\n",
+      "test-budget: tools/kore/src/security/scan.spec.ts took 2500 ms, 500 ms over the 2000 ms spec file budget and its 400 ms margin at 4 workers (ADR 0200 scales it from 1000 ms at two), import and collection included; mock what the file imports, or split the spec (ADR 0098)\n",
     );
   });
 
@@ -128,7 +128,9 @@ describe("harness hook test-budget: spec files", () => {
       one("security/scan.spec.ts", "scans", 5, 1250),
     ]);
     expect(code).toBe(1);
-    expect(err).toContain("over the 1000 ms spec file budget at 2 workers");
+    expect(err).toContain(
+      "over the 1000 ms spec file budget and its 200 ms margin at 2 workers",
+    );
   });
 
   it("keeps the per-test budget at 100 ms whatever the worker count", async () => {
