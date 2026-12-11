@@ -77,6 +77,14 @@ describe("markedFlagsOf", () => {
   });
 });
 
+describe("markedFlagsOf for an entry that the diff rewrites", () => {
+  it("names no flag whose entry already carried the retired mark at the base", () => {
+    const base = `    { "name": "${FLAG}", "kind": "harness", "applies": ["local"], "retired": true },`;
+    const rewritten = `    { "name": "${FLAG}", "kind": "harness", "applies": ["local"], "retired": true, "note": "reformatted" },`;
+    expect(markedFlagsOf([fileWith(CATALOG, [base], [rewritten])])).toEqual([]);
+  });
+});
+
 describe("retirementRefusals for a retired mark", () => {
   it("refuses a retired mark on a feature flag, which retires by removing its entries", () => {
     expect(retirementRefusals({ ...ready, mode: "marked" })).toEqual([

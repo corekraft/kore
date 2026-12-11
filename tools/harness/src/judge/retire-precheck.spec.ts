@@ -18,6 +18,8 @@ import {
   unrelatedOverlayDropsOf,
 } from "./retire-precheck.js";
 
+const LOCAL_RECORD = "ideas/0001-local-outcome.md";
+
 describe("retiredFlagsOf", () => {
   it("names a flag that the diff removes from both the local overlay and the catalog", () => {
     const files = [
@@ -141,7 +143,7 @@ describe("retirementRefusals for a local proof that the main chart lock refused"
       ...ready,
       outcome: "unconfirmed",
       proofRefused: [
-        "the local run is refused by the main chart lock; pass --chart-lock with the release lock",
+        `${LOCAL_RECORD}: it is a main-lock proof, so activation compares it with the release chart lock; pass --chart-lock <platform-charts.lock.json> of the release`,
       ],
     });
     expect(reasons).toEqual([
@@ -151,6 +153,21 @@ describe("retirementRefusals for a local proof that the main chart lock refused"
     expect(reasons.join(" ")).toContain(
       "record a local outcome that the main chart lock accepts",
     );
+  });
+
+  it("quotes a malformed local proof's reason and asks for a corrected outcome record, not a chart lock", () => {
+    const reasons = retirementRefusals({
+      ...ready,
+      outcome: "unconfirmed",
+      proofRefused: [
+        `${LOCAL_RECORD}: its lock is main but it records no charts`,
+      ],
+    });
+    expect(reasons).toEqual([
+      expect.stringContaining("its lock is main but it records no charts"),
+    ]);
+    expect(reasons[0]).toContain("correct the outcome record");
+    expect(reasons[0]).not.toContain("main chart lock");
   });
 });
 

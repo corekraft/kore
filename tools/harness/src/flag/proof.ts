@@ -190,6 +190,17 @@ export async function findProof(
     : undefined;
 }
 
+const MAIN_LOCK_COMPARED =
+  "it is a main-lock proof, so activation compares it with the release chart lock";
+const MAIN_LOCK_DIFFERS = "its main-lock charts differ from the release lock";
+
+export function isMainLockRefusal(reason: string): boolean {
+  return (
+    reason.includes(`: ${MAIN_LOCK_COMPARED};`) ||
+    reason.includes(`: ${MAIN_LOCK_DIFFERS}:`)
+  );
+}
+
 export function lockJudge(release: ReleaseLock | undefined): Judge {
   return (path, fields) => {
     const lock = readProofLock(fields);
@@ -200,12 +211,12 @@ export function lockJudge(release: ReleaseLock | undefined): Judge {
       return undefined;
     }
     if (release === undefined) {
-      return `${path}: it is a main-lock proof, so activation compares it with the release chart lock; pass --chart-lock <platform-charts.lock.json> of the release`;
+      return `${path}: ${MAIN_LOCK_COMPARED}; pass --chart-lock <platform-charts.lock.json> of the release`;
     }
     const differing = chartDifferences(lock.charts, release);
     return differing.length === 0
       ? undefined
-      : `${path}: its main-lock charts differ from the release lock: ${differing.join(", ")}`;
+      : `${path}: ${MAIN_LOCK_DIFFERS}: ${differing.join(", ")}`;
   };
 }
 
