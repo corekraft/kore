@@ -518,6 +518,7 @@
         "kind": "harness",
         "applies": ["local"]
       },
+      { "name": "judge-expand-proof", "kind": "harness", "applies": ["local"] },
       {
         "name": "judge-overlay-layers",
         "kind": "harness",

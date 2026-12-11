@@ -115,6 +115,7 @@
       "judge-pattern-none": true,
       "judge-activation": true,
       "judge-release-proof": true,
+      "judge-expand-proof": false,
       "judge-overlay-layers": false,
       "workflow-permissions-unreadable-on": true,
       "main-session-figures": true,

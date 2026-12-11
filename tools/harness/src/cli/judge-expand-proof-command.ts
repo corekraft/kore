@@ -1,21 +1,27 @@
-import { JudgeError } from "../judge/index.js";
+import { JudgeError, localFlagOn } from "../judge/index.js";
 import type { Command, CommandContext, CommandHelp } from "../runtime/index.js";
 import { signedBody } from "../sender/index.js";
+import { flagRefusals } from "./judge-expand-proof-flags.js";
 import { expandProofRefusals, type Api } from "./judge-expand-proof-facts.js";
 import { failed, prNumber, repoOf } from "./judge-shared.js";
 
 const USAGE = "Run `harness judge expand-proof <expand-pr> [--json]`.";
+const EXPAND_PROOF_FLAG = "judge-expand-proof";
 
 function apiOf(context: CommandContext, root: string, pr: number): Api {
   return async (args) => {
     const done = await context.deps.runner.run("gh", [...args], { cwd: root });
     if (done.code !== 0) {
       throw new JudgeError(
-        `gh ${args.slice(0, 2).join(" ")} failed for expand PR #${pr}: ${done.stderr.trim()}. Check \`gh auth status\` and the PR number, then rerun \`harness judge expand-proof ${pr}\`.`,
+        `gh ${args.slice(0, 2).join(" ")} failed for the expand PR: ${done.stderr.trim()}. Check \`gh auth status\` and the PR number, then rerun \`harness judge expand-proof ${pr}\`.`,
       );
     }
     return done.stdout;
   };
+}
+
+function offRefusal(pr: number): string {
+  return `The ${EXPAND_PROOF_FLAG} flag is off in the local overlay, so judge expand-proof posts nothing. Only \`harness flag activate\` turns it on, after its local verification is recorded on main; then rerun \`harness judge expand-proof ${pr}\`.`;
 }
 
 async function runExpandProof(context: CommandContext): Promise<number> {
@@ -23,15 +29,18 @@ async function runExpandProof(context: CommandContext): Promise<number> {
   try {
     const pr = prNumber(context.operand, USAGE);
     const root = await deps.root();
+    if (!(await localFlagOn(deps.fs, root, EXPAND_PROOF_FLAG))) {
+      throw new JudgeError(offRefusal(pr));
+    }
     const repo = await repoOf(context);
-    const refusals = await expandProofRefusals(
-      apiOf(context, root, pr),
-      repo,
-      pr,
-    );
+    const api = apiOf(context, root, pr);
+    const refusals = [
+      ...(await expandProofRefusals(api, repo, pr)),
+      ...(await flagRefusals(api, repo, pr)),
+    ];
     if (refusals.length > 0) {
       throw new JudgeError(
-        `Expand proof refused for expand PR #${pr}. ${refusals.join(" ")}`,
+        `Expand proof refused, so nothing was posted. ${refusals.join(" ")}`,
       );
     }
     const signed = signedBody(
@@ -49,13 +58,13 @@ async function runExpandProof(context: CommandContext): Promise<number> {
     );
     if (done.code !== 0) {
       throw new JudgeError(
-        `gh pr comment failed for expand PR #${pr}: ${done.stderr.trim()}. Check \`gh auth status\` and the PR number, then rerun \`harness judge expand-proof ${pr}\`.`,
+        `gh pr comment failed for the expand PR: ${done.stderr.trim()}. Check \`gh auth status\` and the PR number, then rerun \`harness judge expand-proof ${pr}\`.`,
       );
     }
     deps.stdout(
       json
         ? `${JSON.stringify({ expandPr: pr, posted: true })}\n`
-        : `expand PR #${pr}: expand proof posted\n`,
+        : "expand proof posted on the expand PR\n",
     );
     return 0;
   } catch (error) {
@@ -65,7 +74,7 @@ async function runExpandProof(context: CommandContext): Promise<number> {
 
 export const expandProofHelp: CommandHelp = {
   purpose:
-    "Posts the expand proof of an expand step: the line `Expand proof: #<expand-pr>` as a comment on that expand PR, signed with the pane's sender line. It posts only after it reads on GitHub that the expand PR is merged into main; that the check run named check from github-actions on its merge commit succeeded; that every file it added is still on main; and that each flag it adds to the flag catalog has a confirmed local verification outcome recorded in an idea record on main. A fact it cannot read, or one that fails, refuses and posts nothing.",
+    "Posts the expand proof of an expand step: the line `Expand proof: #<expand-pr>` as a comment on that expand PR, signed with the pane's sender line. It posts only after it reads on GitHub that the expand PR is merged into main; that the check run named check from github-actions on its merge commit succeeded; that every file it added is still on main; that it can read the patch of the flag catalog and that each flag the patch adds has a confirmed local verification outcome recorded in an idea record on main. A fact it cannot read, or one that fails, refuses and posts nothing. While the judge-expand-proof flag is off in the local overlay, it refuses before it reads any fact.",
   when: "For the judge, on a contract whose precheck reports a missing expand proof, once the expand PR is merged and its facts hold.",
   whenNot:
     "Not for an idea issue or for the contract PR: the proof goes on the expand PR only.",
@@ -75,7 +84,7 @@ export const expandProofHelp: CommandHelp = {
     {
       command: "harness judge expand-proof 4370",
       shows:
-        "posts the line `Expand proof: #4370` on expand PR 4370 once its facts hold",
+        "posts the line `Expand proof: #4370` on the expand PR once its facts hold",
     },
     {
       command: "harness judge expand-proof 4370 --json",
@@ -87,7 +96,7 @@ export const expandProofHelp: CommandHelp = {
     {
       code: 1,
       meaning:
-        "refused: a fact fails or cannot be read, the pane's sender line cannot be signed, or gh could not post the comment; stderr names the fix",
+        "refused: the judge-expand-proof flag is off, a fact fails or cannot be read, the pane's sender line cannot be signed, or gh could not post the comment; stderr names the fix",
     },
     {
       code: 2,
