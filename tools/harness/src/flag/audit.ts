@@ -2,6 +2,7 @@ import { IdeaRepository } from "../idea/index.js";
 import type { Clock, FileSystem } from "../runtime/index.js";
 import { UNRECORDED_WINDOWS, type ProofSources } from "./app-windows.js";
 import { clearanceAccepted } from "./clearance.js";
+import { measuringRule } from "./measurement.js";
 import { clearanceProof, findProof } from "./proof.js";
 import { proofEnvironments } from "./proof-names-switch.js";
 import { readOverlays } from "./read-overlays.js";
@@ -21,6 +22,7 @@ export interface WaivedFlag extends UnprovenFlag {
 export interface ProofAudit {
   unproven: UnprovenFlag[];
   waived: WaivedFlag[];
+  measuring: UnprovenFlag[];
 }
 
 export const VPS_ENVIRONMENT = "vps";
@@ -32,7 +34,8 @@ export async function proofAudit(
   environment?: string,
 ): Promise<ProofAudit> {
   const repo = new IdeaRepository(fs, clock, base);
-  const audit: ProofAudit = { unproven: [], waived: [] };
+  const audit: ProofAudit = { unproven: [], waived: [], measuring: [] };
+  const measures = await measuringRule(fs, base);
   const overlays = await readOverlays(fs, base);
   const platform = new Set(overlays.flatMap((o) => Object.keys(o.features)));
   const sources: ProofSources = {
@@ -54,12 +57,16 @@ export async function proofAudit(
           clearanceAccepted(fs, base),
         ));
       if (proof === undefined) {
-        audit.unproven.push({
+        const found = {
           flag,
           environment: overlay.environment,
           path: overlay.path,
           production: overlay.production === true,
-        });
+        };
+        const bucket = measures(flag, overlay)
+          ? audit.measuring
+          : audit.unproven;
+        bucket.push(found);
       } else if (proof.source === "owner-waiver") {
         audit.waived.push({
           flag,
@@ -87,6 +94,10 @@ export function unprovenLine(u: UnprovenFlag): string {
     ? "with no live-run verification outcome. An owner waiver does not count in a production environment (ADR 0147)."
     : "with no verification outcome.";
   return `Flag ${u.flag} is on in ${u.environment} (${u.path}) ${outcome} Set it back to false, then turn it on with \`harness flag activate ${u.flag} --environment ${u.environment}\` once a live run is recorded.`;
+}
+
+export function measuringLine(u: UnprovenFlag): string {
+  return `Flag ${u.flag} is on in ${u.environment} (${u.path}) for measurement, with no verification outcome yet. That is not a violation. Leaving ${u.environment} needs a verification outcome.`;
 }
 
 export function waivedLine(w: WaivedFlag): string {
