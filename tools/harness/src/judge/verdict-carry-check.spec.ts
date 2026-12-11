@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { Runner, RunResult } from "../runtime/index.js";
+import { JudgeError } from "./errors.js";
 import { mainMergeCheck } from "./verdict-carry.js";
 
 const sha = (digit: string) => digit.repeat(40);
@@ -26,6 +27,10 @@ const fails: RunResult = { stdout: "", stderr: "fatal", code: 1 };
 function cleanMerge(): Map<string, RunResult> {
   return new Map<string, RunResult>([
     [`gh api repos/${REPO}/commits/main --jq .sha`, ok(`${MAIN}\n`)],
+    [
+      git("rev-parse", "--verify", "--end-of-options", `${MAIN}^{commit}`),
+      ok(`${MAIN}\n`),
+    ],
     [
       git(
         "rev-parse",
@@ -77,11 +82,26 @@ describe("mainMergeCheck answers whether a pair of heads is a clean merge of mai
     expect(await check(EARLIER_SHORT, HEAD_SHORT)).toBe(true);
   });
 
-  it("refuses every pair when GitHub gives no commit for main", async () => {
+  it("names the gh login check, and refuses to answer, when GitHub gives no commit for main", async () => {
     const answers = cleanMerge();
     answers.set(`gh api repos/${REPO}/commits/main --jq .sha`, fails);
-    const check = await mainMergeCheck(fakeRunner(answers), ROOT, REPO);
-    expect(await check(EARLIER_SHORT, HEAD_SHORT)).toBe(false);
+
+    const answer = mainMergeCheck(fakeRunner(answers), ROOT, REPO);
+
+    await expect(answer).rejects.toThrow(JudgeError);
+    await expect(answer).rejects.toThrow(/gh auth status/);
+  });
+
+  it("names the git fetch, and refuses to answer, when this checkout does not hold main's commit", async () => {
+    const answers = cleanMerge();
+    answers.delete(
+      git("rev-parse", "--verify", "--end-of-options", `${MAIN}^{commit}`),
+    );
+
+    const answer = mainMergeCheck(fakeRunner(answers), ROOT, REPO);
+
+    await expect(answer).rejects.toThrow(JudgeError);
+    await expect(answer).rejects.toThrow(/git fetch origin main/);
   });
 
   it("refuses a pair whose head this checkout does not hold", async () => {

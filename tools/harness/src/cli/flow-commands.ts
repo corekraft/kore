@@ -5,11 +5,13 @@ import {
   buildReport,
   parseHarnessConfig,
   type FlowReport,
+  type MainMergeSplit,
   type Scope,
   type ScopeOptions,
 } from "../flow/index.js";
 import { join } from "node:path";
 import type { Command, CommandContext } from "../runtime/index.js";
+import { mainMergeReport } from "./flow-commands-main-merge.js";
 import { reportHelp } from "./flow-report-help.js";
 import {
   frictionLine,
@@ -25,11 +27,12 @@ import {
   costWaitingLines,
   finishLines,
   leadLines,
+  mainMergeLines,
   mergedSessionReportLines,
   seconds,
   sendBackCategoryLines,
+  writerTierReportLines,
 } from "./flow-lines.js";
-import { writerTierReportLines } from "./flow-lines-tiers.js";
 import {
   lightPathOn,
   mergeStageSplitOn,
@@ -41,6 +44,7 @@ import { openLedger } from "./ledger-commands.js";
 
 interface Printed extends FlowReport {
   skippedLines: number;
+  mainMerge?: MainMergeSplit;
 }
 
 interface Flags extends ScopeOptions {
@@ -206,6 +210,7 @@ function text(report: Printed): string {
     ...advisorFigureLines(report),
     ...perMergedChangeLines(report),
     ...mergedSessionReportLines(report),
+    ...(report.mainMerge === undefined ? [] : mainMergeLines(report.mainMerge)),
     ...costWaitingLines(report.costWaiting),
     report.bottleneck === null
       ? (report.bottleneckNote ?? "No bottleneck.")
@@ -282,6 +287,7 @@ const report: Command = {
         compactionCap: "compactionCap" in cost ? cost.compactionCap : undefined,
       }),
       skippedLines: skipped,
+      ...(await mainMergeReport(context, events, flags)),
     };
     deps.stdout(json ? `${JSON.stringify(printed)}\n` : text(printed));
     return 0;
