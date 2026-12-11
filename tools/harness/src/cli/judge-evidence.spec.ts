@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { judgeEvidence } from "../evidence/index.js";
 import { JudgeError, type AuditFinding } from "../judge/index.js";
+import { verdictCarryOn } from "../queue/index.js";
 import { contextWith, fakeLedger } from "./command-support.js";
 import { CLOCK, reportOf } from "./judge-command-support.js";
 import { judgeEvidenceValidOn } from "./judge-evidence-valid-flag.js";
@@ -10,6 +11,7 @@ vi.mock("../evidence/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../evidence/index.js")>()),
   judgeEvidence: vi.fn(),
 }));
+vi.mock("../queue/index.js", () => ({ verdictCarryOn: vi.fn() }));
 vi.mock("./judge-evidence-valid-flag.js", () => ({
   judgeEvidenceValidOn: vi.fn(),
 }));
@@ -62,6 +64,15 @@ describe("withEvidence reads the change evidence onto the judge's report", () =>
     const stopped = reportOf({ declaration: { ok: false } });
     expect(await withEvidence(context(), "/r", "o/k", stopped)).toBe(stopped);
     expect(judgeEvidence).not.toHaveBeenCalled();
+  });
+
+  it("lets the evidence read carry a status across a clean merge of main when verdict-carry is on", async () => {
+    vi.mocked(verdictCarryOn).mockResolvedValueOnce(true);
+    await withEvidence(context(), "/r", "o/k", CHECKED);
+    expect(judgeEvidence).toHaveBeenCalledWith(
+      runner,
+      expect.objectContaining({ carryOn: true }),
+    );
   });
 
   it("turns unreadable output into an evidence-unreadable finding, so the audit item never stops the judge", async () => {

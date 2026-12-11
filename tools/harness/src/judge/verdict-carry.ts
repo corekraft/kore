@@ -1,4 +1,5 @@
 import type { Runner } from "../runtime/index.js";
+import { JudgeError } from "./errors.js";
 import { fetchFromGitHub } from "./pr-diff.js";
 
 export interface VerdictHeadsInput {
@@ -204,10 +205,17 @@ export async function mainMergeCheck(
   repo: string,
 ): Promise<MainMergeCheck> {
   const main = await mainSha(runner, repo);
+  if (main === undefined) {
+    throw new JudgeError(
+      `Could not read the commit of ${BASE_BRANCH} for ${repo} from GitHub. Run \`gh auth status\`, then run the flow report again.`,
+    );
+  }
+  if ((await fullCommit(runner, root, main)) === undefined) {
+    throw new JudgeError(
+      `This checkout does not hold commit ${main} of ${BASE_BRANCH}. Run \`git fetch origin ${BASE_BRANCH}\`, then run the flow report again.`,
+    );
+  }
   return async (earlier, head) => {
-    if (main === undefined) {
-      return false;
-    }
     const from = await fullCommit(runner, root, earlier);
     const to = await fullCommit(runner, root, head);
     return (

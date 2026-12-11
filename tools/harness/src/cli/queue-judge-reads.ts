@@ -4,14 +4,22 @@ import {
   fullWorkflowPresent,
   JudgeError,
   type FullRunRow,
+  verdictHeads,
 } from "../judge/index.js";
 import { QueueError } from "./queue-error.js";
 import { gh } from "./queue-gh.js";
 
-interface EvidenceScope {
+export interface Pull {
+  readonly pr: number;
+  readonly head: string;
+  readonly base: string;
+}
+
+export interface EvidenceScope {
   readonly context: CommandContext;
   readonly repo: string;
   readonly root: string;
+  readonly carryOn: boolean;
 }
 
 const EVIDENCE_CONTEXT = "kore/evidence";
@@ -20,35 +28,88 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-const recordOf = (value: unknown): Record<string, unknown> =>
-  isRecord(value) ? value : {};
-
-function parsedStatus(text: string, head: string): unknown {
+async function jsonAt(
+  { context, root }: EvidenceScope,
+  path: string,
+  unreadable: string,
+): Promise<unknown> {
+  const text = await gh(context, ["api", path], root);
   try {
-    const parsed: unknown = JSON.parse(text);
-    return parsed;
+    return JSON.parse(text) as unknown;
   } catch {
-    throw new QueueError(
-      `gh returned unreadable commit status for ${head.slice(0, 7)}; rerun the command.`,
-    );
+    throw new QueueError(`${unreadable}; rerun the command.`);
   }
 }
 
-export async function evidenceAt(
-  { context, repo, root }: EvidenceScope,
-  head: string,
+async function stateAt(
+  scope: EvidenceScope,
+  sha: string,
 ): Promise<string | undefined> {
-  const text = await gh(
-    context,
-    ["api", `repos/${repo}/commits/${head}/status`],
-    root,
+  const body = await jsonAt(
+    scope,
+    `repos/${scope.repo}/commits/${sha}/status`,
+    `gh returned unreadable commit status for ${sha.slice(0, 7)}`,
   );
-  const statuses = parsedStatus(text, head);
-  const list = recordOf(statuses)["statuses"];
-  const evidence = (Array.isArray(list) ? list : [])
-    .map(recordOf)
+  const list =
+    isRecord(body) && Array.isArray(body["statuses"]) ? body["statuses"] : [];
+  const evidence = list
+    .filter(isRecord)
     .find((status) => status["context"] === EVIDENCE_CONTEXT);
-  return evidence?.["state"] === "success" ? head : undefined;
+  const state = evidence?.["state"];
+  return typeof state === "string" ? state : undefined;
+}
+
+async function earlierShasOf(
+  scope: EvidenceScope,
+  pull: Pull,
+): Promise<string[] | undefined> {
+  const commits = await jsonAt(
+    scope,
+    `repos/${scope.repo}/pulls/${pull.pr}/commits?per_page=100`,
+    `gh returned unreadable commits for PR #${pull.pr}`,
+  );
+  const shas = (Array.isArray(commits) ? commits : [])
+    .filter(isRecord)
+    .map((commit) => commit["sha"])
+    .filter((sha): sha is string => typeof sha === "string");
+  if (!shas.includes(pull.head)) {
+    return undefined;
+  }
+  return shas.reverse().filter((sha) => sha !== pull.head);
+}
+
+export async function evidenceAt(
+  scope: EvidenceScope,
+  pull: Pull,
+): Promise<string | undefined> {
+  const headState = await stateAt(scope, pull.head);
+  if (headState !== undefined) {
+    return headState === "success" ? pull.head : undefined;
+  }
+  if (!scope.carryOn) {
+    return undefined;
+  }
+  const earlier = await earlierShasOf(scope, pull);
+  if (earlier === undefined) {
+    return undefined;
+  }
+  const carried = await verdictHeads(scope.context.deps.runner, {
+    root: scope.root,
+    repo: scope.repo,
+    base: pull.base,
+    head: pull.head,
+    earlierHeads: earlier,
+    carryOn: true,
+  });
+  for (const sha of earlier) {
+    const state = await stateAt(scope, sha);
+    if (state !== undefined) {
+      return state === "success" && carried.includes(sha)
+        ? pull.head
+        : undefined;
+    }
+  }
+  return undefined;
 }
 
 export async function judgeRead<T>(read: () => Promise<T>): Promise<T> {
