@@ -20,13 +20,13 @@ vi.mock("../flag/index.js", async (importOriginal) => ({
   readManifestText: vi.fn(() => Promise.resolve('{"flags":[]}')),
   parseManifest: vi.fn(() => []),
   activationProofWithRunGate: vi.fn(),
+  exitAfterCleanupTicket: vi.fn(() => Promise.resolve(0)),
   flagRequires: vi.fn(),
   proofEnvironments: vi.fn(
     (_fs: unknown, _root: string, target: { environment: string }) =>
       Promise.resolve(target.environment),
   ),
   readOverlay: vi.fn(),
-  runGateOn: vi.fn().mockResolvedValue(false),
   withFlagOn: vi.fn(),
 }));
 

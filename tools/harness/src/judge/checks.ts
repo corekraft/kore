@@ -1,5 +1,6 @@
 import type { Runner } from "../runtime/index.js";
 import { principlesCheck, type CarryOption } from "./checks-review.js";
+import { INTEGRATION_JOB, withIntegration } from "./integration-check.js";
 import {
   FULL_JOB,
   FULL_WORKFLOW,
@@ -13,7 +14,7 @@ import {
 export { FULL_JOB, FULL_WORKFLOW, fullRunListArgs } from "./full-run-args.js";
 export { gatherExpandStep } from "./expand-gather.js";
 export { challengeOf, type ReadWriter } from "./self-change.js";
-export { current, reviewCheck } from "./checks-review.js";
+export { current, currentOn, reviewCheck } from "./checks-review.js";
 export { gatherGuardrailChanges } from "./guardrail-changes.js";
 export { lengthAudit, type AuditFinding } from "./file-length.js";
 export { castAudit } from "./cast-audit.js";
@@ -78,6 +79,7 @@ export interface RollupCheck {
 }
 
 export interface PrView {
+  baseRefName?: string;
   baseSha: string;
   body: string;
   comments: PrComment[];
@@ -92,6 +94,7 @@ export type GatherTarget = {
   pr: number;
   runs?: readonly FullRunRow[];
   carry?: CarryOption;
+  integration?: boolean;
 };
 
 export const CI_JOB = "check";
@@ -132,6 +135,7 @@ export function parsePrView(stdout: string): PrView | undefined {
     const list = (key: string): Record<string, unknown>[] =>
       Array.isArray(view[key]) ? (view[key] as Record<string, unknown>[]) : [];
     return {
+      baseRefName: text(view["baseRefName"]),
       baseSha: text(view["baseRefOid"]),
       body: text(view["body"]),
       comments: list("comments").map(parseComment),
@@ -282,8 +286,12 @@ export async function gatherChecks(
   view: PrView,
   reviewers: readonly string[],
 ): Promise<Checks> {
+  const ci = job(view, CI_JOB);
   return {
-    ci: job(view, CI_JOB),
+    ci:
+      target.integration === true
+        ? withIntegration(ci, job(view, INTEGRATION_JOB))
+        : ci,
     scan: job(view, SCAN_JOB),
     coverage: await coverage(runner, root, target, view),
     principlesReview: await principlesCheck(

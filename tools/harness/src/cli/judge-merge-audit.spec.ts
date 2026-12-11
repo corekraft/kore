@@ -1,48 +1,41 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  approvalFor,
-  approvalText,
-  JudgeError,
-  summary,
-} from "../judge/index.js";
+import { approvalText, JudgeError, summary } from "../judge/index.js";
 import { checkedPrecheck, failed, prNumber, record } from "./judge-shared.js";
 import { ownerLoginFor } from "./judge-owner.js";
 import { mergeCommands } from "./judge-merge-commands.js";
-import { trailFor } from "./judge-verdict.js";
+import { targetOf, verdictOf } from "./judge-merge-verdict.js";
 import { contextOf, reportOf } from "./judge-command-support.js";
 
+vi.mock("./judge-merge-tickets.js", () => ({
+  planTickets: vi.fn(),
+  closeTickets: vi.fn(),
+}));
 vi.mock("../judge/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../judge/index.js")>()),
   summary: vi.fn(),
-  approvalFor: vi.fn(),
   approvalText: vi.fn(),
 }));
 vi.mock("./judge-owner.js", () => ({ ownerLoginFor: vi.fn() }));
-vi.mock("./judge-verdict.js", () => ({
-  trailFor: vi.fn(async () => ({ approvals: [], sendBacks: [] })),
+vi.mock("./judge-merge-verdict.js", () => ({
+  targetOf: vi.fn(),
+  verdictOf: vi.fn(),
+  repoHint: vi.fn(() => ""),
   carryLines: vi.fn(() => ""),
   carryJson: vi.fn(() => ({})),
 }));
 
 beforeEach(() => {
-  vi.mocked(trailFor).mockResolvedValue({
-    approvals: [
-      {
-        kind: "judge",
-        login: "kore-judge",
-        commit: "abc1234",
-        at: "2026-01-02T03:00:00Z",
-      },
-    ],
-    sendBacks: [],
+  vi.mocked(targetOf).mockResolvedValue({ repo: "corekraft/kore", app: false });
+  vi.mocked(verdictOf).mockResolvedValue({
+    approval: {
+      kind: "judge",
+      login: "kore-judge",
+      commit: "abc1234",
+      at: "2026-01-02T03:00:00Z",
+    },
+    carries: [],
   });
   vi.mocked(ownerLoginFor).mockResolvedValue("junners");
-  vi.mocked(approvalFor).mockReturnValue({
-    kind: "judge",
-    login: "kore-judge",
-    commit: "abc1234",
-    at: "2026-01-02T03:00:00Z",
-  });
   vi.mocked(approvalText).mockReturnValue(
     "the judge approval by kore-judge at 2026-01-02T03:00:00Z",
   );

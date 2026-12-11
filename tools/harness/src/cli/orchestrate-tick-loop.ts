@@ -3,13 +3,12 @@ import { DEFAULT_LEDGER, Ledger } from "../ledger/index.js";
 import {
   HarnessCliError,
   TICK_SELF_UPDATE_FAILED,
-  TICK_STARTED,
-  TICK_STOPPED,
   TickLoop,
   TickSelfUpdate,
   tickFlagOn,
   tickSelfUpdateOn,
 } from "../orchestrator/index.js";
+import { TICK_STARTED, TICK_STOPPED } from "./status-tick-heartbeat.js";
 import { mainRoot, type CliDeps } from "../runtime/index.js";
 import { ensureLedgerWatch } from "./orchestrate-tick-watch.js";
 

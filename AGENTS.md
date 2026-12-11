@@ -14,6 +14,10 @@ the plans and ADRs record why. Find them through
   verification outcome for that flag and environment, a recorded release-gate
   clearance of local proof (when the clearance path is enabled), or an owner
   waiver ([ADR 0188](docs/domains/evidence-activation/decisions/0188-local-proof-clears-a-flag-for-every-non-local-environment.md)).
+  Decided, not yet applied by the command: in local, `harness flag activate`
+  will also turn a declared harness flag on under the measurement proof, with no
+  recorded outcome, once the change that wires it lands
+  ([Local turns a harness flag on to measure it](docs/domains/evidence-activation/decisions/0256-local-turns-a-harness-flag-on-to-measure-it.md)).
   Inside the owner's charter, the loop runs it itself after a confirmed
   outcome, in a production environment too once the advisor or a challenged
   brief decides it
@@ -28,6 +32,7 @@ the plans and ADRs record why. Find them through
   green identity check proves its output identical (the identity-check decision of [Code and config carry no comments](docs/decisions/0204-code-and-config-carry-no-comments.md#decision)). When a
   run does fail, it fails fast and names the cause, never just a timeout.
   A feature or harness flag that applies to `local` retires once it is on, proven and activated in `local`, with no soak and no read of any other environment. Retirement is an exception to the live-proof gate above, because the behaviour starts elsewhere at its next rollout without a live run. This rule starts only while the `flag-retire-local` flag is on in the local overlay; while it is off, the soak rule of [A feature flag retires after it soaks on in every environment it applies to](docs/domains/evidence-activation/decisions/0149-a-feature-flag-retires-after-it-soaks-on-in-every-environment-it-applies-to.md) applies. A retired harness flag keeps its catalog entry, marked `retired: true`, and its local overlay entry as `true`, until a later change can show that no older harness bundle reads them ([A feature or harness flag retires once it is proven and activated in local](docs/domains/evidence-activation/decisions/0252-a-feature-or-harness-flag-retires-once-it-is-proven-and-activated-in-local.md)).
+  Some changes act only on a first install, and no flag can hold them. Such a change needs a live run on an empty target of each environment that the change alters, before merge ([A first-install change that no flag can hold proves itself on an empty target](docs/decisions/0248-a-first-install-change-that-no-flag-can-hold-proves-itself-on-an-empty-target.md)).
   _Audited: `flag-activation`; kb-check reports `harness flag audit`._
 - **Desired state lives in the repository.** Catalogs, environment overlays,
   charts, and manifests are the source of truth. Kore coordinates upstream tools

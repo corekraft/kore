@@ -2,7 +2,7 @@
 status: accepted
 summary: The vps environment overlay points kore at the persistent single-node k3s on the rented VPS as a managed cluster, with an in-cluster registry on a pinned ClusterIP, the local domain kore.internal, an internal root CA that cert-manager creates inside the cluster under local's issuer names, and its own sops recipient to come, and every feature flag off, so the overlay validates and changes nothing in any cluster until a live run and harness flag activate.
 date: 2026-11-20
-last-verified: 2026-11-20
+last-verified: 2026-12-11
 ---
 
 # ADR 0142: The vps environment targets the persistent k3s node as a managed cluster
@@ -12,6 +12,10 @@ last-verified: 2026-11-20
 > Refined by [ADR 0148](../../evidence-activation/decisions/0148-a-flag-manifest-declares-each-flags-kind-environments-and-prerequisites.md) (proposed): the all-off assertion in the vps spec is replaced by a check against the flag manifest, and harness flags leave the vps overlay.
 
 > Refined by [ADR 0151](0151-host-and-k3s-changes-follow-the-same-safety-patterns-and-run-in-a-maintenance-window.md) (proposed): the k3s role installs the registry CA on the node, so the controller no longer receives an exported CA file.
+
+> Refined by [The platform domain is a run-time value and the repository holds a placeholder](../../names-certificates/decisions/0164-the-platform-domain-is-a-run-time-value-and-the-repository-holds-a-placeholder.md#refinement-of-2026-12-09): the vps overlay declares the owner's bought domain, not `kore.internal`, so this decision's local-domain convention now holds only for the local overlay. `KORE_PLATFORM_DOMAIN` stays as an optional override, read only in `platformPlan()`.
+
+> Refined by [cert-manager solves DNS-01 through Cloudflare and issues per-suborg wildcards behind acme-dns01](../../names-certificates/decisions/0161-cert-manager-solves-dns-01-through-cloudflare-and-issues-per-suborg-wildcards-behind-acme-dns01.md): behind the flag `acme-dns01`, cert-manager gets Let's Encrypt staging and production ClusterIssuers that solve DNS-01 through Cloudflare. The vps overlay turns that flag on, so "No ACME issuer is used" no longer holds there.
 
 Refines [ADR 0012](../../../decisions/0012-environment-overlays-hold-provider-specifics.md), which keeps provider specifics in overlays, and builds on [ADR 0141](0141-the-vps-host-is-converged-by-an-ansible-playbook-in-the-repository.md), which converges the host and its k3s.
 

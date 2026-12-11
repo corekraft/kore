@@ -134,36 +134,48 @@ test("with the shared session on but sign-in off, the workload renders no databa
   );
 });
 
-test("the ApplicationSet passes bffSharedSession to each workload only while golden-path-bff-shared-session is on", async () => {
+async function delivery(...set: string[]): Promise<string> {
   const root = await findRoot();
-  const delivery = async (...set: string[]) =>
-    (
-      await run("helm", [
-        "template",
-        "golden-path-delivery",
-        join(root, "infra/charts/golden-path-delivery"),
-        "--set",
-        "repoURL=https://github.com/corekraft/kore.git",
-        "--set",
-        `revision=${"c".repeat(40)}`,
-        "--set",
-        "environment=local",
-        "--set-json",
-        `templateImages=${JSON.stringify({
-          "static-frontend": {
-            image: "ghcr.io/o/fe",
-            digest: `sha256:${"1".repeat(64)}`,
-          },
-          "kotlin-bff": {
-            image: "ghcr.io/o/bff",
-            digest: `sha256:${"2".repeat(64)}`,
-          },
-        })}`,
-        ...set,
-      ])
-    ).stdout;
+  const { stdout } = await run("helm", [
+    "template",
+    "golden-path-delivery",
+    join(root, "infra/charts/golden-path-delivery"),
+    "--set",
+    "repoURL=https://github.com/corekraft/kore.git",
+    "--set",
+    `revision=${"c".repeat(40)}`,
+    "--set",
+    "environment=local",
+    "--set-json",
+    `templateImages=${JSON.stringify({
+      "static-frontend": {
+        image: "ghcr.io/o/fe",
+        digest: `sha256:${"1".repeat(64)}`,
+      },
+      "kotlin-bff": {
+        image: "ghcr.io/o/bff",
+        digest: `sha256:${"2".repeat(64)}`,
+      },
+    })}`,
+    ...set,
+  ]);
+  return stdout;
+}
+
+test("the ApplicationSet passes bffSharedSession to each workload only while golden-path-bff-shared-session is on", async () => {
   expect(await delivery("--set", "bffSharedSession=true")).toMatch(
     /name: bffSharedSession\s+value: "true"/,
   );
   expect(await delivery()).not.toContain("bffSharedSession");
+});
+
+test("the ApplicationSet passes features.golden-path-session-claim-prune-guard to each workload only while the prune guard is on", async () => {
+  expect(
+    await delivery("--set", "goldenPathSessionClaimPruneGuard=true"),
+  ).toMatch(
+    /name: features\.golden-path-session-claim-prune-guard\s+value: "true"/,
+  );
+  expect(await delivery()).not.toContain(
+    "golden-path-session-claim-prune-guard",
+  );
 });

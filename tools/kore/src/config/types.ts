@@ -267,6 +267,7 @@ export interface GoldenPathDeliveryValues {
   };
   serviceListenerSets?: boolean;
   goldenPathExternalFrontend?: boolean;
+  goldenPathSessionClaimPruneGuard?: boolean;
   sharedGateway?: boolean;
   templateAdmission?: boolean;
   safetyDefaults?: boolean;

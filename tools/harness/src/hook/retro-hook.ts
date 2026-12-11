@@ -4,6 +4,7 @@ import { readPlans } from "../plan/index.js";
 import { hookCommand, type HookResult } from "./io.js";
 import { auditRules, auditWindow } from "./retro-audit.js";
 import {
+  launchPromptExclusionOn,
   lastRetrospective,
   MarkerError,
   markerInstant,
@@ -90,6 +91,7 @@ async function report(
     ledgerAudits,
     evidence,
     roles: await sessionRoles(deps),
+    launchPromptExclusion: await launchPromptExclusionOn(deps.fs, root),
   });
   if (!dir) {
     await recordScanFigures(deps, root, effective, result.mainSession);

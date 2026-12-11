@@ -14,6 +14,7 @@ vi.mock("../decision/index.js", () => ({
   decisionDoubtToAdvisorOn: vi.fn(),
   decisionKeepMoneyOnlyOn: vi.fn(),
   decisionDefaultMoneyScreenOn: vi.fn(),
+  decisionMoneyScreenZeroCostOn: vi.fn(),
   decisionBriefDedupeOn: vi.fn(),
   markerAuthorsOn: vi.fn(),
   decisionCharterMatcherOn: vi.fn(),

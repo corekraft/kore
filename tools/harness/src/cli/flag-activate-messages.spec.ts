@@ -45,7 +45,7 @@ describe("noOutcomeMessage in a local environment", () => {
   });
 });
 
-describe("noOutcomeMessage when the clearance flag is on (ADR 0188)", () => {
+describe("noOutcomeMessage when a local overlay accepts a clearance of local proof", () => {
   const overlay = {
     path: "infra/environments/managed-example/environment.yaml",
   };
@@ -57,7 +57,7 @@ describe("noOutcomeMessage when the clearance flag is on (ADR 0188)", () => {
     );
   });
 
-  it("is unchanged while the clearance flag is off", () => {
+  it("omits the clearance when no local overlay accepts one", () => {
     expect(noOutcomeMessage(FLAG, "managed-example", overlay, false)).toBe(
       noOutcomeMessage(FLAG, "managed-example", overlay),
     );

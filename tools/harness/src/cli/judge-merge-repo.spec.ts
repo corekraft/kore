@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { approvalFor, approvalText, summary } from "../judge/index.js";
+import { approvalText, summary } from "../judge/index.js";
 import { contextWith } from "./command-support.js";
-import { trailFor } from "./judge-verdict.js";
 import { CLOCK, reportOf, ROOT } from "./judge-command-support.js";
 import { ownerLoginFor } from "./judge-owner.js";
 import { mergeCommands } from "./judge-merge-commands.js";
@@ -10,20 +9,24 @@ import {
   failed,
   prNumber,
   record,
-  repoOf,
   reviewersOf,
 } from "./judge-shared.js";
-import { appModeOf } from "./judge-target.js";
+import { targetOf, verdictOf } from "./judge-merge-verdict.js";
 
+vi.mock("./judge-merge-tickets.js", () => ({
+  planTickets: vi.fn(),
+  closeTickets: vi.fn(),
+}));
 vi.mock("../judge/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../judge/index.js")>()),
   summary: vi.fn(),
-  approvalFor: vi.fn(),
   approvalText: vi.fn(),
 }));
 vi.mock("./judge-owner.js", () => ({ ownerLoginFor: vi.fn() }));
-vi.mock("./judge-verdict.js", () => ({
-  trailFor: vi.fn(async () => ({ approvals: [], sendBacks: [] })),
+vi.mock("./judge-merge-verdict.js", () => ({
+  targetOf: vi.fn(),
+  verdictOf: vi.fn(),
+  repoHint: vi.fn(() => ""),
   carryLines: vi.fn(() => ""),
   carryJson: vi.fn(() => ({})),
 }));
@@ -33,35 +36,23 @@ vi.mock("./judge-shared.js", async (importOriginal) => ({
   failed: vi.fn(),
   prNumber: vi.fn(),
   record: vi.fn(),
-  repoOf: vi.fn(),
   reviewersOf: vi.fn(),
-}));
-vi.mock("./judge-target.js", () => ({
-  appModeOf: vi.fn(),
 }));
 
 const UNDERCURRENT = "corekraft/undercurrent";
 const KORE = "corekraft/kore";
 
 beforeEach(() => {
-  vi.mocked(trailFor).mockResolvedValue({
-    approvals: [
-      {
-        kind: "judge",
-        login: "kore-judge",
-        commit: "abc1234",
-        at: "2026-01-02T03:00:00Z",
-      },
-    ],
-    sendBacks: [],
+  vi.mocked(verdictOf).mockResolvedValue({
+    approval: {
+      kind: "judge",
+      login: "kore-judge",
+      commit: "abc1234",
+      at: "2026-01-02T03:00:00Z",
+    },
+    carries: [],
   });
   vi.mocked(ownerLoginFor).mockResolvedValue("junners");
-  vi.mocked(approvalFor).mockReturnValue({
-    kind: "judge",
-    login: "kore-judge",
-    commit: "abc1234",
-    at: "2026-01-02T03:00:00Z",
-  });
   vi.mocked(approvalText).mockReturnValue(
     "the judge approval by kore-judge at 2026-01-02T03:00:00Z",
   );
@@ -97,8 +88,7 @@ beforeEach(() => {
 
 describe("harness judge merge --repo merges a named repository in app mode", () => {
   beforeEach(() => {
-    vi.mocked(repoOf).mockResolvedValue(UNDERCURRENT);
-    vi.mocked(appModeOf).mockResolvedValue(true);
+    vi.mocked(targetOf).mockResolvedValue({ repo: UNDERCURRENT, app: true });
   });
 
   it("runs the checked precheck in app mode and squash-merges the verified head with --repo", async () => {
@@ -166,8 +156,7 @@ describe("harness judge merge --repo merges a named repository in app mode", () 
 
 describe("harness judge merge --repo prints the unverified items of an app merge", () => {
   beforeEach(() => {
-    vi.mocked(repoOf).mockResolvedValue(UNDERCURRENT);
-    vi.mocked(appModeOf).mockResolvedValue(true);
+    vi.mocked(targetOf).mockResolvedValue({ repo: UNDERCURRENT, app: true });
   });
 
   it("prints each unverified item on its own line in the text output, and still merges", async () => {
@@ -188,8 +177,7 @@ describe("harness judge merge --repo prints the unverified items of an app merge
 
 describe("harness judge merge --repo names the repository in its refusal hints", () => {
   it("tells the judge to fix the named repository and rerun with --repo, and never to send back", async () => {
-    vi.mocked(repoOf).mockResolvedValue(UNDERCURRENT);
-    vi.mocked(appModeOf).mockResolvedValue(true);
+    vi.mocked(targetOf).mockResolvedValue({ repo: UNDERCURRENT, app: true });
     const { context, stderr } = contextOf({
       repo: UNDERCURRENT,
       reviewer: "bot",
@@ -205,8 +193,7 @@ describe("harness judge merge --repo names the repository in its refusal hints",
   });
 
   it("keeps the send-back hint for a platform refusal", async () => {
-    vi.mocked(repoOf).mockResolvedValue(KORE);
-    vi.mocked(appModeOf).mockResolvedValue(false);
+    vi.mocked(targetOf).mockResolvedValue({ repo: KORE, app: false });
     const { context, stderr } = contextOf({});
     vi.mocked(checkedPrecheck).mockResolvedValue(reportOf({ ok: false }));
 
@@ -219,8 +206,7 @@ describe("harness judge merge --repo names the repository in its refusal hints",
 
 describe("harness judge merge --repo naming origin is a platform merge", () => {
   it("runs the precheck without the app flag and records the verdict", async () => {
-    vi.mocked(repoOf).mockResolvedValue(KORE);
-    vi.mocked(appModeOf).mockResolvedValue(false);
+    vi.mocked(targetOf).mockResolvedValue({ repo: KORE, app: false });
     const { context } = contextOf({ repo: KORE, reviewer: "bot" });
     vi.mocked(checkedPrecheck).mockResolvedValue(reportOf());
 
@@ -232,16 +218,16 @@ describe("harness judge merge --repo naming origin is a platform merge", () => {
   });
 });
 
-describe("harness judge merge --repo asks the approval gate for another repository's head", () => {
-  it("names --repo in the approve and merge commands the gate tells the judge to rerun", async () => {
-    vi.mocked(repoOf).mockResolvedValue(UNDERCURRENT);
-    vi.mocked(appModeOf).mockResolvedValue(true);
+describe("harness judge merge --repo asks for the verdict of another repository's head", () => {
+  it("reads the verdict of the head in the named repository, in app mode", async () => {
+    vi.mocked(targetOf).mockResolvedValue({ repo: UNDERCURRENT, app: true });
     const { context } = contextOf({ repo: UNDERCURRENT });
     vi.mocked(checkedPrecheck).mockResolvedValue(reportOf());
 
     await mergeCommands.merge?.run(context);
-    expect(approvalFor).toHaveBeenCalledWith(expect.anything(), "abc1234", 42, {
-      merge: `harness judge merge 42 --repo ${UNDERCURRENT}`,
-    });
+    expect(verdictOf).toHaveBeenCalledWith(
+      expect.objectContaining({ repo: UNDERCURRENT, app: true, pr: 42 }),
+      "abc1234",
+    );
   });
 });

@@ -1,4 +1,5 @@
 export {
+  alertEmailErrors,
   alertEmailHelmArgs,
   smtpSecretName,
   smtpSecretNamespace,
@@ -148,10 +149,12 @@ export {
   keycloakWaitFlag,
   localImageReuseFlag,
   organizationServiceApisFlag,
+  platformAlertKeepFlag,
   platformArgocdDeliveryFlag,
   platformDnsFlag,
   platformPortalFlag,
   platformRecoveryHoldFlag,
+  platformRolloutRemoveFlag,
   platformSyncWindowFlag,
   portalStagedInstallFlag,
   releaseRecoveryArgocdRefusalFlag,

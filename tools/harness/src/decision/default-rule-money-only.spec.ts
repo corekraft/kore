@@ -136,6 +136,7 @@ describe("decideDefault with decision-keep-money-only on", () => {
       noDefault: true,
       text: MATCHED,
       screened: SCREENED,
+      zeroCostOn: false,
     });
     expect(decisionRoute).not.toHaveBeenCalled();
   });

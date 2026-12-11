@@ -3,6 +3,7 @@ import { escalateCommand, nextCommand } from "./queue-commands.js";
 import { lanesReadyCommand } from "./queue-lanes-ready.js";
 import { queueMergeHelp } from "./queue-merge-help.js";
 import { queueMergeCommand } from "./queue-merge.js";
+import { releaseChecksCommand } from "./queue-release-checks.js";
 
 export const nextHelp: CommandHelp = {
   purpose:
@@ -154,4 +155,5 @@ export const queueDomain: Record<string, Command> = {
   escalate: { ...escalateCommand, help: escalateHelp },
   "lanes-ready": { ...lanesReadyCommand, help: lanesReadyHelp },
   merge: { ...queueMergeCommand, help: queueMergeHelp },
+  "release-checks": releaseChecksCommand,
 };

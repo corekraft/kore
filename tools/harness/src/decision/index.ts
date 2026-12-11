@@ -37,6 +37,7 @@ export {
   type SessionState,
 } from "./advisor-run.js";
 export { decisionDefaultMoneyScreenOn } from "./default-money-screen-flag.js";
+export { decisionMoneyScreenZeroCostOn } from "./money-screen-zero-cost-flag.js";
 export { heldLines, type HeldBrief } from "./inbox-recheck.js";
 export { decisionFreeTextReadbackOn } from "./free-text-readback-flag.js";
 export { classify } from "./classify.js";

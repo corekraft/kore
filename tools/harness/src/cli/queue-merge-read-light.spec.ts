@@ -4,6 +4,7 @@ import {
   approvedHead,
   fullWorkflowPresent,
   gatherChecks,
+  lightHeadsOf,
   isLightPullRequest,
   readPr,
   withLightReview,
@@ -46,6 +47,7 @@ vi.mock("../judge/index.js", async (importOriginal) => ({
   JudgeError: (await importOriginal<typeof import("../judge/index.js")>())
     .JudgeError,
   withLightReview: vi.fn(),
+  lightHeadsOf: vi.fn(),
   FULL_WORKFLOW: "full.yml",
   readPr: vi.fn(),
   gatherChecks: vi.fn(),
@@ -125,6 +127,7 @@ beforeEach(() => {
   vi.mocked(fullWorkflowPresent).mockResolvedValue(true);
   vi.mocked(gatherChecks).mockResolvedValue(checksWithNoReview());
   vi.mocked(withLightReview).mockImplementation((checks) => checks);
+  vi.mocked(lightHeadsOf).mockResolvedValue([HEAD]);
   vi.mocked(evidenceAt).mockImplementation(async (_scope, pull) => pull.head);
   vi.mocked(fullRunsOf).mockResolvedValue([]);
   vi.mocked(gh).mockImplementation(async (_c, args) =>
@@ -157,13 +160,32 @@ describe("readMergeQueue: a pull request with no review comment, by its light pa
     },
   );
 
-  it("hands the gathered checks, the view and the light verdict to the light review", async () => {
+  it("hands the gathered checks, the view, the light verdict and the heads it counts to the light review", async () => {
     vi.mocked(isLightPullRequest).mockResolvedValue(true);
     await factsOf();
     expect(withLightReview).toHaveBeenCalledWith(
       checksWithNoReview(),
       viewWith(),
       true,
+      [HEAD],
     );
+  });
+
+  it("hands the light review the heads the verdict carry counts, so a finding on a carried earlier head is read", async () => {
+    vi.mocked(isLightPullRequest).mockResolvedValue(true);
+    vi.mocked(lightHeadsOf).mockResolvedValue([HEAD, OLD]);
+    await factsOf();
+    expect(withLightReview).toHaveBeenCalledWith(
+      checksWithNoReview(),
+      viewWith(),
+      true,
+      [HEAD, OLD],
+    );
+  });
+
+  it("reads no carried heads for a pull request that is not light", async () => {
+    vi.mocked(isLightPullRequest).mockResolvedValue(false);
+    await factsOf();
+    expect(lightHeadsOf).not.toHaveBeenCalled();
   });
 });

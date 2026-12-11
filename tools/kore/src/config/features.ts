@@ -94,6 +94,10 @@ export const platformSyncWindowFlag = "platform-sync-window";
 
 export const platformRecoveryHoldFlag = "platform-recovery-hold";
 
+export const platformAlertKeepFlag = "platform-alert-keep";
+
+export const platformRolloutRemoveFlag = "platform-rollout-remove";
+
 export const releaseRecoveryArgocdRefusalFlag =
   "release-recovery-argocd-refusal";
 

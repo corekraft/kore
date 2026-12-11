@@ -34,12 +34,10 @@ vi.mock("./verdict-manifest-file.js");
 test("the flag barrel exposes exactly the overlay, proof, audit, app window, verdict ConfigMap and retirement entry points", () => {
   expect(Object.keys(flag).sort()).toEqual(
     [
-      "CLEARANCE_FLAG",
       "FLAG_MANIFEST",
       "FlagError",
       "LOCAL_ENVIRONMENT",
       "MEASUREMENT_PROOF",
-      "RUN_GATE_FLAG",
       "activationProof",
       "activationProofWithRunGate",
       "assertMayTurnOn",
@@ -47,6 +45,7 @@ test("the flag barrel exposes exactly the overlay, proof, audit, app window, ver
       "clearanceProof",
       "datedProofs",
       "environments",
+      "exitAfterCleanupTicket",
       "findProof",
       "flagRequires",
       "isRunRefusal",
@@ -65,6 +64,8 @@ test("the flag barrel exposes exactly the overlay, proof, audit, app window, ver
       "recordAppFlagWindow",
       "requiresIn",
       "liveRunFlags",
+      "namedBy",
+      "namesOf",
       "proofEnvironments",
       "recordedProofs",
       "remainingReferences",
@@ -73,7 +74,6 @@ test("the flag barrel exposes exactly the overlay, proof, audit, app window, ver
       "keepsLocalEntry",
       "retireRefusals",
       "retirementEnvironments",
-      "runGateOn",
       "unprovenFlags",
       "unprovenLine",
       "VERDICT_CONFIGMAP_NAMESPACE",

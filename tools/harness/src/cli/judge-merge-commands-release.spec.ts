@@ -1,26 +1,31 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { JudgeError } from "../judge/index.js";
-import { checkedPrecheck, failed, prNumber, repoOf } from "./judge-shared.js";
+import { checkedPrecheck, failed, prNumber } from "./judge-shared.js";
 import { mergeCommands } from "./judge-merge-commands.js";
 import { mergeRelease, refuseMerged } from "./judge-merge-release.js";
+import { targetOf, verdictOf } from "./judge-merge-verdict.js";
 import { contextOf, REPO, reportOf, ROOT } from "./judge-command-support.js";
 
+vi.mock("./judge-merge-tickets.js", () => ({
+  planTickets: vi.fn(),
+  closeTickets: vi.fn(),
+}));
 vi.mock("../judge/index.js", () => ({
   UPSTREAM_RULE: "judge-upstream-gate",
   JudgeError: class extends Error {},
   summary: vi.fn(),
-  approvalFor: vi.fn(),
   approvalText: vi.fn(),
 }));
-vi.mock("./judge-verdict.js", () => ({
-  trailFor: vi.fn(async () => ({ approvals: [], sendBacks: [] })),
+vi.mock("./judge-merge-verdict.js", () => ({
+  targetOf: vi.fn(),
+  verdictOf: vi.fn(),
+  repoHint: vi.fn(() => ""),
   carryLines: vi.fn(() => ""),
   carryJson: vi.fn(() => ({})),
 }));
 vi.mock("../flow/index.js", () => ({ DEFAULT_COST: {} }));
 vi.mock("../runtime/index.js", () => ({ REPOSITORY_OPTIONS: {} }));
 vi.mock("./judge-owner.js", () => ({ ownerLoginFor: vi.fn() }));
-vi.mock("./judge-target.js", () => ({ appModeOf: vi.fn() }));
 vi.mock("./judge-send-back-commands.js", () => ({ sendBackCommand: {} }));
 vi.mock("./judge-merge-release.js", () => ({
   mergeRelease: vi.fn(),
@@ -39,7 +44,16 @@ vi.mock("./judge-shared.js", () => ({
 describe("harness judge merge: which function takes a release pull request", () => {
   beforeEach(() => {
     vi.mocked(prNumber).mockReturnValue(42);
-    vi.mocked(repoOf).mockResolvedValue(REPO);
+    vi.mocked(targetOf).mockResolvedValue({ repo: REPO, app: false });
+    vi.mocked(verdictOf).mockResolvedValue({
+      approval: {
+        kind: "judge",
+        login: "kore-judge",
+        commit: "abc1234",
+        at: "2026-01-02T03:00:00Z",
+      },
+      carries: [],
+    });
     vi.mocked(failed).mockReturnValue(1);
   });
 
