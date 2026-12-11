@@ -259,11 +259,10 @@ test("only the primary claim takes the early wave, so a suffix claim keeps the d
   expect(claimAnnotations(docs, "auth-db-reports")).toBe(retained);
 });
 
+const sessionDocs = (...set: string[]) =>
+  render(...workload, ...signinOn, ...sharedSessionOn, ...set);
 const sessionClaim = async (...set: string[]) =>
-  claimAnnotations(
-    await render(...workload, ...signinOn, ...sharedSessionOn, ...set),
-    "auth-db",
-  );
+  claimAnnotations(await sessionDocs(...set), "auth-db");
 
 test("with the migration off a claim takes no sync wave from an entry, and the shared session's claim takes none with the prune guard off", async () => {
   expect(
@@ -284,9 +283,9 @@ test("with the prune guard off, the shared session's claim takes the early wave 
 });
 
 test("with the prune guard on, the shared session's claim keeps Prune=false and Delete=false before the early wave, and satisfies the migration alone", async () => {
-  expect(await sessionClaim(...pruneGuardOn, ...migrationOn)).toBe(
-    `${retained}\n${claimWave}`,
-  );
+  const docs = await sessionDocs(...pruneGuardOn, ...migrationOn);
+  expect(ofKind(docs, "PostgreSQLInstance")).toHaveLength(1);
+  expect(claimAnnotations(docs, "auth-db")).toBe(`${retained}\n${claimWave}`);
 });
 
 test("no Deployment or Service takes a sync wave, so the workload rolls out after every hook", async () => {
