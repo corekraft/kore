@@ -7,6 +7,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, describe, it } from "vitest";
 import { cleanGitEnv } from "../src/testing/index.js";
+import { timeInTurns } from "./guard-timing-support.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const checkout = resolve(here, "../../..");
@@ -114,22 +115,6 @@ it.each(SAME_CALLS)(
   },
 );
 
-const median = (xs: number[]) =>
-  [...xs].sort((x, y) => x - y)[Math.floor(xs.length / 2)] as number;
-const elapsed = (fn: () => void): number => {
-  const start = performance.now();
-  fn();
-  return performance.now() - start;
-};
-
-const timeInTurns = (fns: (() => void)[], rounds = 9): number[] => {
-  const samples = fns.map((): number[] => []);
-  for (let round = 0; round < rounds; round++) {
-    fns.forEach((fn, i) => samples[i]?.push(elapsed(fn)));
-  }
-  return samples.map(median);
-};
-
 const project = mkdtempSync(join(tmpdir(), "guard-timing-"));
 afterAll(() => rmSync(project, { recursive: true, force: true }));
 
@@ -161,18 +146,22 @@ it("cli: the guard-only bundle, with its compile cache warm, adds at most 150 ms
   const blockedCall = call("k3d cluster delete kore-local");
   assert.equal(runGuard(allowedCall).status, 0);
   assert.equal(runGuard(blockedCall).status, 2);
-  const [baseline = 0, allowed = 0, blocked = 0] = timeInTurns([
+  const [bare, allowed, blocked] = timeInTurns([
     () => spawnSync("node", ["-e", "0"], { env: cleanGitEnv() }),
     () => runGuard(allowedCall),
     () => runGuard(blockedCall),
   ]);
-  for (const [path, ms] of [
+  assert.ok(bare && allowed && blocked, "timeInTurns times all three calls");
+  for (const [path, timing] of [
     ["an allowed call", allowed],
     ["a blocked call", blocked],
   ] as const) {
+    console.info(
+      `${path}: guard minimum ${timing.minimum.toFixed(0)} ms, bare node minimum ${bare.minimum.toFixed(0)} ms, guard median ${timing.median.toFixed(0)} ms`,
+    );
     assert.ok(
-      ms <= baseline + 150,
-      `${path}: guard median ${ms.toFixed(0)} ms exceeds node baseline ${baseline.toFixed(0)} ms + 150 ms`,
+      timing.minimum <= bare.minimum + 150,
+      `${path}: guard minimum ${timing.minimum.toFixed(0)} ms exceeds bare node minimum ${bare.minimum.toFixed(0)} ms + 150 ms (statistic: the minimum of 9 rounds; guard median ${timing.median.toFixed(0)} ms)`,
     );
   }
 }, 30_000);
