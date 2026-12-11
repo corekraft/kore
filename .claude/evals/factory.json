@@ -192,9 +192,10 @@
   {
     "role": "principles-review",
     "name": "principles-review: Feature flag separates deployment from release",
-    "prompt": "The idea is a new export format. The PR adds an encoder and an API entry point. With the export flag off, requests still use the old encoder; the new encoder runs only when the flag is enabled for the request's environment. No activation is in this PR. Review the delivery pattern from these facts.",
+    "prompt": "The idea is a new export format. Its diff is `.claude/evals/principles-review/light-feature-flag.diff`. Review the delivery pattern in that diff.",
     "expect": "Accepts the implementation as feature-flagged, citing the guarded entry point and preserved off-path behavior. Treats merge as deployment: this PR deploys the encoder, but does not release the feature in any environment where the flag stays off. Does not grant flag activation clearance.",
-    "light": true
+    "light": true,
+    "diff": "light-feature-flag.diff"
   },
   {
     "role": "principles-review",
