@@ -3,6 +3,7 @@ import { linkPullRequest } from "./pr-link.js";
 import { evidenceAfterOpen } from "./pr-open-evidence.js";
 import { nextAfterOpen } from "./pr-open-next.js";
 import { startReviewAtOpen } from "./pr-open-review.js";
+import { trailerWarnings } from "./pr-open-trailers.js";
 
 export async function reportOpened(
   context: CommandContext,
@@ -22,7 +23,8 @@ export async function reportOpened(
   }
   const evidence = await evidenceAfterOpen(context, url, commands);
   const next = await nextAfterOpen(context, url, commands);
-  for (const warning of evidence) {
+  const trailers = await trailerWarnings(context, url);
+  for (const warning of [...evidence, ...trailers]) {
     deps.stderr(`warning: ${warning}\n`);
   }
   if (next.warning !== undefined) {
@@ -35,6 +37,7 @@ export async function reportOpened(
     ...warnings,
     ...(reviewWarning === undefined ? [] : [reviewWarning]),
     ...evidence,
+    ...trailers,
     ...(next.warning === undefined ? [] : [next.warning]),
   ];
   deps.stdout(

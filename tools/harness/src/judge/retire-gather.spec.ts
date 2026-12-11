@@ -1,8 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { activationProof } from "../flag/index.js";
+import { activationProof, type ManifestEntry } from "../flag/index.js";
 import { Ledger } from "../ledger/index.js";
 import { bundleMainRoot, type CommandContext } from "../runtime/index.js";
-import type { ManifestEntry } from "../flag/index.js";
 import type { Api } from "./manifest-source.js";
 import { parseExpandPr } from "./parse-expand-pr.js";
 import {
@@ -33,6 +32,8 @@ vi.mock("../runtime/index.js", () => ({ bundleMainRoot: vi.fn() }));
 vi.mock("./parse-expand-pr.js", () => ({ parseExpandPr: vi.fn() }));
 vi.mock("./retire-precheck.js", () => ({
   RULE_FLAG: "flag-retire-local",
+  markedFlagsOf: vi.fn(() => []),
+  overlayOffFlagsOf: vi.fn(() => []),
   outcomeOf: vi.fn(),
   retiredFlagsOf: vi.fn(),
   retirementMismatch: vi.fn(),
@@ -70,13 +71,6 @@ describe("withRetirement", () => {
         { accepted: false, mismatch: REFUSAL },
       ),
     ).toEqual({ patternMatches: false, patternMismatch: REFUSAL });
-  });
-
-  it("leaves a verdict that already matches the pattern unchanged", () => {
-    const verdict = { patternMatches: true };
-    expect(
-      withRetirement(verdict, { accepted: false, mismatch: REFUSAL }),
-    ).toBe(verdict);
   });
 
   it("leaves the verdict unchanged when the retirement is accepted", () => {

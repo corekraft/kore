@@ -36,7 +36,7 @@ export function nextEvidenceCommand(
   ].join(" ");
 }
 
-function prOf(url: string): { repo: string; pr: number } | undefined {
+export function prOf(url: string): { repo: string; pr: number } | undefined {
   const match = /github\.com\/([^/]+\/[^/]+)\/pull\/(\d+)\/?$/.exec(url);
   if (match?.[1] === undefined || match[2] === undefined) {
     return undefined;

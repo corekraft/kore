@@ -681,6 +681,11 @@
         "applies": ["local"]
       },
       {
+        "name": "flag-activate-accepts-merge-run",
+        "kind": "harness",
+        "applies": ["local"]
+      },
+      {
         "name": "loop-merge-charter-guard",
         "kind": "harness",
         "applies": ["local"]

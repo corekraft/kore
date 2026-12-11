@@ -35,7 +35,7 @@ rolloutDefaults:
   minReadySeconds: 10
   progressDeadlineSeconds: 600
   preStopSleepSeconds: 10
-  terminationGracePeriodSeconds: 30
+  terminationGracePeriodSeconds: 45
 
 migration:
   enabled: false
