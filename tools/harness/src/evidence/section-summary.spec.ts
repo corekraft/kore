@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { splitSummary } from "./section.js";
+import { isDeclarationLine, splitSummary } from "./section.js";
 
 vi.mock("./output.js", () => ({
   inlineCode: vi.fn(),
@@ -24,6 +24,15 @@ describe("splitSummary separates the summary a writer may rewrite from the parts
     expect(splitSummary(body)).toEqual({
       summary: "Summary.\n",
       rest: "Refs #5\nSafety pattern: no-behaviour-change\n",
+    });
+  });
+
+  it("keeps a Refs and a Decision line that a blank line separates from the Safety line in the rest", () => {
+    const body =
+      "Summary.\n\nRefs #5\nDecision: https://example.com/d\n\nSafety pattern: activation\n";
+    expect(splitSummary(body)).toEqual({
+      summary: "Summary.\n",
+      rest: "Refs #5\nDecision: https://example.com/d\n\nSafety pattern: activation\n",
     });
   });
 
@@ -60,5 +69,22 @@ describe("splitSummary separates the summary a writer may rewrite from the parts
         "Add one `Safety pattern: <pattern>` line",
       ),
     });
+  });
+});
+
+describe("isDeclarationLine", () => {
+  it("reads each declaration line and the Evidence heading as reserved for the pull request body", () => {
+    expect(isDeclarationLine("Safety pattern: no-behaviour-change")).toBe(true);
+    expect(isDeclarationLine("  Idea: 0042")).toBe(true);
+    expect(isDeclarationLine("Decision: https://example.com/decision")).toBe(
+      true,
+    );
+    expect(isDeclarationLine("Refs #2877")).toBe(true);
+    expect(isDeclarationLine("## Evidence")).toBe(true);
+  });
+
+  it("leaves a line of prose that only mentions a declaration out of the reserved lines", () => {
+    expect(isDeclarationLine("This summary names Idea: in prose.")).toBe(false);
+    expect(isDeclarationLine("## Summary")).toBe(false);
   });
 });
