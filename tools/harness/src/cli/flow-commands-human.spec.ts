@@ -5,6 +5,9 @@ import { EMPTY_VIOLATION_LINES } from "./flow-commands-merged-support.js";
 import { contextOf, emptyReport, ledgerOf } from "./flow-commands-support.js";
 import type { CommandContext } from "../runtime/index.js";
 
+vi.mock("./flow-report-proofs.js", () => ({
+  reportProofsOf: vi.fn(() => Promise.resolve([])),
+}));
 vi.mock("../flow/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../flow/index.js")>()),
   buildReport: vi.fn(),

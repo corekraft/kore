@@ -37,3 +37,16 @@ export interface Report extends LightFields {
   hostnames?: HostnameClaimReport;
   friction?: Friction[];
 }
+
+export const invalidReport = (
+  pr: number,
+  reviewers: readonly string[],
+  reason: string,
+): Report => ({
+  pr,
+  ok: false,
+  reviewers: [...reviewers],
+  pattern: undefined,
+  idea: undefined,
+  declaration: { ok: false, reason },
+});

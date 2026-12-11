@@ -15,6 +15,7 @@ describe("parsePrView reads the PR's identity", () => {
 
   it("reads an empty view from an object with no fields", () => {
     expect(parsePrView("{}")).toEqual({
+      baseRefName: "",
       baseSha: "",
       body: "",
       comments: [],
@@ -30,6 +31,12 @@ describe("parsePrView reads the PR's identity", () => {
       commits: [{ oid: "1111111" }, { oid: "" }, { oid: "2222222" }],
     });
     expect(parsePrView(listed)?.commitShas).toEqual(["1111111", "2222222"]);
+  });
+
+  it("reads the base branch name, which a verdict carry needs to find main", () => {
+    expect(
+      parsePrView('{"baseRefName":"main","baseRefOid":"abc123"}'),
+    ).toMatchObject({ baseRefName: "main" });
   });
 
   it("reads the base and head commits and the PR body", () => {

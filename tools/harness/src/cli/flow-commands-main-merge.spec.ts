@@ -25,6 +25,9 @@ import { localFlagOn } from "./pr-open-review.js";
 vi.mock("./pr-open-review.js", () => ({
   localFlagOn: vi.fn(),
 }));
+vi.mock("./flow-report-proofs.js", () => ({
+  reportProofsOf: vi.fn(() => Promise.resolve([])),
+}));
 vi.mock("../flow/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../flow/index.js")>()),
   buildReport: vi.fn(),

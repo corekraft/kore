@@ -122,6 +122,7 @@ test("local is not refused for service-listener-sets with platform-hostname-owne
         "platform-shared-gateway": true,
         "service-listener-sets": true,
         "platform-hostname-ownership": true,
+        "policy-inventory": true,
         "suborg-tenancy": true,
       }),
     ),

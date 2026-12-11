@@ -630,6 +630,7 @@ decisions; read one only when planning that area, and expect it to change.
 
 ## Reference
 
+- [`docs/domains/mesh-security/threat-model.md`](domains/mesh-security/threat-model.md) — the threats at each trust boundary, each rated Prevented, Detected, Partial or Gap with the capability that covers it, its flag in each environment, and the open issue that carries each gap. Read when asking what is uncovered, or before changing a control a threat row names.
 - [`infra/catalog/versions.yaml`](../infra/catalog/versions.yaml) — the pinned
   version of every tool, chart, controller, and provider. Read when a version
   matters; never copy versions elsewhere.

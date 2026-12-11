@@ -21,6 +21,9 @@ import {
 } from "./flow-commands-support.js";
 
 vi.mock("node:path");
+vi.mock("./flow-report-proofs.js", () => ({
+  reportProofsOf: vi.fn(() => Promise.resolve([])),
+}));
 vi.mock("../flow/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../flow/index.js")>()),
   buildReport: vi.fn(),
@@ -149,6 +152,7 @@ describe("flow report: the split date (#1047)", () => {
       since: new Date("2026-11-01T00:00:00Z"),
       until: new Date("2026-11-30T00:00:00Z"),
       splitAt: new Date("2026-11-16T00:00:00Z"),
+      proofs: [],
       cost: DEFAULT_COST,
     });
   });

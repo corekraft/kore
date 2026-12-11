@@ -41,7 +41,13 @@ import {
   type LeadTime,
   type MergedChangeFigures,
 } from "./idea-metrics.js";
-import { mergedSessions, type MergedSessions } from "./merged-sessions.js";
+import type { MergedSessions } from "./merged-sessions.js";
+import { mergedSessionsSplitIn } from "./merged-sessions-split.js";
+import {
+  proofActivationFigures,
+  type ProofActivationFigures,
+} from "./proof-activation-figures.js";
+import type { ProofStart } from "./proof-activation.js";
 import { reviewHandoff } from "./review-handoff.js";
 import { mergeStageSplitIn, type MergeStageSplit } from "./merge-stage.js";
 import { reReviewRates } from "./re-review-rates.js";
@@ -56,7 +62,7 @@ import {
   type ScopeOptions,
 } from "./scope.js";
 
-export const REPORT_VERSION = 44;
+export const REPORT_VERSION = 45;
 
 export type { StageTotals, Toil } from "./tally.js";
 export type { Scope, ScopeOptions } from "./scope.js";
@@ -90,6 +96,7 @@ export interface FlowReport
   terminal: TerminalFigures | null;
   mergedSessionsSplit?: MergedSessions;
   mergeStageSplit?: MergeStageSplit;
+  proofActivation: ProofActivationFigures;
 }
 
 export interface ReportOptions extends ScopeOptions, ReportSettings {
@@ -99,6 +106,7 @@ export interface ReportOptions extends ScopeOptions, ReportSettings {
   windowEffort?: string;
   sessionsPerMerged?: boolean;
   mergeStage?: boolean;
+  proofs?: ProofStart[];
 }
 
 type State = "active" | "waiting" | "closed";
@@ -220,24 +228,6 @@ function chargeIdea(
   return unmapped;
 }
 
-function mergedSessionsSplitIn(
-  events: LedgerEvent[],
-  options: ReportOptions,
-  tally: Tally,
-): { mergedSessionsSplit?: MergedSessions } {
-  const { splitAt } = options;
-  if (options.sessionsPerMerged !== true || splitAt === undefined) {
-    return {};
-  }
-  return {
-    mergedSessionsSplit: mergedSessions(
-      events,
-      { ...options, splitAt },
-      (span) => tally.activeSecondsIn(span),
-    ),
-  };
-}
-
 export function buildReport(
   events: LedgerEvent[],
   options: ReportOptions,
@@ -305,5 +295,6 @@ export function buildReport(
       tally,
     ),
     ...mergeStageSplitIn(events, window, options),
+    proofActivation: proofActivationFigures({ ...options, events }),
   };
 }

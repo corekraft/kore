@@ -5,6 +5,7 @@ last-verified: 2026-11-29
 owns:
   [
     "docs/domains/mesh-security/**",
+    "docs/domains/mesh-security/threat-model.md",
     "infra/charts/platform-config/templates/mesh-policy.yaml",
     "infra/environments/*/values/istio*.yaml",
     "infra/environments/*/values/ztunnel.yaml",
