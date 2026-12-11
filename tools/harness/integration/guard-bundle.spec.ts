@@ -146,7 +146,7 @@ const runHook = (payload: unknown) =>
   spawnSync("sh", [launcher, "hook", "guard"], {
     input: JSON.stringify(payload),
     encoding: "utf8",
-    env: { ...hookEnv, CLAUDE_PROJECT_DIR: project },
+    env: cleanGitEnv({ ...hookEnv, CLAUDE_PROJECT_DIR: project }),
   });
 
 const installBundles = () => {
