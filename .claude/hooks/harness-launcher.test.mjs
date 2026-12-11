@@ -6,6 +6,7 @@ import {
   mkdtempSync,
   readFileSync,
   rmSync,
+  utimesSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -172,6 +173,150 @@ test("a KORE_HARNESS_BUNDLE that points nowhere fails closed and never falls bac
     assert.equal(result.status, 2);
     assert.match(result.stderr, /KORE_HARNESS_BUNDLE/);
     assert.equal(result.stdout, "");
+  } finally {
+    s.cleanup();
+  }
+});
+
+const FULL_SECONDS = 1_000_000;
+const NEWER_SECONDS = 2_000_000;
+const named = (label) =>
+  `console.log(JSON.stringify([${JSON.stringify(label)}, ...process.argv.slice(2)]));\n`;
+
+function put(path, source, seconds) {
+  writeFileSync(path, source);
+  utimesSync(path, seconds, seconds);
+  return path;
+}
+
+function place(project, name, source, seconds) {
+  return put(join(project, "skills", "bin", name), source, seconds);
+}
+
+test("the guard runs the guard-only bundle beside the full one when it is not older", () => {
+  const s = sandbox();
+  try {
+    place(s.project, "harness.mjs", named("full"), FULL_SECONDS);
+    place(s.project, "harness-guard.mjs", named("guard"), NEWER_SECONDS);
+    const result = run(s.project, ["hook", "guard"]);
+    assert.equal(result.status, 0, result.stderr);
+    assert.deepEqual(JSON.parse(result.stdout), ["guard", "hook", "guard"]);
+  } finally {
+    s.cleanup();
+  }
+});
+
+test("the guard falls back to the full bundle when the guard-only bundle is missing", () => {
+  const s = sandbox();
+  try {
+    place(s.project, "harness.mjs", named("full"), FULL_SECONDS);
+    const result = run(s.project, ["hook", "guard"]);
+    assert.equal(result.status, 0, result.stderr);
+    assert.deepEqual(JSON.parse(result.stdout), ["full", "hook", "guard"]);
+  } finally {
+    s.cleanup();
+  }
+});
+
+test("the guard falls back to the full bundle when the guard-only bundle is older than the full one", () => {
+  const s = sandbox();
+  try {
+    place(s.project, "harness.mjs", named("full"), NEWER_SECONDS);
+    place(s.project, "harness-guard.mjs", named("guard"), FULL_SECONDS);
+    const result = run(s.project, ["hook", "guard"]);
+    assert.equal(result.status, 0, result.stderr);
+    assert.deepEqual(JSON.parse(result.stdout), ["full", "hook", "guard"]);
+  } finally {
+    s.cleanup();
+  }
+});
+
+test("a crashing guard-only bundle still blocks the call, and its message names that bundle", () => {
+  const s = sandbox();
+  try {
+    place(s.project, "harness.mjs", named("full"), FULL_SECONDS);
+    place(s.project, "harness-guard.mjs", "process.exit(1);\n", NEWER_SECONDS);
+    const result = run(s.project, ["hook", "guard"]);
+    assert.equal(result.status, 2);
+    assert.match(result.stderr, /harness-guard\.mjs/);
+  } finally {
+    s.cleanup();
+  }
+});
+
+test("KORE_HARNESS_BUNDLE selects the guard-only bundle from its own folder", () => {
+  const s = sandbox();
+  try {
+    const elsewhere = join(s.dir, "elsewhere");
+    mkdirSync(elsewhere);
+    const full = put(
+      join(elsewhere, "custom.mjs"),
+      named("full"),
+      FULL_SECONDS,
+    );
+    put(join(elsewhere, "harness-guard.mjs"), named("guard"), NEWER_SECONDS);
+    const result = run(s.project, ["hook", "guard"], {
+      KORE_HARNESS_BUNDLE: full,
+    });
+    assert.equal(result.status, 0, result.stderr);
+    assert.deepEqual(JSON.parse(result.stdout), ["guard", "hook", "guard"]);
+  } finally {
+    s.cleanup();
+  }
+});
+
+test("a hook other than guard never runs the guard-only bundle", () => {
+  const s = sandbox();
+  try {
+    place(s.project, "harness.mjs", named("full"), FULL_SECONDS);
+    place(s.project, "harness-guard.mjs", named("guard"), NEWER_SECONDS);
+    const result = run(s.project, ["hook", "context"]);
+    assert.equal(result.status, 0, result.stderr);
+    assert.deepEqual(JSON.parse(result.stdout), ["full", "hook", "context"]);
+  } finally {
+    s.cleanup();
+  }
+});
+
+test("hook guard with more arguments than the guard-only bundle takes runs the full bundle", () => {
+  const s = sandbox();
+  try {
+    place(s.project, "harness.mjs", named("full"), FULL_SECONDS);
+    place(s.project, "harness-guard.mjs", named("guard"), NEWER_SECONDS);
+    const result = run(s.project, ["hook", "guard", "--help"]);
+    assert.equal(result.status, 0, result.stderr);
+    assert.deepEqual(JSON.parse(result.stdout), [
+      "full",
+      "hook",
+      "guard",
+      "--help",
+    ]);
+  } finally {
+    s.cleanup();
+  }
+});
+
+test("with the hook server on, the guard call goes through the client to the full bundle", () => {
+  const s = sandbox();
+  try {
+    mkdirSync(join(s.project, "infra", "environments", "local"), {
+      recursive: true,
+    });
+    writeFileSync(
+      join(s.project, "infra", "environments", "local", "environment.yaml"),
+      '{\n  "hook-server": true\n}\n',
+    );
+    const full = place(s.project, "harness.mjs", named("full"), FULL_SECONDS);
+    place(s.project, "harness-guard.mjs", named("guard"), NEWER_SECONDS);
+    place(s.project, "hook-client.mjs", named("client"), FULL_SECONDS);
+    const result = run(s.project, ["hook", "guard"]);
+    assert.equal(result.status, 0, result.stderr);
+    assert.deepEqual(JSON.parse(result.stdout), [
+      "client",
+      full,
+      "hook",
+      "guard",
+    ]);
   } finally {
     s.cleanup();
   }
