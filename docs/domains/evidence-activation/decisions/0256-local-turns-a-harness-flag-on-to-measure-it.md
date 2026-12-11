@@ -15,7 +15,7 @@ A flag can be measured only while it is on. The outcome of a measured flag, such
 
 The owner decided on 2026-12-01 that turning a flag on in local is not gated by a recorded outcome, and that the outcome gates what comes after local. The owner wrote "a flag", not "a harness flag". The advisor therefore decided on the issue that the rule covers every flag kind.
 
-A feature or environment flag changes what runs in a cluster, and `kore local up` must converge on its first run, so an unproven flag can break it. The widening to those kinds therefore lands only together with the failure pointer described in the Decision. The local rule for harness flags already holds in `harness flag activate`, and this record does not change it.
+A feature or environment flag changes what runs in a cluster, and `kore local up` must converge on its first run, so an unproven flag can break it. The widening to those kinds therefore lands only together with the failure pointer described in the Decision. This record decides the local rule for harness flags, but `harness flag activate` does not apply it yet: the command still refuses a local activation without an outcome, because `measuringRule` is not wired into it. A later change wires it.
 
 ## Decision
 
@@ -28,7 +28,8 @@ A feature or environment flag changes what runs in a cluster, and `kore local up
 
 ## Consequences
 
-- A harness flag can be on in local with no outcome. Such a flag can be measured, and it is not yet named by a failed `kore local up`.
+- Until the wiring lands, `harness flag activate` still refuses a local activation without an outcome, for a harness flag too.
+- A harness flag can be on in local with no outcome once the wiring lands. Such a flag can be measured, and it is not yet named by a failed `kore local up`.
 - A feature or environment flag still needs an outcome in local until the widening lands with the failure pointer.
 - Other environments and production keep their gate. No live-run requirement and no release-gate clearance is removed for them.
 - The record is a local exception to the outcome gate. Reverting it restores the gate for local as well.
