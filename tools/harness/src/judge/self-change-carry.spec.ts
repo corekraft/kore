@@ -6,7 +6,6 @@ import { carriedHeads } from "./checks-review.js";
 import { localFlagOn } from "./self-change-flag.js";
 import {
   authorMarker,
-  challengedHeads,
   challengeMarker,
   challengeOf,
   selfChangeCheck,
@@ -162,33 +161,5 @@ describe("the loop-challenge check carries a challenger verdict only when a carr
       },
     });
     expect(carriedHeads).not.toHaveBeenCalled();
-  });
-});
-
-describe("challengedHeads names the heads the challenger check reads", () => {
-  const RUNNER = {} as Runner;
-  const CARRY = {
-    runner: RUNNER,
-    repo: "corekraft/kore",
-    base: "main",
-    carryOn: true,
-  };
-  const view = {
-    body: BODY,
-    comments: [comment(OTHER, "agree", { head: CARRIED })],
-    headSha: HEAD,
-  };
-  it("names the head and the earlier heads its carry gives", async () => {
-    vi.mocked(carriedHeads).mockResolvedValue([HEAD, CARRIED]);
-    expect(await challengedHeads("/repo", view, ["owner"], CARRY)).toEqual([
-      HEAD,
-      CARRIED,
-    ]);
-    expect(carriedHeads).toHaveBeenCalledWith(
-      { runner: RUNNER, root: "/repo", repo: "corekraft/kore" },
-      HEAD,
-      [CARRIED],
-      CARRY,
-    );
   });
 });
