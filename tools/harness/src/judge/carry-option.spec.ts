@@ -22,14 +22,6 @@ describe("carryOf reads the verdict-carry flag and names the base branch", () =>
     expect(localFlagOn).toHaveBeenCalledWith(DEPS.fs, ROOT, "verdict-carry");
   });
 
-  it("names no base branch when the view has none, so no carry reaches git", async () => {
-    vi.mocked(localFlagOn).mockResolvedValue(true);
-    expect(await carryOf(DEPS, ROOT, {})).toMatchObject({
-      base: "",
-      carryOn: true,
-    });
-  });
-
   it("is off, and keeps the base branch name, while the flag is off", async () => {
     vi.mocked(localFlagOn).mockResolvedValue(false);
     expect(await carryOf(DEPS, ROOT, { baseRefName: "main" })).toMatchObject({

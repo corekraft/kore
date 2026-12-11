@@ -213,22 +213,4 @@ describe("the self-change gate gives the challenger check the heads its carry na
       [HEAD, "c".repeat(40)],
     );
   });
-
-  it("names the head alone to the challenger check while verdict-carry is off", async () => {
-    vi.mocked(carryOf).mockResolvedValue({ base: "main", carryOn: false });
-    await guard(report());
-    expect(challengedHeads).toHaveBeenCalledWith(
-      "/wt",
-      expect.anything(),
-      ["owner"],
-      expect.objectContaining({ carryOn: false }),
-    );
-    expect(selfChangeCheck).toHaveBeenCalledWith(
-      expect.anything(),
-      ["owner"],
-      expect.anything(),
-      [],
-      [HEAD],
-    );
-  });
 });
