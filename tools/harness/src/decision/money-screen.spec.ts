@@ -115,6 +115,8 @@ const HOLDS: readonly string[] = [
   "Cost: 1,000 euros a year.",
   "It is 12.00 USD.",
   "The bill is 1,000 euros.",
+  "It is 1 000 USD.",
+  "It is 1'000 euros.",
 ];
 
 const CLEAN: readonly string[] = [
