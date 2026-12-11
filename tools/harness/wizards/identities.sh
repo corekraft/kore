@@ -18,6 +18,47 @@ WRITTEN_ENV=()
 WRITTEN_SECRET=() 
 SKIPPED=()        
 
+AGENT_ITEMS=(
+  kore.writer.app-id kore.writer.installation-id kore.writer.private-key
+  kore.reviewer.app-id kore.reviewer.installation-id kore.reviewer.private-key
+  kore.orchestrator.app-id kore.orchestrator.installation-id kore.orchestrator.private-key
+)
+JUDGE_ITEMS=(kore.judge.pat kore.judge.app-id kore.judge.installation-id kore.judge.private-key)
+OVERLAY_FILE="${KORE_LOCAL_OVERLAY:-$(cd "$(dirname "$0")/../../.." && pwd)/infra/environments/local/environment.yaml}"
+
+judge_queue_on() {
+  [[ -f "$OVERLAY_FILE" ]] || return 1
+  grep -Eq '"judge-queue"[[:space:]]*:[[:space:]]*true' "$OVERLAY_FILE"
+}
+
+read_keychain_items() {
+  local item value sep=""
+  JSON=""
+  COUNT=0
+  for item in "$@"; do
+    if ! value=$(security find-generic-password -s "$item" -a "$ACCOUNT" -w 2>/dev/null) || [[ -z "$value" ]]; then
+      note "$item is not in the keychain, so it is not sent"
+      continue
+    fi
+    if [[ ! "$value" =~ ^[A-Za-z0-9_+/=.:-]+$ ]]; then
+      warn "$item holds a character the transfer cannot place in JSON safely; recreate it with \`bash tools/harness/wizards/identities.sh\`"
+      exit 1
+    fi
+    JSON+="$sep\"$item\":\"$value\""
+    sep=","
+    COUNT=$((COUNT + 1))
+    printf '  %s✓ read%s keychain item %s\n' "$GREEN" "$RESET" "$item"
+  done
+  unset value
+  JSON="{$JSON}"
+}
+
+removal_note() {
+  local host="$1"
+  shift
+  note "removes from $host (its store is replaced without them): $*"
+}
+
 _clear() {
   [[ -t 1 ]] || return 0
   if command -v tput >/dev/null 2>&1 && tput clear 2>/dev/null; then return 0; fi
@@ -166,12 +207,14 @@ REPO="corekraft/kore"
 ACCOUNT="kore"
 ENV_FILE=/dev/null
 
-USAGE='Usage: identities.sh [--dry-run] [--transfer <user@host>]'
+USAGE='Usage: identities.sh [--dry-run] [--transfer <user@host> [--no-judge]]'
 DRY_RUN=0
 TRANSFER_HOST=""
+NO_JUDGE=0
 while (( $# )); do
   case "$1" in
     --dry-run) DRY_RUN=1 ;;
+    --no-judge) NO_JUDGE=1 ;;
     --transfer)
       [[ $# -ge 2 ]] || { printf -- '--transfer needs a host. %s\n' "$USAGE" >&2; exit 2; }
       TRANSFER_HOST="$2"
@@ -181,6 +224,10 @@ while (( $# )); do
   esac
   shift
 done
+if (( NO_JUDGE )) && [[ -z "$TRANSFER_HOST" ]]; then
+  printf -- '--no-judge goes with --transfer <user@host>. %s\n' "$USAGE" >&2
+  exit 2
+fi
 
 if (( DRY_RUN )); then
   open_url() { printf '  %s[dry run]%s would open %s\n' "$DIM" "$RESET" "$1"; }
@@ -215,15 +262,13 @@ keep_item() {
 }
 
 transfer_identities() {
-  local host="$1" item value json="" sep="" count=0 age_pub remote
+  local host="$1" omit_judge="$2" item age_pub remote items
   local store='$HOME/.config/kore/identities.sops.json'
-  local items=(
-    kore.writer.app-id kore.writer.installation-id kore.writer.private-key
-    kore.judge.pat
-    kore.reviewer.app-id kore.reviewer.installation-id kore.reviewer.private-key
-    kore.orchestrator.app-id kore.orchestrator.installation-id kore.orchestrator.private-key
-    kore.judge.app-id kore.judge.installation-id kore.judge.private-key
-  )
+  if (( omit_judge )); then
+    items=("${AGENT_ITEMS[@]}")
+  else
+    items=("${AGENT_ITEMS[@]}" "${JUDGE_ITEMS[@]}")
+  fi
 
   banner "Send the role identities to $host, encrypted at rest"
 
@@ -241,26 +286,11 @@ transfer_identities() {
   if (( DRY_RUN )); then
     for item in "${items[@]}"; do note "[dry run] would read keychain item $item"; done
   else
-    for item in "${items[@]}"; do
-      if ! value=$(security find-generic-password -s "$item" -a "$ACCOUNT" -w 2>/dev/null) || [[ -z "$value" ]]; then
-        note "$item is not in the keychain, so it is not sent"
-        continue
-      fi
-      if [[ ! "$value" =~ ^[A-Za-z0-9_+/=.:-]+$ ]]; then
-        warn "$item holds a character the transfer cannot place in JSON safely; recreate it with \`bash tools/harness/wizards/identities.sh\`"
-        exit 1
-      fi
-      json+="$sep\"$item\":\"$value\""
-      sep=","
-      count=$((count + 1))
-      printf '  %s✓ read%s keychain item %s\n' "$GREEN" "$RESET" "$item"
-    done
-    unset value
-    if (( count == 0 )); then
+    read_keychain_items "${items[@]}"
+    if (( COUNT == 0 )); then
       warn "no identity in the keychain, so there is nothing to send; run \`bash tools/harness/wizards/identities.sh\` first"
       exit 1
     fi
-    json="{$json}"
   fi
 
   stage "Read the host's age public key"
@@ -278,17 +308,20 @@ transfer_identities() {
   fi
 
   stage "Send the identities, encrypted"
+  if (( omit_judge )); then
+    removal_note "$host" "${JUDGE_ITEMS[@]}"
+  fi
   if (( DRY_RUN )); then
     note "[dry run] would send the identities to $host, encrypted to its age key, into $store"
     return 0
   fi
-  confirm "Send $count identity item(s) to $host, replacing its identity store?" || exit 1
+  confirm "Send $COUNT identity item(s) to $host, replacing its identity store?" || exit 1
   remote="umask 077 && mkdir -p \"\$HOME/.config/kore\" && { sops --config /dev/null encrypt --age $age_pub --input-type json --output-type json /dev/stdin > \"\$HOME/.config/kore/identities.sops.json.new\" && mv \"\$HOME/.config/kore/identities.sops.json.new\" \"\$HOME/.config/kore/identities.sops.json\"; } || { rm -f \"\$HOME/.config/kore/identities.sops.json.new\"; exit 1; }"
-  if printf '%s' "$json" | ssh -- "$host" "$remote"; then
-    unset json
+  if printf '%s' "$JSON" | ssh -- "$host" "$remote"; then
+    unset JSON
     printf '  %s✓ stored%s the identities on %s, encrypted\n' "$GREEN" "$RESET" "$host"
   else
-    unset json
+    unset JSON
     warn "could not store the identities on $host; is sops installed there?"
     exit 1
   fi
@@ -296,7 +329,9 @@ transfer_identities() {
 
 if [[ -n "$TRANSFER_HOST" ]]; then
   TOTAL_STAGES=4
-  transfer_identities "$TRANSFER_HOST"
+  omit_judge=0
+  if (( NO_JUDGE )) || judge_queue_on; then omit_judge=1; fi
+  transfer_identities "$TRANSFER_HOST" "$omit_judge"
   say "On $TRANSFER_HOST the next \`harness review run <pr>\` reads these identities."
   finish
   return 0
