@@ -7,7 +7,7 @@ capabilities:
     {
       id: operator-backstage,
       title: The platform organization's operators read its services and clusters in one Backstage signed in through Keycloak,
-      status: decided,
+      status: proven,
       flag: platform-portal,
       products: [portal, identity, name-serving, data-services],
       items: [2037, 1358],
@@ -17,7 +17,7 @@ capabilities:
     {
       id: argocd-operator-view,
       title: Operators read each delivered service's Argo CD view in Backstage through a read-only account the operators' policy gates,
-      status: decided,
+      status: proven,
       flag: platform-portal,
       products: [portal, app-release, golden-path, identity],
       items: [],

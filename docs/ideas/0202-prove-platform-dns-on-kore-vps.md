@@ -6,6 +6,7 @@ measurement: From the Mac, in order: kubectl --context kore-vps --namespace kore
 safety-pattern: feature-flagged
 date: 2026-12-10
 issue: https://github.com/corekraft/kore/issues/4546
+outcome: confirmed
 ---
 
 # Idea 0202: Prove platform-dns on kore-vps
@@ -58,3 +59,19 @@ Then post the first error. Make no other hand change.
 ## Safety
 
 `feature-flagged`. The flag is off in `infra/environments/vps/environment.yaml`. The proof branch turns it on. The flag turns on only after `harness outcome record` with a live-run outcome for `platform-dns` in vps, then `harness flag activate`.
+
+## Outcome
+
+- Result: confirmed
+- Kind: verification
+- Source: live-run
+- Flag: platform-dns
+- Environment: vps
+- Run: vps-dns-portal
+- Build: 4797b5327cc293f8a7814f79850fd75f585a273f
+- Wiring: platform-dns off; features sha256:f5e8469c99d5b3f7f772d3133eb1343941bf222e0c97f415f04c377bd48e734d
+- Path: infra/charts/platform-dns
+- Evidence: Combined run of 2026-12-11 from commit 4797b5327: https://github.com/corekraft/kore/issues/1404#issuecomment-7609953538 ; outside check https://github.com/corekraft/kore/actions/runs/48713863551
+- Recorded: 2026-12-11
+
+Confirmed. The run used commit 4797b5327cc293f8a7814f79850fd75f585a273f, a commit of main, and the v0.66.0 lock files. It also used an overlay edit that is not committed. The edit turns on platform-dns, platform-portal, portal-staged-install and postgresql-image-mirror. One kore platform up exited 0 and proves platform-dns and platform-portal together. Before up, the ConfigMap kore-host-addresses had its public and tailnet keys. The row kore-platform-dns is ready, the deployment platform-dns is 1/1, and the coredns rollout is successful. From a temporary pod, probe.internal.corekraft.ca gives the gateway Service address, and ghcr.io still resolves. All 51 pods are running, all 37 Helm releases are deployed, and platform status exits 0.
