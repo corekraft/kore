@@ -2,6 +2,7 @@
 Description=Run the shadow host updater on kore-vps every {{ host_update_interval }}
 
 [Timer]
+OnActiveSec={{ host_update_interval }}
 OnUnitActiveSec={{ host_update_interval }}
 Unit={{ host_update_service_unit }}
 

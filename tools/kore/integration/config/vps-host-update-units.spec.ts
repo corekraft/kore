@@ -62,6 +62,7 @@ test("the shadow timer starts the shadow service and runs it every 15 minutes by
   const timer = await readTimer();
   assert.match(timer, /^Unit=\{\{ host_update_service_unit \}\}$/m);
   assert.match(timer, /^OnUnitActiveSec=\{\{ host_update_interval \}\}$/m);
+  assert.match(timer, /^OnActiveSec=\{\{ host_update_interval \}\}$/m);
   const defaults = await readHost("roles/host-update/defaults/main.yaml");
   assert.match(defaults, /^host_update_interval: 15min$/m);
 });
