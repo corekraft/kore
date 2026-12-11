@@ -1,11 +1,6 @@
 import { outcomeSection } from "../idea/index.js";
-import type { FileSystem } from "../runtime/index.js";
-import { LOCAL_ENVIRONMENT } from "./clearance.js";
 import type { OutcomeRecords } from "./outcome-records.js";
-import { environments, readOverlay } from "./overlay.js";
 import { lines, type Judge } from "./proof.js";
-
-export const RUN_GATE_FLAG = "proof-run-gate";
 
 export interface FailedRun {
   flag: string;
@@ -16,17 +11,6 @@ export interface FailedRun {
 export type FailedRuns = Map<string, FailedRun>;
 
 const RUN_REFUSAL = /: shared run .+ failed, because /;
-
-export async function runGateOn(
-  fs: FileSystem,
-  root: string,
-): Promise<boolean> {
-  if (!(await environments(fs, root)).includes(LOCAL_ENVIRONMENT)) {
-    return false;
-  }
-  const overlay = await readOverlay(fs, root, LOCAL_ENVIRONMENT);
-  return overlay.features[RUN_GATE_FLAG] === true;
-}
 
 export async function failedRuns(repo: OutcomeRecords): Promise<FailedRuns> {
   const found: FailedRuns = new Map();

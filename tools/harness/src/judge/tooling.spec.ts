@@ -142,6 +142,18 @@ describe("isTooling: the full workflow", () => {
   });
 });
 
+describe("isTooling: the evidence workflow", () => {
+  it("is tooling for the exact workflow file", () => {
+    expect(isTooling(file(".github/workflows/evidence.yml"))).toBe(true);
+  });
+
+  it("is product for a workflow that is not in the tooling list", () => {
+    expect(isTooling(file(".github/workflows/published-ports.yml"))).toBe(
+      false,
+    );
+  });
+});
+
 describe("isTooling: live helpers", () => {
   it.each([
     "tools/kore/src/platform/gateway-cluster.live.ts",
