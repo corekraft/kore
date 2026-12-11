@@ -115,7 +115,7 @@ async function release(context: CommandContext): Promise<void> {
   }
   await refuseUnready(target, before);
   throw new JudgeError(
-    `PR #${pr} passes every refusal, but closing and reopening it is not built yet, so nothing was closed.`,
+    `PR #${pr} passes every refusal, but nothing was closed: closing and reopening it is the next build of this command, which is not built yet. Leave the pull request open until that build lands.`,
   );
 }
 
