@@ -41,6 +41,23 @@ export const ghStub = [
   "exit 1",
 ];
 
+export const buildOnlyGhStub = [
+  "#!/usr/bin/env bash",
+  'echo "$*" >> "$STUB_LOG"',
+  'case "$1" in',
+  "  repo)",
+  '    if [[ -e "$STUB_DIR/visibility" ]]; then cat "$STUB_DIR/visibility"; exit 0; fi',
+  '    echo "gh: Could not resolve to a Repository" >&2',
+  "    exit 1",
+  "    ;;",
+  "  api)",
+  '    cat "$STUB_DIR/workflow"',
+  "    exit 0",
+  "    ;;",
+  "esac",
+  "exit 1",
+];
+
 export function cleanGitEnv(
   env: Readonly<Record<string, string | undefined>> = process.env,
 ): Record<string, string> {

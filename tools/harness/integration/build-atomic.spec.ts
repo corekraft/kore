@@ -6,6 +6,7 @@ import {
   readFileSync,
   readdirSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -40,9 +41,19 @@ describe("the bundle build", () => {
     expect(readFileSync(out, "utf8")).toContain("Usage: harness");
   });
 
-  it("leaves no temporary file beside the bundle", () => {
+  it("leaves no temporary file beside the bundles", () => {
     build(join(dir, "harness.mjs"));
-    expect(readdirSync(dir)).toEqual(["harness.mjs"]);
+    expect(readdirSync(dir).sort()).toEqual([
+      "harness-guard.mjs",
+      "harness.mjs",
+    ]);
+  });
+
+  it("writes the guard-only bundle beside the full one, never older than it", () => {
+    build(join(dir, "harness.mjs"));
+    const full = statSync(join(dir, "harness.mjs")).mtimeMs;
+    const guard = statSync(join(dir, "harness-guard.mjs")).mtimeMs;
+    expect(guard).toBeGreaterThanOrEqual(full);
   });
 
   it("fails loudly and leaves no temporary file when the bundle cannot be put in place", () => {

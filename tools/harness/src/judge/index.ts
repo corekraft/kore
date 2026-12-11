@@ -176,7 +176,6 @@ export {
   CHALLENGE_VERDICTS,
   authorMarker,
   challengeMarker,
-  readAuthor,
   readAuthors,
   selfChangeCheck,
   type ChallengeVerdict,
