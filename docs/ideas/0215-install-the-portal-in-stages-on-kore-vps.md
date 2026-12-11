@@ -54,6 +54,6 @@ Nobody measured the CPU of the k3s API server on kore-vps. Nobody compared an in
 - Evidence: Combined run of 2026-12-11 from commit 4797b5327: https://github.com/corekraft/kore/issues/1404#issuecomment-7609953538 ; first install of 2026-12-10 for the order, read again on 2026-12-11
 - Recorded: 2026-12-11
 
-Confirmed. The up logs show the staged order and no API timeout, and no pod shows OOMKilled. The k3s API server CPU was not measured, and no install without stages was compared.
+Confirmed. The up logs show the staged order and no API timeout, and no pod shows OOMKilled. Nobody measured the k3s API server CPU, and nobody compared an install without stages.
 
 I corrected the Build line by hand. The record command wrote the commit of the checkout that recorded the outcome, `ca5221851`. The run used `4797b5327cc293f8a7814f79850fd75f585a273f`.
