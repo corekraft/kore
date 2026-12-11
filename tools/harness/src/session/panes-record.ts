@@ -147,6 +147,10 @@ export function stopRecordPath(root: string): string {
   return join(root, ".kore", "state", "agent-panes", "stop.json");
 }
 
+export function briefPathOf(root: string, name: string): string {
+  return join(root, ".kore", "brief", `${name}.md`);
+}
+
 export function fileStopStore(fs: StoreFs, path: string): PaneStore {
   return {
     async read() {

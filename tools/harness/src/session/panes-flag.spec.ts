@@ -1,7 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { environments, readOverlay, type Overlay } from "../flag/index.js";
 import type { FileSystem } from "../runtime/index.js";
-import { KERNEL_REBOOT_FLAG, kernelRebootOn } from "./panes-flag.js";
+import {
+  BRIEF_FILE_FLAG,
+  briefFileOn,
+  KERNEL_REBOOT_FLAG,
+  kernelRebootOn,
+} from "./panes-flag.js";
 
 vi.mock("../flag/index.js", () => ({
   environments: vi.fn(),
@@ -55,4 +60,29 @@ describe("kernelRebootOn", () => {
 
     expect(await kernelRebootOn(fs, "/repo")).toBe(false);
   });
+});
+
+describe("briefFileOn reads the panes-stop-brief-file flag from the local overlay", () => {
+  it("is off when there is no local overlay, and reads no overlay", async () => {
+    vi.mocked(environments).mockResolvedValue(["vps"]);
+
+    expect(await briefFileOn(fs, "/repo")).toBe(false);
+    expect(readOverlay).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [true, true],
+    [false, false],
+  ])(
+    "is what the local overlay says when it sets the flag to %s",
+    async (set, expected) => {
+      vi.mocked(environments).mockResolvedValue(["local"]);
+      vi.mocked(readOverlay).mockResolvedValue(
+        overlay({ [BRIEF_FILE_FLAG]: set }),
+      );
+
+      expect(await briefFileOn(fs, "/repo")).toBe(expected);
+      expect(readOverlay).toHaveBeenCalledWith(fs, "/repo", "local");
+    },
+  );
 });

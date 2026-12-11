@@ -4,7 +4,12 @@ import {
   type CliDeps,
   type CommandContext,
 } from "../runtime/index.js";
-import { kernelRebootOn, restartPanes, stopPanes } from "./panes-core.js";
+import {
+  briefFileOn,
+  kernelRebootOn,
+  restartPanes,
+  stopPanes,
+} from "./panes-core.js";
 import { relaunchOn } from "./panes-launch.js";
 import { panes } from "./panes.js";
 
@@ -12,6 +17,7 @@ vi.mock("./panes-core.js", () => ({
   stopPanes: vi.fn(),
   restartPanes: vi.fn(),
   kernelRebootOn: vi.fn(),
+  briefFileOn: vi.fn(),
 }));
 
 vi.mock("./panes-launch.js", () => ({
@@ -21,6 +27,9 @@ vi.mock("./panes-launch.js", () => ({
 }));
 
 vi.mock("./panes-record.js", () => ({
+  briefPathOf: vi.fn(
+    (root: string, name: string) => `${root}/.kore/brief/${name}.md`,
+  ),
   fileStopStore: vi.fn(() => ({})),
   stopRecordPath: vi.fn(() => "/repo/.kore/state/agent-panes/stop.json"),
 }));
@@ -41,13 +50,16 @@ const EMPTY_RESTART = {
   remaining: [],
 };
 
-function contextWith(options: CommandContext["options"] = {}): CommandContext {
+function contextWith(
+  options: CommandContext["options"] = {},
+  fs: object = {},
+): CommandContext {
   const deps = {
     env: { KORE_ROOT: "/repo" },
     cwd: "/work",
     root: () => Promise.reject(new Error("no checkout")),
     runner: {},
-    fs: {},
+    fs,
     clock: { now: () => new Date(0), sleep: () => Promise.resolve() },
     stdout: vi.fn(),
     stderr: vi.fn(),
@@ -59,6 +71,7 @@ beforeEach(() => {
   vi.mocked(mainRoot).mockReset();
   vi.mocked(mainRoot).mockResolvedValue("/repo");
   vi.mocked(kernelRebootOn).mockReset();
+  vi.mocked(briefFileOn).mockReset();
   vi.mocked(stopPanes).mockReset();
   vi.mocked(restartPanes).mockReset();
   vi.mocked(relaunchOn).mockReset();
@@ -114,5 +127,35 @@ describe("restart takes the reboot-window flag from the vps overlay of the main 
     await panes.restart.run(contextWith());
 
     expect(relaunchOn).toHaveBeenCalledWith(expect.anything(), true);
+  });
+});
+
+describe("stop writes a pane's brief to its brief file only while the panes-stop-brief-file flag is on", () => {
+  it("passes no brief writer to the stop while the flag is off, so stop records each pane as on main", async () => {
+    vi.mocked(briefFileOn).mockResolvedValueOnce(false);
+    vi.mocked(stopPanes).mockResolvedValueOnce(EMPTY_STOP);
+
+    await panes.stop.run(contextWith({ yes: true }));
+
+    const ports = vi.mocked(stopPanes).mock.calls[0]?.[0];
+    expect(ports?.writeBrief).toBeUndefined();
+  });
+
+  it("passes a brief writer that writes to the brief file of the main checkout while the flag is on", async () => {
+    const writeFile = vi.fn(() => Promise.resolve());
+    vi.mocked(briefFileOn).mockResolvedValueOnce(true);
+    vi.mocked(stopPanes).mockResolvedValueOnce(EMPTY_STOP);
+
+    await panes.stop.run(contextWith({ yes: true }, { writeFile }));
+
+    expect(briefFileOn).toHaveBeenCalledWith(expect.anything(), "/repo");
+    const ports = vi.mocked(stopPanes).mock.calls[0]?.[0];
+    expect(await ports?.writeBrief?.("issue-1", "the brief")).toBe(
+      "/repo/.kore/brief/issue-1.md",
+    );
+    expect(writeFile).toHaveBeenCalledExactlyOnceWith(
+      "/repo/.kore/brief/issue-1.md",
+      "the brief",
+    );
   });
 });

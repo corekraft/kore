@@ -1,6 +1,7 @@
 import { mainRoot, type CliDeps, type Command } from "../runtime/index.js";
 import { terminalsFor } from "./backend.js";
 import {
+  briefFileOn,
   kernelRebootOn,
   readMaintenance,
   restartPanes,
@@ -9,9 +10,11 @@ import {
   type PaneFailure,
   type RestartPorts,
   type StopPorts,
+  type WriteBrief,
 } from "./panes-core.js";
 import { manualReason, manualStep, relaunchOn } from "./panes-launch.js";
 import {
+  briefPathOf,
   fileStopStore,
   stopRecordPath,
   type PaneRef,
@@ -212,6 +215,18 @@ async function rebootWindowFor(deps: CliDeps): Promise<boolean> {
   return main !== undefined && (await kernelRebootOn(deps.fs, main));
 }
 
+async function writeBriefFor(deps: CliDeps): Promise<WriteBrief | undefined> {
+  const main = await mainRoot(deps);
+  if (main === undefined || !(await briefFileOn(deps.fs, main))) {
+    return undefined;
+  }
+  return async (name, brief) => {
+    const path = briefPathOf(main, name);
+    await deps.fs.writeFile(path, brief);
+    return path;
+  };
+}
+
 const stop: Command = {
   summary:
     "stop agent panes before a host reboot, recording each so restart can start it again. With --yes and the kernel-reboot-in-window flag off (the default), it stops every live agent pane except its own terminal, as on main. With the flag on, --yes stops only the panes this session created and refuses while another session's pane is live, and --window stops every live agent pane in the scheduled reboot window; with the flag off, --window refuses.",
@@ -231,6 +246,7 @@ const stop: Command = {
       rebootWindow: await rebootWindowFor(context.deps),
       maintenance: () => maintenanceFor(context.deps),
       pause: (ms) => context.deps.clock.sleep(ms),
+      writeBrief: await writeBriefFor(context.deps),
     });
   },
 };

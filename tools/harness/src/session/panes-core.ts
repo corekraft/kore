@@ -1,4 +1,9 @@
 import type { TerminalError, Terminals } from "../terminal/index.js";
+import {
+  briefKeeper,
+  type BriefKeeper,
+  type WriteBrief,
+} from "./panes-brief.js";
 import { causeOf } from "./panes-launch.js";
 import { panesOf } from "./panes-live.js";
 import {
@@ -9,7 +14,12 @@ import {
 import { windowRefusal, type MaintenanceRead } from "./panes-window-check.js";
 
 export { readMaintenance, type MaintenanceRead } from "./panes-window-check.js";
-export { KERNEL_REBOOT_FLAG, kernelRebootOn } from "./panes-flag.js";
+export {
+  briefFileOn,
+  KERNEL_REBOOT_FLAG,
+  kernelRebootOn,
+} from "./panes-flag.js";
+export type { WriteBrief } from "./panes-brief.js";
 
 export type TerminalPorts = Pick<
   Terminals,
@@ -37,7 +47,10 @@ export interface StopPorts {
   rebootWindow?: boolean;
   maintenance?: () => Promise<MaintenanceRead>;
   pause?: (ms: number) => Promise<void>;
+  writeBrief?: WriteBrief | undefined;
 }
+
+type Run = StopPorts & { briefs: BriefKeeper };
 
 export const WINDOW_FLAG_REFUSAL =
   "harness panes stop --window is off: the kernel-reboot-in-window flag is off in the vps overlay (infra/environments/vps/environment.yaml), so no agent pane was notified or stopped. Leave out --window until that flag is on.";
@@ -105,17 +118,18 @@ export async function stopPanes(ports: StopPorts): Promise<StopOutcome> {
     };
   }
   const self = ports.terminals.self();
+  const run: Run = { ...ports, briefs: briefKeeper(listed, ports.writeBrief) };
   const live = panesOf(listed);
   const kept = live.filter((pane) => pane.terminal === self);
   const others = live.filter((pane) => pane.terminal !== self);
   if (ports.window === true) {
-    return stopInWindow(ports, carried, self, kept, others);
+    return stopInWindow(run, carried, self, kept, others);
   }
-  return stopOutside(ports, carried, self, kept, others);
+  return stopOutside(run, carried, self, kept, others);
 }
 
 async function stopOutside(
-  ports: StopPorts,
+  ports: Run,
   carried: PaneRef[],
   self: string | undefined,
   kept: PaneRef[],
@@ -197,7 +211,7 @@ async function waitForGrace(
 }
 
 async function stopInWindow(
-  ports: StopPorts,
+  ports: Run,
   carried: PaneRef[],
   self: string | undefined,
   kept: PaneRef[],
@@ -265,13 +279,14 @@ async function stopInWindow(
 }
 
 async function stopEach(
-  ports: StopPorts,
+  ports: Run,
   carried: PaneRef[],
   panes: PaneRef[],
 ): Promise<{ stopped: PaneRef[]; failed?: PaneFailure }> {
   const stopped: PaneRef[] = [];
   let record = carried;
-  for (const pane of panes) {
+  for (const listed of panes) {
+    const pane = await ports.briefs.keep(listed);
     const before = record;
     record = [...record.filter((other) => other.name !== pane.name), pane];
     await saveRecord(ports.store, ports.now, record);

@@ -11,6 +11,17 @@ describe("the panes help on the reboot playbook", () => {
   });
 });
 
+describe("the panes stop help on the brief file", () => {
+  it("says the brief file is written only while the panes-stop-brief-file flag is on, and that the flag off keeps stop as on main", () => {
+    expect(stopHelp.purpose).toContain(
+      "While the panes-stop-brief-file flag is on in the local overlay",
+    );
+    expect(stopHelp.purpose).toContain(
+      "While the flag is off, such a launch is recorded with its reason and no argv, as on main",
+    );
+  });
+});
+
 describe("the panes stop help examples", () => {
   it("passes --yes or --window in every example that stops panes, since stop without either stops nothing", () => {
     const stopping = stopHelp.examples.filter(({ command }) =>

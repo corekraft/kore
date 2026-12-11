@@ -801,6 +801,7 @@
         "applies": ["local"]
       },
       { "name": "judge-expand-proof", "kind": "harness", "applies": ["local"] },
-      { "name": "flag-cleanup-tickets", "kind": "harness", "applies": ["local"] }
+      { "name": "flag-cleanup-tickets", "kind": "harness", "applies": ["local"] },
+      { "name": "panes-stop-brief-file", "kind": "harness", "applies": ["local"] }
     ]
 }
