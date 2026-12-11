@@ -15,6 +15,7 @@ import {
   clearanceAccepted,
   isRunRefusal,
   isWaiverRefusal,
+  exitAfterCleanupTicket,
   parseManifest,
   readManifestText,
   readOverlay,
@@ -213,7 +214,7 @@ async function activateFlag(context: CommandContext): Promise<number> {
     );
   }
   deps.stdout(activationReport(flag, environment, proof, refused, json));
-  return 0;
+  return await exitAfterCleanupTicket(context, base, flag, environment);
 }
 
 const activateHelp: CommandHelp = {

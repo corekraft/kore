@@ -46,6 +46,7 @@ test("the flag barrel exposes exactly the overlay, proof, audit, app window, ver
       "clearanceProof",
       "datedProofs",
       "environments",
+      "exitAfterCleanupTicket",
       "findProof",
       "flagRequires",
       "isRunRefusal",
