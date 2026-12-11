@@ -51,6 +51,7 @@
       "collector-health-alerts": false,
       "window-verdict-alerts": false,
       "event-push-target": false,
+      "platform-rollout-remove": false,
       "service-probes": false,
       "platform-organization-service-apis": false,
       "platform-argocd-delivery": false,

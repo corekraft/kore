@@ -4,6 +4,7 @@ import {
   decisionCharterMatcherOn,
   decisionDefaultMoneyScreenOn,
   decisionKeepMoneyOnlyOn,
+  decisionMoneyScreenZeroCostOn,
   decisionDefaultOn,
   decisionTwoWayCheckOn,
   decisionUnreadableVerdictOn,
@@ -35,6 +36,7 @@ vi.mock("../decision/index.js", () => ({
   decisionDoubtToAdvisorOn: vi.fn(),
   decisionKeepMoneyOnlyOn: vi.fn(),
   decisionDefaultMoneyScreenOn: vi.fn(),
+  decisionMoneyScreenZeroCostOn: vi.fn(),
   decisionBriefDedupeOn: vi.fn(),
   markerAuthorsOn: vi.fn(),
   decisionCharterMatcherOn: vi.fn(),
@@ -54,6 +56,10 @@ vi.mock("./decision-default-ports.js", () => ({
   reportDefaultPages: vi.fn(),
   dryRunnerOf: vi.fn(),
   ledgerPortOf: vi.fn(),
+  targetOf: vi.fn(async () => ({
+    repo: "corekraft/kore",
+    owner: "corekraft-owner",
+  })),
 }));
 vi.mock("./decision-default-reads.js", () => ({
   readDueDecisions: vi.fn(),
@@ -216,6 +222,28 @@ describe("decision default hands the default run the money screen flag", () => {
 
     expect(vi.mocked(defaultDecisions).mock.calls[0]?.[1]).not.toHaveProperty(
       "moneyScreenOn",
+    );
+  });
+
+  it("hands the run the zero-cost release while decision-money-screen-zero-cost is on", async () => {
+    vi.mocked(decisionMoneyScreenZeroCostOn).mockResolvedValue(true);
+    const { ctx } = context();
+
+    await command()?.run(ctx);
+
+    expect(vi.mocked(defaultDecisions).mock.calls[0]?.[1]).toMatchObject({
+      zeroCostOn: true,
+    });
+  });
+
+  it("hands the run no zero-cost release while decision-money-screen-zero-cost is off", async () => {
+    vi.mocked(decisionMoneyScreenZeroCostOn).mockResolvedValue(false);
+    const { ctx } = context();
+
+    await command()?.run(ctx);
+
+    expect(vi.mocked(defaultDecisions).mock.calls[0]?.[1]).not.toHaveProperty(
+      "zeroCostOn",
     );
   });
 });

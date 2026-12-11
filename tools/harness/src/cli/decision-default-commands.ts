@@ -10,6 +10,7 @@ import {
   decisionDefaultMoneyScreenOn,
   decisionDoubtToAdvisorOn,
   decisionKeepMoneyOnlyOn,
+  decisionMoneyScreenZeroCostOn,
   decisionNoDefaultAdvisorOn,
   decisionUnreadableVerdictOn,
   markerAuthorsOn,
@@ -51,6 +52,7 @@ interface Flags {
   readonly noDefaultAdvisorOn?: boolean;
   readonly doubtOn?: boolean;
   readonly moneyScreenOn?: boolean;
+  readonly zeroCostOn?: boolean;
   readonly moneyOnlyOn?: boolean;
   readonly dedupeOn: boolean;
   readonly trust?: { readonly owner: string };
@@ -122,16 +124,12 @@ function printRun(
   }
 }
 
-function routeFlagsOf(flags: Flags): {
-  readonly noDefaultAdvisorOn?: true;
-  readonly doubtOn?: true;
-  readonly moneyScreenOn?: true;
-  readonly moneyOnlyOn?: true;
-} {
+function routeFlagsOf(flags: Flags) {
   return {
     ...(flags.noDefaultAdvisorOn === true ? { noDefaultAdvisorOn: true } : {}),
     ...(flags.doubtOn === true ? { doubtOn: true } : {}),
     ...(flags.moneyScreenOn === true ? { moneyScreenOn: true } : {}),
+    ...(flags.zeroCostOn === true ? { zeroCostOn: true } : {}),
     ...(flags.moneyOnlyOn === true ? { moneyOnlyOn: true } : {}),
   };
 }
@@ -163,6 +161,7 @@ async function flagsOf(
       ...((await decisionDefaultMoneyScreenOn(fs, root))
         ? { moneyScreenOn: true }
         : {}),
+      zeroCostOn: await decisionMoneyScreenZeroCostOn(fs, root),
       ...((await decisionKeepMoneyOnlyOn(fs, root))
         ? { moneyOnlyOn: true }
         : {}),

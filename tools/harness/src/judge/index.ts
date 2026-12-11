@@ -142,6 +142,7 @@ export {
   carriedTrailOf,
   gateFor,
   hasJudgeApproval,
+  isJudgeAccount,
   approvedAfter,
   approvedHead,
   readTrail,

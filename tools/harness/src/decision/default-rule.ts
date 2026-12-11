@@ -83,6 +83,7 @@ function routeNow(
       issue: input.issue,
       author: input.author,
       ...(input.charterOn === true ? { charterOn: true } : {}),
+      zeroCostOn: input.zeroCostOn === true,
       ...(unreadableOn
         ? {
             unreadableOn: true,
@@ -221,6 +222,7 @@ function noDefault(
       ...gate,
       category: brief.brief.category,
       noDefault: true,
+      zeroCostOn: input.zeroCostOn === true,
     })
   ) {
     const released =

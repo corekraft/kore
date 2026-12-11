@@ -104,6 +104,14 @@ const HOLDS: readonly string[] = [
   "Move to the next size up. **Cost:** half as much again.",
   "Take the managed one. The cost goes up with each tenant.",
   "Use a new vendor. Cost: not known.",
+  "Cost: $0 up front. Buy the license key.",
+  "Cost: $0 now, then $40 a month.",
+  "Cost: 0.5 USD.",
+  "Cost: 0 and a second node for the cluster.",
+  "Cost: 1,000 euros a year.",
+  "It is 1 000 USD.",
+  "It is 1'000 euros.",
+  "Build the batch record step behind a flag that is off. Cost: $0. Buy a license key for it.",
 ];
 
 const CLEAN: readonly string[] = [
@@ -150,14 +158,19 @@ afterEach(() => {
 });
 
 describe("moneyScreenHolds", () => {
-  it.each(HOLDS)("holds the brief whose screened text is %s", (text) => {
-    expect(moneyScreenHolds(text)).toBe(true);
-  });
+  describe.each([false, true])(
+    "with the zero-cost release on: %s",
+    (releaseZeroCost) => {
+      it.each(HOLDS)("holds the brief whose screened text is %s", (text) => {
+        expect(moneyScreenHolds(text, releaseZeroCost)).toBe(true);
+      });
 
-  it.each(CLEAN)(
-    "does not hold the brief whose screened text is %s",
-    (text) => {
-      expect(moneyScreenHolds(text)).toBe(false);
+      it.each(CLEAN)(
+        "does not hold the brief whose screened text is %s",
+        (text) => {
+          expect(moneyScreenHolds(text, releaseZeroCost)).toBe(false);
+        },
+      );
     },
   );
 

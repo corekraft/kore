@@ -119,6 +119,7 @@ describe("decideDefault with decision-no-default-advisor on", () => {
       noDefault: true,
       text: MATCHED,
       screened: SCREENED,
+      zeroCostOn: false,
     });
   });
 

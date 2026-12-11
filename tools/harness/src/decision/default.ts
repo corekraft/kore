@@ -32,6 +32,7 @@ export type DefaultRun =
       readonly noDefaultAdvisorOn?: boolean;
       readonly doubtOn?: boolean;
       readonly moneyScreenOn?: boolean;
+      readonly zeroCostOn?: boolean;
       readonly moneyOnlyOn?: boolean;
       readonly env: Readonly<Record<string, string | undefined>>;
     }
@@ -42,6 +43,7 @@ export type DefaultRun =
       readonly noDefaultAdvisorOn?: boolean;
       readonly doubtOn?: boolean;
       readonly moneyScreenOn?: boolean;
+      readonly zeroCostOn?: boolean;
       readonly moneyOnlyOn?: boolean;
       readonly env: Readonly<Record<string, string | undefined>>;
     };
@@ -117,6 +119,7 @@ async function defaultOne(
     ...(run.noDefaultAdvisorOn === true ? { noDefaultAdvisorOn: true } : {}),
     ...(run.doubtOn === true ? { doubtOn: true } : {}),
     ...(run.moneyScreenOn === true ? { moneyScreenOn: true } : {}),
+    ...(run.zeroCostOn === true ? { zeroCostOn: true } : {}),
     ...(run.moneyOnlyOn === true ? { moneyOnlyOn: true } : {}),
   });
   if (outcome.outcome === "advisor") {
