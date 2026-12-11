@@ -47,3 +47,27 @@ describe("protected guard: the refusals that already held", () => {
     ).toBeNull();
   });
 });
+
+describe("protected guard: a reader's reads and session report stay open", () => {
+  it("lets a reader read a file and report a session", () => {
+    expect(
+      checkProtected(
+        "reader",
+        "Read",
+        { file_path: "docs/index.md" },
+        worktree.root,
+      ),
+    ).toBeNull();
+    expect(
+      checkProtected(
+        "reader",
+        "Bash",
+        {
+          command:
+            "node skills/bin/harness.mjs session report --outcome done --summary x",
+        },
+        worktree.root,
+      ),
+    ).toBeNull();
+  });
+});
