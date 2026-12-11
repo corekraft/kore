@@ -87,6 +87,12 @@ async function applyComponent(
   await assertAcmeTokenSecret(repository, runner, component);
   await releaseGatewayClassChange(repository, runner, component);
   const runtime = await helmRuntime(repository, runner, component);
+  const rolloutLabel =
+    watch.onHost === true &&
+    featureEnabled(repository.environment, "platform-rollout-remove") &&
+    !(await componentIsInstalled(repository, runner, component))
+      ? ["--labels", "kore.dev/added-by=rollout-timer"]
+      : [];
   const upgrade = () =>
     withFailFast(
       repository,
@@ -97,6 +103,7 @@ async function applyComponent(
           "helm",
           withAbsoluteChart(repository, component, [
             ...helmReleaseArgs(repository, component, runtime),
+            ...rolloutLabel,
             "--description",
             desiredFingerprint(repository, component, runtime),
           ]),
