@@ -19,6 +19,14 @@ async function ungatedRepository(): Promise<Repository> {
   };
 }
 
+function retiredFlagsOn(base: Repository): Record<string, boolean> {
+  return Object.fromEntries(
+    base.flags.flags
+      .filter((entry) => entry.retired === true)
+      .map((entry) => [entry.name, true]),
+  );
+}
+
 async function gatedRepository(
   features: Record<string, boolean> | undefined,
   flag = "autoscaling-defaults",
@@ -37,7 +45,12 @@ async function gatedRepository(
         ...base.catalog.components.filter((c) => c !== leaf),
       ],
     },
-    environment: { ...base.environment, ...(features ? { features } : {}) },
+    environment: {
+      ...base.environment,
+      ...(features
+        ? { features: { ...retiredFlagsOn(base), ...features } }
+        : {}),
+    },
   };
 }
 
