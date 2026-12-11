@@ -67,6 +67,28 @@ test("the kubectl prefix of a log line stays readable", () => {
   );
 });
 
+test("a sensitive pair nested under a key that is not sensitive is replaced", () => {
+  expect(maskLogText("error: DB_PASSWORD=hunter2")).toBe(
+    "error: DB_PASSWORD=<redacted>",
+  );
+  expect(maskLogText("env: token=abc123")).toBe("env: token=<redacted>");
+});
+
+test("a sensitive pair inside a URL's query or a quoted value is replaced", () => {
+  expect(maskLogText("jdbc:postgresql://db/kore?password=hunter2")).toBe(
+    "jdbc:postgresql://db/kore?password=<redacted>",
+  );
+  expect(maskLogText('msg="login password=hunter2"')).toBe(
+    'msg="login password=<redacted>"',
+  );
+});
+
+test("the password in a URL with an empty user name is replaced", () => {
+  expect(maskLogText("redis://:hunter2@redis:6379")).toBe(
+    "redis://<redacted>@redis:6379",
+  );
+});
+
 test("each line is masked on its own, and the line breaks stay", () => {
   expect(
     maskLogText("password=a\nERROR: permission denied for CREATE DATABASE"),
