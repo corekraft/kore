@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Runner } from "../runtime/index.js";
 import { gatherChecks } from "./checks.js";
-import { reviewCheck } from "./checks-review.js";
+import { principlesCheck } from "./checks-review.js";
 import {
   HEAD,
   OTHER_HEAD,
@@ -45,6 +45,7 @@ vi.mock("./full-run-args.js", () => ({
 }));
 
 vi.mock("./checks-review.js", () => ({
+  principlesCheck: vi.fn(async () => ({ result: "pass" })),
   reviewCheck: vi.fn(() => ({ result: "pass" })),
   current: vi.fn(),
 }));
@@ -103,7 +104,7 @@ describe("gatherChecks reads CI, scan and the review", () => {
   });
 
   it("reads the principles review from the review check with the head and the reviewers, and returns its result", async () => {
-    vi.mocked(reviewCheck).mockReturnValueOnce({
+    vi.mocked(principlesCheck).mockResolvedValueOnce({
       result: "unverified",
       detail: "stubbed",
     });
@@ -112,7 +113,12 @@ describe("gatherChecks reads CI, scan and the review", () => {
       result: "unverified",
       detail: "stubbed",
     });
-    expect(reviewCheck).toHaveBeenCalledWith(pr, REVIEWERS);
+    expect(principlesCheck).toHaveBeenCalledWith(
+      { runner, root: "/repo", repo: TARGET.repo },
+      pr,
+      REVIEWERS,
+      undefined,
+    );
   });
 
   it("fails CI with its conclusion as the detail", async () => {
@@ -143,6 +149,26 @@ describe("gatherChecks reads CI, scan and the review", () => {
 
 const runUrl = (id: number) =>
   `https://github.com/corekraft/kore/actions/runs/${id}/job/1`;
+
+describe("gatherChecks hands the principles review the carry its target names", () => {
+  it("passes the target's carry to the principles check", async () => {
+    const CARRY = { base: "main", carryOn: true };
+    const pr = view({ comments: clean });
+    await gatherChecks(
+      runner,
+      "/repo",
+      { ...TARGET, carry: CARRY },
+      pr,
+      REVIEWERS,
+    );
+    expect(principlesCheck).toHaveBeenCalledWith(
+      { runner, root: "/repo", repo: TARGET.repo },
+      pr,
+      REVIEWERS,
+      CARRY,
+    );
+  });
+});
 
 describe("gatherChecks reads the newest check run on the head", () => {
   it("passes CI when the newest run passed, though an older run listed first failed", async () => {

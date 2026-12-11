@@ -1,5 +1,7 @@
+import type { Runner } from "../runtime/index.js";
 import { withoutSender } from "../sender/index.js";
 import { NAMED_HEAD, TRAILING_HEAD, VERDICT_LINE } from "./review-verdict.js";
+import { verdictHeads } from "./verdict-carry.js";
 
 export interface ReviewComment {
   body: string;
@@ -11,6 +13,7 @@ export interface ReviewView {
   headSha: string;
   headCommittedAt: string | undefined;
   comments: readonly ReviewComment[];
+  commitShas?: readonly string[];
 }
 
 export interface ReviewVerdict {
@@ -18,10 +21,19 @@ export interface ReviewVerdict {
   detail?: string;
 }
 
-export function current(view: ReviewView, comment: ReviewComment): boolean {
+export interface CarryOption {
+  readonly base: string;
+  readonly carryOn: boolean;
+}
+
+export function currentOn(
+  view: ReviewView,
+  comment: ReviewComment,
+  heads: readonly string[],
+): boolean {
   const named = NAMED_HEAD.exec(comment.body)?.[1]?.toLowerCase();
   if (named !== undefined) {
-    return view.headSha.toLowerCase().startsWith(named);
+    return heads.some((head) => head.toLowerCase().startsWith(named));
   }
   return (
     view.headCommittedAt !== undefined &&
@@ -29,9 +41,54 @@ export function current(view: ReviewView, comment: ReviewComment): boolean {
   );
 }
 
+export function current(view: ReviewView, comment: ReviewComment): boolean {
+  return currentOn(view, comment, [view.headSha]);
+}
+
+export function earlierHeadsOf(
+  view: ReviewView,
+  reviewers: readonly string[],
+): string[] {
+  const named = view.comments
+    .filter((comment) => reviewers.includes(comment.author))
+    .map((comment) => withoutSender(comment.body))
+    .filter((body) => VERDICT_LINE.test(body))
+    .map((body) => NAMED_HEAD.exec(body)?.[1]?.toLowerCase())
+    .filter((name): name is string => name !== undefined);
+  return (view.commitShas ?? []).filter(
+    (sha) => sha !== view.headSha && named.some((name) => sha.startsWith(name)),
+  );
+}
+
+export interface CarryScope {
+  readonly runner: Runner;
+  readonly root: string;
+  readonly repo: string;
+}
+
+export async function carriedHeads(
+  scope: CarryScope,
+  head: string,
+  earlier: readonly string[],
+  carry: CarryOption | undefined,
+): Promise<string[]> {
+  if (carry === undefined || !carry.carryOn || earlier.length === 0) {
+    return [head];
+  }
+  return verdictHeads(scope.runner, {
+    root: scope.root,
+    repo: scope.repo,
+    base: carry.base,
+    head,
+    earlierHeads: earlier,
+    carryOn: true,
+  });
+}
+
 export function reviewCheck(
   view: ReviewView,
   reviewers: readonly string[],
+  heads: readonly string[] = [view.headSha],
 ): ReviewVerdict {
   const reviews = view.comments
     .map((c) => ({ ...c, body: withoutSender(c.body) }))
@@ -44,7 +101,7 @@ export function reviewCheck(
     };
   }
   const trusted = reviews
-    .filter((c) => reviewers.includes(c.author) && current(view, c))
+    .filter((c) => reviewers.includes(c.author) && currentOn(view, c, heads))
     .sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt))
     .at(-1);
   if (trusted === undefined) {
@@ -59,4 +116,19 @@ export function reviewCheck(
   return /^no violations\.?$/i.test(verdict)
     ? { result: "pass" }
     : { result: "fail", detail: verdict };
+}
+
+export async function principlesCheck(
+  scope: CarryScope,
+  view: ReviewView,
+  reviewers: readonly string[],
+  carry?: CarryOption,
+): Promise<ReviewVerdict> {
+  const heads = await carriedHeads(
+    scope,
+    view.headSha,
+    earlierHeadsOf(view, reviewers),
+    carry,
+  );
+  return reviewCheck(view, reviewers, heads);
 }
