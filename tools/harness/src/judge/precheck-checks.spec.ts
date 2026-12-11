@@ -181,7 +181,7 @@ describe("gatheredOf gives the checks the PR's verdict carry", () => {
     vi.mocked(carryOf).mockResolvedValue(CARRY_ON);
     const gathered = await gatheredOf(READ);
     expect(carryOf).toHaveBeenCalledExactlyOnceWith(
-      READ.context.deps.fs,
+      READ.context.deps,
       "/repo",
       PR,
     );

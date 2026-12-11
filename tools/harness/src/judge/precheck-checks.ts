@@ -27,7 +27,7 @@ export interface Gathered extends LightFields {
 export async function gatheredOf(read: GatherRead): Promise<Gathered> {
   const { context, root, repo, pr, view, reviewers, declaration } = read;
   const diff = await readDiff(context, root, repo, pr, view);
-  const carry = await carryOf(context.deps.fs, root, view);
+  const carry = await carryOf(context.deps, root, view);
   const gathered = await gatherChecks(
     context.deps.runner,
     root,

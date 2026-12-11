@@ -77,7 +77,7 @@ const precheckHelp: CommandHelp = {
     "When you need the change itself, use judge diff; when only the PR body is to be checked, use judge declaration; when you are the writer checking your own gates, use pr check.",
   flags: {
     reviewer:
-      "A login, or several separated by commas, whose principles-review verdicts count; it replaces the reviewerLogins of .claude/harness.json, and without it those logins, else the repository owner's, are used; only a verdict made after the head commit counts.",
+      "A login, or several separated by commas, whose principles-review verdicts count; it replaces the reviewerLogins of .claude/harness.json, and without it those logins, else the repository owner's, are used; only a verdict made after the head commit counts, or, while the verdict-carry flag is on in the local overlay, one made on an earlier head that a clean merge of main carries to the head.",
     repo: "The owner/name of the repository whose PR is read, such as corekraft/undercurrent; without it, the main checkout's origin repository is read. A repository other than origin runs in app mode.",
   },
   operand: "The pull request number, a positive whole number.",

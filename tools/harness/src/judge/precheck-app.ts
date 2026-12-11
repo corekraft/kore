@@ -26,7 +26,7 @@ export async function readAppChecks(
 ): Promise<AppRead> {
   const { root, repo, pr, reviewers, view } = target;
   await readDiff(context, root, repo, pr, view);
-  const carry = await carryOf(context.deps.fs, root, view);
+  const carry = await carryOf(context.deps, root, view);
   const gathered = await gatherAppChecks(
     context.deps.runner,
     root,

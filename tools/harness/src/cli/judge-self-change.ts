@@ -117,7 +117,7 @@ export async function guardSelfChange(
     repo,
     pr,
   });
-  const carry = await carryOf(context.deps.fs, root, view);
+  const carry = await carryOf(context.deps, root, view);
   const heads = await challengedHeads(root, view, reviewers, {
     ...carry,
     runner: context.deps.runner,
