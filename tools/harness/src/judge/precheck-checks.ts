@@ -1,4 +1,5 @@
 import type { CommandContext } from "../runtime/index.js";
+import { carryOf, type CarryOption } from "./carry-option.js";
 import { gatherChecks, type Checks, type PrView } from "./checks.js";
 import { parseDiff, type ChangedFile } from "./diff.js";
 import { withLightReview } from "./light-review.js";
@@ -20,15 +21,17 @@ export interface Gathered extends LightFields {
   api: ReturnType<typeof apiFor>;
   files: ChangedFile[];
   base: Checks;
+  carry?: CarryOption;
 }
 
 export async function gatheredOf(read: GatherRead): Promise<Gathered> {
   const { context, root, repo, pr, view, reviewers, declaration } = read;
   const diff = await readDiff(context, root, repo, pr, view);
+  const carry = await carryOf(context.deps, root, view);
   const gathered = await gatherChecks(
     context.deps.runner,
     root,
-    { repo, pr },
+    { repo, pr, carry },
     view,
     reviewers,
   );
@@ -42,5 +45,5 @@ export async function gatheredOf(read: GatherRead): Promise<Gathered> {
   );
   const light = await lightFields(context, root, declaration, files, diff.text);
   const base = withLightReview(gathered, view, light.light === true);
-  return { api, files, base, ...light };
+  return { api, files, base, carry, ...light };
 }

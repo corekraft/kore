@@ -177,10 +177,12 @@ export {
   CHALLENGE_VERDICTS,
   authorMarker,
   challengeMarker,
+  challengedHeads,
   readAuthors,
   selfChangeCheck,
   type ChallengeVerdict,
 } from "./self-change.js";
+export { carryOf } from "./carry-option.js";
 export {
   changeWriters,
   readChangeCommits,
