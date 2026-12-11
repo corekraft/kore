@@ -2,11 +2,15 @@ import { beforeEach, expect, test, vi } from "vitest";
 import { databaseBackupsArgs } from "./database-backups-args.js";
 import { databaseRoleSplitArgs } from "./database-role-split-args.js";
 import { dynamicDdlCredentialArgs } from "./dynamic-ddl-credential-args.js";
+import { platformMirrorArgs } from "./platform-mirror-args.js";
 import { postgresqlFlagArgs } from "./postgresql-flag-args.js";
 import { serviceClassArgs } from "./service-class-args.js";
 import type { Environment } from "./types.js";
 
 vi.mock("./service-class-args.js", () => ({ serviceClassArgs: vi.fn() }));
+vi.mock("./platform-mirror-args.js", () => ({
+  platformMirrorArgs: vi.fn(),
+}));
 vi.mock("./database-role-split-args.js", () => ({
   databaseRoleSplitArgs: vi.fn(),
 }));
@@ -24,6 +28,28 @@ beforeEach(() => {
   vi.mocked(databaseRoleSplitArgs).mockReset();
   vi.mocked(databaseBackupsArgs).mockReset().mockReturnValue([]);
   vi.mocked(dynamicDdlCredentialArgs).mockReset();
+  vi.mocked(platformMirrorArgs).mockReset().mockReturnValue([]);
+});
+
+test("the platform mirror arguments come last, after the dynamic DDL arguments, for the same environment and component", () => {
+  vi.mocked(serviceClassArgs).mockReturnValue([]);
+  vi.mocked(databaseRoleSplitArgs).mockReturnValue([]);
+  vi.mocked(dynamicDdlCredentialArgs).mockReturnValue(["--set", "d=4"]);
+  vi.mocked(platformMirrorArgs).mockReturnValue([
+    "--set-string",
+    "platform.mirror.repository=m",
+  ]);
+
+  expect(postgresqlFlagArgs(environment, "kore-postgresql-api")).toEqual([
+    "--set",
+    "d=4",
+    "--set-string",
+    "platform.mirror.repository=m",
+  ]);
+  expect(platformMirrorArgs).toHaveBeenCalledWith(
+    environment,
+    "kore-postgresql-api",
+  );
 });
 
 test("the service-class arguments come first, then the role-split arguments, for the same environment and component", () => {

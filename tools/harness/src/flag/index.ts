@@ -16,8 +16,13 @@ export {
 export { remainingReferences } from "./retire-references.js";
 export type { Reference } from "./retire-references.js";
 export { withoutManifestEntry } from "./retire-manifest.js";
+export { withRetiredMark } from "./retire-mark.js";
 export { withoutFlag } from "./retire-overlay.js";
-export { retireRefusals, retirementEnvironments } from "./retire-verdict.js";
+export {
+  keepsLocalEntry,
+  retireRefusals,
+  retirementEnvironments,
+} from "./retire-verdict.js";
 export type { RetireEnvironment, RetireFacts } from "./retire-verdict.js";
 export { platformWindows } from "./app-window-store.js";
 export { recordAppFlagWindow } from "./app-window-writer.js";
@@ -49,6 +54,7 @@ export {
   findProof,
   liveRunFlags,
   isWaiverRefusal,
+  lines as outcomeFields,
   recordedProofs,
 } from "./proof.js";
 export { datedProofs } from "./dated-proofs.js";

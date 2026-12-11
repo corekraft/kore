@@ -1,4 +1,10 @@
-import { patternNoneOn, renderPrBody, type PrBody } from "../judge/index.js";
+import {
+  ACTIVATION,
+  activationOn,
+  patternNoneOn,
+  renderPrBody,
+  type PrBody,
+} from "../judge/index.js";
 import { bundleMainRoot, type CommandContext } from "../runtime/index.js";
 import { readPrBody } from "./pr-open-body.js";
 
@@ -10,6 +16,7 @@ export interface DeclarationInput {
   idea: string;
   expandStep: number | typeof NONE | undefined;
   reason: string | undefined;
+  patternOverride: string | undefined;
 }
 
 export async function renderedDeclaration(
@@ -26,10 +33,18 @@ export async function renderedDeclaration(
     ...(input.pattern === NONE
       ? { noneOn: await patternNoneOn(deps.fs, await bundleMainRoot(deps)) }
       : {}),
+    ...(input.pattern === ACTIVATION
+      ? {
+          activationOn: await activationOn(deps.fs, await bundleMainRoot(deps)),
+        }
+      : {}),
     ...(input.issue === undefined ? {} : { issue: input.issue }),
     ...(input.idea === NONE ? {} : { idea: input.idea }),
     ...(input.expandStep === undefined ? {} : { expandStep: input.expandStep }),
     ...(input.reason === undefined ? {} : { reason: input.reason }),
+    ...(input.patternOverride === undefined
+      ? {}
+      : { patternOverride: input.patternOverride }),
     ...(context.options["closes"] === true ? { closes: true } : {}),
   });
 }

@@ -92,6 +92,8 @@ export const platformArgocdDeliveryFlag = "platform-argocd-delivery";
 
 export const platformSyncWindowFlag = "platform-sync-window";
 
+export const platformRecoveryHoldFlag = "platform-recovery-hold";
+
 export const releaseRecoveryArgocdRefusalFlag =
   "release-recovery-argocd-refusal";
 
@@ -153,6 +155,8 @@ export const suborgGatewayListenersFlag = "suborg-gateway-listeners";
 export const externalGatewayFlag = "external-gateway";
 
 export const externalGatewayLimitsFlag = "external-gateway-limits";
+
+export const externalGatewaySuborgRoutesFlag = "external-gateway-suborg-routes";
 
 export const externalDnsFlag = "external-dns";
 

@@ -5,11 +5,13 @@ import {
   buildReport,
   parseHarnessConfig,
   type FlowReport,
+  type MainMergeSplit,
   type Scope,
   type ScopeOptions,
 } from "../flow/index.js";
 import { join } from "node:path";
 import type { Command, CommandContext } from "../runtime/index.js";
+import { mainMergeReport } from "./flow-commands-main-merge.js";
 import { reportHelp } from "./flow-report-help.js";
 import {
   frictionLine,
@@ -18,17 +20,22 @@ import {
   questionLines,
   reReviewLines,
   reviewHandoffLines,
+  mergeStageLines,
   reviewMissLines,
   reworkLines,
   perMergedChangeLines,
   costWaitingLines,
   finishLines,
   leadLines,
+  mainMergeLines,
+  mergedSessionReportLines,
   seconds,
   sendBackCategoryLines,
+  writerTierReportLines,
 } from "./flow-lines.js";
-import { writerTierReportLines } from "./flow-lines-tiers.js";
 import {
+  lightPathOn,
+  mergeStageSplitOn,
   parseIdeas,
   parseWindowFlags,
   type Effort,
@@ -37,6 +44,7 @@ import { openLedger } from "./ledger-commands.js";
 
 interface Printed extends FlowReport {
   skippedLines: number;
+  mainMerge?: MainMergeSplit;
 }
 
 interface Flags extends ScopeOptions {
@@ -191,6 +199,7 @@ function text(report: Printed): string {
     ...writerTierReportLines(report),
     ...reviewMissLines(report.reviewMisses),
     ...reviewHandoffLines(report.reviewHandoff),
+    ...mergeStageLines(report),
     ...reReviewLines(report.reReviews),
     frictionLine(report.friction),
     ...finishLines(report),
@@ -200,6 +209,8 @@ function text(report: Printed): string {
     ...questionLines(report.ownerQuestions),
     ...advisorFigureLines(report),
     ...perMergedChangeLines(report),
+    ...mergedSessionReportLines(report),
+    ...(report.mainMerge === undefined ? [] : mainMergeLines(report.mainMerge)),
     ...costWaitingLines(report.costWaiting),
     report.bottleneck === null
       ? (report.bottleneckNote ?? "No bottleneck.")
@@ -257,9 +268,14 @@ const report: Command = {
       return fail(opened.error, 1);
     }
     const { events, skipped } = await opened.ledger.list({});
+    const sessionsPerMerged =
+      flags.splitAt !== undefined && (await lightPathOn(context));
+    const mergeStage = await mergeStageSplitOn(context);
     const printed: Printed = {
       ...buildReport(events, {
         ...flags,
+        ...(sessionsPerMerged ? { sessionsPerMerged } : {}),
+        ...(mergeStage ? { mergeStage } : {}),
         cost: {
           ...cost.cost,
           ...(flags.trailingIdeas === undefined
@@ -271,6 +287,7 @@ const report: Command = {
         compactionCap: "compactionCap" in cost ? cost.compactionCap : undefined,
       }),
       skippedLines: skipped,
+      ...(await mainMergeReport(context, events, flags)),
     };
     deps.stdout(json ? `${JSON.stringify(printed)}\n` : text(printed));
     return 0;

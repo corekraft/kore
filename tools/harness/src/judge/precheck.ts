@@ -2,25 +2,25 @@ import type { CommandContext } from "../runtime/index.js";
 import {
   castAudit,
   closingAudit,
-  gatherChecks,
   gatherExpandStep,
   gatherGuardrailChanges,
   hostnameClaims,
   lengthAudit,
   readIdentity,
+  challengeOf,
   type AuditFinding,
   type Check,
   type Checks,
   type HostnameClaimReport,
-  type ItemVerdict,
   type PrView,
+  type ReadWriter,
 } from "./checks.js";
-import { parseDiff, type ChangedFile } from "./diff.js";
+import { readChangeCommits } from "./change-authors.js";
+import type { ChangedFile } from "./diff.js";
 import {
   declarationOf,
   frictionFields,
   frictionOf,
-  withManifestSides,
   type Api,
   hintsOf,
   parseDeclaration,
@@ -28,45 +28,24 @@ import {
   withMode,
   releaseEvidence,
   type Declaration,
-  type Friction,
-  type Hints,
   type Pattern,
+  type Report,
 } from "./precheck-pattern.js";
 import { readAppChecks, type AppTarget } from "./precheck-app.js";
-import { apiFor, gh, readDiff, readPr } from "./pr-read.js";
+import { attachLiveRun } from "./live-run.js";
+import { gatheredOf } from "./precheck-checks.js";
+import { retirementOf, withRetirement } from "./retire-gather.js";
+import type { RetireRead } from "./retire-gather.js";
+import { apiFor, gh, readPr } from "./pr-read.js";
 import { assess } from "./verdict.js";
+
+export type { Report };
 
 export interface PrecheckOptions {
   app?: boolean;
   upstreamGate?: "audit" | "enforce";
   ownerStop?: () => Promise<string | undefined>;
-}
-
-export interface Report {
-  pr: number;
-  ok: boolean;
-  head?: string;
-  reviewers: string[];
-  pattern: Pattern | undefined;
-  idea: string | undefined;
-  declaration: { ok: boolean; reason?: string };
-  checks?: Checks;
-  charter?: Check;
-  releaseProof?: Check;
-  checklist?: ItemVerdict[];
-  audited?: ItemVerdict[];
-  hints?: Hints;
-  patternMatches?: boolean;
-  patternMismatch?: string;
-  clusterFacing?: boolean;
-  unverified?: string[];
-  guardrailChanges?: string[];
-  audits?: AuditFinding[];
-  upstreamPass?: { file: string; rule: string };
-  evidence?: AuditFinding[];
-  evidenceReview?: true;
-  hostnames?: HostnameClaimReport;
-  friction?: Friction[];
+  readWriter?: ReadWriter | undefined;
 }
 
 async function diffChanges(
@@ -147,11 +126,15 @@ const readExpandStep = (read: {
       });
 
 async function expandedOf(
-  read: Parameters<typeof readExpandStep>[0],
+  read: Parameters<typeof readExpandStep>[0] & RetireRead,
   gathered: Checks,
   verdictFor: (expandProven: boolean) => ReturnType<typeof assess>,
 ) {
   const unproven = verdictFor(false);
+  const retirement = await retirementOf(read);
+  if (retirement?.accepted === true) {
+    return { verdict: verdictFor(true), checks: gathered };
+  }
   const expand = unproven.patternMatches
     ? undefined
     : await readExpandStep(read);
@@ -159,7 +142,7 @@ async function expandedOf(
     expand === undefined ? unproven : verdictFor(expand.result === "pass");
   const checks: Checks =
     expand === undefined ? gathered : { ...gathered, expandStep: expand };
-  return { verdict, checks };
+  return { verdict: withRetirement(verdict, retirement), checks };
 }
 
 const invalidReport = (
@@ -209,8 +192,10 @@ async function provenOf(read: {
   pattern: Pattern;
   view: PrView;
   files: ChangedFile[];
+  reviewers: readonly string[];
+  readWriter?: ReadWriter | undefined;
 }) {
-  const { context, root, repo, pr, pattern, view, files } = read;
+  const { context, root, repo, pr, pattern, view, files, reviewers } = read;
   const unavailable: string[] = [];
   const identical = await readIdentity(
     { runner: context.deps.runner, root, pattern },
@@ -229,7 +214,22 @@ async function provenOf(read: {
     pattern === "no-behaviour-change" && release !== undefined
       ? new Set([...identical, ...release.proven])
       : identical;
-  return { proven, unavailable, releaseProof: release?.check };
+  const challenge = await challengeOf({
+    fs: context.deps.fs,
+    root,
+    view,
+    reviewers,
+    pattern,
+    paths: files.flatMap((file) =>
+      file.previousPath === "" || file.previousPath === file.path
+        ? [file.path]
+        : [file.path, file.previousPath],
+    ),
+    readWriter: read.readWriter,
+    readCommits: () =>
+      readChangeCommits(context.deps.runner, { root, repo, pr }),
+  });
+  return { proven, unavailable, releaseProof: release?.check, challenge };
 }
 
 type PrecheckArgs = [
@@ -251,18 +251,15 @@ export async function precheck(...args: PrecheckArgs): Promise<Report> {
   if (!declaration.ok) {
     return invalidReport(pr, reviewers, declaration.reason);
   }
-  const { runner } = context.deps;
-  const read = await readDiff(context, root, repo, pr, view);
-  const target = { repo, pr };
-  const gathered = await gatherChecks(runner, root, target, view, reviewers);
-  const api = apiFor(context, root, repo, pr, read.local);
-  const files = await withManifestSides(
-    parseDiff(read.text),
-    api,
+  const { api, files, base, ...light } = await gatheredOf({
+    context,
+    root,
     repo,
-    view.baseSha,
-    view.headSha,
-  );
+    pr,
+    view,
+    reviewers,
+    declaration,
+  });
   const hints = withMode(
     await hintsOf(
       declaration.pattern,
@@ -274,7 +271,7 @@ export async function precheck(...args: PrecheckArgs): Promise<Report> {
     options.upstreamGate,
     declaration.pattern,
   );
-  const { proven, unavailable, releaseProof } = await provenOf({
+  const { proven, unavailable, releaseProof, challenge } = await provenOf({
     context,
     root,
     repo,
@@ -282,17 +279,19 @@ export async function precheck(...args: PrecheckArgs): Promise<Report> {
     pattern: declaration.pattern,
     view,
     files,
+    reviewers,
+    readWriter: options.readWriter,
   });
   const verdictFor = (expandProven: boolean) =>
     assess(declaration.pattern, hints, files, expandProven, proven);
   const hostnames = await claimsOf({ context, api, root, repo, view, files });
   const { verdict, checks } = await expandedOf(
-    { context, root, repo, pr, view, reviewers, declaration },
-    gathered,
+    { context, root, repo, pr, view, reviewers, declaration, api, files },
+    { ...base, ...challenge },
     verdictFor,
   );
   const changes = await diffChanges(api, repo, files, view, declaration.idea);
-  return {
+  return attachLiveRun(api, repo, declaration, {
     pr,
     head: view.headSha,
     reviewers: [...reviewers],
@@ -307,5 +306,6 @@ export async function precheck(...args: PrecheckArgs): Promise<Report> {
     unverified: [...verdict.unverified, ...unavailable],
     ...(hostnames.touches ? { hostnames } : {}),
     ...frictionFields(view.body),
-  };
+    ...light,
+  });
 }

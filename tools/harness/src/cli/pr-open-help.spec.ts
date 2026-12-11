@@ -18,16 +18,35 @@ describe("harness pr open is declared as a mutating command", () => {
       "idea",
       "issue",
       "pattern",
+      "pattern-override",
       "reason",
       "run",
       "title",
     ]);
   });
 
+  it("says in its help that --pattern-override writes a Pattern override line above the Safety pattern line", () => {
+    const open = prCommands["open"];
+    expect(open?.help?.flags["pattern-override"]).toContain(
+      "Pattern override:",
+    );
+    expect(open?.help?.flags["pattern-override"]).toContain(
+      "above the Safety pattern line",
+    );
+  });
+
   it("says in its help that --expand-step none writes no Expand step line", () => {
     const open = prCommands["open"];
     expect(open?.help?.flags["expand-step"]).toContain("none");
     expect(open?.help?.flags["expand-step"]).toContain("no Expand step line");
+  });
+
+  it("says in its help that pr open runs its checks on this host while evidence-in-ci is off in the local overlay", () => {
+    const detail = prCommands["open"]?.help?.effects.detail ?? "";
+    expect(detail).toContain(
+      "with the evidence-in-ci flag off in the local overlay, the checks run on this host as before",
+    );
+    expect(detail).not.toContain("off in every overlay");
   });
 
   it("says in its help that --idea none writes no Idea line and records none", () => {

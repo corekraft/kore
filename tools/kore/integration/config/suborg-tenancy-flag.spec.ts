@@ -55,23 +55,23 @@ test("suborg-tenancy needs the Organization API and the records Application, whi
   ]);
 });
 
-test("turning suborg-tenancy on without the flags it needs fails validation, naming each one", async () => {
-  const repository = await withSuborgTenancy("vps", true);
+test("turning suborg-tenancy on without the flags it needs fails validation, naming each one that a vps overlay has off", async () => {
+  const base = await withSuborgTenancy("vps", true);
+  const repository = {
+    ...base,
+    environment: {
+      ...base.environment,
+      features: { ...base.environment.features, "platform-portal": false },
+    },
+  };
   await assert.rejects(validateRepository(repository), (error: unknown) => {
     const message = error instanceof Error ? error.message : String(error);
-    for (const needed of [
-      "platform-organization-service-apis",
-      "platform-argocd-delivery",
-      "platform-portal",
-    ]) {
-      assert.match(
-        message,
-        new RegExp(
-          `flag suborg-tenancy is on in the vps overlay but requires ${needed}, which is off there`,
-        ),
-        needed,
-      );
-    }
+    assert.match(
+      message,
+      /flag suborg-tenancy is on in the vps overlay but requires platform-portal, which is off there/,
+    );
+    assert.doesNotMatch(message, /requires platform-argocd-delivery/);
+    assert.doesNotMatch(message, /requires platform-organization-service-apis/);
     return true;
   });
 });

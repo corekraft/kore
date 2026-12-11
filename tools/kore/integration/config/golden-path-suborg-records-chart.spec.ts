@@ -126,7 +126,10 @@ test("with suborgTenancy on the records Application syncs the environment's serv
   const app = records(await render(tenancy));
   assert.ok(app, "the records Application is rendered");
   assert.match(app, /path: "infra\/environments\/local\/services"/);
-  assert.match(app, /include: "\*\.json"\n\s+exclude: "\*\.release\.json"/);
+  assert.match(
+    app,
+    /include: "\*\.json"\n\s+exclude: "\{\*\.release\.json,undercurrent\.json\}"/,
+  );
   assert.doesNotMatch(app, /infra\/services/);
   assert.match(app, /prune: false/);
 });

@@ -7,7 +7,7 @@ capabilities:
     {
       id: notify-only-alert-path,
       title: The one notify-only alert path and its contract,
-      status: decided,
+      status: proven,
       flag: platform-portal,
       products:
         [
@@ -24,7 +24,7 @@ capabilities:
     {
       id: service-default-alerts,
       title: Default notify-only alerts for every registered Service,
-      status: decided,
+      status: proven,
       flag: platform-portal,
       products: [signals-alerts, golden-path, ship-an-app],
       items: [1159],

@@ -37,6 +37,12 @@ const client =
     : process.argv[2] === undefined
       ? resolve(here, "../../skills/bin/hook-client.mjs")
       : undefined;
+const hostUpdate =
+  process.argv[4] !== undefined
+    ? resolve(process.argv[4])
+    : process.argv[2] === undefined
+      ? resolve(here, "../../skills/bin/host-update.mjs")
+      : undefined;
 
 async function bundleTo(entry, destination, define) {
   const temp = `${destination}.${process.pid}.tmp`;
@@ -59,10 +65,21 @@ async function bundleTo(entry, destination, define) {
   }
 }
 
-await bundleTo(resolve(here, "src/main.ts"), outfile, {
+const define = {
   __HARNESS_COMMIT__: JSON.stringify(commit),
   __HARNESS_RULE_SOURCES__: JSON.stringify(JSON.stringify(ruleSources)),
-});
+};
+await bundleTo(resolve(here, "src/main.ts"), outfile, define);
+await bundleTo(
+  resolve(here, "src/hook/guard-only.ts"),
+  resolve(dirname(outfile), "harness-guard.mjs"),
+  define,
+);
 if (client !== undefined) {
   await bundleTo(resolve(here, "src/hook/client-entry.ts"), client, {});
+}
+if (hostUpdate !== undefined) {
+  await bundleTo(resolve(here, "src/host-update/shadow-entry.ts"), hostUpdate, {
+    __HOST_UPDATE_COMMIT__: JSON.stringify(commit),
+  });
 }

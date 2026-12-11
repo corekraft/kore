@@ -29,12 +29,14 @@ spec:
     - kind: Gateway
       name: {{ $internalGateway.name }}
       namespace: {{ $internalGateway.namespace }}
-      sectionName: https
+      sectionName: {{ $internalGateway.sectionName | default "https" }}
+    {{- if not $internalGateway.sectionName }}
     - group: gateway.networking.k8s.io
       kind: ListenerSet
       name: internal
       namespace: {{ $internalListenerSet.namespace }}
       sectionName: internal
+    {{- end }}
     {{- if $external }}
     {{- range $publicNames }}
     - group: gateway.networking.k8s.io

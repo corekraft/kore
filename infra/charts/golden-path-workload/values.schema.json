@@ -109,6 +109,10 @@
       "description": "Set by the golden-path ApplicationSet only while golden-path-bff-shared-session is on (ADR 0184). Then the signed-in BFF keeps its session in the claimed PostgreSQL database, renders two replicas or its autoscaler, and drops the single-replica label; off, every render is unchanged.",
       "type": "boolean"
     },
+    "bffNoTokens": {
+      "description": "Set by the golden-path ApplicationSet only while golden-path-bff-no-tokens is on. Then the workload sets GOLDEN_PATH_BFF_NO_TOKENS=true on the signed-in BFF. The BFF does not read it yet, so until a later change the BFF keeps its tokens; off, every render is unchanged.",
+      "type": "boolean"
+    },
     "imagePullSecret": {
       "description": "The name of the registry Secret each pod of the chart pulls its app image with, set by the golden-path ApplicationSet for a Service in appImages. Empty, every pod names no pull secret and every render is unchanged.",
       "type": "string",
@@ -204,16 +208,18 @@
       }
     },
     "features": {
-      "description": "The flags the chart gates on, by name. service-listener-sets (Services attach to the platform Gateways through ListenerSets and hostname claims) renders each service's route and ListenerSets from ingress.names, with no per-service Gateway or Certificate; off, every render is unchanged.",
+      "description": "The flags the chart gates on, by name. service-listener-sets (Services attach to the platform Gateways through ListenerSets and hostname claims) renders each service's route and ListenerSets from ingress.names, with no per-service Gateway or Certificate; off, every render is unchanged. golden-path-external-frontend reads externalFrontend; off, every render is unchanged.",
       "type": "object",
       "additionalProperties": { "type": "boolean" }
     },
     "externalCertificates": {
-      "description": "The claimed foreign names on the external Gateway (Services attach to the platform Gateways through ListenerSets and hostname claims; a name under another domain is served after an HTTP-01 proof), each given one HTTP-01 Certificate in the release namespace, which while service-listener-sets is on must be the suborg namespace of internalListenerSet. Passed by the delivery only while service-listener-sets is on; with no issuer or no name, nothing renders.",
+      "description": "The claimed foreign names on the external Gateway (Services attach to the platform Gateways through ListenerSets and hostname claims; a name under another domain is served after an HTTP-01 proof), each given one HTTP-01 Certificate in the release namespace, which while service-listener-sets is on must be the suborg namespace of internalListenerSet. Passed by the delivery only while service-listener-sets is on; with no issuer or no name, nothing renders. Each public name under ownZone, <suborg>.<domain>, gets one DNS-01 Certificate from ownZoneIssuer while the service is external.",
       "type": "object",
       "additionalProperties": false,
       "properties": {
         "issuer": { "type": "string" },
+        "ownZone": { "type": "string" },
+        "ownZoneIssuer": { "type": "string" },
         "names": {
           "type": "array",
           "items": { "type": "string", "minLength": 1 }
@@ -227,6 +233,14 @@
             "labelValue": { "type": "string", "minLength": 1 }
           }
         }
+      }
+    },
+    "externalFrontend": {
+      "description": "Declared by a service whose frontend is hosted outside the cluster, the escape hatch of static frontends served in the cluster as signed images. Read only while golden-path-external-frontend is on; off, the key is ignored and every render is unchanged. The declaration needs bff. With it the chart renders the BFF alone, with no frontend workload, even when the delivery sets frontend.image, and carries reason on the BFF as an annotation; reason must be a non-blank string saying why the frontend is outside the cluster. Absent, the frontend renders in the cluster as before.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "reason": { "type": "string" }
       }
     },
     "ingress": {
@@ -283,7 +297,7 @@
           }
         },
         "internalListenerSet": {
-          "description": "The suborg namespace. Its internal ListenerSet, whose listener named internal holds the internal name, is in it, and so is each external ListenerSet and its Certificate the chart renders for the service (Services attach to the platform Gateways through ListenerSets and hostname claims). Read only while service-listener-sets is on. Every route parents on the internal ListenerSet, since a Gateway parent never attaches to a ListenerSet listener.",
+          "description": "The suborg namespace. Its internal ListenerSet, whose listener named internal holds the internal name, is in it, and so is each external ListenerSet and its Certificate the chart renders for the service (Services attach to the platform Gateways through ListenerSets and hostname claims). Read only while service-listener-sets is on. Every route parents on the internal ListenerSet, unless internalGateway.sectionName is set, since a Gateway parent never attaches to a ListenerSet listener.",
           "type": "object",
           "required": ["namespace"],
           "additionalProperties": false,
@@ -298,7 +312,12 @@
           "additionalProperties": false,
           "properties": {
             "name": { "type": "string", "minLength": 1 },
-            "namespace": { "type": "string", "minLength": 1 }
+            "namespace": { "type": "string", "minLength": 1 },
+            "sectionName": {
+              "description": "The listener of the internal Gateway the route parents on. Kore sets it to https-platform only for the namespace platform while the internal and platform domains are equal, because that namespace then has no internal ListenerSet and its names sit under the https-platform listener of the shared Gateway. Unset, the route parents on the https listener and on the internal ListenerSet. Read only while `service-listener-sets` is on.",
+              "type": "string",
+              "minLength": 1
+            }
           }
         },
         "externalGateway": {

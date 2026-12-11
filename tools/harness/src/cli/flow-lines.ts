@@ -65,8 +65,12 @@ export { sendBackCategoryLines } from "./flow-lines-send-back.js";
 export { costWaitingLines } from "./flow-lines-cost-waiting.js";
 export { finishLines } from "./flow-lines-finish.js";
 export { reviewHandoffLines } from "./flow-lines-review-handoff.js";
+export { mergeStageLines } from "./flow-lines-merge-stage.js";
 export { reReviewLines } from "./flow-lines-re-review.js";
 export { leadLines, seconds } from "./flow-lines-lead.js";
+export { mergedSessionReportLines } from "./flow-lines-merged-sessions-report.js";
+export { mainMergeLines } from "./flow-lines-main-merge.js";
+export { writerTierReportLines } from "./flow-lines-tiers.js";
 
 export function questionLines(q: FlowReport["ownerQuestions"]): string[] {
   if (q.perMerged === null) {

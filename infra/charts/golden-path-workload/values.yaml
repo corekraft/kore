@@ -60,6 +60,8 @@ migration:
 externalCertificates:
   issuer: ""
   names: []
+  ownZone: ""
+  ownZoneIssuer: ""
   http01:
     labelKey: platform.kore.dev/acme-challenge
     labelValue: "http01"

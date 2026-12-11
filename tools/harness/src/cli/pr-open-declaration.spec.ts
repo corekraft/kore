@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { patternNoneOn, renderPrBody } from "../judge/index.js";
+import { activationOn, patternNoneOn, renderPrBody } from "../judge/index.js";
 import type { CommandContext } from "../runtime/index.js";
 import { bundleMainRoot } from "../runtime/index.js";
 import { testHarness } from "../testing/index.js";
@@ -13,6 +13,7 @@ vi.mock("../judge/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../judge/index.js")>()),
   renderPrBody: vi.fn(),
   patternNoneOn: vi.fn(),
+  activationOn: vi.fn(),
 }));
 vi.mock("./pr-open-body.js", () => ({
   readPrBody: vi.fn(),
@@ -28,6 +29,7 @@ const INPUT: DeclarationInput = {
   idea: "none",
   expandStep: undefined,
   reason: undefined,
+  patternOverride: undefined,
 };
 
 function contextOf(options: Record<string, string | boolean> = {}) {
@@ -43,6 +45,8 @@ beforeEach(() => {
   vi.mocked(renderPrBody).mockReturnValue({ body: "RENDERED\n", warnings: [] });
   vi.mocked(patternNoneOn).mockReset();
   vi.mocked(patternNoneOn).mockResolvedValue(true);
+  vi.mocked(activationOn).mockReset();
+  vi.mocked(activationOn).mockResolvedValue(true);
   vi.mocked(bundleMainRoot).mockReset();
   vi.mocked(bundleMainRoot).mockResolvedValue("/main");
 });
@@ -96,6 +100,25 @@ describe("renderedDeclaration asks the main checkout about the none pattern only
   });
 });
 
+describe("renderedDeclaration asks the main checkout about the activation pattern only for an activation declaration", () => {
+  it("reads the judge-activation flag from the main checkout for an activation declaration", async () => {
+    const context = contextOf();
+    await renderedDeclaration(context, { ...INPUT, pattern: "activation" });
+    expect(activationOn).toHaveBeenCalledWith(context.deps.fs, "/main");
+    expect(renderPrBody).toHaveBeenCalledWith(
+      expect.objectContaining({ pattern: "activation", activationOn: true }),
+    );
+  });
+
+  it("reads no activation flag for a named pattern", async () => {
+    await renderedDeclaration(contextOf(), INPUT);
+    expect(activationOn).not.toHaveBeenCalled();
+    expect(renderPrBody).toHaveBeenCalledWith(
+      expect.not.objectContaining({ activationOn: expect.anything() }),
+    );
+  });
+});
+
 describe("renderedDeclaration hands the renderer the declaration it was given and leaves out what was not given", () => {
   it("passes the issue as a number and writes no idea for an idea of none", async () => {
     await renderedDeclaration(contextOf(), { ...INPUT, issue: 746 });
@@ -135,6 +158,25 @@ describe("renderedDeclaration hands the renderer the declaration it was given an
     await renderedDeclaration(contextOf(), INPUT);
     expect(renderPrBody).toHaveBeenCalledWith(
       expect.not.objectContaining({ closes: expect.anything() }),
+    );
+  });
+
+  it("passes the pattern override so the body records the reason", async () => {
+    await renderedDeclaration(contextOf(), {
+      ...INPUT,
+      patternOverride: "The flag gates the rollout.",
+    });
+    expect(renderPrBody).toHaveBeenCalledWith(
+      expect.objectContaining({
+        patternOverride: "The flag gates the rollout.",
+      }),
+    );
+  });
+
+  it("passes no pattern override when none is given", async () => {
+    await renderedDeclaration(contextOf(), INPUT);
+    expect(renderPrBody).toHaveBeenCalledWith(
+      expect.not.objectContaining({ patternOverride: expect.anything() }),
     );
   });
 });

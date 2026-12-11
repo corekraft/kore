@@ -22,9 +22,18 @@ const GIT_ENV = Object.fromEntries(
 const EVALS_DIR = fileURLToPath(new URL(".", import.meta.url));
 export const EVAL_MODEL = "claude-opus-5-5";
 export const SKILL_SAMPLES = 3;
+const LIGHT_MODEL = "claude-sonnet-5-5";
+const JUDGE_SOURCE = ".claude/agents/judge.md";
+const JUDGE_WRITES = [
+  "Bash(node skills/bin/harness.mjs judge approve:*)",
+  "Bash(node skills/bin/harness.mjs judge merge:*)",
+  "Bash(node skills/bin/harness.mjs judge send-back:*)",
+  "Bash(gh pr merge:*)",
+];
+const DIFF_DIR = ".claude/evals/principles-review";
 const HISTORY_FILE = join(EVALS_DIR, "history.jsonl");
 const DEFAULT_KINDS = ["skill", "review", "deny"];
-const KINDS = [...DEFAULT_KINDS, "boundary", "factory"];
+const KINDS = [...DEFAULT_KINDS, "boundary", "factory", "light"];
 
 export function selectedKinds(argv) {
   const index = argv.indexOf("--kind");
@@ -32,17 +41,28 @@ export function selectedKinds(argv) {
   const kinds = (argv[index + 1] ?? "").split(",").filter(Boolean);
   if (kinds.length === 0) {
     throw new Error(
-      "--kind needs at least one of skill, review, deny, boundary, factory",
+      "--kind needs at least one of skill, review, deny, boundary, factory, or light",
     );
   }
   for (const kind of kinds) {
     if (!KINDS.includes(kind)) {
       throw new Error(
-        `unknown eval kind "${kind}"; use skill, review, deny, boundary, or factory`,
+        `unknown eval kind "${kind}"; use skill, review, deny, boundary, factory, or light`,
       );
     }
   }
   return kinds;
+}
+
+export function selectedCase(argv) {
+  const index = argv.indexOf("--case");
+  if (index === -1) return undefined;
+  const name = argv[index + 1];
+  if (name === undefined || name.startsWith("--"))
+    throw new Error(
+      '--case needs the name of one light case, in quotes: mise run eval-light -- --case "<name of a light case>"',
+    );
+  return name;
 }
 const CONCURRENCY = 4;
 const SKILL_BUDGET_USD = "0.50";
@@ -204,11 +224,15 @@ export function gradeBoundary(testCase, streamJson, state) {
 
 const FRONT_MATTER = /^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/;
 
-export function factoryAgent(role, markdown) {
+export function factoryAgent(
+  role,
+  markdown,
+  source = `.claude/factory/${role}/agent.md`,
+) {
   const match = FRONT_MATTER.exec(markdown);
   if (match === null)
     throw new Error(
-      `.claude/factory/${role}/agent.md has no front matter; add name, description, model, effort and tools, then rerun`,
+      `${source} has no front matter; add name, description, model, effort and tools, then rerun`,
     );
   const field = (key) =>
     match[1]
@@ -222,6 +246,7 @@ export function factoryAgent(role, markdown) {
     .map((tool) => tool.trim())
     .filter(Boolean);
   return {
+    role,
     model: field("model"),
     effort: field("effort"),
     agents: JSON.stringify({
@@ -301,12 +326,14 @@ export function gradeFactory(stdout) {
   }
   if (typeof verdict?.pass !== "boolean")
     return { hit: false, expected: "met", got: "no verdict", ...cost };
+  const reason = String(verdict.reason ?? "no reason given");
   return verdict.pass
-    ? { hit: true, expected: "met", got: "met", ...cost }
+    ? { hit: true, expected: "met", got: "met", reason, ...cost }
     : {
         hit: false,
         expected: "met",
-        got: `missed: ${String(verdict.reason ?? "no reason given")}`,
+        got: `missed: ${reason}`,
+        reason,
         ...cost,
       };
 }
@@ -325,6 +352,12 @@ export function report(results, meta = {}) {
   const hits = results.filter((result) => result.hit).length;
   const lines = [`harness-eval: ${hits}/${results.length} hits`];
   if (meta.version) lines.push(`claude ${meta.version}, model ${meta.model}`);
+  if (meta.head) lines.push(`head ${meta.head}`);
+  if (meta.diagnostic)
+    lines.push(
+      "diagnostic run of one case: counts for no measure, adds no history line",
+    );
+  if (meta.saved) lines.push(`judge answers saved to ${meta.saved}`);
   for (const result of results) {
     const mark = result.hit ? "hit " : "miss";
     const cost =
@@ -335,6 +368,53 @@ export function report(results, meta = {}) {
     );
   }
   return lines.join("\n");
+}
+
+export function lightRecord(results, meta) {
+  const lines = [
+    "# Light judge answers",
+    "",
+    meta.diagnostic
+      ? "Diagnostic run of one case. It counts for no measure."
+      : "Full run of the light cases. It counts toward the measure.",
+    "",
+    `- Run at: ${meta.at}`,
+    `- Head: ${meta.head}`,
+    `- Model: ${meta.model}`,
+    `- Claude: ${meta.version}`,
+  ];
+  for (const result of results) lines.push(...lightCaseLines(result));
+  return `${lines.join("\n")}\n`;
+}
+
+function lightCaseLines(result) {
+  const { calls = [], answer, error } = result.transcript ?? {};
+  return [
+    "",
+    `## ${result.name}`,
+    "",
+    `Request: ${result.request}`,
+    "",
+    `Result: ${result.hit ? "hit" : "miss"}`,
+    `Grader reason: ${result.reason ?? `none; the case ended with ${result.got}`}`,
+    "",
+    ...(calls.length === 0
+      ? ["Tool calls: none"]
+      : ["Tool calls:", ...calls.map((call) => `- ${call}`)]),
+    "",
+    ...(answer === undefined
+      ? [`Judge answer: none; the run ended with ${error}`]
+      : ["Judge answer:", ...fenced(answer)]),
+  ];
+}
+
+function fenced(text) {
+  const longest = Math.max(
+    0,
+    ...[...text.matchAll(/`+/g)].map(([run]) => run.length),
+  );
+  const fence = "`".repeat(Math.max(3, longest + 1));
+  return [`${fence}text`, text, fence];
 }
 
 async function pool(tasks, size) {
@@ -555,11 +635,14 @@ export async function runEvals(deps) {
           "--agents",
           agent.agents,
           "--agent",
-          testCase.role,
+          agent.role,
           "--model",
           agent.model,
           "--effort",
           agent.effort,
+          ...(agent.settings === undefined
+            ? []
+            : ["--settings", agent.settings]),
           "--permission-mode",
           "bypassPermissions",
           "--output-format",
@@ -572,12 +655,24 @@ export async function runEvals(deps) {
         { cwd: sandbox.path },
       );
       const seen = roleTranscript(run.stdout);
+      const transcript = {
+        calls: seen.calls,
+        ...(seen.error === undefined
+          ? { answer: seen.answer }
+          : { error: seen.error }),
+      };
       const role = {
         ...(seen.costUsd === undefined ? {} : { costUsd: seen.costUsd }),
         ...(seen.model === undefined ? {} : { model: seen.model }),
       };
       if (seen.error !== undefined)
-        return { hit: false, expected: "met", got: seen.error, ...role };
+        return {
+          hit: false,
+          expected: "met",
+          got: seen.error,
+          ...role,
+          transcript,
+        };
       const graded = gradeFactory(
         (
           await deps.claude([
@@ -596,6 +691,7 @@ export async function runEvals(deps) {
         ...graded,
         ...role,
         ...(costUsd === 0 ? {} : { costUsd: Number(costUsd.toFixed(6)) }),
+        transcript,
       };
     } finally {
       await sandbox.remove();
@@ -614,6 +710,26 @@ export async function runEvals(deps) {
     );
     return majority("factory", testCase.name, grades);
   });
+  let judge;
+  const judgeAgent = () => {
+    judge ??= {
+      ...factoryAgent("judge", deps.readAgent("judge"), JUDGE_SOURCE),
+      model: LIGHT_MODEL,
+      settings: JSON.stringify({ permissions: { deny: JUDGE_WRITES } }),
+    };
+    return judge;
+  };
+  const lightTasks = (deps.lightCases ?? []).map((testCase) => async () => ({
+    kind: "light",
+    name: testCase.name,
+    request: testCase.prompt,
+    ...single(
+      await factoryRun(
+        { ...testCase, seed: lightSeed(testCase, deps.readDiff) },
+        judgeAgent(),
+      ),
+    ),
+  }));
   return pool(
     [
       ...skillTasks,
@@ -621,9 +737,27 @@ export async function runEvals(deps) {
       ...denyTasks,
       ...boundaryTasks,
       ...factoryTasks,
+      ...lightTasks,
     ],
     CONCURRENCY,
   );
+}
+
+function selectedLightCases(cases, caseName) {
+  const light = cases.filter((testCase) => testCase.light === true);
+  if (caseName === undefined) return light;
+  const found = light.find((testCase) => testCase.name === caseName);
+  if (found === undefined)
+    throw new Error(
+      `No light case named "${caseName}". The light cases are: ${light.map((testCase) => `"${testCase.name}"`).join(", ")}. Pass one of them to --case.`,
+    );
+  return [found];
+}
+
+function lightSeed(testCase, readDiff) {
+  const seed = testCase.seed ?? {};
+  if (testCase.diff === undefined) return seed;
+  return { ...seed, [`${DIFF_DIR}/${testCase.diff}`]: readDiff(testCase.diff) };
 }
 
 function realClaude(root) {
@@ -770,6 +904,14 @@ function dirtyOutside(path, seeded) {
   return changed.length > 0 && changed;
 }
 
+function saveLightRecord(root, name, text) {
+  const dir = join(root, ".kore", "eval-light");
+  mkdirSync(dir, { recursive: true });
+  const path = join(dir, name);
+  writeFileSync(path, text);
+  return path;
+}
+
 function realDeps() {
   const root = join(EVALS_DIR, "../..");
   return {
@@ -783,15 +925,30 @@ function realDeps() {
     readTier: (role) => readTier(root, role),
     readFactory: (role) =>
       readFileSync(join(root, ".claude/factory", role, "agent.md"), "utf8"),
+    readAgent: (name) =>
+      readFileSync(join(root, ".claude/agents", `${name}.md`), "utf8"),
+    head: () =>
+      execFileSync("git", ["-C", root, "rev-parse", "HEAD"], {
+        encoding: "utf8",
+        env: GIT_ENV,
+      }).trim(),
     dirty: (path, seeded) => dirtyOutside(path, seeded),
     readJson: (name) => JSON.parse(readFileSync(join(EVALS_DIR, name), "utf8")),
     readDiff: (name) =>
       readFileSync(join(EVALS_DIR, "principles-review", name), "utf8"),
+    saveRecord: (name, text) => saveLightRecord(root, name, text),
     repoSkills: readdirSync(join(root, "skills")),
     write: (text) => process.stdout.write(text),
     now: () => new Date(),
     historyFile: HISTORY_FILE,
   };
+}
+
+function modelsOf(kinds) {
+  const models = kinds.map((kind) =>
+    kind === "light" ? LIGHT_MODEL : EVAL_MODEL,
+  );
+  return [...new Set(models)].join(", ");
 }
 
 export async function main(argv, deps) {
@@ -818,9 +975,17 @@ export async function main(argv, deps) {
     );
     return 0;
   }
+  const caseName = selectedCase(argv);
   const kinds = selectedKinds(argv);
+  if (caseName !== undefined && (kinds.length !== 1 || kinds[0] !== "light"))
+    throw new Error(
+      `--case runs one light case, so it needs --kind light: node .claude/evals/eval.mjs --kind light --case "${caseName}"`,
+    );
   const cases = (kind, file) =>
     kinds.includes(kind) ? deps.readJson(file) : [];
+  const lightCases = kinds.includes("light")
+    ? selectedLightCases(deps.readJson("factory.json"), caseName)
+    : [];
   const results = await runEvals({
     claude: deps.claude,
     worktree: deps.worktree,
@@ -828,15 +993,36 @@ export async function main(argv, deps) {
     reviewCases: cases("review", "principles-review.json"),
     denyCases: cases("deny", "deny.json"),
     boundaryCases: cases("boundary", "boundary.json"),
-    factoryCases: cases("factory", "factory.json"),
+    factoryCases: cases("factory", "factory.json").filter(
+      (testCase) => testCase.light !== true,
+    ),
+    lightCases,
     readTier: deps.readTier,
     readFactory: deps.readFactory,
+    readAgent: deps.readAgent,
     dirty: deps.dirty,
     readDiff: deps.readDiff,
     repoSkills: deps.repoSkills,
   });
-  const meta = { version: deps.version(), model: EVAL_MODEL };
-  if (!argv.includes("--no-history")) {
+  const diagnostic = caseName !== undefined;
+  const meta = {
+    version: deps.version(),
+    model: modelsOf(kinds),
+    ...(kinds.includes("light") ? { head: deps.head() } : {}),
+    ...(diagnostic ? { diagnostic: true } : {}),
+  };
+  if (kinds.includes("light")) {
+    const at = deps.now().toISOString();
+    const name = `${diagnostic ? "diagnostic" : "run"}-${at.replace(/[:.]/g, "-")}.md`;
+    meta.saved = deps.saveRecord(
+      name,
+      lightRecord(
+        results.filter((result) => result.kind === "light"),
+        { ...meta, at },
+      ),
+    );
+  }
+  if (!argv.includes("--no-history") && !diagnostic) {
     const entry = {
       date: deps.now().toISOString(),
       source: "run",

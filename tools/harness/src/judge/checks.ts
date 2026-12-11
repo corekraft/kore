@@ -1,8 +1,19 @@
 import type { Runner } from "../runtime/index.js";
-import { withoutSender } from "../sender/index.js";
-import { NAMED_HEAD, TRAILING_HEAD, VERDICT_LINE } from "./review-verdict.js";
+import { principlesCheck, type CarryOption } from "./checks-review.js";
+import {
+  FULL_JOB,
+  FULL_WORKFLOW,
+  fullRunListArgs,
+  ghCause,
+  rerun,
+  typed,
+  viewArgs,
+} from "./full-run-args.js";
 
+export { FULL_JOB, FULL_WORKFLOW, fullRunListArgs } from "./full-run-args.js";
 export { gatherExpandStep } from "./expand-gather.js";
+export { challengeOf, type ReadWriter } from "./self-change.js";
+export { current, reviewCheck } from "./checks-review.js";
 export { gatherGuardrailChanges } from "./guardrail-changes.js";
 export { lengthAudit, type AuditFinding } from "./file-length.js";
 export { castAudit } from "./cast-audit.js";
@@ -73,48 +84,21 @@ export interface PrView {
   headCommittedAt: string | undefined;
   headSha: string;
   rollup: RollupCheck[];
+  commitShas?: readonly string[];
 }
 
-export type GatherTarget = { repo: string; pr: number };
+export type GatherTarget = {
+  repo: string;
+  pr: number;
+  runs?: readonly FullRunRow[];
+  carry?: CarryOption;
+};
 
 export const CI_JOB = "check";
-const SCAN_JOB = "scan";
-export const FULL_WORKFLOW = "full.yml";
-export const FULL_JOB = "full";
-const FULL_RUNS = 100;
-
-const listArgs = (repo: string): string[] => [
-  "run",
-  "list",
-  "--repo",
-  repo,
-  "--workflow",
-  FULL_WORKFLOW,
-  "--event",
-  "workflow_dispatch",
-  "--limit",
-  String(FULL_RUNS),
-  "--json",
-  "databaseId,headSha,url",
-];
-
-const viewArgs = (repo: string, run: number): string[] => [
-  "run",
-  "view",
-  String(run),
-  "--repo",
-  repo,
-  "--json",
-  "status,jobs,url",
-];
-
-const ghCause = (stderr: string): string =>
-  stderr.trim() || "gh printed no error text";
-
-const typed = (args: string[]): string => `\`gh ${args.join(" ")}\``;
-const rerun = (pr: number) => `then rerun \`harness pr check ${pr}\`.`;
-
+export const SCAN_JOB = "scan";
 type Row = Record<string, unknown>;
+
+export type FullRunRow = Row;
 
 function isRow(value: unknown): value is Row {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -152,6 +136,9 @@ export function parsePrView(stdout: string): PrView | undefined {
       body: text(view["body"]),
       comments: list("comments").map(parseComment),
       headSha: text(view["headRefOid"]),
+      commitShas: list("commits")
+        .map((c) => text(c["oid"]))
+        .filter((sha) => sha !== ""),
       headCommittedAt: list("commits")
         .map((c) => text(c["committedDate"]))
         .filter((d) => d !== "")
@@ -204,54 +191,17 @@ export function job(view: PrView, name: string): Check {
     : { result, detail: `${name}: ${found.conclusion || found.status}` };
 }
 
-function current(view: PrView, comment: PrComment): boolean {
-  const named = NAMED_HEAD.exec(comment.body)?.[1]?.toLowerCase();
-  if (named !== undefined) {
-    return view.headSha.toLowerCase().startsWith(named);
-  }
-  return (
-    view.headCommittedAt !== undefined &&
-    Date.parse(comment.createdAt) > Date.parse(view.headCommittedAt)
-  );
-}
-
-export function reviewCheck(view: PrView, reviewers: readonly string[]): Check {
-  const reviews = view.comments
-    .map((c) => ({ ...c, body: withoutSender(c.body) }))
-    .filter((c) => VERDICT_LINE.test(c.body));
-  if (reviews.length === 0) {
-    return {
-      result: "missing",
-      detail:
-        "no `principles-review:` comment; run the principles-review agent and post its verdict as `principles-review: No violations.` or `principles-review: <n> violations`",
-    };
-  }
-  const trusted = reviews
-    .filter((c) => reviewers.includes(c.author) && current(view, c))
-    .sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt))
-    .at(-1);
-  if (trusted === undefined) {
-    return {
-      result: "unverified",
-      detail: `no principles-review comment from ${reviewers.join(" or ")} for the current head (name it as "head <sha>", or post it after the head commit); rerun the review on the current head`,
-    };
-  }
-  const verdict = (VERDICT_LINE.exec(trusted.body)?.[1] ?? "")
-    .replace(TRAILING_HEAD, "")
-    .trim();
-  return /^no violations\.?$/i.test(verdict)
-    ? { result: "pass" }
-    : { result: "fail", detail: verdict };
-}
-
 export async function coverage(
   runner: Runner,
   root: string,
   target: GatherTarget,
   view: PrView,
 ): Promise<Check> {
+  if (target.runs !== undefined) {
+    return ownRunCheck(runner, root, target, view, target.runs);
+  }
   const { repo, pr } = target;
-  const listed = await runner.run("gh", listArgs(repo), { cwd: root });
+  const listed = await runner.run("gh", fullRunListArgs(repo), { cwd: root });
   if (listed.code !== 0) {
     return {
       result: "missing",
@@ -262,9 +212,19 @@ export async function coverage(
   if (rows === undefined) {
     return {
       result: "missing",
-      detail: `gh run list returned unreadable output, not a JSON list: ${ghCause(listed.stderr)}. Run ${typed(listArgs(repo))} by hand to see what it printed, ${rerun(pr)}`,
+      detail: `gh run list returned unreadable output, not a JSON list: ${ghCause(listed.stderr)}. Run ${typed(fullRunListArgs(repo))} by hand to see what it printed, ${rerun(pr)}`,
     };
   }
+  return ownRunCheck(runner, root, target, view, rows);
+}
+
+async function ownRunCheck(
+  runner: Runner,
+  root: string,
+  target: GatherTarget,
+  view: PrView,
+  rows: readonly unknown[],
+): Promise<Check> {
   const own = rows
     .filter(isRow)
     .find((row) => text(row["headSha"]) === view.headSha);
@@ -326,6 +286,11 @@ export async function gatherChecks(
     ci: job(view, CI_JOB),
     scan: job(view, SCAN_JOB),
     coverage: await coverage(runner, root, target, view),
-    principlesReview: reviewCheck(view, reviewers),
+    principlesReview: await principlesCheck(
+      { runner, root, repo: target.repo },
+      view,
+      reviewers,
+      target.carry,
+    ),
   };
 }

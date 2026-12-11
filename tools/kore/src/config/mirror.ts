@@ -102,11 +102,11 @@ export function mirrorRewriteErrors(input: MirrorRewriteInput): string[] {
 
 export const unmirroredImages: Record<string, string> = {
   "cnpg-postgresql-16":
-    "chosen by the local PostgreSQL composition's image table; no managed composition exists yet",
+    "the PostgreSQL chart takes the mirror only while postgresql-image-mirror is on",
   "cnpg-postgresql-17":
-    "chosen by the local PostgreSQL composition's image table; no managed composition exists yet",
+    "the PostgreSQL chart takes the mirror only while postgresql-image-mirror is on",
   "cnpg-postgresql-18":
-    "chosen by the local PostgreSQL composition's image table; no managed composition exists yet",
+    "the PostgreSQL chart takes the mirror only while postgresql-image-mirror is on",
   "kore-backup":
     "nothing deploys the backup image until the scheduled backup job is built (ADR 0155); the release's mirror job copies it, and an overlay rewrites it when the job lands",
   "canary-prober":

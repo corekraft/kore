@@ -21,8 +21,8 @@ import {
 } from "./guard-host-shell.js";
 import { launchRoot } from "./guard-launch-root.js";
 import { recordEvent } from "./ledger-event.js";
-import type { CliDeps } from "../runtime/index.js";
-import type { HookResult } from "./io.js";
+import type { CliDeps, CommandHelp } from "../runtime/index.js";
+import { hookCommand, type HookResult } from "./io.js";
 
 export { evaluate };
 
@@ -45,6 +45,19 @@ function backgroundMark(call: GuardCall): { background?: true } {
   return call.tool_input?.["run_in_background"] === true
     ? { background: true }
     : {};
+}
+
+function startWaits(deps: CliDeps, call: GuardCall) {
+  const started = recordEvent(
+    deps,
+    "tool.start",
+    call,
+    undefined,
+    backgroundMark(call),
+  );
+  const noticeReady = terminalNotice(deps);
+  void noticeReady.catch(() => undefined);
+  return { started, noticeReady };
 }
 
 function modeFrom(inventory: Inventory | undefined): (rule: string) => Mode {
@@ -82,14 +95,8 @@ export async function guard(
     return {};
   }
   const call = asCall(payload);
+  const { started, noticeReady } = startWaits(deps, call);
   const root = await launchRoot(deps, callDirectory(call, deps.cwd));
-  const started = recordEvent(
-    deps,
-    "tool.start",
-    call,
-    undefined,
-    backgroundMark(call),
-  );
   const readFile = (path: string) => deps.fs.readFile(path);
   let inventory: Inventory | undefined;
   let problem = "";
@@ -101,7 +108,7 @@ export async function guard(
     }
     problem = `\n[guard] Every rule is enforcing because ${error.message}`;
   }
-  const notice = await terminalNotice(deps);
+  const notice = await noticeReady;
   const verdict = await withWriterBudget(
     await evaluate(payload, {
       ...(await terminalRoleFacts(deps)),
@@ -136,3 +143,51 @@ export async function guard(
   }
   return contextOutput(notice.trimStart());
 }
+
+const guardHelp: CommandHelp = {
+  purpose:
+    "Enforces the rules in AGENTS.md that can be checked mechanically, on every tool call the host is about to run: it blocks a call that breaks a rule set to enforce, and warns about a call that breaks a rule in audit mode. The host sends the call as PreToolUse JSON on stdin.",
+  when: "The host runs it before every tool call, as .claude/settings.json wires it. A rule's mode is set in .claude/guardrails.yaml.",
+  whenNot:
+    "To check whether a rule change would block calls already made, run harness guardrail replay; to see each rule's mode, run harness guardrail status.",
+  flags: {
+    strict:
+      "Accepted for uniformity: a fault already exits 1 here, so --strict changes nothing.",
+  },
+  examples: [
+    {
+      command: "harness hook guard",
+      shows:
+        "the call on stdin decides the output: a blocked call exits 2 with the rule's reason on stderr, and an allowed call exits 0 with nothing printed",
+    },
+  ],
+  exits: [
+    {
+      code: 0,
+      meaning:
+        "the call is allowed, or only warned about (the warning is printed as additionalContext on stdout); empty or malformed stdin is allowed too, so a broken payload never blocks",
+    },
+    {
+      code: 1,
+      meaning:
+        "a fault the guard cannot read past; the host shows it, and the call is not blocked",
+    },
+    {
+      code: 2,
+      meaning: "the call is blocked; stderr names the rule and why",
+    },
+  ],
+  effects: {
+    kind: "mutates",
+    detail:
+      "appends stage-ledger events: tool.start for each call; on a block, tool.end (failure) and guard.block, which names the rule but never the command, and no github.call, since the blocked command never ran; on a warning, guard.audit for each rule that fired. It reads .claude/guardrails.yaml and writes no file",
+  },
+  seeAlso: ["guardrail status", "guardrail replay", "hook feedback"],
+};
+
+export const guardHook = hookCommand(
+  "guard",
+  "block or warn on tool calls that break a mechanical rule (PreToolUse)",
+  ({ deps, payload }) => guard(payload, deps),
+  { faultCode: 1, help: guardHelp },
+);

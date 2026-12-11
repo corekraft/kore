@@ -9,6 +9,7 @@ import { IdeaError, IdeaRepository } from "../idea/index.js";
 import {
   JudgeError,
   loopSelfChangeOn,
+  readChangeCommits,
   readPr,
   selfChangeCheck,
   type Check,
@@ -109,9 +110,14 @@ export async function guardSelfChange(
       `The head of PR #${pr} moved while the precheck read it. Rerun \`harness judge precheck ${pr}\`.`,
     );
   }
+  const commits = await readChangeCommits(context.deps.runner, {
+    root,
+    repo,
+    pr,
+  });
   return withItem(
     report,
-    selfChangeCheck(view, reviewers, parseWriterMarker),
+    selfChangeCheck(view, reviewers, parseWriterMarker, commits),
     await challengeMode(context, main),
   );
 }

@@ -139,12 +139,16 @@ test("the firewall is written from the port table only while the host-published-
   const current = await readHost("roles/network/templates/nftables.conf");
   assert.match(current, /^table inet kore_host \{$/m);
   assert.match(current, /chain input \{/);
-  assert.doesNotMatch(current, /prerouting|forward|\{\{|\{%/);
+  const flagOff = current.replace(
+    /^\{% if kore_judge_host_flag \| bool %\}\n[\s\S]*?^\{% endif %\}\n/gm,
+    "",
+  );
+  assert.doesNotMatch(flagOff, /prerouting|forward|\{\{|\{%/);
 });
 
-test("the host-published-ports flag is declared in the vps overlay, off, and the playbook reads it from there", async () => {
+test("the host-published-ports flag is declared in the vps overlay, on, and the playbook reads it from there", async () => {
   const { environment } = await loadRepository("vps");
-  assert.equal(environment.features?.["host-published-ports"], false);
+  assert.equal(environment.features?.["host-published-ports"], true);
   const site = await readHost("site.yaml");
   assert.match(
     site,
@@ -203,14 +207,14 @@ test("a reply on cni0 for a tailnet node-port connection is not dropped, because
   assert.match(drop, /iifname != "tailscale0"/);
 });
 
-test("the reply fix reaches the host only through the host-published-ports flag, which the vps overlay keeps off", async () => {
+test("the reply fix reaches the host only through the host-published-ports flag, which the vps overlay keeps on", async () => {
   const tasks = await readHost("roles/network/tasks/main.yaml");
   assert.match(
     tasks,
     /src: "\{\{ 'nftables\.conf\.j2' if kore_host_ports_flag \| bool else 'nftables\.conf' \}\}"/,
   );
   const { environment } = await loadRepository("vps");
-  assert.equal(environment.features?.["host-published-ports"], false);
+  assert.equal(environment.features?.["host-published-ports"], true);
 });
 
 test("the firewall still filters the input chain the same way and keeps the rollback timer that guards the first apply", async () => {

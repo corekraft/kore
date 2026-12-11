@@ -61,6 +61,29 @@ Tailscale SSH is off on the VM (`tailscale_ssh: false`): its own sshd checks
 1. `gh auth login` with a fine-grained token limited to `corekraft/kore`.
 2. `claude` and sign in.
 
+## The judge host
+
+The role `judge` makes the virtual machine `kore-judge` only while the flag
+`judge-host` is on in the vps overlay. With the flag off, the playbook makes no
+machine. The playbook never deletes the machine.
+
+The machine runs no SSH server and is not on the tailnet. The host firewall
+drops each new connection that it forwards to the machine. A person reaches it
+only through kore-vps:
+
+1. `ssh debian@kore-vps`
+2. `sudo incus exec kore-judge -- su - judge`
+
+The harness is in `/opt/kore-harness`. It is a copy of the commit of the last
+hand apply, and that commit must be on `main`. The user `judge` cannot change
+it.
+
+| Part of the node (64 GiB) | Memory | Disk in the thin pool (1000 GiB) |
+| ------------------------- | ------ | -------------------------------- |
+| k3s (vps overlay)         | 20 GiB | none                             |
+| kore-agents               | 40 GiB | 800 GiB                          |
+| kore-judge                | 4 GiB  | 40 GiB                           |
+
 ## Published ports
 
 `port-table.yaml` is the one table of what the host publishes: each public or
@@ -191,11 +214,36 @@ so the rerun runs every step again, reboot included. To discard a marker, remove
 and every release are Ready on their own: the next run then starts a new reboot,
 which refuses while `/var/run/reboot-required` is absent.
 
+## The host-update role
+
+The `host-update` role is the last role of the play. It runs in one of two
+states, chosen by the `host-update-shadow` flag in
+`infra/environments/vps/environment.yaml`.
+
+With the flag on, the role installs the path of the shadow run: the `git`
+package, the `kore-update` system user and group (shell `/usr/sbin/nologin`, no
+sudo rights), the pinned Node archive from nodejs.org, checked against the
+sha256 in `host_update_node_sha256`, and the host updater, copied from the
+checkout after `mise run harness-build` in it. The Node version is read from
+`agents_tools.node` of the agents role. The config directory holds the file
+`applied`: the commit of the checkout, written only when the checkout is clean
+and its commit is on `origin/main`, and removed otherwise. The config directory
+is mode `0755` and the file `applied` is mode `0644`, both owned by root.
+The role also installs the service `kore-host-update-shadow.service`, which runs
+the host updater as `kore-update` with its state in `/var/lib/kore-host-update`,
+and the timer `kore-host-update-shadow.timer`, which runs the service every
+`host_update_interval` (15 minutes by default). The role reloads systemd, then
+enables and starts the timer.
+
+With the flag off, the role removes the shadow units, the config, install and
+state directories, and the `kore-update` user and group. It never removes the
+`git` package.
+
 ## The OpenBao static seal key
 
 The `openbao` role places the static seal key that OpenBao unseals itself with
 after a reboot ([ADR 0168](../../../docs/domains/secrets/decisions/0168-the-openbao-static-seal-key-is-a-recorded-exception-to-no-plaintext-on-disk.md),
-the one recorded exception to no plaintext on disk). It runs last in the play and
+the one recorded exception to no plaintext on disk). It runs after `k3s` and
 does nothing while the `openbao` flag in `infra/environments/vps/environment.yaml`
 is off (off until a live run and `harness flag activate`).
 

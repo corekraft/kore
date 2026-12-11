@@ -19,6 +19,9 @@ const window = (overrides: Partial<WindowRecord> = {}): WindowRecord => ({
   environment: ENVIRONMENT,
   kind: "verification",
   result: "confirmed",
+  digest: `sha256:${"a".repeat(64)}`,
+  start: "2026-11-23T10:00:00.000Z",
+  end: "2026-11-23T11:00:00.000Z",
   ...overrides,
 });
 

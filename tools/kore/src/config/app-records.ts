@@ -226,8 +226,22 @@ function organizationOf(manifest: unknown): string | undefined {
   return typeof organization === "string" ? organization : undefined;
 }
 
+async function namesEnvironment(
+  root: string,
+  file: string,
+  environment: string,
+): Promise<boolean> {
+  const manifest: unknown = JSON.parse(
+    await readFile(join(root, file), "utf8"),
+  );
+  const spec = isRecord(manifest) ? manifest.spec : undefined;
+  const environments = isRecord(spec) ? spec.environments : undefined;
+  return Array.isArray(environments) && environments.includes(environment);
+}
+
 async function nameErrors(
   root: string,
+  environment: string,
   specs: Map<string, string>,
 ): Promise<string[]> {
   const entries: NameEntry[] = [...specs].map(([name, file]) => ({
@@ -235,7 +249,9 @@ async function nameErrors(
     file,
   }));
   for (const [name, file] of await registrationPaths(root)) {
-    entries.push({ name, file });
+    if (await namesEnvironment(root, file, environment)) {
+      entries.push({ name, file });
+    }
   }
   return duplicateNameErrors(entries);
 }
@@ -252,7 +268,9 @@ export async function checkAppRecords(
   );
   const parsedSpecs = await checkSpecs(check, files.specs, errors);
   await checkReleases(check, files, parsedSpecs, errors);
-  errors.push(...(await nameErrors(check.root, files.specs)));
+  errors.push(
+    ...(await nameErrors(check.root, check.environment, files.specs)),
+  );
   if (check.hostnames !== undefined) {
     errors.push(...(await hostnameFileErrors(check.hostnames, parsedSpecs)));
   }
