@@ -1,10 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Runner } from "../runtime/index.js";
-import { gatherChecks } from "./checks.js";
 import { principlesCheck } from "./checks-review.js";
 import { HEAD, OTHER_HEAD, REVIEWERS, review, view } from "./checks-support.js";
 import { verdictHeads } from "./verdict-carry.js";
 
+vi.mock("../sender/index.js", () => ({
+  withoutSender: vi.fn((body: string) => body),
+}));
 vi.mock("./verdict-carry.js", () => ({ verdictHeads: vi.fn() }));
 
 const RUNNER = {} as Runner;
@@ -53,7 +55,7 @@ describe("principlesCheck carries a verdict named on an earlier PR commit", () =
     });
   });
 
-  it("passes a clean verdict on a carried head that the git tests carry", async () => {
+  it("passes a clean verdict named on a head that git carries forward", async () => {
     vi.mocked(verdictHeads).mockResolvedValue([HEAD, OTHER_HEAD]);
     const comments = [
       review(
@@ -107,29 +109,5 @@ describe("principlesCheck judges the head alone when it has no reason to carry",
     ];
     expect(await gather(comments)).toEqual({ result: "pass" });
     expect(verdictHeads).not.toHaveBeenCalled();
-  });
-});
-
-describe("gatherChecks reads the principles review with the carry its target names", () => {
-  it("blocks on a later finding on a carried head, through the gather", async () => {
-    vi.mocked(verdictHeads).mockResolvedValue([HEAD, OTHER_HEAD]);
-    const comments = [
-      review(
-        `principles-review: 2 violations head ${EARLIER}`,
-        "reviewer-bot",
-        "2026-11-14T12:00:00Z",
-      ),
-    ];
-    const checks = await gatherChecks(
-      RUNNER,
-      "/repo",
-      { repo: "corekraft/kore", pr: 7, runs: [], carry: CARRY },
-      view({ commitShas: COMMITS, comments }),
-      REVIEWERS,
-    );
-    expect(checks.principlesReview).toEqual({
-      result: "fail",
-      detail: "2 violations",
-    });
   });
 });

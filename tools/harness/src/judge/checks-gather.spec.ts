@@ -150,6 +150,26 @@ describe("gatherChecks reads CI, scan and the review", () => {
 const runUrl = (id: number) =>
   `https://github.com/corekraft/kore/actions/runs/${id}/job/1`;
 
+describe("gatherChecks hands the principles review the carry its target names", () => {
+  it("passes the target's carry to the principles check", async () => {
+    const CARRY = { base: "main", carryOn: true };
+    const pr = view({ comments: clean });
+    await gatherChecks(
+      runner,
+      "/repo",
+      { ...TARGET, carry: CARRY },
+      pr,
+      REVIEWERS,
+    );
+    expect(principlesCheck).toHaveBeenCalledWith(
+      { runner, root: "/repo", repo: TARGET.repo },
+      pr,
+      REVIEWERS,
+      CARRY,
+    );
+  });
+});
+
 describe("gatherChecks reads the newest check run on the head", () => {
   it("passes CI when the newest run passed, though an older run listed first failed", async () => {
     const pr = view({
