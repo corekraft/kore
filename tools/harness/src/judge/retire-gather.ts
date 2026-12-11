@@ -1,16 +1,23 @@
-import { activationProof, LOCAL_ENVIRONMENT } from "../flag/index.js";
+import {
+  activationProof,
+  type ActivationProof,
+  LOCAL_ENVIRONMENT,
+} from "../flag/index.js";
 import { DEFAULT_LEDGER, Ledger } from "../ledger/index.js";
 import { bundleMainRoot, type CommandContext } from "../runtime/index.js";
 import type { ChangedFile } from "./diff.js";
 import type { Api } from "./manifest-source.js";
 import { parseExpandPr } from "./parse-expand-pr.js";
 import {
+  markedFlagsOf,
   outcomeOf,
+  overlayOffFlagsOf,
   retiredFlagsOf,
   retirementMismatch,
   retirementRefusals,
   RULE_FLAG,
   type RetirementFacts,
+  type RetirementMode,
   unrelatedDropsOf,
   unrelatedMismatch,
   unrelatedOverlayDropsOf,
@@ -74,18 +81,21 @@ async function expandMerged(read: RetireRead): Promise<boolean> {
 
 function factsOf(
   flag: string,
+  mode: RetirementMode,
   shared: Shared,
-  proven: boolean,
-  refused: readonly string[],
+  proof: ActivationProof,
+  overlayAtHead: boolean,
 ): RetirementFacts {
   return {
     flag,
+    mode,
+    overlayAtHead,
     ruleOn: shared.rules.features[RULE_FLAG] === true,
     onAtBase: shared.rules.features[flag] === true,
     entry: shared.rules.entries.find((entry) => entry.name === flag),
     activated: shared.labels.has(`${flag}@${LOCAL_ENVIRONMENT}`),
-    outcome: outcomeOf(flag, proven, shared.head),
-    proofRefused: refused,
+    outcome: outcomeOf(flag, proof.proof !== undefined, shared.head),
+    proofRefused: proof.refused,
     expandStep: shared.expandStep,
     expandMerged: shared.merged,
   };
@@ -94,14 +104,28 @@ function factsOf(
 export async function retirementOf(
   read: RetireRead,
 ): Promise<RetirementVerdict | undefined> {
-  const flags =
+  const flags: { flag: string; mode: RetirementMode }[] =
     read.declaration.pattern === "expand-contract"
-      ? retiredFlagsOf(read.files)
+      ? [
+          ...retiredFlagsOf(read.files).map((flag) => ({
+            flag,
+            mode: "removed" as const,
+          })),
+          ...markedFlagsOf(read.files).map((flag) => ({
+            flag,
+            mode: "marked" as const,
+          })),
+        ]
       : [];
   if (flags.length === 0) {
     return undefined;
   }
-  const unrelated = unrelatedDropsOf(read.files, flags);
+  const retiredNames = flags.map(({ flag }) => flag);
+  const removedNames = flags.flatMap(({ flag, mode }) =>
+    mode === "removed" ? [flag] : [],
+  );
+  const overlayOff = overlayOffFlagsOf(read.files, retiredNames);
+  const unrelated = unrelatedDropsOf(read.files, retiredNames);
   if (unrelated.length > 0) {
     return { accepted: false, mismatch: unrelatedMismatch(unrelated) };
   }
@@ -117,14 +141,14 @@ export async function retirementOf(
   };
   const overlayDrops = unrelatedOverlayDropsOf(
     read.files,
-    flags,
+    removedNames,
     shared.rules.entries.map((entry) => entry.name),
   );
   if (overlayDrops.length > 0) {
     return { accepted: false, mismatch: unrelatedMismatch(overlayDrops) };
   }
   const refused: { flag: string; reasons: string[] }[] = [];
-  for (const flag of flags) {
+  for (const { flag, mode } of flags) {
     const proof = await activationProof(
       head.records,
       flag,
@@ -132,7 +156,7 @@ export async function retirementOf(
       undefined,
     );
     const reasons = retirementRefusals(
-      factsOf(flag, shared, proof.proof !== undefined, proof.refused),
+      factsOf(flag, mode, shared, proof, !overlayOff.includes(flag)),
     );
     if (reasons.length > 0) {
       refused.push({ flag, reasons });
@@ -146,12 +170,13 @@ export async function retirementOf(
 export function withRetirement<
   T extends { patternMatches: boolean; patternMismatch?: string },
 >(verdict: T, retirement: RetirementVerdict | undefined): T {
-  if (retirement?.accepted !== false || verdict.patternMatches) {
+  if (retirement?.accepted !== false) {
     return verdict;
   }
   const { patternMismatch } = verdict;
   return {
     ...verdict,
+    patternMatches: false,
     patternMismatch:
       patternMismatch === undefined
         ? retirement.mismatch
