@@ -37,8 +37,10 @@ export async function rolloutLabelArgs(
     );
     return [];
   } catch (error) {
-    return error instanceof CommandError &&
-      /release: not found/.test(error.result.stderr)
+    if (!(error instanceof CommandError)) {
+      throw error;
+    }
+    return /release: not found/.test(error.result.stderr)
       ? ["--labels", "kore.dev/added-by=rollout-timer"]
       : [];
   }

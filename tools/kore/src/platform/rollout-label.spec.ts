@@ -63,6 +63,14 @@ test("a helm status call that fails for another reason gets no label, so a probe
   ).resolves.toEqual([]);
 });
 
+test("a fault that is not a command error propagates, so a programming fault is not hidden as a missing label", async () => {
+  const { runner, run } = fakeRunner();
+  run.mockRejectedValueOnce(new TypeError("runner is not a function"));
+  await expect(
+    rolloutLabelArgs(repository, runner, chart, onHost),
+  ).rejects.toThrow("runner is not a function");
+});
+
 test("with the rollout-remove flag off, no helm status call is made and no label is added", async () => {
   vi.mocked(featureEnabled).mockImplementation(() => false);
   const { runner, run } = fakeRunner();
