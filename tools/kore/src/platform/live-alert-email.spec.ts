@@ -49,7 +49,7 @@ function runnerReplying(stdout: string) {
 
 function runnerFailing(message: string) {
   const run = vi.fn<Runner["run"]>(() => Promise.reject(new Error(message)));
-  return { runner: { run } as Runner, run };
+  return { runner: { run }, run };
 }
 
 test("leaves the repository as it is and reads nothing when the alert keep flag is off", async () => {

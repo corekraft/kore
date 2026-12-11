@@ -15,21 +15,26 @@ interface Live {
   from?: string | undefined;
 }
 
+type Field = "addresses" | "host" | "port" | "from";
+
 const fixedError =
   "the alert delivery settings of the live release are not readable or not complete; set the KORE_ALERT_ variables or environment.alertEmail";
-const variables = {
+const variables: Record<Field, string> = {
   addresses: "KORE_ALERT_EMAIL_ADDRESSES",
   host: "KORE_ALERT_SMTP_HOST",
   port: "KORE_ALERT_SMTP_PORT",
   from: "KORE_ALERT_SMTP_FROM",
-} as const;
+};
+const fields: Field[] = ["addresses", "host", "port", "from"];
 
 const isJson = (value: unknown): value is Json =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 const text = (value: unknown): string | undefined =>
   typeof value === "string" ? value : undefined;
-const objectAt = (parent: Json, key: string): Json =>
-  isJson(parent[key]) ? (parent[key] as Json) : {};
+const objectAt = (parent: Json, key: string): Json => {
+  const value = parent[key];
+  return isJson(value) ? value : {};
+};
 
 function liveFrom(values: Json): Live | undefined {
   const files = objectAt(objectAt(values, "alerting"), "contactpoints.yaml");
@@ -101,14 +106,12 @@ export async function liveAlertEmail(
     return repository;
   }
   const block: AlertEmail = environment.alertEmail ?? {};
-  const given = (field: keyof typeof variables) =>
+  const given = (field: Field) =>
     Boolean(env[variables[field]]) ||
     (field === "addresses"
       ? block.addresses !== undefined
       : block.smtp?.[field] !== undefined);
-  const absent = (Object.keys(variables) as (keyof typeof variables)[]).filter(
-    (field) => !given(field),
-  );
+  const absent = fields.filter((field) => !given(field));
   if (absent.length === 0) {
     return repository;
   }
