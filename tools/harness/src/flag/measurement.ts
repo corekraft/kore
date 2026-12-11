@@ -11,11 +11,11 @@ interface MeasuredOverlay {
 }
 
 export function measuresInLocal(
-  entry: ManifestEntry | undefined,
+  entry: Pick<ManifestEntry, "kind"> | undefined,
   overlay: MeasuredOverlay,
 ): boolean {
   return (
-    entry !== undefined &&
+    entry?.kind === "harness" &&
     overlay.environment === LOCAL_ENVIRONMENT &&
     overlay.production !== true
   );

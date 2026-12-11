@@ -6,6 +6,7 @@ import type { FileSystem } from "../runtime/index.js";
 
 vi.mock("./manifest.js");
 
+const HARNESS = { kind: "harness" as const };
 const LOCAL = { environment: "local", production: false };
 const FS = {} as FileSystem;
 
@@ -23,17 +24,15 @@ function manifestEntry(
   };
 }
 
-const HARNESS = manifestEntry("review-delta", "harness");
-
 describe("measuringRule", () => {
-  it("measures every flag the manifest declares, and no undeclared flag", async () => {
+  it("measures a harness flag the manifest declares, and no other flag", async () => {
     vi.mocked(readManifest).mockResolvedValue([
       manifestEntry("review-delta", "harness"),
       manifestEntry("ingress-agentgateway", "feature"),
     ]);
     const measures = await measuringRule(FS, "/repo");
     expect(measures("review-delta", LOCAL)).toBe(true);
-    expect(measures("ingress-agentgateway", LOCAL)).toBe(true);
+    expect(measures("ingress-agentgateway", LOCAL)).toBe(false);
     expect(measures("undeclared", LOCAL)).toBe(false);
   });
 
@@ -57,11 +56,14 @@ describe("measuresInLocal", () => {
   });
 
   it.each([
-    ["a feature flag", manifestEntry("ingress-agentgateway", "feature")],
-    ["an environment flag", manifestEntry("node-port-range", "environment")],
-  ])("measures %s in local with no verification outcome", (_, entry) => {
-    expect(measuresInLocal(entry, LOCAL)).toBe(true);
-  });
+    ["a feature flag", { kind: "feature" as const }],
+    ["an environment flag", { kind: "environment" as const }],
+  ])(
+    "does not measure %s, which still needs an outcome in local",
+    (_, entry) => {
+      expect(measuresInLocal(entry, LOCAL)).toBe(false);
+    },
+  );
 
   it("does not measure a flag the manifest does not declare", () => {
     expect(measuresInLocal(undefined, LOCAL)).toBe(false);
