@@ -139,6 +139,36 @@ test("keeps every service whose verdict is ready", async () => {
   ]);
 });
 
+test("builds appImages from the lock it verified, when the lock changed since appImages was written", async () => {
+  const handed = {
+    undercurrent: {
+      frontend: `ghcr.io/corekraft/undercurrent/frontend@${digest("9")}`,
+      bff: `ghcr.io/corekraft/undercurrent/bff@${digest("9")}`,
+    },
+    retired: {
+      frontend: `ghcr.io/corekraft/retired/frontend@${digest("9")}`,
+      bff: `ghcr.io/corekraft/retired/bff@${digest("9")}`,
+    },
+  };
+  const repository = {
+    ...fakeRepository({ name: "local", features: flagsOn }),
+    goldenPathDelivery: { appImages: handed },
+  } as unknown as Repository;
+
+  const result = await applyGoldenPathAppImages(repository, runner);
+
+  expect(result.goldenPathDelivery?.appImages).toEqual(
+    appImagesFor(["undercurrent", "ledger"]),
+  );
+  expect(verifyAppImageService).not.toHaveBeenCalledWith(
+    runner,
+    "retired",
+    expect.anything(),
+    expect.anything(),
+    expect.anything(),
+  );
+});
+
 test("drops a service whose verdict is absent, warns naming it, and keeps a ready service", async () => {
   vi.mocked(verifyAppImageService).mockImplementation(
     async (_runner, service) => (service === "ledger" ? "absent" : "ready"),

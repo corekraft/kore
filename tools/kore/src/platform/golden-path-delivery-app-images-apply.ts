@@ -9,8 +9,10 @@ import {
   readAppImageLock,
   readServiceSourceRepository,
   verifyAppImageService,
+  type AppImageLock,
 } from "../images/index.js";
 import type { Runner } from "../runtime/index.js";
+import { appImageValues } from "./golden-path-delivery-app-references.js";
 
 type AppImages = NonNullable<GoldenPathDeliveryValues["appImages"]>;
 
@@ -37,7 +39,7 @@ export async function applyGoldenPathAppImages(
     );
   }
   const subjects = trustedAppSubjects(repository);
-  const absent = new Set<string>();
+  const verified: AppImageLock["services"] = {};
   for (const [service, entry] of services) {
     const source = await readServiceSourceRepository(
       repository.root,
@@ -51,18 +53,18 @@ export async function applyGoldenPathAppImages(
       source.repository,
       subjects,
     );
-    if (verdict === "absent") {
-      absent.add(service);
+    if (verdict === "ready") {
+      verified[service] = entry;
+    } else {
       process.stderr.write(
         `warning: app image service ${service} is absent from its registry, so the delivery keeps the template image for it. To fix: publish the service from its platform workflow, run kore images lock --environment ${environment} --service ${service} --commit <40 hex> --frontend sha256:<hex> --bff sha256:<hex> with the new commit and digests, then run the command again.\n`,
       );
     }
   }
-  const current = repository.goldenPathDelivery?.appImages ?? {};
-  const kept = Object.fromEntries(
-    Object.entries(current).filter(([service]) => !absent.has(service)),
+  return withAppImages(
+    repository,
+    appImageValues({ version: 1, services: verified }).appImages,
   );
-  return withAppImages(repository, kept);
 }
 
 function withAppImages(
