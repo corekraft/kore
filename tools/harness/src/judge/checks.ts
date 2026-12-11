@@ -1,5 +1,6 @@
 import type { Runner } from "../runtime/index.js";
 import { principlesCheck, type CarryOption } from "./checks-review.js";
+import { INTEGRATION_JOB, withIntegration } from "./integration-check.js";
 import {
   FULL_JOB,
   FULL_WORKFLOW,
@@ -92,6 +93,7 @@ export type GatherTarget = {
   pr: number;
   runs?: readonly FullRunRow[];
   carry?: CarryOption;
+  integration?: boolean;
 };
 
 export const CI_JOB = "check";
@@ -282,8 +284,12 @@ export async function gatherChecks(
   view: PrView,
   reviewers: readonly string[],
 ): Promise<Checks> {
+  const ci = job(view, CI_JOB);
   return {
-    ci: job(view, CI_JOB),
+    ci:
+      target.integration === true
+        ? withIntegration(ci, job(view, INTEGRATION_JOB))
+        : ci,
     scan: job(view, SCAN_JOB),
     coverage: await coverage(runner, root, target, view),
     principlesReview: await principlesCheck(

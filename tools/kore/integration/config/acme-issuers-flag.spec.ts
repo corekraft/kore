@@ -214,7 +214,9 @@ test("the real vps overlay, with external-gateway and acme-issuers both off, has
 
 test("acme-issuers on without acme-dns01 is refused by validation, naming both flags", async () => {
   await assert.rejects(
-    validateRepository(await withFlags("vps", { [flag]: true })),
+    validateRepository(
+      await withFlags("vps", { [dnsFlag]: false, [flag]: true }),
+    ),
     /flag acme-issuers is on in the vps overlay but requires acme-dns01, which is off there; set "acme-dns01": true in the vps overlay/,
   );
 });

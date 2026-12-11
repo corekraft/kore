@@ -4,7 +4,6 @@ import {
   clearanceAccepted,
   clearanceProof,
   proofEnvironments,
-  runGateOn,
   type Overlay,
   type ReleaseLock,
 } from "../flag/index.js";
@@ -19,7 +18,6 @@ vi.mock("../flag/index.js", () => ({
   clearanceAccepted: vi.fn(),
   clearanceProof: vi.fn(),
   proofEnvironments: vi.fn(),
-  runGateOn: vi.fn(),
 }));
 
 const FLAG = "ingress-agentgateway";
@@ -56,7 +54,6 @@ const ask: ActivationAsk = {
 beforeEach(() => {
   vi.mocked(proofEnvironments).mockResolvedValue(OUTCOME_ENVIRONMENTS);
   vi.mocked(clearanceAccepted).mockResolvedValue(false);
-  vi.mocked(runGateOn).mockResolvedValue(false);
   vi.mocked(activationProofWithRunGate).mockResolvedValue({
     proof: PROOF,
     refused: [],
@@ -101,17 +98,6 @@ describe("activationFor asks the scan for the proof of a flag", () => {
     vi.mocked(activationProofWithRunGate).mockResolvedValue(answer);
     const { context } = fakeContext();
     expect(await activationFor(context, "/repo", ask)).toEqual(answer);
-  });
-});
-
-describe("activationFor hands the scan a gate that reads the proof-run-gate flag from the base", () => {
-  it("reads the flag from the base only when the scan asks for it", async () => {
-    const { context } = fakeContext();
-    await activationFor(context, "/repo", ask);
-    expect(runGateOn).not.toHaveBeenCalled();
-    const target = vi.mocked(activationProofWithRunGate).mock.calls[0]?.[3];
-    expect(await target?.gateOn()).toBe(false);
-    expect(runGateOn).toHaveBeenCalledWith(context.deps.fs, "/repo");
   });
 });
 
