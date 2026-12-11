@@ -47,6 +47,10 @@ rotating any item on the Mac.
 An item the keychain lacks is skipped and named. A value outside letters, digits
 and `_+/=.:-` is refused, without printing it.
 
+While the flag `judge-queue` is on in the local overlay, a `--transfer` sends no
+judge item, and it removes the judge items the host held. `--no-judge` does the
+same with the flag off. A flag that the overlay does not name is off.
+
 ## Check it
 
 On the host, `harness review run <pr>` spawns a reviewer with its minted token.
