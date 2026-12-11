@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.65.0](https://github.com/corekraft/kore/compare/v0.64.0...v0.65.0) (2026-12-11)
+
+
+### Features
+
+* **canary:** make the probe write one tile to the probe cell ([#4399](https://github.com/corekraft/kore/issues/4399)) ([730d96f](https://github.com/corekraft/kore/commit/730d96f5763f6e0ba3c72b9d0b80bb268e333c43))
+* **postgresql:** pass the platform mirror to the PostgreSQL chart behind postgresql-image-mirror ([#4708](https://github.com/corekraft/kore/issues/4708)) ([908f278](https://github.com/corekraft/kore/commit/908f2782481a15a223faddddb64d8bf4d23819b3))
+
 ## [0.64.0](https://github.com/corekraft/kore/compare/v0.63.0...v0.64.0) (2026-12-10)
 
 
