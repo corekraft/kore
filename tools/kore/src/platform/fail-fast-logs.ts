@@ -11,7 +11,11 @@ interface ContainerStatus {
 }
 interface PodItem {
   metadata: { name: string; labels?: Record<string, string> };
-  status?: { phase?: string; containerStatuses?: ContainerStatus[] };
+  status?: {
+    phase?: string;
+    initContainerStatuses?: ContainerStatus[];
+    containerStatuses?: ContainerStatus[];
+  };
 }
 
 function belongsToRelease(pod: PodItem, release: string): boolean {
@@ -25,13 +29,28 @@ export interface PodLogs {
   text: string;
 }
 
-function started(pod: PodItem): boolean {
+function hasRestarted(status: ContainerStatus): boolean {
+  return (status.restartCount ?? 0) > 0;
+}
+
+function allContainers(pod: PodItem): ContainerStatus[] {
+  return [
+    ...(pod.status?.initContainerStatuses ?? []),
+    ...(pod.status?.containerStatuses ?? []),
+  ];
+}
+
+function running(pod: PodItem): boolean {
   return pod.status?.phase === "Running";
+}
+
+function started(pod: PodItem): boolean {
+  return running(pod) || allContainers(pod).some(hasRestarted);
 }
 
 function ready(pod: PodItem): boolean {
   return (
-    started(pod) &&
+    running(pod) &&
     (pod.status?.containerStatuses ?? []).every(
       (status) => status.ready === true,
     )
@@ -47,7 +66,7 @@ async function listPods(runner: Runner, base: string[]): Promise<PodItem[]> {
     );
     return (JSON.parse(stdout) as { items: PodItem[] }).items;
   } catch (error) {
-    if (error instanceof CommandError || NOT_YET_THERE.test(String(error))) {
+    if (NOT_YET_THERE.test(String(error))) {
       return [];
     }
     throw error;
@@ -80,18 +99,17 @@ async function podLogs(
   pod: PodItem,
 ): Promise<string> {
   const name = pod.metadata.name;
-  const restarted = (pod.status?.containerStatuses ?? []).filter(
-    (status) => (status.restartCount ?? 0) > 0,
-  );
   const current = await logsOf(runner, base, [
     name,
     "--all-containers",
     "--prefix",
   ]);
   const previous = await Promise.all(
-    restarted.map((status) =>
-      logsOf(runner, base, [name, "--container", status.name, "--previous"]),
-    ),
+    allContainers(pod)
+      .filter(hasRestarted)
+      .map((status) =>
+        logsOf(runner, base, [name, "--container", status.name, "--previous"]),
+      ),
   );
   return [current, ...previous].filter((text) => text !== "").join("\n");
 }

@@ -195,3 +195,53 @@ test("a namespace that does not exist yet reads as no pods, so there are no logs
 
   await expect(releasePodLogs(runner, base, "registry")).resolves.toEqual([]);
 });
+
+test("a refusal to list pods, such as forbidden access, is rethrown and never read as no pods", async () => {
+  const refused = new CommandError("kubectl", [], {
+    stdout: "",
+    stderr: 'pods is forbidden: User "jun" cannot list resource "pods"',
+    code: 1,
+  });
+  const { runner } = runnerFake(() => {
+    throw refused;
+  });
+
+  await expect(releasePodLogs(runner, base, "registry")).rejects.toBe(refused);
+});
+
+test("a pod whose init container keeps failing has that container's previous logs read, though it never reached Running", async () => {
+  const pending = {
+    metadata: {
+      name: "backstage-1",
+      labels: { "app.kubernetes.io/instance": "registry" },
+    },
+    status: {
+      phase: "Pending",
+      initContainerStatuses: [
+        { name: "wait-for-keycloak", ready: false, restartCount: 1 },
+      ],
+      containerStatuses: [],
+    },
+  };
+  const { run, runner } = clusterWith([pending], (args) =>
+    args.includes("--previous") ? "keycloak unreachable" : "",
+  );
+
+  await expect(releasePodLogs(runner, base, "registry")).resolves.toEqual([
+    { pod: "backstage-1", ready: false, text: "keycloak unreachable" },
+  ]);
+  expect(run).toHaveBeenCalledWith(
+    "kubectl",
+    [
+      ...base,
+      "logs",
+      "backstage-1",
+      "--container",
+      "wait-for-keycloak",
+      "--previous",
+      "--tail",
+      "20",
+    ],
+    { capture: true },
+  );
+});
