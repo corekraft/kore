@@ -36,6 +36,7 @@ vi.mock("./runner.js", async (importOriginal) => {
   return {
     CommandError: actual.CommandError,
     CommandTimeoutError: actual.CommandTimeoutError,
+    redactionMarker: actual.redactionMarker,
     ProcessRunner: vi.fn(),
     RecordingRunner: vi.fn(),
     withSignal: vi.fn(),

@@ -1,7 +1,8 @@
 import { spawn } from "node:child_process";
-import { redactionMarker } from "./redaction-marker.js";
 import { killGroup, liveGroups } from "./live-groups.js";
 import { Watchdog, type Signal } from "./watchdog.js";
+
+export const redactionMarker = "<redacted>";
 
 export interface RunOptions {
   cwd?: string;

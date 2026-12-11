@@ -3,11 +3,11 @@ import { appendFile, mkdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import {
   CommandError,
+  redactionMarker,
   type RunOptions,
   type RunResult,
   type Runner,
 } from "./runner.js";
-import { redactionMarker } from "./redaction-marker.js";
 
 export type JournalEntry =
   | {
