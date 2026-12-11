@@ -15,3 +15,7 @@ parent: #3183
 ---
 
 # Idea 0142: The judge precheck passes a diff gated upstream by a refusal on a declared off flag
+
+## Status, 2026-12-11
+
+The rule `judge-upstream-gate` stays in audit. [The replay decision](https://github.com/corekraft/kore/issues/3954#issuecomment-7625774298) found 0 would-pass pull requests in 2206 commits of main. It stops the sample wiring. New pull requests probably cannot reach the sample of 10. Plan the work again only if the audit window counts 10 would-pass pull requests.
