@@ -51,6 +51,8 @@ export const GUARD_METRICS: readonly string[] = [
 export const proofActivationMetric = (environment: string): string =>
   `proofActivation.${environment}.seconds`;
 
+const NAMED_PROOF_ACTIVATION_ENVIRONMENTS = ["vps"];
+
 export function flowMetricNames(): string[] {
   return [
     ...metricPaths(
@@ -59,6 +61,6 @@ export function flowMetricNames(): string[] {
         minCompletedIdeas: 1,
       }),
     ),
-    proofActivationMetric("vps"),
+    ...NAMED_PROOF_ACTIVATION_ENVIRONMENTS.map(proofActivationMetric),
   ];
 }

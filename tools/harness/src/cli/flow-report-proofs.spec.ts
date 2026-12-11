@@ -25,10 +25,15 @@ describe("reportProofsOf: the proofs the flow report reads for proof activation"
     expect(verificationProofs).toHaveBeenCalledWith(context);
   });
 
-  it("gives no proofs when the flag domain names an error, so the report still builds without them", async () => {
+  it("gives no proofs when the flag domain names an error, and says on stderr why proof activation is not read", async () => {
+    const stderr = vi.fn();
+    const failing = contextWith({ stderr });
     vi.mocked(verificationProofs).mockResolvedValue({
       error: "Cannot read the release chart lock lock.json.",
     });
-    expect(await reportProofsOf(context)).toEqual([]);
+    expect(await reportProofsOf(failing)).toEqual([]);
+    expect(stderr).toHaveBeenCalledWith(
+      "Proof to activation is not read: Cannot read the release chart lock lock.json. The flow report is built without it.\n",
+    );
   });
 });
