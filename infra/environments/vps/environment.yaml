@@ -137,7 +137,7 @@
       "database-backups": false,
       "openbao-snapshots": false,
       "dynamic-ddl-credential": false,
-      "postgresql-image-mirror": false,
+      "postgresql-image-mirror": true,
       "canary-prober": false,
       "judge-host": false,
       "host-update-shadow": true

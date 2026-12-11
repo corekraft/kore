@@ -11,11 +11,12 @@ import {
 const flag = "postgresql-image-mirror";
 const overlays = ["local", "vps", "managed-example"];
 
-test("postgresql-image-mirror is declared false in every overlay, so the PostgreSQL chart takes no mirror repository until a recorded live outcome", async () => {
+test("postgresql-image-mirror is on only in vps, which has a recorded live outcome, so no other overlay's PostgreSQL chart takes a mirror repository", async () => {
   for (const name of overlays) {
     const repository = await loadRepository(name);
-    assert.equal(repository.environment.features?.[flag], false, name);
-    assert.equal(featureEnabled(repository.environment, flag), false, name);
+    const on = name === "vps";
+    assert.equal(repository.environment.features?.[flag], on, name);
+    assert.equal(featureEnabled(repository.environment, flag), on, name);
   }
 });
 
