@@ -1,7 +1,7 @@
 import { isBranchReview } from "./schema-review.js";
 import {
   PAYLOAD_RULES,
-  type EvidenceOrigin,
+  type PayloadOrigin,
   type RolloutOrigin,
   type WorktreePrunedOrigin,
 } from "./schema-payload.js";
@@ -61,7 +61,7 @@ export interface EventInput
     Partial<TerminalOrigin>,
     Partial<RolloutOrigin>,
     Partial<WorktreePrunedOrigin>,
-    Partial<EvidenceOrigin> {
+    Partial<PayloadOrigin> {
   id?: string;
   source: Source;
   kind: Kind;

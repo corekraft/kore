@@ -1,89 +1,20 @@
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
-import { join } from "node:path";
-import { promisify } from "node:util";
 import { test } from "vitest";
 import {
   featureEnabled,
   loadRepository,
-  platformHelmArgs,
   readinessGatedOff,
   validateRepository,
-  featureHelmArgs,
-  type Repository,
 } from "../../src/config/index.js";
-
-const run = promisify(execFile);
-const flag = "acme-dns01";
-const chartPath = "infra/charts/platform-certificate";
-const exampleDomain = "example.com";
-const runTime = { KORE_PLATFORM_DOMAIN: exampleDomain };
-
-function withoutInClusterCa(base: Repository): Record<string, boolean> {
-  const features = { ...base.environment.features };
-  if (features["in-cluster-ca"] === true) {
-    features["in-cluster-ca"] = false;
-  }
-  return features;
-}
-
-async function withAcme(name: string, on: boolean): Promise<Repository> {
-  const base = await loadRepository(name);
-  return {
-    ...base,
-    environment: {
-      ...base.environment,
-      features: { ...withoutInClusterCa(base), [flag]: on },
-    },
-  };
-}
-
-async function renderCertificate(
-  repository: Repository,
-  suborgs: readonly string[] = [],
-): Promise<string> {
-  const component = repository.catalog.components.find(
-    (c) => c.name === "kore-local-tls",
-  )!;
-  const { stdout } = await run("helm", [
-    "template",
-    component.name,
-    join(repository.root, chartPath),
-    "--namespace",
-    component.namespace,
-    ...featureHelmArgs(repository.environment),
-    ...platformHelmArgs(
-      repository.environment,
-      component.name,
-      runTime,
-      suborgs,
-    ),
-  ]);
-  return stdout;
-}
-
-function clusterIssuers(rendered: string): string[] {
-  return rendered
-    .split(/^---$/m)
-    .filter((document) => /^kind: ClusterIssuer$/m.test(document));
-}
-
-function certificates(rendered: string): string[] {
-  return rendered
-    .split(/^---$/m)
-    .filter((document) => /^kind: Certificate$/m.test(document));
-}
-
-function dnsNames(document: string): string[] {
-  return [...document.matchAll(/^\s+- "([^"]+)"$/gm)].map((m) => m[1]!);
-}
-
-function wildcards(rendered: string): string[] {
-  return certificates(rendered).filter((document) =>
-    dnsNames(document).some((name) => name.startsWith("*.")),
-  );
-}
-
+import {
+  certificates,
+  clusterIssuers,
+  dnsNames,
+  flag,
+  renderCertificate,
+  wildcards,
+  withAcme,
+} from "./acme-dns01-flag-support.js";
 test("vps declares acme-dns01 off, so no Let's Encrypt issuer is rendered (dark until a live outcome)", async () => {
   const repository = await loadRepository("vps");
   assert.equal(repository.environment.features?.[flag], false);
@@ -231,7 +162,7 @@ test("the issuance count is two per suborg and one pair for platform: a render h
   }
 });
 
-test("every wildcard Certificate is issued by the staging issuer, and no Certificate references production (production waits for a staging Ready outcome)", async () => {
+test("the chart defaults issue every wildcard Certificate from the staging issuer, and no Certificate references production", async () => {
   const rendered = await renderCertificate(await withAcme("vps", true), [
     "reference",
   ]);
@@ -244,6 +175,27 @@ test("every wildcard Certificate is issued by the staging issuer, and no Certifi
   assert.equal(
     certificates(rendered).some((document) =>
       /name: letsencrypt-production/.test(document),
+    ),
+    false,
+  );
+});
+
+test("with the flag on and the vps values, every wildcard Certificate is issued by the production issuer, and none by staging", async () => {
+  const rendered = await renderCertificate(
+    await withAcme("vps", true),
+    ["reference"],
+    true,
+  );
+  assert.ok(wildcards(rendered).length > 0);
+  for (const document of wildcards(rendered)) {
+    assert.match(
+      document,
+      /issuerRef:\n\s+kind: ClusterIssuer\n\s+name: letsencrypt-production/,
+    );
+  }
+  assert.equal(
+    certificates(rendered).some((document) =>
+      /name: letsencrypt-staging/.test(document),
     ),
     false,
   );
