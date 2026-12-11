@@ -129,3 +129,45 @@ so new workloads are denied while either is unavailable. `kore platform status`
 already reported each component's first failed check, now including this one.
 The opt-in `npm run test:integration:admission` scales the registry to zero,
 asserts the denial and the degraded report, and restores it in `finally`.
+
+## Refinement (2026-12-10): the watch names the logs of pods not ready
+
+A failed release rolls back, and the rollback removes the failing pods, so
+their logs were gone by the time Helm's error was printed. A pod that is
+running but not ready never reaches a finding, so a fatal state could not
+name it either. Each look now also reads the release's pods with
+`platform/fail-fast-logs.ts`: one `kubectl get pods`, then for each pod that is
+not ready and has started (Running, Failed, or a container that has restarted),
+`kubectl logs --all-containers --prefix --tail 20`, plus `--previous` for each
+container that has restarted. Ready pods are not read.
+
+The watch keeps the text across looks. A pod that is ready on a later look is
+dropped from the kept text, so a failure for another reason does not name its
+startup logs. A pod that is gone keeps its last text, which is the case the
+rollback creates. When Helm or a readiness wait fails on its own, the error
+appends those kept logs under "Logs of pods not ready, read before any rollback
+removed them:" after the watch's last findings. The error keeps its type.
+
+The cost is one extra `kubectl get pods` and one `kubectl logs` per not-ready
+pod for each 5s look, all read-only, in the component's namespace.
+
+## Refinement (2026-12-11): the logs are behind a flag, masked, and never cancel a release
+
+The read is behind the feature flag `platform-release-failure-logs`. It applies
+to `local`, `vps` and `managed-example`, and is `false` in all three environment
+overlays. While it is off, the watch makes no new `kubectl` call, and a failed
+release's error is unchanged.
+
+Before the watch keeps a log text, it masks the text line by line: the password
+in a URL's userinfo, an email address, the credential after `Bearer` or `Basic`,
+and the value after a `=` or `:` whose key the operation journal's
+sensitive-name check matches, quoted JSON keys included. The rest of the line
+stays readable, so a cause such as a permission denial on `CREATE DATABASE` is
+kept. The mask is best effort. A secret in a shape it does not match is kept,
+and the flag is the off switch.
+
+The read is advisory, as the watch is. A failed read of the logs (a
+`CommandError`, a timed-out read included) does not cancel the command. The
+watch keeps the text it already stored and tries again at the next look, and
+Helm's own result decides the release. A read that fails with any other kind of
+error still propagates, as a failed read of the namespace's findings does.
