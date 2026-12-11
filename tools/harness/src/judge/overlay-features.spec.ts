@@ -23,6 +23,19 @@ describe("featuresOf reads the features object of an environment overlay", () =>
     expect(featuresOf('{"features": {')).toBeNull();
   });
 
+  it.each([
+    ["an empty array", "[]"],
+    ["null", "null"],
+    ["a JSON string", '"vps"'],
+    ["a number", "7"],
+    ["a boolean", "true"],
+  ])(
+    "reads no features when the overlay is %s, not an object",
+    (_name, text) => {
+      expect(featuresOf(text)).toBeNull();
+    },
+  );
+
   it("reads no features when no text is given, so the caller cannot tell", () => {
     expect(featuresOf(undefined)).toBeNull();
   });

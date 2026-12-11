@@ -6,21 +6,24 @@ export type OverlayComparison = "same" | "different" | "unreadable";
 
 const VALUES_KEY = "componentValues";
 
+function isObject(value: unknown): value is OverlayFeatures {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
 export function featuresOf(text: string | undefined): OverlayFeatures | null {
   if (text === undefined) {
     return null;
   }
   try {
-    const features = (JSON.parse(text) as { features?: unknown } | null)
-      ?.features;
+    const overlay: unknown = JSON.parse(text);
+    if (!isObject(overlay)) {
+      return null;
+    }
+    const features = overlay["features"];
     if (features === undefined) {
       return {};
     }
-    return typeof features === "object" &&
-      features !== null &&
-      !Array.isArray(features)
-      ? (features as OverlayFeatures)
-      : null;
+    return isObject(features) ? features : null;
   } catch (error) {
     if (error instanceof SyntaxError) {
       return null;
