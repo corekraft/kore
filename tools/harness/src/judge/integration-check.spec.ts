@@ -1,5 +1,29 @@
-import { describe, expect, it } from "vitest";
-import { withIntegration } from "./integration-check.js";
+import { describe, expect, it, vi } from "vitest";
+import type { FileSystem } from "../runtime/index.js";
+import { integrationGateOn, withIntegration } from "./integration-check.js";
+import { localFlagOn } from "./self-change-flag.js";
+
+vi.mock("./self-change-flag.js");
+
+const FS = {} as FileSystem;
+const ROOT = "/repo";
+
+describe("the judge-integration-check gate", () => {
+  it("is on when the local overlay sets the judge-integration-check flag true", async () => {
+    vi.mocked(localFlagOn).mockResolvedValue(true);
+    expect(await integrationGateOn(FS, ROOT)).toBe(true);
+    expect(localFlagOn).toHaveBeenCalledExactlyOnceWith(
+      FS,
+      ROOT,
+      "judge-integration-check",
+    );
+  });
+
+  it("is off when the local overlay sets the judge-integration-check flag false", async () => {
+    vi.mocked(localFlagOn).mockResolvedValue(false);
+    expect(await integrationGateOn(FS, ROOT)).toBe(false);
+  });
+});
 
 const PASSED = { result: "pass" } as const;
 const CHECK_FAILED = {
