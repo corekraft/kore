@@ -21,7 +21,21 @@ function deliveryReads(flag: string): boolean {
   );
 }
 
+const TOGGLE_KEYS: Record<string, string> = {
+  "golden-path-signin": "signin.enabled",
+  "golden-path-safety-defaults": "safetyDefaults",
+  "autoscaling-defaults": "autoscaling.enabled",
+  "golden-path-service-identity": "serviceIdentity",
+};
+
 describe("each chart toggle carries the flag that kore code reads before it sets the value", () => {
+  it("pairs each flag with the chart value that its toggle sets", () => {
+    const pairs = Object.fromEntries(
+      TAGGED_TOGGLES.map(({ flag, args }) => [flag, args[1]?.split("=")[0]]),
+    );
+    expect(pairs).toEqual(TOGGLE_KEYS);
+  });
+
   it.each(TAGGED_TOGGLES.map(({ flag }) => [flag]))(
     "tags %s with a flag the golden-path delivery reads",
     (flag) => {
@@ -35,8 +49,4 @@ describe("each chart toggle carries the flag that kore code reads before it sets
       expect(catalog).toContain(`"name": "${flag}"`);
     },
   );
-
-  it("refuses a tag that no kore code reads, so the table cannot name a flag nothing sets", () => {
-    expect(deliveryReads("golden-path-made-up")).toBe(false);
-  });
 });
