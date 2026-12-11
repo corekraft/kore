@@ -2,7 +2,6 @@ import { readFile } from "node:fs/promises";
 import { beforeEach, expect, test, vi } from "vitest";
 import {
   absolute,
-  acmeDns01Values,
   chartDeliveryValues,
   componentValues,
   helmInstalledComponents,
@@ -186,7 +185,7 @@ test("a delivered platform-config release takes the backup facts text last, afte
   });
 });
 
-test("a delivered release takes the suborg listener values, then the acme-dns01 values, last, built from the delivery's platform domain, since Argo CD never reads Helm arguments", async () => {
+test("a delivered release takes the suborg listener values last, built from the delivery's platform domain, since Argo CD never reads Helm arguments", async () => {
   const repo = withComponents(
     undefined,
     fakeComponent({ name: "kore-platform-config", kind: "local-chart" }),
@@ -194,10 +193,6 @@ test("a delivered release takes the suborg listener values, then the acme-dns01 
   vi.mocked(chartDeliveryValues).mockReturnValue(delivered);
   vi.mocked(backupFactsValueText).mockReturnValue('{"backupFacts":{}}');
   vi.mocked(suborgListenersValueText).mockReturnValue('{"suborgListeners":{}}');
-  vi.mocked(acmeDns01Values).mockReturnValueOnce({
-    zone: "example.com",
-    suborgs: ["platform"],
-  });
   const composed = await composeChartDelivery(repo, "lock.json");
   expect(suborgListenersValueText).toHaveBeenCalledWith(
     repo,
@@ -205,11 +200,7 @@ test("a delivered release takes the suborg listener values, then the acme-dns01 
     "kore.internal",
   );
   expect(composed.chartDelivery?.releaseValues).toEqual({
-    "kore-platform-config": [
-      '{"backupFacts":{}}',
-      '{"suborgListeners":{}}',
-      '{"acmeDns01":{"zone":"example.com","suborgs":["platform"]}}',
-    ],
+    "kore-platform-config": ['{"backupFacts":{}}', '{"suborgListeners":{}}'],
   });
 });
 
