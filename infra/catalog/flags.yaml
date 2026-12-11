@@ -75,6 +75,11 @@
         "applies": ["local", "vps", "managed-example"]
       },
       {
+        "name": "platform-alert-keep",
+        "kind": "feature",
+        "applies": ["local", "vps"]
+      },
+      {
         "name": "service-probes",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example"]
