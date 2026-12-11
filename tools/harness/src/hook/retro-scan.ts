@@ -36,6 +36,7 @@ export interface ScanOptions {
   ledgerAudits?: readonly AuditFigures[];
   evidence?: boolean;
   roles?: Readonly<Record<string, string>>;
+  launchPromptExclusion?: boolean;
 }
 
 interface AuditFigures {
@@ -66,6 +67,7 @@ export {
   windowStart,
 } from "./retro-marker.js";
 export { recordScanFigures } from "./retro-main-record.js";
+export { launchPromptExclusionOn } from "./retro-launch-prompt.js";
 
 const emptyStats = (): RuleStats => ({
   warnings: 0,
@@ -274,6 +276,7 @@ export async function scan(
     ledgerAudits = [],
     evidence = false,
     roles = {},
+    launchPromptExclusion = false,
   }: ScanOptions = {},
 ) {
   const included = sources
@@ -287,7 +290,10 @@ export async function scan(
   for (const source of included) {
     const session = await source.read();
     skippedLines += session.skipped;
-    tally.add(source.id, new SessionAnalysis(session));
+    tally.add(
+      source.id,
+      new SessionAnalysis(session, { launchPromptExclusion }),
+    );
   }
   const firsts = included.flatMap((item) => item.first ?? []).sort();
   const lasts = included.flatMap((item) => item.last ?? []).sort();

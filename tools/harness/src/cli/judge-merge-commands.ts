@@ -33,6 +33,11 @@ import {
   targetOf,
   verdictOf,
 } from "./judge-merge-verdict.js";
+import {
+  closeTickets,
+  planTickets,
+  type TicketOutcome,
+} from "./judge-merge-tickets.js";
 
 const MERGE_USAGE =
   "Run `harness judge merge <pr> [--json] [--reviewer <login>[,<login>]] [--repo <owner/name>]`.";
@@ -46,6 +51,28 @@ function approvalJson(approval: Approval) {
       ? {}
       : { carriedFrom: approval.carriedFrom }),
   };
+}
+
+function ticketLines(outcome: TicketOutcome | undefined): string {
+  if (outcome === undefined) {
+    return "";
+  }
+  return [
+    ...outcome.closed.map((url) => `closed: ${url}\n`),
+    ...outcome.leftOpen.map(
+      (item) =>
+        `left open: ${item.url} is an idea ticket. It closes only through its outcome: run \`${item.command}\`.\n`,
+    ),
+  ].join("");
+}
+
+function unclosedLines(pr: number, outcome: TicketOutcome | undefined): string {
+  return (outcome?.unclosed ?? [])
+    .map(
+      (item) =>
+        `PR #${pr} merged, but ticket ${item.title === undefined ? item.url : `"${item.title}" (${item.url})`} stayed open: ${item.reason}. Close it with \`${item.command}\`.\n`,
+    )
+    .join("");
 }
 
 function refused(
@@ -172,16 +199,27 @@ async function runMerge(context: CommandContext): Promise<number> {
       { context, root, repo, pr, app },
       report.head,
     );
+    const tickets = await planTickets(
+      context,
+      root,
+      { repo, pr, rerun: `harness judge merge ${pr}${repoHint(app, repo)}` },
+      report.idea,
+    );
     const scope = { context, root, repo, pr, head: report.head };
     await (report.releaseProof === undefined
       ? squashMerge(scope, app)
       : mergeRelease(scope));
+    const outcome =
+      tickets === undefined
+        ? undefined
+        : await closeTickets(context, root, tickets);
     const { audited, unverified } = resultsOf(report, app);
     deps.stdout(
       json
-        ? `${JSON.stringify({ pr, merged: true, head: report.head, approval: approvalJson(approval), ...carryJson(carries), ...(audited.length === 0 ? {} : { audited }), ...(unverified.length === 0 ? {} : { unverified }) })}\n`
-        : `PR #${pr}: squash-merged at ${report.head} on ${approvalText(approval)}\n${carryLines(carries)}${auditLines(audited)}${unverifiedLines(unverified)}`,
+        ? `${JSON.stringify({ pr, merged: true, head: report.head, approval: approvalJson(approval), ...carryJson(carries), ...(audited.length === 0 ? {} : { audited }), ...(unverified.length === 0 ? {} : { unverified }), ...(outcome === undefined ? {} : { tickets: outcome }) })}\n`
+        : `PR #${pr}: squash-merged at ${report.head} on ${approvalText(approval)}\n${carryLines(carries)}${auditLines(audited)}${unverifiedLines(unverified)}${ticketLines(outcome)}`,
     );
+    deps.stderr(unclosedLines(pr, outcome));
     return 0;
   } catch (error) {
     return failed(context, error);

@@ -1,6 +1,9 @@
-import { Ledger } from "../ledger/index.js";
 import { openLedger } from "./ledger-commands.js";
 import { mergeRunActivate } from "./flag-activate-merge-run.js";
+import {
+  recordedLabels,
+  type ActivationLedger,
+} from "./flag-activation-records.js";
 import { noOutcomeMessage } from "./flag-activate-messages.js";
 import { provenanceOn } from "./outcome-provenance.js";
 import type {
@@ -43,7 +46,7 @@ async function clearanceOn(
 }
 
 async function recordActivation(
-  ledger: Ledger,
+  ledger: ActivationLedger,
   { deps }: CommandContext,
   flag: string,
   environment: string,
@@ -194,9 +197,9 @@ async function activateFlag(context: CommandContext): Promise<number> {
   if ("error" in opened) {
     throw new FlagError(opened.error);
   }
-  const label = `${flag}@${environment}`;
-  const logged = await opened.ledger.list({ kind: "flag.activated" });
-  const recorded = logged.events.some((e) => e.label === label);
+  const recorded = (await recordedLabels(opened.ledger)).has(
+    `${flag}@${environment}`,
+  );
   const turningOn = overlay.features[flag] !== true;
   if (turningOn) {
     await deps.fs.writeFile(
@@ -219,7 +222,7 @@ async function activateFlag(context: CommandContext): Promise<number> {
 
 const activateHelp: CommandHelp = {
   purpose:
-    "Turns a feature flag on in an environment overlay (infra/environments/<environment>/environment.yaml) and records a flag.activated ledger event. It turns the flag on only when a confirmed verification outcome for that flag and environment is recorded, from a live run or an owner waiver; without one it changes nothing. With --source merge-run in vps, the merge that carries the flag is the run: the overlay turns on, and no outcome is read or recorded. An outcome is matched by the overlay's name or its kubeContext (vps by kore-vps), and every environment overlay is read; the kubeContext counts only when it is not REQUIRED, is not the name of a different overlay, and no other overlay sets it. An outcome under any other environment does not count. A non-local environment also takes a recorded release-gate clearance of local proof for the flag, in place of its own live run (local proof clears a flag for every non-local environment). With loop-owner-stop on in the main checkout's local overlay (off by default), a loop session, one with KORE_ROLE set, is refused for every environment while the owner's hold all on #1923 stands, until the owner writes an untagged resume. In an environment the overlay marks production (ADR 0147) an owner waiver is not accepted: a live run turns the flag on there, or a clearance of local proof (local proof clears a flag for every non-local environment). With flag-cleanup-tickets on in the local overlay, a feature or harness flag turned on in local also opens one cleanup ticket; a ticket that cannot open only warns, and a rerun of the same command opens it. " +
+    "Turns a feature flag on in an environment overlay (infra/environments/<environment>/environment.yaml) and records a flag.activated ledger event. It turns the flag on only when a confirmed verification outcome for that flag and environment is recorded, from a live run or an owner waiver; without one it changes nothing. With --source merge-run in vps, the merge that carries the flag is the run: the overlay turns on and a flag.activation-pending event is recorded; no outcome is read, and the activation is recorded when this command later runs without --source. An outcome is matched by the overlay's name or its kubeContext (vps by kore-vps), and every environment overlay is read; the kubeContext counts only when it is not REQUIRED, is not the name of a different overlay, and no other overlay sets it. An outcome under any other environment does not count. A non-local environment also takes a recorded release-gate clearance of local proof for the flag, in place of its own live run (local proof clears a flag for every non-local environment). With loop-owner-stop on in the main checkout's local overlay (off by default), a loop session, one with KORE_ROLE set, is refused for every environment while the owner's hold all on #1923 stands, until the owner writes an untagged resume. In an environment the overlay marks production (ADR 0147) an owner waiver is not accepted: a live run turns the flag on there, or a clearance of local proof (local proof clears a flag for every non-local environment). With flag-cleanup-tickets on in the local overlay, a feature or harness flag turned on in local also opens one cleanup ticket; a ticket that cannot open only warns, and a rerun of the same command opens it. " +
     'A confirmed live run is refused when its shared run, named by its Run line, holds a refuted or inconclusive verification; the refusal names the failed flag and its record, and a rerun under a new run name counts. For judge-pattern-none it also refuses until harness judge replay-none has recorded a pass under the current none rule ("A change no pattern fits declares none, with one reason", docs/decisions/0224-a-change-no-pattern-fits-declares-none-with-one-reason.md).',
   when: "After a live run of the flag in the environment has been recorded with harness outcome record, to turn the flag on in that environment. With --source merge-run in vps, after the merge that carries the flag, to turn it on with no outcome.",
   whenNot:
@@ -232,7 +235,7 @@ const activateHelp: CommandHelp = {
     "chart-lock":
       "The release's platform-charts.lock.json, for a live run that recorded a main chart lock: the run counts only when its charts equal this release lock. A relative path is read from the repository root.",
     source:
-      "Only merge-run, on vps: the merge that carries the flag is its run, so no outcome is needed and no event is recorded. Needs flag-activate-accepts-merge-run on in local.",
+      "Only merge-run, on vps: the merge that carries the flag is its run, so no outcome is needed. It records a flag.activation-pending event, which stays until a later activation without --source records the activation. Needs flag-activate-accepts-merge-run on in local.",
   },
   operand:
     "The feature flag to turn on, as declared in the environment overlay.",
@@ -268,7 +271,7 @@ const activateHelp: CommandHelp = {
   effects: {
     kind: "mutates",
     detail:
-      "when the flag is off, rewrites its false entry to true in infra/environments/<environment>/environment.yaml and appends one flag.activated event to the ledger; with --source merge-run it rewrites the entry and appends no event; a refused run writes nothing",
+      "when the flag is off, rewrites its false entry to true in infra/environments/<environment>/environment.yaml and appends one flag.activated event to the ledger; with --source merge-run it rewrites the entry and appends one flag.activation-pending event, and restores the entry if that append fails; a refused run writes nothing",
   },
   seeAlso: ["flag audit", "outcome record", "judge replay-none"],
 };
