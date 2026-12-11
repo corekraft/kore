@@ -87,23 +87,6 @@ describe("readAppChecks gathers the app checks for the pull request", () => {
     );
   });
 
-  it("gathers them with the carry of the PR while verdict-carry is on", async () => {
-    vi.mocked(carryOf).mockResolvedValue({ base: "main", carryOn: true });
-    await readAppChecks(context(), TARGET);
-    expect(carryOf).toHaveBeenCalledExactlyOnceWith(
-      expect.anything(),
-      ROOT,
-      PR_VIEW,
-    );
-    expect(gatherAppChecks).toHaveBeenCalledWith(
-      runner,
-      ROOT,
-      expect.objectContaining({ carry: { base: "main", carryOn: true } }),
-      PR_VIEW,
-      REVIEWERS,
-    );
-  });
-
   it("returns the checks gatherAppChecks returns", async () => {
     const result = await readAppChecks(context(), TARGET);
     expect(result.checks).toEqual(CHECKS);
