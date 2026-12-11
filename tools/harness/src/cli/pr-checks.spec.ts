@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { checkOutcome } from "../ledger/index.js";
 import type { Clock, Runner } from "../runtime/index.js";
 import {
   CHECKS_BOUND_MS,
@@ -10,6 +11,11 @@ import {
   type CheckRun,
   type ChecksReport,
 } from "./pr-checks.js";
+
+vi.mock("../ledger/index.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../ledger/index.js")>()),
+  checkOutcome: vi.fn(),
+}));
 
 const URL = "https://github.com/corekraft/kore/actions/runs/1";
 
@@ -54,65 +60,29 @@ const report = (
   pending: checks.filter((c) => c.outcome === "pending").map((c) => c.name),
 });
 
-describe("a check run and a commit status classify to pass, fail or pending", () => {
-  it("reads a completed successful, neutral or skipped check run as a pass", () => {
+describe("checkRuns names each check and takes its outcome from checkOutcome", () => {
+  it("gives each check run and commit status its name and URL, and the outcome checkOutcome reads", () => {
+    vi.mocked(checkOutcome)
+      .mockReturnValueOnce("pass")
+      .mockReturnValueOnce("pending")
+      .mockReturnValueOnce("fail");
+
     expect(
       checkRuns({
         statusCheckRollup: [
           run("check", "COMPLETED", "SUCCESS"),
-          run("lint", "COMPLETED", "NEUTRAL"),
-          run("docs", "COMPLETED", "SKIPPED"),
+          run("coverage", "IN_PROGRESS"),
+          status("scan", "ERROR"),
         ],
       }),
     ).toEqual([
       { name: "check", outcome: "pass", url: URL },
-      { name: "lint", outcome: "pass", url: URL },
-      { name: "docs", outcome: "pass", url: URL },
+      { name: "coverage", outcome: "pending", url: URL },
+      { name: "scan", outcome: "fail", url: URL },
     ]);
-  });
-
-  it("reads a completed check run with a failing conclusion as a fail, naming the check", () => {
-    expect(
-      checkRuns({
-        statusCheckRollup: [run("scan", "COMPLETED", "FAILURE")],
-      }),
-    ).toEqual([{ name: "scan", outcome: "fail", url: URL }]);
-  });
-
-  it("reads a check run that has not completed as pending, never as a pass", () => {
-    expect(
-      checkRuns({
-        statusCheckRollup: [
-          run("check", "IN_PROGRESS"),
-          run("scan", "QUEUED"),
-          run("docs", "COMPLETED", ""),
-        ],
-      }),
-    ).toEqual([
-      { name: "check", outcome: "pending", url: URL },
-      { name: "scan", outcome: "pending", url: URL },
-      { name: "docs", outcome: "fail", url: URL },
-    ]);
-  });
-
-  it("reads a commit status by its state: SUCCESS passes, PENDING and EXPECTED wait, anything else fails", () => {
-    expect(
-      checkRuns({
-        statusCheckRollup: [
-          status("a", "SUCCESS"),
-          status("b", "PENDING"),
-          status("c", "EXPECTED"),
-          status("d", "ERROR"),
-          status("e", "FAILURE"),
-        ],
-      }),
-    ).toEqual([
-      { name: "a", outcome: "pass", url: URL },
-      { name: "b", outcome: "pending", url: URL },
-      { name: "c", outcome: "pending", url: URL },
-      { name: "d", outcome: "fail", url: URL },
-      { name: "e", outcome: "fail", url: URL },
-    ]);
+    expect(checkOutcome).toHaveBeenCalledWith(
+      expect.objectContaining({ name: "check", status: "COMPLETED" }),
+    );
   });
 
   it("reads no rollup at all as no checks, so the caller can wait for them to appear", () => {
@@ -154,6 +124,7 @@ describe("readChecks reads the PR's check runs through the runner and gh, with t
   }
 
   it("asks gh for the PR's status check rollup in the named repository and settles it", async () => {
+    vi.mocked(checkOutcome).mockReturnValueOnce("pass");
     const f = fixture(
       JSON.stringify({
         statusCheckRollup: [run("check", "COMPLETED", "SUCCESS")],

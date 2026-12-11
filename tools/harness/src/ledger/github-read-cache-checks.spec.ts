@@ -1,9 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { repositoryGraphql } from "./github-graphql.js";
+import { checkOutcome } from "./check-outcome.js";
 import { pollReadCache } from "./github-read-cache.js";
 import { fakeClock, fakeFileSystem, fakeRunner } from "./ledger-support.js";
 import { acquire } from "./poll-lock.js";
 
+vi.mock("./check-outcome.js", () => ({ checkOutcome: vi.fn() }));
 vi.mock("./github-graphql.js", () => ({ repositoryGraphql: vi.fn() }));
 vi.mock("./poll-lock.js", () => ({ acquire: vi.fn() }));
 
@@ -52,6 +54,7 @@ beforeEach(() => {
 describe("pollReadCache reads each check's outcome", () => {
   it("reports a check that is still running as pending, never as passing", async () => {
     const d = deps();
+    vi.mocked(checkOutcome).mockReturnValue("pending");
     vi.mocked(acquire).mockResolvedValue(heldLock());
     vi.mocked(repositoryGraphql).mockResolvedValue(
       answer([

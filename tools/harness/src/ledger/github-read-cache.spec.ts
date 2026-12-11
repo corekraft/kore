@@ -1,9 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { repositoryGraphql } from "./github-graphql.js";
+import { checkOutcome } from "./check-outcome.js";
 import { pollReadCache, readCachePath } from "./github-read-cache.js";
 import { fakeClock, fakeFileSystem, fakeRunner } from "./ledger-support.js";
 import { acquire } from "./poll-lock.js";
 
+vi.mock("./check-outcome.js", () => ({ checkOutcome: vi.fn() }));
 vi.mock("./github-graphql.js", () => ({ repositoryGraphql: vi.fn() }));
 vi.mock("./poll-lock.js", () => ({ acquire: vi.fn() }));
 
@@ -117,6 +119,10 @@ describe("pollReadCache writes what GitHub holds", () => {
     const d = deps();
     vi.mocked(acquire).mockResolvedValue(heldLock());
     vi.mocked(repositoryGraphql).mockResolvedValue(answer([pull], [issue]));
+
+    vi.mocked(checkOutcome)
+      .mockReturnValueOnce("pass")
+      .mockReturnValueOnce("fail");
 
     expect((await pollReadCache(d)).ok).toBe(true);
     expect(repositoryGraphql).toHaveBeenCalledTimes(1);
