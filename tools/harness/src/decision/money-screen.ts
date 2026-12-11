@@ -139,23 +139,8 @@ const PATTERNS: readonly RegExp[] = [
   USAGE_BASED,
 ];
 
-const ZERO_NOT_DIGIT_RUN =
-  "(?<![\\d.,'’\\u00a0\\u202f])(?<!\\d[ \\u00a0\\u202f])";
-
-const ZERO_PERIOD =
-  "(?: (?:a|an|per|each|every) (?:hour|day|month|quarter|year|seat|user))?";
-
-const ZERO_AMOUNT = new RegExp(
-  [
-    `[$€£₱] ?0+(?:[.,]0+)?(?![.,]?\\d)${ZERO_PERIOD}`,
-    `\\b(?:USD|EUR|GBP|PHP) ?0+(?:[.,]0+)?(?![.,]?\\d)${ZERO_PERIOD}`,
-    `\\b0+(?:[.,]0+)? ?(?:USD|EUR|GBP|PHP|dollars?|euros?|pesos?)\\b${ZERO_PERIOD}`,
-    `\\bcosts?:? 0+(?:[.,]0+)?(?![.,]?\\d)${ZERO_PERIOD}`,
-  ]
-    .map((alternative) => `${ZERO_NOT_DIGIT_RUN}${alternative}`)
-    .join("|"),
-  "gi",
-);
+const ZERO_AMOUNT =
+  /(?<![\d.,'’  ])(?<!\d[   ])(?:[$€£₱] ?0+(?:[.,]0+)?(?![.,]?\d)|\b(?:USD|EUR|GBP|PHP) ?0+(?:[.,]0+)?(?![.,]?\d)|\b0+(?:[.,]0+)? ?(?:USD|EUR|GBP|PHP|dollars?|euros?|pesos?)\b|\bcosts?:? 0+(?:[.,]0+)?(?![.,]?\d))(?: (?:a|an|per|each|every) (?:hour|day|month|quarter|year|seat|user))?/gi;
 
 const DOTTED_NAME = /(?<=\w)\.(?=\w)/g;
 
