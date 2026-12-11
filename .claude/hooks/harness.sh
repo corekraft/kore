@@ -46,6 +46,8 @@ if [ "$guard" -eq 0 ]; then
   exec node "$@"
 fi
 
+NODE_COMPILE_CACHE="$root/.kore/compile-cache"
+export NODE_COMPILE_CACHE
 node "$@"
 status=$?
 if [ "$status" -ne 0 ] && [ "$status" -ne 2 ]; then
