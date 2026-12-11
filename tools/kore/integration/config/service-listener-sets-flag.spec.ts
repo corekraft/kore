@@ -128,7 +128,7 @@ test("local is not refused for service-listener-sets with platform-hostname-owne
   );
 });
 
-test("with the three listener-set flags on, platform and each suborg keep only their outer wildcard, because the Organization composition owns the internal one", async () => {
+test("with the three listener-set flags on, platform and each suborg keep only their outer wildcard: the Organization composition owns each suborg's internal one and makes none for the root organization platform", async () => {
   const rendered = await renderCertificate(
     await vpsWithListenerSets(true, true),
     ["reference", "team-a"],
