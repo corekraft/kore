@@ -3,12 +3,18 @@ import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { beforeEach, expect, test, vi } from "vitest";
 import type { ApprovedEntry } from "./approved.js";
-import { fakeEnvironment, fakeRepository } from "./config-support.js";
+import {
+  fakeComponent,
+  fakeEnvironment,
+  fakeRepository,
+} from "./config-support.js";
+import { valuesGatedOff } from "./features.js";
 import { manifestImages } from "./manifest-images.js";
 import { managedMirrorErrors, mirrorRewriteErrors } from "./mirror.js";
 
 vi.mock("node:fs/promises");
 vi.mock("node:path");
+vi.mock("./features.js");
 vi.mock("./manifest-images.js");
 
 const listDir =
@@ -250,4 +256,56 @@ test("a missing manifest source adds no rewrite, and its absence is reported els
   expect(manifestImages).not.toHaveBeenCalled();
   expect(errors).toHaveLength(1);
   expect(errors[0]).toMatch(/^alpha: no managed rewrite/);
+});
+
+function gatedRepository() {
+  return fakeRepository({
+    root: "/repo",
+    catalog: {
+      components: [
+        fakeComponent({
+          name: "kore-ui",
+          valuesFlags: { "env/ui-disk.json": "disk-alerts" },
+        }),
+      ],
+    },
+    environment: fakeEnvironment({
+      platformMirror: MIRROR,
+      componentValues: { "kore-ui": ["env/ui.json", "env/ui-disk.json"] },
+    }),
+  });
+}
+
+test("an overlay layer its flag gates off is not read, so the rewrites it holds do not count", async () => {
+  files["/repo/env/ui.json"] = overlayJson(`${MIRROR}/alpha`);
+  files["/repo/env/ui-disk.json"] = overlayJson(`${MIRROR}/beta`);
+  vi.mocked(valuesGatedOff).mockImplementation(
+    (_environment, _component, path) => path === "env/ui-disk.json",
+  );
+  const repository = gatedRepository();
+  const errors = await managedMirrorErrors(repository, [
+    approved("alpha", A),
+    approved("beta", B),
+  ]);
+  expect(valuesGatedOff).toHaveBeenCalledWith(
+    repository.environment,
+    repository.catalog.components[0],
+    "env/ui-disk.json",
+  );
+  expect(readFile).not.toHaveBeenCalledWith("/repo/env/ui-disk.json", "utf8");
+  expect(errors).toEqual([
+    "beta: no managed rewrite to ghcr.io/corekraft/kore/mirror/beta; add it to the environment's mirror overlay or record why it is exempt",
+  ]);
+});
+
+test("an overlay layer its flag gates on is read, and its rewrites count", async () => {
+  files["/repo/env/ui.json"] = overlayJson(`${MIRROR}/alpha`);
+  files["/repo/env/ui-disk.json"] = overlayJson(`${MIRROR}/beta`);
+  vi.mocked(valuesGatedOff).mockReturnValue(false);
+  const errors = await managedMirrorErrors(gatedRepository(), [
+    approved("alpha", A),
+    approved("beta", B),
+  ]);
+  expect(readFile).toHaveBeenCalledWith("/repo/env/ui-disk.json", "utf8");
+  expect(errors).toEqual([]);
 });
