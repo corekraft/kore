@@ -7,7 +7,8 @@ const ORIGINAL_SUMMARY = "Old summary of the change.";
 const SUMMARY = "Rewritten summary of the widened change.";
 const EVIDENCE =
   "## Evidence\n\nHead: `abc`\n\n### Run\n\n`mise run harness-check` exits 0\n\n";
-const PR_BODY = ["pr", "body", "2877", "--repo", "corekraft/kore"];
+const PR_BODY = ["pr", "body", "2877"];
+const BUNDLE = "file:///repo/tools/harness/skills/bin/harness.mjs";
 
 function originalBody(): string {
   const { body } = renderPrBody({
@@ -25,15 +26,25 @@ function restOf(body: string): string {
 }
 
 function harnessOpenWith(body: string): TestHarness {
-  return testHarness({
+  const h = testHarness({
     env: { KORE_ROLE: "writer", KORE_AGENT: "pr-body-check" },
     responses: [
+      {
+        match: (command, args) => command === "git" && args[0] === "rev-parse",
+        result: { stdout: "/repo/.git\n" },
+      },
+      {
+        match: (command, args) => command === "git" && args.includes("get-url"),
+        result: { stdout: "git@github.com:corekraft/kore.git\n" },
+      },
       {
         match: (command, args) => command === "gh" && args[1] === "view",
         result: { stdout: JSON.stringify({ body, state: "OPEN" }) },
       },
     ],
   });
+  h.deps.bundleUrl = BUNDLE;
+  return h;
 }
 
 function bodiesEdited(h: TestHarness): string[] {
