@@ -32,6 +32,7 @@ export interface ChartDeliveryValues {
   databaseBackups?: true;
   backupNamespaces?: string[];
   dynamicDdlCredential?: true;
+  platformMirror?: string;
   inClusterCa?: true;
   workloadDefaults?: true;
   pvcOwnership?: true;
@@ -42,6 +43,7 @@ export interface ChartDeliveryValues {
 }
 
 const dynamicDdlCredentialFlag = "dynamic-ddl-credential";
+const postgresqlImageMirrorFlag = "postgresql-image-mirror";
 const imagePolicy = "kore-image-policy";
 const digestPattern = /^sha256:[0-9a-f]{64}$/;
 const chartPattern = /^[^@:\s/]+(:[0-9]+)?(\/[^@:\s/]+)+$/;
@@ -125,6 +127,16 @@ function copyNamespaces(repository: Repository): string[] {
   return [...new Set([backupCopyNamespace, ...claims, ...platform])].sort();
 }
 
+function platformMirrorValues(
+  repository: Repository,
+): Pick<ChartDeliveryValues, "platformMirror"> {
+  const mirror = repository.environment.platformMirror;
+  return featureEnabled(repository.environment, postgresqlImageMirrorFlag) &&
+    mirror
+    ? { platformMirror: mirror }
+    : {};
+}
+
 export function chartDeliveryValues(
   repository: Repository,
   lock: unknown,
@@ -156,6 +168,7 @@ export function chartDeliveryValues(
     ...(featureEnabled(repository.environment, dynamicDdlCredentialFlag)
       ? { dynamicDdlCredential: true as const }
       : {}),
+    ...platformMirrorValues(repository),
     ...(featureEnabled(repository.environment, inClusterCaFlag)
       ? { inClusterCa: true as const }
       : {}),
