@@ -187,6 +187,28 @@ test("a refusal to read a pod's logs, such as forbidden access, is rethrown and 
   await expect(releasePodLogs(runner, base, "registry")).rejects.toBe(refused);
 });
 
+test("an RBAC refusal whose message ends in not found, such as a missing clusterrole, is rethrown and never read as empty logs", async () => {
+  const refused = new CommandError("kubectl", [], {
+    stdout: "",
+    stderr: 'clusterrole.rbac.authorization.k8s.io "registry-reader" not found',
+    code: 1,
+  });
+  const { runner } = runnerFake((_command, args) => {
+    if (args.includes("pods")) {
+      return {
+        stdout: JSON.stringify({
+          items: [podOf("registry-1", [{ ready: false }])],
+        }),
+        stderr: "",
+        code: 0,
+      };
+    }
+    throw refused;
+  });
+
+  await expect(releasePodLogs(runner, base, "registry")).rejects.toBe(refused);
+});
+
 test("a pod that failed has its logs read, even when no container restarted", async () => {
   const { runner } = clusterWith(
     [podOf("job-1", [{ ready: false }], "Failed")],

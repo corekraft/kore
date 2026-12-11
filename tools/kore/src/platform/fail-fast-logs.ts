@@ -7,7 +7,8 @@ import {
 const INSTANCE_LABEL = "app.kubernetes.io/instance";
 const LOG_LINES = "20";
 const MISSING_NAMESPACE = /namespaces? "[^"]*" not found/;
-const LOGS_NOT_THERE_YET = /not found|waiting to start/i;
+const LOGS_NOT_THERE_YET =
+  /\bpods? "[^"]*" not found|\bcontainer (?:"[^"]*" )?not found|is waiting to start/i;
 
 interface ContainerStatus {
   name: string;
