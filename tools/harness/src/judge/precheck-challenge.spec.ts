@@ -187,3 +187,24 @@ describe("precheck asks for a challenger verdict on an activation or a judge cha
     });
   });
 });
+
+describe("precheck hands the challenge the carry of the PR", () => {
+  it("hands the challenge the carry the gather names, with git and the repository", async () => {
+    ready();
+    const carry = { base: "main", carryOn: true };
+    vi.mocked(gatheredOf).mockResolvedValue({
+      api: vi.fn<Api>(),
+      files: FILES,
+      base: PASSING,
+      light: false,
+      carry,
+    });
+    vi.mocked(challengeOf).mockResolvedValue({});
+    await run();
+    expect(challengeOf).toHaveBeenCalledWith(
+      expect.objectContaining({
+        carry: { ...carry, runner, repo: REPO },
+      }),
+    );
+  });
+});

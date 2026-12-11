@@ -92,7 +92,7 @@ describe("readPr reads a PR's view through gh", () => {
         "view",
         "42",
         "--json",
-        "baseRefOid,body,closingIssuesReferences,comments,commits,headRefOid,statusCheckRollup,title",
+        "baseRefName,baseRefOid,body,closingIssuesReferences,comments,commits,headRefOid,statusCheckRollup,title",
         "--repo",
         REPO,
       ],

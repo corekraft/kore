@@ -7,6 +7,8 @@ import {
 } from "../guardrail/index.js";
 import { IdeaError, IdeaRepository } from "../idea/index.js";
 import {
+  carryOf,
+  challengedHeads,
   JudgeError,
   loopSelfChangeOn,
   readChangeCommits,
@@ -115,9 +117,15 @@ export async function guardSelfChange(
     repo,
     pr,
   });
+  const carry = await carryOf(context.deps.fs, root, view);
+  const heads = await challengedHeads(root, view, reviewers, {
+    ...carry,
+    runner: context.deps.runner,
+    repo,
+  });
   return withItem(
     report,
-    selfChangeCheck(view, reviewers, parseWriterMarker, commits),
+    selfChangeCheck(view, reviewers, parseWriterMarker, commits, heads),
     await challengeMode(context, main),
   );
 }

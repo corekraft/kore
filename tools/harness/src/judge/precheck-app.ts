@@ -1,4 +1,5 @@
 import type { CommandContext } from "../runtime/index.js";
+import { carryOf } from "./carry-option.js";
 import type { Checks, PrView } from "./checks.js";
 import { gatherAppChecks } from "./checks-app.js";
 import { readDiff } from "./pr-read.js";
@@ -25,10 +26,11 @@ export async function readAppChecks(
 ): Promise<AppRead> {
   const { root, repo, pr, reviewers, view } = target;
   await readDiff(context, root, repo, pr, view);
+  const carry = await carryOf(context.deps.fs, root, view);
   const gathered = await gatherAppChecks(
     context.deps.runner,
     root,
-    { repo, pr },
+    { repo, pr, carry },
     view,
     reviewers,
   );

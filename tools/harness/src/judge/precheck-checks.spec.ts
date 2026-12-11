@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { carryOf } from "./carry-option.js";
 import { gatherChecks, type Checks } from "./checks.js";
 import { view } from "./checks-support.js";
 import { parseDiff, type ChangedFile } from "./diff.js";
@@ -9,6 +10,7 @@ import { withManifestSides, type Api } from "./precheck-pattern.js";
 import { fakeDeps } from "./precheck-support.js";
 import { apiFor, readDiff } from "./pr-read.js";
 
+vi.mock("./carry-option.js", () => ({ carryOf: vi.fn() }));
 vi.mock("./checks.js");
 vi.mock("./diff.js");
 vi.mock("./light-review.js");
@@ -24,6 +26,8 @@ const NO_REVIEW_COMMENT: Checks = {
   coverage: { result: "pass" },
   principlesReview: { result: "missing" },
 };
+const CARRY_ON = { base: "main", carryOn: true };
+const CARRY_OFF = { base: "main", carryOn: false };
 const READ: GatherRead = {
   context: { json: false, options: {}, deps: fakeDeps(runner) },
   root: "/repo",
@@ -41,6 +45,7 @@ beforeEach(() => {
   vi.mocked(parseDiff).mockReturnValue([]);
   vi.mocked(withManifestSides).mockResolvedValue([]);
   vi.mocked(gatherChecks).mockResolvedValue(NO_REVIEW_COMMENT);
+  vi.mocked(carryOf).mockResolvedValue(CARRY_OFF);
   vi.mocked(lightFields).mockResolvedValue({ light: false });
   vi.mocked(withLightReview).mockImplementation((checks) => checks);
 });
@@ -164,9 +169,35 @@ describe("gatheredOf reads the light fields of the PR's own files and diff", () 
     expect(gatherChecks).toHaveBeenCalledExactlyOnceWith(
       runner,
       "/repo",
-      { repo: "corekraft/kore", pr: 42 },
+      { repo: "corekraft/kore", pr: 42, carry: CARRY_OFF },
       PR,
       ["reviewer-bot"],
     );
+  });
+});
+
+describe("gatheredOf gives the checks the PR's verdict carry", () => {
+  it("reads the carry from the flag and the PR, and hands it to the checks and back", async () => {
+    vi.mocked(carryOf).mockResolvedValue(CARRY_ON);
+    const gathered = await gatheredOf(READ);
+    expect(carryOf).toHaveBeenCalledExactlyOnceWith(
+      READ.context.deps.fs,
+      "/repo",
+      PR,
+    );
+    expect(gatherChecks).toHaveBeenCalledWith(
+      runner,
+      "/repo",
+      { repo: "corekraft/kore", pr: 42, carry: CARRY_ON },
+      PR,
+      ["reviewer-bot"],
+    );
+    expect(gathered.carry).toEqual(CARRY_ON);
+  });
+
+  it("gathers the same checks as before while verdict-carry is off", async () => {
+    const gathered = await gatheredOf(READ);
+    expect(gathered.carry).toEqual(CARRY_OFF);
+    expect(gathered.base).toEqual(NO_REVIEW_COMMENT);
   });
 });

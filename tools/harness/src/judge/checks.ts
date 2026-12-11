@@ -78,6 +78,7 @@ export interface RollupCheck {
 }
 
 export interface PrView {
+  baseRefName?: string;
   baseSha: string;
   body: string;
   comments: PrComment[];
@@ -132,6 +133,7 @@ export function parsePrView(stdout: string): PrView | undefined {
     const list = (key: string): Record<string, unknown>[] =>
       Array.isArray(view[key]) ? (view[key] as Record<string, unknown>[]) : [];
     return {
+      baseRefName: text(view["baseRefName"]),
       baseSha: text(view["baseRefOid"]),
       body: text(view["body"]),
       comments: list("comments").map(parseComment),
