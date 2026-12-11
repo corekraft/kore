@@ -41,7 +41,7 @@ export async function judgeQueueRefusal(
     return undefined;
   }
   const root = await deps.root();
-  if (!(await localFlagOn(deps.fs, root, QUEUE_FLAG))) {
+  if (!(await localFlagOn(deps.fs, root, "judge-queue"))) {
     return undefined;
   }
   const path = join(root, JUDGE_DEFAULTS_PATH);
