@@ -131,6 +131,48 @@ describe("hook I/O faults", () => {
       "[hook:demo] failed: boom (unexpected; fixing it is on the harness)\n",
     );
   });
+
+  it("keeps a blocking fault code under --strict, so strict never lets a faulted call through", async () => {
+    const h = testHarness();
+    h.deps.stdin = () => Promise.resolve("");
+    const code = await hookCommand(
+      "demo",
+      "demo hook",
+      () => Promise.reject(new Error("boom")),
+      { help: stubHelp, faultCode: 2 },
+    ).run({ json: false, options: { strict: true }, deps: h.deps });
+    expect(code).toBe(2);
+    expect(h.err()).toBe(
+      "[hook:demo] failed: boom (unexpected; fixing it is on the harness)\n",
+    );
+  });
+
+  it("names the recovery on a fault that blocks the call, after the cause", async () => {
+    const h = testHarness();
+    h.deps.stdin = () => Promise.resolve("");
+    const code = await hookCommand(
+      "demo",
+      "demo hook",
+      () => Promise.reject(new Error("boom")),
+      { help: stubHelp, faultCode: 2, faultHint: "rebuild it" },
+    ).run({ json: false, options: {}, deps: h.deps });
+    expect(code).toBe(2);
+    expect(h.err()).toBe(
+      "[hook:demo] failed: boom (unexpected; fixing it is on the harness). Fix: rebuild it\n",
+    );
+  });
+
+  it("names no recovery on a fault that fails open, since nothing is blocked", async () => {
+    const h = testHarness();
+    h.deps.stdin = () => Promise.resolve("");
+    await hookCommand(
+      "demo",
+      "demo hook",
+      () => Promise.reject(new Error("boom")),
+      { help: stubHelp, faultHint: "rebuild it" },
+    ).run({ json: false, options: {}, deps: h.deps });
+    expect(h.err()).not.toContain("Fix:");
+  });
 });
 
 describe("hook I/O help", () => {

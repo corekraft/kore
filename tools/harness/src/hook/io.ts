@@ -46,16 +46,19 @@ function failed(
   name: string,
   error: unknown,
   options: Readonly<Record<string, string | boolean>>,
-  faultCode: number,
+  fault: { code: number; hint: string | undefined },
 ): number {
   const reason = error instanceof Error ? error.message : String(error);
   const hint =
     error instanceof CommandError
       ? ""
       : " (unexpected; fixing it is on the harness)";
-  const code = options["strict"] === true ? 1 : faultCode;
+  const code =
+    options["strict"] === true ? Math.max(1, fault.code) : fault.code;
+  const recovery =
+    code === 0 || fault.hint === undefined ? "" : `. Fix: ${fault.hint}`;
   deps.stderr(
-    `[hook:${name}] ${code === 0 ? "failed open" : "failed"}: ${reason}${hint}\n`,
+    `[hook:${name}] ${code === 0 ? "failed open" : "failed"}: ${reason}${hint}${recovery}\n`,
   );
   return code;
 }
@@ -65,6 +68,7 @@ export interface HookShape {
   payload?: boolean;
   operand?: string;
   faultCode?: number;
+  faultHint?: string;
   help: CommandHelp;
 }
 
@@ -72,7 +76,14 @@ export function hookCommand(
   name: string,
   summary: string,
   handler: (context: HookContext) => Promise<HookResult>,
-  { flags = {}, payload = true, operand, faultCode = 0, help }: HookShape,
+  {
+    flags = {},
+    payload = true,
+    operand,
+    faultCode = 0,
+    faultHint,
+    help,
+  }: HookShape,
 ): Command {
   return {
     summary,
@@ -94,7 +105,10 @@ export function hookCommand(
           }),
         );
       } catch (error) {
-        code = failed(deps, name, error, options, faultCode);
+        code = failed(deps, name, error, options, {
+          code: faultCode,
+          hint: faultHint,
+        });
       }
       const meter = deps.cpuMs;
       if (meter !== undefined) {

@@ -1,0 +1,5 @@
+apiVersion: v2
+name: service-probes
+description: The Blackbox Exporter that probes the service endpoints, one Deployment and a cluster-internal Service, behind the service-probes flag
+type: application
+version: 0.1.0

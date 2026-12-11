@@ -112,7 +112,7 @@ describe("hook guard", () => {
 });
 
 describe("hook guard faults", () => {
-  it("exits 1, visibly, not 0 and not 2, when the guard itself breaks", async () => {
+  it("exits 2, so the call is blocked and visibly so, when the guard itself breaks", async () => {
     const unreadable = (h: ReturnType<typeof testHarness>) => {
       h.deps.fs = {
         ...h.deps.fs,
@@ -132,9 +132,9 @@ describe("hook guard faults", () => {
       },
     };
     const result = await guard(payload, undefined, undefined, unreadable);
-    expect(result.code).toBe(1);
+    expect(result.code).toBe(2);
     expect(result.out).toBe("");
-    expect(result.err).toMatch(/^\[hook:guard\] failed: EACCES/);
+    expect(result.err).toMatch(/^\[hook:guard\] failed: cannot read .*EACCES/);
     expect(result.err).not.toMatch(/failed open/);
   });
 
@@ -197,7 +197,7 @@ describe("guard evaluation edges", () => {
     expect(verdict.action).toBe("allow");
   });
 
-  it("rethrows an unexpected read error so the hook fails open with its cause", async () => {
+  it("rethrows an unexpected read error, so the hook blocks the call and names its cause", async () => {
     const denied = {
       root: "/repo",
       cwd: "/repo",

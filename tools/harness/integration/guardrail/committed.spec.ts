@@ -104,6 +104,7 @@ describe("the committed inventory", () => {
       "kubectl-exec",
       "platform-domain-leak",
       "pr-open-flag-names",
+      "role-bare-comment",
       "role-hc-raw",
       "writer-token-budget",
     ]);

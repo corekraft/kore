@@ -58,3 +58,11 @@ describe("the numbered steps of the writer definition", () => {
     expect(longer).toEqual([]);
   });
 });
+
+describe("the GitHub text rule in the writer definition", () => {
+  it("tells a writer to post GitHub text through pr body and session send, not a bare gh comment", () => {
+    expect(writer).toContain(
+      "Never post GitHub text with a bare `gh issue comment`, `gh pr comment` or `gh pr edit --body`: its text carries no sender line, so the guard warns on it. Write a pull request body with `node skills/bin/harness.mjs pr body`, and message a session with `node skills/bin/harness.mjs session send`.",
+    );
+  });
+});

@@ -15,6 +15,7 @@ import {
   checkIdeaIssueClose,
   checkKubectlExec,
   checkNoVerify,
+  checkRoleComment,
 } from "./guard-commands.js";
 import {
   SECRET_PATH,
@@ -81,6 +82,7 @@ export async function checkBashSegment(
     checkRulesetSyncBash(name, args),
     checkAgentStart(name, args),
     checkEvidenceStatus(name, args),
+    checkRoleComment(name, args, ctx.role),
     ...checkDenyAudit("Bash", text, ctx),
   ];
 }

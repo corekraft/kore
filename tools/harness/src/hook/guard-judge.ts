@@ -50,7 +50,7 @@ export function judgedOf(result: RunResult): Judged {
       ? { action: "warn", rule: ruleIn(result.stdout) }
       : { action: "allow" };
   }
-  if (result.code === 2) {
+  if (result.code === 2 && !result.stderr.startsWith("[hook:guard] failed")) {
     return { action: "block", rule: ruleIn(result.stderr) };
   }
   const first = result.stderr.trim().split("\n")[0] ?? "";

@@ -70,6 +70,8 @@ Report only once, when you finish, with the report command your brief gives.
 
 Write multi-line files and scripts with the Write tool, not a heredoc; the guard reads heredoc bodies as commands.
 
+Never post GitHub text with a bare `gh issue comment`, `gh pr comment` or `gh pr edit --body`: its text carries no sender line, so the guard warns on it. Write a pull request body with `node skills/bin/harness.mjs pr body`, and message a session with `node skills/bin/harness.mjs session send`.
+
 ## Light pull requests
 
 - When `review run --branch HEAD --pattern <pattern>` says the change is light, which it does when it prints `no principles-review pane started.` (or, with `--json`, a verdict of `skipped`), skip the branch review: fix no findings, rerun no review, and open the pull request with `harness pr open`.
