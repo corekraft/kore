@@ -72,13 +72,6 @@ describe("withRetirement", () => {
     ).toEqual({ patternMatches: false, patternMismatch: REFUSAL });
   });
 
-  it("leaves a verdict that already matches the pattern unchanged", () => {
-    const verdict = { patternMatches: true };
-    expect(
-      withRetirement(verdict, { accepted: false, mismatch: REFUSAL }),
-    ).toBe(verdict);
-  });
-
   it("leaves the verdict unchanged when the retirement is accepted", () => {
     const verdict = {
       patternMatches: false,

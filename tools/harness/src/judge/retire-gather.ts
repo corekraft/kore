@@ -160,12 +160,13 @@ export async function retirementOf(
 export function withRetirement<
   T extends { patternMatches: boolean; patternMismatch?: string },
 >(verdict: T, retirement: RetirementVerdict | undefined): T {
-  if (retirement?.accepted !== false || verdict.patternMatches) {
+  if (retirement?.accepted !== false) {
     return verdict;
   }
   const { patternMismatch } = verdict;
   return {
     ...verdict,
+    patternMatches: false,
     patternMismatch:
       patternMismatch === undefined
         ? retirement.mismatch

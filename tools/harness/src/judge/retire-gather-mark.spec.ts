@@ -13,7 +13,11 @@ import {
   unrelatedMismatch,
   unrelatedOverlayDropsOf,
 } from "./retire-precheck.js";
-import { retirementOf, type RetireRead } from "./retire-gather.js";
+import {
+  retirementOf,
+  type RetireRead,
+  withRetirement,
+} from "./retire-gather.js";
 import { readBaseRules, readHeadRecords } from "./retire-reads.js";
 
 vi.mock("../flag/index.js", () => ({
@@ -138,5 +142,16 @@ describe("retirementOf for a harness flag retired by its catalog mark", () => {
     expect(retirementMismatch).toHaveBeenCalledWith([
       { flag: FLAG, reasons: [REFUSAL] },
     ]);
+  });
+});
+
+describe("withRetirement for a mark-only diff that already matches the pattern", () => {
+  it("refuses the verdict when the retirement is refused, since the diff alone matches the pattern", () => {
+    expect(
+      withRetirement(
+        { patternMatches: true },
+        { accepted: false, mismatch: REFUSAL },
+      ),
+    ).toEqual({ patternMatches: false, patternMismatch: REFUSAL });
   });
 });

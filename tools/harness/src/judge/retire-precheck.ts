@@ -60,7 +60,7 @@ export function markedFlagsOf(files: readonly ChangedFile[]): string[] {
   const retiredAtBase = new Set<string>();
   let entry: string | undefined;
   for (const line of catalog?.trail ?? []) {
-    if (OBJECT_BOUNDARY.test(line.text)) {
+    if (line.start || OBJECT_BOUNDARY.test(line.text)) {
       entry = undefined;
     }
     entry = CATALOG_NAME.exec(line.text)?.[1] ?? entry;

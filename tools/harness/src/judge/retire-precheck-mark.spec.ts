@@ -6,6 +6,7 @@ import {
   entry,
   FLAG,
   fileWith,
+  OTHER,
   OVERLAY,
   ready,
 } from "./retire-precheck.fixtures.js";
@@ -74,6 +75,24 @@ describe("markedFlagsOf", () => {
     expect(
       markedFlagsOf([fileWith(OVERLAY, [], [`    "${FLAG}": true,`])]),
     ).toEqual([]);
+  });
+});
+
+describe("markedFlagsOf across hunks", () => {
+  it("names no flag from an earlier hunk when a later hunk holds only the mark of its entry", () => {
+    const file: ChangedFile = {
+      ...fileWith(CATALOG, []),
+      trail: [
+        {
+          kind: "context",
+          text: `    { "name": "${OTHER}", "kind": "harness", "applies": ["local"],`,
+          start: true,
+        },
+        { kind: "added", text: `      "retired": true`, start: true },
+        { kind: "context", text: "    },", start: false },
+      ],
+    };
+    expect(markedFlagsOf([file])).toEqual([]);
   });
 });
 
