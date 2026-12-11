@@ -44,6 +44,25 @@ const NAMES = ["local", "k3d-kore-local"];
 const OVERLAY = {} as Awaited<ReturnType<typeof readOverlay>>;
 const command = expandProofCommands["expand-proof"];
 
+function commentsOf(...comments: { login: string; body: string }[]): {
+  code: number;
+  stdout: string;
+  stderr: string;
+} {
+  return {
+    code: 0,
+    stdout: JSON.stringify({
+      comments: comments.map((c) => ({
+        author: { login: c.login },
+        body: c.body,
+      })),
+    }),
+    stderr: "",
+  };
+}
+
+const NO_COMMENTS = commentsOf();
+
 beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(bundleMainRoot).mockResolvedValue(MAIN);
@@ -59,6 +78,7 @@ beforeEach(() => {
 describe("harness judge expand-proof posts the proof when every fact passes", () => {
   it("posts Expand proof: #42 as a signed comment on expand PR 42", async () => {
     const { context, run, stdout } = contextOf("42");
+    run.mockResolvedValueOnce(NO_COMMENTS);
 
     expect(await command?.run(context)).toBe(0);
     expect(signedBody).toHaveBeenCalledWith(
@@ -66,7 +86,7 @@ describe("harness judge expand-proof posts the proof when every fact passes", ()
       "judge expand-proof",
       "Expand proof: #42",
     );
-    expect(run).toHaveBeenCalledExactlyOnceWith(
+    expect(run).toHaveBeenLastCalledWith(
       "gh",
       ["pr", "comment", "42", "--repo", REPO, "--body", "SIGNED"],
       { cwd: ROOT },
@@ -77,7 +97,9 @@ describe("harness judge expand-proof posts the proof when every fact passes", ()
   });
 
   it("reads the facts and the flags of expand PR 42 in the origin repository, with the names of local", async () => {
-    await command?.run(contextOf("42").context);
+    const { context, run } = contextOf("42");
+    run.mockResolvedValueOnce(NO_COMMENTS);
+    await command?.run(context);
     expect(expandProofRefusals).toHaveBeenCalledWith(
       expect.any(Function),
       REPO,
@@ -88,6 +110,56 @@ describe("harness judge expand-proof posts the proof when every fact passes", ()
       REPO,
       42,
       NAMES,
+    );
+  });
+});
+
+describe("harness judge expand-proof posts once, not on every rerun", () => {
+  it("skips the post, and says it is already posted, when the judge already posted the proof line", async () => {
+    const { context, run, stdout } = contextOf("42");
+    run.mockResolvedValueOnce(
+      commentsOf({
+        login: "kore-judge",
+        body: "sender: judge expand-proof\nExpand proof: #42",
+      }),
+    );
+
+    expect(await command?.run(context)).toBe(0);
+    expect(run).toHaveBeenCalledExactlyOnceWith(
+      "gh",
+      ["pr", "view", "42", "--repo", REPO, "--json", "comments"],
+      { cwd: ROOT },
+    );
+    expect(stdout).toHaveBeenCalledExactlyOnceWith(
+      "already posted: Expand proof: #42 on expand PR #42\n",
+    );
+  });
+
+  it("posts when the proof line comes from a login that is not the judge, so a writer's line does not stop the judge", async () => {
+    const { context, run, stdout } = contextOf("42");
+    run.mockResolvedValueOnce(
+      commentsOf({ login: "junners", body: "Expand proof: #42" }),
+    );
+
+    expect(await command?.run(context)).toBe(0);
+    expect(run).toHaveBeenLastCalledWith(
+      "gh",
+      ["pr", "comment", "42", "--repo", REPO, "--body", "SIGNED"],
+      { cwd: ROOT },
+    );
+    expect(stdout).toHaveBeenCalledExactlyOnceWith(
+      "posted: Expand proof: #42 on expand PR #42\n",
+    );
+  });
+
+  it("names the unreadable comments and posts nothing when gh's answer is not JSON", async () => {
+    const { context, run, stderr } = contextOf("42");
+    run.mockResolvedValueOnce({ code: 0, stdout: "not json", stderr: "" });
+
+    expect(await command?.run(context)).toBe(FAILED);
+    expect(run).toHaveBeenCalledOnce();
+    expect(stderr).toHaveBeenCalledExactlyOnceWith(
+      "gh returned unreadable output for the comments of expand PR #42. Check `gh auth status`, then rerun `harness judge expand-proof 42`.\n",
     );
   });
 });
@@ -160,6 +232,7 @@ describe("harness judge expand-proof posts nothing when a reader cannot read a f
 
   it("names the failed post and the command to rerun when gh pr comment fails", async () => {
     const { context, run, stderr } = contextOf("42");
+    run.mockResolvedValueOnce(NO_COMMENTS);
     run.mockResolvedValueOnce({ code: 1, stdout: "", stderr: "HTTP 502\n" });
 
     expect(await command?.run(context)).toBe(FAILED);

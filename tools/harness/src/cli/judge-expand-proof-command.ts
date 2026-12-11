@@ -3,7 +3,7 @@ import {
   proofEnvironments,
   readOverlay,
 } from "../flag/index.js";
-import { JudgeError, localFlagOn } from "../judge/index.js";
+import { isJudgeAccount, JudgeError, localFlagOn } from "../judge/index.js";
 import {
   bundleMainRoot,
   type Command,
@@ -32,6 +32,57 @@ function ghIn(context: CommandContext, root: string, pr: number) {
     }
     return done.stdout;
   };
+}
+
+type Json = Record<string, unknown>;
+
+const isRecord = (value: unknown): value is Json =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+function unreadableComments(pr: number): JudgeError {
+  return new JudgeError(
+    `gh returned unreadable output for the comments of expand PR #${pr}. Check \`gh auth status\`, then rerun \`harness judge expand-proof ${pr}\`.`,
+  );
+}
+
+function isProofBy(comment: unknown, pr: number): boolean {
+  if (!isRecord(comment) || !isRecord(comment["author"])) {
+    return false;
+  }
+  const login = comment["author"]["login"];
+  const body = comment["body"];
+  return (
+    typeof login === "string" &&
+    isJudgeAccount(login) &&
+    typeof body === "string" &&
+    body.split("\n").some((line) => line.trim() === `Expand proof: #${pr}`)
+  );
+}
+
+async function judgePosted(
+  api: (args: readonly string[]) => Promise<string>,
+  repo: string,
+  pr: number,
+): Promise<boolean> {
+  const text = await api([
+    "pr",
+    "view",
+    String(pr),
+    "--repo",
+    repo,
+    "--json",
+    "comments",
+  ]);
+  let view: unknown;
+  try {
+    view = JSON.parse(text);
+  } catch {
+    throw unreadableComments(pr);
+  }
+  if (!isRecord(view) || !Array.isArray(view["comments"])) {
+    throw unreadableComments(pr);
+  }
+  return view["comments"].some((comment) => isProofBy(comment, pr));
 }
 
 function refusalText(pr: number, refusals: readonly string[]): string {
@@ -92,6 +143,10 @@ async function runExpandProof(context: CommandContext): Promise<number> {
     if (refusals.length > 0) {
       deps.stdout(refusalText(pr, refusals));
       return FAILED;
+    }
+    if (await judgePosted(api, repo, pr)) {
+      deps.stdout(`already posted: Expand proof: #${pr} on expand PR #${pr}\n`);
+      return 0;
     }
     await postProof(context, root, repo, pr);
     deps.stdout(`posted: Expand proof: #${pr} on expand PR #${pr}\n`);
