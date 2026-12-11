@@ -166,7 +166,7 @@ export async function platformCommand(
   }
   return await mutateAction(context, {
     bootstrap: async (_context, mutationRunner) =>
-      await bootstrapControllers(repository, mutationRunner),
+      void (await bootstrapControllers(repository, mutationRunner)),
     up: async (_context, mutationRunner) =>
       await platformUpAction(context, mutationRunner),
     "gate-check": async (_context, mutationRunner) => {

@@ -33,27 +33,25 @@ export async function platformUp(
   const onHost =
     options.onHost === true &&
     featureEnabled(repository.environment, platformRolloutRemoveFlag);
-  await bootstrapControllers(repository, runner, {
+  const filled = await bootstrapControllers(repository, runner, {
     orphanCheck: "caller",
     recover: options.recover,
     refuseLiveHold: true,
     onHost,
   });
-  if (isLocalProvider(repository.environment)) {
-    await installLocalTrust(repository, runner);
-  } else if (
-    featureEnabled(repository.environment, gatewayNamespaceMarksFlag)
-  ) {
-    await ensureGatewayNamespace(repository, runner);
+  if (isLocalProvider(filled.environment)) {
+    await installLocalTrust(filled, runner);
+  } else if (featureEnabled(filled.environment, gatewayNamespaceMarksFlag)) {
+    await ensureGatewayNamespace(filled, runner);
   }
-  await reconcileConfigurations(repository, runner, { onHost });
-  if (orphanCheckDeferred(repository)) {
-    await assertNoOrphanedReleases(repository, runner);
+  await reconcileConfigurations(filled, runner, { onHost });
+  if (orphanCheckDeferred(filled)) {
+    await assertNoOrphanedReleases(filled, runner);
   }
-  await awaitArgocdDelivery(repository, runner);
-  await reconcileStagedConfigurations(repository, runner, { onHost });
-  await awaitSigninApplications(repository, runner);
-  await enrollPlatformNamespaces(repository, runner);
-  await openApplicationAdmission(repository, runner);
-  await writePlatformState(repository, "ready");
+  await awaitArgocdDelivery(filled, runner);
+  await reconcileStagedConfigurations(filled, runner, { onHost });
+  await awaitSigninApplications(filled, runner);
+  await enrollPlatformNamespaces(filled, runner);
+  await openApplicationAdmission(filled, runner);
+  await writePlatformState(filled, "ready");
 }

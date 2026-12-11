@@ -52,7 +52,10 @@ let order: string[];
 beforeEach(() => {
   order = [];
   const record = (name: string) => async () => void order.push(name);
-  vi.mocked(bootstrapControllers).mockImplementation(record("bootstrap"));
+  vi.mocked(bootstrapControllers).mockImplementation(async (repo) => {
+    order.push("bootstrap");
+    return repo;
+  });
   vi.mocked(installLocalTrust).mockImplementation(record("trust"));
   vi.mocked(ensureGatewayNamespace).mockImplementation(record("marks"));
   vi.mocked(reconcileConfigurations).mockImplementation(record("configure"));
@@ -80,6 +83,28 @@ beforeEach(() => {
 test("platform up bootstraps the controllers before anything else", async () => {
   await platformUp(local, fakeRunner().runner);
   expect(order[0]).toBe("bootstrap");
+});
+
+test("platform up gives the repository that bootstrap returned to every step after it, so the later steps see the live alert settings", async () => {
+  const filled = fakeRepository({
+    provider: "k3d",
+    features: { "platform-alert-keep": true },
+  });
+  vi.mocked(bootstrapControllers).mockResolvedValue(filled);
+  const { runner } = fakeRunner();
+  await platformUp(local, runner);
+  expect(installLocalTrust).toHaveBeenCalledWith(filled, runner);
+  expect(reconcileConfigurations).toHaveBeenCalledWith(filled, runner, {
+    onHost: false,
+  });
+  expect(awaitArgocdDelivery).toHaveBeenCalledWith(filled, runner);
+  expect(reconcileStagedConfigurations).toHaveBeenCalledWith(filled, runner, {
+    onHost: false,
+  });
+  expect(awaitSigninApplications).toHaveBeenCalledWith(filled, runner);
+  expect(enrollPlatformNamespaces).toHaveBeenCalledWith(filled, runner);
+  expect(openApplicationAdmission).toHaveBeenCalledWith(filled, runner);
+  expect(writePlatformState).toHaveBeenCalledWith(filled, "ready");
 });
 
 test("platform up with recover set hands it to the controller bootstrap, which asks the recover gate before anything else", async () => {
