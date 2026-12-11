@@ -184,6 +184,7 @@ describe("proofAudit", () => {
           proof: "docs/ideas/0027-proof.md",
         },
       ],
+      measuring: [],
     });
   });
 
@@ -226,6 +227,7 @@ describe("proofAudit in a production environment (ADR 0147)", () => {
         },
       ],
       waived: [],
+      measuring: [],
     });
   });
 });

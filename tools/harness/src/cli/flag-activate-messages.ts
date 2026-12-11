@@ -1,3 +1,6 @@
+import { MEASUREMENT_PROOF } from "../flag/index.js";
+import type { Proof, ProofSource } from "../flag/index.js";
+
 export function noOutcomeMessage(
   flag: string,
   environment: string,
@@ -14,4 +17,34 @@ export function noOutcomeMessage(
     return `No verification outcome records a live run of ${flag} in ${environment}, so ${overlay.path} is unchanged. Prove it live, then run \`${record}\`.${cleared}`;
   }
   return `No verification outcome records a live run or an owner waiver of ${flag} in ${environment}, so ${overlay.path} is unchanged. Prove it live, then run \`${record}\`. Or, when the owner has waived the live run in a GitHub comment, use \`--source owner-waiver --evidence <comment url>\`.${cleared}`;
+}
+
+const BASIS: Record<ProofSource, string> = {
+  "live-run": "",
+  "owner-waiver": " under an owner waiver, not a live run",
+  "release-gate-clearance":
+    " under a release-gate clearance of local proof, not a live run",
+};
+
+export function activationReport(
+  flag: string,
+  environment: string,
+  proof: Proof | undefined,
+  refused: string[],
+  json: boolean,
+): string {
+  if (proof === undefined) {
+    return json
+      ? `${JSON.stringify({ flag, environment, source: MEASUREMENT_PROOF })}\n`
+      : `Flag ${flag} is on in ${environment} for measurement, with no verification outcome yet; proof: ${MEASUREMENT_PROOF}\n`;
+  }
+  if (json) {
+    const found = { flag, environment, idea: proof.idea, proof: proof.path };
+    return `${JSON.stringify({ ...found, source: proof.source, ...(refused.length === 0 ? {} : { refused }) })}\n`;
+  }
+  const warnings = refused.map(
+    (reason) =>
+      `warning: a live run of ${flag} in ${environment} was refused, ${reason}\n`,
+  );
+  return `${warnings.join("")}Flag ${flag} is on in ${environment}${BASIS[proof.source]}; proof: ${proof.path}\n`;
 }
