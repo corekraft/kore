@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { IdeaError } from "../idea/index.js";
 import {
   changeWriters,
   JudgeError,
@@ -9,10 +10,27 @@ import type { CommandContext } from "../runtime/index.js";
 import { trailerWarnings } from "./pr-open-trailers.js";
 import { fixture, URL } from "./pr-open-support.js";
 
+const { ideaGet, MAIN } = vi.hoisted(() => ({
+  ideaGet: vi.fn(),
+  MAIN: "/main",
+}));
+
 vi.mock("../judge/index.js", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   changeWriters: vi.fn(),
   readChangeCommits: vi.fn(),
+}));
+
+vi.mock("../idea/index.js", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  IdeaRepository: function IdeaRepository() {
+    return { get: ideaGet };
+  },
+}));
+
+vi.mock("../runtime/index.js", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  bundleMainRoot: vi.fn(() => Promise.resolve(MAIN)),
 }));
 
 const LOOP_PATH = "tools/harness/src/judge/precheck.ts";
@@ -30,8 +48,12 @@ function filesOn(...paths: string[]): string {
   return JSON.stringify({ files: paths.map((path) => ({ path })) });
 }
 
-function contextWith(files: string, pattern = PLAIN_PATTERN): CommandContext {
-  const f = fixture({ pattern });
+function contextWith(
+  files: string,
+  pattern = PLAIN_PATTERN,
+  idea?: string,
+): CommandContext {
+  const f = fixture({ pattern, ...(idea === undefined ? {} : { idea }) });
   f.run.mockResolvedValueOnce({ code: 0, stdout: files, stderr: "" });
   return f.context;
 }
@@ -89,6 +111,40 @@ describe("pr open warns on a loop change that has a commit with no Claude traile
     expect(await trailerWarnings(f.context, URL)).toEqual([
       expect.stringContaining("gh pr view failed") as unknown,
     ]);
+    expect(readChangeCommits).not.toHaveBeenCalled();
+  });
+});
+
+describe("pr open warns on a harness idea, as the judge counts it", () => {
+  it("warns for a harness idea whose change lies outside the judge, as the judge counts it", async () => {
+    ideaGet.mockResolvedValue({ harness: { kind: "loop" } });
+    const warnings = await trailerWarnings(
+      contextWith(filesOn(PLAIN_PATH), PLAIN_PATTERN, "3001"),
+      URL,
+    );
+    expect(warnings).toEqual([expect.stringContaining(UNNAMED) as unknown]);
+    expect(ideaGet).toHaveBeenCalledWith("3001");
+  });
+
+  it("warns for an idea that main does not hold, since the judge counts it as a loop change", async () => {
+    ideaGet.mockRejectedValue(new IdeaError('No idea matches "3001".'));
+    const warnings = await trailerWarnings(
+      contextWith(filesOn(PLAIN_PATH), PLAIN_PATTERN, "3001"),
+      URL,
+    );
+    expect(warnings).toEqual([expect.stringContaining(UNNAMED) as unknown]);
+  });
+});
+
+describe("pr open stays silent for a change that is not a loop change", () => {
+  it("stays silent for an idea that is not a harness idea and changes no judge file", async () => {
+    ideaGet.mockResolvedValue({ harness: undefined });
+    expect(
+      await trailerWarnings(
+        contextWith(filesOn(PLAIN_PATH), PLAIN_PATTERN, "3002"),
+        URL,
+      ),
+    ).toEqual([]);
     expect(readChangeCommits).not.toHaveBeenCalled();
   });
 

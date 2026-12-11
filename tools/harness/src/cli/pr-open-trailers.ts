@@ -4,10 +4,12 @@ import {
   JudgeError,
   readChangeCommits,
 } from "../judge/index.js";
-import type { CommandContext } from "../runtime/index.js";
+import { bundleMainRoot, type CommandContext } from "../runtime/index.js";
 import { prOf } from "./pr-open-next.js";
+import { mayChangeTheLoop } from "./judge-self-change.js";
 
 const JUDGE_PATH = "tools/harness/src/judge/";
+const NO_IDEA = "none";
 
 interface Target {
   pr: number;
@@ -15,10 +17,27 @@ interface Target {
   root: string;
 }
 
-function loopChange(pattern: string, paths: readonly string[]): boolean {
-  return (
-    pattern === ACTIVATION || paths.some((path) => path.startsWith(JUDGE_PATH))
-  );
+function ideaOf(context: CommandContext): string | undefined {
+  const idea = context.options["idea"];
+  return typeof idea === "string" && idea !== NO_IDEA ? idea : undefined;
+}
+
+async function isLoopChange(
+  context: CommandContext,
+  paths: readonly string[],
+): Promise<boolean> {
+  if (
+    patternOf(context) === ACTIVATION ||
+    paths.some((path) => path.startsWith(JUDGE_PATH))
+  ) {
+    return true;
+  }
+  const idea = ideaOf(context);
+  if (idea === undefined) {
+    return false;
+  }
+  const main = await bundleMainRoot(context.deps);
+  return main !== undefined && (await mayChangeTheLoop(context, main, idea));
 }
 
 function pathsOf(stdout: string, pr: number): string[] {
@@ -79,7 +98,7 @@ export async function trailerWarnings(
   try {
     const root = await context.deps.root();
     const paths = await changedPaths(context, { pr, repo, root });
-    if (!loopChange(patternOf(context), paths)) {
+    if (!(await isLoopChange(context, paths))) {
       return [];
     }
     const commits = await readChangeCommits(context.deps.runner, {
