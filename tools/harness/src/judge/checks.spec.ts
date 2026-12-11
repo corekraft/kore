@@ -4,6 +4,7 @@ import { COMMITTED, RUN_URL } from "./checks-support.js";
 
 vi.mock("./checks-review.js", () => ({
   current: vi.fn(),
+  principlesCheck: vi.fn(),
   reviewCheck: vi.fn(),
 }));
 
@@ -17,10 +18,18 @@ describe("parsePrView reads the PR's identity", () => {
       baseSha: "",
       body: "",
       comments: [],
+      commitShas: [],
       headCommittedAt: undefined,
       headSha: "",
       rollup: [],
     });
+  });
+
+  it("reads the PR's commit shas in order, and none for a commit without one", () => {
+    const listed = JSON.stringify({
+      commits: [{ oid: "1111111" }, { oid: "" }, { oid: "2222222" }],
+    });
+    expect(parsePrView(listed)?.commitShas).toEqual(["1111111", "2222222"]);
   });
 
   it("reads the base and head commits and the PR body", () => {
