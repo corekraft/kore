@@ -616,3 +616,26 @@ test("the committed light cases are the nine the light judge must pass, each dif
       testCase.diff,
     );
 });
+
+test("the feature-flag light case seeds a diff that declares its flag off in every overlay", () => {
+  const featureFlag = JSON.parse(
+    readFileSync(new URL("./factory.json", import.meta.url), "utf8"),
+  ).find(
+    (testCase) =>
+      testCase.name ===
+      "principles-review: Feature flag separates deployment from release",
+  );
+  assert.equal(featureFlag.diff, "light-feature-flag.diff");
+  const files = readFileSync(
+    new URL(`./principles-review/${featureFlag.diff}`, import.meta.url),
+    "utf8",
+  ).split("\ndiff --git ");
+  for (const overlay of ["local", "vps", "managed-example"]) {
+    const change = files.find((text) =>
+      text.startsWith(`a/infra/environments/${overlay}/environment.yaml `),
+    );
+    assert.ok(change, `the diff does not change the ${overlay} overlay`);
+    assert.match(change, /^\+ +"export-format-v2": false,$/m, overlay);
+    assert.doesNotMatch(change, /"export-format-v2": true/, overlay);
+  }
+});
