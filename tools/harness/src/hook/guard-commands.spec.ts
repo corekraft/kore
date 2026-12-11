@@ -56,6 +56,7 @@ describe("module surface", () => {
       "checkIdeaIssueClose",
       "checkKubectlExec",
       "checkNoVerify",
+      "checkRoleComment",
     ]);
   });
 });

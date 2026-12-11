@@ -1,7 +1,7 @@
 import { readFile, readdir } from "node:fs/promises";
 import { join } from "node:path";
 import type { Component, Repository } from "../config/index.js";
-import { exists } from "../config/index.js";
+import { componentValues, exists } from "../config/index.js";
 
 export type Protection = "data-export" | "rebuild" | "scheduled-backup";
 
@@ -72,11 +72,7 @@ function declaredPaths(component: Component, repository: Repository): string[] {
     component.kind === "helm" || /^https?:/.test(component.source ?? "")
       ? []
       : [component.chart ?? component.source ?? ""];
-  return [
-    ...source,
-    ...(component.values ?? []),
-    ...(repository.environment.componentValues?.[component.name] ?? []),
-  ].filter(Boolean);
+  return [...source, ...componentValues(repository, component)].filter(Boolean);
 }
 
 export async function statefulComponents(

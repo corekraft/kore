@@ -117,7 +117,7 @@ capabilities:
     {
       id: acme-certificates,
       title: ACME certificates with DNS-01 wildcards per suborg and HTTP-01 for each foreign name,
-      status: decided,
+      status: proven,
       flag: acme-dns01,
       products:
         [names-certificates, name-serving, host-node, names-on-vps, suborgs],

@@ -51,6 +51,7 @@
       "collector-health-alerts": false,
       "window-verdict-alerts": false,
       "event-push-target": false,
+      "service-probes": false,
       "platform-organization-service-apis": false,
       "platform-argocd-delivery": false,
       "suborg-tenancy": false,
@@ -108,6 +109,7 @@
       "app-image-trust": false,
       "shadow-migration": false,
       "app-sizing": false,
+      "platform-release-failure-logs": false,
       "workload-defaults-admission": false,
       "pvc-ownership-admission": false,
       "canary-prober": false
@@ -141,6 +143,10 @@
       "kore-event-push-target":
         [
           "infra/environments/managed-example/values/mirror/event-push-target.yaml"
+        ],
+      "kore-service-probes":
+        [
+          "infra/environments/managed-example/values/mirror/service-probes.yaml"
         ],
       "cert-manager":
         ["infra/environments/managed-example/values/mirror/cert-manager.yaml"],

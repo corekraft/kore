@@ -595,6 +595,19 @@
         "readiness": ["deployment/kore-event-push-target"]
       },
       {
+        "name": "kore-service-probes",
+        "phase": "observability",
+        "namespace": "observability",
+        "kind": "local-chart",
+        "chart": "infra/charts/service-probes",
+        "version": "local",
+        "featureFlag": "service-probes",
+        "ownsCRDs": [],
+        "dependencies": [],
+        "timeout": "3m",
+        "readiness": ["deployment/kore-blackbox-exporter"]
+      },
+      {
         "name": "kore-canary-prober",
         "phase": "observability",
         "namespace": "canary-prober",
@@ -636,6 +649,7 @@
             "infra/environments/common/values/prometheus-event-push-reload.yaml": "event-push-target",
             "infra/environments/local/values/prometheus-data-plane-reload.yaml": "agentgateway-pod-scrape-rules",
             "infra/environments/vps/values/prometheus-data-plane-reload.yaml": "agentgateway-pod-scrape-rules",
+            "infra/environments/vps/values/prometheus-disk-reload.yaml": "prometheus-disk-alerts",
             "infra/environments/vps/values/prometheus-disk-alerts.yaml": "prometheus-disk-alerts"
           },
         "layersFilteredByValuesFlags": true

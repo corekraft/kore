@@ -4,6 +4,7 @@ import { block, warn, type Finding } from "./guard-verdict.js";
 export { checkAgentStart } from "./guard-agent-start.js";
 export { checkHcWrite } from "./guard-role-hc.js";
 export { checkEvidenceStatus } from "./guard-evidence-status.js";
+export { checkRoleComment } from "./guard-role-comment.js";
 
 const KUBECTL_OFFLINE = new Set([
   "config",

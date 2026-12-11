@@ -66,6 +66,10 @@ run = "node --test templates/static-frontend/test/flags.spec.js"
 description = "Run the flag specs of the kotlin-bff template that the static frontend flag endpoint touches: the reader, the controller unit spec and the route spec, under pinned Gradle and Java"
 run = "mise exec java@temurin-21.0.13.1+2.0.LTS gradle@9.9.1 -- gradle --no-daemon -p templates/kotlin-bff test --tests 'dev.kore.bff.flags.FlagReaderTest' --tests 'dev.kore.bff.flags.FlagsControllerTest' --tests 'dev.kore.bff.flags.FlagsRouteTest'"
 
+[tasks.test-kotlin-bff-contract]
+description = "Run the contract spec of the kotlin-bff template: the OpenAPI file in openapi/ must describe the /api routes the app serves, by path and method, and each documented response must match its status, content type and schema. Under pinned Gradle and Java, with no Docker"
+run = "mise exec java@temurin-21.0.13.1+2.0.LTS gradle@9.9.1 -- gradle --no-daemon -p templates/kotlin-bff test --tests 'dev.kore.bff.contract.BffContractTest'"
+
 [tasks.test-kotlin-bff-migration]
 description = "Run the unit specs of the kotlin-bff migrate command and of the session schema it leaves to the migrations: the PG settings, the Flyway configuration and the schema's skip rule, with no database and no Docker"
 run = "mise exec java@temurin-21.0.13.1+2.0.LTS gradle@9.9.1 -- gradle --no-daemon -p templates/kotlin-bff test --tests 'dev.kore.bff.migration.MigrationSettingsTest' --tests 'dev.kore.bff.migration.MigrateTest' --tests 'dev.kore.bff.session.SessionSchemaTest'"
