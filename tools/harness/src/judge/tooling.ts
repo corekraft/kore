@@ -2,7 +2,7 @@ import { isDeepStrictEqual } from "node:util";
 import type { ChangedFile, TrailLine } from "./diff.js";
 
 const TOOLING_PATH =
-  /^(tools\/harness\/|\.claude\/|skills\/|\.codex\/skills\/|tools\/kore\/(tests\/|\.husky\/|scripts\/|[^/]+\.config\.[^/]+$)|tools\/kore\/integration\/|tools\/kore\/integration-setup\.ts$|tools\/kore\/\.oxlintrc\.json$|sgconfig\.yml$|ast-grep\/|infra\/policies\/semgrep\/|\.github\/workflows\/(check|full|nightly|integration)\.yml$|\.github\/workflows\/release\.yaml$|\.github\/workflows\/pr-declaration\.yml$|\.github\/workflows\/live\.yml$|\.mise\.toml$|\.github\/rulesets\/[^/]+\.json$|\.github\/ISSUE_TEMPLATE\/[^/]+\.ya?ml$)/;
+  /^(tools\/harness\/|\.claude\/|skills\/|\.codex\/skills\/|tools\/kore\/(tests\/|\.husky\/|scripts\/|[^/]+\.config\.[^/]+$)|tools\/kore\/integration\/|tools\/kore\/integration-setup\.ts$|tools\/kore\/\.oxlintrc\.json$|sgconfig\.yml$|ast-grep\/|infra\/policies\/semgrep\/|\.github\/workflows\/(check|evidence|full|nightly|integration)\.yml$|\.github\/workflows\/release\.yaml$|\.github\/workflows\/pr-declaration\.yml$|\.github\/workflows\/live\.yml$|\.mise\.toml$|\.github\/rulesets\/[^/]+\.json$|\.github\/ISSUE_TEMPLATE\/[^/]+\.ya?ml$)/;
 
 const TEST_SUPPORT =
   /^tools\/kore\/src\/(testing\/|.*(\.fixtures\.ts|-fixtures\.ts|-support\.ts|\.live\.ts)$)/;
