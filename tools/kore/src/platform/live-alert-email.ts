@@ -4,7 +4,11 @@ import {
   platformAlertKeepFlag,
   type Repository,
 } from "../config/index.js";
-import type { Runner } from "../runtime/index.js";
+import {
+  CommandError,
+  CommandTimeoutError,
+  type Runner,
+} from "../runtime/index.js";
 
 type AlertEmail = NonNullable<Repository["environment"]["alertEmail"]>;
 type Json = Record<string, unknown>;
@@ -19,6 +23,16 @@ type Field = "addresses" | "host" | "port" | "from";
 
 const fixedError =
   "the alert delivery settings of the live release are not readable or not complete; set the KORE_ALERT_ variables or environment.alertEmail";
+const helmMissingError =
+  "the helm program is not installed or not on PATH; install helm, then rerun";
+const timeoutError =
+  "helm get values grafana timed out; check that the cluster answers, then rerun";
+const badContextError =
+  "the kube context of the environment is not usable; check kubeContext of the environment, then rerun";
+const notJsonError =
+  "helm returned output that is not JSON; rerun once helm prints JSON";
+const badContextPattern =
+  /context .* does not exist|unreachable|no such host|connection refused/i;
 const variables: Record<Field, string> = {
   addresses: "KORE_ALERT_EMAIL_ADDRESSES",
   host: "KORE_ALERT_SMTP_HOST",
@@ -67,6 +81,22 @@ function liveFrom(values: Json): Live | undefined {
   };
 }
 
+function failureText(error: unknown): string {
+  if (error instanceof CommandTimeoutError) {
+    return timeoutError;
+  }
+  if (!(error instanceof Error)) {
+    return fixedError;
+  }
+  if ("code" in error && error.code === "ENOENT") {
+    return helmMissingError;
+  }
+  const stderr = error instanceof CommandError ? error.result.stderr : "";
+  return badContextPattern.test(`${error.message}\n${stderr}`)
+    ? badContextError
+    : fixedError;
+}
+
 async function readLive(repository: Repository, runner: Runner) {
   const args = [
     "get",
@@ -86,14 +116,15 @@ async function readLive(repository: Repository, runner: Runner) {
     if (error instanceof Error && /release: not found/.test(error.message)) {
       return undefined;
     }
-    throw new Error(fixedError);
+    throw new Error(failureText(error));
   }
+  let values: unknown;
   try {
-    const values: unknown = JSON.parse(stdout);
-    return isJson(values) ? liveFrom(values) : undefined;
+    values = JSON.parse(stdout);
   } catch {
-    throw new Error(fixedError);
+    throw new Error(notJsonError);
   }
+  return isJson(values) ? liveFrom(values) : undefined;
 }
 
 export async function liveAlertEmail(

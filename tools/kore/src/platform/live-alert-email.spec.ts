@@ -1,6 +1,10 @@
 import { expect, test, vi } from "vitest";
 import { alertEmailErrors, type Repository } from "../config/index.js";
-import type { Runner } from "../runtime/index.js";
+import {
+  CommandError,
+  CommandTimeoutError,
+  type Runner,
+} from "../runtime/index.js";
 import { liveAlertEmail } from "./live-alert-email.js";
 import { fakeRepository, fakeRunner } from "./platform-support.js";
 
@@ -15,6 +19,14 @@ vi.mock("../config/index.js", async (importOriginal) => ({
 
 const fixedError =
   "the alert delivery settings of the live release are not readable or not complete; set the KORE_ALERT_ variables or environment.alertEmail";
+const helmMissingError =
+  "the helm program is not installed or not on PATH; install helm, then rerun";
+const timeoutError =
+  "helm get values grafana timed out; check that the cluster answers, then rerun";
+const badContextError =
+  "the kube context of the environment is not usable; check kubeContext of the environment, then rerun";
+const notJsonError =
+  "helm returned output that is not JSON; rerun once helm prints JSON";
 const features = { "platform-alert-keep": true };
 const addresses = ["ops@example.com", "oncall@example.com"];
 const smtp = { host: "smtp.example.com", port: 587, from: "kore@example.com" };
@@ -134,11 +146,80 @@ test("throws the fixed text and no release value when the read fails", async () 
   await expect(failure).rejects.not.toThrow(/sk-live-secret/);
 });
 
-test("throws the fixed text when the release values are not JSON", async () => {
+async function rejectionOf(promise: Promise<unknown>): Promise<unknown> {
+  return promise.then(
+    () => {
+      throw new Error("the read resolved instead of rejecting");
+    },
+    (error: unknown) => error,
+  );
+}
+
+const helmArgs = [
+  "get",
+  "values",
+  "grafana",
+  "--namespace",
+  "observability",
+  "--kube-context",
+  "k3d-kore-local",
+  "--output",
+  "json",
+];
+
+test("throws the helm-missing text, with no cause, when the helm program is not installed", async () => {
+  const missing = Object.assign(new Error("spawn helm ENOENT"), {
+    code: "ENOENT",
+  });
+  const run = vi.fn<Runner["run"]>(() => Promise.reject(missing));
+
+  const failure = await rejectionOf(
+    liveAlertEmail(repositoryWith(), { run }, {}),
+  );
+
+  expect(failure).toHaveProperty("message", helmMissingError);
+  expect(failure).not.toHaveProperty("cause");
+});
+
+test("throws the timeout text, with no cause and no release value, when the helm read times out", async () => {
+  const timeout = new CommandTimeoutError(
+    "helm",
+    helmArgs,
+    { stdout: JSON.stringify(liveValues), stderr: "", code: 124 },
+    30000,
+    false,
+  );
+  const run = vi.fn<Runner["run"]>(() => Promise.reject(timeout));
+
+  const failure = await rejectionOf(
+    liveAlertEmail(repositoryWith(), { run }, {}),
+  );
+
+  expect(failure).toHaveProperty("message", timeoutError);
+  expect(failure).not.toHaveProperty("cause");
+});
+
+test("throws the bad-context text, with no cause and no release value, when the kube context is not usable", async () => {
+  const unusable = new CommandError("helm", helmArgs, {
+    stdout: "",
+    stderr: 'Error: context "ops@example.com" does not exist',
+    code: 1,
+  });
+  const run = vi.fn<Runner["run"]>(() => Promise.reject(unusable));
+
+  const failure = await rejectionOf(
+    liveAlertEmail(repositoryWith(), { run }, {}),
+  );
+
+  expect(failure).toHaveProperty("message", badContextError);
+  expect(failure).not.toHaveProperty("cause");
+});
+
+test("throws the not-JSON text when the release values are not JSON", async () => {
   const { runner } = runnerReplying("not json at all");
 
   await expect(liveAlertEmail(repositoryWith(), runner, {})).rejects.toThrow(
-    new Error(fixedError),
+    new Error(notJsonError),
   );
 });
 
