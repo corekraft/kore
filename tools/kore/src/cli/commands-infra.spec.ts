@@ -122,7 +122,9 @@ test("platform bootstrap and up run as environment mutations on their own handle
     chartLock: "l.json",
     templateLock: undefined,
   });
-  expect(platformUp).toHaveBeenCalledWith(repository, runner);
+  expect(platformUp).toHaveBeenCalledWith(repository, runner, {
+    onHost: false,
+  });
 });
 
 test("platform stop passes --force to the stop and no retained-data option", async () => {
