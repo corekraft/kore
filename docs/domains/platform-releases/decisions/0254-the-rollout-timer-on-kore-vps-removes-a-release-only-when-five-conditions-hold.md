@@ -39,7 +39,7 @@ A session removes a release that stays, with `kore platform uninstall` and the h
 - The five conditions above.
 - The report of each release that stays. The run writes it, with the reason.
 - The person or session that removes a release that stays: a session, with the uninstall command.
-- The flag `platform-rollout-remove`, which holds this rule. The ticket that labels each added release adds this flag later, in [feat(platform): label each release that the on-host run adds, flag off](https://github.com/corekraft/kore/issues/4761). Until that ticket lands, the catalog has no such flag.
+- The flag `platform-rollout-remove`, which holds this rule. The ticket that selects the releases to remove adds this flag, off in vps. The ticket that labels each added release, [feat(platform): label each release that the on-host run adds, flag off](https://github.com/corekraft/kore/issues/4761), reads the flag later.
 
 ## Consequences
 
