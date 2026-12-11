@@ -172,7 +172,24 @@ test("local declares portal-staged-install on, after the confirmed run on #1318,
   ]);
 });
 
-for (const name of ["vps", "managed-example"]) {
+test("vps declares portal-staged-install on, after the confirmed run on #4720, while platform-portal is still off, so no release is staged yet", async () => {
+  const repository = await loadRepository("vps");
+  await validateRepository(repository);
+  assert.equal(
+    repository.environment.features?.[portalStagedInstallFlag],
+    true,
+  );
+  assert.equal(repository.environment.features?.[platformPortalFlag], false);
+  const installed = new Set(enabledComponents(repository).map((c) => c.name));
+  const staged = repository.catalog.components.filter((c) =>
+    startsAfterDelivery(repository.environment, c),
+  );
+  for (const component of staged) {
+    assert.equal(installed.has(component.name), false, component.name);
+  }
+});
+
+for (const name of ["managed-example"]) {
   test(`${name} declares portal-staged-install off, so no release is staged until its live proof`, async () => {
     const repository = await loadRepository(name);
     await validateRepository(repository);
