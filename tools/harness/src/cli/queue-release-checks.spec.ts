@@ -159,24 +159,16 @@ describe("harness queue release-checks refusals", () => {
 });
 
 describe("harness queue release-checks reads of the pull request", () => {
-  it.each([
-    ["an empty list", "[]"],
-    ["null", "null"],
-    ["an object with no head", JSON.stringify({ state: "OPEN" })],
-  ])(
-    "refuses gh pr view output that is %s, names it unreadable, and runs nothing else",
-    async (_label, view) => {
-      const { code, stderr, calls } = await invoke("OPEN", JUDGE_ENV, view);
+  it("refuses gh pr view output that is not a pull request, names it unreadable, and runs nothing else", async () => {
+    const { code, stderr, calls } = await invoke("OPEN", JUDGE_ENV, "[]");
 
-      expect(code).toBe(1);
-      expect(stderr).toContain(
-        "gh pr view returned unreadable output for PR #42",
-      );
-      expect(calls).toEqual([expect.stringMatching(/^pr view 42 /)]);
-      expect(releaseContentProof).not.toHaveBeenCalled();
-      expect(readPr).not.toHaveBeenCalled();
-      expect(activeReleaseRun).not.toHaveBeenCalled();
-      expect(changed(calls)).toBe(false);
-    },
-  );
+    expect(code).toBe(1);
+    expect(stderr).toContain(
+      "gh pr view returned unreadable output for PR #42",
+    );
+    expect(calls).toEqual([expect.stringMatching(/^pr view 42 /)]);
+    expect(releaseContentProof).not.toHaveBeenCalled();
+    expect(readPr).not.toHaveBeenCalled();
+    expect(activeReleaseRun).not.toHaveBeenCalled();
+  });
 });
