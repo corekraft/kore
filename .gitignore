@@ -3,6 +3,7 @@ dist/
 bin/
 .kore/
 coverage/
+infra/observability/config/tests/rendered/
 *.log
 
 .claude/settings.local.json
