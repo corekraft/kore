@@ -20,7 +20,9 @@ import { trailingArgs } from "./helm-trailing-args.js";
 
 export { assertAcmeTokenSecret } from "./acme-dns01-token.js";
 export { releaseGatewayClassChange } from "./gateway-class-change.js";
+export { applyGoldenPathAppImages } from "./golden-path-delivery-app-images-apply.js";
 export { refuseRemovedPrimaryDatabase } from "./golden-path-delivery-database-claims.js";
+export { goldenPathDeliveryRelease } from "./golden-path-delivery.js";
 export { refuseMovedServiceNamespace } from "./golden-path-delivery-namespace-move.js";
 
 const PATCH_PLUGIN = "kore-patch";
