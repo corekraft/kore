@@ -1,10 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Runner } from "../runtime/index.js";
-import { coverage, job, reviewCheck, type PrView } from "./checks.js";
+import { coverage, job, type PrView } from "./checks.js";
+import { principlesCheck } from "./checks-review.js";
 import { fullWorkflowPresent, gatherAppChecks } from "./checks-app.js";
 import { REVIEWERS, ok, view } from "./checks-support.js";
 
 vi.mock("./checks.js");
+vi.mock("./checks-review.js");
 
 const runner = { run: vi.fn<Runner["run"]>() };
 const TARGET = { repo: "corekraft/kore", pr: 7 };
@@ -30,10 +32,10 @@ beforeEach(() => {
   runner.run.mockReset();
   vi.mocked(job).mockReset();
   vi.mocked(coverage).mockReset();
-  vi.mocked(reviewCheck).mockReset();
+  vi.mocked(principlesCheck).mockReset();
   vi.mocked(job).mockReturnValue(PASS);
   vi.mocked(coverage).mockResolvedValue(PASS);
-  vi.mocked(reviewCheck).mockReturnValue(PASS);
+  vi.mocked(principlesCheck).mockResolvedValue(PASS);
 });
 
 describe("fullWorkflowPresent reads full.yml from the default branch", () => {
@@ -121,13 +123,30 @@ describe("gatherAppChecks when full.yml is on the default branch", () => {
     expect(coverage).toHaveBeenCalledWith(runner, ROOT, target, PR);
   });
 
-  it("takes the principles review from reviewCheck with the reviewers", async () => {
+  it("takes the principles review from principlesCheck with the reviewers", async () => {
     const missing = { result: "missing", detail: "no review" } as const;
-    vi.mocked(reviewCheck).mockReturnValueOnce(missing);
+    vi.mocked(principlesCheck).mockResolvedValueOnce(missing);
     runner.run.mockResolvedValueOnce(PRESENT);
     const result = await gather();
-    expect(reviewCheck).toHaveBeenCalledWith(PR, REVIEWERS);
+    expect(principlesCheck).toHaveBeenCalledWith(
+      { runner, root: ROOT, repo: TARGET.repo },
+      PR,
+      REVIEWERS,
+      undefined,
+    );
     expect(result.checks.principlesReview).toEqual(missing);
+  });
+
+  it("takes the principles review with the carry the target names, so a verdict carries", async () => {
+    const carry = { base: "main", carryOn: true };
+    runner.run.mockResolvedValueOnce(PRESENT);
+    await gatherAppChecks(runner, ROOT, { ...TARGET, carry }, PR, REVIEWERS);
+    expect(principlesCheck).toHaveBeenCalledWith(
+      expect.anything(),
+      PR,
+      REVIEWERS,
+      carry,
+    );
   });
 });
 

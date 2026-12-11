@@ -51,6 +51,7 @@ vi.mock("../judge/index.js", async (importOriginal) => ({
   gatherAppChecks: vi.fn(),
   isLightPullRequest: vi.fn(),
   withLightReview: (checks: unknown) => checks,
+  lightHeadsOf: async () => [],
   fullWorkflowPresent: vi.fn(),
   trailFromRecord: vi.fn(),
   carriedTrailOf: vi.fn(async () => ({ approvals: [], sendBacks: [] })),

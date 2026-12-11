@@ -13,6 +13,15 @@ describe("the judge challenge help record", () => {
     }
   });
 
+  it("says an agreeing verdict on an earlier head counts while verdict-carry is on, and a disagreement on a carried head holds", () => {
+    expect(challengeHelp.purpose).toContain(
+      "While the verdict-carry flag is on in the local overlay, an agreeing verdict on an earlier head counts for the head",
+    );
+    expect(challengeHelp.purpose).toContain(
+      "a disagreement on any carried head holds the pull request",
+    );
+  });
+
   it("says a disagreement blocks only once the guardrail enforces", () => {
     expect(challengeHelp.flags["verdict"]).toBe(
       "agree or disagree; disagree fails the loop-challenge item, which keeps the PR unmerged only once judge-loop-challenge is in enforce. With light-path on, a disagree also keeps an activation or judge change not ready, whatever that guardrail's mode.",
