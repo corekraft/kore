@@ -1,7 +1,7 @@
 import { JudgeError } from "../judge/index.js";
 import type { CommandContext } from "../runtime/index.js";
 import { repoOf } from "./judge-shared.js";
-import { withAuthorLine, writerAuthorOf } from "./pr-author-marker.js";
+import { evidenceSigned, writerAuthorOf } from "./pr-author-marker.js";
 
 const RETRY = "Check `gh auth status`, then rerun harness pr evidence.";
 
@@ -46,14 +46,17 @@ export async function writerLineOnBody(
     );
   }
   const body = bodyOf(view.stdout, pr);
-  const next = withAuthorLine(body, author);
-  if (next === body) {
+  const signed = evidenceSigned(deps.env, body, author);
+  if ("error" in signed) {
+    throw new JudgeError(signed.error);
+  }
+  if (signed.body === body) {
     return;
   }
   const edit = await deps.runner.run(
     "gh",
     ["pr", "edit", String(pr), "--repo", repo, "--body-file", "-"],
-    { cwd: root, input: next },
+    { cwd: root, input: signed.body },
   );
   if (edit.code !== 0) {
     throw new JudgeError(

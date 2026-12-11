@@ -2,22 +2,28 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { JudgeError } from "../judge/index.js";
 import type { CommandContext } from "../runtime/index.js";
 import { repoOf } from "./judge-shared.js";
-import { withAuthorLine, writerAuthorOf } from "./pr-author-marker.js";
+import { evidenceSigned, writerAuthorOf } from "./pr-author-marker.js";
 import { writerLineOnBody } from "./pr-evidence-author-line.js";
 
 vi.mock("./judge-shared.js", () => ({ repoOf: vi.fn() }));
 vi.mock("./pr-author-marker.js", () => ({
   writerAuthorOf: vi.fn(),
-  withAuthorLine: vi.fn(),
+  evidenceSigned: vi.fn(),
 }));
 
 const WRITER = { session: "w1", model: "claude-haiku-5-5" };
+const ENV = {
+  KORE_ROLE: "writer",
+  KORE_AGENT: "w1",
+  KORE_MODEL: "claude-haiku-5-5",
+};
 const OLD = "sender: writer w1 (pr open)\nSummary.\n";
-const NEW = "sender: writer w1 (pr open)\nMARK\nSummary.\n";
+const SIGNED = "sender: writer w1 (pr evidence)\nMARK\nSummary.\n";
 
 const run = vi.fn<(...args: unknown[]) => Promise<unknown>>();
 const context = {
   deps: {
+    env: ENV,
     runner: { run },
     root: () => Promise.resolve("/repo"),
   },
@@ -36,16 +42,16 @@ beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(repoOf).mockResolvedValue("corekraft/kore");
   vi.mocked(writerAuthorOf).mockResolvedValue(WRITER);
-  vi.mocked(withAuthorLine).mockReturnValue(NEW);
+  vi.mocked(evidenceSigned).mockReturnValue({ body: SIGNED });
   run.mockResolvedValueOnce(reply(0, JSON.stringify({ body: OLD })));
   run.mockResolvedValueOnce(reply(0));
 });
 
-describe("writerLineOnBody adds the writer's author line to the PR body", () => {
-  it("writes the body with the writer's line, after reading it", async () => {
+describe("writerLineOnBody writes the writer's signed body, with its author line", () => {
+  it("signs the PR body the way a host run does, then writes the signed body", async () => {
     await writerLineOnBody(context, 2192);
 
-    expect(withAuthorLine).toHaveBeenCalledWith(OLD, WRITER);
+    expect(evidenceSigned).toHaveBeenCalledWith(ENV, OLD, WRITER);
     expect(run).toHaveBeenNthCalledWith(
       1,
       "gh",
@@ -56,26 +62,37 @@ describe("writerLineOnBody adds the writer's author line to the PR body", () => 
       [
         "gh",
         ["pr", "edit", "2192", "--repo", "corekraft/kore", "--body-file", "-"],
-        { cwd: "/repo", input: NEW },
+        { cwd: "/repo", input: SIGNED },
       ],
     ]);
   });
 
-  it("writes nothing when the body already holds the writer's line", async () => {
-    vi.mocked(withAuthorLine).mockReturnValue(OLD);
+  it("writes nothing when signing leaves the body as it is", async () => {
+    vi.mocked(evidenceSigned).mockReturnValue({ body: OLD });
 
     await writerLineOnBody(context, 2192);
 
     expect(editCalls()).toEqual([]);
   });
 
-  it("reads and writes nothing for a session that is not a writer", async () => {
+  it("reads and signs nothing for a session that is not a writer", async () => {
     vi.mocked(writerAuthorOf).mockResolvedValue(undefined);
 
     await writerLineOnBody(context, 2192);
 
     expect(run).not.toHaveBeenCalled();
-    expect(withAuthorLine).not.toHaveBeenCalled();
+    expect(evidenceSigned).not.toHaveBeenCalled();
+  });
+
+  it("refuses with the signer's reason, and writes nothing", async () => {
+    vi.mocked(evidenceSigned).mockReturnValue({
+      error: "The body has a line of guardrail approval syntax.",
+    });
+
+    await expect(writerLineOnBody(context, 2192)).rejects.toThrow(
+      new JudgeError("The body has a line of guardrail approval syntax."),
+    );
+    expect(editCalls()).toEqual([]);
   });
 
   it("refuses with the reason when gh cannot read the body, and writes nothing", async () => {
