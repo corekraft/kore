@@ -6,4 +6,3 @@
 \.enc\.yaml$
 (^|/)infra/charts/keycloak-operator/templates/crd-keycloaks\.yaml$
 ^CHANGELOG\.md$
-(^|/)fail-fast-mask\.spec\.ts$

@@ -19,7 +19,7 @@ test("an email address in a log line is replaced by the redaction marker", () =>
 
 test("the password in a URL's userinfo is replaced, and the host stays readable", () => {
   expect(
-    maskLogText("connect postgres://app:s3cret@db.internal:5432/kore"),
+    maskLogText("connect postgres://app:<secret>@db.internal:5432/kore"),
   ).toBe("connect postgres://<redacted>@db.internal:5432/kore");
 });
 
@@ -82,8 +82,8 @@ test("a sensitive pair nested under a key that is not sensitive is replaced", ()
 });
 
 test("a sensitive pair inside a URL's query or a quoted value is replaced", () => {
-  expect(maskLogText("jdbc:postgresql://db/kore?password=hunter2")).toBe(
-    "jdbc:postgresql://db/kore?password=<redacted>",
+  expect(maskLogText("connect postgres://db/kore?password=<secret>")).toBe(
+    "connect postgres://db/kore?password=<redacted>",
   );
   expect(maskLogText('msg="login password=hunter2"')).toBe(
     'msg="login password=<redacted>"',
