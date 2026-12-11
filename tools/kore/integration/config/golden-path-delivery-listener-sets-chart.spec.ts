@@ -6,46 +6,17 @@ import { promisify } from "node:util";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { findRoot } from "../../src/config/index.js";
 import { withoutSourceHeaders } from "./golden-source-headers-support.js";
+import {
+  claimingArgs,
+  delivery,
+  entry,
+  equalDomainsArgs,
+  externalArgs,
+  issuerArgs,
+  listenerArgs,
+} from "./golden-path-delivery-listener-sets-support.js";
 
 const run = promisify(execFile);
-const lockEntries = JSON.stringify({
-  "static-frontend": {
-    image: "ghcr.io/corekraft/kore/static-frontend-template",
-    digest: `sha256:${"a".repeat(64)}`,
-    signer: "s",
-  },
-  "kotlin-bff": {
-    image: "ghcr.io/corekraft/kore/kotlin-bff-template",
-    digest: `sha256:${"b".repeat(64)}`,
-    signer: "s",
-  },
-});
-const listenerArgs = [
-  "--set",
-  "suborgTenancy=true",
-  "--set",
-  "serviceRecords=true",
-  "--set",
-  "serviceListenerSets=true",
-  "--set-string",
-  "ingress.internalDomain=internal.kore.internal",
-  "--set-string",
-  "ingress.internalGateway.name=kore-gateway",
-  "--set-string",
-  "ingress.internalGateway.namespace=kore-system",
-];
-const externalArgs = [
-  "--set-string",
-  "ingress.externalGateway.name=kore-external",
-  "--set-string",
-  "ingress.externalGateway.namespace=kore-external-system",
-];
-const entry = {
-  name: "auth-db",
-  version: 17,
-  size: "1Gi",
-  retentionPolicy: "Retain",
-};
 
 let scratch: string;
 
@@ -65,29 +36,6 @@ beforeAll(async () => {
 afterAll(async () => {
   await rm(scratch, { recursive: true, force: true });
 });
-
-async function delivery(...extra: string[]): Promise<string> {
-  const root = await findRoot();
-  const { stdout } = await run("helm", [
-    "template",
-    "golden-path-delivery",
-    join(root, "infra/charts/golden-path-delivery"),
-    "--set-string",
-    "repoURL=https://github.com/corekraft/kore.git",
-    "--set-string",
-    `revision=${"c".repeat(40)}`,
-    "--set-string",
-    "environment=local",
-    "--set-json",
-    `templateImages=${lockEntries}`,
-    "--set-string",
-    "ingress.platformDomain=kore.internal",
-    "--set-string",
-    "ingress.gatewayClassName=agentgateway",
-    ...extra,
-  ]);
-  return stdout;
-}
 
 const valuesLine = /^ {10}values: '(.*)'$/m;
 
@@ -158,6 +106,41 @@ test("with service-listener-sets on the values string names the service's routes
       internalListenerSet: { namespace: "canary" },
     },
   });
+});
+
+test("with equal internal and platform domains a platform service's values parent its route on the https-platform listener", async () => {
+  const values = valuesLine.exec(await delivery(...equalDomainsArgs))![1]!;
+  await expect(
+    evaluate(values, acme, { organization: "platform", gateway: "internal" }),
+  ).resolves.toMatchObject({
+    ingress: {
+      names: { internal: "shop.platform.kore.internal" },
+      internalGateway: {
+        name: "kore-gateway",
+        namespace: "kore-system",
+        sectionName: "https-platform",
+      },
+      internalListenerSet: { namespace: "platform" },
+    },
+  });
+});
+
+test("with equal internal and platform domains a service of another organization keeps the https listener and its internal ListenerSet", async () => {
+  const values = valuesLine.exec(await delivery(...equalDomainsArgs))![1]!;
+  const result = (await evaluate(values, acme, {
+    organization: "canary",
+    gateway: "internal",
+  })) as { ingress: { internalGateway: Record<string, unknown> } };
+  expect(result.ingress.internalGateway).not.toHaveProperty("sectionName");
+});
+
+test("with unequal internal and platform domains a platform service keeps the https listener and its internal ListenerSet", async () => {
+  const values = valuesLine.exec(await delivery(...listenerArgs))![1]!;
+  const result = (await evaluate(values, acme, {
+    organization: "platform",
+    gateway: "internal",
+  })) as { ingress: { internalGateway: Record<string, unknown> } };
+  expect(result.ingress.internalGateway).not.toHaveProperty("sectionName");
 });
 
 test("an external record with no hostnames gets its default public name, on the environment domain", async () => {
@@ -248,11 +231,6 @@ test("with service-listener-sets off, the render is the golden render", async ()
   );
 });
 
-const issuerArgs = [
-  "--set-string",
-  "ingress.externalGateway.issuer=letsencrypt-staging",
-];
-
 test("an external service gets the zone of its suborg and the external issuer", async () => {
   const values = valuesLine.exec(
     await delivery(...listenerArgs, ...externalArgs, ...issuerArgs),
@@ -284,14 +262,6 @@ test("with no external issuer an external service gets no certificate values", a
     evaluate(values, acme, { organization: "canary", gateway: "external" }),
   ).resolves.not.toHaveProperty("externalCertificates");
 });
-
-const claimingArgs = [
-  ...listenerArgs,
-  ...externalArgs,
-  ...issuerArgs,
-  "--set-json",
-  `claimedNames=${JSON.stringify({ shop: ["shop.example.com"] })}`,
-];
 
 test("an external service that claims a foreign name gets the external issuer and the claimed names", async () => {
   const values = valuesLine.exec(await delivery(...claimingArgs))![1]!;

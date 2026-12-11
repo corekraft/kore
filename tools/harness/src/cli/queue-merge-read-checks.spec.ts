@@ -12,7 +12,7 @@ import {
 import { contextWith } from "./command-support.js";
 import { ownerLoginFor, reviewersOf } from "./judge-owner.js";
 import { bdPriorities } from "./queue-bd.js";
-import { gh, listRows } from "./queue-gh.js";
+import { listRows } from "./queue-gh.js";
 import {
   graphOf,
   openIssues,
@@ -22,7 +22,7 @@ import {
 import { readMergeQueue, type ReadMode } from "./queue-merge-read.js";
 import { itemsOf, verdictCarryOn } from "../queue/index.js";
 
-vi.mock("./queue-gh.js", () => ({ gh: vi.fn(), listRows: vi.fn() }));
+vi.mock("./queue-gh.js", () => ({ listRows: vi.fn() }));
 vi.mock("./queue-judge-reads.js", () => ({
   judgeRead: (read: () => Promise<unknown>) => read(),
   evidenceAt: vi.fn(),
@@ -49,6 +49,8 @@ vi.mock("../judge/index.js", async (importOriginal) => ({
   readPr: vi.fn(),
   gatherChecks: vi.fn(),
   gatherAppChecks: vi.fn(),
+  isLightPullRequest: vi.fn(),
+  withLightReview: (checks: unknown) => checks,
   fullWorkflowPresent: vi.fn(),
   trailFromRecord: vi.fn(),
   carriedTrailOf: vi.fn(async () => ({ approvals: [], sendBacks: [] })),
@@ -111,12 +113,6 @@ beforeEach(() => {
   vi.mocked(readPr).mockResolvedValue(VIEW);
   vi.mocked(reviewersOf).mockResolvedValue(["junners"]);
   vi.mocked(ownerLoginFor).mockResolvedValue("junners");
-  vi.mocked(gh).mockResolvedValue(
-    JSON.stringify({
-      state: "success",
-      statuses: [{ context: "kore/evidence", state: "success" }],
-    }),
-  );
   vi.mocked(gatherChecks).mockResolvedValue({
     ci: { result: "pass" },
     scan: { result: "pass" },
@@ -129,7 +125,7 @@ beforeEach(() => {
   vi.mocked(verdictCarryOn).mockResolvedValue(true);
   vi.mocked(listRows).mockResolvedValue([row()]);
   pendingOnly();
-  vi.mocked(evidenceAt).mockImplementation(async (_scope, head) => head);
+  vi.mocked(evidenceAt).mockImplementation(async (_scope, pull) => pull.head);
   vi.mocked(fullRunsOf).mockResolvedValue([]);
 });
 

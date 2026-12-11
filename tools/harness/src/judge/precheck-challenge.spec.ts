@@ -15,6 +15,7 @@ import { declarationOf } from "./declaration-gate.js";
 import type { ChangedFile } from "./diff.js";
 import { hintsFor, type Hints } from "./hints.js";
 import { flagSources, type Api } from "./manifest-source.js";
+import { readChangeCommits } from "./change-authors.js";
 import { precheck } from "./precheck.js";
 import {
   frictionFields,
@@ -31,6 +32,7 @@ import { assess } from "./verdict.js";
 vi.mock("./live-run.js", () => ({
   attachLiveRun: async (...[, , , report]: unknown[]) => report,
 }));
+vi.mock("./change-authors.js");
 vi.mock("./checks.js");
 vi.mock("./declaration-gate.js");
 vi.mock("./diff.js");
@@ -170,5 +172,18 @@ describe("precheck asks for a challenger verdict on an activation or a judge cha
     expect(challengeOf).toHaveBeenCalledWith(
       expect.objectContaining({ paths: [moved.path, moved.previousPath] }),
     );
+  });
+
+  it("reads the commits of the pull request it judges when the challenge asks for them", async () => {
+    ready();
+    vi.mocked(challengeOf).mockResolvedValue({});
+    await run();
+    const [read] = vi.mocked(challengeOf).mock.calls[0] ?? [];
+    await read?.readCommits();
+    expect(readChangeCommits).toHaveBeenCalledWith(runner, {
+      root: ROOT,
+      repo: REPO,
+      pr: 42,
+    });
   });
 });

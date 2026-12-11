@@ -52,6 +52,8 @@ vi.mock("../judge/index.js", async (importOriginal) => ({
   gatherChecks: vi.fn(),
   gatherAppChecks: vi.fn(),
   fullWorkflowPresent: vi.fn(),
+  isLightPullRequest: vi.fn(),
+  withLightReview: (checks: unknown) => checks,
   trailFromRecord: vi.fn(),
   approvedHead: vi.fn(),
   sendBackStanding: vi.fn(),
@@ -120,7 +122,7 @@ beforeEach(() => {
   vi.mocked(reviewersOf).mockResolvedValue(["junners"]);
   vi.mocked(ownerLoginFor).mockResolvedValue("junners");
   vi.mocked(gatherChecks).mockResolvedValue(checksWith());
-  vi.mocked(evidenceAt).mockImplementation(async (_scope, head) => head);
+  vi.mocked(evidenceAt).mockImplementation(async (_scope, pull) => pull.head);
   vi.mocked(fullRunsOf).mockResolvedValue([]);
   vi.mocked(verdictCarryOn).mockResolvedValue(false);
   vi.mocked(fullWorkflowPresent).mockResolvedValue(true);

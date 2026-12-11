@@ -123,3 +123,24 @@ export const ofKind = (stdout: string, kind: string) =>
   documents(stdout).filter((doc) =>
     new RegExp(`^kind: ${kind}$`, "m").test(doc),
   );
+
+export const withoutSetting = (args: string[], prefix: string): string[] => {
+  const kept: string[] = [];
+  for (let i = 0; i < args.length; i++) {
+    if (
+      (args[i] === "--set" || args[i] === "--set-json") &&
+      args[i + 1]?.startsWith(prefix)
+    ) {
+      i++;
+      continue;
+    }
+    kept.push(args[i]!);
+  }
+  return kept;
+};
+
+export const platformRecord: Fixture = {
+  gateway: "internal",
+  internal: "auth.platform.kore.internal",
+  public: [],
+};

@@ -41,6 +41,12 @@ vi.mock("./full-run-args.js", () => ({
   rerun: (pr: number) => `then rerun \`harness pr check ${pr}\`.`,
 }));
 
+vi.mock("./checks-review.js", () => ({
+  principlesCheck: vi.fn(async () => ({ result: "pass" })),
+  reviewCheck: vi.fn(() => ({ result: "pass" })),
+  current: vi.fn(),
+}));
+
 const runner = { run: vi.fn<Runner["run"]>() };
 const TARGET = { repo: "corekraft/kore", pr: 7 };
 const gather = (pr: ReturnType<typeof view>) =>

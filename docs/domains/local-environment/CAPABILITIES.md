@@ -29,7 +29,7 @@ capabilities:
     {
       id: local-gateway-node-port,
       title: "The k3d Gateway answers on the host's 443 through a node port behind the load balancer",
-      status: decided,
+      status: proven,
       flag: platform-dns,
       products: [local-environment, name-serving, names-certificates],
       items: [],

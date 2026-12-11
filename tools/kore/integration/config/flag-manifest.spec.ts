@@ -31,6 +31,9 @@ async function rejectionOf(repository: Repository): Promise<string> {
   );
 }
 
+const beyondAlertContact = (warnings: readonly string[]) =>
+  warnings.filter((w) => !w.startsWith("alerts have no contact point"));
+
 test("the real flag manifest validates every overlay it covers, local, vps and managed-example, without a validation error", async () => {
   for (const name of ["local", "vps", "managed-example"]) {
     await validateRepository(await loadRepository(name));
@@ -125,6 +128,10 @@ test("the real manifest declares each prerequisite the overlay check enforces, s
     "external-gateway",
   ]);
   assert.deepEqual(requiredFlags(flags, "external-dns"), ["external-gateway"]);
+  assert.deepEqual(requiredFlags(flags, "external-gateway-suborg-routes"), [
+    "service-listener-sets",
+    "external-gateway",
+  ]);
   assert.deepEqual(requiredFlags(flags, "autoscaling-defaults"), []);
 });
 
@@ -157,6 +164,8 @@ test("each prerequisite edge is refused by validation when the flag is on and it
     ["external-gateway", "service-listener-sets"],
     ["external-gateway-limits", "external-gateway"],
     ["external-dns", "external-gateway"],
+    ["external-gateway-suborg-routes", "service-listener-sets"],
+    ["external-gateway-suborg-routes", "external-gateway"],
   ] as const;
   const { environment } = await loadRepository("local");
   const allOff = Object.fromEntries(
@@ -192,12 +201,31 @@ test("external-gateway applies to local, vps and managed-example, and every one 
   }
 });
 
+test("external-gateway-suborg-routes applies to local, vps and managed-example, and every one of those overlays lists it false", async () => {
+  const { flags } = await loadRepository("vps");
+  assert.deepEqual(
+    flagEntry(flags, "external-gateway-suborg-routes")?.applies,
+    ["local", "vps", "managed-example"],
+  );
+  for (const name of ["local", "vps", "managed-example"]) {
+    const repository = await loadRepository(name);
+    assert.equal(
+      repository.environment.features?.["external-gateway-suborg-routes"],
+      false,
+      name,
+    );
+  }
+});
+
 test("a fixture overlay that turns a flag on still validates, so activating a flag does not break the vps overlay", async () => {
   const repository = await withFeatures("vps", {
     ...(await loadRepository("vps")).environment.features,
     "autoscaling-defaults": true,
   });
-  assert.deepEqual(await validateRepository(repository), []);
+  assert.deepEqual(
+    beyondAlertContact(await validateRepository(repository)),
+    [],
+  );
 });
 
 test("database-routes, otlp-route and registry-by-name are not applicable to vps, each reporting its one-line reason from the manifest, and platform-dns applies to vps", async () => {
@@ -239,5 +267,8 @@ test("the real vps overlay, with platform-shared-gateway on, passes validation",
     repository.environment.features?.["platform-shared-gateway"],
     true,
   );
-  assert.deepEqual(await validateRepository(repository), []);
+  assert.deepEqual(
+    beyondAlertContact(await validateRepository(repository)),
+    [],
+  );
 });

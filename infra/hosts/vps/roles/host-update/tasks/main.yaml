@@ -68,3 +68,183 @@
     name: "{{ host_update_group }}"
     state: absent
   when: not kore_host_update_shadow_flag | bool
+
+- name: Read the pinned tool versions of the agents role
+  ansible.builtin.include_vars:
+    file: "{{ role_path }}/../agents/defaults/main.yaml"
+  when: kore_host_update_shadow_flag | bool
+
+- name: Install git for the host-update checkout
+  ansible.builtin.apt:
+    name: git
+    state: present
+  when: kore_host_update_shadow_flag | bool
+
+- name: Add the host-update group
+  ansible.builtin.group:
+    name: "{{ host_update_group }}"
+    system: true
+    state: present
+  when: kore_host_update_shadow_flag | bool
+
+- name: Add the host-update user
+  ansible.builtin.user:
+    name: "{{ host_update_user }}"
+    group: "{{ host_update_group }}"
+    system: true
+    shell: /usr/sbin/nologin
+    create_home: false
+    state: present
+  when: kore_host_update_shadow_flag | bool
+
+- name: Create the host-update install directory
+  ansible.builtin.file:
+    path: "{{ host_update_install_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  when: kore_host_update_shadow_flag | bool
+
+- name: Create the host-update config directory
+  ansible.builtin.file:
+    path: "{{ host_update_config_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  when: kore_host_update_shadow_flag | bool
+
+- name: Download the pinned Node archive
+  ansible.builtin.get_url:
+    url: "https://nodejs.org/dist/v{{ agents_tools.node }}/node-v{{ agents_tools.node }}-linux-x64.tar.gz"
+    dest: "{{ host_update_install_dir }}/node-v{{ agents_tools.node }}-linux-x64.tar.gz"
+    checksum: "sha256:{{ host_update_node_sha256[agents_tools.node] }}"
+    owner: root
+    group: root
+    mode: "0644"
+  when: kore_host_update_shadow_flag | bool and not ansible_check_mode
+
+- name: Unpack the pinned Node archive
+  ansible.builtin.unarchive:
+    src: "{{ host_update_install_dir }}/node-v{{ agents_tools.node }}-linux-x64.tar.gz"
+    dest: "{{ host_update_install_dir }}"
+    remote_src: true
+    creates: "{{ host_update_install_dir }}/node-v{{ agents_tools.node }}-linux-x64/bin/node"
+  when: kore_host_update_shadow_flag | bool and not ansible_check_mode
+
+- name: Build the harness bundle in the checkout
+  ansible.builtin.command:
+    argv:
+      - mise
+      - run
+      - harness-build
+    chdir: "{{ playbook_dir }}/../../.."
+  delegate_to: localhost
+  become: false
+  changed_when: false
+  when: kore_host_update_shadow_flag | bool and not ansible_check_mode
+
+- name: Copy the host updater from the checkout
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../../../skills/bin/host-update.mjs"
+    dest: "{{ host_update_install_dir }}/host-update.mjs"
+    owner: root
+    group: root
+    mode: "0644"
+  when: kore_host_update_shadow_flag | bool and not ansible_check_mode
+
+- name: Read the commit of the checkout
+  ansible.builtin.command:
+    argv:
+      - git
+      - -C
+      - "{{ playbook_dir }}"
+      - rev-parse
+      - HEAD
+  delegate_to: localhost
+  become: false
+  register: host_update_commit
+  changed_when: false
+  check_mode: false
+  when: kore_host_update_shadow_flag | bool
+
+- name: Read the clean state of the checkout
+  ansible.builtin.command:
+    argv:
+      - git
+      - -C
+      - "{{ playbook_dir }}"
+      - status
+      - --porcelain
+  delegate_to: localhost
+  become: false
+  register: host_update_status
+  changed_when: false
+  check_mode: false
+  when: kore_host_update_shadow_flag | bool
+
+- name: Read whether the commit of the checkout is on origin/main
+  ansible.builtin.command:
+    argv:
+      - git
+      - -C
+      - "{{ playbook_dir }}"
+      - merge-base
+      - --is-ancestor
+      - HEAD
+      - origin/main
+  delegate_to: localhost
+  become: false
+  register: host_update_ancestor
+  failed_when: host_update_ancestor.rc > 1
+  changed_when: false
+  check_mode: false
+  when: kore_host_update_shadow_flag | bool
+
+- name: Record the applied commit of the checkout
+  ansible.builtin.copy:
+    content: "{{ host_update_commit.stdout }}\n"
+    dest: "{{ host_update_config_dir }}/applied"
+    owner: root
+    group: root
+    mode: "0644"
+  when: kore_host_update_shadow_flag | bool and host_update_status.stdout == "" and host_update_ancestor.rc == 0
+  changed_when: false
+
+- name: Remove the applied record of a checkout that is not clean or not on origin/main
+  ansible.builtin.file:
+    path: "{{ host_update_config_dir }}/applied"
+    state: absent
+  when: kore_host_update_shadow_flag | bool and (host_update_status.stdout != "" or host_update_ancestor.rc != 0)
+  changed_when: false
+
+- name: Install the shadow service unit
+  ansible.builtin.template:
+    src: kore-host-update-shadow.service.j2
+    dest: "{{ host_update_unit_dir }}/{{ host_update_service_unit }}"
+    owner: root
+    group: root
+    mode: "0644"
+  when: kore_host_update_shadow_flag | bool
+
+- name: Install the shadow timer unit
+  ansible.builtin.template:
+    src: kore-host-update-shadow.timer.j2
+    dest: "{{ host_update_unit_dir }}/{{ host_update_timer_unit }}"
+    owner: root
+    group: root
+    mode: "0644"
+  when: kore_host_update_shadow_flag | bool
+
+- name: Reload systemd after installing the shadow units
+  ansible.builtin.systemd_service:
+    daemon_reload: true
+  when: kore_host_update_shadow_flag | bool and not ansible_check_mode
+
+- name: Enable and start the shadow timer
+  ansible.builtin.systemd_service:
+    name: "{{ host_update_timer_unit }}"
+    enabled: true
+    state: started
+  when: kore_host_update_shadow_flag | bool and not ansible_check_mode

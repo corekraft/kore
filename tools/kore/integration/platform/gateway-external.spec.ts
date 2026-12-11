@@ -12,6 +12,7 @@ const externalFlags = [
   "platform-shared-gateway",
   "service-listener-sets",
   "external-gateway",
+  "external-gateway-suborg-routes",
 ];
 
 function withFeatures(
@@ -60,7 +61,7 @@ test("with external-gateway off nothing of the external Gateway renders, whateve
   assert.doesNotMatch(output, /kore-gateway-external-service/);
 });
 
-test("with the external Gateway on it has one HTTP listener on port 80 and admits only HTTPRoute, from its own namespace", async () => {
+test("with the external Gateway on and external-gateway-suborg-routes on, it has one HTTP listener on port 80 that admits only HTTPRoute, from shared-Gateway namespaces", async () => {
   const base = await loadRepository("vps");
   const output = render(
     withFeatures(base, Object.fromEntries(externalFlags.map((f) => [f, true]))),
@@ -77,7 +78,10 @@ test("with the external Gateway on it has one HTTP listener on port 80 and admit
   assert.match(gateway, /^      protocol: HTTP$/m);
   assert.match(gateway, /kind: HTTPRoute/);
   assert.doesNotMatch(gateway, /kind: (TLSRoute|TCPRoute|GRPCRoute)/);
-  assert.match(gateway, /from: Same/);
+  assert.match(
+    gateway,
+    /namespaces: \{from: Selector, selector: \{matchLabels: \{platform\.kore\.dev\/shared-gateway: "true"\}\}\}/,
+  );
 });
 
 test("the external Gateway never carries a passthrough, TCP, database or HTTPS listener, whatever other flags are on", async () => {
@@ -257,7 +261,7 @@ test("service-listener-sets on with platform-shared-gateway off is refused, nami
   );
 });
 
-test("the two flags are listed false in every overlay", async () => {
+test("the external Gateway flags, and the suborg-routes flag, are listed false in every overlay", async () => {
   for (const name of ["local", "vps", "managed-example"]) {
     const repository = await loadRepository(name);
     assert.equal(
@@ -270,16 +274,22 @@ test("the two flags are listed false in every overlay", async () => {
       false,
       `${name} service-listener-sets`,
     );
+    assert.equal(
+      repository.environment.features?.["external-gateway-suborg-routes"],
+      false,
+      `${name} external-gateway-suborg-routes`,
+    );
   }
 });
 
-test("the external Gateway's HTTP listener still admits routes from its own namespace only, so an HTTP-01 solver's route must live in kore-system", async () => {
+test("with external-gateway-suborg-routes on, the external Gateway's HTTP listener admits routes from shared-Gateway namespaces, so an HTTP-01 solver's route can live in its suborg namespace", async () => {
   const base = await loadRepository("vps");
   const output = render(
     withFeatures(base, {
       "platform-shared-gateway": true,
       "service-listener-sets": true,
       "external-gateway": true,
+      "external-gateway-suborg-routes": true,
       "acme-dns01": true,
       "acme-issuers": true,
     }),
@@ -287,5 +297,8 @@ test("the external Gateway's HTTP listener still admits routes from its own name
   const gateway = documentNamed(output, "Gateway", "kore-gateway-external");
   assert.ok(gateway, "the external Gateway renders");
   assert.match(gateway, /^    - name: http$/m);
-  assert.match(gateway, /namespaces: \{from: Same\}/);
+  assert.match(
+    gateway,
+    /namespaces: \{from: Selector, selector: \{matchLabels: \{platform\.kore\.dev\/shared-gateway: "true"\}\}\}/,
+  );
 });

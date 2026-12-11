@@ -35,6 +35,23 @@
         }
       }
     },
+    "platform": {
+      "description": "The platform's image mirror, which the composition's PostgreSQL images come from.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "mirror": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "repository": {
+              "description": "The registry path that holds the mirrored images as cnpg-postgresql-<major>. Empty renders the upstream ghcr.io images as before.",
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
     "platformDomain": {
       "description": "The environment's platform.domain, which kore passes with databaseRoutes.",
       "type": "string"
