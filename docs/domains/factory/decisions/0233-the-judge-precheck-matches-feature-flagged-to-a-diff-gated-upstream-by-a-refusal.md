@@ -64,7 +64,7 @@ Each of these is a mismatch, and none of them writes an audit finding:
 - an added call sits in a hunk that also removes a line holding a call, so it replaces a working one;
 - the only calls are to a same-named function in another file, or to a name the caller does not import from the gate's file, including a caller that is a new file, whose import is not read;
 - the body does not close, or its first statement is not a `throw`;
-- the first statement names no flag that is off in every overlay, or names one that is on in any overlay;
+- the first statement names no flag that is off in every overlay;
 - the head does not refuse on the same flags as the base;
 - a read of a changed file fails with an error other than not-found, which stops the precheck.
 
@@ -79,7 +79,8 @@ The check does not fail closed on the cases below. Reading the matcher shows tha
 - a function of the gate's name nested inside another function, which throws, while the exported constant of that name that the caller imports does live work;
 - a live handler moved into the gate's file, with changed arguments, beside one call;
 - a live file deleted, or a chart value or workflow changed, beside the call;
-- a working call replaced by the refusing one, when the removed call and the added call sit in different hunks.
+- a working call replaced by the refusing one, when the removed call and the added call sit in different hunks;
+- a refusal that names a flag on in some overlay beside a flag off in every overlay. The check drops the flag that is on, so the match stands.
 
 ## Limits
 
@@ -89,7 +90,7 @@ The check does not fail closed on the cases below. Reading the matcher shows tha
 - **Only a gate in a changed file counts.** A gate in an unchanged file is not read. The check then reports a mismatch, which is the fail-closed choice.
 - **A gate that reads a flag and refuses later is not matched.** The registry copy in [the pull request that adds the legacy signature tags](https://github.com/corekraft/kore/pull/3179) reads its flag inside an `if` before its `throw`, in a caller that the diff does not call. That shape stays a mismatch until a later record reads it.
 - **Quoted names only.** A flag named through a constant is not read by this rule, as [The judge precheck matches feature-flagged to code that reads a declared off flag through its exported constant](0210-the-judge-precheck-matches-feature-flagged-to-code-that-reads-a-declared-off-flag-through-its-constant.md) reads constants only in the added lines.
-- **Strings can cut the reading short.** A brace or a semicolon inside a string can end the body or the statement early. A cut can only drop a name, so a cut can only turn a match into a mismatch, and the judge reads the diff.
+- **Strings can cut the reading short.** A brace or a semicolon inside a string can end the body or the statement early. The statement ends at the first semicolon, even inside a string, at both the base and the head. A cut hides the names after it from the base-to-head comparison, so a change to those names still matches. The judge reads the diff.
 - **No merge permission and no flag turned on.** The match grants no merge. Only `harness flag activate` turns a flag on, under [Live proof gates activation, not merge](../../../decisions/0077-live-proof-gates-activation-not-merge.md).
 
 ## Loop change

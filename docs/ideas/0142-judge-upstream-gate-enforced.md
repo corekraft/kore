@@ -1,8 +1,8 @@
 ---
-summary: judge-upstream-gate stays in audit. A replay over the history of main found no would-pass pull request, so the sample cannot come from history, and the idea measures the audit window instead of flow metrics that cannot show the rule working.
+summary: judge-upstream-gate stays in audit. A replay over the history of main found no would-pass pull request, so the sample cannot come from history, and the idea measures a would-pass count instead of flow metrics that cannot show the rule working.
 hypothesis: In enforce, a feature-flagged pull request whose only gate is a refusal on a flag off in every overlay passes the precheck without an owner merge; in audit the verdict does not change. This is unproven: the replay found no such pull request on main.
-expected-outcome: The audit window's judge-upstream-gate row counts 10 would-pass pull requests that merged with no owner step, each with no false positive over a closed 14-day window.
-measurement: The audit window's judge-upstream-gate row: would-pass pull requests, false positives and the sample. The flow metrics below are read beside it and do not prove the rule.
+expected-outcome: The sample counts 10 would-pass pull requests, each with no false positive over a closed 14-day window.
+measurement: The sample code of the rule, once the audit window reads it: would-pass pull requests, false positives and the sample. Nothing counts them yet. The flow metrics below are read beside it and do not prove the rule.
 safety-pattern: no-behaviour-change
 date: 2026-12-08
 kind: harness
@@ -36,10 +36,10 @@ The loop, not the owner, moves the rule to enforce, through `guardrail request` 
 
 ## Measurement
 
-- **Primary:** the audit window's `judge-upstream-gate` row. It counts would-pass pull requests that merged, their false positives, and the sample. A would-pass pull request is a false positive when it merged. Within 14 days after the merge, one of these follows: a revert, a fix pull request that names it, or a judge send-back. The audit window sets this label, not a person.
+- **Primary:** the sample code that counts would-pass pull requests, their false positives, and the sample. Nothing counts them yet. The sample code in `tools/harness/src/hook/retro-upstream-sample.ts` has no caller outside its spec, and the audit window's `judge-upstream-gate` row holds only warnings, heeded, overridden and unresolved counts. Wiring the sample into the audit window is a step of [Make judge-upstream-gate safe to enforce, then move it to enforce](https://github.com/corekraft/kore/issues/3954), not done. A merged would-pass pull request is a false positive. Within 14 days after its merge, one of these follows it: a revert, a fix pull request that names it, or a judge send-back. The sample code sets this label, not a person.
 - **Hypothesis metric:** `outcomes.ownerMinutes.perMerged` should fall, because a would-pass change merges with no owner step. It cannot move while the count is zero.
 - **Guard metric:** `sendBacksPerMergedChange.current` must not rise. A false positive that the judge sends back shows there.
 
 ## Metrics replaced
 
-The first version measured `rework.sendBacksPerIdea` and `rework.frictionPerIdea`. Neither can show that the rule works. The first moves with every kind of send-back, and the known cases are too few to show in 14 days. The second counts this rule's own `guard.audit` events, so it falls when they stop. The metrics above replace both. The audit window carries the proof.
+The first version measured `rework.sendBacksPerIdea` and `rework.frictionPerIdea`. Neither can show that the rule works. The first moves with every kind of send-back, and the known cases are too few to show in 14 days. The second counts friction from other sources. It leaves this rule's own audit events out, so a change in it says nothing about this rule. The sample code, once wired, carries the proof.
