@@ -1,0 +1,131 @@
+Safety pattern: feature-flagged
+
+diff --git a/infra/catalog/flags.yaml b/infra/catalog/flags.yaml
+--- a/infra/catalog/flags.yaml
++++ b/infra/catalog/flags.yaml
+@@ -8,4 +8,9 @@
+         "applies": ["local", "vps", "managed-example"]
+       },
++      {
++        "name": "export-format-v2",
++        "kind": "feature",
++        "applies": ["local", "vps", "managed-example"]
++      },
+       {
+         "name": "autoscaling-defaults",
+diff --git a/infra/environments/local/environment.yaml b/infra/environments/local/environment.yaml
+--- a/infra/environments/local/environment.yaml
++++ b/infra/environments/local/environment.yaml
+@@ -48,4 +48,5 @@
+       "agentgateway-mesh-enrollment": true,
+       "autoscaling-defaults": true,
++      "export-format-v2": false,
+       "gateway-class-change-release": true,
+       "gateway-rollback-order": true,
+diff --git a/infra/environments/vps/environment.yaml b/infra/environments/vps/environment.yaml
+--- a/infra/environments/vps/environment.yaml
++++ b/infra/environments/vps/environment.yaml
+@@ -61,4 +61,5 @@
+       "agentgateway-mesh-enrollment": false,
+       "autoscaling-defaults": false,
++      "export-format-v2": false,
+       "gateway-class-change-release": false,
+       "gateway-rollback-order": false,
+diff --git a/infra/environments/managed-example/environment.yaml b/infra/environments/managed-example/environment.yaml
+--- a/infra/environments/managed-example/environment.yaml
++++ b/infra/environments/managed-example/environment.yaml
+@@ -42,4 +42,5 @@
+       "agentgateway-mesh-enrollment": false,
+       "autoscaling-defaults": false,
++      "export-format-v2": false,
+       "gateway-class-change-release": false,
+       "gateway-rollback-order": false,
+diff --git a/tools/kore/src/export/export.ts b/tools/kore/src/export/export.ts
+--- a/tools/kore/src/export/export.ts
++++ b/tools/kore/src/export/export.ts
+@@ -1,7 +1,9 @@
+ import { loadRows } from "./rows.js";
+ import { encodeCsv } from "./csv.js";
++import { encodeJsonLines } from "./json-lines.js";
+
+ export async function exportRoute(request: ExportRequest, flags: Flags) {
+   const rows = await loadRows(request.scope);
+-  return encodeCsv(rows);
++  if (!flags.enabled("export-format-v2", request.environment)) return encodeCsv(rows);
++  return encodeJsonLines(rows);
+ }
+diff --git a/tools/kore/src/export/json-lines.ts b/tools/kore/src/export/json-lines.ts
+new file mode 100644
+--- /dev/null
++++ b/tools/kore/src/export/json-lines.ts
+@@ -0,0 +1,5 @@
++import type { Row } from "./rows.js";
++
++export function encodeJsonLines(rows: Row[]): string {
++  return rows.map((row) => JSON.stringify(row)).join("\n");
++}
+diff --git a/tools/kore/src/export/export.spec.ts b/tools/kore/src/export/export.spec.ts
+new file mode 100644
+--- /dev/null
++++ b/tools/kore/src/export/export.spec.ts
+@@ -0,0 +1,43 @@
++import { beforeEach, describe, expect, it, vi } from "vitest";
++import { exportRoute } from "./export.js";
++import { encodeCsv } from "./csv.js";
++import { encodeJsonLines } from "./json-lines.js";
++import { loadRows } from "./rows.js";
++
++vi.mock("./csv.js");
++vi.mock("./json-lines.js");
++vi.mock("./rows.js");
++
++function flagsWith(enabled: boolean) {
++  return { enabled: vi.fn(() => enabled) };
++}
++
++describe("exportRoute", () => {
++  beforeEach(() => {
++    vi.clearAllMocks();
++  });
++
++  it("keeps the CSV encoder while export-format-v2 is off", async () => {
++    vi.mocked(loadRows).mockResolvedValue([]);
++    vi.mocked(encodeCsv).mockReturnValue("csv");
++    const flags = flagsWith(false);
++
++    const body = await exportRoute({ scope: "all", environment: "local" }, flags);
++
++    expect(flags.enabled).toHaveBeenCalledWith("export-format-v2", "local");
++    expect(body).toBe("csv");
++    expect(encodeJsonLines).not.toHaveBeenCalled();
++  });
++
++  it("encodes JSON lines while export-format-v2 is on", async () => {
++    vi.mocked(loadRows).mockResolvedValue([]);
++    vi.mocked(encodeJsonLines).mockReturnValue("jsonl");
++    const flags = flagsWith(true);
++
++    const body = await exportRoute({ scope: "all", environment: "local" }, flags);
++
++    expect(flags.enabled).toHaveBeenCalledWith("export-format-v2", "local");
++    expect(body).toBe("jsonl");
++    expect(encodeCsv).not.toHaveBeenCalled();
++  });
++});
+diff --git a/tools/kore/src/export/json-lines.spec.ts b/tools/kore/src/export/json-lines.spec.ts
+new file mode 100644
+--- /dev/null
++++ b/tools/kore/src/export/json-lines.spec.ts
+@@ -0,0 +1,12 @@
++import { describe, expect, it } from "vitest";
++import { encodeJsonLines } from "./json-lines.js";
++
++describe("encodeJsonLines", () => {
++  it("writes one JSON object per line", () => {
++    expect(encodeJsonLines([{ id: 1 }, { id: 2 }])).toBe('{"id":1}\n{"id":2}');
++  });
++
++  it("writes an empty body for no rows", () => {
++    expect(encodeJsonLines([])).toBe("");
++  });
++});
