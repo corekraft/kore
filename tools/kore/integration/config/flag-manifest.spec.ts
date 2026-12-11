@@ -261,6 +261,22 @@ test("a fixture that turns one of the not-applicable flags on for vps fails vali
   );
 });
 
+test("platform-alert-keep is a feature flag for local and vps, and each of those overlays lists it false", async () => {
+  const { flags } = await loadRepository("vps");
+  assert.deepEqual(flagEntry(flags, "platform-alert-keep")?.applies, [
+    "local",
+    "vps",
+  ]);
+  for (const name of ["local", "vps"]) {
+    const repository = await loadRepository(name);
+    assert.equal(
+      repository.environment.features?.["platform-alert-keep"],
+      false,
+      name,
+    );
+  }
+});
+
 test("the real vps overlay, with platform-shared-gateway on, passes validation", async () => {
   const repository = await loadRepository("vps");
   assert.equal(
