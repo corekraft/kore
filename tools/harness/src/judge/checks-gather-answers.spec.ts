@@ -42,6 +42,7 @@ vi.mock("./full-run-args.js", () => ({
 }));
 
 vi.mock("./checks-review.js", () => ({
+  principlesCheck: vi.fn(async () => ({ result: "pass" })),
   reviewCheck: vi.fn(() => ({ result: "pass" })),
   current: vi.fn(),
 }));
