@@ -18,13 +18,12 @@ import {
   platformStatusReport,
   platformStop,
   composePlatformDelivery,
-  platformUp,
-  platformUpGated,
   readinessFailureSummary,
   uninstallGatedRelease,
 } from "../platform/index.js";
 import { mutateAction } from "./context.js";
 import type { CommandContext } from "./context.js";
+import { platformUpAction } from "./platform-up-action.js";
 import {
   boolFlag,
   scratchDatabaseFlag,
@@ -81,32 +80,6 @@ export async function statusCommand(context: CommandContext): Promise<number> {
   const report = await platformClaimsStatus(context.repository, context.runner);
   print(report, context.json);
   return report.status === "degraded" ? 1 : 0;
-}
-
-async function platformUpAction(
-  context: CommandContext,
-  mutationRunner: CommandContext["runner"],
-): Promise<void> {
-  const locks = {
-    chartLock: stringFlag(context.parsed, "platform-chart-lock"),
-    templateLock: stringFlag(context.parsed, "platform-template-lock"),
-  };
-  await platformUpGated({
-    repository: context.repository,
-    runner: mutationRunner,
-    locks,
-    onHost: boolFlag(context.parsed, "on-host"),
-    recover: context.parsed.flags.has("recover"),
-    up: async () =>
-      await platformUp(
-        await composePlatformDelivery(
-          context.repository,
-          mutationRunner,
-          locks,
-        ),
-        mutationRunner,
-      ),
-  });
 }
 
 function renderLocksGiven(context: CommandContext): boolean {

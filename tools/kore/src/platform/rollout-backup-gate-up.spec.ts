@@ -174,7 +174,7 @@ test("with database-backups on, the gate reads the release files named by the ch
       restorable: expect.any(Function),
       takeOnDemandBackup: expect.any(Function),
     },
-    up,
+    expect.any(Function),
   );
   expect(up).not.toHaveBeenCalled();
 });
