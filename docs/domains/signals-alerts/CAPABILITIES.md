@@ -64,7 +64,7 @@ capabilities:
     {
       id: certificate-alerts,
       title: Notify-only alerts for certificates not Ready and near expiry,
-      status: decided,
+      status: proven,
       flag: acme-dns01,
       products: [signals-alerts, names-certificates],
       items: [1619],

@@ -30,7 +30,7 @@ capabilities:
     {
       id: in-cluster-ca,
       title: An internal root CA that cert-manager creates inside the vps cluster under local's issuer names,
-      status: live,
+      status: proven,
       flag: in-cluster-ca,
       products: [names-certificates, host-node, name-serving, names-on-vps],
       items: [],
@@ -117,7 +117,7 @@ capabilities:
     {
       id: acme-certificates,
       title: ACME certificates with DNS-01 wildcards per suborg and HTTP-01 for each foreign name,
-      status: decided,
+      status: proven,
       flag: acme-dns01,
       products:
         [names-certificates, name-serving, host-node, names-on-vps, suborgs],
