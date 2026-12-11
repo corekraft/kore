@@ -1,5 +1,5 @@
 import type { Terminal, TerminalError, Terminals } from "../terminal/index.js";
-import { HELD, sessionNameOf } from "./panes-exec-argv.js";
+import { sessionNameOf } from "./panes-exec-argv.js";
 import type { Launch, PaneRef } from "./panes-record.js";
 
 export type Relaunched =
@@ -11,6 +11,7 @@ export const RECORD_LOCATION =
 
 const HC_LABEL_PREFIX = "herdr.";
 const SESSION_LABEL = "kore-session";
+const HELD = "--hold";
 const NOT_KNOWN_SHAPE =
   "its launch is not the known session exec shape, so its argv is not recorded";
 const HELD_LAUNCH =

@@ -1,5 +1,4 @@
 import type { Terminal } from "../terminal/index.js";
-import type { BriefKeeper } from "./panes-brief.js";
 import { labelsOf, launchOf } from "./panes-launch.js";
 import type { PaneRef } from "./panes-record.js";
 
@@ -20,12 +19,9 @@ function paneOf(terminal: Terminal): PaneRef | undefined {
   };
 }
 
-export function panesOf(listed: Terminal[], briefs: BriefKeeper): PaneRef[] {
+export function panesOf(listed: Terminal[]): PaneRef[] {
   return listed.flatMap((terminal) => {
     const pane = paneOf(terminal);
-    if (pane !== undefined) {
-      briefs.note(terminal);
-    }
     return pane === undefined ? [] : [pane];
   });
 }

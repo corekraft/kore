@@ -12,7 +12,6 @@ import {
 } from "./panes-core.js";
 import { manualReason, manualStep, relaunchOn } from "./panes-launch.js";
 import {
-  briefPathOf,
   fileStopStore,
   stopRecordPath,
   type PaneRef,
@@ -198,22 +197,6 @@ async function storeFor(deps: CliDeps): Promise<PaneStore | string> {
     : fileStopStore(deps.fs, stopRecordPath(main));
 }
 
-async function writeBriefFile(
-  deps: CliDeps,
-  name: string,
-  brief: string,
-): Promise<string> {
-  const main = await mainRoot(deps);
-  if (main === undefined) {
-    throw new Error(
-      "cannot find the main checkout to keep the brief in: run from a kore checkout, or set KORE_ROOT to one",
-    );
-  }
-  const path = briefPathOf(main, name);
-  await deps.fs.writeFile(path, brief);
-  return path;
-}
-
 async function maintenanceFor(deps: CliDeps): Promise<MaintenanceRead> {
   const main = await mainRoot(deps);
   return main === undefined
@@ -248,7 +231,6 @@ const stop: Command = {
       rebootWindow: await rebootWindowFor(context.deps),
       maintenance: () => maintenanceFor(context.deps),
       pause: (ms) => context.deps.clock.sleep(ms),
-      writeBrief: (name, brief) => writeBriefFile(context.deps, name, brief),
     });
   },
 };

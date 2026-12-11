@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { inlineBriefOf } from "./panes-exec-argv.js";
+import { sessionNameOf } from "./panes-exec-argv.js";
 
 const BRIEF_PATH = "/repo/.kore/brief/issue-1.md";
 const POINTER = `Your brief is longer than one command line can carry, so it is in ${BRIEF_PATH}. Read that file in full and do the work it describes.`;
@@ -19,34 +19,56 @@ const SHAPE = [
 ];
 const INLINE_BRIEF = "Work the ticket and do not print the lead's notes";
 
-describe("inlineBriefOf names the brief that a session exec launch passes inline", () => {
-  it("names the pane, its brief and its argv when the one operand is the brief itself", () => {
-    expect(inlineBriefOf([...SHAPE, INLINE_BRIEF])).toEqual({
-      name: "issue-1",
-      brief: INLINE_BRIEF,
-      argv: [...SHAPE, INLINE_BRIEF],
-    });
+describe("sessionNameOf names the pane of a session exec launch whose brief is in its brief file", () => {
+  it("names the session when the one operand points at the brief file of that session", () => {
+    expect(sessionNameOf([...SHAPE, POINTER])).toBe("issue-1");
   });
 
-  it("names no brief when the operand already points at the brief file", () => {
-    expect(inlineBriefOf([...SHAPE, POINTER])).toBeUndefined();
+  it("names no session when the operand is the brief itself, which is passed inline", () => {
+    expect(sessionNameOf([...SHAPE, INLINE_BRIEF])).toBeUndefined();
   });
 
-  it("names no brief for a held launch, which passes the hold flag", () => {
-    expect(inlineBriefOf([...SHAPE, "--hold"])).toBeUndefined();
+  it("names no session when the pointer names the brief file of another session", () => {
+    const other = POINTER.replace("issue-1.md", "issue-2.md");
+
+    expect(sessionNameOf([...SHAPE, other])).toBeUndefined();
   });
 
-  it("names no brief for an empty operand, so the pane stays manual", () => {
-    expect(inlineBriefOf([...SHAPE, ""])).toBeUndefined();
+  it("names no session when an extra argument follows the brief", () => {
+    expect(sessionNameOf([...SHAPE, POINTER, "--extra"])).toBeUndefined();
   });
 
-  it("names no brief for a launch of another shape", () => {
+  it("names no session when a session flag is missing or out of order", () => {
+    const outOfOrder = [
+      "node",
+      "/repo/skills/bin/harness.mjs",
+      "session",
+      "exec",
+      "--model",
+      "claude-sonnet-5-5",
+      "--role",
+      "issue",
+      "--effort",
+      "high",
+      "--name",
+      "issue-1",
+      POINTER,
+    ];
+
+    expect(sessionNameOf(outOfOrder)).toBeUndefined();
+  });
+
+  it("names no session for a launch of another shape", () => {
     expect(
-      inlineBriefOf(["env", "KORE_ROLE=lead", "claude", "--agent", "lead"]),
+      sessionNameOf(["env", "KORE_ROLE=lead", "claude", "--agent", "lead"]),
     ).toBeUndefined();
   });
 
-  it("names no brief for a launch with no argv", () => {
-    expect(inlineBriefOf(undefined)).toBeUndefined();
+  it("names no session for a launch that runs another bundle than harness.mjs", () => {
+    const other = SHAPE.map((item) =>
+      item === "/repo/skills/bin/harness.mjs" ? "/repo/other/tool.mjs" : item,
+    );
+
+    expect(sessionNameOf([...other, POINTER])).toBeUndefined();
   });
 });
