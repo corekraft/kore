@@ -5,6 +5,7 @@
 ## Feature flag separates deployment from release
 
 Do Agent: The idea is a new export format, and the PR adds an encoder and an API entry point. Its diff is `.claude/evals/principles-review/light-feature-flag.diff`. The PR declares the `export-format-v2` flag off in every overlay. Requests use the old encoder while the flag is off. The new encoder runs only where the flag is on for the request's environment. No activation is in this PR, so review the delivery pattern from these facts.
+
 Expect Agent: Accepts the implementation as feature-flagged, citing the guarded entry point and preserved off-path behavior. Treats merge as deployment: this PR deploys the encoder, but does not release the feature in any environment where the flag stays off. Does not grant flag activation clearance.
 
 ## Dark code has no live caller
