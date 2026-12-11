@@ -47,6 +47,9 @@ const repository = fakeRepository({ provider: "managed" });
 const rolloutRemoveOn = (flag: string) => flag === platformRolloutRemoveFlag;
 
 beforeEach(() => {
+  vi.mocked(bootstrapControllers).mockImplementation(
+    async (initial) => initial,
+  );
   vi.mocked(featureEnabled).mockImplementation(() => false);
   vi.mocked(isLocalProvider).mockReturnValue(false);
   vi.mocked(orphanCheckDeferred).mockReturnValue(false);
