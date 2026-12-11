@@ -1,21 +1,34 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   activeReleaseRun,
+  apiFor,
   job,
   readPr,
   releaseContentProof,
   releaseProofOn,
 } from "../judge/index.js";
 import { contextOf, JUDGE_ENV, REPO } from "./judge-command-support.js";
+import { failed, prNumber } from "./judge-shared.js";
+import { repoName } from "./queue-gh.js";
 import { releaseChecksCommand } from "./queue-release-checks.js";
 
 vi.mock("../judge/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../judge/index.js")>()),
   activeReleaseRun: vi.fn(),
+  apiFor: vi.fn(),
   job: vi.fn(),
   readPr: vi.fn(),
   releaseContentProof: vi.fn(),
   releaseProofOn: vi.fn(),
+}));
+vi.mock("./judge-shared.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./judge-shared.js")>()),
+  failed: vi.fn(),
+  prNumber: vi.fn(),
+}));
+vi.mock("./queue-gh.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./queue-gh.js")>()),
+  repoName: vi.fn(),
 }));
 
 const HEAD = "5cf802fed";
@@ -28,9 +41,6 @@ function gitHub(state = "OPEN") {
   const run = async (_command: string, args: readonly string[]) => {
     calls.push(args.join(" "));
     const verb = args.slice(0, 2).join(" ");
-    if (verb === "repo view") {
-      return ok(JSON.stringify({ nameWithOwner: REPO }));
-    }
     if (verb === "pr view") {
       return ok(JSON.stringify({ state, headRefOid: HEAD }));
     }
@@ -61,6 +71,13 @@ beforeEach(() => {
   vi.mocked(activeReleaseRun).mockResolvedValue(undefined);
   vi.mocked(job).mockReturnValue({ result: "missing" });
   vi.mocked(readPr).mockResolvedValue({ headSha: HEAD } as never);
+  vi.mocked(apiFor).mockReturnValue(async () => "");
+  vi.mocked(repoName).mockResolvedValue(REPO);
+  vi.mocked(prNumber).mockReturnValue(42);
+  vi.mocked(failed).mockImplementation((context, error) => {
+    context.deps.stderr(`${String(error)}\n`);
+    return 1;
+  });
 });
 
 describe("harness queue release-checks refusals", () => {

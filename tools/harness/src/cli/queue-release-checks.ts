@@ -50,11 +50,26 @@ async function pullOf(target: Target): Promise<PullState> {
       `gh pr view failed for PR #${pr}: ${done.stderr.trim()}. Check \`gh auth status\`, then ${rerun(pr)}.`,
     );
   }
-  const { state, headRefOid } = JSON.parse(done.stdout) as {
-    state: string;
-    headRefOid: string;
-  };
-  return { state, head: headRefOid };
+  const parsed: unknown = JSON.parse(done.stdout);
+  if (!isPullRead(parsed)) {
+    throw new JudgeError(
+      `gh pr view returned unreadable output for PR #${pr}. Check \`gh auth status\`, then ${rerun(pr)}.`,
+    );
+  }
+  return { state: parsed.state, head: parsed.headRefOid };
+}
+
+function isPullRead(
+  value: unknown,
+): value is { state: string; headRefOid: string } {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "state" in value &&
+    typeof value.state === "string" &&
+    "headRefOid" in value &&
+    typeof value.headRefOid === "string"
+  );
 }
 
 async function refuseUnready(target: Target, before: PullState): Promise<void> {
