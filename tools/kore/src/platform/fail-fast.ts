@@ -1,8 +1,17 @@
-import type { Component, Repository } from "../config/index.js";
+import {
+  featureEnabled,
+  type Component,
+  type Repository,
+} from "../config/index.js";
 import { CommandError, withSignal, type Runner } from "../runtime/index.js";
 import { findings, type Finding } from "./fail-fast-detect.js";
+import { releasePodLogs } from "./fail-fast-logs.js";
+import { maskLogText } from "./fail-fast-mask.js";
 
 const LOG_LINES = "20";
+const releaseFailureLogsFlag = "platform-release-failure-logs";
+const NOT_READY_LOGS_HEAD =
+  "Logs of pods not ready, read before any rollback removed them:";
 
 export interface WatchClock {
   now(): number;
@@ -103,6 +112,45 @@ interface Observation {
   stop: AbortSignal;
   base: string[];
   findings: Finding[];
+  readLogs: boolean;
+  logs: Map<string, string>;
+}
+
+async function keepLogs(
+  runner: Runner,
+  base: string[],
+  release: string,
+  logs: Map<string, string>,
+): Promise<void> {
+  const pods = await releasePodLogs(runner, base, release).catch(
+    (error: unknown) => {
+      if (error instanceof CommandError) {
+        return [];
+      }
+      throw error;
+    },
+  );
+  for (const { pod, ready, text } of pods) {
+    if (ready) {
+      logs.delete(pod);
+    } else if (text !== "") {
+      logs.set(pod, maskLogText(text));
+    }
+  }
+}
+
+async function look(
+  runner: Runner,
+  base: string[],
+  release: string,
+  observation: Observation,
+): Promise<Finding[]> {
+  const current = await findings(runner, base, release);
+  observation.findings = current;
+  if (observation.readLogs) {
+    await keepLogs(runner, base, release, observation.logs);
+  }
+  return current;
 }
 
 async function watchNamespace(
@@ -129,8 +177,7 @@ async function watchNamespace(
     if (stop.aborted) {
       return undefined;
     }
-    const current = await findings(runner, base, component.name);
-    observation.findings = current;
+    const current = await look(runner, base, component.name, observation);
     const now = clock.now();
     const keys = new Set(current.map(({ key }) => key));
     for (const key of firstSeen.keys()) {
@@ -158,7 +205,10 @@ async function withObservation(
   error: unknown,
   observation: Observation,
 ): Promise<unknown> {
-  if (!(error instanceof Error) || observation.findings.length === 0) {
+  if (
+    !(error instanceof Error) ||
+    (observation.findings.length === 0 && observation.logs.size === 0)
+  ) {
     return error;
   }
   const seen = await Promise.all(
@@ -166,10 +216,15 @@ async function withObservation(
       describe(runner, observation.base, finding),
     ),
   );
+  const logged = [...observation.logs].map(
+    ([pod, text]) => `pod ${pod}:\n${text}`,
+  );
   error.message = [
     error.message,
-    `The watch of ${component.namespace} last saw:`,
-    ...seen,
+    ...(seen.length > 0
+      ? [`The watch of ${component.namespace} last saw:`, ...seen]
+      : []),
+    ...(logged.length > 0 ? [NOT_READY_LOGS_HEAD, ...logged] : []),
   ].join("\n");
   return error;
 }
@@ -188,6 +243,8 @@ export async function withFailFast<T>(
     stop: stop.signal,
     base: [],
     findings: [],
+    readLogs: featureEnabled(repository.environment, releaseFailureLogsFlag),
+    logs: new Map(),
   };
   const watching = watchNamespace(
     runner,
