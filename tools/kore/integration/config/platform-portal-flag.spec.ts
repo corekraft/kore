@@ -172,7 +172,7 @@ test("local declares portal-staged-install on, after the confirmed run on #1318,
   ]);
 });
 
-test("vps declares portal-staged-install on, after the confirmed run on #4720, while platform-portal is still off, so no release is staged yet", async () => {
+test("vps declares portal-staged-install on, while platform-portal is still off, so no release is staged yet", async () => {
   const repository = await loadRepository("vps");
   await validateRepository(repository);
   assert.equal(
