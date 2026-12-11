@@ -108,7 +108,7 @@
       "host-published-ports": true,
       "gateway-namespace-marks": true,
       "platform-hostname-ownership": false,
-      "platform-portal": false,
+      "platform-portal": true,
       "undercurrent-delivery": false,
       "portal-staged-install": true,
       "golden-path-signin": false,

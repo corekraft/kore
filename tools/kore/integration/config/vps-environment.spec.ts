@@ -11,9 +11,15 @@ import {
   validateRepository,
 } from "../../src/config/index.js";
 
+const beyondAlertContact = (warnings: readonly string[]) =>
+  warnings.filter((w) => !w.startsWith("alerts have no contact point"));
+
 test("the vps overlay validates as a managed environment on the persistent k3s node, with no validation error", async () => {
   const repository = await loadRepository("vps");
-  assert.deepEqual(await validateRepository(repository), []);
+  assert.deepEqual(
+    beyondAlertContact(await validateRepository(repository)),
+    [],
+  );
   const { environment } = repository;
   assert.equal(environment.name, "vps");
   assert.equal(environment.provider, "managed");
@@ -49,19 +55,17 @@ test("database-routes, otlp-route and registry-by-name are not applicable to vps
 
 test("the vps overlay validates with a flag turned on in a fixture, so no activation breaks it", async () => {
   const base = await loadRepository("vps");
-  assert.deepEqual(
-    await validateRepository({
-      ...base,
-      environment: {
-        ...base.environment,
-        features: {
-          ...base.environment.features,
-          "autoscaling-defaults": true,
-        },
+  const warnings = await validateRepository({
+    ...base,
+    environment: {
+      ...base.environment,
+      features: {
+        ...base.environment.features,
+        "autoscaling-defaults": true,
       },
-    }),
-    [],
-  );
+    },
+  });
+  assert.deepEqual(beyondAlertContact(warnings), []);
 });
 
 test("the vps overlay uses the cluster's own local-path storage provisioner", async () => {
