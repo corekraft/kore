@@ -22,6 +22,7 @@ vi.mock("../flag/index.js", async (importOriginal) => ({
 
 const REPO = "corekraft/kore";
 const API = vi.fn(async (_args: readonly string[]) => "");
+const LOCAL = ["local", "k3d-kore-local"];
 
 function recordOf(path: string): IdeaRecord {
   return {
@@ -84,10 +85,22 @@ describe("flagsAdded reads the flag names a catalog diff adds", () => {
   });
 });
 
-describe("verifiedFlagsOnMain counts only a confirmed local verification", () => {
+describe("verifiedFlagsOnMain counts only a confirmed verification in the environment's names", () => {
   it("counts a flag whose idea record on main confirms it locally", async () => {
     ideasOn(["docs/ideas/0007-new.md", CONFIRMED_LOCAL]);
-    expect(await verifiedFlagsOnMain(API, REPO)).toEqual(new Set(["new-flag"]));
+    expect(await verifiedFlagsOnMain(API, REPO, LOCAL)).toEqual(
+      new Set(["new-flag"]),
+    );
+  });
+
+  it("counts an outcome recorded under an alias of local, the kubeContext the local overlay names", async () => {
+    ideasOn([
+      "docs/ideas/0007-new.md",
+      { ...CONFIRMED_LOCAL, Environment: "k3d-kore-local" },
+    ]);
+    expect(await verifiedFlagsOnMain(API, REPO, LOCAL)).toEqual(
+      new Set(["new-flag"]),
+    );
   });
 
   it("does not count an outcome recorded for another environment", async () => {
@@ -95,7 +108,9 @@ describe("verifiedFlagsOnMain counts only a confirmed local verification", () =>
       "docs/ideas/0007-new.md",
       { ...CONFIRMED_LOCAL, Environment: "production" },
     ]);
-    expect((await verifiedFlagsOnMain(API, REPO)).has("new-flag")).toBe(false);
+    expect((await verifiedFlagsOnMain(API, REPO, LOCAL)).has("new-flag")).toBe(
+      false,
+    );
   });
 
   it("does not count an inconclusive result", async () => {
@@ -103,7 +118,9 @@ describe("verifiedFlagsOnMain counts only a confirmed local verification", () =>
       "docs/ideas/0007-new.md",
       { ...CONFIRMED_LOCAL, Result: "inconclusive" },
     ]);
-    expect((await verifiedFlagsOnMain(API, REPO)).has("new-flag")).toBe(false);
+    expect((await verifiedFlagsOnMain(API, REPO, LOCAL)).has("new-flag")).toBe(
+      false,
+    );
   });
 
   it("does not count an experiment, only a verification", async () => {
@@ -111,18 +128,20 @@ describe("verifiedFlagsOnMain counts only a confirmed local verification", () =>
       "docs/ideas/0007-new.md",
       { ...CONFIRMED_LOCAL, Kind: "experiment" },
     ]);
-    expect((await verifiedFlagsOnMain(API, REPO)).has("new-flag")).toBe(false);
+    expect((await verifiedFlagsOnMain(API, REPO, LOCAL)).has("new-flag")).toBe(
+      false,
+    );
   });
 
   it("skips an idea record with no outcome section", async () => {
     ideasOn(["docs/ideas/0007-new.md", CONFIRMED_LOCAL]);
     vi.mocked(outcomeSection).mockReturnValueOnce(undefined);
-    expect((await verifiedFlagsOnMain(API, REPO)).size).toBe(0);
+    expect((await verifiedFlagsOnMain(API, REPO, LOCAL)).size).toBe(0);
   });
 
   it("reads the idea records at the main ref of the repository", async () => {
     ideasOn(["docs/ideas/0007-new.md", CONFIRMED_LOCAL]);
-    await verifiedFlagsOnMain(API, REPO);
+    await verifiedFlagsOnMain(API, REPO, LOCAL);
     expect(headOutcomes).toHaveBeenCalledWith(API, REPO, "main");
   });
 });

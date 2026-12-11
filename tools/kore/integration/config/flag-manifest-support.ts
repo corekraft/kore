@@ -79,6 +79,7 @@ export const vpsAppliedFlags = [
   "kernel-reboot-in-window",
   "platform-rollout-apply",
   "platform-rollout-shadow",
+  "platform-rollout-remove",
   "registry-tailnet-forward",
   "image-copy",
   "canary-prober",

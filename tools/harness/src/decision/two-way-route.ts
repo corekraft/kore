@@ -66,6 +66,7 @@ function noDefaultToAdvisor(input: RouteInput, gate: NoDefaultGate): boolean {
       text: gate.text,
       screened: withChallengerText(input, gate.screened),
       ...(gate.moneyOnly === true ? { moneyOnly: true } : {}),
+      zeroCostOn: input.zeroCostOn === true,
     })
   );
 }
@@ -81,6 +82,7 @@ function newlyReleased(input: RouteInput, gate: NoDefaultGate): boolean {
       text: gate.text,
       screened: withChallengerText(input, gate.screened),
       moneyOnly: true,
+      zeroCostOn: input.zeroCostOn === true,
     }) &&
     noDefaultToAdvisor(input, gate)
   );
@@ -97,6 +99,7 @@ function doubtToAdvisor(input: RouteInput, gate: DoubtGate): boolean {
     text: gate.text,
     screened: withChallengerText(input, gate.screened),
     ...(gate.moneyOnly === true ? { moneyOnly: true } : {}),
+    zeroCostOn: input.zeroCostOn === true,
   });
 }
 
@@ -153,7 +156,10 @@ export function decisionRoute(
   const screen = noDefault ?? doubt;
   const moneyHold =
     computed.route === "advisor" && screen !== undefined
-      ? moneyScreenReason(withChallengerText(input, screen.screened))
+      ? moneyScreenReason(
+          withChallengerText(input, screen.screened),
+          input.zeroCostOn === true,
+        )
       : undefined;
   if (moneyHold !== undefined) {
     return {

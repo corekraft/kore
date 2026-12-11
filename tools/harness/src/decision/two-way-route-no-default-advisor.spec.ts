@@ -91,6 +91,7 @@ describe("decisionRoute with a no-default gate", () => {
       noDefault: true,
       text: TEXT,
       screened: SCREENED,
+      zeroCostOn: false,
     });
   });
 
@@ -217,6 +218,7 @@ describe("decisionRoute with the money screen on a brief the check routes to the
     });
     expect(moneyScreenReason).toHaveBeenCalledWith(
       "Pay the invoice before Friday.",
+      false,
     );
   });
 

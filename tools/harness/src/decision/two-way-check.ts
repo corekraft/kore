@@ -17,6 +17,7 @@ export interface RouteInput {
   readonly author: string;
   readonly charterOn?: boolean;
   readonly unreadableOn?: boolean;
+  readonly zeroCostOn?: boolean;
   readonly comments?: readonly string[];
   readonly carriedUnreadable?: readonly string[];
   readonly carriedFrom?: number;
