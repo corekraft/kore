@@ -6,6 +6,7 @@ measurement: Read the pod images and the platform status after a kore platform u
 safety-pattern: feature-flagged
 date: 2026-12-11
 issue: https://github.com/corekraft/kore/issues/4719
+outcome: confirmed
 ---
 
 # Idea 0214: Mirror the platform PostgreSQL image on kore-vps
@@ -25,3 +26,19 @@ The [combined run](https://github.com/corekraft/kore/issues/1404#issuecomment-76
 ## Safety
 
 `feature-flagged`. The flag turns on only after `harness outcome record` with a live-run outcome for `postgresql-image-mirror` in vps, then `harness flag activate`.
+
+## Outcome
+
+- Result: confirmed
+- Kind: verification
+- Source: live-run
+- Flag: postgresql-image-mirror
+- Environment: vps
+- Run: vps-dns-portal
+- Build: 22deb76d0ffde14bd9db8dbbd346910c66af7102
+- Wiring: postgresql-image-mirror off; features sha256:f5e8469c99d5b3f7f772d3133eb1343941bf222e0c97f415f04c377bd48e734d
+- Path: kore platform up on kore-vps: the PostgreSQL instances of the platform Keycloak and Backstage
+- Evidence: Combined run of 2026-12-11 from commit 4797b5327: https://github.com/corekraft/kore/issues/1404#issuecomment-7609953538 ; pod image reads of 2026-12-11
+- Recorded: 2026-12-11
+
+Confirmed. keycloak-db-1 and backstage-db-1 run the PostgreSQL image of the kore mirror by digest, the image inventory is ready and the up exited 0.
