@@ -63,9 +63,9 @@ describe("pr evidence's help record, for the writer's author line", () => {
     );
   });
 
-  it("says in its exits that a stop after the author line is written is not a refusal, and that the line stays in the body", () => {
+  it("says in its exits that a stop after the author line is written exits 1 and keeps the line in the body", () => {
     expect(refusalOf(1)).toMatch(
-      /a failed gh workflow run, a run that never appears or a run that does not finish, exits 1 too, and it is not a refusal: that line stays in the body/,
+      /With evidence-on-actions on, a stop after the author line is written, a failed gh workflow run, a run that never appears or a run that does not finish, also exits 1, and that line stays in the body/,
     );
   });
 });
