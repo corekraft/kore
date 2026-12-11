@@ -280,14 +280,15 @@ describe("flag activate under an owner waiver", () => {
 
   it("does not rewrite a flag already on with its event recorded", async () => {
     vi.mocked(readOverlay).mockResolvedValue(overlay(true));
-    const recorded = fakeLedger([{ label: `${FLAG}@local` }]);
+    const recorded = fakeLedger([
+      { kind: "flag.activated", label: `${FLAG}@local`, occurredAt: NOW },
+    ]);
     vi.mocked(openLedger).mockResolvedValue({ ledger: recorded.ledger });
     const { context, writeFile } = flagContext();
     expect(await activate.run(context)).toBe(0);
     expect(writeFile).not.toHaveBeenCalled();
     expect(recorded.write).not.toHaveBeenCalled();
   });
-
   it("repairs a missing event on a flag already on, without rewriting the overlay", async () => {
     vi.mocked(readOverlay).mockResolvedValue(overlay(true));
     const unrecorded = fakeLedger([]);

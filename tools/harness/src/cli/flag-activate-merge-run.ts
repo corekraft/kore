@@ -9,7 +9,9 @@ import {
   withFlagOn,
   type Overlay,
 } from "../flag/index.js";
+import type { Ledger } from "../ledger/index.js";
 import { assertCanTurnOn } from "./flag-command-helpers.js";
+import { recordedLabels } from "./flag-activation-records.js";
 import { openLedger } from "./ledger-commands.js";
 
 interface MergeRunAsk {
@@ -65,15 +67,9 @@ async function assertMergeRunApplies(
 }
 
 async function assertOneNewFlag(
-  context: CommandContext,
+  recorded: Set<string>,
   { flag, environment, overlay }: MergeRunAsk,
 ): Promise<void> {
-  const opened = await openLedger(context);
-  if ("error" in opened) {
-    throw new FlagError(opened.error);
-  }
-  const { events } = await opened.ledger.list({ kind: "flag.activated" });
-  const recorded = new Set(events.map((event) => event.label));
   const others = Object.keys(overlay.features).filter(
     (name) =>
       name !== flag &&
@@ -87,6 +83,24 @@ async function assertOneNewFlag(
   }
 }
 
+async function recordPending(
+  ledger: Ledger,
+  { deps }: CommandContext,
+  { flag, environment, overlay }: MergeRunAsk,
+): Promise<void> {
+  const event = await ledger.record({
+    source: "claude",
+    kind: "flag.activation-pending",
+    occurredAt: deps.clock.now().toISOString(),
+    label: `${flag}@${environment}`,
+  });
+  if (!event.ok) {
+    throw new FlagError(
+      `${flag} is on in ${environment}, but its pending activation was not recorded: ${event.message} The overlay is restored, so ${overlay.path} is unchanged. Fix the ledger, then rerun \`harness flag activate ${flag} --environment ${environment} --source merge-run\`.`,
+    );
+  }
+}
+
 export async function mergeRunActivate(
   context: CommandContext,
   base: string,
@@ -95,15 +109,23 @@ export async function mergeRunActivate(
   const { flag, environment, overlay } = ask;
   await assertMergeRunOpen(context, base, ask);
   await assertMergeRunApplies(context, base, ask);
-  await assertOneNewFlag(context, ask);
-  await context.deps.fs.writeFile(
-    `${base}/${overlay.path}`,
-    withFlagOn(overlay, flag),
-  );
+  const opened = await openLedger(context);
+  if ("error" in opened) {
+    throw new FlagError(opened.error);
+  }
+  await assertOneNewFlag(await recordedLabels(opened.ledger), ask);
+  const path = `${base}/${overlay.path}`;
+  await context.deps.fs.writeFile(path, withFlagOn(overlay, flag));
+  try {
+    await recordPending(opened.ledger, context, ask);
+  } catch (error) {
+    await context.deps.fs.writeFile(path, overlay.text);
+    throw error;
+  }
   context.deps.stdout(
     context.json
       ? `${JSON.stringify({ flag, environment, source: "merge-run" })}\n`
-      : `Flag ${flag} is on in ${environment}; the merge is its run, and its outcome follows once a verification outcome is recorded.\n`,
+      : `Flag ${flag} is on in ${environment}; the merge is its run, and its activation is pending until a verification outcome is recorded and \`harness flag activate ${flag} --environment ${environment}\` runs without --source.\n`,
   );
   return 0;
 }
