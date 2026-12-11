@@ -77,6 +77,8 @@ describe("openCommitFactsStore", () => {
     const store = await openCommitFactsStore(PATH, INSTALLED);
     await store.put(FIRST, firstFacts);
 
+    expect(writeFile).toHaveBeenCalledWith(TEMPORARY, expect.any(String));
+    expect(writeFile).not.toHaveBeenCalledWith(PATH, expect.anything());
     expect(rename).toHaveBeenCalledWith(TEMPORARY, PATH);
   });
 
