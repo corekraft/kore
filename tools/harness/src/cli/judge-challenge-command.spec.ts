@@ -298,3 +298,11 @@ describe("harness judge challenge under --json", () => {
     );
   });
 });
+
+describe("harness judge challenge summary", () => {
+  it("says the verdict covers each writer model other than the challenger's", () => {
+    expect(challengeCommands["challenge"]!.summary).toBe(
+      "give the challenger's verdict on a self-change PR, covering each writer model other than the challenger's own",
+    );
+  });
+});

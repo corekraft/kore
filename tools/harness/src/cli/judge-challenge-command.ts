@@ -208,7 +208,7 @@ async function runChallenge(context: CommandContext): Promise<number> {
 export const challengeCommands: Record<string, Command> = {
   challenge: {
     summary:
-      "give the challenger's verdict on a self-change PR, from a model other than its author's",
+      "give the challenger's verdict on a self-change PR, covering each writer model other than the challenger's own",
     operand: "pr",
     options: { verdict: "string", reason: "string", "reason-file": "string" },
     help: challengeHelp,
