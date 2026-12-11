@@ -13,6 +13,11 @@ const PASSED = JSON.stringify({
     { name: "check", conclusion: "success", app: { slug: "github-actions" } },
   ],
 });
+const FAILED = JSON.stringify({
+  check_runs: [
+    { name: "check", conclusion: "failure", app: { slug: "github-actions" } },
+  ],
+});
 const ADDED = JSON.stringify(["added", "tools/harness/src/cli/new.ts"]);
 
 type Route = [match: string, answer: string | Error];
@@ -64,17 +69,8 @@ describe("expandProofRefusals reads the merge and the check run", () => {
   });
 
   it("refuses when the check run on the merge commit did not succeed", async () => {
-    const failed = JSON.stringify({
-      check_runs: [
-        {
-          name: "check",
-          conclusion: "failure",
-          app: { slug: "github-actions" },
-        },
-      ],
-    });
     const refusals = await expandProofRefusals(
-      apiOf(mergedRoutes([["commits/abc123/check-runs", failed]])),
+      apiOf(mergedRoutes([["commits/abc123/check-runs", FAILED]])),
       REPO,
       42,
     );
@@ -114,6 +110,38 @@ describe("expandProofRefusals reads the merge and the check run", () => {
       "the check run named check on merge commit abc123 of expand PR #42 has not finished; wait for it to finish",
     );
     expect(refusals.join("\n")).not.toContain("did not succeed");
+  });
+});
+
+describe("expandProofRefusals words each refusal for the writer", () => {
+  it("names the merge commit and says to rerun the failed check on it, not to fix main", async () => {
+    const refusals = await expandProofRefusals(
+      apiOf(mergedRoutes([["commits/abc123/check-runs", FAILED]])),
+      REPO,
+      42,
+    );
+    expect(refusals.join("\n")).toContain(
+      "rerun the failed check on merge commit abc123, and the proof stays refused if it fails again",
+    );
+    expect(refusals.join("\n")).not.toContain("fix it on main");
+  });
+
+  it("names no harness command in any refusal, because none exists at this commit", async () => {
+    const refusals = await expandProofRefusals(
+      apiOf(
+        mergedRoutes([
+          ["commits/abc123/check-runs", FAILED],
+          [
+            "contents/tools/harness/src/cli/new.ts?ref=main",
+            new Error("HTTP 404: Not Found"),
+          ],
+        ]),
+      ),
+      REPO,
+      42,
+    );
+    expect(refusals).toHaveLength(2);
+    expect(refusals.join("\n")).not.toContain("harness judge");
   });
 });
 
@@ -200,6 +228,20 @@ describe("expandProofRefusals reads GitHub's answers", () => {
     );
     await expect(expandProofRefusals(api, REPO, 42)).rejects.toThrow(
       "HTTP 500: server error",
+    );
+  });
+
+  it("throws a JudgeError naming the check runs when an element of their list is not an object", async () => {
+    const api = apiOf(
+      mergedRoutes([
+        ["commits/abc123/check-runs", JSON.stringify({ check_runs: [null] })],
+      ]),
+    );
+    await expect(expandProofRefusals(api, REPO, 42)).rejects.toThrow(
+      JudgeError,
+    );
+    await expect(expandProofRefusals(api, REPO, 42)).rejects.toThrow(
+      "gh returned unreadable output for the check runs of expand PR #42",
     );
   });
 
