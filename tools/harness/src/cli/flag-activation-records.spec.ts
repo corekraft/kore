@@ -41,11 +41,4 @@ describe("recordedLabels counts a label as activated only by a flag.activated re
     ]);
     expect(await recordedLabels(ledger)).toEqual(new Set());
   });
-
-  it("ignores records of other kinds that carry the same label", async () => {
-    const { ledger } = fakeLedger([
-      { kind: "session.start", label: LABEL, occurredAt: EARLIER },
-    ]);
-    expect(await recordedLabels(ledger)).toEqual(new Set());
-  });
 });

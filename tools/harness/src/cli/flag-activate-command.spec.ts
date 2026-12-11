@@ -289,9 +289,15 @@ describe("flag activate under an owner waiver", () => {
     expect(writeFile).not.toHaveBeenCalled();
     expect(recorded.write).not.toHaveBeenCalled();
   });
-  it("repairs a missing event on a flag already on, without rewriting the overlay", async () => {
+  it("repairs a missing event on a flag already on, without rewriting the overlay, when only its merge's pending record exists", async () => {
     vi.mocked(readOverlay).mockResolvedValue(overlay(true));
-    const unrecorded = fakeLedger([]);
+    const unrecorded = fakeLedger([
+      {
+        kind: "flag.activation-pending",
+        label: `${FLAG}@local`,
+        occurredAt: NOW,
+      },
+    ]);
     vi.mocked(openLedger).mockResolvedValue({ ledger: unrecorded.ledger });
     const { context, writeFile } = flagContext();
     expect(await activate.run(context)).toBe(0);

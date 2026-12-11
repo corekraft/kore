@@ -1,6 +1,9 @@
 import { openLedger } from "./ledger-commands.js";
 import { mergeRunActivate } from "./flag-activate-merge-run.js";
-import { recordActivation, recordedLabels } from "./flag-activation-records.js";
+import {
+  recordedLabels,
+  type ActivationLedger,
+} from "./flag-activation-records.js";
 import { noOutcomeMessage } from "./flag-activate-messages.js";
 import { provenanceOn } from "./outcome-provenance.js";
 import type {
@@ -40,6 +43,27 @@ async function clearanceOn(
     environment !== LOCAL_ENVIRONMENT &&
     (await clearanceAccepted(deps.fs, base))
   );
+}
+
+async function recordActivation(
+  ledger: ActivationLedger,
+  { deps }: CommandContext,
+  flag: string,
+  environment: string,
+  idea: string,
+): Promise<void> {
+  const event = await ledger.record({
+    source: "claude",
+    kind: "flag.activated",
+    occurredAt: deps.clock.now().toISOString(),
+    idea,
+    label: `${flag}@${environment}`,
+  });
+  if (!event.ok) {
+    throw new FlagError(
+      `${flag} is on in ${environment}, but its ledger event was rejected: ${event.message} Fix the ledger, then rerun \`harness flag activate ${flag} --environment ${environment}\` to record it.`,
+    );
+  }
 }
 
 function activationTarget(context: CommandContext) {
