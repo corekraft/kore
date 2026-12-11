@@ -140,7 +140,7 @@
       "postgresql-image-mirror": false,
       "canary-prober": false,
       "judge-host": false,
-      "host-update-shadow": false
+      "host-update-shadow": true
     },
   "secrets": { "storeName": "platform-secrets", "sourceNamespace": "external" },
   "telemetry":
