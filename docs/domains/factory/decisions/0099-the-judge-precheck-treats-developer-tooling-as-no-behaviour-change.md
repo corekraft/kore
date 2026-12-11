@@ -123,8 +123,9 @@ now states both rules, and the rest of the Decision stands.
   `templates/` segment. Helm renders `templates/`, including the test hooks in
   `templates/tests/`, so those stay product. A change to a test file under a
   local chart still starts a helm upgrade. That upgrade changes nothing, because
-  Helm renders manifests only from `templates/`. The rule names no chart test
-  folder, so a chart test file stays product. Before this rule, a search found no
+  Helm renders manifests only from `templates/`. The rule names three folders,
+  so the tests folders of other charts, such as those under `infra/charts`, stay
+  product. Before this rule, a search found no
   chart, overlay or Argo CD application that reads a file from one of the three
   folders. The `gator verify` task reads the gatekeeper `tests/` folder, and the
   `promtool` tasks read the observability `tests/` folder. Both run outside a
