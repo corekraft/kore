@@ -13,7 +13,7 @@ Refines: [The judge precheck matches feature-flagged to code that reads a declar
 
 ## Correction, 2026-12-11
 
-This record claims more than the check shows. Do not rely on three claims. They are: the added call can only refuse; nothing that the diff adds runs after it; the check fails closed. Challengers found diffs that pass the check and change live behaviour. Their comments are on [pull request 3850](https://github.com/corekraft/kore/pull/3850) and on [pull request 4814](https://github.com/corekraft/kore/pull/4814).
+This record claims more than the check shows. Do not rely on three claims. They are: the added call can only refuse; nothing that the diff adds runs after it; the check fails closed. Challengers found diffs that pass the check and change live behaviour. Their comments are on [fix(harness): precheck matches feature-flagged to a diff gated upstream by a refusal](https://github.com/corekraft/kore/pull/3850) and on [docs(factory): correct the judge upstream gate record and its idea](https://github.com/corekraft/kore/pull/4814).
 
 The rule stays in audit. [The replay decision](https://github.com/corekraft/kore/issues/3954#issuecomment-7625774298) found 0 would-pass pull requests in 2206 commits of main. It stops the work on this rule. A move to enforce needs 10 would-pass pull requests and zero false positives, in a window of at least 14 days. The loop moves a rule with `guardrail promote`. That command cannot succeed for this rule today, because the judge records a pass for it only in enforce.
 
@@ -47,7 +47,7 @@ The check does not run the code. It reads the text of the gate from the base and
 - The refusal names a flag, and that flag is off wherever it is declared. Rule 5 reads the overlays at the base.
 - The refusal survives the change. Rule 6 reads the gate again at the head and requires the same flags.
 
-From these facts the check concludes that the added call can only refuse, and that it refuses on flags that are off in every overlay. Nothing the diff adds runs after such a call unless it is reached through another path. The owner's principle is met for the path the call takes.
+The Correction at the top of this record withdraws the conclusion that this paragraph first stated. These facts do not show that the added call can only refuse. They do not show that nothing the diff adds runs after it.
 
 ### Audit mode
 
@@ -57,9 +57,11 @@ The rule is a new guardrail row, `judge-upstream-gate`, in [`.claude/guardrails.
 - In enforce mode, the match counts as the pattern matching, and the verdict passes the pattern.
 - A missing row, or a mode other than `enforce`, reads as audit. A rule that is not listed blocks nothing new.
 
-The loop may move the row to enforce once its audit window shows no false positive ([The delivery loop improves itself inside an owner charter](../../../decisions/0215-the-delivery-loop-improves-itself-inside-an-owner-charter.md), rule 5). Its primary metric and window are in [the idea that enforces it](../../../../docs/ideas/0142-judge-upstream-gate-enforced.md).
+The loop may move the row to enforce only under the condition of the Correction at the top of this record. Rule 5 of the charter decision also applies ([The delivery loop improves itself inside an owner charter](../../../decisions/0215-the-delivery-loop-improves-itself-inside-an-owner-charter.md), rule 5). Its primary metric and window are in [the idea that enforces it](../../../../docs/ideas/0142-judge-upstream-gate-enforced.md).
 
 ### Fail closed
+
+The Correction at the top of this record says not to rely on this list as proof.
 
 Each of these is a mismatch, and none of them writes an audit finding:
 
