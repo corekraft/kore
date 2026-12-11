@@ -51,6 +51,7 @@
       "collector-health-alerts": false,
       "window-verdict-alerts": false,
       "event-push-target": false,
+      "service-probes": false,
       "platform-organization-service-apis": false,
       "platform-argocd-delivery": false,
       "suborg-tenancy": false,
@@ -142,6 +143,10 @@
       "kore-event-push-target":
         [
           "infra/environments/managed-example/values/mirror/event-push-target.yaml"
+        ],
+      "kore-service-probes":
+        [
+          "infra/environments/managed-example/values/mirror/service-probes.yaml"
         ],
       "cert-manager":
         ["infra/environments/managed-example/values/mirror/cert-manager.yaml"],

@@ -595,6 +595,19 @@
         "readiness": ["deployment/kore-event-push-target"]
       },
       {
+        "name": "kore-service-probes",
+        "phase": "observability",
+        "namespace": "observability",
+        "kind": "local-chart",
+        "chart": "infra/charts/service-probes",
+        "version": "local",
+        "featureFlag": "service-probes",
+        "ownsCRDs": [],
+        "dependencies": [],
+        "timeout": "3m",
+        "readiness": ["deployment/kore-blackbox-exporter"]
+      },
+      {
         "name": "kore-canary-prober",
         "phase": "observability",
         "namespace": "canary-prober",
