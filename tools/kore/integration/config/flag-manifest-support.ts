@@ -10,6 +10,7 @@ export const vpsAppliedFlags = [
   "agentgateway-pod-scrape-rules",
   "prometheus-disk-alerts",
   "collector-health-alerts",
+  "platform-release-failure-logs",
   "window-verdict-alerts",
   "event-push-target",
   "platform-organization-service-apis",

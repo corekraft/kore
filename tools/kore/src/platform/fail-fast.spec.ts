@@ -1,6 +1,13 @@
 import { beforeEach, expect, test, vi } from "vitest";
-import { CommandError, withSignal } from "../runtime/index.js";
+import { featureEnabled } from "../config/index.js";
+import {
+  CommandError,
+  CommandTimeoutError,
+  withSignal,
+} from "../runtime/index.js";
 import { findings, type Finding } from "./fail-fast-detect.js";
+import { releasePodLogs } from "./fail-fast-logs.js";
+import { maskLogText } from "./fail-fast-mask.js";
 import { FailFastError, withFailFast, type WatchClock } from "./fail-fast.js";
 import {
   componentOf,
@@ -10,6 +17,12 @@ import {
 } from "./gate-unit-support.js";
 
 vi.mock("./fail-fast-detect.js");
+vi.mock("./fail-fast-logs.js");
+vi.mock("./fail-fast-mask.js");
+vi.mock("../config/index.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../config/index.js")>()),
+  featureEnabled: vi.fn(),
+}));
 vi.mock("../runtime/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../runtime/index.js")>()),
   withSignal: vi.fn(),
@@ -38,7 +51,25 @@ beforeEach(() => {
     return inner;
   });
   vi.mocked(findings).mockResolvedValue([]);
+  vi.mocked(featureEnabled).mockReturnValue(false);
+  vi.mocked(releasePodLogs).mockResolvedValue([]);
+  vi.mocked(maskLogText).mockImplementation((text) => text);
 });
+
+function messageOf(failing: Promise<unknown>) {
+  return failing.catch((error: unknown) =>
+    error instanceof Error ? error.message : String(error),
+  );
+}
+
+const logsOf = (text: string) => [{ pod: "backstage-1", ready: false, text }];
+
+const upgradeError = () =>
+  new CommandError("helm", ["upgrade"], {
+    stdout: "",
+    stderr: "UPGRADE FAILED",
+    code: 1,
+  });
 
 function watch<T>(
   clock: WatchClock,
@@ -128,6 +159,98 @@ test("a command that fails on its own keeps its error type and gets what the wat
   await expect(failing).rejects.toThrow(
     "The watch of registry-ns last saw:\npod registry-1 container registry ErrImagePull: not found",
   );
+});
+
+test("with the release failure logs flag on, a failed command names the masked logs of pods not ready, read before any rollback removed them", async () => {
+  const { clock, looked } = watchClock();
+  vi.mocked(featureEnabled).mockReturnValue(true);
+  vi.mocked(releasePodLogs).mockResolvedValue(logsOf("raw log line"));
+  vi.mocked(maskLogText).mockReturnValue("password=<redacted>");
+
+  const failing = watch(clock, async () => {
+    await looked(2);
+    throw upgradeError();
+  });
+
+  expect(await messageOf(failing)).toBe(
+    "helm upgrade failed (1): UPGRADE FAILED\nLogs of pods not ready, read before any rollback removed them:\npod backstage-1:\npassword=<redacted>",
+  );
+});
+
+test("a pod that is ready on a later look is no longer named, since its startup logs do not name a failure", async () => {
+  const { clock, looked } = watchClock();
+  vi.mocked(featureEnabled).mockReturnValue(true);
+  vi.mocked(releasePodLogs)
+    .mockResolvedValueOnce(logsOf("starting up"))
+    .mockResolvedValue([{ pod: "backstage-1", ready: true, text: "" }]);
+
+  const failing = watch(clock, async () => {
+    await looked(3);
+    throw upgradeError();
+  });
+
+  expect(await messageOf(failing)).toBe(
+    "helm upgrade failed (1): UPGRADE FAILED",
+  );
+});
+
+test("with the flag off, the watch reads no pod logs and a failed command's error is unchanged", async () => {
+  const { clock, looked } = watchClock();
+  vi.mocked(releasePodLogs).mockResolvedValue(logsOf("CREATE DATABASE denied"));
+
+  const failing = watch(clock, async () => {
+    await looked(2);
+    throw upgradeError();
+  });
+
+  expect(await messageOf(failing)).toBe(
+    "helm upgrade failed (1): UPGRADE FAILED",
+  );
+  expect(featureEnabled).toHaveBeenCalledWith(
+    repository.environment,
+    "platform-release-failure-logs",
+  );
+  expect(releasePodLogs).not.toHaveBeenCalled();
+});
+
+test("a failed log read never cancels the command, which keeps its own result", async () => {
+  const { clock, looked } = watchClock();
+  vi.mocked(featureEnabled).mockReturnValue(true);
+  vi.mocked(releasePodLogs).mockRejectedValue(upgradeError());
+
+  const value = await watch(clock, async () => {
+    await looked(3);
+    return "installed";
+  });
+
+  expect(value).toBe("installed");
+  expect(watchSignal?.aborted).toBe(false);
+});
+
+test("a timed-out log read, or a pod the rollback removed, is advisory: a failed command keeps the logs read before it", async () => {
+  const { clock, looked } = watchClock();
+  vi.mocked(featureEnabled).mockReturnValue(true);
+  vi.mocked(releasePodLogs)
+    .mockResolvedValueOnce(logsOf("CREATE DATABASE denied"))
+    .mockRejectedValueOnce(
+      new CommandTimeoutError(
+        "kubectl",
+        ["logs"],
+        { stdout: "", stderr: "", code: 1 },
+        5000,
+        false,
+      ),
+    )
+    .mockResolvedValue([]);
+  const failure = upgradeError();
+
+  const failing = watch(clock, async () => {
+    await looked(4);
+    throw failure;
+  });
+
+  await expect(failing).rejects.toBe(failure);
+  expect(await messageOf(failing)).toContain("CREATE DATABASE denied");
 });
 
 test("a command that fails before the watch saw anything is rethrown unchanged", async () => {
