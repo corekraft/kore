@@ -1,8 +1,9 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Runner } from "../runtime/index.js";
 import { gatherChecks } from "./checks.js";
 import { principlesCheck } from "./checks-review.js";
 import { HEAD, REVIEWERS, rollupCheck, view } from "./checks-support.js";
+import { withIntegration } from "./integration-check.js";
 
 vi.mock("./checks-review.js", () => ({
   current: vi.fn(),
@@ -10,72 +11,53 @@ vi.mock("./checks-review.js", () => ({
   reviewCheck: vi.fn(),
 }));
 
+vi.mock("./integration-check.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./integration-check.js")>()),
+  withIntegration: vi.fn(),
+}));
+
 const RUNNER = {} as Runner;
 const ROOT = "/repo";
 const REPO = "corekraft/kore";
 const PR = 42;
 const CHECK_PASSED = rollupCheck("check");
+const INTEGRATION_FAILED = rollupCheck("integration", "COMPLETED", "FAILURE");
+const COMBINED = { result: "fail", detail: "combined" } as const;
 
-function gather(
-  rollup: ReturnType<typeof rollupCheck>[],
-  integration: boolean,
-) {
+function gather(integration: boolean) {
   return gatherChecks(
     RUNNER,
     ROOT,
     { repo: REPO, pr: PR, runs: [], integration },
-    view({ rollup, headSha: HEAD }),
+    view({ rollup: [CHECK_PASSED, INTEGRATION_FAILED], headSha: HEAD }),
     REVIEWERS,
   );
 }
 
-describe("judge-ci with the integration gate on", () => {
-  it("fails judge-ci for a head whose integration job failed, and names the check", async () => {
-    vi.mocked(principlesCheck).mockResolvedValue({ result: "pass" });
-    const checks = await gather(
-      [CHECK_PASSED, rollupCheck("integration", "COMPLETED", "FAILURE")],
-      true,
+beforeEach(() => {
+  vi.resetAllMocks();
+  vi.mocked(principlesCheck).mockResolvedValue({ result: "pass" });
+  vi.mocked(withIntegration).mockReturnValue(COMBINED);
+});
+
+describe("gatherChecks gives judge-ci the integration check when the gate is on", () => {
+  it("combines the check with the integration job's check, in that order", async () => {
+    await gather(true);
+    expect(withIntegration).toHaveBeenCalledExactlyOnceWith(
+      { result: "pass" },
+      { result: "fail", detail: "integration: FAILURE" },
     );
-    expect(checks.ci.result).toBe("fail");
-    expect(checks.ci.detail).toContain("integration");
   });
 
-  it("leaves judge-ci pending for a head whose integration job is still running", async () => {
-    vi.mocked(principlesCheck).mockResolvedValue({ result: "pass" });
-    const checks = await gather(
-      [
-        CHECK_PASSED,
-        rollupCheck(
-          "integration",
-          "IN_PROGRESS",
-          "",
-          "",
-          "2026-12-11T10:00:00Z",
-        ),
-      ],
-      true,
-    );
-    expect(checks.ci.result).toBe("pending");
-    expect(checks.ci.detail).toContain("integration");
-  });
-
-  it("passes judge-ci for a head whose integration job was skipped by the path filter", async () => {
-    vi.mocked(principlesCheck).mockResolvedValue({ result: "pass" });
-    const checks = await gather(
-      [CHECK_PASSED, rollupCheck("integration", "COMPLETED", "SUCCESS")],
-      true,
-    );
-    expect(checks.ci.result).toBe("pass");
+  it("gives judge-ci the result of the combined check", async () => {
+    expect((await gather(true)).ci).toEqual(COMBINED);
   });
 });
 
-describe("judge-ci with the integration gate off", () => {
-  it("ignores a failed integration job, as before the gate existed", async () => {
-    vi.mocked(principlesCheck).mockResolvedValue({ result: "pass" });
-    const checks = await gather(
-      [CHECK_PASSED, rollupCheck("integration", "COMPLETED", "FAILURE")],
-      false,
-    );
-    expect(checks.ci.result).toBe("pass");
+describe("gatherChecks leaves judge-ci as the check alone when the gate is off", () => {
+  it("does not read the integration job into judge-ci", async () => {
+    const checks = await gather(false);
+    expect(withIntegration).not.toHaveBeenCalled();
+    expect(checks.ci).toEqual({ result: "pass" });
   });
 });

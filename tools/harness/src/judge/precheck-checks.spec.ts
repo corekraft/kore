@@ -8,7 +8,7 @@ import { lightFields } from "./precheck-light.js";
 import { withManifestSides, type Api } from "./precheck-pattern.js";
 import { fakeDeps } from "./precheck-support.js";
 import { apiFor, readDiff } from "./pr-read.js";
-import { localFlagOn } from "./self-change-flag.js";
+import { integrationGateOn } from "./integration-check.js";
 
 vi.mock("./checks.js");
 vi.mock("./diff.js");
@@ -16,7 +16,10 @@ vi.mock("./light-review.js");
 vi.mock("./precheck-light.js");
 vi.mock("./precheck-pattern.js");
 vi.mock("./pr-read.js");
-vi.mock("./self-change-flag.js");
+vi.mock("./integration-check.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./integration-check.js")>()),
+  integrationGateOn: vi.fn(),
+}));
 
 const runner = { run: vi.fn() };
 const API = vi.fn<Api>();
@@ -175,14 +178,13 @@ describe("gatheredOf reads the light fields of the PR's own files and diff", () 
 
 describe("gatheredOf asks the checks for the integration job while the judge-integration-check flag is on", () => {
   it("asks for the integration job when the flag is on", async () => {
-    vi.mocked(localFlagOn).mockResolvedValue(true);
+    vi.mocked(integrationGateOn).mockResolvedValue(true);
 
     await gatheredOf(READ);
 
-    expect(localFlagOn).toHaveBeenCalledWith(
+    expect(integrationGateOn).toHaveBeenCalledWith(
       READ.context.deps.fs,
       "/repo",
-      "judge-integration-check",
     );
     expect(gatherChecks).toHaveBeenCalledExactlyOnceWith(
       runner,
@@ -194,7 +196,7 @@ describe("gatheredOf asks the checks for the integration job while the judge-int
   });
 
   it("asks for no integration job when the flag is off, as before the flag existed", async () => {
-    vi.mocked(localFlagOn).mockResolvedValue(false);
+    vi.mocked(integrationGateOn).mockResolvedValue(false);
 
     await gatheredOf(READ);
 
