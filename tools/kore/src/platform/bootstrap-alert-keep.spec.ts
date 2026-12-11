@@ -66,8 +66,19 @@ beforeEach(() => {
   vi.mocked(isLocalProvider).mockImplementation(
     (environment) => environment.provider === "k3d",
   );
-  vi.mocked(featureEnabled).mockReturnValue(false);
+  vi.mocked(featureEnabled).mockImplementation(
+    (_environment, flag) => flag === "platform-alert-keep",
+  );
   vi.mocked(enabledComponents).mockReturnValue([registry, gate]);
+});
+
+test("with platform-alert-keep off, bootstrap never reads the live alert email and gives the components the repository it was given", async () => {
+  vi.mocked(featureEnabled).mockReturnValue(false);
+  await bootstrapControllers(local, fakeRunner().runner);
+  expect(liveAlertEmail).not.toHaveBeenCalled();
+  expect(
+    vi.mocked(bootstrapComponent).mock.calls.map(([repo]) => repo),
+  ).toEqual([local, local]);
 });
 
 test("the live alert email read runs after the cluster is checked and the live hold is refused, and before the admission gate closes", async () => {

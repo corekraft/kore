@@ -4,6 +4,7 @@ import {
   featureEnabled,
   gatewayRollbackOrderFlag,
   isLocalProvider,
+  platformAlertKeepFlag,
 } from "../config/index.js";
 import {
   assertExpectedCluster,
@@ -77,7 +78,9 @@ export async function bootstrapControllers(
   if (options.refuseLiveHold === true) {
     await refuseWhileHoldLive(input, runner);
   }
-  const repository = await liveAlertEmail(input, runner);
+  const repository = featureEnabled(input.environment, platformAlertKeepFlag)
+    ? await liveAlertEmail(input, runner)
+    : input;
   await closeApplicationAdmission(repository, runner);
   const deferred = orphanCheckDeferred(repository);
   if (!deferred) {
