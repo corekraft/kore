@@ -1,0 +1,27 @@
+#!/usr/bin/env sh
+
+model="${KORE_MODEL:-}"
+printf '%s\n' "$model" | grep -Eq '^claude-[a-z]+-[0-9]+(-[0-9]+)?$' || exit 0
+case "${2:-}" in
+  ''|message|template) ;;
+  *) exit 0 ;;
+esac
+git_dir="$(git rev-parse --git-dir)"
+for state in MERGE_HEAD SQUASH_MSG CHERRY_PICK_HEAD rebase-merge rebase-apply sequencer; do
+  if [ -e "$git_dir/$state" ]; then
+    exit 0
+  fi
+done
+if grep -Eiq '^co-authored-by:[[:space:]]*claude([^[:alnum:]_]|$)' "$1"; then
+  exit 0
+fi
+rest="${model#claude-}"
+family="${rest%%-*}"
+version="${rest#*-}"
+initial="$(printf '%s' "$family" | cut -c1 | tr '[:lower:]' '[:upper:]')"
+others="$(printf '%s' "$family" | cut -c2-)"
+number="$(printf '%s' "$version" | tr '-' '.')"
+if ! git interpret-trailers --in-place --trailer "Co-Authored-By: Claude $initial$others $number <noreply@anthropic.com>" "$1"; then
+  echo "git hook: could not add the Co-Authored-By trailer for KORE_MODEL to the commit message, so the commit stops. Run git interpret-trailers in this checkout to see why, then commit again." >&2
+  exit 1
+fi
