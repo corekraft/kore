@@ -95,12 +95,22 @@ export async function trailerWarnings(
     return [];
   }
   const { pr, repo } = opened;
+  let root: string;
   try {
-    const root = await context.deps.root();
+    root = await context.deps.root();
     const paths = await changedPaths(context, { pr, repo, root });
     if (!(await isLoopChange(context, paths))) {
       return [];
     }
+  } catch (error) {
+    if (!(error instanceof JudgeError)) {
+      throw error;
+    }
+    return [
+      `whether this pull request is a loop change was not checked: ${error.message}`,
+    ];
+  }
+  try {
     const commits = await readChangeCommits(context.deps.runner, {
       root,
       repo,

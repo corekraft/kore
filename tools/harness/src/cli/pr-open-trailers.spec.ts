@@ -1,5 +1,4 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { IdeaError } from "../idea/index.js";
 import {
   changeWriters,
   JudgeError,
@@ -7,13 +6,9 @@ import {
   type ChangeCommit,
 } from "../judge/index.js";
 import type { CommandContext } from "../runtime/index.js";
+import { mayChangeTheLoop } from "./judge-self-change.js";
 import { trailerWarnings } from "./pr-open-trailers.js";
 import { fixture, URL } from "./pr-open-support.js";
-
-const { ideaGet, MAIN } = vi.hoisted(() => ({
-  ideaGet: vi.fn(),
-  MAIN: "/main",
-}));
 
 vi.mock("../judge/index.js", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
@@ -21,16 +16,19 @@ vi.mock("../judge/index.js", async (importOriginal) => ({
   readChangeCommits: vi.fn(),
 }));
 
-vi.mock("../idea/index.js", async (importOriginal) => ({
-  ...(await importOriginal<Record<string, unknown>>()),
-  IdeaRepository: function IdeaRepository() {
-    return { get: ideaGet };
-  },
+vi.mock("./judge-self-change.js", () => ({
+  mayChangeTheLoop: vi.fn<() => Promise<boolean>>(),
+}));
+
+vi.mock("./pr-open-next.js", () => ({
+  prOf: vi.fn((url: string) =>
+    url.includes("/pull/") ? { repo: "corekraft/kore", pr: 9 } : undefined,
+  ),
 }));
 
 vi.mock("../runtime/index.js", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
-  bundleMainRoot: vi.fn(() => Promise.resolve(MAIN)),
+  bundleMainRoot: vi.fn(() => Promise.resolve("/main")),
 }));
 
 const LOOP_PATH = "tools/harness/src/judge/precheck.ts";
@@ -63,6 +61,8 @@ beforeEach(() => {
   vi.mocked(readChangeCommits).mockResolvedValue([COMMIT]);
   vi.mocked(changeWriters).mockReset();
   vi.mocked(changeWriters).mockReturnValue({ unknown: UNNAMED });
+  vi.mocked(mayChangeTheLoop).mockReset();
+  vi.mocked(mayChangeTheLoop).mockResolvedValue(false);
 });
 
 describe("pr open warns on a loop change that has a commit with no Claude trailer", () => {
@@ -109,7 +109,9 @@ describe("pr open warns on a loop change that has a commit with no Claude traile
     const f = fixture({ pattern: PLAIN_PATTERN });
     f.run.mockResolvedValueOnce({ code: 1, stdout: "", stderr: "no PR" });
     expect(await trailerWarnings(f.context, URL)).toEqual([
-      expect.stringContaining("gh pr view failed") as unknown,
+      expect.stringContaining(
+        "whether this pull request is a loop change was not checked: gh pr view failed",
+      ) as unknown,
     ]);
     expect(readChangeCommits).not.toHaveBeenCalled();
   });
@@ -117,17 +119,21 @@ describe("pr open warns on a loop change that has a commit with no Claude traile
 
 describe("pr open warns on a harness idea, as the judge counts it", () => {
   it("warns for a harness idea whose change lies outside the judge, as the judge counts it", async () => {
-    ideaGet.mockResolvedValue({ harness: { kind: "loop" } });
+    vi.mocked(mayChangeTheLoop).mockResolvedValue(true);
     const warnings = await trailerWarnings(
       contextWith(filesOn(PLAIN_PATH), PLAIN_PATTERN, "3001"),
       URL,
     );
     expect(warnings).toEqual([expect.stringContaining(UNNAMED) as unknown]);
-    expect(ideaGet).toHaveBeenCalledWith("3001");
+    expect(mayChangeTheLoop).toHaveBeenCalledWith(
+      expect.anything(),
+      "/main",
+      "3001",
+    );
   });
 
   it("warns for an idea that main does not hold, since the judge counts it as a loop change", async () => {
-    ideaGet.mockRejectedValue(new IdeaError('No idea matches "3001".'));
+    vi.mocked(mayChangeTheLoop).mockResolvedValue(true);
     const warnings = await trailerWarnings(
       contextWith(filesOn(PLAIN_PATH), PLAIN_PATTERN, "3001"),
       URL,
@@ -137,8 +143,8 @@ describe("pr open warns on a harness idea, as the judge counts it", () => {
 });
 
 describe("pr open stays silent for a change that is not a loop change", () => {
-  it("stays silent for an idea that is not a harness idea and changes no judge file", async () => {
-    ideaGet.mockResolvedValue({ harness: undefined });
+  it("stays silent for an idea that the judge does not count and changes no judge file", async () => {
+    vi.mocked(mayChangeTheLoop).mockResolvedValue(false);
     expect(
       await trailerWarnings(
         contextWith(filesOn(PLAIN_PATH), PLAIN_PATTERN, "3002"),
