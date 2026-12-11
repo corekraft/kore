@@ -29,10 +29,11 @@ function stub(name: string, lines: string[]): void {
 }
 
 function buildOnly(sha: string) {
+  const searchPath = `${bin}:${process.env["PATH"] ?? ""}`;
   return spawnSync("bash", [script, "build-only", sha], {
     encoding: "utf8",
     env: cleanGitEnv({
-      PATH: `${bin}:${process.env["PATH"] ?? ""}`,
+      PATH: searchPath,
       HOME: dir,
       STUB_DIR: dir,
       STUB_LOG: log,
