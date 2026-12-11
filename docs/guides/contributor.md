@@ -307,7 +307,9 @@ Dark launch means on only in `local`.
    re-prove. A proof with no lock, a release lock or an owner waiver is not
    compared.
 4. `flag audit` exits 1 when any flag is on without proof, and lists each flag
-   that rests on an owner waiver rather than a live run. `kb-check` runs it
+   that rests on an owner waiver rather than a live run. A flag that local
+   measures, on with no outcome, is listed as measuring and does not fail;
+   leaving local still needs the outcome. `kb-check` runs it
    and reports a warning, which never fails a strict run (ADR 0080: audit before
    enforce); the `flag-activation` guard also warns on a hand edit.
 5. Removing the flag, its overlay entries and its gated code is the contract step of
