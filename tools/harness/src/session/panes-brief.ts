@@ -13,18 +13,35 @@ function causeOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
+const WRITE_FAILURES = new Set([
+  "EACCES",
+  "EPERM",
+  "ENOSPC",
+  "EROFS",
+  "EDQUOT",
+]);
+
+function isWriteFailure(error: unknown): boolean {
+  return (
+    error instanceof Error &&
+    "code" in error &&
+    typeof error.code === "string" &&
+    WRITE_FAILURES.has(error.code)
+  );
+}
+
 export async function keepBrief(
   pane: PaneRef,
   inline: InlineBrief,
   writeBrief: WriteBrief,
 ): Promise<PaneRef> {
+  let path: string;
   try {
-    const path = await writeBrief(inline.name, inline.brief);
-    return {
-      ...pane,
-      launch: { argv: [...inline.argv.slice(0, -1), briefPointer(path)] },
-    };
+    path = await writeBrief(inline.name, inline.brief);
   } catch (error) {
+    if (!isWriteFailure(error)) {
+      throw error;
+    }
     return {
       ...pane,
       launch: {
@@ -32,6 +49,10 @@ export async function keepBrief(
       },
     };
   }
+  return {
+    ...pane,
+    launch: { argv: [...inline.argv.slice(0, -1), briefPointer(path)] },
+  };
 }
 
 export function briefKeeper(

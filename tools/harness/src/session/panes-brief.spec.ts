@@ -20,6 +20,10 @@ const INLINE: InlineBrief = {
 };
 const writePath = () => Promise.resolve(PATH);
 
+function writeError(code: string, message: string): Error {
+  return Object.assign(new Error(`${code}: ${message}`), { code });
+}
+
 const pane: PaneRef = {
   terminal: "t1",
   name: "issue-1",
@@ -60,7 +64,7 @@ describe("keepBrief records a pane that passed its brief inline by its brief fil
 
   it("names the cause and records no argv when the brief cannot be written", async () => {
     const kept = await keepBrief(pane, INLINE, () =>
-      Promise.reject(new Error("EACCES: permission denied")),
+      Promise.reject(writeError("EACCES", "permission denied")),
     );
 
     expect(kept.launch).toEqual({
@@ -71,7 +75,7 @@ describe("keepBrief records a pane that passed its brief inline by its brief fil
 
   it("tells the owner how to start the pane by hand and what to fix before the next stop", async () => {
     const kept = await keepBrief(pane, INLINE, () =>
-      Promise.reject(new Error("EACCES: permission denied")),
+      Promise.reject(writeError("EACCES", "permission denied")),
     );
 
     expect(kept.launch).toEqual({
@@ -79,6 +83,24 @@ describe("keepBrief records a pane that passed its brief inline by its brief fil
         "Start the pane by hand, and make .kore/brief writable before the next stop",
       ),
     });
+  });
+
+  it("rethrows a write error that is not a file-system write failure, so a bug is not reported as a permission problem", async () => {
+    await expect(
+      keepBrief(pane, INLINE, () =>
+        Promise.reject(new TypeError("cannot read properties of undefined")),
+      ),
+    ).rejects.toThrow("cannot read properties of undefined");
+  });
+
+  it("rethrows a failure to build the brief pointer, which is a bug and not a write failure", async () => {
+    vi.mocked(briefPointer).mockImplementation(() => {
+      throw new Error("pointer template is missing");
+    });
+
+    await expect(keepBrief(pane, INLINE, writePath)).rejects.toThrow(
+      "pointer template is missing",
+    );
   });
 });
 
