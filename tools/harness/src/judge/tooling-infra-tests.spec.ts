@@ -30,6 +30,7 @@ describe("isTooling: a test folder under infra", () => {
     "infra/tests/values.yaml",
     "infra/apis/crossplane-functions/tests/x.yaml",
     "infra/charts/service-observability/tests/values.yaml",
+    "infra/observability/config/tests/templates/x.yaml",
     "apps/web/tests/values.yaml",
     "tests/service-alerts.test.yaml",
   ])(
