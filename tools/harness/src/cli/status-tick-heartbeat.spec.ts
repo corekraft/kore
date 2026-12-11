@@ -4,7 +4,7 @@ import {
   TICK_STARTED,
   TICK_STOPPED,
   tickHeartbeat,
-} from "./tick-heartbeat.js";
+} from "./status-tick-heartbeat.js";
 
 const NOW = new Date("2026-11-16T12:00:00.000Z");
 const minutesAgo = (minutes: number) =>
