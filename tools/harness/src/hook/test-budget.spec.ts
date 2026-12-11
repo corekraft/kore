@@ -82,7 +82,7 @@ describe("harness hook test-budget: tests", () => {
 });
 
 describe("harness hook test-budget: spec files", () => {
-  it("fails a converted spec file over one second", async () => {
+  it("fails a converted spec file over one second and its 200 ms margin", async () => {
     const { code, err } = await run(REPO, [
       one("security/scan.spec.ts", "scans", 5, 1250),
     ]);
