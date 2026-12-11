@@ -68,7 +68,7 @@ export type {
 } from "./progress.js";
 export { renderProgress } from "./progress-text.js";
 export type { ActivationProof, Proof, ProofSource } from "./proof.js";
-export { MEASUREMENT_PROOF } from "./measurement.js";
+export { MEASUREMENT_PROOF, measuringRule } from "./measurement.js";
 export { parseCharts, renderCharts } from "./recorded-lock.js";
 export type { RecordedChart } from "./recorded-lock.js";
 export { parseReleaseLock } from "./release-lock.js";
