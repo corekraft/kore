@@ -12,6 +12,7 @@ export const vpsAppliedFlags = [
   "collector-health-alerts",
   "window-verdict-alerts",
   "event-push-target",
+  "service-probes",
   "platform-organization-service-apis",
   "platform-argocd-delivery",
   "suborg-tenancy",
