@@ -194,7 +194,7 @@ async function release(context: CommandContext): Promise<void> {
 
 export const releaseChecksCommand = {
   summary:
-    "checks whether a release pull request may be closed and reopened to start its checks",
+    "closes and reopens a release pull request to start its checks, once every refusal passes",
   operand: "pr",
   help: releaseChecksHelp,
   run: async (context: CommandContext): Promise<number> => {

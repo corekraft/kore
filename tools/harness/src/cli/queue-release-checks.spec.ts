@@ -184,6 +184,12 @@ describe("harness queue release-checks refusals", () => {
   });
 });
 
+describe("harness queue release-checks listing", () => {
+  it("summarises the command as one that closes and reopens a release pull request", () => {
+    expect(releaseChecksCommand.summary).toContain("closes and reopens");
+  });
+});
+
 describe("harness queue release-checks close and reopen", () => {
   it("closes then reopens a release pull request whose head is proven, then reads it again", async () => {
     const { code, stdout, calls } = await invoke({
