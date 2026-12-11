@@ -38,6 +38,28 @@ when the field is missing, repeated or unknown. Patterns (GLOSSARY.md, ADR 0077)
   `Reason: <one sentence saying why no pattern fits>` line above the Safety
   pattern line. The judge refuses none while the judge-pattern-none flag is off.
   Do not declare a pattern you do not hold: say which one fits and why it does not.
+
+A change that has an effect only on a first install, and that no flag can
+hold declares expand-contract or branch-by-abstraction
+([A first-install change that no flag can hold proves itself on an empty target](../docs/decisions/0248-a-first-install-change-that-no-flag-can-hold-proves-itself-on-an-empty-target.md)). It adds these two lines above the
+`Safety pattern:` line:
+  No flag: <one sentence that says why no flag can hold it>
+  Live run: <URL of a comment on this pull request>
+The comment names the full head commit SHA, the date and the environment,
+each command with its exit code, and the check output. It holds no secret and
+no host address. It also shows a check, made before the first command of the
+run, that the target has no install of the part. Record each run, also a
+failed run. A new head commit needs a new run, except when the new head does
+not change the part or its install. Then the first run is still the proof.
+The paths are the files and folders of the changed part and of each part that
+installs before it, the files of each environment that the change alters, and
+the code that installs these parts. Run
+`git diff --name-only --no-renames <old head> <new head> -- <paths>`. If it
+names no file, this case applies. If it names files, run
+`mise run identity-check -- <old head> <new head> <files>` with these files;
+each must show `identical`. Do not give a folder to `identity-check`. The new
+comment names both head commit SHAs, the paths, the link to the run and the
+output of each command.
 -->
 
 Safety pattern: <pattern>

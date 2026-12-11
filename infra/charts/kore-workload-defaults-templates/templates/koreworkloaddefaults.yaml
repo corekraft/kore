@@ -31,8 +31,6 @@ spec:
           endswith(input.review.object.metadata.name, "-bff")
           input.review.object.spec.replicas == 1
         }
-        # An absent replica count passes: an autoscaled chart omits it and its
-        # HorizontalPodAutoscaler owns the count. This is a known gap, pinned by a test.
         violation[{"msg": msg}] {
           input.review.kind.kind in {"Deployment", "StatefulSet"}
           not exempt
@@ -40,6 +38,46 @@ spec:
           replicas < 2
           not single_replica_bff
           msg := sprintf("the workload runs %v replicas; the default is at least 2, so a rollout or a drain keeps one pod serving (ADR 0154). Set spec.replicas to 2 or more, or leave it absent under an autoscaler whose minReplicas is 2", [replicas])
+        }
+        autoscaled_by_hpa {
+          hpa := data.inventory.namespace[input.review.object.metadata.namespace]["autoscaling/v2"]["HorizontalPodAutoscaler"][_]
+          hpa.spec.scaleTargetRef.kind == input.review.kind.kind
+          hpa.spec.scaleTargetRef.name == input.review.object.metadata.name
+          hpa.spec.minReplicas >= 2
+        }
+        violation[{"msg": msg}] {
+          input.review.kind.kind in {"Deployment", "StatefulSet"}
+          not exempt
+          not input.review.object.spec.replicas
+          not autoscaled_by_hpa
+          msg := "the workload omits spec.replicas and no HorizontalPodAutoscaler with minReplicas 2 or more targets it; set spec.replicas to 2 or more, or add a HorizontalPodAutoscaler whose minReplicas is 2"
+        }
+        selects_pods(pdb) {
+          count(pdb.spec.selector.matchLabels) > 0
+          not mismatched_label(pdb)
+        }
+        mismatched_label(pdb) {
+          value := pdb.spec.selector.matchLabels[key]
+          labels := object.get(input.review.object.spec.template, ["metadata", "labels"], {})
+          not labels[key] == value
+        }
+        any_budget_selects_pods {
+          pdb := data.inventory.namespace[input.review.object.metadata.namespace]["policy/v1"]["PodDisruptionBudget"][_]
+          selects_pods(pdb)
+        }
+        violation[{"msg": msg}] {
+          input.review.kind.kind in {"Deployment", "StatefulSet"}
+          not exempt
+          not any_budget_selects_pods
+          msg := "no PodDisruptionBudget selects the pods of this workload; add a PodDisruptionBudget whose selector.matchLabels match spec.template.metadata.labels, with spec.maxUnavailable 1, so a drain keeps one pod serving"
+        }
+        violation[{"msg": msg}] {
+          input.review.kind.kind in {"Deployment", "StatefulSet"}
+          not exempt
+          pdb := data.inventory.namespace[input.review.object.metadata.namespace]["policy/v1"]["PodDisruptionBudget"][_]
+          selects_pods(pdb)
+          object.get(pdb.spec, "maxUnavailable", null) != 1
+          msg := sprintf("the PodDisruptionBudget %v does not set spec.maxUnavailable to 1; set spec.maxUnavailable to 1 and remove spec.minAvailable, so a drain keeps one pod serving", [pdb.metadata.name])
         }
         rolling_update_safe {
           input.review.object.spec.strategy.rollingUpdate.maxUnavailable == 0
