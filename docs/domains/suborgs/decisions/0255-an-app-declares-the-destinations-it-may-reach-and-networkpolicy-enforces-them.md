@@ -15,7 +15,7 @@ Builds on: [An app declares its flags and the platform holds their state](../../
 
 ## Status
 
-Proposed on 2026-12-11, by the writer of [issue 1583](https://github.com/corekraft/kore/issues/1583). No code follows until it is accepted. The decider accepts or amends it. No owner decision is open: under [The owner keeps only money](../../../decisions/0222-the-owner-keeps-only-money.md), the owner keeps only money.
+Proposed on 2026-12-11, by the writer of [Let an app declare its egress and have the platform enforce it](https://github.com/corekraft/kore/issues/1583). No code follows until it is accepted. The decider accepts or amends it. No owner decision is open: under [The owner keeps only money](../../../decisions/0222-the-owner-keeps-only-money.md), the owner keeps only money.
 
 ## Context
 
