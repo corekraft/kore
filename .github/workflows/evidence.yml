@@ -74,7 +74,7 @@ jobs:
       - uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b
         with:
           install: true
-          install_args: node npm trufflehog
+          install_args: node npm trufflehog gator promtool
           cache: true
       - name: Install harness dependencies
         run: npm ci --prefix tools/harness
