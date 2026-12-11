@@ -24,12 +24,29 @@ async function ungated(name: string): Promise<Repository> {
   };
 }
 
+function retiredFlagsOn(base: Repository): Record<string, boolean> {
+  return Object.fromEntries(
+    base.flags.flags
+      .filter((entry) => entry.retired === true)
+      .map((entry) => [entry.name, true]),
+  );
+}
+
 async function featuresMessage(features: unknown): Promise<string> {
   const base = await ungated("local");
+  const isMap =
+    typeof features === "object" &&
+    features !== null &&
+    !Array.isArray(features);
   try {
     await validateRepository({
       ...base,
-      environment: { ...base.environment, features } as never,
+      environment: {
+        ...base.environment,
+        features: (isMap
+          ? { ...retiredFlagsOn(base), ...features }
+          : features) as never,
+      },
     });
   } catch (error) {
     return (error as Error).message;
