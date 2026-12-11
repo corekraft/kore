@@ -28,7 +28,12 @@ import { ownerLoginFor, reviewersOf } from "./judge-owner.js";
 import type { CommandContext } from "../runtime/index.js";
 import { bdPriorities } from "./queue-bd.js";
 import { listRows } from "./queue-gh.js";
-import { evidenceAt, fullRunsOf, judgeRead } from "./queue-judge-reads.js";
+import {
+  evidenceAt,
+  fullRunsOf,
+  judgeRead,
+  type Pull,
+} from "./queue-judge-reads.js";
 
 export { judgeRead };
 import {
@@ -76,8 +81,8 @@ interface ReadScope {
   readonly mode: ReadMode;
   readonly owner: string;
   readonly releaseGate: boolean;
-  readonly carry: boolean;
   readonly waitForChecks: boolean;
+  readonly carryOn: boolean;
   readonly fullRuns: () => Promise<FullRunRow[]>;
 }
 
@@ -120,17 +125,17 @@ async function checksOf(
 async function fullFactsOf(
   scope: ReadScope,
   reviewers: Reviewers,
-  pr: number,
-  head: string,
+  pull: Pull,
 ): Promise<FullFacts> {
   const { context, repo, root, mode } = scope;
+  const { pr, head } = pull;
   const view = await judgeRead(() => readPr(context, root, repo, pr));
   const trusted = await judgeRead(reviewers);
   const runs = await scope.fullRuns();
   const checks = await judgeRead(() =>
     checksOf(scope, { repo, pr, runs }, view, trusted),
   );
-  const evidence = mode.app ? head : await evidenceAt(scope, head);
+  const evidence = mode.app ? head : await evidenceAt(scope, pull);
   return {
     readyExceptCoverage:
       checks.ci.result === "pass" &&
@@ -146,14 +151,14 @@ async function fullFactsOf(
 
 async function evidenceHeadOf(
   scope: ReadScope,
-  head: string,
+  pull: Pull,
   approved: boolean,
   behindMain: boolean,
 ): Promise<string | undefined> {
   if (scope.mode.app) {
-    return approved ? head : undefined;
+    return approved ? pull.head : undefined;
   }
-  return approved && !behindMain ? evidenceAt(scope, head) : undefined;
+  return approved && !behindMain ? evidenceAt(scope, pull) : undefined;
 }
 
 const releaseRow = (
@@ -177,10 +182,11 @@ async function queuedOf(
   scope: ReadScope,
   reviewers: Reviewers,
   row: Record<string, unknown>,
-  { number, head }: { number: number; head: string },
+  pull: Pull,
 ): Promise<QueuedPr> {
+  const { pr: number, head } = pull;
   const trail = await judgeRead(async () =>
-    scope.carry
+    scope.carryOn
       ? await carriedTrailOf(scope.context, scope, row, number, scope.owner)
       : trailFromRecord(row, number, scope.owner),
   );
@@ -201,25 +207,22 @@ async function queuedOf(
     ...(release ? { release } : {}),
     evidenceHead: await evidenceHeadOf(
       scope,
-      head,
+      pull,
       approved,
       behindMain && !release,
     ),
     issue: referencedIssue(row["body"], scope.mode),
-    ...(approved
-      ? NO_FULL_FACTS
-      : await fullFactsOf(scope, reviewers, number, head)),
+    ...(approved ? NO_FULL_FACTS : await fullFactsOf(scope, reviewers, pull)),
     ...(pendingChecks === undefined ? {} : { pendingChecks }),
   };
 }
 
-function pullOf(
-  row: Record<string, unknown>,
-): { number: number; head: string } | undefined {
+function pullOf(row: Record<string, unknown>): Pull | undefined {
   const number = row["number"];
   const head = row["headRefOid"];
+  const base = row["baseRefName"];
   return typeof number === "number" && typeof head === "string"
-    ? { number, head }
+    ? { pr: number, head, base: typeof base === "string" ? base : "" }
     : undefined;
 }
 
@@ -250,7 +253,7 @@ export async function readMergeQueue(
     "PR list",
   );
   const owner = await judgeRead(() => ownerLoginFor(context, repo));
-  const verdictCarry = await verdictCarryOn(context.deps.fs, root);
+  const carryOn = await verdictCarryOn(context.deps.fs, root);
   let runs: Promise<FullRunRow[]> | undefined;
   const fullRuns = () => {
     runs ??= fullRunsOf(context, repo, root, mode.app);
@@ -263,8 +266,8 @@ export async function readMergeQueue(
     mode,
     owner,
     releaseGate,
-    carry: verdictCarry,
-    waitForChecks: verdictCarry,
+    waitForChecks: carryOn,
+    carryOn,
     fullRuns,
   };
   let trusted: Promise<string[]> | undefined;
