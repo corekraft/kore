@@ -17,7 +17,13 @@ import {
 } from "./judge-shared.js";
 import { ownerLoginFor } from "./judge-owner.js";
 import { mergeCommands } from "./judge-merge-commands.js";
-import { contextOf, REPO, reportOf, ROOT } from "./judge-command-support.js";
+import {
+  contextOf,
+  NOT_BEHIND_MAIN,
+  REPO,
+  reportOf,
+  ROOT,
+} from "./judge-command-support.js";
 
 vi.mock("../judge/index.js", () => ({
   UPSTREAM_RULE: "judge-upstream-gate",
@@ -40,6 +46,26 @@ vi.mock("./judge-merge-release.js", () => ({
   mergeRelease: vi.fn(),
   refuseMerged: vi.fn(),
 }));
+
+const COMPARE_CALL = [
+  "gh",
+  ["api", `repos/${REPO}/compare/main...abc1234`, "--jq", ".behind_by"],
+  { cwd: ROOT },
+];
+const MERGE_CALL = [
+  "gh",
+  [
+    "pr",
+    "merge",
+    "42",
+    "--repo",
+    REPO,
+    "--squash",
+    "--match-head-commit",
+    "abc1234",
+  ],
+  { cwd: ROOT },
+];
 
 const JUDGE_APPROVED: Trail = {
   approvals: [
@@ -65,6 +91,7 @@ beforeEach(() => {
     "the judge approval by kore-judge at 2026-01-02T03:00:00Z",
   );
   vi.mocked(ownerLoginFor).mockResolvedValue("junners");
+  vi.mocked(repoOf).mockResolvedValue(REPO);
 });
 vi.mock("./judge-shared.js", () => ({
   FAILED: 1,
@@ -79,6 +106,7 @@ vi.mock("./judge-shared.js", () => ({
 describe("harness judge merge", () => {
   it("re-runs the precheck and squash-merges the head it verified", async () => {
     const { context, run, stdout } = contextOf("42");
+    run.mockResolvedValueOnce(NOT_BEHIND_MAIN);
     vi.mocked(prNumber).mockReturnValue(42);
     vi.mocked(repoOf).mockResolvedValue(REPO);
     vi.mocked(reviewersOf).mockResolvedValue(["bot"]);
@@ -88,22 +116,7 @@ describe("harness judge merge", () => {
     expect(checkedPrecheck).toHaveBeenCalledWith(context, ROOT, REPO, 42, [
       "bot",
     ]);
-    expect(run.mock.calls).toEqual([
-      [
-        "gh",
-        [
-          "pr",
-          "merge",
-          "42",
-          "--repo",
-          REPO,
-          "--squash",
-          "--match-head-commit",
-          "abc1234",
-        ],
-        { cwd: ROOT },
-      ],
-    ]);
+    expect(run.mock.calls).toEqual([COMPARE_CALL, MERGE_CALL]);
     expect(stdout).toHaveBeenCalledWith(
       "PR #42: squash-merged at abc1234 on the judge approval by kore-judge at 2026-01-02T03:00:00Z\n",
     );
@@ -119,7 +132,8 @@ describe("harness judge merge", () => {
   });
 
   it("prints the merge as JSON under --json", async () => {
-    const { context, stdout } = contextOf("42", {}, true);
+    const { context, run, stdout } = contextOf("42", {}, true);
+    run.mockResolvedValueOnce(NOT_BEHIND_MAIN);
     vi.mocked(prNumber).mockReturnValue(42);
     vi.mocked(checkedPrecheck).mockResolvedValue(reportOf());
 
@@ -158,6 +172,7 @@ describe("harness judge merge", () => {
 describe("harness judge merge: refusals", () => {
   it("reports a refused gh merge with the head to verify again", async () => {
     const { context, run } = contextOf("42");
+    run.mockResolvedValueOnce(NOT_BEHIND_MAIN);
     run.mockResolvedValue({ code: 1, stdout: "", stderr: "head moved\n" });
     vi.mocked(prNumber).mockReturnValue(42);
     vi.mocked(checkedPrecheck).mockResolvedValue(reportOf());
@@ -166,68 +181,6 @@ describe("harness judge merge: refusals", () => {
     expect(await mergeCommands.merge?.run(context)).toBe(1);
     const [, error] = vi.mocked(failed).mock.calls[0] ?? [];
     expect(error).toBeInstanceOf(JudgeError);
-    expect((error as Error).message).toBe(
-      "gh pr merge failed for PR #42: head moved. If the head moved, rerun `harness judge merge 42` to verify the new commit.",
-    );
-  });
-});
-
-describe("harness judge merge: a PR behind main", () => {
-  it("names the PR, behind main and the next step when gh refuses a branch that is behind main", async () => {
-    const { context, run } = contextOf("42");
-    run
-      .mockResolvedValueOnce({
-        code: 1,
-        stdout: "",
-        stderr: "head branch is out of date\n",
-      })
-      .mockResolvedValueOnce({
-        code: 0,
-        stdout: '{"mergeStateStatus":"BEHIND"}\n',
-        stderr: "",
-      });
-    vi.mocked(prNumber).mockReturnValue(42);
-    vi.mocked(checkedPrecheck).mockResolvedValue(reportOf());
-    vi.mocked(failed).mockReturnValue(1);
-
-    expect(await mergeCommands.merge?.run(context)).toBe(1);
-    const [, error] = vi.mocked(failed).mock.calls[0] ?? [];
-    expect((error as Error).message).toBe(
-      "PR #42 was not merged: its branch is behind main. Next step: the orchestrator tells the writer to merge origin/main into its branch (never rebase or force-push), or run `gh pr update-branch 42`; then rerun `harness judge merge 42` once its checks pass.",
-    );
-  });
-
-  it("keeps the gh refusal unchanged when the PR is not behind main", async () => {
-    const { context, run } = contextOf("42");
-    run
-      .mockResolvedValueOnce({ code: 1, stdout: "", stderr: "head moved\n" })
-      .mockResolvedValueOnce({
-        code: 0,
-        stdout: '{"mergeStateStatus":"CLEAN"}\n',
-        stderr: "",
-      });
-    vi.mocked(prNumber).mockReturnValue(42);
-    vi.mocked(checkedPrecheck).mockResolvedValue(reportOf());
-    vi.mocked(failed).mockReturnValue(1);
-
-    expect(await mergeCommands.merge?.run(context)).toBe(1);
-    const [, error] = vi.mocked(failed).mock.calls[0] ?? [];
-    expect((error as Error).message).toBe(
-      "gh pr merge failed for PR #42: head moved. If the head moved, rerun `harness judge merge 42` to verify the new commit.",
-    );
-  });
-
-  it("keeps the gh refusal unchanged when the merge state cannot be read", async () => {
-    const { context, run } = contextOf("42");
-    run
-      .mockResolvedValueOnce({ code: 1, stdout: "", stderr: "head moved\n" })
-      .mockResolvedValueOnce({ code: 1, stdout: "", stderr: "no network\n" });
-    vi.mocked(prNumber).mockReturnValue(42);
-    vi.mocked(checkedPrecheck).mockResolvedValue(reportOf());
-    vi.mocked(failed).mockReturnValue(1);
-
-    expect(await mergeCommands.merge?.run(context)).toBe(1);
-    const [, error] = vi.mocked(failed).mock.calls[0] ?? [];
     expect((error as Error).message).toBe(
       "gh pr merge failed for PR #42: head moved. If the head moved, rerun `harness judge merge 42` to verify the new commit.",
     );
