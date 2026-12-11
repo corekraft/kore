@@ -77,20 +77,6 @@ function flagOffIn(
   return null;
 }
 
-function overlayReason(
-  flag: string,
-  range: GateRange,
-  deps: RenderCompareDeps,
-): string | null {
-  for (const commit of [range.base, range.head]) {
-    const reason = flagOffIn(flag, commit, deps.overlaysAt(commit));
-    if (reason !== null) {
-      return reason;
-    }
-  }
-  return null;
-}
-
 function toggleReason(
   toggle: RenderToggle,
   table: RenderTable,
@@ -103,9 +89,11 @@ function toggleReason(
       `A toggle has no flag name, so no flag can be tied to the change. Name the flag that the chart reads from kore code, then rerun.`,
     );
   }
-  const overlay = overlayReason(toggle.flag, range, deps);
-  if (overlay !== null) {
-    return overlay;
+  for (const commit of [range.base, range.head]) {
+    const overlay = flagOffIn(toggle.flag, commit, deps.overlaysAt(commit));
+    if (overlay !== null) {
+      return overlay;
+    }
   }
   const differsAt = (args: readonly string[]): boolean =>
     renderOf(range.base, args) !== renderOf(range.head, args);
