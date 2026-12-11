@@ -40,9 +40,9 @@ test("the catalog declares host-update-shadow as a vps feature flag and no other
   assert.deepEqual(entry?.applies, ["vps"]);
 });
 
-test("the vps overlay keeps host-update-shadow off", async () => {
+test("the vps overlay turns host-update-shadow on", async () => {
   const { environment } = await loadRepository("vps");
-  assert.equal(environment.features?.[flag], false);
+  assert.equal(environment.features?.[flag], true);
 });
 
 test("host-update-shadow is one of the vps applied flags the flag manifest asserts", () => {
