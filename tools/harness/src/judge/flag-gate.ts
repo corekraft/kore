@@ -48,17 +48,13 @@ const TEST_FILE =
 const UNSAFE_TEMPLATE = /\blookup\b|\.Capabilities\b/u;
 
 function fileRefusal(file: GateFile, chart: string): string | null {
-  if (file.change === "deleted" || file.change === "renamed") {
-    return `${file.path} is ${file.change === "deleted" ? "deleted" : "renamed"}, and the gate passes only edits. Make the change as an edit in place, then rerun.`;
+  const kept = file.change === "added" || file.change === "modified";
+  if (!kept || file.previousPath !== file.path || file.modeChanged) {
+    return `${file.path} is deleted, renamed, copied or changes its mode, and the gate passes only content edits. Make the change as an edit in place, then rerun.`;
   }
-  if (file.change === "copied" || file.previousPath !== file.path) {
-    return `${file.path} is a copy or a rename, and the gate passes only edits. Make the change as an edit in place, then rerun.`;
-  }
-  if (file.modeChanged) {
-    return `${file.path} changes its file mode, and the gate passes only content edits. Restore its mode, then rerun.`;
-  }
-  const inChart = file.path.startsWith(`${chart}/`);
-  const within = inChart ? file.path.slice(chart.length + 1) : "";
+  const within = file.path.startsWith(`${chart}/`)
+    ? file.path.slice(chart.length + 1)
+    : "";
   const chartFile = within === "values.yaml" || within.startsWith("templates/");
   return chartFile || TEST_FILE.test(file.path)
     ? null

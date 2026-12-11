@@ -195,16 +195,15 @@ describe("the flag-gate refuses when the renders, the overlays or the templates 
     );
   });
 
-  it("refuses when a template uses lookup, whose result a render cannot show", () => {
+  it.each([
+    ["uses lookup, whose result a render cannot show", 'lookup "v1" "Secret"'],
+    [
+      "reads .Capabilities, which differs by cluster",
+      ".Capabilities.KubeVersion",
+    ],
+  ])("refuses a template that %s", (_reason, read) => {
     const deps = world((args) => args.includes("safetyDefaults=true"), {
-      templatesAt: vi.fn(() => ['{{ lookup "v1" "Secret" "" "x" }}']),
-    });
-    expect(gate([edited(GRACE_VALUES)], deps).passes).toBe(false);
-  });
-
-  it("refuses when a template reads .Capabilities, which differs by cluster", () => {
-    const deps = world((args) => args.includes("safetyDefaults=true"), {
-      templatesAt: vi.fn(() => ["{{ .Capabilities.KubeVersion }}"]),
+      templatesAt: vi.fn(() => [`{{ ${read} }}`]),
     });
     expect(gate([edited(GRACE_VALUES)], deps).passes).toBe(false);
   });
