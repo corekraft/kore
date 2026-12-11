@@ -88,6 +88,9 @@ describe("the decision default help names the counter-arguments and the dated wa
     expect(decisionDefaultHelp.purpose).toContain(
       "a grouped amount or a thing to buy stays held either way",
     );
+    expect(decisionDefaultHelp.purpose).toContain(
+      "keep the old rule. With either advisor flag on",
+    );
   });
 
   it("says a held no-default brief and a held brief in doubt both take no advisor action", () => {
