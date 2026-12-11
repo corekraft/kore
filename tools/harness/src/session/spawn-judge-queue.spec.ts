@@ -86,15 +86,31 @@ describe("with the judge queue on, a judge starts only on the judge host", () =>
     expect(refusal?.error).toContain(DEFAULTS);
   });
 
-  it("refuses when the defaults file cannot be read, and names the file", async () => {
+  it("refuses when the defaults file does not exist, and names the file", async () => {
     vi.mocked(localFlagOn).mockResolvedValue(true);
     vi.mocked(hostname).mockReturnValue("kore-agents");
-    readFile.mockRejectedValue(new Error("no such file"));
+    readFile.mockRejectedValue(
+      Object.assign(new Error("no such file"), { code: "ENOENT" }),
+    );
 
     const refusal = await judgeQueueRefusal(deps, "judge");
 
+    expect(refusal?.code).toBe(FAILED);
     expect(refusal?.error).toContain(DEFAULTS);
+    expect(refusal?.error).toContain("does not exist");
     expect(judgeHostOf).not.toHaveBeenCalled();
+  });
+
+  it("rethrows a read error that is not a missing file, so the real cause surfaces", async () => {
+    vi.mocked(localFlagOn).mockResolvedValue(true);
+    vi.mocked(hostname).mockReturnValue("kore-agents");
+    readFile.mockRejectedValue(
+      Object.assign(new Error("permission denied"), { code: "EACCES" }),
+    );
+
+    await expect(judgeQueueRefusal(deps, "judge")).rejects.toThrow(
+      "permission denied",
+    );
   });
 });
 
