@@ -89,6 +89,7 @@ test("platform up with recover set hands it to the controller bootstrap, which a
     orphanCheck: "caller",
     recover: true,
     refuseLiveHold: true,
+    onHost: false,
   });
 });
 
@@ -98,6 +99,7 @@ test("platform up with recover unset hands the controller bootstrap no recover, 
   expect(bootstrapControllers).toHaveBeenCalledWith(local, runner, {
     orphanCheck: "caller",
     refuseLiveHold: true,
+    onHost: false,
   });
   expect(order[0]).toBe("bootstrap");
 });
@@ -150,9 +152,13 @@ test("the configuration is reconciled after trust, then the Argo CD delivery is 
 test("the configuration and the Argo CD delivery are each given the repository and runner of this run", async () => {
   const { runner } = fakeRunner();
   await platformUp(local, runner);
-  expect(reconcileConfigurations).toHaveBeenCalledWith(local, runner);
+  expect(reconcileConfigurations).toHaveBeenCalledWith(local, runner, {
+    onHost: false,
+  });
   expect(awaitArgocdDelivery).toHaveBeenCalledWith(local, runner);
-  expect(reconcileStagedConfigurations).toHaveBeenCalledWith(local, runner);
+  expect(reconcileStagedConfigurations).toHaveBeenCalledWith(local, runner, {
+    onHost: false,
+  });
 });
 
 test("enrollment runs after the delivery wait, and before the gate opens", async () => {
@@ -239,6 +245,7 @@ test("up hands the orphan check to itself and runs it after the configuration, b
   expect(bootstrapControllers).toHaveBeenCalledWith(local, expect.anything(), {
     orphanCheck: "caller",
     refuseLiveHold: true,
+    onHost: false,
   });
   expect(order).toEqual([
     "bootstrap",

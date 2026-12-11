@@ -22,6 +22,9 @@ export interface WatchOptions {
   intervalMs?: number;
   graceMs?: number;
 }
+export interface ReconcileOptions extends WatchOptions {
+  onHost?: boolean | undefined;
+}
 
 const realClock: WatchClock = {
   now: () => Date.now(),
