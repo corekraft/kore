@@ -54,7 +54,7 @@ export async function applyGoldenPathAppImages(
     if (verdict === "absent") {
       absent.add(service);
       process.stderr.write(
-        `warning: app image service ${service} is absent from its registry, so the delivery keeps the template image for it.\n`,
+        `warning: app image service ${service} is absent from its registry, so the delivery keeps the template image for it. To fix: publish the service from its platform workflow, run kore images lock --environment ${environment} --service ${service} --commit <40 hex> --frontend sha256:<hex> --bff sha256:<hex> with the new commit and digests, then run the command again.\n`,
       );
     }
   }
