@@ -27,6 +27,8 @@ const badContextError =
   "the kube context of the environment is not usable; check kubeContext of the environment, then rerun";
 const notJsonError =
   "helm returned output that is not JSON; rerun once helm prints JSON";
+const unclassifiedError = (name: string) =>
+  `helm get values grafana failed with error class ${name}; check that helm runs and the cluster answers, then rerun`;
 const features = { "platform-alert-keep": true };
 const addresses = ["ops@example.com", "oncall@example.com"];
 const smtp = { host: "smtp.example.com", port: 587, from: "kore@example.com" };
@@ -137,13 +139,20 @@ test("leaves the repository as it is when the release has no kore-platform-email
   expect(await liveAlertEmail(repository, runner, {})).toBe(repository);
 });
 
-test("throws the fixed text and no release value when the read fails", async () => {
-  const { runner } = runnerFailing("timed out; token sk-live-secret");
+test("throws a text that names the error class, with no message, no cause and no release value, when the read fails unclassified", async () => {
+  const unclassified = new RangeError(
+    "timed out; token sk-live-secret for ops@example.com",
+  );
+  const run = vi.fn<Runner["run"]>(() => Promise.reject(unclassified));
 
-  const failure = liveAlertEmail(repositoryWith(), runner, {});
+  const failure = await rejectionOf(
+    liveAlertEmail(repositoryWith(), { run }, {}),
+  );
 
-  await expect(failure).rejects.toThrow(new Error(fixedError));
-  await expect(failure).rejects.not.toThrow(/sk-live-secret/);
+  expect(failure).toHaveProperty("message", unclassifiedError("RangeError"));
+  expect(failure).not.toHaveProperty("cause");
+  expect(String(failure)).not.toMatch(/sk-live-secret/);
+  expect(String(failure)).not.toMatch(/example\.com/);
 });
 
 async function rejectionOf(promise: Promise<unknown>): Promise<unknown> {

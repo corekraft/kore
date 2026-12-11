@@ -31,6 +31,8 @@ const badContextError =
   "the kube context of the environment is not usable; check kubeContext of the environment, then rerun";
 const notJsonError =
   "helm returned output that is not JSON; rerun once helm prints JSON";
+const unclassifiedError = (name: string) =>
+  `helm get values grafana failed with error class ${name}; check that helm runs and the cluster answers, then rerun`;
 const badContextPattern =
   /context .* does not exist|unreachable|no such host|connection refused/i;
 const variables: Record<Field, string> = {
@@ -94,7 +96,7 @@ function failureText(error: unknown): string {
   const stderr = error instanceof CommandError ? error.result.stderr : "";
   return badContextPattern.test(`${error.message}\n${stderr}`)
     ? badContextError
-    : fixedError;
+    : unclassifiedError(error.name);
 }
 
 async function readLive(repository: Repository, runner: Runner) {
