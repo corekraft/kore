@@ -118,3 +118,7 @@ The timer has cluster admin, and cluster admin is root on this one node. So merg
 - **A GitHub runner:** [the host update ruling](https://github.com/corekraft/kore/issues/3965#issuecomment-7531090199) already refused it.
 - **Release tags only:** each flag change and each revert then waits for a release. A tag also cannot hold the signer that a later pull request adds.
 - **One lock for the hand rollout too:** the lock of `kore` is a file on one machine, and the hand rollout runs on kore-agents.
+
+## Dated note, 2026-12-11: the timer removes a release under five conditions
+
+The line "The timer never removes a release" no longer holds. The timer removes a release only when the five conditions of [The rollout timer on kore-vps removes a release only when five conditions hold](0254-the-rollout-timer-on-kore-vps-removes-a-release-only-when-five-conditions-hold.md) are all true. A session removes each release that stays.

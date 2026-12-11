@@ -35,3 +35,7 @@ The platform's charts, controllers and images change on every release. On vps no
 The owner accepted this ADR in [issue #2526](https://github.com/corekraft/kore/issues/2526).
 
 - **How stale vps may be — decided.** A notice only, not a block, when vps lags the latest release by more than 30 days or by any release whose notes carry a security fix.
+
+## Dated note, 2026-12-11: the timer removes a release under five conditions
+
+The rule that a flag turned off is not a rollback until its leftover release is explicitly uninstalled still holds for a session. A rollout timer on kore-vps removes a release only when the five conditions of [The rollout timer on kore-vps removes a release only when five conditions hold](0254-the-rollout-timer-on-kore-vps-removes-a-release-only-when-five-conditions-hold.md) are all true. Each release that stays is removed by a session.
