@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import { redactionMarker } from "./redaction-marker.js";
 import { killGroup, liveGroups } from "./live-groups.js";
 import { Watchdog, type Signal } from "./watchdog.js";
 
@@ -25,15 +26,44 @@ export interface Runner {
   ): Promise<RunResult>;
 }
 
+const alertSetting = /^(alerting|grafana\.ini\.smtp)=/;
+const emailAddress = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g;
+
+function keptCall(
+  args: readonly string[],
+  result: RunResult,
+): { args: readonly string[]; result: RunResult } {
+  if (!args.some((arg) => alertSetting.test(arg))) {
+    return { args, result };
+  }
+  const mask = (text: string) => text.replace(emailAddress, redactionMarker);
+  return {
+    args: args.map((arg) =>
+      alertSetting.test(arg)
+        ? `${arg.slice(0, arg.indexOf("=") + 1)}${redactionMarker}`
+        : arg,
+    ),
+    result: {
+      stdout: mask(result.stdout),
+      stderr: mask(result.stderr),
+      code: result.code,
+    },
+  };
+}
+
 export class CommandError extends Error {
-  constructor(
-    public command: string,
-    public args: readonly string[],
-    public result: RunResult,
-  ) {
+  public command: string;
+  public args: readonly string[];
+  public result: RunResult;
+
+  constructor(command: string, args: readonly string[], result: RunResult) {
+    const kept = keptCall(args, result);
     super(
-      `${command} ${args.join(" ")} failed (${result.code}): ${result.stderr.trim() || result.stdout.trim()}`,
+      `${command} ${kept.args.join(" ")} failed (${kept.result.code}): ${kept.result.stderr.trim() || kept.result.stdout.trim()}`,
     );
+    this.command = command;
+    this.args = kept.args;
+    this.result = kept.result;
   }
 }
 
@@ -47,9 +77,9 @@ export class CommandTimeoutError extends CommandError {
   ) {
     super(command, args, result);
     this.name = "CommandTimeoutError";
-    const output = result.stderr.trim() || result.stdout.trim();
+    const output = this.result.stderr.trim() || this.result.stdout.trim();
     this.message =
-      `${command} ${args.join(" ")} timed out after ${timeoutMs}ms; it hung rather than failed, ` +
+      `${command} ${this.args.join(" ")} timed out after ${timeoutMs}ms; it hung rather than failed, ` +
       (escalatedToKill
         ? "did not exit on SIGTERM, and was killed with SIGKILL"
         : "and stopped on SIGTERM") +

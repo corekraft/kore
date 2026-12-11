@@ -7,6 +7,7 @@ import {
   type RunResult,
   type Runner,
 } from "./runner.js";
+import { redactionMarker } from "./redaction-marker.js";
 
 export type JournalEntry =
   | {
@@ -58,9 +59,9 @@ export interface OperationSummary {
 }
 
 const sensitiveFlag = /password|secret|token|key/i;
-const redacted = "<redacted>";
+const redacted = redactionMarker;
 
-export const redactionMarker = redacted;
+export { redactionMarker };
 
 export function isSensitiveName(name: string): boolean {
   return sensitiveFlag.test(name);
