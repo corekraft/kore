@@ -279,7 +279,7 @@ const activateHelp: CommandHelp = {
 export const activate: Command = {
   help: activateHelp,
   summary:
-    "turn a flag on in an environment overlay, only after a recorded verification outcome, or with --source merge-run by the merge that carries it",
+    "turn a flag on in an overlay after a recorded outcome, or with --source merge-run",
   operand: "flag",
   options: {
     environment: "string",
