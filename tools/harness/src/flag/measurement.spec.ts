@@ -25,14 +25,14 @@ function manifestEntry(
 }
 
 describe("measuringRule", () => {
-  it("measures a harness flag the manifest declares, and no other flag", async () => {
+  it("measures every flag the manifest declares, and no undeclared flag", async () => {
     vi.mocked(readManifest).mockResolvedValue([
       manifestEntry("review-delta", "harness"),
       manifestEntry("ingress-agentgateway", "feature"),
     ]);
     const measures = await measuringRule(FS, "/repo");
     expect(measures("review-delta", LOCAL)).toBe(true);
-    expect(measures("ingress-agentgateway", LOCAL)).toBe(false);
+    expect(measures("ingress-agentgateway", LOCAL)).toBe(true);
     expect(measures("undeclared", LOCAL)).toBe(false);
   });
 
@@ -58,12 +58,9 @@ describe("measuresInLocal", () => {
   it.each([
     ["a feature flag", { kind: "feature" as const }],
     ["an environment flag", { kind: "environment" as const }],
-  ])(
-    "does not measure %s, which still needs an outcome in local",
-    (_, entry) => {
-      expect(measuresInLocal(entry, LOCAL)).toBe(false);
-    },
-  );
+  ])("measures %s in local with no verification outcome", (_, entry) => {
+    expect(measuresInLocal(entry, LOCAL)).toBe(true);
+  });
 
   it("does not measure a flag the manifest does not declare", () => {
     expect(measuresInLocal(undefined, LOCAL)).toBe(false);

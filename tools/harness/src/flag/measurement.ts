@@ -15,7 +15,7 @@ export function measuresInLocal(
   overlay: MeasuredOverlay,
 ): boolean {
   return (
-    entry?.kind === "harness" &&
+    entry !== undefined &&
     overlay.environment === LOCAL_ENVIRONMENT &&
     overlay.production !== true
   );
