@@ -34,6 +34,7 @@ import {
   errorMessage,
   externalDnsSecretVersion,
   helmReleaseStatus,
+  rolloutLabelArgs,
 } from "./probe.js";
 import { waitFor } from "./readiness.js";
 import { upgradeRecovering } from "./upgrade-recovery.js";
@@ -87,6 +88,7 @@ async function applyComponent(
   await assertAcmeTokenSecret(repository, runner, component);
   await releaseGatewayClassChange(repository, runner, component);
   const runtime = await helmRuntime(repository, runner, component);
+  const labels = await rolloutLabelArgs(repository, runner, component, watch);
   const upgrade = () =>
     withFailFast(
       repository,
@@ -97,6 +99,7 @@ async function applyComponent(
           "helm",
           withAbsoluteChart(repository, component, [
             ...helmReleaseArgs(repository, component, runtime),
+            ...labels,
             "--description",
             desiredFingerprint(repository, component, runtime),
           ]),

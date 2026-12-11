@@ -3,6 +3,7 @@ import {
   headKey,
   judgeBrief,
   judgedLine,
+  judgeHostOf,
   nextCandidate,
   parseCandidates,
   parseJudged,
@@ -97,5 +98,17 @@ describe("the judged record keeps each head that a judge started on", () => {
 
   it("reads an empty record as no heads judged", () => {
     expect(parseJudged("").size).toBe(0);
+  });
+});
+
+describe("the judge host is the name the judge role defaults give", () => {
+  it("reads judge_name from the role defaults", () => {
+    expect(judgeHostOf("judge_name: kore-judge\njudge_image: x\n")).toBe(
+      "kore-judge",
+    );
+  });
+
+  it("reads no judge host when the defaults name no judge_name", () => {
+    expect(judgeHostOf("judge_image: x\n")).toBeUndefined();
   });
 });

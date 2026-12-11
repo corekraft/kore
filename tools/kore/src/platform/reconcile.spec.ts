@@ -17,6 +17,7 @@ import {
   assertOwnedCrdsExist,
   errorMessage,
   helmReleaseStatus,
+  rolloutLabelArgs,
 } from "./probe.js";
 import { waitFor } from "./readiness.js";
 import {
@@ -84,6 +85,7 @@ beforeEach(() => {
     },
   );
   vi.mocked(helmReleaseStatus).mockResolvedValue("deployed");
+  vi.mocked(rolloutLabelArgs).mockResolvedValue([]);
   vi.mocked(assertOwnedCrdsExist).mockResolvedValue();
   vi.mocked(errorMessage).mockImplementation((error) =>
     error instanceof Error ? error.message : String(error),

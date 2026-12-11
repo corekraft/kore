@@ -16,6 +16,7 @@ vi.mock("./spawn-hc-gate.js", () => ({
   groupRefusal: vi.fn(() => undefined),
   leaseRefusal: vi.fn(() => Promise.resolve(undefined)),
   judgeConflictRefusal: vi.fn(),
+  judgeQueueRefusal: vi.fn(() => Promise.resolve(undefined)),
 }));
 
 let deps: FakeDeps;
