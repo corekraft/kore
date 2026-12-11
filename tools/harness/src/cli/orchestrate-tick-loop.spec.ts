@@ -20,8 +20,6 @@ vi.mock("../ledger/index.js", () => ({
 }));
 vi.mock("../orchestrator/index.js", () => ({
   HarnessCliError: class extends Error {},
-  TICK_STARTED: "tick.started",
-  TICK_STOPPED: "tick.stopped",
   TickLoop: vi.fn(),
   TickSelfUpdate: vi.fn(),
   tickFlagOn: vi.fn(),
