@@ -40,7 +40,10 @@ it("wrapper: a lookup that throws blocks a call a rule would block, and names th
     },
   });
   assert.equal(result.status, 2, result.stderr);
-  assert.match(result.stderr, /\[hook:guard\] failed: .*EISDIR/);
+  assert.match(
+    result.stderr,
+    /\[hook:guard\] failed: cannot read .*\.claude\/guardrails\.yaml/,
+  );
   assert.doesNotMatch(result.stderr, /bundle not found/);
   assert.doesNotMatch(result.stderr, /the guard hook failed with exit/);
 });

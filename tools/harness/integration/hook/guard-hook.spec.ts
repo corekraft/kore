@@ -134,7 +134,7 @@ describe("hook guard faults", () => {
     const result = await guard(payload, undefined, undefined, unreadable);
     expect(result.code).toBe(2);
     expect(result.out).toBe("");
-    expect(result.err).toMatch(/^\[hook:guard\] failed: EACCES/);
+    expect(result.err).toMatch(/^\[hook:guard\] failed: cannot read .*EACCES/);
     expect(result.err).not.toMatch(/failed open/);
   });
 
