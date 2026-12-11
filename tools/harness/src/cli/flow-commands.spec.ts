@@ -10,6 +10,7 @@ import { isTimestamp } from "../ledger/index.js";
 import type { CommandContext } from "../runtime/index.js";
 import { flowCommands } from "./flow-commands.js";
 import { openLedger } from "./ledger-commands.js";
+import { reportProofsOf } from "./flow-report-proofs.js";
 import {
   contextOf,
   emptyReport,
@@ -33,6 +34,9 @@ vi.mock("./flow-commands-main-merge.js", () => ({
   mainMergeReport: vi.fn(() => Promise.resolve({})),
 }));
 vi.mock("./flow-merge-stage.js");
+vi.mock("./flow-report-proofs.js", () => ({
+  reportProofsOf: vi.fn(() => Promise.resolve([])),
+}));
 
 const CONFIG = "/repo/harness.yaml";
 
@@ -107,6 +111,7 @@ describe("flow report: what it builds", () => {
     expect(buildReport).toHaveBeenCalledWith([{ kind: "x" }], {
       asOf: NOW,
       minCompletedIdeas: MIN_COMPLETED_IDEAS,
+      proofs: [],
       cost: DEFAULT_COST,
     });
   });
@@ -132,8 +137,30 @@ describe("flow report: what it builds", () => {
       until: new Date("2026-01-04T00:00:00Z"),
       ideas: ["#12", "#13"],
       trailingIdeas: 3,
+      proofs: [],
       cost: { ...DEFAULT_COST, trailingIdeas: 3 },
     });
+  });
+
+  it("passes the proofs the flag domain verifies to the report, for the proof-activation figures", async () => {
+    const { context } = contextOf();
+    ledgerOf();
+    const proofs = [
+      {
+        idea: "12",
+        flag: "export",
+        environment: "vps",
+        at: new Date("2026-11-03T00:00:00Z"),
+      },
+    ];
+    vi.mocked(reportProofsOf).mockResolvedValue(proofs);
+    vi.mocked(buildReport).mockReturnValue(emptyReport());
+
+    await run(context);
+    expect(buildReport).toHaveBeenCalledWith(
+      [],
+      expect.objectContaining({ proofs }),
+    );
   });
 });
 
