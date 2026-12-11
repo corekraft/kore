@@ -132,8 +132,21 @@ describe("pr open warns on a harness idea, as the judge counts it", () => {
     );
   });
 
-  it("reads a file renamed out of the judge's folder as a loop change", async () => {
-    await trailerWarnings(contextWith(filesOn(PLAIN_PATH, LOOP_PATH)), URL);
+  it("reads a file renamed out of the judge's folder as a loop change, through each file's old path", async () => {
+    const f = fixture({ pattern: PLAIN_PATTERN });
+    f.run.mockResolvedValueOnce({
+      code: 0,
+      stdout: filesOn(PLAIN_PATH, LOOP_PATH),
+      stderr: "",
+    });
+    await trailerWarnings(f.context, URL);
+    expect(f.run).toHaveBeenCalledWith(
+      "gh",
+      expect.arrayContaining([
+        expect.stringContaining("previous_filename") as unknown,
+      ]),
+      expect.anything(),
+    );
     expect(readChangeCommits).toHaveBeenCalled();
   });
 });

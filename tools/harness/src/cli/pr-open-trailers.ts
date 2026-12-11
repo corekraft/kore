@@ -95,7 +95,7 @@ export async function trailerWarnings(
       throw error;
     }
     return [
-      `whether this pull request is a loop change was not checked: ${error.message}`,
+      `whether this pull request is a loop change was not checked: ${error.message} Then run \`harness pr check ${pr}\`.`,
     ];
   }
   try {
@@ -115,7 +115,7 @@ export async function trailerWarnings(
       throw error;
     }
     return [
-      `the commits of this loop change were not checked: ${error.message}`,
+      `the commits of this loop change were not checked: ${error.message} Then run \`harness pr check ${pr}\`.`,
     ];
   }
 }
