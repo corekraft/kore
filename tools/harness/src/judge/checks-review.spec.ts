@@ -6,6 +6,7 @@ import { HEAD, OTHER_HEAD, REVIEWERS, review, view } from "./checks-support.js";
 vi.mock("../sender/index.js", () => ({
   withoutSender: vi.fn((body: string) => body),
 }));
+vi.mock("./verdict-carry.js", () => ({ verdictHeads: vi.fn() }));
 
 describe("reviewCheck passes or fails a trusted verdict", () => {
   it("is missing, with the verdict to post, when no principles-review comment exists", () => {
