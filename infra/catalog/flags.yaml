@@ -483,6 +483,11 @@
         "applies": ["vps"]
       },
       {
+        "name": "platform-rollout-remove",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example"]
+      },
+      {
         "name": "registry-tailnet-forward",
         "kind": "environment",
         "applies": ["vps", "managed-example"],
@@ -689,7 +694,8 @@
       {
         "name": "flag-activate-accepts-clearance",
         "kind": "harness",
-        "applies": ["local"]
+        "applies": ["local"],
+        "retired": true
       },
       {
         "name": "flag-activate-accepts-merge-run",

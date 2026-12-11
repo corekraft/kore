@@ -57,6 +57,7 @@
       "collector-health-alerts": false,
       "window-verdict-alerts": false,
       "event-push-target": false,
+      "platform-rollout-remove": false,
       "service-probes": false,
       "role-tokens": true,
       "loop-triage": true,
