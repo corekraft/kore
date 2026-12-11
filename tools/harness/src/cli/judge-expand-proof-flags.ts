@@ -1,11 +1,16 @@
 import { FLAG_MANIFEST } from "../flag/index.js";
-import { JudgeError } from "../judge/index.js";
 import {
   flagsAdded,
   verifiedFlagsOnMain,
 } from "./judge-expand-proof-outcomes.js";
 
 export type Api = (args: readonly string[]) => Promise<string>;
+
+export type FlagCheck =
+  | { readonly kind: "passed" }
+  | { readonly kind: "unreadable-files" }
+  | { readonly kind: "unreadable-patch"; readonly refusal: string }
+  | { readonly kind: "unverified"; readonly names: readonly string[] };
 
 type CatalogRow = readonly [file: string, patch: string | null];
 
@@ -20,7 +25,7 @@ function isCatalogRow(value: unknown): value is CatalogRow {
   );
 }
 
-function catalogRowOf(text: string, pr: number): CatalogRow | undefined {
+function catalogRowOf(text: string): CatalogRow | "unreadable" | undefined {
   const line = text.split("\n").find((candidate) => candidate !== "");
   if (line === undefined) {
     return undefined;
@@ -29,33 +34,20 @@ function catalogRowOf(text: string, pr: number): CatalogRow | undefined {
   try {
     row = JSON.parse(line);
   } catch {
-    throw unreadableFiles(pr);
+    return "unreadable";
   }
-  if (!isCatalogRow(row)) {
-    throw unreadableFiles(pr);
-  }
-  return row;
-}
-
-function unreadableFiles(pr: number): JudgeError {
-  return new JudgeError(
-    `gh returned unreadable output for the changed files of the expand PR. Check \`gh auth status\`, then rerun \`harness judge expand-proof ${pr}\`.`,
-  );
+  return isCatalogRow(row) ? row : "unreadable";
 }
 
 function unreadablePatch(pr: number): string {
   return `GitHub gave no readable patch for ${FLAG_MANIFEST}, so the flags it adds cannot be read. GitHub omits the patch of a large diff, and a rerun gets the same omission, so this command cannot prove expand PR ${pr}. Send its contract back as missing proof with \`harness judge send-back <contract-pr> --reason "<why>" --category missing-proof\`, and name expand PR ${pr} to the lead.`;
 }
 
-function unverified(name: string, pr: number): string {
-  return `flag ${name}, added to ${FLAG_MANIFEST} by the expand PR, has no confirmed local verification outcome on main. Record one with \`harness outcome record --idea <idea> --kind verification --source live-run --result confirmed --flag ${name} --environment local --evidence <run> --summary <text> --path <flagged path>\`, merge it to main, then rerun \`harness judge expand-proof ${pr}\`.`;
-}
-
 export async function flagRefusals(
   api: Api,
   repo: string,
   pr: number,
-): Promise<string[]> {
+): Promise<FlagCheck> {
   const row = catalogRowOf(
     await api([
       "api",
@@ -64,20 +56,23 @@ export async function flagRefusals(
       "--jq",
       CATALOG_JQ,
     ]),
-    pr,
   );
+  if (row === "unreadable") {
+    return { kind: "unreadable-files" };
+  }
   if (row === undefined) {
-    return [];
+    return { kind: "passed" };
   }
   const added = row[1] === null ? undefined : flagsAdded(row[1]);
   if (added === undefined) {
-    return [unreadablePatch(pr)];
+    return { kind: "unreadable-patch", refusal: unreadablePatch(pr) };
   }
   if (added.length === 0) {
-    return [];
+    return { kind: "passed" };
   }
   const verified = await verifiedFlagsOnMain(api, repo);
-  return added
-    .filter((name) => !verified.has(name))
-    .map((name) => unverified(name, pr));
+  const names = added.filter((name) => !verified.has(name));
+  return names.length === 0
+    ? { kind: "passed" }
+    : { kind: "unverified", names };
 }
