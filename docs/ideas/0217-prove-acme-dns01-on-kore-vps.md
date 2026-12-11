@@ -9,7 +9,7 @@ issue: https://github.com/corekraft/kore/issues/4830
 outcome: confirmed
 ---
 
-# Idea 0216: Prove acme-dns01 on kore-vps
+# Idea 0217: Prove acme-dns01 on kore-vps
 
 ## Outcome
 
