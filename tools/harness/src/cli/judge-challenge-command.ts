@@ -146,6 +146,26 @@ async function postVerdict(
   say(true, `posted ${verdict} for head ${view.headSha.slice(0, 8)}`);
 }
 
+function coversOf(
+  pr: number,
+  challenger: ReturnType<typeof challengerOf>,
+  authors: readonly { readonly session: string }[],
+  models: readonly string[],
+): string[] {
+  if (authors.some((author) => author.session === challenger.session)) {
+    throw new JudgeError(
+      `PR #${pr} was written in part by session ${challenger.session}, so its verdict must come from another session. Spawn a new challenger with \`harness session spawn --model\`, then rerun.`,
+    );
+  }
+  const covers = models.filter((model) => model !== challenger.model);
+  if (covers.length === 0) {
+    throw new JudgeError(
+      `PR #${pr} was written only on ${challenger.model}, so a challenger on ${challenger.model} covers none of it. Spawn a challenger on another model with \`harness session spawn --model\`, then rerun.`,
+    );
+  }
+  return covers;
+}
+
 async function runChallenge(context: CommandContext): Promise<number> {
   const { deps } = context;
   try {
@@ -168,15 +188,7 @@ async function runChallenge(context: CommandContext): Promise<number> {
     if ("unknown" in writers) {
       throw new JudgeError(`PR #${pr} cannot be checked: ${writers.unknown}`);
     }
-    const covers = writers.models.filter((model) => model !== challenger.model);
-    if (
-      covers.length === 0 ||
-      authors.some((author) => author.session === challenger.session)
-    ) {
-      throw new JudgeError(
-        `PR #${pr} was written by ${authors.map((author) => author.session).join(", ")} on ${writers.models.join(", ")}; the verdict must come from another session on another model that wrote part of it. Spawn the challenger with \`harness session spawn --model\`, then rerun.`,
-      );
-    }
+    const covers = coversOf(pr, challenger, authors, writers.models);
     await postVerdict(context, {
       pr,
       root,

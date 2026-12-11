@@ -19,10 +19,13 @@ vi.mock("../evidence/index.js", () => ({
   reachesCluster: vi.fn(),
   writeEvidence: vi.fn(),
 }));
-vi.mock("../sender/index.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../sender/index.js")>()),
+vi.mock("../sender/index.js", () => ({
   signedBody: vi.fn(),
   withoutSender: vi.fn(),
+}));
+vi.mock("./pr-author-marker.js", () => ({
+  evidenceSigned: vi.fn(),
+  writerAuthorOf: vi.fn(),
 }));
 vi.mock("../outcome/index.js", () => ({ recordedOutcomeReader: vi.fn() }));
 vi.mock("../judge/index.js", () => ({

@@ -7,7 +7,7 @@ import {
   readAuthors,
 } from "../judge/index.js";
 import { bundleMainRoot } from "../runtime/index.js";
-import { signedBody } from "../sender/index.js";
+import { signedBody, withoutSender } from "../sender/index.js";
 import { contextWith } from "./command-support.js";
 import {
   evidenceSigned,
@@ -21,6 +21,7 @@ vi.mock("../judge/index.js");
 vi.mock("../sender/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../sender/index.js")>()),
   signedBody: vi.fn(),
+  withoutSender: vi.fn(),
 }));
 vi.mock("../runtime/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../runtime/index.js")>()),
@@ -70,7 +71,8 @@ describe("a writer adds its author line and replaces none", () => {
 describe("pr evidence signs the body with the writer's author line", () => {
   const EVIDENCE = "sender: writer w1 (pr open)\nSummary.\n";
 
-  it("adds the writer's line, then signs the body under a new sender line", () => {
+  it("adds the writer's line, then strips the old sender before it signs", () => {
+    vi.mocked(withoutSender).mockReturnValue("MARK\nSummary.\n");
     vi.mocked(signedBody).mockReturnValue({ body: "SIGNED" });
     expect(
       evidenceSigned(ENV, EVIDENCE, {
@@ -78,6 +80,9 @@ describe("pr evidence signs the body with the writer's author line", () => {
         model: "claude-sonnet-5-5",
       }),
     ).toEqual({ body: "SIGNED" });
+    expect(withoutSender).toHaveBeenCalledWith(
+      "sender: writer w1 (pr open)\nMARK\nSummary.\n",
+    );
     expect(signedBody).toHaveBeenCalledWith(
       ENV,
       "pr evidence",
@@ -86,8 +91,10 @@ describe("pr evidence signs the body with the writer's author line", () => {
   });
 
   it("signs the body without an author line when no writer session names one", () => {
+    vi.mocked(withoutSender).mockReturnValue("Summary.\n");
     vi.mocked(signedBody).mockReturnValue({ body: "SIGNED" });
     evidenceSigned(ENV, EVIDENCE, undefined);
+    expect(withoutSender).toHaveBeenCalledWith(EVIDENCE);
     expect(signedBody).toHaveBeenCalledWith(ENV, "pr evidence", "Summary.\n");
   });
 });
