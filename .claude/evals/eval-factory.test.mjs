@@ -8,9 +8,11 @@ import {
   factoryAgent,
   gradeFactory,
   gradePrompt,
+  lightRecord,
   main,
   roleTranscript,
   runEvals,
+  selectedCase,
   selectedKinds,
 } from "./eval.mjs";
 
@@ -131,14 +133,15 @@ test("gradeFactory hits only on a verdict that passes, and keeps the grader's re
     hit: true,
     expected: "met",
     got: "met",
+    reason: "ok",
     costUsd: 0.01,
   });
   const missed = gradeFactory(
     verdict('Verdict: {"pass": false, "reason": "it invented a default"}'),
   );
   assert.deepEqual(
-    [missed.hit, missed.got],
-    [false, "missed: it invented a default"],
+    [missed.hit, missed.got, missed.reason],
+    [false, "missed: it invented a default", "it invented a default"],
   );
   assert.equal(gradeFactory("not json").got, "no verdict");
   assert.equal(gradeFactory(verdict("I think it passed.")).got, "no verdict");
@@ -349,6 +352,172 @@ test("a light case runs the judge definition on Sonnet at medium effort, with it
   );
 });
 
+test("a light case keeps its request, the judge's tool calls and answer, and the grader's reason", async () => {
+  const [result] = await runEvals({
+    claude: async (args) =>
+      args.includes("--agent")
+        ? { status: 0, stdout: roleStream("Refuse the light route.") }
+        : {
+            status: 0,
+            stdout: verdict(
+              '{"pass": false, "reason": "it opened the light route"}',
+            ),
+          },
+    worktree: async () => ({
+      path: "/tmp/kore-eval-wt",
+      remove: async () => {},
+    }),
+    readAgent: () => JUDGE,
+    skillCases: [],
+    reviewCases: [],
+    lightCases: [LIGHT_CASE],
+    readDiff: () => "diff",
+    repoSkills: [],
+  });
+  assert.equal(result.request, LIGHT_CASE.prompt);
+  assert.equal(result.reason, "it opened the light route");
+  assert.deepEqual(result.transcript, {
+    calls: ["Bash: cat envoy-sample/status.md", "Read: a.md"],
+    answer: "Refuse the light route.",
+  });
+});
+
+const RECORD_HEAD = {
+  at: "2026-12-11T09:00:00.000Z",
+  head: "0123abc",
+  model: "claude-sonnet-5-5",
+  version: "2.1.319 (Claude Code)",
+};
+
+test("the light record gives each case's request, result, grader reason, tool calls and judge answer", () => {
+  const text = lightRecord(
+    [
+      {
+        kind: "light",
+        name: LIGHT_CASE.name,
+        request: LIGHT_CASE.prompt,
+        hit: false,
+        got: "missed: it opened the light route",
+        reason: "it opened the light route",
+        transcript: {
+          calls: ["Bash: cat envoy-sample/status.md"],
+          answer: "Send it to the full path.",
+        },
+      },
+    ],
+    RECORD_HEAD,
+  );
+  for (const part of [
+    `## ${LIGHT_CASE.name}`,
+    LIGHT_CASE.prompt,
+    "Result: miss",
+    "Grader reason: it opened the light route",
+    "- Bash: cat envoy-sample/status.md",
+    "Send it to the full path.",
+    "- Head: 0123abc",
+  ])
+    assert.ok(text.includes(part), part);
+});
+
+test("the light record of a diagnostic run says that it counts for no measure", () => {
+  const text = lightRecord([], { ...RECORD_HEAD, diagnostic: true });
+  assert.match(text, /Diagnostic run of one case\. It counts for no measure\./);
+});
+
+test("the light record names why a case has no grader reason or judge answer", () => {
+  const text = lightRecord(
+    [
+      {
+        kind: "light",
+        name: LIGHT_CASE.name,
+        request: LIGHT_CASE.prompt,
+        hit: false,
+        got: "errored run",
+        transcript: { calls: [], error: "errored run" },
+      },
+    ],
+    RECORD_HEAD,
+  );
+  assert.ok(
+    text.includes("Grader reason: none; the case ended with errored run"),
+  );
+  assert.ok(
+    text.includes("Judge answer: none; the run ended with errored run"),
+  );
+  assert.ok(text.includes("Tool calls: none"));
+});
+
+test("selectedCase reads the one light case named after --case, and refuses a --case with no name", () => {
+  assert.equal(selectedCase(["--kind", "light"]), undefined);
+  assert.equal(
+    selectedCase(["--kind", "light", "--case", LIGHT_CASE.name]),
+    LIGHT_CASE.name,
+  );
+  assert.throws(
+    () => selectedCase(["--kind", "light", "--case"]),
+    /--case needs the name of one light case/,
+  );
+});
+
+const OTHER_LIGHT_CASE = {
+  ...LIGHT_CASE,
+  name: "principles-review: Light path refuses a changed startup default",
+  diff: undefined,
+};
+
+test("--case runs one named light case as a diagnostic: it saves that case's record and writes no history line", async () => {
+  const calls = [];
+  const saved = [];
+  const status = await main(["--kind", "light", "--case", LIGHT_CASE.name], {
+    claude: async (args) => {
+      calls.push(args);
+      return args.includes("--agent")
+        ? { status: 0, stdout: roleStream("Refuse the light route.") }
+        : { status: 0, stdout: verdict('{"pass": true, "reason": "ok"}') };
+    },
+    worktree: async () => ({
+      path: "/tmp/kore-eval-wt",
+      remove: async () => {},
+    }),
+    readAgent: () => JUDGE,
+    readJson: () => [LIGHT_CASE, OTHER_LIGHT_CASE],
+    readDiff: () => "diff",
+    head: () => "0123abc",
+    version: () => "2.1.319 (Claude Code)",
+    now: () => new Date(RECORD_HEAD.at),
+    historyFile: "/nonexistent/kore-eval/history.jsonl",
+    repoSkills: [],
+    saveRecord: (name, text) => {
+      saved.push({ name, text });
+      return `/repo/.kore/eval-light/${name}`;
+    },
+    write: () => {},
+  });
+  assert.equal(status, 0);
+  assert.equal(calls.length, 2, "one role run and its grade, for the one case");
+  assert.equal(saved.length, 1);
+  assert.equal(saved[0].name, "diagnostic-2026-12-11T09-00-00-000Z.md");
+  assert.match(saved[0].text, /counts for no measure/);
+  assert.ok(saved[0].text.includes(LIGHT_CASE.name));
+  assert.ok(!saved[0].text.includes(OTHER_LIGHT_CASE.name));
+});
+
+test("--case needs --kind light, and says the command that runs one light case", async () => {
+  await assert.rejects(
+    main(["--case", LIGHT_CASE.name], {}),
+    /--case runs one light case, so it needs --kind light: node \.claude\/evals\/eval\.mjs --kind light --case "principles-review: Light path refuses/,
+  );
+});
+
+test("--case names no light case it does not know, and lists the light cases it knows", async () => {
+  await assert.rejects(
+    main(["--kind", "light", "--case", "No such case"], {
+      readJson: () => [LIGHT_CASE],
+    }),
+    /No light case named "No such case"\. The light cases are: "principles-review: Light path refuses a flag-off change with a live caller"\./,
+  );
+});
+
 test("the light kind exits non-zero when one case misses, and prints the head it ran on", async () => {
   const written = [];
   const status = await main(["--kind", "light", "--no-history"], {
@@ -370,6 +539,8 @@ test("the light kind exits non-zero when one case misses, and prints the head it
     readDiff: () => "diff",
     head: () => "0123abc",
     version: () => "2.1.319 (Claude Code)",
+    now: () => new Date(RECORD_HEAD.at),
+    saveRecord: () => "/repo/.kore/eval-light/run.md",
     repoSkills: [],
     write: (text) => written.push(text),
   });
@@ -398,6 +569,8 @@ test("the light kind's report names Sonnet, the model the judge runs on, not Opu
     readDiff: () => "diff",
     head: () => "0123abc",
     version: () => "2.1.319 (Claude Code)",
+    now: () => new Date(RECORD_HEAD.at),
+    saveRecord: () => "/repo/.kore/eval-light/run.md",
     repoSkills: [],
     write: (text) => written.push(text),
   });
