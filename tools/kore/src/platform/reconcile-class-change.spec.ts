@@ -14,7 +14,7 @@ import {
   fakeRepository,
   fakeRunner,
 } from "./platform-support.js";
-import { errorMessage } from "./probe.js";
+import { errorMessage, rolloutLabelArgs } from "./probe.js";
 import { reconcileComponent } from "./reconcile.js";
 import { waitFor } from "./readiness.js";
 
@@ -32,6 +32,7 @@ const repository = fakeRepository();
 const chart = fakeComponent({ name: "kore-platform-config" });
 
 beforeEach(() => {
+  vi.mocked(rolloutLabelArgs).mockResolvedValue([]);
   vi.mocked(withFailFast).mockImplementation((_repo, runner, _c, run) =>
     run(runner),
   );
