@@ -1,14 +1,19 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   flagGate,
+  RenderFailedError,
   type GateDeps,
   type GateFile,
   type GateTable,
 } from "./flag-gate.js";
+import { featuresOf } from "./overlay-features.js";
+
+vi.mock("./overlay-features.js", () => ({ featuresOf: vi.fn() }));
 
 const BASE = "base-sha";
 const HEAD = "head-sha";
-const OFF = '{"features":{"golden-path-safety-defaults":false}}';
+const OFF = "overlay-off";
+const ON = "overlay-on";
 
 const TABLE: GateTable = {
   chart: "infra/charts/app",
@@ -37,6 +42,9 @@ const GRACE_GOLDEN =
 const GRACE_SPEC =
   "tools/kore/integration/config/golden-path-safety-defaults-chart.spec.ts";
 
+const safetyOn = (args: readonly string[]) =>
+  args.includes("safetyDefaults=true");
+
 function edited(path: string): GateFile {
   return { path, previousPath: path, change: "modified", modeChanged: false };
 }
@@ -60,9 +68,22 @@ function gate(files: GateFile[], deps: GateDeps, table: GateTable = TABLE) {
   return flagGate(files, table, { base: BASE, head: HEAD }, deps);
 }
 
+function reasonOf(verdict: ReturnType<typeof gate>): string {
+  return verdict.passes ? "" : verdict.reason;
+}
+
+beforeEach(() => {
+  vi.mocked(featuresOf).mockImplementation((text) => {
+    if (text === undefined) {
+      return null;
+    }
+    return text === ON ? { "golden-path-safety-defaults": true } : {};
+  });
+});
+
 describe("the flag-gate passes a change that one flag-tagged toggle gates", () => {
   it("passes the grace period edit of the safety defaults, tagged with its flag", () => {
-    const deps = world((args) => args.includes("safetyDefaults=true"));
+    const deps = world(safetyOn);
     const verdict = gate(
       [edited(GRACE_VALUES), edited(GRACE_GOLDEN), edited(GRACE_SPEC)],
       deps,
@@ -74,12 +95,12 @@ describe("the flag-gate passes a change that one flag-tagged toggle gates", () =
   });
 
   it("compares the renders with the flag off at both gateway shapes, with every other toggle on", () => {
-    const deps = world((args) => args.includes("safetyDefaults=true"));
+    const deps = world(safetyOn);
     gate([edited(GRACE_VALUES)], deps);
-    const offRenders = vi
+    const offArgs = vi
       .mocked(deps.renderAt)
-      .mock.calls.filter(([, args]) => !args.includes("safetyDefaults=true"));
-    const offArgs = offRenders.map(([, args]) => args.join(" "));
+      .mock.calls.filter(([, args]) => !safetyOn(args))
+      .map(([, args]) => args.join(" "));
     expect(offArgs).toContain(
       "--set service=auth --set ingress.issuer=own --set serviceIdentity=true",
     );
@@ -91,28 +112,33 @@ describe("the flag-gate passes a change that one flag-tagged toggle gates", () =
 
 describe("the flag-gate refuses a change that no flag-tagged toggle gates", () => {
   it("refuses an ungated restartPolicy edit in templates/migration.yaml, because no render with a flag on differs", () => {
-    const deps = world(() => false);
-    const verdict = gate([edited(MIGRATION)], deps);
-    expect(verdict.passes).toBe(false);
-    expect(verdict.passes ? "" : verdict.reason).toContain(
+    const verdict = gate(
+      [edited(MIGRATION)],
+      world(() => false),
+    );
+    expect(reasonOf(verdict)).toContain(
       "No flag-tagged toggle gates this change",
+    );
+    expect(reasonOf(verdict)).toContain(
+      "is not tied to golden-path-safety-defaults",
     );
   });
 
   it("refuses a change whose renders differ with every flag off, so it acts without its flag", () => {
-    const deps = world(() => true);
-    const verdict = gate([edited(TEMPLATE)], deps);
-    expect(verdict.passes).toBe(false);
+    const verdict = gate(
+      [edited(TEMPLATE)],
+      world(() => true),
+    );
+    expect(reasonOf(verdict)).toContain("acts without its flag");
   });
 
-  it("refuses a change whose render differs only at one gateway shape with the flag off", () => {
-    const deps = world((args) =>
-      args.includes("ingress.sharedGateway.name=shared")
-        ? true
-        : args.includes("safetyDefaults=true"),
+  it("refuses a change whose render differs only with every toggle off, so the flag is not what gates it", () => {
+    const verdict = gate(
+      [edited(TEMPLATE)],
+      world((args) => args.length === 4 || safetyOn(args)),
     );
-    const verdict = gate([edited(TEMPLATE)], deps);
     expect(verdict.passes).toBe(false);
+    expect(reasonOf(verdict)).toContain("with golden-path-safety-defaults off");
   });
 });
 
@@ -123,21 +149,14 @@ describe("the flag-gate refuses a file outside the chart's templates, values and
     "infra/charts/app/Chart.yaml",
     "infra/charts/app/crds/workload.yaml",
     "infra/charts/other/templates/workload.yaml",
-  ])("refuses an edit of %s", (path) => {
-    const verdict = gate(
-      [edited(path)],
-      world(() => true),
-    );
-    expect(verdict.passes).toBe(false);
+  ])("refuses an edit of %s and names it", (path) => {
+    const verdict = gate([edited(path)], world(safetyOn));
+    expect(reasonOf(verdict)).toContain(path);
   });
 
-  it("refuses a change that names no chart file at all", () => {
-    expect(
-      gate(
-        [],
-        world(() => true),
-      ).passes,
-    ).toBe(false);
+  it("refuses a change that names no file, and says so", () => {
+    const verdict = gate([], world(safetyOn));
+    expect(reasonOf(verdict)).toContain("names no file");
   });
 
   it.each([
@@ -147,52 +166,51 @@ describe("the flag-gate refuses a file outside the chart's templates, values and
     ["a mode change", { modeChanged: true }],
   ])("refuses %s", (_name, override) => {
     const file: GateFile = { ...edited(TEMPLATE), ...override };
-    expect(
-      gate(
-        [file],
-        world((args) => args.includes("safetyDefaults=true")),
-      ).passes,
-    ).toBe(false);
+    expect(gate([file], world(safetyOn)).passes).toBe(false);
   });
 });
 
 describe("the flag-gate refuses when the renders, the overlays or the templates cannot be compared", () => {
-  it("refuses when the chart does not render at the head, and names the commit", () => {
+  it("refuses when the chart does not render at the head, and names the commit and the failure", () => {
     const deps = world(() => false, {
       renderAt: vi.fn((commit: string, args: readonly string[]) => {
         if (commit === HEAD) {
-          throw new Error("helm template failed: bad value");
+          throw new RenderFailedError("helm template failed: bad value");
         }
         return args.join(" ");
       }),
     });
-    const verdict = gate([edited(TEMPLATE)], deps);
-    expect(verdict.passes).toBe(false);
-    expect(verdict.passes ? "" : verdict.reason).toContain(HEAD);
-    expect(verdict.passes ? "" : verdict.reason).toContain(
-      "helm template failed",
-    );
+    const reason = reasonOf(gate([edited(TEMPLATE)], deps));
+    expect(reason).toContain(HEAD);
+    expect(reason).toContain("helm template failed");
+  });
+
+  it("lets an error that is not a render failure reach the caller", () => {
+    const deps = world(() => false, {
+      renderAt: vi.fn(() => {
+        throw new TypeError("programming error");
+      }),
+    });
+    expect(() => gate([edited(TEMPLATE)], deps)).toThrow(TypeError);
   });
 
   it("refuses when an overlay cannot be read at the base", () => {
-    const deps = world((args) => args.includes("safetyDefaults=true"), {
+    const deps = world(safetyOn, {
       overlaysAt: vi.fn((commit: string) =>
         commit === BASE ? [undefined] : [OFF],
       ),
     });
-    expect(gate([edited(GRACE_VALUES)], deps).passes).toBe(false);
+    expect(reasonOf(gate([edited(GRACE_VALUES)], deps))).toContain(
+      "could not be read",
+    );
   });
 
   it("refuses when an overlay turns the gating flag on at the head", () => {
-    const on = '{"features":{"golden-path-safety-defaults":true}}';
-    const deps = world((args) => args.includes("safetyDefaults=true"), {
-      overlaysAt: vi.fn((commit: string) => (commit === HEAD ? [on] : [OFF])),
+    const deps = world(safetyOn, {
+      overlaysAt: vi.fn((commit: string) => (commit === HEAD ? [ON] : [OFF])),
     });
-    const verdict = gate([edited(GRACE_VALUES)], deps);
-    expect(verdict.passes).toBe(false);
-    expect(verdict.passes ? "" : verdict.reason).toContain(
-      "golden-path-safety-defaults",
-    );
+    const reason = reasonOf(gate([edited(GRACE_VALUES)], deps));
+    expect(reason).toContain("golden-path-safety-defaults is on in an overlay");
   });
 
   it.each([
@@ -202,7 +220,7 @@ describe("the flag-gate refuses when the renders, the overlays or the templates 
       ".Capabilities.KubeVersion",
     ],
   ])("refuses a template that %s", (_reason, read) => {
-    const deps = world((args) => args.includes("safetyDefaults=true"), {
+    const deps = world(safetyOn, {
       templatesAt: vi.fn(() => [`{{ ${read} }}`]),
     });
     expect(gate([edited(GRACE_VALUES)], deps).passes).toBe(false);

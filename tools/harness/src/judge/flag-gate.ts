@@ -24,6 +24,8 @@ export interface GateRange {
   head: string;
 }
 
+export class RenderFailedError extends Error {}
+
 export interface GateDeps {
   renderAt(commit: string, args: readonly string[]): string;
   templatesAt(commit: string): readonly string[];
@@ -85,12 +87,10 @@ function checkTemplates(deps: GateDeps, range: GateRange): void {
   }
 }
 
-interface Overlays {
-  base: OverlayFeatures[];
-  head: OverlayFeatures[];
-}
-
-function readOverlays(deps: GateDeps, range: GateRange): Overlays {
+function readOverlays(
+  deps: GateDeps,
+  range: GateRange,
+): { base: OverlayFeatures[]; head: OverlayFeatures[] } {
   const read = (commit: string): OverlayFeatures[] =>
     deps.overlaysAt(commit).map((text) => {
       const features = featuresOf(text);
@@ -112,9 +112,12 @@ function renderOf(
   try {
     return deps.renderAt(commit, args);
   } catch (error) {
-    return refuse(
-      `The chart does not render at ${commit}: ${messageOf(error)}. Fix the chart so it renders at both commits, then rerun.`,
-    );
+    if (error instanceof RenderFailedError) {
+      return refuse(
+        `The chart does not render at ${commit}: ${messageOf(error)}. Fix the chart so it renders at both commits, then rerun.`,
+      );
+    }
+    throw error;
   }
 }
 
@@ -131,7 +134,7 @@ function toggleReason(
   table: GateTable,
   range: GateRange,
   deps: GateDeps,
-  overlays: Overlays,
+  overlays: { base: OverlayFeatures[]; head: OverlayFeatures[] },
 ): string | null {
   const { flag } = toggle;
   const onSomewhere = [...overlays.base, ...overlays.head].some(
@@ -144,8 +147,9 @@ function toggleReason(
     .filter((other) => other.flag !== flag)
     .flatMap((other) => other.args);
   for (const gateway of table.gateways) {
-    const off = [...table.workload, ...gateway, ...others];
-    if (differsAt(deps, range, off)) {
+    const none = [...table.workload, ...gateway];
+    const off = [...none, ...others];
+    if (differsAt(deps, range, none) || differsAt(deps, range, off)) {
       return `with ${flag} off, the renders at gateway ${gateway.join(" ")} differ between base and head, so the change acts without its flag.`;
     }
   }
