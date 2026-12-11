@@ -267,11 +267,19 @@ async function outcomeCommandOf(
   if (!name.startsWith("#")) {
     return `harness outcome record --idea ${name}`;
   }
-  const records = await new IdeaRepository(
-    context.deps.fs,
-    context.deps.clock,
-    root,
-  ).list();
+  let records;
+  try {
+    records = await new IdeaRepository(
+      context.deps.fs,
+      context.deps.clock,
+      root,
+    ).list();
+  } catch (error) {
+    if (error instanceof IdeaError) {
+      return "harness idea list";
+    }
+    throw error;
+  }
   const record = records.find(
     (candidate) =>
       candidate.issue !== undefined &&

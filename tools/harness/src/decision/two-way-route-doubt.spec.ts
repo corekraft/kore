@@ -136,6 +136,7 @@ describe("decisionRoute with the doubt gate, what the predicate reads", () => {
       category: "architecture",
       text: TEXT,
       screened: SCREENED,
+      zeroCostOn: false,
     });
   });
 
@@ -287,7 +288,10 @@ describe("decisionRoute screens a challenger's escalation text on the doubt rout
       text: TEXT,
       screened: SCREENED,
     });
-    expect(moneyScreenReason).toHaveBeenCalledWith(`${SCREENED} ${ESCALATION}`);
+    expect(moneyScreenReason).toHaveBeenCalledWith(
+      `${SCREENED} ${ESCALATION}`,
+      false,
+    );
     expect(route.route).toBe("one-way");
   });
 });
