@@ -32,38 +32,73 @@ vi.mock("./queue-gh.js", async (importOriginal) => ({
 }));
 
 const HEAD = "5cf802fed";
+const MOVED = "9a1b2c3d4";
 const RUN = { status: "in_progress", url: "https://example.com/run/1" };
+
+interface Reply {
+  readonly code: number;
+  readonly stderr: string;
+}
+
+interface Scenario {
+  readonly views?: readonly string[];
+  readonly close?: Reply;
+  readonly reopen?: Reply;
+  readonly env?: Record<string, string | undefined>;
+}
+
+const GOOD: Reply = { code: 0, stderr: "" };
+const refused = (stderr: string): Reply => ({ code: 1, stderr });
 
 const ok = (stdout = "") => ({ code: 0, stdout, stderr: "" });
 
-function gitHub(state = "OPEN", view?: string) {
+function view(state: string, headRefOid = HEAD): string {
+  return JSON.stringify({ state, headRefOid });
+}
+
+function gitHub({
+  views = [view("OPEN")],
+  close = GOOD,
+  reopen = GOOD,
+}: Scenario) {
   const calls: string[] = [];
+  let reads = 0;
   const run = async (_command: string, args: readonly string[]) => {
     calls.push(args.join(" "));
     const verb = args.slice(0, 2).join(" ");
     if (verb === "pr view") {
-      return ok(view ?? JSON.stringify({ state, headRefOid: HEAD }));
+      const next = views[Math.min(reads, views.length - 1)];
+      reads += 1;
+      return ok(next);
+    }
+    if (verb === "pr close") {
+      return { ...close, stdout: "" };
+    }
+    if (verb === "pr reopen") {
+      return { ...reopen, stdout: "" };
     }
     throw new Error(`unexpected gh ${verb}`);
   };
   return { run, calls };
 }
 
-async function invoke(
-  state = "OPEN",
-  env: Record<string, string | undefined> = JUDGE_ENV,
-  view?: string,
-) {
-  const github = gitHub(state, view);
-  const made = contextOf("42", {}, false, { env });
+async function invoke(scenario: Scenario = {}) {
+  const github = gitHub(scenario);
+  const made = contextOf("42", {}, false, {
+    env: scenario.env ?? JUDGE_ENV,
+  });
   made.run.mockImplementation(github.run);
   const code = await releaseChecksCommand.run(made.context);
   const stderr = made.stderr.mock.calls.map((call) => call[0]).join("");
-  return { code, stderr, calls: github.calls };
+  const stdout = made.stdout.mock.calls.map((call) => call[0]).join("");
+  return { code, stderr, stdout, calls: github.calls };
 }
 
 const changed = (calls: string[]) =>
   calls.some((call) => /^pr (close|reopen)/.test(call));
+
+const closeAndReopen = (calls: string[]) =>
+  calls.filter((call) => /^pr (close|reopen)/.test(call));
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -132,9 +167,8 @@ describe("harness queue release-checks refusals", () => {
   );
 
   it("refuses to run as GITHUB_TOKEN when no GH_TOKEN names an identity", async () => {
-    const { code, stderr, calls } = await invoke("OPEN", {
-      ...JUDGE_ENV,
-      GITHUB_TOKEN: "workflow-token",
+    const { code, stderr, calls } = await invoke({
+      env: { ...JUDGE_ENV, GITHUB_TOKEN: "workflow-token" },
     });
 
     expect(code).toBe(1);
@@ -143,24 +177,92 @@ describe("harness queue release-checks refusals", () => {
   });
 
   it("refuses a pull request that is not open and changes nothing", async () => {
-    const { code, calls } = await invoke("MERGED");
+    const { code, calls } = await invoke({ views: [view("MERGED")] });
 
     expect(code).toBe(1);
     expect(changed(calls)).toBe(false);
   });
+});
 
-  it("names the close and reopen as not built and changes nothing when every refusal passes", async () => {
-    const { code, stderr, calls } = await invoke();
+describe("harness queue release-checks listing", () => {
+  it("summarises the command as one that closes and reopens a release pull request", () => {
+    expect(releaseChecksCommand.summary).toContain("closes and reopens");
+  });
+});
+
+describe("harness queue release-checks close and reopen", () => {
+  it("closes then reopens a release pull request whose head is proven, then reads it again", async () => {
+    const { code, stdout, calls } = await invoke({
+      views: [view("OPEN"), view("OPEN")],
+    });
+
+    expect(code).toBe(0);
+    expect(closeAndReopen(calls)).toEqual([
+      expect.stringMatching(/^pr close 42 /),
+      expect.stringMatching(/^pr reopen 42 /),
+    ]);
+    expect(stdout).toContain(HEAD);
+  });
+
+  it("refuses a head that moved while the pull request was closed, and names both heads", async () => {
+    const { code, stderr } = await invoke({
+      views: [view("OPEN"), view("OPEN", MOVED)],
+    });
 
     expect(code).toBe(1);
-    expect(stderr).toContain("not built yet");
-    expect(changed(calls)).toBe(false);
+    expect(stderr).toContain("moved");
+    expect(stderr).toContain(HEAD);
+    expect(stderr).toContain(MOVED);
+  });
+
+  it("names the reopen command when the close succeeds and the reopen fails", async () => {
+    const { code, stderr, calls } = await invoke({
+      reopen: refused("the branch was deleted"),
+    });
+
+    expect(code).toBe(1);
+    expect(stderr).toContain("the branch was deleted");
+    expect(stderr).toContain("gh pr reopen 42");
+    expect(stderr).toContain("gh workflow run release.yaml --ref main");
+    expect(closeAndReopen(calls)).toEqual([
+      expect.stringMatching(/^pr close 42 /),
+      expect.stringMatching(/^pr reopen 42 /),
+    ]);
+  });
+
+  it("refuses a failed close and does not reopen", async () => {
+    const { code, stderr, calls } = await invoke({
+      close: refused("rate limit exceeded"),
+    });
+
+    expect(code).toBe(1);
+    expect(stderr).toContain("gh pr close failed");
+    expect(stderr).toContain("rate limit exceeded");
+    expect(closeAndReopen(calls)).toEqual([
+      expect.stringMatching(/^pr close 42 /),
+    ]);
+  });
+
+  it("names the reopen command when the pull request is not open after the reopen", async () => {
+    const { code, stderr } = await invoke({
+      views: [view("OPEN"), view("CLOSED")],
+    });
+
+    expect(code).toBe(1);
+    expect(stderr).toContain("gh pr reopen 42");
+  });
+
+  it("names the reopen command when the read after the reopen fails", async () => {
+    const { code, stderr } = await invoke({ views: [view("OPEN"), "[]"] });
+
+    expect(code).toBe(1);
+    expect(stderr).toContain("gh pr reopen 42");
   });
 });
 
 describe("harness queue release-checks reads of the pull request", () => {
   it("refuses gh pr view output that is not a pull request, names it unreadable, and runs nothing else", async () => {
-    const { code, stderr, calls } = await invoke("OPEN", JUDGE_ENV, "[]");
+    const { code, stderr, calls } = await invoke({ views: ["[]"] });
 
     expect(code).toBe(1);
     expect(stderr).toContain(
