@@ -1,4 +1,4 @@
-import { describe, expect, it, vi, beforeEach } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   activeReleaseRun,
   job,
@@ -20,103 +20,68 @@ vi.mock("../judge/index.js", async (importOriginal) => ({
 
 const HEAD = "5cf802fed";
 const RUN = { status: "in_progress", url: "https://example.com/run/1" };
-const PASS = {
-  ok: true,
-  paths: [".release-please-manifest.json", "CHANGELOG.md"],
-} as const;
 
-interface Options {
-  readonly state?: string;
-  readonly head?: string;
-  readonly closeFails?: string;
-  readonly reopenFails?: string;
-  readonly headAfterReopen?: string;
-  readonly stayClosed?: boolean;
-}
+const ok = (stdout = "") => ({ code: 0, stdout, stderr: "" });
 
-function gitHub(options: Options = {}) {
-  let state = options.state ?? "OPEN";
-  let head = options.head ?? HEAD;
+function gitHub(state = "OPEN") {
   const calls: string[] = [];
-  const allArgs: string[] = [];
   const run = async (_command: string, args: readonly string[]) => {
+    calls.push(args.join(" "));
     const verb = args.slice(0, 2).join(" ");
-    calls.push(verb);
-    allArgs.push(args.join(" "));
-    const ok = (stdout = "") => ({ code: 0, stdout, stderr: "" });
-    const failed = (stderr: string) => ({ code: 1, stdout: "", stderr });
-    switch (verb) {
-      case "repo view":
-        return ok(JSON.stringify({ nameWithOwner: REPO }));
-      case "pr view":
-        return ok(JSON.stringify({ state, headRefOid: head }));
-      case "pr close":
-        if (options.closeFails !== undefined) {
-          return failed(options.closeFails);
-        }
-        state = "CLOSED";
-        return ok();
-      case "pr reopen":
-        if (options.reopenFails !== undefined) {
-          return failed(options.reopenFails);
-        }
-        if (!options.stayClosed) {
-          state = "OPEN";
-          head = options.headAfterReopen ?? head;
-        }
-        return ok();
-      default:
-        throw new Error(`unexpected gh ${verb}`);
+    if (verb === "repo view") {
+      return ok(JSON.stringify({ nameWithOwner: REPO }));
     }
+    if (verb === "pr view") {
+      return ok(JSON.stringify({ state, headRefOid: HEAD }));
+    }
+    throw new Error(`unexpected gh ${verb}`);
   };
-  return { run, calls, allArgs };
+  return { run, calls };
 }
 
 async function invoke(
-  options: Options = {},
+  state = "OPEN",
   env: Record<string, string | undefined> = JUDGE_ENV,
 ) {
-  const github = gitHub(options);
+  const github = gitHub(state);
   const made = contextOf("42", {}, false, { env });
   made.run.mockImplementation(github.run);
   const code = await releaseChecksCommand.run(made.context);
   const stderr = made.stderr.mock.calls.map((call) => call[0]).join("");
-  return { code, stderr, github };
+  return { code, stderr, calls: github.calls };
 }
 
-const closedOrReopened = (calls: string[]) =>
-  calls.some((call) => call === "pr close" || call === "pr reopen");
+const changed = (calls: string[]) =>
+  calls.some((call) => /^pr (close|reopen)/.test(call));
 
 beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(releaseProofOn).mockResolvedValue(true);
-  vi.mocked(releaseContentProof).mockResolvedValue(PASS);
+  vi.mocked(releaseContentProof).mockResolvedValue({ ok: true, paths: [] });
   vi.mocked(activeReleaseRun).mockResolvedValue(undefined);
   vi.mocked(job).mockReturnValue({ result: "missing" });
-  vi.mocked(readPr).mockResolvedValue({ headSha: HEAD } as unknown as Awaited<
-    ReturnType<typeof readPr>
-  >);
+  vi.mocked(readPr).mockResolvedValue({ headSha: HEAD } as never);
 });
 
 describe("harness queue release-checks refusals", () => {
   it("changes nothing while a release run on main is not complete", async () => {
     vi.mocked(activeReleaseRun).mockResolvedValue(RUN);
 
-    const { code, stderr, github } = await invoke();
+    const { code, stderr, calls } = await invoke();
 
     expect(code).toBe(1);
     expect(stderr).toContain(RUN.url);
-    expect(closedOrReopened(github.calls)).toBe(false);
+    expect(changed(calls)).toBe(false);
   });
 
   it("changes nothing while the judge-release-proof flag is off", async () => {
     vi.mocked(releaseProofOn).mockResolvedValue(false);
 
-    const { code, stderr, github } = await invoke();
+    const { code, stderr, calls } = await invoke();
 
     expect(code).toBe(1);
     expect(stderr).toContain("judge-release-proof");
-    expect(closedOrReopened(github.calls)).toBe(false);
+    expect(changed(calls)).toBe(false);
   });
 
   it("changes nothing when the release content proof fails", async () => {
@@ -126,11 +91,11 @@ describe("harness queue release-checks refusals", () => {
       reason: "the tag v0.51.0 does not exist",
     });
 
-    const { code, stderr, github } = await invoke();
+    const { code, stderr, calls } = await invoke();
 
     expect(code).toBe(1);
     expect(stderr).toContain("rule 7");
-    expect(closedOrReopened(github.calls)).toBe(false);
+    expect(changed(calls)).toBe(false);
   });
 
   it.each(["check", "scan", "integration"])(
@@ -140,79 +105,37 @@ describe("harness queue release-checks refusals", () => {
         checkName === name ? { result: "pass" } : { result: "missing" },
       );
 
-      const { code, stderr, github } = await invoke();
+      const { code, stderr, calls } = await invoke();
 
       expect(code).toBe(1);
       expect(stderr).toContain(name);
-      expect(closedOrReopened(github.calls)).toBe(false);
+      expect(changed(calls)).toBe(false);
     },
   );
 
   it("refuses to run as GITHUB_TOKEN when no GH_TOKEN names an identity", async () => {
-    const { code, stderr, github } = await invoke(
-      {},
-      { ...JUDGE_ENV, GITHUB_TOKEN: "workflow-token" },
-    );
+    const { code, stderr, calls } = await invoke("OPEN", {
+      ...JUDGE_ENV,
+      GITHUB_TOKEN: "workflow-token",
+    });
 
     expect(code).toBe(1);
     expect(stderr).toContain("GITHUB_TOKEN");
-    expect(github.calls).toEqual([]);
+    expect(calls).toEqual([]);
   });
 
   it("refuses a pull request that is not open and changes nothing", async () => {
-    const { code, github } = await invoke({ state: "MERGED" });
+    const { code, calls } = await invoke("MERGED");
 
     expect(code).toBe(1);
-    expect(closedOrReopened(github.calls)).toBe(false);
-  });
-});
-
-describe("harness queue release-checks reopens", () => {
-  it("closes and reopens an open pull request at its proven head, with no admin flag", async () => {
-    const { code, github } = await invoke();
-
-    expect(code).toBe(0);
-    expect(github.calls).toEqual([
-      "repo view",
-      "pr view",
-      "pr close",
-      "pr reopen",
-      "pr view",
-    ]);
-    expect(github.allArgs.some((args) => args.includes("--admin"))).toBe(false);
+    expect(changed(calls)).toBe(false);
   });
 
-  it("refuses when the head moved while the pull request was closed", async () => {
-    const { code, stderr } = await invoke({ headAfterReopen: "9f8e7d6c5" });
+  it("names the close and reopen as not built and changes nothing when every refusal passes", async () => {
+    const { code, stderr, calls } = await invoke();
 
     expect(code).toBe(1);
-    expect(stderr).toContain(HEAD);
-    expect(stderr).toContain("9f8e7d6c5");
-  });
-
-  it("refuses a reopen that leaves the pull request closed", async () => {
-    const { code } = await invoke({ stayClosed: true });
-
-    expect(code).toBe(1);
-  });
-
-  it("names gh pr reopen and the release workflow when the reopen fails", async () => {
-    const { code, stderr } = await invoke({
-      reopenFails: "the head branch moved",
-    });
-
-    expect(code).toBe(1);
-    expect(stderr).toContain("gh pr reopen 42");
-    expect(stderr).toContain("gh workflow run release.yaml --ref main");
-  });
-
-  it("stops without reopening when the close fails", async () => {
-    const { code, stderr, github } = await invoke({
-      closeFails: "GitHub said no",
-    });
-
-    expect(code).toBe(1);
-    expect(stderr).toContain("was not closed");
-    expect(github.calls).not.toContain("pr reopen");
+    expect(stderr).toContain("not built yet");
+    expect(changed(calls)).toBe(false);
   });
 });
