@@ -1,8 +1,15 @@
 import { describe, expect, it, vi } from "vitest";
+import { parseCandidates } from "../judge/index.js";
 import type { CliDeps } from "../runtime/index.js";
+import { signedBody } from "../sender/index.js";
 import { terminalsFor } from "../session/index.js";
 import { queuePorts } from "./judge-queue-ports.js";
 
+vi.mock("../judge/index.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../judge/index.js")>()),
+  parseCandidates: vi.fn(),
+}));
+vi.mock("../sender/index.js", () => ({ signedBody: vi.fn() }));
 vi.mock("../session/index.js", () => ({
   terminalsFor: vi.fn(),
   hcMessage: vi.fn(
@@ -13,9 +20,9 @@ vi.mock("../session/index.js", () => ({
 const ROOT = "/repo";
 const UNDERCURRENT = "corekraft/undercurrent";
 const HEAD = "a".repeat(40);
-const JUDGE_ENV = { KORE_ROLE: "judge", KORE_AGENT: "judge-test" };
+const ENV = { KORE_ROLE: "judge", KORE_AGENT: "judge-test" };
 
-function depsWith(stdout: string, env: Record<string, string> = JUDGE_ENV) {
+function depsWith(stdout: string, env: Record<string, string> = ENV) {
   const run = vi.fn(
     (_command: string, _args: string[], _options: { cwd: string }) =>
       Promise.resolve({ code: 0, stdout, stderr: "" }),
@@ -32,6 +39,7 @@ function depsWith(stdout: string, env: Record<string, string> = JUDGE_ENV) {
 describe("the queue reads only the number and head of each judge-ready pull request", () => {
   it("lists the pull requests with the label, asking gh for no body or comments", async () => {
     const { deps, run } = depsWith("[]");
+    vi.mocked(parseCandidates).mockReturnValue([]);
 
     await queuePorts(deps, ROOT).openHeads(UNDERCURRENT);
 
@@ -41,8 +49,9 @@ describe("the queue reads only the number and head of each judge-ready pull requ
     expect(args).not.toMatch(/body|comments/);
   });
 
-  it("refuses a listing it cannot read, and names the repository", async () => {
+  it("refuses a listing the candidate parser cannot read, and names the repository", async () => {
     const { deps } = depsWith("no pull requests");
+    vi.mocked(parseCandidates).mockReturnValue(undefined);
 
     await expect(
       queuePorts(deps, ROOT).openHeads(UNDERCURRENT),
@@ -52,32 +61,34 @@ describe("the queue reads only the number and head of each judge-ready pull requ
   });
 });
 
-describe("the queue posts each hold as a comment signed by the judge session", () => {
-  it("posts the hold with the sender line on the pull request it names", async () => {
+describe("the queue posts each hold as the body that the sender line signs", () => {
+  it("posts the signed body on the pull request it names", async () => {
     const { deps, run } = depsWith("");
+    vi.mocked(signedBody).mockReturnValue({ body: "signed hold" });
 
     await queuePorts(deps, ROOT).postHold(
       { repo: UNDERCURRENT, number: 3, head: HEAD },
       "Hold on head x.",
     );
 
+    expect(signedBody).toHaveBeenCalledWith(
+      ENV,
+      "judge queue",
+      "Hold on head x.",
+    );
     expect(run).toHaveBeenCalledWith(
       "gh",
-      [
-        "pr",
-        "comment",
-        "3",
-        "--repo",
-        UNDERCURRENT,
-        "--body",
-        "sender: judge judge-test (judge queue)\nHold on head x.",
-      ],
+      ["pr", "comment", "3", "--repo", UNDERCURRENT, "--body", "signed hold"],
       { cwd: ROOT },
     );
   });
 
-  it("posts nothing when the session has no name, and names the missing variable", async () => {
-    const { deps, run } = depsWith("", { KORE_ROLE: "judge" });
+  it("posts nothing when the sender line refuses, and names the refusal", async () => {
+    const { deps, run } = depsWith("");
+    vi.mocked(signedBody).mockReturnValue({
+      error:
+        "KORE_AGENT is not set, so the sender line cannot name the session.",
+    });
 
     await expect(
       queuePorts(deps, ROOT).postHold(
