@@ -59,7 +59,7 @@ async function assertMergeRunApplies(
   }
   if (overlay.features[flag] === true) {
     throw new FlagError(
-      `${flag} is already on in ${environment}, so there is no merge to run; ${overlay.path} is unchanged. Rerun without --source; that path repairs a missing ledger event.`,
+      `${flag} is already on in ${environment}, so there is no merge to run; ${overlay.path} is unchanged. Record its outcome with \`harness outcome record\`, then run \`harness flag activate ${flag} --environment ${environment}\` without --source.`,
     );
   }
 }
@@ -82,7 +82,7 @@ async function assertOneNewFlag(
   );
   if (others.length > 0) {
     throw new FlagError(
-      `One new flag per merge: ${others.join(", ")} ${others.length === 1 ? "is" : "are"} on in ${environment} with no recorded activation, so ${overlay.path} is unchanged. Turn them off or record their activation, then rerun.`,
+      `One new flag per merge: ${others.join(", ")} ${others.length === 1 ? "is" : "are"} on in ${environment} with no recorded activation, so ${overlay.path} is unchanged. Record their outcomes with \`harness outcome record\` and activate them with \`harness flag activate <flag> --environment ${environment}\` without --source, or turn them off, then rerun.`,
     );
   }
 }
@@ -101,7 +101,9 @@ export async function mergeRunActivate(
     withFlagOn(overlay, flag),
   );
   context.deps.stdout(
-    `Flag ${flag} is on in ${environment}; the merge is its run, and its outcome follows once a verification outcome is recorded.\n`,
+    context.json
+      ? `${JSON.stringify({ flag, environment, source: "merge-run" })}\n`
+      : `Flag ${flag} is on in ${environment}; the merge is its run, and its outcome follows once a verification outcome is recorded.\n`,
   );
   return 0;
 }
