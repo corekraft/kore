@@ -258,10 +258,28 @@ async function closeOne(
     : unclosedOf(ref, title, `gh could not close it: ${done.stderr.trim()}`);
 }
 
-function outcomeCommandOf(name: string): string {
-  return name.startsWith("#")
-    ? "Record the outcome by hand: the Idea line names an issue, not an idea record. Find the record with `harness idea list`."
-    : `harness outcome record --idea ${name}`;
+async function outcomeCommandOf(
+  context: CommandContext,
+  root: string,
+  name: string,
+  ticket: TicketRef,
+): Promise<string> {
+  if (!name.startsWith("#")) {
+    return `harness outcome record --idea ${name}`;
+  }
+  const records = await new IdeaRepository(
+    context.deps.fs,
+    context.deps.clock,
+    root,
+  ).list();
+  const record = records.find(
+    (candidate) =>
+      candidate.issue !== undefined &&
+      sameTicket(ticket, ticketOf(candidate.issue, DEFAULT_REPOSITORY)),
+  );
+  return record === undefined
+    ? "harness idea list"
+    : `harness outcome record --idea ${record.number}`;
 }
 
 export async function closeTickets(
@@ -276,7 +294,7 @@ export async function closeTickets(
     if (plan.idea !== undefined && sameTicket(ref, plan.idea.ticket)) {
       leftOpen.push({
         url: urlOf(ref),
-        command: outcomeCommandOf(plan.idea.name),
+        command: await outcomeCommandOf(context, root, plan.idea.name, ref),
       });
       continue;
     }
