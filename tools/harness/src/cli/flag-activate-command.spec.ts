@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   activationProofWithRunGate,
+  exitAfterCleanupTicket,
   flagRequires,
   parseManifest,
   readManifestText,
@@ -23,6 +24,7 @@ vi.mock("./outcome-provenance.js", () => ({ provenanceOn: vi.fn() }));
 vi.mock("../flag/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../flag/index.js")>()),
   activationProofWithRunGate: vi.fn(),
+  exitAfterCleanupTicket: vi.fn(() => Promise.resolve(0)),
   flagRequires: vi.fn(),
   readManifestText: vi.fn(),
   parseManifest: vi.fn(() => []),
@@ -249,6 +251,19 @@ describe("flag activate writes", () => {
       proof: PROOF.path,
       source: "live-run",
     });
+  });
+
+  it("runs the cleanup ticket step for the flag after the overlay is written, and exits 0 from it", async () => {
+    vi.mocked(openLedger).mockResolvedValue({ ledger: fakeLedger().ledger });
+    const { context } = flagContext();
+    expect(await activate.run(context)).toBe(0);
+    expect(exitAfterCleanupTicket).toHaveBeenCalledTimes(1);
+    const call = vi.mocked(exitAfterCleanupTicket).mock.calls[0];
+    expect([call?.[1], call?.[2], call?.[3]?.environment]).toEqual([
+      "/repo",
+      FLAG,
+      "local",
+    ]);
   });
 });
 

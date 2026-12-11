@@ -57,6 +57,7 @@
       "collector-health-alerts": false,
       "window-verdict-alerts": false,
       "event-push-target": false,
+      "platform-alert-keep": false,
       "platform-rollout-remove": false,
       "service-probes": false,
       "role-tokens": true,
@@ -161,6 +162,7 @@
       "app-image-trust": false,
       "shadow-migration": false,
       "app-sizing": false,
+      "policy-inventory": false,
       "platform-release-failure-logs": false,
       "workload-defaults-admission": false,
       "pvc-ownership-admission": false,
@@ -198,6 +200,7 @@
       "verdict-carry": false,
       "judge-close-tickets": false,
       "judge-expand-proof": false,
+      "flag-cleanup-tickets": false,
       "flag-retire-local": true,
       "decision-advisor": true
     },

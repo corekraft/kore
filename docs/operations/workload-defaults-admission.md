@@ -6,7 +6,11 @@ so the guarantee holds whatever rendered the workload. Decided on issue
 [#1526](https://github.com/corekraft/kore/issues/1526) (comment 7126300541).
 
 It is behind the feature flag `workload-defaults-admission`, which is `false` in
-every overlay. With the flag off nothing is installed. It ships in **dryrun**:
+every overlay. With the flag off nothing is installed. The constraint reads its
+PodDisruptionBudget and HorizontalPodAutoscaler inventory from the one Gatekeeper
+`Config`, which the feature flag `policy-inventory` gates. That flag is `false` in
+every overlay too, and `workload-defaults-admission` and `platform-hostname-ownership`
+both require it. It ships in **dryrun**:
 it reports violations and refuses nothing. Promotion to enforce follows
 [ADR 0072](../domains/policy/decisions/0072-constraint-promotion-procedure.md) and
 [policy-changes.md](policy-changes.md).
@@ -21,12 +25,17 @@ checked.
 
 ## What it checks
 
-| Rule           | Refuses                                                                                                            | Default it protects             | Kinds                                            |
-| -------------- | ------------------------------------------------------------------------------------------------------------------ | ------------------------------- | ------------------------------------------------ |
-| Replicas       | `spec.replicas` present and below 2, except the sign-in BFF (below)                                                | two replicas (ADR 0154)         | Deployment, StatefulSet                          |
-| Rolling update | `strategy.rollingUpdate.maxUnavailable` that is not `0` or `"0%"`; an absent field means 25 percent and is refused | `maxUnavailable: 0` (ADR 0154)  | Deployment                                       |
-| Memory         | a container whose memory request is absent or differs from its memory limit                                        | request equals limit (ADR 0152) | Deployment, StatefulSet, DaemonSet, Job, CronJob |
-| Priority       | any `priorityClassName`, the kore-owned class included                                                             | the default class (ADR 0152)    | Deployment, StatefulSet, DaemonSet, Job, CronJob |
+| Rule              | Refuses                                                                                                                                                                                | Default it protects                                                                                                                                                            | Kinds                                            |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------ |
+| Replicas          | `spec.replicas` present and below 2, except the sign-in BFF (below); or `spec.replicas` absent with no HorizontalPodAutoscaler whose `minReplicas` is 2 or more targeting the workload | two replicas ([runtime defaults](../decisions/0154-workloads-run-two-replicas-roll-out-one-surge-pod-at-a-time-and-keep-a-disruption-budget.md))                               | Deployment, StatefulSet                          |
+| Disruption budget | no PodDisruptionBudget whose `selector.matchLabels` match the pod template labels, or a matching one whose `maxUnavailable` is not 1 (`minAvailable` is refused)                       | a budget per workload, `maxUnavailable: 1` ([runtime defaults](../decisions/0154-workloads-run-two-replicas-roll-out-one-surge-pod-at-a-time-and-keep-a-disruption-budget.md)) | Deployment, StatefulSet                          |
+| Rolling update    | `strategy.rollingUpdate.maxUnavailable` that is not `0` or `"0%"`; an absent field means 25 percent and is refused                                                                     | `maxUnavailable: 0` ([runtime defaults](../decisions/0154-workloads-run-two-replicas-roll-out-one-surge-pod-at-a-time-and-keep-a-disruption-budget.md))                        | Deployment                                       |
+| Memory            | a container whose memory request is absent or differs from its memory limit                                                                                                            | request equals limit (ADR 0152)                                                                                                                                                | Deployment, StatefulSet, DaemonSet, Job, CronJob |
+| Priority          | any `priorityClassName`, the kore-owned class included                                                                                                                                 | the default class (ADR 0152)                                                                                                                                                   | Deployment, StatefulSet, DaemonSet, Job, CronJob |
+
+A budget selects pods only through `selector.matchLabels`; a budget with no
+`matchLabels` selects nothing, so it does not satisfy the rule. `matchExpressions`
+is not read.
 
 Each message names the default that is broken and the fix. The tests live beside
 the policy in `infra/policies/gatekeeper/tests/workloaddefaults.yaml`.
@@ -36,7 +45,7 @@ the policy in `infra/policies/gatekeeper/tests/workloaddefaults.yaml`.
 While `golden-path-signin` is on, the chart writes the label
 `platform.kore.dev/single-replica: sign-in-bff` on the BFF Deployment, and only
 then. The BFF is the one single-replica app workload while sign-in is on
-(ADR 0154, [#1747](https://github.com/corekraft/kore/issues/1747) option D).
+([runtime defaults](../decisions/0154-workloads-run-two-replicas-roll-out-one-surge-pod-at-a-time-and-keep-a-disruption-budget.md), [sign-in BFF single replica](https://github.com/corekraft/kore/issues/1747) option D).
 
 The replica rule skips a workload only when all three hold: the label has
 exactly that value, the name ends in `-bff`, and `spec.replicas` is exactly 1.
@@ -54,18 +63,6 @@ still carries the label.
 
 ## Not covered yet
 
-- **PodDisruptionBudget: not checked.** ADR 0154 requires one per workload, and
-  this constraint does not yet refuse its absence. It needs an inventory the
-  constraint cannot read: a shared Gatekeeper `Config` that also carries
-  HorizontalPodAutoscaler minimums. Follow-up
-  [#2004](https://github.com/corekraft/kore/issues/2004), under
-  [#1511](https://github.com/corekraft/kore/issues/1511).
-- **An absent replica count passes (known gap).** An autoscaled chart omits
-  `spec.replicas`, and the HorizontalPodAutoscaler owns the count, so the rule
-  allows an absent field. A hand-written manifest with no replica count and no
-  autoscaler also passes, although Kubernetes then runs one replica. The test
-  `admits-absent-replicas-known-gap` pins this.
-  #2004 closes it by reading the autoscaler's `minReplicas`.
 - **Init containers are not checked.** The memory rule covers `containers`, as
   the container-security rule does. The golden-path BFF's truststore init
   container sets no resources, so it would not be caught.
@@ -77,8 +74,10 @@ still carries the label.
 
 Do not promote until these hold:
 
-1. #2004 has landed. Its audit would otherwise lack the PDB rule and the
-   absent-replica gap, so the evidence would be incomplete.
+1. [Gatekeeper: the workload-defaults constraint audits the PodDisruptionBudget and the autoscaled replica count](https://github.com/corekraft/kore/issues/2004)
+   has landed. The disruption-budget rule and the autoscaler check are in place.
+   At enforce, the constraint refuses each workload that has no budget or
+   autoscaler in the inventory. Record an audit of the inventory before promotion.
 2. The golden-path chart renders memory requests equal to limits. Today it sets
    none, so the memory rule refuses every golden-path workload on the current
    tree. That is a finding, not a regression: the constraint is in audit mode.
