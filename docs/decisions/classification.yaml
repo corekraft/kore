@@ -1142,7 +1142,7 @@
       "home": "factory",
       "why": "The judge carries a verdict across a clean merge of main, read at merge time, behind a flag that is off, and posts nothing.",
     },
-  "0254":
+  "0255":
     {
       "home": "evidence-activation",
       "why": "The local activation rule for flags, which says what a flag turned on in local rests on.",

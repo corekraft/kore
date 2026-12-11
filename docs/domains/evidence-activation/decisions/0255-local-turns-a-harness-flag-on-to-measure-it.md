@@ -5,7 +5,7 @@ date: 2026-12-11
 last-verified: 2026-12-11
 ---
 
-# ADR 0254: Local turns a harness flag on to measure it
+# ADR 0255: Local turns a harness flag on to measure it
 
 Source: [`infra/plans/11-agent-delivery-loop.md` § Step 4](../../../../infra/plans/11-agent-delivery-loop.md#step-4-feature-flags-and-activation-proof), and [harness flag activate turns a flag on in local without an outcome, so it can be measured](https://github.com/corekraft/kore/issues/3032), where the owner's decision of 2026-12-01 is recorded.
 
