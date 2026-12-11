@@ -71,7 +71,10 @@ describe("measuresInLocal", () => {
 
   it("does not measure a harness flag in another environment", () => {
     expect(
-      measuresInLocal(HARNESS, { environment: "vps", production: true }),
+      measuresInLocal(HARNESS, {
+        environment: "managed-example",
+        production: false,
+      }),
     ).toBe(false);
   });
 
