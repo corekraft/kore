@@ -261,6 +261,24 @@ test("a fixture that turns one of the not-applicable flags on for vps fails vali
   );
 });
 
+test("platform-rollout-remove is a feature flag for local, vps and managed-example, and each of those overlays lists it false", async () => {
+  const { flags } = await loadRepository("vps");
+  assert.equal(flagEntry(flags, "platform-rollout-remove")?.kind, "feature");
+  assert.deepEqual(flagEntry(flags, "platform-rollout-remove")?.applies, [
+    "local",
+    "vps",
+    "managed-example",
+  ]);
+  for (const name of ["local", "vps", "managed-example"]) {
+    const repository = await loadRepository(name);
+    assert.equal(
+      repository.environment.features?.["platform-rollout-remove"],
+      false,
+      name,
+    );
+  }
+});
+
 test("the real vps overlay, with platform-shared-gateway on, passes validation", async () => {
   const repository = await loadRepository("vps");
   assert.equal(

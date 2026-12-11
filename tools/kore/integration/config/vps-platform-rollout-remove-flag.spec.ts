@@ -8,11 +8,11 @@ import {
 
 const flag = "platform-rollout-remove";
 
-test("the catalog declares platform-rollout-remove as a vps feature flag and no other environment", async () => {
+test("the catalog declares platform-rollout-remove as a feature flag for local, vps and managed-example", async () => {
   const { flags } = await loadRepository("vps");
   const entry = flagEntry(flags, flag);
   assert.equal(entry?.kind, "feature");
-  assert.deepEqual(entry?.applies, ["vps"]);
+  assert.deepEqual(entry?.applies, ["local", "vps", "managed-example"]);
 });
 
 test("the vps overlay turns platform-rollout-remove off, so the new rollout removal stays dark", async () => {

@@ -485,7 +485,7 @@
       {
         "name": "platform-rollout-remove",
         "kind": "feature",
-        "applies": ["vps"]
+        "applies": ["local", "vps", "managed-example"]
       },
       {
         "name": "registry-tailnet-forward",
