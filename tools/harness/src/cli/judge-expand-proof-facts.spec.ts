@@ -94,7 +94,6 @@ describe("expandProofRefusals reads the merge and the check run", () => {
       "no check run named check from github-actions ran on merge commit abc123",
     );
   });
-
   it("asks to wait, not to fix, when the check run has not finished", async () => {
     const queued = JSON.stringify({
       check_runs: [
@@ -142,6 +141,24 @@ describe("expandProofRefusals words each refusal for the writer", () => {
     );
     expect(refusals).toHaveLength(2);
     expect(refusals.join("\n")).not.toContain("harness judge");
+  });
+
+  it("says to wait when the push run on the merge commit is still going, and that the proof stays refused when none ran", async () => {
+    const refusals = await expandProofRefusals(
+      apiOf(
+        mergedRoutes([
+          ["commits/abc123/check-runs", JSON.stringify({ check_runs: [] })],
+        ]),
+      ),
+      REPO,
+      42,
+    );
+    expect(refusals.join("\n")).toContain(
+      "If the check workflow's push run on merge commit abc123 is still running, wait for it to finish, then check expand PR #42 again.",
+    );
+    expect(refusals.join("\n")).toContain(
+      "If no such push run exists, the proof stays refused.",
+    );
   });
 });
 

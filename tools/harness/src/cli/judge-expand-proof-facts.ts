@@ -140,7 +140,7 @@ async function checkRefusals(
   ).filter(isCiRun);
   if (runs.length === 0) {
     return [
-      `no check run named ${CHECK} from ${CI_APP} ran on merge commit ${sha} of expand PR #${pr}; get one from ${CI_APP} on that merge commit, then check again.`,
+      `no check run named ${CHECK} from ${CI_APP} ran on merge commit ${sha} of expand PR #${pr}. If the check workflow's push run on merge commit ${sha} is still running, wait for it to finish, then check expand PR #${pr} again. If no such push run exists, the proof stays refused.`,
     ];
   }
   if (runs.some((run) => typeof run["conclusion"] !== "string")) {
