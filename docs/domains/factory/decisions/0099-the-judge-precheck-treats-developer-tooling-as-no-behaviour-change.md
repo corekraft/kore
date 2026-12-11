@@ -59,8 +59,15 @@ Tooling is:
   the judge reads the diff.
 - Any `unconverted.txt` (`**/unconverted.txt`), the list of a domain's sources
   not yet converted to unit tests.
-- The `.gitignore` change that adds the `test-results/` line and nothing else.
-  Removing a line, or adding any other, is product.
+- The root `.gitignore`, in any change. An ignore line changes no behaviour, so
+  the precheck reads every root `.gitignore` change as tooling, whether it adds
+  a line or removes one. A nested `.gitignore` is product. The rule changed on
+  2026-12-11; the [refinement below](#refinement-2026-12-11-the-root-gitignore-and-test-folders-under-infra)
+  records why.
+- A file in a `tests/` folder under `infra/`, unless its path has a `templates/`
+  segment. Helm renders `templates/`, including the test hooks in
+  `templates/tests/`, so those stay product. The rule changed on 2026-12-11; the
+  refinement below records why.
 - `tools/kore/package.json` when the diff changes only scripts or
   devDependencies. The precheck reads the whole manifest at the PR's merge base
   and at its head, and compares both without those two sections; a hunk is not
@@ -101,11 +108,11 @@ pattern. Such a change declares `no-behaviour-change`.
 
 ## Refinement, 2026-12-11: the root `.gitignore` and test folders under `infra`
 
-This refinement replaces two bullets of the Decision above. The rest of the
-Decision stands.
+This refinement records why two rules of the Decision above changed. The Decision
+now states both rules, and the rest of the Decision stands.
 
-- The root `.gitignore` is tooling in any change. The bullet that counted only
-  the `test-results/` line is replaced. A pull request that declares
+- The root `.gitignore` is tooling in any change. The earlier rule counted only
+  the `test-results/` line, and it is replaced. A pull request that declares
   no-behaviour-change, [Promtool-test the service alert rules](https://github.com/corekraft/kore/pull/4704),
   adds an ignore line for a rendered test output folder. The precheck read that
   line as behaviour and asked for a live run, although no cluster reads it. The
