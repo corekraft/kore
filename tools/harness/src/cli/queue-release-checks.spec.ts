@@ -36,13 +36,13 @@ const RUN = { status: "in_progress", url: "https://example.com/run/1" };
 
 const ok = (stdout = "") => ({ code: 0, stdout, stderr: "" });
 
-function gitHub(state = "OPEN") {
+function gitHub(state = "OPEN", view?: string) {
   const calls: string[] = [];
   const run = async (_command: string, args: readonly string[]) => {
     calls.push(args.join(" "));
     const verb = args.slice(0, 2).join(" ");
     if (verb === "pr view") {
-      return ok(JSON.stringify({ state, headRefOid: HEAD }));
+      return ok(view ?? JSON.stringify({ state, headRefOid: HEAD }));
     }
     throw new Error(`unexpected gh ${verb}`);
   };
@@ -52,8 +52,9 @@ function gitHub(state = "OPEN") {
 async function invoke(
   state = "OPEN",
   env: Record<string, string | undefined> = JUDGE_ENV,
+  view?: string,
 ) {
-  const github = gitHub(state);
+  const github = gitHub(state, view);
   const made = contextOf("42", {}, false, { env });
   made.run.mockImplementation(github.run);
   const code = await releaseChecksCommand.run(made.context);
@@ -155,4 +156,27 @@ describe("harness queue release-checks refusals", () => {
     expect(stderr).toContain("not built yet");
     expect(changed(calls)).toBe(false);
   });
+});
+
+describe("harness queue release-checks reads of the pull request", () => {
+  it.each([
+    ["an empty list", "[]"],
+    ["null", "null"],
+    ["an object with no head", JSON.stringify({ state: "OPEN" })],
+  ])(
+    "refuses gh pr view output that is %s, names it unreadable, and runs nothing else",
+    async (_label, view) => {
+      const { code, stderr, calls } = await invoke("OPEN", JUDGE_ENV, view);
+
+      expect(code).toBe(1);
+      expect(stderr).toContain(
+        "gh pr view returned unreadable output for PR #42",
+      );
+      expect(calls).toEqual([expect.stringMatching(/^pr view 42 /)]);
+      expect(releaseContentProof).not.toHaveBeenCalled();
+      expect(readPr).not.toHaveBeenCalled();
+      expect(activeReleaseRun).not.toHaveBeenCalled();
+      expect(changed(calls)).toBe(false);
+    },
+  );
 });
