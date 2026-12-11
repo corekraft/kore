@@ -60,7 +60,7 @@ With the flag on, each reader below takes its comments through the trust filter,
 | decision ask and decision approve-all                         | decision comments                                  | `authoredCommentsOf` in `cli/authored-comments.ts`     |
 | `approve/approver.ts`                                         | `harness:auto-approved`, `harness:left-for-person` | `openIssueIo` in `cli/approve-gh.ts`                   |
 | `plan/ranking-ask.ts`, `ranking-record.ts`                    | `ranking-ask:item`, `ranking-record:refusal`       | `authoredCommentsOf`                                   |
-| `outcome/publish.ts`                                          | `harness outcome idea`                             | `authoredCommentsOf` in `cli/outcome-commands.ts`      |
+| `outcome/publish.ts`                                          | `harness outcome record`                           | `authoredCommentsOf` in `cli/outcome-commands.ts`      |
 | `guardrail/request.ts`                                        | `guardrail-request`                                | `cli/guardrail-request-ports.ts`                       |
 | `decision/advisor-run.ts`                                     | `kore-advisor-start`                               | the due decisions from `readDueDecisions`              |
 
