@@ -1,5 +1,6 @@
-import type { Terminal, TerminalError, Terminals } from "../terminal/index.js";
-import { causeOf, labelsOf, launchOf } from "./panes-launch.js";
+import type { TerminalError, Terminals } from "../terminal/index.js";
+import { causeOf } from "./panes-launch.js";
+import { panesOf } from "./panes-live.js";
 import {
   STOP_RECORD_VERSION,
   type PaneRef,
@@ -57,25 +58,8 @@ export {
   type RestartPorts,
 } from "./panes-restart-core.js";
 
-const SESSION_LABEL = "kore-session";
-
 function isNotFound(error: TerminalError): boolean {
   return error.error.kind === "not-found";
-}
-
-function paneOf(terminal: Terminal): PaneRef | undefined {
-  const name = terminal.labels[SESSION_LABEL];
-  if (terminal.state !== "live" || name === undefined) {
-    return undefined;
-  }
-  return {
-    terminal: terminal.id,
-    name,
-    cwd: terminal.cwd,
-    labels: labelsOf(terminal.labels),
-    ...(terminal.parent === undefined ? {} : { parent: terminal.parent }),
-    launch: launchOf(terminal.argv),
-  };
 }
 
 function consentMessage(panes: PaneRef[]): string {
@@ -121,10 +105,7 @@ export async function stopPanes(ports: StopPorts): Promise<StopOutcome> {
     };
   }
   const self = ports.terminals.self();
-  const live = listed.flatMap((terminal) => {
-    const pane = paneOf(terminal);
-    return pane === undefined ? [] : [pane];
-  });
+  const live = panesOf(listed);
   const kept = live.filter((pane) => pane.terminal === self);
   const others = live.filter((pane) => pane.terminal !== self);
   if (ports.window === true) {
@@ -252,10 +233,7 @@ async function stopInWindow(
       refused: `cannot list the agent panes after the grace period: ${causeOf(listed)}. The notice was sent and nothing was stopped; check that hc runs (hc ls --all), then rerun harness panes stop --window.`,
     };
   }
-  const live = listed.flatMap((terminal) => {
-    const pane = paneOf(terminal);
-    return pane !== undefined && pane.terminal !== self ? [pane] : [];
-  });
+  const live = panesOf(listed).filter((pane) => pane.terminal !== self);
   const unnoticed = live.find(
     (pane) => !others.some((other) => other.terminal === pane.terminal),
   );
