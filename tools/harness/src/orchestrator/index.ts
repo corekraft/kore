@@ -85,14 +85,6 @@ export {
   type WaitingPorts,
 } from "./tick-ticket-waiting.js";
 export {
-  TICK_HEARTBEAT_GAP_MS,
-  TICK_STARTED,
-  TICK_STOPPED,
-  tickHeartbeat,
-  type TickEvent,
-  type TickHeartbeat,
-} from "./tick-heartbeat.js";
-export {
   TICK_SELF_UPDATE_FLAG,
   tickSelfUpdateOn,
 } from "./tick-self-update-flag.js";

@@ -2,7 +2,6 @@ import { openOwnerQuestions, type OwnerQuestion } from "../decision/index.js";
 import { GITHUB_STAGES } from "../flow/index.js";
 import { IdeaRepository } from "../idea/index.js";
 import type { LedgerEvent } from "../ledger/index.js";
-import { tickHeartbeat } from "../orchestrator/index.js";
 import { readActivePlans } from "../plan/index.js";
 import {
   CommandError,
@@ -11,6 +10,7 @@ import {
   type CommandHelp,
 } from "../runtime/index.js";
 import { openLedger } from "./ledger-commands.js";
+import { tickHeartbeat } from "./status-tick-heartbeat.js";
 
 const RECENT = 10;
 
