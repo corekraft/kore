@@ -39,6 +39,21 @@ vi.mock("./judge-merge-tickets.js", () => ({
   planTickets: vi.fn(),
   closeTickets: vi.fn(),
 }));
+vi.mock("./judge-merge-verdict.js", () => ({
+  targetOf: vi.fn(async () => ({ repo: REPO, app: false })),
+  verdictOf: vi.fn(async () => ({
+    approval: {
+      kind: "judge",
+      login: "kore-judge",
+      commit: "abc1234",
+      at: "2026-01-02T03:00:00Z",
+    },
+    carries: [],
+  })),
+  repoHint: vi.fn(() => ""),
+  carryJson: vi.fn(() => ({})),
+  carryLines: vi.fn(() => ""),
+}));
 vi.mock("./judge-shared.js", () => ({
   FAILED: 1,
   checkedPrecheck: vi.fn(),
