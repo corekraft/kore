@@ -214,7 +214,7 @@ async function activateFlag(context: CommandContext): Promise<number> {
     );
   }
   deps.stdout(activationReport(flag, environment, proof, refused, json));
-  return await exitAfterCleanupTicket(context, base, flag, environment);
+  return await exitAfterCleanupTicket(context, base, flag, overlay);
 }
 
 const activateHelp: CommandHelp = {

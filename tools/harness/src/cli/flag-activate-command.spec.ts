@@ -255,7 +255,8 @@ describe("flag activate writes", () => {
     const { context } = flagContext();
     expect(await activate.run(context)).toBe(0);
     expect(exitAfterCleanupTicket).toHaveBeenCalledTimes(1);
-    expect(vi.mocked(exitAfterCleanupTicket).mock.calls[0]?.slice(1)).toEqual([
+    const call = vi.mocked(exitAfterCleanupTicket).mock.calls[0];
+    expect([call?.[1], call?.[2], call?.[3]?.environment]).toEqual([
       "/repo",
       FLAG,
       "local",

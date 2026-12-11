@@ -6,7 +6,8 @@ import {
 } from "./cleanup-ticket-issue.js";
 import { LOCAL_ENVIRONMENT } from "./clearance.js";
 import { parseManifest, readManifestText } from "./manifest.js";
-import { FlagError, readOverlay } from "./overlay.js";
+import { FlagError } from "./overlay.js";
+import type { Overlay } from "./overlay.js";
 
 export const CLEANUP_TICKET_FLAG = "flag-cleanup-tickets";
 
@@ -18,14 +19,6 @@ async function isTicketKind(
   const manifest = parseManifest(await readManifestText(context.deps.fs, base));
   const entry = manifest.find((item) => item.name === flag);
   return entry !== undefined && entry.kind !== "environment";
-}
-
-async function ticketEnabled(
-  context: CommandContext,
-  base: string,
-): Promise<boolean> {
-  const overlay = await readOverlay(context.deps.fs, base, LOCAL_ENVIRONMENT);
-  return overlay.features[CLEANUP_TICKET_FLAG] === true;
 }
 
 function retryWarning(
@@ -43,9 +36,9 @@ export async function exitAfterCleanupTicket(
   context: CommandContext,
   base: string,
   flag: string,
-  environment: string,
+  overlay: Overlay,
 ): Promise<number> {
-  await openCleanupTicket(context, base, flag, environment);
+  await openCleanupTicket(context, base, flag, overlay);
   return 0;
 }
 
@@ -53,12 +46,13 @@ async function openCleanupTicket(
   context: CommandContext,
   base: string,
   flag: string,
-  environment: string,
+  overlay: Overlay,
 ): Promise<void> {
+  const { environment } = overlay;
   if (environment !== LOCAL_ENVIRONMENT) {
     return;
   }
-  if (!(await ticketEnabled(context, base))) {
+  if (overlay.features[CLEANUP_TICKET_FLAG] !== true) {
     return;
   }
   if (!(await isTicketKind(context, base, flag))) {

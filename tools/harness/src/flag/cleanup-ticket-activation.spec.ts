@@ -7,18 +7,13 @@ import {
 } from "./cleanup-ticket-issue.js";
 import { exitAfterCleanupTicket } from "./cleanup-ticket-activation.js";
 import { parseManifest, readManifestText } from "./manifest.js";
-import { FlagError, readOverlay } from "./overlay.js";
+import { FlagError } from "./overlay.js";
 import type { Overlay } from "./overlay.js";
 
 vi.mock("./cleanup-ticket-issue.js", () => ({
   createTicket: vi.fn(),
   findPredecessor: vi.fn(),
   findTicket: vi.fn(),
-}));
-
-vi.mock("./overlay.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("./overlay.js")>()),
-  readOverlay: vi.fn(),
 }));
 
 vi.mock("./manifest.js", () => ({
@@ -36,14 +31,19 @@ const PREDECESSOR = {
   title: "Retire flag ingress-old: delete its off path",
 };
 
-function overlayWith(features: Record<string, boolean>): Overlay {
+function overlayWith(
+  features: Record<string, boolean>,
+  environment = "local",
+): Overlay {
   return {
-    environment: "local",
-    path: "infra/environments/local/environment.yaml",
+    environment,
+    path: `infra/environments/${environment}/environment.yaml`,
     text: "",
     features,
   };
 }
+
+const TICKETS_ON = () => overlayWith({ [TICKET_FLAG]: true, [FLAG]: true });
 
 function fakeContext() {
   const stderr = vi.fn();
@@ -65,9 +65,6 @@ function kindOf(kind: "feature" | "environment" | "harness") {
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(readManifestText).mockResolvedValue("");
-  vi.mocked(readOverlay).mockResolvedValue(
-    overlayWith({ [TICKET_FLAG]: true, [FLAG]: true }),
-  );
   kindOf("feature");
   vi.mocked(findTicket).mockResolvedValue(undefined);
   vi.mocked(findPredecessor).mockResolvedValue(undefined);
@@ -80,32 +77,53 @@ beforeEach(() => {
 describe("cleanup ticket on activation", () => {
   it("opens no ticket for a flag activated in an environment other than local", async () => {
     const { context } = fakeContext();
-    await exitAfterCleanupTicket(context, BASE, FLAG, "vps");
-    expect(readOverlay).not.toHaveBeenCalled();
+    await exitAfterCleanupTicket(
+      context,
+      BASE,
+      FLAG,
+      overlayWith({ [TICKET_FLAG]: true, [FLAG]: true }, "vps"),
+    );
+    expect(findTicket).not.toHaveBeenCalled();
     expect(createTicket).not.toHaveBeenCalled();
   });
 
   it("opens no ticket while flag-cleanup-tickets is off in the local overlay", async () => {
-    vi.mocked(readOverlay).mockResolvedValue(
+    const { context } = fakeContext();
+    await exitAfterCleanupTicket(
+      context,
+      BASE,
+      FLAG,
       overlayWith({ [TICKET_FLAG]: false, [FLAG]: true }),
     );
-    const { context } = fakeContext();
-    await exitAfterCleanupTicket(context, BASE, FLAG, "local");
     expect(findTicket).not.toHaveBeenCalled();
     expect(createTicket).not.toHaveBeenCalled();
+  });
+
+  it("reads no file while flag-cleanup-tickets is off, so a file system without a directory read still turns a flag on", async () => {
+    const { context } = fakeContext();
+    await expect(
+      exitAfterCleanupTicket(
+        context,
+        BASE,
+        FLAG,
+        overlayWith({ [FLAG]: true }),
+      ),
+    ).resolves.toBe(0);
+    expect(readManifestText).not.toHaveBeenCalled();
+    expect(findTicket).not.toHaveBeenCalled();
   });
 
   it("opens no ticket for an environment flag", async () => {
     kindOf("environment");
     const { context } = fakeContext();
-    await exitAfterCleanupTicket(context, BASE, FLAG, "local");
+    await exitAfterCleanupTicket(context, BASE, FLAG, TICKETS_ON());
     expect(createTicket).not.toHaveBeenCalled();
   });
 
   it("opens one ticket for a feature or harness flag turned on in local, with its predecessor", async () => {
     vi.mocked(findPredecessor).mockResolvedValue(PREDECESSOR);
     const { context, stderr } = fakeContext();
-    await exitAfterCleanupTicket(context, BASE, FLAG, "local");
+    await exitAfterCleanupTicket(context, BASE, FLAG, TICKETS_ON());
     expect(createTicket).toHaveBeenCalledTimes(1);
     expect(createTicket).toHaveBeenCalledWith(context, BASE, FLAG, PREDECESSOR);
     expect(stderr).not.toHaveBeenCalled();
@@ -114,7 +132,7 @@ describe("cleanup ticket on activation", () => {
   it("opens a harness flag's ticket like a feature flag's", async () => {
     kindOf("harness");
     const { context } = fakeContext();
-    await exitAfterCleanupTicket(context, BASE, FLAG, "local");
+    await exitAfterCleanupTicket(context, BASE, FLAG, TICKETS_ON());
     expect(createTicket).toHaveBeenCalledTimes(1);
   });
 
@@ -124,7 +142,7 @@ describe("cleanup ticket on activation", () => {
       url: TICKET_URL,
     });
     const { context } = fakeContext();
-    await exitAfterCleanupTicket(context, BASE, FLAG, "local");
+    await exitAfterCleanupTicket(context, BASE, FLAG, TICKETS_ON());
     expect(createTicket).not.toHaveBeenCalled();
   });
 });
@@ -138,7 +156,7 @@ describe("cleanup ticket failures on activation", () => {
     );
     const { context, stderr } = fakeContext();
     await expect(
-      exitAfterCleanupTicket(context, BASE, FLAG, "local"),
+      exitAfterCleanupTicket(context, BASE, FLAG, TICKETS_ON()),
     ).resolves.toBe(0);
     const warning = String(stderr.mock.calls[0]?.[0]);
     expect(warning).toMatch(/^warning: the cleanup ticket for /);
@@ -153,7 +171,7 @@ describe("cleanup ticket failures on activation", () => {
       new FlagError("gh issue list failed: rate limited."),
     );
     const { context, stderr } = fakeContext();
-    await exitAfterCleanupTicket(context, BASE, FLAG, "local");
+    await exitAfterCleanupTicket(context, BASE, FLAG, TICKETS_ON());
     expect(createTicket).not.toHaveBeenCalled();
     expect(String(stderr.mock.calls[0]?.[0])).toContain(
       `harness flag activate ${FLAG} --environment local`,
@@ -164,7 +182,7 @@ describe("cleanup ticket failures on activation", () => {
     vi.mocked(createTicket).mockRejectedValue(new Error("spawn gh ENOENT"));
     const { context, stderr } = fakeContext();
     await expect(
-      exitAfterCleanupTicket(context, BASE, FLAG, "local"),
+      exitAfterCleanupTicket(context, BASE, FLAG, TICKETS_ON()),
     ).rejects.toThrow("spawn gh ENOENT");
     expect(stderr).not.toHaveBeenCalled();
   });
