@@ -94,10 +94,10 @@ This record changes the advisor's matcher, which [The delivery loop improves its
 
 ## Correction, 2026-12-11
 
-The first version of this record made three claims that the code does not support.
+This correction changes the enforce condition, the route and the proof claims.
 
-- **The enforce condition.** The old condition was "once its audit window shows no false positive". The new condition is that the audit window counts 10 would-pass pull requests, and the whole-diff and parsed-reading checks are planned again before the move. The reason: the replay over main found 0 would-pass pull requests, so a sample cannot come from history, and the cases below show that the match passes more than the first version said.
-- **The route.** The first version named no command for the route. The version on origin/main names neither `guardrail request` nor `guardrail activate`. The route is `guardrail promote`, which cannot succeed for this rule today, as the section above shows.
+- **The enforce condition.** The old condition was "once its audit window shows no false positive". The new condition: it needs 10 would-pass pull requests and zero false positives. The window is at least 14 days. Slices C and D come before a move to enforce. The reason: the replay over main found 0 would-pass pull requests, so a sample cannot come from history, and the cases below show that the match passes more than the first version said.
+- **The route.** The first version, from [the pull request that adds the rule](https://github.com/corekraft/kore/pull/3850), named no command. The route is `guardrail promote`, which cannot succeed for this rule today, as the section above shows.
 - **The proof and the fail-closed claims.** The first version said that the added call can only refuse, that nothing the diff adds runs after such a call, and that the check fails closed on the cases it listed. The check passes the cases below, and the limits and the fail-closed list now say what it reads. The rule stays in audit.
 
 ### Cases the check passes
