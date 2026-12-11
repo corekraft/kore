@@ -216,11 +216,28 @@ which refuses while `/var/run/reboot-required` is absent.
 
 ## The host-update role
 
-The `host-update` role is the last role of the play. It runs while the
-`host-update-shadow` flag in `infra/environments/vps/environment.yaml` is off,
-and then it removes the shadow units, the config, install and state
-directories, and the `kore-update` user and group. It never removes the `git`
-package.
+The `host-update` role is the last role of the play. It runs in one of two
+states, chosen by the `host-update-shadow` flag in
+`infra/environments/vps/environment.yaml`.
+
+With the flag on, the role installs the path of the shadow run: the `git`
+package, the `kore-update` system user and group (shell `/usr/sbin/nologin`, no
+sudo rights), the pinned Node archive from nodejs.org, checked against the
+sha256 in `host_update_node_sha256`, and the host updater, copied from the
+checkout after `mise run harness-build` in it. The Node version is read from
+`agents_tools.node` of the agents role. The config directory holds the file
+`applied`: the commit of the checkout, written only when the checkout is clean
+and its commit is on `origin/main`, and removed otherwise. The config directory
+is mode `0755` and the file `applied` is mode `0644`, both owned by root.
+The role also installs the service `kore-host-update-shadow.service`, which runs
+the host updater as `kore-update` with its state in `/var/lib/kore-host-update`,
+and the timer `kore-host-update-shadow.timer`, which runs the service every
+`host_update_interval` (15 minutes by default). The role reloads systemd, then
+enables and starts the timer.
+
+With the flag off, the role removes the shadow units, the config, install and
+state directories, and the `kore-update` user and group. It never removes the
+`git` package.
 
 ## The OpenBao static seal key
 

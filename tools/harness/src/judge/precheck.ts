@@ -15,6 +15,7 @@ import {
   type PrView,
   type ReadWriter,
 } from "./checks.js";
+import { readChangeCommits } from "./change-authors.js";
 import type { ChangedFile } from "./diff.js";
 import {
   declarationOf,
@@ -33,11 +34,8 @@ import {
 import { readAppChecks, type AppTarget } from "./precheck-app.js";
 import { attachLiveRun } from "./live-run.js";
 import { gatheredOf } from "./precheck-checks.js";
-import {
-  retirementOf,
-  withRetirement,
-  type RetireRead,
-} from "./retire-gather.js";
+import { retirementOf, withRetirement } from "./retire-gather.js";
+import type { RetireRead } from "./retire-gather.js";
 import { apiFor, gh, readPr } from "./pr-read.js";
 import { assess } from "./verdict.js";
 
@@ -228,6 +226,8 @@ async function provenOf(read: {
         : [file.path, file.previousPath],
     ),
     readWriter: read.readWriter,
+    readCommits: () =>
+      readChangeCommits(context.deps.runner, { root, repo, pr }),
   });
   return { proven, unavailable, releaseProof: release?.check, challenge };
 }

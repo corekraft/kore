@@ -82,7 +82,7 @@
       "platform-recovery-hold": false,
       "release-recovery-argocd-refusal": false,
       "database-routes": false,
-      "platform-dns": false,
+      "platform-dns": true,
       "platform-dns-host-address": false,
       "drift-listing-mappings": false,
       "platform-shared-gateway": true,
@@ -108,9 +108,9 @@
       "host-published-ports": true,
       "gateway-namespace-marks": true,
       "platform-hostname-ownership": false,
-      "platform-portal": false,
+      "platform-portal": true,
       "undercurrent-delivery": false,
-      "portal-staged-install": false,
+      "portal-staged-install": true,
       "golden-path-signin": false,
       "golden-path-bff-shared-session": false,
       "golden-path-bff-no-tokens": false,
@@ -137,9 +137,10 @@
       "database-backups": false,
       "openbao-snapshots": false,
       "dynamic-ddl-credential": false,
+      "postgresql-image-mirror": true,
       "canary-prober": false,
       "judge-host": false,
-      "host-update-shadow": false
+      "host-update-shadow": true
     },
   "secrets": { "storeName": "platform-secrets", "sourceNamespace": "external" },
   "telemetry":

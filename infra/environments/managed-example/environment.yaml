@@ -76,6 +76,7 @@
       "database-backups": false,
       "openbao-snapshots": false,
       "dynamic-ddl-credential": false,
+      "postgresql-image-mirror": false,
       "registry-by-name": false,
       "registry-tailnet-forward": false,
       "image-copy": false,

@@ -12,6 +12,8 @@ Source: [`infra/plans/14-test-tiers.md` § Step 3](../../infra/plans/14-test-tie
 
 Refines: [Unit tests mock everything outside the unit and integration tests gate only a release](0098-unit-tests-mock-everything-outside-the-unit-and-integration-tests-gate-only-a-release.md)
 
+Refined by: [The commit hook typechecks, lints and formats, and CI check runs the related tests and type-aware lint](0253-the-commit-hook-typechecks-lints-and-formats-and-ci-check-runs-the-related-tests-and-type-aware-lint.md)
+
 ## Context
 
 Under [Unit tests mock everything outside the unit and integration tests gate only a release](0098-unit-tests-mock-everything-outside-the-unit-and-integration-tests-gate-only-a-release.md), each unit spec mocks every dependency of its unit. A spec that only imports a changed file does not run that code. The mock replaces it.

@@ -77,6 +77,9 @@ function chartDeliveryArgs(
     `platformDomain=${delivery.platformDomain}`,
     "--set-string",
     `platformHostname=${delivery.platformHostname}`,
+    ...(delivery.platformMirror === undefined
+      ? []
+      : ["--set-string", `platformMirror=${delivery.platformMirror}`]),
     ...databaseRoutesDeliveryArgs(delivery),
     ...(delivery.inClusterCa === true ? ["--set", "inClusterCa=true"] : []),
     ...(delivery.workloadDefaults === true

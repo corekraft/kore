@@ -361,6 +361,7 @@ repository root; `mise run kb-check` keeps this list complete.
 - [`docs/domains/factory/decisions/0249-the-light-path-has-no-effect-while-factory-merge-is-on.md`](domains/factory/decisions/0249-the-light-path-has-no-effect-while-factory-merge-is-on.md) — The light path has no effect while factory-merge is on, and the change that adds factory-merge decides the light pull requests; the light-path flag stays off in local until its proof is recorded.
 - [`docs/domains/factory/decisions/0250-the-judge-carries-a-verdict-across-a-clean-merge-of-main-read-at-merge-time.md`](domains/factory/decisions/0250-the-judge-carries-a-verdict-across-a-clean-merge-of-main-read-at-merge-time.md) — A verdict on a branch carries to its new head when a merge of main alone left the branch's own change the same, read at merge time behind the verdict-carry flag, which is off and posts nothing.
 - [`docs/domains/host-node/decisions/0251-the-vm-roles-of-kore-vps-take-the-floating-debian-13-cloud-image.md`](domains/host-node/decisions/0251-the-vm-roles-of-kore-vps-take-the-floating-debian-13-cloud-image.md) — The agents VM and the judge VM of kore-vps are created from the floating alias images:debian/13/cloud, an exception to Pin everything, because the image server keeps a build for only a few days.
+- [`docs/decisions/0253-the-commit-hook-typechecks-lints-and-formats-and-ci-check-runs-the-related-tests-and-type-aware-lint.md`](decisions/0253-the-commit-hook-typechecks-lints-and-formats-and-ci-check-runs-the-related-tests-and-type-aware-lint.md) — With the related-tests and type-aware lint flags on, the commit hook typechecks, lints and formats, and CI check runs the related unit tests and the type-aware lint; the evidence flag moves the checks that pr open starts to the evidence workflow.
 
 ## Proposed Decisions
 
@@ -592,6 +593,9 @@ decisions; read one only when planning that area, and expect it to change.
 - [`docs/ideas/0209-overlay-layers-behind-an-off-flag.md`](ideas/0209-overlay-layers-behind-an-off-flag.md) — With judge-overlay-layers on, the judge precheck matches feature-flagged for an overlay edit that only adds componentValues layers an off flag gates.
 - [`docs/ideas/0211-count-each-model-that-wrote-a-branch-when-a-challenger-judge.md`](ideas/0211-count-each-model-that-wrote-a-branch-when-a-challenger-judge.md) — Count each model that wrote a branch when a challenger judges a loop change
 - [`docs/ideas/0212-flag-retire-local-works-in-local.md`](ideas/0212-flag-retire-local-works-in-local.md) — flag-retire-local works in local
+- [`docs/ideas/0213-prove-host-update-shadow-on-kore-vps.md`](ideas/0213-prove-host-update-shadow-on-kore-vps.md) — With host-update-shadow on, the shadow timer on kore-vps records what the host updater would do
+- [`docs/ideas/0214-mirror-the-platform-postgresql-image-on-kore-vps.md`](ideas/0214-mirror-the-platform-postgresql-image-on-kore-vps.md) — On kore-vps, the platform database instances take their PostgreSQL image from the kore mirror.
+- [`docs/ideas/0215-install-the-portal-in-stages-on-kore-vps.md`](ideas/0215-install-the-portal-in-stages-on-kore-vps.md) — On kore-vps, kore platform up installs platform Keycloak and Backstage after the delivery releases.
 
 ## Operations and Guides
 

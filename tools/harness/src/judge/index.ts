@@ -24,6 +24,8 @@ export { applyChecklist, modesFrom, type ItemModes } from "./checklist.js";
 export type { ItemVerdict } from "./checks.js";
 export { JudgeError } from "./errors.js";
 export { closingReferences, type ClosingReference } from "./closing-audit.js";
+export { isLightPullRequest } from "./light-pull-request.js";
+export { withLightReview } from "./light-review.js";
 export {
   fullWorkflowPresent,
   gatherAppChecks,
@@ -175,6 +177,7 @@ export {
   authorMarker,
   challengeMarker,
   readAuthor,
+  readAuthors,
   selfChangeCheck,
   type ChallengeVerdict,
 } from "./self-change.js";
