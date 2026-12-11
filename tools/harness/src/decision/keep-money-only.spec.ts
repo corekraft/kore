@@ -54,7 +54,17 @@ describe("ownerKeeps with decision-keep-money-only on", () => {
     vi.mocked(moneyScreenHolds).mockReturnValue(true);
 
     expect(ownerKeeps(brief("Which store?"))).toBe(true);
-    expect(moneyScreenHolds).toHaveBeenCalledWith(SCREENED);
+    expect(moneyScreenHolds).toHaveBeenCalledWith(SCREENED, false);
+  });
+
+  it("reads the money screen with the zero-cost release only when the brief turns it on", () => {
+    vi.mocked(moneyScreenHolds).mockReturnValue(false);
+
+    ownerKeeps({ ...brief("Which store?"), zeroCostOn: true });
+    expect(moneyScreenHolds).toHaveBeenLastCalledWith(SCREENED, true);
+
+    ownerKeeps(brief("Which store?"));
+    expect(moneyScreenHolds).toHaveBeenLastCalledWith(SCREENED, false);
   });
 
   it.each([

@@ -47,6 +47,7 @@ export const PUBLIC_NAMES = [
   "decisionInboxRecheckOn",
   "decisionKeepMoneyOnlyOn",
   "decisionLlmSizeReleaseOn",
+  "decisionMoneyScreenZeroCostOn",
   "decisionNoDefaultAdvisorOn",
   "decisionResearchFirstOn",
   "decisionRoute",
