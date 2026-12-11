@@ -91,6 +91,6 @@ describe("buildReport review misses (#851)", () => {
   it("versions the report to 44, the current version, with the review figures in it", () => {
     fakeTally();
     const report = buildReport([], { asOf: ASOF, minCompletedIdeas: 1 });
-    expect(report.version).toBe(44);
+    expect(report.version).toBe(45);
   });
 });
