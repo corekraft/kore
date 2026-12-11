@@ -1,4 +1,4 @@
-import * as prettier from "../tools/kore/node_modules/prettier/index.mjs";
+import * as prettier from "../tools/harness/node_modules/prettier/index.mjs";
 
 const brackets = { flowMapping: "{}", flowSequence: "[]" };
 

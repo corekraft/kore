@@ -59,8 +59,16 @@ Tooling is:
   the judge reads the diff.
 - Any `unconverted.txt` (`**/unconverted.txt`), the list of a domain's sources
   not yet converted to unit tests.
-- The `.gitignore` change that adds the `test-results/` line and nothing else.
-  Removing a line, or adding any other, is product.
+- The root `.gitignore`, in any change. An ignore line changes no behaviour, so
+  the precheck reads every root `.gitignore` change as tooling, whether it adds
+  a line or removes one. A nested `.gitignore` is product. The rule changed on
+  2026-12-11; the refinement below records why.
+- A file in the `tests/` folder of the gatekeeper policies, the observability
+  config or the PostgreSQL API under `infra/`, unless its path has a `templates/`
+  segment. Helm renders `templates/`, including the test hooks in
+  `templates/tests/`, so those stay product. Any other `tests/` folder under
+  `infra/` stays product. The rule changed on 2026-12-11; the refinement below
+  records why.
 - `tools/kore/package.json` when the diff changes only scripts or
   devDependencies. The precheck reads the whole manifest at the PR's merge base
   and at its head, and compares both without those two sections; a hunk is not
@@ -98,3 +106,34 @@ pattern. Such a change declares `no-behaviour-change`.
 - Cluster-facing detection also looks at the old path of a rename, for every
   pattern: a file moved out of `apps`, `infra`, `catalog` or a chart is still
   cluster-facing, so a live run is still required for those diffs.
+
+## Refinement, 2026-12-11: the root `.gitignore` and test folders under `infra`
+
+This refinement records why two rules of the Decision above changed. The Decision
+now states both rules, and the rest of the Decision stands.
+
+- The root `.gitignore` is tooling in any change. The earlier rule counted only
+  the `test-results/` line, and it is replaced. A pull request that declares
+  no-behaviour-change, [Promtool-test the service alert rules](https://github.com/corekraft/kore/pull/4704),
+  adds an ignore line for a rendered test output folder. The precheck read that
+  line as behaviour and asked for a live run, although no cluster reads it. The
+  change is reversible.
+- A file in the `tests/` folder of the gatekeeper policies, the observability
+  config or the PostgreSQL API under `infra/` is tooling, unless its path has a
+  `templates/` segment. Helm renders `templates/`, including the test hooks in
+  `templates/tests/`, so those stay product. A change to a test file under a
+  local chart still starts a helm upgrade. That upgrade changes nothing, because
+  Helm renders manifests only from `templates/`. The rule names three folders,
+  so the tests folders of other charts, such as those under `infra/charts`, stay
+  product. Before this rule, a search found no
+  chart, overlay or Argo CD application that reads a file from one of the three
+  folders. The `gator verify` task reads the gatekeeper `tests/` folder, and the
+  `promtool` tasks read the observability `tests/` folder. Both run outside a
+  cluster. The rule names the three folders, not every `tests/` folder, because a
+  rule for every folder would also skip the live run for a new file in the
+  tests folder of a recursive manifest source, such as the crossplane functions
+  folder.
+
+A chart, a value file, a manifest, an environment overlay and a service manifest
+under `infra/` still count as product, and so does a root path such as
+`tests/service-alerts.test.yaml`, which is outside `infra/`.

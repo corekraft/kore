@@ -121,6 +121,7 @@ const EXPORTED: readonly string[] = [
   "harnessFreshness",
   "hasJudgeApproval",
   "hasSentBack",
+  "headOutcomes",
   "hostnameClaims",
   "isLightPullRequest",
   "job",
