@@ -11,10 +11,8 @@ const RELEASE_TAG = /^v\d+\.\d+\.\d+$/;
 const CHART_LOCK_ASSET = "platform-charts.lock.json";
 const IMAGE_LOCK_ASSET = "platform-images.lock.json";
 
-const record = (value: unknown): Record<string, unknown> | undefined =>
-  typeof value === "object" && value !== null && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : undefined;
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
 
 function lockDigest(
   assets: readonly unknown[],
@@ -22,8 +20,8 @@ function lockDigest(
   tag: string,
 ): string {
   const asset = assets
-    .map(record)
-    .find((candidate) => candidate?.["name"] === name);
+    .filter(isRecord)
+    .find((candidate) => candidate["name"] === name);
   if (asset === undefined) {
     throw new HostUpdateReadError(
       `the newest release ${tag} has no ${name} asset. Attach both lock files to the release, then rerun.`,
@@ -42,10 +40,11 @@ export async function readRolloutRelease(
   get: PathGetter,
   repo: string,
 ): Promise<RolloutRelease> {
-  const answer = record(
-    await get(`repos/${repo}/releases/latest`, "the newest release"),
+  const answer = await get(
+    `repos/${repo}/releases/latest`,
+    "the newest release",
   );
-  if (answer === undefined) {
+  if (!isRecord(answer)) {
     throw new HostUpdateReadError(
       "gh returned no release object for the newest release; rerun the command.",
     );
