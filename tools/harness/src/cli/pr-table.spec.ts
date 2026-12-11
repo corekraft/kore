@@ -1,6 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { prEvidenceCommand } from "./pr-evidence-command.js";
 import { prTable } from "./pr-table.js";
+
+vi.mock("./pr-body-command.js", () => ({ prBodyCommand: {} }));
 
 describe("the pr domain table holds every pull request command", () => {
   it("lists body, open, check, checks and evidence, with evidence as the evidence command", () => {
