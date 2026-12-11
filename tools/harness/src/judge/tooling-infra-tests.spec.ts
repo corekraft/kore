@@ -10,7 +10,6 @@ describe("isTooling: a test folder under infra", () => {
     "infra/observability/config/tests/rendered/service-alerts.rules.yaml",
     "infra/policies/gatekeeper/tests/rbac.yaml",
     "infra/apis/postgresql/tests/contract.md",
-    "infra/tests/values.yaml",
   ])(
     "%s is tooling: a file in a test folder under infra changes no rendered manifest",
     (path) => {
@@ -28,6 +27,9 @@ describe("isTooling: a test folder under infra", () => {
     "infra/mytests/values.yaml",
     "infra/x/tests.yaml",
     "infra/x/tests-old/a.yaml",
+    "infra/tests/values.yaml",
+    "infra/apis/crossplane-functions/tests/x.yaml",
+    "infra/charts/service-observability/tests/values.yaml",
     "apps/web/tests/values.yaml",
     "tests/service-alerts.test.yaml",
   ])(

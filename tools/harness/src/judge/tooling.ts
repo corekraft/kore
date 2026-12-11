@@ -11,7 +11,8 @@ const MEASUREMENT_HELPER =
   /^tools\/kore\/src\/platform\/(footprint-measurement|footprint-parse|footprint-verdict|ingress-host-parse|ingress-host|ingress-rated-measurement|ingress-measurement|route-load|golden-path-routes|golden-path-scale-check)\.ts$/;
 
 const UNCONVERTED = /(^|\/)unconverted\.txt$/;
-const INFRA_TEST_FOLDER = /^infra\/(?:.+\/)?tests\//;
+const INFRA_TEST_FOLDER =
+  /^infra\/(?:policies\/gatekeeper|observability\/config|apis\/postgresql)\/tests\//;
 const RENDERED_TEMPLATE = /(^|\/)templates\//;
 export const MANIFEST = "tools/kore/package.json";
 export const VERSIONS = "infra/catalog/versions.yaml";
