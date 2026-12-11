@@ -118,7 +118,9 @@ now states both rules, and the rest of the Decision stands.
   change is reversible.
 - A file in a `tests/` folder under `infra/` is tooling, unless its path has a
   `templates/` segment. Helm renders `templates/`, including the test hooks in
-  `templates/tests/`, so those stay product. Before this rule, a search found no
+  `templates/tests/`, so those stay product. A change to a test file under a
+  local chart still starts a helm upgrade. That upgrade changes nothing, because
+  Helm renders manifests only from `templates/`. Before this rule, a search found no
   chart, overlay or Argo CD application that reads a file from a `tests/` folder
   under `infra/`. The `gator verify` task reads the gatekeeper `tests/` folder,
   and the `promtool` tasks read the observability `tests/` folder. Both run
