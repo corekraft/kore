@@ -1,6 +1,5 @@
 import {
   FLAG_MANIFEST,
-  isMainLockRefusal,
   LOCAL_ENVIRONMENT,
   type ManifestEntry,
 } from "../flag/index.js";
@@ -141,33 +140,13 @@ function expandRefusals(facts: RetirementFacts): string[] {
       ];
 }
 
-function refusedProofRefusal(flag: string, refused: readonly string[]): string {
-  const mainLock = refused.some(isMainLockRefusal);
-  const others = refused.filter((reason) => !isMainLockRefusal(reason));
-  const why: string[] = [];
-  const fixes: string[] = [];
-  if (mainLock) {
-    why.push(
-      `the main chart lock refused the local outcome for ${flag}, and precheck reads no chart lock to confirm it`,
-    );
-    fixes.push("record a local outcome that the main chart lock accepts");
-  }
-  if (others.length > 0) {
-    why.push(`the local outcome for ${flag} is refused (${others.join("; ")})`);
-    fixes.push("correct the outcome record");
-  }
-  return `${why.join("; ")}; ${fixes.join(", and ")}, then rerun the precheck`;
-}
-
 function outcomeRefusal(facts: RetirementFacts): string | undefined {
   if (facts.outcome === "proven") {
     return undefined;
   }
-  if (
-    facts.outcome === "unconfirmed" &&
-    (facts.proofRefused ?? []).length > 0
-  ) {
-    return refusedProofRefusal(facts.flag, facts.proofRefused ?? []);
+  const refused = facts.proofRefused ?? [];
+  if (facts.outcome === "unconfirmed" && refused.length > 0) {
+    return `the local outcome for ${facts.flag} is refused (${refused.join("; ")}), and precheck reads no chart lock, so it cannot confirm the retirement here; correct the outcome record, or record a local outcome that does not depend on the main chart lock`;
   }
   return OUTCOME_REFUSAL[facts.outcome](facts.flag);
 }

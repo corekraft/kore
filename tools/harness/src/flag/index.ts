@@ -53,7 +53,6 @@ export {
   clearanceProof,
   findProof,
   liveRunFlags,
-  isMainLockRefusal,
   isWaiverRefusal,
   lines as outcomeFields,
   recordedProofs,

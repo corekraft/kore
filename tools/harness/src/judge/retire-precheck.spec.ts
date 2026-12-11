@@ -18,8 +18,6 @@ import {
   unrelatedOverlayDropsOf,
 } from "./retire-precheck.js";
 
-const LOCAL_RECORD = "ideas/0001-local-outcome.md";
-
 describe("retiredFlagsOf", () => {
   it("names a flag that the diff removes from both the local overlay and the catalog", () => {
     const files = [
@@ -138,36 +136,17 @@ describe("retirementRefusals for an outcome that does not prove the flag", () =>
 });
 
 describe("retirementRefusals for a local proof that the main chart lock refused", () => {
-  it("names that the main chart lock refused the local outcome, and that precheck reads no chart lock", () => {
+  it("names each reason the local proof was refused, that precheck reads no chart lock, and what to correct", () => {
     const reasons = retirementRefusals({
       ...ready,
       outcome: "unconfirmed",
-      proofRefused: [
-        `${LOCAL_RECORD}: it is a main-lock proof, so activation compares it with the release chart lock; pass --chart-lock <platform-charts.lock.json> of the release`,
-      ],
+      proofRefused: ["a Charts line names no lock kind"],
     });
     expect(reasons).toEqual([
-      expect.stringContaining("precheck reads no chart lock"),
+      expect.stringContaining("a Charts line names no lock kind"),
     ]);
-    expect(reasons.join(" ")).not.toContain("--chart-lock");
-    expect(reasons.join(" ")).toContain(
-      "record a local outcome that the main chart lock accepts",
-    );
-  });
-
-  it("quotes a malformed local proof's reason and asks for a corrected outcome record, not a chart lock", () => {
-    const reasons = retirementRefusals({
-      ...ready,
-      outcome: "unconfirmed",
-      proofRefused: [
-        `${LOCAL_RECORD}: its lock is main but it records no charts`,
-      ],
-    });
-    expect(reasons).toEqual([
-      expect.stringContaining("its lock is main but it records no charts"),
-    ]);
+    expect(reasons[0]).toContain("precheck reads no chart lock");
     expect(reasons[0]).toContain("correct the outcome record");
-    expect(reasons[0]).not.toContain("main chart lock");
   });
 });
 
