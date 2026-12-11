@@ -1,0 +1,109 @@
+import type { CommandContext } from "../runtime/index.js";
+import {
+  FlagError,
+  LOCAL_ENVIRONMENT,
+  VPS_ENVIRONMENT,
+  parseManifest,
+  readManifestText,
+  readOverlay,
+  withFlagOn,
+  type Overlay,
+} from "../flag/index.js";
+import { assertCanTurnOn } from "./flag-command-helpers.js";
+import { openLedger } from "./ledger-commands.js";
+
+interface MergeRunAsk {
+  flag: string;
+  environment: string;
+  overlay: Overlay;
+  source: string;
+}
+
+async function assertMergeRunOpen(
+  { deps }: CommandContext,
+  base: string,
+  { flag, environment, overlay, source }: MergeRunAsk,
+): Promise<void> {
+  const local = await readOverlay(deps.fs, base, LOCAL_ENVIRONMENT);
+  if (local.features["flag-activate-accepts-merge-run"] !== true) {
+    throw new FlagError(
+      `--source merge-run is not available: flag-activate-accepts-merge-run is off in ${local.path}, so ${overlay.path} is unchanged. Run \`harness flag activate ${flag} --environment ${environment}\` without --source.`,
+    );
+  }
+  if (source !== "merge-run") {
+    throw new FlagError(
+      `--source takes only merge-run; it is \`${source}\`. Pass --source merge-run, or omit --source, then rerun.`,
+    );
+  }
+  if (overlay.environment !== VPS_ENVIRONMENT || overlay.production !== true) {
+    throw new FlagError(
+      `--source merge-run is for the vps environment only, and only when its overlay is marked production; ${environment} is not, so ${overlay.path} is unchanged. Rerun without --source to use a live run.`,
+    );
+  }
+}
+
+async function assertMergeRunApplies(
+  { deps }: CommandContext,
+  base: string,
+  { flag, environment, overlay }: MergeRunAsk,
+): Promise<void> {
+  await assertCanTurnOn(deps.fs, base, overlay, flag);
+  const entry = parseManifest(await readManifestText(deps.fs, base)).find(
+    (candidate) => candidate.name === flag,
+  );
+  const applies = entry?.applies ?? [];
+  if (!applies.includes(environment)) {
+    throw new FlagError(
+      `${flag} does not apply to ${environment} (infra/catalog/flags.yaml lists ${applies.join(", ") || "no environment"}), so ${overlay.path} is unchanged. Pass a flag that applies to ${environment}, or check the flag name, then rerun.`,
+    );
+  }
+  if (overlay.features[flag] === true) {
+    throw new FlagError(
+      `${flag} is already on in ${environment}, so there is no merge to run; ${overlay.path} is unchanged. Record its outcome with \`harness outcome record\`, then run \`harness flag activate ${flag} --environment ${environment}\` without --source.`,
+    );
+  }
+}
+
+async function assertOneNewFlag(
+  context: CommandContext,
+  { flag, environment, overlay }: MergeRunAsk,
+): Promise<void> {
+  const opened = await openLedger(context);
+  if ("error" in opened) {
+    throw new FlagError(opened.error);
+  }
+  const { events } = await opened.ledger.list({ kind: "flag.activated" });
+  const recorded = new Set(events.map((event) => event.label));
+  const others = Object.keys(overlay.features).filter(
+    (name) =>
+      name !== flag &&
+      overlay.features[name] === true &&
+      !recorded.has(`${name}@${environment}`),
+  );
+  if (others.length > 0) {
+    throw new FlagError(
+      `One new flag per merge: ${others.join(", ")} ${others.length === 1 ? "is" : "are"} on in ${environment} with no recorded activation, so ${overlay.path} is unchanged. Record their outcomes with \`harness outcome record\` and activate them with \`harness flag activate <flag> --environment ${environment}\` without --source, or turn them off, then rerun.`,
+    );
+  }
+}
+
+export async function mergeRunActivate(
+  context: CommandContext,
+  base: string,
+  ask: MergeRunAsk,
+): Promise<number> {
+  const { flag, environment, overlay } = ask;
+  await assertMergeRunOpen(context, base, ask);
+  await assertMergeRunApplies(context, base, ask);
+  await assertOneNewFlag(context, ask);
+  await context.deps.fs.writeFile(
+    `${base}/${overlay.path}`,
+    withFlagOn(overlay, flag),
+  );
+  context.deps.stdout(
+    context.json
+      ? `${JSON.stringify({ flag, environment, source: "merge-run" })}\n`
+      : `Flag ${flag} is on in ${environment}; the merge is its run, and its outcome follows once a verification outcome is recorded.\n`,
+  );
+  return 0;
+}
