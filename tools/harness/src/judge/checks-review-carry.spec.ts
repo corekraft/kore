@@ -16,7 +16,7 @@ const COMMITS = [OTHER_HEAD, HEAD];
 
 function gather(
   comments: ReturnType<typeof review>[],
-  carry?: { base: string; carryOn: boolean },
+  carry?: { base: string; carryOn: boolean; warn?: (line: string) => void },
   commitShas = COMMITS,
 ) {
   return principlesCheck(
@@ -52,7 +52,25 @@ describe("principlesCheck carries a verdict named on an earlier PR commit", () =
       head: HEAD,
       earlierHeads: [OTHER_HEAD],
       carryOn: true,
+      fetchFirst: true,
     });
+  });
+
+  it("fetches main and the head first, and hands the carry's warning to git, so a failed fetch is named", async () => {
+    vi.mocked(verdictHeads).mockResolvedValue([HEAD]);
+    const warn = vi.fn();
+    const comments = [
+      review(
+        `principles-review: 2 violations head ${EARLIER}`,
+        "reviewer-bot",
+        "2026-11-14T12:00:00Z",
+      ),
+    ];
+    await gather(comments, { ...CARRY, warn });
+    expect(verdictHeads).toHaveBeenCalledWith(
+      RUNNER,
+      expect.objectContaining({ fetchFirst: true, warn }),
+    );
   });
 
   it("passes a clean verdict named on a head that git carries forward", async () => {

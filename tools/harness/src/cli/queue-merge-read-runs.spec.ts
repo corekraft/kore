@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ReadyItem } from "../queue/index.js";
 import {
   approvedHead,
+  carriedTrailOf,
   fullWorkflowPresent,
   gatherAppChecks,
   gatherChecks,
@@ -54,8 +55,10 @@ vi.mock("../judge/index.js", async (importOriginal) => ({
   fullWorkflowPresent: vi.fn(),
   isLightPullRequest: vi.fn(),
   withLightReview: (checks: unknown) => checks,
+  lightHeadsOf: async () => [],
   trailFromRecord: vi.fn(),
   approvedHead: vi.fn(),
+  carriedTrailOf: vi.fn(),
   sendBackStanding: vi.fn(),
 }));
 vi.mock("./judge-owner.js", () => ({
@@ -110,6 +113,10 @@ const checksWith = () => ({
 beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(trailFromRecord).mockReturnValue({ approvals: [], sendBacks: [] });
+  vi.mocked(carriedTrailOf).mockResolvedValue({
+    approvals: [],
+    sendBacks: [],
+  } as never);
   vi.mocked(approvedHead).mockReturnValue(false);
   vi.mocked(sendBackStanding).mockReturnValue(undefined);
   vi.mocked(openIssues).mockResolvedValue([]);
@@ -186,6 +193,27 @@ describe("readMergeQueue: an app repository's full run list", () => {
     );
     expect(vi.mocked(gatherAppChecks).mock.calls[0]?.[2]).toMatchObject({
       runs: [RUN],
+    });
+  });
+});
+
+describe("readMergeQueue: the principles check carries a verdict across a merge of main", () => {
+  const onMain = () => ({ ...viewWith(), baseRefName: "main" }) as never;
+
+  it("hands the checks the carry of the PR's base branch while verdict-carry is on", async () => {
+    vi.mocked(verdictCarryOn).mockResolvedValue(true);
+    vi.mocked(readPr).mockResolvedValue(onMain());
+    await readOnce();
+    expect(vi.mocked(gatherChecks).mock.calls[0]?.[2]).toMatchObject({
+      carry: { base: "main", carryOn: true },
+    });
+  });
+
+  it("hands the checks a carry that is off while verdict-carry is off", async () => {
+    vi.mocked(readPr).mockResolvedValue(onMain());
+    await readOnce();
+    expect(vi.mocked(gatherChecks).mock.calls[0]?.[2]).toMatchObject({
+      carry: { base: "main", carryOn: false },
     });
   });
 });

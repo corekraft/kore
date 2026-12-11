@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { CommandContext, Runner } from "../runtime/index.js";
+import { carryOf } from "./carry-option.js";
 import { gatherAppChecks } from "./checks-app.js";
 import type { Checks } from "./checks.js";
 import { REVIEWERS, view } from "./checks-support.js";
@@ -11,6 +12,7 @@ import {
 } from "./precheck-app.js";
 import { readDiff } from "./pr-read.js";
 
+vi.mock("./carry-option.js", () => ({ carryOf: vi.fn() }));
 vi.mock("./checks-app.js");
 vi.mock("./pr-read.js");
 
@@ -44,6 +46,7 @@ beforeEach(() => {
   vi.mocked(readDiff).mockReset();
   vi.mocked(gatherAppChecks).mockReset();
   vi.mocked(readDiff).mockResolvedValue({ text: "", local: false });
+  vi.mocked(carryOf).mockResolvedValue({ base: "main", carryOn: false });
   vi.mocked(gatherAppChecks).mockResolvedValue({
     checks: CHECKS,
     unverified: [],
@@ -78,7 +81,7 @@ describe("readAppChecks gathers the app checks for the pull request", () => {
     expect(gatherAppChecks).toHaveBeenCalledExactlyOnceWith(
       runner,
       ROOT,
-      { repo: REPO, pr: PR },
+      { repo: REPO, pr: PR, carry: { base: "main", carryOn: false } },
       PR_VIEW,
       REVIEWERS,
     );

@@ -24,6 +24,7 @@ export interface ReviewVerdict {
 export interface CarryOption {
   readonly base: string;
   readonly carryOn: boolean;
+  readonly warn?: ((line: string) => void) | undefined;
 }
 
 export function currentOn(
@@ -82,6 +83,8 @@ export async function carriedHeads(
     head,
     earlierHeads: earlier,
     carryOn: true,
+    fetchFirst: true,
+    ...(carry.warn === undefined ? {} : { warn: carry.warn }),
   });
 }
 
