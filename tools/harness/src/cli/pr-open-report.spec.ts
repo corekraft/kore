@@ -4,10 +4,14 @@ import { evidenceAfterOpen } from "./pr-open-evidence.js";
 import { nextAfterOpen, type NextStep } from "./pr-open-next.js";
 import { startReviewAtOpen } from "./pr-open-review.js";
 import { reportOpened } from "./pr-open-report.js";
+import { trailerWarnings } from "./pr-open-trailers.js";
 import { fixture, URL, WRITER_ENV } from "./pr-open-support.js";
 
 vi.mock("./pr-link.js", () => ({
   linkPullRequest: vi.fn<() => Promise<string | undefined>>(),
+}));
+vi.mock("./pr-open-trailers.js", () => ({
+  trailerWarnings: vi.fn<() => Promise<string[]>>(),
 }));
 vi.mock("./pr-open-evidence.js", () => ({
   evidenceAfterOpen: vi.fn<() => Promise<string[]>>(),
@@ -30,6 +34,30 @@ beforeEach(() => {
   vi.mocked(evidenceAfterOpen).mockResolvedValue([]);
   vi.mocked(nextAfterOpen).mockReset();
   vi.mocked(nextAfterOpen).mockResolvedValue({});
+  vi.mocked(trailerWarnings).mockReset();
+  vi.mocked(trailerWarnings).mockResolvedValue([]);
+});
+
+describe("pr open warns on a loop change that has a commit with no Claude trailer", () => {
+  const WARNING = "this loop change cannot be checked for its writers";
+
+  it("prints each trailer warning on stderr and the URL alone on stdout, and never refuses", async () => {
+    const f = fixture({}, false, WRITER_ENV);
+    vi.mocked(trailerWarnings).mockResolvedValue([WARNING]);
+    await reportOpened(f.context, URL, [], "none", []);
+    expect(trailerWarnings).toHaveBeenCalledWith(f.context, URL);
+    expect(f.stderr).toHaveBeenCalledWith(`warning: ${WARNING}\n`);
+    expect(f.stdout).toHaveBeenCalledExactlyOnceWith(`${URL}\n`);
+  });
+
+  it("puts the trailer warning in the JSON warnings with the others", async () => {
+    const f = fixture({}, true, WRITER_ENV);
+    vi.mocked(trailerWarnings).mockResolvedValue([WARNING]);
+    await reportOpened(f.context, URL, ["rendered"], "none", []);
+    expect(f.stdout).toHaveBeenCalledWith(
+      `${JSON.stringify({ url: URL, warnings: ["rendered", WARNING], next: null })}\n`,
+    );
+  });
 });
 
 describe("pr open's report links the PR, runs evidence, then prints the URL", () => {

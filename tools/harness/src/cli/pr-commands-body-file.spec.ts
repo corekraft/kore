@@ -33,6 +33,10 @@ vi.mock("./pr-open-evidence.js", () => ({
   evidenceAfterOpen: vi.fn<() => Promise<string[]>>(() => Promise.resolve([])),
 }));
 
+vi.mock("./pr-open-trailers.js", () => ({
+  trailerWarnings: vi.fn(() => Promise.resolve([])),
+}));
+
 vi.mock("./pr-open-declaration.js", () => ({
   renderedDeclaration:
     vi.fn<(context: CommandContext, input: unknown) => Promise<PrBody>>(),

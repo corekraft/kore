@@ -23,7 +23,7 @@ export interface SelfChangeTarget {
   readonly reviewers: readonly string[];
 }
 
-async function mayChangeTheLoop(
+export async function mayChangeTheLoop(
   context: CommandContext,
   main: string,
   ref: string,
