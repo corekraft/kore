@@ -33,6 +33,8 @@ vi.mock("node:path");
 vi.mock("./runner.js", async (importOriginal) => ({
   CommandError: (await importOriginal<typeof import("./runner.js")>())
     .CommandError,
+  redactionMarker: (await importOriginal<typeof import("./runner.js")>())
+    .redactionMarker,
 }));
 
 beforeEach(() => {
