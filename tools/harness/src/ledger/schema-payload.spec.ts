@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { EVIDENCE_RULES } from "./schema-evidence.js";
 import { HOST_RULES } from "./schema-host.js";
 import { PAYLOAD_RULES } from "./schema-payload.js";
+import { PROOF_RULES } from "./schema-proof.js";
 import { ROLLOUT_RULES } from "./schema-rollout.js";
 import { UPSTREAM_RULES } from "./schema-upstream.js";
 import { WORKTREE_PRUNED_RULES } from "./schema-worktree-pruned.js";
@@ -14,6 +15,7 @@ describe("the payload rules", () => {
       ...EVIDENCE_RULES,
       ...WORKTREE_PRUNED_RULES,
       ...UPSTREAM_RULES,
+      ...PROOF_RULES,
     ]);
     expect(PAYLOAD_RULES.map((rule) => rule.field)).toEqual([
       "load",
@@ -32,6 +34,7 @@ describe("the payload rules", () => {
       "sha",
       "gate",
       "flags",
+      "proof",
     ]);
   });
 });
