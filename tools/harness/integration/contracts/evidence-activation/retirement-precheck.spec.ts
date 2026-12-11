@@ -24,16 +24,7 @@ const CATALOG = "infra/catalog/flags.yaml";
 const LEDGER = ".kore/state/ledger.jsonl";
 const RETIRED_CODE = "tools/kore/src/gateway.ts";
 
-const activationLine = `${JSON.stringify({
-  schema: 1,
-  id: "activation-1",
-  source: "claude",
-  kind: "flag.activated",
-  occurredAt: "2026-11-20T00:00:00.000Z",
-  recordedAt: "2026-11-20T00:00:00.000Z",
-  idea: String(IDEA),
-  label: `${FLAG}@local`,
-})}\n`;
+const activationLine = `{"schema":1,"id":"activation-1","source":"claude","kind":"flag.activated","occurredAt":"2026-11-20T00:00:00.000Z","recordedAt":"2026-11-20T00:00:00.000Z","idea":"${IDEA}","label":"${FLAG}@local"}\n`;
 
 const retiredOverlay = [
   `diff --git a/${OVERLAY} b/${OVERLAY}`,
@@ -68,7 +59,7 @@ const DIFF = [retiredOverlay, retiredCatalog, retiredCode].join("\n");
 
 const HARNESS_ENTRY = `"name": "${FLAG}", "kind": "harness", "applies": ["local"]`;
 
-function harnessDiff(retiredMark: boolean): string {
+function harnessDiff(retiredMark: boolean, deletesCode = true): string {
   const mark = retiredMark ? ', "retired": true' : "";
   return [
     `diff --git a/${CATALOG} b/${CATALOG}`,
@@ -79,7 +70,7 @@ function harnessDiff(retiredMark: boolean): string {
     `-    { ${HARNESS_ENTRY}, "requires": ["${RULE_FLAG}"] },`,
     `+    { ${HARNESS_ENTRY}${mark} },`,
     "   ]",
-    retiredCode,
+    ...(deletesCode ? [retiredCode] : []),
   ].join("\n");
 }
 
@@ -194,24 +185,19 @@ function retirement(record: string | undefined, base: BaseState = {}) {
   return precheckWith(record, baseOverlay, baseCatalog, DIFF, activated);
 }
 
-function harnessRetirement(record: string | undefined, retiredMark: boolean) {
+function harnessRetirement(
+  record: string | undefined,
+  retiredMark: boolean,
+  options: { deletesCode?: boolean; activated?: boolean } = {},
+) {
   const baseOverlay = `{"features": {"${RULE_FLAG}": true, "${FLAG}": true}}\n`;
-  const baseCatalog = `${JSON.stringify({
-    flags: [
-      {
-        name: FLAG,
-        kind: "harness",
-        applies: ["local"],
-        requires: [RULE_FLAG],
-      },
-    ],
-  })}\n`;
+  const baseCatalog = `{"flags":[{"name":"${FLAG}","kind":"harness","applies":["local"],"requires":["${RULE_FLAG}"]}]}\n`;
   return precheckWith(
     record,
     baseOverlay,
     baseCatalog,
-    harnessDiff(retiredMark),
-    true,
+    harnessDiff(retiredMark, options.deletesCode ?? true),
+    options.activated ?? true,
   );
 }
 
@@ -300,20 +286,31 @@ describe("the judge precheck contract: a retirement is refused for each outcome 
 });
 
 describe("the judge precheck contract: a harness flag retirement is a contract step when its catalog entry is marked retired", () => {
-  it.fails(
-    "accepts the retirement of a harness flag whose catalog entry is marked retired, with its local overlay entry left true and no Expand proof comment",
-    async () => {
-      expect(await harnessRetirement(provenIdea(), true)).toMatchObject({
-        patternMatches: true,
-      });
-    },
-  );
+  it("accepts the retirement of a harness flag whose catalog entry is marked retired, with its local overlay entry left true and no Expand proof comment", async () => {
+    expect(await harnessRetirement(provenIdea(), true)).toMatchObject({
+      patternMatches: true,
+    });
+  });
 
   it("refuses the same retirement of a harness flag when its catalog entry lacks the retired mark", async () => {
     expect(await harnessRetirement(provenIdea(), false)).toMatchObject({
       patternMatches: false,
       patternMismatch: expect.stringContaining(
         "deletes 1 file(s); that is a contract step",
+      ),
+    });
+  });
+
+  it("refuses a mark-only retirement of a harness flag with no recorded activation in local, even though the diff alone matches the pattern", async () => {
+    expect(
+      await harnessRetirement(provenIdea(), true, {
+        deletesCode: false,
+        activated: false,
+      }),
+    ).toMatchObject({
+      patternMatches: false,
+      patternMismatch: expect.stringContaining(
+        "has no recorded activation in local",
       ),
     });
   });

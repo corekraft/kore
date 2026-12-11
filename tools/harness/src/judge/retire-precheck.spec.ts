@@ -53,6 +53,7 @@ const entry = (overrides: Partial<ManifestEntry> = {}): ManifestEntry => ({
 
 const ready: RetirementFacts = {
   flag: FLAG,
+  mode: "removed",
   ruleOn: true,
   onAtBase: true,
   entry: entry(),
@@ -60,6 +61,7 @@ const ready: RetirementFacts = {
   outcome: "proven",
   expandStep: 547,
   expandMerged: true,
+  overlayAtHead: true,
 };
 
 describe("retiredFlagsOf", () => {
@@ -103,7 +105,7 @@ describe("retirementRefusals", () => {
         ...ready,
         entry: entry({ kind: "harness" }),
       }),
-    ).toEqual([expect.stringContaining("keeps its catalog entry")]);
+    ).toEqual([expect.stringContaining("marking its catalog entry retired")]);
   });
 
   it("refuses a retirement while flag-retire-local is off at the base", () => {

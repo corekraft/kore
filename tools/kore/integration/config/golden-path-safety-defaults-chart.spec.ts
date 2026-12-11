@@ -158,15 +158,40 @@ test("with safety defaults on the BFF's readiness and liveness are its own healt
   );
 });
 
-test("with safety defaults on each pod has a termination grace period and a preStop sleep, so the gateway drops its endpoint before SIGTERM", async () => {
+test("with safety defaults on each pod allows 45 seconds to terminate, so the kubelet does not kill it mid-drain", async () => {
   const docs = await workload(...safe);
   for (const name of ["auth-bff", "auth-frontend"]) {
     const deployment = named(docs, "Deployment", name)!;
     expect(deployment, name).toContain(
-      "\n      terminationGracePeriodSeconds: 30\n",
+      "\n      terminationGracePeriodSeconds: 45\n",
     );
+  }
+});
+
+test("with safety defaults on each pod sleeps 10 seconds in its preStop hook, so the gateway drops its endpoint before SIGTERM", async () => {
+  const docs = await workload(...safe);
+  for (const name of ["auth-bff", "auth-frontend"]) {
+    const deployment = named(docs, "Deployment", name)!;
     expect(deployment, name).toContain(
       "\n          lifecycle:\n            preStop:\n              sleep:\n                seconds: 10\n",
+    );
+  }
+});
+
+test("with safety defaults off each pod has no termination grace period and no preStop hook, so the cluster's own drain stays in place", async () => {
+  const docs = await workload("--set", "safetyDefaults=false");
+  for (const name of ["auth-bff", "auth-frontend"]) {
+    const deployment = named(docs, "Deployment", name)!;
+    expect(deployment, name).not.toContain("terminationGracePeriodSeconds:");
+    expect(deployment, name).not.toContain("preStop:");
+  }
+});
+
+test("with safety defaults off each Deployment runs one replica when autoscaling is off", async () => {
+  const docs = await workload("--set", "safetyDefaults=false");
+  for (const name of ["auth-bff", "auth-frontend"]) {
+    expect(named(docs, "Deployment", name), name).toContain(
+      "\n  replicas: 1\n",
     );
   }
 });
