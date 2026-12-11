@@ -2,7 +2,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { approvalFor, approvalText, summary } from "../judge/index.js";
 import { contextWith } from "./command-support.js";
 import { trailFor } from "./judge-verdict.js";
-import { CLOCK, reportOf, ROOT } from "./judge-command-support.js";
+import {
+  CLOCK,
+  NOT_BEHIND_MAIN,
+  reportOf,
+  ROOT,
+} from "./judge-command-support.js";
 import { ownerLoginFor } from "./judge-owner.js";
 import { mergeCommands } from "./judge-merge-commands.js";
 import {
@@ -42,6 +47,11 @@ vi.mock("./judge-target.js", () => ({
 
 const UNDERCURRENT = "corekraft/undercurrent";
 const KORE = "corekraft/kore";
+const UNDERCURRENT_COMPARE_CALL = [
+  "gh",
+  ["api", `repos/${UNDERCURRENT}/compare/main...abc1234`, "--jq", ".behind_by"],
+  { cwd: ROOT },
+];
 
 beforeEach(() => {
   vi.mocked(trailFor).mockResolvedValue({
@@ -106,6 +116,7 @@ describe("harness judge merge --repo merges a named repository in app mode", () 
       repo: UNDERCURRENT,
       reviewer: "bot",
     });
+    run.mockResolvedValueOnce(NOT_BEHIND_MAIN);
     vi.mocked(checkedPrecheck).mockResolvedValue(reportOf());
 
     expect(await mergeCommands.merge?.run(context)).toBe(0);
@@ -118,6 +129,7 @@ describe("harness judge merge --repo merges a named repository in app mode", () 
       true,
     );
     expect(run.mock.calls.filter(([c]) => c === "gh")).toEqual([
+      UNDERCURRENT_COMPARE_CALL,
       [
         "gh",
         [
@@ -171,10 +183,11 @@ describe("harness judge merge --repo prints the unverified items of an app merge
   });
 
   it("prints each unverified item on its own line in the text output, and still merges", async () => {
-    const { context, stdout } = contextOf({
+    const { context, run, stdout } = contextOf({
       repo: UNDERCURRENT,
       reviewer: "bot",
     });
+    run.mockResolvedValueOnce(NOT_BEHIND_MAIN);
     vi.mocked(checkedPrecheck).mockResolvedValue(
       reportOf({ unverified: ["the full run is not green for abc1234"] }),
     );
@@ -221,7 +234,8 @@ describe("harness judge merge --repo naming origin is a platform merge", () => {
   it("runs the precheck without the app flag and records the verdict", async () => {
     vi.mocked(repoOf).mockResolvedValue(KORE);
     vi.mocked(appModeOf).mockResolvedValue(false);
-    const { context } = contextOf({ repo: KORE, reviewer: "bot" });
+    const { context, run } = contextOf({ repo: KORE, reviewer: "bot" });
+    run.mockResolvedValueOnce(NOT_BEHIND_MAIN);
     vi.mocked(checkedPrecheck).mockResolvedValue(reportOf());
 
     expect(await mergeCommands.merge?.run(context)).toBe(0);

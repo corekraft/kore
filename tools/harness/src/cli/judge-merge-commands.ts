@@ -32,6 +32,7 @@ import {
 import { sendBackCommand } from "./judge-send-back-commands.js";
 import { carryJson, carryLines, trailFor } from "./judge-verdict.js";
 
+const MAIN_BRANCH = "main";
 const MERGE_USAGE =
   "Run `harness judge merge <pr> [--json] [--reviewer <login>[,<login>]] [--repo <owner/name>]`.";
 
@@ -175,10 +176,44 @@ function behindMessage(pr: number, hint: string): string {
   return `PR #${pr} was not merged: its branch is behind main. Next step: the orchestrator tells the writer to merge origin/main into its branch (never rebase or force-push), or run \`gh pr update-branch ${pr}${hint}\`; then rerun \`harness judge merge ${pr}${hint}\` once its checks pass.`;
 }
 
+function unreadableBehindMessage(
+  pr: number,
+  repo: string,
+  head: string,
+  hint: string,
+): string {
+  return `PR #${pr} was not merged: could not read whether its branch is behind main. Run \`gh api repos/${repo}/compare/${MAIN_BRANCH}...${head}\` to read it, then rerun \`harness judge merge ${pr}${hint}\` once it can be read.`;
+}
+
+async function refuseIfBehindMain(
+  { context, root, repo, pr, head }: ReleaseMerge,
+  app: boolean,
+): Promise<void> {
+  const hint = repoHint(app, repo);
+  const done = await context.deps.runner.run(
+    "gh",
+    [
+      "api",
+      `repos/${repo}/compare/${MAIN_BRANCH}...${head}`,
+      "--jq",
+      ".behind_by",
+    ],
+    { cwd: root },
+  );
+  const behind = done.stdout.trim();
+  if (done.code !== 0 || !/^\d+$/.test(behind)) {
+    throw new JudgeError(unreadableBehindMessage(pr, repo, head, hint));
+  }
+  if (Number(behind) > 0) {
+    throw new JudgeError(behindMessage(pr, hint));
+  }
+}
+
 async function squashMerge(
   { context, root, repo, pr, head }: ReleaseMerge,
   app: boolean,
 ): Promise<void> {
+  await refuseIfBehindMain({ context, root, repo, pr, head }, app);
   const done = await context.deps.runner.run(
     "gh",
     [

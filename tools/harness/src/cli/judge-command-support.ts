@@ -12,6 +12,7 @@ export const ROOT = "/repo";
 export const REPO = "corekraft/kore";
 export const CLOCK = { now: () => new Date("2026-01-02T03:04:05Z") };
 export const OK = { code: 0, stdout: "", stderr: "" };
+export const NOT_BEHIND_MAIN = { code: 0, stdout: "0\n", stderr: "" };
 export const JUDGE_ENV = { KORE_ROLE: "judge", KORE_AGENT: "judge-test" };
 
 export function contextOf(

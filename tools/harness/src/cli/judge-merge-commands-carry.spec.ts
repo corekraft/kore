@@ -3,7 +3,11 @@ import { approvalFor, type Trail } from "../judge/index.js";
 import { failed, prNumber, checkedPrecheck } from "./judge-shared.js";
 import { mergeCommands } from "./judge-merge-commands.js";
 import { carryJson, carryLines, trailFor } from "./judge-verdict.js";
-import { contextOf, reportOf } from "./judge-command-support.js";
+import {
+  contextOf,
+  NOT_BEHIND_MAIN,
+  reportOf,
+} from "./judge-command-support.js";
 
 vi.mock("../judge/index.js", () => ({
   UPSTREAM_RULE: "judge-upstream-gate",
@@ -93,7 +97,8 @@ describe("harness judge merge: the carries of the verdict it reads", () => {
   });
 
   it("prints the carries the trail names, after the merge line, and nothing else from them", async () => {
-    const { context, stdout } = contextOf("42");
+    const { context, run, stdout } = contextOf("42");
+    run.mockResolvedValueOnce(NOT_BEHIND_MAIN);
     vi.mocked(trailFor).mockResolvedValue({
       ...APPROVED_TRAIL,
       carries: [CARRY],
@@ -107,7 +112,8 @@ describe("harness judge merge: the carries of the verdict it reads", () => {
   });
 
   it("names the head the approval carried from, and the carries, under --json", async () => {
-    const { context, stdout } = contextOf("42", {}, true);
+    const { context, run, stdout } = contextOf("42", {}, true);
+    run.mockResolvedValueOnce(NOT_BEHIND_MAIN);
     vi.mocked(trailFor).mockResolvedValue({
       ...APPROVED_TRAIL,
       carries: [CARRY],

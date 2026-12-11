@@ -9,7 +9,11 @@ import { checkedPrecheck, failed, prNumber, record } from "./judge-shared.js";
 import { ownerLoginFor } from "./judge-owner.js";
 import { mergeCommands } from "./judge-merge-commands.js";
 import { trailFor } from "./judge-verdict.js";
-import { contextOf, reportOf } from "./judge-command-support.js";
+import {
+  contextOf,
+  NOT_BEHIND_MAIN,
+  reportOf,
+} from "./judge-command-support.js";
 
 vi.mock("../judge/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../judge/index.js")>()),
@@ -70,18 +74,20 @@ describe("harness judge merge: audit gates", () => {
 
   it("merges when only an audit gate failed, and says what it would have blocked", async () => {
     const { context, run, stdout } = contextOf("42");
+    run.mockResolvedValueOnce(NOT_BEHIND_MAIN);
     vi.mocked(prNumber).mockReturnValue(42);
     vi.mocked(checkedPrecheck).mockResolvedValue(reportOf({ audited }));
 
     expect(await mergeCommands.merge?.run(context)).toBe(0);
-    expect(run).toHaveBeenCalledTimes(1);
+    expect(run).toHaveBeenCalledTimes(2);
     expect(stdout).toHaveBeenCalledWith(
       "PR #42: squash-merged at abc1234 on the judge approval by kore-judge at 2026-01-02T03:00:00Z\naudit: scan fail (2 findings); logged, did not block the merge\n",
     );
   });
 
   it("lists the audited gates in the --json merge result", async () => {
-    const { context, stdout } = contextOf("42", {}, true);
+    const { context, run, stdout } = contextOf("42", {}, true);
+    run.mockResolvedValueOnce(NOT_BEHIND_MAIN);
     vi.mocked(prNumber).mockReturnValue(42);
     vi.mocked(checkedPrecheck).mockResolvedValue(reportOf({ audited }));
 
