@@ -36,7 +36,8 @@ The loop, not the owner, moves the rule to enforce, through `guardrail request` 
 
 ## Measurement
 
-- **Primary:** the sample code that counts would-pass pull requests, their false positives, and the sample. Nothing counts them yet. The sample code in `tools/harness/src/hook/retro-upstream-sample.ts` has no caller outside its spec, and the audit window's `judge-upstream-gate` row holds only warnings, heeded, overridden and unresolved counts. Wiring the sample into the audit window is a step of [Make judge-upstream-gate safe to enforce, then move it to enforce](https://github.com/corekraft/kore/issues/3954), not done. A merged would-pass pull request is a false positive. Within 14 days after its merge, one of these follows it: a revert, a fix pull request that names it, or a judge send-back. The sample code sets this label, not a person.
+- **Primary:** the sample code that counts would-pass pull requests, their false positives, and the sample. Nothing counts them yet. The sample code in `tools/harness/src/hook/retro-upstream-sample.ts` has no caller outside its spec. The audit window's `judge-upstream-gate` row holds only warnings, heeded, overridden and unresolved counts. Wiring the sample into the audit window is a step of [Make judge-upstream-gate safe to enforce, then move it to enforce](https://github.com/corekraft/kore/issues/3954), not done.
+- **False positive:** a merged would-pass pull request. Within 14 days after its merge, one of these follows it: a revert, a fix pull request that names it, or a judge send-back. The sample code sets this label, not a person.
 - **Hypothesis metric:** `outcomes.ownerMinutes.perMerged` should fall, because a would-pass change merges with no owner step. It cannot move while the count is zero.
 - **Guard metric:** `sendBacksPerMergedChange.current` must not rise. A false positive that the judge sends back shows there.
 
