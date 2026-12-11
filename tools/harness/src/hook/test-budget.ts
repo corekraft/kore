@@ -253,7 +253,7 @@ async function check(
 
 const testBudgetHelp: CommandHelp = {
   purpose:
-    "Checks the speed budget of a unit run. A converted test over 100 ms, a converted spec file over its budget by more than a 20% margin (1 s at two workers, scaled up with the workers the run used), or the package's unit run over its limit (120 s, or 200 s for tools/harness; once every unconverted list is empty) fails and names what was slow. A spec file over its budget by less than the margin passes with a warning on stdout. It prints the ten slowest tests on stdout whether it passes or fails.",
+    "Checks the speed budget of a unit run. A converted test over 100 ms, a converted spec file over its budget by more than a 20% margin (1 s at two workers, scaled up with the workers the run used), or the package's unit run over its limit (120 s, or 200 s for tools/harness; once every unconverted list is empty) fails and names what was slow. A spec file over its budget by no more than the margin passes with a warning on stdout. It prints the ten slowest tests on stdout whether it passes or fails.",
   when: "The package's test:budget script runs it after npm run test:unit writes the report; run it by hand after a unit run to see the slowest tests.",
   whenNot:
     "To check that each converted source file has its spec, use harness hook unit-specs; to run the tests, use the package's npm run test:unit.",
@@ -270,7 +270,7 @@ const testBudgetHelp: CommandHelp = {
       command:
         "harness hook test-budget --package tools/kore --report test-results/unit.json",
       shows:
-        "the ten slowest tests, then exit 0 when every converted test, spec file and the package run is within its budget",
+        "the ten slowest tests, then exit 0 when every converted test, spec file (within its budget or its margin) and the package run is within its budget",
     },
     {
       command: "harness hook test-budget --package tools/kore",
@@ -278,7 +278,11 @@ const testBudgetHelp: CommandHelp = {
     },
   ],
   exits: [
-    { code: 0, meaning: "every checked speed is within its budget" },
+    {
+      code: 0,
+      meaning:
+        "every checked speed is within its budget, or a spec file is within its margin",
+    },
     {
       code: 1,
       meaning:

@@ -1,25 +1,49 @@
 import { describe, expect, it, vi } from "vitest";
 import { hookCommand } from "./io.js";
 import "./test-budget.js";
+import { checkoutOf, loadReport } from "./test-budget-checkout.js";
 import {
   REPO,
+  ROOT,
+  callHandler,
+  depsOf,
   one,
-  runHook,
+  reportOf,
   type Spec,
   type World,
 } from "./test-budget-support.js";
+import type { BudgetReport } from "./test-budget-reporter.js";
 
 vi.mock("./io.js");
+vi.mock("./test-budget-checkout.js");
 
 const [, , handler] = vi.mocked(hookCommand).mock.calls[0] as Parameters<
   typeof hookCommand
 >;
 
-const run = (
+const REPORT_PATH = `${ROOT}/report.json`;
+
+async function run(
   world: World,
   specs: Spec[],
-  timing: { runMs?: number; workers?: number } = {},
-) => runHook(handler, world, specs, {}, timing);
+  workers?: number,
+): Promise<{ code: number; out: string; err: string }> {
+  const report = JSON.parse(
+    reportOf(specs, undefined, workers),
+  ) as BudgetReport;
+  vi.mocked(checkoutOf).mockResolvedValueOnce(ROOT);
+  vi.mocked(loadReport).mockResolvedValueOnce({ root: ROOT, report });
+  const { deps } = depsOf(world);
+  const result = await callHandler(handler, deps, {
+    package: "tools/kore",
+    report: REPORT_PATH,
+  });
+  return {
+    code: result.code ?? 0,
+    out: result.stdout ?? "",
+    err: result.stderr ?? "",
+  };
+}
 
 const SCAN = "tools/kore/src/security/scan.spec.ts";
 
@@ -39,7 +63,7 @@ describe("harness hook test-budget: spec file margin", () => {
     const { code, out, err } = await run(
       REPO,
       [one("security/scan.spec.ts", "scans", 5, 2114)],
-      { workers: 4 },
+      4,
     );
     expect(code).toBe(0);
     expect(err).toBe("");

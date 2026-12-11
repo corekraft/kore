@@ -132,9 +132,11 @@ merge` dispatches once per landing for the head, and `check.yml` runs only the f
   the integration tier (#373). A pull request that touches only `.claude/` files
   other than hooks and evals, `skills/` or `.codex/` runs no hook test before
   merge; the nightly integration job covers them after merge (owner decision).
-- The unit run has a budget: a test over 100 ms, a spec file over 1 s, or (once
-  every list below is empty) a package run over 2 min fails, naming the test and
-  its time. The `test-budget` hook (`harness hook test-budget`, run by
+- The unit run has a budget: a test over 100 ms, a spec file over its budget by
+  more than a fifth (1 s at two workers, see
+  [The spec file budget scales with the vitest worker count](../decisions/0200-the-spec-file-budget-scales-with-the-vitest-worker-count.md#refinement-2026-12-11-a-margin-over-the-spec-file-budget)),
+  or (once every list below is empty) a package run over 2 min fails, naming the
+  test and its time. The `test-budget` hook (`harness hook test-budget`, run by
   `test:budget` after each unit run) reads the report the unit run's
   `BudgetReporter` writes to `test-results/unit.json`, and prints the ten
   slowest tests every run. A spec file's time counts its environment setup,
