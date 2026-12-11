@@ -602,6 +602,8 @@ decisions; read one only when planning that area, and expect it to change.
 - [`docs/ideas/0215-install-the-portal-in-stages-on-kore-vps.md`](ideas/0215-install-the-portal-in-stages-on-kore-vps.md) — On kore-vps, kore platform up installs platform Keycloak and Backstage after the delivery releases.
 - [`docs/ideas/0216-judge-release-proof-lands-a-release.md`](ideas/0216-judge-release-proof-lands-a-release.md) — judge-release-proof lands a release pull request in local
 - [`docs/ideas/0217-prove-acme-dns01-on-kore-vps.md`](ideas/0217-prove-acme-dns01-on-kore-vps.md) — cert-manager on kore-vps issues the platform wildcard certificates by DNS-01, from Let's Encrypt staging and then production
+- [`docs/ideas/0218-judge-close-tickets-closes-the-tickets-a-judge-merge-closes.md`](ideas/0218-judge-close-tickets-closes-the-tickets-a-judge-merge-closes.md) — With judge-close-tickets on in local, a judge merge closes each ticket its pull request names with Closes and leaves each ticket it names with Refs open.
+- [`docs/ideas/0219-judge-integration-check-refuses-a-head-not-green.md`](ideas/0219-judge-integration-check-refuses-a-head-not-green.md) — With judge-integration-check on in local, the judge refuses a head whose integration check failed or is still pending.
 
 ## Operations and Guides
 
