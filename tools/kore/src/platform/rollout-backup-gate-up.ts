@@ -20,7 +20,7 @@ export interface PlatformUpGatedInput {
   locks: PreflightLocks;
   onHost?: boolean;
   recover?: boolean;
-  up: () => Promise<void>;
+  up: (options?: { onHost: boolean }) => Promise<void>;
 }
 
 function releasePaths(repository: Repository, chartLock: string | undefined) {
@@ -53,6 +53,7 @@ export async function platformUpGated(
   input: PlatformUpGatedInput,
 ): Promise<void> {
   const { repository, runner, locks, onHost, recover, up } = input;
+  const run = () => up({ onHost: onHost === true });
   if (
     recover === true &&
     featureEnabled(repository.environment, platformRecoveryHoldFlag)
@@ -63,7 +64,7 @@ export async function platformUpGated(
     onHost: onHost === true,
   });
   if (!featureEnabled(repository.environment, "database-backups")) {
-    await up();
+    await run();
     return;
   }
   await guardRollout(
@@ -75,6 +76,6 @@ export async function platformUpGated(
       restorable,
       takeOnDemandBackup,
     },
-    up,
+    run,
   );
 }

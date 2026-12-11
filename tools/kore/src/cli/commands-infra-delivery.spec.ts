@@ -43,7 +43,9 @@ test("platform up hands the gate a run that composes the chart lock, then the te
     sharedRunner,
     { chartLock: "l.json", templateLock: "t.json" },
   );
-  expect(platformUp).toHaveBeenCalledWith(withURL, sharedRunner);
+  expect(platformUp).toHaveBeenCalledWith(withURL, sharedRunner, {
+    onHost: false,
+  });
 });
 
 test("platform up without --recover hands the rollout gate recover as false, so a plain up is never refused as a recover", async () => {
