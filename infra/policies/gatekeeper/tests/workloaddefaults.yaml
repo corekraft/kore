@@ -7,79 +7,122 @@ tests:
     cases:
       - name: admits-workload-with-every-default
         object: objects/wd-compliant.yaml
-        inventory: [objects/wi-ns-app.yaml]
+        inventory: [objects/wi-ns-app.yaml, objects/wd-pdb.yaml]
         assertions: [{ violations: 0 }]
       - name: rejects-deployment-with-one-replica
         object: objects/wd-single-replica.yaml
-        inventory: [objects/wi-ns-app.yaml]
+        inventory: [objects/wi-ns-app.yaml, objects/wd-pdb.yaml]
         assertions: [{ violations: 1, message: replicas }]
       - name: rejects-statefulset-with-one-replica
         object: objects/wd-statefulset-single.yaml
-        inventory: [objects/wi-ns-app.yaml]
+        inventory: [objects/wi-ns-app.yaml, objects/wd-pdb.yaml]
         assertions: [{ violations: 1, message: replicas }]
       - name: rejects-zero-replicas
         object: objects/wd-zero-replicas.yaml
-        inventory: [objects/wi-ns-app.yaml]
+        inventory: [objects/wi-ns-app.yaml, objects/wd-pdb.yaml]
         assertions: [{ violations: 1, message: replicas }]
-      - name: admits-absent-replicas-known-gap
+      - name: admits-absent-replicas-under-an-autoscaler-of-two
         object: objects/wd-absent-replicas.yaml
-        inventory: [objects/wi-ns-app.yaml]
+        inventory:
+          [
+            objects/wi-ns-app.yaml,
+            objects/wd-pdb.yaml,
+            objects/wd-hpa-min-two.yaml
+          ]
         assertions: [{ violations: 0 }]
+      - name: rejects-absent-replicas-without-an-autoscaler
+        object: objects/wd-absent-replicas.yaml
+        inventory: [objects/wi-ns-app.yaml, objects/wd-pdb.yaml]
+        assertions: [{ violations: 1, message: HorizontalPodAutoscaler }]
+      - name: rejects-absent-replicas-under-an-autoscaler-of-one
+        object: objects/wd-absent-replicas.yaml
+        inventory:
+          [
+            objects/wi-ns-app.yaml,
+            objects/wd-pdb.yaml,
+            objects/wd-hpa-min-one.yaml
+          ]
+        assertions: [{ violations: 1, message: HorizontalPodAutoscaler }]
+      - name: rejects-absent-replicas-under-an-autoscaler-of-another-workload
+        object: objects/wd-absent-replicas.yaml
+        inventory:
+          [
+            objects/wi-ns-app.yaml,
+            objects/wd-pdb.yaml,
+            objects/wd-hpa-other-target.yaml
+          ]
+        assertions: [{ violations: 1, message: HorizontalPodAutoscaler }]
       - name: rejects-rolling-update-allowing-an-unavailable-pod
         object: objects/wd-rolling-unavailable.yaml
-        inventory: [objects/wi-ns-app.yaml]
+        inventory: [objects/wi-ns-app.yaml, objects/wd-pdb.yaml]
         assertions: [{ violations: 1, message: unavailable }]
       - name: rejects-rolling-update-whose-default-is-a-quarter-unavailable
         object: objects/wd-rolling-absent.yaml
-        inventory: [objects/wi-ns-app.yaml]
+        inventory: [objects/wi-ns-app.yaml, objects/wd-pdb.yaml]
         assertions: [{ violations: 1, message: 25 percent }]
       - name: admits-max-unavailable-zero-percent
         object: objects/wd-rolling-percent.yaml
-        inventory: [objects/wi-ns-app.yaml]
+        inventory: [objects/wi-ns-app.yaml, objects/wd-pdb.yaml]
         assertions: [{ violations: 0 }]
       - name: rejects-memory-limit-different-from-request
         object: objects/wd-memory-unequal.yaml
-        inventory: [objects/wi-ns-app.yaml]
+        inventory: [objects/wi-ns-app.yaml, objects/wd-pdb.yaml]
         assertions: [{ violations: 1, message: memory request }]
       - name: rejects-container-without-memory-request
         object: objects/wd-memory-request-missing.yaml
-        inventory: [objects/wi-ns-app.yaml]
+        inventory: [objects/wi-ns-app.yaml, objects/wd-pdb.yaml]
         assertions: [{ violations: 1, message: memory request }]
       - name: rejects-job-without-memory-request
         object: objects/wd-job-no-memory.yaml
-        inventory: [objects/wi-ns-app.yaml]
+        inventory: [objects/wi-ns-app.yaml, objects/wd-pdb.yaml]
         assertions: [{ violations: 1, message: memory request }]
       - name: rejects-the-kore-owned-priority-class
         object: objects/wd-priority-kore.yaml
-        inventory: [objects/wi-ns-app.yaml]
+        inventory: [objects/wi-ns-app.yaml, objects/wd-pdb.yaml]
         assertions: [{ violations: 1, message: priorityClassName }]
       - name: rejects-hand-written-manifest-missing-every-default
         object: objects/wd-handwritten.yaml
+        inventory: [objects/wi-ns-app.yaml, objects/wd-pdb.yaml]
+        assertions: [{ violations: 5 }]
+      - name: rejects-workload-without-a-disruption-budget
+        object: objects/wd-compliant.yaml
         inventory: [objects/wi-ns-app.yaml]
-        assertions: [{ violations: 4 }]
+        assertions: [{ violations: 1, message: PodDisruptionBudget }]
+      - name: rejects-budget-allowing-two-unavailable-pods
+        object: objects/wd-compliant.yaml
+        inventory: [objects/wi-ns-app.yaml, objects/wd-pdb-unavailable-two.yaml]
+        assertions: [{ violations: 1, message: maxUnavailable }]
+      - name: rejects-budget-with-min-available-instead
+        object: objects/wd-compliant.yaml
+        inventory: [objects/wi-ns-app.yaml, objects/wd-pdb-min-available.yaml]
+        assertions: [{ violations: 1, message: maxUnavailable }]
+      - name: rejects-budget-that-selects-other-pods
+        object: objects/wd-compliant.yaml
+        inventory: [objects/wi-ns-app.yaml, objects/wd-pdb-other-selector.yaml]
+        assertions: [{ violations: 1, message: PodDisruptionBudget }]
       - name: admits-sign-in-bff-with-the-single-replica-label
         object: objects/wd-bff-labelled.yaml
-        inventory: [objects/wi-ns-app.yaml]
+        inventory: [objects/wi-ns-app.yaml, objects/wd-pdb.yaml]
         assertions: [{ violations: 0 }]
       - name: rejects-sign-in-bff-without-the-label
         object: objects/wd-bff-unlabelled.yaml
-        inventory: [objects/wi-ns-app.yaml]
+        inventory: [objects/wi-ns-app.yaml, objects/wd-pdb.yaml]
         assertions: [{ violations: 1, message: replicas }]
       - name: rejects-sign-in-bff-with-another-label-value
         object: objects/wd-bff-other-label.yaml
-        inventory: [objects/wi-ns-app.yaml]
+        inventory: [objects/wi-ns-app.yaml, objects/wd-pdb.yaml]
         assertions: [{ violations: 1, message: replicas }]
       - name: rejects-labelled-workload-not-named-bff
         object: objects/wd-label-not-bff.yaml
-        inventory: [objects/wi-ns-app.yaml]
+        inventory: [objects/wi-ns-app.yaml, objects/wd-pdb.yaml]
         assertions: [{ violations: 1, message: replicas }]
       - name: rejects-labelled-bff-with-zero-replicas
         object: objects/wd-bff-zero.yaml
-        inventory: [objects/wi-ns-app.yaml]
+        inventory: [objects/wi-ns-app.yaml, objects/wd-pdb.yaml]
         assertions: [{ violations: 1, message: replicas }]
       - name: bff-exemption-covers-the-replica-rule-alone
         object: objects/wd-bff-unavailable.yaml
-        inventory: [objects/wi-ns-app.yaml]
+        inventory: [objects/wi-ns-app.yaml, objects/wd-pdb.yaml]
         assertions: [{ violations: 1, message: unavailable }]
       - name: does-not-match-platform-namespaces
         object: objects/wd-platform-single.yaml

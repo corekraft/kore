@@ -994,7 +994,7 @@
         "kind": "local-chart",
         "chart": "infra/charts/kore-policy-sync",
         "version": "local",
-        "featureFlag": "platform-hostname-ownership",
+        "featureFlag": "policy-inventory",
         "ownsCRDs": [],
         "dependencies": ["gatekeeper", "kore-platform-apis"],
         "timeout": "5m",
@@ -1064,7 +1064,12 @@
         "version": "local",
         "featureFlag": "workload-defaults-admission",
         "ownsCRDs": [],
-        "dependencies": ["gatekeeper", "kore-workload-defaults-templates"],
+        "dependencies":
+          [
+            "gatekeeper",
+            "kore-workload-defaults-templates",
+            "kore-policy-sync"
+          ],
         "timeout": "5m",
         "readiness":
           [
