@@ -183,6 +183,7 @@ async function flagOn(split: boolean): Promise<void> {
   overlay.features = {
     ...overlay.features,
     "platform-hostname-ownership": true,
+    "policy-inventory": true,
     "service-listener-sets": true,
     "suborg-tenancy": true,
   };
