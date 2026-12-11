@@ -1,11 +1,32 @@
 import assert from "node:assert/strict";
-import { test } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { retainedResources } from "../cluster/index.js";
 import {
+  componentGatedOff,
+  featureEnabled,
+  type Component,
+  type Repository,
+} from "../config/index.js";
+import type { Runner } from "../runtime/index.js";
+import { uninstallGatedRelease } from "./gated-uninstall.js";
+import { assertNoOrphanedReleases } from "./gated-release.js";
+import {
+  checkOrphansOrRemove,
   selectRolloutRemovals,
   type RemovalComponent,
   type RetainedDataRead,
   type RolloutRemovalInput,
 } from "./rollout-removal.js";
+import {
+  fakeComponent,
+  fakeRepository,
+  fakeRunner,
+} from "./platform-support.js";
+
+vi.mock("../cluster/index.js");
+vi.mock("../config/index.js");
+vi.mock("./gated-release.js");
+vi.mock("./gated-uninstall.js");
 
 const ok = (resources: string[] = []): RetainedDataRead => ({
   ok: true,
@@ -152,3 +173,120 @@ test("refuses two removable releases that depend on each other, and removes noth
     /alpha, beta depend on each other/,
   );
 });
+
+const removable = (name: string, namespace = "platform") =>
+  fakeComponent({ name, namespace });
+
+function repositoryWith(components: Component[]): Repository {
+  const base = fakeRepository({ name: "vps", provider: "managed" });
+  return { ...base, catalog: { components } } as unknown as Repository;
+}
+
+const rollout = (components: Component[], runner: Runner) =>
+  checkOrphansOrRemove(repositoryWith(components), runner, true);
+
+const helmListing =
+  (names: string[]) => (_c: string, args: readonly string[]) =>
+    args.includes("list")
+      ? JSON.stringify(names.map((name) => ({ name })))
+      : "";
+
+const printed = () =>
+  vi.mocked(process.stdout.write).mock.calls.flat().join("");
+
+beforeEach(() => {
+  vi.mocked(componentGatedOff).mockReturnValue(true);
+  vi.mocked(featureEnabled).mockReturnValue(true);
+  vi.mocked(retainedResources).mockResolvedValue([]);
+  vi.spyOn(process.stdout, "write").mockImplementation(() => true);
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+test("uninstalls an off release that the rollout timer added, without purging data, and prints that it was removed", async () => {
+  const { runner } = fakeRunner(helmListing(["otlp-route"]));
+  await rollout([removable("otlp-route")], runner);
+  expect(uninstallGatedRelease).toHaveBeenCalledWith(
+    expect.anything(),
+    runner,
+    "otlp-route",
+    { yes: true, purgeData: false },
+  );
+  expect(printed()).toBe("removed otlp-route\n");
+});
+
+test("keeps an off release whose namespace holds retained data, prints why, and still removes the next release", async () => {
+  vi.mocked(retainedResources).mockImplementation(
+    async (_repo, _run, namespace) =>
+      namespace === "data" ? ["pvc/backstage-database"] : [],
+  );
+  const { runner } = fakeRunner(helmListing(["backstage", "otlp-route"]));
+  await rollout(
+    [removable("backstage", "data"), removable("otlp-route")],
+    runner,
+  );
+  expect(uninstallGatedRelease).toHaveBeenCalledOnce();
+  expect(printed()).toContain(
+    "kept backstage: namespace data holds retained data (pvc/backstage-database)\n",
+  );
+  expect(printed()).toContain("removed otlp-route\n");
+});
+
+test("stops the run at a failed uninstall, so the next release is not removed", async () => {
+  vi.mocked(uninstallGatedRelease).mockRejectedValueOnce(
+    new Error("helm uninstall alpha failed"),
+  );
+  const { runner } = fakeRunner(helmListing(["alpha", "beta"]));
+  await expect(
+    rollout([removable("alpha"), removable("beta")], runner),
+  ).rejects.toThrow("helm uninstall alpha failed");
+  expect(uninstallGatedRelease).toHaveBeenCalledOnce();
+});
+
+test.each([
+  ["fails", "helm list timed out", true, /helm list timed out/],
+  ["prints no JSON list", "Error: not a list", false, /not a JSON list/],
+])(
+  "stops the run when helm list %s, and removes nothing",
+  async (_case, outcome, rejects, message) => {
+    const { runner, run } = fakeRunner(() => outcome);
+    if (rejects) {
+      run.mockRejectedValueOnce(new Error(outcome));
+    }
+    await expect(rollout([removable("otlp-route")], runner)).rejects.toThrow(
+      message,
+    );
+    expect(uninstallGatedRelease).not.toHaveBeenCalled();
+  },
+);
+
+test("stops the run at a failed retained-data read and removes nothing", async () => {
+  vi.mocked(retainedResources).mockRejectedValue(
+    new Error("kubectl timed out"),
+  );
+  const { runner } = fakeRunner(helmListing(["otlp-route"]));
+  await expect(rollout([removable("otlp-route")], runner)).rejects.toThrow(
+    /could not read retained data of namespace platform: kubectl timed out/,
+  );
+  expect(uninstallGatedRelease).not.toHaveBeenCalled();
+});
+
+test.each([
+  ["the rollout-removal flag is off", false, true],
+  ["the run is not on host", true, false],
+])(
+  "when %s, refuses an off release as the orphan check does today",
+  async (_reason, flagOn, onHost) => {
+    vi.mocked(featureEnabled).mockReturnValue(flagOn);
+    const { runner, run } = fakeRunner();
+    await checkOrphansOrRemove(
+      repositoryWith([removable("otlp-route")]),
+      runner,
+      onHost,
+    );
+    expect(assertNoOrphanedReleases).toHaveBeenCalledOnce();
+    expect(run).not.toHaveBeenCalled();
+  },
+);

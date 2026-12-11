@@ -286,6 +286,21 @@ test("up hands the orphan check to itself and runs it after the configuration, b
   ]);
 });
 
+test("up runs the removal in place of the deferred orphan check, after the configuration, on an on-host run with the flag on", async () => {
+  vi.mocked(orphanCheckDeferred).mockReturnValue(true);
+  vi.mocked(featureEnabled).mockReturnValue(true);
+  const onHostLocal = { ...local, catalog: { components: [] } } as typeof local;
+  const { runner } = fakeRunner((_c, args) => {
+    if (args.includes("list")) {
+      order.push("removal");
+    }
+    return "[]";
+  });
+  await platformUp(onHostLocal, runner, { onHost: true });
+  expect(assertNoOrphanedReleases).not.toHaveBeenCalled();
+  expect(order.slice(2, 4)).toEqual(["configure", "removal"]);
+});
+
 test("a deferred orphan refusal fails up after configuring, and leaves the gate closed and the state unwritten", async () => {
   vi.mocked(orphanCheckDeferred).mockReturnValue(true);
   vi.mocked(assertNoOrphanedReleases).mockRejectedValueOnce(

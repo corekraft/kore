@@ -1,4 +1,15 @@
-import type { Component } from "../config/index.js";
+import { retainedResources } from "../cluster/index.js";
+import {
+  componentGatedOff,
+  featureEnabled,
+  platformRolloutRemoveFlag,
+  type Component,
+  type Repository,
+} from "../config/index.js";
+import type { Runner } from "../runtime/index.js";
+import { assertNoOrphanedReleases } from "./gated-release.js";
+import { uninstallGatedRelease } from "./gated-uninstall.js";
+import { errorMessage } from "./probe.js";
 
 export type RemovalComponent = Pick<
   Component,
@@ -136,4 +147,101 @@ export function selectRolloutRemovals(
     remove: removalOrder(components, candidates),
     keep: [...keep].map(([name, reason]) => ({ name, reason })),
   };
+}
+
+const rolloutTimerSelector = "kore.dev/added-by=rollout-timer";
+
+function labelledReleaseNames(stdout: string): string[] {
+  let releases: unknown;
+  try {
+    releases = JSON.parse(stdout);
+  } catch {
+    releases = undefined;
+  }
+  if (!Array.isArray(releases)) {
+    throw new Error(
+      `helm list returned output that is not a JSON list of releases, so nothing was removed. Run helm list --all-namespaces --selector ${rolloutTimerSelector} --output json to see the output, then run the rollout again.`,
+    );
+  }
+  return releases.map((release: unknown) =>
+    String((release as { name: unknown }).name),
+  );
+}
+
+async function retainedByNamespace(
+  repository: Repository,
+  runner: Runner,
+  components: Component[],
+): Promise<Record<string, RetainedDataRead>> {
+  const reads: Record<string, RetainedDataRead> = {};
+  for (const namespace of new Set(components.map((c) => c.namespace))) {
+    try {
+      const resources = await retainedResources(repository, runner, namespace);
+      reads[namespace] = { ok: true, resources };
+    } catch (error) {
+      reads[namespace] = { ok: false, error: errorMessage(error) };
+    }
+  }
+  return reads;
+}
+
+async function removeOffReleases(
+  repository: Repository,
+  runner: Runner,
+): Promise<void> {
+  const { components } = repository.catalog;
+  const offComponents = components.filter(
+    (component) =>
+      component.kind !== "manifest" &&
+      componentGatedOff(repository.environment, component),
+  );
+  const listing = await runner.run(
+    "helm",
+    [
+      "list",
+      "--all-namespaces",
+      "--selector",
+      rolloutTimerSelector,
+      "--kube-context",
+      repository.environment.kubeContext,
+      "--output",
+      "json",
+    ],
+    { capture: true },
+  );
+  const plan = selectRolloutRemovals({
+    components,
+    offReleases: offComponents.map((component) => component.name),
+    labelledReleases: labelledReleaseNames(listing.stdout),
+    retainedByNamespace: await retainedByNamespace(
+      repository,
+      runner,
+      offComponents,
+    ),
+  });
+  for (const name of plan.remove) {
+    await uninstallGatedRelease(repository, runner, name, {
+      yes: true,
+      purgeData: false,
+    });
+    process.stdout.write(`removed ${name}\n`);
+  }
+  for (const { name, reason } of plan.keep) {
+    process.stdout.write(`kept ${name}: ${reason}\n`);
+  }
+}
+
+export async function checkOrphansOrRemove(
+  repository: Repository,
+  runner: Runner,
+  onHost: boolean,
+): Promise<void> {
+  if (
+    onHost &&
+    featureEnabled(repository.environment, platformRolloutRemoveFlag)
+  ) {
+    await removeOffReleases(repository, runner);
+    return;
+  }
+  await assertNoOrphanedReleases(repository, runner);
 }

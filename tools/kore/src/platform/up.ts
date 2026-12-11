@@ -15,7 +15,6 @@ import {
   openApplicationAdmission,
   orphanCheckDeferred,
 } from "./bootstrap.js";
-import { assertNoOrphanedReleases } from "./gated-release.js";
 import { enrollPlatformNamespaces } from "./enrollment.js";
 import {
   awaitArgocdDelivery,
@@ -23,6 +22,7 @@ import {
   reconcileConfigurations,
   reconcileStagedConfigurations,
 } from "./handover.js";
+import { checkOrphansOrRemove } from "./rollout-removal.js";
 import { writePlatformState } from "./platform-state.js";
 
 export async function platformUp(
@@ -48,7 +48,7 @@ export async function platformUp(
   }
   await reconcileConfigurations(repository, runner, { onHost });
   if (orphanCheckDeferred(repository)) {
-    await assertNoOrphanedReleases(repository, runner);
+    await checkOrphansOrRemove(repository, runner, onHost);
   }
   await awaitArgocdDelivery(repository, runner);
   await reconcileStagedConfigurations(repository, runner, { onHost });

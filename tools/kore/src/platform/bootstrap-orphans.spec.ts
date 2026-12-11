@@ -66,6 +66,23 @@ test("with the rollback-order flag on, an orphaned release is reported after the
   expect(order).toEqual(["cluster", "close-gate", "reconcile:gate", "orphans"]);
 });
 
+test("with the rollback-order and rollout-removal flags on, the removal runs at the later position and the orphan check never runs", async () => {
+  vi.mocked(featureEnabled).mockReturnValue(true);
+  const { runner } = fakeRunner((_c, args) => {
+    if (args.includes("list")) {
+      order.push("removal");
+    }
+    return "[]";
+  });
+  await bootstrapControllers(
+    { ...local, catalog: { components: [] } } as typeof local,
+    runner,
+    { onHost: true },
+  );
+  expect(order).toEqual(["cluster", "close-gate", "reconcile:gate", "removal"]);
+  expect(assertNoOrphanedReleases).not.toHaveBeenCalled();
+});
+
 test("with the rollback-order flag off, an orphaned release stops bootstrap before any component runs", async () => {
   vi.mocked(assertNoOrphanedReleases).mockRejectedValueOnce(
     new Error("helm uninstall agentgateway"),
