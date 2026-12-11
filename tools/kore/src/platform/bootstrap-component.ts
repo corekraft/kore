@@ -13,7 +13,7 @@ import {
   ensurePortalSecrets,
 } from "./portal-secrets.js";
 import { assertMetricsServerUnowned } from "./metrics-server-ownership.js";
-import { reconcileIfNeeded } from "./reconcile.js";
+import { reconcileIfNeeded, type ReconcileOptions } from "./reconcile.js";
 
 const NEEDS_APISERVER: ReadonlySet<string> = new Set([
   "keycloak-operator",
@@ -27,6 +27,7 @@ export async function bootstrapComponent(
   runner: Runner,
   component: Component,
   afterGatekeeper: boolean,
+  options: ReconcileOptions = {},
 ): Promise<void> {
   if (afterGatekeeper) {
     await waitForGatekeeperAdmission(repository, runner);
@@ -41,7 +42,7 @@ export async function bootstrapComponent(
     await waitForApiserverReady(repository, runner, component);
   }
   await enrollSharedGatewayRoute(repository, runner, component);
-  await reconcileIfNeeded(repository, runner, component);
+  await reconcileIfNeeded(repository, runner, component, options);
   if (component.name === "argocd") {
     await applyChartCredential(repository, runner);
   }

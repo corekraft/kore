@@ -228,6 +228,7 @@ const entryPoints = [
   "platformPlan",
   "platformPortalFlag",
   "platformRecoveryHoldFlag",
+  "platformRolloutRemoveFlag",
   "platformSyncWindowFlag",
   "policyPromotionErrors",
   "portalStagedInstallFlag",
