@@ -24,6 +24,8 @@ AGENT_ITEMS=(
   kore.orchestrator.app-id kore.orchestrator.installation-id kore.orchestrator.private-key
 )
 JUDGE_ITEMS=(kore.judge.pat kore.judge.app-id kore.judge.installation-id kore.judge.private-key)
+JUDGE_VM=kore-judge
+JUDGE_USER=judge
 OVERLAY_FILE="${KORE_LOCAL_OVERLAY:-$(cd "$(dirname "$0")/../../.." && pwd)/infra/environments/local/environment.yaml}"
 
 judge_queue_on() {
@@ -51,6 +53,64 @@ read_keychain_items() {
   done
   unset value
   JSON="{$JSON}"
+}
+
+transfer_to_judge() {
+  local vps="$1" age_pub remote
+  local store='~/.config/kore/identities.sops.json'
+
+  banner "Send the judge identity to $JUDGE_VM, through $vps"
+
+  stage "Check you are ready"
+  say "The judge host is the VM $JUDGE_VM on $vps. It runs no SSH server, so the values go through $vps with incus exec."
+  if (( DRY_RUN )); then
+    note "Dry run: nothing is read from the keychain or sent."
+  else
+    note "Values go from your keychain to $vps over ssh stdin, then into the VM. No file or command line holds one."
+    command -v security >/dev/null 2>&1 || { warn "needs macOS's \`security\` tool: run this on the Mac"; exit 1; }
+    command -v ssh >/dev/null 2>&1 || { warn "needs \`ssh\`"; exit 1; }
+  fi
+
+  stage "Read the judge identities from the keychain"
+  if (( DRY_RUN )); then
+    for item in "${JUDGE_ITEMS[@]}"; do note "[dry run] would read keychain item $item"; done
+  else
+    read_keychain_items "${JUDGE_ITEMS[@]}"
+    if (( COUNT == 0 )); then
+      warn "no judge identity in the keychain, so there is nothing to send; run \`bash tools/harness/wizards/identities.sh\` first"
+      exit 1
+    fi
+  fi
+
+  stage "Read the judge VM's age public key"
+  if (( DRY_RUN )); then
+    note "[dry run] would ask $JUDGE_VM on $vps for its age public key (age-keygen -y)"
+    age_pub="age1dryrun"
+  else
+    age_pub=$(ssh -- "$vps" "incus exec $JUDGE_VM -- runuser -l $JUDGE_USER -c 'mise exec -- age-keygen -y ~/.config/sops/age/keys.txt'" 2>/dev/null | paste -sd, -) || age_pub=""
+    if [[ ! "$age_pub" =~ ^age1[a-z0-9]+(,age1[a-z0-9]+)*$ ]]; then
+      warn "could not read an age public key on $JUDGE_VM through $vps"
+      say "Run the playbook so the judge role creates the key on $JUDGE_VM, then rerun this step."
+      exit 1
+    fi
+    printf '  %s✓ read%s the age public key of %s\n' "$GREEN" "$RESET" "$JUDGE_VM"
+  fi
+
+  stage "Send the judge identities, encrypted"
+  if (( DRY_RUN )); then
+    note "[dry run] would send ${JUDGE_ITEMS[*]} to $JUDGE_VM on $vps, encrypted to its age key, into $store"
+    return 0
+  fi
+  confirm "Send $COUNT judge identity item(s) to $JUDGE_VM on $vps, replacing its identity store?" || exit 1
+  remote="incus exec $JUDGE_VM -- runuser -l $JUDGE_USER -c 'umask 077 && mkdir -p ~/.config/kore && { mise exec -- sops --config /dev/null encrypt --age $age_pub --input-type json --output-type json /dev/stdin > ~/.config/kore/identities.sops.json.new && mv ~/.config/kore/identities.sops.json.new ~/.config/kore/identities.sops.json; } || { rm -f ~/.config/kore/identities.sops.json.new; exit 1; }'"
+  if printf '%s' "$JSON" | ssh -- "$vps" "$remote"; then
+    unset JSON
+    printf '  %s✓ stored%s the judge identities on %s, encrypted\n' "$GREEN" "$RESET" "$JUDGE_VM"
+  else
+    unset JSON
+    warn "could not store the judge identities on $JUDGE_VM through $vps; is sops installed in the VM?"
+    exit 1
+  fi
 }
 
 removal_note() {
@@ -207,9 +267,10 @@ REPO="corekraft/kore"
 ACCOUNT="kore"
 ENV_FILE=/dev/null
 
-USAGE='Usage: identities.sh [--dry-run] [--transfer <user@host> [--no-judge]]'
+USAGE='Usage: identities.sh [--dry-run] [--transfer <user@host> [--no-judge]] [--judge <user@vps>]'
 DRY_RUN=0
 TRANSFER_HOST=""
+JUDGE_HOST=""
 NO_JUDGE=0
 while (( $# )); do
   case "$1" in
@@ -220,12 +281,21 @@ while (( $# )); do
       TRANSFER_HOST="$2"
       [[ "$TRANSFER_HOST" =~ ^[A-Za-z0-9_][A-Za-z0-9._@-]*$ ]] || { printf 'Not a host: %s. %s\n' "$TRANSFER_HOST" "$USAGE" >&2; exit 2; }
       shift ;;
+    --judge)
+      [[ $# -ge 2 ]] || { printf -- '--judge needs a host. %s\n' "$USAGE" >&2; exit 2; }
+      JUDGE_HOST="$2"
+      [[ "$JUDGE_HOST" =~ ^[A-Za-z0-9_][A-Za-z0-9._@-]*$ ]] || { printf 'Not a host: %s. %s\n' "$JUDGE_HOST" "$USAGE" >&2; exit 2; }
+      shift ;;
     *) printf 'Unknown option %s. %s\n' "$1" "$USAGE" >&2; exit 2 ;;
   esac
   shift
 done
 if (( NO_JUDGE )) && [[ -z "$TRANSFER_HOST" ]]; then
   printf -- '--no-judge goes with --transfer <user@host>. %s\n' "$USAGE" >&2
+  exit 2
+fi
+if [[ -n "$JUDGE_HOST" && -n "$TRANSFER_HOST" ]]; then
+  printf -- '--judge sends only to the judge host, so it cannot go with --transfer. %s\n' "$USAGE" >&2
   exit 2
 fi
 
@@ -326,6 +396,14 @@ transfer_identities() {
     exit 1
   fi
 }
+
+if [[ -n "$JUDGE_HOST" ]]; then
+  TOTAL_STAGES=4
+  transfer_to_judge "$JUDGE_HOST"
+  say "On $JUDGE_VM the judge reads these identities."
+  finish
+  return 0
+fi
 
 if [[ -n "$TRANSFER_HOST" ]]; then
   TOTAL_STAGES=4

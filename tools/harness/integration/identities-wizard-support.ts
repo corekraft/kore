@@ -128,6 +128,7 @@ export const read = (path: string) =>
 
 export const HOST = "agent@kore-agents";
 export const YES = "\ny\n";
+export const VPS = "agent@kore-vps";
 
 export const AGENT_NAMES = [
   "kore.writer.app-id",
@@ -168,3 +169,8 @@ export function sentKeys(box: Sandbox): string[] {
   const sent: Record<string, string> = JSON.parse(read(box.sshStdin));
   return Object.keys(sent).sort();
 }
+
+export const sshCalls = (box: Sandbox): string[] =>
+  read(box.calls)
+    .split("\n")
+    .filter((line) => line.startsWith("ssh "));
