@@ -40,7 +40,7 @@ The match fails, and the diff stays a mismatch, when any of these holds:
 - the chart's templates use `lookup` or `.Capabilities`, because their output differs from what a render shows;
 - a tagged toggle's flag cannot be named from the kore code that sets the toggle's value;
 - a fixture's render with the flag off differs between base and head, in any case the rule tests;
-- a fixture's render with the flag on does not differ between base and head;
+- no fixture's render with the flag on differs between base and head;
 - the flag is not off in every overlay.
 
 ## Audit mode
@@ -58,7 +58,7 @@ The rule is not yet built. This record states the rule and its audit mode; the b
 
 A render comparison shows what `helm template` prints for each fixture. It does not show the following.
 
-- **That the edit sits behind the toggle.** A differing flag-on render shows that the toggle changes some output. It does not show that the difference comes from the edited lines, or that the edited lines sit in a branch the toggle controls.
+- **That the edit sits behind the toggle.** A differing flag-on render shows that some part of the diff changes output when the toggle is on. It does not show that every edited line sits in a branch the toggle controls.
 - **Values no fixture sets.** A branch that no fixture reaches is not checked. This includes a branch that another flag turns on in some overlay, because the fixtures do not model each overlay.
 - **Real inputs.** A value file or a service record that no fixture carries is not checked.
 - **What a cluster does.** A render is output text. It does not show how a cluster applies it, what a `crds/` change does, or what a value set that `values.schema.json` now refuses would break.
