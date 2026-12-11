@@ -1,8 +1,17 @@
 import { expect, test, vi } from "vitest";
-import type { Repository } from "../config/index.js";
+import { alertEmailErrors, type Repository } from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
 import { liveAlertEmail } from "./live-alert-email.js";
 import { fakeRepository, fakeRunner } from "./platform-support.js";
+
+vi.mock("../config/index.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../config/index.js")>()),
+  featureEnabled: vi.fn(
+    (environment: { features?: Record<string, boolean> }, flag: string) =>
+      environment.features?.[flag] === true,
+  ),
+  alertEmailErrors: vi.fn(() => []),
+}));
 
 const fixedError =
   "the alert delivery settings of the live release are not readable or not complete; set the KORE_ALERT_ variables or environment.alertEmail";
@@ -39,27 +48,19 @@ function runnerReplying(stdout: string) {
 }
 
 function runnerFailing(message: string) {
-  const run = vi.fn<Runner["run"]>(async () => {
-    throw new Error(message);
-  });
+  const run = vi.fn<Runner["run"]>(() => Promise.reject(new Error(message)));
   return { runner: { run } as Runner, run };
 }
 
-test("leaves the repository as it is and reads nothing when the alert keep flag is off", async () => {
-  const repository = fakeRepository({ features: { "platform-portal": true } });
-  const { runner, run } = runnerReplying(JSON.stringify(liveValues));
-
-  expect(await liveAlertEmail(repository, runner, {})).toBe(repository);
-  expect(run).not.toHaveBeenCalled();
-});
-
-test("leaves the repository as it is and reads nothing when the portal flag is off", async () => {
-  const repository = fakeRepository({
+test("leaves the repository as it is and reads nothing when the alert keep flag or the portal flag is off", async () => {
+  const keepOff = fakeRepository({ features: { "platform-portal": true } });
+  const portalOff = fakeRepository({
     features: { "platform-alert-keep": true },
   });
   const { runner, run } = runnerReplying(JSON.stringify(liveValues));
 
-  expect(await liveAlertEmail(repository, runner, {})).toBe(repository);
+  expect(await liveAlertEmail(keepOff, runner, {})).toBe(keepOff);
+  expect(await liveAlertEmail(portalOff, runner, {})).toBe(portalOff);
   expect(run).not.toHaveBeenCalled();
 });
 
@@ -145,10 +146,11 @@ test("throws the fixed text when the release values are not JSON", async () => {
   );
 });
 
-test("throws the fixed text, without the address, when the live release leaves a field absent", async () => {
-  const { runner } = runnerReplying(
-    JSON.stringify({ alerting: liveValues.alerting, "grafana.ini": {} }),
-  );
+test("throws the fixed text, without the address, when the filled settings are not complete", async () => {
+  const { runner } = runnerReplying(JSON.stringify(liveValues));
+  vi.mocked(alertEmailErrors).mockReturnValueOnce([
+    "alert SMTP host is required",
+  ]);
 
   const failure = liveAlertEmail(repositoryWith(), runner, {});
 
