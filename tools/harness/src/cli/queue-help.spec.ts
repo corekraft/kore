@@ -7,6 +7,7 @@ import {
   queueDomain,
 } from "./queue-help.js";
 import { queueMergeHelp } from "./queue-merge-help.js";
+import { releaseChecksHelp } from "./queue-release-checks-help.js";
 
 vi.mock("./queue-commands.js", () => ({
   nextCommand: {
@@ -108,8 +109,10 @@ describe("the queue domain table", () => {
       "escalate",
       "lanes-ready",
       "merge",
+      "release-checks",
     ]);
     expect(queueDomain["merge"]?.help).toBe(queueMergeHelp);
+    expect(queueDomain["release-checks"]?.help).toBe(releaseChecksHelp);
     expect(queueDomain["next"]?.help).toBe(nextHelp);
     expect(queueDomain["escalate"]?.help).toBe(escalateHelp);
     expect(queueDomain["lanes-ready"]?.help).toBe(lanesReadyHelp);
