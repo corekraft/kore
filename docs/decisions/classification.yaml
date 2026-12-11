@@ -1147,4 +1147,9 @@
       "home": "platform-releases",
       "why": "The rollout timer on kore-vps removes a release only when five conditions hold.",
     },
+  "0256":
+    {
+      "home": "evidence-activation",
+      "why": "The local activation rule for flags, which says what a flag turned on in local rests on.",
+    },
 }
