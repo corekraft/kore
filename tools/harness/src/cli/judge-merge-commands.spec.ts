@@ -1,18 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  approvalFor,
-  approvalText,
-  JudgeError,
-  summary,
-  type Trail,
-} from "../judge/index.js";
-import { trailFor } from "./judge-verdict.js";
+import { approvalText, JudgeError, summary } from "../judge/index.js";
+import { targetOf, verdictOf } from "./judge-merge-verdict.js";
 import {
   checkedPrecheck,
   failed,
   prNumber,
   record,
-  repoOf,
   reviewersOf,
 } from "./judge-shared.js";
 import { ownerLoginFor } from "./judge-owner.js";
@@ -23,15 +16,15 @@ vi.mock("../judge/index.js", () => ({
   UPSTREAM_RULE: "judge-upstream-gate",
   JudgeError: class extends Error {},
   summary: vi.fn(),
-  approvalFor: vi.fn(),
   approvalText: vi.fn(),
 }));
 vi.mock("../flow/index.js", () => ({ DEFAULT_COST: {} }));
 vi.mock("../runtime/index.js", () => ({ REPOSITORY_OPTIONS: {} }));
 vi.mock("./judge-owner.js", () => ({ ownerLoginFor: vi.fn() }));
-vi.mock("./judge-target.js", () => ({ appModeOf: vi.fn() }));
-vi.mock("./judge-verdict.js", () => ({
-  trailFor: vi.fn(),
+vi.mock("./judge-merge-verdict.js", () => ({
+  targetOf: vi.fn(),
+  verdictOf: vi.fn(),
+  repoHint: vi.fn(() => ""),
   carryLines: vi.fn(() => ""),
   carryJson: vi.fn(() => ({})),
 }));
@@ -41,26 +34,16 @@ vi.mock("./judge-merge-release.js", () => ({
   refuseMerged: vi.fn(),
 }));
 
-const JUDGE_APPROVED: Trail = {
-  approvals: [
-    {
-      kind: "judge",
-      login: "kore-judge",
-      commit: "abc1234",
-      at: "2026-01-02T03:00:00Z",
-    },
-  ],
-  sendBacks: [],
+const APPROVAL = {
+  kind: "judge" as const,
+  login: "kore-judge",
+  commit: "abc1234",
+  at: "2026-01-02T03:00:00Z",
 };
 
 beforeEach(() => {
-  vi.mocked(trailFor).mockResolvedValue(JUDGE_APPROVED);
-  vi.mocked(approvalFor).mockReturnValue({
-    kind: "judge",
-    login: "kore-judge",
-    commit: "abc1234",
-    at: "2026-01-02T03:00:00Z",
-  });
+  vi.mocked(verdictOf).mockResolvedValue({ approval: APPROVAL, carries: [] });
+  vi.mocked(targetOf).mockResolvedValue({ repo: REPO, app: false });
   vi.mocked(approvalText).mockReturnValue(
     "the judge approval by kore-judge at 2026-01-02T03:00:00Z",
   );
@@ -80,7 +63,6 @@ describe("harness judge merge", () => {
   it("re-runs the precheck and squash-merges the head it verified", async () => {
     const { context, run, stdout } = contextOf("42");
     vi.mocked(prNumber).mockReturnValue(42);
-    vi.mocked(repoOf).mockResolvedValue(REPO);
     vi.mocked(reviewersOf).mockResolvedValue(["bot"]);
     vi.mocked(checkedPrecheck).mockResolvedValue(reportOf());
 
@@ -257,9 +239,7 @@ describe("harness judge merge: the approval gate", () => {
     );
     vi.mocked(prNumber).mockReturnValue(42);
     vi.mocked(checkedPrecheck).mockResolvedValue(reportOf());
-    vi.mocked(approvalFor).mockImplementation(() => {
-      throw refusal;
-    });
+    vi.mocked(verdictOf).mockRejectedValue(refusal);
     vi.mocked(failed).mockReturnValue(1);
 
     expect(await mergeCommands.merge?.run(context)).toBe(1);
@@ -267,29 +247,15 @@ describe("harness judge merge: the approval gate", () => {
     expect(failed).toHaveBeenCalledWith(context, refusal);
   });
 
-  it("asks the gate about the verified head, with the approve and merge commands to rerun", async () => {
+  it("asks for the verdict of the verified head in the target repository", async () => {
     const { context } = contextOf("42");
     vi.mocked(prNumber).mockReturnValue(42);
     vi.mocked(checkedPrecheck).mockResolvedValue(reportOf());
 
     await mergeCommands.merge?.run(context);
-    expect(approvalFor).toHaveBeenCalledWith(JUDGE_APPROVED, "abc1234", 42, {
-      merge: "harness judge merge 42",
-    });
-  });
-
-  it("reads the verdict of the verified head for the repository and its rerun", async () => {
-    const { context } = contextOf("42");
-    vi.mocked(prNumber).mockReturnValue(42);
-    vi.mocked(checkedPrecheck).mockResolvedValue(reportOf());
-
-    vi.mocked(repoOf).mockResolvedValue(REPO);
-    await mergeCommands.merge?.run(context);
-    expect(trailFor).toHaveBeenCalledWith(context, {
-      root: ROOT,
-      repo: REPO,
-      pr: 42,
-      rerun: "harness judge merge 42",
-    });
+    expect(verdictOf).toHaveBeenCalledWith(
+      { context, root: ROOT, repo: REPO, pr: 42, app: false },
+      "abc1234",
+    );
   });
 });
