@@ -1,14 +1,11 @@
-import { LOCAL_ENVIRONMENT } from "../flag/index.js";
+import { LOCAL_ENVIRONMENT, outcomeFields } from "../flag/index.js";
 import { outcomeSection } from "../idea/index.js";
+import { headOutcomes } from "../judge/index.js";
 
 export type Api = (args: readonly string[]) => Promise<string>;
 
 const MAIN = "main";
-const IDEAS = "docs/ideas";
-const RAW = "Accept: application/vnd.github.raw";
-const IDEA_FILES_JQ = '.[] | select(.type == "file") | .path';
 const NAME = /"name"\s*:\s*"([^"]+)"/;
-const FIELD = /^- ([A-Za-z]+):\s*(.*)$/;
 
 function namesOn(lines: readonly string[], sign: "+" | "-"): string[] {
   return lines
@@ -25,45 +22,18 @@ export function flagsAdded(patch: string): string[] | undefined {
   return namesOn(lines, "+").filter((name) => !removed.includes(name));
 }
 
-function fieldsOf(section: string): Map<string, string> {
-  const fields = new Map<string, string>();
-  for (const line of section.split("\n")) {
-    const match = FIELD.exec(line);
-    if (match?.[1] !== undefined && !fields.has(match[1])) {
-      fields.set(match[1], (match[2] ?? "").trim());
-    }
-  }
-  return fields;
-}
-
-function encodedPath(path: string): string {
-  return path.split("/").map(encodeURIComponent).join("/");
-}
-
 export async function verifiedFlagsOnMain(
   api: Api,
   repo: string,
 ): Promise<Set<string>> {
-  const listing = await api([
-    "api",
-    `repos/${repo}/contents/${IDEAS}?ref=${MAIN}`,
-    "--jq",
-    IDEA_FILES_JQ,
-  ]);
+  const records = headOutcomes(api, repo, MAIN);
   const found = new Set<string>();
-  for (const path of listing.split("\n").filter((line) => line !== "")) {
-    const section = outcomeSection(
-      await api([
-        "api",
-        "-H",
-        RAW,
-        `repos/${repo}/contents/${encodedPath(path)}?ref=${MAIN}`,
-      ]),
-    );
+  for (const record of await records.list()) {
+    const section = outcomeSection(await records.source(record));
     if (section === undefined) {
       continue;
     }
-    const fields = fieldsOf(section);
+    const fields = outcomeFields(section);
     const flag = fields.get("Flag");
     if (
       flag !== undefined &&

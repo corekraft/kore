@@ -1,53 +1,68 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { outcomeSection } from "../idea/index.js";
+import { outcomeFields } from "../flag/index.js";
+import { type IdeaRecord, outcomeSection } from "../idea/index.js";
+import { headOutcomes } from "../judge/index.js";
 import {
   flagsAdded,
   verifiedFlagsOnMain,
 } from "./judge-expand-proof-outcomes.js";
 
+vi.mock("../judge/index.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../judge/index.js")>()),
+  headOutcomes: vi.fn(),
+}));
 vi.mock("../idea/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../idea/index.js")>()),
   outcomeSection: vi.fn(),
 }));
+vi.mock("../flag/index.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../flag/index.js")>()),
+  outcomeFields: vi.fn(),
+}));
 
 const REPO = "corekraft/kore";
+const API = vi.fn(async (_args: readonly string[]) => "");
 
-function outcome(fields: Record<string, string>): string {
-  const lines = Object.entries(fields).map(
-    ([key, value]) => `- ${key}: ${value}`,
-  );
-  return ["# Idea", "", "## Outcome", "", ...lines].join("\n");
+function recordOf(path: string): IdeaRecord {
+  return {
+    number: "0007",
+    slug: "new",
+    path,
+    title: "",
+    summary: "",
+    hypothesis: "",
+    expectedOutcome: "",
+    measurement: "",
+    safetyPattern: "",
+    date: "",
+  };
 }
 
-const CONFIRMED_LOCAL = outcome({
+function ideasOn(
+  ...ideas: [path: string, fields: Record<string, string>][]
+): void {
+  const texts = new Map<string, string>();
+  const fieldsByText = new Map<string, Map<string, string>>();
+  ideas.forEach(([path, fields], index) => {
+    const text = `outcome ${index}`;
+    texts.set(path, text);
+    fieldsByText.set(text, new Map(Object.entries(fields)));
+  });
+  vi.mocked(headOutcomes).mockReturnValue({
+    list: async () => ideas.map(([path]) => recordOf(path)),
+    source: async (record) => texts.get(record.path) ?? "",
+  });
+  vi.mocked(outcomeFields).mockImplementation(
+    (text) => fieldsByText.get(text) ?? new Map(),
+  );
+}
+
+const CONFIRMED_LOCAL = {
   Kind: "verification",
   Result: "confirmed",
   Environment: "local",
   Flag: "new-flag",
-});
-
-type Route = [match: string, answer: string | Error];
-
-function apiOf(routes: Route[]) {
-  return vi.fn(async (args: readonly string[]) => {
-    const key = args.join(" ");
-    const hit = routes.find(([match]) => key.includes(match));
-    if (hit === undefined) {
-      throw new Error(`unexpected gh call: ${key}`);
-    }
-    if (hit[1] instanceof Error) {
-      throw hit[1];
-    }
-    return hit[1];
-  });
-}
-
-function ideasOn(record: string): Route[] {
-  return [
-    ["contents/docs/ideas?ref=main", "docs/ideas/0007-new.md\n"],
-    ["contents/docs/ideas/0007-new.md?ref=main", record],
-  ];
-}
+};
 
 beforeEach(() => {
   vi.mocked(outcomeSection).mockImplementation((text) => text);
@@ -71,65 +86,43 @@ describe("flagsAdded reads the flag names a catalog diff adds", () => {
 
 describe("verifiedFlagsOnMain counts only a confirmed local verification", () => {
   it("counts a flag whose idea record on main confirms it locally", async () => {
-    const api = apiOf(ideasOn(CONFIRMED_LOCAL));
-    expect(await verifiedFlagsOnMain(api, REPO)).toEqual(new Set(["new-flag"]));
+    ideasOn(["docs/ideas/0007-new.md", CONFIRMED_LOCAL]);
+    expect(await verifiedFlagsOnMain(API, REPO)).toEqual(new Set(["new-flag"]));
   });
 
   it("does not count an outcome recorded for another environment", async () => {
-    const api = apiOf(
-      ideasOn(
-        CONFIRMED_LOCAL.replace(
-          "Environment: local",
-          "Environment: production",
-        ),
-      ),
-    );
-    expect((await verifiedFlagsOnMain(api, REPO)).has("new-flag")).toBe(false);
+    ideasOn([
+      "docs/ideas/0007-new.md",
+      { ...CONFIRMED_LOCAL, Environment: "production" },
+    ]);
+    expect((await verifiedFlagsOnMain(API, REPO)).has("new-flag")).toBe(false);
   });
 
   it("does not count an inconclusive result", async () => {
-    const api = apiOf(
-      ideasOn(
-        CONFIRMED_LOCAL.replace("Result: confirmed", "Result: inconclusive"),
-      ),
-    );
-    expect((await verifiedFlagsOnMain(api, REPO)).has("new-flag")).toBe(false);
+    ideasOn([
+      "docs/ideas/0007-new.md",
+      { ...CONFIRMED_LOCAL, Result: "inconclusive" },
+    ]);
+    expect((await verifiedFlagsOnMain(API, REPO)).has("new-flag")).toBe(false);
   });
 
   it("does not count an experiment, only a verification", async () => {
-    const api = apiOf(
-      ideasOn(
-        CONFIRMED_LOCAL.replace("Kind: verification", "Kind: experiment"),
-      ),
-    );
-    expect((await verifiedFlagsOnMain(api, REPO)).has("new-flag")).toBe(false);
+    ideasOn([
+      "docs/ideas/0007-new.md",
+      { ...CONFIRMED_LOCAL, Kind: "experiment" },
+    ]);
+    expect((await verifiedFlagsOnMain(API, REPO)).has("new-flag")).toBe(false);
   });
 
   it("skips an idea record with no outcome section", async () => {
+    ideasOn(["docs/ideas/0007-new.md", CONFIRMED_LOCAL]);
     vi.mocked(outcomeSection).mockReturnValueOnce(undefined);
-    const api = apiOf(ideasOn(CONFIRMED_LOCAL));
-    expect((await verifiedFlagsOnMain(api, REPO)).size).toBe(0);
+    expect((await verifiedFlagsOnMain(API, REPO)).size).toBe(0);
   });
 
-  it("looks up an idea record whose name has a space with the space encoded", async () => {
-    const api = apiOf([
-      ["contents/docs/ideas?ref=main", "docs/ideas/my idea.md\n"],
-      ["contents/docs/ideas/my%20idea.md?ref=main", CONFIRMED_LOCAL],
-    ]);
-    expect(await verifiedFlagsOnMain(api, REPO)).toEqual(new Set(["new-flag"]));
-  });
-
-  it("reads the idea records at ref main", async () => {
-    const api = apiOf(ideasOn(CONFIRMED_LOCAL));
-    await verifiedFlagsOnMain(api, REPO);
-    const calls = api.mock.calls.map(([args]) => args.join(" "));
-    expect(
-      calls.some((call) => call.includes("contents/docs/ideas?ref=main")),
-    ).toBe(true);
-    expect(
-      calls.some((call) =>
-        call.includes("contents/docs/ideas/0007-new.md?ref=main"),
-      ),
-    ).toBe(true);
+  it("reads the idea records at the main ref of the repository", async () => {
+    ideasOn(["docs/ideas/0007-new.md", CONFIRMED_LOCAL]);
+    await verifiedFlagsOnMain(API, REPO);
+    expect(headOutcomes).toHaveBeenCalledWith(API, REPO, "main");
   });
 });
