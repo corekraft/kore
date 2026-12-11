@@ -125,7 +125,7 @@ beforeEach(() => {
   vi.mocked(fullWorkflowPresent).mockResolvedValue(true);
   vi.mocked(gatherChecks).mockResolvedValue(checksWithNoReview());
   vi.mocked(withLightReview).mockImplementation((checks) => checks);
-  vi.mocked(evidenceAt).mockImplementation(async (_scope, head) => head);
+  vi.mocked(evidenceAt).mockImplementation(async (_scope, pull) => pull.head);
   vi.mocked(fullRunsOf).mockResolvedValue([]);
   vi.mocked(gh).mockImplementation(async (_c, args) =>
     args[0] === "run" ? "[]" : statusAt,
