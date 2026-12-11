@@ -110,6 +110,11 @@ const HOLDS: readonly string[] = [
   "Cost: 0.5 USD.",
   "Cost: $10 a month.",
   "Cost: 0 and a second node for the cluster.",
+  "Cost: 12.00 USD.",
+  "It is 1.0 USD a month.",
+  "Cost: 1,000 euros a year.",
+  "It is 12.00 USD.",
+  "The bill is 1,000 euros.",
 ];
 
 const CLEAN: readonly string[] = [

@@ -148,7 +148,9 @@ const ZERO_AMOUNT = new RegExp(
     `\\b(?:USD|EUR|GBP|PHP) ?0+(?:[.,]0+)?(?![.,]?\\d)${ZERO_PERIOD}`,
     `\\b0+(?:[.,]0+)? ?(?:USD|EUR|GBP|PHP|dollars?|euros?|pesos?)\\b${ZERO_PERIOD}`,
     `\\bcosts?:? 0+(?:[.,]0+)?(?![.,]?\\d)${ZERO_PERIOD}`,
-  ].join("|"),
+  ]
+    .map((alternative) => `(?<![\\d.,])${alternative}`)
+    .join("|"),
   "gi",
 );
 
