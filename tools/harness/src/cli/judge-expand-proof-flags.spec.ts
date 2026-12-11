@@ -104,6 +104,18 @@ describe("flagRefusals refuses a catalog patch it cannot read", () => {
 });
 
 describe("flagRefusals reads GitHub's answer for the changed files", () => {
+  it("asks GitHub for the changed files with a jq filter that reads each file in the array", async () => {
+    const api = apiReturning("");
+    await flagRefusals(api, REPO, 42);
+    expect(api).toHaveBeenCalledWith([
+      "api",
+      "--paginate",
+      "repos/corekraft/kore/pulls/42/files",
+      "--jq",
+      `.[] | select(.filename == "${CATALOG}") | [.filename, .patch] | @json`,
+    ]);
+  });
+
   it("throws a JudgeError naming the next step when a changed-file row is not JSON", async () => {
     const error = await flagRefusals(apiReturning("not json\n"), REPO, 42).then(
       () => undefined,

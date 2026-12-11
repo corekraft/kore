@@ -9,7 +9,7 @@ export type Api = (args: readonly string[]) => Promise<string>;
 
 type CatalogRow = readonly [file: string, patch: string | null];
 
-const CATALOG_JQ = `select(.filename == "${FLAG_MANIFEST}") | [.filename, .patch] | @json`;
+const CATALOG_JQ = `.[] | select(.filename == "${FLAG_MANIFEST}") | [.filename, .patch] | @json`;
 
 function isCatalogRow(value: unknown): value is CatalogRow {
   return (
