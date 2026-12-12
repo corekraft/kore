@@ -108,6 +108,12 @@ function chartDeliveryArgs(
           "--set-json",
           `releaseValues=${JSON.stringify(delivery.releaseValues)}`,
         ]),
+    ...(delivery.releaseOrder === undefined
+      ? []
+      : [
+          "--set-json",
+          `releaseOrder=${JSON.stringify(delivery.releaseOrder)}`,
+        ]),
   ];
 }
 

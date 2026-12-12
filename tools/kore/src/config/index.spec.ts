@@ -189,6 +189,7 @@ const entryPoints = [
   "gatewayRollbackOrderFlag",
   "goldenPathAppImagesFlag",
   "goldenPathDatabasesFlag",
+  "goldenPathDigestPrFlag",
   "helmInstalledComponents",
   "imageCopyFlag",
   "imageListErrors",

@@ -1,5 +1,9 @@
 - name: Converge the kore-epyc host
   hosts: kore-epyc
+  vars:
+    epyc_network_public_ports_flag: >-
+      {{ (lookup('ansible.builtin.file', playbook_dir ~ '/../../environments/prod/environment.yaml')
+      | from_yaml).features['epyc-public-ports'] | default(false) }}
   roles:
     - base
     - tailscale
