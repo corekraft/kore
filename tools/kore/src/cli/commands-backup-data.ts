@@ -4,7 +4,11 @@ import {
   restoreFromTarget,
   restoreRetainedData,
 } from "../cluster/index.js";
-import { databaseBackupsFlag, openbaoSnapshotsFlag } from "../config/index.js";
+import {
+  databaseBackupsFlag,
+  featureEnabled,
+  openbaoSnapshotsFlag,
+} from "../config/index.js";
 import { mutateAction } from "./context.js";
 import type { CommandContext } from "./context.js";
 import {
@@ -121,7 +125,12 @@ export async function dataCommand(context: CommandContext): Promise<number> {
       );
     },
     backup: async () => dataBackupCommand(),
-    clone: async (_context, runner) =>
+    clone: async (_context, runner) => {
+      if (!featureEnabled(repository.environment, databaseBackupsFlag)) {
+        throw new Error(
+          `kore data clone is gated by the flag ${databaseBackupsFlag}, which is off in ${repository.environment.name}, so nothing was read or copied. Turn the flag on only after its live proof is recorded`,
+        );
+      }
       print(
         await cloneDatabase(repository, runner, {
           namespace: requiredCloneFlag(parsed, "namespace"),
@@ -130,7 +139,8 @@ export async function dataCommand(context: CommandContext): Promise<number> {
           ceilingBytes: cloneCeilingBytes(parsed),
         }),
         json,
-      ),
+      );
+    },
     "openbao-restore": async () => openbaoSnapshotRestoreCommand(),
   });
 }

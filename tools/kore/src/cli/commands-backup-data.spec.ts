@@ -6,7 +6,7 @@ import {
 } from "./commands-backup-data.js";
 import { mutateAction } from "./context.js";
 import { actionsOf, flags } from "./commands-infra-support.js";
-import { fakeContext, sharedRunner } from "./cli-support.js";
+import { fakeContext, fakeRepository, sharedRunner } from "./cli-support.js";
 import { cloneDatabase } from "../cluster/index.js";
 
 vi.mock("./context.js");
@@ -24,6 +24,8 @@ const cloneFlags = {
   database: "app",
   "ceiling-bytes": "1000000",
 };
+
+const backupsOn = fakeRepository({ features: { "database-backups": true } });
 
 test("kore data backup refuses, naming database-backups and the ticket that builds it", () => {
   expect(() => dataBackupCommand()).toThrow(
@@ -56,9 +58,21 @@ test.each([
   },
 );
 
-test("kore data clone copies the named database with the ceiling its flags give", async () => {
+test("kore data clone refuses while database-backups is off, naming the flag, before it reads the cluster", async () => {
   flags(cloneFlags);
   await dataCommand(fakeContext({ command: "data", action: "clone" }));
+
+  await expect(actionsOf().clone!(fakeContext(), sharedRunner)).rejects.toThrow(
+    "kore data clone is gated by the flag database-backups",
+  );
+  expect(cloneDatabase).not.toHaveBeenCalled();
+});
+
+test("kore data clone copies the named database with the ceiling its flags give", async () => {
+  flags(cloneFlags);
+  await dataCommand(
+    fakeContext({ command: "data", action: "clone", repository: backupsOn }),
+  );
 
   await actionsOf().clone!(fakeContext(), sharedRunner);
 
@@ -72,7 +86,9 @@ test("kore data clone copies the named database with the ceiling its flags give"
 
 test("kore data clone refuses without --ceiling-bytes, naming the flag, before it reads the cluster", async () => {
   flags({ namespace: "golden-path--vps", cluster: "pg-main", database: "app" });
-  await dataCommand(fakeContext({ command: "data", action: "clone" }));
+  await dataCommand(
+    fakeContext({ command: "data", action: "clone", repository: backupsOn }),
+  );
 
   await expect(actionsOf().clone!(fakeContext(), sharedRunner)).rejects.toThrow(
     "data clone requires --ceiling-bytes <bytes>",
@@ -82,7 +98,9 @@ test("kore data clone refuses without --ceiling-bytes, naming the flag, before i
 
 test("kore data clone refuses a ceiling that is not a whole number of bytes", async () => {
   flags({ ...cloneFlags, "ceiling-bytes": "2G" });
-  await dataCommand(fakeContext({ command: "data", action: "clone" }));
+  await dataCommand(
+    fakeContext({ command: "data", action: "clone", repository: backupsOn }),
+  );
 
   await expect(actionsOf().clone!(fakeContext(), sharedRunner)).rejects.toThrow(
     '--ceiling-bytes must be a whole number of bytes, not "2G"',
@@ -92,7 +110,9 @@ test("kore data clone refuses a ceiling that is not a whole number of bytes", as
 
 test("kore data clone refuses without --namespace, naming the flag", async () => {
   flags({ cluster: "pg-main", database: "app", "ceiling-bytes": "1000000" });
-  await dataCommand(fakeContext({ command: "data", action: "clone" }));
+  await dataCommand(
+    fakeContext({ command: "data", action: "clone", repository: backupsOn }),
+  );
 
   await expect(actionsOf().clone!(fakeContext(), sharedRunner)).rejects.toThrow(
     "data clone requires --namespace <value>",
