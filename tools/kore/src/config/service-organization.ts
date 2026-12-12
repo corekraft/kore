@@ -1,7 +1,10 @@
 import { access, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { organizationsDirectory } from "./organization-records.js";
-import { registrationPaths } from "./service-registrations.js";
+import {
+  environmentRegistrations,
+  registrationPaths,
+} from "./service-registrations.js";
 
 const organizationLabel = /^[a-z0-9]([a-z0-9]|-[a-z0-9])*$/;
 
@@ -99,6 +102,30 @@ export async function serviceOrganizationError(
     return undefined;
   }
   return notDeclared(file, organization);
+}
+
+export async function registeredServiceOrganization(
+  root: string,
+  environment: string,
+  service: string,
+): Promise<string> {
+  const file =
+    (await environmentRegistrations(root, environment)).get(service)?.relative ??
+    (await registrationPaths(root)).get(service);
+  if (file === undefined) {
+    throw new Error(
+      `No registration file for the Service ${service} in ${environment}: add infra/environments/${environment}/services/${service}.json, or infra/services/${service}.yaml, with spec.organization`,
+    );
+  }
+  const organization = recordAt(await registrationAt(root, file), "spec")[
+    "organization"
+  ];
+  if (typeof organization !== "string") {
+    throw new Error(
+      `${file}: spec.organization is not a string: name the suborg the Service belongs to`,
+    );
+  }
+  return organization;
 }
 
 function notDeclared(file: string, organization: unknown): string {
