@@ -178,6 +178,13 @@ test("overlay component values must name a component of the catalog", async () =
   ]);
 });
 
+test("the components an environment leaves out must name a component of the catalog", async () => {
+  const environment = fakeEnvironment({ componentsOff: ["kore-ghost"] });
+  expect(await overlayErrors(repository([], environment))).toEqual([
+    "unknown environment components left out: kore-ghost",
+  ]);
+});
+
 test("a component source is only allowed for a manifest component", async () => {
   const environment = fakeEnvironment({
     componentSources: { "kore-ui": "manifests/ui" },

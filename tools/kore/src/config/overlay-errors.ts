@@ -92,6 +92,20 @@ function unknownOverlayErrors(
     );
 }
 
+function unknownLeftOutErrors(
+  environment: Environment,
+  names: Set<string>,
+): string[] {
+  const unknown = (environment.componentsOff ?? []).filter(
+    (componentName) => !names.has(componentName),
+  );
+  return unknown.length === 0
+    ? []
+    : [
+        `unknown environment components left out: ${unknown.join(", ")}`,
+      ];
+}
+
 async function componentSourceErrors(
   repository: Repository,
   manifests: Set<string>,
@@ -155,6 +169,7 @@ export async function overlayErrors(repository: Repository): Promise<string[]> {
     ...featureFlagErrors(environment, components),
     ...gatedDependencyErrors(environment, components),
     ...unknownOverlayErrors(environment, names),
+    ...unknownLeftOutErrors(environment, names),
     ...(await componentSourceErrors(repository, manifests)),
     ...(await hostPortTableErrors(repository)),
     ...(

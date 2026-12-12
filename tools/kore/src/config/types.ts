@@ -175,6 +175,7 @@ export interface Environment {
   enrollmentExemptions?: Record<string, string>;
   providerOwnedCRDGroups?: Record<string, string>;
   features?: Record<string, boolean>;
+  componentsOff?: string[];
   backup?: BackupDeclaration;
   alertEmail?: {
     addresses?: string[];
