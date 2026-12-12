@@ -38,6 +38,7 @@
     },
   "features":
     {
+      "openfga-service": false,
       "registry-revert-keep": false,
       "app-repository-plaintext-scan": false,
       "agentgateway-mesh-enrollment": false,
@@ -117,8 +118,7 @@
       "platform-release-failure-logs": false,
       "workload-defaults-admission": false,
       "pvc-ownership-admission": false,
-      "canary-prober": false,
-      "openfga-service": false
+      "canary-prober": false
     },
   "secrets": { "storeName": "platform-secrets", "sourceNamespace": "external" },
   "telemetry":

@@ -37,6 +37,7 @@
   "registry": { "address": "10.96.0.50:5000" },
   "features":
     {
+      "openfga-service": false,
       "judge-queue": false,
       "loop-scorecard": true,
       "lane-factory-budget": true,
@@ -204,8 +205,7 @@
       "judge-expand-proof": false,
       "flag-cleanup-tickets": false,
       "flag-retire-local": true,
-      "decision-advisor": true,
-      "openfga-service": false
+      "decision-advisor": true
     },
   "imageInventory": "audit",
   "exemptionCheck": "audit",

@@ -36,6 +36,7 @@
     },
   "features":
     {
+      "openfga-service": false,
       "autoscaling-defaults": false,
       "canary-prober": false,
       "event-push-target": false,
@@ -52,15 +53,13 @@
       "service-probes": false,
       "workload-defaults-admission": false,
       "external-gateway-suborg-routes": false,
-      "k3s-kubelet-reserves": false,
-      "openfga-service": false
+      "k3s-kubelet-reserves": false
     },
   "secrets": { "storeName": "platform-secrets", "sourceNamespace": "external" },
   "telemetry":
     { "otlpEndpoint": "http://otel-collector.observability.svc:4318" },
   "componentValues":
     {
-      "kore-image-policy":
-        ["infra/environments/nonprod/values/image-policy.yaml"]
+      "kore-image-policy": ["infra/environments/nonprod/values/image-policy.yaml"]
     }
 }
