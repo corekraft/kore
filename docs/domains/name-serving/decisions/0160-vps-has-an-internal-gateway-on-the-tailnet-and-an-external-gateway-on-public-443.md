@@ -42,3 +42,12 @@ On vps nothing publishes a Gateway: k3s runs with servicelb disabled (ADR 0141),
 - A node port that is not in the table is a validation failure before any mutation. Closing the public node-port exposure is a host change that needs its own check-mode run and live proof, like any host change (ADR 0141, ADR 0077).
 - A request over a limit never reaches an app, and a legitimate large upload on the external Gateway is refused until a later decision raises the cap.
 - The database passthrough listener (ADR 0136) and the registry and telemetry names stay internal. Neither flag applies to vps in v1.
+
+## Amendment, 2026-12-12: nonprod and prod
+
+Proposed on [Record the public name decisions for nonprod and prod](https://github.com/corekraft/kore/issues/5162) by the names lead. The owner has not accepted it yet.
+
+- **Decision sentence.** On kore-nonprod and kore-prod, the external Gateway carries one static HTTPS listener for `*.platform.<platform domain>`. The listener needs no ListenerSet. The flag `external-gateway-static-listener` gates it and is off in every overlay until its own proof. The catalog entry for that flag comes in a later change, not in this amendment.
+- **Internal Gateway.** The internal Gateway stays internal. Its rules in the Decision of this ADR hold unchanged on these clusters.
+- **Public ports.** Public ports 80 and 443 reach the external Gateway of these clusters through the one ingress host on kore-epyc. [One ingress host on kore-epyc passes public 80 and 443 by SNI to each cluster, and each cluster ends its own TLS](0269-one-ingress-host-on-kore-epyc-passes-public-80-and-443-by-sni-to-each-cluster-and-each-cluster-ends-its-own-tls.md) decides that path. The port table of the vps host role does not apply to them.
+- **Attachment.** The static listener admits routes only from namespaces labelled `platform.kore.dev/shared-gateway`. [Services attach to the platform Gateways through ListenerSets and hostname claims](0159-services-attach-to-the-platform-gateways-through-listener-sets-and-hostname-claims.md) gives the rest of that rule.

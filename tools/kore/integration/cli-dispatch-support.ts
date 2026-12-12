@@ -79,6 +79,7 @@ export const configModule = () => ({
   })),
   featureEnabled: vi.fn(() => false),
   serviceSloFieldFlag: "service-slo-field",
+  suborgTenancyFlag: "suborg-tenancy",
   loadRepository: vi.fn(async (environment) => ({
     ...repository,
     environment: { ...repository.environment, name: environment },

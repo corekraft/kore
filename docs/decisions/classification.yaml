@@ -1199,6 +1199,11 @@
     },
   "0269":
     {
+      "home": "name-serving",
+      "why": "The public ports of the ingress host route names to a cluster's Gateway, which is Name serving's resource.",
+    },
+  "0270":
+    {
       "home": "platform",
       "why": "The Sealed Secrets controller is a platform component that seals two domains' secrets for nonprod and prod, so no one domain owns it.",
     },
