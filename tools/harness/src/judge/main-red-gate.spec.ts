@@ -4,7 +4,7 @@ import type { FileSystem, Runner } from "../runtime/index.js";
 import { localFlagOn } from "./self-change-flag.js";
 import { mainRedGate } from "./main-red-gate.js";
 import { fullRunPassed, readMainRed } from "./main-red-read.js";
-import { refusalOf, type RedRun } from "./main-red.js";
+import { refusalOf, repairsOf, type RedRun } from "./main-red.js";
 
 vi.mock("./self-change-flag.js", () => ({ localFlagOn: vi.fn() }));
 vi.mock("../guardrail/index.js", () => ({
@@ -15,10 +15,17 @@ vi.mock("./main-red-read.js", () => ({
   readMainRed: vi.fn(),
   fullRunPassed: vi.fn(),
 }));
+vi.mock("./main-red.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./main-red.js")>()),
+  refusalOf: vi.fn(),
+  repairsOf: vi.fn(),
+}));
 
 const REPO = "corekraft/kore";
 const ROOT = "/repo";
 const HEAD = "headsha123";
+const RERUN = "harness judge merge 42";
+const REFUSAL = "main is red. PR #42 was not merged.";
 
 const failedRun: RedRun = {
   run: {
@@ -46,6 +53,7 @@ function input(body: string) {
     repo: REPO,
     pr: 42,
     head: HEAD,
+    rerun: RERUN,
   };
 }
 
@@ -55,6 +63,10 @@ beforeEach(() => {
   vi.mocked(modeOf).mockReturnValue("enforce");
   vi.mocked(readMainRed).mockResolvedValue({ ok: true, red: [failedRun] });
   vi.mocked(fullRunPassed).mockResolvedValue(true);
+  vi.mocked(refusalOf).mockReturnValue(REFUSAL);
+  vi.mocked(repairsOf).mockImplementation((body) =>
+    body === "Repairs: 8" ? [8] : [],
+  );
 });
 
 describe("mainRedGate", () => {
@@ -67,8 +79,9 @@ describe("mainRedGate", () => {
   it("refuses a red main in enforce mode with the refusal of its red run", async () => {
     expect(await mainRedGate(input(""))).toEqual({
       mode: "enforce",
-      refusal: refusalOf([failedRun], 42, REPO),
+      refusal: REFUSAL,
     });
+    expect(refusalOf).toHaveBeenCalledWith([failedRun], 42, REPO, RERUN);
   });
 
   it("lets a repair through while main is red when its full run passed on its head", async () => {
@@ -76,14 +89,21 @@ describe("mainRedGate", () => {
       mode: "enforce",
       refusal: undefined,
     });
+    expect(refusalOf).not.toHaveBeenCalled();
   });
 
   it("refuses a repair whose head has no passed full run", async () => {
     vi.mocked(fullRunPassed).mockResolvedValue(false);
     expect(await mainRedGate(input("Repairs: 8"))).toEqual({
       mode: "enforce",
-      refusal: refusalOf([failedRun], 42, REPO),
+      refusal: REFUSAL,
     });
+    expect(fullRunPassed).toHaveBeenCalledWith(
+      expect.anything(),
+      ROOT,
+      REPO,
+      HEAD,
+    );
   });
 
   it("refuses a merge when the red state cannot be read, and names the read error", async () => {
@@ -99,7 +119,7 @@ describe("mainRedGate", () => {
     vi.mocked(modeOf).mockReturnValue("audit");
     expect(await mainRedGate(input(""))).toEqual({
       mode: "audit",
-      refusal: refusalOf([failedRun], 42, REPO),
+      refusal: REFUSAL,
     });
   });
 });

@@ -69,6 +69,7 @@ export function refusalOf(
   red: readonly RedRun[],
   pr: number,
   repo: string,
+  rerun: string,
 ): string {
   const rerunIds = red
     .filter((entry) => entry.reason !== "running")
@@ -90,5 +91,5 @@ export function refusalOf(
   if (waitIds.length > 0) {
     fixes.push(`wait for run ${waitIds.join(", ")} to finish`);
   }
-  return `${redSummaryOf(red)} PR #${pr} was not merged. Fix it: ${fixes.join("; or ")}. Then rerun \`harness judge merge ${pr}\`. Check the red state with \`harness main-red status\`.`;
+  return `${redSummaryOf(red)} PR #${pr} was not merged. Fix it: ${fixes.join("; or ")}. Then rerun \`${rerun}\`. Check the red state with \`harness main-red status\`.`;
 }

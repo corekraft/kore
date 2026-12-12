@@ -57,6 +57,7 @@ describe("refusalOf", () => {
         [{ run: pushRun({ conclusion: "failure" }), reason: "failed" }],
         42,
         REPO,
+        "harness judge merge 42",
       ),
     ).toBe(
       `main is red. The check run 7 of commit abcdef1 on main failed: ${RUN_URL}. PR #42 was not merged. Fix it: rerun run 7 with \`gh run rerun 7 --repo corekraft/kore\`, or open a pull request whose body has the line \`Repairs: 7\` and whose full run passes on its head. Then rerun \`harness judge merge 42\`. Check the red state with \`harness main-red status\`.`,

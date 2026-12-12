@@ -17,6 +17,7 @@ export interface GateInput {
   repo: string;
   pr: number;
   head: string;
+  rerun: string;
 }
 
 export interface GateOutcome {
@@ -24,8 +25,8 @@ export interface GateOutcome {
   refusal: string | undefined;
 }
 
-function unreadable(error: string, pr: number): string {
-  return `main's red state cannot be read: ${error.replace(/\.$/, "")}. PR #${pr} was not merged. Fix the read, then rerun \`harness judge merge ${pr}\`.`;
+function unreadable(error: string, pr: number, rerun: string): string {
+  return `main's red state cannot be read: ${error.replace(/\.$/, "")}. PR #${pr} was not merged. Fix the read, then rerun \`${rerun}\`.`;
 }
 
 async function bodyOf({ runner, root, repo, pr }: GateInput): Promise<string> {
@@ -73,15 +74,15 @@ export async function mainRedGate(
   try {
     const read = await readMainRed(input.runner, root, repo);
     if (!read.ok) {
-      return { mode, refusal: unreadable(read.error, pr) };
+      return { mode, refusal: unreadable(read.error, pr, input.rerun) };
     }
     if (read.red.length === 0 || (await isRepair(input, read.red))) {
       return { mode, refusal: undefined };
     }
-    return { mode, refusal: refusalOf(read.red, pr, repo) };
+    return { mode, refusal: refusalOf(read.red, pr, repo, input.rerun) };
   } catch (error) {
     if (error instanceof ReadError) {
-      return { mode, refusal: unreadable(error.message, pr) };
+      return { mode, refusal: unreadable(error.message, pr, input.rerun) };
     }
     throw error;
   }

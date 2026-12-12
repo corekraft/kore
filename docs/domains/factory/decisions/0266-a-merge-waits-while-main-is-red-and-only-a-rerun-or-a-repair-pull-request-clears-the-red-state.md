@@ -45,7 +45,8 @@ Three paths land a pull request, and each one runs `runMerge` in [judge-merge-co
 
 - The gate starts in audit. The owner turns it on with `harness flag activate` after a recorded outcome, as [Platform](../../../../AGENTS.md#platform) states.
 - An author types a repair marker. The gate checks that the marker names the red run. It also checks that the current head has a passed full run. A wrong marker therefore does not clear.
-- The full run of a repair head tests the head, not the merged result. A sibling ticket makes that run test the merged result. Until it lands, the repair rule checks only the head.
+- The full run of a repair head tests the head, not the merged result. [The full workflow tests the merged result of the branch and main](https://github.com/corekraft/kore/issues/5098) makes that run test the merged result. Until it lands, the repair rule checks only the head.
+- For a merge into another repository, the gate reads the red state of that repository's main, and its refusal names that repository.
 - A read that GitHub rate-limits, or a page that fails, refuses the merge. That is the intended fail-closed behavior.
 - A red run older than the page in item 5 is not read. A later change must widen the read before main can stay red that long without a refusal.
 - The admin path is a written rule only. Option C and the owner clear are not built here.

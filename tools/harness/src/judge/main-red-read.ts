@@ -150,7 +150,7 @@ export async function readMainRed(
   try {
     const red = redRunsOf(await pushRuns(runner, root, repo));
     const failed = red
-      .filter((entry) => entry.reason === "failed")
+      .filter((entry) => entry.reason !== "running")
       .map((entry) => entry.run.id);
     const cleared = await clearedRuns(runner, root, repo, failed);
     return {

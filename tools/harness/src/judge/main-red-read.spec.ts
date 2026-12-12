@@ -1,6 +1,18 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Runner } from "../runtime/index.js";
 import { readMainRed } from "./main-red-read.js";
+import { redRunsOf, repairsOf, type RedRun } from "./main-red.js";
+
+vi.mock("./main-red.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./main-red.js")>()),
+  redRunsOf: vi.fn(),
+  repairsOf: vi.fn(),
+}));
+vi.mock("./full-run-args.js", () => ({
+  FULL_JOB: "full",
+  fullRunListArgs: vi.fn(() => ["run", "list"]),
+  viewArgs: vi.fn(() => ["run", "view"]),
+}));
 
 const ROOT = "/repo";
 const REPO = "corekraft/kore";
@@ -35,12 +47,30 @@ function runsPage(total: number, ...runs: ReturnType<typeof pushRun>[]) {
   return { total_count: total, workflow_runs: runs };
 }
 
+function redRun(id: number, reason: RedRun["reason"]): RedRun {
+  return {
+    run: {
+      id,
+      status: "completed",
+      conclusion: "failure",
+      headSha: `sha${id}`,
+      url: `https://github.com/corekraft/kore/actions/runs/${id}`,
+    },
+    reason,
+  };
+}
+
 function redIds(result: Awaited<ReturnType<typeof readMainRed>>) {
   return result.ok ? result.red.map((red) => red.run.id) : result;
 }
 
-const noRepairs = (args: readonly string[]) =>
-  args[0] === "pr" ? ok([]) : undefined;
+const repairing = (body: string) =>
+  body === "Repairs: 8" ? [8] : ([] as number[]);
+
+beforeEach(() => {
+  vi.mocked(redRunsOf).mockReturnValue([]);
+  vi.mocked(repairsOf).mockImplementation(repairing);
+});
 
 describe("readMainRed", () => {
   it("refuses to read the red state when the run list cannot be read", async () => {
@@ -62,28 +92,11 @@ describe("readMainRed", () => {
         ? ok(runsPage(150, pushRun(9, "success"), pushRun(8, "failure")))
         : undefined,
     );
-    const result = await readMainRed(runner, ROOT, REPO);
-    expect(result.ok).toBe(false);
+    expect((await readMainRed(runner, ROOT, REPO)).ok).toBe(false);
   });
 
-  it("clears a failed run once a rerun of it passed", async () => {
-    const runner = ghWith((args) =>
-      args[0] === "api" ? ok(runsPage(1, pushRun(8, "success"))) : undefined,
-    );
-    expect(redIds(await readMainRed(runner, ROOT, REPO))).toEqual([]);
-  });
-
-  it("does not clear a failed run with a later green push run", async () => {
-    const runner = ghWith((args) => {
-      if (args[0] === "api") {
-        return ok(runsPage(2, pushRun(9, "success"), pushRun(8, "failure")));
-      }
-      return noRepairs(args);
-    });
-    expect(redIds(await readMainRed(runner, ROOT, REPO))).toEqual([8]);
-  });
-
-  it("keeps a run that is still running red", async () => {
+  it("reads a run that is still running as red", async () => {
+    vi.mocked(redRunsOf).mockReturnValue([redRun(8, "running")]);
     const runner = ghWith((args) =>
       args[0] === "api"
         ? ok(runsPage(1, pushRun(8, null, "in_progress")))
@@ -91,27 +104,30 @@ describe("readMainRed", () => {
     );
     expect(redIds(await readMainRed(runner, ROOT, REPO))).toEqual([8]);
   });
-});
 
-describe("readMainRed clears a failed run only through a repair", () => {
-  it("clears a failed run that a merged repair names when its head's full run passed", async () => {
-    const runner = ghWith((args) => {
-      if (args[0] === "api") {
-        return ok(runsPage(1, pushRun(8, "failure")));
-      }
-      if (args[0] === "pr") {
-        return ok([{ number: 43, body: "Repairs: 8", headRefOid: "h43" }]);
-      }
-      if (args[1] === "list") {
-        return ok([{ databaseId: 99, headSha: "h43", status: "completed" }]);
-      }
-      return ok({ jobs: [{ name: "full", conclusion: "success" }] });
-    });
+  it("clears a failed run once a rerun of it passed", async () => {
+    vi.mocked(redRunsOf).mockReturnValue([]);
+    const runner = ghWith((args) =>
+      args[0] === "api" ? ok(runsPage(1, pushRun(8, "success"))) : undefined,
+    );
     expect(redIds(await readMainRed(runner, ROOT, REPO))).toEqual([]);
   });
 
-  it("keeps a failed run red when the full run of its repair head did not pass", async () => {
+  it("does not clear a failed run with a later green push run", async () => {
+    vi.mocked(redRunsOf).mockReturnValue([redRun(8, "failed")]);
     const runner = ghWith((args) => {
+      if (args[0] === "api") {
+        return ok(runsPage(2, pushRun(9, "success"), pushRun(8, "failure")));
+      }
+      return args[0] === "pr" ? ok([]) : undefined;
+    });
+    expect(redIds(await readMainRed(runner, ROOT, REPO))).toEqual([8]);
+  });
+});
+
+describe("readMainRed clears a red run only through a repair", () => {
+  function repairRunner(conclusion: string): Runner {
+    return ghWith((args) => {
       if (args[0] === "api") {
         return ok(runsPage(1, pushRun(8, "failure")));
       }
@@ -121,8 +137,28 @@ describe("readMainRed clears a failed run only through a repair", () => {
       if (args[1] === "list") {
         return ok([{ databaseId: 99, headSha: "h43", status: "completed" }]);
       }
-      return ok({ jobs: [{ name: "full", conclusion: "failure" }] });
+      return ok({ jobs: [{ name: "full", conclusion }] });
     });
-    expect(redIds(await readMainRed(runner, ROOT, REPO))).toEqual([8]);
+  }
+
+  it("clears a failed run that a merged repair names when its head's full run passed", async () => {
+    vi.mocked(redRunsOf).mockReturnValue([redRun(8, "failed")]);
+    expect(
+      redIds(await readMainRed(repairRunner("success"), ROOT, REPO)),
+    ).toEqual([]);
+  });
+
+  it("keeps a failed run red when the full run of its repair head did not pass", async () => {
+    vi.mocked(redRunsOf).mockReturnValue([redRun(8, "failed")]);
+    expect(
+      redIds(await readMainRed(repairRunner("failure"), ROOT, REPO)),
+    ).toEqual([8]);
+  });
+
+  it("clears a run with an unknown conclusion that a merged repair names", async () => {
+    vi.mocked(redRunsOf).mockReturnValue([redRun(8, "unknown")]);
+    expect(
+      redIds(await readMainRed(repairRunner("success"), ROOT, REPO)),
+    ).toEqual([]);
   });
 });
