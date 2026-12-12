@@ -3,6 +3,7 @@ import type { CommandContext } from "../runtime/index.js";
 import { failed, prNumber, repoOf } from "./judge-shared.js";
 import { prChecksRun } from "./pr-checks-command.js";
 import { checksReader } from "./pr-checks-cache.js";
+import { READ_CACHE_FLAG } from "./read-cache-flag.js";
 import {
   readChecks,
   waitForChecks,
@@ -181,6 +182,7 @@ describe("harness pr checks reads through the checks reader, which may serve the
       repo: "corekraft/kore",
       pr: 9,
       head: "abc123",
+      flag: READ_CACHE_FLAG,
       direct: expect.any(Function),
     });
   });
@@ -195,6 +197,7 @@ describe("harness pr checks reads through the checks reader, which may serve the
       repo: "corekraft/kore",
       pr: 9,
       head: undefined,
+      flag: READ_CACHE_FLAG,
       direct: expect.any(Function),
     });
   });

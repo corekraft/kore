@@ -1,6 +1,7 @@
 import type { CommandContext } from "../runtime/index.js";
 import { failed, prNumber, repoOf } from "./judge-shared.js";
 import { checksReader } from "./pr-checks-cache.js";
+import { READ_CACHE_FLAG } from "./read-cache-flag.js";
 import {
   CHECKS_BOUND_MS,
   CHECKS_POLL_MS,
@@ -48,6 +49,7 @@ export async function prChecksRun(context: CommandContext): Promise<number> {
       repo,
       pr,
       head,
+      flag: READ_CACHE_FLAG,
       direct: () => readChecks(deps.runner, root, repo, pr),
     });
     const result = await waitForChecks(read, deps.clock, {

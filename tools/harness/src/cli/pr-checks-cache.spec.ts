@@ -242,6 +242,20 @@ describe("checksReader reads the cache only while github-read-cache is on", () =
     expect(direct).not.toHaveBeenCalled();
   });
 
+  it("asks the flag reader for the flag the target names", async () => {
+    const { fs, deps } = readerDeps({ [PATH]: cacheText() }, false);
+
+    await checksReader(deps, {
+      repo: "corekraft/kore",
+      pr: 7,
+      head: undefined,
+      flag: "some-other-flag",
+      direct: vi.fn(),
+    });
+
+    expect(readCacheOn).toHaveBeenCalledWith(fs, "/main", "some-other-flag");
+  });
+
   it("lets a flag that cannot be read fail the read, so pr checks fails with its error", async () => {
     const { deps } = readerDeps({ [PATH]: cacheText() }, false);
     const error = new Error("the local overlay cannot be read");

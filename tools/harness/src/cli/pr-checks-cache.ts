@@ -95,6 +95,7 @@ export interface ChecksReaderTarget {
   repo: string;
   pr: number;
   head: string | undefined;
+  flag?: string;
   direct: () => Promise<ChecksReport>;
 }
 
@@ -108,7 +109,7 @@ export async function checksReader(
   target: ChecksReaderTarget,
 ): Promise<() => Promise<ChecksReport>> {
   const base = await mainRoot(deps);
-  if (base === undefined || !(await readCacheOn(deps.fs, base))) {
+  if (base === undefined || !(await readCacheOn(deps.fs, base, target.flag))) {
     return target.direct;
   }
   const path = readCachePath(base);
