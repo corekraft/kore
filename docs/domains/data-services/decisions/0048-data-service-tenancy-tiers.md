@@ -7,7 +7,7 @@ last-verified: 2026-11-09
 
 # ADR 0048: Tier data services between per-claim instances, shared stores, and dedicated tenant stores
 
-Source: [`docs/vision.md` § Data Services, Scoped to the Organization](../../../vision.md#data-services-scoped-to-the-organization)
+Source: [kore-vision `docs/vision.md` § Data Services, Scoped to the Organization](https://github.com/corekraft/kore-vision/blob/main/docs/vision.md#data-services-scoped-to-the-organization)
 
 ## Context
 

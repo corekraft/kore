@@ -7,7 +7,7 @@ last-verified: 2026-11-14
 
 # ADR 0051: Set telemetry retention per tenant and route alerts through each tenant's Grafana
 
-Source: [`docs/vision.md` § Observability Out of the Box](../../../vision.md#observability-out-of-the-box)
+Source: [kore-vision `docs/vision.md` § Observability Out of the Box](https://github.com/corekraft/kore-vision/blob/main/docs/vision.md#observability-out-of-the-box)
 
 Refines: [ADR 0019](0019-telemetry-pipeline-wiring.md), which kept Alertmanager
 disabled until routing was designed.

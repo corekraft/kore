@@ -7,7 +7,7 @@ last-verified: 2026-11-20
 
 # ADR 0039: Share services by owner grant
 
-Source: [`docs/vision.md` § Tenancy Model](../../../vision.md#tenancy-model)
+Source: [kore-vision `docs/vision.md` § Tenancy Model](https://github.com/corekraft/kore-vision/blob/main/docs/vision.md#tenancy-model)
 
 ## Context
 
