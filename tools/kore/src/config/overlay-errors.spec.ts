@@ -8,6 +8,7 @@ import {
   malformed,
 } from "./config-support.js";
 import { alertEmailErrors, alertEmailWarnings } from "./alert-email.js";
+import { backupEndpointErrors } from "./backup-endpoint.js";
 import { backupTargetErrors } from "./backup-target.js";
 import { canaryProberImageErrors } from "./canary-prober-image.js";
 import { componentGatedOff } from "./features.js";
@@ -19,6 +20,12 @@ import { hostPortTableErrors } from "./overlay-port-table.js";
 
 vi.mock("node:path");
 vi.mock("./alert-email.js");
+vi.mock("./backup-endpoint.js", () => ({ backupEndpointErrors: vi.fn() }));
+vi.mock("./run-time.js", () => ({
+  loadRunTimeFile: vi.fn(),
+  runTimeFilePath: vi.fn(),
+  runTimeValues: vi.fn(),
+}));
 vi.mock("./backup-target.js", () => ({ backupTargetErrors: vi.fn() }));
 vi.mock("./canary-prober-image.js", () => ({
   canaryProberImageErrors: vi.fn(),
@@ -41,6 +48,7 @@ beforeEach(() => {
   vi.mocked(providerFlagErrors).mockReturnValue([]);
   vi.mocked(flagManifestErrors).mockReturnValue([]);
   vi.mocked(backupTargetErrors).mockReturnValue([]);
+  vi.mocked(backupEndpointErrors).mockResolvedValue([]);
   vi.mocked(canaryProberImageErrors).mockReturnValue([]);
   vi.mocked(hostPortTableErrors).mockResolvedValue([]);
 });
@@ -58,6 +66,21 @@ test("an overlay with sound features, sources and values has no errors", async (
     featureFlag: "ingress",
   });
   expect(await overlayErrors(repository([component], environment))).toEqual([]);
+});
+
+test("the run-time endpoint's errors are overlay errors, checked against the environment and reported with the rest", async () => {
+  const environment = fakeEnvironment({ name: "vps", provider: "managed" });
+  vi.mocked(backupEndpointErrors).mockResolvedValue([
+    "flag database-backups is on in the vps overlay",
+  ]);
+  expect(await overlayErrors(repository([], environment))).toEqual([
+    "flag database-backups is on in the vps overlay",
+  ]);
+  expect(backupEndpointErrors).toHaveBeenCalledWith(
+    environment,
+    process.env,
+    expect.any(Function),
+  );
 });
 
 test("the backup declaration is checked against the repository, and its errors join the overlay's errors", async () => {
