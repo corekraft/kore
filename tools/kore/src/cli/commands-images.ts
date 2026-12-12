@@ -4,7 +4,7 @@ import {
   featureEnabled,
   goldenPathAppImagesFlag,
   registryTailnetForwardFlag,
-  trustedSigners,
+  releaseVerifySubjects,
 } from "../config/index.js";
 import {
   copyAppImageService,
@@ -82,7 +82,8 @@ async function readReleaseManifest(file: string): Promise<unknown> {
     );
   }
   try {
-    return JSON.parse(text) as unknown;
+    const manifest: unknown = JSON.parse(text);
+    return manifest;
   } catch (error) {
     throw new Error(
       `images verify-release: ${file} must be strict JSON (JSON-compatible YAML): ${String(error)}. To fix: correct the file, then rerun kore images verify-release`,
@@ -102,7 +103,7 @@ async function verifyReleaseCommand(context: CommandContext): Promise<number> {
   const verdicts = await verifyRelease(
     context.runner,
     manifest,
-    trustedSigners(context.repository),
+    releaseVerifySubjects(context.repository),
     file,
   );
   print(

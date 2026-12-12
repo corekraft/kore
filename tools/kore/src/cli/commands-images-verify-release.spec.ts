@@ -1,12 +1,12 @@
 import { readFile } from "node:fs/promises";
 import { beforeEach, expect, test, vi } from "vitest";
-import { trustedSigners } from "../config/index.js";
+import { releaseVerifySubjects } from "../config/index.js";
 import { verifyRelease, type ReleaseVerdict } from "../images/index.js";
 import { imagesCommand } from "./commands-images.js";
 import { fakeContext, parsedArgs } from "./cli-support.js";
 import { print } from "./output.js";
 
-vi.mock("../config/index.js", () => ({ trustedSigners: vi.fn() }));
+vi.mock("../config/index.js", () => ({ releaseVerifySubjects: vi.fn() }));
 vi.mock("node:fs/promises");
 vi.mock("../images/index.js");
 vi.mock("./output.js");
@@ -80,7 +80,7 @@ test("images verify-release names the file and the fix when the file is not JSON
 
 test("images verify-release checks the file against the trust subjects of the environment, prints one line per component and exits 0 on all ok", async () => {
   vi.mocked(readFile).mockResolvedValue(JSON.stringify(manifest));
-  vi.mocked(trustedSigners).mockReturnValue([releaseSubject]);
+  vi.mocked(releaseVerifySubjects).mockReturnValue([releaseSubject]);
   vi.mocked(verifyRelease).mockResolvedValue([okVerdict]);
   const context = verifyReleaseContext();
 
@@ -97,7 +97,7 @@ test("images verify-release checks the file against the trust subjects of the en
 
 test("images verify-release exits 1 when any component fails, and still prints every line", async () => {
   vi.mocked(readFile).mockResolvedValue(JSON.stringify(manifest));
-  vi.mocked(trustedSigners).mockReturnValue([releaseSubject]);
+  vi.mocked(releaseVerifySubjects).mockReturnValue([releaseSubject]);
   vi.mocked(verifyRelease).mockResolvedValue([okVerdict, failedVerdict]);
 
   await expect(imagesCommand(verifyReleaseContext())).resolves.toBe(1);
@@ -109,9 +109,22 @@ test("images verify-release exits 1 when any component fails, and still prints e
 
 test("images verify-release prints the verdicts as data with --json", async () => {
   vi.mocked(readFile).mockResolvedValue(JSON.stringify(manifest));
-  vi.mocked(trustedSigners).mockReturnValue([releaseSubject]);
+  vi.mocked(releaseVerifySubjects).mockReturnValue([releaseSubject]);
   vi.mocked(verifyRelease).mockResolvedValue([okVerdict, failedVerdict]);
 
   await expect(imagesCommand(verifyReleaseContext(true))).resolves.toBe(1);
   expect(print).toHaveBeenCalledWith([okVerdict, failedVerdict], true);
+});
+
+test("images verify-release stops with the refusal for key trust and runs no check", async () => {
+  vi.mocked(readFile).mockResolvedValue(JSON.stringify(manifest));
+  vi.mocked(releaseVerifySubjects).mockImplementation(() => {
+    throw new Error("images verify-release needs keyless trust.subjects");
+  });
+
+  await expect(imagesCommand(verifyReleaseContext())).rejects.toThrow(
+    "images verify-release needs keyless trust.subjects",
+  );
+  expect(verifyRelease).not.toHaveBeenCalled();
+  expect(print).not.toHaveBeenCalled();
 });
