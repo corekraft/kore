@@ -8,8 +8,11 @@ import {
   fakeRepository,
 } from "./config-support.js";
 
+vi.mock("./backup-claims.js");
 vi.mock("./features.js");
+vi.mock("./gateways.js");
 vi.mock("./platform-domain.js");
+vi.mock("./service-namespace.js");
 
 const digest = (n: number) => `sha256:${n.toString(16).repeat(64)}`;
 const entry = (name: string, n: number) => ({
