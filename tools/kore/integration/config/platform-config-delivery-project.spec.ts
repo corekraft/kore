@@ -179,14 +179,6 @@ test("with database-backups off, the backed-up databases add no destination and 
   assert.equal(appProject(docs), appProject(plain.docs));
 }, 120_000);
 
-test("the AppProject admits the external gateway admission constraint kind only while external-gateway-suborg-routes is on", async () => {
-  const kind = "constraints.gatekeeper.sh/KoreExternalGatewayAdmission";
-  const { docs: off } = await renderDelivery(await withFlags(false));
-  assert.ok(!admitted(appProject(off)).clusterKinds.includes(kind));
-  const { docs: on } = await renderDelivery(await withFlags(true));
-  assert.ok(admitted(appProject(on)).clusterKinds.includes(kind));
-}, 120_000);
-
 test("the AppProject admits the CA's ClusterIssuer kind and the cert-manager namespace only with in-cluster-ca on", async () => {
   for (const on of [true, false]) {
     const repository = await withFlags(true);

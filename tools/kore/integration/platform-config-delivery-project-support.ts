@@ -152,9 +152,6 @@ export async function renderDelivery(
     ...(chartDelivery.pvcOwnership === true
       ? ["--set", "pvcOwnership=true"]
       : []),
-    ...(chartDelivery.externalGatewayAdmission === true
-      ? ["--set", "externalGatewayAdmission=true"]
-      : []),
     ...(chartDelivery.syncWindow === true ? ["--set", "syncWindow=true"] : []),
     ...(chartDelivery.serviceClassInstances === true
       ? ["--set", "serviceClassInstances=true"]

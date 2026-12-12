@@ -75,10 +75,6 @@
       "description": "Only while pvc-ownership-admission is on, kore passes true, and the AppProject admits the PVC-ownership constraint kind (issue 1666). Absent, the project is unchanged.",
       "type": "boolean"
     },
-    "externalGatewayAdmission": {
-      "description": "Only while external-gateway-suborg-routes is on, kore passes true, and the AppProject admits the external gateway admission constraint kind. Absent, the project is unchanged.",
-      "type": "boolean"
-    },
     "windowVerdicts": {
       "description": "Only while window-verdict-alerts is on, kore passes the environment and the repository's https URL, and the configuration project takes one Application that syncs infra/window-verdicts/<environment> from the repository's main branch into observability (ADR 0177, issue 3486). Absent, the project and the Applications are unchanged.",
       "type": "object",
