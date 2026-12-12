@@ -11,6 +11,11 @@ if [ -z "$REAL_GH" ]; then
 fi
 
 ALLOWED_REPOSITORIES=" corekraft/kore corekraft/undercurrent "
+TOKEN_KEY=kore-reader-token
+FAILURE_KEY=kore-reader-token-failed
+TOKEN_KEEP_SECONDS=2700
+FAILURE_KEEP_SECONDS=60
+LOCK_WAIT_SECONDS=30
 MINT_COMMAND="${KORE_GH_READER_MINT:-}"
 
 args=("$@")
@@ -52,6 +57,13 @@ repository_of_directory() {
   printf '%s' "${url#*github.com[:/]}"
 }
 
+is_placeholder() {
+  case "$1" in
+    "{owner}" | "{repo}") return 0 ;;
+  esac
+  return 1
+}
+
 is_scoped_read() {
   local repo=""
   shift 2
@@ -73,6 +85,77 @@ is_scoped_read() {
   is_allowed_repository "$repo"
 }
 
+is_known_api_read() {
+  local endpoint="" method="" query="" owner="" name="" fields=0 key value rest repo
+  shift
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      -X | --method)
+        method=${2:-}
+        shift
+        ;;
+      --method=*) method=${1#--method=} ;;
+      -f | -F | --raw-field | --field)
+        key=${2%%=*}
+        value=${2#*=}
+        fields=1
+        case "$key" in
+          query) query=$value ;;
+          owner) owner=$value ;;
+          name) name=$value ;;
+        esac
+        shift
+        ;;
+      -q | --jq | -t | --template | --cache) shift ;;
+      --jq=* | --template=* | --cache=*) ;;
+      --paginate | --slurp | -i | --include | --silent | --verbose) ;;
+      -*) return 1 ;;
+      *)
+        [ -z "$endpoint" ] || return 1
+        endpoint=$1
+        ;;
+    esac
+    shift
+  done
+  method=${method^^}
+  endpoint=${endpoint#/}
+  if [ "$endpoint" = graphql ]; then
+    [ -z "$method" ] || [ "$method" = POST ] || return 1
+    case "$query" in
+      "" | @*) return 1 ;;
+    esac
+    case "${query,,}" in
+      *mutation* | *subscription*) return 1 ;;
+    esac
+    if is_placeholder "$owner" || is_placeholder "$name"; then
+      repo=$(repository_of_directory) || return 1
+      is_allowed_repository "$repo"
+      return
+    fi
+    is_allowed_repository "$owner/$name"
+    return
+  fi
+  [ -z "$method" ] || [ "$method" = GET ] || return 1
+  if [ "$fields" = 1 ] && [ "$method" != GET ]; then
+    return 1
+  fi
+  case "$endpoint" in
+    rate_limit) return 0 ;;
+    repos/\{owner\}/\{repo\} | repos/\{owner\}/\{repo\}/*)
+      is_allowed_repository "$(repository_of_directory)"
+      return
+      ;;
+    repos/*/*)
+      rest=${endpoint#repos/}
+      owner=${rest%%/*}
+      rest=${rest#*/}
+      is_allowed_repository "$owner/${rest%%/*}"
+      return
+      ;;
+  esac
+  return 1
+}
+
 is_known_read() {
   case "${1:-} ${2:-}" in
     "pr view" | "pr list" | "pr diff" | "pr checks" | "pr status" | \
@@ -82,20 +165,50 @@ is_known_read() {
       "release list" | "release view" | "label list")
       is_scoped_read "$@"
       ;;
+    "api "*) is_known_api_read "$@" ;;
     *) return 1 ;;
   esac
 }
 
-reader_token() {
+held_value() {
+  local id
+  id=$(keyctl search @u user "$1" 2>/dev/null) || return 1
+  keyctl pipe "$id" 2>/dev/null
+}
+
+hold_value() {
+  local id
+  id=$(printf '%s' "$2" | keyctl padd user "$1" @u 2>/dev/null) || return 1
+  keyctl timeout "$id" "$3" 2>/dev/null
+}
+
+mint_token() {
   local output code
-  [ -n "$MINT_COMMAND" ] ||
-    fall_back "KORE_GH_READER_MINT is not set, so there is no way to mint the kore-reader token. Converge the agents role, or set it."
   output=$($MINT_COMMAND 2>&1)
   code=$?
   token=${output##*$'\n'}
   if [ "$code" -ne 0 ] || ! [[ "$token" =~ ^[A-Za-z0-9_]+$ ]]; then
+    hold_value "$FAILURE_KEY" "${output//$'\n'/ }" "$FAILURE_KEEP_SECONDS"
     fall_back "could not mint the kore-reader token (${output//$'\n'/ }). Run \`harness gh-reader token\` to see the error, then fix the identity as docs/operations/role-identities.md says."
   fi
+  hold_value "$TOKEN_KEY" "$token" "$TOKEN_KEEP_SECONDS" ||
+    fall_back "keyctl could not hold the kore-reader token in the kernel keyring."
+}
+
+reader_token() {
+  local failure lock="${XDG_RUNTIME_DIR:-${TMPDIR:-/tmp}}/kore-gh-reader.lock"
+  command -v keyctl >/dev/null 2>&1 ||
+    fall_back "keyctl is not installed. Install the keyutils package (the agents Ansible role does), so the token stays in the kernel keyring and never on disk."
+  token=$(held_value "$TOKEN_KEY") && [ -n "$token" ] && return 0
+  failure=$(held_value "$FAILURE_KEY") && [ -n "$failure" ] &&
+    fall_back "the last mint failed (${failure}); the next try is within a minute."
+  [ -n "$MINT_COMMAND" ] ||
+    fall_back "KORE_GH_READER_MINT is not set, so there is no way to mint the kore-reader token. Converge the agents role, or set it."
+  exec 9>"$lock"
+  flock -w "$LOCK_WAIT_SECONDS" 9 ||
+    fall_back "another call held the token lock for more than ${LOCK_WAIT_SECONDS} seconds."
+  token=$(held_value "$TOKEN_KEY") && [ -n "$token" ] && return 0
+  mint_token
 }
 
 if ! is_known_read "$@"; then

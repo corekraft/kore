@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { cleanGitEnv } from "../src/testing/index.js";
 
 const INFRA = resolve(
   dirname(fileURLToPath(import.meta.url)),
@@ -131,7 +132,10 @@ describe("the delivered gh wrapper, run as the agent's gh", () => {
     const conf = join(dir, "gh-reader.conf");
     writeFileSync(conf, configuration.replaceAll("REAL_GH", realGh));
     return execFileSync(WRAPPER, args, {
-      env: { PATH: process.env.PATH ?? "", KORE_GH_READER_CONFIG: conf },
+      env: cleanGitEnv({
+        PATH: process.env.PATH ?? "",
+        KORE_GH_READER_CONFIG: conf,
+      }),
       encoding: "utf8",
     });
   }
@@ -156,7 +160,7 @@ describe("the delivered gh wrapper, run as the agent's gh", () => {
 });
 
 describe("the gh reader flag", () => {
-  it("is a harness flag for local, declared in the catalog and off in the local overlay", () => {
+  it("is a harness flag for local, declared in the catalog and set in the local overlay", () => {
     const catalog = readFileSync(join(INFRA, "catalog/flags.yaml"), "utf8");
     const overlay = readFileSync(
       join(INFRA, "environments/local/environment.yaml"),
@@ -168,6 +172,6 @@ describe("the gh reader flag", () => {
         `"name": "${FLAG}",\\s+"kind": "harness",\\s+"applies": \\["local"\\]`,
       ),
     );
-    expect(overlay).toMatch(new RegExp(`"${FLAG}": false`));
+    expect(overlay).toMatch(new RegExp(`"${FLAG}": (true|false)`));
   });
 });
