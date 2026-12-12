@@ -15,7 +15,7 @@ A result that you did not see is not a pass.
 - **The app contract.** The tile route, the write header, the session cookie and the board page belong to the Undercurrent app repository. That repository is not in this checkout. Each line that depends on it is an assumption.
 - **Sign-in on nonprod and prod.** The flag `golden-path-signin` is off in both overlays. The sign-in check cannot pass until it is on. The lead decides when.
 - **The board shell.** The route `/` goes to the frontend, not to the BFF. The board shell loads without sign-in, and only the BFF routes refuse a request with no session. The lead decides whether the shell must refuse a request with no session too.
-- **The nonprod domain.** Nothing in this checkout names the nonprod domain or its DNS zone. The lead decides the run-time value for nonprod.
+- **The public domains and the public path.** The names lead proposes the domains `corekraft.ca` for prod and `nonprod.corekraft.ca` for nonprod. The owner has not accepted the proposal. The names lead also proposes the public path: an ingress host on kore-epyc, and a static listener behind the flag `external-gateway-static-listener`. The flag is not in the flag catalog yet. The lead decides the run-time values and the public path.
 
 ## Set the variables
 
@@ -32,7 +32,7 @@ For nonprod, set `CTX=kore-nonprod`, `NS=undercurrent--nonprod` and `HOST=underc
 - Verified by source: the namespace. The [ApplicationSet template](../../infra/charts/golden-path-delivery/templates/applicationset.yaml) builds the namespace as the service name, two dashes, and the environment, when suborg tenancy is off.
 - Verified by source: the context names. Each [environment overlay](../../infra/environments/prod/environment.yaml) names its `kubeContext`.
 - Verified by source: the host shape, `<service>.<organization>.<domain>`, from the [sign-in target](../../tools/kore/src/testing/golden-path-signin-target.ts).
-- Assumption: the domains `corekraft.ca` on prod and `nonprod.corekraft.ca` on nonprod. The prod and nonprod overlays hold `kore.internal`, and the run-time value `KORE_PLATFORM_DOMAIN` overrides it. This checkout does not show that value.
+- Assumption: the domains `corekraft.ca` on prod and `nonprod.corekraft.ca` on nonprod. The [platform domain decision](../domains/names-certificates/decisions/0164-the-platform-domain-is-a-run-time-value-and-the-repository-holds-a-placeholder.md#amendment-2026-12-12-nonprod-and-prod) proposes them, and the owner has not accepted it. The prod and nonprod overlays hold `kore.internal`, and the run-time value `KORE_PLATFORM_DOMAIN` overrides it. This checkout does not show that value.
 
 ## Argo CD applications
 
