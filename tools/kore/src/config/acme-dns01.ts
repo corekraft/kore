@@ -49,8 +49,15 @@ export function acmeDns01Errors(
 
 export const platformOrganization = "platform";
 
+const cloudflareZoneLabels = 2;
+
+export function cloudflareZone(domain: string): string {
+  return domain.split(".").slice(-cloudflareZoneLabels).join(".");
+}
+
 export interface AcmeDns01Values {
   zone: string;
+  solverZone: string;
   suborgs: string[];
   foreignNames?: string[];
 }
@@ -73,9 +80,10 @@ export function acmeDns01Values(
     throw new Error(errors.join("\n"));
   }
   const domain =
-    runTimeDomain(environment, env) ?? environment.platform?.domain;
+    runTimeDomain(environment, env) ?? environment.platform?.domain ?? "";
   return {
-    zone: domain ?? "",
+    zone: domain,
+    solverZone: cloudflareZone(domain),
     suborgs: [...new Set([platformOrganization, ...suborgs])],
     ...(foreignNames.length > 0 ? { foreignNames: [...foreignNames] } : {}),
   };
@@ -106,6 +114,8 @@ export function acmeDns01HelmArgs(
   return [
     "--set-string",
     `acmeDns01.zone=${values.zone}`,
+    "--set-string",
+    `acmeDns01.solverZone=${values.solverZone}`,
     "--set-json",
     `acmeDns01.suborgs=${JSON.stringify(values.suborgs)}`,
     ...(values.foreignNames === undefined
