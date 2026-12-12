@@ -1,7 +1,19 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { provenanceReasons, runReasons } from "./accept-rule.js";
 import { commit } from "./accept-rule-support.js";
 import { JUDGE_APP } from "./allowlist.js";
 import { judgeRollout, type RolloutInput } from "./rollout-rule.js";
+
+vi.mock("./accept-rule.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./accept-rule.js")>()),
+  provenanceReasons: vi.fn(),
+  runReasons: vi.fn(),
+}));
+
+beforeEach(() => {
+  vi.mocked(provenanceReasons).mockReturnValue([]);
+  vi.mocked(runReasons).mockReturnValue([]);
+});
 
 const input = (overrides: Partial<RolloutInput> = {}): RolloutInput => ({
   commits: [],
