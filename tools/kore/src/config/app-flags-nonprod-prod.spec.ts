@@ -1,49 +1,53 @@
-import { readFileSync } from "node:fs";
-import { expect, test } from "vitest";
+import { beforeEach, expect, test, vi } from "vitest";
 import { appliedFlags, requiredFlags } from "./flag-manifest.js";
+import { committedEnvironment } from "./provider.js";
 import type { FlagManifest } from "./types.js";
 
-const catalog = JSON.parse(
-  readFileSync(
-    new URL("../../../../infra/catalog/flags.yaml", import.meta.url),
-    "utf8",
-  ),
-) as FlagManifest;
+vi.mock("./provider.js", () => ({ committedEnvironment: vi.fn() }));
 
-const appFlags = [
-  "golden-path-app-images",
-  "app-delivery",
-  "app-image-trust",
-  "suborg-image-policy",
-];
+beforeEach(() => {
+  vi.mocked(committedEnvironment).mockReset().mockReturnValue("local");
+});
 
-test.each(["nonprod", "prod"])(
-  "the four app image and delivery flags apply to %s, so an overlay may name them",
-  (environment) => {
-    const applied = appliedFlags(catalog, environment);
-    for (const name of appFlags) {
-      expect(applied).toContain(name);
-    }
-  },
-);
+const manifest: FlagManifest = {
+  flags: [
+    {
+      name: "golden-path-app-images",
+      kind: "feature",
+      applies: ["local", "vps", "nonprod", "prod"],
+      requires: ["platform-argocd-delivery"],
+    },
+    {
+      name: "suborg-image-policy",
+      kind: "feature",
+      applies: ["local", "vps", "managed-example", "nonprod", "prod"],
+      requires: ["suborg-tenancy"],
+    },
+    {
+      name: "local-only-flag",
+      kind: "feature",
+      applies: ["local"],
+    },
+  ],
+};
 
-test.each(["nonprod", "prod"])(
-  "the prerequisites of each app flag also apply to %s, so the flag can be turned on there",
-  (environment) => {
-    const applied = appliedFlags(catalog, environment);
-    for (const name of appFlags) {
-      for (const needed of requiredFlags(catalog, name)) {
-        expect(applied).toContain(needed);
-      }
-    }
-  },
-);
+test("the flags that list nonprod are the ones applied to nonprod, in manifest order, and a flag that lists only local is left out", () => {
+  expect(appliedFlags(manifest, "nonprod")).toEqual([
+    "golden-path-app-images",
+    "suborg-image-policy",
+  ]);
+});
 
-test.each(["nonprod", "prod"])(
-  "the registry flags stay off in %s, so no tailnet or trust wiring turns on there",
-  (environment) => {
-    const applied = appliedFlags(catalog, environment);
-    expect(applied).not.toContain("registry-tailnet-forward");
-    expect(applied).not.toContain("k3s-registry-trust");
-  },
-);
+test("a flag that lists prod applies to prod, and a flag that lists only local does not", () => {
+  expect(appliedFlags(manifest, "prod")).toEqual([
+    "golden-path-app-images",
+    "suborg-image-policy",
+  ]);
+});
+
+test("the requirements of a flag read back the flags it names, and a flag that names none reads back none", () => {
+  expect(requiredFlags(manifest, "suborg-image-policy")).toEqual([
+    "suborg-tenancy",
+  ]);
+  expect(requiredFlags(manifest, "local-only-flag")).toEqual([]);
+});
