@@ -104,7 +104,7 @@ The facts this ADR rests on, each with its source:
   platform contact point. It blocks, rolls back and scales nothing.
 
   The platform adds no tenant route. SLO alerts stay operator-only until the
-  owner accepts the tenant decisions below. Their thresholds start in audit
+  advisor or a challenged brief accepts the tenant decisions below. Their thresholds start in audit
   mode, as [AGENTS.md](../../../../AGENTS.md#platform) says.
 - **The tenant decisions stay as they are.** This ADR changes neither of these:
   - [Isolate telemetry per tenant with a Grafana each and tenant-scoped queries](../../telemetry/decisions/0050-tenant-telemetry-isolation.md)
@@ -117,20 +117,20 @@ The facts this ADR rests on, each with its source:
   every overlay. Only `harness flag activate` turns it on, after a recorded live
   outcome, as [AGENTS.md](../../../../AGENTS.md#platform) sets out.
 
-## Open owner decisions
+## Open decisions
 
-This ADR stays proposed until the owner answers these points.
+This ADR stays proposed until the advisor or a challenged brief decides these points.
 
 1. **The route of the generated rules.** The Decision keeps alerting in
-   Grafana, under the Service alert rules decision. The owner may instead keep
-   all generated rules in Prometheus. That reverses the Service alert rules
-   decision. The owner also names how the recording rules reach the Prometheus
+   Grafana, under the Service alert rules decision. The other choice keeps all
+   generated rules in Prometheus. That reverses the Service alert rules
+   decision. The decision also names how the recording rules reach the Prometheus
    rule file. The Prometheus values only load that file.
 2. **The hand-written alerts.** The Decision replaces only `ServiceHighErrorRatio`,
-   for a Service with an SLO. The owner may replace all three. The owner may also
-   keep all three and accept two alerts on one error ratio.
+   for a Service with an SLO. The decision may replace all three instead. It may
+   also keep all three and accept two alerts on one error ratio.
 3. **The record decision.** The `slo` field depends on the record decision. The
-   owner decides whether the field may land before the owner accepts that decision.
+   decision says whether the field may land before that decision is accepted.
 
 ## Consequences
 
@@ -139,8 +139,8 @@ This ADR stays proposed until the owner answers these points.
 - Each Sloth release is a pin change. Its promtool check runs on each Service's
   own SLO output. The one-example check does not cover any Service.
 - Sloth's licence is Apache-2.0. This ADR raises no licence question.
-- The owner accepts the record decision before the `slo` field lands, unless the
-  owner decides otherwise.
+- The record decision is accepted before the `slo` field lands, unless the
+  advisor or a challenged brief decides otherwise.
 - This ADR covers only the SLO alerts of a Service. The probe-failure alert and
   the other Tier 6 items are separate work in
   [the capability tiers plan](../../../../infra/plans/19-capability-tiers.md).
