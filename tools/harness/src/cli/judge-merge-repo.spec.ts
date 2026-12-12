@@ -21,6 +21,7 @@ vi.mock("../judge/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../judge/index.js")>()),
   summary: vi.fn(),
   approvalText: vi.fn(),
+  mainRedGate: vi.fn(),
 }));
 vi.mock("./judge-owner.js", () => ({ ownerLoginFor: vi.fn() }));
 vi.mock("./judge-merge-verdict.js", () => ({

@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { GuardrailError, readInventory } from "../guardrail/index.js";
 import {
   JudgeError,
+  mergedResultGateOn,
   modesFrom,
   upstreamGateModeOf,
   type ItemModes,
@@ -16,6 +17,7 @@ vi.mock("../guardrail/index.js", async (importOriginal) => ({
 }));
 vi.mock("../judge/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../judge/index.js")>()),
+  mergedResultGateOn: vi.fn(),
   modesFrom: vi.fn(),
   upstreamGateModeOf: vi.fn(),
 }));
@@ -35,14 +37,35 @@ beforeEach(() => {
   vi.mocked(readInventory).mockResolvedValue({ guardrails: [] });
   vi.mocked(modesFrom).mockReturnValue(MODES);
   vi.mocked(upstreamGateModeOf).mockReturnValue("audit");
+  vi.mocked(mergedResultGateOn).mockResolvedValue(false);
 });
 
 describe("checklistModes gives each checklist item the mode the main checkout's inventory names", () => {
   it("returns the modes read from the inventory of the main checkout", async () => {
-    await expect(checklistModes(contextFor())).resolves.toBe(MODES);
+    await expect(checklistModes(contextFor())).resolves.toEqual({
+      ...MODES,
+      "merged-result": "audit",
+    });
 
     expect(readInventory).toHaveBeenCalledWith(expect.any(Function), "/main");
     expect(modesFrom).toHaveBeenCalledWith({ guardrails: [] });
+  });
+
+  it("gives the merged-result item audit mode while the judge-merged-result flag is off", async () => {
+    vi.mocked(mergedResultGateOn).mockResolvedValue(false);
+
+    await expect(checklistModes(contextFor())).resolves.toMatchObject({
+      "merged-result": "audit",
+    });
+    expect(mergedResultGateOn).toHaveBeenCalledWith(expect.anything(), "/main");
+  });
+
+  it("gives the merged-result item enforce mode once the judge-merged-result flag is on", async () => {
+    vi.mocked(mergedResultGateOn).mockResolvedValue(true);
+
+    await expect(checklistModes(contextFor())).resolves.toMatchObject({
+      "merged-result": "enforce",
+    });
   });
 
   it("reads the inventory through the injected file system", async () => {
