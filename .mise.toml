@@ -186,6 +186,8 @@ run = [
   "npm --prefix tools/kore run kore -- validate --environment local",
   "npm --prefix tools/kore run kore -- validate --environment managed-example",
   "npm --prefix tools/kore run kore -- validate --environment vps",
+  "npm --prefix tools/kore run kore -- validate --environment nonprod",
+  "npm --prefix tools/kore run kore -- validate --environment prod",
 ]
 
 [tasks.validate-tofu]
