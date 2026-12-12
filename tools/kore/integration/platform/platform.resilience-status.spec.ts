@@ -119,6 +119,8 @@ test("the same status run is fully ready once the controller is back", async () 
       "kore-canary-prober",
       "kore-event-push-target",
       "kore-service-probes",
+      "kore-external-gateway-admission-templates",
+      "kore-external-gateway-admission",
       "kore-hostname-ownership-templates",
       "kore-policy-sync",
       "kore-hostname-ownership",

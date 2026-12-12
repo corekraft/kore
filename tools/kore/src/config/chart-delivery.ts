@@ -5,6 +5,7 @@ import {
   databaseRoleSplitFlag,
   databaseRoutesFlag,
   enabledComponents,
+  externalGatewaySuborgRoutesFlag,
   inClusterCaFlag,
   featureEnabled,
   gatewayClassName,
@@ -36,6 +37,7 @@ export interface ChartDeliveryValues {
   inClusterCa?: true;
   workloadDefaults?: true;
   pvcOwnership?: true;
+  externalGatewayAdmission?: true;
   syncWindow?: true;
   organizationId?: string;
   gatewayName?: string;
@@ -137,6 +139,14 @@ function platformMirrorValues(
     : {};
 }
 
+function externalGatewayAdmissionValues(
+  repository: Repository,
+): Pick<ChartDeliveryValues, "externalGatewayAdmission"> {
+  return featureEnabled(repository.environment, externalGatewaySuborgRoutesFlag)
+    ? { externalGatewayAdmission: true }
+    : {};
+}
+
 export function chartDeliveryValues(
   repository: Repository,
   lock: unknown,
@@ -178,6 +188,7 @@ export function chartDeliveryValues(
     ...(featureEnabled(repository.environment, pvcOwnershipAdmissionFlag)
       ? { pvcOwnership: true as const }
       : {}),
+    ...externalGatewayAdmissionValues(repository),
     ...(featureEnabled(repository.environment, platformSyncWindowFlag)
       ? { syncWindow: true as const }
       : {}),

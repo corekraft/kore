@@ -1051,6 +1051,41 @@
           ]
       },
       {
+        "name": "kore-external-gateway-admission-templates",
+        "phase": "configuration",
+        "owner": "argocd",
+        "namespace": "gatekeeper-system",
+        "kind": "local-chart",
+        "chart": "infra/charts/kore-external-gateway-admission-templates",
+        "version": "local",
+        "featureFlag": "external-gateway-suborg-routes",
+        "ownsCRDs": [],
+        "dependencies": ["gatekeeper"],
+        "timeout": "5m",
+        "readiness":
+          [
+            "constrainttemplate.templates.gatekeeper.sh/koreexternalgatewayadmission",
+            "crd/koreexternalgatewayadmission.constraints.gatekeeper.sh"
+          ]
+      },
+      {
+        "name": "kore-external-gateway-admission",
+        "phase": "configuration",
+        "owner": "argocd",
+        "namespace": "gatekeeper-system",
+        "kind": "local-chart",
+        "chart": "infra/charts/kore-external-gateway-admission",
+        "version": "local",
+        "featureFlag": "external-gateway-suborg-routes",
+        "ownsCRDs": [],
+        "dependencies": ["kore-external-gateway-admission-templates"],
+        "timeout": "5m",
+        "readiness":
+          [
+            "koreexternalgatewayadmission.constraints.gatekeeper.sh/kore-external-gateway-admission"
+          ]
+      },
+      {
         "name": "kore-workload-defaults-templates",
         "phase": "configuration",
         "owner": "argocd",
