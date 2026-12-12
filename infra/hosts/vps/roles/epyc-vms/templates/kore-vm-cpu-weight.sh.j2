@@ -12,10 +12,11 @@ while read -r name weight; do
   pid=$(cat "$pidfile")
   scope="kore-vm-$name.scope"
   cgroup=$(sed -n 's/^0:://p' "/proc/$pid/cgroup" 2>/dev/null || true)
-  if [ "$cgroup" != "/{{ epyc_vms_slice }}/$scope" ]; then
-    if systemctl is-active --quiet "$scope"; then
-      systemctl stop "$scope" 2>/dev/null || true
-    fi
+  case "$cgroup" in
+    */"$scope") in_scope=yes ;;
+    *) in_scope=no ;;
+  esac
+  if [ "$in_scope" = no ]; then
     if ! busctl call org.freedesktop.systemd1 /org/freedesktop/systemd1 \
       org.freedesktop.systemd1.Manager StartTransientUnit 'ssa(sv)a(sa(sv))' \
       "$scope" fail 3 PIDs au 1 "$pid" Slice s {{ epyc_vms_slice }} CPUWeight t "$weight" 0 >/dev/null; then
