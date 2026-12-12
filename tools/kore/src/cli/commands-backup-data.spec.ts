@@ -7,7 +7,7 @@ import {
 import { mutateAction } from "./context.js";
 import { actionsOf, flags } from "./commands-infra-support.js";
 import { fakeContext, fakeRepository, sharedRunner } from "./cli-support.js";
-import { cloneDatabase } from "../cluster/index.js";
+import { cloneDatabase, cloneGateMessage } from "../cluster/index.js";
 
 vi.mock("./context.js");
 vi.mock("./flags.js");
@@ -58,12 +58,43 @@ test.each([
   },
 );
 
-test("kore data clone refuses while database-backups is off, naming the flag, before it reads the cluster", async () => {
+test("kore data clone refuses while database-backups is off, with the library's refusal text, before it reads the cluster", async () => {
+  vi.mocked(cloneGateMessage).mockReturnValue(
+    "the library's clone refusal names database-backups",
+  );
   flags(cloneFlags);
   await dataCommand(fakeContext({ command: "data", action: "clone" }));
 
   await expect(actionsOf().clone!(fakeContext(), sharedRunner)).rejects.toThrow(
-    "kore data clone is gated by the flag database-backups",
+    "the library's clone refusal names database-backups",
+  );
+  expect(cloneGateMessage).toHaveBeenCalledWith("local");
+  expect(cloneDatabase).not.toHaveBeenCalled();
+});
+
+test("kore data clone accepts a ceiling of the largest safe integer, Number.MAX_SAFE_INTEGER", async () => {
+  flags({ ...cloneFlags, "ceiling-bytes": "9007199254740991" });
+  await dataCommand(
+    fakeContext({ command: "data", action: "clone", repository: backupsOn }),
+  );
+
+  await actionsOf().clone!(fakeContext(), sharedRunner);
+
+  expect(cloneDatabase).toHaveBeenCalledWith(
+    expect.anything(),
+    sharedRunner,
+    expect.objectContaining({ ceilingBytes: 9007199254740991 }),
+  );
+});
+
+test("kore data clone refuses a ceiling above the largest safe integer, naming that largest value, before it reads the cluster", async () => {
+  flags({ ...cloneFlags, "ceiling-bytes": "9007199254740993" });
+  await dataCommand(
+    fakeContext({ command: "data", action: "clone", repository: backupsOn }),
+  );
+
+  await expect(actionsOf().clone!(fakeContext(), sharedRunner)).rejects.toThrow(
+    '--ceiling-bytes must be a whole number of bytes no larger than 9007199254740991, not "9007199254740993"',
   );
   expect(cloneDatabase).not.toHaveBeenCalled();
 });

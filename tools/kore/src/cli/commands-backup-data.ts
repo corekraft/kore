@@ -1,5 +1,6 @@
 import {
   cloneDatabase,
+  cloneGateMessage,
   exportRetainedData,
   restoreFromTarget,
   restoreRetainedData,
@@ -67,7 +68,13 @@ function cloneCeilingBytes(parsed: ParsedArgs): number {
       `--ceiling-bytes must be a whole number of bytes, not "${value}"; pass the largest size the clone may copy, such as --ceiling-bytes 1073741824`,
     );
   }
-  return Number(value);
+  const bytes = Number(value);
+  if (!Number.isSafeInteger(bytes)) {
+    throw new Error(
+      `--ceiling-bytes must be a whole number of bytes no larger than ${Number.MAX_SAFE_INTEGER}, not "${value}"; pass the largest size the clone may copy, such as --ceiling-bytes 1073741824`,
+    );
+  }
+  return bytes;
 }
 
 export function openbaoSnapshotRestoreCommand(): never {
@@ -127,9 +134,7 @@ export async function dataCommand(context: CommandContext): Promise<number> {
     backup: async () => dataBackupCommand(),
     clone: async (_context, runner) => {
       if (!featureEnabled(repository.environment, databaseBackupsFlag)) {
-        throw new Error(
-          `kore data clone is gated by the flag ${databaseBackupsFlag}, which is off in ${repository.environment.name}, so nothing was read or copied. Turn the flag on only after its live proof is recorded`,
-        );
+        throw new Error(cloneGateMessage(repository.environment.name));
       }
       print(
         await cloneDatabase(repository, runner, {
