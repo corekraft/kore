@@ -7,7 +7,7 @@ last-verified: 2026-11-20
 
 # ADR 0046: Run the BFF on the JVM with the Java agent and a build-time AOT cache
 
-Source: [`docs/vision.md` § Backend for Frontend](../../../vision.md#backend-for-frontend)
+Source: [kore-vision `docs/vision.md` § Backend for Frontend](https://github.com/corekraft/kore-vision/blob/main/docs/vision.md#backend-for-frontend)
 
 Refines: [ADR 0015](../../images/decisions/0015-local-signed-image-delivery.md), whose Docker build
 the Jib build replaces for these services.

@@ -16,12 +16,12 @@ repository root; `mise run kb-check` keeps this list complete.
   cross-domain products with their slugs and open items, the dormant domains,
   who asks whom for capabilities, shared terms and homonyms, and the files the
   platform owner holds. Read right after AGENTS.md, before a domain's charter.
-- [`docs/vision.md`](vision.md) — where Kore is going: a multi-tenant
+- [Platform Vision Board](https://github.com/corekraft/kore-vision/blob/main/docs/vision.md), in corekraft/kore-vision — where Kore is going: a multi-tenant
   business and developer platform of organizations, sub-organizations, and
   services on their own domains, with static frontends, autoscaled backends for
   frontend, org-scoped data services and telemetry, and Backstage and Argo CD
   out of the box. Read before planning work beyond Plan 2. Rendered as a
-  page in [`docs/vision.html`](vision.html).
+  page in that repository's `docs/vision.html`.
 
 ## Plans
 
@@ -366,6 +366,9 @@ repository root; `mise run kb-check` keeps this list complete.
 - [`docs/decisions/0253-the-commit-hook-typechecks-lints-and-formats-and-ci-check-runs-the-related-tests-and-type-aware-lint.md`](decisions/0253-the-commit-hook-typechecks-lints-and-formats-and-ci-check-runs-the-related-tests-and-type-aware-lint.md) — With the related-tests and type-aware lint flags on, the commit hook typechecks, lints and formats, and CI check runs the related unit tests and the type-aware lint; the evidence flag moves the checks that pr open starts to the evidence workflow.
 - [`docs/domains/evidence-activation/decisions/0256-local-turns-a-harness-flag-on-to-measure-it.md`](domains/evidence-activation/decisions/0256-local-turns-a-harness-flag-on-to-measure-it.md) — A harness flag turns on in local to measure it, with no outcome; the rule widens to every flag kind later, together with the failure pointer for kore local up.
 - [`docs/domains/platform-releases/decisions/0254-the-rollout-timer-on-kore-vps-removes-a-release-only-when-five-conditions-hold.md`](domains/platform-releases/decisions/0254-the-rollout-timer-on-kore-vps-removes-a-release-only-when-five-conditions-hold.md) — The rollout timer on kore-vps removes a release only when five conditions hold, and a session removes each release that stays; the flag platform-rollout-remove holds the rule, is added off in vps by the ticket that selects the releases to remove, and is read later by the labeling ticket. Read when a timer run or a session removes a platform release.
+- [`docs/domains/host-node/decisions/0257-kore-epyc-runs-prod-k3s-non-prod-k3s-and-the-agents-as-incus-vms-on-one-host.md`](domains/host-node/decisions/0257-kore-epyc-runs-prod-k3s-non-prod-k3s-and-the-agents-as-incus-vms-on-one-host.md) — The KS-7 box kore-epyc splits into a prod k3s VM, a non-prod k3s VM and an agents VM on one Incus thin pool, ranked by CPU weight, with the agents able to reach non-prod and the prod registry but nothing else on prod.
+- [`docs/domains/images/decisions/0258-image-scanning-uses-syft-and-grype-audit-first.md`](domains/images/decisions/0258-image-scanning-uses-syft-and-grype-audit-first.md) — Kore builds an image SBOM with Syft and finds image vulnerabilities with Grype, audit first, with no scan tool in the kore CLI.
+- [`docs/domains/signals-alerts/decisions/0259-service-slo-alerts-are-generated-by-a-pinned-sloth-cli-at-render-time.md`](domains/signals-alerts/decisions/0259-service-slo-alerts-are-generated-by-a-pinned-sloth-cli-at-render-time.md) — A Service may declare an SLO that a pinned Sloth CLI turns into rules at render time, with no controller, one owner for the service rules, and alerts that stay operator-only and notify-only.
 
 ## Proposed Decisions
 

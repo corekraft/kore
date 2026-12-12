@@ -34,7 +34,7 @@ locals {
 }
 
 resource "tailscale_acl" "policy" {
-  acl = jsonencode(local.policy)
+  acl                        = jsonencode(local.policy)
   overwrite_existing_content = true
 }
 
@@ -58,6 +58,18 @@ resource "tailscale_device_tags" "vps" {
 resource "tailscale_device_tags" "agents" {
   device_id = data.tailscale_device.agents.node_id
   tags      = ["tag:agents"]
+
+  depends_on = [tailscale_acl.policy]
+}
+
+data "tailscale_device" "epyc" {
+  hostname = "kore-epyc"
+  wait_for = "60s"
+}
+
+resource "tailscale_device_tags" "epyc" {
+  device_id = data.tailscale_device.epyc.node_id
+  tags      = ["tag:vps"]
 
   depends_on = [tailscale_acl.policy]
 }

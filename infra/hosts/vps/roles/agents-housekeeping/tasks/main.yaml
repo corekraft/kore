@@ -1,0 +1,26 @@
+- name: Trim freed blocks back to the thin pool every week
+  ansible.builtin.systemd_service:
+    name: fstrim.timer
+    enabled: true
+    state: started
+
+- name: Write the worktree prune units
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: /etc/systemd/system/{{ item }}
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - kore-worktree-prune.service
+    - kore-worktree-prune.timer
+  notify: Reload systemd
+
+- name: Reload systemd before the timer starts
+  ansible.builtin.meta: flush_handlers
+
+- name: Run the worktree prune on its timer
+  ansible.builtin.systemd_service:
+    name: kore-worktree-prune.timer
+    enabled: true
+    state: started
