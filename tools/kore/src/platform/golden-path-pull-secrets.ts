@@ -3,7 +3,7 @@ import {
   enabledComponents,
   featureEnabled,
   goldenPathAppImagesFlag,
-  platformArgocdDeliveryFlag,
+  releaseOwner,
   type Repository,
 } from "../config/index.js";
 import {
@@ -48,7 +48,7 @@ export async function applyGoldenPathPullSecrets(
   const { name } = repository.environment;
   if (
     golden === undefined ||
-    !featureEnabled(repository.environment, platformArgocdDeliveryFlag) ||
+    releaseOwner(repository.environment, { owner: "argocd" }) !== "argocd" ||
     !koreManagesRegistryAuth(repository)
   ) {
     return;
@@ -60,10 +60,6 @@ export async function applyGoldenPathPullSecrets(
   ) {
     return;
   }
-  const undercurrentDelivery = featureEnabled(
-    repository.environment,
-    "undercurrent-delivery",
-  );
   const locked = new Set(
     (repository.applicationImages ?? []).map(({ service }) => service),
   );
@@ -71,7 +67,8 @@ export async function applyGoldenPathPullSecrets(
     (await serviceRecords(repository, runner, golden.revision))
       .filter(
         (record) =>
-          (record.name !== "undercurrent" || undercurrentDelivery) &&
+          (record.name !== "undercurrent" ||
+            golden.undercurrentDelivery === true) &&
           (appDelivery || locked.has(record.name)),
       )
       .map((record) =>

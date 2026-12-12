@@ -2,6 +2,7 @@ import { beforeEach, expect, test, vi } from "vitest";
 import {
   enabledComponents,
   featureEnabled,
+  releaseOwner,
   type Repository,
 } from "../config/index.js";
 import {
@@ -88,6 +89,14 @@ beforeEach(() => {
       (environment.features as Record<string, unknown> | undefined)?.[flag] ===
       true,
   );
+  vi.mocked(releaseOwner).mockImplementation((environment, component) =>
+    component.owner === "argocd" &&
+    (environment.features as Record<string, unknown> | undefined)?.[
+      "platform-argocd-delivery"
+    ] === true
+      ? "argocd"
+      : "kore",
+  );
   serves(record("orders"));
 });
 
@@ -168,15 +177,38 @@ test.each([
 test("keeps the undercurrent record only while undercurrent delivery is on, because its namespace is never created otherwise", async () => {
   serves(record("undercurrent", "kore"));
   await applyGoldenPathPullSecrets(
-    delivering({ "app-delivery": true }),
+    delivering({ "app-delivery": true }, { undercurrentDelivery: false }),
     fakeRunner().runner,
   );
   expect(appliedTo()).toEqual([]);
   await applyGoldenPathPullSecrets(
-    delivering({ "app-delivery": true, "undercurrent-delivery": true }),
+    delivering({ "app-delivery": true }, { undercurrentDelivery: true }),
     fakeRunner().runner,
   );
   expect(appliedTo()).toEqual(["undercurrent--local"]);
+});
+
+test("drops the undercurrent record when undercurrentDelivery is unset on the golden values", async () => {
+  serves(record("undercurrent", "kore"));
+  await applyGoldenPathPullSecrets(
+    delivering({ "app-delivery": true }),
+    fakeRunner().runner,
+  );
+  expect(appliedTo()).toEqual([]);
+});
+
+test("does nothing when the Argo CD delivery is off, even with app-delivery on, so it calls no kubectl", async () => {
+  const { runner, run } = fakeRunner();
+  await applyGoldenPathPullSecrets(
+    delivering({ "platform-argocd-delivery": false, "app-delivery": true }),
+    runner,
+  );
+  expect(releaseOwner).toHaveBeenCalledWith(expect.anything(), {
+    owner: "argocd",
+  });
+  expect(serviceRecords).not.toHaveBeenCalled();
+  expect(run).not.toHaveBeenCalled();
+  expect(applyRegistryPullSecret).not.toHaveBeenCalled();
 });
 
 test("waits for each namespace for the catalog timeout, then applies the read secret, reading the credential once", async () => {
