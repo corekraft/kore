@@ -80,6 +80,26 @@ test("the expiry check fails the run on any return code but 0 and 1, so an opens
   assert.doesNotMatch(check, /failed_when: false/);
 });
 
+test("stdin goes under the command module, never at task level, in the signing and the access apply tasks", async () => {
+  const tasks = await readRoot(`${ROLE}/tasks/main.yaml`);
+  for (const name of [
+    "Sign the runner's certificate on kore-nonprod",
+    "Apply the runner's access on kore-nonprod",
+  ]) {
+    const block = taskBlock(tasks, name);
+    assert.doesNotMatch(block, /^ {2}stdin: /m, name);
+    assert.match(block, /^ {4}stdin: /m, name);
+  }
+});
+
+test("the signing command passes no extension flag, so the VM's openssl accepts it, and the client certificate needs none", async () => {
+  const tasks = await readRoot(`${ROLE}/tasks/main.yaml`);
+  assert.doesNotMatch(
+    taskBlock(tasks, "Sign the runner's certificate on kore-nonprod"),
+    /-addext/,
+  );
+});
+
 test("the certificate is valid for 30 days and is issued again when fewer than 7 days remain", async () => {
   const defaults = await readRoot(`${ROLE}/defaults/main.yaml`);
   assert.match(defaults, /^epyc_runner_cert_days: 30$/m);
