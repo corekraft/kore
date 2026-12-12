@@ -30,7 +30,7 @@
         "name": { "type": "string", "minLength": 1 },
         "namespace": { "type": "string", "minLength": 1 },
         "serviceName": {
-          "description": "The Service the zone is rewritten to. Set it where no cluster is read at render, as an Argo CD render is; empty keeps the Helm lookup of the Gateway's Service.",
+          "description": "The Service the zone is rewritten to while platform-dns-fixed-service is on. Set it where no cluster is read at render, as an Argo CD render is; with the flag off, or empty, the chart keeps the Helm lookup of the Gateway's Service.",
           "type": "string"
         }
       }
