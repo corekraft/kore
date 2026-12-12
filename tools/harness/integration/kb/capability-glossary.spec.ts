@@ -16,7 +16,7 @@ const CONTEXT_MAP = "docs/domains/context-map.md";
 const FIX_FIELD =
   "add flag: to the capability; every capability carries each field the list names";
 const FIX_TERM =
-  "keep one definition; a term with two meanings is listed as a pair in docs/domains/context-map.md";
+  "keep one definition; a term with two meanings is listed as a pair in docs/domains/terms-with-two-meanings.md";
 
 const CONTEXT_MAP_FILE = `---
 status: active

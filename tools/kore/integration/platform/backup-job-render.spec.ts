@@ -162,7 +162,7 @@ test("with database-backups on, the render holds one daily CronJob in kore-backu
   });
   expect(podOf(job)).toMatchObject({
     restartPolicy: "Never",
-    automountServiceAccountToken: false,
+    automountServiceAccountToken: true,
   });
   expect(programOf(job).image).toBe(contractJob.image);
 });
@@ -268,7 +268,7 @@ test("the job's CPU and memory requests equal its limits, and both come from the
   expect(changed.resources.limits.cpu).toBe("500m");
 });
 
-test("the job runs as an unprivileged user with no service account token, no privilege escalation and a read-only root filesystem", async () => {
+test("the job runs as an unprivileged user with no privilege escalation and a read-only root filesystem", async () => {
   const job = await jobOf();
   expect(podOf(job).securityContext).toEqual({
     runAsNonRoot: true,

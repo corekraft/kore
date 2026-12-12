@@ -6,6 +6,9 @@
 {{- $alerts = append $alerts (dict "name" "ServiceUnavailable" "severity" "critical" "for" "5m" "type" "lt" "params" (list 1) "expr" (printf "kore:namespace_available_replicas{namespace=\"%s\"}" $namespace) "summary" (printf "Service %s has no available replica" $service)) }}
 {{- $alerts = append $alerts (dict "name" "ServiceHighErrorRatio" "severity" "warning" "for" "10m" "type" "gt" "params" (list 0) "expr" (printf "kore:namespace_error_ratio_5m{namespace=\"%s\"} - on() group_left() kore:error_ratio_cap" $namespace) "summary" (printf "Service %s answers more than 5 percent of requests with a server error" $service)) }}
 {{- $alerts = append $alerts (dict "name" "ServiceRestartLoop" "severity" "warning" "for" "5m" "type" "gt" "params" (list 3) "expr" (printf "kore:namespace_restarts_increase15m{namespace=\"%s\"}" $namespace) "summary" (printf "Containers of service %s restarted more than 3 times in 15 minutes" $service)) }}
+{{- if has $service $.Values.probeRuleServices }}
+{{- $alerts = append $alerts (dict "name" "ServiceProbeFailed" "severity" "warning" "for" "5m" "type" "lt" "params" (list 1) "expr" (printf "probe_success{service=\"%s\"}" $service) "summary" (printf "Service %s fails its HTTPS probe" $service)) }}
+{{- end }}
 {{- $rules := list }}
 {{- range $alerts }}
 {{- $labels := dict "severity" .severity "service" $service "enforcement" "notify-only" }}

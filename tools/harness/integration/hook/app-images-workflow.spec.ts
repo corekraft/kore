@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { cleanGitEnv } from "../../src/testing/index.js";
 import {
+  jobText,
   removeStepRoots,
   runStep,
   text,
@@ -67,49 +68,75 @@ describe("the app-images workflow evaluates before it signs, attests and tags", 
     expect(attestAt).toBeLessThan(tagAt);
   });
 
-  it("builds each image by digest, with no tag at build time", async () => {
-    expect(await text()).toContain("push-by-digest=true");
+  it("pushes each image tar file by digest, with no tag", async () => {
+    const sign = jobText(await text(), "sign");
+    expect(sign).toContain("crane push");
+    expect(sign).not.toContain("push-by-digest");
+    expect(sign).not.toContain("docker buildx build");
+    expect(sign).not.toContain("buildx create");
   });
 });
 
-describe("the app-images workflow names the fix when a build reports no digest, and signs nothing", () => {
-  it("names the fix when a build reports no image digest", async () => {
-    const result = runStep(
+const PUSH_STEP = "Push each image tar file by digest, with no tag";
+const NON_JIB_IMAGE = JSON.stringify({ name: "api", carriesPlan: true });
+
+function pushNonJibImage(
+  body: string,
+  setup: (root: string) => void,
+  digest: string,
+) {
+  return runStep(body, PUSH_STEP, {
+    env: (root) => ({
+      OUT: join(root, "out"),
+      REGISTRY: "ghcr.io",
+      REPO: "corekraft/kore",
+      SHA,
+      GITHUB_WORKSPACE: root,
+    }),
+    stubs: {
+      docker: `if [[ "$2" == "imagetools" ]]; then echo "manifest unknown" >&2; exit 1; fi`,
+      mise: `echo "mise $*" >> "$HOME/calls"
+if [[ "$3" == crane && "$4" == digest ]]; then echo "${digest}"; fi`,
+    },
+    setup: (root) => {
+      mkdirSync(join(root, "out"));
+      mkdirSync(join(root, "platform"));
+      writeFileSync(
+        join(root, "out", "plan.json"),
+        JSON.stringify({ version: "1.2.3" }),
+      );
+      writeFileSync(join(root, "out", "images.ndjson"), `${NON_JIB_IMAGE}\n`);
+      setup(root);
+    },
+  });
+}
+
+describe("the app-images workflow names the fix when a non-Jib tar file is missing or has no digest, and signs nothing", () => {
+  it("names the fix when the build-image tar file is missing, and runs no crane", async () => {
+    const result = pushNonJibImage(await text(), () => {}, DIGEST);
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).toContain("api: no non-Jib image tar file");
+    expect(result.stderr).toContain("build-image");
+    expect(result.stderr).toContain("oci-images");
+    expect(existsSync(join(result.root, "calls"))).toBe(false);
+  });
+
+  it("names the fix when crane reports no sha256 digest, and pushes nothing", async () => {
+    const result = pushNonJibImage(
       await text(),
-      "Build and push each image by digest, with no tag",
-      {
-        env: (root) => ({
-          OUT: join(root, "out"),
-          REGISTRY: "ghcr.io",
-          REPO: "corekraft/kore",
-          SHA,
-        }),
-        stubs: {
-          docker: `if [[ "$2" == "imagetools" ]]; then echo "manifest unknown" >&2; exit 1; fi
-if [[ "$2" == "build" ]]; then
-  while [[ $# -gt 0 ]]; do
-    if [[ "$1" == "--metadata-file" ]]; then echo '{}' > "$2"; fi
-    shift
-  done
-fi`,
-        },
-        setup: (root) => {
-          mkdirSync(join(root, "out"));
-          writeFileSync(
-            join(root, "out", "plan.json"),
-            JSON.stringify({ version: "1.2.3" }),
-          );
-          writeFileSync(
-            join(root, "out", "images.ndjson"),
-            `${JSON.stringify({ name: "api", context: "api", dockerfile: "api/Dockerfile", carriesPlan: true })}\n`,
-          );
-        },
+      (root) => {
+        mkdirSync(join(root, "images"));
+        writeFileSync(join(root, "images", "api.tar"), "tar");
       },
+      "not-a-digest",
     );
     expect(result.status).not.toBe(0);
-    expect(result.stderr).toContain("api: the build reported no image digest");
-    expect(result.stderr).toContain("push-by-digest");
-    expect(result.stderr).toContain("rerun the workflow");
+    expect(result.stderr).toContain(
+      "api: crane did not report a sha256 digest",
+    );
+    expect(readFileSync(join(result.root, "calls"), "utf8")).not.toContain(
+      "crane push",
+    );
   });
 });
 

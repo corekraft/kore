@@ -11,7 +11,7 @@ shared term in the [context map](../context-map.md#shared-terms): from it this
 domain uses the flag terms (feature flag, environment flag, harness flag, flag
 manifest, proof run, retirement) and the app model terms (service, app record).
 A word with another meaning elsewhere is listed as a pair under
-[Terms with two meanings](../context-map.md#terms-with-two-meanings).
+[Terms with two meanings](../terms-with-two-meanings.md).
 
 **App flag**:
 A flag an application declares in its own repository (name, default off, owner,
