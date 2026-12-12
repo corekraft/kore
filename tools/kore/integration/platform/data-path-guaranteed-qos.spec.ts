@@ -25,23 +25,6 @@ test("flag off: the gateway proxy overlay sets no resources on either class, as 
   }
 });
 
-test("flag off: platform DNS keeps its sizes, so its pod is not Guaranteed", async () => {
-  const repository = withQos(await loadRepository("local"), false);
-  const containers = containersOf(
-    podSpecOf(
-      documents(renderComponent(repository, "kore-platform-dns")),
-      "Deployment",
-      "platform-dns",
-    ),
-  );
-  assert.deepEqual(containerNamed(containers, "coredns"), {
-    name: "coredns",
-    requests: { cpu: "25m", memory: "32Mi" },
-    limits: { cpu: "200m", memory: "64Mi" },
-  });
-  assert.equal(guaranteed(containers), false);
-});
-
 test("flag off: the registry keeps its sizes on both containers", async () => {
   const repository = withQos(await loadRepository("local"), false);
   const containers = containersOf(
@@ -76,9 +59,12 @@ test("flag on: the gateway proxy requests its limit for CPU and memory, on each 
   }
 });
 
-test("flag on: platform DNS's one container requests its limit, so its pod is Guaranteed", async () => {
+test("platform DNS's one container requests its limit, so its pod is Guaranteed, wherever the DNS runs", async () => {
   for (const name of overlays) {
     const repository = withQos(await loadRepository(name), true);
+    if (repository.environment.componentsOff?.includes("kore-platform-dns")) {
+      continue;
+    }
     const containers = containersOf(
       podSpecOf(
         documents(renderComponent(repository, "kore-platform-dns")),

@@ -12,6 +12,7 @@ import * as errors from "./errors.js";
 import * as freshness from "./freshness.js";
 import * as judge from "./index.js";
 import * as hostnameValidate from "./hostname-claims-validate.js";
+import * as integrationCheck from "./integration-check.js";
 import * as precheck from "./precheck.js";
 import * as precheckSummary from "./precheck-summary.js";
 import * as prDiff from "./pr-diff.js";
@@ -69,6 +70,7 @@ const EXPORTED: readonly string[] = [
   "CI_JOB",
   "FULL_JOB",
   "FULL_WORKFLOW",
+  "INTEGRATION_JOB",
   "JUDGE_DEFAULTS_PATH",
   "JUDGE_LABEL",
   "JUDGE_REPOSITORY",
@@ -196,6 +198,7 @@ it("the judge barrel exposes exactly the names its callers import", () => {
 it("each export is the unit's own export, not a copy or a wrapper", () => {
   expect(judge.FULL_JOB).toBe(checks.FULL_JOB);
   expect(judge.FULL_WORKFLOW).toBe(checks.FULL_WORKFLOW);
+  expect(judge.INTEGRATION_JOB).toBe(integrationCheck.INTEGRATION_JOB);
   expect(judge.authorCheck).toBe(authorCheckUnit.authorCheck);
   expect(judge.applyChecklist).toBe(checklist.applyChecklist);
   expect(judge.modesFrom).toBe(checklist.modesFrom);
