@@ -5,7 +5,7 @@ date: 2026-12-12
 last-verified: 2026-12-12
 ---
 
-# ADR 0261: Each Service field names its owner and a negative test
+# ADR 0262: Each Service field names its owner and a negative test
 
 Refines: [Isolate tenants by namespace in one shared cluster](0037-tenant-isolation-by-namespace.md) and [Scope the Organization and Service platform APIs to the cluster](0115-scope-the-organization-and-service-platform-apis-to-the-cluster.md).
 
