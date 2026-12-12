@@ -126,7 +126,7 @@ export async function readFreshness(
       return new Map();
     }
     throw new Error(
-      `could not read the freshness record in ${context}: ${errorText(error)}`,
+      `could not read the freshness record in ${context}: ${errorText(error)}. Check the cluster with kubectl --context ${context} cluster-info`,
     );
   }
   const data = parseJson<{ data?: Record<string, string> }>(stdout).data ?? {};
@@ -156,7 +156,7 @@ export async function readJobState(
     ]);
   } catch (error) {
     throw new Error(
-      `could not read the backup job ${job} in ${context}: ${errorText(error)}`,
+      `could not read the backup job ${job} in ${context}: ${errorText(error)}. Check the job with kubectl --context ${context} get job ${job} -n ${backupJobNamespace}`,
     );
   }
   const conditions =

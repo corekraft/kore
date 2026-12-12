@@ -56,12 +56,12 @@ test("names a freshness record that is not a backup record, by its database", as
   );
 });
 
-test("names the cluster by its context when the freshness map cannot be read", async () => {
+test("names the cluster by its context, and a command that checks it, when the freshness map cannot be read", async () => {
   const { runner } = cluster({
     freshness: [new Error("Unable to connect to the server")],
   });
   await expect(readFreshness(runner, CONTEXT)).rejects.toThrow(
-    `could not read the freshness record in ${CONTEXT}: Unable to connect to the server`,
+    `could not read the freshness record in ${CONTEXT}: Unable to connect to the server. Check the cluster with kubectl --context ${CONTEXT} cluster-info`,
   );
 });
 
@@ -103,7 +103,7 @@ test("reads a failed job with no recorded reason as failed, saying so", async ()
 test("names the job and the cluster when the job cannot be read", async () => {
   const { runner } = cluster({ job: [new Error("connection refused")] });
   await expect(readJobState(runner, CONTEXT, JOB)).rejects.toThrow(
-    `could not read the backup job ${JOB} in ${CONTEXT}: connection refused`,
+    `could not read the backup job ${JOB} in ${CONTEXT}: connection refused. Check the job with kubectl --context ${CONTEXT} get job ${JOB} -n ${NAMESPACE}`,
   );
 });
 
