@@ -77,9 +77,9 @@ test("an environment with no services directory has nothing to check, so it need
 
 test("without helm the check fails, naming the pinned version and the mise command that installs it", async () => {
   const f = await repo({ [`${dir}/leads.json`]: record("leads") });
-  await expect(f.check({ runner: withoutHelm })).rejects.toThrow(
-    "install helm 4.3.1 with mise (mise install helm@4.3.1)",
-  );
+  await expect(
+    f.check({ runner: withoutHelm, sloFieldOn: true }),
+  ).rejects.toThrow("install helm 4.3.1 with mise (mise install helm@4.3.1)");
 });
 
 test("without yq the check fails, naming the pinned version and the mise command that installs it", async () => {

@@ -13,6 +13,7 @@ export interface ServiceSchemaInput {
   runner: Runner;
   yqVersion: string;
   helmVersion: string;
+  sloFieldOn?: boolean | undefined;
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -36,6 +37,8 @@ async function renderServiceXrd(input: ServiceSchemaInput): Promise<string> {
         "--show-only",
         serviceXrdTemplate,
         "--skip-schema-validation",
+        "--set",
+        "features.service-slo-field=true",
       ],
       { capture: true, cwd: root },
     );
@@ -43,18 +46,28 @@ async function renderServiceXrd(input: ServiceSchemaInput): Promise<string> {
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") {
       throw new Error(
-        `kore validate renders the Service schema from ${serviceChartPath} with helm, and helm is not installed: install helm ${helmVersion} with mise (mise install helm@${helmVersion}), then rerun`,
+        `kore validate renders the Service schema from ${serviceChartPath} with helm while service-slo-field is on, and helm is not installed: install helm ${helmVersion} with mise (mise install helm@${helmVersion}), then rerun`,
       );
     }
     throw error;
   }
 }
 
+async function serviceXrdText(input: ServiceSchemaInput): Promise<string> {
+  if (input.sloFieldOn === true) {
+    return renderServiceXrd(input);
+  }
+  return readFile(
+    join(input.root, serviceChartPath, serviceXrdTemplate),
+    "utf8",
+  );
+}
+
 export async function serviceSpecSchema(
   input: ServiceSchemaInput,
 ): Promise<SchemaNode> {
   const { root, runner, yqVersion } = input;
-  const rendered = await renderServiceXrd(input);
+  const xrd = await serviceXrdText(input);
   let text: string;
   try {
     ({ stdout: text } = await runner.run(
@@ -63,12 +76,12 @@ export async function serviceSpecSchema(
         "--output-format=json",
         '.spec.versions[] | select(.name == "v1alpha1") | .schema.openAPIV3Schema.properties.spec',
       ],
-      { capture: true, cwd: root, input: rendered },
+      { capture: true, cwd: root, input: xrd },
     ));
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") {
       throw new Error(
-        `kore validate reads the Service schema that helm renders from ${serviceChartPath} with yq, and yq is not installed: install yq ${yqVersion} with mise (mise install yq@${yqVersion}), then rerun`,
+        `kore validate reads the Service schema from ${serviceChartPath} with yq, and yq is not installed: install yq ${yqVersion} with mise (mise install yq@${yqVersion}), then rerun`,
       );
     }
     throw error;

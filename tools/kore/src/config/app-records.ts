@@ -23,6 +23,7 @@ export interface AppRecordCheck {
   runner: Runner;
   yqVersion: string;
   helmVersion: string;
+  sloFieldOn?: boolean | undefined;
   recordBase?: string | undefined;
   hostnames?: HostnameCheck | undefined;
   backupTarget?: boolean | undefined;

@@ -74,6 +74,7 @@ function appRecordTools(repository: Repository) {
   return {
     yqVersion: repository.versions.tools.yq ?? "",
     helmVersion: repository.versions.tools.helm ?? "",
+    sloFieldOn: featureEnabled(repository.environment, "service-slo-field"),
   };
 }
 

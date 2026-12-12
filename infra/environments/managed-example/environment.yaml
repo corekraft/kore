@@ -54,6 +54,7 @@
       "platform-rollout-remove": false,
       "service-probes": false,
       "platform-organization-service-apis": false,
+      "service-slo-field": false,
       "platform-argocd-delivery": false,
       "suborg-tenancy": false,
       "suborg-network-policy": false,
