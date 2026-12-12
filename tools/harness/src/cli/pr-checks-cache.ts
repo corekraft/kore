@@ -70,7 +70,7 @@ export async function readCachedChecks(
   const pull = cache.pulls.find((candidate) => candidate.number === pr);
   if (pull === undefined) {
     return refuse(
-      `This pull request is not among the open pull requests in the read cache read at ${cache.polledAt}, so pr checks read GitHub directly.`,
+      `This pull request is not among the open pull requests in the read cache read at ${cache.polledAt}, so pr checks read GitHub directly. ${REFRESH}`,
     );
   }
   return { ok: true, report: settle(pull.checkRuns), head: pull.head };

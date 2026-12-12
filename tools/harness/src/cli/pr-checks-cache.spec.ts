@@ -158,7 +158,7 @@ describe("the reader refuses a cache it cannot trust, so the wait reads GitHub d
     ).toEqual({
       ok: false,
       warning: expect.stringMatching(
-        /This pull request is not among the open pull requests/,
+        /This pull request is not among the open pull requests.*harness ledger poll-read-cache/,
       ),
     });
   });
