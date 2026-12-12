@@ -1,0 +1,154 @@
+{
+  "apiVersion": "batch/v1",
+  "kind": "CronJob",
+  "metadata": {
+    "name": "kore-backup-daily",
+    "namespace": "kore-backup",
+    "labels": {
+      "app.kubernetes.io/managed-by": "Helm"
+    }
+  },
+  "spec": {
+    "schedule": "30 03 * * *",
+    "concurrencyPolicy": "Forbid",
+    "jobTemplate": {
+      "spec": {
+        "backoffLimit": 0,
+        "activeDeadlineSeconds": 3600,
+        "template": {
+          "metadata": {
+            "labels": {
+              "app.kubernetes.io/name": "kore-backup-daily"
+            }
+          },
+          "spec": {
+            "restartPolicy": "Never",
+            "automountServiceAccountToken": false,
+            "securityContext": {
+              "runAsNonRoot": true,
+              "runAsUser": 65532,
+              "seccompProfile": {
+                "type": "RuntimeDefault"
+              }
+            },
+            "containers": [
+              {
+                "name": "backup",
+                "image": "registry.example/kore-backup@sha256:0000000000000000000000000000000000000000000000000000000000000000",
+                "args": [
+                  "--environment",
+                  "vps",
+                  "--recipient",
+                  "age1aglys0k0t0veac06u7qxwnnss58830kckc6fdn4y049dzvejx4vsl2f0hu",
+                  "--recipient",
+                  "age15rqqd3c7t086rv5twzel6yf6k86qqc4p39gdgsau2d846puf94ese5axdq",
+                  "--databases",
+                  "[{\"cluster\":\"leads-db\",\"database\":\"leads-db\",\"host\":\"leads-db-dump.leads--vps.svc\",\"namespace\":\"leads--vps\",\"passwordSecret\":\"leads-db-backup\",\"postgresDatabase\":\"app\",\"service\":\"leads\",\"user\":\"app_backup\"},{\"cluster\":\"shop-db\",\"database\":\"shop-db\",\"host\":\"shop-db-dump.shop--vps.svc\",\"namespace\":\"shop--vps\",\"passwordSecret\":\"shop-db-backup\",\"postgresDatabase\":\"app\",\"service\":\"shop\",\"user\":\"app_backup\"}]",
+                  "--password-dir",
+                  "/var/run/kore-backup/passwords"
+                ],
+                "env": [
+                  {
+                    "name": "KORE_BACKUP_ENDPOINT",
+                    "value": "https://s3.example.com"
+                  },
+                  {
+                    "name": "KORE_BACKUP_BUCKET",
+                    "value": "kore-backup-test"
+                  },
+                  {
+                    "name": "KORE_BACKUP_REGION",
+                    "value": "local"
+                  },
+                  {
+                    "name": "KORE_BACKUP_PATH_STYLE",
+                    "value": "true"
+                  },
+                  {
+                    "name": "KORE_BACKUP_KIND",
+                    "value": "interim"
+                  },
+                  {
+                    "name": "AWS_ACCESS_KEY_ID",
+                    "valueFrom": {
+                      "secretKeyRef": {
+                        "name": "kore-backup-target-test",
+                        "key": "AWS_ACCESS_KEY_ID"
+                      }
+                    }
+                  },
+                  {
+                    "name": "AWS_SECRET_ACCESS_KEY",
+                    "valueFrom": {
+                      "secretKeyRef": {
+                        "name": "kore-backup-target-test",
+                        "key": "AWS_SECRET_ACCESS_KEY"
+                      }
+                    }
+                  }
+                ],
+                "resources": {
+                  "requests": {
+                    "cpu": "250m",
+                    "memory": "384Mi"
+                  },
+                  "limits": {
+                    "cpu": "250m",
+                    "memory": "384Mi"
+                  }
+                },
+                "securityContext": {
+                  "allowPrivilegeEscalation": false,
+                  "readOnlyRootFilesystem": true,
+                  "capabilities": {
+                    "drop": ["ALL"]
+                  }
+                },
+                "volumeMounts": [
+                  {
+                    "name": "passwords",
+                    "mountPath": "/var/run/kore-backup/passwords",
+                    "readOnly": true
+                  }
+                ]
+              }
+            ],
+            "volumes": [
+              {
+                "name": "passwords",
+                "projected": {
+                  "sources": [
+                    {
+                      "secret": {
+                        "name": "leads-db-backup",
+                        "items": [
+                          {
+                            "key": "password",
+                            "path": "leads-db"
+                          }
+                        ],
+                        "optional": true
+                      }
+                    },
+                    {
+                      "secret": {
+                        "name": "shop-db-backup",
+                        "items": [
+                          {
+                            "key": "password",
+                            "path": "shop-db"
+                          }
+                        ],
+                        "optional": true
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
+  }
+}
