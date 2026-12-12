@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { parseEvent } from "./schema.js";
+import { parseEvent, type LedgerEvent } from "./schema.js";
+import { parseStoredLine } from "./stored-line.js";
 import {
   PATH,
   fakeClock,
@@ -16,16 +17,17 @@ vi.mock("../runtime/index.js", () => ({ nodeArchiveFiles: {} }));
 vi.mock("./archive-store.js");
 vi.mock("./append-lock.js");
 vi.mock("./history.js");
-vi.mock("./schema.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("./schema.js")>()),
-  parseEvent: vi.fn(),
-}));
+vi.mock("./schema.js");
+vi.mock("./stored-line.js");
 
 beforeEach(() => {
   vi.mocked(parseEvent).mockImplementation((value) => ({
     ok: true,
     event: value as never,
   }));
+  vi.mocked(parseStoredLine).mockImplementation(
+    (line) => JSON.parse(line) as LedgerEvent,
+  );
 });
 
 function setup() {
