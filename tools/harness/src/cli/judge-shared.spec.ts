@@ -1,7 +1,7 @@
 import { join, resolve } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { parseHarnessConfig } from "../flow/index.js";
-import { Ledger } from "../ledger/index.js";
+import { Ledger, LedgerPin } from "../ledger/index.js";
 import { JudgeError, originRepoOf, reviewersFor } from "../judge/index.js";
 import { bundleMainRoot } from "../runtime/index.js";
 import { contextWith, fakeLedger } from "./command-support.js";
@@ -125,7 +125,36 @@ describe("judge ledger", () => {
       CLOCK,
       context.deps.ids,
       LEDGER_PATH,
+      { pin: expect.any(LedgerPin) },
     );
+  });
+
+  it("gives every ledger one command opens the same pin, so the command reads the ledger once", async () => {
+    const { context } = contextOf();
+    vi.mocked(bundleMainRoot).mockResolvedValue(MAIN);
+    vi.mocked(resolve).mockReturnValue(LEDGER_PATH);
+
+    await openJudgeLedger(context);
+    await openJudgeLedger(context);
+
+    const pins = vi.mocked(Ledger).mock.calls.map((call) => call[4]?.pin);
+    expect(pins).toHaveLength(2);
+    expect(pins[0]).toBe(pins[1]);
+  });
+
+  it("gives a second command its own pin, so it reads the ledger as it is when it runs", async () => {
+    const first = contextOf().context;
+    const second = contextOf().context;
+    vi.mocked(bundleMainRoot).mockResolvedValue(MAIN);
+    vi.mocked(resolve).mockReturnValue(LEDGER_PATH);
+
+    await openJudgeLedger(first);
+    await openJudgeLedger(second);
+
+    const [firstPin, secondPin] = vi
+      .mocked(Ledger)
+      .mock.calls.map((c) => c[4]?.pin);
+    expect(firstPin).not.toBe(secondPin);
   });
 
   it("refuses to open a ledger when the bundle's main checkout is unknown, and says how to fix it", async () => {

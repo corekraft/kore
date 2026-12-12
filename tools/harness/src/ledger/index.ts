@@ -39,6 +39,7 @@ export {
 export {
   DEFAULT_LEDGER,
   Ledger,
+  LedgerPin,
   type ListFilter,
   type ListResult,
   type RecordResult,
