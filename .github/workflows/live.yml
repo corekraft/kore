@@ -16,6 +16,7 @@ on:
           - identity
           - ingress-measure
           - lifecycle
+          - network-policy
           - ops
           - policy
           - reference

@@ -59,7 +59,10 @@ export type {
   SignInTarget,
 } from "./signin-check.js";
 export type { SignInPaths } from "./signin-program.js";
-export { goldenPathSignInTarget } from "./golden-path-signin-target.js";
+export {
+  goldenPathSignInOrganization,
+  goldenPathSignInTarget,
+} from "./golden-path-signin-target.js";
 export { chromiumProgram } from "./chromium-program.js";
 export { pinnedBrowserImage, runHeadlessBrowser } from "./headless-browser.js";
 export type { HeadlessBrowserRun } from "./headless-browser.js";
@@ -226,3 +229,18 @@ export {
   run,
   useNightlySandbox,
 } from "../runtime/nightly-script.fixtures.js";
+export {
+  PROBE_PODS,
+  allowPolicy,
+  connectCommand,
+  deleteNamespaceArgs,
+  denyPolicy,
+  pairNamespaces,
+  parseConnection,
+  probePods,
+  throwawayNames,
+  verdict,
+} from "./network-policy-proof.js";
+export type { Names, Pair, ProbeOptions } from "./network-policy-proof.js";
+export { pairEnforces } from "./network-policy-pair.js";
+export type { Connection, PairObservation } from "./network-policy-pair.js";

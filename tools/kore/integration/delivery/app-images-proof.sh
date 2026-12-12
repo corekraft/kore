@@ -365,6 +365,32 @@ expect_build_only_jobs() {
   printf 'job results: app-images / build-image %s; app-images / build-jib %s; app-images / sign %s\n' "$build_image" "$build_jib" "$sign"
 }
 
+oci_digests() {
+  local dir="$1" run="$2" tars tar name digest
+  tars=("$dir"/*.tar)
+  if [[ ! -e "${tars[0]}" ]]; then
+    fail "run $run: the artifact oci-images holds no tar file, so no image digest was printed. Fix: $BUILD_ONLY_GUIDE"
+  fi
+  for tar in "${tars[@]}"; do
+    name="$(basename "$tar")"
+    digest="$(crane digest --tarball "$tar")" \
+      || fail "crane could not read $name from the artifact oci-images of run $run, so no image digest was printed. Fix: check that crane runs on this host, then rerun build-only with the same SHA"
+    if [[ ! "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+      fail "run $run: crane printed no sha256 digest for $name, got \"$digest\". Fix: check that crane reads $name as an image archive, then rerun build-only with the same SHA"
+    fi
+    printf '%s %s\n' "$name" "$digest"
+  done
+}
+
+download_digests() {
+  local dir
+  dir="$(mktemp -d "${TMPDIR:-/tmp}/app-images-digests.XXXXXX")"
+  gh run download "$RUN_ID" --repo "$REPO" --name oci-images --dir "$dir" \
+    || fail "run $RUN_URL: gh could not download the artifact oci-images, so no image digest was printed. Fix: $BUILD_ONLY_GUIDE"
+  oci_digests "$dir" "$RUN_URL"
+  rm -rf "$dir"
+}
+
 build_only() {
   local sha="$1" visibility workflow
   if [[ ! "$sha" =~ ^[0-9a-f]{40}$ ]]; then
@@ -384,6 +410,7 @@ build_only() {
   expect_build_only_jobs
   printf 'build-only run of kore %s in %s\n' "$sha" "$REPO"
   printf 'run: %s\n' "$RUN_URL"
+  download_digests
 }
 
 case "${1:-}" in

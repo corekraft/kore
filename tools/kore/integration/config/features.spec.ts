@@ -283,6 +283,7 @@ test("the managed-example overlay validates with and without flags", async () =>
         "otlp-route": false,
         "platform-argocd-delivery": false,
         "platform-hostname-ownership": false,
+        "external-gateway-suborg-routes": false,
         "policy-inventory": false,
         "platform-organization-service-apis": false,
         "platform-portal": false,
