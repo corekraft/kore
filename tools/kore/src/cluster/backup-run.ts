@@ -1,6 +1,9 @@
+import { inClusterFreshnessStore } from "./backup-freshness-api.js";
+import { freshnessRecordOf } from "./backup-freshness.js";
 import { backupObject, backupStamp } from "./backup-layout.js";
 import {
   buildBackupManifest,
+  type BackupManifest,
   type BackupTargetKind,
 } from "./backup-manifest.js";
 import { backupRecipients } from "./backup-recipients.js";
@@ -26,6 +29,7 @@ export interface BackupDeps {
     plaintext: string,
   ) => Promise<string>;
   store: ObjectStore;
+  record?: (manifest: BackupManifest, body: Buffer) => Promise<void>;
 }
 
 export interface BackupOutcome {
@@ -185,15 +189,23 @@ export async function runBackup(
     recipients,
     header: dump.header,
   });
-  await deps.store.put(
-    names.object,
-    Buffer.from(ciphertext),
-    "application/octet-stream",
-  );
+  const body = Buffer.from(ciphertext);
+  await deps.store.put(names.object, body, "application/octet-stream");
   await deps.store.put(
     names.manifest,
     Buffer.from(`${JSON.stringify(manifest, null, 2)}\n`),
     "application/json",
   );
+  await deps.record?.(manifest, body);
   return { object: names.object, manifest: names.manifest };
+}
+
+export function freshnessRecorder(
+  env: NodeJS.ProcessEnv,
+): NonNullable<BackupDeps["record"]> {
+  const store = inClusterFreshnessStore(env);
+  return async (manifest, body) => {
+    const record = freshnessRecordOf(manifest, body);
+    await store.put(record.database, JSON.stringify(record));
+  };
 }
