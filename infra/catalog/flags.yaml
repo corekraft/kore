@@ -101,6 +101,12 @@
         "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
       },
       {
+        "name": "argocd-core-sync-waves",
+        "kind": "feature",
+        "applies": ["nonprod", "prod"],
+        "requires": ["platform-argocd-delivery"]
+      },
+      {
         "name": "suborg-tenancy",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example", "nonprod", "prod"],

@@ -182,6 +182,12 @@
         "kore-pvc-ownership": { "$ref": "#/definitions/valuesFiles" }
       }
     },
+    "releaseOrder": {
+      "description": "The handed-over releases in the order kore platform up applies them. Each Application renders in this order; the chart names no sync wave and no parent Application. Each name must be a key of charts. Absent, the Applications render in name order.",
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "type": "string", "minLength": 1 }
+    },
     "namespaces": {
       "type": "object",
       "required": [

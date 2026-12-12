@@ -101,6 +101,8 @@ export const organizationServiceApisFlag = "platform-organization-service-apis";
 
 export const platformArgocdDeliveryFlag = "platform-argocd-delivery";
 
+export const argocdCoreSyncWavesFlag = "argocd-core-sync-waves";
+
 export const platformSyncWindowFlag = "platform-sync-window";
 
 export const platformRecoveryHoldFlag = "platform-recovery-hold";
