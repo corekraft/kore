@@ -1,9 +1,13 @@
 import {
   featureEnabled,
   serviceListenerSetsFlag,
-  type Repository,
+  type Environment,
 } from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
+
+export interface ChainRepository {
+  environment: Pick<Environment, "features" | "kubeContext">;
+}
 
 export interface ChainLink {
   link: "claim" | "listener-set";
@@ -16,6 +20,10 @@ export interface ClaimListenerLink {
   service: string;
   namespace: string;
   listenerLink: ChainLink;
+}
+
+interface ItemList<Item> {
+  items?: Item[];
 }
 
 interface ServiceItem {
@@ -53,7 +61,7 @@ const conditionOf = (conditions: Condition[] | undefined, type: string) =>
   conditions?.find((candidate) => candidate.type === type);
 
 async function listItems<Item>(
-  runner: Runner,
+  runner: Pick<Runner, "run">,
   context: string,
   resource: string,
 ): Promise<Item[]> {
@@ -70,7 +78,8 @@ async function listItems<Item>(
     ],
     { capture: true },
   );
-  return (JSON.parse(stdout) as { items?: Item[] }).items ?? [];
+  const list: ItemList<Item> = JSON.parse(stdout);
+  return list.items ?? [];
 }
 
 function claimsOf(services: ServiceItem[]): Claim[] {
@@ -149,13 +158,13 @@ function listenerLink(
 }
 
 export async function claimListenerLinks(
-  repository: Repository,
-  runner: Runner,
+  repository: ChainRepository,
+  runner: Pick<Runner, "run">,
 ): Promise<ClaimListenerLink[]> {
   if (!featureEnabled(repository.environment, serviceListenerSetsFlag)) {
     return [];
   }
-  const context = repository.environment.kubeContext ?? "";
+  const context = repository.environment.kubeContext;
   const claims = claimsOf(
     await listItems<ServiceItem>(runner, context, "services.platform.kore.dev"),
   );

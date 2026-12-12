@@ -1,13 +1,12 @@
 import { beforeEach, expect, test, vi } from "vitest";
-import { featureEnabled, type Repository } from "../config/index.js";
-import type { Runner } from "../runtime/index.js";
-import { claimListenerLinks } from "./hostname-chain.js";
+import { featureEnabled } from "../config/index.js";
+import { claimListenerLinks, type ChainRepository } from "./hostname-chain.js";
 
 vi.mock("../config/index.js");
 
-const repository = {
-  environment: { name: "vps", kubeContext: "kore-prod" },
-} as unknown as Repository;
+const repository: ChainRepository = {
+  environment: { kubeContext: "kore-prod" },
+};
 
 const serviceItems = {
   items: [
@@ -47,7 +46,7 @@ function scriptedRunner(listenerSets: unknown) {
           : listenerSets,
       ),
       stderr: "",
-      exitCode: 0,
+      code: 0,
     })),
   };
 }
@@ -62,7 +61,7 @@ test("reads nothing from the cluster while service-listener-sets is off", async 
 
   const links = await claimListenerLinks(
     repository,
-    runner as unknown as Runner,
+    runner,
   );
 
   expect(links).toEqual([]);
@@ -76,7 +75,7 @@ test("a ListenerSet in the claimant's namespace that accepts the name is a ready
 
   const [link] = await claimListenerLinks(
     repository,
-    runner as unknown as Runner,
+    runner,
   );
 
   expect(link?.listenerLink).toEqual({
@@ -91,7 +90,7 @@ test("names the missing ListenerSet with its remedy when the claimant's namespac
 
   const [link] = await claimListenerLinks(
     repository,
-    runner as unknown as Runner,
+    runner,
   );
 
   expect(link?.listenerLink).toEqual({
@@ -112,7 +111,7 @@ test("names the suborg that holds the name when this suborg's ListenerSet lost t
 
   const [link] = await claimListenerLinks(
     repository,
-    runner as unknown as Runner,
+    runner,
   );
 
   expect(link?.listenerLink).toEqual({
@@ -148,7 +147,7 @@ test("reports a ListenerSet that is not accepted with the condition's message", 
 
   const [link] = await claimListenerLinks(
     repository,
-    runner as unknown as Runner,
+    runner,
   );
 
   expect(link?.listenerLink.detail).toBe(
@@ -159,7 +158,7 @@ test("reports a ListenerSet that is not accepted with the condition's message", 
 test("only reads the cluster, never mutates it", async () => {
   const runner = scriptedRunner({ items: [] });
 
-  await claimListenerLinks(repository, runner as unknown as Runner);
+  await claimListenerLinks(repository, runner);
 
   for (const [, args] of runner.run.mock.calls) {
     expect(args).toContain("get");
