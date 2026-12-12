@@ -11,6 +11,7 @@ vi.mock("../judge/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../judge/index.js")>()),
   applyChecklist: vi.fn(),
   charterGuardOn: vi.fn(),
+  mergedResultGateOn: vi.fn(),
   modesFrom: vi.fn(),
   precheck: vi.fn(),
 }));
