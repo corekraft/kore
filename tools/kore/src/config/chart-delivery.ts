@@ -20,6 +20,8 @@ import type { Repository } from "./types.js";
 
 export const backupCopyNamespace = "kore-backup";
 
+export const backupFreshnessNamespace = "kore-backup-freshness";
+
 export interface ChartDeliveryValues {
   charts: Record<string, { chart: string; digest: string }>;
   namespaces: Record<string, string>;
@@ -126,7 +128,14 @@ function copyNamespaces(repository: Repository): string[] {
     repository.backupFacts === undefined
       ? []
       : platformOwnedClaims(repository, listed).map((claim) => claim.namespace);
-  return [...new Set([backupCopyNamespace, ...claims, ...platform])].sort();
+  return [
+    ...new Set([
+      backupCopyNamespace,
+      backupFreshnessNamespace,
+      ...claims,
+      ...platform,
+    ]),
+  ].sort();
 }
 
 function platformMirrorValues(

@@ -76,11 +76,11 @@ describe("identities wizard --transfer sends the keychain, encrypted", () => {
       .filter((line) => line.startsWith("ssh "));
     expect(ssh).toHaveLength(2);
     expect(ssh[0]).toBe(
-      'ssh -- agent@kore-agents age-keygen -y "$HOME/.config/sops/age/keys.txt"',
+      'ssh -- agent@kore-agents mise exec -- age-keygen -y "$HOME/.config/sops/age/keys.txt"',
     );
     expect(ssh[1]).toContain("-- agent@kore-agents");
     expect(ssh[1]).toContain(
-      "sops --config /dev/null encrypt --age age1hostpublickeyfortests",
+      "mise exec -- sops --config /dev/null encrypt --age age1hostpublickeyfortests",
     );
     expect(ssh[1]).toContain("--input-type json --output-type json /dev/stdin");
     expect(ssh[1]).toContain(".config/kore/identities.sops.json");
@@ -173,18 +173,28 @@ describe("identities wizard --transfer stops before it sends", () => {
     expect(read(box.sshStdin)).toBe("");
   });
 
-  it("stops and names the host when it has no age key", () => {
+  it("stops with the converge commands and the error from the host when the key read fails", () => {
     const box = sandbox();
     stock(box, ITEMS);
-    writeFileSync(`${box.bin}/ssh`, "#!/bin/sh\nexit 255\n");
+    writeFileSync(
+      `${box.bin}/ssh`,
+      "#!/bin/sh\necho 'mise ERROR No version is set for shim: age-keygen' >&2\nexit 1\n",
+    );
 
     const result = runWizard(box, ["--transfer", HOST], YES);
 
     expect(result.status).not.toBe(0);
     expect(result.stdout).toContain(`${HOST}`);
     expect(result.stdout).toContain(
+      "ansible-playbook --diff site.yaml --limit kore-agents",
+    );
+    expect(result.stdout).toContain(
+      "ansible-playbook --diff epyc.yaml --limit kore-agent-runner",
+    );
+    expect(result.stdout).toContain(
       "age-keygen -o ~/.config/sops/age/keys.txt",
     );
+    expect(result.stderr).toContain("No version is set for shim: age-keygen");
     expect(read(box.sshStdin)).toBe("");
   });
 

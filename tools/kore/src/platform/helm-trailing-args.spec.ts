@@ -6,6 +6,7 @@ import {
   dashboardSidecarHelmArgs,
   keycloakOperatorProbeHelmArgs,
   prometheusPortalHelmArgs,
+  probeAlertHelmArgs,
   registeredServiceHelmArgs,
   suborgDeliveryArgs,
   type Component,
@@ -25,6 +26,7 @@ vi.mock("../config/index.js", () => ({
   keycloakOperatorProbeHelmArgs: vi.fn(),
   prometheusPortalHelmArgs: vi.fn(),
   registeredServiceHelmArgs: vi.fn(),
+  probeAlertHelmArgs: vi.fn(() => []),
   probeTargetHelmArgs: vi.fn(() => []),
   suborgDeliveryArgs: vi.fn(),
 }));
@@ -48,6 +50,7 @@ function markers(): void {
   vi.mocked(alertEmailHelmArgs).mockReturnValue(["alert-email"]);
   vi.mocked(alertForwardingHelmArgs).mockReturnValue(["alert-forwarding"]);
   vi.mocked(registeredServiceHelmArgs).mockReturnValue(["registered"]);
+  vi.mocked(probeAlertHelmArgs).mockReturnValue(["probe-alert"]);
   vi.mocked(backupFactsHelmArgs).mockReturnValue(["backup"]);
   vi.mocked(canaryProberHelmArgs).mockReturnValue(["canary-prober"]);
   vi.mocked(dashboardSidecarHelmArgs).mockReturnValue(["dashboard"]);
@@ -55,7 +58,7 @@ function markers(): void {
   vi.mocked(keycloakOperatorProbeHelmArgs).mockReturnValue(["keycloak"]);
 }
 
-test("a component's trailing arguments are appended in order: golden-path, platform, suborg, image policy, alert, registered Service, backup, canary prober, dashboard, Prometheus, then keycloak", () => {
+test("a component's trailing arguments are appended in order: golden-path, platform, suborg, image policy, alert, registered Service, probe alert, backup, canary prober, dashboard, Prometheus, then keycloak", () => {
   markers();
   expect(trailingArgs(repository, component)).toStrictEqual([
     "golden",
@@ -65,6 +68,7 @@ test("a component's trailing arguments are appended in order: golden-path, platf
     "alert-email",
     "alert-forwarding",
     "registered",
+    "probe-alert",
     "backup",
     "canary-prober",
     "dashboard",
@@ -82,6 +86,18 @@ test("the platform arguments are given the repository and the component, and the
   ]);
   expect(vi.mocked(registeredServiceHelmArgs).mock.calls).toStrictEqual([
     ["vps", "kore-platform-apis", []],
+  ]);
+});
+
+test("the probe alert arguments are given the environment, the component name and the delivered Services", () => {
+  markers();
+  trailingArgs(repository, component);
+  expect(vi.mocked(probeAlertHelmArgs).mock.calls).toStrictEqual([
+    [
+      repository.environment,
+      "kore-platform-apis",
+      [{ name: "checkout", organization: "platform" }],
+    ],
   ]);
 });
 

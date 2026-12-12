@@ -11,7 +11,7 @@ shared term in the [context map](../context-map.md#shared-terms). From it this
 domain uses the flag terms (feature flag, environment flag, harness flag, flag
 manifest, proof run, retirement) and the delivery loop terms (idea, outcome,
 safety pattern). A word with another meaning elsewhere is listed as a pair
-under [Terms with two meanings](../context-map.md#terms-with-two-meanings):
+under [Terms with two meanings](../terms-with-two-meanings.md):
 here _soak_ is the **Flag soak**, _window_ the **Activation window**, and
 _outcome_, for an app flag, the **App flag outcome**.
 
@@ -98,14 +98,14 @@ each with a one-line reason. The flag stays off there and out of the "all on"
 count.
 _Avoid_: Exclusion, skip list
 
-- [Flag manifest](../context-map.md#flags): shared (context map)
+- [Flag manifest](../flags.md): shared (context map)
 
-- [Feature flag](../context-map.md#flags): shared (context map)
+- [Feature flag](../flags.md): shared (context map)
 
-- [Environment flag](../context-map.md#flags): shared (context map)
+- [Environment flag](../flags.md): shared (context map)
 
-- [Harness flag](../context-map.md#flags): shared (context map)
+- [Harness flag](../flags.md): shared (context map)
 
-- [Proof run](../context-map.md#flags): shared (context map)
+- [Proof run](../flags.md): shared (context map)
 
-- [Retirement](../context-map.md#flags): shared (context map)
+- [Retirement](../flags.md): shared (context map)

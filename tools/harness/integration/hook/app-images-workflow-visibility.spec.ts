@@ -13,7 +13,7 @@ afterEach(removeStepRoots);
 const CHECK = "Check each image name's visibility before any registry write";
 const LOGIN = "Log in to the registry";
 const REGISTRY_WRITES = [
-  "Build and push each image by digest, with no tag",
+  "Push each image tar file by digest, with no tag",
   "Sign each image digest, keylessly",
   "Attest each image with its three predicates",
   "Apply the version tag after signing",

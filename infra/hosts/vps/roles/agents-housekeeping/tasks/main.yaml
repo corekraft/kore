@@ -14,6 +14,7 @@
   loop:
     - kore-worktree-prune.service
     - kore-worktree-prune.timer
+  register: agents_housekeeping_prune_units
   notify: Reload systemd
 
 - name: Reload systemd before the timer starts
@@ -24,3 +25,4 @@
     name: kore-worktree-prune.timer
     enabled: true
     state: started
+  when: not (ansible_check_mode and agents_housekeeping_prune_units.changed)

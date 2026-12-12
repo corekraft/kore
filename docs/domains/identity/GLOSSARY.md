@@ -11,11 +11,11 @@ shared term in the [context map](../context-map.md#shared-terms): from it this
 domain uses the delivery loop terms (ADR, safety pattern) and the flag terms
 (feature flag, environment flag). A word with another meaning elsewhere is
 listed as a pair under
-[Terms with two meanings](../context-map.md#terms-with-two-meanings), or is an
+[Terms with two meanings](../terms-with-two-meanings.md), or is an
 open question in the [charter](CHARTER.md#open-questions). The bare word
 _identity_ is not defined here. The map lists this domain's sense as a pair,
 through its term **Principal**, under
-[Terms with two meanings](../context-map.md#terms-with-two-meanings); whether it
+[Terms with two meanings](../terms-with-two-meanings.md); whether it
 lists the bare sense too is an open question for
 [#2573](https://github.com/corekraft/kore/issues/2573) in the
 [charter](CHARTER.md#open-questions).

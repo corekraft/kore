@@ -11,7 +11,7 @@ shared term in the [context map](../context-map.md#shared-terms). From it this
 domain uses the flag terms (feature flag, flag manifest, proof run), the
 delivery loop's safety pattern and outcome, and the app model's service,
 suborg and suborg namespace. No term here is listed under the context map's
-[Terms with two meanings](../context-map.md#terms-with-two-meanings).
+[Terms with two meanings](../terms-with-two-meanings.md).
 
 **Migration credential** and **Runtime credential**, the DDL and DML roles of a
 database, are Database change safety's

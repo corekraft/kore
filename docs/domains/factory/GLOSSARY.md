@@ -607,7 +607,7 @@ _Avoid_: Handoff, checkpoint
 ## Terms with two meanings
 
 These words mean something else elsewhere. The context map's
-[Terms with two meanings](../context-map.md#terms-with-two-meanings) lists each
+[Terms with two meanings](../terms-with-two-meanings.md) lists each
 pair, and each domain keeps its own sense.
 
 - **Contract** (shape): the render-only step of a capability's chain, under

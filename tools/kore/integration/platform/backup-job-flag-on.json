@@ -23,7 +23,8 @@
           },
           "spec": {
             "restartPolicy": "Never",
-            "automountServiceAccountToken": false,
+            "serviceAccountName": "kore-backup-daily",
+            "automountServiceAccountToken": true,
             "securityContext": {
               "runAsNonRoot": true,
               "runAsUser": 65532,

@@ -15,7 +15,7 @@ backup** ([ADR 0155](../data-protection/decisions/0155-retained-databases-are-ba
 What restorable means; #1652), which the contract release gate reads and never
 restates. A word with another meaning
 elsewhere is listed as a pair under
-[Terms with two meanings](../context-map.md#terms-with-two-meanings): here
+[Terms with two meanings](../terms-with-two-meanings.md): here
 _contract_ means a schema change that removes data, and _soak window_ the time
 before a contract release.
 

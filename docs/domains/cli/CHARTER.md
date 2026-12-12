@@ -202,7 +202,7 @@ built and grounded in AGENTS.md rules, but it is not a capability yet.
   **Lock** means two things: here, the environment lock a mutation holds;
   under chart locks and Images, a file of pinned versions or digests (_main
   chart lock_, _release lock_). Both pairs are proposed for the context map's
-  [Terms with two meanings](../context-map.md#terms-with-two-meanings).
+  [Terms with two meanings](../terms-with-two-meanings.md).
 
 ## Invariants
 

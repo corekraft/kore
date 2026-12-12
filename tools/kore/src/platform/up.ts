@@ -10,12 +10,8 @@ import {
   ensureGatewayNamespace,
   installLocalTrust,
 } from "../security/index.js";
-import {
-  bootstrapControllers,
-  openApplicationAdmission,
-  orphanCheckDeferred,
-} from "./bootstrap.js";
-import { enrollPlatformNamespaces } from "./enrollment.js";
+import { bootstrapControllers, orphanCheckDeferred } from "./bootstrap.js";
+import { applyGoldenPathPullSecrets } from "./golden-path-pull-secrets.js";
 import {
   awaitArgocdDelivery,
   awaitSigninApplications,
@@ -23,7 +19,7 @@ import {
   reconcileStagedConfigurations,
 } from "./handover.js";
 import { checkOrphansOrRemove } from "./rollout-removal.js";
-import { writePlatformState } from "./platform-state.js";
+import { finishPlatformUp } from "./up-finish.js";
 
 export async function platformUp(
   initial: Repository,
@@ -55,10 +51,9 @@ export async function platformUp(
   if (orphanCheckDeferred(repository)) {
     await checkOrphansOrRemove(repository, runner, onHost);
   }
+  await applyGoldenPathPullSecrets(repository, runner);
   await awaitArgocdDelivery(repository, runner);
   await reconcileStagedConfigurations(repository, runner, { onHost });
   await awaitSigninApplications(repository, runner);
-  await enrollPlatformNamespaces(repository, runner);
-  await openApplicationAdmission(repository, runner);
-  await writePlatformState(repository, "ready");
+  await finishPlatformUp(repository, runner);
 }
