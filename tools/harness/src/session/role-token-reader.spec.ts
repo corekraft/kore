@@ -17,6 +17,11 @@ vi.mock("./identity-store.js", () => ({
   identityItem: vi.fn(),
   WIZARD: "tools/harness/wizards/identities.sh",
 }));
+vi.mock("../flag/index.js", () => ({
+  FlagError: class extends Error {},
+  environments: vi.fn(),
+  readOverlay: vi.fn(),
+}));
 
 const PEM = "-----BEGIN PRIVATE KEY-----\nfake\n-----END PRIVATE KEY-----\n";
 const READER_MINT =
