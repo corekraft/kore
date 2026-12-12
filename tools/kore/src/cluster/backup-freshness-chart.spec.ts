@@ -1,14 +1,14 @@
 import { readFile } from "node:fs/promises";
-import { join } from "node:path";
 import { expect, test } from "vitest";
-import { findRoot } from "../config/index.js";
 import { freshnessNamespace } from "./backup-records.js";
 
-const chartDirectory = "infra/charts/platform-config";
+const chartDirectory = new URL(
+  "../../../../infra/charts/platform-config/",
+  import.meta.url,
+);
 
 async function chartFile(name: string): Promise<string> {
-  const root = await findRoot();
-  return readFile(join(root, chartDirectory, name), "utf8");
+  return readFile(new URL(name, chartDirectory), "utf8");
 }
 
 test("the platform-config chart sets backupJobs.freshnessNamespace to the freshness namespace the records module names", async () => {
