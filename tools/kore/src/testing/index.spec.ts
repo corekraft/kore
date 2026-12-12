@@ -224,6 +224,17 @@ const FORWARDS: Record<string, readonly string[]> = {
     "verdict",
   ],
   "./network-policy-pair.js": ["pairEnforces"],
+  "./backup-on-demand.fixtures.js": [
+    "activeJob",
+    "cluster",
+    "CONTEXT",
+    "freshnessMap",
+    "JOB",
+    "jobWith",
+    "NAMESPACE",
+    "noJobs",
+    "record",
+  ],
 };
 
 const parse = (entry: string) => {
