@@ -17,10 +17,6 @@ interface KeyValue {
   value: AnyValue;
 }
 
-interface Resource {
-  attributes?: KeyValue[];
-}
-
 interface OtlpSpan {
   traceId: string;
   spanId: string;
@@ -34,7 +30,7 @@ interface OtlpSpan {
 
 interface OtlpExport {
   resourceSpans?: {
-    resource?: Resource;
+    resource?: { attributes?: KeyValue[] };
     scopeSpans: { spans: OtlpSpan[] }[];
   }[];
   resourceMetrics?: unknown[];
@@ -71,21 +67,44 @@ export function otlpCaptureToSamples(
   return { samples, unsupported: [...unsupported] };
 }
 
+const EXPORT_HINT =
+  "Write the capture as one OTLP/JSON export per line, as the OpenTelemetry Collector file exporter does.";
+
 function parseExport(
   line: string,
   lineNumber: number,
   source: string,
 ): OtlpExport {
+  let parsed: unknown;
   try {
-    return JSON.parse(line) as OtlpExport;
+    parsed = JSON.parse(line);
   } catch (error) {
     if (!(error instanceof SyntaxError)) {
       throw error;
     }
     throw new Error(
-      `Line ${lineNumber} of ${source} is not JSON. Write the capture as one OTLP/JSON export per line, as the OpenTelemetry Collector file exporter does.`,
+      `Line ${lineNumber} of ${source} is not JSON. ${EXPORT_HINT}`,
     );
   }
+  if (!isExport(parsed)) {
+    throw new Error(
+      `Line ${lineNumber} of ${source} is not an OTLP/JSON export. ${EXPORT_HINT}`,
+    );
+  }
+  return parsed;
+}
+
+function isExport(value: unknown): value is OtlpExport {
+  if (typeof value !== "object" || value === null) {
+    return false;
+  }
+  const blocks: unknown = Reflect.get(value, "resourceSpans") ?? [];
+  return (
+    Array.isArray(blocks) &&
+    blocks.every((block) =>
+      Array.isArray(Reflect.get(Object(block), "scopeSpans")),
+    )
+  );
 }
 
 function samplesOf(
@@ -118,7 +137,7 @@ function noteIfPresent(
 }
 
 function resourceSample(
-  resource: Resource | undefined,
+  resource: { attributes?: KeyValue[] } | undefined,
   unsupported: Set<string>,
 ): Record<string, unknown> {
   return {
@@ -178,7 +197,9 @@ function attributesOf(
   for (const entry of entries ?? []) {
     const value = scalarOf(entry.value);
     if (value === undefined) {
-      unsupported.add(`attribute with ${kindOf(entry.value)}`);
+      unsupported.add(
+        `attribute with ${Object.keys(entry.value)[0] ?? "empty value"}`,
+      );
     } else {
       attributes.push({ name: entry.key, value });
     }
@@ -197,8 +218,4 @@ function scalarOf(value: AnyValue): Scalar | undefined {
     return Number(value.intValue);
   }
   return value.doubleValue;
-}
-
-function kindOf(value: AnyValue): string {
-  return Object.keys(value)[0] ?? "empty value";
 }

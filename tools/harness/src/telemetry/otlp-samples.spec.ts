@@ -126,20 +126,15 @@ describe("otlpCaptureToSamples lists span events and links as unsupported", () =
 });
 
 describe("otlpCaptureToSamples reads a whole capture", () => {
-  it("reads an empty capture as no samples and no unsupported signal", () => {
-    expect(otlpCaptureToSamples("", SOURCE)).toEqual({
+  it("skips the blank lines, so an empty capture reads as no samples", () => {
+    expect(otlpCaptureToSamples("\n\n", SOURCE)).toEqual({
       samples: [],
       unsupported: [],
     });
-  });
-
-  it("skips the blank lines between exports", () => {
-    const { samples } = otlpCaptureToSamples(
-      `\n${captureOf(exportOf([httpSpan()]))}\n\n`,
-      SOURCE,
-    );
-
-    expect(samples).toHaveLength(2);
+    expect(
+      otlpCaptureToSamples(`\n${captureOf(exportOf([httpSpan()]))}\n\n`, SOURCE)
+        .samples,
+    ).toHaveLength(2);
   });
 
   it("lists metrics and log records as unsupported instead of dropping them silently", () => {
@@ -153,6 +148,15 @@ describe("otlpCaptureToSamples reads a whole capture", () => {
 
     expect(samples).toEqual([]);
     expect(unsupported).toEqual(["metric", "log record"]);
+  });
+
+  it("names a line that is valid JSON but not an OTLP export, and says how to fix it", () => {
+    expect(() => otlpCaptureToSamples("null", SOURCE)).toThrow(
+      `Line 1 of ${SOURCE} is not an OTLP/JSON export. Write the capture`,
+    );
+    expect(() =>
+      otlpCaptureToSamples(captureOf({ resourceSpans: [{}] }), SOURCE),
+    ).toThrow(`Line 1 of ${SOURCE} is not an OTLP/JSON export.`);
   });
 
   it("names the line that is not JSON and says how the capture must be written", () => {
