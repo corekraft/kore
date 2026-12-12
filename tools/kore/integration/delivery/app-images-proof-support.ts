@@ -48,10 +48,58 @@ export const passingJobs = {
   sign: "skipped",
 };
 
+export function stepScript(body: string, name: string): string {
+  const lines = body.split("\n");
+  const start = lines.indexOf(`      - name: ${name}`);
+  if (start < 0) {
+    throw new Error(`the workflow has no step named "${name}"`);
+  }
+  const next = lines.findIndex(
+    (line, index) => index > start && line.startsWith("      - name:"),
+  );
+  const end = next < 0 ? lines.length : next;
+  const run = lines.findIndex(
+    (line, index) => index > start && index < end && line === "        run: |",
+  );
+  if (run < 0) {
+    throw new Error(`the step "${name}" has no run script`);
+  }
+  const runLines: string[] = [];
+  for (const line of lines.slice(run + 1, end)) {
+    if (line !== "" && !line.startsWith("          ")) {
+      break;
+    }
+    runLines.push(line.slice(10));
+  }
+  return runLines.join("\n");
+}
+
+export function pushStaleBuildOnly(remote: string): string {
+  const tree = bareGit(remote, "rev-parse", "refs/heads/main^{tree}").trim();
+  const parent = bareGit(remote, "rev-parse", "refs/heads/main").trim();
+  const stale = bareGit(
+    remote,
+    "commit-tree",
+    tree,
+    "-p",
+    parent,
+    "-m",
+    "stale",
+  ).trim();
+  bareGit(remote, "update-ref", "refs/heads/build-only", stale);
+  return stale;
+}
+
 export function bareGit(remote: string, ...args: string[]): string {
   return execFileSync("git", ["--git-dir", remote, ...args], {
     encoding: "utf8",
-    env: cleanGitEnv(),
+    env: {
+      ...cleanGitEnv(),
+      GIT_AUTHOR_NAME: "outside",
+      GIT_AUTHOR_EMAIL: "outside@kore.internal",
+      GIT_COMMITTER_NAME: "outside",
+      GIT_COMMITTER_EMAIL: "outside@kore.internal",
+    },
   });
 }
 

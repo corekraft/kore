@@ -325,8 +325,15 @@ push_build_only() {
   sed "s/@KORE_SHA@/$sha/g" "$FIXTURES/app-images-build-only/app-images.yml" > "$dir/.github/workflows/app-images.yml"
   gitc "$dir" add -A
   gitc "$dir" commit -q -m "ci: build the app images only"
-  gitc "$dir" push -q "$REMOTE" HEAD:build-only \
-    || fail "git could not push branch build-only of $REPO, so no build-only run was added. Fix: if an earlier build-only run left the branch, delete it in $REPO, then rerun build-only with the same SHA"
+  existing="$(git ls-remote --heads "$REMOTE" build-only)" \
+    || fail "git could not read branch build-only of $REPO, so nothing was pushed. Fix: check the network and the gh login, then rerun build-only with the same SHA"
+  existing_sha="$(awk '{ print $1 }' <<< "$existing")"
+  lease=(--force-with-lease="build-only:$existing_sha")
+  if [[ -z "$existing_sha" ]]; then
+    lease=()
+  fi
+  gitc "$dir" push -q "${lease[@]}" "$REMOTE" HEAD:build-only \
+    || fail "git could not push branch build-only of $REPO, so no build-only run was added. Fix: check the network and the gh login, then rerun build-only with the same SHA"
   BUILD_ONLY_SHA="$(gitc "$dir" rev-parse HEAD)"
   rm -rf "$dir"
 }
@@ -372,7 +379,8 @@ build_only() {
     || fail "gh could not read .github/workflows/app-images.yml of kore at $sha, so build-only pushed nothing. Fix: check that the SHA is a commit of corekraft/kore and that gh can read it, then rerun build-only"
   check_build_only_workflow "$workflow"
   push_build_only "$sha"
-  read -r RUN_ID RUN_CONCLUSION RUN_URL <<< "$(poll_run "$BUILD_ONLY_SHA")"
+  finished="$(poll_run "$BUILD_ONLY_SHA")"
+  read -r RUN_ID RUN_CONCLUSION RUN_URL <<< "$finished"
   expect_build_only_jobs
   printf 'build-only run of kore %s in %s\n' "$sha" "$REPO"
   printf 'run: %s\n' "$RUN_URL"
