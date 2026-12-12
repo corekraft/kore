@@ -64,6 +64,8 @@
       "kore-storage":
         ["infra/environments/nonprod/values/platform-storage.yaml"],
       "loki": ["infra/environments/nonprod/values/loki.yaml"],
+      "otel-collector":
+        ["infra/environments/nonprod/values/otel-collector.yaml"],
       "istio-cni": ["infra/environments/nonprod/values/istio-cni.yaml"],
       "policy-controller":
         ["infra/environments/nonprod/values/policy-controller.yaml"],
