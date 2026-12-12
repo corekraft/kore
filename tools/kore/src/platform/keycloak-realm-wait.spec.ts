@@ -1,5 +1,9 @@
 import { beforeEach, expect, test, vi } from "vitest";
-import { featureEnabled, keycloakRealmWaitFlag } from "../config/index.js";
+import {
+  featureEnabled,
+  keycloakHostname,
+  keycloakRealmWaitFlag,
+} from "../config/index.js";
 import { CommandError } from "../runtime/index.js";
 import { SETTLED_READS, waitForKeycloakRealm } from "./keycloak-realm-wait.js";
 import { fakeRepository, fakeRunner } from "./platform-support.js";
@@ -14,8 +18,8 @@ vi.mock("./readiness-poll.js", async (importOriginal) => ({
 }));
 
 const repository = fakeRepository();
-const discovery =
-  "/api/v1/namespaces/keycloak/services/keycloak-service:8080/proxy/realms/platform/.well-known/openid-configuration";
+const gatewayHost = "keycloak.kore.localhost";
+const gatewayDiscovery = `https://${gatewayHost}/realms/platform/.well-known/openid-configuration`;
 
 const settledStatefulSet = JSON.stringify({
   metadata: { generation: 4 },
@@ -34,21 +38,29 @@ const readyKeycloak = JSON.stringify({
 });
 const answering = '{"issuer":"https://k"}';
 
+function gatewayReply(body: string, status = 200): string {
+  return `${body}\n${status}`;
+}
+
 interface Cluster {
   statefulSet: string;
   keycloak: string;
   discovery: string;
+  discoveryFailure?: CommandError;
 }
 
 function clusterRunner(cluster: Cluster) {
-  return fakeRunner((_command, args) => {
+  return fakeRunner((command, args) => {
+    if (command === "curl") {
+      if (cluster.discoveryFailure !== undefined) {
+        throw cluster.discoveryFailure;
+      }
+      return cluster.discovery;
+    }
     if (args.includes("statefulset")) {
       return cluster.statefulSet;
     }
-    if (args.includes("keycloak")) {
-      return cluster.keycloak;
-    }
-    return cluster.discovery;
+    return cluster.keycloak;
   });
 }
 
@@ -56,12 +68,12 @@ function settled(): Cluster {
   return {
     statefulSet: settledStatefulSet,
     keycloak: readyKeycloak,
-    discovery: answering,
+    discovery: gatewayReply(answering),
   };
 }
 
 function failure(stderr: string): CommandError {
-  return new CommandError("kubectl", ["get", "--raw", discovery], {
+  return new CommandError("kubectl", ["get", "statefulset"], {
     stdout: "",
     stderr,
     code: 1,
@@ -76,6 +88,7 @@ async function probeOnce(): Promise<string | undefined> {
 beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(featureEnabled).mockReturnValue(true);
+  vi.mocked(keycloakHostname).mockReturnValue(gatewayHost);
   vi.mocked(pollUntil).mockResolvedValue(undefined);
   vi.mocked(errorMessage).mockImplementation((error) =>
     error instanceof Error ? error.message : String(error),
@@ -94,45 +107,29 @@ test("with platform-keycloak-realm-wait off nothing is read from the cluster", a
   expect(run).not.toHaveBeenCalled();
 });
 
-test("with the flag on the rollout and the realm's discovery are read in the configured context, bounded to five minutes, discovery through the API server's Service proxy", async () => {
+test("with the flag on the rollout is read in the configured context, bounded to five minutes, and the discovery is read through the gateway the proxy uses, never through the API server's Service proxy", async () => {
   const { runner, run } = clusterRunner(settled());
   await waitForKeycloakRealm(repository, runner);
   expect(pollUntil).toHaveBeenCalledWith("5m", expect.any(Function));
   await probeOnce();
   expect(run).toHaveBeenCalledWith(
     "kubectl",
-    [
-      "--context",
-      "k3d-kore-local",
-      "--namespace",
-      "keycloak",
-      "get",
-      "statefulset",
-      "keycloak",
-      "--output",
-      "json",
-    ],
+    expect.arrayContaining(["--context", "k3d-kore-local", "--namespace"]),
     { capture: true },
   );
   expect(run).toHaveBeenCalledWith(
-    "kubectl",
-    [
-      "--context",
-      "k3d-kore-local",
-      "--namespace",
-      "keycloak",
-      "get",
-      "keycloak",
-      "keycloak",
-      "--output",
-      "json",
-    ],
+    "curl",
+    expect.arrayContaining([
+      "--resolve",
+      `${gatewayHost}:443:127.0.0.1`,
+      gatewayDiscovery,
+    ]),
     { capture: true },
   );
-  expect(run).toHaveBeenCalledWith(
+  expect(run).not.toHaveBeenCalledWith(
     "kubectl",
-    ["--context", "k3d-kore-local", "get", "--raw", discovery],
-    { capture: true },
+    expect.arrayContaining(["--raw"]),
+    expect.anything(),
   );
 });
 
@@ -168,8 +165,8 @@ test("a rollout that is incomplete never passes, however often discovery answers
     expect(await probe()).toMatch(/StatefulSet is still rolling out/);
   }
   expect(run).not.toHaveBeenCalledWith(
-    "kubectl",
-    expect.arrayContaining(["--raw"]),
+    "curl",
+    expect.anything(),
     expect.anything(),
   );
 });
@@ -213,6 +210,29 @@ test.each([
   },
 );
 
+test.each([
+  [
+    "a gateway that answers 503 with no backends",
+    gatewayReply("no backends available", 503),
+    /HTTP 503: no backends available/,
+  ],
+  ["a reply without an issuer", gatewayReply(""), /no issuer/],
+])("%s is not settled", async (_name, reply, expected) => {
+  const cluster = settled();
+  cluster.discovery = reply;
+  await waitForKeycloakRealm(repository, clusterRunner(cluster).runner);
+  expect(await probeOnce()).toMatch(expected);
+});
+
+test("a gateway that is not listening yet is not settled, and is not a failure", async () => {
+  const cluster = settled();
+  cluster.discoveryFailure = failure(
+    `curl: (7) Failed to connect to ${gatewayHost} port 443: Connection refused`,
+  );
+  await waitForKeycloakRealm(repository, clusterRunner(cluster).runner);
+  expect(await probeOnce()).toContain("Connection refused");
+});
+
 test("a miss resets the count of clean reads", async () => {
   const cluster = settled();
   const { runner } = clusterRunner(cluster);
@@ -221,9 +241,9 @@ test("a miss resets the count of clean reads", async () => {
   for (let read = 0; read < SETTLED_READS - 1; read += 1) {
     await probe();
   }
-  cluster.discovery = "";
+  cluster.discovery = gatewayReply("");
   expect(await probe()).toMatch(/no issuer/);
-  cluster.discovery = answering;
+  cluster.discovery = gatewayReply(answering);
   for (let read = 0; read < SETTLED_READS - 1; read += 1) {
     expect(await probe()).toBeDefined();
   }
@@ -232,7 +252,7 @@ test("a miss resets the count of clean reads", async () => {
 
 test("a reply without an issuer is not ready", async () => {
   const cluster = settled();
-  cluster.discovery = "";
+  cluster.discovery = gatewayReply("");
   await waitForKeycloakRealm(repository, clusterRunner(cluster).runner);
   expect(await probeOnce()).toMatch(/no issuer/);
 });
