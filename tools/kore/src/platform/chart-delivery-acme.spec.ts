@@ -51,6 +51,7 @@ beforeEach(() => {
 test("the platform certificate is handed the acme-dns01 values built from the suborgs and foreign names the Helm path passes, as one JSON text", async () => {
   vi.mocked(acmeDns01Values).mockReturnValue({
     zone: "example.com",
+    solverZone: "example.com",
     suborgs: ["platform", "reference"],
     foreignNames: ["shop.example.org"],
   });
@@ -64,7 +65,7 @@ test("the platform certificate is handed the acme-dns01 values built from the su
   );
   expect(composed.chartDelivery?.releaseValues).toEqual({
     "kore-local-tls": [
-      '{"acmeDns01":{"zone":"example.com","suborgs":["platform","reference"],"foreignNames":["shop.example.org"]}}',
+      '{"acmeDns01":{"zone":"example.com","solverZone":"example.com","suborgs":["platform","reference"],"foreignNames":["shop.example.org"]}}',
     ],
   });
 });

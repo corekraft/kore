@@ -213,12 +213,16 @@
         "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
         "requires": ["service-listener-sets", "external-gateway"]
       },
-      { "name": "acme-dns01", "kind": "feature", "applies": ["vps"] },
+      {
+        "name": "acme-dns01",
+        "kind": "feature",
+        "applies": ["vps", "nonprod", "prod"]
+      },
       { "name": "domain-expiry-alert", "kind": "feature", "applies": ["vps"] },
       {
         "name": "acme-issuers",
         "kind": "feature",
-        "applies": ["vps"],
+        "applies": ["vps", "nonprod", "prod"],
         "requires": ["acme-dns01"]
       },
       {
