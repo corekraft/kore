@@ -3,8 +3,9 @@ import { JudgeError } from "../judge/index.js";
 import type { RunResult, Runner } from "../runtime/index.js";
 import { installDependencies, touchedPackages } from "./dependencies.js";
 
-vi.mock("../judge/index.js", () => ({
-  JudgeError: class extends Error {},
+vi.mock("../judge/index.js", async (importOriginal) => ({
+  JudgeError: (await importOriginal<typeof import("../judge/index.js")>())
+    .JudgeError,
 }));
 
 const DIR = "/repo/.kore/evidence/pr-2201-0123456789ab";
