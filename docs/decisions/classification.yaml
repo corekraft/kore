@@ -1184,6 +1184,11 @@
     },
   "0266":
     {
+      "home": "app-release",
+      "why": "It decides how a managed pod pulls an app image and what the judge's bump check verifies, which is the app release pipeline's route.",
+    },
+  "0267":
+    {
       "home": "name-serving",
       "why": "The public ports of the ingress host route names to a cluster's Gateway, which is Name serving's resource.",
     },

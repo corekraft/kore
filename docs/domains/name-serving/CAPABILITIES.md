@@ -342,5 +342,5 @@ decides it.
   gates it. That flag is not yet in the flag catalog, and it is off everywhere.
 - **The ingress host on kore-epyc.** It passes public 80 and 443 by SNI to the
   Gateway node port of each cluster. It holds no key. Its role is off by default.
-  The decision is [One ingress host on kore-epyc passes public 80 and 443 by SNI to each cluster, and each cluster ends its own TLS](decisions/0266-one-ingress-host-on-kore-epyc-passes-public-80-and-443-by-sni-to-each-cluster-and-each-cluster-ends-its-own-tls.md).
+  The decision is [One ingress host on kore-epyc passes public 80 and 443 by SNI to each cluster, and each cluster ends its own TLS](decisions/0267-one-ingress-host-on-kore-epyc-passes-public-80-and-443-by-sni-to-each-cluster-and-each-cluster-ends-its-own-tls.md).
   The names lead proposed it on [Record the public name decisions for nonprod and prod](https://github.com/corekraft/kore/issues/5162).
