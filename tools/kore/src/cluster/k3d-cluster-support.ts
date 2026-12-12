@@ -24,6 +24,7 @@ export const TRUST_VOLUMES = [
 
 export function createArgs(
   volumes: readonly string[] = TRUST_VOLUMES,
+  extraK3sArgs: readonly string[] = [],
 ): string[] {
   return [
     "cluster",
@@ -43,6 +44,7 @@ export function createArgs(
     "--disable=metrics-server@server:*",
     "--k3s-arg",
     "--service-cidr=10.96.0.0/12@server:*",
+    ...extraK3sArgs,
     "--port",
     "127.0.0.1:443:443@loadbalancer",
     "--api-port",

@@ -81,3 +81,45 @@ Kore checked the facts below against each project's repository and documentation
 ### Refinement of the image rule
 
 [Security and quality scans](../../../decisions/0030-security-and-quality-scans.md) says container images are not scanned. This decision refines that rule. Kore scans images in audit mode, with Syft and Grype. No build fails on a result yet. The rest of that ADR stands.
+
+## Addendum, 2026-12-12: warn mode and the SBOM predicate type
+
+Source: [Record policy-controller attestation support and the SBOM predicate type as an addendum to the scanning ADR](https://github.com/corekraft/kore/issues/1155).
+
+The pinned Policy Controller is v0.13.1, built on cosign v2.5.0 ([go.mod](https://github.com/sigstore/policy-controller/blob/v0.13.1/go.mod)). The repo pins its image by digest in [`infra/catalog/versions.yaml`](../../../../infra/catalog/versions.yaml). The points below come from the upstream docs and source at those tags. This addendum runs no cluster, so it does not prove the admission outcome.
+
+### Warn mode works for an attestation policy
+
+A ClusterImagePolicy with `mode: warn` admits an image and warns. The [API reference at v0.13.1](https://github.com/sigstore/policy-controller/blob/v0.13.1/docs/api-types/index.md) defines it as "warn - allow but warn". The mode sits on the policy, not on an authority, so a policy whose authority lists `attestations` takes it too.
+
+The webhook applies the mode to attestation failures. In [`pkg/webhook/validator.go`](https://github.com/sigstore/policy-controller/blob/v0.13.1/pkg/webhook/validator.go), an authority's error becomes a warning when `cip.Mode == "warn"`. That covers a missing attestation and a failing attestation policy. The same file's `errorsToFieldErrors` keeps warnings apart from errors, and only errors deny an image.
+
+Two limits follow from the code:
+
+- The mode covers the whole policy. A warn-mode policy cannot also enforce a signature. The enforcing check needs its own policy.
+- A plain error, such as one from a cancelled context, is not a finding. It still denies.
+
+The repo already uses this shape. [`application-images.yaml`](../../../../infra/charts/image-policy/templates/application-images.yaml) renders `kore-app-attestations-<service>` with `mode: warn`, behind the `app-image-trust` flag. This ADR records no live run of that policy.
+
+### The predicate type to require
+
+Require `https://spdx.dev/Document`. The policy must write the URI, not the short name.
+
+- Cosign maps the short names `spdx` and `spdxjson` to that URI ([`predicate.go` at v2.5.0](https://github.com/sigstore/cosign/blob/v2.5.0/cmd/cosign/cli/options/predicate.go)). Its attestation code reads the SPDX statement under that type ([`attestation.go` at v2.5.0](https://github.com/sigstore/cosign/blob/v2.5.0/pkg/policy/attestation.go)).
+- The URI is the constant `PredicateSPDX` in [in-toto-golang v0.9.0](https://github.com/in-toto/in-toto-golang/blob/v0.9.0/in_toto/attestations.go).
+- The validator flags the short name `spdxjson` with a warning, and it asks for the RFC 3986 form instead ([`clusterimagepolicy_validation.go` at v0.13.1](https://github.com/sigstore/policy-controller/blob/v0.13.1/pkg/apis/policy/v1beta1/clusterimagepolicy_validation.go)). The upstream SPDX example still uses the short name in its policy ([example](https://github.com/sigstore/policy-controller/blob/v0.13.1/examples/policies/custom-key-attestation-sbom-spdxjson.yaml)). This ADR does not follow that example.
+
+### The SBOM format Syft makes
+
+Syft writes this predicate's document with `syft <image> -o spdx-json=<file>` ([README at v1.57.2](https://github.com/anchore/syft/blob/v1.57.2/README.md)). The default `spdx-json` version is SPDX 2.3 ([`spdxutil/versions.go`](https://github.com/anchore/syft/blob/v1.57.2/syft/format/internal/spdxutil/versions.go)). The predicate is that SPDX document.
+
+Syft's `cyclonedx-json` output defaults to CycloneDX 1.7 ([`cyclonedxutil/versions.go`](https://github.com/anchore/syft/blob/v1.57.2/syft/format/internal/cyclonedxutil/versions.go)). Its predicate type is `https://cyclonedx.org/bom`. This addendum names only the SPDX predicate, for the warn-mode policy.
+
+### Effect on the follow-up
+
+Warn mode works, so nothing replaces it. The follow-up [Add a warn-mode SBOM attestation policy for Kore-built images behind its own flag](https://github.com/corekraft/kore/issues/1156) keeps its design and changes in four ways:
+
+- It is a ClusterImagePolicy of its own, with `mode: warn`. It is separate from any policy that enforces a signature.
+- It requires the predicate type `https://spdx.dev/Document`, from Syft's SPDX 2.3 JSON.
+- It reports findings as warnings and blocks no image. This matches the audit-first rule in this ADR.
+- Its flag stays separate. Turning it on is the owner-approved step after a recorded live outcome, as the issue states. [Run the warn-mode attestation policy live once and record the outcome](https://github.com/corekraft/kore/issues/1157) tracks that outcome.
