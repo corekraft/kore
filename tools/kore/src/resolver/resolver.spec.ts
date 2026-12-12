@@ -75,39 +75,14 @@ test("resolverTarget names the platform domain's resolver file and the platform-
   });
 });
 
-test("resolverTarget finds the loopback UDP mapping by its protocol, with no flag on the mapping", () => {
-  const withoutFlag = {
-    name: "local",
-    k3d: {
-      clusterName: "kore-local",
-      ports: [
-        {
-          hostAddress: "127.0.0.1",
-          hostPort: 1053,
-          loadBalancerPort: 31053,
-          protocol: "udp",
-        },
-      ],
-    },
-  } as unknown as Environment;
-
-  expect(resolverTarget(withoutFlag)).toEqual({
-    path: zonePath,
-    zone: "kore.internal",
-    nameserver: "127.0.0.1",
-    port: 1053,
-    content: koreContent,
-  });
-});
-
-test("resolverTarget refuses an overlay with no UDP mapping for the platform DNS, naming the mapping to add", () => {
+test("resolverTarget refuses an overlay with no platform-dns UDP mapping, naming the key to add", () => {
   const withoutDns = {
     name: "local",
     k3d: { clusterName: "kore-local", ports: [] },
   } as unknown as Environment;
 
   expect(() => resolverTarget(withoutDns)).toThrow(
-    "environment local declares no UDP port in k3d.ports for the platform DNS; add the loopback UDP mapping with protocol udp",
+    "environment local declares no platform-dns UDP port in k3d.ports; add the loopback UDP mapping with featureFlag platform-dns (ADR 0132)",
   );
 });
 

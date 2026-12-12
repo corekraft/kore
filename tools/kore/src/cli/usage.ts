@@ -118,7 +118,7 @@ marker. It is unchanged when already current, and a file without the marker is
 never overwritten. "dns uninstall" runs "sudo rm -f" on that file only when it
 carries the marker, after the same confirmation. Undo either with the other.
 
-"local up" runs the same install first when the
+With the platform-dns flag on, "local up" runs the same install first when the
 file is missing or out of date, asking on the terminal before any "sudo" and
 failing fast, naming the cause, when you decline. A correct file is left alone
 and asks nothing. Without a terminal it asks nothing, finishes the cluster, and

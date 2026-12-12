@@ -42,7 +42,7 @@ function requestProblem(
   const platformUp = `run \`kore platform up --env ${environment.name}\``;
   switch (code) {
     case "ECONNREFUSED":
-      return `nothing answers ${name} on port 443 (${code}); recreate a local cluster created without the 443 mapping with \`kore local down --prune\`, then \`kore local up\``;
+      return `nothing answers ${name} on port 443 (${code}); turn on platform-dns, which publishes the 443 mapping, and recreate a local cluster created without it with \`kore local down --prune\`, then \`kore local up\``;
     case missingNameCode:
       return `the registry's certificate does not carry ${name} (${code}); cert-manager reissues it once registry-by-name is on, and \`kore local up\` restarts the registry proxy to serve it`;
     case "UNABLE_TO_VERIFY_LEAF_SIGNATURE":
@@ -75,7 +75,7 @@ async function nameFailure(
       throw error;
     }
     return {
-      problem: `${name} does not resolve (${code}); run \`kore dns install --environment ${environment.name}\`, then \`kore local up\` so the platform DNS answers it`,
+      problem: `${name} does not resolve (${code}); turn on platform-dns, run \`kore dns install --environment ${environment.name}\`, then \`kore local up\` so the platform DNS answers it`,
     };
   }
   try {
