@@ -48,6 +48,27 @@ test("the contract names the hook's identity as its own ServiceAccount, and says
   );
 });
 
+test("the contract says the migration template mounts the projected token only behind dynamic-ddl-credential, at the path the hook reads, with no audience set", async () => {
+  const text = await contract();
+  assert.ok(
+    text.includes("only when `dynamic-ddl-credential` is on"),
+    "the projected token is mounted only behind the flag",
+  );
+  assert.ok(
+    text.includes("`/var/run/secrets/kore/openbao/token`"),
+    "the path the hook reads the projected token from",
+  );
+  assert.ok(
+    text.includes("The template sets no audience"),
+    "the audience is the API server's default, not a value the template sets",
+  );
+});
+
+test("the contract names each decision and issue by its title, never by a bare number", async () => {
+  const text = await contract();
+  assert.doesNotMatch(text, /ADR \d{4}|#\d+/);
+});
+
 test("the contract names the response fields the consumer relies on, and says the password stays in process memory only", async () => {
   const text = await contract();
   assert.ok(
@@ -101,7 +122,7 @@ test("the contract states that a sealed OpenBao answers 503 and the hook exits b
     "the hook exits before running a statement",
   );
   assert.ok(
-    text.includes("so `schema_migrations` is not written"),
+    text.includes("so the hook writes no `schema_migrations` row"),
     "nothing is recorded as run",
   );
 });

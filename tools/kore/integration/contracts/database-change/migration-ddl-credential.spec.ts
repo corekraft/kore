@@ -53,7 +53,6 @@ async function migrate(
   });
   return { outcome, database, logged };
 }
-
 function calls(stub: Stub): string[] {
   return stub.requests.map((request) => `${request.method} ${request.path}`);
 }
@@ -145,8 +144,8 @@ test("a sealed OpenBao (503) at the login exits nonzero before any migration sta
   try {
     const { outcome, database } = await migrate(stub);
     assert.equal(outcome.exitCode, 1);
-    assert.match(outcome.message, /OpenBao is sealed/);
-    assert.match(outcome.message, /unseal it through the static seal/);
+    assert.match(outcome.message, /sealed: unseal it/);
+    assert.doesNotMatch(outcome.message, /ADR \d{4}/);
     assert.deepEqual(database.connected, []);
     assert.deepEqual(
       database.statements,
