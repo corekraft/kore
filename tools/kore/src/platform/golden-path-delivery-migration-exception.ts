@@ -16,12 +16,12 @@ export function refuseMigrationWithoutRoute(route: MigrationRoute): void {
   const falseConditions: string[] = [];
   if (!route.databases) {
     falseConditions.push(
-      `${goldenPathDatabasesFlag} is off: turn ${goldenPathDatabasesFlag} on in the ${environment} overlay`,
+      `${goldenPathDatabasesFlag} is off: wait until ${goldenPathDatabasesFlag} is activated in ${environment}`,
     );
   }
   if (!route.ghcrPull) {
     falseConditions.push(
-      `${appImageGhcrPullFlag} is off: turn ${appImageGhcrPullFlag} on in the ${environment} overlay`,
+      `${appImageGhcrPullFlag} is off: wait until ${appImageGhcrPullFlag} is activated in ${environment}`,
     );
   }
   if (!route.releaseFile) {
