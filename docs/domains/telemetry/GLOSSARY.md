@@ -14,10 +14,10 @@ domain uses the flag terms (feature flag, flag manifest,
 [context map](../context-map.md#flags). Three words this domain uses also mean
 other things elsewhere, and each is read in this domain's sense: _gateway_ (the
 OpenTelemetry gateway Collector here, not the Name serving Gateway, a pair the
-[context map](../context-map.md#terms-with-two-meanings) lists), _proof_ (a
+[context map](../terms-with-two-meanings.md) lists), _proof_ (a
 telemetry proof here, not an Evidence and activation proof, an open question in
 the charter) and _host_ (the machine a host sender runs on, a homonym the
-[context map](../context-map.md#terms-with-two-meanings) lists).
+[context map](../terms-with-two-meanings.md) lists).
 
 **OTLP**:
 The OpenTelemetry protocol in which an app or a host sends its logs, metrics and
@@ -68,7 +68,7 @@ back from the `trace_id` structured metadata (ADR 0062).
 _Avoid_: Correlation id, trace link
 
 **Host sender**:
-A process on a [host](../context-map.md#terms-with-two-meanings), such as the synthetic telemetry send, that posts its signals
+A process on a [host](../terms-with-two-meanings.md), such as the synthetic telemetry send, that posts its signals
 to the organization's OTLP name through the route (ADR 0146). It is not a pod.
 _Avoid_: Port-forward caller, host client
 

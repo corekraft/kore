@@ -11,7 +11,7 @@ shared term in the [context map](../context-map.md#shared-terms). From it this
 domain uses the flag terms (environment flag, feature flag, flag manifest,
 proof run), the delivery loop's safety pattern and outcome, and the app
 model's suborg. **Window** is listed under the context map's
-[Terms with two meanings](../context-map.md#terms-with-two-meanings): here it
+[Terms with two meanings](../terms-with-two-meanings.md): here it
 is the **Maintenance window**, never Evidence and activation's activation
 window.
 
