@@ -10,7 +10,7 @@ import {
   waivedLine,
   withFlagOn,
 } from "../flag/index.js";
-import type { Command, CommandContext } from "../runtime/index.js";
+import type { Command, CommandContext, FileSystem } from "../runtime/index.js";
 import {
   activationFor,
   assertCanTurnOn,
@@ -26,7 +26,10 @@ import { fakeContext, fakeLedger } from "./command-support.js";
 
 vi.mock("../idea/index.js", () => ({ IdeaRepository: vi.fn() }));
 vi.mock("../judge/index.js");
-vi.mock("./flag-activate-messages.js");
+vi.mock("./flag-activate-messages.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./flag-activate-messages.js")>()),
+  noOutcomeMessage: vi.fn(),
+}));
 vi.mock("./flag-command-helpers.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./flag-command-helpers.js")>()),
   activationFor: vi.fn(),
@@ -65,12 +68,17 @@ const PROOF = {
 const FAILED = 1;
 const OVERLAY = "infra/environments/local/environment.yaml";
 
-const flagContext = (overrides: Partial<CommandContext> = {}) =>
-  fakeContext({
+const flagContext = (overrides: Partial<CommandContext> = {}) => {
+  const fake = fakeContext({
     options: { environment: "local" },
     operand: FLAG,
     ...overrides,
   });
+  fake.deps.fs.readdir = vi.fn<FileSystem["readdir"]>(() =>
+    Promise.resolve([]),
+  );
+  return fake;
+};
 
 function command(name: "activate" | "audit"): Command {
   const found = flagCommands[name];
