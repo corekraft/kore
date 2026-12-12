@@ -74,8 +74,8 @@
   become: true
   become_user: "{{ hc_user }}"
   environment:
-    HC_SOCKET: "{{ hc_status.stdout | regex_search('listens at (\\S+?),', '\\1') | first }}"
+    HC_SOCKET: "{{ (hc_status.stdout ~ hc_status.stderr) | regex_search('listens at (\\S+?),', '\\1') | first }}"
   changed_when: true
   when:
     - not ansible_check_mode
-    - "'differs from where the core started' in hc_status.stdout"
+    - "'differs from where the core started' in (hc_status.stdout ~ hc_status.stderr)"
