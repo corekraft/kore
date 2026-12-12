@@ -98,8 +98,51 @@ is_scoped_read() {
   is_allowed_repository "$repo"
 }
 
+graphql_value() {
+  local value=$1 field
+  case "$value" in
+    \"*\")
+      value=${value#\"}
+      printf '%s' "${value%\"}"
+      return 0
+      ;;
+  esac
+  for field in ${variables[@]+"${variables[@]}"}; do
+    if [ "${field%%=*}" = "${value#\$}" ]; then
+      printf '%s' "${field#*=}"
+      return 0
+    fi
+  done
+  return 1
+}
+
+names_only_allowed_repositories() {
+  local rest=$1 arguments owner name found=0
+  local outside='(search|node|nodes|organization|user|resource|enterprise)[[:space:]]*\(|repositoryOwner|repositories'
+  local call='repository[[:space:]]*\(([^)]*)\)'
+  local owner_argument='(^|[^A-Za-z_])owner[[:space:]]*:[[:space:]]*(\$[A-Za-z0-9_]+|"[^"]*")'
+  local name_argument='(^|[^A-Za-z_])name[[:space:]]*:[[:space:]]*(\$[A-Za-z0-9_]+|"[^"]*")'
+  [[ "$rest" =~ $outside ]] && return 1
+  while [[ "$rest" =~ $call ]]; do
+    arguments=${BASH_REMATCH[1]}
+    rest=${rest#*"${BASH_REMATCH[0]}"}
+    [[ "$arguments" =~ $owner_argument ]] || return 1
+    owner=$(graphql_value "${BASH_REMATCH[2]}") || return 1
+    [[ "$arguments" =~ $name_argument ]] || return 1
+    name=$(graphql_value "${BASH_REMATCH[2]}") || return 1
+    if is_placeholder "$owner" || is_placeholder "$name"; then
+      is_allowed_repository "$(repository_of_directory)" || return 1
+    else
+      is_allowed_repository "$owner/$name" || return 1
+    fi
+    found=1
+  done
+  [ "$found" = 1 ]
+}
+
 is_known_api_read() {
-  local endpoint="" method="" query="" owner="" name="" fields=0 key value rest repo
+  local endpoint="" method="" query="" owner="" fields=0 key value rest
+  local variables=()
   shift
   while [ $# -gt 0 ]; do
     case "$1" in
@@ -114,8 +157,7 @@ is_known_api_read() {
         fields=1
         case "$key" in
           query) query=$value ;;
-          owner) owner=$value ;;
-          name) name=$value ;;
+          *) variables+=("$key=$value") ;;
         esac
         shift
         ;;
@@ -140,12 +182,7 @@ is_known_api_read() {
     case "${query,,}" in
       *mutation* | *subscription* | *viewer*) return 1 ;;
     esac
-    if is_placeholder "$owner" || is_placeholder "$name"; then
-      repo=$(repository_of_directory) || return 1
-      is_allowed_repository "$repo"
-      return
-    fi
-    is_allowed_repository "$owner/$name"
+    names_only_allowed_repositories "$query"
     return
   fi
   [ -z "$method" ] || [ "$method" = GET ] || return 1

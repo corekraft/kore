@@ -159,3 +159,62 @@ describe("the gh wrapper and reads that stay the caller's own", () => {
     expect(heldKeys(where)).not.toContain("kore-reader-token");
   });
 });
+
+const graphql = (query: string, ...fields: string[]): string[] => [
+  "api",
+  "graphql",
+  "-f",
+  `query=${query}`,
+  ...fields.flatMap((field) => ["-F", field]),
+];
+const KORE = ["owner=corekraft", "name=kore"];
+const BY_VARIABLE =
+  "query($owner: String!, $name: String!) { repository(owner: $owner, name: $name) { id } }";
+
+describe("the gh wrapper and graphql reads", () => {
+  it.each([
+    ["repository variables", graphql(BY_VARIABLE, ...KORE)],
+    [
+      "a literal allowed repository",
+      graphql('{ repository(owner:"corekraft" name:"undercurrent") { id } }'),
+    ],
+  ])("routes a query that names %s to the reader token", (_case, args) => {
+    expect(gh(fresh(), args).stdout).toContain(ROUTED);
+  });
+
+  it.each([
+    [
+      "another repository in its text",
+      graphql('{ repository(owner: "other", name: "repo") { id } }', ...KORE),
+    ],
+    [
+      "an allowed and another repository",
+      graphql(
+        '{ a: repository(owner: "corekraft", name: "kore") { id } b: repository(owner: "other", name: "repo") { id } }',
+      ),
+    ],
+    [
+      "another repository through other variables",
+      graphql(
+        "query($o: String!, $n: String!) { repository(owner: $o, name: $n) { id } }",
+        ...KORE,
+        "o=other",
+        "n=repo",
+      ),
+    ],
+    [
+      "a search",
+      graphql(
+        '{ search(query: "repo:other/repo", type: ISSUE, first: 1) { issueCount } }',
+        ...KORE,
+      ),
+    ],
+    ["a node by id", graphql('{ node(id: "R_x") { id } }', ...KORE)],
+    ["no repository", graphql("{ rateLimit { remaining } }", ...KORE)],
+  ])("keeps a query with %s on the current login", (_case, args) => {
+    const where = fresh();
+
+    expect(gh(where, args).stdout).toContain(OWNER);
+    expect(mints(where)).toBe(0);
+  });
+});
