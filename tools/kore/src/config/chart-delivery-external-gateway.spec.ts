@@ -14,6 +14,9 @@ import {
 
 vi.mock("./features.js");
 vi.mock("./platform-domain.js");
+vi.mock("./gateways.js");
+vi.mock("./service-namespace.js");
+vi.mock("./backup-claims.js");
 
 const digest = (n: number) => `sha256:${n.toString(16).repeat(64)}`;
 const repository = fakeRepository({
