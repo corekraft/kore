@@ -11,15 +11,25 @@ async function readRoot(path: string): Promise<string> {
   return readFile(join(root, path), "utf8");
 }
 
-test("the role installs the triage units and enables their timer", async () => {
+test("the role installs the triage units and enables their timer on the loop host only", async () => {
   const tasks = await readRoot(`${role}/tasks/main.yaml`);
 
   assert.match(tasks, /dest: \/etc\/systemd\/system\/kore-triage\.service$/m);
   assert.match(tasks, /dest: \/etc\/systemd\/system\/kore-triage\.timer$/m);
   assert.match(
     tasks,
-    /name: kore-triage\.timer\n {4}daemon_reload: true\n {4}enabled: true\n {4}state: started/,
+    /name: kore-triage\.timer\n {4}daemon_reload: true\n {4}enabled: "\{\{ agents_loop_host \}\}"\n {4}state: "\{\{ 'started' if agents_loop_host else 'stopped' \}\}"/,
   );
+});
+
+test("the agent runner keeps its triage timer stopped, since its inventory sets agents_loop_host to false", async () => {
+  const inventory = await readRoot("infra/hosts/vps/inventory.yaml");
+  const runner = inventory
+    .split("    kore-agent-runner:\n")[1]
+    ?.split(/\n {4}\S/)[0];
+
+  assert.ok(runner, "the inventory has a kore-agent-runner entry");
+  assert.match(runner, /^ {6}agents_loop_host: false$/m);
 });
 
 test("the timer fires hourly and the service runs triage run once, as the agent", async () => {
