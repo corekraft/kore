@@ -161,7 +161,7 @@ const copyResult: AppImageCopyResult = {
   images: [],
 };
 
-test("images refuses any action other than lock or copy-app, naming both, and starts no lock", async () => {
+test("images refuses any action other than lock, copy-app or verify-release, naming all three, and starts no lock", async () => {
   flagsOn(goldenPathAppImagesFlag, appImageTrustFlag);
   const context = fakeContext({
     command: "images",
@@ -169,7 +169,9 @@ test("images refuses any action other than lock or copy-app, naming both, and st
     parsed: parsedArgs(),
   });
 
-  await expect(imagesCommand(context)).rejects.toThrow("lock or copy-app");
+  await expect(imagesCommand(context)).rejects.toThrow(
+    "lock, copy-app or verify-release",
+  );
   expect(lockAppImage).not.toHaveBeenCalled();
   expect(copyAppImageService).not.toHaveBeenCalled();
   expect(context.mutate).not.toHaveBeenCalled();

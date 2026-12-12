@@ -53,6 +53,7 @@ export {
   trustedAppSubjects,
   trustedSigners,
 } from "./image-trust.js";
+export { releaseVerifySubjects } from "./release-verify-subjects.js";
 export {
   promoteConstraint,
   recordPromotionEvidence,
