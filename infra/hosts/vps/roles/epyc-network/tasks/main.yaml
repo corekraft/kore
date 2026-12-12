@@ -19,7 +19,8 @@
   block:
     - name: Read the address the controller reaches the host at
       ansible.builtin.command: printenv SSH_CONNECTION
-      become: false
+      vars:
+        ansible_become: false
       register: epyc_network_ssh
       changed_when: false
       failed_when: false
