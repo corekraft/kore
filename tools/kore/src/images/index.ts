@@ -64,6 +64,8 @@ export { verifyAppImageService } from "./app-image-verify.js";
 export { readServiceSourceRepository } from "./service-source-repository.js";
 export { lockAppImage } from "./app-image-locking.js";
 export type { AppImageLockRequest } from "./app-image-locking.js";
+export { verifyRelease } from "./release-verify.js";
+export type { ReleaseVerdict } from "./release-verify.js";
 export { copyAppImageService } from "./app-image-copy.js";
 export type { AppImageCopyResult } from "./app-image-copy.js";
 export type { ServiceSourceRepository } from "./service-source-repository.js";
