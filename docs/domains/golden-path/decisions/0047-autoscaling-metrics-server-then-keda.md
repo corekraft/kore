@@ -7,7 +7,7 @@ last-verified: 2026-11-18
 
 # ADR 0047: Autoscale on metrics-server first, then KEDA
 
-Source: [`docs/vision.md` § Backend for Frontend](../../../vision.md#backend-for-frontend)
+Source: [kore-vision `docs/vision.md` § Backend for Frontend](https://github.com/corekraft/kore-vision/blob/main/docs/vision.md#backend-for-frontend)
 
 ## Context
 
