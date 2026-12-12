@@ -61,7 +61,7 @@ describe("the app-images workflow evaluates before it signs, attests and tags", 
     const evalAt = body.indexOf('node "$KORE" eval');
     const signAt = body.indexOf("cosign sign");
     const attestAt = body.indexOf("cosign attest");
-    const tagAt = body.indexOf("imagetools create --tag");
+    const tagAt = body.indexOf("crane tag ");
     expect(evalAt).toBeGreaterThan(0);
     expect(evalAt).toBeLessThan(signAt);
     expect(signAt).toBeLessThan(attestAt);

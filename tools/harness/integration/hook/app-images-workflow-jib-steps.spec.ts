@@ -300,10 +300,10 @@ describe("a rerun skips a Jib image whose version tag already exists", () => {
     const result = await signBuild({
       imagetools: `echo "${DIGEST}"; exit 0`,
       digest: DIGEST,
-      tar: false,
+      tar: true,
     });
     expect(result.status).toBe(0);
-    expect(callsOf(result)).not.toContain("crane");
+    expect(callsOf(result)).not.toContain("crane push");
     expect(
       readFileSync(join(result.root, "out", "candidates.ndjson"), "utf8"),
     ).toBe("");
