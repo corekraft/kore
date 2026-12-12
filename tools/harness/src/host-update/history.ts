@@ -14,7 +14,6 @@ import {
 } from "./github-facts.js";
 
 export interface ReadPolicy {
-  needs?: (change: CommitChange) => boolean;
   cap?: number | undefined;
   held?: (fact: CommitFact) => boolean;
 }
@@ -37,11 +36,10 @@ function notReadReason(
 export async function readCommitFacts(
   runner: Runner,
   root: string,
-  options: ReadOptions,
+  options: ReadOptions & ReadPolicy,
   source?: { get: PathGetter; repo: string },
-  policy: ReadPolicy = {},
+  needs: (change: CommitChange) => boolean = needsGitHubFacts,
 ): Promise<CommitFact[]> {
-  const needs = policy.needs ?? needsGitHubFacts;
   const { get, repo } = source ?? {
     get: ghPathGetter(runner, root),
     repo: await readRepositoryName(runner, root),
@@ -64,7 +62,7 @@ export async function readCommitFacts(
       });
       continue;
     }
-    const reason = notReadReason(sha, heldBy, policy, reads);
+    const reason = notReadReason(sha, heldBy, options, reads);
     if (reason !== undefined) {
       facts.push({
         sha,
@@ -80,7 +78,7 @@ export async function readCommitFacts(
     const pulls = await readPullRequests(get, repo, sha);
     const checks = await readCheckRuns(get, repo, sha);
     reads += 1;
-    const fact: CommitFact = {
+    facts.push({
       sha,
       parents,
       paths,
@@ -88,9 +86,9 @@ export async function readCommitFacts(
       unread: [...pulls.unread, ...checks.unread],
       pullRequests: pulls.pullRequests,
       runs: checks.runs,
-    };
-    facts.push(fact);
-    if (heldBy === undefined && policy.held?.(fact) === true) {
+    });
+    const fact = facts[facts.length - 1];
+    if (heldBy === undefined && fact !== undefined && options.held?.(fact)) {
       heldBy = sha;
     }
   }

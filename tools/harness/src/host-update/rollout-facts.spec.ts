@@ -122,9 +122,14 @@ describe("readRolloutVerdict asks the rollout rule for the verdict", () => {
     expect(readCommitFacts).toHaveBeenCalledWith(
       runner,
       ROOT,
-      { main: "origin/main", since: APPLIED },
+      {
+        main: "origin/main",
+        since: APPLIED,
+        cap: undefined,
+        held: expect.any(Function),
+      },
       source,
-      { needs: startsRollout, cap: undefined, held: expect.any(Function) },
+      startsRollout,
     );
   });
 });
@@ -139,9 +144,14 @@ describe("readRolloutVerdict with a read cap", () => {
     expect(readCommitFacts).toHaveBeenCalledWith(
       runner,
       ROOT,
-      { main: "origin/main", since: APPLIED },
+      {
+        main: "origin/main",
+        since: APPLIED,
+        cap: 2,
+        held: expect.any(Function),
+      },
       source,
-      { needs: startsRollout, cap: 2, held: expect.any(Function) },
+      startsRollout,
     );
   });
 });
@@ -158,8 +168,8 @@ describe("readRolloutVerdict holds a commit the rule holds on its own", () => {
       [gitDiff("refs/tags/v0.59.0", CHART_PATHS), {}],
     ]);
     await readRolloutVerdict(runner, ROOT, request);
-    const policy = vi.mocked(readCommitFacts).mock.calls[0]?.[4];
-    expect(policy?.held?.(commit(HEAD))).toBe(true);
+    const options = vi.mocked(readCommitFacts).mock.calls[0]?.[2];
+    expect(options?.held?.(commit(HEAD))).toBe(true);
     expect(judgeCommit).toHaveBeenCalledWith(commit(HEAD), JUDGE_APP);
   });
 });

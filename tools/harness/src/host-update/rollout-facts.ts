@@ -76,13 +76,14 @@ export async function readRolloutVerdict(
   const commits = await readCommitFacts(
     runner,
     root,
-    { main: request.main, since: request.since },
-    source,
     {
-      needs: startsRollout,
+      main: request.main,
+      since: request.since,
       cap: request.readCap,
       held: (commit) => judgeCommit(commit, request.judge).verdict === "hold",
     },
+    source,
+    startsRollout,
   );
   const head = commits[commits.length - 1]?.sha;
   if (head === undefined) {
