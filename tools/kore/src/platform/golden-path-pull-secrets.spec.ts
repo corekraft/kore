@@ -37,7 +37,9 @@ function delivering(
   locked: string[] = [],
 ): Repository {
   return {
-    ...fakeRepository({ features }),
+    ...fakeRepository({
+      features: { "platform-argocd-delivery": true, ...features },
+    }),
     applicationImages: locked.map((service) => ({
       service,
       file: "",
@@ -97,6 +99,17 @@ test("does nothing without a golden-path delivery, so it reads no record and cal
   );
   expect(serviceRecords).not.toHaveBeenCalled();
   expect(run).not.toHaveBeenCalled();
+});
+
+test("does nothing while platform-argocd-delivery is off, so it reads no record and calls no kubectl", async () => {
+  const { runner, run } = fakeRunner();
+  await applyGoldenPathPullSecrets(
+    delivering({ "platform-argocd-delivery": false, "app-delivery": true }),
+    runner,
+  );
+  expect(serviceRecords).not.toHaveBeenCalled();
+  expect(run).not.toHaveBeenCalled();
+  expect(applyRegistryPullSecret).not.toHaveBeenCalled();
 });
 
 test("does nothing with an external registry, so it applies no secret", async () => {
@@ -160,7 +173,7 @@ test("keeps the undercurrent record only while undercurrent delivery is on, beca
   );
   expect(appliedTo()).toEqual([]);
   await applyGoldenPathPullSecrets(
-    delivering({ "app-delivery": true }, { undercurrentDelivery: true }),
+    delivering({ "app-delivery": true, "undercurrent-delivery": true }),
     fakeRunner().runner,
   );
   expect(appliedTo()).toEqual(["undercurrent--local"]);
