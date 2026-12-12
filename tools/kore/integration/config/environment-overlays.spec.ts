@@ -5,7 +5,7 @@ import { flagEntry, loadRepository } from "../../src/config/index.js";
 const everyOverlay = ["local", "vps", "managed-example", "nonprod", "prod"];
 
 function isProduction(environment: object): boolean {
-  return (environment as { production?: boolean }).production === true;
+  return "production" in environment && environment.production === true;
 }
 
 test("the nonprod overlay passes the repository validation", async () => {
