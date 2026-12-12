@@ -34,7 +34,9 @@ This ADR links those records and copies none of their rules. Four points remain 
 
 2. **Until a person decides end-user authentication, no Service gets its own sign-in client.** A sign-in client is a Keycloak client made for one Service. No team makes such a client until a person decides how end users sign in. That decision is separate from this ADR.
 
-   The current exception: the golden-path workload chart renders one client per Service, named `golden-path-<service>`, when the `golden-path-signin` flag is on. The flag is on in `local`. The owner approved it on 2026-11-22, as recorded in [The golden-path sign-in passes live](../../../ideas/0080-the-golden-path-sign-in-passes-live-a-signed-in-call-succeed.md). This ADR does not remove that client. The decider settles whether that approval decides end-user authentication. If it does not, the team makes no further per-Service client until it does.
+   The current exception: the golden-path workload chart renders one client per Service, named `golden-path-<service>`, when the `golden-path-signin` flag is on. The flag is on in `local`. The owner approved it on 2026-11-22, as recorded in [The golden-path sign-in passes live](../../../ideas/0080-the-golden-path-sign-in-passes-live-a-signed-in-call-succeed.md).
+
+   That approval covers the flag in `local`. It does not decide end-user authentication. This ADR keeps the exception, and a person decides end-user authentication later. Until then, the team makes no further per-Service client.
 
 3. **One place derives the Service host, and it derives it once.** One place builds a Service's hosts: its [Default host](../../name-serving/GLOSSARY.md) and its internal name. Every other place reads the value that place gives. No other place builds a host.
 
@@ -45,7 +47,7 @@ This ADR links those records and copies none of their rules. Four points remain 
 ## Work left to tickets
 
 - The host derivation in point 3, which picks the one place.
-- Network isolation between suborgs. [A suborg is the namespace, quota and trust boundary of its services](0165-a-suborg-is-the-namespace-quota-and-trust-boundary-of-its-services.md) gives the default deny and the suborg egress policy to the Organization composition. The open spec [Spec: default-deny and egress for tenant namespaces from the Service composition](https://github.com/corekraft/kore/issues/1233) would give them to the Service composition. This ADR does not decide between them.
+- Network isolation between suborgs. The Organization composition owns two NetworkPolicies for each suborg: the default-deny ingress and the egress. [A suborg is the namespace, quota and trust boundary of its services](0165-a-suborg-is-the-namespace-quota-and-trust-boundary-of-its-services.md) records this owner. This ADR keeps it. The open spec [Spec: default-deny and egress for tenant namespaces from the Service composition](https://github.com/corekraft/kore/issues/1233) may move both policies to the Service composition.
 
 ## Consequences
 
@@ -56,4 +58,4 @@ This ADR links those records and copies none of their rules. Four points remain 
 
 ## Acceptance
 
-Proposed on 2026-12-12 by the writer of [Write the Service API ownership-map ADR and point plan 15 Then at it](https://github.com/corekraft/kore/issues/1240). The decider accepts or amends it. Two questions stay open for the decider: whether the 2026-11-22 approval decides end-user authentication, and whether the network isolation stays with the Organization composition.
+Proposed on 2026-12-12 by the writer of [Write the Service API ownership-map ADR and point plan 15 Then at it](https://github.com/corekraft/kore/issues/1240). The decider accepts or amends it. One question stays open for the decider: whether the network isolation stays with the Organization composition, or moves under the open spec named above.
