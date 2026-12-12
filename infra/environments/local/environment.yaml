@@ -202,7 +202,7 @@
       "loop-owner-stop": true,
       "loop-self-change": true,
       "ledger-archive": true,
-      "gh-reader-wrapper": false,
+      "gh-reader-wrapper": true,
       "github-read-cache": false,
       "canary-prober": false,
       "proof-run-gate": true,

@@ -1,0 +1,34 @@
+{{- if index (.Values.features | default dict) "keycloak-public-route" }}
+{{- $refused := list "/" "/admin" "/realms/master" "/metrics" "/health" }}
+{{- range $given := .Values.publicGateway.pathPrefixes }}
+{{- $path := trimSuffix "/" $given }}
+{{- range $prefix := $refused }}
+{{- if or (eq $path $prefix) (hasPrefix (printf "%s/" $prefix) $path) (hasPrefix (printf "%s/" $path) $prefix) }}
+{{- fail (printf "publicGateway.pathPrefixes names %s, which covers the refused path %s. Remove %s from publicGateway.pathPrefixes: the route allows only /realms/platform and /resources." $given $prefix $given) }}
+{{- end }}
+{{- end }}
+{{- end }}
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: keycloak-public
+  namespace: {{ .Release.Namespace }}
+spec:
+  parentRefs:
+    - kind: Gateway
+      name: {{ .Values.publicGateway.name }}
+      namespace: {{ .Values.publicGateway.namespace }}
+      sectionName: {{ .Values.publicGateway.sectionName }}
+  hostnames:
+    - {{ .Values.keycloakHostname | quote }}
+  rules:
+    - matches:
+{{- range .Values.publicGateway.pathPrefixes }}
+        - path:
+            type: PathPrefix
+            value: {{ . }}
+{{- end }}
+      backendRefs:
+        - name: keycloak-service
+          port: 8080
+{{- end }}
