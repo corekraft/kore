@@ -28,13 +28,13 @@ It is not yet decided by an ADR, so the capabilities list is empty.
 Read [`AGENTS.md`](../../../AGENTS.md), then the
 [context map](../context-map.md), then this charter, then this domain's
 [glossary](GLOSSARY.md) and [capabilities](CAPABILITIES.md)
-([ADR 0193](../../decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md)).
+([Each domain keeps its own charter, capabilities, glossary and ADRs](../../decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md)).
 
 ## What it offers
 
 Each item below is an offer of the spec. None is a capability until an accepted
 ADR decides it, so none is listed in [CAPABILITIES.md](CAPABILITIES.md)
-([ADR 0193](../../decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md)).
+([Each domain keeps its own charter, capabilities, glossary and ADRs](../../decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md)).
 
 - **Tenant state as data.** The Kore API is the only source of truth for the
   tenant objects: services, databases, names, grants and secret references. It
@@ -95,7 +95,7 @@ ADR decides it, so none is listed in [CAPABILITIES.md](CAPABILITIES.md)
 
 - **A change to another domain's code.** It files a capability request into
   that domain's backlog instead
-  ([ADR 0190](../../decisions/0190-lanes-are-products-built-from-capabilities.md)).
+  ([Lanes are products built from capabilities](../../decisions/0190-lanes-are-products-built-from-capabilities.md)).
 - **The suborg layout.** Suborg records, the suborg quota and the Organization
   composition stay with [Suborg tenancy](../suborgs/CHARTER.md) until a suborg
   moves to the Kore API.
@@ -179,7 +179,7 @@ one is filed when the ticket that needs it is written:
 
 - **The off-host backup of the Kore API's database.** It needs a backup target
   outside the host, and the R2 spend that pays for it is an owner item
-  ([ADR 0222](../../decisions/0222-the-owner-keeps-only-money.md)). The
+  ([The owner keeps only money](../../decisions/0222-the-owner-keeps-only-money.md)). The
   Kore API's database cannot have that backup until the owner decides it.
 - **The first new product that uses the Kore API.** The spec leaves it open.
 - **The name of the new product and its lane.** The spec leaves both open, and

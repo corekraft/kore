@@ -1,6 +1,6 @@
 ---
 status: active
-summary: The capabilities the Kore API offers. None is decided yet, because the ADRs that decide the spec's decisions are still to be written, so the list is empty until an accepted ADR decides one (ADR 0193).
+summary: The capabilities the Kore API offers. None is decided yet, because the ADRs that decide the spec's decisions are still to be written, so the list is empty until an accepted ADR decides one.
 last-verified: 2026-12-12
 capabilities: []
 ---
@@ -9,7 +9,7 @@ capabilities: []
 
 A capability enters this file once an accepted ADR decides it, with its
 `decided-by`, its flag and its items, as
-[ADR 0193](../../decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md)
+[Each domain keeps its own charter, capabilities, glossary and ADRs](../../decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md)
 requires. Until then the list is empty.
 
 ## Not yet a capability
