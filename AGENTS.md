@@ -12,8 +12,11 @@ the plans and ADRs record why. Find them through
   may merge before a live run; live proof gates turning its flag on. Only
   `harness flag activate` turns a platform flag on, after a recorded live-run
   verification outcome for that flag and environment, a recorded release-gate
-  clearance of local proof (when the clearance path is enabled), or an owner
-  waiver ([ADR 0188](docs/domains/evidence-activation/decisions/0188-local-proof-clears-a-flag-for-every-non-local-environment.md)).
+  clearance of local proof (when the clearance path is enabled), a green live run
+  on kore-nonprod that clears the flag for kore-prod in the same change, while
+  `nonprod-clears-prod` is on in the local overlay
+  ([A green run on kore-nonprod counts as proof of a flag](docs/domains/host-node/decisions/0260-a-green-run-on-kore-nonprod-counts-as-proof-of-a-flag.md)),
+  or an owner waiver ([ADR 0188](docs/domains/evidence-activation/decisions/0188-local-proof-clears-a-flag-for-every-non-local-environment.md)).
   Decided, not yet applied by the command: in local, `harness flag activate`
   will also turn a declared harness flag on under the measurement proof, with no
   recorded outcome, once the change that wires it lands

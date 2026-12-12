@@ -1,4 +1,4 @@
-import { clearanceAccepted } from "../flag/index.js";
+import { clearanceAccepted, nonprodClearanceAccepted } from "../flag/index.js";
 import { bundleMainRoot, type CommandContext } from "../runtime/index.js";
 import { headOutcomes } from "./activation-outcomes.js";
 import { activationCheck, type ActivationResult } from "./activation.js";
@@ -53,6 +53,8 @@ export async function activationOf(
     outcomes: headOutcomes(api, repo, headSha),
     clearance: async () =>
       main === undefined ? false : clearanceAccepted(deps.fs, main),
+    nonprodAccepted: async () =>
+      main === undefined ? false : nonprodClearanceAccepted(deps.fs, main),
     stop: target.stop ?? unreadableStop,
     comment: (id) => commentBody(api, repo, id),
   });

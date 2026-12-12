@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { OutcomeRecords } from "./outcome-records.js";
-import { lockJudge, scan, type Judge } from "./proof.js";
+import { lockJudge, scan, type ActivationProof, type Judge } from "./proof.js";
+import { nonprodProof } from "./nonprod-proof.js";
 import { failedRuns, withRunGate, type FailedRuns } from "./run-gate.js";
 import { activationProofWithRunGate } from "./activation-gate.js";
 
@@ -14,6 +15,7 @@ vi.mock("./run-gate.js", async (importOriginal) => ({
   failedRuns: vi.fn(),
   withRunGate: vi.fn(),
 }));
+vi.mock("./nonprod-proof.js", () => ({ nonprodProof: vi.fn() }));
 
 const FLAG = "ingress-agentgateway";
 const ENVIRONMENT = "local";
@@ -28,6 +30,18 @@ const failing: FailedRuns = new Map([
   ],
 ]);
 const ANSWER = { proof: undefined, refused: [] };
+const OWN: ActivationProof = {
+  proof: { idea: "0003", path: "docs/ideas/0003-proof.md", source: "live-run" },
+  refused: [],
+};
+const NONPROD: ActivationProof = {
+  proof: {
+    idea: "0004",
+    path: "docs/ideas/0004-proof.md",
+    source: "nonprod-clearance",
+  },
+  refused: ["a refused nonprod run"],
+};
 
 const target = { release: RELEASE, production: false };
 
@@ -36,6 +50,7 @@ beforeEach(() => {
   vi.mocked(failedRuns).mockResolvedValue(new Map());
   vi.mocked(withRunGate).mockReturnValue(gatedJudge);
   vi.mocked(scan).mockResolvedValue(ANSWER);
+  vi.mocked(nonprodProof).mockReset();
 });
 
 describe("activationProofWithRunGate wraps the lock judge only when a shared run failed", () => {
@@ -70,5 +85,38 @@ describe("activationProofWithRunGate wraps the lock judge only when a shared run
     expect(
       await activationProofWithRunGate(repo, FLAG, ENVIRONMENT, target),
     ).toBe(ANSWER);
+  });
+});
+
+describe("activationProofWithRunGate asks the nonprod clearance for prod only, after its own scan finds no proof", () => {
+  const accepted = vi.fn(() => Promise.resolve(true));
+  const prod = {
+    release: RELEASE,
+    production: true,
+    nonprodAccepted: accepted,
+  };
+
+  it("asks the nonprod clearance for a production target with no proof of its own", async () => {
+    vi.mocked(nonprodProof).mockResolvedValue(NONPROD);
+    expect(
+      await activationProofWithRunGate(repo, FLAG, ENVIRONMENT, prod),
+    ).toEqual({
+      proof: NONPROD.proof,
+      refused: NONPROD.refused,
+    });
+    expect(nonprodProof).toHaveBeenCalledWith(
+      repo,
+      FLAG,
+      lockedJudge,
+      accepted,
+    );
+  });
+
+  it("keeps its own proof and never asks the nonprod clearance", async () => {
+    vi.mocked(scan).mockResolvedValue(OWN);
+    expect(
+      await activationProofWithRunGate(repo, FLAG, ENVIRONMENT, prod),
+    ).toBe(OWN);
+    expect(nonprodProof).not.toHaveBeenCalled();
   });
 });
