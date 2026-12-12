@@ -27,6 +27,10 @@ export interface CloneResult {
 
 const plainDatabaseName = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
+export function cloneGateMessage(environmentName: string): string {
+  return `kore data clone is gated by the flag ${databaseBackupsFlag}, which is off in ${environmentName}, so nothing was read or copied. Turn the flag on only after its live proof is recorded`;
+}
+
 function errorText(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
@@ -114,9 +118,7 @@ export async function cloneDatabase(
   options: CloneOptions,
 ): Promise<CloneResult> {
   if (!featureEnabled(repository.environment, databaseBackupsFlag)) {
-    throw new Error(
-      `kore data clone is gated by the flag ${databaseBackupsFlag}, which is off in ${repository.environment.name}, so nothing was read or copied. Turn the flag on only after its live proof is recorded`,
-    );
+    throw new Error(cloneGateMessage(repository.environment.name));
   }
   const { namespace, cluster, database, ceilingBytes } = options;
   if (!plainDatabaseName.test(database)) {
