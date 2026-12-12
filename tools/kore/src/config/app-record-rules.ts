@@ -4,6 +4,7 @@ import {
   type BackupKind,
 } from "./external-gateway-data.js";
 import { serviceNameErrors } from "./platform-claims.js";
+import { serviceSloErrors } from "./service-slo.js";
 import { schemaErrors, type SchemaNode } from "./schema-subset.js";
 
 export const serviceApiVersion = "platform.kore.dev/v1alpha1";
@@ -120,6 +121,7 @@ export function specFileErrors(input: SpecFileInput): string[] {
   return [
     ...errors,
     ...nameErrors(file, stem, manifest),
+    ...serviceSloErrors({ file, manifest }),
     ...databaseBackupErrors({
       file,
       manifest,
