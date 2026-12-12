@@ -49,9 +49,11 @@ the plans and ADRs record why. Find them through
 - **Deploy what was verified.** Images are deployed by signed digest, never by
   tag; local builds never alter the release lock. _Audited: `image-digest`._
 - **Secrets never touch disk or git in plaintext.** Encrypt at rest, stream
-  plaintext through stdin only. The one recorded exception is the vps OpenBao
+  plaintext through stdin only. The two recorded exceptions are the vps OpenBao
   static seal key, a root-only file on the root filesystem
-  ([ADR 0168](docs/domains/secrets/decisions/0168-the-openbao-static-seal-key-is-a-recorded-exception-to-no-plaintext-on-disk.md)).
+  ([The OpenBao static seal key is a recorded exception to no plaintext on disk](docs/domains/secrets/decisions/0168-the-openbao-static-seal-key-is-a-recorded-exception-to-no-plaintext-on-disk.md)),
+  and the k3s Secrets encryption key, a root-only file in the k3s data directory
+  ([The k3s on-disk Secrets key is a second recorded exception to no plaintext on disk](docs/domains/secrets/decisions/0258-the-k3s-on-disk-secrets-key-is-a-second-recorded-exception-to-no-plaintext-on-disk.md)).
   _Enforced: `secret-path`, `sops-plaintext`._
 - **Audit before enforce.** New policies start in audit mode. The loop may
   move a guardrail to enforce. It moves one back only when the advisor or a
