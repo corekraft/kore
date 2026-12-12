@@ -8,4 +8,4 @@ date: 2026-12-12
 issue: https://github.com/corekraft/kore/issues/5199
 ---
 
-# Idea 0232: Release-gate clearance of golden-path-databases from local proof
+# Idea 0239: Release-gate clearance of golden-path-databases from local proof

@@ -8,6 +8,7 @@ import {
   organizationServiceApisFlag,
   platformClaimErrors,
   serviceSloFieldFlag,
+  suborgTenancyFlag,
   type Repository,
 } from "../config/index.js";
 import { managedLockErrors } from "../images/index.js";
@@ -76,6 +77,7 @@ function appRecordTools(repository: Repository) {
     yqVersion: repository.versions.tools.yq ?? "",
     helmVersion: repository.versions.tools.helm ?? "",
     sloFieldOn: featureEnabled(repository.environment, serviceSloFieldFlag),
+    suborgTenancyOn: featureEnabled(repository.environment, suborgTenancyFlag),
   };
 }
 

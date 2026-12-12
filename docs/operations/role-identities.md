@@ -10,8 +10,9 @@ With `role-tokens` on, `harness session spawn` reads a role's identity before it
 splits a pane: each GitHub App's `app-id`, `installation-id` and `private-key`
 (`kore.<role>.*`, roles `writer`, `reviewer`, `orchestrator`, `judge`), and the
 machine-user PAT `kore.judge.pat`. The read-only polling App keeps its three items
-as `kore.reader.*`; no role reads them yet
-([Polling moves to a read-only kore-reader App](../domains/factory/decisions/0265-polling-moves-to-a-read-only-kore-reader-app.md)).
+as `kore.reader.*`; no role reads them. Only the gh wrapper uses them
+([Polling moves to a read-only kore-reader App](../domains/factory/decisions/0265-polling-moves-to-a-read-only-kore-reader-app.md),
+[A gh wrapper on the agent hosts sends known reads to the kore-reader App](../domains/factory/decisions/0270-a-gh-wrapper-on-the-agent-hosts-sends-known-reads-to-the-kore-reader-app.md)).
 
 | Host  | Store                                                                                                           | Read with                                           |
 | ----- | --------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
@@ -118,3 +119,24 @@ If it stops, the error says which of three things is wrong: the store file is
 missing (run the transfer), an item is absent from it (run the transfer after the
 wizard created the item), or sops could not decrypt it (the host's age key is not
 the one the file was encrypted to; run the transfer again).
+
+## Poll through the reader
+
+The `agents` role installs a `gh` wrapper at `~/.local/bin/gh` on kore-agents and
+kore-agent-runner. It sends known read calls to the kore-reader App and leaves
+every other call on the current login. It holds the token in the kernel keyring
+for 45 minutes and writes it to no file. Converge the host first, so that
+`keyutils`, the wrapper and `~/.config/kore/gh-reader.conf` exist.
+
+Compare the remaining limit before and after on one lane. The owner reads it
+with `gh api rate_limit` before the lane's checks run, and again after they run
+with `KORE_GH_READER=on` set in that shell. A reading of the reader's limit moves
+only for a routed lane. A reading of the current login also moves with every
+other lane that still polls as the owner. `KORE_GH_READER=off` turns the wrapper
+off in one shell. The `gh-reader-wrapper` flag is on in the local overlay and off
+in the other environments. It sets the default for each shell after the next
+converge.
+
+If the reader cannot mint, a routed call prints `gh-reader: ...` on stderr and
+runs on the current login. The token command of the flag change shows the
+cause: [add the gh-reader token command behind the gh-reader-wrapper flag](https://github.com/corekraft/kore/pull/5106).

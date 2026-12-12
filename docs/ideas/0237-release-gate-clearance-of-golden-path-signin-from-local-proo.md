@@ -8,4 +8,4 @@ date: 2026-12-12
 issue: https://github.com/corekraft/kore/issues/5197
 ---
 
-# Idea 0230: Release-gate clearance of golden-path-signin from local proof
+# Idea 0237: Release-gate clearance of golden-path-signin from local proof

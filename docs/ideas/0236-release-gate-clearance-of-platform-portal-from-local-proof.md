@@ -8,4 +8,4 @@ date: 2026-12-12
 issue: https://github.com/corekraft/kore/issues/5196
 ---
 
-# Idea 0229: Release-gate clearance of platform-portal from local proof
+# Idea 0236: Release-gate clearance of platform-portal from local proof

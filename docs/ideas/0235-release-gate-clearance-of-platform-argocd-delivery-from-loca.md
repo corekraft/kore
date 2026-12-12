@@ -8,4 +8,4 @@ date: 2026-12-12
 issue: https://github.com/corekraft/kore/issues/5195
 ---
 
-# Idea 0228: Release-gate clearance of platform-argocd-delivery from local proof
+# Idea 0235: Release-gate clearance of platform-argocd-delivery from local proof

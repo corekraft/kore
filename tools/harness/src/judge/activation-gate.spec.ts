@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   activationProof,
   clearanceProof,
+  lockJudge,
+  nonprodProof,
   type OutcomeRecords,
   type ReleaseLock,
 } from "../flag/index.js";
@@ -10,6 +12,8 @@ import { activationGate, type ProofTarget } from "./activation-gate.js";
 vi.mock("../flag/index.js", () => ({
   activationProof: vi.fn(),
   clearanceProof: vi.fn(),
+  lockJudge: vi.fn(),
+  nonprodProof: vi.fn(),
 }));
 
 const FLAG = "ingress-agentgateway";
@@ -43,9 +47,19 @@ function target(overrides: Partial<ProofTarget> = {}): ProofTarget {
   };
 }
 
+const NONPROD_REASON = "docs/ideas/0009-proof.md: a refused nonprod run";
+const NONPROD_PROOF = {
+  idea: "0009",
+  path: "docs/ideas/0009-proof.md",
+  source: "nonprod-clearance" as const,
+};
+const JUDGE = () => undefined;
+
 beforeEach(() => {
   vi.mocked(activationProof).mockResolvedValue({ proof: PROOF, refused: [] });
   vi.mocked(clearanceProof).mockResolvedValue(undefined);
+  vi.mocked(lockJudge).mockReturnValue(JUDGE);
+  vi.mocked(nonprodProof).mockReset();
 });
 
 describe("activationGate returns a live run that counts", () => {
@@ -135,5 +149,49 @@ describe("activationGate reads the live run under the names it is given", () => 
       undefined,
       true,
     );
+  });
+});
+
+describe("activationGate asks the nonprod clearance for a production flip only while nonprod-clears-prod is on", () => {
+  it("runs no nonprod proof and adds no refusal text for a prod flip while the flag is off", async () => {
+    vi.mocked(activationProof).mockResolvedValue({
+      proof: undefined,
+      refused: [REASON],
+    });
+    vi.mocked(nonprodProof).mockResolvedValue({
+      proof: undefined,
+      refused: [NONPROD_REASON],
+    });
+    const off = target({
+      production: true,
+      release: undefined,
+      nonprodAccepted: vi.fn(() => Promise.resolve(false)),
+    });
+    expect(await activationGate(repo, off)).toEqual({
+      proof: undefined,
+      refused: [REASON],
+    });
+    expect(nonprodProof).not.toHaveBeenCalled();
+  });
+
+  it("asks the nonprod clearance with the lock judge while the flag is on", async () => {
+    vi.mocked(activationProof).mockResolvedValue({
+      proof: undefined,
+      refused: [REASON],
+    });
+    vi.mocked(nonprodProof).mockResolvedValue({
+      proof: NONPROD_PROOF,
+      refused: [],
+    });
+    const on = target({
+      production: true,
+      release: undefined,
+      nonprodAccepted: vi.fn(() => Promise.resolve(true)),
+    });
+    expect(await activationGate(repo, on)).toEqual({
+      proof: NONPROD_PROOF,
+      refused: [REASON],
+    });
+    expect(nonprodProof).toHaveBeenCalledWith(repo, FLAG, JUDGE);
   });
 });

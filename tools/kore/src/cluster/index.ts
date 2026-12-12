@@ -25,6 +25,8 @@ export { backupObject, backupStamp } from "./backup-layout.js";
 export { buildBackupManifest } from "./backup-manifest.js";
 export { decryptBackup } from "./backup-restore.js";
 export { recordRestoreDrill } from "./backup-drill-record.js";
+export { runWeeklyRestoreDrill } from "./backup-drill.js";
+export { runBackup } from "./backup-run.js";
 export type {
   DrillRecordOutcome,
   RestoreDrill,
