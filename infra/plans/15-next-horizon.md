@@ -44,6 +44,8 @@ In Next, only the platform organization exists.
   quotas.
 - Tenant alert routing and per-tenant retention overrides
   ([ADR 0051](../../docs/domains/telemetry/decisions/0051-telemetry-retention-and-alerting.md)).
+- The Service API's owners and its four rules, which the tenant API work reads
+  first: [Each Service field names its owner and a negative test](../../docs/domains/suborgs/decisions/0262-each-service-field-names-its-owner-and-a-negative-test.md).
 
 **Left to Later:** the 15-minute template check, from a Backstage template to a
 working HTTPS address.
