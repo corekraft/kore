@@ -273,6 +273,7 @@ const entryPoints = [
   "serviceListenerSetsFlag",
   "serviceNamespace",
   "serviceRegistrationsDirectory",
+  "serviceSloFieldFlag",
   "servicesDirectory",
   "sessionCookieViolations",
   "signinAwaitsPortal",
