@@ -1,9 +1,15 @@
-import { trustedAppSubjects, type Repository } from "../config/index.js";
+import {
+  featureEnabled,
+  goldenPathAppImagesFlag,
+  trustedAppSubjects,
+  type Repository,
+} from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
 import {
   writeAppImageService,
   type AppImageService,
 } from "./app-image-lock.js";
+import { checkAppMigrations } from "./app-image-migrations.js";
 import { appImageRecord } from "./app-image-record.js";
 import { verifyAppImageService } from "./app-image-verify.js";
 import { readServiceSourceRepository } from "./service-source-repository.js";
@@ -13,6 +19,7 @@ export interface AppImageLockRequest {
   commit: string;
   frontend: string;
   bff: string;
+  source: string;
 }
 
 const servicePattern = /^[a-z0-9-]+$/;
@@ -47,8 +54,13 @@ export async function lockAppImage(
   repository: Repository,
   request: AppImageLockRequest,
 ): Promise<AppImageService> {
+  if (!featureEnabled(repository.environment, goldenPathAppImagesFlag)) {
+    throw new Error(
+      `app image lock needs the flag ${goldenPathAppImagesFlag}, which is off for ${repository.environment.name}, so nothing was locked. To fix: only harness flag activate turns it on, after a recorded outcome; then rerun images lock`,
+    );
+  }
   checkRequest(request);
-  const { service, commit, frontend, bff } = request;
+  const { service, commit, frontend, bff, source: checkout } = request;
   const environment = repository.environment.name;
   const source = await readServiceSourceRepository(
     repository.root,
@@ -68,6 +80,15 @@ export async function lockAppImage(
       `app image service ${service} has no image at the digests given, so nothing was locked. To fix: publish the service from its platform workflow, then rerun images lock with the commit and digests that workflow published`,
     );
   }
-  await writeAppImageService(repository.root, environment, service, entry);
-  return entry;
+  const migrations = await checkAppMigrations(runner, checkout, commit);
+  const locked: AppImageService =
+    migrations === undefined
+      ? entry
+      : {
+          ...entry,
+          migrations: migrations.migrations,
+          migrationFiles: migrations.migrationFiles,
+        };
+  await writeAppImageService(repository.root, environment, service, locked);
+  return locked;
 }
