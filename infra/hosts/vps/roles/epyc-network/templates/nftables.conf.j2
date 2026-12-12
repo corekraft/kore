@@ -1,0 +1,46 @@
+#!/usr/sbin/nft -f
+
+table inet kore_epyc
+delete table inet kore_epyc
+
+{% set prod = epyc_vms | selectattr('name', 'equalto', 'kore-prod') | first %}
+{% set nonprod = epyc_vms | selectattr('name', 'equalto', 'kore-nonprod') | first %}
+{% set agents = epyc_vms | selectattr('name', 'equalto', 'kore-agent-runner') | first %}
+table inet kore_epyc {
+  chain input {
+    type filter hook input priority filter; policy drop;
+
+    iif "lo" accept
+    ct state established,related accept
+    ct state invalid drop
+
+    iifname "tailscale0" accept
+
+    udp dport 41641 accept
+
+    meta l4proto icmp accept
+    meta l4proto ipv6-icmp accept
+
+{% for vm in epyc_vms %}
+    iifname "{{ vm.bridge }}" udp dport { 53, 67 } accept
+    iifname "{{ vm.bridge }}" tcp dport 53 accept
+{% endfor %}
+
+    udp sport 67 udp dport 68 accept
+    udp sport 547 udp dport 546 accept
+  }
+
+  chain forward {
+    type filter hook forward priority filter; policy drop;
+
+    ct state established,related accept
+    ct state invalid drop
+
+    iifname "{{ agents.bridge }}" oifname "{{ nonprod.bridge }}" accept
+    iifname "{{ agents.bridge }}" oifname "{{ prod.bridge }}" ip daddr {{ prod.address }} tcp dport {{ epyc_network_registry_port }} accept
+
+{% for vm in epyc_vms %}
+    iifname "{{ vm.bridge }}" oifname != { {% for other in epyc_vms %}"{{ other.bridge }}"{{ ", " if not loop.last else "" }}{% endfor %} } accept
+{% endfor %}
+  }
+}

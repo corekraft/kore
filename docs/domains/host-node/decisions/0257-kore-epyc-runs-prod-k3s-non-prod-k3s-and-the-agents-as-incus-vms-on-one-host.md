@@ -26,7 +26,7 @@ The owner rented a second box, ns546037 (KS-7): an AMD Epyc 7451 with 24 cores a
   | --------------- | ---- | ------- | ------- | ---------- | ------------------------------------ |
   | `kore-prod`     | 12   | 32 GiB  | 100 GiB | highest    | prod k3s, holds Kore's registry      |
   | `kore-nonprod`  | 12   | 24 GiB  | 60 GiB  | middle     | non-prod k3s, where live proofs run  |
-  | `kore-agents-2` | 24   | 60 GiB  | 220 GiB | lowest     | agent sessions                       |
+  | `kore-agent-runner` | 24   | 60 GiB  | 220 GiB | lowest     | agent sessions                       |
 
   The host keeps 4 threads and 8 GiB. About 20 GiB of the pool stays free, so a thin volume that fills up does not stop the others.
 - **CPU is overcommitted on purpose.** The VMs have 48 vCPUs and the host has 44 threads after its reserve. CPU weight, not pinning, sets the order under contention: prod first, then non-prod, then the agents. An idle VM's CPU stays usable by the others.

@@ -1,0 +1,28 @@
+epyc_vms_image: images:debian/13/cloud
+epyc_vms_ssh_pubkey_file: ~/.ssh/id_ed25519.pub
+
+epyc_vms:
+  - name: kore-prod
+    cpus: 12
+    memory: 32GiB
+    disk: 100GiB
+    cpu_weight: 1000
+    bridge: incusbr-prod
+    bridge_address: 10.80.0.1/24
+    address: 10.80.0.10
+  - name: kore-nonprod
+    cpus: 12
+    memory: 24GiB
+    disk: 60GiB
+    cpu_weight: 300
+    bridge: incusbr-nonprod
+    bridge_address: 10.81.0.1/24
+    address: 10.81.0.10
+  - name: kore-agent-runner
+    cpus: 24
+    memory: 60GiB
+    disk: 220GiB
+    cpu_weight: 50
+    bridge: incusbr-agents
+    bridge_address: 10.82.0.1/24
+    address: 10.82.0.10

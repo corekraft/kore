@@ -1,0 +1,25 @@
+- name: Converge the kore-epyc host
+  hosts: kore-epyc
+  roles:
+    - base
+    - tailscale
+    - sshd
+    - neovim
+    - epyc-storage
+    - epyc-vms
+    - epyc-network
+
+- name: Converge the k3s VMs of kore-epyc
+  hosts: kore-prod:kore-nonprod
+  roles:
+    - base
+    - sshd
+
+- name: Converge the agent runner VM
+  hosts: kore-agent-runner
+  roles:
+    - base
+    - sshd
+    - agents
+    - agents-housekeeping
+    - tailscale

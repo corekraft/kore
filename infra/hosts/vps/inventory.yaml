@@ -15,3 +15,26 @@ all:
       ansible_ssh_common_args: -o ProxyJump=debian@kore-vps -o StrictHostKeyChecking=accept-new
       sshd_allow_users: debian agent
       tailscale_ssh: false
+    kore-epyc:
+      ansible_user: debian
+      ansible_become: true
+    kore-prod:
+      ansible_host: 10.80.0.10
+      ansible_user: debian
+      ansible_become: true
+      ansible_ssh_private_key_file: ~/.ssh/id_ed25519
+      ansible_ssh_common_args: -o ProxyJump=debian@kore-epyc -o StrictHostKeyChecking=accept-new
+    kore-nonprod:
+      ansible_host: 10.81.0.10
+      ansible_user: debian
+      ansible_become: true
+      ansible_ssh_private_key_file: ~/.ssh/id_ed25519
+      ansible_ssh_common_args: -o ProxyJump=debian@kore-epyc -o StrictHostKeyChecking=accept-new
+    kore-agent-runner:
+      ansible_host: 10.82.0.10
+      ansible_user: debian
+      ansible_become: true
+      ansible_ssh_private_key_file: ~/.ssh/id_ed25519
+      ansible_ssh_common_args: -o ProxyJump=debian@kore-epyc -o StrictHostKeyChecking=accept-new
+      sshd_allow_users: debian agent
+      tailscale_ssh: false
