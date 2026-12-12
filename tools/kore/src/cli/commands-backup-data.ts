@@ -4,7 +4,11 @@ import {
   restoreRetainedData,
   runOnDemandBackup,
 } from "../cluster/index.js";
-import { databaseBackupsFlag, openbaoSnapshotsFlag } from "../config/index.js";
+import {
+  databaseBackupsFlag,
+  featureEnabled,
+  openbaoSnapshotsFlag,
+} from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
 import { mutateAction } from "./context.js";
 import type { CommandContext } from "./context.js";
@@ -39,6 +43,11 @@ export async function dataBackupCommand(
   runner: Runner,
 ): Promise<void> {
   const { repository, parsed, json } = context;
+  if (!featureEnabled(repository.environment, databaseBackupsFlag)) {
+    throw new Error(
+      `kore data backup is gated by the flag ${databaseBackupsFlag}, which is off in ${repository.environment.name}, so no backup job was started. The flag turns on only through harness flag activate, after its live-run outcome is recorded`,
+    );
+  }
   if (parsed.flags.get("service") === true) {
     throw new Error(
       "--service needs a service name: pass --service <name>, or drop --service to back up every service",

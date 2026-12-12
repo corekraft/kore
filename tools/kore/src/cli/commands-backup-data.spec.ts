@@ -6,17 +6,42 @@ import {
 } from "./commands-backup-data.js";
 import { mutateAction } from "./context.js";
 import { actionsOf } from "./commands-infra-support.js";
-import { fakeContext, sharedRunner } from "./cli-support.js";
+import { fakeContext, fakeRepository, sharedRunner } from "./cli-support.js";
 import { parseArgs } from "./flags.js";
 import { runOnDemandBackup } from "../cluster/index.js";
+import { featureEnabled } from "../config/index.js";
 import { print } from "./output.js";
 
 vi.mock("./context.js");
 vi.mock("../cluster/index.js");
 vi.mock("./output.js");
+vi.mock("../config/index.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../config/index.js")>()),
+  featureEnabled: vi.fn(),
+}));
 
 beforeEach(() => {
   vi.mocked(mutateAction).mockResolvedValue(0);
+  vi.mocked(featureEnabled).mockReturnValue(true);
+});
+
+test("kore data backup refuses while database-backups is off, naming the flag, and starts nothing", async () => {
+  vi.mocked(featureEnabled).mockReturnValue(false);
+  const repository = fakeRepository({ name: "vps" });
+  const context = fakeContext({
+    command: "data",
+    action: "backup",
+    repository,
+  });
+  await dataCommand(context);
+  await expect(actionsOf().backup!(context, sharedRunner)).rejects.toThrow(
+    "kore data backup is gated by the flag database-backups, which is off in vps, so no backup job was started. The flag turns on only through harness flag activate, after its live-run outcome is recorded",
+  );
+  expect(featureEnabled).toHaveBeenCalledWith(
+    repository.environment,
+    "database-backups",
+  );
+  expect(runOnDemandBackup).not.toHaveBeenCalled();
 });
 
 test("kore data backup runs one backup on demand through the repository and the runner", async () => {
