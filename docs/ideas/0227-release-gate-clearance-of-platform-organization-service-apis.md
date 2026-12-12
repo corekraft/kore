@@ -8,4 +8,4 @@ date: 2026-12-12
 issue: https://github.com/corekraft/kore/issues/5194
 ---
 
-# Idea 0226: Release-gate clearance of platform-organization-service-apis from local proof
+# Idea 0227: Release-gate clearance of platform-organization-service-apis from local proof

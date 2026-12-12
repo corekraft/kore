@@ -8,4 +8,4 @@ date: 2026-12-12
 issue: https://github.com/corekraft/kore/issues/5198
 ---
 
-# Idea 0230: Release-gate clearance of undercurrent-delivery from local proof
+# Idea 0231: Release-gate clearance of undercurrent-delivery from local proof
