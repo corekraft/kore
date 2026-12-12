@@ -21,6 +21,7 @@ const ENFORCE: ItemModes = {
   "charter-review": "enforce",
   evidence: "enforce",
   "live-run": "enforce",
+  "merged-result": "enforce",
 };
 const CHECKS: Checks = {
   ci: { result: "pass" },

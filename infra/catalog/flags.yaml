@@ -254,7 +254,7 @@
       {
         "name": "golden-path-signin",
         "kind": "feature",
-        "applies": ["local", "vps", "managed-example"]
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
       },
       {
         "name": "golden-path-bff-shared-session",
@@ -273,6 +273,11 @@
         "kind": "feature",
         "applies": ["local", "vps", "managed-example"],
         "requires": ["golden-path-signin"]
+      },
+      {
+        "name": "golden-path-follow-main",
+        "kind": "feature",
+        "applies": ["nonprod", "prod"]
       },
       {
         "name": "golden-path-databases",
@@ -573,6 +578,11 @@
       },
       {
         "name": "judge-integration-check",
+        "kind": "harness",
+        "applies": ["local"]
+      },
+      {
+        "name": "judge-merged-result",
         "kind": "harness",
         "applies": ["local"]
       },
