@@ -1,0 +1,4 @@
+hc_user: debian
+hc_pin: "{{ lookup('ansible.builtin.file', role_path ~ '/../agents/defaults/main.yaml') | from_yaml }}"
+hc_version: "{{ hc_pin.agents_herdr_core_version }}"
+hc_sha256: "{{ hc_pin.agents_herdr_core_sha256 }}"

@@ -1,0 +1,10 @@
+[Unit]
+Description=Remove merged, clean agent worktrees every {{ agents_housekeeping_prune_interval }}
+
+[Timer]
+OnBootSec=15min
+OnUnitActiveSec={{ agents_housekeeping_prune_interval }}
+Persistent=true
+
+[Install]
+WantedBy=timers.target

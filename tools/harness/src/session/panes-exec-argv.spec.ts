@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { sessionNameOf } from "./panes-exec-argv.js";
+import { inlineBriefOf, sessionNameOf } from "./panes-exec-argv.js";
 
 const BRIEF_PATH = "/repo/.kore/brief/issue-1.md";
 const POINTER = `Your brief is longer than one command line can carry, so it is in ${BRIEF_PATH}. Read that file in full and do the work it describes.`;
@@ -70,5 +70,32 @@ describe("sessionNameOf names the pane of a session exec launch whose brief is i
     );
 
     expect(sessionNameOf([...other, POINTER])).toBeUndefined();
+  });
+});
+
+describe("inlineBriefOf finds the brief a session exec launch passes on its command line", () => {
+  it("returns the session name, the brief and the argv that passes it inline", () => {
+    expect(inlineBriefOf([...SHAPE, INLINE_BRIEF])).toEqual({
+      name: "issue-1",
+      brief: INLINE_BRIEF,
+      argv: [...SHAPE, INLINE_BRIEF],
+    });
+  });
+
+  it("returns nothing for a brief that the launch reads from its brief file", () => {
+    expect(inlineBriefOf([...SHAPE, POINTER])).toBeUndefined();
+  });
+
+  it("returns nothing for a launch with no brief operand", () => {
+    expect(inlineBriefOf(SHAPE)).toBeUndefined();
+  });
+
+  it("returns nothing for a held launch, which passes the hold flag and sends its brief after a model check", () => {
+    expect(inlineBriefOf([...SHAPE, "--hold"])).toBeUndefined();
+  });
+
+  it("returns nothing for a launch of another shape, or with no argv", () => {
+    expect(inlineBriefOf(["env", "KORE_ROLE=lead", "claude"])).toBeUndefined();
+    expect(inlineBriefOf(undefined)).toBeUndefined();
   });
 });

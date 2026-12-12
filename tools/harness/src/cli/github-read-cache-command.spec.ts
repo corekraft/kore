@@ -35,6 +35,7 @@ const cache = {
       mergeable: "MERGEABLE",
       reviewDecision: null,
       checks: "SUCCESS",
+      checkRuns: [],
       labels: [],
     },
   ],

@@ -84,6 +84,65 @@ it.
 | kore-agents               | 40 GiB | 800 GiB                          |
 | kore-judge                | 4 GiB  | 40 GiB                           |
 
+## kore-epyc
+
+`epyc.yaml` converges the second box, `kore-epyc` (ns546037), as the decision
+[kore-epyc runs prod k3s, non-prod k3s and the agents as Incus VMs on one host](../../../docs/domains/host-node/decisions/0257-kore-epyc-runs-prod-k3s-non-prod-k3s-and-the-agents-as-incus-vms-on-one-host.md)
+records. It never runs against kore-vps, and `site.yaml` never runs against it.
+
+1. In the provider's control panel, install Debian 13 with software RAID1, a
+   1 GiB `/boot`, a 30 GiB `/` on the LVM volume `root`, 4 GiB swap per disk,
+   and a placeholder LVM volume `reserve` at `/srv/vg-reserve` that takes the
+   rest of the volume group `vg`, plus your SSH public key. The panel cannot
+   leave the volume group free, so the `epyc-storage` role removes the empty
+   placeholder and makes the 425 GiB thin pool. It refuses a placeholder that
+   holds files.
+2. `export TAILSCALE_AUTH_KEY=<key>`, then
+   `ansible-playbook --diff epyc.yaml -e ansible_host=<public address> --limit kore-epyc`.
+   This run joins the tailnet and stops at the firewall, which admits SSH only
+   on `tailscale0`. Run `ansible-playbook --diff epyc.yaml --limit kore-epyc`
+   over the tailnet to load it, then `ansible-playbook --diff epyc.yaml` for the
+   VMs, then `unset TAILSCALE_AUTH_KEY`. If a load ever cuts the controller off,
+   a timer removes the firewall table after five minutes.
+3. `tofu apply` in `infra/tofu/stacks/tailnet` tags `kore-epyc` as `tag:vps`.
+4. The agents role stops until the repository is cloned in the agent runner.
+   As `agent`, through `ssh -J debian@kore-epyc agent@10.82.0.10`, run
+   `gh auth login`, clone `corekraft/kore` to `~/development/corekraft/kore`,
+   run `claude` and sign in, then run `ansible-playbook --diff epyc.yaml` again.
+
+The agent runner is not on the tailnet. A machine that joins with a person's
+auth key is a member until it is tagged, and a member can reach every machine,
+prod included.
+
+| VM                  | vCPU | Memory | Disk    | CPU weight | Bridge            |
+| ------------------- | ---- | ------ | ------- | ---------- | ----------------- |
+| `kore-prod`         | 12   | 32 GiB | 100 GiB | 1000       | `incusbr-prod`    |
+| `kore-nonprod`      | 12   | 24 GiB | 60 GiB  | 300        | `incusbr-nonprod` |
+| `kore-agent-runner` | 24   | 60 GiB | 220 GiB | 50         | `incusbr-agents`  |
+
+Incus sets no CPU weight on a VM and runs every QEMU process in the one cgroup
+of `incus.service`. So every minute the timer `kore-vm-cpu-weight.timer` moves
+each VM's QEMU process into its own scope, `kore-vm-<name>.scope` in
+`kore-vms.slice`, and sets the scope's CPU weight. A VM that restarts is back
+in `incus.service` until the next tick. The
+firewall drops forwarded traffic between the bridges, except from the agent
+runner to `kore-nonprod` and to TCP 5000 on `kore-prod`, the registry. In the
+agent runner, `fstrim.timer` gives freed blocks back to the thin pool, and
+`kore-worktree-prune.timer` runs `harness session prune --apply` every 6 hours.
+The agent runner sets `agents_loop_host: false`, so the delivery loop's timers
+(triage, decision schedule, ledger copy, delivery, scorecard) stay on
+`kore-agents`. The `hc` role installs hc for `debian` on the host and the two
+cluster VMs, from the pin in the `agents` role, which installs it for `agent`
+in the agent runner. Add each box once with `hc machine add`:
+`kore-epyc`, `kore-prod`, `kore-nonprod` and `agent@kore-agent-runner`. The
+last three need the `ProxyJump` hosts from your `~/.ssh/config`.
+From a device on the tailnet, ports 2210, 2211 and 2212 of `kore-epyc`
+forward to SSH on `kore-prod`, `kore-nonprod` and `kore-agent-runner`. The
+firewall accepts them only from `tailscale0`. The `epyc-guest-keys` role
+authorizes each `~/.config/kore/epyc-guest-keys/*.pub` on the controller in the
+VMs, for a client that cannot use `ProxyJump`, such as a phone.
+k3s in the two cluster VMs is not built yet.
+
 ## Published ports
 
 `port-table.yaml` is the one table of what the host publishes: each public or
