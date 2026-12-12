@@ -111,7 +111,7 @@ const isSpecFile = (entry: string): boolean =>
   entry.endsWith(".json") &&
   !entry.endsWith(".release.json");
 
-async function environmentRegistrations(
+export async function environmentRegistrations(
   root: string,
   environment: string,
 ): Promise<Map<string, string>> {
