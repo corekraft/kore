@@ -13,7 +13,7 @@ Refines: [Deliver platform configuration through the platform Argo CD](../../por
 
 ## Context
 
-The [spec for the Kore API](https://github.com/corekraft/kore/issues/5190) sets the direction. For each accepted change, the Kore API renders the objects of one service into a Helm chart. It signs the chart with cosign, pushes it to the Kore registry, and Argo CD syncs it by its digest.
+[Spec: the Kore API keeps tenant state as data, and app repositories register their own services](https://github.com/corekraft/kore/issues/5190) sets the direction. For each accepted change, the Kore API renders the objects of one service into a Helm chart. It signs the chart with cosign, pushes it to the Kore registry, and Argo CD syncs it by its digest.
 
 The [platform rules of AGENTS.md](../../../../AGENTS.md#platform) already require images by signed digest, never by tag. This decision applies the same rule to charts.
 
@@ -47,12 +47,12 @@ The open item closes when a live proof on kore-nonprod shows both:
 
 Until the team records that proof, the digest pin is the only enforced control on what Argo CD syncs.
 
-The proposed [vps v1 ADR](../../../decisions/0147-vps-v1-is-every-applicable-flag-proven-live-one-per-run-from-release-locks.md) names a chart-signature check for the chart lock of the platform. It does not name the tenant charts, so they need their own proof.
+The proposed [vps v1 is every applicable flag proven live, one per run, from release locks](../../../decisions/0147-vps-v1-is-every-applicable-flag-proven-live-one-per-run-from-release-locks.md) names a chart-signature check for the platform chart lock. It does not name the tenant charts. They need their own proof.
 
 ## Consequences
 
 - Argo CD syncs each change by digest. A tag never selects a tenant chart.
 - A rollback moves the digest back. It does not rebuild a chart.
-- The digest history is tenant state, so it lives in the Kore API database. The [spec](https://github.com/corekraft/kore/issues/5190) requires that a rebuild restores that database before a tenant syncs.
+- The digest history is tenant state, so it lives in the Kore API database. A rebuild restores that database before a tenant syncs. [Spec: the Kore API keeps tenant state as data, and app repositories register their own services](https://github.com/corekraft/kore/issues/5190) requires this.
 - No signature check runs at sync time until the open item closes. A reader must not treat the signature as a gate.
 - The renderer, the signing, the push and the digest history come in later steps of the spec's chain. This ADR contains no code.
