@@ -21,6 +21,11 @@ import { hostPortTableErrors } from "./overlay-port-table.js";
 vi.mock("node:path");
 vi.mock("./alert-email.js");
 vi.mock("./backup-endpoint.js", () => ({ backupEndpointErrors: vi.fn() }));
+vi.mock("./run-time.js", () => ({
+  loadRunTimeFile: vi.fn(),
+  runTimeFilePath: vi.fn(),
+  runTimeValues: vi.fn(),
+}));
 vi.mock("./backup-target.js", () => ({ backupTargetErrors: vi.fn() }));
 vi.mock("./canary-prober-image.js", () => ({
   canaryProberImageErrors: vi.fn(),
