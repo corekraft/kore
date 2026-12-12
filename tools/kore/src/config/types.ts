@@ -175,6 +175,7 @@ export interface Environment {
   enrollmentExemptions?: Record<string, string>;
   providerOwnedCRDGroups?: Record<string, string>;
   features?: Record<string, boolean>;
+  goldenPathProofFlag?: string;
   componentsOff?: string[];
   backup?: BackupDeclaration;
   alertEmail?: {
@@ -272,6 +273,7 @@ export interface GoldenPathDeliveryValues {
   bffSharedSession?: boolean;
   bffNoTokens?: boolean;
   followMain?: boolean;
+  followProof?: string;
   serviceDatabases?: boolean;
   migrationHook?: boolean;
   dynamicDdlCredential?: boolean;
