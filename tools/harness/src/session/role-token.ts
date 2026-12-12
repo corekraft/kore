@@ -5,7 +5,7 @@ import { WIZARD, identityItem } from "./identity-store.js";
 import type { RoleToken } from "./identity-store.js";
 
 const REPOSITORY = "kore";
-const JUDGE_AND_REVIEWER_REPOSITORIES = [REPOSITORY, "undercurrent"];
+const KORE_AND_UNDERCURRENT = [REPOSITORY, "undercurrent"];
 const API = "https://api.github.com";
 const JWT_LIFETIME_SECONDS = 540;
 const CLOCK_SKEW_SECONDS = 60;
@@ -14,7 +14,7 @@ const MINT_TIMEOUT_SECONDS = 20;
 const JUDGE_PAT_SERVICE = "kore.judge.pat";
 
 interface AppIdentity {
-  readonly label: "writer" | "reviewer" | "orchestrator" | "judge";
+  readonly label: "writer" | "reviewer" | "orchestrator" | "judge" | "reader";
   readonly app: string;
   readonly service: {
     readonly appId: string;
@@ -54,7 +54,7 @@ const APPS = {
       privateKey: "kore.reviewer.private-key",
     },
     grant: {
-      repositories: JUDGE_AND_REVIEWER_REPOSITORIES,
+      repositories: KORE_AND_UNDERCURRENT,
       permissions: {
         pull_requests: "write",
         contents: "read",
@@ -71,10 +71,31 @@ const APPS = {
       privateKey: "kore.judge.private-key",
     },
     grant: {
-      repositories: JUDGE_AND_REVIEWER_REPOSITORIES,
+      repositories: KORE_AND_UNDERCURRENT,
       permissions: {
         pull_requests: "write",
         contents: "write",
+        metadata: "read",
+      },
+    },
+  },
+  reader: {
+    label: "reader",
+    app: "kore-reader",
+    service: {
+      appId: "kore.reader.app-id",
+      installationId: "kore.reader.installation-id",
+      privateKey: "kore.reader.private-key",
+    },
+    grant: {
+      repositories: KORE_AND_UNDERCURRENT,
+      permissions: {
+        contents: "read",
+        pull_requests: "read",
+        issues: "read",
+        checks: "read",
+        actions: "read",
+        statuses: "read",
         metadata: "read",
       },
     },
@@ -213,6 +234,9 @@ async function mintApp(deps: CliDeps, app: AppIdentity): Promise<RoleToken> {
         error: `Could not mint a ${app.app} installation token (${minted.code === 0 ? "the response carried no token" : reason}). Check the App is installed on ${installedOn(app)} (set its repositories at ${installationsPage(app)}) and its key is current: \`bash ${WIZARD}\`.`,
       };
 }
+
+export const readerAppToken = (deps: CliDeps): Promise<RoleToken> =>
+  mintApp(deps, APPS.reader);
 
 export const ROLE_TOKENS_FLAG = "role-tokens";
 const FLAG_ENVIRONMENT = "local";

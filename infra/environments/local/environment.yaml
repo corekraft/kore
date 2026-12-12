@@ -200,7 +200,7 @@
       "github-read-cache": false,
       "canary-prober": false,
       "proof-run-gate": true,
-      "verdict-carry": false,
+      "verdict-carry": true,
       "judge-close-tickets": false,
       "judge-expand-proof": false,
       "flag-cleanup-tickets": false,
