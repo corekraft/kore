@@ -376,6 +376,7 @@ repository root; `mise run kb-check` keeps this list complete.
 - [`docs/domains/telemetry/decisions/0264-run-obi-as-a-flagged-daemonset-in-its-own-namespace-closed-until-tenant-routing-exists.md`](domains/telemetry/decisions/0264-run-obi-as-a-flagged-daemonset-in-its-own-namespace-closed-until-tenant-routing-exists.md) — OBI runs as a privileged, feature-flagged DaemonSet in its own Pod Security namespace, selects workloads by an allow list, and stays off until tenant routing is built.
 
 - [`docs/domains/factory/decisions/0265-polling-moves-to-a-read-only-kore-reader-app.md`](domains/factory/decisions/0265-polling-moves-to-a-read-only-kore-reader-app.md) — Polling moves from the owner's login to a read-only kore-reader GitHub App with its own API limit; commits, pull requests and judge actions keep their identities, and no role gets the reader token yet.
+- [`docs/domains/name-serving/decisions/0266-one-ingress-host-on-kore-epyc-passes-public-80-and-443-by-sni-to-each-cluster-and-each-cluster-ends-its-own-tls.md`](domains/name-serving/decisions/0266-one-ingress-host-on-kore-epyc-passes-public-80-and-443-by-sni-to-each-cluster-and-each-cluster-ends-its-own-tls.md) — One host-level ingress on kore-epyc takes the public ports 80 and 443, passes each stream by its SNI to the Gateway node port of the cluster that owns the name, holds no key, and leaves each cluster to end its own TLS with its own wildcard.
 
 ## Proposed Decisions
 

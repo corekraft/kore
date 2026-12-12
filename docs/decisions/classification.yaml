@@ -1182,4 +1182,9 @@
       "home": "telemetry",
       "why": "OBI's flagged DaemonSet and its tenant overwrite are Telemetry's OBI items, closed until tenant routing is built.",
     },
+  "0266":
+    {
+      "home": "name-serving",
+      "why": "The public ports of the ingress host route names to a cluster's Gateway, which is Name serving's resource.",
+    },
 }
