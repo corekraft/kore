@@ -182,14 +182,19 @@ hold_value() {
   keyctl timeout "$id" "$3" 2>/dev/null
 }
 
+redacted() {
+  printf '%s' "${1//$'\n'/ }" | sed -E 's/(gh[a-z]_|eyJ)[A-Za-z0-9._-]*/[redacted]/g'
+}
+
 mint_token() {
-  local output code
+  local output code reason
   output=$($MINT_COMMAND 2>&1)
   code=$?
   token=${output##*$'\n'}
-  if [ "$code" -ne 0 ] || ! [[ "$token" =~ ^[A-Za-z0-9_]+$ ]]; then
-    hold_value "$FAILURE_KEY" "${output//$'\n'/ }" "$FAILURE_KEEP_SECONDS"
-    fall_back "could not mint the kore-reader token (${output//$'\n'/ }). Run \`harness gh-reader token\` to see the error, then fix the identity as docs/operations/role-identities.md says."
+  if [ "$code" -ne 0 ] || ! [[ "$token" =~ ^gh[a-z]_[A-Za-z0-9._-]+$ ]]; then
+    reason=$(redacted "$output")
+    hold_value "$FAILURE_KEY" "$reason" "$FAILURE_KEEP_SECONDS"
+    fall_back "could not mint the kore-reader token (${reason}). Run \`harness gh-reader token\` to see the error, then fix the identity as docs/operations/role-identities.md says."
   fi
   hold_value "$TOKEN_KEY" "$token" "$TOKEN_KEEP_SECONDS" ||
     fall_back "keyctl could not hold the kore-reader token in the kernel keyring."

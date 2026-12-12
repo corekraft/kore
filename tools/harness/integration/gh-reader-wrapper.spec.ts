@@ -60,3 +60,33 @@ describe("the gh wrapper while the reader is on", () => {
     expect(mints(where)).toBe(0);
   });
 });
+
+const SIGNED_TOKEN =
+  "ghs_1234567_eyJhbGciOiJFUzI1NiJ9.eyJhdWQiOiJhIn0.Z3gd-xRN_2K";
+
+describe("the gh wrapper and the token it mints", () => {
+  it("routes a known read with a signed token that holds dots and hyphens", () => {
+    const made = gh(fresh(), read, { FAKE_TOKEN: SIGNED_TOKEN });
+
+    expect(made.stdout).toContain(`token=${SIGNED_TOKEN}`);
+    expect(made.stderr).toBe("");
+  });
+
+  it.each([
+    ["a mint that fails", `refused ${SIGNED_TOKEN} by GitHub`, "1"],
+    ["a mint that prints more than a token", `token: ${SIGNED_TOKEN}`, "0"],
+  ])("never prints a token after %s", (_case, output, exit) => {
+    const where = fresh();
+    const extra = { FAKE_TOKEN: output, FAKE_MINT_EXIT: exit };
+
+    const first = gh(where, read, extra);
+    const second = gh(where, read, extra);
+
+    for (const made of [first, second]) {
+      expect(made.stdout).toContain(OWNER);
+      expect(made.stderr).toContain("uses the current login");
+      expect(made.stderr).not.toContain("ghs_");
+      expect(made.stderr).not.toContain("eyJ");
+    }
+  });
+});

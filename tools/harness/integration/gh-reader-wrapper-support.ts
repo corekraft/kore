@@ -33,9 +33,14 @@ case "$1" in
 esac
 `;
 
+const FAKE_FLOCK = `#!/usr/bin/env bash
+exit 0
+`;
+
 const FAKE_MINT = `#!/usr/bin/env bash
 printf 'minted\\n' >> "$FAKE_MINT_LOG"
 printf '%s' "$FAKE_TOKEN"
+exit "\${FAKE_MINT_EXIT:-0}"
 `;
 
 export interface Box {
@@ -57,6 +62,7 @@ export function box(mode: "on" | "off" = "on"): Box {
   mkdirSync(ring);
   script(join(root, "real-gh"), FAKE_GH);
   script(join(bin, "keyctl"), FAKE_KEYCTL);
+  script(join(bin, "flock"), FAKE_FLOCK);
   script(join(root, "mint"), FAKE_MINT);
   const mintLog = join(root, "mint.log");
   return {
