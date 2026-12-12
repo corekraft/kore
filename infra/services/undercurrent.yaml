@@ -9,7 +9,7 @@
     },
   "spec":
     {
-      "organization": "canary",
+      "organization": "platform",
       "repository": "github.com/corekraft/undercurrent",
       "environments": ["local", "nonprod", "prod"],
       "gateway": "internal",
