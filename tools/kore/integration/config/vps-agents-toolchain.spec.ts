@@ -48,60 +48,11 @@ test("the agent's non-interactive PATH starts with the mise shims, so a plain ss
   assert.match(block, /^    insertbefore: BOF$/m);
 });
 
-test("the agent's age key directory is owned by the agent and private to it", async () => {
+test("the agents role never makes, moves or rewrites the agent's age key, so a key already on the host, including one made by hand, is left as it is", async () => {
   const tasks = await readRoot(tasksPath);
-  assert.equal(
-    taskBlock(tasks, "Create the agent's age key directory"),
-    [
-      "  ansible.builtin.file:",
-      '    path: "/home/{{ agents_user }}/.config/sops/age"',
-      "    state: directory",
-      '    owner: "{{ agents_user }}"',
-      '    group: "{{ agents_user }}"',
-      '    mode: "0700"',
-      "",
-    ].join("\n"),
-  );
-});
-
-test("the agent's age key is generated only when its file is absent, so a converge never replaces the key the agent already has", async () => {
-  const tasks = await readRoot(tasksPath);
-  assert.equal(
-    taskBlock(tasks, "Create the agent's age key when none exists"),
-    [
-      "  ansible.builtin.command:",
-      "    argv:",
-      "      - /usr/local/bin/mise",
-      "      - exec",
-      "      - --",
-      "      - age-keygen",
-      "      - -o",
-      '      - "/home/{{ agents_user }}/.config/sops/age/keys.txt"',
-      "  args:",
-      '    chdir: "/home/{{ agents_user }}"',
-      '    creates: "/home/{{ agents_user }}/.config/sops/age/keys.txt"',
-      "  become: true",
-      '  become_user: "{{ agents_user }}"',
-      "",
-    ].join("\n"),
-  );
-});
-
-test("the agent's age key directory and key are made only after the agent's tools install, so the global age-keygen is on disk when they run", async () => {
-  const tasks = await readRoot(tasksPath);
-  const tools = tasks.indexOf("- name: Install the agent's tools\n");
-  const directory = tasks.indexOf(
-    "- name: Create the agent's age key directory\n",
-  );
-  const key = tasks.indexOf(
-    "- name: Create the agent's age key when none exists\n",
-  );
-  assert.ok(tools >= 0, "Install the agent's tools");
-  assert.ok(
-    directory > tools,
-    "the key directory comes after the tools install",
-  );
-  assert.ok(key > directory, "the key comes after its directory");
+  assert.doesNotMatch(tasks, /age-keygen/);
+  assert.doesNotMatch(tasks, /\.config\/sops/);
+  assert.doesNotMatch(tasks, /keys\.txt/);
 });
 
 test("the agent runtime packages, pipx among them, install before the agent's tools, so mise finds pipx when it installs the pipx backend tools", async () => {
