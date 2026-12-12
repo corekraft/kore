@@ -22,4 +22,3 @@
     - sshd
     - agents
     - agents-housekeeping
-    - tailscale

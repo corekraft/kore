@@ -1,16 +1,30 @@
-#!/bin/sh
 set -eu
 status=0
+seen=""
 while read -r name weight; do
+  state=$(incus list "$name" --format csv --columns s)
+  [ "$state" = "RUNNING" ] || continue
   pidfile="/run/incus/$name/qemu.pid"
-  [ -r "$pidfile" ] || continue
-  pid=$(cat "$pidfile")
-  cgroup=$(sed -n 's/^0:://p' "/proc/$pid/cgroup" 2>/dev/null || true)
-  if [ -z "$cgroup" ]; then
-    echo "kore-vm-cpu-weight: no cgroup for $name (pid $pid)" >&2
+  if [ ! -r "$pidfile" ]; then
+    echo "kore-vm-cpu-weight: $name is RUNNING but $pidfile is missing; find its QEMU pid with incus info $name" >&2
     status=1
     continue
   fi
+  pid=$(cat "$pidfile")
+  cgroup=$(sed -n 's/^0:://p' "/proc/$pid/cgroup" 2>/dev/null || true)
+  if [ -z "$cgroup" ]; then
+    echo "kore-vm-cpu-weight: no cgroup v2 path for $name (pid $pid) in /proc/$pid/cgroup" >&2
+    status=1
+    continue
+  fi
+  case " $seen " in
+    *" $cgroup "*)
+      echo "kore-vm-cpu-weight: $name shares the cgroup $cgroup with another VM, so a weight cannot rank them" >&2
+      status=1
+      continue
+      ;;
+  esac
+  seen="$seen $cgroup"
   file="/sys/fs/cgroup$cgroup/cpu.weight"
   if [ "$(cat "$file")" != "$weight" ]; then
     echo "$weight" > "$file"

@@ -100,6 +100,15 @@ records. It never runs against kore-vps, and `site.yaml` never runs against it.
 2. `export TAILSCALE_AUTH_KEY=<key>`, then
    `ansible-playbook --diff epyc.yaml -e ansible_host=<public address> --limit kore-epyc`,
    then `ansible-playbook --diff epyc.yaml` for the VMs, then `unset TAILSCALE_AUTH_KEY`.
+3. `tofu apply` in `infra/tofu/stacks/tailnet` tags `kore-epyc` as `tag:vps`.
+4. The agents role stops until the repository is cloned in the agent runner.
+   As `agent`, through `ssh -J debian@kore-epyc agent@10.82.0.10`, run
+   `gh auth login`, clone `corekraft/kore` to `~/development/corekraft/kore`,
+   run `claude` and sign in, then run `ansible-playbook --diff epyc.yaml` again.
+
+The agent runner is not on the tailnet. A machine that joins with a person's
+auth key is a member until it is tagged, and a member can reach every machine,
+prod included.
 
 | VM                  | vCPU | Memory | Disk    | CPU weight | Bridge            |
 | ------------------- | ---- | ------ | ------- | ---------- | ----------------- |
