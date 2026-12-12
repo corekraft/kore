@@ -485,6 +485,11 @@
         "applies": ["local", "vps", "managed-example"]
       },
       {
+        "name": "platform-dns-fixed-service",
+        "kind": "feature",
+        "applies": ["nonprod", "prod"]
+      },
+      {
         "name": "platform-dns-host-address",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example"]
