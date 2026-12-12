@@ -35,15 +35,15 @@ export async function activationGate(
     return found;
   }
   const cleared = await clearanceProof(repo, flag, environment, accepted);
-  if (cleared !== undefined || !production || !target.nonprodAccepted) {
+  if (
+    cleared !== undefined ||
+    !production ||
+    target.nonprodAccepted === undefined ||
+    !(await target.nonprodAccepted())
+  ) {
     return { proof: cleared, refused: found.refused };
   }
-  const nonprod = await nonprodProof(
-    repo,
-    flag,
-    lockJudge(release),
-    target.nonprodAccepted,
-  );
+  const nonprod = await nonprodProof(repo, flag, lockJudge(release));
   return {
     proof: nonprod.proof,
     refused: [...found.refused, ...nonprod.refused],

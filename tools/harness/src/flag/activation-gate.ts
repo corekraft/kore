@@ -31,11 +31,15 @@ export async function activationProofWithRunGate(
   const failed = await failedRuns(repo);
   const gated = failed.size > 0 ? withRunGate(judge, failed) : judge;
   const own = await scan(repo, flag, environment, gated, target.production);
-  const accepted = target.production ? target.nonprodAccepted : undefined;
-  if (own.proof !== undefined || accepted === undefined) {
+  if (
+    own.proof !== undefined ||
+    !target.production ||
+    target.nonprodAccepted === undefined ||
+    !(await target.nonprodAccepted())
+  ) {
     return own;
   }
-  const nonprod = await nonprodProof(repo, flag, gated, accepted);
+  const nonprod = await nonprodProof(repo, flag, gated);
   return {
     proof: nonprod.proof,
     refused: [...own.refused, ...nonprod.refused],

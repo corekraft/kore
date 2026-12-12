@@ -49,6 +49,20 @@ const input = (overrides: Partial<ActivationInput> = {}): ActivationInput => ({
   ...overrides,
 });
 
+describe("activationCheck refuses a flip in prod from a green run on nonprod while nonprod-clears-prod is off", () => {
+  it("refuses with only the refusal it gives without the nonprod clearance", async () => {
+    const result = await activationCheck(
+      input({ nonprodAccepted: vi.fn(async () => false) }),
+    );
+    expect(result).toEqual({
+      flips: [],
+      refusals: [
+        `No confirmed verification outcome of ${FLAG} in prod is recorded on the head`,
+      ],
+    });
+  });
+});
+
 describe("activationCheck accepts a flip in prod from a green run on nonprod", () => {
   it("passes a prod flip with one Decision line while nonprod-clears-prod is on", async () => {
     const result = await activationCheck(input());

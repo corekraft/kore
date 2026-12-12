@@ -13,7 +13,6 @@ export async function nonprodProof(
   repo: OutcomeRecords,
   flag: string,
   judge: Judge,
-  accepted: () => Promise<boolean>,
 ): Promise<ActivationProof> {
   const refused: string[] = [];
   for (const record of await repo.list()) {
@@ -33,9 +32,11 @@ export async function nonprodProof(
       refused.push(reason);
       continue;
     }
-    const proof: Proof | undefined = (await accepted())
-      ? { idea: record.number, path: record.path, source: "nonprod-clearance" }
-      : undefined;
+    const proof: Proof = {
+      idea: record.number,
+      path: record.path,
+      source: "nonprod-clearance",
+    };
     return { proof, refused };
   }
   return { proof: undefined, refused };

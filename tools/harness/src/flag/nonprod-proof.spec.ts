@@ -12,8 +12,6 @@ vi.mock("./proof.js", () => ({
 
 const FLAG = "ingress-agentgateway";
 const NO_JUDGE = () => undefined;
-const ON = vi.fn(() => Promise.resolve(true));
-const OFF = vi.fn(() => Promise.resolve(false));
 
 const repoOf = () =>
   ({
@@ -31,15 +29,10 @@ beforeEach(() => {
 });
 
 describe("nonprodProof clears a flag from a green live run on nonprod", () => {
-  it("does not clear while nonprod-clears-prod is off", async () => {
-    const found = await nonprodProof(repoOf(), FLAG, NO_JUDGE, OFF);
-    expect(found.proof).toBeUndefined();
-  });
-
   it.each([FLAG, "public-ingress-example"])(
-    "clears a green run for %s once nonprod-clears-prod is on",
+    "clears a green run on nonprod for %s",
     async (flag) => {
-      const found = await nonprodProof(repoOf(), flag, NO_JUDGE, ON);
+      const found = await nonprodProof(repoOf(), flag, NO_JUDGE);
       expect(found.proof).toEqual({
         idea: "0001",
         path: "docs/ideas/0001-proof.md",
@@ -48,21 +41,14 @@ describe("nonprodProof clears a flag from a green live run on nonprod", () => {
     },
   );
 
-  it("refuses a green run the judge refuses, without asking the flag", async () => {
-    const found = await nonprodProof(
-      repoOf(),
-      FLAG,
-      () => "its lock differs",
-      ON,
-    );
+  it("refuses a green run the judge refuses, and clears nothing", async () => {
+    const found = await nonprodProof(repoOf(), FLAG, () => "its lock differs");
     expect(found).toEqual({ proof: undefined, refused: ["its lock differs"] });
-    expect(ON).not.toHaveBeenCalled();
   });
 
   it("does not count an owner waiver as a green run on nonprod", async () => {
     vi.mocked(lines).mockReturnValue(new Map([["Source", "owner-waiver"]]));
-    const found = await nonprodProof(repoOf(), FLAG, NO_JUDGE, ON);
+    const found = await nonprodProof(repoOf(), FLAG, NO_JUDGE);
     expect(found.proof).toBeUndefined();
-    expect(ON).not.toHaveBeenCalled();
   });
 });

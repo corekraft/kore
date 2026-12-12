@@ -104,12 +104,7 @@ describe("activationProofWithRunGate asks the nonprod clearance for prod only, a
       proof: NONPROD.proof,
       refused: NONPROD.refused,
     });
-    expect(nonprodProof).toHaveBeenCalledWith(
-      repo,
-      FLAG,
-      lockedJudge,
-      accepted,
-    );
+    expect(nonprodProof).toHaveBeenCalledWith(repo, FLAG, lockedJudge);
   });
 
   it("keeps its own proof and never asks the nonprod clearance", async () => {
@@ -117,6 +112,21 @@ describe("activationProofWithRunGate asks the nonprod clearance for prod only, a
     expect(
       await activationProofWithRunGate(repo, FLAG, ENVIRONMENT, prod),
     ).toBe(OWN);
+    expect(nonprodProof).not.toHaveBeenCalled();
+  });
+
+  it("runs no nonprod proof and adds no refusal text while nonprod-clears-prod is off", async () => {
+    const REFUSED = "docs/ideas/0005-proof.md: its lock differs";
+    vi.mocked(scan).mockResolvedValue({ proof: undefined, refused: [REFUSED] });
+    vi.mocked(nonprodProof).mockResolvedValue(NONPROD);
+    const off = {
+      release: RELEASE,
+      production: true,
+      nonprodAccepted: vi.fn(() => Promise.resolve(false)),
+    };
+    expect(
+      await activationProofWithRunGate(repo, FLAG, ENVIRONMENT, off),
+    ).toEqual({ proof: undefined, refused: [REFUSED] });
     expect(nonprodProof).not.toHaveBeenCalled();
   });
 });
