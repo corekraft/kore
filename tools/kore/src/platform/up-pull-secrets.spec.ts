@@ -1,12 +1,7 @@
 import { beforeEach, expect, test, vi } from "vitest";
 import { isLocalProvider } from "../config/index.js";
 import { installLocalTrust } from "../security/index.js";
-import {
-  bootstrapControllers,
-  openApplicationAdmission,
-  orphanCheckDeferred,
-} from "./bootstrap.js";
-import { enrollPlatformNamespaces } from "./enrollment.js";
+import { bootstrapControllers, orphanCheckDeferred } from "./bootstrap.js";
 import { applyGoldenPathPullSecrets } from "./golden-path-pull-secrets.js";
 import {
   awaitArgocdDelivery,
@@ -14,10 +9,9 @@ import {
   reconcileConfigurations,
   reconcileStagedConfigurations,
 } from "./handover.js";
-import type { ReadinessEvidence } from "./readiness-manifest.js";
 import { checkOrphansOrRemove } from "./rollout-removal.js";
 import { platformUp } from "./up.js";
-import { writePlatformState } from "./platform-state.js";
+import { finishPlatformUp } from "./up-finish.js";
 import { fakeRepository, fakeRunner } from "./platform-support.js";
 
 vi.mock("../config/index.js");
@@ -25,9 +19,8 @@ vi.mock("../security/index.js");
 vi.mock("./bootstrap.js");
 vi.mock("./golden-path-pull-secrets.js");
 vi.mock("./handover.js");
-vi.mock("./enrollment.js");
 vi.mock("./rollout-removal.js");
-vi.mock("./platform-state.js");
+vi.mock("./up-finish.js");
 
 const local = fakeRepository({ provider: "k3d" });
 let order: string[];
@@ -48,14 +41,7 @@ beforeEach(() => {
   vi.mocked(awaitArgocdDelivery).mockImplementation(step("delivery"));
   vi.mocked(reconcileStagedConfigurations).mockImplementation(step("staged"));
   vi.mocked(awaitSigninApplications).mockImplementation(step("signin"));
-  vi.mocked(enrollPlatformNamespaces).mockImplementation(step("enroll"));
-  vi.mocked(openApplicationAdmission).mockImplementation(async () => {
-    order.push("open-gate");
-    return {} as ReadinessEvidence;
-  });
-  vi.mocked(writePlatformState).mockImplementation(async (_repo, status) => {
-    order.push(`state:${status}`);
-  });
+  vi.mocked(finishPlatformUp).mockImplementation(step("finish"));
   vi.mocked(isLocalProvider).mockReturnValue(true);
   vi.mocked(orphanCheckDeferred).mockReturnValue(true);
 });
@@ -71,13 +57,11 @@ test("the pull secrets step runs after the configuration and the orphan check, a
     "delivery",
     "staged",
     "signin",
-    "enroll",
-    "open-gate",
-    "state:ready",
+    "finish",
   ]);
 });
 
-test("a failing pull secrets step stops up before the delivery wait, enrollment, the gate and the state", async () => {
+test("a failing pull secrets step stops up before the delivery wait and the finish step", async () => {
   vi.mocked(applyGoldenPathPullSecrets).mockRejectedValueOnce(
     new Error("could not place the registry read secret"),
   );
@@ -85,6 +69,5 @@ test("a failing pull secrets step stops up before the delivery wait, enrollment,
     "could not place the registry read secret",
   );
   expect(awaitArgocdDelivery).not.toHaveBeenCalled();
-  expect(enrollPlatformNamespaces).not.toHaveBeenCalled();
-  expect(writePlatformState).not.toHaveBeenCalled();
+  expect(finishPlatformUp).not.toHaveBeenCalled();
 });
