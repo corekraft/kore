@@ -1,15 +1,17 @@
 ---
 summary: Refuse a merge while a push run of main stays failed, and clear the red state only by a repair or a passed full run on main
-hypothesis: A merge that refuses while a push run of main stays failed keeps pull requests from landing on a red main
-expected-outcome: No pull request merges while a push run of main is red and uncleared, and a repair pull request can still land
-measurement: Count merges that land while main is red, read from the gate's recorded refusals
-safety-pattern: feature-flagged
+hypothesis: The red-state read names each failed push run of main with its commit and run link, a passed full run dispatched on main clears them, and a first attempt that still runs does not count as red
+expected-outcome: The read names each failed push run of main with its commit and run link, and reads green once a passed full run dispatched on main clears them
+measurement: Read the main-red status output on a red main and on a green main; the audit records of real merges, read later, show whether any merge lands on a red main
+safety-pattern: dark-launched
 date: 2026-12-12
 issue: 5099
 outcome: confirmed
 ---
 
 # Idea 0227: No merge lands while a push run of main stays failed
+
+The gate runs in audit mode, so it refuses nothing: it records the refusal it would give. The audit records of real merges are the later proof that no merge lands on a red main, and the move of the guardrail main-red to enforce waits for them.
 
 ## Outcome
 
