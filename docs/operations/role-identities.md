@@ -129,12 +129,13 @@ for 45 minutes and writes it to no file. Converge the host first, so that
 `keyutils`, the wrapper and `~/.config/kore/gh-reader.conf` exist.
 
 Compare the remaining limit before and after on one lane. The owner reads it
-with `gh api rate_limit` before the flag turns on, and again after the lane's
-checks run with `KORE_GH_READER=on` set in that shell. A reading of the reader's
-limit moves only for a routed lane. A reading of the current login also moves
-with every other lane that still polls as the owner. `KORE_GH_READER=off` turns
-the wrapper off in one shell. The `gh-reader-wrapper` flag in the local overlay
-sets the default for every shell after the next converge.
+with `gh api rate_limit` before the lane's checks run, and again after they run
+with `KORE_GH_READER=on` set in that shell. A reading of the reader's limit moves
+only for a routed lane. A reading of the current login also moves with every
+other lane that still polls as the owner. `KORE_GH_READER=off` turns the wrapper
+off in one shell. The `gh-reader-wrapper` flag is on in the local overlay and off
+in the other environments. It sets the default for each shell after the next
+converge.
 
 If the reader cannot mint, a routed call prints `gh-reader: ...` on stderr and
 runs on the current login. The token command of the flag change shows the
