@@ -1,9 +1,9 @@
 import { readFile } from "node:fs/promises";
 import { expect, test } from "vitest";
-import { freshnessNamespace } from "./backup-records.js";
+import { freshnessNamespace } from "../src/cluster/backup-records.js";
 
 const chartDirectory = new URL(
-  "../../../../infra/charts/platform-config/",
+  "../../../infra/charts/platform-config/",
   import.meta.url,
 );
 
