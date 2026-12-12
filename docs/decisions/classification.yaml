@@ -1157,6 +1157,11 @@
       "home": "host-node",
       "why": "The layout of the kore-epyc host: its disks, its three Incus VMs and the firewall between them.",
     },
+  "0258":
+    {
+      "home": "images",
+      "why": "The image scanners and the image series, which belong to the domain that builds and admits images.",
+    },
   "0259":
     {
       "home": "signals-alerts",
