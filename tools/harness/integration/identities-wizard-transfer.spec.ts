@@ -80,7 +80,7 @@ describe("identities wizard --transfer sends the keychain, encrypted", () => {
     );
     expect(ssh[1]).toContain("-- agent@kore-agents");
     expect(ssh[1]).toContain(
-      "sops --config /dev/null encrypt --age age1hostpublickeyfortests",
+      "mise exec -- sops --config /dev/null encrypt --age age1hostpublickeyfortests",
     );
     expect(ssh[1]).toContain("--input-type json --output-type json /dev/stdin");
     expect(ssh[1]).toContain(".config/kore/identities.sops.json");

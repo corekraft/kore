@@ -393,7 +393,7 @@ transfer_identities() {
     return 0
   fi
   confirm "Send $COUNT identity item(s) to $host, replacing its identity store?" || exit 1
-  remote="umask 077 && mkdir -p \"\$HOME/.config/kore\" && { sops --config /dev/null encrypt --age $age_pub --input-type json --output-type json /dev/stdin > \"\$HOME/.config/kore/identities.sops.json.new\" && mv \"\$HOME/.config/kore/identities.sops.json.new\" \"\$HOME/.config/kore/identities.sops.json\"; } || { rm -f \"\$HOME/.config/kore/identities.sops.json.new\"; exit 1; }"
+  remote="umask 077 && mkdir -p \"\$HOME/.config/kore\" && { mise exec -- sops --config /dev/null encrypt --age $age_pub --input-type json --output-type json /dev/stdin > \"\$HOME/.config/kore/identities.sops.json.new\" && mv \"\$HOME/.config/kore/identities.sops.json.new\" \"\$HOME/.config/kore/identities.sops.json\"; } || { rm -f \"\$HOME/.config/kore/identities.sops.json.new\"; exit 1; }"
   if printf '%s' "$JSON" | ssh -- "$host" "$remote"; then
     unset JSON
     printf '  %s✓ stored%s the identities on %s, encrypted\n' "$GREEN" "$RESET" "$host"
