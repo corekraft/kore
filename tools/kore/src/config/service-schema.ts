@@ -13,6 +13,7 @@ export interface ServiceSchemaInput {
   runner: Runner;
   yqVersion: string;
   helmVersion: string;
+  sloFieldOn?: boolean | undefined;
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -25,7 +26,7 @@ export async function serviceReleaseSchema(root: string): Promise<SchemaNode> {
 }
 
 async function renderServiceXrd(input: ServiceSchemaInput): Promise<string> {
-  const { root, runner, helmVersion } = input;
+  const { root, runner, helmVersion, sloFieldOn } = input;
   try {
     const { stdout } = await runner.run(
       "helm",
@@ -36,6 +37,8 @@ async function renderServiceXrd(input: ServiceSchemaInput): Promise<string> {
         "--show-only",
         serviceXrdTemplate,
         "--skip-schema-validation",
+        "--set",
+        `features.service-slo-field=${sloFieldOn === true}`,
       ],
       { capture: true, cwd: root },
     );

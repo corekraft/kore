@@ -69,6 +69,26 @@ test("the schema is rendered from the platform-apis chart's Service XRD template
   );
 });
 
+test("with service-slo-field off, the schema is rendered with the flag off, so an slo is not in it", async () => {
+  const { run, runner } = fakeRunner();
+  await serviceSpecSchema(input(runner));
+  expect(run).toHaveBeenCalledWith(
+    "helm",
+    expect.arrayContaining(["features.service-slo-field=false"]),
+    expect.anything(),
+  );
+});
+
+test("with service-slo-field on, the schema is rendered with the flag on, so an slo is in it", async () => {
+  const { run, runner } = fakeRunner();
+  await serviceSpecSchema(input(runner, { sloFieldOn: true }));
+  expect(run).toHaveBeenCalledWith(
+    "helm",
+    expect.arrayContaining(["features.service-slo-field=true"]),
+    expect.anything(),
+  );
+});
+
 test("yq reads the schema from the rendered chart, not from the template file", async () => {
   const { run, runner } = fakeRunner();
   await serviceSpecSchema(input(runner));
