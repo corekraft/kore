@@ -8,9 +8,9 @@ import {
 import { activationOf, type ActivationSource } from "./activation-run.js";
 import type { ChangedFile } from "./diff.js";
 import { hintsFor, type Hints } from "./hints.js";
+import { featureGatesOf } from "./feature-gates.js";
 import { closedIssues, type PrClosing } from "./none-evidence.js";
-import { flagSources, gateTextsOf, type Api } from "./manifest-source.js";
-import { overlayEditGatesOf } from "./overlay-edit-sources.js";
+import { flagSources, type Api } from "./manifest-source.js";
 import { provesAtBase } from "./proof-at-base.js";
 export { declarationOf } from "./declaration-gate.js";
 export { withManifestSides } from "./manifest-source.js";
@@ -57,10 +57,7 @@ export async function hintsOf(
       : { overlays: [], constants: [], unreadable: [] };
   const gates =
     pattern === "feature-flagged"
-      ? {
-          ...(await gateTextsOf(api, repo, view.baseSha, view.headSha, files)),
-          ...(await overlayEditGatesOf(overlays, api, repo, view, files)),
-        }
+      ? await featureGatesOf(api, repo, view, overlays, files)
       : NO_GATES;
   const hints = hintsFor(pattern, files, overlays, constants, gates);
   if (pattern !== NONE) {
@@ -99,34 +96,39 @@ export function withMode(
     ? { ...hints, upstreamMode: mode ?? "audit" }
     : hints;
 }
+type GateAudit =
+  | {
+      file: string;
+      detail: string;
+      rule: string;
+      gate?: string;
+      flags?: string;
+    }
+  | undefined;
+
+const COMPONENT_FIX =
+  "the reach rule is in audit mode, so the verdict stays a mismatch; enforce does not pass the pattern yet, so a later change wires that first";
+
+const auditEntry = (audit: NonNullable<GateAudit>, fix: string) => ({
+  item: audit.rule,
+  file: audit.file,
+  detail: audit.detail,
+  fix,
+  ...(audit.gate === undefined ? {} : { gate: audit.gate }),
+  ...(audit.flags === undefined ? {} : { flags: audit.flags }),
+});
+
 export function verdictReport<
-  T extends {
-    upstreamAudit?:
-      | {
-          file: string;
-          detail: string;
-          rule: string;
-          gate?: string;
-          flags?: string;
-        }
-      | undefined;
-  },
->({ upstreamAudit: upstream, ...fields }: T, changes: Changes) {
-  return upstream === undefined
+  T extends { upstreamAudit?: GateAudit; componentAudit?: GateAudit },
+>(
+  { upstreamAudit: upstream, componentAudit: component, ...fields }: T,
+  changes: Changes,
+) {
+  const extra = [
+    ...(upstream === undefined ? [] : [auditEntry(upstream, UPSTREAM_FIX)]),
+    ...(component === undefined ? [] : [auditEntry(component, COMPONENT_FIX)]),
+  ];
+  return extra.length === 0
     ? { ...fields, ...changes }
-    : {
-        ...fields,
-        ...changes,
-        audits: [
-          ...(changes.audits ?? []),
-          {
-            item: upstream.rule,
-            file: upstream.file,
-            detail: upstream.detail,
-            fix: UPSTREAM_FIX,
-            ...(upstream.gate === undefined ? {} : { gate: upstream.gate }),
-            ...(upstream.flags === undefined ? {} : { flags: upstream.flags }),
-          },
-        ],
-      };
+    : { ...fields, ...changes, audits: [...(changes.audits ?? []), ...extra] };
 }

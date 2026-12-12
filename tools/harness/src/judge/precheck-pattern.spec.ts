@@ -7,9 +7,16 @@ import { overlayEditGatesOf } from "./overlay-edit-sources.js";
 import { patternNoneOn } from "./pattern-none-flag.js";
 import { provesAtBase } from "./proof-at-base.js";
 import { closedIssues } from "./none-evidence.js";
-import { declarationOf, hintsOf } from "./precheck-pattern.js";
+import { componentsFor } from "./component-sources.js";
+import {
+  COMPONENT_RULE,
+  NO_COMPONENTS,
+  type ComponentReader,
+} from "./component-reach.js";
+import { declarationOf, hintsOf, verdictReport } from "./precheck-pattern.js";
 
 vi.mock("../runtime/index.js", () => ({ bundleMainRoot: vi.fn() }));
+vi.mock("./component-sources.js", () => ({ componentsFor: vi.fn() }));
 vi.mock("./declaration.js", async (original) => ({
   ...(await original<typeof import("./declaration.js")>()),
   parseDeclaration: vi.fn(),
@@ -208,5 +215,100 @@ describe("hintsOf adds the overlay edit gates that the reader gives for feature-
       [],
       expect.objectContaining({ overlayEdit: EDIT }),
     );
+  });
+});
+
+describe("hintsOf adds the component reader that componentsFor gives for feature-flagged", () => {
+  const READER: ComponentReader = {
+    components: () => [],
+    sources: () => [],
+    importsOf: () => [],
+  };
+
+  beforeEach(() => {
+    vi.mocked(componentsFor).mockResolvedValue(NO_COMPONENTS);
+  });
+
+  it("adds the component reader to the gates of feature-flagged", async () => {
+    vi.mocked(componentsFor).mockResolvedValue(READER);
+    const api = vi.fn<Api>();
+    await hintsOf(
+      "feature-flagged",
+      api,
+      "corekraft/kore",
+      { ...VIEW, body: "" },
+      [],
+    );
+    expect(componentsFor).toHaveBeenCalledWith(
+      api,
+      "corekraft/kore",
+      expect.objectContaining({ baseSha: "base0", headSha: "head1" }),
+      SOURCES.overlays,
+    );
+    expect(hintsFor).toHaveBeenCalledWith(
+      "feature-flagged",
+      [],
+      [],
+      [],
+      expect.objectContaining({ components: READER }),
+    );
+  });
+
+  it("reads no component reader for another pattern", async () => {
+    await hintsOf(
+      "dark-launched",
+      vi.fn<Api>(),
+      "corekraft/kore",
+      { ...VIEW, body: "" },
+      [],
+    );
+    expect(componentsFor).not.toHaveBeenCalled();
+  });
+});
+
+describe("verdictReport adds the component audit beside the upstream audit", () => {
+  const PATH = "tools/kore/src/cluster/canary-probe.ts";
+  const DETAIL = `${PATH} is reached only through kore-canary-prober, whose flag canary-prober is off in every overlay; reported, not sent back`;
+  const AUDIT = {
+    item: COMPONENT_RULE,
+    file: PATH,
+    detail: DETAIL,
+    gate: "kore-canary-prober",
+    flags: "canary-prober",
+  };
+  const COMPONENT = {
+    rule: COMPONENT_RULE,
+    file: PATH,
+    detail: DETAIL,
+    gate: "kore-canary-prober",
+    flags: "canary-prober",
+  };
+  const UPSTREAM = {
+    rule: "judge-upstream-gate",
+    file: "tools/kore/src/cli/commands-backup-data.ts",
+    detail: "would pass",
+    gate: "dataBackupCommand in tools/kore/src/cli/commands-backup-data.ts",
+    flags: "database-backups",
+  };
+
+  it("names the file, the component and the flag in the audit it adds", () => {
+    expect(
+      verdictReport({ componentAudit: COMPONENT } as const, {}),
+    ).toMatchObject({ audits: [expect.objectContaining(AUDIT)] });
+  });
+
+  it("keeps the upstream audit and the component audit in one list, upstream first", () => {
+    const report = verdictReport(
+      { upstreamAudit: UPSTREAM, componentAudit: COMPONENT } as const,
+      {},
+    );
+    expect(report.audits?.map((audit) => audit.item)).toStrictEqual([
+      "judge-upstream-gate",
+      COMPONENT_RULE,
+    ]);
+  });
+
+  it("adds no audits key when no gate is reported", () => {
+    expect(verdictReport({}, {})).not.toHaveProperty("audits");
   });
 });

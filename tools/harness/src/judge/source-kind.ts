@@ -18,3 +18,6 @@ export const testSupport = (f: ChangedFile) =>
 
 export const nonTestSources = (files: readonly ChangedFile[]) =>
   files.filter((f) => !allQuiet(f) && !testSupport(f));
+
+export const testPath = (path: string): boolean =>
+  NOT_BEHAVIOUR.test(path) || TEST_SUPPORT.test(path) || TESTING_DIR.test(path);
