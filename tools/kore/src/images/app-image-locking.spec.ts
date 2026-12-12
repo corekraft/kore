@@ -11,7 +11,10 @@ import { lockAppImage } from "./app-image-locking.js";
 import { verifyAppImageService } from "./app-image-verify.js";
 import { readServiceSourceRepository } from "./service-source-repository.js";
 
-vi.mock("../config/index.js", () => ({ trustedAppSubjects: vi.fn() }));
+vi.mock("../config/index.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../config/index.js")>()),
+  trustedAppSubjects: vi.fn(),
+}));
 vi.mock("./app-image-lock.js");
 vi.mock("./app-image-migrations.js");
 vi.mock("./app-image-record.js");
@@ -26,7 +29,10 @@ const frontend = `sha256:${"1".repeat(64)}`;
 const bff = `sha256:${"2".repeat(64)}`;
 const repository = {
   root: "/repo",
-  environment: { name: "local" },
+  environment: {
+    name: "local",
+    features: { "golden-path-app-images": true },
+  },
 } as unknown as Repository;
 const runner = { run: vi.fn() } as unknown as Runner;
 const checkout = "/work/undercurrent";
@@ -78,6 +84,19 @@ function nothingRead(): void {
   expect(verifyAppImageService).not.toHaveBeenCalled();
   expect(writeAppImageService).not.toHaveBeenCalled();
 }
+
+test("a lock while golden-path-app-images is off names the flag and writes nothing, before any record or migration is read", async () => {
+  const flagOff = {
+    ...repository,
+    environment: { name: "local", features: {} },
+  } as unknown as Repository;
+
+  await expect(lockAppImage(runner, flagOff, request)).rejects.toThrow(
+    "golden-path-app-images",
+  );
+  nothingRead();
+  expect(checkAppMigrations).not.toHaveBeenCalled();
+});
 
 test("a commit that is not 40 lowercase hex, such as a tag, is refused before any record is read", async () => {
   await expect(

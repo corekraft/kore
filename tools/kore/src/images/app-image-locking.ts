@@ -1,4 +1,9 @@
-import { trustedAppSubjects, type Repository } from "../config/index.js";
+import {
+  featureEnabled,
+  goldenPathAppImagesFlag,
+  trustedAppSubjects,
+  type Repository,
+} from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
 import {
   writeAppImageService,
@@ -49,6 +54,11 @@ export async function lockAppImage(
   repository: Repository,
   request: AppImageLockRequest,
 ): Promise<AppImageService> {
+  if (!featureEnabled(repository.environment, goldenPathAppImagesFlag)) {
+    throw new Error(
+      `app image lock needs the flag ${goldenPathAppImagesFlag}, which is off for ${repository.environment.name}, so nothing was locked. To fix: only harness flag activate turns it on, after a recorded outcome; then rerun images lock`,
+    );
+  }
   checkRequest(request);
   const { service, commit, frontend, bff, source: checkout } = request;
   const environment = repository.environment.name;
