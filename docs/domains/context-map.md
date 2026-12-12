@@ -114,37 +114,7 @@ A change to the layout is a change to this contract and to both scripts at once.
 
 <!-- products:end -->
 
-### How the items were placed
-
-- Each item sits in the row plan 18's map gives it. Domain 11's range
-  "1644–1665" is resolved to the open issues in it that no other row claims:
-  #1645 is Names and certificates', #1653 Name serving's, #1646, #1648 and
-  #1651 Names serve on vps', #1661 Images' and #1662 Rebuild the box's.
-- Items the map names outside its rows: #1605 spans Secrets and Database change
-  safety and sits with Secrets, whose OpenBao it moves the credential into;
-  #1978 and the `retro`-labelled tracking issues #2100 to #2108 go to
-  Factory delivery loop (grilling Q9); #1501 goes to Host and node, which owns
-  the one maintenance window.
-- #2115, the owner's purchases, sits with Data protection and recovery: the
-  map's only unfiled capability it blocks is the off-host backup target. It
-  stays a `shape:decision` item and also blocks Names and certificates.
-- #1546 carries `product-none` with a reason, a temporary audit finding; the
-  labelling pass (#2285) gives it a product once one is clear. #1566 carries
-  `product-evidence-activation` and sits in that row.
-- #1501 and #1585 close as decided (one maintenance window owned by Host and
-  node; #1585 duplicates #1524). They stay listed until #2285 closes them.
-- Items the map names that have since closed are left out: #1556, #1540,
-  #2118, #2055 and #1502. The map's pull requests are merged: #2123 (Factory
-  delivery loop), #2126 and #2127 (Mesh and network security).
-- Spanning tickets sit in one row here and are split by #2303, #2304 and
-  #2305: the original stays as the integration ticket, and each domain's part
-  becomes a capability request that blocks it.
-- Dormant rows list the open issues outside the map that are plainly their
-  own (#2037, paused OBI, Weaver and OpenFGA items, and untriaged #2004 and
-  #2052), so the script labels them; see Dormant domains.
-- Other open issues the map does not name are placed by the labelling pass (#2285),
-  script first and then by each domain researcher. Specs and plan rollups get
-  no label.
+Read [How the items were placed](item-placement.md) for where each item sits.
 
 ## Exempt from the product label
 
@@ -175,29 +145,7 @@ lacks its label).
 
 <!-- exempt:end -->
 
-## Domain products
-
-The 16 domains the owner settled. Each has one lane. Capabilities in short come
-from the map; each charter states them in full.
-
-| Slug                | Capabilities, in short                                                                                             |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| images              | Signed, attested candidates; admission by signer at a SHA; vps registry refilled by digest                         |
-| app-release         | Candidate to bump PR with no human; checklist merge; automatic revert; reverts before bumps                        |
-| app-flags           | Per-app flag state mounted into the pod                                                                            |
-| golden-path         | BFF and static frontend read flags; a signed-in BFF scales                                                         |
-| database-change     | Shadow-rehearsed migrations; recorded break-glass; contract only after soak and a fresh backup                     |
-| suborgs             | Services per suborg; no data loss on delete; sandbox teardown; declared egress                                     |
-| secrets             | OpenBao per suborg; scoped, rotated secrets; values off argv and disk; token rotation reaches its users            |
-| host-node           | Eviction before OOM; windowed k3s upgrades; rehearsal k3s; one port table; host backup target; the window          |
-| platform-releases   | Measured memory sizing; one rollback owner per release                                                             |
-| evidence-activation | Clearances with provenance, what a verification outcome proves, activation windows, flag governance and retirement |
-| data-protection     | Daily backup, restore, scratch clone, OpenBao snapshot, ledger copy, restorable proof                              |
-| name-serving        | Gateways and listeners per suborg; served from the record; hostname ownership                                      |
-| names-certificates  | Internal zone on the tailnet; ACME DNS-01 and HTTP-01; public records; registration expiry                         |
-| signals-alerts      | Disk and volume alerts; the single notify-only alert path and its contract                                         |
-| factory             | Spawn with guards; fixed advisor handoff; merge on the principles verdict; writer token limit                      |
-| mesh-security       | Ambient enrollment; inbound capture and its bypass trade-offs                                                      |
+Read [Domain products](domain-products.md) for each domain's capabilities.
 
 ## Dormant domains
 
@@ -379,33 +327,7 @@ and each charter corrects them.
 Host and node, Factory delivery loop, Mesh and network security, Admission
 policy, the Kore CLI and the catalog engine file no requests yet.
 
-## The platform owner
-
-The `platform` owner holds the repository's root files. It has no lane, no
-label, no capabilities and no glossary of its own. Its owned files are the
-`owns:` list in this file's front matter, in the same form a charter uses, and
-the ownership check (#2279) counts it as a charter. The list is a YAML flow
-sequence, and Prettier ends it with a trailing comma, as it will every
-charter's; the front-matter parser (#2278) reads it.
-
-- **Why here and not a platform charter:** a `docs/domains/platform/` folder
-  would look like a domain with no capabilities, glossary or decisions, and
-  platform-wide ADRs stay in `docs/decisions/`, not in a domain folder. This
-  file is already the one statement every agent reads, so the platform's list
-  lives in its front matter.
-- **What it owns:** AGENTS.md, CONTRIBUTING.md, the root README, glossary and changelog, root
-  configuration, the npm lockfiles, `docs/index.md`, the vision, this map,
-  `infra/plans/` and `docs/decisions/`, where platform-wide ADRs stay after
-  each domain's ADRs move out. The release lock
-  `infra/catalog/images.lock.json` is not a dependency lockfile; Images'
-  charter places it.
-- **How its files change:** only with the principles review, and
-  [ADR 0120](factory/decisions/0120-recommended-decisions-go-to-an-advisor-reserved-decisions-to-the-owner.md)'s
-  reserved list still routes to the owner.
-- **Handing a file to a domain:** a charter that needs one of these files (for
-  example `.sops.yaml` for Secrets) asks for it before its charter merges; once
-  both have merged, moving it is a change of resource owner and goes to the
-  owner as a brief.
+Read [The platform owner](platform-owner.md) for the files that owner holds.
 
 ## Shared terms
 
@@ -638,13 +560,4 @@ _Avoid_: Auto-merge, merge train
 
 A word with two meanings in different domains is listed in [Terms with two meanings](terms-with-two-meanings.md).
 
-## What reaches the owner from this map
-
-Nothing blocks. No dormant domain claims code or a capability one of the 16
-owns. The Environment lock and Cluster lock pair named one lock file; the shared
-term Environment lock now defines it and Cluster lock is avoided, so no term
-merge goes to the owner from this map. If a challenger or
-a charter finds such a claim, or recommends merging two definitions, that
-question goes to the owner as an ADR 0191 brief. The same holds if Platform
-releases later asks to absorb the catalog engine: that moves a capability into
-one of the 16, so it reaches the owner as a brief.
+Read [What reaches the owner from this map](what-reaches-the-owner.md).

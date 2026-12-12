@@ -31,7 +31,7 @@ An app or platform image reaches a cluster in one way: release automation builds
 it, signs its digest, records it, and the cluster admits it by that digest and
 that signer. Images is the domain that makes this path and holds the registry
 it runs through. It is one of the 16 domains of plan 18's map, so it has a lane;
-the [context map](../context-map.md#domain-products) gives it the items
+the [Domain products](../domain-products.md) gives it the items
 #1565, #1567, #1568 and #1661.
 
 Read [`AGENTS.md`](../../../AGENTS.md), then the
