@@ -208,6 +208,19 @@ const FORWARDS: Record<string, readonly string[]> = {
     "run",
     "useNightlySandbox",
   ],
+  "./network-policy-proof.js": [
+    "PROBE_PODS",
+    "allowPolicy",
+    "connectCommand",
+    "deleteNamespaceArgs",
+    "denyPolicy",
+    "pairNamespaces",
+    "parseConnection",
+    "probePods",
+    "throwawayNames",
+    "verdict",
+  ],
+  "./network-policy-pair.js": ["pairEnforces"],
 };
 
 const parse = (entry: string) => {
