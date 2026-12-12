@@ -1,6 +1,6 @@
 import { beforeEach, expect, test, vi } from "vitest";
 import { featureEnabled } from "../config/index.js";
-import { claimListenerLinks, type ChainRepository } from "./hostname-chain.js";
+import { claimListenerLinks, type ChainRepository } from "./hostname-chain-links.js";
 
 vi.mock("../config/index.js");
 
