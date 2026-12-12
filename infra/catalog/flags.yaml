@@ -132,7 +132,7 @@
       {
         "name": "suborg-image-policy",
         "kind": "feature",
-        "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
+        "applies": ["local", "vps", "managed-example"],
         "requires": ["suborg-tenancy"]
       },
       {
@@ -339,7 +339,7 @@
       {
         "name": "golden-path-app-images",
         "kind": "feature",
-        "applies": ["local", "vps", "nonprod", "prod"],
+        "applies": ["local", "vps"],
         "requires": ["platform-argocd-delivery"]
       },
       {
@@ -355,7 +355,7 @@
       {
         "name": "app-image-trust",
         "kind": "feature",
-        "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
+        "applies": ["local", "vps", "managed-example"]
       },
       {
         "name": "shadow-migration",

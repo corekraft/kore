@@ -1,43 +1,29 @@
 import { expect, test } from "vitest";
-import {
-  appliedFlags,
-  loadRepository,
-  requiredFlags,
-} from "../../src/config/index.js";
-
-const appFlags = [
-  "golden-path-app-images",
-  "app-delivery",
-  "app-image-trust",
-  "suborg-image-policy",
-];
+import { appliedFlags, loadRepository } from "../../src/config/index.js";
 
 test.each(["nonprod", "prod"])(
-  "the four app image and delivery flags of the real catalog apply to %s, so an overlay may name them",
+  "app-delivery of the real catalog applies to %s, so an overlay may name it",
   async (environment) => {
     const repository = await loadRepository("local");
-    const applied = appliedFlags(repository.flags, environment);
-    for (const name of appFlags) {
-      expect(applied).toContain(name);
-    }
+    expect(appliedFlags(repository.flags, environment)).toContain(
+      "app-delivery",
+    );
   },
 );
 
 test.each(["nonprod", "prod"])(
-  "the prerequisites of each app flag in the real catalog also apply to %s, so the flag can be turned on there",
+  "golden-path-app-images, app-image-trust and suborg-image-policy of the real catalog stay out of %s, so no overlay can name them there",
   async (environment) => {
     const repository = await loadRepository("local");
     const applied = appliedFlags(repository.flags, environment);
-    for (const name of appFlags) {
-      for (const needed of requiredFlags(repository.flags, name)) {
-        expect(applied).toContain(needed);
-      }
-    }
+    expect(applied).not.toContain("golden-path-app-images");
+    expect(applied).not.toContain("app-image-trust");
+    expect(applied).not.toContain("suborg-image-policy");
   },
 );
 
 test.each(["nonprod", "prod"])(
-  "the registry flags stay off in %s in the real catalog, so no tailnet or trust wiring turns on there",
+  "the registry flags of the real catalog stay off in %s, so no tailnet or trust wiring turns on there",
   async (environment) => {
     const repository = await loadRepository("local");
     const applied = appliedFlags(repository.flags, environment);
