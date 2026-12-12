@@ -101,6 +101,12 @@
         "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
       },
       {
+        "name": "argocd-core-sync-waves",
+        "kind": "feature",
+        "applies": ["nonprod", "prod"],
+        "requires": ["platform-argocd-delivery"]
+      },
+      {
         "name": "suborg-tenancy",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
@@ -202,12 +208,16 @@
         "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
         "requires": ["service-listener-sets", "external-gateway"]
       },
-      { "name": "acme-dns01", "kind": "feature", "applies": ["vps"] },
+      {
+        "name": "acme-dns01",
+        "kind": "feature",
+        "applies": ["vps", "nonprod", "prod"]
+      },
       { "name": "domain-expiry-alert", "kind": "feature", "applies": ["vps"] },
       {
         "name": "acme-issuers",
         "kind": "feature",
-        "applies": ["vps"],
+        "applies": ["vps", "nonprod", "prod"],
         "requires": ["acme-dns01"]
       },
       {
@@ -254,7 +264,7 @@
       {
         "name": "golden-path-signin",
         "kind": "feature",
-        "applies": ["local", "vps", "managed-example"]
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
       },
       {
         "name": "golden-path-bff-shared-session",
@@ -282,12 +292,12 @@
       {
         "name": "golden-path-databases",
         "kind": "feature",
-        "applies": ["local", "vps", "managed-example"]
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
       },
       {
         "name": "undercurrent-delivery",
         "kind": "feature",
-        "applies": ["local", "vps"],
+        "applies": ["local", "vps", "nonprod", "prod"],
         "requires": ["platform-argocd-delivery"]
       },
       {
@@ -299,6 +309,12 @@
         "name": "golden-path-signin-after-portal",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example"]
+      },
+      {
+        "name": "keycloak-public-route",
+        "kind": "feature",
+        "applies": ["nonprod", "prod"],
+        "requires": ["golden-path-signin", "platform-shared-gateway"]
       },
       {
         "name": "postgresql-service-class-instances",
@@ -346,6 +362,11 @@
         "kind": "feature",
         "applies": ["local", "vps"],
         "requires": ["platform-argocd-delivery"]
+      },
+      {
+        "name": "golden-path-digest-pr",
+        "kind": "feature",
+        "applies": ["local"]
       },
       {
         "name": "golden-path-external-frontend",
@@ -464,6 +485,11 @@
         "applies": ["local", "vps", "managed-example"]
       },
       {
+        "name": "platform-dns-fixed-service",
+        "kind": "feature",
+        "applies": ["nonprod", "prod"]
+      },
+      {
         "name": "platform-dns-host-address",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example"]
@@ -480,7 +506,7 @@
       {
         "name": "in-cluster-ca",
         "kind": "environment",
-        "applies": ["vps", "managed-example"],
+        "applies": ["vps", "managed-example", "nonprod", "prod"],
         "neverRetire": true
       },
       {
@@ -546,6 +572,7 @@
       { "name": "judge-host", "kind": "feature", "applies": ["vps"] },
       { "name": "host-update-shadow", "kind": "feature", "applies": ["vps"] },
       { "name": "epyc-ingress-proxy", "kind": "feature", "applies": ["prod"] },
+      { "name": "epyc-public-ports", "kind": "feature", "applies": ["prod"] },
       { "name": "automatic-retro", "kind": "harness", "applies": ["local"] },
       { "name": "automatic-approval", "kind": "harness", "applies": ["local"] },
       { "name": "automatic-revert", "kind": "harness", "applies": ["local"] },
@@ -582,6 +609,7 @@
         "kind": "harness",
         "applies": ["local"]
       },
+      { "name": "main-red-gate", "kind": "harness", "applies": ["local"] },
       {
         "name": "judge-merged-result",
         "kind": "harness",
@@ -837,6 +865,12 @@
         "name": "image-scan-report",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example"]
+      },
+      {
+        "name": "app-image-ghcr-pull",
+        "kind": "feature",
+        "applies": ["nonprod", "prod"],
+        "requires": ["app-delivery"]
       }
     ]
 }

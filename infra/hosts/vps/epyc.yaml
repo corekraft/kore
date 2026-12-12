@@ -4,6 +4,9 @@
     epyc_ingress_proxy: >-
       {{ (lookup('ansible.builtin.file', playbook_dir ~ '/../../environments/prod/environment.yaml')
       | from_yaml).features['epyc-ingress-proxy'] | default(false) }}
+    epyc_network_public_ports_flag: >-
+      {{ (lookup('ansible.builtin.file', playbook_dir ~ '/../../environments/prod/environment.yaml')
+      | from_yaml).features['epyc-public-ports'] | default(false) }}
   roles:
     - base
     - tailscale

@@ -132,6 +132,23 @@ test("kore-config-delivery without composed values is refused with the flag to p
   );
 });
 
+test("kore-config-delivery is handed the release order as JSON only when the composed values carry one, so the Applications render in the platform-up order", () => {
+  const releaseOrder = ["opa-authorizer", "kore-local-tls"];
+  const ordered = helmUpgradeArgs(
+    { ...repository, chartDelivery: { ...delivery, releaseOrder } },
+    fakeComponent({ name: "kore-config-delivery" }),
+  );
+  expect(ordered.slice(-2)).toEqual([
+    "--set-json",
+    `releaseOrder=${JSON.stringify(releaseOrder)}`,
+  ]);
+  const unordered = helmUpgradeArgs(
+    { ...repository, chartDelivery: delivery },
+    fakeComponent({ name: "kore-config-delivery" }),
+  );
+  expect(unordered).not.toContainEqual(expect.stringMatching(/^releaseOrder=/));
+});
+
 test("composed values, or any other component, pass the delivery check", () => {
   const composed = { ...repository, chartDelivery: delivery };
   const release = fakeComponent({ name: "kore-config-delivery" });
