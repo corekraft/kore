@@ -1162,7 +1162,7 @@
       "home": "images",
       "why": "The image scanners and the image series, which belong to the domain that builds and admits images.",
     },
-  "0259":
+  "0260":
     {
       "home": "secrets",
       "why": "The k3s Secrets encryption key is the second recorded exception to no plaintext on disk.",
