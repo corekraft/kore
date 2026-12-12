@@ -1,0 +1,67 @@
+import { readFile } from "node:fs/promises";
+import { request, type RequestOptions } from "node:https";
+import {
+  freshnessStore,
+  type ApiRequest,
+  type ApiResponse,
+  type FreshnessStore,
+} from "./backup-freshness-store.js";
+import { freshnessConfigMap, freshnessNamespace } from "./backup-records.js";
+
+const serviceAccountDirectory = "/var/run/secrets/kubernetes.io/serviceaccount";
+
+export function inClusterApiRequest(env: NodeJS.ProcessEnv): ApiRequest {
+  return async (method, path, body) => {
+    const host = env["KUBERNETES_SERVICE_HOST"];
+    if (host === undefined) {
+      throw new Error(
+        "KUBERNETES_SERVICE_HOST is not set, so the freshness record cannot reach the API server; Kubernetes sets it in every pod, so run the backup job in its cluster",
+      );
+    }
+    const [token, ca] = await Promise.all([
+      readFile(`${serviceAccountDirectory}/token`, "utf8"),
+      readFile(`${serviceAccountDirectory}/ca.crt`, "utf8"),
+    ]);
+    return await send(
+      {
+        hostname: host,
+        port: env["KUBERNETES_SERVICE_PORT"] ?? "443",
+        path,
+        method,
+        headers: {
+          authorization: `Bearer ${token}`,
+          accept: "application/json",
+        },
+        ca,
+      },
+      body,
+    );
+  };
+}
+
+function send(options: RequestOptions, body: unknown): Promise<ApiResponse> {
+  return new Promise((resolve, reject) => {
+    const outgoing = request(options, (response) => {
+      let text = "";
+      response.on("data", (chunk: Buffer) => {
+        text += chunk.toString();
+      });
+      response.on("end", () => {
+        resolve({ status: response.statusCode ?? 0, body: text });
+      });
+      response.on("error", reject);
+    });
+    outgoing.on("error", reject);
+    outgoing.end(body === undefined ? undefined : JSON.stringify(body));
+  });
+}
+
+export function inClusterFreshnessStore(
+  env: NodeJS.ProcessEnv,
+): FreshnessStore {
+  return freshnessStore({
+    namespace: freshnessNamespace,
+    configMap: freshnessConfigMap,
+    request: inClusterApiRequest(env),
+  });
+}
