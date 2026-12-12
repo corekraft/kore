@@ -18,6 +18,8 @@ export function featureHelmArgs(
 
 export const ingressFlag = "ingress-agentgateway";
 
+export const recordOrganizationHostFlag = "record-organization-host";
+
 export const gatewayClassChangeFlag = "gateway-class-change-release";
 
 export const gatewayRollbackOrderFlag = "gateway-rollback-order";
@@ -31,13 +33,22 @@ export function gatewayClassName(
 }
 
 export function componentGatedOff(
-  environment: Pick<Environment, "features">,
-  component: Pick<Component, "featureFlag">,
+  environment: Pick<Environment, "features" | "componentsOff">,
+  component: Pick<Component, "name" | "featureFlag">,
 ): boolean {
   return (
-    component.featureFlag !== undefined &&
-    !featureEnabled(environment, component.featureFlag)
+    environment.componentsOff?.includes(component.name) === true ||
+    (component.featureFlag !== undefined &&
+      !featureEnabled(environment, component.featureFlag))
   );
+}
+
+export const platformDnsComponent = "kore-platform-dns";
+
+export function platformDnsOn(
+  environment: Pick<Environment, "features" | "componentsOff">,
+): boolean {
+  return !componentGatedOff(environment, { name: platformDnsComponent });
 }
 
 export function readinessGatedOff(
@@ -101,9 +112,9 @@ export const platformRolloutRemoveFlag = "platform-rollout-remove";
 export const releaseRecoveryArgocdRefusalFlag =
   "release-recovery-argocd-refusal";
 
-export const platformDnsFlag = "platform-dns";
-
 export const driftListingMappingsFlag = "drift-listing-mappings";
+
+export const k3dSecretsEncryptionFlag = "k3d-secrets-encryption";
 
 export const platformHostnameOwnershipFlag = "platform-hostname-ownership";
 
@@ -175,6 +186,8 @@ export const databaseRoutesFlag = "database-routes";
 export const databaseRoleSplitFlag = "database-role-split";
 
 export const databaseBackupsFlag = "database-backups";
+
+export const openbaoSnapshotsFlag = "openbao-snapshots";
 
 export const postgresqlServiceClassInstancesFlag =
   "postgresql-service-class-instances";

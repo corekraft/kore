@@ -2,6 +2,7 @@ import { beforeEach, expect, test, vi } from "vitest";
 import { fakeEnvironment } from "./config-support.js";
 import {
   featureEnabled,
+  platformDnsOn,
   suborgNetworkPolicyFlag,
   suborgTenancyFlag,
 } from "./features.js";
@@ -16,7 +17,7 @@ import type { Environment } from "./types.js";
 
 vi.mock("./features.js", () => ({
   featureEnabled: vi.fn(),
-  platformDnsFlag: "platform-dns",
+  platformDnsOn: vi.fn(),
   suborgNetworkPolicyFlag: "suborg-network-policy",
   suborgTenancyFlag: "suborg-tenancy",
 }));
@@ -27,6 +28,7 @@ const environment = { name: "local" } as Environment;
 beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(featureEnabled).mockReturnValue(true);
+  vi.mocked(platformDnsOn).mockReturnValue(true);
   vi.mocked(internalGateway).mockReturnValue({
     name: "kore-gateway",
     namespace: "kore-system",
@@ -70,8 +72,8 @@ test("the CA ConfigMap name is the one the portal and local trust installs use",
   expect(localCaConfigMap).toBe("kore-local-ca");
 });
 
-test("with platform-dns off, no component takes a resolution argument", () => {
-  vi.mocked(featureEnabled).mockReturnValue(false);
+test("with the platform DNS left out, no component takes a resolution argument", () => {
+  vi.mocked(platformDnsOn).mockReturnValue(false);
   expect(clusterResolutionArgs(environment, "kore-platform-backstage")).toEqual(
     [],
   );

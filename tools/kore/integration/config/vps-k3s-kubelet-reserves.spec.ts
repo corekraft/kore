@@ -78,8 +78,11 @@ test("with the flag off the config template renders exactly today's file: every 
       "# The API is reached over the tailnet only; the firewall drops 6443 publicly.",
       "tls-san:",
       "  - {{ inventory_hostname }}",
-      "  - {{ ansible_facts['tailscale0']['ipv4']['address'] }}",
+      "  - {{ k3s_tls_san_address }}",
       "secrets-encryption: true",
+      "{% if k3s_bind_address | length > 0 %}",
+      "bind-address: {{ k3s_bind_address }}",
+      "{% endif %}",
       "",
     ].join("\n"),
   );

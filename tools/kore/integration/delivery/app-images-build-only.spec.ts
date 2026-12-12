@@ -1,6 +1,5 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import {
-  chmodSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -12,7 +11,22 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, expect, test } from "vitest";
-import { buildOnlyGhStub, cleanGitEnv } from "./app-images-proof-support.js";
+import {
+  artifactDigests,
+  bareGit,
+  buildOnlyRunUrl,
+  cleanGitEnv,
+  digestsIn,
+  passingJobs,
+  passingWorkflow,
+  pushOutsideCommit,
+  pushStaleBuildOnly,
+  seedPassingRun,
+  stepScript,
+  writeArtifact,
+  writeRunFiles,
+  writeStubs,
+} from "./app-images-proof-support.js";
 
 const script = fileURLToPath(new URL("./app-images-proof.sh", import.meta.url));
 const koreSha = "a".repeat(40);
@@ -22,13 +36,7 @@ let bin: string;
 let log: string;
 let remote: string;
 
-function stub(name: string, lines: string[]): void {
-  const path = join(bin, name);
-  writeFileSync(path, `${lines.join("\n")}\n`);
-  chmodSync(path, 0o755);
-}
-
-function buildOnly(sha: string) {
+function buildOnly(sha: string, extra: Record<string, string> = {}) {
   const searchPath = `${bin}:${process.env["PATH"] ?? ""}`;
   return spawnSync("bash", [script, "build-only", sha], {
     encoding: "utf8",
@@ -39,6 +47,7 @@ function buildOnly(sha: string) {
       STUB_LOG: log,
       KORE_PROOF_STATE: join(dir, "state"),
       KORE_PROOF_REMOTE: remote,
+      ...extra,
     }),
   });
 }
@@ -67,21 +76,6 @@ function setWorkflow(text: string): void {
   writeFileSync(join(dir, "workflow"), text);
 }
 
-const passingWorkflow = [
-  "name: app-images",
-  "jobs:",
-  "  build-jib:",
-  "    runs-on: ubuntu-latest",
-  "    steps:",
-  "      - run: echo build",
-  "  sign:",
-  "    needs: build-jib",
-  "    runs-on: ubuntu-latest",
-  "    steps:",
-  "      - run: echo sign",
-  "",
-].join("\n");
-
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), "app-images-build-only-"));
   bin = join(dir, "bin");
@@ -91,7 +85,8 @@ beforeEach(() => {
   execFileSync("git", ["init", "--bare", "--quiet", "-b", "main", remote], {
     env: cleanGitEnv(),
   });
-  stub("gh", buildOnlyGhStub);
+  writeStubs(bin);
+  writeArtifact(dir);
   setVisibility("true");
   setWorkflow(passingWorkflow);
 });
@@ -169,12 +164,109 @@ test("refuses a workflow with continue-on-error, and pushes nothing", () => {
   expectNothingPushed();
 });
 
-test("with each check true, exits with an error that says the build-only run is not added yet, and pushes nothing", () => {
+test("pushes to build-only and never to main", () => {
+  pushOutsideCommit(remote, join(dir, "seed"));
+  const mainBefore = bareGit(remote, "rev-parse", "refs/heads/main");
+  writeRunFiles(dir, passingJobs);
+  buildOnly(koreSha);
+  expect(bareGit(remote, "rev-parse", "refs/heads/main")).toBe(mainBefore);
+  expect(
+    bareGit(
+      remote,
+      "show",
+      "refs/heads/build-only:.github/workflows/app-images.yml",
+    ),
+  ).toContain(`@${koreSha}`);
+  expect(
+    bareGit(remote, "show", "refs/heads/build-only:images.json"),
+  ).toContain('"builder": "jib"');
+});
+
+test("stops and pushes nothing when the fixture main branch is empty", () => {
   const result = buildOnly(koreSha);
   expect(result.status).toBe(1);
-  expect(result.stderr).toMatch(/checks passed/);
-  expect(result.stderr).toMatch(/the build-only run is not added yet/);
+  expect(result.stderr).toMatch(/the fixture main branch is empty/);
   expectNothingPushed();
+});
+
+test("passes with build-image success, build-jib failure and sign skipped", () => {
+  pushOutsideCommit(remote, join(dir, "seed"));
+  writeRunFiles(dir, passingJobs);
+  const result = buildOnly(koreSha);
+  expect(result.status).toBe(0);
+  expect(result.stdout).toContain(koreSha);
+  expect(result.stdout).toContain(buildOnlyRunUrl);
+  expect(result.stdout).toContain("app-images / build-jib failure");
+});
+
+test("fails and names the run when a sign job is not skipped", () => {
+  pushOutsideCommit(remote, join(dir, "seed"));
+  writeRunFiles(dir, { ...passingJobs, sign: "success" });
+  const result = buildOnly(koreSha);
+  expect(result.status).toBe(1);
+  expect(result.stderr).toContain(buildOnlyRunUrl);
+  expect(result.stderr).toMatch(/sign job ended success, not skipped/);
+});
+
+test("fails when build-image is not a success", () => {
+  pushOutsideCommit(remote, join(dir, "seed"));
+  writeRunFiles(dir, { ...passingJobs, "build-image": "failure" });
+  const result = buildOnly(koreSha);
+  expect(result.status).toBe(1);
+  expect(result.stderr).toMatch(/build-image job ended failure, not success/);
+});
+
+test("reruns over an earlier build-only branch, and the branch moves to the new commit", () => {
+  pushOutsideCommit(remote, join(dir, "seed"));
+  const stale = pushStaleBuildOnly(remote);
+  writeRunFiles(dir, passingJobs);
+  const result = buildOnly(koreSha);
+  expect(result.status).toBe(0);
+  expect(bareGit(remote, "rev-parse", "refs/heads/build-only").trim()).not.toBe(
+    stale,
+  );
+});
+
+test("names the run that never finished, and not a second error", () => {
+  pushOutsideCommit(remote, join(dir, "seed"));
+  writeRunFiles(dir, passingJobs);
+  writeFileSync(join(dir, "run-list.json"), "[]\n");
+  const result = buildOnly(koreSha, {
+    KORE_PROOF_POLLS: "1",
+    KORE_PROOF_POLL_SECONDS: "0",
+  });
+  expect(result.status).toBe(1);
+  expect(result.stderr).toMatch(/no finished run for commit/);
+  expect(result.stderr).toMatch(/rerun build-only with the same SHA/);
+  expect(result.stderr).not.toMatch(/could not read the jobs/);
+});
+
+test("fails when build-jib is not a failure", () => {
+  pushOutsideCommit(remote, join(dir, "seed"));
+  writeRunFiles(dir, { ...passingJobs, "build-jib": "success" });
+  const result = buildOnly(koreSha);
+  expect(result.status).toBe(1);
+  expect(result.stderr).toMatch(/build-jib job ended success, not failure/);
+});
+
+test("prints one sha256 digest for each tar file of the artifact", () => {
+  seedPassingRun(remote, dir);
+  expect(digestsIn(buildOnly(koreSha).stdout)).toEqual(artifactDigests(dir));
+});
+
+test("fails and names the artifact when the artifact oci-images is missing", () => {
+  seedPassingRun(remote, dir);
+  rmSync(join(dir, "artifact"), { recursive: true });
+  const result = buildOnly(koreSha);
+  expect(result.status).toBe(1);
+  expect(result.stderr).toMatch(/artifact oci-images/);
+});
+
+test("fails when crane prints no sha256 digest", () => {
+  seedPassingRun(remote, dir);
+  const result = buildOnly(koreSha, { CRANE_OUTPUT: "no digest" });
+  expect(result.status).toBe(1);
+  expect(result.stderr).toMatch(/crane printed no sha256 digest/);
 });
 
 test("reads the workflow at the SHA it was given, from the kore repository", () => {
@@ -191,32 +283,6 @@ const buildOnlyFixture = fileURLToPath(
   new URL("./fixtures/app-images-build-only", import.meta.url),
 );
 const callerPath = join(buildOnlyFixture, "app-images.yml");
-
-function stepScript(body: string, name: string): string {
-  const lines = body.split("\n");
-  const start = lines.indexOf(`      - name: ${name}`);
-  if (start < 0) {
-    throw new Error(`the workflow has no step named "${name}"`);
-  }
-  const next = lines.findIndex(
-    (line, index) => index > start && line.startsWith("      - name:"),
-  );
-  const end = next < 0 ? lines.length : next;
-  const run = lines.findIndex(
-    (line, index) => index > start && index < end && line === "        run: |",
-  );
-  if (run < 0) {
-    throw new Error(`the step "${name}" has no run script`);
-  }
-  const runLines: string[] = [];
-  for (const line of lines.slice(run + 1, end)) {
-    if (line !== "" && !line.startsWith("          ")) {
-      break;
-    }
-    runLines.push(line.slice(10));
-  }
-  return runLines.join("\n");
-}
 
 function runBuildJibStep(app: string) {
   const stepPath = join(dir, "step.sh");

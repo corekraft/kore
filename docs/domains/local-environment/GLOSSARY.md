@@ -17,7 +17,7 @@ word with another meaning elsewhere is listed as a pair under
 [Terms with two meanings](../context-map.md#terms-with-two-meanings).
 **Local environment**, **Local overlay**, **Profile**, **Host lease** and
 **Environment lock** are used the same way by other domains, so the
-[context map](../context-map.md#shared-domain-terms) defines them once; this
+[Shared domain terms: Operator portal to Kore CLI](../shared-domain-terms-operator-portal-to-kore-cli.md) defines them once; this
 glossary's terms link there rather than repeat them.
 
 **Local context**:
@@ -33,7 +33,7 @@ profile and resumes a partial run, so a rerun is safe
 _Avoid_: Local start, boot
 
 **Environment lock**:
-The shared term, [defined in the context map](../context-map.md#shared-domain-terms).
+The shared term, [defined in Shared domain terms: Operator portal to Kore CLI](../shared-domain-terms-operator-portal-to-kore-cli.md#from-kore-cli).
 In a local environment it is the host file `~/.kore/locks/<cluster>.lock`, one
 per local cluster, shared by every worktree that points at that cluster
 ([ADR 0094](decisions/0094-worktrees-sharing-a-cluster-share-its-locks-tags-and-forward.md#decision)).

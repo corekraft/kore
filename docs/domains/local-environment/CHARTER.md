@@ -41,7 +41,7 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
 
 This domain is dormant. It has accepted ADRs but no lane: the owner has not
 ranked it or one of its items, so its one open item, #2052, waits like any
-unranked item ([context map](../context-map.md#dormant-domains)).
+unranked item ([Dormant domains](../dormant-domains.md)).
 
 ## What it offers
 
@@ -56,7 +56,7 @@ Each line below is decided by an accepted ADR and names its capability id in
   ([ADR 0076](decisions/0076-k3d-replaces-minikube.md#decision); the
   registry is Images', see Next to other domains).
 - **Worktrees that share a cluster share its locks**
-  (`local-shared-cluster-locks`). The [environment lock](../context-map.md#from-kore-cli) is a host file, not a Lease
+  (`local-shared-cluster-locks`). The [environment lock](../shared-domain-terms-operator-portal-to-kore-cli.md#from-kore-cli) is a host file, not a Lease
   in the cluster; the exclusive host lease is taken before it, and `session
 spawn` refuses a writer while it is held
   ([ADR 0094](decisions/0094-worktrees-sharing-a-cluster-share-its-locks-tags-and-forward.md#decision)).
