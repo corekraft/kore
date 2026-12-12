@@ -307,6 +307,22 @@ describe("checksReader confirms a cached result with GitHub before it reports it
     );
   });
 
+  it("serves the cached result for a short --head that starts the cached head", async () => {
+    vi.mocked(settle).mockReturnValue(report("pending"));
+    const { deps } = readerDeps({ [PATH]: cacheText() }, true);
+    const direct = vi.fn();
+
+    const read = await checksReader(deps, {
+      repo: "corekraft/kore",
+      pr: 7,
+      head: "abc",
+      direct,
+    });
+
+    expect(await read()).toEqual(report("pending"));
+    expect(direct).not.toHaveBeenCalled();
+  });
+
   it("warns once however many waits fall back to a direct read", async () => {
     const { deps, stderr } = readerDeps(
       { [PATH]: cacheText({ polledAt: readAt(CACHE_MAX_AGE_MS + 1_000) }) },

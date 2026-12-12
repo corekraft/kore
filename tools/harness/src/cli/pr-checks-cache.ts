@@ -129,7 +129,7 @@ export async function checksReader(
       warn(cached.warning);
       return target.direct();
     }
-    if (target.head !== undefined && cached.head !== target.head) {
+    if (target.head !== undefined && !cached.head.startsWith(target.head)) {
       warn(
         `The read cache holds head ${cached.head} for this pull request, not the expected ${target.head}, so pr checks read GitHub directly. ${REFRESH}`,
       );
