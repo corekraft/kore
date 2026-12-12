@@ -13,6 +13,9 @@ A result that you did not see is not a pass.
 - **Where the public name runs.** The public name checks test `undercurrent.platform.corekraft.ca`. The map places the public name out of scope. The [Undercurrent on corekraft.ca Plan](../../infra/plans/23-undercurrent-on-corekraft.md) places it on kore-vps. This page keeps those checks for kore-prod, each with a precondition. The lead decides.
 - **A test tile on the production board.** The tile check writes a tile to the board on kore-prod, and it restarts the BFF. The lead decides whether to run that check on kore-prod.
 - **The app contract.** The tile route, the write header, the session cookie and the board page belong to the Undercurrent app repository. That repository is not in this checkout. Each line that depends on it is an assumption.
+- **Sign-in on nonprod and prod.** The flag `golden-path-signin` is off in both overlays. The sign-in check cannot pass until it is on. The lead decides when.
+- **The board shell.** The route `/` goes to the frontend, not to the BFF. The board shell loads without sign-in, and only the BFF routes refuse a request with no session. The lead decides whether the shell must refuse a request with no session too.
+- **The public domains and the public path.** The names lead proposes the domains `corekraft.ca` for prod and `nonprod.corekraft.ca` for nonprod. The owner has not accepted the proposal. The names lead also proposes the public path: an ingress host on kore-epyc, and a static listener behind the flag `external-gateway-static-listener`. The flag is not in the flag catalog yet. The lead decides the run-time values and the public path.
 
 ## Set the variables
 
@@ -21,12 +24,15 @@ Set these variables for each run. The commands below use them.
 ```
 export CTX=kore-prod
 export NS=undercurrent--prod
+export HOST=undercurrent.platform.corekraft.ca
 ```
 
-For nonprod, set `CTX=kore-nonprod` and `NS=undercurrent--nonprod`.
+For nonprod, set `CTX=kore-nonprod`, `NS=undercurrent--nonprod` and `HOST=undercurrent.platform.nonprod.corekraft.ca`.
 
 - Verified by source: the namespace. The [ApplicationSet template](../../infra/charts/golden-path-delivery/templates/applicationset.yaml) builds the namespace as the service name, two dashes, and the environment, when suborg tenancy is off.
 - Verified by source: the context names. Each [environment overlay](../../infra/environments/prod/environment.yaml) names its `kubeContext`.
+- Verified by source: the host shape, `<service>.<organization>.<domain>`, from the [sign-in target](../../tools/kore/src/testing/golden-path-signin-target.ts).
+- Assumption: the domains `corekraft.ca` on prod and `nonprod.corekraft.ca` on nonprod. The [platform domain decision](../domains/names-certificates/decisions/0164-the-platform-domain-is-a-run-time-value-and-the-repository-holds-a-placeholder.md#amendment-2026-12-12-nonprod-and-prod) proposes them, and the owner has not accepted it. The prod and nonprod overlays hold `kore.internal`, and the run-time value `KORE_PLATFORM_DOMAIN` overrides it. This checkout does not show that value.
 
 ## Argo CD applications
 
@@ -209,19 +215,66 @@ Expected result on prod: `/actuator/health` on two lines. The sub-paths `/actuat
 
 The BFF health does not check the database. The [Kotlin BFF README](../../templates/kotlin-bff/README.md) states that the database is not part of `/actuator/health`. A passing BFF health proves that the process answers. It does not prove that the database answers. The tile check tests the database through the tile write. That result depends on the app contract, which is an assumption.
 
+## Sign-in
+
+Run the checks in this order. The sign-in check passes first. Then the public route opens. Run the sign-in check before the one real page check and before the public HTTPS check.
+
+Precondition: the flag `golden-path-bff-shared-session` stays off in nonprod and prod, and the Organization canary is not delivered. The flag applies to local, vps and managed-example only, in the [flag catalog](../../infra/catalog/flags.yaml), so it is off on both. The canary is an owner statement. Its record is in the [nonprod overlay](../../infra/environments/nonprod/organizations/canary.json), and this checkout does not show whether kore applies it.
+
+Precondition: the flag `golden-path-signin` is off in nonprod and prod today. Both the [nonprod overlay](../../infra/environments/nonprod/environment.yaml) and the [prod overlay](../../infra/environments/prod/environment.yaml) hold it at `false`. With it off, the BFF serves no `/api/whoami` route, and this check cannot pass. The flag turns on only through `harness flag activate`, after a recorded live-run outcome ([AGENTS.md](../../AGENTS.md)).
+
+Request the sign-in start route with no session. Its redirect must name the Keycloak host:
+
+```
+curl --silent --include --max-redirs 0 "https://$HOST/oauth2/authorization/golden-path"
+```
+
+Expected result: the first line reads `HTTP/2 302`. The `location:` header starts with `https://keycloak.corekraft.ca/realms/platform` on prod, or `https://keycloak.nonprod.corekraft.ca/realms/platform` on nonprod.
+
+- Verified by source: the start route `/oauth2/authorization/golden-path`, from the [sign-in target](../../tools/kore/src/testing/golden-path-signin-target.ts). The callback route `/login/oauth2/code/golden-path` is the Keycloak client's redirect URI, from the [workload template](../../infra/charts/golden-path-workload/templates/workload.yaml).
+- Verified by source: the Keycloak host is `keycloak.<domain>`, and the issuer is `https://<Keycloak host>/realms/platform`, from the [golden path delivery](../../tools/kore/src/platform/golden-path-delivery.ts). The host names above follow from the domains in the variables section, which are assumptions.
+- Assumption: the 302 redirects to the issuer's authorization endpoint, and its `location:` header names the Keycloak host. The source tests do not assert it.
+
+Request the signed-in probe with no session:
+
+```
+curl --silent --include --max-redirs 0 "https://$HOST/api/whoami"
+```
+
+Expected result: the first line reads `HTTP/2 302`. The path of the `location:` header is `/oauth2/authorization/golden-path`, on the host itself. The body does not contain `signedIn`. This first redirect does not name Keycloak. The BFF sends the request to its own start route, and the start route sends it to Keycloak.
+
+- Verified by source: the probe route `/api/whoami`, from the [sign-in target](../../tools/kore/src/testing/golden-path-signin-target.ts). Its signed-in body is `{"signedIn":true}`, from the [whoami controller](../../templates/kotlin-bff/src/main/kotlin/dev/kore/bff/signin/WhoamiController.kt).
+- Verified by source: the 302 to `/oauth2/authorization/golden-path`, and the body with no `signedIn`, from the [sign-in flow test](../../templates/kotlin-bff/src/test/kotlin/dev/kore/bff/signin/SigninFlowTest.kt).
+
+Sign in with a browser, then see the board:
+
+1. Open `https://$HOST/oauth2/authorization/golden-path` in a private browser window.
+   - Verified by source: the [sign-in check program](../../tools/kore/src/testing/signin-program.ts) starts at this route.
+2. The Keycloak sign-in form opens on the Keycloak host. It has a username field, a password field and a sign-in button.
+   - Verified by source: the program waits for the Keycloak host and for the elements `#username`, `#password` and `#kc-login`.
+3. Enter the username and password of a platform account, and submit the form.
+   - Assumption: a platform account exists for you.
+4. The browser returns to `https://$HOST/`, and the board shows.
+   - Verified by source: the program waits for the browser to reach the host after sign-in.
+   - Assumption: the board page is the one at `/`. The app repository holds it, and this checkout does not.
+5. Open `https://$HOST/api/whoami` in the same window. It reads `{"signedIn":true}`.
+   - Verified by source: the response body, from the [whoami controller](../../templates/kotlin-bff/src/main/kotlin/dev/kore/bff/signin/WhoamiController.kt).
+
+The sign-in check passes when both `curl` results match and the browser reaches the board.
+
 ## One real page
 
-Precondition: the public name needs the external path. The flags `external-dns`, `external-gateway`, `service-listener-sets` and `platform-hostname-ownership` are off on prod. The [Undercurrent on corekraft.ca Plan](../../infra/plans/23-undercurrent-on-corekraft.md) places the public name on kore-vps.
+Precondition: the sign-in check above has passed. The public route opens only after it. The public name needs the external path. The flags `external-dns`, `external-gateway`, `service-listener-sets` and `platform-hostname-ownership` are off on prod. The [Undercurrent on corekraft.ca Plan](../../infra/plans/23-undercurrent-on-corekraft.md) places the public name on kore-vps.
 
 Request the board page:
 
 ```
-curl --silent --show-error --include https://undercurrent.platform.corekraft.ca/
+curl --silent --show-error --include "https://$HOST/"
 ```
 
 Expected result: the first line reads `HTTP/2 200`. The body is the board page.
 
-- Verified by source: the public host. The [Undercurrent on corekraft.ca Plan](../../infra/plans/23-undercurrent-on-corekraft.md) names it.
+- Verified by source: the public host. The [Undercurrent on corekraft.ca Plan](../../infra/plans/23-undercurrent-on-corekraft.md) names the prod host. The `$HOST` variable comes from the variables section.
 - Assumption: the board page markup. The app repository holds it, and this checkout does not.
 
 ## A tile survives a BFF restart
@@ -237,7 +290,7 @@ read -rs SESSION
 Write one tile, at x 3 and y 4, in color `#1E90FF`:
 
 ```
-curl --silent --show-error --include --request POST https://undercurrent.platform.corekraft.ca/api/tiles --header 'Content-Type: application/json' --header 'X-Undercurrent-Write: 1' --cookie "SESSION=$SESSION" --data '{"x":3,"y":4,"color":"#1E90FF"}'
+curl --silent --show-error --include --request POST "https://$HOST/api/tiles" --header 'Content-Type: application/json' --header 'X-Undercurrent-Write: 1' --cookie "SESSION=$SESSION" --data '{"x":3,"y":4,"color":"#1E90FF"}'
 ```
 
 Expected result: a success status, and the tile in the response body.
@@ -245,7 +298,7 @@ Expected result: a success status, and the tile in the response body.
 Read the board:
 
 ```
-curl --silent --show-error --cookie "SESSION=$SESSION" https://undercurrent.platform.corekraft.ca/api/tiles
+curl --silent --show-error --cookie "SESSION=$SESSION" "https://$HOST/api/tiles"
 ```
 
 Expected result: the board lists the tile at x 3 and y 4, in color `#1E90FF`.
@@ -262,7 +315,7 @@ Expected result: `deployment "undercurrent-bff" successfully rolled out`.
 Read the board again, with the same command as before:
 
 ```
-curl --silent --show-error --cookie "SESSION=$SESSION" https://undercurrent.platform.corekraft.ca/api/tiles
+curl --silent --show-error --cookie "SESSION=$SESSION" "https://$HOST/api/tiles"
 ```
 
 Expected result: the same tile, at x 3 and y 4, in color `#1E90FF`.
@@ -272,12 +325,12 @@ Expected result: the same tile, at x 3 and y 4, in color `#1E90FF`.
 
 ## Public HTTPS and its certificate
 
-Precondition: the public name needs the same path as the one real page check. The staging issuer fails this check, as the next paragraph explains.
+Precondition: the sign-in check has passed, and the public name needs the same path as the one real page check. The staging issuer fails this check, as the next paragraph explains.
 
 Request the page with verbose output. The command does not skip the certificate check:
 
 ```
-curl --verbose --output /dev/null https://undercurrent.platform.corekraft.ca/
+curl --verbose --output /dev/null "https://$HOST/"
 ```
 
 Expected result: the verbose output has `SSL certificate verify ok.` and `HTTP/2 200`. The command has no `--insecure`.
@@ -285,10 +338,10 @@ Expected result: the verbose output has `SSL certificate verify ok.` and `HTTP/2
 Read the issuer and the dates from the certificate:
 
 ```
-openssl s_client -connect undercurrent.platform.corekraft.ca:443 -servername undercurrent.platform.corekraft.ca < /dev/null 2>/dev/null | openssl x509 -noout -issuer -subject -dates
+openssl s_client -connect "$HOST:443" -servername "$HOST" < /dev/null 2>/dev/null | openssl x509 -noout -issuer -subject -dates
 ```
 
-Expected result: the issuer names Let's Encrypt. The subject is `CN = undercurrent.platform.corekraft.ca`. The output has a `notBefore` date and a `notAfter` date, and the `notAfter` date is in the future.
+Expected result: the issuer names Let's Encrypt. The subject is `CN = ` followed by the value of `HOST`. The output has a `notBefore` date and a `notAfter` date, and the `notAfter` date is in the future.
 
 The staging issuer fails this check. The staging issuer `letsencrypt-staging` uses the Let's Encrypt staging server. Its certificate chain is not trusted, so `curl` reports `SSL certificate problem`.
 
@@ -334,5 +387,6 @@ If you started the port-forward in its own terminal, press Ctrl+C in that termin
 - [Wayfinder: Undercurrent up on kore-prod and kore-nonprod today](https://github.com/corekraft/kore/issues/5108), the map.
 - [Undercurrent level 1 checks](https://github.com/corekraft/kore/blob/issue-5108-level1-runbook/docs/operations/undercurrent-level-1-checks.md), on its branch. This page reuses its Argo CD and port-forward commands.
 - [Undercurrent on corekraft.ca Plan](../../infra/plans/23-undercurrent-on-corekraft.md) and [Undercurrent Plan](../../infra/plans/21-undercurrent.md).
+- The [sign-in target](../../tools/kore/src/testing/golden-path-signin-target.ts), the [sign-in check program](../../tools/kore/src/testing/signin-program.ts), the [sign-in flow test](../../templates/kotlin-bff/src/test/kotlin/dev/kore/bff/signin/SigninFlowTest.kt) and the [whoami controller](../../templates/kotlin-bff/src/main/kotlin/dev/kore/bff/signin/WhoamiController.kt).
 - The [workload template](../../infra/charts/golden-path-workload/templates/workload.yaml), the [migration template](../../infra/charts/golden-path-workload/templates/migration.yaml) and the [service listener sets template](../../infra/charts/golden-path-workload/templates/service-listener-sets.yaml).
 - The [app image verify module](../../tools/kore/src/images/app-image-verify.ts), the [app image lock reader](../../tools/kore/src/images/app-image-lock.ts) and the [flag catalog](../../infra/catalog/flags.yaml).
