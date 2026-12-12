@@ -1,13 +1,13 @@
-import { describe, expect, test } from "vitest";
+import { beforeEach, describe, expect, test, vi } from "vitest";
+import { visibilityOf } from "./app-image-visibility.js";
 import { planAppImages, type AppImagesInput } from "./app-images.js";
+
+vi.mock("./app-image-visibility.js", () => ({ visibilityOf: vi.fn() }));
 
 const KINDS: Record<string, "file" | "directory"> = {
   ".": "directory",
   web: "directory",
-  bff: "directory",
   "web/Dockerfile": "file",
-  "bff/gradlew": "file",
-  "bff/build.gradle.kts": "file",
 };
 
 function realPath(path: string): string | undefined {
@@ -27,25 +27,33 @@ function appWith(imagesText: string): AppImagesInput {
   };
 }
 
-describe("planAppImages keeps a public visibility on each image it plans", () => {
-  test("plans a Dockerfile image and a Jib image that declare public with visibility public", async () => {
-    const images = JSON.stringify([
-      {
-        name: "frontend",
-        context: "web",
-        dockerfile: "web/Dockerfile",
-        carriesPlan: false,
-        visibility: "public",
-      },
-      {
-        name: "bff",
-        context: "bff",
-        builder: "jib",
-        carriesPlan: false,
-        visibility: "public",
-      },
-    ]);
-    await expect(planAppImages(appWith(images))).resolves.toEqual({
+const IMAGES = JSON.stringify([
+  {
+    name: "frontend",
+    context: "web",
+    dockerfile: "web/Dockerfile",
+    carriesPlan: false,
+    visibility: "public",
+  },
+  {
+    name: "admin",
+    context: "web",
+    dockerfile: "web/Dockerfile",
+    carriesPlan: false,
+  },
+]);
+
+beforeEach(() => {
+  vi.mocked(visibilityOf).mockReset();
+  vi.mocked(visibilityOf).mockReturnValue({});
+});
+
+describe("planAppImages plans each image with the visibility its helper returns", () => {
+  test("carries public onto the image whose helper returns it, and no visibility onto the other", async () => {
+    vi.mocked(visibilityOf).mockImplementation((visibility) =>
+      visibility === "public" ? { visibility: "public" } : {},
+    );
+    await expect(planAppImages(appWith(IMAGES))).resolves.toEqual({
       version: "1.2.3",
       migrations: false,
       images: [
@@ -57,33 +65,32 @@ describe("planAppImages keeps a public visibility on each image it plans", () =>
           visibility: "public",
         },
         {
-          name: "bff",
-          context: "bff",
-          builder: "jib",
-          carriesPlan: false,
-          visibility: "public",
-        },
-      ],
-    });
-  });
-});
-
-describe("planAppImages refuses a visibility other than public, naming the file and the image", () => {
-  test.each(["private", "Public", ""])(
-    "refuses the visibility %j and says what to set",
-    async (visibility) => {
-      const images = JSON.stringify([
-        {
-          name: "frontend",
+          name: "admin",
           context: "web",
           dockerfile: "web/Dockerfile",
           carriesPlan: false,
-          visibility,
         },
-      ]);
-      await expect(planAppImages(appWith(images))).rejects.toThrow(
-        `images.json[0] image "frontend" visibility ${JSON.stringify(visibility)} is not supported; set it to "public", or remove it to keep the image private`,
-      );
-    },
-  );
+      ],
+    });
+    expect(visibilityOf).toHaveBeenCalledWith(
+      "public",
+      "frontend",
+      "images.json[0]",
+      expect.any(Array),
+    );
+  });
+});
+
+describe("planAppImages refuses an image whose visibility helper reports a problem", () => {
+  test("refuses the plan and names the problem the helper reports, at the image's place", async () => {
+    vi.mocked(visibilityOf).mockImplementation(
+      (_visibility, _name, at, problems) => {
+        problems.push(`${at} refused by the visibility helper`);
+        return {};
+      },
+    );
+    await expect(planAppImages(appWith(IMAGES))).rejects.toThrow(
+      "images.json[0] refused by the visibility helper",
+    );
+  });
 });
