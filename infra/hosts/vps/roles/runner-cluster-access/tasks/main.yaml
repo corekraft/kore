@@ -88,9 +88,7 @@
       - "{{ range(1, 2147483647) | random }}"
       - -days
       - "{{ epyc_runner_cert_days }}"
-      - -addext
-      - "extendedKeyUsage = clientAuth"
-  stdin: "{{ epyc_runner_csr.stdout }}"
+    stdin: "{{ epyc_runner_csr.stdout }}"
   register: epyc_runner_signed
   delegate_to: "{{ epyc_runner_cluster }}"
   become: true
