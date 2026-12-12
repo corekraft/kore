@@ -1,6 +1,6 @@
-import { databaseBackupsFlag, openbaoSnapshotsFlag } from "../config/index.js";
+export const databaseBackupsFlag = "database-backups";
 
-export { databaseBackupsFlag, openbaoSnapshotsFlag };
+export const openbaoSnapshotsFlag = "openbao-snapshots";
 
 export const backupJobNamespace = "kore-backup";
 
