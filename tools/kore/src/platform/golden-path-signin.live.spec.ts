@@ -24,6 +24,7 @@ test(
     const { repository, runner } = await setup();
     const organization = await registeredServiceOrganization(
       await findRoot(),
+      repository.environment.name,
       service,
     );
     const target = goldenPathSignInTarget(

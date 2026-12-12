@@ -12,7 +12,7 @@
         "cpu": "2",
         "memory": "4Gi"
       },
-      "pods": 10,
+      "pods": 13,
       "storage": "20Gi"
     }
   }

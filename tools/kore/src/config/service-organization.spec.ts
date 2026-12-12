@@ -1,7 +1,10 @@
 import { access, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { beforeEach, expect, test, vi } from "vitest";
-import { registrationPaths } from "./service-registrations.js";
+import {
+  environmentRegistrations,
+  registrationPaths,
+} from "./service-registrations.js";
 import {
   registeredServiceOrganization,
   registrationOrganizationErrors,
@@ -23,6 +26,7 @@ let records: Record<string, string>;
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.mocked(environmentRegistrations).mockResolvedValue(new Map());
   declared = [];
   records = {};
   vi.mocked(access).mockImplementation(async (path) => {
@@ -227,13 +231,17 @@ test("a registered Service's organization is the one its record names", async ()
   vi.mocked(registrationPaths).mockResolvedValue(
     new Map([["checkout", "infra/services/checkout.yaml"]]),
   );
-  expect(await registeredServiceOrganization(root, "checkout")).toBe("canary");
+  expect(await registeredServiceOrganization(root, "local", "checkout")).toBe(
+    "canary",
+  );
 });
 
 test("a Service with no registration file is refused, and the error names the Service and the directory to add it to", async () => {
   vi.mocked(registrationPaths).mockResolvedValue(new Map());
-  await expect(registeredServiceOrganization(root, "checkout")).rejects.toThrow(
-    "No registration file for the Service checkout: add infra/services/checkout.yaml with spec.organization, or check the name",
+  await expect(
+    registeredServiceOrganization(root, "local", "checkout"),
+  ).rejects.toThrow(
+    "No registration file for the Service checkout in local: add infra/environments/local/services/checkout.json, or infra/services/checkout.yaml, with spec.organization",
   );
 });
 
@@ -242,7 +250,9 @@ test("a record with no spec.organization string is refused, and the error names 
     registration({ environments: ["local"] }),
   );
   vi.mocked(registrationPaths).mockResolvedValue(new Map([["checkout", file]]));
-  await expect(registeredServiceOrganization(root, "checkout")).rejects.toThrow(
+  await expect(
+    registeredServiceOrganization(root, "local", "checkout"),
+  ).rejects.toThrow(
     `${file}: spec.organization is not a string: name the suborg the Service belongs to`,
   );
 });
@@ -258,4 +268,18 @@ test("an access failure other than a missing suborg record is not read as a refu
       registration({ organization: "acme", environments: ["local"] }),
     ),
   ).rejects.toThrow("permission denied");
+});
+
+test("a Service registered in the environment's own services directory is read from there, with the organization its record names", async () => {
+  records[join(root, "infra/environments/vps/services/checkout.json")] =
+    JSON.stringify(
+      registration({ organization: "platform", environments: ["vps"] }),
+    );
+  vi.mocked(environmentRegistrations).mockResolvedValue(
+    new Map([["checkout", "infra/environments/vps/services/checkout.json"]]),
+  );
+  expect(await registeredServiceOrganization(root, "vps", "checkout")).toBe(
+    "platform",
+  );
+  expect(environmentRegistrations).toHaveBeenCalledWith(root, "vps");
 });

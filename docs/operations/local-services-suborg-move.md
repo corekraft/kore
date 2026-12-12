@@ -21,6 +21,10 @@ organizations directory holds suborgs only, so a Service cannot have a record
 of its own in `platform`. Each record now names `canary`, which has a record
 in `infra/environments/local/organizations/canary.json`.
 
+This change is dark-launched: both records list only `local`, so the move
+acts in local alone. No flag gates it. The records of other environments do
+not change.
+
 Two effects follow from the record change, and they do not wait on a flag:
 
 - The ingress host of each changed Service becomes `<service>.canary.kore.internal`
@@ -85,30 +89,49 @@ or the factory's decision through the advisor, as that decision allows.
 
 The organization record `infra/environments/local/organizations/canary.json`
 sets the quota of the `canary` namespace. The three Services land in that
-namespace once `suborg-tenancy` is on, so their rendered requests are summed
-against it.
+namespace once `suborg-tenancy` is on, so the quota must hold their pods.
 
-The sum comes from the golden-path workload chart rendered for each Service,
-with the values the local delivery passes: autoscaling on, sign-in on, the
-Service's ingress host, and the Service's database list. The frontend
-Deployment runs its HorizontalPodAutoscaler minimum of two pods. The bff
-Deployment runs one pod, because sign-in makes it a single replica. Each
-container requests 100m of CPU.
+The pod count comes from the workload chart rendered for each Service and from
+the local PostgreSQL composition, with the values the local delivery passes:
 
-| Quantity                 | Each Service  | Three Services          | Quota of `canary` | Margin |
-| ------------------------ | ------------- | ----------------------- | ----------------- | ------ |
-| Pods                     | 3             | 9                       | 10                | 1      |
-| CPU requests             | 300m          | 900m                    | 2 CPU             | 1100m  |
-| Memory requests          | none rendered | none rendered           | 4Gi               | 4Gi    |
-| Storage (database claim) | 0             | 1Gi (`undercurrent-db`) | 20Gi              | 19Gi   |
+| Pods                           | Count            | Source                                                                                       |
+| ------------------------------ | ---------------- | -------------------------------------------------------------------------------------------- |
+| Frontend of each Service       | 2 each, 6 in all | The HorizontalPodAutoscaler minimum of two                                                   |
+| Bff of each Service            | 1 each, 3 in all | Sign-in makes the bff a single replica                                                       |
+| Database of `undercurrent-db`  | 1                | The local composition runs one CloudNativePG instance, since service class instances are off |
+| Rollout surge                  | 1                | The surge pod a rollout adds                                                                 |
+| Total needed                   | 11               |                                                                                              |
+| Headroom                       | 2                | Small, local and reversible                                                                  |
+| Pods in the quota, old and new | 10 to 13         | `canary.json`                                                                                |
 
-The sum does not exceed the quota, so the quota is not raised.
+The other quantities of the quota are unchanged:
 
-Two points are not covered by the sum:
+| Quantity        | Used by the rendered Services | Quota of `canary` |
+| --------------- | ----------------------------- | ----------------- |
+| CPU requests    | 900m (100m per container)     | 2 CPU             |
+| Memory requests | none rendered                 | 4Gi, unchanged    |
+| Storage         | 1Gi (`undercurrent-db`)       | 20Gi              |
 
-- The PostgreSQL pods of `undercurrent-db` come from a platform composition
-  that this repository does not render. If the database runs one pod, the
-  namespace holds 10 pods, which equals the quota. A second pod would exceed it.
-- The workload chart requests no memory, while the quota sets `requests.memory`.
-  Kubernetes refuses a pod that has no memory request under such a quota, unless
-  a default supplies one. Confirm the default before `suborg-tenancy` turns on.
+The memory quota is left alone. The workload chart sets a CPU request only
+while autoscaling is on, and it never sets a memory request. The namespace
+LimitRange sets a maximum but no default request. Whether a pod without a
+memory request is refused, or takes the whole memory quota, is not checked
+here. Do not raise `requests.memory` to hide it. If a live check shows memory
+binds, the memory request in the workload chart is a separate change that
+needs its own ticket and decision.
+
+## Checks owed to a person on local
+
+This host runs no local cluster for the writer, so no check below ran in this
+change. A person named by tenancy-lead runs them on the local cluster, and
+records each result on the pull request before the merge when it can:
+
+1. Read the live `canary` ResourceQuota, and the pods of the three Services and
+   the database, and confirm the pod count is within 13.
+2. Confirm that `golden-path-example.canary.kore.internal` and
+   `delivery-probe.canary.kore.internal` resolve and are served on the local
+   gateway.
+3. Run the golden-path sign-in check with `KORE_SIGNIN_SERVICE=golden-path-example`,
+   and confirm the Keycloak client's redirect URIs use the new host.
+4. Confirm the memory question above: whether a pod without a memory request
+   is admitted in `canary`.
