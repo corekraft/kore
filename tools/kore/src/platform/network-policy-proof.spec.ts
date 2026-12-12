@@ -142,6 +142,14 @@ test("a pair enforces only when the denied client is blocked and the allowed cli
   );
 });
 
+test("a pair does not enforce when the baseline cannot connect, even if the policy checks read as enforced", () => {
+  assert.equal(
+    pairEnforces(observed("blocked", "blocked", "connected")),
+    false,
+  );
+  assert.equal(pairEnforces(observed("error", "blocked", "connected")), false);
+});
+
 test("the verdict is enforced, not enforced, or mixed by how many pairs block and admit", () => {
   assert.equal(
     verdict({ enrolled: enforcing, unenrolled: enforcing }),

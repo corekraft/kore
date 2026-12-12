@@ -183,7 +183,9 @@ export function parseConnection(output: string): Connection {
 
 export function pairEnforces(observation: PairObservation): boolean {
   return (
-    observation.denied === "blocked" && observation.allowed === "connected"
+    observation.baseline === "connected" &&
+    observation.denied === "blocked" &&
+    observation.allowed === "connected"
   );
 }
 
