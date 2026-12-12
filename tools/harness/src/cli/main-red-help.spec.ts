@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { mainRedHelp } from "./main-red-help.js";
 
 describe("the main-red status help record", () => {
-  it("says a later green push run clears nothing, and names the two clears", () => {
+  it("says a later green push run clears nothing, and names the three clears", () => {
     expect(mainRedHelp.purpose).toContain(
       "A later green push run clears nothing",
     );
@@ -10,12 +10,21 @@ describe("the main-red status help record", () => {
     expect(mainRedHelp.purpose).toContain(
       "a merged pull request whose body has a Repairs line",
     );
+    expect(mainRedHelp.purpose).toContain(
+      "a full run dispatched on main, at or after the failed commit, that passed",
+    );
+  });
+
+  it("says a first attempt that is still running is not red", () => {
+    expect(mainRedHelp.purpose).toContain(
+      "A first attempt that is still running is not red",
+    );
   });
 
   it("says it reads the push runs through gh and prints each red run", () => {
     expect(mainRedHelp.purpose).toContain("push run of check.yml on main");
     expect(mainRedHelp.purpose).toContain(
-      "prints each red run with its commit, its link and its id",
+      "prints each red run with its commit, its link, its id and the fixes",
     );
   });
 

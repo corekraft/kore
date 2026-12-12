@@ -1,4 +1,9 @@
-import { readMainRed, redSummaryOf, type RedRun } from "../judge/index.js";
+import {
+  fixOf,
+  readMainRed,
+  redSummaryOf,
+  type RedRun,
+} from "../judge/index.js";
 import {
   REPOSITORY_OPTIONS,
   type Command,
@@ -30,7 +35,7 @@ async function runStatus(context: CommandContext): Promise<number> {
     } else {
       deps.stdout(
         red
-          ? `${redSummaryOf(read.red)}\n`
+          ? `${redSummaryOf(read.red)} Fix it: ${fixOf(read.red, repo)}.\n`
           : "main is green: no push run of check.yml on main is red.\n",
       );
     }

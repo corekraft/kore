@@ -144,7 +144,7 @@ test("in-cluster-ca is refused in the local overlay by the manifest and by the p
   );
   assert.ok(
     message.includes(
-      "flag in-cluster-ca is in the local overlay but its entry applies to vps, managed-example only; add local to its applies or remove it from the local overlay (ADR 0148)",
+      "flag in-cluster-ca is in the local overlay but its entry applies to vps, managed-example, nonprod, prod only; add local to its applies or remove it from the local overlay (ADR 0148)",
     ),
     message,
   );

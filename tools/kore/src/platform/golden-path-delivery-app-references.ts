@@ -1,4 +1,6 @@
 import {
+  appDeliveryFlag,
+  appImageGhcrPullFlag,
   goldenPathAppImagesFlag,
   isLocalProvider,
   type GoldenPathDeliveryValues,
@@ -42,4 +44,19 @@ export function appImageValues(
     };
   }
   return { appImages };
+}
+
+export function appImageGhcrPullValues(repository: Repository): {
+  appImageGhcrPull?: true;
+} {
+  const { name, features } = repository.environment;
+  if (features?.[appImageGhcrPullFlag] !== true) {
+    return {};
+  }
+  if (features[appDeliveryFlag] !== true) {
+    throw new Error(
+      `${appImageGhcrPullFlag} is on in ${name} but ${appDeliveryFlag} is off, so no release file reaches the workload; turn ${appDeliveryFlag} on in the ${name} overlay, or turn ${appImageGhcrPullFlag} off`,
+    );
+  }
+  return { appImageGhcrPull: true };
 }

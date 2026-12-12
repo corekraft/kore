@@ -23,11 +23,11 @@ Three paths land a pull request, and each one runs `runMerge` in [judge-merge-co
 
 ## Decision
 
-1. **The red state.** A push run of [check.yml](../../../../.github/workflows/check.yml) on main that is not green makes main red. A run is not green when GitHub still queues or runs it. A run is also not green when its conclusion is not success. A failure, a timeout, a cancel, a startup failure, an action that needs approval, and an unknown conclusion all count. A failed read, or a page that holds fewer runs than GitHub reports, also counts as red.
-2. **What clears a red run.** The rule has four clears. This change builds the first two.
+1. **The red state.** A push run of [check.yml](../../../../.github/workflows/check.yml) on main that is not green makes main red. A run is not green when GitHub still queues or runs it, except a first attempt. A first attempt that is still running is not red, so a merge does not wait for the run of the merge before it. A rerun that is still queued or running is red until it ends. A run is also not green when its conclusion is not success. A failure, a timeout, a cancel, a startup failure, an action that needs approval, and an unknown conclusion all count. A failed read, or a page that holds fewer runs than GitHub reports, also counts as red.
+2. **What clears a red run.** The rule has four clears. This change builds the first three.
    - B. A rerun of the same run whose latest attempt passed. A run's conclusion comes from its latest attempt, so a rerun that passed reads green.
    - A. A repair pull request. Its body has the line `Repairs: <run id>`, and its current head has a passed full run. Its merge clears the run it names.
-   - C. A full run dispatched on main at or after the failed commit, which passed. This change does not build it.
+   - C. A full run dispatched on main that passed, whose head is at or after the failed commit. A person dispatches it with `gh workflow run full.yml --ref main`, and only while main stays red. The read checks "at or after" with the compare of the two commits through the GitHub API: the answers `ahead` and `identical` clear the run. A failed compare leaves the run red. A failed listing of the dispatched runs refuses the merge, as every failed read does. A full run before the failed commit clears nothing.
    - D. An owner clear, which posts a signed comment. This change does not build it. The owner clear command and its trailer come in a later change.
 
    A later green push run clears nothing.
@@ -37,9 +37,9 @@ Three paths land a pull request, and each one runs `runMerge` in [judge-merge-co
    The gate sits behind the `main-red-gate` harness flag. Its guardrail rule `main-red` sets the mode. The gate starts in audit, as [Audit before enforce](../../../../AGENTS.md#platform) requires.
 
    In audit mode, the gate records the refusal in the merge output and in the JSON result. It does not refuse. In enforce mode, the gate refuses. The refusal names the failed commit, the run link, the run id and the fixes.
-5. **The read.** The read keeps no stored file. Each call reads one page of the newest 100 push runs of check.yml on main through gh. A failed run older than that page is not read. Each call reads the merged pull requests of main, and it reads the full run of each repair head.
+5. **The read.** The read keeps no stored file. Each call reads one page of the newest 100 push runs of check.yml on main through gh. A failed run older than that page is not read. Each call reads the merged pull requests of main, and it reads the full run of each repair head. It also reads the newest 100 full runs dispatched on main, and it compares each passed one with each failed commit.
 6. **Owner relay rule.** Before each `gh pr merge --admin`, the owner relay runs `harness main-red status`. When that command reports red, the relay merges only a pull request that passes item 3. The relay never admin-merges past red. Text alone states this rule. No code enforces it.
-7. **The status command.** `harness main-red status` prints the red state. It exits non-zero while main stays red, and it takes `--json`. It changes nothing.
+7. **The status command.** `harness main-red status` prints the red state, with the fixes for each red run. It exits non-zero while main stays red, and it takes `--json`. It changes nothing.
 
 ## Consequences
 
@@ -49,4 +49,10 @@ Three paths land a pull request, and each one runs `runMerge` in [judge-merge-co
 - For a merge into another repository, the gate reads the red state of that repository's main, and its refusal names that repository.
 - A read that GitHub rate-limits, or a page that fails, refuses the merge. That is the intended fail-closed behavior.
 - A red run older than the page in item 5 is not read. A later change must widen the read before main can stay red that long without a refusal.
-- The admin path is a written rule only. Option C and the owner clear are not built here.
+- The admin path is a written rule only. The owner clear is not built here.
+
+## Refinement, 2026-12-12: a first attempt is not red, and clear C is built
+
+The first live read of the gate, after [the gate refusing a merge while a push run of main is red](https://github.com/corekraft/kore/pull/5109) had merged, showed two wrong reasons for red. A first attempt that was still running held every merge that followed it. Five failed push runs of that day stayed red with no clear, because their fixes landed without a `Repairs:` line. The ticket [The red-main gate counts a running first attempt as red and has no way to clear old failed runs](https://github.com/corekraft/kore/issues/5189) records both.
+
+This refinement changes item 1, so that only a rerun that is still running is red while it runs. It builds clear C in item 2, so that a passed full run dispatched on main, at or after a failed commit, clears the failed run. The owner clear, clear D, is still not built.

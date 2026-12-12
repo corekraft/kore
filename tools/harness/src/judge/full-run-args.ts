@@ -17,6 +17,23 @@ export const fullRunListArgs = (repo: string): string[] => [
   "databaseId,headSha,status,url",
 ];
 
+export const dispatchedMainRunListArgs = (repo: string): string[] => [
+  "run",
+  "list",
+  "--repo",
+  repo,
+  "--workflow",
+  FULL_WORKFLOW,
+  "--branch",
+  "main",
+  "--event",
+  "workflow_dispatch",
+  "--limit",
+  String(FULL_RUNS),
+  "--json",
+  "databaseId,headSha,status,conclusion",
+];
+
 export const viewArgs = (repo: string, run: number): string[] => [
   "run",
   "view",
