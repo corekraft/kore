@@ -146,16 +146,38 @@ export function alertContactPoint(
     : undefined;
 }
 
+function contactPointWarning(
+  environment: Pick<Environment, "features">,
+): string {
+  return featureEnabled(environment, "platform-alert-keep")
+    ? "kore platform up reads the live grafana release first and keeps its alert delivery; --remove-alert-delivery removes that delivery"
+    : `alerts have no contact point: set ${addressVariable} (and ${smtpVariables.host}, ${smtpVariables.port}, ${smtpVariables.from}) in the shell that runs kore, then stream the SMTP login with kore secrets smtp; the address is never committed (the repository is public); until then the default alerts show only in Grafana`;
+}
+
 export function alertEmailWarnings(
   repository: Pick<Repository, "environment">,
   env: NodeJS.ProcessEnv = process.env,
 ): string[] {
   return featureEnabled(repository.environment, platformPortalFlag) &&
     !hasAddresses(settings(repository.environment, env))
-    ? [
-        `alerts have no contact point: set ${addressVariable} (and ${smtpVariables.host}, ${smtpVariables.port}, ${smtpVariables.from}) in the shell that runs kore, then stream the SMTP login with kore secrets smtp; the address is never committed (the repository is public); until then the default alerts show only in Grafana`,
-      ]
+    ? [contactPointWarning(repository.environment)]
     : [];
+}
+
+export function refuseAlertRemoval(
+  environment: Pick<Environment, "alertEmail" | "features">,
+  env: NodeJS.ProcessEnv = process.env,
+): void {
+  if (!featureEnabled(environment, "platform-alert-keep")) {
+    throw new Error(
+      "--remove-alert-delivery needs the flag platform-alert-keep on, and it is off in this environment; drop the option to keep the live alert delivery",
+    );
+  }
+  if (hasAddresses(settings(environment, env))) {
+    throw new Error(
+      `--remove-alert-delivery is refused while an alert address is set; unset ${addressVariable} in the shell, remove environment.alertEmail.addresses from the overlay, or drop the option`,
+    );
+  }
 }
 
 export function alertEmailHelmArgs(

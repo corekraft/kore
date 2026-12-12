@@ -50,10 +50,12 @@ export interface ReadCacheDeps {
 export const readCachePath = (root: string): string =>
   join(root, ".kore", "state", "github-read-cache.json");
 
+export const pollAttemptPath = (path: string): string => `${path}.last-request`;
+
 const GAP_MS = 10_000;
 
 async function waitForGap(deps: ReadCacheDeps): Promise<void> {
-  const stamp = `${deps.path}.last-request`;
+  const stamp = pollAttemptPath(deps.path);
   if (await deps.fs.exists(stamp)) {
     const last = Date.parse((await deps.fs.readFile(stamp)).trim());
     const wait = Math.min(GAP_MS, last + GAP_MS - deps.clock.now().getTime());

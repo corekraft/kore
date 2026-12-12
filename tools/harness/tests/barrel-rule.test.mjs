@@ -90,7 +90,7 @@ const srcDomains = readdirSync(join(packageRoot, "src"), {
   .map((entry) => entry.name)
   .sort();
 
-test("every directory under src is a configured domain, and every domain is a directory", () => {
+void test("every directory under src is a configured domain, and every domain is a directory", () => {
   assert.deepEqual(domainsIn(specPatterns).sort(), srcDomains);
   assert.deepEqual(
     domainsIn(baseRule).sort(),
@@ -98,14 +98,14 @@ test("every directory under src is a configured domain, and every domain is a di
   );
 });
 
-test("every domain under src has a barrel index.ts that the rule names", () => {
+void test("every domain under src has a barrel index.ts that the rule names", () => {
   const missing = srcDomains.filter(
     (domain) => !existsSync(join(packageRoot, "src", domain, "index.ts")),
   );
   assert.deepEqual(missing, []);
 });
 
-test("production code bans the testing domain, and only specs, fixtures and support get its barrel", () => {
+void test("production code bans the testing domain, and only specs, fixtures and support get its barrel", () => {
   assert.deepEqual(
     baseRule
       .filter((pattern) => domainOf(pattern) === undefined)
@@ -118,7 +118,7 @@ test("production code bans the testing domain, and only specs, fixtures and supp
   );
 });
 
-test("a deep import of another domain's file fails lint and names its barrel", () => {
+void test("a deep import of another domain's file fails lint and names its barrel", () => {
   const result = lint({
     "src/cli/deep.ts":
       'import { nodeFileSystem } from "../runtime/filesystem.js";\nexport { nodeFileSystem };\n',
@@ -130,7 +130,7 @@ test("a deep import of another domain's file fails lint and names its barrel", (
   ]);
 });
 
-test("a deep import of a nested file in another domain fails lint", () => {
+void test("a deep import of a nested file in another domain fails lint", () => {
   const result = lint({
     "src/cli/nested.ts":
       'import { fixture } from "../judge/fixtures/nested.js";\nexport { fixture };\n',
@@ -141,7 +141,7 @@ test("a deep import of a nested file in another domain fails lint", () => {
   ]);
 });
 
-test("a deep dynamic import of another domain's file fails lint", () => {
+void test("a deep dynamic import of another domain's file fails lint", () => {
   const result = lint({
     "src/cli/load.ts":
       'export const load = () => import("../runtime/filesystem.js");\n',
@@ -153,7 +153,7 @@ test("a deep dynamic import of another domain's file fails lint", () => {
   ]);
 });
 
-test("a deep import of every domain fails lint, the testing domain with the production ban", () => {
+void test("a deep import of every domain fails lint, the testing domain with the production ban", () => {
   const others = srcDomains.filter((domain) => domain !== "cli");
   const source = others
     .map((domain) => `import "../${domain}/nested/deep.js";`)
@@ -170,7 +170,7 @@ test("a deep import of every domain fails lint, the testing domain with the prod
   );
 });
 
-test("a barrel import from another domain passes lint", () => {
+void test("a barrel import from another domain passes lint", () => {
   const result = lint({
     "src/cli/barrel.ts":
       'import { nodeFileSystem } from "../runtime/index.js";\nexport { nodeFileSystem };\n',
@@ -180,7 +180,7 @@ test("a barrel import from another domain passes lint", () => {
   assert.deepEqual(result.violations, []);
 });
 
-test("an import of a file in the same domain passes lint", () => {
+void test("an import of a file in the same domain passes lint", () => {
   const result = lint({
     "src/runtime/filesystem.ts":
       'import { hasMatchUnder } from "./filesystem-support.js";\nexport { hasMatchUnder };\n',
@@ -190,7 +190,7 @@ test("an import of a file in the same domain passes lint", () => {
   assert.deepEqual(result.violations, []);
 });
 
-test("a standard library module or a package import passes lint", () => {
+void test("a standard library module or a package import passes lint", () => {
   const result = lint({
     "src/cli/packages.ts": [
       'import { readFileSync } from "node:fs";',
@@ -205,7 +205,7 @@ test("a standard library module or a package import passes lint", () => {
   assert.deepEqual(result.violations, []);
 });
 
-test("production code cannot import the testing domain, its barrel included", () => {
+void test("production code cannot import the testing domain, its barrel included", () => {
   const result = lint({
     "src/cli/prod.ts":
       'import { testHome } from "../testing/index.js";\nexport { testHome };\n',
@@ -217,7 +217,7 @@ test("production code cannot import the testing domain, its barrel included", ()
   ]);
 });
 
-test("specs, fixtures and support helpers may import the testing barrel", () => {
+void test("specs, fixtures and support helpers may import the testing barrel", () => {
   const result = lint({
     "src/cli/a.spec.ts":
       'import { testHome } from "../testing/index.js";\nexport { testHome };\n',
@@ -231,7 +231,7 @@ test("specs, fixtures and support helpers may import the testing barrel", () => 
   assert.deepEqual(result.violations, []);
 });
 
-test("a spec still cannot import a file inside the testing domain", () => {
+void test("a spec still cannot import a file inside the testing domain", () => {
   const result = lint({
     "src/cli/b.spec.ts":
       'import { appUp } from "../testing/app-fixtures.js";\nexport { appUp };\n',
@@ -242,7 +242,7 @@ test("a spec still cannot import a file inside the testing domain", () => {
   ]);
 });
 
-test("production code cannot re-export the testing domain", () => {
+void test("production code cannot re-export the testing domain", () => {
   const result = lint({
     "src/cli/reexport.ts": 'export { testHome } from "../testing/index.js";\n',
   });
@@ -253,7 +253,7 @@ test("production code cannot re-export the testing domain", () => {
   ]);
 });
 
-test("production code cannot load the testing domain dynamically", () => {
+void test("production code cannot load the testing domain dynamically", () => {
   const result = lint({
     "src/cli/lazy.ts":
       'export const load = () => import("../testing/index.js");\n',
@@ -265,7 +265,7 @@ test("production code cannot load the testing domain dynamically", () => {
   ]);
 });
 
-test("a test under tests/ that reaches into a src domain's file fails lint and names its barrel", () => {
+void test("a test under tests/ that reaches into a src domain's file fails lint and names its barrel", () => {
   const result = lint({
     "tests/reach.spec.ts":
       'import { appUp } from "../src/cli/up.js";\nexport { appUp };\n',
@@ -276,7 +276,7 @@ test("a test under tests/ that reaches into a src domain's file fails lint and n
   ]);
 });
 
-test("an integration test that imports a src domain's barrel passes lint", () => {
+void test("an integration test that imports a src domain's barrel passes lint", () => {
   const result = lint({
     "integration/barrel.spec.ts":
       'import { appUp } from "../src/cli/index.js";\nexport { appUp };\n',
@@ -286,7 +286,7 @@ test("an integration test that imports a src domain's barrel passes lint", () =>
   assert.deepEqual(result.violations, []);
 });
 
-test("the testing barrel may deep-import another domain's internals", () => {
+void test("the testing barrel may deep-import another domain's internals", () => {
   const result = lint({
     "src/testing/index.ts":
       'import { activePlan } from "../plan/active.js";\nexport { activePlan };\n',
@@ -296,7 +296,7 @@ test("the testing barrel may deep-import another domain's internals", () => {
   assert.deepEqual(result.violations, []);
 });
 
-test("a fixture beside the testing barrel still fails lint on a deep import", () => {
+void test("a fixture beside the testing barrel still fails lint on a deep import", () => {
   const result = lint({
     "src/testing/plan-support.ts":
       'import { activePlan } from "../plan/active.js";\nexport { activePlan };\n',
@@ -311,7 +311,7 @@ test("a fixture beside the testing barrel still fails lint on a deep import", ()
   ]);
 });
 
-test("the testing barrel override names only its own file and turns off only no-restricted-imports", () => {
+void test("the testing barrel override names only its own file and turns off only no-restricted-imports", () => {
   const overrides = config.overrides.filter((override) =>
     override.files.some((glob) => glob.includes("testing")),
   );
