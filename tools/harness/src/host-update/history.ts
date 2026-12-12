@@ -13,10 +13,30 @@ import {
   type PathGetter,
 } from "./github-facts.js";
 
+export interface ReadPolicy {
+  cap?: number | undefined;
+  held?: (fact: CommitFact) => boolean;
+}
+
+function notReadReason(
+  sha: string,
+  heldBy: string | undefined,
+  policy: ReadPolicy,
+  reads: number,
+): string | undefined {
+  if (heldBy !== undefined) {
+    return `the GitHub facts of commit ${sha} are not read in this run, because commit ${heldBy} before it is held. A later run reads them once commit ${heldBy} is accepted.`;
+  }
+  if (policy.cap !== undefined && reads >= policy.cap) {
+    return `the GitHub facts of commit ${sha} are not read in this run, because this run reads at most ${policy.cap} commits from GitHub. A later run reads them.`;
+  }
+  return undefined;
+}
+
 export async function readCommitFacts(
   runner: Runner,
   root: string,
-  options: ReadOptions,
+  options: ReadOptions & ReadPolicy,
   source?: { get: PathGetter; repo: string },
   needs: (change: CommitChange) => boolean = needsGitHubFacts,
 ): Promise<CommitFact[]> {
@@ -25,6 +45,8 @@ export async function readCommitFacts(
     repo: await readRepositoryName(runner, root),
   };
   const facts: CommitFact[] = [];
+  let reads = 0;
+  let heldBy: string | undefined;
   for (const commit of await listCommits(runner, root, options)) {
     const { sha, parents } = commit;
     const { paths, links } = await readChanges(runner, root, commit);
@@ -40,8 +62,22 @@ export async function readCommitFacts(
       });
       continue;
     }
+    const reason = notReadReason(sha, heldBy, options, reads);
+    if (reason !== undefined) {
+      facts.push({
+        sha,
+        parents,
+        paths,
+        links,
+        unread: [reason],
+        pullRequests: [],
+        runs: [],
+      });
+      continue;
+    }
     const pulls = await readPullRequests(get, repo, sha);
     const checks = await readCheckRuns(get, repo, sha);
+    reads += 1;
     facts.push({
       sha,
       parents,
@@ -51,6 +87,10 @@ export async function readCommitFacts(
       pullRequests: pulls.pullRequests,
       runs: checks.runs,
     });
+    const fact = facts[facts.length - 1];
+    if (heldBy === undefined && fact !== undefined && options.held?.(fact)) {
+      heldBy = sha;
+    }
   }
   return facts;
 }
