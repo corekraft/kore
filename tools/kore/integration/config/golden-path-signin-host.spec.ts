@@ -14,7 +14,7 @@ import {
 import {
   goldenPathSignInOrganization,
   goldenPathSignInTarget,
-} from "../../src/testing/golden-path-signin-target.js";
+} from "../../src/testing/index.js";
 
 const run = promisify(execFile);
 const signinFlag = "golden-path-signin";
