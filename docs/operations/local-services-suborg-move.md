@@ -21,7 +21,8 @@ organizations directory holds suborgs only, so a Service cannot have a record
 of its own in `platform`. Each record now names `canary`, which has a record
 in `infra/environments/local/organizations/canary.json`.
 
-The change adds one flag, `record-organization-host`. It is on in `local` and
+This change adds no flag. It uses the flag `record-organization-host`, which
+the merged pull request added. The flag is on in `local` and
 off in every other overlay, `vps` and `managed-example` included. Both records
 list only `local`, so the move acts in local alone, and the records of other
 environments do not change. The flag gates two things, and not the record name:
@@ -185,9 +186,9 @@ Expected: an address. `NXDOMAIN` or an empty answer is a failure.
 
 B3. Check the Service answers on the gateway:
 
-    curl -sk --resolve golden-path-example.canary.kore.internal:443:127.0.0.1 -o /dev/null -w '%{http_code}\n' https://golden-path-example.canary.kore.internal/oauth2/authorization/golden-path
+    curl -sk --resolve golden-path-example.canary.kore.internal:443:127.0.0.1 -o /dev/null -w '%{http_code} %{redirect_url}\n' https://golden-path-example.canary.kore.internal/oauth2/authorization/golden-path
 
-Expected: `302`, a redirect to the Keycloak realm `platform`.
+Expected: `302`, then a redirect URL whose path contains `/realms/platform/`.
 
 B4. Check the sign-in redirect URI of the client:
 
