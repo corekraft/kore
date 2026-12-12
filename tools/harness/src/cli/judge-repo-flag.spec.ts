@@ -12,8 +12,8 @@ import { diffCommands } from "./judge-diff-command.js";
 import { failed, prNumber, repoOf } from "./judge-shared.js";
 import { contextOf, prView, ROOT } from "./judge-command-support.js";
 
-vi.mock("../judge/index.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../judge/index.js")>()),
+vi.mock("../judge/index.js", () => ({
+  JudgeError: class extends Error {},
   auditDeclaration: vi.fn(),
   diffStat: vi.fn(),
   parseDeclaration: vi.fn(),
@@ -21,12 +21,11 @@ vi.mock("../judge/index.js", async (importOriginal) => ({
   readPrDiff: vi.fn(),
   selectDiff: vi.fn(),
 }));
-vi.mock("../runtime/index.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../runtime/index.js")>()),
+vi.mock("../runtime/index.js", () => ({
+  REPOSITORY_OPTIONS: { repo: "string" },
   readRepository: vi.fn(),
 }));
-vi.mock("./judge-shared.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("./judge-shared.js")>()),
+vi.mock("./judge-shared.js", () => ({
   failed: vi.fn(),
   prNumber: vi.fn(),
   repoOf: vi.fn(),

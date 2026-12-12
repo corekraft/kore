@@ -5,16 +5,14 @@ import { queueCommand } from "./judge-queue-command.js";
 import { queuePorts } from "./judge-queue-ports.js";
 import { failed } from "./judge-shared.js";
 
-vi.mock("../judge/index.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../judge/index.js")>()),
+vi.mock("../judge/index.js", () => ({
+  JudgeError: class extends Error {},
+  QUEUE_FLAG: "judge-queue",
   localFlagOn: vi.fn(),
   runQueue: vi.fn(),
 }));
 vi.mock("./judge-queue-ports.js", () => ({ queuePorts: vi.fn(() => ({})) }));
-vi.mock("./judge-shared.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("./judge-shared.js")>()),
-  failed: vi.fn(() => 1),
-}));
+vi.mock("./judge-shared.js", () => ({ failed: vi.fn(() => 1) }));
 
 const ROOT = "/repo";
 const FS = { marker: "fs" };

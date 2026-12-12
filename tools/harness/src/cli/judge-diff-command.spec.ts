@@ -10,14 +10,13 @@ import { diffCommands } from "./judge-diff-command.js";
 import { releaseProofCommands } from "./judge-release-proof-command.js";
 import { contextOf, REPO, ROOT } from "./judge-command-support.js";
 
-vi.mock("../judge/index.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../judge/index.js")>()),
+vi.mock("../judge/index.js", () => ({
+  JudgeError: class extends Error {},
   diffStat: vi.fn(),
   readPrDiff: vi.fn(),
   selectDiff: vi.fn(),
 }));
-vi.mock("./judge-shared.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("./judge-shared.js")>()),
+vi.mock("./judge-shared.js", () => ({
   failed: vi.fn(),
   prNumber: vi.fn(),
   repoOf: vi.fn(),

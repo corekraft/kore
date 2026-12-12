@@ -10,19 +10,17 @@ import { bundleMainRoot } from "../runtime/index.js";
 import { contextWith } from "./command-support.js";
 import { checklistModes, upstreamGateMode } from "./judge-modes.js";
 
-vi.mock("../guardrail/index.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../guardrail/index.js")>()),
+vi.mock("../decision/index.js", () => ({ parseWriterMarker: vi.fn() }));
+vi.mock("../guardrail/index.js", () => ({
+  GuardrailError: class extends Error {},
   readInventory: vi.fn(),
 }));
-vi.mock("../judge/index.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../judge/index.js")>()),
+vi.mock("../judge/index.js", () => ({
+  JudgeError: class extends Error {},
   modesFrom: vi.fn(),
   upstreamGateModeOf: vi.fn(),
 }));
-vi.mock("../runtime/index.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../runtime/index.js")>()),
-  bundleMainRoot: vi.fn(),
-}));
+vi.mock("../runtime/index.js", () => ({ bundleMainRoot: vi.fn() }));
 
 const MODES = {} as ItemModes;
 

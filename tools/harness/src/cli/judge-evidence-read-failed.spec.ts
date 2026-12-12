@@ -6,10 +6,15 @@ import { CLOCK, reportOf } from "./judge-command-support.js";
 import { judgeEvidenceValidOn } from "./judge-evidence-valid-flag.js";
 import { recordEvidence, withEvidence } from "./judge-evidence.js";
 
-vi.mock("../evidence/index.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../evidence/index.js")>()),
-  judgeEvidence: vi.fn(),
-}));
+vi.mock("../judge/index.js", () => ({ JudgeError: class extends Error {} }));
+vi.mock("../evidence/index.js", async () => {
+  const { JudgeError } = await import("../judge/index.js");
+  return {
+    EvidenceReadError: class extends JudgeError {},
+    MISSING_ITEM: "evidence-missing",
+    judgeEvidence: vi.fn(),
+  };
+});
 vi.mock("./judge-evidence-valid-flag.js", () => ({
   judgeEvidenceValidOn: vi.fn(),
 }));

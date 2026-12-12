@@ -7,8 +7,9 @@ import { CLOCK, reportOf } from "./judge-command-support.js";
 import { judgeEvidenceValidOn } from "./judge-evidence-valid-flag.js";
 import { recordEvidence, withEvidence } from "./judge-evidence.js";
 
-vi.mock("../evidence/index.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../evidence/index.js")>()),
+vi.mock("../evidence/index.js", () => ({
+  EvidenceReadError: class extends Error {},
+  MISSING_ITEM: "evidence-missing",
   judgeEvidence: vi.fn(),
 }));
 vi.mock("../queue/index.js", () => ({ verdictCarryOn: vi.fn() }));

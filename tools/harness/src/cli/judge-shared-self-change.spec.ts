@@ -7,19 +7,25 @@ import { guardSelfChange } from "./judge-self-change.js";
 import { checkedPrecheck } from "./judge-shared.js";
 
 vi.mock("node:path");
-vi.mock("../judge/index.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../judge/index.js")>()),
+vi.mock("../decision/index.js", () => ({ parseWriterMarker: vi.fn() }));
+vi.mock("../judge/index.js", () => ({
+  JudgeError: class extends Error {},
+  UPSTREAM_RULE: "judge-upstream-gate",
   applyChecklist: vi.fn(),
   charterGuardOn: vi.fn(),
+  guardCharter: vi.fn(),
   modesFrom: vi.fn(),
   precheck: vi.fn(),
+  reviewersFor: vi.fn(),
+  upstreamGateModeOf: vi.fn(() => "audit"),
 }));
-vi.mock("../guardrail/index.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../guardrail/index.js")>()),
+vi.mock("../guardrail/index.js", () => ({
+  GuardrailError: class extends Error {},
+  INVENTORY_PATH: ".claude/guardrails.yaml",
   readInventory: vi.fn(() => Promise.resolve({ guardrails: [] })),
 }));
-vi.mock("../runtime/index.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../runtime/index.js")>()),
+vi.mock("../runtime/index.js", () => ({
+  CommandError: class extends Error {},
   bundleMainRoot: vi.fn(() => Promise.resolve("/main")),
 }));
 vi.mock("./judge-evidence.js");

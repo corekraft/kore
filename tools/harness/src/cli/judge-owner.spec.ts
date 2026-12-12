@@ -5,12 +5,8 @@ import { harnessConfigOf, ownerOf } from "./judge-shared.js";
 import { ownerLoginFor } from "./judge-owner.js";
 import { contextOf, harnessConfig, REPO } from "./judge-command-support.js";
 
-vi.mock("../runtime/index.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../runtime/index.js")>()),
-  bundleMainRoot: vi.fn(),
-}));
-vi.mock("./judge-shared.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("./judge-shared.js")>()),
+vi.mock("../runtime/index.js", () => ({ bundleMainRoot: vi.fn() }));
+vi.mock("./judge-shared.js", () => ({
   harnessConfigOf: vi.fn(),
   ownerOf: vi.fn(() => "owner-from-repo"),
 }));
