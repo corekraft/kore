@@ -36,14 +36,14 @@ Two delivery methods fail the route:
 - Losing the cluster loses the controller key, and every SealedSecret then stays undecryptable. The fix is a reseal. Owner-relay seals each secret again from its sops source, which stays in git. A reseal needs the age identity that the sops documents name.
 - A reseal is a hand step. The owner direction allows one hand step, the first install of Argo CD. The reseal therefore needs its own owner decision, listed under open questions.
 - The controller key sits in a Kubernetes Secret. The k3s data directory protects it on disk, as [The k3s on-disk Secrets key is a second recorded exception to no plaintext on disk](../domains/secrets/decisions/0261-the-k3s-on-disk-secrets-key-is-a-second-recorded-exception-to-no-plaintext-on-disk.md) records.
-- Nonprod and prod take sealed copies of values that the vps sources hold. That widens where those values sit. The owner decides whether each cluster gets its own sops source.
+- Nonprod and prod take sealed copies of values that the vps sources hold. That widens where those values sit. The advisor decides, or a challenged brief, whether each cluster gets its own sops source.
 - Changing a sops source changes its sealed copies, and owner-relay reseals them.
 - Nothing in this change seals or applies a secret. The sealed copies arrive in a later change.
 
 ## Open questions
 
 - Which clusters hold the backup write key. The brief names both clusters. The data-lead's count of three sealed secrets names one copy of the backup write key. The answer sets which SealedSecret documents the later change commits.
-- Whether a reseal may run as a named recovery step, although the owner direction allows one hand step only. The owner decides this.
-- Whether nonprod and prod keep the vps sops sources or take their own. The owner decides this.
+- Whether a reseal may run as a named recovery step, although the owner direction allows one hand step only. The advisor decides, or a challenged brief.
+- Whether nonprod and prod keep the vps sops sources or take their own. The advisor decides, or a challenged brief.
 - The controller image has no signature. No cosign signature exists for its digest, and no signed build exists under the upstream GHCR name. The repository records other upstream images without a signature the same way, as [`approved-images.yaml`](../../infra/catalog/approved-images.yaml) shows for cert-manager. The owner direction requires a signed digest, so the exception is recorded here. The sealed-secrets flag stays off until the entry in [`approved-images.yaml`](../../infra/catalog/approved-images.yaml) records a signature with its issuer and identity, or an owner-run cosign check on the pinned digest is recorded. The flag then turns on through `harness flag activate`.
 - Acceptance. This ADR stays proposed until the advisor accepts it. [The owner keeps only money](../decisions/0222-the-owner-keeps-only-money.md) gives the owner only spend, buy and account items.
