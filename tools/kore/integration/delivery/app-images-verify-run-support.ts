@@ -29,6 +29,7 @@ export interface SetupOptions {
   signed?: string[];
   cosignBroken?: string[];
   cosignMismatch?: string[];
+  refusalTexts?: Record<string, string>;
   attestationMissing?: string[];
   pushed?: string[];
   logUnreadable?: boolean;
@@ -76,6 +77,12 @@ export function setup(options: SetupOptions): void {
   list("signed", options.signed);
   list("cosign-broken", options.cosignBroken);
   list("cosign-mismatch", options.cosignMismatch);
+  list(
+    "refusal-text",
+    Object.entries(options.refusalTexts ?? {}).map(
+      ([key, text]) => `${key}\t${text}`,
+    ),
+  );
   list("attestation-missing", options.attestationMissing);
   writeFileSync(
     join(dir, "sign.log"),
