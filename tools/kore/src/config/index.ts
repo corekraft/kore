@@ -224,6 +224,7 @@ export {
 } from "./sops-recipients.js";
 export { exists } from "./files.js";
 export { platformClaimErrors } from "./platform-claims.js";
+export { serviceSloFieldFlag } from "./service-slo.js";
 export {
   checkAppRecords,
   servicesDirectory,
