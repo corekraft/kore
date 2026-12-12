@@ -84,6 +84,8 @@ async function gatewayDiscovery(
       "--silent",
       "--show-error",
       "--insecure",
+      "--max-time",
+      "10",
       "--resolve",
       `${host}:${gatewayEntryPort}:127.0.0.1`,
       "--write-out",

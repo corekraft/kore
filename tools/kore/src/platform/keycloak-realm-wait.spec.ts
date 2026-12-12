@@ -120,6 +120,8 @@ test("with the flag on the rollout is read in the configured context, bounded to
   expect(run).toHaveBeenCalledWith(
     "curl",
     expect.arrayContaining([
+      "--max-time",
+      "10",
       "--resolve",
       `${gatewayHost}:443:127.0.0.1`,
       gatewayDiscovery,
