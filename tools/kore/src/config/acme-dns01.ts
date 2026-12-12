@@ -51,16 +51,8 @@ export const platformOrganization = "platform";
 
 const cloudflareZoneLabels = 2;
 
-const solverZoneEnvironments: readonly string[] = ["nonprod", "prod"];
-
 export function cloudflareZone(domain: string): string {
   return domain.split(".").slice(-cloudflareZoneLabels).join(".");
-}
-
-function solverZoneFor(environment: Environment, domain: string): string {
-  return solverZoneEnvironments.includes(environment.name)
-    ? cloudflareZone(domain)
-    : domain;
 }
 
 export interface AcmeDns01Values {
@@ -96,7 +88,7 @@ export function acmeDns01Values(
   }
   return {
     zone: domain,
-    solverZone: solverZoneFor(environment, domain),
+    solverZone: cloudflareZone(domain),
     suborgs: [...new Set([platformOrganization, ...suborgs])],
     ...(foreignNames.length > 0 ? { foreignNames: [...foreignNames] } : {}),
   };

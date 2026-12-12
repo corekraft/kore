@@ -123,20 +123,34 @@ const vps: Environment = {
 };
 const threeLabelDomain = "kore.example.com";
 
-test("the vps platform certificate keeps the platform domain as its solver zone for a three-label domain, as it did before the solver zone was derived", () => {
+test("the vps platform certificate keeps a two-label platform domain as its solver zone, as it did before the solver zone was derived", () => {
   expect(
     acmeDns01Values(
       vps,
       "kore-local-tls",
-      { KORE_PLATFORM_DOMAIN: threeLabelDomain },
+      { KORE_PLATFORM_DOMAIN: exampleDomain },
       [],
       [],
     ),
   ).toEqual({
-    zone: threeLabelDomain,
-    solverZone: threeLabelDomain,
+    zone: exampleDomain,
+    solverZone: exampleDomain,
     suborgs: ["platform"],
   });
+});
+
+test("a platform domain of three labels takes its last two labels as its solver zone in every environment, vps included", () => {
+  for (const environment of [vps, nonprod, prod]) {
+    expect(
+      acmeDns01Values(
+        environment,
+        "kore-local-tls",
+        { KORE_PLATFORM_DOMAIN: threeLabelDomain },
+        [],
+        [],
+      )?.solverZone,
+    ).toBe(exampleDomain);
+  }
 });
 
 test("a platform domain of one label is refused, naming the domain, the two-label rule and the variable to set", () => {
