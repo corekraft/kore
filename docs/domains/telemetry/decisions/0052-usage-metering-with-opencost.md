@@ -7,7 +7,7 @@ last-verified: 2026-11-09
 
 # ADR 0052: Meter usage per organization with OpenCost, for visibility
 
-Source: [`docs/vision.md` § The Portal: Backstage and Argo CD Out of the Box](../../../vision.md#the-portal-backstage-and-argo-cd-out-of-the-box)
+Source: [kore-vision `docs/vision.md` § The Portal: Backstage and Argo CD Out of the Box](https://github.com/corekraft/kore-vision/blob/main/docs/vision.md#the-portal-backstage-and-argo-cd-out-of-the-box)
 
 ## Context
 
