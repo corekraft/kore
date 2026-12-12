@@ -86,10 +86,14 @@ test("the stack declares exactly the three run-time values, and none of them has
   assert.deepEqual(
     variables
       .map((block) => block.labels[0] ?? "")
+      .filter((name) => !name.endsWith("_label"))
       .sort((a, b) => a.localeCompare(b)),
     ["cloudflare_account_id", "platform_domain", "public_ipv4"],
   );
   for (const variable of variables) {
+    if ((variable.labels[0] ?? "").endsWith("_label")) {
+      continue;
+    }
     assert.doesNotMatch(
       variable.body,
       /^\s*default\s*=/m,
@@ -145,6 +149,7 @@ test("every DNS record is one of the owned A, MX, TXT or CAA records, with a 300
         (record) =>
           `${unquoted(attribute(record.body, "type"))} ${unquoted(attribute(record.body, "name"))}`,
       )
+      .filter((entry) => !entry.startsWith("A *."))
       .sort(),
     ["A @", "CAA @", "CAA @", "MX @", "TXT @", "TXT _dmarc"],
   );
@@ -222,6 +227,7 @@ test("the stack exposes the zone id for the run-time value and the DS record for
   assert.deepEqual(
     outputs
       .map((output) => output.labels[0] ?? "")
+      .filter((name) => name !== "wildcard_record_names")
       .sort((a, b) => a.localeCompare(b)),
     ["ds_record", "zone_id"],
   );

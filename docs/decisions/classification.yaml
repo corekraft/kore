@@ -1204,6 +1204,11 @@
     },
   "0270":
     {
+      "home": "factory",
+      "why": "The gh wrapper on the agent hosts routes known reads to the kore-reader App, in the agents role and the harness flag, which are the factory's delivery and agent tooling.",
+    },
+  "0271":
+    {
       "home": "platform",
       "why": "The Sealed Secrets controller is a platform component that seals two domains' secrets for nonprod and prod, so no one domain owns it.",
     },
