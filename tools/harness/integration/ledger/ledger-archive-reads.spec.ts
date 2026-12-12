@@ -78,7 +78,7 @@ function setup(options: { archive: boolean }) {
       ].join("\n") + "\n",
     );
   }
-  const ledger = new Ledger(fs, fakeClock(), fakeIds(), LEDGER, archives);
+  const ledger = new Ledger(fs, fakeClock(), fakeIds(), LEDGER, { archives });
   return { fs, archives, ledger };
 }
 

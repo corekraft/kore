@@ -22,16 +22,25 @@ function ledgerCopyBlocks(tasks: string): string[] {
     .filter((block) => /ledger copy/.test(block.split("\n")[0] ?? ""));
 }
 
+function copyTasks(tasks: string, prefix: string): string[] {
+  return ledgerCopyBlocks(tasks).filter((block) => block.startsWith(prefix));
+}
+
 describe("the agents role installs the stage-ledger copy timer only while its local flag is on", () => {
   it("installs the service and timer units, then enables the timer, each only while the flag is on", () => {
     const tasks = read("tasks/main.yaml");
-    const installs = ledgerCopyBlocks(tasks).filter((block) =>
-      /^(Install|Run) the stage ledger copy/.test(block),
-    );
+    const installs = copyTasks(tasks, "Install the stage ledger copy");
+    const runs = copyTasks(tasks, "Run the stage ledger copy");
 
-    expect(installs).toHaveLength(3);
+    expect(installs).toHaveLength(2);
+    expect(runs).toHaveLength(1);
     for (const block of installs) {
       expect(block).toMatch(/^ {2}when: agents_ledger_copy_enabled$/m);
+    }
+    for (const block of runs) {
+      expect(block).toMatch(
+        /^ {2}when: agents_ledger_copy_enabled and not \(ansible_check_mode and agents_ledger_copy_timer_install\.changed\)$/m,
+      );
     }
     expect(tasks).toMatch(
       /dest: \/etc\/systemd\/system\/kore-ledger-copy\.service\n {4}owner: root/,

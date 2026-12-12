@@ -38,6 +38,10 @@ export const POST_COMMAND = "decision post brief";
 
 const RESEARCHER = "researcher";
 
+const TITLE_PREFIX = "Decision: ";
+
+const TITLE_LIMIT = 256;
+
 const MODEL = /^[a-z0-9][a-z0-9._-]{0,99}$/;
 
 export interface FiledBrief {
@@ -126,7 +130,20 @@ function writerOf(env: BriefPorts["env"]): { sender: Sender; writer: Writer } {
 }
 
 function titleOf(brief: DecisionBrief): string {
-  return `Decision: ${brief.question.replace(/\s+/g, " ").trim()}`;
+  return `${TITLE_PREFIX}${brief.question.replace(/\s+/g, " ").trim()}`;
+}
+
+function refuseLongTitle(title: string): void {
+  if (title.length > TITLE_LIMIT) {
+    throw new DecisionError(
+      incomplete([
+        {
+          field: "question",
+          reason: `the issue title would be ${title.length} characters, and GitHub allows at most ${TITLE_LIMIT}. Shorten the question so the title fits.`,
+        },
+      ]),
+    );
+  }
 }
 
 export async function postBrief(
@@ -141,6 +158,8 @@ export async function postBrief(
     throw new DecisionError(incomplete(parsed.missing));
   }
   const { brief } = parsed;
+  const title = titleOf(brief);
+  refuseLongTitle(title);
   if (carriesApproval(body)) {
     throw new DecisionError(APPROVAL_REFUSAL);
   }
@@ -155,7 +174,6 @@ export async function postBrief(
     await checkSuperseded(ports, supersedes, BRIEF_LABEL);
   }
   const text = withoutSender(body.replace(/\r\n/g, "\n")).trim();
-  const title = titleOf(brief);
   const rendered = renderBrief(sender, writer, text);
   const resumed =
     supersedes === undefined

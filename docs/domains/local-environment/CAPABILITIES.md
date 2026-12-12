@@ -75,7 +75,7 @@ Minikube profile once, by hand.
 
 ## local-shared-cluster-locks
 
-Worktrees that share one local cluster share its [environment lock](../context-map.md#from-kore-cli) and the exclusive
+Worktrees that share one local cluster share its [environment lock](../shared-domain-terms-operator-portal-to-kore-cli.md#from-kore-cli) and the exclusive
 host lease. The environment lock is a host file, `~/.kore/locks/<cluster>.lock`,
 keyed by the cluster name, not a Lease in the cluster: a mutation waits for a
 live holder, names the holder's pid, worktree and lock path, and is refused if

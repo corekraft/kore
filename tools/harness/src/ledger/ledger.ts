@@ -52,14 +52,60 @@ export interface ListResult {
 
 export type LedgerLine = { event: LedgerEvent } | { skipped: true };
 
+export class LedgerPin {
+  private kept: string[] | undefined;
+
+  constructor(
+    private readonly fs: FileSystem,
+    private readonly clock: Clock,
+    private readonly path: string,
+  ) {}
+
+  async lines(): Promise<readonly string[]> {
+    this.kept ??= await stableRead(this.fs, this.clock, this.path, () =>
+      this.readAll(),
+    );
+    return this.kept;
+  }
+
+  keep(line: string): void {
+    this.kept?.push(line);
+  }
+
+  private async readAll(): Promise<string[]> {
+    const lines: string[] = [];
+    try {
+      for await (const line of this.fs.readLines(this.path)) {
+        lines.push(line);
+      }
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
+        throw error;
+      }
+    }
+    return lines;
+  }
+}
+
+export interface LedgerOptions {
+  archives?: ArchiveFiles;
+  pin?: LedgerPin;
+}
+
 export class Ledger {
+  private readonly archives: ArchiveFiles;
+  private readonly pin: LedgerPin | undefined;
+
   constructor(
     private readonly fs: FileSystem,
     private readonly clock: Clock,
     private readonly ids: IdSource,
     readonly path: string,
-    private readonly archives: ArchiveFiles = nodeArchiveFiles,
-  ) {}
+    options: LedgerOptions = {},
+  ) {
+    this.archives = options.archives ?? nodeArchiveFiles;
+    this.pin = options.pin;
+  }
 
   async record(input: unknown): Promise<RecordResult> {
     const parsed = parseEvent(input, "input");
@@ -73,10 +119,11 @@ export class Ledger {
       id: given.id ?? this.ids.next(),
       recordedAt: this.clock.now().toISOString(),
     };
-    const line = `${JSON.stringify(event)}\n`;
+    const text = JSON.stringify(event);
     await withAppendLock(this.fs, this.clock, this.path, () =>
-      this.fs.appendFile(this.path, line),
+      this.fs.appendFile(this.path, `${text}\n`),
     );
+    this.pin?.keep(text);
     return { ok: true, event };
   }
 
@@ -86,7 +133,9 @@ export class Ledger {
     try {
       for await (const slot of history(archived, this.live())) {
         if (slot.from === "live") {
-          const line = lineOf(slot.line, filter);
+          const line = mayHold(slot.line, filter)
+            ? lineOf(slot.line, filter)
+            : undefined;
           if (line !== undefined) {
             yield line;
           }
@@ -125,6 +174,10 @@ export class Ledger {
   }
 
   private async *live(): AsyncIterable<string> {
+    if (this.pin !== undefined) {
+      yield* await this.pin.lines();
+      return;
+    }
     try {
       yield* this.fs.readLines(this.path);
     } catch (error) {
@@ -187,6 +240,14 @@ export class Ledger {
 }
 
 async function* none(): AsyncIterable<Placed<ArchiveEntry>> {}
+
+function mayHold(text: string, filter: ListFilter): boolean {
+  return filter.kind === undefined || mayHoldKind(text, filter.kind);
+}
+
+function mayHoldKind(text: string, kind: Kind): boolean {
+  return text.includes(`"kind":${JSON.stringify(kind)}`);
+}
 
 function lineOf(text: string, filter: ListFilter): LedgerLine | undefined {
   const event = parseStoredLine(text);

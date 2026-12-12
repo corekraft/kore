@@ -42,7 +42,7 @@ The platform's names are one per-environment field too, `platform` in
 (`platform`). The local domain is `kore.internal` (ADR 0147). `kore.local` was a deprecated
 alias, a listener on the local Gateway with no names of its own, and is removed
 (ADR 0176). The names under `kore.internal` resolve only
-while `platform-dns` is on and the resolver file is installed
+while the resolver file is installed
 (`kore dns install`). `kore` validates both before any cluster command (a lowercase DNS
 name of at least two labels, and one lowercase label). `domain` is the field
 every copy of the domain derives from: the Gateway hostname, the platform APIs,
@@ -156,21 +156,19 @@ with an empty list when nothing is retained.
 The local Gateway answers on `https://kore.internal/` (or your route path)
 from this machine only: the host port binds `127.0.0.1`, and a cluster created
 before that binding is refused until it is recreated (ADR 0131).
-While `platform-dns` is off, `kore.internal` resolves through the hosts entry you
-already have; kore writes none.
+Without the resolver file, `kore.internal` does not resolve; `kore dns install`
+writes it.
 The k3d load balancer maps host port `443` to the Gateway Service's node port
 (30443), so no tunnel process is needed ([ADR 0085](docs/domains/local-environment/decisions/0085-k3d-gateway-answers-through-a-node-port.md)).
 `platform up` waits for the Gateway Service to publish the configured node
 port before it reports the Gateway ready.
 
-With the `platform-dns` flag on, the local overlay also publishes the Gateway
-on `127.0.0.1:443`, the port names resolve to, and the platform DNS on
-`127.0.0.1:1053`, over both TCP and UDP, through the same load balancer
-(node port 31053 on the `kore-platform-dns` Service in `kore-dns`). The two
-mappings in `k3d.ports` name the flag, so with it off they are not created,
-compared for drift or probed. k3d fixes ports when it creates the cluster, so
-turning the flag on for a cluster created without them fails the drift check
-with the recreate instruction (`kore local down --prune`, then `kore local up`).
+The local overlay also publishes the Gateway on `127.0.0.1:443`, the port names
+resolve to, and the platform DNS on `127.0.0.1:1053`, over both TCP and UDP,
+through the same load balancer (node port 31053 on the `kore-platform-dns`
+Service in `kore-dns`). k3d fixes ports when it creates the cluster, so a
+cluster created before these mappings existed fails the drift check with the
+recreate instruction (`kore local down --prune`, then `kore local up`).
 The `kore-dns` namespace is exempt from image enrollment so the DNS answers
 before anything else
 ([ADR 0132](docs/domains/names-certificates/decisions/0132-local-names-resolve-through-platform-dns-and-one-loopback-entry-point.md)).
@@ -256,6 +254,25 @@ new one. Images signed with the old key are denied until they are signed again
 (`kore app up` signs again). Managed environments refuse: they trust release
 identities, not a key. Safe to rerun after a failure. The opt-in live proof is
 `npm --prefix tools/kore run test:live:signer`.
+
+### Proving NetworkPolicy enforcement
+
+The opt-in live proof asks whether the local cluster enforces Kubernetes
+NetworkPolicy, for a namespace enrolled in the ambient mesh and one that is not.
+It creates two throwaway namespaces per pair, deletes all four when it ends (also
+after a failure), and changes no Kore resource:
+
+```sh
+mise exec -- npm --prefix tools/kore run test:live:network-policy
+```
+
+The run takes the live lock, so one live run at a time on the idle host. For each
+pair a client in one namespace must connect to a server in the other before any
+policy, be blocked under a default-deny policy, and connect again under an
+explicit allow for one labelled client. The test fails with the observed outcome
+per pair; the verdict is `enforced`, `not enforced`, or `mixed`. Record the verdict
+and the cluster arguments on the issue it proves. It is never part of an ordinary
+run.
 
 ### Storage classes
 
@@ -386,7 +403,7 @@ is the source of truth.
 | `kore signer`   | Swaps the local cosign signing key and republishes only the public key to Policy Controller (`swap-key --yes`).                                                                                                                                                                                                                                                |
 | `kore secrets`  | Syncs local secrets, including the generated API token, into the cluster.                                                                                                                                                                                                                                                                                      |
 | `kore trust`    | Installs the local certificate authority before the Gateway is configured.                                                                                                                                                                                                                                                                                     |
-| `kore dns`      | Writes or removes the host resolver file for the platform domain, pointing it at the platform DNS on loopback (ADR 0132). Asks before `sudo` unless `--yes`; `kore local up` runs the install itself with `platform-dns` on, on a terminal; `uninstall` removes only a file kore wrote.                                                                        |
+| `kore dns`      | Writes or removes the host resolver file for the platform domain, pointing it at the platform DNS on loopback (ADR 0132). Asks before `sudo` unless `--yes`; `kore local up` runs the install itself, on a terminal; `uninstall` removes only a file kore wrote.                                                                        |
 | `kore ops`      | Offline checks: dependency inventory and integrity, recovery objectives, upgrade from the previous release, CRD safety. Read-only.                                                                                                                                                                                                                             |
 | `kore policy`   | Records audit evidence, promotes one Gatekeeper constraint from dryrun to deny on clean evidence, or rolls it back. Edits the repository only.                                                                                                                                                                                                                 |
 | `kore journal`  | Lists recent mutating operations and flags interrupted ones. Read-only.                                                                                                                                                                                                                                                                                        |

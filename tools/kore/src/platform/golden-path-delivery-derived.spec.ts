@@ -1,7 +1,10 @@
 import { beforeEach, expect, test, vi } from "vitest";
 import { claimedNameValues } from "./golden-path-delivery-claimed-names.js";
 import { refuseUnacceptedDatabases } from "./golden-path-delivery-database-claims.js";
-import { derivedValues } from "./golden-path-delivery-derived.js";
+import {
+  derivedValues,
+  recordOrganizationHostValues,
+} from "./golden-path-delivery-derived.js";
 import { fakeRepository, fakeRunner } from "./platform-support.js";
 
 vi.mock("./golden-path-delivery-database-claims.js");
@@ -83,3 +86,35 @@ test("the claimed names are passed alongside the database values", async () => {
     claimedNames: { shop: ["shop.example.com"] },
   });
 });
+
+test("while the record-organization-host flag is on, each host takes the Service record's organization", () => {
+  const base = fakeRepository();
+  const environment = {
+    ...base.environment,
+    platform: { domain: "kore.internal", organizationId: "platform" },
+    features: { "record-organization-host": true },
+  };
+  expect(recordOrganizationHostValues(environment)).toEqual({
+    recordOrganizationHost: true,
+    platformOrganization: "platform",
+  });
+});
+
+test.each([
+  ["off", { "record-organization-host": false }],
+  ["absent", {}],
+])(
+  "while the record-organization-host flag is %s, every host takes the platform organization, whatever the record says",
+  (_state, features) => {
+    const base = fakeRepository();
+    const environment = {
+      ...base.environment,
+      platform: { domain: "kore.internal", organizationId: "platform" },
+      features,
+    };
+    expect(recordOrganizationHostValues(environment)).toEqual({
+      recordOrganizationHost: false,
+      platformOrganization: "platform",
+    });
+  },
+);

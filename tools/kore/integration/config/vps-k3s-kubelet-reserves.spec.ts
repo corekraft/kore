@@ -43,14 +43,17 @@ test("the kubelet settings come from the vps overlay's cluster.kubelet and the k
   }
 });
 
-test("k3s-kubelet-reserves is off in vps and managed-example, absent from local, and listed in the flag manifest for those two environments only", async () => {
+test("k3s-kubelet-reserves is off in vps and managed-example, absent from local, and listed in the flag manifest for the four k3s hosts only", async () => {
   for (const name of ["managed-example", "vps"]) {
     const { environment, flags } = await loadRepository(name);
     assert.equal(environment.features?.["k3s-kubelet-reserves"], false, name);
     const entry = flagEntry(flags, "k3s-kubelet-reserves");
     assert.ok(entry, "the manifest has an entry for the flag");
     assert.equal(entry.kind, "environment");
-    assert.deepEqual([...entry.applies].sort(), ["managed-example", "vps"]);
+    assert.deepEqual(
+      [...entry.applies].sort(),
+      ["managed-example", "nonprod", "prod", "vps"],
+    );
   }
   const local = await loadRepository("local");
   assert.equal(local.environment.features?.["k3s-kubelet-reserves"], undefined);
@@ -78,8 +81,11 @@ test("with the flag off the config template renders exactly today's file: every 
       "# The API is reached over the tailnet only; the firewall drops 6443 publicly.",
       "tls-san:",
       "  - {{ inventory_hostname }}",
-      "  - {{ ansible_facts['tailscale0']['ipv4']['address'] }}",
+      "  - {{ k3s_tls_san_address }}",
       "secrets-encryption: true",
+      "{% if k3s_bind_address | length > 0 %}",
+      "bind-address: {{ k3s_bind_address }}",
+      "{% endif %}",
       "",
     ].join("\n"),
   );

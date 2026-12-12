@@ -2,10 +2,9 @@ import { access } from "node:fs/promises";
 import { join, relative } from "node:path";
 import type { Repository } from "../config/index.js";
 import {
+  applyRegistryPullSecret,
   koreManagesRegistryAuth,
   loadRegistryCredential,
-  registryAddress,
-  registryPullSecret,
   type LockedImage,
 } from "../images/index.js";
 import {
@@ -204,32 +203,7 @@ async function distributeSignatureCredential(
     return;
   }
   const credential = await loadRegistryCredential(repository, runner, "read");
-  await runner.run(
-    "kubectl",
-    [
-      "--context",
-      repository.environment.kubeContext,
-      "apply",
-      "--server-side",
-      "--field-manager=kore-app",
-      "--force-conflicts",
-      "--filename=-",
-    ],
-    {
-      capture: true,
-      input: JSON.stringify({
-        apiVersion: "v1",
-        kind: "List",
-        items: [
-          registryPullSecret(
-            registryAddress(repository),
-            credential,
-            namespace,
-          ),
-        ],
-      }),
-    },
-  );
+  await applyRegistryPullSecret(repository, runner, namespace, credential);
 }
 
 async function installRelease(

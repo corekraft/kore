@@ -3,7 +3,7 @@ import { beforeEach, expect, test, vi } from "vitest";
 import {
   koreManagesRegistryAuth,
   loadRegistryCredential,
-  registryPullSecret,
+  applyRegistryPullSecret,
 } from "../images/index.js";
 import {
   argsFingerprint,
@@ -132,28 +132,23 @@ test("a refused enrollment never distributes the registry credential", async () 
   const { runner, run } = fakeRunner(() => "");
   await expect(enrollNamespace(repository, runner, name)).rejects.toThrow();
   expect(loadRegistryCredential).not.toHaveBeenCalled();
+  expect(applyRegistryPullSecret).not.toHaveBeenCalled();
   expect(run).toHaveBeenCalledTimes(2);
 });
 
 test("enrollment gives the namespace only the read-only registry identity, as its signature pull Secret", async () => {
-  const { runner, run } = fakeRunner(() => "true");
+  const { runner } = fakeRunner(() => "true");
   await enrollNamespace(repository, runner, name);
   expect(loadRegistryCredential).toHaveBeenCalledWith(
     repository,
     runner,
     "read",
   );
-  expect(registryPullSecret).toHaveBeenCalledWith(
-    "registry.kore.local:30500",
-    { username: "kore-read" },
+  expect(applyRegistryPullSecret).toHaveBeenCalledExactlyOnceWith(
+    repository,
+    runner,
     name,
-  );
-  expect(run.mock.calls[2]?.[2]?.input).toBe(
-    JSON.stringify({
-      apiVersion: "v1",
-      kind: "List",
-      items: [{ metadata: { name: "kore-registry-pull" } }],
-    }),
+    { username: "kore-read" },
   );
 });
 
@@ -162,6 +157,7 @@ test("an external registry keeps the provider's credentials, so no in-cluster pu
   const { runner, run } = fakeRunner(() => "true");
   await enrollNamespace(repository, runner, name);
   expect(loadRegistryCredential).not.toHaveBeenCalled();
+  expect(applyRegistryPullSecret).not.toHaveBeenCalled();
   expect(run).toHaveBeenCalledTimes(2);
 });
 

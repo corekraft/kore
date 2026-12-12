@@ -1,5 +1,5 @@
 import type { Runner } from "../runtime/index.js";
-import { LanesError } from "./lanes-error.js";
+import { LanesError, NoBdDatabaseError } from "./lanes-error.js";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -25,7 +25,7 @@ export async function resolveBdDatabase(
       typeof message === "string" && message !== ""
         ? message
         : done.stderr.trim() || "no output";
-    throw new LanesError(
+    throw new NoBdDatabaseError(
       `bd where found no database for ${root}: ${cause.replace(/\.$/, "")}. Point BEADS_DIR at the lanes database, or run bd init in the checkout, then rerun.`,
     );
   }

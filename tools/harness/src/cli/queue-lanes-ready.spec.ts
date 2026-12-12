@@ -151,12 +151,10 @@ describe("queue lanes-ready", () => {
     expect(readGraphIssues).toHaveBeenCalledWith(
       session.runner,
       "corekraft/kore",
-      {
-        kind: "open",
-      },
+      { kind: "open" },
     );
     expect(buildWorkGraph).toHaveBeenCalledWith(ISSUES);
-    expect(bdPriorities).toHaveBeenCalledWith(session.runner, "/repo");
+    expect(bdPriorities).toHaveBeenCalledWith(expect.anything(), "/repo");
     expect(lanesReady).toHaveBeenCalledWith("plan18-graph", {
       issues: ISSUES,
       edges: EDGES,

@@ -174,7 +174,7 @@ async function lanesReadyRun(context: CommandContext): Promise<number> {
   const root = await context.deps.root();
   const issues = await openIssues(context, root);
   const graph = graphOf(issues);
-  const priorities = await bdPriorities(context.deps.runner, root);
+  const priorities = await bdPriorities(context.deps, root);
   const ranking = await rankingOf(context);
   const ready = lanesReady(lane, {
     issues,

@@ -10,9 +10,11 @@ import {
   gatherChecks,
   approvedHead,
   carriedTrailOf,
+  INTEGRATION_JOB,
   isLightPullRequest,
   job,
   lightHeadsOf,
+  localFlagOn,
   sendBackStanding,
   readPr,
   RELEASE_BRANCH,
@@ -44,6 +46,7 @@ import {
   rankingOf,
 } from "./queue-lanes-ready.js";
 
+const INTEGRATION_FLAG = "judge-integration-check";
 const REFERENCE = /Refs #(\d+)/;
 const PULL_FIELDS =
   "number,baseRefName,headRefOid,mergeStateStatus,body,reviews,comments";
@@ -82,6 +85,7 @@ interface ReadScope {
   readonly mode: ReadMode;
   readonly owner: string;
   readonly releaseGate: boolean;
+  readonly integration: boolean;
   readonly waitForChecks: boolean;
   readonly carryOn: boolean;
   readonly fullRuns: () => Promise<FullRunRow[]>;
@@ -146,8 +150,9 @@ async function fullFactsOf(
     carryOn: scope.carryOn,
     warn: (line: string) => context.deps.stderr(`${line}\n`),
   };
+  const integration = scope.integration ? { integration: true } : {};
   const checks = await judgeRead(() =>
-    checksOf(scope, { repo, pr, runs, carry }, view, trusted),
+    checksOf(scope, { repo, pr, runs, carry, ...integration }, view, trusted),
   );
   const evidence = mode.app ? head : await evidenceAt(scope, pull);
   return {
@@ -184,11 +189,12 @@ const releaseRow = (
   row["isCrossRepository"] === false;
 
 async function pendingChecksOf(
-  { context, repo, root, mode }: ReadScope,
+  { context, repo, root, mode, integration }: ReadScope,
   pr: number,
 ): Promise<string[]> {
   const view = await judgeRead(() => readPr(context, root, repo, pr));
-  const required = mode.app ? [CI_JOB] : [CI_JOB, SCAN_JOB];
+  const named = mode.app ? [CI_JOB] : [CI_JOB, SCAN_JOB];
+  const required = integration ? [...named, INTEGRATION_JOB] : named;
   return required.filter((name) => job(view, name).result === "pending");
 }
 
@@ -252,12 +258,14 @@ export async function readMergeQueue(
   const priorities = itemsOf({
     issues,
     edges: graph.edges,
-    priorities: await bdPriorities(context.deps.runner, root),
+    priorities: await bdPriorities(context.deps, root),
     ranking,
     products: productsOf(graph),
   });
   const releaseGate =
     !mode.app && (await judgeRead(() => releaseProofOn(context.deps)));
+  const integration =
+    !mode.app && (await localFlagOn(context.deps.fs, root, INTEGRATION_FLAG));
   const fields = releaseGate ? RELEASE_FIELDS : PULL_FIELDS;
   const rows = await listRows(
     context,
@@ -280,6 +288,7 @@ export async function readMergeQueue(
     mode,
     owner,
     releaseGate,
+    integration,
     waitForChecks: carryOn,
     carryOn,
     fullRuns,

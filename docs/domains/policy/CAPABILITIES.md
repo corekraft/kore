@@ -147,4 +147,4 @@ Refinements of 2026-11-29).
   admission gate or to a constraint, it files a capability request against
   Admission policy, which then waits as an unranked request until the owner
   ranks this domain or the request
-  ([context map](../context-map.md#dormant-domains)).
+  ([Dormant domains](../dormant-domains.md)).

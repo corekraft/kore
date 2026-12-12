@@ -7,6 +7,7 @@ describe("lanes domain surface", () => {
       "FACTORY_LANE",
       "LEAD_LOAD_LIMIT",
       "LanesError",
+      "NoBdDatabaseError",
       "applyWrites",
       "describeWrite",
       "laneOf",

@@ -11,7 +11,7 @@ shared term in the [context map](../context-map.md#shared-terms): from it this
 domain uses the flag terms (feature flag, environment flag, flag manifest,
 proof run) and the app model terms (service, suborg, suborg namespace). A word
 with another meaning elsewhere is listed as a pair under
-[Terms with two meanings](../context-map.md#terms-with-two-meanings).
+[Terms with two meanings](../terms-with-two-meanings.md).
 
 **Ambient mesh**:
 Istio in ambient mode: istiod as the control plane, the istio-cni node agent

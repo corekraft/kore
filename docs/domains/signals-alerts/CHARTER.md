@@ -1,7 +1,7 @@
 ---
 status: active
 summary: Signals and alerts owns the alert rules and the one notify-only alert path, Grafana's single email contact point with the address read at run time, and the contract any domain follows to put an alert on it; it never owns the signals the rules read, never adds a second alert route, and no alert it sends ever blocks, rolls back, scales or turns a flag off.
-last-verified: 2026-12-04
+last-verified: 2026-12-12
 owns:
   [
     "docs/domains/signals-alerts/**",
@@ -18,10 +18,12 @@ owns:
     "infra/environments/vps/values/prometheus-disk-alerts.yaml",
     "tools/kore/src/config/alert-email*",
     "tools/kore/src/config/alert-forwarding*",
+    "tools/kore/src/config/alert-probe-rule*",
     "tools/kore/src/platform/alert-delivery*",
     "tools/kore/src/security/smtp-secret*",
     "tools/kore/integration/config/alert-email-defaults.spec.ts",
     "tools/kore/integration/config/alert-forwarding.spec.ts",
+    "tools/kore/integration/config/service-probe-alert-rule*",
     "tools/kore/integration/config/platform-alert-rules*",
     "tools/kore/integration/config/prometheus-disk-alerts-flag.spec.ts",
     "tools/kore/integration/config/vps-disk-alert-rules.spec.ts",
@@ -69,6 +71,15 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
   `ServiceRestartLoop` for each Service as Grafana-managed rules in
   `kore-service-rules`. Each reads a recorded evidence series, never a raw
   query. Decided by ADRs 0114 and 0177, behind `platform-portal`.
+- **Probe-failure alert for a registered Service**
+  (capability `service-probe-failure-alert`). Under `service-probes`, the
+  service-observability chart adds `ServiceProbeFailed` to each Service's group
+  in `kore-service-rules`. It is notify-only and fires while that Service's
+  HTTPS probe reads `probe_success` below one. The rule names the Service and
+  the HTTPS probe, not the failing step. It is built behind the flag and the
+  flag stays off: no environment turns it on until a live run is recorded.
+  Decided by [Service alert rules are Grafana-managed rules over the Prometheus datasource](decisions/0177-service-alert-rules-are-grafana-managed-rules-over-the-prometheus-datasource.md)
+  and [Give the platform organization default dashboards, notify-only alerts and default retention](decisions/0114-give-the-platform-organization-default-dashboards-notify-only-alerts-and-default-retention.md).
 - **Node disk and volume fill alerts**
   (capability `disk-fill-alerts`). Under `prometheus-disk-alerts`, the vps
   metrics store records the free-space series `kore:node_filesystem_free_ratio`
@@ -181,10 +192,10 @@ nothing else from this domain:
   [ADR 0051](../telemetry/decisions/0051-telemetry-retention-and-alerting.md)
   (`proposed`), with contact points from each `Organization`, and would come
   as a filed capability request once a tenant exists.
-- **SLO burn-rate alerts and a probe-failure alert.** Signals and alerts does
-  not offer them today. The SLO alerts wait on their own ADR (#1158, then
-  #1159 to #1162) and the probe-failure alert on the Blackbox Exporter probes
-  (#1245); all are paused and undecided, so neither is a capability yet.
+- **SLO burn-rate alerts.** Signals and alerts does not offer them today. They
+  wait on their own ADR ([Confirm Sloth's licence and promtool check and write the SLO alert rules ADR](https://github.com/corekraft/kore/issues/1158), then [Promtool-test the existing service alert rules from a rendered file](https://github.com/corekraft/kore/issues/1159) through [Run the generated SLO rules live once and record the outcome](https://github.com/corekraft/kore/issues/1162)), are paused and undecided,
+  so they are not a capability yet. The probe-failure alert is offered above,
+  built behind `service-probes`.
 - **The signals themselves.** Signals and alerts does not collect, store or
   retain telemetry, and does not define the evidence series; Telemetry and
   Evidence and activation do. A missing signal comes as a capability request
@@ -291,6 +302,9 @@ The `owns:` globs above are the claim; the ownership check reads them.
 - The Service alert group settings and the alert destination:
   `infra/charts/service-observability/Chart.yaml`, `values.yaml` and
   `values.schema.json`, which the Service rules template reads.
+- The probe-failure alert's Helm argument, `alert-probe-rule.ts`, with its
+  spec, and its render test `tools/kore/integration/config/service-probe-alert-rule.spec.ts`.
+  The argument is passed only to the service-observability component.
 - The path: `alert-email.ts` (settings, validation and the contact point's
   Helm arguments), `alert-forwarding.ts` (the alerting sidecar's Helm
   arguments) and `smtp-secret.ts` (the SMTP login's stdin apply), with their

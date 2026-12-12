@@ -1,11 +1,30 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { JudgeError } from "../judge/index.js";
-import { FakeRunner } from "../testing/index.js";
+import type { RunResult, Runner } from "../runtime/index.js";
 import { installDependencies, touchedPackages } from "./dependencies.js";
+
+vi.mock("../judge/index.js", async (importOriginal) => ({
+  JudgeError: (await importOriginal<typeof import("../judge/index.js")>())
+    .JudgeError,
+}));
 
 const DIR = "/repo/.kore/evidence/pr-2201-0123456789ab";
 const HEAD = "0123456789abcdef0123456789abcdef01234567";
 const MERGE_BASE = "1111222233334444555566667777888899990000";
+const SUCCESS: RunResult = { stdout: "", stderr: "", code: 0 };
+const ERESOLVE: RunResult = {
+  stdout: "",
+  stderr: "npm ERR! ERESOLVE\n",
+  code: 1,
+};
+
+function runnerAnswering(answer: (args: readonly string[]) => RunResult) {
+  const run = vi.fn<Runner["run"]>((_command, args) =>
+    Promise.resolve(answer(args)),
+  );
+  const runner: Runner = { run };
+  return { runner, run };
+}
 
 describe("touchedPackages names the packages whose files a change touches", () => {
   it("names tools/kore when a changed path is under it", () => {
@@ -72,7 +91,7 @@ describe("touchedPackages names the packages whose files a change touches", () =
 
 describe("installDependencies installs each package's dependencies from its lockfile in the checkout", () => {
   it("runs npm ci for the package in the checkout, without lifecycle scripts, preferring the cache", async () => {
-    const runner = new FakeRunner();
+    const { runner, run } = runnerAnswering(() => SUCCESS);
 
     await installDependencies(
       runner,
@@ -82,23 +101,23 @@ describe("installDependencies installs each package's dependencies from its lock
       ["tools/kore"],
     );
 
-    expect(runner.calls).toEqual([
-      {
-        command: "npm",
-        args: [
+    expect(run.mock.calls).toEqual([
+      [
+        "npm",
+        [
           "ci",
           "--prefix",
           "tools/kore",
           "--ignore-scripts",
           "--prefer-offline",
         ],
-        options: { cwd: DIR },
-      },
+        { cwd: DIR },
+      ],
     ]);
   });
 
   it("installs nothing when no package is given", async () => {
-    const runner = new FakeRunner();
+    const { runner, run } = runnerAnswering(() => SUCCESS);
 
     await installDependencies(
       runner,
@@ -108,18 +127,13 @@ describe("installDependencies installs each package's dependencies from its lock
       [],
     );
 
-    expect(runner.calls).toEqual([]);
+    expect(run).not.toHaveBeenCalled();
   });
 });
 
 describe("installDependencies names the checkout it installs in by its label and commit", () => {
   it("names the merge base, not the head, when the checkout is the merge base's", async () => {
-    const runner = new FakeRunner([
-      {
-        match: (command) => command === "npm",
-        result: { code: 1, stderr: "npm ERR! ERESOLVE\n" },
-      },
-    ]);
+    const { runner } = runnerAnswering(() => ERESOLVE);
 
     const failure = await installDependencies(
       runner,
@@ -140,12 +154,9 @@ describe("installDependencies names the checkout it installs in by its label and
 
 describe("installDependencies stops at a failed install and names its cause", () => {
   it("installs each package in the order given, and stops at the first that fails", async () => {
-    const runner = new FakeRunner([
-      {
-        match: (command, args) => command === "npm" && args[2] === "tools/kore",
-        result: { code: 1, stderr: "npm ERR! ERESOLVE\n" },
-      },
-    ]);
+    const { runner, run } = runnerAnswering((args) =>
+      args[2] === "tools/kore" ? ERESOLVE : SUCCESS,
+    );
 
     await expect(
       installDependencies(runner, DIR, 2201, { label: "head", commit: HEAD }, [
@@ -154,16 +165,11 @@ describe("installDependencies stops at a failed install and names its cause", ()
       ]),
     ).rejects.toThrow(JudgeError);
 
-    expect(runner.calls.map((call) => call.args[2])).toEqual(["tools/kore"]);
+    expect(run.mock.calls.map(([, args]) => args[2])).toEqual(["tools/kore"]);
   });
 
   it("names the package, the PR, the head, npm's error and how to recover when an install fails", async () => {
-    const runner = new FakeRunner([
-      {
-        match: (command) => command === "npm",
-        result: { code: 1, stderr: "npm ERR! ERESOLVE\n" },
-      },
-    ]);
+    const { runner } = runnerAnswering(() => ERESOLVE);
 
     const failure = await installDependencies(
       runner,
@@ -182,12 +188,11 @@ describe("installDependencies stops at a failed install and names its cause", ()
   });
 
   it("says no output when npm prints nothing on a failed install", async () => {
-    const runner = new FakeRunner([
-      {
-        match: (command) => command === "npm",
-        result: { code: 2, stderr: "" },
-      },
-    ]);
+    const { runner } = runnerAnswering(() => ({
+      stdout: "",
+      stderr: "",
+      code: 2,
+    }));
 
     const failure = await installDependencies(
       runner,

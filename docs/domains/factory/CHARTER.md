@@ -350,7 +350,7 @@ questions).
 ## Owned code
 
 The context map's Code lines are a starting point, not the claim: the `owns:`
-globs above are the claim ([context map](../context-map.md#dormant-domains)).
+globs above are the claim ([Dormant domains](../dormant-domains.md)).
 This domain claims:
 
 - its charter folder, `docs/domains/factory/**`;

@@ -140,6 +140,9 @@ export const AGENT_NAMES = [
   "kore.orchestrator.app-id",
   "kore.orchestrator.installation-id",
   "kore.orchestrator.private-key",
+  "kore.reader.app-id",
+  "kore.reader.installation-id",
+  "kore.reader.private-key",
 ];
 
 export const JUDGE_NAMES = [

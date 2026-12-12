@@ -12,7 +12,7 @@ domain uses the product-lane terms (capability, domain, charter, platform-wide
 ADR) and _code domain_. The domain terms it shares with another domain are
 listed at the end, linked to the map and not repeated here. Three words here have
 another meaning elsewhere, and the map lists each as a pair under
-[Terms with two meanings](../context-map.md#terms-with-two-meanings): **Candidate**,
+[Terms with two meanings](../terms-with-two-meanings.md): **Candidate**,
 **Lock** and **Enrollment**. Lock's Images sense is the release image lock defined
 below, and Enrollment's is image admission enrollment.
 
@@ -98,7 +98,7 @@ _Avoid_: Seed list (alone), bootstrap image list
 
 **Platform image inventory**:
 The record of every running platform image, taken before the
-[admission gate](../context-map.md#shared-domain-terms) opens ([ADR 0056](decisions/0056-platform-image-inventory.md#decision)).
+[admission gate](../shared-domain-terms-operator-portal-to-kore-cli.md#from-admission-policy) opens ([ADR 0056](decisions/0056-platform-image-inventory.md#decision)).
 _Avoid_: Image scan, SBOM
 
 **Platform image mirror**:
@@ -164,7 +164,9 @@ _Avoid_: Provenance, report
 
 ## Shared domain terms this domain uses
 
-Each is defined once in the [context map](../context-map.md#shared-domain-terms)
+Each is defined once in the [context map](../context-map.md#shared-domain-terms),
+or, for the Admission policy and Local environment terms, in
+[Shared domain terms: Operator portal to Kore CLI](../shared-domain-terms-operator-portal-to-kore-cli.md),
 and used here in the same sense:
 
 - **Constraint**, **Dryrun** and **Deny**, the Admission policy terms the image
@@ -176,7 +178,7 @@ and used here in the same sense:
 - **Distroless runtime image**, the runtime image rule ADR 0116 sets. The golden
   path and Data protection use it in the same sense.
 
-Three of the map's [Terms with two meanings](../context-map.md#terms-with-two-meanings)
+Three of the map's [Terms with two meanings](../terms-with-two-meanings.md)
 also apply here: **Candidate**, defined above, **Lock**, whose Images sense is
 the release image lock, and **Enrollment**, whose Images sense is image admission
 enrollment.

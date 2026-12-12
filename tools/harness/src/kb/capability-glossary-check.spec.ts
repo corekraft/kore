@@ -8,7 +8,7 @@ const APP_RELEASE = "docs/domains/app-release/GLOSSARY.md";
 const CAPABILITIES = "docs/domains/images/CAPABILITIES.md";
 
 const FIX_TERM =
-  "keep one definition; a term with two meanings is listed as a pair in docs/domains/context-map.md";
+  "keep one definition; a term with two meanings is listed as a pair in docs/domains/terms-with-two-meanings.md";
 
 const input = (
   problems: DomainInput["documents"]["problems"],

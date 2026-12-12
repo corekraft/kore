@@ -46,6 +46,7 @@ test("the decision schedule's timer unit is copied into systemd, root-owned", as
       "    owner: root",
       "    group: root",
       '    mode: "0644"',
+      "  register: agents_decision_schedule_timer_install",
       "",
     ].join("\n"),
   );
@@ -64,6 +65,7 @@ test("the decision schedule's timer is enabled and started on the loop host only
       "    daemon_reload: true",
       '    enabled: "{{ agents_loop_host }}"',
       "    state: \"{{ 'started' if agents_loop_host else 'stopped' }}\"",
+      "  when: not (ansible_check_mode and agents_decision_schedule_timer_install.changed)",
       "",
     ].join("\n"),
   );

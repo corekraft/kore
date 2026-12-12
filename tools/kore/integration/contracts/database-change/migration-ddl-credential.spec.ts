@@ -53,7 +53,6 @@ async function migrate(
   });
   return { outcome, database, logged };
 }
-
 function calls(stub: Stub): string[] {
   return stub.requests.map((request) => `${request.method} ${request.path}`);
 }

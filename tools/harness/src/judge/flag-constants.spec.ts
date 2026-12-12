@@ -148,3 +148,118 @@ describe("harnessFlagConstantsOf reads only what a counted change can reach", ()
     ).rejects.toThrow("API rate limit exceeded");
   });
 });
+
+const OTHER = "tools/harness/src/judge/other.ts";
+const SECOND = "tools/harness/src/judge/second.ts";
+const THIRD = "tools/harness/src/judge/third.ts";
+const FOURTH = "tools/harness/src/judge/fourth.ts";
+const INDEX_TWO = "tools/harness/src/judge/index-two.ts";
+const READ_FLOW_TWO = "tools/harness/src/cli/flow-status.ts";
+const LIGHT = [{ name: "LIGHT_PATH_FLAG", flag: "light-path" }];
+
+describe("harnessFlagConstantsOf follows a re-export only for a name a binding needs", () => {
+  it("reads no module that a barrel re-exports only for names no binding needs", async () => {
+    filesAt({
+      [`${HEAD}:${READ_FLOW}`]: FROM_INDEX,
+      [`${MERGE_BASE}:${INDEX}`]:
+        'export { LIGHT_PATH_FLAG } from "./light-path.js";\nexport { OTHER_FLAG } from "./other.js";\n',
+      [`${MERGE_BASE}:${LIGHT_PATH}`]: LIGHT_PATH_TEXT,
+      [`${MERGE_BASE}:${OTHER}`]: 'export const OTHER_FLAG = "other";\n',
+    });
+    expect(await collect([readsFlag(READ_FLOW, FROM_INDEX)])).toEqual(LIGHT);
+    expect(shasReadFor(OTHER)).toEqual([]);
+  });
+
+  it("follows export * for a needed name the barrel does not name", async () => {
+    filesAt({
+      [`${HEAD}:${READ_FLOW}`]: FROM_INDEX,
+      [`${MERGE_BASE}:${INDEX}`]: 'export * from "./light-path.js";\n',
+      [`${MERGE_BASE}:${LIGHT_PATH}`]: LIGHT_PATH_TEXT,
+    });
+    expect(await collect([readsFlag(READ_FLOW, FROM_INDEX)])).toEqual(LIGHT);
+  });
+
+  it("stops export * at the first source that holds the needed name", async () => {
+    filesAt({
+      [`${HEAD}:${READ_FLOW}`]: FROM_INDEX,
+      [`${MERGE_BASE}:${INDEX}`]:
+        'export * from "./light-path.js";\nexport * from "./other.js";\n',
+      [`${MERGE_BASE}:${LIGHT_PATH}`]: LIGHT_PATH_TEXT,
+      [`${MERGE_BASE}:${OTHER}`]: 'export const OTHER_FLAG = "other";\n',
+    });
+    expect(await collect([readsFlag(READ_FLOW, FROM_INDEX)])).toEqual(LIGHT);
+    expect(shasReadFor(OTHER)).toEqual([]);
+  });
+
+  it("does not follow export * for a name the barrel names in an export list", async () => {
+    filesAt({
+      [`${HEAD}:${READ_FLOW}`]: FROM_INDEX,
+      [`${MERGE_BASE}:${INDEX}`]:
+        'export { LIGHT_PATH_FLAG } from "./other.js";\nexport * from "./light-path.js";\n',
+      [`${MERGE_BASE}:${OTHER}`]: 'export const OTHER_FLAG = "other";\n',
+      [`${MERGE_BASE}:${LIGHT_PATH}`]: LIGHT_PATH_TEXT,
+    });
+    expect(await collect([readsFlag(READ_FLOW, FROM_INDEX)])).toEqual([]);
+    expect(shasReadFor(LIGHT_PATH)).toEqual([]);
+  });
+});
+
+describe("harnessFlagConstantsOf reads each path and commit once in a run", () => {
+  it("reads a barrel once when two modules re-export from it", async () => {
+    filesAt({
+      [`${HEAD}:${READ_FLOW}`]: FROM_INDEX,
+      [`${HEAD}:${READ_FLOW_TWO}`]: importing(
+        "../judge/index-two.js",
+        "LIGHT_PATH_FLAG",
+      ),
+      [`${MERGE_BASE}:${INDEX_TWO}`]:
+        'export { LIGHT_PATH_FLAG } from "./index.js";\n',
+      [`${MERGE_BASE}:${INDEX}`]:
+        'export { LIGHT_PATH_FLAG } from "./light-path.js";\n',
+      [`${MERGE_BASE}:${LIGHT_PATH}`]: LIGHT_PATH_TEXT,
+    });
+    expect(
+      await collect([
+        readsFlag(READ_FLOW, FROM_INDEX),
+        readsFlag(
+          READ_FLOW_TWO,
+          importing("../judge/index-two.js", "LIGHT_PATH_FLAG"),
+        ),
+      ]),
+    ).toEqual([LIGHT[0], LIGHT[0]]);
+    expect(shasReadFor(INDEX)).toEqual([MERGE_BASE]);
+    expect(shasReadFor(LIGHT_PATH)).toEqual([MERGE_BASE]);
+  });
+});
+
+describe("harnessFlagConstantsOf follows a chain of re-exports up to three deep", () => {
+  it("resolves a flag three re-exports deep to the same flag as before", async () => {
+    filesAt({
+      [`${HEAD}:${READ_FLOW}`]: FROM_INDEX,
+      [`${MERGE_BASE}:${INDEX}`]:
+        'export { LIGHT_PATH_FLAG } from "./second.js";\n',
+      [`${MERGE_BASE}:${SECOND}`]:
+        'export { LIGHT_PATH_FLAG } from "./third.js";\n',
+      [`${MERGE_BASE}:${THIRD}`]:
+        'export { LIGHT_PATH_FLAG } from "./light-path.js";\n',
+      [`${MERGE_BASE}:${LIGHT_PATH}`]: LIGHT_PATH_TEXT,
+    });
+    expect(await collect([readsFlag(READ_FLOW, FROM_INDEX)])).toEqual(LIGHT);
+  });
+
+  it("names nothing four re-exports deep", async () => {
+    filesAt({
+      [`${HEAD}:${READ_FLOW}`]: FROM_INDEX,
+      [`${MERGE_BASE}:${INDEX}`]:
+        'export { LIGHT_PATH_FLAG } from "./second.js";\n',
+      [`${MERGE_BASE}:${SECOND}`]:
+        'export { LIGHT_PATH_FLAG } from "./third.js";\n',
+      [`${MERGE_BASE}:${THIRD}`]:
+        'export { LIGHT_PATH_FLAG } from "./fourth.js";\n',
+      [`${MERGE_BASE}:${FOURTH}`]:
+        'export { LIGHT_PATH_FLAG } from "./light-path.js";\n',
+      [`${MERGE_BASE}:${LIGHT_PATH}`]: LIGHT_PATH_TEXT,
+    });
+    expect(await collect([readsFlag(READ_FLOW, FROM_INDEX)])).toEqual([]);
+  });
+});

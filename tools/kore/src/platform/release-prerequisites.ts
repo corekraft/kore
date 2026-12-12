@@ -1,6 +1,5 @@
 import {
-  featureEnabled,
-  platformDnsFlag,
+  platformDnsOn,
   type Component,
   type Repository,
 } from "../config/index.js";
@@ -17,7 +16,7 @@ export async function prepareConfigurationRelease(
   if (
     (component.name === "kore-platform-backstage" ||
       component.name === "kore-canary-prober") &&
-    featureEnabled(repository.environment, platformDnsFlag)
+    platformDnsOn(repository.environment)
   ) {
     await ensureLocalCaTrust(repository, runner, component.namespace);
   }

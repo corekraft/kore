@@ -70,13 +70,18 @@ overlay, so nothing here runs until a live proof turns a flag on.
   `off-host`. The interim target is a pinned SeaweedFS on the box's own disks, so
   it does not survive the loss of the box. Every report names it "mechanics proven,
   not off-host". The off-host target is an S3-compatible bucket outside the box's
-  failure domain: the Cloudflare R2 bucket `kore-backups`, made by
-  `infra/tofu/stacks/backup-bucket`, locked for 13 days and expired at 14
+  failure domain: the Cloudflare R2 buckets `kore-backups` for the database
+  backups and `kore-stage-ledger` for the stage-ledger copy, made by
+  `infra/tofu/stacks/backup-bucket`, each locked for 13 days and expired at 14
   ([The off-host backup target is a Cloudflare R2 bucket locked for 13 days and expired at 14](../domains/data-protection/decisions/0237-the-off-host-backup-target-is-a-cloudflare-r2-bucket-locked-for-13-days-and-expired-at-14.md)).
   `kore validate` checks the declaration: its fields, an off-host endpoint that
   names the box or its cluster, a backup flag on without a target, and a target
-  with no usable age recipient in `.sops.yaml`. The vps overlay declares no
-  target yet, and both backup flags are off in every overlay.
+  with no usable age recipient in `.sops.yaml`. The vps overlay declares the
+  off-host target with a placeholder endpoint. When a backup flag is on,
+  `kore validate` checks the run-time value `KORE_BACKUP_ENDPOINT` instead.
+  The job's inputs still read the placeholder until that substitution lands,
+  so no backup flag turns on before it does. Both backup flags are off in
+  every overlay.
 - **Who holds what.** The box holds only public recipients and a write-only
   credential, so it can write backups and never read or delete them. Restore,
   decryption and deletion run only on the controller, which holds the read and
@@ -99,6 +104,9 @@ overlay, so nothing here runs until a live proof turns a flag on.
   stage ledger from stdin, encrypts it to the environment's recipients and stores
   it with the write-only credential. It takes the environment lock, and it refuses
   while `database-backups` is off, before it reads stdin or decrypts anything.
+  On the R2 target, the copy writes to its own bucket, `kore-stage-ledger`, with
+  its own Object Read & Write key, so the database backups and the ledger copy
+  never share a key.
 - **Findings for the live drill (recorded, not asserted).** No code or document
   here says the interim target supports object lock; the drill records whether
   it does. The drill also records whether the interim target honours

@@ -44,7 +44,7 @@ paged, or which traffic the mesh lets past its capture.
 It is a dormant domain: it has accepted ADRs and owned code, and its open items
 are the paused OBI items (#1134 to #1137) and Weaver items (#1179 to #1182). The
 map ranks none of them, so it has no lane until the owner ranks the domain or one
-of its items ([context map](../context-map.md#dormant-domains)).
+of its items ([Dormant domains](../dormant-domains.md)).
 
 Read [`AGENTS.md`](../../../AGENTS.md), then the
 [context map](../context-map.md), then this charter, then this domain's
@@ -365,7 +365,7 @@ the requests above.
 - **Which homonym and shared-term pairs go on the context map's list (#2573)?**
   The map's list does not name these, and this charter does not claim them as
   listed:
-  - _proof_: an Evidence and activation **Proof** (a [proof run](../context-map.md#flags) that clears a flag)
+  - _proof_: an Evidence and activation **Proof** (a [proof run](../flags.md) that clears a flag)
     and a Telemetry proof (an offline or opt-in spec that proves the pipeline,
     ADR 0062). The glossary's **Telemetry proof** takes the second sense.
   - _tenant_: a Suborg tenancy **Tenant** and **Tenant root**, which ADR 0050 uses

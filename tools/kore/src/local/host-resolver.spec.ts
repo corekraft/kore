@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { featureEnabled } from "../config/index.js";
+import { platformDnsOn } from "../config/index.js";
 import {
   ensureResolver,
   systemResolverHost,
@@ -18,10 +18,8 @@ const resolverPath = "/etc/resolver/kore.internal";
 let calls: string[];
 let stderr: string[];
 
-function flagOn(on: boolean): void {
-  vi.mocked(featureEnabled).mockImplementation(
-    (_environment, flag) => on && flag === "platform-dns",
-  );
+function platformDnsIs(on: boolean): void {
+  vi.mocked(platformDnsOn).mockReturnValue(on);
 }
 
 const originalIsTTY = Object.getOwnPropertyDescriptor(process.stdin, "isTTY");
@@ -51,7 +49,7 @@ beforeEach(() => {
     calls.push("resolver");
     return { status: "unchanged", path: resolverPath };
   });
-  flagOn(true);
+  platformDnsIs(true);
 });
 
 afterEach(() => {
@@ -65,7 +63,7 @@ afterEach(() => {
 });
 
 test("with platform-dns off the work runs alone: the resolver file is neither read nor installed and nothing is printed", async () => {
-  flagOn(false);
+  platformDnsIs(false);
   const { runner } = fakeRunner();
 
   expect(await withHostResolver(repository, runner, upWork)).toBe("done");

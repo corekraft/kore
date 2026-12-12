@@ -9,7 +9,7 @@ export interface ServerCell {
   cluster: string;
 }
 
-async function psqlOutput(
+export async function psqlOutput(
   repository: Repository,
   runner: Runner,
   cell: ServerCell,
@@ -88,6 +88,21 @@ export interface LoadOptions {
 
 function errorText(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
+}
+
+export async function dropDatabase(
+  repository: Repository,
+  runner: Runner,
+  cell: ServerCell,
+  database: string,
+): Promise<void> {
+  await psqlOutput(
+    repository,
+    runner,
+    cell,
+    "postgres",
+    `DROP DATABASE "${database}"`,
+  );
 }
 
 function dropScratchCommand(

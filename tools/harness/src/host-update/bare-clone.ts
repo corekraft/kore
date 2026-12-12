@@ -6,6 +6,7 @@ import { HostUpdateReadError } from "./read-error.js";
 
 export const REPOSITORY_URL = `https://github.com/${DEFAULT_REPOSITORY}.git`;
 export const MAIN_REF = `refs/heads/${MAIN_BRANCH}`;
+export const RELEASE_TAG = /^v\d+\.\d+\.\d+$/;
 
 const TRANSFER_TIMEOUT_MS = 300_000;
 
@@ -77,6 +78,25 @@ async function transfer(runner: Runner, clone: string): Promise<void> {
       clone,
     ],
     { timeoutMs: TRANSFER_TIMEOUT_MS },
+  );
+}
+
+export async function fetchReleaseTag(
+  runner: Runner,
+  clone: string,
+  tag: string,
+): Promise<void> {
+  if (!RELEASE_TAG.test(tag)) {
+    throw new HostUpdateReadError(
+      `the release tag ${tag} is not vX.Y.Z. Pass the tag of the newest release.`,
+    );
+  }
+  const ref = `refs/tags/${tag}`;
+  await git(
+    runner,
+    clone,
+    ["fetch", "--no-tags", REPOSITORY_URL, `+${ref}:${ref}`],
+    { cwd: clone, timeoutMs: TRANSFER_TIMEOUT_MS },
   );
 }
 

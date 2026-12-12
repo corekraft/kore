@@ -75,7 +75,7 @@ function ledgerWith(liveLines: string[], archiveLines: string[] = []) {
     gzipBytes: vi.fn(),
     rename: vi.fn(),
   };
-  const ledger = new Ledger(fs, fakeClock(), fakeIds(), PATH, archives);
+  const ledger = new Ledger(fs, fakeClock(), fakeIds(), PATH, { archives });
   passStableRead();
   vi.mocked(parseStoredLine).mockImplementation((line) => JSON.parse(line));
   return { ledger, archives };

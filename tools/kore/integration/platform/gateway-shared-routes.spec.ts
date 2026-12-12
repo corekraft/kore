@@ -33,7 +33,6 @@ function withSharedGateway(repository: Repository, on: boolean): Repository {
       features: {
         ...repository.environment.features,
         "platform-shared-gateway": on,
-        "platform-dns": true,
       },
     },
   };

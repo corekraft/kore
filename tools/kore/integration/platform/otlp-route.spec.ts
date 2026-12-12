@@ -35,7 +35,6 @@ async function repositoryWith(
       platform: { domain: "kore.internal", organizationId: "platform" },
       features: {
         ...base.environment.features,
-        "platform-dns": false,
         "platform-shared-gateway": true,
         ...flags,
       },

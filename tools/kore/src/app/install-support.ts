@@ -1,10 +1,7 @@
 import { vi } from "vitest";
-import { lockRegistryHost } from "../platform-domain.fixtures.js";
 import {
   koreManagesRegistryAuth,
   loadRegistryCredential,
-  registryAddress,
-  registryPullSecret,
   type RegistryCredential,
 } from "../images/index.js";
 import {
@@ -25,10 +22,6 @@ export function installDefaults(): void {
   vi.mocked(loadRegistryCredential).mockResolvedValue({
     username: "kore-read",
   } as RegistryCredential);
-  vi.mocked(registryAddress).mockReturnValue(lockRegistryHost);
-  vi.mocked(registryPullSecret).mockReturnValue({
-    metadata: { name: "kore-registry-pull" },
-  } as ReturnType<typeof registryPullSecret>);
   vi.mocked(releaseArgs).mockImplementation(
     (_repo, _name, release, chartPath) => ["upgrade", release, chartPath],
   );

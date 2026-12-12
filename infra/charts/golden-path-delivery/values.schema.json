@@ -203,6 +203,17 @@
           "type": "string",
           "minLength": 1
         },
+        "recordOrganizationHost": {
+          "type": "boolean",
+          "description": "Whether each Service's default host takes its organization from the Service record. Kore always passes it: true while record-organization-host is on, false while it is off, when every default host takes the platform organization. Absent, the record's organization names the host."
+        },
+        "platformOrganization": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 63,
+          "pattern": "^[a-z0-9]([a-z0-9]|-[a-z0-9])*$",
+          "description": "The platform organization's id, which a default host takes while recordOrganizationHost is off."
+        },
         "internalDomain": {
           "description": "The internal domain each service's internal name is derived under, which kore passes only while service-listener-sets is on. It is the environment's internal domain, or its platform domain when none is declared.",
           "type": "string",

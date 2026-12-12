@@ -1,8 +1,4 @@
-import {
-  featureEnabled,
-  platformDnsFlag,
-  type Repository,
-} from "../config/index.js";
+import { platformDnsOn, type Repository } from "../config/index.js";
 import {
   ensureResolver,
   systemResolverHost,
@@ -15,7 +11,7 @@ export async function withHostResolver<Result>(
   runner: Runner,
   work: () => Promise<Result>,
 ): Promise<Result> {
-  if (!featureEnabled(repository.environment, platformDnsFlag)) {
+  if (!platformDnsOn(repository.environment)) {
     return await work();
   }
   const resolved = await ensureResolver(

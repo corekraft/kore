@@ -3,6 +3,17 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "vitest";
 import { findRoot } from "../../src/config/index.js";
+import {
+  database as serviceDatabase,
+  projectedToken,
+  service,
+  startStub,
+} from "../contracts/database-change/migration-ddl-credential-stub-support.js";
+import {
+  migrations,
+  recordingDatabase,
+  runMigrationHook,
+} from "../contracts/database-change/migration-ddl-credential-support.js";
 
 const contractPath =
   "docs/domains/secrets/contracts/migration-ddl-credential.md";
@@ -46,6 +57,27 @@ test("the contract names the hook's identity as its own ServiceAccount, and says
     text.includes("the hook must mount a projected ServiceAccount token"),
     "the projected token the login needs",
   );
+});
+
+test("the contract says the migration template mounts the projected token only behind dynamic-ddl-credential, at the path the hook reads, with no audience set", async () => {
+  const text = await contract();
+  assert.ok(
+    text.includes("only when `dynamic-ddl-credential` is on"),
+    "the projected token is mounted only behind the flag",
+  );
+  assert.ok(
+    text.includes("`/var/run/secrets/kore/openbao/token`"),
+    "the path the hook reads the projected token from",
+  );
+  assert.ok(
+    text.includes("The template sets no audience"),
+    "the audience is the API server's default, not a value the template sets",
+  );
+});
+
+test("the contract names each decision and issue by its title, never by a bare number", async () => {
+  const text = await contract();
+  assert.doesNotMatch(text, /ADR \d{4}|#\d+/);
 });
 
 test("the contract names the response fields the consumer relies on, and says the password stays in process memory only", async () => {
@@ -101,7 +133,7 @@ test("the contract states that a sealed OpenBao answers 503 and the hook exits b
     "the hook exits before running a statement",
   );
   assert.ok(
-    text.includes("so `schema_migrations` is not written"),
+    text.includes("so the hook writes no `schema_migrations` row"),
     "nothing is recorded as run",
   );
 });
@@ -155,4 +187,28 @@ test("the contract states the credential never goes to a Kubernetes Secret, a fi
     ),
     "the credential is never written out",
   );
+});
+
+test("the contract quotes, word for word, the message the hook throws when OpenBao is sealed", async () => {
+  const stub = await startStub();
+  stub.fail.login = 503;
+  try {
+    const outcome = await runMigrationHook({
+      openbaoUrl: stub.url,
+      service,
+      database: serviceDatabase,
+      migrations,
+      readToken: async () => projectedToken,
+      connect: (username, password) =>
+        recordingDatabase().connect(username, password),
+      log: () => {},
+    });
+    assert.equal(outcome.exitCode, 1);
+    assert.ok(
+      (await contract()).includes(`\`${outcome.message}\``),
+      `the contract quotes the sealed message \`${outcome.message}\``,
+    );
+  } finally {
+    await stub.close();
+  }
 });

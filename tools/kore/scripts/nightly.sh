@@ -205,13 +205,13 @@ route_platform_zone() {
   local zone nameserver port
   read -r zone nameserver port < <("${node_cmd[@]}" -e '
     const env = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
-    const udp = (env.k3d?.ports ?? []).find((p) => p.featureFlag === "platform-dns" && p.protocol === "udp");
+    const udp = (env.k3d?.ports ?? []).find((p) => p.protocol === "udp");
     if (udp && env.platform?.domain) console.log(env.platform.domain, udp.hostAddress, udp.hostPort);
   ' "$scratch_dir/environment.yaml")
   local step="route the platform DNS zone ${zone:-unknown} to the cluster's DNS on this host"
   printf '\n== %s\n' "$step" >&2
   if [ -z "${port:-}" ]; then
-    echo "FAILED: $step: $scratch_dir/environment.yaml names no platform domain or no platform-dns UDP port in k3d.ports" >&2
+    echo "FAILED: $step: $scratch_dir/environment.yaml names no platform domain or no UDP port in k3d.ports for the platform DNS" >&2
     failed+=("$step")
     exit 1
   fi

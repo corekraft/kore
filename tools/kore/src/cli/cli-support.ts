@@ -24,7 +24,7 @@ export function fakeRepository(
   return {
     root,
     catalog: { components: [] },
-    versions: { tools: { yq: "4.54.2" } },
+    versions: { tools: { yq: "4.54.2", helm: "4.3.1" } },
     environment: {
       name: "local",
       kubeContext: "k3d-kore-local",

@@ -5,6 +5,7 @@ import {
   databaseRoleSplitFlag,
   databaseRoutesFlag,
   enabledComponents,
+  externalGatewaySuborgRoutesFlag,
   inClusterCaFlag,
   featureEnabled,
   gatewayClassName,
@@ -18,6 +19,8 @@ import { serviceNamespace } from "./service-namespace.js";
 import type { Repository } from "./types.js";
 
 export const backupCopyNamespace = "kore-backup";
+
+export const backupFreshnessNamespace = "kore-backup-freshness";
 
 export interface ChartDeliveryValues {
   charts: Record<string, { chart: string; digest: string }>;
@@ -36,6 +39,7 @@ export interface ChartDeliveryValues {
   inClusterCa?: true;
   workloadDefaults?: true;
   pvcOwnership?: true;
+  externalGatewayAdmission?: true;
   syncWindow?: true;
   organizationId?: string;
   gatewayName?: string;
@@ -124,7 +128,14 @@ function copyNamespaces(repository: Repository): string[] {
     repository.backupFacts === undefined
       ? []
       : platformOwnedClaims(repository, listed).map((claim) => claim.namespace);
-  return [...new Set([backupCopyNamespace, ...claims, ...platform])].sort();
+  return [
+    ...new Set([
+      backupCopyNamespace,
+      backupFreshnessNamespace,
+      ...claims,
+      ...platform,
+    ]),
+  ].sort();
 }
 
 function platformMirrorValues(
@@ -134,6 +145,14 @@ function platformMirrorValues(
   return featureEnabled(repository.environment, postgresqlImageMirrorFlag) &&
     mirror
     ? { platformMirror: mirror }
+    : {};
+}
+
+function externalGatewayAdmissionValues(
+  repository: Repository,
+): Pick<ChartDeliveryValues, "externalGatewayAdmission"> {
+  return featureEnabled(repository.environment, externalGatewaySuborgRoutesFlag)
+    ? { externalGatewayAdmission: true }
     : {};
 }
 
@@ -178,6 +197,7 @@ export function chartDeliveryValues(
     ...(featureEnabled(repository.environment, pvcOwnershipAdmissionFlag)
       ? { pvcOwnership: true as const }
       : {}),
+    ...externalGatewayAdmissionValues(repository),
     ...(featureEnabled(repository.environment, platformSyncWindowFlag)
       ? { syncWindow: true as const }
       : {}),

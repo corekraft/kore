@@ -1,5 +1,7 @@
 import type { CommandContext } from "../runtime/index.js";
 import { failed, prNumber, repoOf } from "./judge-shared.js";
+import { checksReader } from "./pr-checks-cache.js";
+import { READ_CACHE_FLAG } from "./read-cache-flag.js";
 import {
   CHECKS_BOUND_MS,
   CHECKS_POLL_MS,
@@ -9,7 +11,7 @@ import {
 } from "./pr-checks.js";
 
 const USAGE =
-  "Run `harness pr checks <pr> [--wait] [--json]`: green exits 0, red exits 1, pending exits 2.";
+  "Run `harness pr checks <pr> [--wait] [--head <sha>] [--json]`: green exits 0, red exits 1, pending exits 2.";
 
 const EXIT = { green: 0, red: 1, pending: 2 } as const;
 
@@ -41,11 +43,20 @@ export async function prChecksRun(context: CommandContext): Promise<number> {
     const repo = await repoOf(context);
     const root = await deps.root();
     const wait = options["wait"] === true;
-    const result = await waitForChecks(
-      () => readChecks(deps.runner, root, repo, pr),
-      deps.clock,
-      { wait, boundMs: CHECKS_BOUND_MS, pollMs: CHECKS_POLL_MS },
-    );
+    const head =
+      typeof options["head"] === "string" ? options["head"] : undefined;
+    const read = await checksReader(deps, {
+      repo,
+      pr,
+      head,
+      flag: READ_CACHE_FLAG,
+      direct: () => readChecks(deps.runner, root, repo, pr),
+    });
+    const result = await waitForChecks(read, deps.clock, {
+      wait,
+      boundMs: CHECKS_BOUND_MS,
+      pollMs: CHECKS_POLL_MS,
+    });
     deps.stdout(
       json
         ? `${JSON.stringify({

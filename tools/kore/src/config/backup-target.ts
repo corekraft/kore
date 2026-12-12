@@ -62,7 +62,7 @@ function hostOf(endpoint: string): string | undefined {
   }
 }
 
-function offHostErrors(
+export function offHostErrors(
   declared: BackupDeclaration,
   platformDomain: string | undefined,
 ): string[] {

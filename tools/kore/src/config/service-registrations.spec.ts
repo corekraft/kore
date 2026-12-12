@@ -26,12 +26,16 @@ vi.mock("./platform-domain.js", () => ({ platformPlan: vi.fn() }));
 
 let files: Record<string, string> = {};
 
-function registration(name: string, kind = "Service"): string {
+function registration(
+  name: string,
+  kind = "Service",
+  organization = "platform",
+): string {
   return JSON.stringify({
     apiVersion: "platform.kore.dev/v1alpha1",
     kind,
     metadata: { name },
-    spec: { organization: "platform", environments: ["local"] },
+    spec: { organization, environments: ["local"] },
   });
 }
 

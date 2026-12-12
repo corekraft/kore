@@ -1,6 +1,16 @@
-import { pollAttemptPath, type ReadCache } from "../ledger/index.js";
-import type { Clock, FileSystem } from "../runtime/index.js";
+import {
+  pollAttemptPath,
+  readCachePath,
+  type ReadCache,
+} from "../ledger/index.js";
+import {
+  mainRoot,
+  type CliDeps,
+  type Clock,
+  type FileSystem,
+} from "../runtime/index.js";
 import { settle, type ChecksReport } from "./pr-checks.js";
+import { readCacheOn } from "./read-cache-flag.js";
 
 export const CACHE_MAX_AGE_MS = 30_000;
 
@@ -79,4 +89,55 @@ export async function readCachedChecks(
     );
   }
   return { ok: true, report: settle(pull.checkRuns), head: pull.head };
+}
+
+export interface ChecksReaderTarget {
+  repo: string;
+  pr: number;
+  head: string | undefined;
+  flag?: string;
+  direct: () => Promise<ChecksReport>;
+}
+
+type ReaderDeps = Pick<
+  CliDeps,
+  "fs" | "clock" | "env" | "cwd" | "root" | "runner" | "stderr"
+>;
+
+export async function checksReader(
+  deps: ReaderDeps,
+  target: ChecksReaderTarget,
+): Promise<() => Promise<ChecksReport>> {
+  const base = await mainRoot(deps);
+  if (base === undefined || !(await readCacheOn(deps.fs, base, target.flag))) {
+    return target.direct;
+  }
+  const path = readCachePath(base);
+  let warned = false;
+  const warn = (warning: string): void => {
+    if (!warned) {
+      warned = true;
+      deps.stderr(`warning: ${warning}\n`);
+    }
+  };
+  return async () => {
+    const cached = await readCachedChecks(
+      { fs: deps.fs, clock: deps.clock },
+      { path, repo: target.repo, pr: target.pr },
+    );
+    if (!cached.ok) {
+      warn(cached.warning);
+      return target.direct();
+    }
+    if (target.head !== undefined && !cached.head.startsWith(target.head)) {
+      warn(
+        `The read cache holds head ${cached.head} for this pull request, not the expected ${target.head}, so pr checks read GitHub directly. ${REFRESH}`,
+      );
+      return target.direct();
+    }
+    if (cached.report.state === "green") {
+      return target.direct();
+    }
+    return cached.report;
+  };
 }

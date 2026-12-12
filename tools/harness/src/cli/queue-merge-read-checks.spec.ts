@@ -4,6 +4,7 @@ import type { ReadyItem } from "../queue/index.js";
 import {
   approvedHead,
   gatherChecks,
+  localFlagOn,
   job,
   readPr,
   sendBackStanding,
@@ -44,7 +45,9 @@ vi.mock("../judge/index.js", async (importOriginal) => ({
     .JudgeError,
   CI_JOB: "check",
   SCAN_JOB: "scan",
+  INTEGRATION_JOB: "integration",
   FULL_WORKFLOW: "full.yml",
+  localFlagOn: vi.fn(),
   job: vi.fn(),
   readPr: vi.fn(),
   gatherChecks: vi.fn(),
@@ -124,6 +127,7 @@ beforeEach(() => {
   vi.mocked(approvedHead).mockReturnValue(true);
   vi.mocked(sendBackStanding).mockReturnValue(undefined);
   vi.mocked(verdictCarryOn).mockResolvedValue(true);
+  vi.mocked(localFlagOn).mockResolvedValue(false);
   vi.mocked(listRows).mockResolvedValue([row()]);
   pendingOnly();
   vi.mocked(evidenceAt).mockImplementation(async (_scope, pull) => pull.head);
@@ -181,5 +185,82 @@ describe("readMergeQueue: the required checks at the head of an approved PR", ()
 
     expect(job).not.toHaveBeenCalledWith(VIEW, "scan");
     expect(pr?.pendingChecks).toEqual(["check"]);
+  });
+});
+
+describe("readMergeQueue: the integration check at the head when its gate is on", () => {
+  it("waits for the integration check that is still pending at the head", async () => {
+    vi.mocked(localFlagOn).mockResolvedValue(true);
+    pendingOnly("integration");
+
+    const [pr] = (await read()).prs;
+
+    expect(job).toHaveBeenCalledWith(VIEW, "integration");
+    expect(pr?.pendingChecks).toEqual(["integration"]);
+  });
+
+  it("reads the judge-integration-check gate from the local overlay", async () => {
+    await read();
+
+    expect(localFlagOn).toHaveBeenCalledWith(
+      context.deps.fs,
+      "/repo",
+      "judge-integration-check",
+    );
+  });
+
+  it("does not read the integration check at the head when its gate is off", async () => {
+    pendingOnly("integration");
+
+    const [pr] = (await read()).prs;
+
+    expect(job).not.toHaveBeenCalledWith(VIEW, "integration");
+    expect(pr?.pendingChecks).toEqual([]);
+  });
+
+  it("does not wait for the integration check in app mode, because the app judge does not require it", async () => {
+    vi.mocked(localFlagOn).mockResolvedValue(true);
+    pendingOnly("integration");
+
+    const [pr] = (await read(APP)).prs;
+
+    expect(job).not.toHaveBeenCalledWith(VIEW, "integration");
+    expect(pr?.pendingChecks).toEqual([]);
+  });
+
+  it("gives the checks of the head the integration job when its gate is on", async () => {
+    vi.mocked(localFlagOn).mockResolvedValue(true);
+    vi.mocked(approvedHead).mockReturnValue(false);
+
+    await read();
+
+    const [, , target] = vi.mocked(gatherChecks).mock.calls[0] ?? [];
+    expect(target).toEqual(expect.objectContaining({ integration: true }));
+  });
+
+  it("does not mark a head ready when its integration check failed", async () => {
+    vi.mocked(localFlagOn).mockResolvedValue(true);
+    vi.mocked(approvedHead).mockReturnValue(false);
+    vi.mocked(gatherChecks).mockImplementation(
+      async (_runner, _root, target) => ({
+        ci: { result: target.integration === true ? "fail" : "pass" },
+        scan: { result: "pass" },
+        coverage: { result: "missing" },
+        principlesReview: { result: "pass" },
+      }),
+    );
+
+    const [pr] = (await read()).prs;
+
+    expect(pr?.readyExceptCoverage).toBe(false);
+  });
+
+  it("marks a head ready when its integration check passed and its gate is on", async () => {
+    vi.mocked(localFlagOn).mockResolvedValue(true);
+    vi.mocked(approvedHead).mockReturnValue(false);
+
+    const [pr] = (await read()).prs;
+
+    expect(pr?.readyExceptCoverage).toBe(true);
   });
 });

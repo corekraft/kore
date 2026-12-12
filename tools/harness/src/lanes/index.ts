@@ -1,6 +1,6 @@
 export { applyWrites } from "./applier.js";
 export { resolveBdDatabase } from "./database.js";
-export { LanesError } from "./lanes-error.js";
+export { LanesError, NoBdDatabaseError } from "./lanes-error.js";
 export { laneOf } from "./placement.js";
 export {
   planSync,

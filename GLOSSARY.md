@@ -9,7 +9,7 @@ domain's glossary ([ADR 0193](docs/decisions/0193-each-domain-keeps-its-own-char
 
 - [ADR](docs/domains/context-map.md#delivery-loop): shared (context map)
 - [Idea](docs/domains/context-map.md#delivery-loop): shared (context map)
-- [Outcome](docs/domains/context-map.md#terms-with-two-meanings): two meanings (context map)
+- [Outcome](docs/domains/terms-with-two-meanings.md): two meanings (context map)
 - [Safe delivery](docs/domains/factory/GLOSSARY.md#delivery-loop): Factory delivery loop
 - [Safety pattern](docs/domains/context-map.md#delivery-loop): shared (context map)
 - [Safety pattern none](docs/domains/context-map.md#delivery-loop): shared (context map), ADR 0224
@@ -22,14 +22,14 @@ domain's glossary ([ADR 0193](docs/decisions/0193-each-domain-keeps-its-own-char
 
 ## Product lanes
 
-- [Capability](docs/domains/context-map.md#product-lanes): shared (context map)
-- [Domain](docs/domains/context-map.md#product-lanes): shared (context map)
-- [Dormant domain](docs/domains/context-map.md#product-lanes): shared (context map)
-- [Domain product](docs/domains/context-map.md#product-lanes): shared (context map)
-- [Cross-domain product](docs/domains/context-map.md#product-lanes): shared (context map)
-- [Charter](docs/domains/context-map.md#product-lanes): shared (context map)
-- [Context map](docs/domains/context-map.md#product-lanes): shared (context map)
-- [Platform-wide ADR](docs/domains/context-map.md#product-lanes): shared (context map)
+- [Capability](docs/domains/product-lanes.md): shared (context map)
+- [Domain](docs/domains/product-lanes.md): shared (context map)
+- [Dormant domain](docs/domains/product-lanes.md): shared (context map)
+- [Domain product](docs/domains/product-lanes.md): shared (context map)
+- [Cross-domain product](docs/domains/product-lanes.md): shared (context map)
+- [Charter](docs/domains/product-lanes.md): shared (context map)
+- [Context map](docs/domains/product-lanes.md): shared (context map)
+- [Platform-wide ADR](docs/domains/product-lanes.md): shared (context map)
 
 ## Agent roles
 
@@ -38,7 +38,7 @@ domain's glossary ([ADR 0193](docs/decisions/0193-each-domain-keeps-its-own-char
 - [Main session](docs/domains/factory/GLOSSARY.md#agent-roles): Factory delivery loop
 - [Terminal](docs/domains/factory/GLOSSARY.md#agent-roles): Factory delivery loop
 - [Report](docs/domains/factory/GLOSSARY.md#agent-roles): Factory delivery loop
-- [Group](docs/domains/context-map.md#terms-with-two-meanings): two meanings (context map)
+- [Group](docs/domains/terms-with-two-meanings.md): two meanings (context map)
 - [Reader](docs/domains/factory/GLOSSARY.md#agent-roles): Factory delivery loop
 - [Writer](docs/domains/factory/GLOSSARY.md#agent-roles): Factory delivery loop
 - [Follow-up](docs/domains/factory/GLOSSARY.md#agent-roles): Factory delivery loop
@@ -48,13 +48,13 @@ domain's glossary ([ADR 0193](docs/decisions/0193-each-domain-keeps-its-own-char
 
 ## Cost
 
-- [Handover](docs/domains/context-map.md#terms-with-two-meanings): two meanings (context map)
+- [Handover](docs/domains/terms-with-two-meanings.md): two meanings (context map)
 
 ## Self-improvement
 
 - [Harness](docs/domains/factory/GLOSSARY.md#self-improvement): Factory delivery loop
 - [Guardrail](docs/domains/factory/GLOSSARY.md#self-improvement): Factory delivery loop
-- [Tier](docs/domains/context-map.md#terms-with-two-meanings): two meanings (context map)
+- [Tier](docs/domains/terms-with-two-meanings.md): two meanings (context map)
 - [Primary metric](docs/domains/factory/GLOSSARY.md#self-improvement): Factory delivery loop
 - [Ledger](docs/domains/factory/GLOSSARY.md#self-improvement): Factory delivery loop
 
@@ -86,12 +86,12 @@ domain's glossary ([ADR 0193](docs/decisions/0193-each-domain-keeps-its-own-char
 
 ## Flags and production
 
-- [Feature flag](docs/domains/context-map.md#flags): shared (context map)
-- [Environment flag](docs/domains/context-map.md#flags): shared (context map)
-- [Harness flag](docs/domains/context-map.md#flags): shared (context map)
-- [Flag manifest](docs/domains/context-map.md#flags): shared (context map)
-- [Proof run](docs/domains/context-map.md#flags): shared (context map)
-- [Retirement](docs/domains/context-map.md#flags): shared (context map)
+- [Feature flag](docs/domains/flags.md): shared (context map)
+- [Environment flag](docs/domains/flags.md): shared (context map)
+- [Harness flag](docs/domains/flags.md): shared (context map)
+- [Flag manifest](docs/domains/flags.md): shared (context map)
+- [Proof run](docs/domains/flags.md): shared (context map)
+- [Retirement](docs/domains/flags.md): shared (context map)
 
 ## Backup and recovery
 
@@ -105,19 +105,19 @@ domain's glossary ([ADR 0193](docs/decisions/0193-each-domain-keeps-its-own-char
 
 ## App model
 
-- [Service](docs/domains/context-map.md#app-model): shared (context map)
+- [Service](docs/domains/app-model.md): shared (context map)
 - [App repository](docs/domains/app-release/GLOSSARY.md#app-repository-and-spec-file): App release pipeline
-- [App record](docs/domains/context-map.md#app-model): shared (context map)
+- [App record](docs/domains/app-model.md): shared (context map)
 - [Spec file](docs/domains/app-release/GLOSSARY.md#app-repository-and-spec-file): App release pipeline
-- [Suborg](docs/domains/context-map.md#app-model): shared (context map)
-- [Suborg namespace](docs/domains/context-map.md#app-model): shared (context map)
-- [Grant](docs/domains/context-map.md#app-model): shared (context map)
+- [Suborg](docs/domains/app-model.md): shared (context map)
+- [Suborg namespace](docs/domains/app-model.md): shared (context map)
+- [Grant](docs/domains/app-model.md): shared (context map)
 
 ## App delivery
 
 - [Platform workflow](docs/domains/images/GLOSSARY.md#platform-workflow-and-attestations): Images: supply and trust
 - [Attestation](docs/domains/images/GLOSSARY.md#platform-workflow-and-attestations): Images: supply and trust
-- [Candidate](docs/domains/context-map.md#terms-with-two-meanings): two meanings (context map)
+- [Candidate](docs/domains/terms-with-two-meanings.md): two meanings (context map)
 - [Bump](docs/domains/app-release/GLOSSARY.md#bumps-and-the-delivery-queue): App release pipeline
 
 ## Work graph

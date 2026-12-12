@@ -31,7 +31,6 @@ async function repositoryWith(
   const base = withGatewayFlagsOff(await loadRepository("local"));
   const features: Record<string, boolean> = {
     ...base.environment.features,
-    "platform-dns": false,
   };
   for (const [flag, on] of Object.entries(flags)) {
     if (on === undefined) {

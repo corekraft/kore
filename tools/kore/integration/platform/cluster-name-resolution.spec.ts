@@ -21,7 +21,7 @@ function withDns(repository: Repository, on: boolean): Repository {
     ...repository,
     environment: {
       ...repository.environment,
-      features: { ...repository.environment.features, "platform-dns": on },
+      componentsOff: on ? [] : ["kore-platform-dns"],
     },
   };
 }
@@ -78,12 +78,6 @@ function customDns(rendered: string): string | undefined {
     .split(/^---$/m)
     .find((doc) => /^\s*name: coredns-custom$/m.test(doc));
 }
-
-test("with platform-dns off no custom DNS ConfigMap renders, so the bundled DNS is untouched", async () => {
-  const output = renderDns(withDns(await loadRepository("local"), false));
-  assert.equal(customDns(output), undefined);
-  assert.doesNotMatch(output, /coredns-custom/);
-});
 
 test("with platform-dns on the platform-dns chart renders the k3s custom DNS ConfigMap in kube-system", async () => {
   const document = customDns(

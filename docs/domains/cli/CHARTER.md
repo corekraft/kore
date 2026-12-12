@@ -58,7 +58,7 @@ does is the domain's whose command it is; how every command runs is this one's.
 
 It is a dormant domain: it has accepted ADRs and owned code but no item in the
 owner's map, so it has no lane until the owner ranks it or one of its items
-([context map](../context-map.md#dormant-domains)).
+([Dormant domains](../dormant-domains.md)).
 
 Read [`AGENTS.md`](../../../AGENTS.md), then the
 [context map](../context-map.md), then this charter, then this domain's
@@ -202,7 +202,7 @@ built and grounded in AGENTS.md rules, but it is not a capability yet.
   **Lock** means two things: here, the environment lock a mutation holds;
   under chart locks and Images, a file of pinned versions or digests (_main
   chart lock_, _release lock_). Both pairs are proposed for the context map's
-  [Terms with two meanings](../context-map.md#terms-with-two-meanings).
+  [Terms with two meanings](../terms-with-two-meanings.md).
 
 ## Invariants
 

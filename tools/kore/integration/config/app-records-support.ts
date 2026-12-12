@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import {
@@ -18,10 +18,8 @@ export const commit = "b".repeat(40);
 export const runner: Runner = new ProcessRunner();
 
 const repository = new URL("../../../../", import.meta.url);
-const copied = [
-  "infra/charts/platform-apis/templates/service-xrd.yaml",
-  "infra/catalog/schemas/service-release.schema.json",
-];
+const copied = ["infra/catalog/schemas/service-release.schema.json"];
+const chart = "infra/charts/platform-apis";
 
 export interface Fixture {
   root: string;
@@ -104,6 +102,7 @@ export async function fixture(
   for (const path of copied) {
     await write(path, await readFile(new URL(path, repository), "utf8"));
   }
+  await cp(new URL(chart, repository), join(root, chart), { recursive: true });
   for (const [path, text] of Object.entries(base)) {
     await write(path, text);
   }
@@ -123,11 +122,21 @@ export async function fixture(
         environment: "local",
         runner,
         yqVersion: "4.54.2",
+        helmVersion: "4.3.1",
         ...overrides,
       }),
     remove: () => rm(root, { recursive: true, force: true }),
   };
 }
+
+export const withoutHelm: Runner = {
+  run: (command, args, options) =>
+    command === "helm"
+      ? Promise.reject(
+          Object.assign(new Error("spawn helm ENOENT"), { code: "ENOENT" }),
+        )
+      : runner.run(command, args, options),
+};
 
 export const withoutYq: Runner = {
   run: (command, args, options) =>

@@ -14,11 +14,16 @@ export { acmeDns01Values } from "./acme-dns01.js";
 export { dashboardSidecarHelmArgs } from "./dashboard-sidecar.js";
 export { keycloakOperatorProbeHelmArgs } from "./keycloak-operator-probe.js";
 export { prometheusPortalHelmArgs } from "./prometheus-memory.js";
+export { registeredServiceOrganization } from "./service-organization.js";
 export {
+  loadServiceRecords,
   loadServiceRegistrations,
   registeredServiceHelmArgs,
   serviceRegistrationsDirectory,
+  type ServiceRecord,
 } from "./service-registrations.js";
+export { probeTargetHelmArgs } from "./probe-targets.js";
+export { probeAlertHelmArgs } from "./alert-probe-rule.js";
 export { committedEnvironment, isLocalProvider } from "./provider.js";
 export {
   externalDnsComponent,
@@ -133,6 +138,7 @@ export {
   appImageTrustFlag,
   autoscalingFlag,
   databaseBackupsFlag,
+  openbaoSnapshotsFlag,
   componentGatedOff,
   readinessGatedOff,
   driftListingMappingsFlag,
@@ -153,7 +159,7 @@ export {
   organizationServiceApisFlag,
   platformAlertKeepFlag,
   platformArgocdDeliveryFlag,
-  platformDnsFlag,
+  platformDnsOn,
   platformPortalFlag,
   platformRecoveryHoldFlag,
   platformRolloutRemoveFlag,
@@ -169,6 +175,7 @@ export {
   serviceListenerSetsFlag,
   signinAwaitsPortal,
   suborgDeliveryProjectFlag,
+  recordOrganizationHostFlag,
   suborgImagePolicyFlag,
 } from "./features.js";
 export {
@@ -218,6 +225,7 @@ export {
 } from "./sops-recipients.js";
 export { exists } from "./files.js";
 export { platformClaimErrors } from "./platform-claims.js";
+export { serviceSloFieldFlag } from "./service-slo.js";
 export {
   checkAppRecords,
   servicesDirectory,

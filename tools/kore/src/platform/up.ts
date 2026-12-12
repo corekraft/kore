@@ -10,25 +10,25 @@ import {
   ensureGatewayNamespace,
   installLocalTrust,
 } from "../security/index.js";
-import {
-  bootstrapControllers,
-  openApplicationAdmission,
-  orphanCheckDeferred,
-} from "./bootstrap.js";
-import { assertNoOrphanedReleases } from "./gated-release.js";
-import { enrollPlatformNamespaces } from "./enrollment.js";
+import { bootstrapControllers, orphanCheckDeferred } from "./bootstrap.js";
+import { applyGoldenPathPullSecrets } from "./golden-path-pull-secrets.js";
 import {
   awaitArgocdDelivery,
   awaitSigninApplications,
   reconcileConfigurations,
   reconcileStagedConfigurations,
 } from "./handover.js";
-import { writePlatformState } from "./platform-state.js";
+import { checkOrphansOrRemove } from "./rollout-removal.js";
+import { finishPlatformUp } from "./up-finish.js";
 
 export async function platformUp(
   initial: Repository,
   runner: Runner,
-  options: { recover?: boolean | undefined; onHost?: boolean | undefined } = {},
+  options: {
+    recover?: boolean | undefined;
+    onHost?: boolean | undefined;
+    removeAlertDelivery?: boolean | undefined;
+  } = {},
 ): Promise<void> {
   const onHost =
     options.onHost === true &&
@@ -38,6 +38,7 @@ export async function platformUp(
     recover: options.recover,
     refuseLiveHold: true,
     onHost,
+    removeAlertDelivery: options.removeAlertDelivery,
   });
   if (isLocalProvider(repository.environment)) {
     await installLocalTrust(repository, runner);
@@ -48,12 +49,11 @@ export async function platformUp(
   }
   await reconcileConfigurations(repository, runner, { onHost });
   if (orphanCheckDeferred(repository)) {
-    await assertNoOrphanedReleases(repository, runner);
+    await checkOrphansOrRemove(repository, runner, onHost);
   }
+  await applyGoldenPathPullSecrets(repository, runner);
   await awaitArgocdDelivery(repository, runner);
   await reconcileStagedConfigurations(repository, runner, { onHost });
   await awaitSigninApplications(repository, runner);
-  await enrollPlatformNamespaces(repository, runner);
-  await openApplicationAdmission(repository, runner);
-  await writePlatformState(repository, "ready");
+  await finishPlatformUp(repository, runner);
 }

@@ -35,7 +35,6 @@ async function overlay(features: Record<string, boolean>): Promise<Repository> {
       features: {
         ...base.environment.features,
         [sharedGatewayFlag]: false,
-        "platform-dns": true,
         ...features,
       },
     },

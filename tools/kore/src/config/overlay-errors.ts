@@ -1,11 +1,18 @@
+import { homedir } from "node:os";
 import { join } from "node:path";
 import { alertEmailErrors, alertEmailWarnings } from "./alert-email.js";
+import { backupEndpointErrors } from "./backup-endpoint.js";
 import { backupTargetErrors } from "./backup-target.js";
 import { canaryProberImageErrors } from "./canary-prober-image.js";
-import { componentGatedOff } from "./features.js";
+import {
+  componentGatedOff,
+  featureEnabled,
+  platformDnsComponent,
+} from "./features.js";
 import { exists } from "./files.js";
 import { flagManifestErrors } from "./flag-manifest.js";
 import { k3sPinErrors } from "./k3s-pin.js";
+import { loadRunTimeFile, runTimeFilePath, runTimeValues } from "./run-time.js";
 import { hostPortTableErrors } from "./overlay-port-table.js";
 import { providerFlagErrors } from "./provider-flag-errors.js";
 import { suborgServiceRangeErrors } from "./platform-cluster-resolution.js";
@@ -72,12 +79,29 @@ function gatedDependencyErrors(
     return component.dependencies.flatMap((dependency) => {
       const target = byName.get(dependency);
       return target && componentGatedOff(environment, target)
-        ? [
-            `${component.name}: depends on ${dependency}, which feature ${target.featureFlag} gates off; gate ${component.name} with the same flag or drop the dependency`,
-          ]
+        ? [gatedDependencyError(component.name, dependency, target.featureFlag)]
         : [];
     });
   });
+}
+
+function gatedDependencyError(
+  component: string,
+  dependency: string,
+  featureFlag: string | undefined,
+): string {
+  return featureFlag === undefined
+    ? `${component}: depends on ${dependency}, which the environment leaves out in componentsOff; leave ${component} out too, or drop the dependency`
+    : `${component}: depends on ${dependency}, which feature ${featureFlag} gates off; gate ${component} with the same flag or drop the dependency`;
+}
+
+function canaryProberDnsErrors(environment: Environment): string[] {
+  return featureEnabled(environment, "canary-prober") &&
+    (environment.componentsOff ?? []).includes(platformDnsComponent)
+    ? [
+        `canary-prober is on, but the environment leaves out ${platformDnsComponent}, which the prober needs for its CA and DNS; turn canary-prober off here, or remove ${platformDnsComponent} from componentsOff`,
+      ]
+    : [];
 }
 
 function unknownOverlayErrors(
@@ -90,6 +114,20 @@ function unknownOverlayErrors(
       (componentName) =>
         `unknown environment component values: ${componentName}`,
     );
+}
+
+function unknownLeftOutErrors(
+  environment: Environment,
+  names: Set<string>,
+): string[] {
+  const unknown = (environment.componentsOff ?? []).filter(
+    (componentName) => !names.has(componentName),
+  );
+  return unknown.length === 0
+    ? []
+    : [
+        `unknown environment components left out: ${unknown.join(", ")}`,
+      ];
 }
 
 async function componentSourceErrors(
@@ -136,6 +174,10 @@ async function missingValueFileErrors(
     .map(({ message }) => message);
 }
 
+async function readRunTimeValues(): Promise<Record<string, string>> {
+  return runTimeValues(await loadRunTimeFile(runTimeFilePath(homedir())));
+}
+
 export async function overlayErrors(repository: Repository): Promise<string[]> {
   const { environment, catalog } = repository;
   const components: Component[] = catalog.components ?? [];
@@ -150,11 +192,18 @@ export async function overlayErrors(repository: Repository): Promise<string[]> {
     ...suborgServiceRangeErrors(environment),
     ...flagManifestErrors(repository),
     ...backupTargetErrors(repository),
+    ...(await backupEndpointErrors(
+      environment,
+      process.env,
+      readRunTimeValues,
+    )),
     ...canaryProberImageErrors(repository),
     ...k3sPinErrors(repository),
     ...featureFlagErrors(environment, components),
     ...gatedDependencyErrors(environment, components),
+    ...canaryProberDnsErrors(environment),
     ...unknownOverlayErrors(environment, names),
+    ...unknownLeftOutErrors(environment, names),
     ...(await componentSourceErrors(repository, manifests)),
     ...(await hostPortTableErrors(repository)),
     ...(

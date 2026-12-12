@@ -92,7 +92,7 @@ export function ledgerOf(
   fs: MemoryFileSystem,
   files: ArchiveFiles = filesOf(fs),
 ): Ledger {
-  return new Ledger(fs, fakeClock(), fakeIds(), LEDGER, files);
+  return new Ledger(fs, fakeClock(), fakeIds(), LEDGER, { archives: files });
 }
 
 export const LATE = stored("g", "tool.start", "2026-11-10T00:00:00.000Z");

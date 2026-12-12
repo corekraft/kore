@@ -36,7 +36,7 @@ export async function readyLanesOf(
 ): Promise<ReadyLanes> {
   const { deps } = context;
   const graph = buildWorkGraph(issues);
-  const priorities = await bdPriorities(deps.runner, root);
+  const priorities = await bdPriorities(deps, root);
   const ranking = await readRanking(deps);
   const order = readyOrder(ranking !== null);
   const heads: { lane: string; head: ReadyItem }[] = [];

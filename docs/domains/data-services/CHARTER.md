@@ -30,7 +30,7 @@ which Gateway carries a database's name
 
 It is a dormant domain: it has accepted ADRs and owned code but no item in the
 owner's map, so it has no lane until the owner ranks it or one of its items
-([context map](../context-map.md#dormant-domains)).
+([Dormant domains](../dormant-domains.md)).
 
 Read [`AGENTS.md`](../../../AGENTS.md), then the
 [context map](../context-map.md), then this charter, then this domain's

@@ -72,11 +72,11 @@ test("a name that resolves and answers /v2/ with the registry's own certificate 
   );
 });
 
-test("a name that does not resolve is named, with the flag and the commands that make it resolve", async () => {
+test("a name that does not resolve is named, with the commands that make it resolve", async () => {
   vi.mocked(lookup).mockRejectedValue(failure("ENOTFOUND"));
   const { runner } = fakeRunner();
   await expect(registryNameProblem(repository, runner)).resolves.toBe(
-    `${name} does not resolve (ENOTFOUND); turn on platform-dns, run \`kore dns install --environment local\`, then \`kore local up\` so the platform DNS answers it`,
+    `${name} does not resolve (ENOTFOUND); run \`kore dns install --environment local\`, then \`kore local up\` so the platform DNS answers it`,
   );
   expect(registryRequest).not.toHaveBeenCalled();
 });
@@ -85,7 +85,7 @@ test("a Gateway that refuses connections on 443 names the missing loopback mappi
   vi.mocked(registryRequest).mockRejectedValue(failure("ECONNREFUSED"));
   const { runner } = fakeRunner();
   await expect(registryNameProblem(repository, runner)).resolves.toBe(
-    `nothing answers ${name} on port 443 (ECONNREFUSED); turn on platform-dns, which publishes the 443 mapping, and recreate a local cluster created without it with \`kore local down --prune\`, then \`kore local up\``,
+    `nothing answers ${name} on port 443 (ECONNREFUSED); recreate a local cluster created without the 443 mapping with \`kore local down --prune\`, then \`kore local up\``,
   );
 });
 
@@ -205,7 +205,7 @@ test("a problem other than a missing name is reported as is, and the proxy is no
   const { runner, run } = fakeRunner();
   await expect(ensureRegistryName(repository, runner)).rejects.toThrow(
     new Error(
-      `nothing answers ${name} on port 443 (ECONNREFUSED); turn on platform-dns, which publishes the 443 mapping, and recreate a local cluster created without it with \`kore local down --prune\`, then \`kore local up\``,
+      `nothing answers ${name} on port 443 (ECONNREFUSED); recreate a local cluster created without the 443 mapping with \`kore local down --prune\`, then \`kore local up\``,
     ),
   );
   expect(run).not.toHaveBeenCalled();

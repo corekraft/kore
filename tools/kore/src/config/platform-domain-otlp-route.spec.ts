@@ -9,10 +9,10 @@ import {
 
 vi.mock("./features.js", () => ({
   featureEnabled: vi.fn(),
+  platformDnsOn: () => false,
   acmeDns01Flag: "acme-dns01",
   databaseRoutesFlag: "database-routes",
   otlpRouteFlag: "otlp-route",
-  platformDnsFlag: "platform-dns",
   platformHostnameOwnershipFlag: "platform-hostname-ownership",
   platformSharedGatewayFlag: "platform-shared-gateway",
 }));

@@ -13,19 +13,20 @@ import {
 import { checkAppRecords } from "./app-records.js";
 import { hostnameFileErrors } from "./hostname-check.js";
 import { registrationPaths } from "./service-registrations.js";
+import { serviceReleaseSchema, serviceSpecSchema } from "./service-schema.js";
 
 vi.mock("node:fs/promises");
 vi.mock("./app-record-base.js");
 vi.mock("./app-record-rules.js");
 vi.mock("./hostname-check.js");
 vi.mock("./service-registrations.js");
+vi.mock("./service-schema.js");
 
 const root = "/repo";
 const dir = `${root}/infra/environments/local/services`;
 const xrdSpec = { type: "object", required: ["organization"] };
 
 let files: Record<string, string> = {};
-let yqStdout: string;
 
 function enoent(): Error {
   return Object.assign(new Error("ENOENT"), { code: "ENOENT" });
@@ -34,17 +35,12 @@ function enoent(): Error {
 const pathKey = (path: unknown): string =>
   typeof path === "string" ? path : "";
 
-const run = vi.fn(async (command: string) => {
-  if (command !== "yq") {
-    throw new Error(`unexpected command ${command}`);
-  }
-  return { stdout: yqStdout, stderr: "", code: 0 };
-});
-const runner = { run } as unknown as Runner;
+const run = vi.fn();
+const runner: Runner = { run };
 
 beforeEach(() => {
   files = {};
-  yqStdout = JSON.stringify(xrdSpec);
+  vi.mocked(serviceSpecSchema).mockResolvedValue(xrdSpec);
   vi.mocked(readdir).mockImplementation(async (path) => {
     const names = Object.keys(files)
       .filter((file) => file.startsWith(`${pathKey(path)}/`))
@@ -76,6 +72,7 @@ function check(extra: { recordBase?: string; backupTarget?: boolean } = {}) {
     environment: "local",
     runner,
     yqVersion: "4.54.2",
+    helmVersion: "4.3.1",
     ...extra,
   });
 }
@@ -99,15 +96,11 @@ test("an environment with no services directory has nothing to check, reads no s
   expect(immutabilityReport).not.toHaveBeenCalled();
 });
 
-test("each spec file is checked against the Service schema that yq reads from the chart", async () => {
+test("each spec file is checked against the Service schema that service-schema.ts reads from the chart", async () => {
   files = { [`${dir}/leads.json`]: spec };
   await check();
-  expect(run).toHaveBeenCalledWith(
-    "yq",
-    expect.arrayContaining([
-      `${root}/infra/charts/platform-apis/templates/service-xrd.yaml`,
-    ]),
-    expect.objectContaining({ cwd: root }),
+  expect(serviceSpecSchema).toHaveBeenCalledWith(
+    expect.objectContaining({ root, helmVersion: "4.3.1" }),
   );
   expect(specFileErrors).toHaveBeenCalledWith({
     file: "infra/environments/local/services/leads.json",
@@ -127,20 +120,6 @@ test.each([true, false])(
     );
   },
 );
-
-test("a missing yq names the pinned version and the mise command that installs it", async () => {
-  files = { [`${dir}/leads.json`]: spec };
-  vi.mocked(run).mockRejectedValueOnce(enoent());
-  await expect(check()).rejects.toThrow(
-    "install yq 4.54.2 with mise (mise install yq@4.54.2)",
-  );
-});
-
-test("a Service XRD with no v1alpha1 spec schema is refused by name", async () => {
-  files = { [`${dir}/leads.json`]: spec };
-  yqStdout = "null";
-  await expect(check()).rejects.toThrow("has no v1alpha1 spec schema");
-});
 
 test("a file that is neither a spec nor a release is named as not a record", async () => {
   files = { [`${dir}/notes.txt`]: "hi" };
@@ -169,13 +148,10 @@ test("a release file is checked against the ServiceRelease schema read from the 
   files = {
     [`${dir}/leads.json`]: spec,
     [`${dir}/leads.release.json`]: release,
-    [`${root}/infra/catalog/schemas/service-release.schema.json`]: "{}",
   };
+  vi.mocked(serviceReleaseSchema).mockResolvedValue({});
   await check();
-  expect(readFile).toHaveBeenCalledWith(
-    `${root}/infra/catalog/schemas/service-release.schema.json`,
-    "utf8",
-  );
+  expect(serviceReleaseSchema).toHaveBeenCalledWith(root);
   expect(releaseFileErrors).toHaveBeenCalledWith(
     expect.objectContaining({
       file: "infra/environments/local/services/leads.release.json",
@@ -305,6 +281,7 @@ test("with a hostname check, the record check runs it over the parsed specs and 
       environment: "local",
       runner,
       yqVersion: "4.54.2",
+      helmVersion: "4.3.1",
       hostnames,
     }),
   ).toEqual({ errors: ["a claim the rules refuse"], warnings: [] });

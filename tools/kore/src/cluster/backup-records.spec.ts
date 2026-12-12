@@ -5,6 +5,7 @@ import {
   dailyBackupCronJob,
   databaseBackupsFlag,
   freshnessConfigMap,
+  freshnessNamespace,
   lastSuccessSizeMetric,
   lastSuccessTimestampMetric,
   openbaoSnapshotCronJob,
@@ -53,6 +54,7 @@ test("the flags, job names, ConfigMap and metric names are the names the request
   expect(openbaoSnapshotCronJob).toBe("kore-backup-openbao-snapshot");
   expect(weeklyRestoreDrillCronJob).toBe("kore-backup-weekly-restore-drill");
   expect(freshnessConfigMap).toBe("kore-backup-freshness");
+  expect(freshnessNamespace).toBe("kore-backup-freshness");
   expect(lastSuccessTimestampMetric).toBe(
     "kore:backup_last_success_timestamp_seconds",
   );

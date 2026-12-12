@@ -1,0 +1,8 @@
+apiVersion: constraints.gatekeeper.sh/v1beta1
+kind: KoreExternalGatewayAdmission
+metadata: { name: kore-external-gateway-admission }
+spec:
+  enforcementAction: dryrun
+  match:
+    kinds:
+      - { apiGroups: [gateway.networking.k8s.io], kinds: [HTTPRoute] }

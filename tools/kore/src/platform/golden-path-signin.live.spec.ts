@@ -1,7 +1,15 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { gatewayEntryPort, internalGateway } from "../config/index.js";
-import { checkSignIn, goldenPathSignInTarget } from "../testing/index.js";
+import {
+  findRoot,
+  gatewayEntryPort,
+  internalGateway,
+} from "../config/index.js";
+import {
+  checkSignIn,
+  goldenPathSignInOrganization,
+  goldenPathSignInTarget,
+} from "../testing/index.js";
 import { goldenPathReach } from "./golden-path-reach.live.js";
 import { live, setup } from "./identity-live.js";
 
@@ -17,7 +25,16 @@ test(
       );
     }
     const { repository, runner } = await setup();
-    const target = goldenPathSignInTarget(repository.environment, service);
+    const organization = await goldenPathSignInOrganization(
+      await findRoot(),
+      repository.environment,
+      service,
+    );
+    const target = goldenPathSignInTarget(
+      repository.environment,
+      service,
+      organization,
+    );
     const { kubeContext, name } = repository.environment;
     const gateway = internalGateway(repository.environment);
     const reach = await goldenPathReach(runner, {

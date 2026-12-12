@@ -7,7 +7,7 @@ capabilities:
     {
       id: organization-service-apis,
       title: "Cluster-scoped Organization and Service platform APIs, one composition per environment, own tenant namespaces with no second tenancy operator",
-      status: live,
+      status: decided,
       flag: platform-organization-service-apis,
       products: [suborgs, app-release, suborg-sandbox],
       items: [1108],
@@ -17,7 +17,7 @@ capabilities:
     {
       id: tenant-organization-labels,
       title: "Every composed tenant namespace carries only the tenant and organization labels, and ancestry is read from the Organization resources",
-      status: live,
+      status: decided,
       flag: platform-organization-service-apis,
       products: [suborgs, suborg-sandbox],
       items: [],

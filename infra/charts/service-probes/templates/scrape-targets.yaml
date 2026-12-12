@@ -1,0 +1,15 @@
+{{- if index .Values.features "service-probes" }}
+{{- $statics := list }}
+{{- range .Values.targets }}
+{{- $statics = append $statics (dict "targets" (list (printf "https://%s/" .host)) "labels" (dict "service" .service)) }}
+{{- end }}
+{{- $job := dict "job_name" "kore-service-probes" "metrics_path" "/probe" "params" (dict "module" (list "http_2xx")) "static_configs" $statics "relabel_configs" (list (dict "source_labels" (list "__address__") "target_label" "__param_target") (dict "source_labels" (list "__param_target") "target_label" "instance") (dict "target_label" "__address__" "replacement" (printf "kore-blackbox-exporter.%s.svc:9115" .Release.Namespace))) }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: kore-service-probes-scrape
+  namespace: {{ .Release.Namespace }}
+data:
+  scrape.yaml: |
+    {{ toJson (list $job) | indent 4 }}
+{{- end }}

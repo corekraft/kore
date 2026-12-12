@@ -5,10 +5,13 @@ import {
   dashboardSidecarHelmArgs,
   keycloakOperatorProbeHelmArgs,
   prometheusPortalHelmArgs,
+  probeAlertHelmArgs,
+  probeTargetHelmArgs,
   registeredServiceHelmArgs,
   suborgDeliveryArgs,
   type Component,
   type Repository,
+  type ServiceRecord,
 } from "../config/index.js";
 import { backupFactsHelmArgs } from "./backup-facts-values.js";
 import { canaryProberHelmArgs } from "./canary-prober-values.js";
@@ -43,14 +46,24 @@ function alertAndServiceArgs(
     ...registeredServiceHelmArgs(
       repository.environment,
       component.name,
-      deliveredServiceNames(repository),
+      deliveredServiceRecords(repository).map(({ name }) => name),
+    ),
+    ...probeTargetHelmArgs(
+      repository.environment,
+      component.name,
+      deliveredServiceRecords(repository),
+    ),
+    ...probeAlertHelmArgs(
+      repository.environment,
+      component.name,
+      deliveredServiceRecords(repository),
     ),
   ];
 }
 
-function deliveredServiceNames(repository: Repository): readonly string[] {
-  const names = repository.registeredServices ?? [];
+function deliveredServiceRecords(repository: Repository): ServiceRecord[] {
+  const records = repository.serviceRecords ?? [];
   return repository.environment.features?.["undercurrent-delivery"] === true
-    ? names
-    : names.filter((name) => name !== "undercurrent");
+    ? [...records]
+    : records.filter(({ name }) => name !== "undercurrent");
 }

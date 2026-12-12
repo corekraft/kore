@@ -52,6 +52,10 @@ spec:
     - group: constraints.gatekeeper.sh
       kind: {{ $kind }}
     {{- end }}
+    {{- if .Values.externalGatewayAdmission }}
+    - group: constraints.gatekeeper.sh
+      kind: KoreExternalGatewayAdmission
+    {{- end }}
     {{- if .Values.workloadDefaults }}
     - group: constraints.gatekeeper.sh
       kind: KoreWorkloadDefaults

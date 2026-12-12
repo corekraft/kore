@@ -1,4 +1,3 @@
-{{- if index (.Values.features | default dict) "platform-dns" }}
 {{- $zone := required "zone is required: kore passes the environment's platform.domain" .Values.zone }}
 {{- $service := .Values.gateway.name }}
 {{- range $found := (lookup "v1" "Service" .Values.gateway.namespace "" | default dict).items }}
@@ -18,4 +17,3 @@ data:
         name regex ^(.+\.)?{{ $zone | replace "." "\\." }}\.$ {{ $service }}.{{ .Values.gateway.namespace }}.svc.cluster.local.
         answer auto
     }
-{{- end }}

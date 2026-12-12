@@ -94,10 +94,13 @@ export async function localUp(
   repository: Repository,
   runner: Runner,
   dependencies: LocalLifecycleDependencies = {},
+  options: { removeAlertDelivery?: boolean | undefined } = {},
 ): Promise<void> {
   assertLocal(repository);
   const lock = await loadImageLock(repository.root);
-  await (dependencies.platformUp ?? platformUp)(repository, runner);
+  await (dependencies.platformUp ?? platformUp)(repository, runner, {
+    removeAlertDelivery: options.removeAlertDelivery,
+  });
   await (dependencies.syncSecrets ?? syncLocalSecrets)(repository, runner);
   await pruneStaleTags(repository, runner, dependencies);
   const localEntries: Record<string, ImageLockEntry> = {};

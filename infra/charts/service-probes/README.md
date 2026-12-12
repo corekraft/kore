@@ -1,7 +1,7 @@
 # service-probes
 
-The Blackbox Exporter that the service probes will use. The chart owns the
-exporter only; probe targets come later, and dashboards and alert rules stay
+The Blackbox Exporter that the service probes use, and the scrape job that
+probes each registered Service through it. Dashboards and alert rules stay
 with `service-observability`.
 
 ## Flag
@@ -19,6 +19,12 @@ live outcome.
 No host port, no liveness probe, and no volume. The container runs non-root
 with a read-only root file system.
 
+## Probe targets
+
+`targets` holds one `{service, host}` per registered Service. The chart renders
+the scrape job `kore-service-probes` into the `kore-service-probes-scrape`
+`ConfigMap`, one static target per host, labelled with its Service. No CRD.
+Nothing reads the `ConfigMap` yet; wiring Prometheus to it is an open decision.
 ## Image
 
 `quay.io/prometheus/blackbox-exporter:v0.30.0`, pinned by index digest in

@@ -184,12 +184,14 @@ test("each prerequisite edge is refused by validation when the flag is on and it
   }
 });
 
-test("external-gateway applies to local, vps and managed-example, and every one of those overlays lists it false", async () => {
+test("external-gateway applies to local, vps, managed-example, nonprod and prod, and every one of the first three overlays lists it false", async () => {
   const { flags } = await loadRepository("vps");
   assert.deepEqual(flagEntry(flags, "external-gateway")?.applies, [
     "local",
     "vps",
     "managed-example",
+    "nonprod",
+    "prod",
   ]);
   for (const name of ["local", "vps", "managed-example"]) {
     const repository = await loadRepository(name);
@@ -201,11 +203,11 @@ test("external-gateway applies to local, vps and managed-example, and every one 
   }
 });
 
-test("external-gateway-suborg-routes applies to local, vps and managed-example, and every one of those overlays lists it false", async () => {
+test("external-gateway-suborg-routes applies to local, vps, managed-example, nonprod and prod, and every one of the first three overlays lists it false", async () => {
   const { flags } = await loadRepository("vps");
   assert.deepEqual(
     flagEntry(flags, "external-gateway-suborg-routes")?.applies,
-    ["local", "vps", "managed-example"],
+    ["local", "vps", "managed-example", "nonprod", "prod"],
   );
   for (const name of ["local", "vps", "managed-example"]) {
     const repository = await loadRepository(name);
@@ -242,8 +244,6 @@ test("database-routes, otlp-route and registry-by-name are not applicable to vps
     notApplicableReason(flags, "registry-by-name", "vps"),
     "vps serves the registry as an in-cluster ClusterIP, not by name (ADR 0143).",
   );
-  assert.equal(notApplicableReason(flags, "platform-dns", "vps"), undefined);
-  assert.ok(appliedFlags(flags, "vps").includes("platform-dns"));
 });
 
 test("a fixture that turns one of the not-applicable flags on for vps fails validation, naming the manifest and the reason", async () => {

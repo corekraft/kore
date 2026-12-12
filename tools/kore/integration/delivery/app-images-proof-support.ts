@@ -1,5 +1,13 @@
 import { execFileSync } from "node:child_process";
-import { writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import {
+  chmodSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+} from "node:fs";
+import { join } from "node:path";
 
 export const ghStub = [
   "#!/usr/bin/env bash",
@@ -41,6 +49,88 @@ export const ghStub = [
   "exit 1",
 ];
 
+export const passingJobs = {
+  "build-image": "success",
+  "build-jib": "failure",
+  sign: "skipped",
+};
+
+export function stepScript(body: string, name: string): string {
+  const lines = body.split("\n");
+  const start = lines.indexOf(`      - name: ${name}`);
+  if (start < 0) {
+    throw new Error(`the workflow has no step named "${name}"`);
+  }
+  const next = lines.findIndex(
+    (line, index) => index > start && line.startsWith("      - name:"),
+  );
+  const end = next < 0 ? lines.length : next;
+  const run = lines.findIndex(
+    (line, index) => index > start && index < end && line === "        run: |",
+  );
+  if (run < 0) {
+    throw new Error(`the step "${name}" has no run script`);
+  }
+  const runLines: string[] = [];
+  for (const line of lines.slice(run + 1, end)) {
+    if (line !== "" && !line.startsWith("          ")) {
+      break;
+    }
+    runLines.push(line.slice(10));
+  }
+  return runLines.join("\n");
+}
+
+export function pushStaleBuildOnly(remote: string): string {
+  const tree = bareGit(remote, "rev-parse", "refs/heads/main^{tree}").trim();
+  const parent = bareGit(remote, "rev-parse", "refs/heads/main").trim();
+  const stale = bareGit(
+    remote,
+    "commit-tree",
+    tree,
+    "-p",
+    parent,
+    "-m",
+    "stale",
+  ).trim();
+  bareGit(remote, "update-ref", "refs/heads/build-only", stale);
+  return stale;
+}
+
+export function bareGit(remote: string, ...args: string[]): string {
+  return execFileSync(
+    "git",
+    [
+      "-c",
+      "user.name=outside",
+      "-c",
+      "user.email=outside@kore.internal",
+      "--git-dir",
+      remote,
+      ...args,
+    ],
+    { encoding: "utf8", env: cleanGitEnv() },
+  );
+}
+
+export const buildOnlyRunUrl =
+  "https://github.com/corekraft/example-app-images/actions/runs/42";
+
+export function writeRunFiles(
+  dir: string,
+  conclusions: Readonly<Record<string, string>>,
+): void {
+  writeFileSync(
+    join(dir, "run-list.json"),
+    `[{"databaseId":42,"status":"completed","conclusion":"failure","url":"${buildOnlyRunUrl}"}]\n`,
+  );
+  const jobs = Object.entries(conclusions).map(([name, conclusion]) => ({
+    name: `app-images / ${name}`,
+    conclusion,
+  }));
+  writeFileSync(join(dir, "run-jobs.json"), JSON.stringify({ jobs }));
+}
+
 export const buildOnlyGhStub = [
   "#!/usr/bin/env bash",
   'echo "$*" >> "$STUB_LOG"',
@@ -54,9 +144,74 @@ export const buildOnlyGhStub = [
   '    cat "$STUB_DIR/workflow"',
   "    exit 0",
   "    ;;",
+  "  run)",
+  '    if [[ "$2" == list ]]; then cat "$STUB_DIR/run-list.json"; exit 0; fi',
+  '    if [[ "$2" == download ]]; then cp -R "$STUB_DIR/artifact/." "${@: -1}" 2>/dev/null || { echo "no valid artifacts found to download" >&2; exit 1; }; exit 0; fi',
+  '    cat "$STUB_DIR/run-jobs.json"',
+  "    exit 0",
+  "    ;;",
   "esac",
   "exit 1",
 ];
+
+export const craneStub = [
+  "#!/usr/bin/env bash",
+  'echo "$*" >> "$STUB_LOG"',
+  'if [[ -n "${CRANE_OUTPUT:-}" ]]; then echo "$CRANE_OUTPUT"; exit 0; fi',
+  'echo "sha256:$(sha256sum "$3" | cut -d" " -f1)"',
+];
+
+export const passingWorkflow = [
+  "name: app-images",
+  "jobs:",
+  "  build-jib:",
+  "    runs-on: ubuntu-latest",
+  "    steps:",
+  "      - run: echo build",
+  "  sign:",
+  "    needs: build-jib",
+  "    runs-on: ubuntu-latest",
+  "    steps:",
+  "      - run: echo sign",
+  "",
+].join("\n");
+
+function writeStub(bin: string, name: string, lines: string[]): void {
+  const path = join(bin, name);
+  writeFileSync(path, `${lines.join("\n")}\n`);
+  chmodSync(path, 0o755);
+}
+
+export function writeStubs(bin: string): void {
+  writeStub(bin, "gh", buildOnlyGhStub);
+  writeStub(bin, "crane", craneStub);
+}
+
+export function seedPassingRun(remote: string, dir: string): void {
+  pushOutsideCommit(remote, join(dir, "seed"));
+  writeRunFiles(dir, passingJobs);
+}
+
+export function writeArtifact(dir: string): void {
+  mkdirSync(join(dir, "artifact"));
+  writeFileSync(join(dir, "artifact", "app.tar"), "app image\n");
+  writeFileSync(join(dir, "artifact", "web.tar"), "web image\n");
+}
+
+function sha256Of(file: string): string {
+  return createHash("sha256").update(readFileSync(file)).digest("hex");
+}
+
+export function artifactDigests(dir: string): string[] {
+  return readdirSync(join(dir, "artifact"))
+    .filter((name) => name.endsWith(".tar"))
+    .sort()
+    .map((name) => `${name} sha256:${sha256Of(join(dir, "artifact", name))}`);
+}
+
+export function digestsIn(stdout: string): string[] {
+  return stdout.split("\n").filter((line) => line.includes(" sha256:"));
+}
 
 export function cleanGitEnv(
   env: Readonly<Record<string, string | undefined>> = process.env,

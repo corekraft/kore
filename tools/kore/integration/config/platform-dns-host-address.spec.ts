@@ -7,7 +7,6 @@ import {
   componentValues,
   featureHelmArgs,
   loadRepository,
-  platformDnsFlag,
   platformHelmArgs,
 } from "../../src/config/index.js";
 
@@ -22,7 +21,6 @@ interface RenderOutcome {
 }
 
 interface FlagStates {
-  platformDns: boolean;
   hostAddress: boolean;
 }
 
@@ -63,8 +61,6 @@ async function renderPlatformDns(
   const flagArgs = [
     ...featureHelmArgs(repository.environment),
     "--set",
-    `features.${platformDnsFlag}=${flags.platformDns}`,
-    "--set",
     `features.${hostAddressFlag}=${flags.hostAddress}`,
   ];
   return helmTemplate([
@@ -80,7 +76,6 @@ async function renderPlatformDns(
 
 test("on vps with platform-dns and platform-dns-host-address both on and no kore-host-addresses ConfigMap, the render refuses and names the host command", async () => {
   const result = await renderPlatformDns("vps", {
-    platformDns: true,
     hostAddress: true,
   });
   assert.equal(result.ok, false);
@@ -91,7 +86,6 @@ test("on vps with platform-dns and platform-dns-host-address both on and no kore
 
 test("on vps with both flags on and no ConfigMap, the refusal leaves nothing to apply", async () => {
   const result = await renderPlatformDns("vps", {
-    platformDns: true,
     hostAddress: true,
   });
   assert.equal(result.ok, false);
@@ -102,7 +96,6 @@ test("on vps with platform-dns on and platform-dns-host-address off, the overlay
   const { environment } = await loadRepository("vps");
   assert.equal(environment.features?.[hostAddressFlag], false);
   const result = await renderPlatformDns("vps", {
-    platformDns: true,
     hostAddress: false,
   });
   assert.equal(result.ok, true, result.stderr);
@@ -117,8 +110,6 @@ test("a render that requires the host-address ConfigMap refuses when no host com
     "--set-string",
     "zone=example.test",
     "--set",
-    `features.${platformDnsFlag}=true`,
-    "--set",
     `features.${hostAddressFlag}=true`,
     "--set",
     "hostAddress.required=true",
@@ -130,7 +121,6 @@ test("a render that requires the host-address ConfigMap refuses when no host com
 
 test("local with both flags on renders without the host-address ConfigMap, because local does not require it", async () => {
   const result = await renderPlatformDns("local", {
-    platformDns: true,
     hostAddress: true,
   });
   assert.equal(result.ok, true, result.stderr);

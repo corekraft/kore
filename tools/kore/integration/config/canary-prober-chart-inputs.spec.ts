@@ -35,11 +35,8 @@ async function proberInstall(platformDns: boolean): Promise<string[]> {
     ...base,
     environment: {
       ...base.environment,
-      features: {
-        ...base.environment.features,
-        "canary-prober": true,
-        "platform-dns": platformDns,
-      },
+      features: { ...base.environment.features, "canary-prober": true },
+      componentsOff: platformDns ? [] : ["kore-platform-dns"],
     },
     approved: {
       images: [{ ...base.approved.images[0]!, name: "canary-prober", image }],

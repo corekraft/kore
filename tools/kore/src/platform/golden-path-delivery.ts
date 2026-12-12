@@ -26,6 +26,7 @@ import { withLockedApplicationImages } from "./golden-path-delivery-app-lock.js"
 import {
   derivedValues,
   migrationHookValues,
+  recordOrganizationHostValues,
 } from "./golden-path-delivery-derived.js";
 import { undercurrentDeliveryValues } from "./golden-path-delivery-undercurrent.js";
 import { git, koreRepositoryURL } from "./kore-repository.js";
@@ -220,6 +221,7 @@ function ingressValues(repository: Repository) {
   return {
     platformDomain: platformPlan(repository.environment).domain,
     gatewayClassName: gatewayClassName(repository.environment),
+    ...recordOrganizationHostValues(repository.environment),
     ...listenerIngressValues(repository),
   };
 }

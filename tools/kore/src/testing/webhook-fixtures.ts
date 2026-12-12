@@ -9,6 +9,7 @@ const runsInLocal = [
   "argocd",
   "kore-config-delivery",
   "kore-golden-path-delivery",
+  "kore-platform-dns",
 ];
 
 const gatedOffReleases = [
@@ -33,6 +34,8 @@ const gatedOffReleases = [
   "kore-policy-sync",
   "kore-hostname-ownership-templates",
   "kore-hostname-ownership",
+  "kore-external-gateway-admission-templates",
+  "kore-external-gateway-admission",
   "kore-workload-defaults-templates",
   "kore-workload-defaults",
   "kore-pvc-ownership-templates",

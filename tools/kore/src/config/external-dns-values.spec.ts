@@ -72,7 +72,9 @@ async function renderedPodAnnotations(
   features: Record<string, boolean>,
 ): Promise<Record<string, string> | undefined> {
   const component = await externalDnsComponent();
-  if (componentGatedOff({ features }, component)) {
+  if (
+    componentGatedOff({ features }, { ...component, name: "external-dns" })
+  ) {
     return undefined;
   }
   const annotations = (await externalDnsValues())["podAnnotations"];

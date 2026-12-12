@@ -29,6 +29,7 @@ vi.mock("../queue/index.js", () => ({
   verdictCarryOn: vi.fn(),
 }));
 vi.mock("../judge/index.js", () => ({
+  localFlagOn: vi.fn(),
   UPSTREAM_RULE: "judge-upstream-gate",
   RELEASE_BRANCH: "release-please--branches--main",
   releaseProofOn: vi.fn(),

@@ -41,7 +41,7 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
 This domain is dormant. It has accepted ADRs but no lane: the owner has not
 ranked it or one of its items, so its six open items, OpenFGA (#1138 to #1143),
 are paused and wait like any unranked item
-([context map](../context-map.md#dormant-domains)).
+([Dormant domains](../dormant-domains.md)).
 
 ## What it offers
 

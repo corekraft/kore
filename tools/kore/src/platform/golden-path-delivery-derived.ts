@@ -1,6 +1,10 @@
 import {
   appDeliveryFlag,
+  featureEnabled,
   goldenPathDatabasesFlag,
+  platformPlan,
+  recordOrganizationHostFlag,
+  type Environment,
   type Repository,
 } from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
@@ -54,5 +58,18 @@ export async function derivedValues(
   return {
     ...databases,
     ...(await claimedNameValues(repository, runner, revision)),
+  };
+}
+
+export function recordOrganizationHostValues(environment: Environment): {
+  recordOrganizationHost: boolean;
+  platformOrganization: string;
+} {
+  return {
+    recordOrganizationHost: featureEnabled(
+      environment,
+      recordOrganizationHostFlag,
+    ),
+    platformOrganization: platformPlan(environment).organizationId,
   };
 }

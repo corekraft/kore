@@ -3,10 +3,13 @@ import { warn } from "./guard-verdict.js";
 
 export const PLATFORM_DOMAIN_VARIABLE = "KORE_PLATFORM_DOMAIN";
 
+const VPS_OVERLAY_PLATFORM_DOMAIN = "corekraft.ca";
+
 const REPOSITORY_NAMES = new Set([
   "kore.internal",
   "kore.local",
   "example.com",
+  VPS_OVERLAY_PLATFORM_DOMAIN,
 ]);
 
 type Env = Readonly<Record<string, string | undefined>>;

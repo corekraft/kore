@@ -55,7 +55,13 @@ export const COMMANDS: ReadonlyMap<string, CommandSpec> = new Map<
       run: platformCommand,
     },
   ],
-  ["data", { mutations: ["export", "restore"], run: dataCommand }],
+  [
+    "data",
+    {
+      mutations: ["export", "restore", "backup", "clone", "openbao-restore"],
+      run: dataCommand,
+    },
+  ],
   ["backup", { mutations: ["prune", "ledger-copy"], run: backupCommand }],
   ["app", { mutations: ["up", "down"], run: appCommand }],
   ["local", { mutations: ["up", "down"], run: localCommand }],

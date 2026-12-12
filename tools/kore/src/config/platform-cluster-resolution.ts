@@ -1,7 +1,7 @@
 import { internalGateway } from "./gateways.js";
 import {
   featureEnabled,
-  platformDnsFlag,
+  platformDnsOn,
   suborgNetworkPolicyFlag,
   suborgTenancyFlag,
 } from "./features.js";
@@ -13,7 +13,7 @@ export function clusterResolutionArgs(
   environment: Environment,
   component: string,
 ): string[] {
-  if (!featureEnabled(environment, platformDnsFlag)) {
+  if (!platformDnsOn(environment)) {
     return [];
   }
   if (

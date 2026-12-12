@@ -72,7 +72,7 @@ describe("archiving and restoring a real ledger file gives back the same events 
       systemClock,
       systemIds,
       ledgerPath,
-      nodeArchiveFiles,
+      { archives: nodeArchiveFiles },
     );
     const before = await ledger.list({});
 
