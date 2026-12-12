@@ -32,6 +32,7 @@ export { composePlatformDelivery } from "./platform-delivery.js";
 export type { DeliveryLocks } from "./platform-delivery.js";
 export { fetchMainChartLock } from "./chart-lock-fetch.js";
 export type { MainChartLock } from "./chart-lock-fetch.js";
+export { shadowDigestPullRequest } from "./digest-pull-request.js";
 export { platformUp } from "./up.js";
 export { platformPreflight } from "./preflight.js";
 export type { PreflightLocks } from "./preflight.js";

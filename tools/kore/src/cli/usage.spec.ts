@@ -121,6 +121,15 @@ test("usage lists kore status read-only, and the validate --platform-claims chec
   );
 });
 
+test("usage describes platform digest-pr as read-only and shadow: it prints the body, opens no pull request, and needs its flag on", () => {
+  const line = usage
+    .split("\n")
+    .find((candidate) => candidate.includes("kore platform digest-pr"));
+  expect(line).toContain("--tag <vX.Y.Z>");
+  expect(line).toContain("opens no pull request");
+  expect(line).toContain("golden-path-digest-pr");
+});
+
 test("usage names platform render's --offline mode and says it contacts no cluster", () => {
   expect(usage).toContain(
     "kore platform status|render [--environment <name>] [--output <directory>] [--json] [--offline]",

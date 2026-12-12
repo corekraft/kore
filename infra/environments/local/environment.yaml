@@ -161,6 +161,7 @@
       "golden-path-image-digest-env": false,
       "golden-path-external-frontend": false,
       "golden-path-app-images": false,
+      "golden-path-digest-pr": false,
       "app-delivery": false,
       "app-image-trust": false,
       "shadow-migration": false,

@@ -343,6 +343,11 @@
         "requires": ["platform-argocd-delivery"]
       },
       {
+        "name": "golden-path-digest-pr",
+        "kind": "feature",
+        "applies": ["local"]
+      },
+      {
         "name": "golden-path-external-frontend",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example"]
