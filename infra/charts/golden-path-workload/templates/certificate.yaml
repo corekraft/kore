@@ -28,7 +28,7 @@ spec:
 {{- if index (.Values.features | default dict) "service-listener-sets" }}
 {{- with .Values.externalCertificates }}
 {{- $external := . }}
-{{- if and (index (.Values.features | default dict) "service-listener-sets") $external.issuer (eq (($.Values.ingress | default dict).gateway | default "internal") "external") }}
+{{- if and (index ($.Values.features | default dict) "service-listener-sets") $external.issuer (eq (($.Values.ingress | default dict).gateway | default "internal") "external") }}
 {{- range $external.names }}
 {{- if not (contains "*" .) }}
 {{- $certificate := printf "%s-external-%s" $.Values.service (. | sha256sum | trunc 8) }}
