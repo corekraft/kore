@@ -42,7 +42,7 @@
       - -in
       - "{{ epyc_runner_cert }}"
   register: epyc_runner_cert_due
-  failed_when: rc not in [0, 1]
+  failed_when: epyc_runner_cert_due.rc not in [0, 1]
   changed_when: false
 
 - name: Look for the runner's kubeconfig

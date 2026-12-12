@@ -76,7 +76,7 @@ test("no_log and diff false sit on the tasks that carry key or certificate mater
 test("the expiry check fails the run on any return code but 0 and 1, so an openssl error never reissues the certificate", async () => {
   const tasks = await readRoot(`${ROLE}/tasks/main.yaml`);
   const check = taskBlock(tasks, "Read how long the runner's client certificate has left");
-  assert.match(check, /^ {2}failed_when: rc not in \[0, 1\]$/m);
+  assert.match(check, /^ {2}failed_when: epyc_runner_cert_due\.rc not in \[0, 1\]$/m);
   assert.doesNotMatch(check, /failed_when: false/);
 });
 
