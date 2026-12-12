@@ -46,6 +46,21 @@ test("every feature flag of the nonprod and prod overlays is off", async () => {
   }
 });
 
+test("the nonprod and prod overlays declare the Undercurrent flags and the shared gateway, each one off", async () => {
+  const declared = [
+    "undercurrent-delivery",
+    "golden-path-databases",
+    "in-cluster-ca",
+    "platform-shared-gateway",
+  ];
+  for (const name of ["nonprod", "prod"]) {
+    const { environment } = await loadRepository(name);
+    for (const flag of declared) {
+      assert.equal(environment.features?.[flag], false, `${name} ${flag}`);
+    }
+  }
+});
+
 test("the nonprod and prod overlays hold a placeholder platform name and no external gateway", async () => {
   for (const name of ["nonprod", "prod"]) {
     const { environment } = await loadRepository(name);
@@ -64,7 +79,11 @@ test("each kube context is unique among every overlay, so no two overlays point 
       return environment.kubeContext;
     }),
   );
-  assert.equal(new Set(contexts).size, everyOverlay.length, contexts.join(", "));
+  assert.equal(
+    new Set(contexts).size,
+    everyOverlay.length,
+    contexts.join(", "),
+  );
 });
 
 test("the vps overlay still targets kore-vps as a production environment", async () => {
@@ -78,7 +97,10 @@ test("every feature the nonprod and prod overlays declare applies to that overla
     const repository = await loadRepository(name);
     for (const flag of Object.keys(repository.environment.features ?? {})) {
       const entry = flagEntry(repository.flags, flag);
-      assert.ok(entry?.applies.includes(name), `${flag} does not apply to ${name}`);
+      assert.ok(
+        entry?.applies.includes(name),
+        `${flag} does not apply to ${name}`,
+      );
     }
   }
 });
@@ -95,9 +117,11 @@ test("the nonprod and prod overlays read their own image-policy values, a copy o
   const vps = await loadRepository("vps");
   for (const name of ["nonprod", "prod"]) {
     const repository = await loadRepository(name);
-    const paths = repository.environment.componentValues?.["kore-image-policy"] ?? [];
-    assert.deepEqual(paths, [`infra/environments/${name}/values/image-policy.yaml`]);
+    const paths =
+      repository.environment.componentValues?.["kore-image-policy"] ?? [];
+    assert.deepEqual(paths, [
+      `infra/environments/${name}/values/image-policy.yaml`,
+    ]);
     assert.deepEqual(repository.imageTrustValues, vps.imageTrustValues, name);
   }
 });
-

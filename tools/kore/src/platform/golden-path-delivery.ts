@@ -19,6 +19,7 @@ import {
 } from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
 import {
+  appImageGhcrPullValues,
   appImageValues,
   composeAppImageLock,
 } from "./golden-path-delivery-app-references.js";
@@ -292,6 +293,7 @@ export async function composeGoldenPathDelivery(
       ...dynamicDdlCredentialValues(repository),
       ...(await undercurrentDeliveryValues(repository)),
       ...appDeliveryValues(repository),
+      ...appImageGhcrPullValues(repository),
       ...suborgTenancyValues(repository),
       ...previewRequest,
       serviceRecords:

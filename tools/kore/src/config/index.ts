@@ -135,6 +135,7 @@ export {
   agentgatewayMeshEnrollmentFlag,
   apiserverReadyFlag,
   appDeliveryFlag,
+  appImageGhcrPullFlag,
   appImageTrustFlag,
   autoscalingFlag,
   databaseBackupsFlag,
@@ -178,6 +179,7 @@ export {
   suborgDeliveryProjectFlag,
   recordOrganizationHostFlag,
   suborgImagePolicyFlag,
+  suborgTenancyFlag,
 } from "./features.js";
 export {
   backupCopyNamespace,
