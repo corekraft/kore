@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="body-edited" content="2026-12-12T22:25:52Z"><title>Spend on R2 for the Kore API database backup?</title><style>:root{--bg:#fff;--fg:#1b1f24;--mute:#59636e;--card:#f6f8fa;--line:#d0d7de;--link:#0969da;--ok:#1a7f37;--warn:#915800;--bad:#b3262e}@media (prefers-color-scheme: dark){:root{--bg:#0f1115;--fg:#e8eaf0;--mute:#9aa3b2;--card:#171a21;--line:#2b3140;--link:#6ea8fe;--ok:#3fb950;--warn:#f5b04a;--bad:#ff7b80}}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,sans-serif;overflow-wrap:anywhere}main{max-width:900px;margin:0 auto;padding:24px 16px}a{color:var(--link)}h1{font-size:1.6rem;line-height:1.25}h2{margin-top:2rem;padding-bottom:.3rem;border-bottom:1px solid var(--line)}.summary,.option,.finding{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:4px 16px;margin:12px 0}.option.recommended{border-color:var(--ok)}.tag,.badge{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:0 .6em;font-size:.8rem}.tag,.badge.pass{border-color:var(--ok);color:var(--ok)}.badge.work-needed{border-color:var(--warn);color:var(--warn)}.badge.fail{border-color:var(--bad);color:var(--bad)}table{width:100%;border-collapse:collapse}th,td{border-bottom:1px solid var(--line);padding:8px 10px 8px 0;text-align:left;vertical-align:top}th{color:var(--mute)}.mute{color:var(--mute)}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;margin:12px 0}.grid .card{padding:12px 16px}.grid h3{margin:4px 0}svg{max-width:100%;height:auto;display:block}pre{white-space:pre-wrap;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px}.panel text{fill:var(--fg);font:14px sans-serif}.panel .title,.panel .group{font-weight:600}.panel .detail,.panel .group,.panel .link{fill:var(--mute)}.panel .box{fill:var(--bg);stroke:var(--line);stroke-width:1.5}.panel .frame{fill:none;stroke:var(--mute);stroke-width:1.5;stroke-dasharray:6 5}.panel .arrow{stroke:var(--mute);stroke-width:2}.panel marker path{fill:var(--mute)}</style></head>
+<body><main>
+<h1>Spend on R2 for the Kore API database backup?</h1>
+<div class="summary">
+<p><strong>In one line:</strong> Do you let the Kore API database backup go into the R2 bucket you already bought, under a $1.00 monthly ceiling?</p>
+<p><strong>Recommendation:</strong> Yes: option 1, with the ceiling at $1.00 a month for the whole R2 account.</p>
+<p><strong>What it costs you:</strong> $0.00 a month for a 100 MB dump and $0.17 a month for a 1 GB dump. The account bill passes the $1.00 ceiling at a dump of about 5 GB, or about 4 GB from 15 March 2027. The dump size is an assumption: the database does not exist yet. R2 has no hard cap, so the ceiling sends an alert and does not stop the bill.</p>
+<p class="mute"><a href="https://github.com/corekraft/kore/issues/5202" rel="noopener noreferrer">Issue #5202</a></p>
+</div>
+<section>
+<h2>Intent</h2>
+<p>The Kore API will hold tenant data in its database. The data protection charter says a service with data needs an off-host target before it goes public. Off-host means a copy on a different machine from the one the database runs on, so that losing the server does not lose the copy with it.</p>
+<p>The copy is a dump: one file with the whole database, encrypted before it leaves the server. The target is a Cloudflare R2 bucket. A bucket is a storage container. You bought the R2 account on 8 December 2026 and set a monthly ceiling of $1.00, so that money is already committed. This page asks one thing: whether the Kore API copy goes into the bucket you already have, under that ceiling.</p>
+<p>The Kore API database does not exist yet, so its size is an assumption and nothing here is measured. The table shows four sizes. The ceiling is an alert, not a stop: Cloudflare&#39;s budget alerts email you at a threshold and do not pause R2 usage. If the bill heads past $1.00, the owner decides the next step, as the bucket stack&#39;s README says.</p>
+</section>
+<section>
+<h2>Diagrams</h2>
+<div class="grid">
+<div class="card">
+<h3>Today</h3>
+<p class="mute">Today</p>
+<svg class="panel" role="img" aria-labelledby="d1-today-title" viewBox="0 0 400 362" width="400">
+<title id="d1-today-title">Today</title>
+<defs><marker id="d1-today-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
+<rect class="frame" x="10" y="10" width="380" height="212" rx="10"/>
+<text class="group" x="26" y="30"><tspan x="26" dy="0">kore-prod, where</tspan><tspan x="26" dy="16">the Kore API will</tspan><tspan x="26" dy="16">run</tspan></text>
+<rect class="frame" x="10" y="236" width="380" height="116" rx="10"/>
+<text class="group" x="26" y="256"><tspan x="26" dy="0">Cloudflare R2</tspan><tspan x="26" dy="16">account</tspan></text>
+<rect class="box" x="34" y="74" width="300" height="52" rx="6"/>
+<text class="title" x="44" y="94"><tspan x="44" dy="0">Kore API database</tspan></text>
+<text class="detail" x="44" y="110"><tspan x="44" dy="0">not built yet</tspan></text>
+<rect class="box" x="34" y="154" width="300" height="52" rx="6"/>
+<text class="title" x="44" y="174"><tspan x="44" dy="0">Copy of the database</tspan></text>
+<text class="detail" x="44" y="190"><tspan x="44" dy="0">none yet</tspan></text>
+<rect class="box" x="34" y="284" width="300" height="52" rx="6"/>
+<text class="title" x="44" y="304"><tspan x="44" dy="0">kore-backups bucket</tspan></text>
+<text class="detail" x="44" y="320"><tspan x="44" dy="0">exists, holds no Kore API copy</tspan></text>
+<line class="arrow" x1="184" y1="126" x2="184" y2="154" marker-end="url(#d1-today-arrow)"/>
+<text class="link" x="196" y="144"><tspan x="196" dy="0">no copy made</tspan></text>
+<line class="arrow" x1="184" y1="206" x2="184" y2="284" marker-end="url(#d1-today-arrow)"/>
+<text class="link" x="196" y="256"><tspan x="196" dy="0">nothing sent</tspan></text>
+</svg>
+<p class="mute">Losing the server would lose the database, and any copy kept on it.</p>
+</div>
+<div class="card">
+<h3>After the decision</h3>
+<p class="mute">After option 1</p>
+<svg class="panel" role="img" aria-labelledby="d1-after-title" viewBox="0 0 400 378" width="400">
+<title id="d1-after-title">After option 1</title>
+<defs><marker id="d1-after-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z"/></marker></defs>
+<rect class="frame" x="10" y="10" width="380" height="196" rx="10"/>
+<text class="group" x="26" y="30"><tspan x="26" dy="0">kore-prod</tspan></text>
+<rect class="frame" x="10" y="220" width="380" height="148" rx="10"/>
+<text class="group" x="26" y="240"><tspan x="26" dy="0">Cloudflare R2</tspan><tspan x="26" dy="16">account, $1.00</tspan><tspan x="26" dy="16">ceiling</tspan></text>
+<rect class="box" x="34" y="42" width="300" height="52" rx="6"/>
+<text class="title" x="44" y="62"><tspan x="44" dy="0">Kore API database</tspan></text>
+<text class="detail" x="44" y="78"><tspan x="44" dy="0">built later</tspan></text>
+<rect class="box" x="34" y="122" width="300" height="68" rx="6"/>
+<text class="title" x="44" y="142"><tspan x="44" dy="0">Daily dump</tspan></text>
+<text class="detail" x="44" y="158"><tspan x="44" dy="0">one file, encrypted before it</tspan><tspan x="44" dy="16">leaves the server</tspan></text>
+<rect class="box" x="34" y="284" width="300" height="68" rx="6"/>
+<text class="title" x="44" y="304"><tspan x="44" dy="0">kore-backups bucket</tspan></text>
+<text class="detail" x="44" y="320"><tspan x="44" dy="0">Kore API copy locked for 13 days,</tspan><tspan x="44" dy="16">then deleted at 14</tspan></text>
+<line class="arrow" x1="184" y1="94" x2="184" y2="122" marker-end="url(#d1-after-arrow)"/>
+<text class="link" x="196" y="112"><tspan x="196" dy="0">copy made</tspan></text>
+<line class="arrow" x1="184" y1="190" x2="184" y2="284" marker-end="url(#d1-after-arrow)"/>
+<text class="link" x="196" y="240"><tspan x="196" dy="0">encrypted copy sent</tspan></text>
+</svg>
+<p class="mute">A copy then survives losing the server. The ceiling sends an alert; it does not stop the bill.</p>
+</div>
+</div>
+</section>
+<section>
+<h2>Research results</h2>
+<article class="finding">
+<h3>R2 storage price and free tier</h3>
+<p><span class="badge pass">pass</span> Standard storage costs $0.015 per GB-month. The first 10 GB-month of storage a month is free, with 1 million Class A and 10 million Class B operations free. Class A costs $4.50 a million and Class B $0.36 a million. Deletes and downloads cost nothing. The page has no line for bucket locks or lifecycle rules. The page was last updated 8 December 2026.</p>
+<p class="mute">Source: <a href="https://developers.cloudflare.com/r2/pricing/" rel="noopener noreferrer">Pricing · Cloudflare R2 docs</a> · 2026-12-12</p>
+</article>
+<article class="finding">
+<h3>R2 price rise on 15 March 2027</h3>
+<p><span class="badge pass">pass</span> From 1 January 2027, a new pay-as-you-go subscription pays $0.0185 per GB-month. A subscription that began before 1 January 2027 keeps $0.015 until 15 March 2027, then pays $0.0185. The owner bought the provider on 8 December 2026, so the $0.015 rate applies until 15 March 2027. That assumes pay-as-you-go, which the account has not been checked for.</p>
+<p class="mute">Source: <a href="https://developers.cloudflare.com/r2/pricing/" rel="noopener noreferrer">Pricing · Cloudflare R2 docs</a> · 2026-12-12</p>
+</article>
+<article class="finding">
+<h3>Owner&#39;s monthly ceiling for R2</h3>
+<p><span class="badge pass">pass</span> The off-host backup decision records the owner&#39;s ceiling of 1 US dollar each month for the R2 account, and 10 GB of free storage. The bucket stack README repeats the ceiling and asks the owner to decide the next step if a bill goes above it.</p>
+<p class="mute">Source: <a href="https://github.com/corekraft/kore/blob/main/docs/domains/data-protection/decisions/0237-the-off-host-backup-target-is-a-cloudflare-r2-bucket-locked-for-13-days-and-expired-at-14.md" rel="noopener noreferrer">The off-host backup target is a Cloudflare R2 bucket locked for 13 days and expired at 14</a> · 2026-12-12</p>
+</article>
+<article class="finding">
+<h3>Hard spending cap on R2</h3>
+<p><span class="badge fail">fail</span> Cloudflare budget alerts email you when spend crosses a dollar threshold. The page says they do not pause or limit usage. So the $1.00 ceiling is an alert the owner and the factory watch, not a stop. A bill above the ceiling keeps running until someone acts.</p>
+<p class="mute">Source: <a href="https://developers.cloudflare.com/billing/manage/budget-alerts/" rel="noopener noreferrer">Budget alerts · Cloudflare docs</a> · 2026-12-12</p>
+</article>
+<article class="finding">
+<h3>Lock and expiry on the kore-backups bucket</h3>
+<p><span class="badge pass">pass</span> The stack locks every object for 13 days from its upload (1,123,200 seconds) and deletes it at 14 days (1,209,600 seconds). The lock ends before the expiry, so R2 can delete the object. The bucket keeps the newest 14 daily copies, so a Kore API copy stored there stays 14 days at most.</p>
+<p class="mute">Source: <a href="https://github.com/corekraft/kore/blob/main/infra/tofu/stacks/backup-bucket/main.tf" rel="noopener noreferrer">Backup bucket stack</a> · 2026-12-12</p>
+</article>
+<article class="finding">
+<h3>Backup job is off until its live proof</h3>
+<p><span class="badge pass">pass</span> The database-backups flag is false in the local, managed-example and vps overlays. The prod and nonprod overlays do not declare it. So no copy is written, and no bill starts, until the flag turns on after its live proof.</p>
+<p class="mute">Source: <a href="https://github.com/corekraft/kore/blob/main/infra/environments/vps/environment.yaml" rel="noopener noreferrer">Vps environment overlay</a> · 2026-12-12</p>
+</article>
+<article class="finding">
+<h3>Backup target for kore-prod</h3>
+<p><span class="badge work-needed">work needed</span> The prod overlay declares no backup target. The only backup block in the repository is in the vps overlay, and its endpoint is a placeholder, not the R2 endpoint. A target must be declared for kore-prod before the Kore API backup can run there. This is work for the factory, not a money question.</p>
+<p class="mute">Source: <a href="https://github.com/corekraft/kore/blob/main/infra/environments/prod/environment.yaml" rel="noopener noreferrer">Production environment overlay</a> · 2026-12-12</p>
+</article>
+<article class="finding">
+<h3>Largest single upload to R2</h3>
+<p><span class="badge work-needed">work needed</span> One request uploads up to 5 GiB. A dump larger than that needs a multipart upload. The factory must add multipart upload or refuse a larger dump. The 5 GB row of the table sits at that limit.</p>
+<p class="mute">Source: <a href="https://developers.cloudflare.com/r2/platform/limits/" rel="noopener noreferrer">Upload limits · Cloudflare R2 docs</a> · 2026-12-12</p>
+</article>
+<article class="finding">
+<h3>Size of the Kore API database dump</h3>
+<p><span class="badge work-needed">work needed</span> No Kore API database exists in the repository, so its dump size is not measured. The table uses four sizes as an assumption. No open issue yet schedules the measurement. The factory must measure it, with an export of a test database of the same shape, before the backup flag turns on.</p>
+<p class="mute">Source: <a href="https://github.com/corekraft/kore/issues/5190" rel="noopener noreferrer">Spec: the Kore API keeps tenant state as data, and app repositories register their own services</a> · 2026-12-12</p>
+</article>
+<article class="finding">
+<h3>Baseline storage of the two platform buckets</h3>
+<p><span class="badge work-needed">work needed</span> The 7 GB for both platform buckets is the stack README&#39;s estimate. Nothing measures it. The owner checks the storage of both buckets in the dashboard each month, as the README asks. The baseline sets where the ceiling is reached.</p>
+<p class="mute">Source: <a href="https://github.com/corekraft/kore/blob/main/infra/tofu/stacks/backup-bucket/README.md" rel="noopener noreferrer">Backup bucket stack</a> · 2026-12-12</p>
+</article>
+</section>
+<section>
+<h2>What the bill would be</h2>
+<table>
+<thead><tr><th>Dump size a day</th><th>Stored in the bucket (14 copies)</th><th>Account total with the 7 GB baseline</th><th>Account bill a month at $0.015</th><th>Account bill a month from 15 March 2027 at $0.0185</th></tr></thead>
+<tbody><tr><td>100 MB</td><td>1.4 GB</td><td>8.4 GB</td><td>$0.00</td><td>$0.00</td></tr><tr><td>1 GB</td><td>14 GB</td><td>21 GB</td><td>$0.17</td><td>$0.20</td></tr><tr><td>4 GB</td><td>56 GB</td><td>63 GB</td><td>$0.80</td><td>$0.98</td></tr><tr><td>5 GB</td><td>70 GB</td><td>77 GB</td><td>$1.01, above the $1.00 ceiling</td><td>$1.24, above the $1.00 ceiling</td></tr></tbody>
+</table>
+<p class="mute">Every size is an assumption: the Kore API database does not exist, so no dump is measured. The 7 GB baseline is the stack README&#39;s estimate for the two platform buckets. Stored size is 14 daily copies of the dump. The 2027 column assumes pay-as-you-go, which the account has not been checked for. About 30 writes a month (assumed) stay inside the free tier, so they cost nothing. Deletes and downloads are free.</p>
+</section>
+<section>
+<h2>Your options</h2>
+<article class="option recommended">
+<h3>Use the kore-backups bucket <span class="tag">recommended</span></h3>
+<p>Put the Kore API dump in the kore-backups bucket, under its own prefix. The $1.00 ceiling covers the whole R2 account.</p>
+<p><strong>Gains</strong></p>
+<ul><li>No second bucket and no new bill line. The copy sits in the bucket the platform already has.</li><li>At the expected size it costs $0.00 a month for 100 MB and $0.17 a month for 1 GB.</li></ul>
+<p><strong>Costs</strong></p>
+<ul><li>The copy shares the bucket&#39;s 13-day lock and 14-day expiry. A longer keep needs a change to the off-host backup decision.</li><li>A dump of about 5 GB passes the $1.00 ceiling. The owner then decides the next step, as the bucket stack&#39;s README says.</li></ul>
+<p><strong>Undo:</strong> Nothing can be taken back for 13 days, because each upload is locked. After that R2 deletes the copy at 14 days. A revert in the repository does not remove a copy already sent.</p>
+</article>
+<article class="option">
+<h3>No Kore API backup for now</h3>
+<p>Store no copy of the Kore API database. Nothing is sent to R2 and nothing is charged.</p>
+<p><strong>Gains</strong></p>
+<ul><li>$0.00 and no write to any bucket.</li><li>No decision on the copy&#39;s layout or keys is needed yet.</li></ul>
+<p><strong>Costs</strong></p>
+<ul><li>The Kore API cannot go public on kore-prod without an off-host copy, which the data protection charter requires.</li><li>The spec&#39;s third step, which includes the Kore API backup, stays open.</li></ul>
+<p><strong>Undo:</strong> Say option 1 at any time. Nothing has been written, so nothing needs undoing.</p>
+</article>
+</section>
+<section>
+<h2>Why this recommendation</h2>
+<ul><li>The bucket, the account and the $1.00 ceiling are already bought and decided. Option 1 adds one copy to them, with no new account and no new bill line.</li><li>At the expected size the bill stays under the ceiling: $0.00 for 100 MB and $0.17 for 1 GB. The size is an assumption, and the table shows where the ceiling is reached.</li><li>Nothing is stored or charged before the backup flag turns on after its live proof, so the spend starts only when the factory decides it should.</li></ul>
+<p><strong>Why the others lose</strong></p>
+<ul><li><strong>No Kore API backup for now</strong>: Waiting costs nothing, but it leaves the Kore API with no off-host copy. The data protection charter requires one before a service with data goes public, so the Kore API would stay off kore-prod.</li></ul>
+</section>
+<section>
+<h2>How to answer</h2>
+<p>Reply on the issue with exactly this line for the option you choose.</p>
+<h3>Use the kore-backups bucket</h3>
+<pre><code>option 1, ceiling $1.00</code></pre>
+<h3>No Kore API backup for now</h3>
+<pre><code>option 2</code></pre>
+</section>
+<section>
+<h2>What you do after a yes</h2>
+<ol><li>Nothing new for the bucket, because the owner&#39;s comment on the provider decision says the kore-backups bucket exists. If it does not, apply the backup bucket stack once, as its README says.</li><li>After a yes, nothing by hand for this copy. The factory adds the Kore API database and its backup job behind the backup flag, which stays off until its live proof.</li><li>Each month, check the storage of both buckets in the dashboard, as the bucket stack&#39;s README asks.</li><li>Later, when the backup target for kore-prod is decided, make one writer key for kore-backups by hand and keep it in sops. That is a separate decision and is not asked here.</li></ol>
+</section>
+<section>
+<h2>What you are not asked</h2>
+<ul><li>Which bucket: kore-backups, the bucket that already holds the platform&#39;s database backups. A second bucket is not offered, because the off-host backup decision names one database bucket and the owner accepted it on 8 December 2026.</li><li>The lock and expiry, 13 days and 14 days. They are set in the bucket stack and the off-host backup decision. A longer keep is a separate change.</li><li>The prefix, the file layout and the key scope inside the bucket. The factory sets them under those decisions.</li><li>The backup target for kore-prod. None is declared yet. Choosing it is the factory&#39;s work and is not money.</li><li>Whether the backup flag turns on. The factory decides that after the live proof.</li><li>A dump above the 5 GiB single upload limit. The factory adds multipart upload or refuses the dump.</li></ul>
+</section>
+<section>
+<h2>Evidence</h2>
+<ul><li><a href="https://github.com/corekraft/kore/issues/5202" rel="noopener noreferrer">Issue #5202</a></li><li><a href="https://github.com/corekraft/kore/issues/5202" rel="noopener noreferrer">Decision: Does the owner spend money on Cloudflare R2 storage for the off-host backup of the Kore API database, and how much?</a></li><li><a href="https://github.com/corekraft/kore/issues/3280" rel="noopener noreferrer">Which off-host backup provider should the owner buy from</a></li><li><a href="https://github.com/corekraft/kore/blob/main/docs/domains/data-protection/decisions/0237-the-off-host-backup-target-is-a-cloudflare-r2-bucket-locked-for-13-days-and-expired-at-14.md" rel="noopener noreferrer">The off-host backup target is a Cloudflare R2 bucket locked for 13 days and expired at 14</a></li><li><a href="https://github.com/corekraft/kore/blob/main/docs/domains/data-protection/CHARTER.md" rel="noopener noreferrer">Data protection and recovery</a></li><li><a href="https://github.com/corekraft/kore/issues/5190" rel="noopener noreferrer">Spec: the Kore API keeps tenant state as data, and app repositories register their own services</a></li><li><a href="https://github.com/corekraft/kore/issues/3630" rel="noopener noreferrer">Declare the R2 buckets for the database backups and the stage ledger in OpenTofu</a></li><li><a href="https://github.com/corekraft/kore/issues/3619" rel="noopener noreferrer">Fit the backup target to Cloudflare R2: lock, expiry, credential and upload checks</a></li><li><a href="https://github.com/corekraft/kore/issues/4125" rel="noopener noreferrer">feat(config): declare the off-host R2 backup target in the vps overlay, with its endpoint as a run-time value</a></li><li><a href="https://github.com/corekraft/kore/blob/main/infra/tofu/stacks/backup-bucket/README.md" rel="noopener noreferrer">Backup bucket stack</a></li><li><a href="https://developers.cloudflare.com/r2/pricing/" rel="noopener noreferrer">Pricing · Cloudflare R2 docs</a></li><li><a href="https://developers.cloudflare.com/billing/manage/budget-alerts/" rel="noopener noreferrer">Budget alerts · Cloudflare docs</a></li><li><a href="https://developers.cloudflare.com/r2/platform/limits/" rel="noopener noreferrer">Upload limits · Cloudflare R2 docs</a></li></ul>
+</section>
+</main></body></html>
