@@ -199,7 +199,7 @@
       {
         "name": "external-gateway-suborg-routes",
         "kind": "feature",
-        "applies": ["local", "vps", "managed-example"],
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
         "requires": ["service-listener-sets", "external-gateway"]
       },
       { "name": "acme-dns01", "kind": "feature", "applies": ["vps"] },
