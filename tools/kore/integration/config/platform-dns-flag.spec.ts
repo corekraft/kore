@@ -5,9 +5,8 @@ import { promisify } from "node:util";
 import { test } from "vitest";
 import {
   enabledComponents,
-  featureEnabled,
   loadRepository,
-  platformDnsFlag,
+  platformDnsOn,
   platformHelmArgs,
   platformPlan,
   validateRepository,
@@ -16,54 +15,37 @@ import {
 const run = promisify(execFile);
 const chartPath = "infra/charts/platform-dns";
 
-test("local declares platform-dns on, so the platform DNS server is enabled", async () => {
+test("local runs the platform DNS server, so the component is enabled", async () => {
   const repository = await loadRepository("local");
   await validateRepository(repository);
-  assert.equal(repository.environment.features?.[platformDnsFlag], true);
-  assert.equal(featureEnabled(repository.environment, platformDnsFlag), true);
+  assert.equal(platformDnsOn(repository.environment), true);
   assert.equal(
     enabledComponents(repository).some((c) => c.name === "kore-platform-dns"),
     true,
   );
 });
 
-for (const name of ["managed-example"]) {
-  test(`${name} declares platform-dns off, so no platform DNS server is ever installed`, async () => {
-    const repository = await loadRepository(name);
-    await validateRepository(repository);
-    assert.equal(repository.environment.features?.[platformDnsFlag], false);
-    assert.equal(
-      featureEnabled(repository.environment, platformDnsFlag),
-      false,
-    );
-    assert.equal(
-      enabledComponents(repository).some((c) => c.name === "kore-platform-dns"),
-      false,
-    );
-  });
-}
+test("managed-example leaves the platform DNS server out, so no server is ever installed there", async () => {
+  const repository = await loadRepository("managed-example");
+  await validateRepository(repository);
+  assert.deepEqual(repository.environment.componentsOff, ["kore-platform-dns"]);
+  assert.equal(platformDnsOn(repository.environment), false);
+  assert.equal(
+    enabledComponents(repository).some((c) => c.name === "kore-platform-dns"),
+    false,
+  );
+});
 
-test("the platform DNS component is a flag-gated local chart in its own namespace", async () => {
+test("the platform DNS component is a local chart in its own namespace, with no feature flag", async () => {
   const repository = await loadRepository("local");
   const component = repository.catalog.components.find(
     (c) => c.name === "kore-platform-dns",
   );
-  assert.equal(component?.featureFlag, platformDnsFlag);
+  assert.equal(component?.featureFlag, undefined);
   assert.equal(component?.kind, "local-chart");
   assert.equal(component?.chart, chartPath);
   assert.equal(component?.namespace, "kore-dns");
   assert.deepEqual(component?.ownsCRDs, []);
-  const on = {
-    ...repository,
-    environment: {
-      ...repository.environment,
-      features: { ...repository.environment.features, [platformDnsFlag]: true },
-    },
-  };
-  assert.equal(
-    enabledComponents(on).some((c) => c.name === "kore-platform-dns"),
-    true,
-  );
 });
 
 test("the DNS server image is pinned by digest, approved with evidence, and named by the component", async () => {
@@ -169,8 +151,8 @@ test("the Service is cluster-internal on port 53 over UDP and TCP", async () => 
   assert.match(service, /port: 53/);
 });
 
-test("only the local environment can turn platform-dns on, so a provider's DNS is never replaced", async () => {
+test("a managed environment leaves the platform DNS out, so a provider's DNS is never replaced", async () => {
   const repository = await loadRepository("managed-example");
   assert.notEqual(repository.environment.provider, "k3d");
-  assert.equal(repository.environment.features?.[platformDnsFlag], false);
+  assert.equal(platformDnsOn(repository.environment), false);
 });

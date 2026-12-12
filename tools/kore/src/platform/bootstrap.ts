@@ -16,8 +16,8 @@ import { ensureLocalSigningPublicKey } from "../images/index.js";
 import type { Runner } from "../runtime/index.js";
 import { closeExistingAdmissionGate } from "./admission-gate.js";
 import { bootstrapComponent } from "./bootstrap-component.js";
-import { assertNoOrphanedReleases } from "./gated-release.js";
 import { liveAlertEmail } from "./live-alert-email.js";
+import { checkOrphansOrRemove } from "./rollout-removal.js";
 import { refuseWhileHoldLive } from "./recovery-hold-refusal.js";
 export {
   closeGateIfDegraded,
@@ -60,6 +60,7 @@ export interface BootstrapOptions {
   recover?: boolean | undefined;
   refuseLiveHold?: boolean | undefined;
   onHost?: boolean | undefined;
+  removeAlertDelivery?: boolean | undefined;
 }
 
 export async function bootstrapControllers(
@@ -77,13 +78,15 @@ export async function bootstrapControllers(
   if (options.refuseLiveHold === true) {
     await refuseWhileHoldLive(repository, runner);
   }
-  const filled = featureEnabled(repository.environment, "platform-alert-keep")
-    ? await liveAlertEmail(repository, runner)
-    : repository;
+  const filled =
+    featureEnabled(repository.environment, "platform-alert-keep") &&
+    options.removeAlertDelivery !== true
+      ? await liveAlertEmail(repository, runner)
+      : repository;
   await closeApplicationAdmission(filled, runner);
   const deferred = orphanCheckDeferred(filled);
   if (!deferred) {
-    await assertNoOrphanedReleases(filled, runner);
+    await checkOrphansOrRemove(filled, runner, options.onHost === true);
   }
   let gatekeeperInstalled = false;
   for (const component of enabledComponents(filled)) {
@@ -102,7 +105,7 @@ export async function bootstrapControllers(
     await ensureLocalSigningPublicKey(filled, runner);
   }
   if (deferred && options.orphanCheck !== "caller") {
-    await assertNoOrphanedReleases(filled, runner);
+    await checkOrphansOrRemove(filled, runner, options.onHost === true);
   }
   return filled;
 }
