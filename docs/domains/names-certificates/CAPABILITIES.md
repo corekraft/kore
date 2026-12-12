@@ -512,3 +512,14 @@ enters the capability list only when a decision covers it (ADR 0193).
   "Beyond the web names"). Their flags, such as `registry-by-name` (pending),
   and the retirement of their port forwards are not part of
   `platform-dns-host-resolver`.
+- **ACME certificates on kore-nonprod and kore-prod**, from
+  [cert-manager solves DNS-01 through Cloudflare and issues per-suborg wildcards behind acme-dns01, amendment of 2026-12-12](decisions/0161-cert-manager-solves-dns-01-through-cloudflare-and-issues-per-suborg-wildcards-behind-acme-dns01.md#amendment-2026-12-12-nonprod-and-prod).
+  The names lead proposed it on [Record the public name decisions for nonprod and prod](https://github.com/corekraft/kore/issues/5162). The flag `acme-dns01` applies to both clusters.
+  Each cluster has its own token Secret and its own wildcard. The flag stays off
+  in every overlay until its own proof. vps and both clusters share one issuance
+  budget.
+- **The platform domains of kore-nonprod and kore-prod**, from
+  [The platform domain is a run-time value and the repository holds a placeholder, amendment of 2026-12-12](decisions/0164-the-platform-domain-is-a-run-time-value-and-the-repository-holds-a-placeholder.md#amendment-2026-12-12-nonprod-and-prod).
+  The names lead proposed it on [Record the public name decisions for nonprod and prod](https://github.com/corekraft/kore/issues/5162). The domains are `nonprod.corekraft.ca` and
+  `corekraft.ca`. Their overlay changes decide whether the nonprod and prod
+  overlays name them in git.

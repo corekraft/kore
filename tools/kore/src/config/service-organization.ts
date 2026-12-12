@@ -1,5 +1,6 @@
 import { access, readFile } from "node:fs/promises";
 import { join } from "node:path";
+import { appImageGhcrPullFlag } from "./features.js";
 import { organizationsDirectory } from "./organization-records.js";
 import {
   environmentRegistrations,
@@ -110,8 +111,8 @@ export async function registeredServiceOrganization(
   service: string,
 ): Promise<string> {
   const file =
-    (await environmentRegistrations(root, environment)).get(service)?.relative ??
-    (await registrationPaths(root)).get(service);
+    (await environmentRegistrations(root, environment)).get(service)
+      ?.relative ?? (await registrationPaths(root)).get(service);
   if (file === undefined) {
     throw new Error(
       `No registration file for the Service ${service} in ${environment}: add infra/environments/${environment}/services/${service}.json, or infra/services/${service}.yaml, with spec.organization`,
@@ -130,4 +131,23 @@ export async function registeredServiceOrganization(
 
 function notDeclared(file: string, organization: unknown): string {
   return `${file}: spec.organization ${JSON.stringify(organization)} is neither platform nor a suborg declared for every environment in spec.environments: set spec.organization to platform, or add infra/environments/<environment>/organizations/<name>.json for every environment in spec.environments`;
+}
+
+export interface GhcrPullReleaseFacts {
+  environment: string;
+  ghcrPull: boolean;
+  services: readonly { name: string; file: string }[];
+  releaseServices: ReadonlySet<string>;
+}
+
+export function ghcrPullReleaseErrors(facts: GhcrPullReleaseFacts): string[] {
+  if (!facts.ghcrPull) {
+    return [];
+  }
+  return facts.services
+    .filter((service) => !facts.releaseServices.has(service.name))
+    .map(
+      (service) =>
+        `${service.file}: ${appImageGhcrPullFlag} is on, so ${service.name} must have infra/environments/${facts.environment}/services/${service.name}.release.json naming the digest of each component; publish the release, or turn ${appImageGhcrPullFlag} off`,
+    );
 }

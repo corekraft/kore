@@ -135,6 +135,7 @@ export {
   agentgatewayMeshEnrollmentFlag,
   apiserverReadyFlag,
   appDeliveryFlag,
+  appImageGhcrPullFlag,
   appImageTrustFlag,
   autoscalingFlag,
   databaseBackupsFlag,
@@ -151,6 +152,7 @@ export {
   gatewayClassName,
   goldenPathAppImagesFlag,
   goldenPathDatabasesFlag,
+  goldenPathDigestPrFlag,
   ingressFlag,
   gatewayNamespaceMarksFlag,
   keycloakRealmWaitFlag,
@@ -177,6 +179,7 @@ export {
   suborgDeliveryProjectFlag,
   recordOrganizationHostFlag,
   suborgImagePolicyFlag,
+  suborgTenancyFlag,
 } from "./features.js";
 export {
   backupCopyNamespace,

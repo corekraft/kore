@@ -67,9 +67,10 @@ showed 4505).
   mise shims, because each call resolves `gh` again and the wrapper reads its
   configuration on each call. A lane or a unit whose `PATH` lacks that directory
   keeps the real `gh` until it restarts.
-- The wrapper mints through the bundle in the main checkout, so that bundle must
-  hold the token command of the flag change. Before that, a routed call falls back to the current
-  login and names the cause.
+- The wrapper mints through the token command in the bundle of the main checkout.
+  The wrapper, its role and the token command are on main, and the wrapper is off
+  by default behind the flag `gh-reader-wrapper`. A routed call that cannot mint
+  falls back to the current login and names the cause.
 - An unrecognised read stays on the owner's login. A new route is a change to the
   wrapper's list, with a test.
 - Turning the flag on is a later step, taken after a comparison on one lane shows

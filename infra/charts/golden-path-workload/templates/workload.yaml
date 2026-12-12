@@ -56,14 +56,19 @@
 {{- $workload := index $.Values $name }}
 {{- if and $workload (not (and $hostedOutside (eq $name "frontend"))) }}
 {{- $image := $workload.image }}
+{{- $released := false }}
 {{- if not $.Values.imageLockOnly }}
 {{- with $.Values.spec }}{{- with .components }}{{- with (index . $name) }}{{- with .digest }}
+{{- $released = true }}
 {{- if $.Values.releaseRepository }}
 {{- $image = printf "%s/%s@%s" $.Values.releaseRepository $name . }}
 {{- else }}
 {{- $image = printf "%s@%s" (splitList "@" $workload.image | first) . }}
 {{- end }}
 {{- end }}{{- end }}{{- end }}{{- end }}
+{{- end }}
+{{- if and $.Values.appImageGhcrPull (not $released) }}
+{{- fail (printf "appImageGhcrPull needs a release file with a digest for the %s component of %s, so the pod never runs the template image; publish the release and commit infra/environments/<environment>/services/%s.release.json, or turn app-image-ghcr-pull off" $name $.Values.service $.Values.service) }}
 {{- end }}
 {{- $digest := splitList "@" $image | last }}
 {{- $singleBff := and $signin.enabled (eq $name "bff") (not $.Values.bffSharedSession) }}

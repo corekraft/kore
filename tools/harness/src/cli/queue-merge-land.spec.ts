@@ -17,6 +17,7 @@ vi.mock("./queue-error.js", async () => {
   };
 });
 vi.mock("../judge/index.js", () => ({
+  mainRedGate: vi.fn(),
   UPSTREAM_RULE: "judge-upstream-gate",
   fullWorkflowPresent: vi.fn(),
 }));

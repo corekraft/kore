@@ -15,6 +15,7 @@ vi.mock("./judge-merge-tickets.js", () => ({
   closeTickets: vi.fn(),
 }));
 vi.mock("../judge/index.js", () => ({
+  mainRedGate: vi.fn(),
   UPSTREAM_RULE: "judge-upstream-gate",
   JudgeError: class extends Error {},
   summary: vi.fn(),

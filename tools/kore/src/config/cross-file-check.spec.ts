@@ -3,7 +3,10 @@ import { join } from "node:path";
 import { beforeEach, expect, test, vi } from "vitest";
 import { checkCrossFileRules } from "./cross-file-check.js";
 import { crossFileRules } from "./cross-file-rules.js";
-import { registrationOrganizationErrors } from "./service-organization.js";
+import {
+  ghcrPullReleaseErrors,
+  registrationOrganizationErrors,
+} from "./service-organization.js";
 import type { Environment } from "./types.js";
 
 vi.mock("node:fs/promises");
@@ -49,6 +52,7 @@ beforeEach(() => {
   }) as never);
   vi.mocked(crossFileRules).mockReturnValue({ errors: [], warnings: [] });
   vi.mocked(registrationOrganizationErrors).mockResolvedValue([]);
+  vi.mocked(ghcrPullReleaseErrors).mockReturnValue([]);
 });
 
 test("an organization error found for a registration is reported with the cross-file errors", async () => {
@@ -230,4 +234,32 @@ test("a spec that is gone between listing and reading is absent, and is not a fa
     expect.objectContaining({ services: [] }),
   );
   expect(report).toEqual({ errors: [], warnings: [] });
+});
+
+test("a service with no release file is reported while app-image-ghcr-pull is on, from the release files found beside the specs", async () => {
+  files[join(services, "checkout.json")] = JSON.stringify({ spec: {} });
+  files[join(services, "checkout.release.json")] = "{}";
+  files[join(services, "api.json")] = JSON.stringify({ spec: {} });
+  vi.mocked(ghcrPullReleaseErrors).mockReturnValue(["api needs a release"]);
+  const report = await checkCrossFileRules({
+    root,
+    environment: { ...environment, features: { "app-image-ghcr-pull": true } },
+  });
+  expect(ghcrPullReleaseErrors).toHaveBeenCalledWith({
+    environment: "local",
+    ghcrPull: true,
+    services: [
+      expect.objectContaining({ name: "api" }),
+      expect.objectContaining({ name: "checkout" }),
+    ],
+    releaseServices: new Set(["checkout"]),
+  });
+  expect(report.errors).toEqual(["api needs a release"]);
+});
+
+test("the release rule is told the flag is off while app-image-ghcr-pull is off", async () => {
+  await checkCrossFileRules({ root, environment });
+  expect(ghcrPullReleaseErrors).toHaveBeenCalledWith(
+    expect.objectContaining({ ghcrPull: false }),
+  );
 });

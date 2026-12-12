@@ -180,6 +180,34 @@ test("a failed manifest write fails the run, so no success is reported for an ob
   );
 });
 
+test("a stored backup records its freshness last, with its manifest and the bytes it sent", async () => {
+  const log: string[] = [];
+  const record = vi.fn(async () => {
+    log.push("record");
+  });
+  await runBackup({ ...deps(log), record }, job);
+  expect(log).toEqual([
+    "dump:app",
+    "encrypt",
+    `put:${OBJECT}`,
+    `put:${MANIFEST}`,
+    "record",
+  ]);
+  expect(record).toHaveBeenCalledWith(BUILT, Buffer.from("CIPHER"));
+});
+
+test("a refused freshness record fails the run, so the database is reported as not backed up", async () => {
+  const collaborators = {
+    ...deps([]),
+    record: vi.fn(async () => {
+      throw new Error("freshness write refused");
+    }),
+  };
+  await expect(runBackup(collaborators, job)).rejects.toThrow(
+    "freshness write refused",
+  );
+});
+
 const LEADS = {
   namespace: "leads--vps",
   cluster: "leads-db",

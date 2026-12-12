@@ -206,7 +206,7 @@ describe("gatheredOf reads the light fields of the PR's own files and diff", () 
     expect(gatherChecks).toHaveBeenCalledExactlyOnceWith(
       runner,
       "/repo",
-      { repo: "corekraft/kore", pr: 42, carry: CARRY_OFF },
+      { repo: "corekraft/kore", pr: 42, carry: CARRY_OFF, mergedResult: true },
       PR,
       ["reviewer-bot"],
     );
@@ -226,7 +226,13 @@ describe("gatheredOf asks the checks for the integration job while the judge-int
     expect(gatherChecks).toHaveBeenCalledExactlyOnceWith(
       runner,
       "/repo",
-      { repo: "corekraft/kore", pr: 42, carry: CARRY_OFF, integration: true },
+      {
+        repo: "corekraft/kore",
+        pr: 42,
+        carry: CARRY_OFF,
+        integration: true,
+        mergedResult: true,
+      },
       PR,
       ["reviewer-bot"],
     );
@@ -240,7 +246,7 @@ describe("gatheredOf asks the checks for the integration job while the judge-int
     expect(gatherChecks).toHaveBeenCalledExactlyOnceWith(
       runner,
       "/repo",
-      { repo: "corekraft/kore", pr: 42, carry: CARRY_OFF },
+      { repo: "corekraft/kore", pr: 42, carry: CARRY_OFF, mergedResult: true },
       PR,
       ["reviewer-bot"],
     );
@@ -259,7 +265,7 @@ describe("gatheredOf gives the checks the PR's verdict carry", () => {
     expect(gatherChecks).toHaveBeenCalledWith(
       runner,
       "/repo",
-      { repo: "corekraft/kore", pr: 42, carry: CARRY_ON },
+      { repo: "corekraft/kore", pr: 42, carry: CARRY_ON, mergedResult: true },
       PR,
       ["reviewer-bot"],
     );

@@ -2,8 +2,14 @@ import {
   exportRetainedData,
   restoreFromTarget,
   restoreRetainedData,
+  runOnDemandBackup,
 } from "../cluster/index.js";
-import { databaseBackupsFlag, openbaoSnapshotsFlag } from "../config/index.js";
+import {
+  databaseBackupsFlag,
+  featureEnabled,
+  openbaoSnapshotsFlag,
+} from "../config/index.js";
+import type { Runner } from "../runtime/index.js";
 import { mutateAction } from "./context.js";
 import type { CommandContext } from "./context.js";
 import { boolFlag, scratchDatabaseFlag, stringFlag } from "./flags.js";
@@ -13,11 +19,6 @@ interface Ticket {
   title: string;
   url: string;
 }
-
-const takeBackupOnDemand: Ticket = {
-  title: "Take a backup on demand with kore data backup",
-  url: "https://github.com/corekraft/kore/issues/1649",
-};
 
 const cloneDatabase: Ticket = {
   title:
@@ -37,8 +38,27 @@ function notBuilt(subject: string, flag: string, ticket: Ticket): Error {
   );
 }
 
-export function dataBackupCommand(): never {
-  throw notBuilt("kore data backup", databaseBackupsFlag, takeBackupOnDemand);
+export async function dataBackupCommand(
+  context: CommandContext,
+  runner: Runner,
+): Promise<void> {
+  const { repository, parsed, json } = context;
+  if (!featureEnabled(repository.environment, databaseBackupsFlag)) {
+    throw new Error(
+      `kore data backup is gated by the flag ${databaseBackupsFlag}, which is off in ${repository.environment.name}, so no backup job was started. The flag turns on only through harness flag activate, after its live-run outcome is recorded`,
+    );
+  }
+  if (parsed.flags.get("service") === true) {
+    throw new Error(
+      "--service needs a service name: pass --service <name>, or drop --service to back up every service",
+    );
+  }
+  print(
+    await runOnDemandBackup(repository, runner, {
+      service: stringFlag(parsed, "service"),
+    }),
+    json,
+  );
 }
 
 export function dataCloneCommand(): never {
@@ -99,7 +119,8 @@ export async function dataCommand(context: CommandContext): Promise<number> {
         json,
       );
     },
-    backup: async () => dataBackupCommand(),
+    backup: async (backupContext, runner) =>
+      dataBackupCommand(backupContext, runner),
     clone: async () => dataCloneCommand(),
     "openbao-restore": async () => openbaoSnapshotRestoreCommand(),
   });
