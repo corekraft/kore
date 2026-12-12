@@ -13,7 +13,7 @@ domain uses the app model terms (service, suborg, app record), the flag terms
 safety pattern). The app flag and its state are App flags' terms
 ([glossary](../app-flags/GLOSSARY.md)). A word with another meaning elsewhere
 is listed as a pair under
-[Terms with two meanings](../context-map.md#terms-with-two-meanings).
+[Terms with two meanings](../terms-with-two-meanings.md).
 
 **Golden path**:
 The shape every service starts from: a **Static frontend** and a **BFF** on one

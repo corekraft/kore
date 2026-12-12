@@ -1,0 +1,64 @@
+{
+  "$schema": "../schema.json",
+  "name": "prod",
+  "provider": "managed",
+  "production": true,
+  "kubeContext": "kore-prod",
+  "nodeCount": 1,
+  "cluster":
+    {
+      "profile": "external",
+      "kubernetesVersion": "1.37.2",
+      "driver": "external",
+      "containerRuntime": "containerd",
+      "serviceCidr": "10.43.0.0/16",
+      "cpus": 12,
+      "memoryMB": 32768,
+      "diskSize": "100g"
+    },
+  "registry": { "address": "10.43.0.50:5000" },
+  "imageInventory": "enforce",
+  "providerOwnedCRDGroups":
+    {
+      "k3s.cattle.io": "k3s ships its addon and etcd-snapshot CRDs on the k3s host; the provider owns them (environments declare the CRD groups their provider owns).",
+      "helm.cattle.io": "k3s's bundled Helm controller ships these CRDs on the k3s host; the provider owns them (environments declare the CRD groups their provider owns)."
+    },
+  "platform": { "domain": "kore.internal", "organizationId": "platform" },
+  "gateways":
+    {
+      "internal":
+        {
+          "namespace": "kore-system",
+          "name": "kore-gateway",
+          "port": 443,
+          "issuer": "kore-local-ca"
+        }
+    },
+  "features":
+    {
+      "autoscaling-defaults": false,
+      "canary-prober": false,
+      "event-push-target": false,
+      "external-dns": false,
+      "ingress-agentgateway": false,
+      "openbao": false,
+      "otlp-route": false,
+      "platform-argocd-delivery": false,
+      "platform-hostname-ownership": false,
+      "platform-organization-service-apis": false,
+      "platform-portal": false,
+      "policy-inventory": false,
+      "pvc-ownership-admission": false,
+      "service-probes": false,
+      "workload-defaults-admission": false,
+      "external-gateway-suborg-routes": false,
+      "k3s-kubelet-reserves": false
+    },
+  "secrets": { "storeName": "platform-secrets", "sourceNamespace": "external" },
+  "telemetry":
+    { "otlpEndpoint": "http://otel-collector.observability.svc:4318" },
+  "componentValues":
+    {
+      "kore-image-policy": ["infra/environments/prod/values/image-policy.yaml"]
+    }
+}

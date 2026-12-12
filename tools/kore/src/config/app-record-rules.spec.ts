@@ -14,6 +14,7 @@ vi.mock("./database-backup.js", () => ({
 vi.mock("./external-gateway-data.js", () => ({
   externalDataErrors: vi.fn(() => []),
 }));
+vi.mock("./service-slo.js", () => ({ serviceSloErrors: () => [] }));
 
 const file = "infra/environments/local/services/leads.json";
 const releaseFile = "infra/environments/local/services/leads.release.json";

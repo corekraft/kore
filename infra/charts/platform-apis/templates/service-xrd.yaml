@@ -205,6 +205,26 @@ spec:
                   items:
                     type: string
                     pattern: "^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$"
+                {{- if index (.Values.features | default dict) "service-slo-field" }}
+                slo:
+                  type: object
+                  description: "an optional SLO: the objective and the two queries that generate the Service's burn-rate rules; omit it for a Service with no SLO"
+                  required: [objective, errorQuery, totalQuery]
+                  properties:
+                    objective:
+                      type: number
+                      exclusiveMinimum: 0
+                      exclusiveMaximum: 100
+                      description: "the target percentage, above 0 and below 100, such as 99.9"
+                    errorQuery:
+                      type: string
+                      minLength: 1
+                      description: "the PromQL query of the error series; it selects only the Service's own namespace, <service>--<environment>"
+                    totalQuery:
+                      type: string
+                      minLength: 1
+                      description: "the PromQL query of the total series; it selects only the Service's own namespace, <service>--<environment>"
+                {{- end }}
             status:
               type: object
               properties:
