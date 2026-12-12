@@ -7,6 +7,7 @@ import {
   orderedComponents,
   organizationServiceApisFlag,
   platformClaimErrors,
+  serviceSloFieldFlag,
   type Repository,
 } from "../config/index.js";
 import { managedLockErrors } from "../images/index.js";
@@ -74,7 +75,7 @@ function appRecordTools(repository: Repository) {
   return {
     yqVersion: repository.versions.tools.yq ?? "",
     helmVersion: repository.versions.tools.helm ?? "",
-    sloFieldOn: featureEnabled(repository.environment, "service-slo-field"),
+    sloFieldOn: featureEnabled(repository.environment, serviceSloFieldFlag),
   };
 }
 

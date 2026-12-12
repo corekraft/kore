@@ -66,6 +66,32 @@ async function dumpPrimary(
   }
 }
 
+interface CloneNames {
+  database: string;
+  scratch: string;
+}
+
+async function loadScratch(
+  repository: Repository,
+  runner: Runner,
+  cell: ServerCell,
+  names: CloneNames,
+  plaintext: string,
+): Promise<void> {
+  try {
+    await loadDump(repository, runner, cell, names.scratch, {
+      create: true,
+      replace: false,
+      plaintext,
+    });
+  } catch (error) {
+    throw new Error(
+      `the clone of ${names.database} into ${names.scratch} failed (${errorText(error)}); rerun kore data clone`,
+      { cause: error },
+    );
+  }
+}
+
 async function dropScratch(
   repository: Repository,
   runner: Runner,
@@ -131,11 +157,13 @@ export async function cloneDatabase(
     primary,
     database,
   );
-  await loadDump(repository, runner, cell, scratch, {
-    create: true,
-    replace: false,
-    plaintext: dump.stdout,
-  });
+  await loadScratch(
+    repository,
+    runner,
+    cell,
+    { database, scratch },
+    dump.stdout,
+  );
   await dropScratch(repository, runner, cell, scratch);
   return { cloned: true, database, scratch, sizeBytes };
 }
