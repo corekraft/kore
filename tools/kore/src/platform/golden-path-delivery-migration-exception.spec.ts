@@ -32,20 +32,24 @@ test("names the environment and the service in the refusal", () => {
   expect(message).toContain("undercurrent");
 });
 
-test("names golden-path-databases and how to turn it on when it is off", () => {
+test("names golden-path-databases and that it must be activated when it is off", () => {
   const message = refusal({ ...ready, databases: false });
 
   expect(message).toContain("golden-path-databases is off");
-  expect(message).toContain("turn golden-path-databases on");
+  expect(message).toContain(
+    "wait until golden-path-databases is activated in nonprod",
+  );
   expect(message).not.toContain("app-image-ghcr-pull");
   expect(message).not.toContain("release.json");
 });
 
-test("names app-image-ghcr-pull and how to turn it on when it is off", () => {
+test("names app-image-ghcr-pull and that it must be activated when it is off", () => {
   const message = refusal({ ...ready, ghcrPull: false });
 
   expect(message).toContain("app-image-ghcr-pull is off");
-  expect(message).toContain("turn app-image-ghcr-pull on");
+  expect(message).toContain(
+    "wait until app-image-ghcr-pull is activated in nonprod",
+  );
   expect(message).not.toContain("golden-path-databases");
 });
 
