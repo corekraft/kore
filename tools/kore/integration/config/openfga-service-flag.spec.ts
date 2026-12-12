@@ -3,10 +3,10 @@ import { test } from "vitest";
 import {
   flagEntry,
   loadRepository,
+  openfgaServiceFlag as flag,
   validateRepository,
 } from "../../src/config/index.js";
 
-const flag = "openfga-service";
 const environments = [
   "local",
   "vps",

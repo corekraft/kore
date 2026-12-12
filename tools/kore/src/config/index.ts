@@ -139,6 +139,7 @@ export {
   autoscalingFlag,
   databaseBackupsFlag,
   openbaoSnapshotsFlag,
+  openfgaServiceFlag,
   componentGatedOff,
   readinessGatedOff,
   driftListingMappingsFlag,

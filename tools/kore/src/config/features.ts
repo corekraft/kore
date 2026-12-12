@@ -85,6 +85,8 @@ export const revertKeepFlag = "registry-revert-keep";
 
 export const autoscalingFlag = "autoscaling-defaults";
 
+export const openfgaServiceFlag = "openfga-service";
+
 export const appSizingFlag = "app-sizing";
 
 export const suborgTenancyFlag = "suborg-tenancy";
