@@ -10,6 +10,10 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+function errorCode(error: unknown): unknown {
+  return isRecord(error) ? error.code : undefined;
+}
+
 function valueAt(source: unknown, path: readonly string[]): unknown {
   return path.reduce<unknown>(
     (node, key) => (isRecord(node) ? node[key] : undefined),
@@ -22,7 +26,7 @@ async function readJSON(root: string, file: string): Promise<unknown> {
   try {
     text = await readFile(join(root, file), "utf8");
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+    if (errorCode(error) === "ENOENT") {
       return undefined;
     }
     throw error;
