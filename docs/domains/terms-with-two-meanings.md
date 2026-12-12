@@ -50,7 +50,7 @@ these is a recommended merge.
   [shared term](shared-domain-terms-operator-portal-to-kore-cli.md#from-data-services)).
 - **Flag:** a command-line option such as `--json` (Kore CLI, _command-line
   flag_); a feature, environment or harness flag everywhere else
-  ([shared terms](#shared-terms)).
+  ([shared terms](context-map.md#shared-terms)).
 - **Lock:** the environment lock a mutation holds, the
   [shared term](shared-domain-terms-operator-portal-to-kore-cli.md#from-kore-cli) of the Kore CLI and Local environment,
   against a file of pinned versions or digests (Platform releases, _chart lock_,
