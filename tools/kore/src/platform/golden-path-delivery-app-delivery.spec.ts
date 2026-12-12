@@ -8,6 +8,7 @@ import {
   registryPlan,
 } from "../config/index.js";
 import { composeGoldenPathDelivery } from "./golden-path-delivery.js";
+import { appImageGhcrPullValues } from "./golden-path-delivery-app-references.js";
 import {
   fakeComponent,
   fakeRepository,
@@ -71,6 +72,7 @@ beforeEach(() => {
     port: "5000",
   });
   vi.mocked(readFile).mockResolvedValue(JSON.stringify(lock));
+  vi.mocked(appImageGhcrPullValues).mockReturnValue({});
 });
 
 test("with app-delivery on the values carry appDelivery, so the sync gives each Application its release file (ADR 0172)", async () => {
@@ -109,4 +111,14 @@ test("with app-delivery off the values carry no registry address, so the flag-of
     "template.lock.json",
   );
   expect(composed.goldenPathDelivery).not.toHaveProperty("registryAddress");
+});
+
+test("the values of app-image-ghcr-pull are composed into the delivery values", async () => {
+  vi.mocked(appImageGhcrPullValues).mockReturnValue({ appImageGhcrPull: true });
+  const composed = await composeGoldenPathDelivery(
+    withFlag(true),
+    git(),
+    "template.lock.json",
+  );
+  expect(composed.goldenPathDelivery?.appImageGhcrPull).toBe(true);
 });

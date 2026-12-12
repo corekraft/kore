@@ -6,7 +6,7 @@ date: 2026-12-12
 last-verified: 2026-12-12
 ---
 
-# ADR 0266: The Sealed Secrets controller seals the backup write key and the DNS-01 token for nonprod and prod
+# ADR 0269: The Sealed Secrets controller seals the backup write key and the DNS-01 token for nonprod and prod
 
 Source: [`docs/domains/secrets/CHARTER.md`](../domains/secrets/CHARTER.md)
 

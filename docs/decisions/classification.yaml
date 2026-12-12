@@ -1184,6 +1184,21 @@
     },
   "0266":
     {
+      "home": "app-release",
+      "why": "It decides how a managed pod pulls an app image and what the judge's bump check verifies, which is the app release pipeline's route.",
+    },
+  "0267":
+    {
+      "home": "factory",
+      "why": "A merge waits while a push run of main is red, and a rerun or a repair pull request clears it, in the judge's merge path.",
+    },
+  "0268":
+    {
+      "home": "evidence-activation",
+      "why": "A live proof on kore-nonprod clears the same flag for kore-prod, with no separate prod live run and no waiver.",
+    },
+  "0269":
+    {
       "home": "platform",
       "why": "The Sealed Secrets controller is a platform component that seals two domains' secrets for nonprod and prod, so no one domain owns it.",
     },

@@ -21,6 +21,9 @@
 {{- if and .Values.appDelivery (not .Values.registryAddress) }}
 {{- fail "appDelivery needs registryAddress: each Application's releaseRepository is <registryAddress>/corekraft/<service>. Pass --set registryAddress=<host[:port]> with the environment's registry.address, or turn appDelivery off." }}
 {{- end }}
+{{- if and .Values.appImageGhcrPull (not .Values.appDelivery) }}
+{{- fail "appImageGhcrPull needs appDelivery: the release file that names each digest reaches the workload only while appDelivery is on. Turn appDelivery on, or turn appImageGhcrPull off." }}
+{{- end }}
 {{- if and .Values.serviceListenerSets (not (and .Values.ingress .Values.ingress.internalDomain .Values.ingress.internalGateway .Values.ingress.internalGateway.name .Values.ingress.internalGateway.namespace)) }}
 {{- fail "serviceListenerSets needs ingress.internalDomain and ingress.internalGateway with a name and a namespace: kore passes them while service-listener-sets is on, and each route and ListenerSet is named from them" }}
 {{- end }}
@@ -88,9 +91,15 @@ spec:
               value: {{ $bffRef | quote }}
             {{- if .Values.appDelivery }}
             - name: releaseRepository
+              {{- if .Values.appImageGhcrPull }}
+              value: 'ghcr.io/corekraft/{{`{{ .metadata.name }}`}}'
+            - name: appImageGhcrPull
+              value: "true"
+              {{- else }}
               value: '{{ .Values.registryAddress }}/corekraft/{{`{{ .metadata.name }}`}}'
+              {{- end }}
             {{- end }}
-            {{- if and .Values.appImagePullSecret .Values.appImages }}
+            {{- if and .Values.appImagePullSecret .Values.appImages (not .Values.appImageGhcrPull) }}
             - name: imagePullSecret
               value: {{ $pullSecretRef | quote }}
             {{- end }}
