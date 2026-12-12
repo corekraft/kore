@@ -193,3 +193,52 @@ describe("apiFor chooses where a PR's file reads go", () => {
     );
   });
 });
+
+describe("apiFor reads a file at one commit once per run", () => {
+  const RAW_HEADER = ["-H", "Accept: application/vnd.github.raw"];
+  const readOf = (ref: string) => [
+    "api",
+    ...RAW_HEADER,
+    `repos/corekraft/kore/contents/tools/harness/src/a.ts?ref=${ref}`,
+  ];
+
+  it("answers a repeat read of a file at one commit from the first read, across each API the run makes", async () => {
+    const shared = context();
+    const first = apiFor(shared, ROOT, REPO, 42, false);
+    const second = apiFor(shared, ROOT, REPO, 42, false);
+
+    expect(await first(readOf("abc1234"))).toBe("out");
+    expect(await second(readOf("abc1234"))).toBe("out");
+    expect(runner.run).toHaveBeenCalledExactlyOnceWith(
+      "gh",
+      readOf("abc1234"),
+      {
+        cwd: ROOT,
+      },
+    );
+  });
+
+  it("reads the file again at another commit", async () => {
+    const shared = context();
+    const api = apiFor(shared, ROOT, REPO, 42, false);
+
+    await api(readOf("abc1234"));
+    await api(readOf("def5678"));
+    expect(runner.run).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not share a read with another run", async () => {
+    await apiFor(context(), ROOT, REPO, 42, false)(readOf("abc1234"));
+    await apiFor(context(), ROOT, REPO, 42, false)(readOf("abc1234"));
+    expect(runner.run).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not answer a repeat call that is not a file read at one commit from the first", async () => {
+    const shared = context();
+    const api = apiFor(shared, ROOT, REPO, 42, false);
+
+    await api(["pr", "view", "42"]);
+    await api(["pr", "view", "42"]);
+    expect(runner.run).toHaveBeenCalledTimes(2);
+  });
+});

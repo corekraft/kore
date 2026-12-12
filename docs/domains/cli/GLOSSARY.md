@@ -10,7 +10,7 @@ The terms this domain defines. A term every domain uses with one meaning is a
 shared term in the [context map](../context-map.md#shared-terms): from it this
 domain uses the delivery loop terms (safety pattern, two-way door), the flag
 terms (feature flag, environment flag), _code domain_ and the **Environment
-lock**, which the [context map](../context-map.md#shared-domain-terms) defines
+lock**, which [Shared domain terms: Operator portal to Kore CLI](../shared-domain-terms-operator-portal-to-kore-cli.md#from-kore-cli) defines
 once for every domain that uses it. One word here has another meaning
 elsewhere, and the charter proposes it as a pair for the context map's
 [Terms with two meanings](../context-map.md#terms-with-two-meanings): a
@@ -49,7 +49,7 @@ _Avoid_: Current context, kube context
 
 **Environment lock**:
 The lock file a **Mutating action** holds for its environment, defined once in
-the [context map's shared domain terms](../context-map.md#shared-domain-terms)
+[Shared domain terms: Operator portal to Kore CLI](../shared-domain-terms-operator-portal-to-kore-cli.md#from-kore-cli)
 with the other domains that use it.
 
 **Operation journal**:

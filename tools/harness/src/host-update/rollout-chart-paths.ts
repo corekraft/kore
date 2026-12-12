@@ -7,6 +7,10 @@ export const CHART_SOURCES: Readonly<Record<string, string>> = {
   "kore-hostname-ownership-templates":
     "infra/charts/kore-hostname-ownership-templates",
   "kore-hostname-ownership": "infra/charts/kore-hostname-ownership",
+  "kore-external-gateway-admission-templates":
+    "infra/charts/kore-external-gateway-admission-templates",
+  "kore-external-gateway-admission":
+    "infra/charts/kore-external-gateway-admission",
   "kore-workload-defaults-templates":
     "infra/charts/kore-workload-defaults-templates",
   "kore-workload-defaults": "infra/charts/kore-workload-defaults",

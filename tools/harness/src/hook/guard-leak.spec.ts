@@ -7,6 +7,7 @@ import { warn, type Hit } from "./guard-verdict.js";
 vi.mock("./guard-verdict.js");
 
 const DOMAIN = "platform.example.com";
+const VPS_OVERLAY_DOMAIN = "corekraft.ca";
 
 beforeEach(() => {
   vi.mocked(warn).mockImplementation((rule: string, message: string): Hit => ({
@@ -33,6 +34,20 @@ describe("platformDomainOf", () => {
     for (const name of ["kore.internal", "kore.local", "example.com"]) {
       expect(platformDomainOf({ KORE_PLATFORM_DOMAIN: name })).toBeUndefined();
     }
+  });
+
+  it("reads nothing for the platform domain that the vps overlay holds", () => {
+    expect(
+      platformDomainOf({ KORE_PLATFORM_DOMAIN: VPS_OVERLAY_DOMAIN }),
+    ).toBeUndefined();
+  });
+
+  it("reads the vps overlay domain in any case, with surrounding space", () => {
+    expect(
+      platformDomainOf({
+        KORE_PLATFORM_DOMAIN: `  ${VPS_OVERLAY_DOMAIN.toUpperCase()}  `,
+      }),
+    ).toBeUndefined();
   });
 });
 
@@ -89,5 +104,26 @@ describe("domainLeak", () => {
       rule: PLATFORM_DOMAIN_RULE,
     });
     expect(warn).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("the vps overlay domain", () => {
+  it("gives no finding for a text that names it, when the variable holds it", () => {
+    const watched = platformDomainOf({
+      KORE_PLATFORM_DOMAIN: VPS_OVERLAY_DOMAIN,
+    });
+    expect(
+      domainLeak(`curl https://login.${VPS_OVERLAY_DOMAIN}/health`, watched),
+    ).toBeNull();
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("gives the same finding for another value of the variable as it does today", () => {
+    const watched = platformDomainOf({ KORE_PLATFORM_DOMAIN: DOMAIN });
+    expect(domainLeak(`curl https://${DOMAIN}/health`, watched)).toMatchObject({
+      action: "warn",
+      rule: PLATFORM_DOMAIN_RULE,
+    });
+    expect(warn).toHaveBeenCalledWith(PLATFORM_DOMAIN_RULE, expect.any(String));
   });
 });
