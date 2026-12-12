@@ -241,3 +241,19 @@ export {
 export type { Names, Pair, ProbeOptions } from "./network-policy-proof.js";
 export { pairEnforces } from "./network-policy-pair.js";
 export type { Connection, PairObservation } from "./network-policy-pair.js";
+export {
+  activeJob,
+  cluster,
+  CONTEXT,
+  freshnessMap,
+  JOB,
+  jobWith,
+  NAMESPACE,
+  NEW_TIME,
+  noJobs,
+  OLD_TIME,
+  record,
+  repository,
+  started,
+  timing,
+} from "./backup-on-demand.fixtures.js";

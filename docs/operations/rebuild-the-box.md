@@ -115,17 +115,17 @@ Two drills, each recorded as a live-run outcome, gate turning the `database-back
 
 ## Commands
 
-| Command                                                        | Status                                                                                  |
-| -------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| `kore platform up --environment vps`                           | Built. It installs the platform without a hold                                          |
-| kore platform up --environment vps --recover                   | **Planned**. Refused while `platform-recovery-hold` is on                               |
-| `kore platform status --environment vps`                       | Built. The vps `backups` row is **planned**                                             |
-| `kore data restore --environment vps --from <object>`          | Built, dark behind `database-backups`                                                   |
-| kore data backup --environment vps, optionally for one service | **Planned**                                                                             |
-| `kore data export --environment <name>`                        | Built. A manual extra copy that counts for no gate                                      |
-| The OpenBao snapshot restore (step 10)                         | **Planned**                                                                             |
-| The controller's image copy (step 12)                          | Engine built (#1661, `copyImages`). The `--recover` command that runs it is **planned** |
-| Lifting the hold (step 13)                                     | **Planned**. Part of `--recover`                                                        |
+| Command                                                 | Status                                                                                  |
+| ------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| `kore platform up --environment vps`                    | Built. It installs the platform without a hold                                          |
+| kore platform up --environment vps --recover            | **Planned**. Refused while `platform-recovery-hold` is on                               |
+| `kore platform status --environment vps`                | Built. The vps `backups` row is **planned**                                             |
+| `kore data restore --environment vps --from <object>`   | Built, dark behind `database-backups`                                                   |
+| `kore data backup --environment vps [--service <name>]` | Built, dark behind `database-backups`                                                   |
+| `kore data export --environment <name>`                 | Built. A manual extra copy that counts for no gate                                      |
+| The OpenBao snapshot restore (step 10)                  | **Planned**                                                                             |
+| The controller's image copy (step 12)                   | Engine built (#1661, `copyImages`). The `--recover` command that runs it is **planned** |
+| Lifting the hold (step 13)                              | **Planned**. Part of `--recover`                                                        |
 
 ## Not in the rebuild
 
