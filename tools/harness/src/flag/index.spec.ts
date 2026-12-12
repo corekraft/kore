@@ -51,6 +51,7 @@ test("the flag barrel exposes exactly the overlay, proof, audit, app window, ver
       "isRunRefusal",
       "isWaiverRefusal",
       "measuringLine",
+      "measuringRule",
       "outcomeFields",
       "parseCharts",
       "parseManifest",

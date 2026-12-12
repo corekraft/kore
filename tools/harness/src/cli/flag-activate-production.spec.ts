@@ -22,7 +22,7 @@ import { openLedger } from "./ledger-commands.js";
 import { noOutcomeMessage } from "./flag-activate-messages.js";
 import { provenanceOn } from "./outcome-provenance.js";
 import { flagCommands } from "./flag-commands.js";
-import type { CommandContext } from "../runtime/index.js";
+import type { CommandContext, FileSystem } from "../runtime/index.js";
 import { fakeContext, fakeLedger } from "./command-support.js";
 
 vi.mock("../idea/index.js", () => ({ IdeaRepository: vi.fn() }));
@@ -31,7 +31,10 @@ vi.mock("./ledger-commands.js");
 vi.mock("./flag-activate-owner-stop.js", () => ({
   underOwnerStop: <T>(wrapped: T): T => wrapped,
 }));
-vi.mock("./flag-activate-messages.js");
+vi.mock("./flag-activate-messages.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./flag-activate-messages.js")>()),
+  noOutcomeMessage: vi.fn(),
+}));
 vi.mock("./flag-command-helpers.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./flag-command-helpers.js")>()),
   activationFor: vi.fn(),
@@ -70,12 +73,17 @@ const PROOF = {
 const FAILED = 1;
 const VPS_OVERLAY = "infra/environments/vps/environment.yaml";
 
-const vpsContext = (overrides: Partial<CommandContext> = {}) =>
-  fakeContext({
+const vpsContext = (overrides: Partial<CommandContext> = {}) => {
+  const fake = fakeContext({
     options: { environment: "vps" },
     operand: FLAG,
     ...overrides,
   });
+  fake.deps.fs.readdir = vi.fn<FileSystem["readdir"]>(() =>
+    Promise.resolve([]),
+  );
+  return fake;
+};
 
 function command(name: "activate"): Command {
   const found = flagCommands[name];
