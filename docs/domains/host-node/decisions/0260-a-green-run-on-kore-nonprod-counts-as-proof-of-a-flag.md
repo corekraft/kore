@@ -5,7 +5,7 @@ date: 2026-12-12
 last-verified: 2026-12-12
 ---
 
-# ADR 0259: A green run on kore-nonprod counts as proof of a flag
+# ADR 0260: A green run on kore-nonprod counts as proof of a flag
 
 Source: the advisor decided this on 2026-12-12, on [add the nonprod and prod environment overlays](https://github.com/corekraft/kore/issues/4947).
 
