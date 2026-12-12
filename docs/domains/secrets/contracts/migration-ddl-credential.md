@@ -57,7 +57,7 @@ The login is a member of the owner role `app`, as the DDL role is today. Postgre
 
 ## Sealed or refused
 
-- **Sealed.** A sealed OpenBao answers `503` to the login and to the read, and issues no credential. The hook exits nonzero before any migration statement, so the hook writes no `schema_migrations` row. Its message names the cause: OpenBao has no unseal. It tells you to unseal OpenBao through the static seal.
+- **Sealed.** A sealed OpenBao answers `503` to the login and to the read, and issues no credential. The hook exits nonzero before any migration statement, so the hook writes no `schema_migrations` row. Its message names the cause, a sealed OpenBao. The message reads `OpenBao is sealed: unseal it through the static seal, as the secrets domain's static seal key decision records, then rerun the sync.`
 - **Refused:** A `403` (permission denied) on the login or the read means one of three things. The JWT fails the check. The role does not bind this ServiceAccount. The policy does not allow the path. The hook exits nonzero before any migration statement. It fails closed.
 
 The refusal message names authentication and the fix. It says to check that the Kubernetes auth role binds `<service>-migrate` in this namespace. It also says to check the projected token's audience and the policy.

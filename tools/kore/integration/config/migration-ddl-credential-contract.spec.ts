@@ -3,6 +3,17 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "vitest";
 import { findRoot } from "../../src/config/index.js";
+import {
+  database as serviceDatabase,
+  projectedToken,
+  service,
+  startStub,
+} from "../contracts/database-change/migration-ddl-credential-stub-support.js";
+import {
+  migrations,
+  recordingDatabase,
+  runMigrationHook,
+} from "../contracts/database-change/migration-ddl-credential-support.js";
 
 const contractPath =
   "docs/domains/secrets/contracts/migration-ddl-credential.md";
@@ -176,4 +187,28 @@ test("the contract states the credential never goes to a Kubernetes Secret, a fi
     ),
     "the credential is never written out",
   );
+});
+
+test("the contract quotes, word for word, the message the hook throws when OpenBao is sealed", async () => {
+  const stub = await startStub();
+  stub.fail.login = 503;
+  try {
+    const outcome = await runMigrationHook({
+      openbaoUrl: stub.url,
+      service,
+      database: serviceDatabase,
+      migrations,
+      readToken: async () => projectedToken,
+      connect: (username, password) =>
+        recordingDatabase().connect(username, password),
+      log: () => {},
+    });
+    assert.equal(outcome.exitCode, 1);
+    assert.ok(
+      (await contract()).includes(`\`${outcome.message}\``),
+      `the contract quotes the sealed message \`${outcome.message}\``,
+    );
+  } finally {
+    await stub.close();
+  }
 });
