@@ -45,6 +45,16 @@ function stringAt(container: unknown, key: string): string {
   return value;
 }
 
+function stringArrayAt(container: unknown, key: string): string[] {
+  assert.ok(isRegistration(container), `${key} is read from a JSON object`);
+  const value = container[key];
+  assert.ok(
+    Array.isArray(value) && value.every((item) => typeof item === "string"),
+    `${key} is a list of strings`,
+  );
+  return value as string[];
+}
+
 const undercurrentSpec = {
   organization: "canary",
   repository: "github.com/corekraft/undercurrent",
@@ -202,6 +212,36 @@ test("the golden-path delivery renders the undercurrent destination namespace as
     stringAt(record["spec"], "organization"),
   );
   assert.match(set, /^\s+namespace: 'undercurrent--local'$/m);
+});
+
+test("every local Service names a suborg that has a local organization record, and none names the platform root", async () => {
+  const root = await findRoot();
+  const suborgs = new Set(
+    (await readdir(join(root, "infra/environments/local/organizations")))
+      .filter((name) => name.endsWith(".json"))
+      .map((name) => name.slice(0, -".json".length)),
+  );
+  const local = (await registrations()).filter(({ service }) =>
+    stringArrayAt(service["spec"], "environments").includes("local"),
+  );
+  assert.ok(local.length > 0, "at least one local Service exists");
+  for (const { file, service } of local) {
+    const organization = stringAt(service["spec"], "organization");
+    assert.notEqual(
+      organization,
+      "platform",
+      `${file} names the platform root, which has no organization record; name a suborg that has one`,
+    );
+    assert.ok(
+      suborgs.has(organization),
+      `${file} names ${organization}, which has no record in infra/environments/local/organizations`,
+    );
+  }
+});
+
+test("the local overlay holds record-organization-host off, so each host takes the platform organization until the activation turns the flag on in local", async () => {
+  const { environment } = await loadRepository("local");
+  assert.equal(environment.features?.["record-organization-host"], false);
 });
 
 test("loading the repository carries exactly the Service names the registration files declare, sorted", async () => {
