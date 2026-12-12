@@ -1,5 +1,104 @@
 # Changelog
 
+## [0.69.0](https://github.com/corekraft/kore/compare/v0.68.0...v0.69.0) (2026-12-12)
+
+
+### Features
+
+* **backup-bucket:** declare the stage-ledger R2 bucket beside the backup bucket ([#5017](https://github.com/corekraft/kore/issues/5017)) ([393003f](https://github.com/corekraft/kore/commit/393003f42b5f84585a107515e5f8f71c21c923e9))
+* **backup:** add the clone library that copies a database into a scratch database ([#5058](https://github.com/corekraft/kore/issues/5058)) ([b0897ac](https://github.com/corekraft/kore/commit/b0897ac15930f725467540ca013596076e16aa47))
+* **cli:** wire the data backup, clone and openbao-restore handlers into data ([#5011](https://github.com/corekraft/kore/issues/5011)) ([0de231f](https://github.com/corekraft/kore/commit/0de231f701b8a4bfbfc4e2bd4177effaa3bcced2))
+* **config:** add the nonprod and prod environment overlays, flags off ([#5051](https://github.com/corekraft/kore/issues/5051)) ([30bf47b](https://github.com/corekraft/kore/commit/30bf47b1912f90da88f2ee6bfe67c3a64691f6a9))
+* **config:** add the refusal and the live-release warning for removing alert delivery, flag off ([#4983](https://github.com/corekraft/kore/issues/4983)) ([e78e2bd](https://github.com/corekraft/kore/commit/e78e2bd73b55c722b96822879788f3ba4d4e137f))
+* **config:** check the run-time endpoint of the off-host backup target ([#5023](https://github.com/corekraft/kore/issues/5023)) ([1912d4c](https://github.com/corekraft/kore/commit/1912d4cb90ac3a29718967fdedb811f26aa60381))
+* **config:** declare nonprod and prod in the flag catalog ([#5047](https://github.com/corekraft/kore/issues/5047)) ([c8b6de8](https://github.com/corekraft/kore/commit/c8b6de8080df196b089976b913cdbac496cb7f38))
+* **config:** declare the off-host backup target in the vps overlay ([#5026](https://github.com/corekraft/kore/issues/5026)) ([d54cc2e](https://github.com/corekraft/kore/commit/d54cc2e57cc3ff85522fab4af0bf28fb94d57bc3))
+* **delivery:** print the image digests of the build-only run ([#5043](https://github.com/corekraft/kore/issues/5043)) ([a1c5424](https://github.com/corekraft/kore/commit/a1c5424f0d7911e9578976d67cf6202cb3189c91)), closes [#4802](https://github.com/corekraft/kore/issues/4802)
+* **harness:** add the cleanup sweep's candidate plan and exclusion list ([#4915](https://github.com/corekraft/kore/issues/4915)) ([e280442](https://github.com/corekraft/kore/commit/e2804426bb874b19ab5603c05d1ed2c9d0bff5d5))
+* **harness:** add the cleanup sweep's runner ([#4922](https://github.com/corekraft/kore/issues/4922)) ([7aad5e0](https://github.com/corekraft/kore/commit/7aad5e0d01176c553b35937d5d650cdc43181123))
+* **harness:** add the judge queue command behind the judge-queue flag ([#5021](https://github.com/corekraft/kore/issues/5021)) ([c3da58e](https://github.com/corekraft/kore/commit/c3da58e1ed10b768dc31c7cff3da183cc09469de))
+* **harness:** add the judge queue pass and its GitHub and terminal ports ([#4933](https://github.com/corekraft/kore/issues/4933)) ([8c04fa3](https://github.com/corekraft/kore/commit/8c04fa31b0ea9d9a298c225183faf8ef5ade1204))
+* **harness:** add the judge queue rules behind the flag judge-queue, off ([#4904](https://github.com/corekraft/kore/issues/4904)) ([4f73655](https://github.com/corekraft/kore/commit/4f736554b22fb6eb32feb66ebf7322de234cbd49))
+* **harness:** add the modules that keep a pane's inline brief for restart ([#4920](https://github.com/corekraft/kore/issues/4920)) ([3455ac2](https://github.com/corekraft/kore/commit/3455ac2ca2e63144b058f3ae926b6ce13554de96))
+* **harness:** add the read cache flag reader and the cached checks read ([#4971](https://github.com/corekraft/kore/issues/4971)) ([21006ad](https://github.com/corekraft/kore/commit/21006ad56aca79b1d9c6c2b2a301d0a895dd8273))
+* **harness:** close and reopen a release pull request once its refusals pass ([#4908](https://github.com/corekraft/kore/issues/4908)) ([a244a86](https://github.com/corekraft/kore/commit/a244a8635e3b7a74f15bf9b30f42885a94281b1e))
+* **harness:** compare the chart renders with a toggle's flag off and on ([#4916](https://github.com/corekraft/kore/issues/4916)) ([3c95148](https://github.com/corekraft/kore/commit/3c95148d29b20c25a0fe2ec9eaee57cca98bb6e9))
+* **harness:** fetch one release tag into the bare clone ([#5007](https://github.com/corekraft/kore/issues/5007)) ([48bca9f](https://github.com/corekraft/kore/commit/48bca9f0b19f43be72b5db48ffdc74972e77f5d5))
+* **harness:** flag audit lists a flag that local measures as measuring, not unproven ([#4863](https://github.com/corekraft/kore/issues/4863)) ([0ecaa4d](https://github.com/corekraft/kore/commit/0ecaa4d30c41f74e8952ffc39cd6736bc7122ba8))
+* **harness:** keep judge items off kore-agents while judge-queue is on ([#4903](https://github.com/corekraft/kore/issues/4903)) ([9bb083c](https://github.com/corekraft/kore/commit/9bb083c6c6197d098dc82d5af2094197a79b7478))
+* **harness:** read pr checks from the read cache while github-read-cache is on ([#5024](https://github.com/corekraft/kore/issues/5024)) ([2eaaab3](https://github.com/corekraft/kore/commit/2eaaab33149418c619ba6e57276d879986ceaa63))
+* **harness:** read the component reach from the base catalog and the head sources ([#5052](https://github.com/corekraft/kore/issues/5052)) ([79131a2](https://github.com/corekraft/kore/commit/79131a29805b1aeb419c679f17f77505bd073dcf)), closes [#4403](https://github.com/corekraft/kore/issues/4403)
+* **harness:** refuse a judge spawn off the judge host while judge-queue is on ([#4917](https://github.com/corekraft/kore/issues/4917)) ([0b653b2](https://github.com/corekraft/kore/commit/0b653b2dc5e4a1f3a7dc6f3cc58672142ed8d9f3))
+* **harness:** send the judge identity to the judge host through kore-vps ([#4918](https://github.com/corekraft/kore/issues/4918)) ([2db5d6b](https://github.com/corekraft/kore/commit/2db5d6b3956062d4781818be1e24020deca4b341))
+* **harness:** the read cache poll reads each check's name, outcome and URL ([#4924](https://github.com/corekraft/kore/issues/4924)) ([bbddffc](https://github.com/corekraft/kore/commit/bbddffc8249c347adf12af40332acbeecc5c0f2c))
+* **host-node:** build kore-epyc with prod, non-prod and agent runner VMs ([#4945](https://github.com/corekraft/kore/issues/4945)) ([08abe3e](https://github.com/corekraft/kore/commit/08abe3e5d42920808beb5003f7ef09a59582560a))
+* **host:** install k3s on kore-prod and kore-nonprod from the kore-epyc playbook ([#4977](https://github.com/corekraft/kore/issues/4977)) ([8e78ce9](https://github.com/corekraft/kore/commit/8e78ce977e8c7958bc1cd69d826739027481ce1f))
+* **hosts:** install hc for debian on kore-agents and the agent runner ([#4975](https://github.com/corekraft/kore/issues/4975)) ([786cf88](https://github.com/corekraft/kore/commit/786cf88d12bc7844424c8d30270f90ad93adacc9))
+* **hosts:** install pipx, age and sops from the agents role, leave the age key alone ([#5022](https://github.com/corekraft/kore/issues/5022)) ([4987d5a](https://github.com/corekraft/kore/commit/4987d5a500d85666fbddbbb6ff1de66d5f1ef69c))
+* **images:** add the image scan ignore contract and the scanner pins ([#5033](https://github.com/corekraft/kore/issues/5033)) ([12370ed](https://github.com/corekraft/kore/commit/12370ede4132572b19e04cbdb720bc68f57c539e))
+* **images:** give each golden-path app namespace the registry read secret from platform up ([#5075](https://github.com/corekraft/kore/issues/5075)) ([af1fe97](https://github.com/corekraft/kore/commit/af1fe9761b2c6fbfdd5946ba819c945c001ddacd))
+* **kore:** encrypt local Secrets in the k3d datastore behind a new flag ([#4967](https://github.com/corekraft/kore/issues/4967)) ([e0c8771](https://github.com/corekraft/kore/commit/e0c8771dbaa6980d038caa132dfff01496992a5b))
+* **kore:** gate the Service slo block behind service-slo-field ([#5040](https://github.com/corekraft/kore/issues/5040)) ([03891c8](https://github.com/corekraft/kore/commit/03891c8586af188a89215a5fe255244d9553d177))
+* **kore:** refuse a Service slo objective outside 0 to 100 while service-slo-field is on ([#5069](https://github.com/corekraft/kore/issues/5069)) ([517e7b8](https://github.com/corekraft/kore/commit/517e7b8170edbd0d6965ca5c7d8d533e3de73020))
+* **observability:** add the notify-only probe-failure alert rule behind service-probes ([#5044](https://github.com/corekraft/kore/issues/5044)) ([de2d32c](https://github.com/corekraft/kore/commit/de2d32c0b2ba58d5ea57cb7972e4e51f3097b82b))
+* **observability:** declare a probe target per registered Service in the service-probes chart ([#5005](https://github.com/corekraft/kore/issues/5005)) ([ac2c5fe](https://github.com/corekraft/kore/commit/ac2c5fe8d7eff7b5c3255e601e64bf720a658ab9))
+* **platform-config:** give the backup job a freshness namespace, a ServiceAccount and a Role ([#5062](https://github.com/corekraft/kore/issues/5062)) ([d523bdb](https://github.com/corekraft/kore/commit/d523bdbb485a8fdbd39fca1e899933bd0ad8bdec))
+* **platform:** build each hostname's chain rows with stub links ([#5010](https://github.com/corekraft/kore/issues/5010)) ([f21bc10](https://github.com/corekraft/kore/commit/f21bc10dea037cb400e1f3aa7ecc23ff91a466d7))
+* **platform:** keep the live alert delivery in platform up, flag off ([#4909](https://github.com/corekraft/kore/issues/4909)) ([387d12b](https://github.com/corekraft/kore/commit/387d12b167c1f474ec88874a1754fe859d224c11))
+* **platform:** label each release that the on-host run adds, flag off ([#4910](https://github.com/corekraft/kore/issues/4910)) ([b3a88cd](https://github.com/corekraft/kore/commit/b3a88cdfccf545a341bfc82ab34b37d434d62665))
+* **platform:** pass the remove-alert-delivery option down platform up, flag off ([#4932](https://github.com/corekraft/kore/issues/4932)) ([666b5d0](https://github.com/corekraft/kore/commit/666b5d094b9cc75c257ef3c25c17172a0baff143))
+* **platform:** print one offline hash of the platform-dns render per environment ([#5008](https://github.com/corekraft/kore/issues/5008)) ([a369b54](https://github.com/corekraft/kore/commit/a369b54f83e7f5159e42932526bb7bb30e4aeb7e))
+* **platform:** read each claimed hostname's ListenerSet link ([#5006](https://github.com/corekraft/kore/issues/5006)) ([29f64f0](https://github.com/corekraft/kore/commit/29f64f06852a400075f9f5f55a7a42b7004cd919))
+* **platform:** remove or report each off release in an on-host run, flag off ([#4929](https://github.com/corekraft/kore/issues/4929)) ([8e8e9ce](https://github.com/corekraft/kore/commit/8e8e9cef76e33e04a13e41c1f11bbe3d21d627e8))
+* **suborgs:** gate the record organization host behind a local flag ([#5015](https://github.com/corekraft/kore/issues/5015)) ([7347804](https://github.com/corekraft/kore/commit/73478049818d422a233d17750434114e816b7919))
+
+
+### Bug fixes
+
+* **agents:** flag a definition that calls a tool its tools line omits ([#4996](https://github.com/corekraft/kore/issues/4996)) ([87e858e](https://github.com/corekraft/kore/commit/87e858e5ae34d03618e3889281fe8a832b4fab7d))
+* **certificates:** render a claimed name's Certificate only while service-listener-sets is on ([#4991](https://github.com/corekraft/kore/issues/4991)) ([836dcd1](https://github.com/corekraft/kore/commit/836dcd1ea852b4e24698a67cb8e189c11c207660))
+* **harness:** follow only the re-exports that hold a needed name in the precheck flag constant read ([#5025](https://github.com/corekraft/kore/issues/5025)) ([3d53e7a](https://github.com/corekraft/kore/commit/3d53e7a3dd7785cdacc74a02704a343efffa7c81))
+* **harness:** queue merge reads the integration check when its gate is on ([#4999](https://github.com/corekraft/kore/issues/4999)) ([4045b0c](https://github.com/corekraft/kore/commit/4045b0cd9b4140a47edcb204108022733057b844))
+* **harness:** rank the merge queue by GitHub data when the host has no bd workspace ([#5016](https://github.com/corekraft/kore/issues/5016)) ([9b83cbc](https://github.com/corekraft/kore/commit/9b83cbc4c418f98f225e16f7263e7e283be98809))
+* **harness:** refuse a decision brief whose title is longer than 256 characters ([#4984](https://github.com/corekraft/kore/issues/4984)) ([0360ae2](https://github.com/corekraft/kore/commit/0360ae23bf04ceaeacf4eaffc2dcc92405f82256))
+* **harness:** skip ledger lines of another kind and read the ledger once per judge command ([#5004](https://github.com/corekraft/kore/issues/5004)) ([8e8fa3c](https://github.com/corekraft/kore/commit/8e8fa3c810cfdb06039f484e4e5c54b0281b4da5))
+* **harness:** stop the leak guard watching the vps overlay domain ([#5027](https://github.com/corekraft/kore/issues/5027)) ([0d7de14](https://github.com/corekraft/kore/commit/0d7de14b1a7a97d0204f8fc05ea37bd3bda5b541))
+* **harness:** the judge trusts the Reviewer App's principles-review verdicts ([#5042](https://github.com/corekraft/kore/issues/5042)) ([16787d6](https://github.com/corekraft/kore/commit/16787d68f72ff018299005617425426a95d0f421)), closes [#5035](https://github.com/corekraft/kore/issues/5035)
+* **harness:** void each barrel rule test so the type-aware lint passes ([#4959](https://github.com/corekraft/kore/issues/4959)) ([9fb3abe](https://github.com/corekraft/kore/commit/9fb3abe385c9020042567e708d2395fd4452781f)), closes [#4926](https://github.com/corekraft/kore/issues/4926)
+* **host-node:** update the five vps-agents specs for the agents_loop_host role variable ([#4972](https://github.com/corekraft/kore/issues/4972)) ([5b492d9](https://github.com/corekraft/kore/commit/5b492d9e580f0581b9590d92462218ceb67f3122))
+* **platform:** read the Keycloak discovery through the gateway the portal's sign-in uses ([#4990](https://github.com/corekraft/kore/issues/4990)) ([1acd181](https://github.com/corekraft/kore/commit/1acd181b8b1f5e9ae580084ba6f755aabb609f5a))
+* **platform:** refuse vps preflight when platform-dns-host-address lacks the host-address ConfigMap ([#4970](https://github.com/corekraft/kore/issues/4970)) ([6d54917](https://github.com/corekraft/kore/commit/6d549179895726535fcee85c21965ba5231cedde))
+
+
+### Refactoring
+
+* **harness:** move the golden-path render table into the judge ([#4923](https://github.com/corekraft/kore/issues/4923)) ([28f1d8b](https://github.com/corekraft/kore/commit/28f1d8bd3c4c714819d3695e35a67cf6f1ba4ca7))
+* **images:** apply the registry read secret through one function ([#4319](https://github.com/corekraft/kore/issues/4319)) ([de52818](https://github.com/corekraft/kore/commit/de52818b048c4f6e62d01c142e4dd9d0b769d1fc))
+* **kore:** read the Service schema from the helm render ([#5036](https://github.com/corekraft/kore/issues/5036)) ([5973803](https://github.com/corekraft/kore/commit/5973803578bd523552b49c3c56ed5ca2a61fb811))
+* **platform:** make the platform DNS permanent and leave it out of managed-example ([#5012](https://github.com/corekraft/kore/issues/5012)) ([2bd8f9b](https://github.com/corekraft/kore/commit/2bd8f9bcf6441cc6d2207a6d5e8227bd3e19ed1d))
+
+
+### Documentation
+
+* **capabilities:** rewrite three capability statuses that the nonprod and prod catalog entries made stale ([#5087](https://github.com/corekraft/kore/issues/5087)) ([e5c6e9a](https://github.com/corekraft/kore/commit/e5c6e9a50d8d78b3307d321bfc873caea7fac555))
+* **context-map:** move the four dormant domain parts to linked files ([#5028](https://github.com/corekraft/kore/issues/5028)) ([275f05f](https://github.com/corekraft/kore/commit/275f05f2e8a70fdc92d9c4b59d97fea4fa690d47))
+* **context-map:** move the shared terms from Operator portal to Kore CLI ([#5029](https://github.com/corekraft/kore/issues/5029)) ([2024478](https://github.com/corekraft/kore/commit/2024478a574e0c1b73e00e99d7c0a58efb9d5531)), closes [#4937](https://github.com/corekraft/kore/issues/4937)
+* **decisions:** record OpenFGA as a read model of the Organization tree ([#5073](https://github.com/corekraft/kore/issues/5073)) ([b92ec5e](https://github.com/corekraft/kore/commit/b92ec5e8e66c02bd46d469a376e17ff2482af4f8))
+* **domains:** move flags, app model and product lanes out of the context map ([#5032](https://github.com/corekraft/kore/issues/5032)) ([b1ad28b](https://github.com/corekraft/kore/commit/b1ad28b9a35458ca0bc0431f40c53d877cdbb438))
+* **domains:** move terms with two meanings out of the context map ([#5030](https://github.com/corekraft/kore/issues/5030)) ([8d8bdd0](https://github.com/corekraft/kore/commit/8d8bdd0806830236a818118d818220f12463cac5))
+* **factory:** list the marker readers outside the known-accounts filter ([#4892](https://github.com/corekraft/kore/issues/4892)) ([36b64b6](https://github.com/corekraft/kore/commit/36b64b66bf7f2cbb3225d5e765ef8cbfa3ab6a46))
+* **host-node:** record that a green run on kore-nonprod counts as proof of a flag ([#4986](https://github.com/corekraft/kore/issues/4986)) ([cd61981](https://github.com/corekraft/kore/commit/cd619810dd6d173055d71e255d1849b87d802fb0))
+* **ideas:** file five retro findings of 2026-12-12 as harness ideas ([#4944](https://github.com/corekraft/kore/issues/4944)) ([e80331a](https://github.com/corekraft/kore/commit/e80331ae9181b9cafbed28cecedf79835f51d6fa))
+* **ideas:** record the judge-close-tickets and judge-integration-check ideas ([#4914](https://github.com/corekraft/kore/issues/4914)) ([2f5d6a2](https://github.com/corekraft/kore/commit/2f5d6a286afd6b43911e27dc3f6379fd4cfacb3e))
+* **images:** record the image scanning choice of Syft and Grype, audit first ([#4976](https://github.com/corekraft/kore/issues/4976)) ([6160b6b](https://github.com/corekraft/kore/commit/6160b6bfbf244b8ecd07af81942f6cb6f055a189))
+* **images:** record warn mode and the SBOM predicate type in the scanning ADR ([#5001](https://github.com/corekraft/kore/issues/5001)) ([2660deb](https://github.com/corekraft/kore/commit/2660deba0716d24a40f177206e59bfc1706f33bb))
+* move the platform vision board to corekraft/kore-vision ([#4965](https://github.com/corekraft/kore/issues/4965)) ([54983de](https://github.com/corekraft/kore/commit/54983de109618a79573c60b678cb5b03d262b41f))
+* **secrets:** record the k3s on-disk Secrets key as a second exception ([#4962](https://github.com/corekraft/kore/issues/4962)) ([fdfe67b](https://github.com/corekraft/kore/commit/fdfe67b4cce5ae27cad40a2af04bcee7c71bb3ef))
+* **secrets:** record the projected token and name each decision by title ([#4995](https://github.com/corekraft/kore/issues/4995)) ([1f28d39](https://github.com/corekraft/kore/commit/1f28d39fb119194f3f7ea8e98ff41f529c4bb859))
+* **signals-alerts:** decide how Service SLO alerts are generated ([#4997](https://github.com/corekraft/kore/issues/4997)) ([6238ffe](https://github.com/corekraft/kore/commit/6238ffe007ba55440d3cd7d059c0192addf147ca))
+* **suborgs:** name a Service field's owner and its negative test ([#5048](https://github.com/corekraft/kore/issues/5048)) ([9c5d922](https://github.com/corekraft/kore/commit/9c5d922e2bbd42af1696124fda32e9e3ba4629f4))
+* **telemetry:** record the OBI facts and the flagged DaemonSet decision ([#5079](https://github.com/corekraft/kore/issues/5079)) ([ac46f22](https://github.com/corekraft/kore/commit/ac46f221ce1180be7c5aceda6cda97750329c49b))
+
 ## [0.68.0](https://github.com/corekraft/kore/compare/v0.67.0...v0.68.0) (2026-12-11)
 
 
