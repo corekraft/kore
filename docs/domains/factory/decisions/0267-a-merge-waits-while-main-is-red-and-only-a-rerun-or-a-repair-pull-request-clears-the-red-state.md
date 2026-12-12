@@ -5,7 +5,7 @@ date: 2026-12-12
 last-verified: 2026-12-12
 ---
 
-# ADR 0266: A merge waits while main is red, and only a rerun or a repair pull request clears the red state
+# ADR 0267: A merge waits while main is red, and only a rerun or a repair pull request clears the red state
 
 Source: [`infra/plans/11-agent-delivery-loop.md` § Step 5](../../../../infra/plans/11-agent-delivery-loop.md#step-5-judge-and-merge), under [No merge lands while a check run of a push to main has failed and is not cleared](https://github.com/corekraft/kore/issues/5099). The advisor's decision on that ticket sets the clearing rule below.
 
