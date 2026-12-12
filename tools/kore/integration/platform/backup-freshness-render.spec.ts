@@ -22,7 +22,7 @@ interface Document {
   metadata: { name: string; namespace?: string };
   rules?: unknown[];
   roleRef?: unknown;
-  subjects?: unknown[];
+  subjects?: { kind: string; name: string; namespace: string }[];
   spec?: {
     jobTemplate: { spec: { template: { spec: Record<string, unknown> } } };
   };
@@ -131,9 +131,8 @@ test("the daily job's pod runs under the ServiceAccount that the freshness RoleB
   const [binding] = documentsOf(
     renderTemplate(repository, freshnessTemplate),
   ).filter((document) => document.kind === "RoleBinding");
-  const subject = binding?.subjects?.[0] as { name: string };
   expect(job?.spec?.jobTemplate.spec.template.spec).toMatchObject({
-    serviceAccountName: subject.name,
+    serviceAccountName: binding?.subjects?.[0]?.name,
     automountServiceAccountToken: true,
   });
 });
