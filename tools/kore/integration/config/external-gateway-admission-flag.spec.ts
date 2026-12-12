@@ -27,22 +27,24 @@ function handedOverNames(repository: Repository): string[] {
   return enabledComponents(repository).map((component) => component.name);
 }
 
-test("with external-gateway-suborg-routes off, the admission policy is not handed over, so the render is the render on main", async () => {
-  const repository = await withFlags({
-    "external-gateway-suborg-routes": false,
-  });
-  expect(handedOverNames(repository)).not.toEqual(
-    expect.arrayContaining(admissionReleases),
-  );
-});
+test.each(admissionReleases)(
+  "with external-gateway-suborg-routes off, %s is not handed over, so the render is the render on main",
+  async (name) => {
+    const repository = await withFlags({
+      "external-gateway-suborg-routes": false,
+    });
+    expect(handedOverNames(repository)).not.toContain(name);
+  },
+);
 
-test("with external-gateway-suborg-routes on, both admission releases are handed over", async () => {
-  const repository = await withFlags({
-    "service-listener-sets": true,
-    "external-gateway": true,
-    "external-gateway-suborg-routes": true,
-  });
-  expect(handedOverNames(repository)).toEqual(
-    expect.arrayContaining(admissionReleases),
-  );
-});
+test.each(admissionReleases)(
+  "with external-gateway-suborg-routes on, %s is handed over",
+  async (name) => {
+    const repository = await withFlags({
+      "service-listener-sets": true,
+      "external-gateway": true,
+      "external-gateway-suborg-routes": true,
+    });
+    expect(handedOverNames(repository)).toContain(name);
+  },
+);
