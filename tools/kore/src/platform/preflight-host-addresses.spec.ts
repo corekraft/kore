@@ -69,6 +69,8 @@ test("with platform-dns-host-address on and the host-address ConfigMap absent, t
   const [problem] = problems;
   expect(problem?.name).toBe("host addresses");
   expect(problem?.problem).toContain("kore-host-addresses");
+  expect(problem?.problem).toContain("components that read host addresses");
+  expect(problem?.problem).not.toContain("external Gateway");
   expect(problem?.fix).toContain("mise run vps-apply");
 });
 

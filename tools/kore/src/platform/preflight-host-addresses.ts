@@ -73,7 +73,7 @@ async function configMapProblems(
   return [
     {
       name: NAME,
-      problem: `the ConfigMap ${CONFIG_MAP} in ${NAMESPACE} of ${context} is absent, so the external Gateway has no host address to publish`,
+      problem: `the ConfigMap ${CONFIG_MAP} in ${NAMESPACE} of ${context} is absent, so the components that read host addresses have none to publish`,
       fix: FIX,
     },
   ];
