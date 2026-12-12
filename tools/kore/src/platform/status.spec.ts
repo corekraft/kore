@@ -11,6 +11,10 @@ import type { Runner } from "../runtime/index.js";
 import { admissionGateStatus, type GateStatus } from "./admission-gate.js";
 import { gatedReleaseProblem } from "./gated-release.js";
 import {
+  hostnameChainStatus,
+  type HostnameChainRow,
+} from "./hostname-chain.js";
+import {
   imageInventoryStatus,
   type ImageInventoryStatus,
 } from "./image-inventory.js";
@@ -26,6 +30,7 @@ vi.mock("../config/index.js");
 vi.mock("../images/index.js");
 vi.mock("./admission-gate.js");
 vi.mock("./gated-release.js");
+vi.mock("./hostname-chain.js");
 vi.mock("./image-inventory.js");
 vi.mock("./probe.js");
 vi.mock("./readiness.js");
@@ -75,6 +80,7 @@ beforeEach(() => {
   vi.mocked(registryTrustProblem).mockResolvedValue(undefined);
   vi.mocked(imageInventoryStatus).mockResolvedValue(inventoryRow);
   vi.mocked(admissionGateStatus).mockResolvedValue(gateRow);
+  vi.mocked(hostnameChainStatus).mockResolvedValue([]);
 });
 
 test("a filtered status reports only the named components, in catalog order, and omits the platform-wide rows", async () => {
@@ -93,6 +99,20 @@ test("a filtered status reports only the named components, in catalog order, and
   expect(registryTrustProblem).not.toHaveBeenCalled();
   expect(imageInventoryStatus).not.toHaveBeenCalled();
   expect(admissionGateStatus).not.toHaveBeenCalled();
+  expect(hostnameChainStatus).not.toHaveBeenCalled();
+});
+
+test("an unfiltered status appends each hostname's chain rows after the admission gate", async () => {
+  vi.mocked(orderedComponents).mockReturnValue([component("gateway")]);
+  const chainRow = { name: "hostname-chain:shop.example.com", chain: [] };
+  vi.mocked(hostnameChainStatus).mockResolvedValue([
+    chainRow as unknown as HostnameChainRow,
+  ]);
+
+  const rows = await platformStatus(repository, runner);
+
+  expect(rows.at(-1)).toBe(chainRow);
+  expect(hostnameChainStatus).toHaveBeenCalledWith(repository, runner);
 });
 
 test("an unfiltered status appends the registry trust, image inventory and admission gate rows after the components", async () => {
