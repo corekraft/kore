@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { loadRepository } from "../../src/config/config.js";
-import { flagEntry } from "../../src/config/flag-manifest.js";
+import { flagEntry, loadRepository } from "../../src/config/index.js";
 
 test("the k3s host flag applies to the nonprod and prod overlays in the flag catalog", async () => {
   const { flags } = await loadRepository("local");
