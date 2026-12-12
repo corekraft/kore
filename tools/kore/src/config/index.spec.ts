@@ -218,6 +218,7 @@ const entryPoints = [
   "nodeCount",
   "notApplicableReason",
   "openbaoSnapshotsFlag",
+  "openfgaServiceFlag",
   "orderedComponents",
   "organizationServiceApisFlag",
   "otlpByName",
