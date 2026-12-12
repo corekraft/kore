@@ -42,7 +42,7 @@ The platform's names are one per-environment field too, `platform` in
 (`platform`). The local domain is `kore.internal` (ADR 0147). `kore.local` was a deprecated
 alias, a listener on the local Gateway with no names of its own, and is removed
 (ADR 0176). The names under `kore.internal` resolve only
-while `platform-dns` is on and the resolver file is installed
+while the resolver file is installed
 (`kore dns install`). `kore` validates both before any cluster command (a lowercase DNS
 name of at least two labels, and one lowercase label). `domain` is the field
 every copy of the domain derives from: the Gateway hostname, the platform APIs,
@@ -156,21 +156,19 @@ with an empty list when nothing is retained.
 The local Gateway answers on `https://kore.internal/` (or your route path)
 from this machine only: the host port binds `127.0.0.1`, and a cluster created
 before that binding is refused until it is recreated (ADR 0131).
-While `platform-dns` is off, `kore.internal` resolves through the hosts entry you
-already have; kore writes none.
+Without the resolver file, `kore.internal` does not resolve; `kore dns install`
+writes it.
 The k3d load balancer maps host port `443` to the Gateway Service's node port
 (30443), so no tunnel process is needed ([ADR 0085](docs/domains/local-environment/decisions/0085-k3d-gateway-answers-through-a-node-port.md)).
 `platform up` waits for the Gateway Service to publish the configured node
 port before it reports the Gateway ready.
 
-With the `platform-dns` flag on, the local overlay also publishes the Gateway
-on `127.0.0.1:443`, the port names resolve to, and the platform DNS on
-`127.0.0.1:1053`, over both TCP and UDP, through the same load balancer
-(node port 31053 on the `kore-platform-dns` Service in `kore-dns`). The two
-mappings in `k3d.ports` name the flag, so with it off they are not created,
-compared for drift or probed. k3d fixes ports when it creates the cluster, so
-turning the flag on for a cluster created without them fails the drift check
-with the recreate instruction (`kore local down --prune`, then `kore local up`).
+The local overlay also publishes the Gateway on `127.0.0.1:443`, the port names
+resolve to, and the platform DNS on `127.0.0.1:1053`, over both TCP and UDP,
+through the same load balancer (node port 31053 on the `kore-platform-dns`
+Service in `kore-dns`). k3d fixes ports when it creates the cluster, so a
+cluster created before these mappings existed fails the drift check with the
+recreate instruction (`kore local down --prune`, then `kore local up`).
 The `kore-dns` namespace is exempt from image enrollment so the DNS answers
 before anything else
 ([ADR 0132](docs/domains/names-certificates/decisions/0132-local-names-resolve-through-platform-dns-and-one-loopback-entry-point.md)).
@@ -386,7 +384,7 @@ is the source of truth.
 | `kore signer`   | Swaps the local cosign signing key and republishes only the public key to Policy Controller (`swap-key --yes`).                                                                                                                                                                                                                                                |
 | `kore secrets`  | Syncs local secrets, including the generated API token, into the cluster.                                                                                                                                                                                                                                                                                      |
 | `kore trust`    | Installs the local certificate authority before the Gateway is configured.                                                                                                                                                                                                                                                                                     |
-| `kore dns`      | Writes or removes the host resolver file for the platform domain, pointing it at the platform DNS on loopback (ADR 0132). Asks before `sudo` unless `--yes`; `kore local up` runs the install itself with `platform-dns` on, on a terminal; `uninstall` removes only a file kore wrote.                                                                        |
+| `kore dns`      | Writes or removes the host resolver file for the platform domain, pointing it at the platform DNS on loopback (ADR 0132). Asks before `sudo` unless `--yes`; `kore local up` runs the install itself, on a terminal; `uninstall` removes only a file kore wrote.                                                                        |
 | `kore ops`      | Offline checks: dependency inventory and integrity, recovery objectives, upgrade from the previous release, CRD safety. Read-only.                                                                                                                                                                                                                             |
 | `kore policy`   | Records audit evidence, promotes one Gatekeeper constraint from dryrun to deny on clean evidence, or rolls it back. Edits the repository only.                                                                                                                                                                                                                 |
 | `kore journal`  | Lists recent mutating operations and flags interrupted ones. Read-only.                                                                                                                                                                                                                                                                                        |

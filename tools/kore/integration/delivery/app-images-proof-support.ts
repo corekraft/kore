@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
+import { join } from "node:path";
 
 export const ghStub = [
   "#!/usr/bin/env bash",
@@ -41,6 +42,88 @@ export const ghStub = [
   "exit 1",
 ];
 
+export const passingJobs = {
+  "build-image": "success",
+  "build-jib": "failure",
+  sign: "skipped",
+};
+
+export function stepScript(body: string, name: string): string {
+  const lines = body.split("\n");
+  const start = lines.indexOf(`      - name: ${name}`);
+  if (start < 0) {
+    throw new Error(`the workflow has no step named "${name}"`);
+  }
+  const next = lines.findIndex(
+    (line, index) => index > start && line.startsWith("      - name:"),
+  );
+  const end = next < 0 ? lines.length : next;
+  const run = lines.findIndex(
+    (line, index) => index > start && index < end && line === "        run: |",
+  );
+  if (run < 0) {
+    throw new Error(`the step "${name}" has no run script`);
+  }
+  const runLines: string[] = [];
+  for (const line of lines.slice(run + 1, end)) {
+    if (line !== "" && !line.startsWith("          ")) {
+      break;
+    }
+    runLines.push(line.slice(10));
+  }
+  return runLines.join("\n");
+}
+
+export function pushStaleBuildOnly(remote: string): string {
+  const tree = bareGit(remote, "rev-parse", "refs/heads/main^{tree}").trim();
+  const parent = bareGit(remote, "rev-parse", "refs/heads/main").trim();
+  const stale = bareGit(
+    remote,
+    "commit-tree",
+    tree,
+    "-p",
+    parent,
+    "-m",
+    "stale",
+  ).trim();
+  bareGit(remote, "update-ref", "refs/heads/build-only", stale);
+  return stale;
+}
+
+export function bareGit(remote: string, ...args: string[]): string {
+  return execFileSync(
+    "git",
+    [
+      "-c",
+      "user.name=outside",
+      "-c",
+      "user.email=outside@kore.internal",
+      "--git-dir",
+      remote,
+      ...args,
+    ],
+    { encoding: "utf8", env: cleanGitEnv() },
+  );
+}
+
+export const buildOnlyRunUrl =
+  "https://github.com/corekraft/example-app-images/actions/runs/42";
+
+export function writeRunFiles(
+  dir: string,
+  conclusions: Readonly<Record<string, string>>,
+): void {
+  writeFileSync(
+    join(dir, "run-list.json"),
+    `[{"databaseId":42,"status":"completed","conclusion":"failure","url":"${buildOnlyRunUrl}"}]\n`,
+  );
+  const jobs = Object.entries(conclusions).map(([name, conclusion]) => ({
+    name: `app-images / ${name}`,
+    conclusion,
+  }));
+  writeFileSync(join(dir, "run-jobs.json"), JSON.stringify({ jobs }));
+}
+
 export const buildOnlyGhStub = [
   "#!/usr/bin/env bash",
   'echo "$*" >> "$STUB_LOG"',
@@ -52,6 +135,11 @@ export const buildOnlyGhStub = [
   "    ;;",
   "  api)",
   '    cat "$STUB_DIR/workflow"',
+  "    exit 0",
+  "    ;;",
+  "  run)",
+  '    if [[ "$2" == list ]]; then cat "$STUB_DIR/run-list.json"; exit 0; fi',
+  '    cat "$STUB_DIR/run-jobs.json"',
   "    exit 0",
   "    ;;",
   "esac",

@@ -60,6 +60,7 @@ export interface BootstrapOptions {
   recover?: boolean | undefined;
   refuseLiveHold?: boolean | undefined;
   onHost?: boolean | undefined;
+  removeAlertDelivery?: boolean | undefined;
 }
 
 export async function bootstrapControllers(
@@ -77,9 +78,11 @@ export async function bootstrapControllers(
   if (options.refuseLiveHold === true) {
     await refuseWhileHoldLive(repository, runner);
   }
-  const filled = featureEnabled(repository.environment, "platform-alert-keep")
-    ? await liveAlertEmail(repository, runner)
-    : repository;
+  const filled =
+    featureEnabled(repository.environment, "platform-alert-keep") &&
+    options.removeAlertDelivery !== true
+      ? await liveAlertEmail(repository, runner)
+      : repository;
   await closeApplicationAdmission(filled, runner);
   const deferred = orphanCheckDeferred(filled);
   if (!deferred) {

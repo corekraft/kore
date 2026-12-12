@@ -25,6 +25,7 @@ vi.mock("../config/index.js", () => ({
   keycloakOperatorProbeHelmArgs: vi.fn(),
   prometheusPortalHelmArgs: vi.fn(),
   registeredServiceHelmArgs: vi.fn(),
+  probeTargetHelmArgs: vi.fn(() => []),
   suborgDeliveryArgs: vi.fn(),
 }));
 vi.mock("./backup-facts-values.js", () => ({ backupFactsHelmArgs: vi.fn() }));
@@ -36,7 +37,7 @@ const component = { name: "kore-platform-apis" } as Component;
 const repository = {
   environment: "vps",
   suborgs: ["acme"],
-  registeredServices: [{ name: "checkout" }],
+  serviceRecords: [{ name: "checkout", organization: "platform" }],
 } as unknown as Repository;
 
 function markers(): void {
@@ -124,7 +125,7 @@ function withUndercurrentFlag(on: boolean, names: string[]): Repository {
       features: { "undercurrent-delivery": on },
     },
     suborgs: [],
-    registeredServices: names,
+    serviceRecords: names.map((name) => ({ name, organization: "platform" })),
   };
 }
 

@@ -282,7 +282,6 @@ test("the managed-example overlay validates with and without flags", async () =>
         openbao: false,
         "otlp-route": false,
         "platform-argocd-delivery": false,
-        "platform-dns": false,
         "platform-hostname-ownership": false,
         "policy-inventory": false,
         "platform-organization-service-apis": false,
