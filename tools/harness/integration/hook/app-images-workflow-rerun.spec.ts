@@ -14,7 +14,8 @@ const DIGEST = `sha256:${"a".repeat(64)}`;
 const EARLIER = `sha256:${"b".repeat(64)}`;
 const SHA = "0123456789abcdef0123456789abcdef01234567";
 const REF = "ghcr.io/corekraft/kore/api";
-const PUSH_STEP = "Push each image tar file by digest, with no tag";
+const DIGEST_STEP =
+  "Digest each image tar file and record it as a candidate, with no push";
 const IMAGE = JSON.stringify({
   name: "api",
   carriesPlan: true,
@@ -28,7 +29,7 @@ const MISE_CRANE = `echo "mise $*" >> "$(dirname "$0")/../calls"
 if [[ "$3" == crane && "$4" == digest ]]; then echo "${DIGEST}"; fi`;
 
 async function runBuild(imagetools: string): Promise<StepRun> {
-  return runStep(await text(), PUSH_STEP, {
+  return runStep(await text(), DIGEST_STEP, {
     env: (root) => ({
       OUT: join(root, "out"),
       REGISTRY: "ghcr.io",
@@ -67,12 +68,10 @@ describe("a rerun skips an image an earlier run already tagged", () => {
     ).toBe("");
   });
 
-  it("pushes an image whose version tag is not on the registry yet, by digest, and records it as a candidate", async () => {
+  it("digests an image whose version tag is not on the registry yet, records it as a candidate, and pushes nothing", async () => {
     const result = await runBuild(`echo "manifest unknown" >&2; exit 1`);
     expect(result.status).toBe(0);
-    expect(dockerCalls(result.root)).toContain(
-      `mise exec -- crane push ${join(result.root, "images", "api.tar")} ${REF}@${DIGEST}`,
-    );
+    expect(dockerCalls(result.root)).not.toContain("crane push");
     expect(
       readFileSync(join(result.root, "out", "candidates.ndjson"), "utf8"),
     ).toContain(`"digest":"${DIGEST}"`);

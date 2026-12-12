@@ -289,10 +289,10 @@ jobs:
             fi
             name="$(jq -r .name <<< "$image")"
             if [[ "${PLAINTEXT_SCAN:-}" != "true" ]]; then
-              echo "${REPO,,}/$name declares visibility public in images.json, so nothing is pushed: the plaintext scan has not passed in this run. features.app-repository-plaintext-scan in infra/environments/vps/environment.yaml is \"${PLAINTEXT_SCAN:-}\", not true. Set that key to true on main in corekraft/kore, move the caller's app-images.yml pin to that commit, then rerun the workflow." >&2
+              echo "${REPO,,}/$name declares visibility public in images.json, so nothing is pushed: the plaintext scan is not on. features.app-repository-plaintext-scan in infra/environments/vps/environment.yaml is \"${PLAINTEXT_SCAN:-}\", not true, and kore eval must scan a public image before its push. Set that key to true on main in corekraft/kore, move the caller's app-images.yml pin to that commit, then rerun the workflow." >&2
               exit 1
             fi
-            echo "app-images: $name declares visibility public and the plaintext scan passed in this run, so its visibility is not checked"
+            echo "app-images: $name declares visibility public, so kore eval scans it with the plaintext scan before its push, and its visibility is not checked"
           done 3< "$OUT/images.ndjson"
           if ! private="$(GH_TOKEN="$GITHUB_TOKEN" gh api "repos/$GITHUB_REPOSITORY" --jq .private)"; then
             echo "app-images cannot read whether $GITHUB_REPOSITORY is public: gh api repos/$GITHUB_REPOSITORY failed, so nothing is pushed. Check that GITHUB_TOKEN can read the repository, then rerun the workflow." >&2
@@ -361,7 +361,7 @@ jobs:
         with:
           name: oci-images
           path: ${{ runner.temp }}/images
-      - name: Push each image tar file by digest, with no tag
+      - name: Digest each image tar file and record it as a candidate, with no push
         working-directory: app
         run: |
           set -euo pipefail
@@ -404,10 +404,9 @@ jobs:
               echo "$name: crane did not report a sha256 digest for its $kind tar file, so nothing is pushed or signed. Check the tar file from $from, then rerun the workflow." >&2
               exit 1
             fi
-            (cd "$GITHUB_WORKSPACE/platform" && mise exec -- crane push "$tar" "$ref@$digest")
             jq -cn --arg name "$name" --arg ref "$ref" --arg digest "$digest" \
-              --argjson carries "$carries" \
-              '{name: $name, ref: $ref, digest: $digest, carriesPlan: $carries}' \
+              --arg tar "$tar" --argjson carries "$carries" \
+              '{name: $name, ref: $ref, digest: $digest, carriesPlan: $carries, tar: $tar}' \
               >> "$OUT/candidates.ndjson"
           done 3< "$OUT/images.ndjson"
           cat "$OUT/candidates.ndjson"
@@ -460,6 +459,16 @@ jobs:
               exit 1
             fi
             echo "$name: eval passed"
+          done 3< "$OUT/candidates.ndjson"
+      - name: Push each image tar file by digest, with no tag
+        working-directory: platform
+        run: |
+          set -euo pipefail
+          while read -r -u 3 candidate; do
+            ref="$(jq -r .ref <<< "$candidate")"
+            digest="$(jq -r .digest <<< "$candidate")"
+            tar="$(jq -r .tar <<< "$candidate")"
+            mise exec -- crane push "$tar" "$ref@$digest"
           done 3< "$OUT/candidates.ndjson"
       - name: Sign each image digest, keylessly
         working-directory: platform

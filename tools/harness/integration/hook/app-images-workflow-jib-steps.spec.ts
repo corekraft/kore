@@ -15,7 +15,8 @@ const SHA = "0123456789abcdef0123456789abcdef01234567";
 const REF = "ghcr.io/corekraft/kore/bff";
 const CHECK_NAMES = "Read the Jib entries of images.json and check their names";
 const BUILD_JIB = "Build each Jib image and save it as a tar file";
-const SIGN_BUILD = "Push each image tar file by digest, with no tag";
+const DIGEST_STEP =
+  "Digest each image tar file and record it as a candidate, with no push";
 const JIB_ENTRY = {
   name: "bff",
   context: "bff",
@@ -210,7 +211,7 @@ async function signBuild(options: {
   readonly tar: boolean;
 }): Promise<StepRun> {
   const body = await text();
-  return runStep(body, SIGN_BUILD, {
+  return runStep(body, DIGEST_STEP, {
     env: (root) => ({
       OUT: join(root, "out"),
       REGISTRY: "ghcr.io",
@@ -271,8 +272,8 @@ describe("sign refuses a Jib image it cannot read, and signs nothing", () => {
   });
 });
 
-describe("sign pushes a Jib image by digest, with no tag, and records it", () => {
-  it("digests the tar with crane and pushes it by digest with no tag, then records the candidate", async () => {
+describe("the digest step records a Jib image as a candidate and pushes nothing", () => {
+  it("digests the tar with crane, records the candidate with its tar file, and runs no crane push", async () => {
     const result = await signBuild({
       imagetools: UNKNOWN,
       digest: DIGEST,
@@ -283,9 +284,7 @@ describe("sign pushes a Jib image by digest, with no tag, and records it", () =>
     expect(callsOf(result)).toContain(
       `mise exec -- crane digest --tarball ${tar}`,
     );
-    expect(callsOf(result)).toContain(
-      `mise exec -- crane push ${tar} ${REF}@${DIGEST}`,
-    );
+    expect(callsOf(result)).not.toContain("crane push");
     expect(callsOf(result)).not.toContain("buildx build");
     const candidates = readFileSync(
       join(result.root, "out", "candidates.ndjson"),

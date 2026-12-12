@@ -77,7 +77,8 @@ describe("the app-images workflow evaluates before it signs, attests and tags", 
   });
 });
 
-const PUSH_STEP = "Push each image tar file by digest, with no tag";
+const DIGEST_STEP =
+  "Digest each image tar file and record it as a candidate, with no push";
 const NON_JIB_IMAGE = JSON.stringify({ name: "api", carriesPlan: true });
 
 function pushNonJibImage(
@@ -85,7 +86,7 @@ function pushNonJibImage(
   setup: (root: string) => void,
   digest: string,
 ) {
-  return runStep(body, PUSH_STEP, {
+  return runStep(body, DIGEST_STEP, {
     env: (root) => ({
       OUT: join(root, "out"),
       REGISTRY: "ghcr.io",
