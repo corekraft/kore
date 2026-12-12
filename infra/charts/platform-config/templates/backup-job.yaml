@@ -28,7 +28,8 @@ spec:
           labels: {app.kubernetes.io/name: {{ $name }}}
         spec:
           restartPolicy: Never
-          automountServiceAccountToken: false
+          serviceAccountName: {{ $name }}
+          automountServiceAccountToken: true
           securityContext:
             runAsNonRoot: true
             runAsUser: 65532

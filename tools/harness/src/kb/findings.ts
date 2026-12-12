@@ -19,6 +19,9 @@ const CLI = "tools/kore/src/cli/cli.ts";
 export const PLAN = /^infra\/plans\/[^/]+\.md$/;
 const IDEA = /^docs\/ideas\/[^/]+\.md$/;
 const SKILL = /^skills\/[^/]+\/SKILL\.md$/;
+const VENDORED_UPSTREAM_MARKDOWN: ReadonlySet<string> = new Set([
+  "infra/catalog/semconv/model/README.md",
+]);
 export const MARKER =
   /^\s*(?:\/\/|#|\*|--|<!--)\s*(Docs|Plan|ADR):\s+([^\s#]+)(?:#(\S+))?/;
 
@@ -119,7 +122,9 @@ function markdownProblems(tree: Tree, ideas: Map<string, string>): Finding[] {
     if (text === null) {
       continue;
     }
-    problems.push(...linkProblems(tree, file, text));
+    if (!VENDORED_UPSTREAM_MARKDOWN.has(file)) {
+      problems.push(...linkProblems(tree, file, text));
+    }
     if (PLAN.test(file) || ADR.test(file)) {
       problems.push(
         ...checkFrontmatter(file, text, (path) => tree.exists(path)),

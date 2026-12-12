@@ -1,0 +1,43 @@
+{{- if index (.Values.features | default dict) "database-backups" }}
+{{- $namespace := required "backupJobs.freshnessNamespace must be set in the platform-config values while database-backups is on, for example kore-backup-freshness, or turn database-backups off (Retained databases are backed up by a scheduled age-encrypted dump and restored only from the controller: docs/domains/data-protection/decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md)" .Values.backupJobs.freshnessNamespace }}
+{{- $jobNamespace := required "backupJobs.namespace must be set in the platform-config values while database-backups is on, for example kore-backup, or turn database-backups off (Retained databases are backed up by a scheduled age-encrypted dump and restored only from the controller: docs/domains/data-protection/decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md)" .Values.backupJobs.namespace }}
+{{- $name := required "backupJobs.dailyCronJob must be set in the platform-config values while database-backups is on, for example kore-backup-daily, or turn database-backups off (Retained databases are backed up by a scheduled age-encrypted dump and restored only from the controller: docs/domains/data-protection/decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md)" .Values.backupJobs.dailyCronJob }}
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: {{ $namespace }}
+  labels: {app.kubernetes.io/managed-by: Helm}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ $name }}
+  namespace: {{ $jobNamespace }}
+  labels: {app.kubernetes.io/managed-by: Helm}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ $name }}-freshness
+  namespace: {{ $namespace }}
+  labels: {app.kubernetes.io/managed-by: Helm}
+rules:
+  - apiGroups: [""]
+    resources: [configmaps]
+    verbs: [get, create, update]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ $name }}-freshness
+  namespace: {{ $namespace }}
+  labels: {app.kubernetes.io/managed-by: Helm}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ $name }}-freshness
+subjects:
+  - kind: ServiceAccount
+    name: {{ $name }}
+    namespace: {{ $jobNamespace }}
+{{- end }}

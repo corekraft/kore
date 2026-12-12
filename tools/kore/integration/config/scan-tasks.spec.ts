@@ -158,7 +158,17 @@ test("the secret scans read every config fixture, since no exclude list and no t
   }
   const block = taskBlock(await read(".mise.toml"), "scan-secrets");
   const treePass = block.match(/"(git ls-files [^"]*)"/)?.[1] ?? "";
-  assert.equal(treePass.split(" | ")[0], "git ls-files -z -- ':!CHANGELOG.md'");
+  const skipped = [...treePass.matchAll(/':!([^']+)'/g)].map(
+    (match) => match[1],
+  );
+  assert.ok(skipped.includes("CHANGELOG.md"), treePass);
+  assert.deepEqual(
+    fixtures.filter((file) =>
+      skipped.some((path) => file === path || file.startsWith(`${path}/`)),
+    ),
+    [],
+    treePass,
+  );
 });
 
 test("the only lines that skip the secret scan in the workload chart and the config fixtures are the datasource URL made of variable references", async () => {
