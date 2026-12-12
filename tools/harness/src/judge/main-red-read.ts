@@ -1,0 +1,166 @@
+import type { Runner } from "../runtime/index.js";
+import { FULL_JOB, fullRunListArgs, viewArgs } from "./full-run-args.js";
+import {
+  CHECK_WORKFLOW,
+  redRunsOf,
+  repairsOf,
+  type PushRun,
+  type RedRun,
+} from "./main-red.js";
+
+const PAGE = 100;
+
+export type MainRedRead =
+  { ok: true; red: RedRun[] } | { ok: false; error: string };
+
+export class ReadError extends Error {}
+
+type Row = Record<string, unknown>;
+
+const isRow = (value: unknown): value is Row =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+const asRow = (value: unknown): Row => (isRow(value) ? value : {});
+
+function rowsOf(value: unknown, what: string): Row[] {
+  if (!Array.isArray(value)) {
+    throw new ReadError(`gh could not ${what}: its output is not a list.`);
+  }
+  return value.filter(isRow);
+}
+
+async function ghJson(
+  runner: Runner,
+  root: string,
+  args: readonly string[],
+  what: string,
+): Promise<unknown> {
+  const done = await runner.run("gh", args, { cwd: root });
+  if (done.code !== 0) {
+    throw new ReadError(
+      `gh could not ${what}: ${done.stderr.trim()}. Check \`gh auth status\`, then rerun the command.`,
+    );
+  }
+  try {
+    return JSON.parse(done.stdout) as unknown;
+  } catch {
+    throw new ReadError(`gh could not ${what}: it printed no JSON.`);
+  }
+}
+
+function pushRunOf(row: Row): PushRun {
+  return {
+    id: Number(row.id),
+    status: String(row.status),
+    conclusion: typeof row.conclusion === "string" ? row.conclusion : null,
+    headSha: String(row.head_sha),
+    url: String(row.html_url),
+  };
+}
+
+async function pushRuns(
+  runner: Runner,
+  root: string,
+  repo: string,
+): Promise<PushRun[]> {
+  const what = `list the push runs of ${CHECK_WORKFLOW} on main`;
+  const path = `repos/${repo}/actions/workflows/${CHECK_WORKFLOW}/runs?branch=main&event=push&per_page=${PAGE}&page=1`;
+  const answer = asRow(await ghJson(runner, root, ["api", path], what));
+  const total = answer["total_count"];
+  const rows = rowsOf(answer["workflow_runs"], what);
+  if (typeof total !== "number" || rows.length < Math.min(PAGE, total)) {
+    throw new ReadError(
+      `GitHub reports ${String(total)} push runs of ${CHECK_WORKFLOW} on main, but the page holds ${rows.length}, so the red state cannot be read in full. Rerun the command, then check the listing with \`gh run list --workflow ${CHECK_WORKFLOW} --branch main --event push\`.`,
+    );
+  }
+  return rows.map(pushRunOf);
+}
+
+export async function fullRunPassed(
+  runner: Runner,
+  root: string,
+  repo: string,
+  head: string,
+): Promise<boolean> {
+  const listed = rowsOf(
+    await ghJson(runner, root, fullRunListArgs(repo), "list the full runs"),
+    "list the full runs",
+  );
+  const own = listed.find((row) => row["headSha"] === head);
+  if (own === undefined) {
+    return false;
+  }
+  const id = Number(own["databaseId"]);
+  const what = `view full run ${id}`;
+  const view = asRow(await ghJson(runner, root, viewArgs(repo, id), what));
+  return rowsOf(view["jobs"], what).some(
+    (job) => job["name"] === FULL_JOB && job["conclusion"] === "success",
+  );
+}
+
+async function clearedRuns(
+  runner: Runner,
+  root: string,
+  repo: string,
+  failed: readonly number[],
+): Promise<Set<number>> {
+  const cleared = new Set<number>();
+  if (failed.length === 0) {
+    return cleared;
+  }
+  const what = "list the merged pull requests of main";
+  const pulls = rowsOf(
+    await ghJson(
+      runner,
+      root,
+      [
+        "pr",
+        "list",
+        "--repo",
+        repo,
+        "--state",
+        "merged",
+        "--base",
+        "main",
+        "--limit",
+        String(PAGE),
+        "--json",
+        "number,body,headRefOid",
+      ],
+      what,
+    ),
+    what,
+  );
+  for (const pull of pulls) {
+    const body = typeof pull["body"] === "string" ? pull["body"] : "";
+    const named = repairsOf(body).filter((id) => failed.includes(id));
+    const head = String(pull["headRefOid"]);
+    if (named.length > 0 && (await fullRunPassed(runner, root, repo, head))) {
+      named.forEach((id) => cleared.add(id));
+    }
+  }
+  return cleared;
+}
+
+export async function readMainRed(
+  runner: Runner,
+  root: string,
+  repo: string,
+): Promise<MainRedRead> {
+  try {
+    const red = redRunsOf(await pushRuns(runner, root, repo));
+    const failed = red
+      .filter((entry) => entry.reason !== "running")
+      .map((entry) => entry.run.id);
+    const cleared = await clearedRuns(runner, root, repo, failed);
+    return {
+      ok: true,
+      red: red.filter((entry) => !cleared.has(entry.run.id)),
+    };
+  } catch (error) {
+    if (error instanceof ReadError) {
+      return { ok: false, error: error.message };
+    }
+    throw error;
+  }
+}

@@ -28,6 +28,7 @@ import * as imageCopyPlan from "./image-copy-plan.js";
 import * as appImageLock from "./app-image-lock.js";
 import * as appImageReferenceModule from "./app-image-reference.js";
 import * as appImageVerify from "./app-image-verify.js";
+import * as releaseVerify from "./release-verify.js";
 import * as serviceSourceRepository from "./service-source-repository.js";
 import * as appImageLocking from "./app-image-locking.js";
 import * as appImageCopy from "./app-image-copy.js";
@@ -58,6 +59,7 @@ vi.mock("./image-copy.js");
 vi.mock("./app-image-lock.js");
 vi.mock("./app-image-reference.js");
 vi.mock("./app-image-verify.js");
+vi.mock("./release-verify.js");
 vi.mock("./service-source-repository.js");
 vi.mock("./app-image-locking.js");
 vi.mock("./app-image-copy.js");
@@ -118,6 +120,7 @@ test("the images barrel exposes exactly the public surface, each name from the m
     removeAppImageLock: appImageLock.removeAppImageLock,
     appImageReference: appImageReferenceModule.appImageReference,
     verifyAppImageService: appImageVerify.verifyAppImageService,
+    verifyRelease: releaseVerify.verifyRelease,
     readServiceSourceRepository:
       serviceSourceRepository.readServiceSourceRepository,
     lockAppImage: appImageLocking.lockAppImage,
