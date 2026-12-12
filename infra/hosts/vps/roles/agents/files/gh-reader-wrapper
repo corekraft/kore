@@ -89,6 +89,7 @@ is_scoped_read() {
         ;;
       --repo=*) repo=${1#--repo=} ;;
       -R?*) repo=${1#-R} ;;
+      -[!-]*R*) return 1 ;;
     esac
     shift
   done
@@ -116,13 +117,66 @@ graphql_value() {
   return 1
 }
 
+is_allowed_root_field() {
+  case "$1" in
+    repository | rateLimit) return 0 ;;
+  esac
+  return 1
+}
+
+has_only_allowed_root_fields() {
+  local query=$1 i character word="" after depth=0 parens=0 quoted=0 operations=0
+  for ((i = 0; i < ${#query}; i++)); do
+    character=${query:i:1}
+    if [ "$quoted" = 1 ]; then
+      [ "$character" = '"' ] && quoted=0
+      continue
+    fi
+    if [ "$depth" = 1 ] && [ "$parens" = 0 ]; then
+      case "$character" in
+        [A-Za-z0-9_])
+          word+=$character
+          continue
+          ;;
+      esac
+      if [ -n "$word" ]; then
+        after=${query:i}
+        after=${after#"${after%%[![:space:]]*}"}
+        [ "${after:0:1}" = : ] || is_allowed_root_field "$word" || return 1
+        word=""
+      fi
+      case "$character" in
+        [[:space:]] | : | "(" | "{" | "}") ;;
+        *) return 1 ;;
+      esac
+    fi
+    case "$character" in
+      '"') quoted=1 ;;
+      "(") parens=$((parens + 1)) ;;
+      ")") parens=$((parens - 1)) ;;
+      "{")
+        if [ "$parens" = 0 ]; then
+          depth=$((depth + 1))
+          [ "$depth" != 1 ] || operations=$((operations + 1))
+        fi
+        ;;
+      "}") [ "$parens" != 0 ] || depth=$((depth - 1)) ;;
+    esac
+  done
+  [ "$operations" = 1 ] && [ "$depth" = 0 ]
+}
+
 names_only_allowed_repositories() {
-  local rest=$1 arguments owner name found=0
+  local rest=${1//[,$'\n\r\t']/ } arguments owner name found=0
   local outside='(search|node|nodes|organization|user|resource|enterprise)[[:space:]]*\(|repositoryOwner|repositories'
   local call='repository[[:space:]]*\(([^)]*)\)'
   local owner_argument='(^|[^A-Za-z_])owner[[:space:]]*:[[:space:]]*(\$[A-Za-z0-9_]+|"[^"]*")'
   local name_argument='(^|[^A-Za-z_])name[[:space:]]*:[[:space:]]*(\$[A-Za-z0-9_]+|"[^"]*")'
+  case "$rest" in
+    *"#"* | *\\*) return 1 ;;
+  esac
   [[ "$rest" =~ $outside ]] && return 1
+  has_only_allowed_root_fields "$rest" || return 1
   while [[ "$rest" =~ $call ]]; do
     arguments=${BASH_REMATCH[1]}
     rest=${rest#*"${BASH_REMATCH[0]}"}
@@ -142,7 +196,7 @@ names_only_allowed_repositories() {
 
 is_known_api_read() {
   local endpoint="" method="" query="" owner="" fields=0 key value rest
-  local variables=()
+  local variables=() keys=" "
   shift
   while [ $# -gt 0 ]; do
     case "$1" in
@@ -155,6 +209,10 @@ is_known_api_read() {
         key=${2%%=*}
         value=${2#*=}
         fields=1
+        case "$keys" in
+          *" $key "*) return 1 ;;
+        esac
+        keys="$keys$key "
         case "$key" in
           query) query=$value ;;
           *) variables+=("$key=$value") ;;
@@ -189,6 +247,9 @@ is_known_api_read() {
   if [ "$fields" = 1 ] && [ "$method" != GET ]; then
     return 1
   fi
+  case "/${endpoint%%\?*}/" in
+    */./* | */../* | *%2[eEfF]*) return 1 ;;
+  esac
   case "$endpoint" in
     rate_limit) return 0 ;;
     repos/\{owner\}/\{repo\} | repos/\{owner\}/\{repo\}/*)

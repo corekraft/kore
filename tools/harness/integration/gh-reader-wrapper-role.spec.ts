@@ -104,6 +104,9 @@ describe("the agents role holds the gh wrapper behind its flag", () => {
       /^Remove the gh reader wrapper's configuration while its flag is off/,
     );
 
+    expect(
+      taskNamed(tasks, /^Create the agent's kore configuration directory/),
+    ).toMatch(/^ {2}when: agents_gh_reader_enabled$/m);
     expect(install).toMatch(/^ {2}when: agents_gh_reader_enabled$/m);
     expect(render).toMatch(/^ {2}when: agents_gh_reader_enabled$/m);
     expect(removeWrapper).toMatch(/state: absent/);

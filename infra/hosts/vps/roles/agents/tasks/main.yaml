@@ -147,6 +147,7 @@
     state: directory
     owner: "{{ agents_user }}"
     group: "{{ agents_user }}"
+  when: agents_gh_reader_enabled
 
 - name: Render the gh reader wrapper's configuration
   ansible.builtin.template:

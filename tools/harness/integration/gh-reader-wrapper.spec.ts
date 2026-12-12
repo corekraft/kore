@@ -218,3 +218,85 @@ describe("the gh wrapper and graphql reads", () => {
     expect(mints(where)).toBe(0);
   });
 });
+
+const ALLOWED_CALL = 'repository(owner: "corekraft", name: "kore") { id }';
+
+describe("the gh wrapper and reads that could reach past the allow list", () => {
+  it.each([
+    [
+      "a comment before a search's arguments",
+      graphql(
+        `{ ${ALLOWED_CALL} search # x\n(query: "a", type: ISSUE) { issueCount } }`,
+      ),
+    ],
+    [
+      "a comma before a node's arguments",
+      graphql(`{ ${ALLOWED_CALL} node,(id: "R_x") { id } }`),
+    ],
+    [
+      "a root field other than a repository",
+      graphql(`{ ${ALLOWED_CALL} gist(name: "x") { id } }`),
+    ],
+    [
+      "an aliased root field",
+      graphql(`{ ${ALLOWED_CALL} repository: meta { id } }`),
+    ],
+    [
+      "a fragment on the root",
+      graphql(`{ ...F ${ALLOWED_CALL} } fragment F on Query { meta { id } }`),
+    ],
+    ["a repeated field key", graphql(BY_VARIABLE, ...KORE, "owner=other")],
+    [
+      "a parent segment in the path",
+      ["api", "repos/corekraft/kore/../../../user"],
+    ],
+    ["a dot segment in the path", ["api", "repos/corekraft/kore/./contents"]],
+    ["an encoded dot in the path", ["api", "repos/corekraft/kore/%2e%2e/x"]],
+  ])("keeps a call with %s on the current login", (_case, args) => {
+    const where = fresh();
+
+    expect(gh(where, args).stdout).toContain(OWNER);
+    expect(mints(where)).toBe(0);
+  });
+
+  it("keeps a call with a repository flag inside a flag group on the current login", () => {
+    const where = fresh();
+    const made = gh(where, ["pr", "view", "1", "-cR", "other/repo"], {
+      GH_REPO: "corekraft/kore",
+    });
+
+    expect(made.stdout).toContain(OWNER);
+    expect(mints(where)).toBe(0);
+  });
+});
+
+describe("the gh wrapper and reads that only look unusual", () => {
+  it.each([
+    [
+      "aliases, commas and nested fields",
+      graphql(
+        `
+          query Q($owner: String!, $name: String!) {
+            a: repository(owner: $owner, name: $name) {
+              pullRequests(first: 1, states: OPEN) {
+                nodes {
+                  number
+                }
+              }
+            }
+            rateLimit {
+              remaining
+            }
+          }
+        `,
+        ...KORE,
+      ),
+    ],
+    [
+      "a query string on the path",
+      ["api", "repos/corekraft/kore/commits?path=a/../b"],
+    ],
+  ])("routes a read with %s to the reader token", (_case, args) => {
+    expect(gh(fresh(), args).stdout).toContain(ROUTED);
+  });
+});
