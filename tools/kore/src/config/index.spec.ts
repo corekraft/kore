@@ -264,6 +264,7 @@ const entryPoints = [
   "registryTailnetForwardFlag",
   "releaseOwner",
   "releaseRecoveryArgocdRefusalFlag",
+  "releaseVerifySubjects",
   "renderedCrdNames",
   "requiredFlags",
   "revertKeepFlag",
