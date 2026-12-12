@@ -1,4 +1,4 @@
-import type { Environment } from "../config/index.js";
+import { featureEnabled, type Environment } from "../config/index.js";
 import {
   checkNewestCanary,
   DrillCheckError,
@@ -10,6 +10,7 @@ import {
   type DrillRecordOutcome,
 } from "./backup-drill-record.js";
 import type { DrillEvidence } from "./backup-evidence.js";
+import { databaseBackupsFlag } from "./backup-records.js";
 
 export interface WeeklyRestoreDrillInputs {
   job: WeeklyDrillJob;
@@ -44,6 +45,11 @@ export async function runWeeklyRestoreDrill(
   inputs: WeeklyRestoreDrillInputs,
 ): Promise<WeeklyRestoreDrillVerdict> {
   const { job, canary, environment, evidence, now } = inputs;
+  if (!featureEnabled(environment, databaseBackupsFlag)) {
+    throw new Error(
+      `database-backups is off in ${environment.name}, so the weekly canary drill ran nothing and read no canary; the flag turns on only through harness flag activate, after its live-run outcome is recorded`,
+    );
+  }
   const judgement = await judgeNewestCanary(job, canary);
   const outcome = await recordRestoreDrill(
     {

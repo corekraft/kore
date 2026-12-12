@@ -335,3 +335,12 @@ decides it.
 - **The gateway proxy's replicas and disruption budget** (ADR 0154,
   accepted 2026-12-02, platform-wide). Built behind `gateway-proxy-defaults`, off
   everywhere.
+- **The static listener on kore-nonprod and kore-prod**, from
+  [vps has an internal Gateway on the tailnet and an external Gateway on public 443](decisions/0160-vps-has-an-internal-gateway-on-the-tailnet-and-an-external-gateway-on-public-443.md#amendment-2026-12-12-nonprod-and-prod).
+  The names lead proposed it on [Record the public name decisions for nonprod and prod](https://github.com/corekraft/kore/issues/5162). It holds one HTTPS listener for
+  `*.platform.<platform domain>`. The flag `external-gateway-static-listener`
+  gates it. That flag is not yet in the flag catalog, and it is off everywhere.
+- **The ingress host on kore-epyc.** It passes public 80 and 443 by SNI to the
+  Gateway node port of each cluster. It holds no key. Its role is off by default.
+  The decision is [One ingress host on kore-epyc passes public 80 and 443 by SNI to each cluster, and each cluster ends its own TLS](decisions/0269-one-ingress-host-on-kore-epyc-passes-public-80-and-443-by-sni-to-each-cluster-and-each-cluster-ends-its-own-tls.md).
+  The names lead proposed it on [Record the public name decisions for nonprod and prod](https://github.com/corekraft/kore/issues/5162).
