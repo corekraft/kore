@@ -1207,4 +1207,9 @@
       "home": "factory",
       "why": "The gh wrapper on the agent hosts routes known reads to the kore-reader App, in the agents role and the harness flag, which are the factory's delivery and agent tooling.",
     },
+  "0271":
+    {
+      "home": "kore-api",
+      "why": "The Kore API renders one signed OCI chart for each service and environment, and Argo CD syncs it by digest: the Kore API's own chart decision.",
+    },
 }
