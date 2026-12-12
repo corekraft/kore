@@ -24,6 +24,7 @@ export interface AppRecordCheck {
   yqVersion: string;
   helmVersion: string;
   sloFieldOn?: boolean | undefined;
+  suborgTenancyOn?: boolean | undefined;
   recordBase?: string | undefined;
   hostnames?: HostnameCheck | undefined;
   backupTarget?: boolean | undefined;
@@ -174,11 +175,39 @@ async function checkReleases(
         }),
       );
     } else if (!files.specs.has(stem)) {
-      errors.push(
-        `${file}: a release file needs its spec file ${stem}.json beside it in ${servicesDirectory(check.environment)}`,
-      );
+      errors.push(...(await releaseWithoutSpecErrors(check, stem, record)));
     }
   }
+}
+
+async function releaseWithoutSpecErrors(
+  check: AppRecordCheck,
+  stem: string,
+  release: ParsedRecord,
+): Promise<string[]> {
+  const registration =
+    check.suborgTenancyOn === true
+      ? undefined
+      : (await registrationPaths(check.root)).get(stem);
+  if (registration === undefined) {
+    return [
+      `${release.file}: a release file needs its spec file ${stem}.json beside it in ${servicesDirectory(check.environment)}`,
+    ];
+  }
+  if (!(await namesEnvironment(check.root, registration, check.environment))) {
+    return [
+      `${release.file}: the legacy registration ${registration} does not name the environment ${check.environment} in spec.environments; add ${check.environment} there, or add the spec file ${stem}.json beside the release file in ${servicesDirectory(check.environment)}`,
+    ];
+  }
+  const manifest: unknown = JSON.parse(
+    await readFile(join(check.root, registration), "utf8"),
+  );
+  return componentCrossErrors({
+    releaseFile: release.file,
+    specFile: registration,
+    release: componentsOf(release.manifest),
+    spec: componentsOf(manifest),
+  });
 }
 
 function componentsOf(manifest: unknown): unknown {
