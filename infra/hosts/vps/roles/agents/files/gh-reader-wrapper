@@ -1,0 +1,101 @@
+#!/usr/bin/env bash
+REAL_GH="${KORE_GH_REAL:-}"
+if [ -z "$REAL_GH" ]; then
+  echo "gh-reader: KORE_GH_REAL is not set, so this wrapper cannot find the real gh. Converge the agents role, or set KORE_GH_REAL to the real gh path." >&2
+  exit 127
+fi
+
+ALLOWED_REPOSITORIES=" corekraft/kore corekraft/undercurrent "
+MINT_COMMAND="${KORE_GH_READER_MINT:-}"
+
+args=("$@")
+
+pass_through() {
+  exec "$REAL_GH" "${args[@]}"
+}
+
+fall_back() {
+  echo "gh-reader: $1 This call uses the current login." >&2
+  pass_through
+}
+
+if [ "${KORE_GH_READER:-off}" != on ]; then
+  pass_through
+fi
+if [ -n "${GH_TOKEN:-}${GITHUB_TOKEN:-}${GH_ENTERPRISE_TOKEN:-}${GITHUB_ENTERPRISE_TOKEN:-}" ]; then
+  pass_through
+fi
+if [ -n "${GH_HOST:-}" ] && [ "$GH_HOST" != github.com ]; then
+  pass_through
+fi
+
+is_allowed_repository() {
+  case "$ALLOWED_REPOSITORIES" in
+    *" $1 "*) return 0 ;;
+  esac
+  return 1
+}
+
+repository_of_directory() {
+  local url
+  if [ -n "${GH_REPO:-}" ]; then
+    printf '%s' "$GH_REPO"
+    return 0
+  fi
+  url=$(git remote get-url origin 2>/dev/null) || return 1
+  url=${url%.git}
+  printf '%s' "${url#*github.com[:/]}"
+}
+
+is_scoped_read() {
+  local repo=""
+  shift 2
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      -w | --web) return 1 ;;
+      -R | --repo)
+        repo=${2:-}
+        shift
+        ;;
+      --repo=*) repo=${1#--repo=} ;;
+      -R?*) repo=${1#-R} ;;
+    esac
+    shift
+  done
+  if [ -z "$repo" ]; then
+    repo=$(repository_of_directory) || return 1
+  fi
+  is_allowed_repository "$repo"
+}
+
+is_known_read() {
+  case "${1:-} ${2:-}" in
+    "pr view" | "pr list" | "pr diff" | "pr checks" | "pr status" | \
+      "issue view" | "issue list" | "issue status" | \
+      "run view" | "run list" | "run watch" | \
+      "workflow list" | "workflow view" | \
+      "release list" | "release view" | "label list")
+      is_scoped_read "$@"
+      ;;
+    *) return 1 ;;
+  esac
+}
+
+reader_token() {
+  local output code
+  [ -n "$MINT_COMMAND" ] ||
+    fall_back "KORE_GH_READER_MINT is not set, so there is no way to mint the kore-reader token. Converge the agents role, or set it."
+  output=$($MINT_COMMAND 2>&1)
+  code=$?
+  token=${output##*$'\n'}
+  if [ "$code" -ne 0 ] || ! [[ "$token" =~ ^[A-Za-z0-9_]+$ ]]; then
+    fall_back "could not mint the kore-reader token (${output//$'\n'/ }). Run \`harness gh-reader token\` to see the error, then fix the identity as docs/operations/role-identities.md says."
+  fi
+}
+
+if ! is_known_read "$@"; then
+  pass_through
+fi
+
+reader_token
+GH_TOKEN=$token exec "$REAL_GH" "${args[@]}"
