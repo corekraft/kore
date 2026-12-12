@@ -17,7 +17,7 @@ import { orderedComponents } from "./order.js";
 import { suborgNames } from "./organization-records.js";
 import {
   loadForeignNames,
-  loadServiceRegistrations,
+  loadServiceRecords,
 } from "./service-registrations.js";
 import { FileExemptionSource } from "./exemption-source.js";
 import { validateRepository } from "./validate.js";
@@ -33,7 +33,7 @@ vi.mock("node:path");
 vi.mock("./files.js", () => ({ exists: vi.fn() }));
 vi.mock("./service-registrations.js", () => ({
   loadForeignNames: vi.fn(),
-  loadServiceRegistrations: vi.fn(),
+  loadServiceRecords: vi.fn(async () => []),
 }));
 vi.mock("./organization-records.js", () => ({ suborgNames: vi.fn() }));
 vi.mock("./application-image-records.js", () => ({
@@ -237,12 +237,16 @@ test("the image policy overlay is loaded when the environment names an existing 
   expect(loaded.imageTrustValues).toEqual({ trust: { type: "key" } });
 });
 
-test("loading carries the derived Service names on the repository, read from its root and its environment whatever the flags are", async () => {
+test("loading carries the Service records on the repository, read once from its root and its environment whatever the flags are", async () => {
   filesPresent("/repo/infra/catalog/components.yaml");
-  vi.mocked(loadServiceRegistrations).mockResolvedValue(["blog", "shop"]);
+  const records = [
+    { name: "blog", organization: "platform" },
+    { name: "shop", organization: "canary" },
+  ];
+  vi.mocked(loadServiceRecords).mockResolvedValue(records);
   const loaded = await loadRepository("local", "/repo");
-  expect(loaded.registeredServices).toEqual(["blog", "shop"]);
-  expect(vi.mocked(loadServiceRegistrations).mock.calls).toEqual([
+  expect(loaded.serviceRecords).toEqual(records);
+  expect(vi.mocked(loadServiceRecords).mock.calls).toEqual([
     ["/repo", "local"],
   ]);
 });

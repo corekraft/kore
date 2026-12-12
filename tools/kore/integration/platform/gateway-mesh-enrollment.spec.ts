@@ -31,7 +31,6 @@ async function overlay(
       features: {
         ...base.environment.features,
         [sharedGatewayFlag]: false,
-        "platform-dns": true,
         ...features,
       },
     },

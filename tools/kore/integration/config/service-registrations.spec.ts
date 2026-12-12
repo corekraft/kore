@@ -209,5 +209,8 @@ test("loading the repository carries exactly the Service names the registration 
     .map(({ service }) => stringAt(service["metadata"], "name"))
     .sort();
   const repository = await loadRepository("local");
-  assert.deepEqual([...(repository.registeredServices ?? [])], declared);
+  assert.deepEqual(
+    (repository.serviceRecords ?? []).map(({ name }) => name),
+    declared,
+  );
 });

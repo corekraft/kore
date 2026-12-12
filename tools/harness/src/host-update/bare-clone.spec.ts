@@ -3,7 +3,7 @@ import { rm, stat } from "node:fs/promises";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Runner, RunResult } from "../runtime/index.js";
 import { HostUpdateReadError } from "./read-error.js";
-import { syncBareClone } from "./bare-clone.js";
+import { fetchReleaseTag, syncBareClone } from "./bare-clone.js";
 
 vi.mock("node:fs/promises", () => ({ stat: vi.fn(), rm: vi.fn() }));
 
@@ -82,6 +82,33 @@ describe("syncBareClone with a clone", () => {
       expect.arrayContaining(["clone"]),
       expect.anything(),
     ]);
+  });
+});
+
+describe("fetchReleaseTag", () => {
+  it("fetches only the named release tag into the clone, and no other tag", async () => {
+    const { run, runner } = runnerWith();
+
+    await fetchReleaseTag(runner, CLONE, "v0.59.0");
+
+    expect(run.mock.calls).toEqual([
+      [
+        "git",
+        ["fetch", "--no-tags", URL, "+refs/tags/v0.59.0:refs/tags/v0.59.0"],
+        { cwd: CLONE, timeoutMs: 300_000 },
+      ],
+    ]);
+  });
+
+  it("refuses a tag that is not vX.Y.Z, and runs no git", async () => {
+    const { run, runner } = runnerWith();
+
+    await expect(
+      fetchReleaseTag(runner, CLONE, "v0.59.0:refs/heads/main"),
+    ).rejects.toThrow(
+      "the release tag v0.59.0:refs/heads/main is not vX.Y.Z. Pass the tag of the newest release.",
+    );
+    expect(run).not.toHaveBeenCalled();
   });
 });
 

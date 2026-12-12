@@ -27,11 +27,32 @@ const namesSet = [
   "--set-json",
   `externalCertificates.names=${JSON.stringify(names)}`,
 ];
+const edge = (gateway: "internal" | "external", publicNames: string[]) => [
+  "--set",
+  "ingress.host=auth.shop.example.org",
+  "--set",
+  "ingress.gatewayClassName=agentgateway",
+  "--set",
+  `ingress.gateway=${gateway}`,
+  "--set-json",
+  `ingress.names=${JSON.stringify({ internal: "auth.shop.internal.example.org", public: publicNames })}`,
+  "--set",
+  "ingress.internalGateway.name=kore-gateway",
+  "--set",
+  "ingress.internalGateway.namespace=kore-system",
+  "--set",
+  "ingress.externalGateway.name=kore-gateway-external",
+  "--set",
+  "ingress.externalGateway.namespace=kore-system",
+  "--set",
+  `ingress.internalListenerSet.namespace=${suborg}`,
+];
 const claimed = [
   ...namesSet,
   "--set",
   "externalCertificates.issuer=letsencrypt-staging",
 ];
+const claimedOnExternal = [...edge("external", names), ...claimed];
 const flagOn = ["--set", "features.service-listener-sets=true"];
 const flagOff = ["--set", "features.service-listener-sets=false"];
 
@@ -58,7 +79,7 @@ const certificateFor = (stdout: string, host: string) =>
   certificates(stdout).filter((doc) => doc.includes(`- "${host}"`));
 
 test("each claimed foreign name gets one Certificate of its own, named for the service and the name, with the HTTP-01 solver label and the given issuer", async () => {
-  const rendered = await render(suborg, ...claimed, ...flagOn);
+  const rendered = await render(suborg, ...claimedOnExternal, ...flagOn);
   assert.deepEqual(certificateFor(rendered, "pay.example.net"), [
     `apiVersion: cert-manager.io/v1
 kind: Certificate
@@ -79,7 +100,7 @@ spec:
 });
 
 test("a Certificate names only its own claimed name, never a wildcard, and carries no namespace, so it lands in the release namespace", async () => {
-  const rendered = await render(suborg, ...claimed, ...flagOn);
+  const rendered = await render(suborg, ...claimedOnExternal, ...flagOn);
   for (const document of certificates(rendered)) {
     assert.equal(document.includes("*"), false);
     assert.equal(document.includes("namespace:"), false);
@@ -98,6 +119,27 @@ test("with service-listener-sets off, claimed names and an issuer render no Cert
   expect(certificates(absent)).toEqual([]);
   const off = await render(suborg, ...claimed, ...flagOff);
   expect(certificates(off)).toEqual([]);
+});
+
+test("with service-listener-sets on, a claimed name on an internal service renders no Certificate", async () => {
+  const rendered = await render(suborg, ...edge("internal", []), ...claimed, ...flagOn);
+  expect(certificates(rendered)).toEqual([]);
+});
+
+test("a wildcard claimed name renders no Certificate, and its sibling still gets one", async () => {
+  const wildcard = ["*.example.net", "pay.example.net"];
+  const rendered = await render(
+    suborg,
+    ...edge("external", wildcard),
+    "--set-json",
+    `externalCertificates.names=${JSON.stringify(wildcard)}`,
+    "--set",
+    "externalCertificates.issuer=letsencrypt-staging",
+    ...flagOn,
+  );
+  expect(certificates(rendered).length).toBe(1);
+  expect(certificateFor(rendered, "pay.example.net").length).toBe(1);
+  expect(certificates(rendered).some((document) => document.includes("*"))).toBe(false);
 });
 
 test("with the values absent, the render is byte-identical to main's default render", async () => {

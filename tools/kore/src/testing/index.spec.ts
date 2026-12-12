@@ -5,7 +5,6 @@ const FORWARDS: Record<string, readonly string[]> = {
     "loadLocalGatewayFlagsOff",
     "withDriftListingMappingsOff",
     "withGatewayFlagsOff",
-    "withPlatformDnsOn",
   ],
   "./app-fixtures.js": [
     "digest",

@@ -8,9 +8,9 @@ import {
   enabledComponents,
   featureHelmArgs,
   findRoot,
-  flagManifestErrors,
   loadRepository,
   type Repository,
+  validateRepository,
 } from "../../src/config/index.js";
 
 const run = promisify(execFile);
@@ -125,17 +125,19 @@ test("the prober chart accepts a features map that is handed in, with image and 
   assert.match(stdout, /^kind: Deployment$/m);
 });
 
-test("the real catalog refuses canary-prober on while platform-dns is off, naming platform-dns, before any cluster work", async () => {
+test("the real catalog refuses canary-prober on where the environment leaves the platform DNS out, before any cluster work", async () => {
   const base = await loadRepository("local");
   const repository: Repository = {
     ...base,
     environment: {
       ...base.environment,
       name: "vps",
-      features: { [proberFlag]: true, "platform-dns": false },
+      componentsOff: ["kore-platform-dns"],
+      features: { [proberFlag]: true },
     },
   };
-  assert.deepEqual(flagManifestErrors(repository), [
-    'flag canary-prober is on in the vps overlay but requires platform-dns, which is off there; set "platform-dns": true in the vps overlay, or turn canary-prober off (ADR 0148)',
-  ]);
+  await assert.rejects(
+    validateRepository(repository),
+    /canary-prober is on, but the environment leaves out kore-platform-dns/,
+  );
 });

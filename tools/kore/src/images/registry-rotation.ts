@@ -7,13 +7,12 @@ import {
   generated,
   htpasswdLine,
   koreManagesRegistryAuth,
-  registryAddress,
   registryHtpasswdSecret,
   registryNamespace,
-  registryPullSecret,
   withSecretsRedacted,
 } from "./registry-auth.js";
 import type { RegistryCredentials } from "./registry-auth.js";
+import { applyRegistryPullSecret } from "./registry-pull-secret.js";
 
 const enrollmentLabel = "policy.sigstore.dev/include=true";
 const htpasswdPath = "/etc/nginx/auth/htpasswd";
@@ -129,30 +128,11 @@ async function applyPullSecret(
   namespace: string,
   credentials: RegistryCredentials,
 ): Promise<void> {
-  await runner.run(
-    "kubectl",
-    kubectl(
-      repository,
-      "apply",
-      "--server-side",
-      "--field-manager=kore-app",
-      "--force-conflicts",
-      "--filename=-",
-    ),
-    {
-      capture: true,
-      input: JSON.stringify({
-        apiVersion: "v1",
-        kind: "List",
-        items: [
-          registryPullSecret(
-            registryAddress(repository),
-            credentials.read,
-            namespace,
-          ),
-        ],
-      }),
-    },
+  await applyRegistryPullSecret(
+    repository,
+    runner,
+    namespace,
+    credentials.read,
   );
 }
 
