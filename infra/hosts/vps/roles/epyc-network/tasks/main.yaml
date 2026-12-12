@@ -8,12 +8,35 @@
     validate: /usr/sbin/nft -c -f %s
   register: epyc_network_firewall
 
+- name: Read whether the firewall table is loaded
+  ansible.builtin.command: /usr/sbin/nft list table inet kore_epyc
+  register: epyc_network_table
+  changed_when: false
+  failed_when: false
+
 - name: Apply the firewall behind a rollback timer
-  when: epyc_network_firewall.changed and not ansible_check_mode
+  when: (epyc_network_firewall.changed or epyc_network_table.rc != 0) and not ansible_check_mode
   block:
+    - name: Require the connection to come through the tailnet
+      ansible.builtin.assert:
+        that:
+          - ansible_env.SSH_CONNECTION is defined
+          - ansible_env.SSH_CONNECTION.split()[2] is regex('^100\\.(6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])\\.')
+        fail_msg: >-
+          The firewall admits SSH only on tailscale0, and this run reaches the host at
+          {{ ansible_env.SSH_CONNECTION | default('an unknown address') }}. Run it over the
+          tailnet: drop -e ansible_host and connect to kore-epyc by its tailnet name.
+
+    - name: Clear a rollback timer left from an earlier run
+      ansible.builtin.systemd_service:
+        name: kore-firewall-rollback.timer
+        state: stopped
+      failed_when: false
+
     - name: Arm the rollback timer
       ansible.builtin.command: >-
         systemd-run --unit=kore-firewall-rollback
+        --timer-property=RemainAfterElapse=no
         --on-active={{ epyc_network_rollback_seconds }}
         /usr/sbin/nft delete table inet kore_epyc
       changed_when: true
