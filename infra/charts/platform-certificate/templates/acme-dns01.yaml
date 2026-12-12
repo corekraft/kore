@@ -1,6 +1,6 @@
 {{- if index .Values.features "acme-dns01" }}
 {{- $zone := required "set acmeDns01.zone, which kore passes as the platform domain while acme-dns01 is on" .Values.acmeDns01.zone }}
-{{- $solverZone := required "set acmeDns01.solverZone, which kore passes as the registrable zone of the platform domain while acme-dns01 is on" .Values.acmeDns01.solverZone }}
+{{- $solverZone := .Values.acmeDns01.solverZone | default $zone }}
 {{- range .Values.acmeDns01.issuers }}
 ---
 apiVersion: cert-manager.io/v1
