@@ -25,7 +25,6 @@ with a read-only root file system.
 the scrape job `kore-service-probes` into the `kore-service-probes-scrape`
 `ConfigMap`, one static target per host, labelled with its Service. No CRD.
 Nothing reads the `ConfigMap` yet; wiring Prometheus to it is an open decision.
-
 ## Image
 
 `quay.io/prometheus/blackbox-exporter:v0.30.0`, pinned by index digest in
