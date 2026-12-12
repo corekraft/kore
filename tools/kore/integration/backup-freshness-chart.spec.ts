@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { expect, test } from "vitest";
-import { freshnessNamespace } from "../src/cluster/backup-records.js";
+import { freshnessNamespace } from "../src/cluster/index.js";
 
 const chartDirectory = new URL(
   "../../../infra/charts/platform-config/",
