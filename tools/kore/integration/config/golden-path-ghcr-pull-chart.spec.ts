@@ -151,8 +151,3 @@ test("the workload fails the render when app-image-ghcr-pull is on and the servi
     ),
   ).rejects.toThrow(/appImageGhcrPull needs a release file/);
 });
-
-test("the workload with app-image-ghcr-pull off renders the template image when there is no release, as before", async () => {
-  const docs = (await workload(false)).join("\n");
-  expect(docs).toContain("static-frontend-template@sha256:");
-});

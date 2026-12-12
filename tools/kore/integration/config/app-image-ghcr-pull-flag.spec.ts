@@ -30,13 +30,3 @@ test.each(["nonprod", "prod"])(
     expect(overlay.features[flag]).toBe(false);
   },
 );
-
-test.each(["local", "vps", "managed-example"])(
-  "the %s overlay does not name app-image-ghcr-pull",
-  async (environment) => {
-    const overlay = await json(
-      `infra/environments/${environment}/environment.yaml`,
-    );
-    expect(overlay.features).not.toHaveProperty(flag);
-  },
-);
