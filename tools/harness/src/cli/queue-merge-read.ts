@@ -11,10 +11,10 @@ import {
   approvedHead,
   carriedTrailOf,
   INTEGRATION_JOB,
-  integrationGateOn,
   isLightPullRequest,
   job,
   lightHeadsOf,
+  localFlagOn,
   sendBackStanding,
   readPr,
   RELEASE_BRANCH,
@@ -46,6 +46,7 @@ import {
   rankingOf,
 } from "./queue-lanes-ready.js";
 
+const INTEGRATION_FLAG = "judge-integration-check";
 const REFERENCE = /Refs #(\d+)/;
 const PULL_FIELDS =
   "number,baseRefName,headRefOid,mergeStateStatus,body,reviews,comments";
@@ -264,7 +265,7 @@ export async function readMergeQueue(
   const releaseGate =
     !mode.app && (await judgeRead(() => releaseProofOn(context.deps)));
   const integration =
-    !mode.app && (await integrationGateOn(context.deps.fs, root));
+    !mode.app && (await localFlagOn(context.deps.fs, root, INTEGRATION_FLAG));
   const fields = releaseGate ? RELEASE_FIELDS : PULL_FIELDS;
   const rows = await listRows(
     context,

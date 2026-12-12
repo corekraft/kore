@@ -44,7 +44,7 @@ vi.mock("./queue-judge-reads.js", () => ({
   fullRunsOf: vi.fn(),
 }));
 vi.mock("../judge/index.js", async (importOriginal) => ({
-  integrationGateOn: vi.fn(),
+  localFlagOn: vi.fn(),
   JudgeError: (await importOriginal<typeof import("../judge/index.js")>())
     .JudgeError,
   withLightReview: vi.fn(),

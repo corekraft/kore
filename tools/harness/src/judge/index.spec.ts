@@ -130,7 +130,6 @@ const EXPORTED: readonly string[] = [
   "hasSentBack",
   "headOutcomes",
   "hostnameClaims",
-  "integrationGateOn",
   "isJudgeAccount",
   "isLightPullRequest",
   "job",
@@ -194,7 +193,6 @@ it("each export is the unit's own export, not a copy or a wrapper", () => {
   expect(judge.FULL_JOB).toBe(checks.FULL_JOB);
   expect(judge.FULL_WORKFLOW).toBe(checks.FULL_WORKFLOW);
   expect(judge.INTEGRATION_JOB).toBe(integrationCheck.INTEGRATION_JOB);
-  expect(judge.integrationGateOn).toBe(integrationCheck.integrationGateOn);
   expect(judge.authorCheck).toBe(authorCheckUnit.authorCheck);
   expect(judge.applyChecklist).toBe(checklist.applyChecklist);
   expect(judge.modesFrom).toBe(checklist.modesFrom);
