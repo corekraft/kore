@@ -21,25 +21,35 @@ organizations directory holds suborgs only, so a Service cannot have a record
 of its own in `platform`. Each record now names `canary`, which has a record
 in `infra/environments/local/organizations/canary.json`.
 
-This change is dark-launched: both records list only `local`, so the move
-acts in local alone. No flag gates it. The records of other environments do
-not change.
+The change adds one flag, `record-organization-host`. It is on in `local` and
+off in every other overlay, `vps` and `managed-example` included. Both records
+list only `local`, so the move acts in local alone, and the records of other
+environments do not change. The flag gates two things, and not the record name:
 
-Two effects follow from the record change, and they do not wait on a flag:
+- The ingress host of each Service. On, the host takes the Service record's
+  organization, so `golden-path-example` and `delivery-probe` become
+  `<service>.canary.kore.internal`. Off, every host takes the platform
+  organization. The Keycloak client's redirect URI follows the host.
+- The golden-path sign-in target. On, it reads the organization from the
+  Service record, so its host matches the ingress host. Off, it builds the host
+  from the platform organization.
 
-- The ingress host of each changed Service becomes `<service>.canary.kore.internal`
-  on the next sync. The Keycloak client's redirect URI follows the host.
-- The golden-path sign-in target reads the organization from the Service
-  record, so its host matches the ingress host. Before this change it built the
-  host from the platform organization, which no longer serves the changed Services.
+The record name is never gated. A Service record keeps `canary` whatever the
+flag says, because a platform record is refused by the code.
+
+The off state is coherent. With the flag off, the sign-in target and the
+ingress hosts name the platform organization, and no Service's namespace moves,
+since `suborg-tenancy` is off. Turning the flag off in local is a rollback of
+the hosts. It moves `undercurrent` too, whose record already names `canary`, to
+its platform host, so a person checks that host after a rollback.
 
 The namespace of each Service does not change while
 `suborg-tenancy` is off. Each Service stays in `<service>--local`.
 
 ## Order of the steps
 
-1. **Merge the record change.** A person merges the pull request, and the
-   judge lands it. Argo CD applies the new ingress hosts on the next sync.
+1. **Merge the change.** The judge lands the pull request. The flag is on in
+   local, so Argo CD applies the new ingress hosts on the next sync.
 2. **Let Argo CD apply, and do not remove objects by hand.** Argo CD
    self-heal restores any object that a person removes while the old delivery
    is still applied. Change the record, then wait for the sync. Remove nothing.
@@ -135,3 +145,10 @@ records each result on the pull request before the merge when it can:
    and confirm the Keycloak client's redirect URIs use the new host.
 4. Confirm the memory question above: whether a pod without a memory request
    is admitted in `canary`.
+
+## The flag
+
+The flag `record-organization-host` retires once it is proven and activated in
+local, under the rule that a feature or harness flag retires once it is proven
+and activated in local. Until then, it stays on in local and off in `vps` and
+`managed-example`. Nothing is turned on outside local.

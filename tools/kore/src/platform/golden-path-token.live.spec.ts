@@ -4,10 +4,10 @@ import {
   findRoot,
   gatewayEntryPort,
   internalGateway,
-  registeredServiceOrganization,
 } from "../config/index.js";
 import {
   checkSessionTokens,
+  goldenPathSignInOrganization,
   goldenPathSignInTarget,
 } from "../testing/index.js";
 import { goldenPathReach } from "./golden-path-reach.live.js";
@@ -25,9 +25,9 @@ test(
       );
     }
     const { repository, runner } = await setup();
-    const organization = await registeredServiceOrganization(
+    const organization = await goldenPathSignInOrganization(
       await findRoot(),
-      repository.environment.name,
+      repository.environment,
       service,
     );
     const target = goldenPathSignInTarget(

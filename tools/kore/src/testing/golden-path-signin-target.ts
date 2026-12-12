@@ -1,4 +1,10 @@
-import { platformPlan, type Environment } from "../config/index.js";
+import {
+  featureEnabled,
+  platformPlan,
+  recordOrganizationHostFlag,
+  registeredServiceOrganization,
+  type Environment,
+} from "../config/index.js";
 import type { SignInPaths } from "./signin-program.js";
 import type { SignInTarget } from "./signin-check.js";
 
@@ -31,4 +37,15 @@ export function goldenPathSignInTarget(
     realm: "platform",
     paths: goldenPathSignInPaths,
   };
+}
+
+export async function goldenPathSignInOrganization(
+  root: string,
+  environment: Environment,
+  service: string,
+): Promise<string> {
+  if (!featureEnabled(environment, recordOrganizationHostFlag)) {
+    return platformPlan(environment).organizationId;
+  }
+  return registeredServiceOrganization(root, environment.name, service);
 }

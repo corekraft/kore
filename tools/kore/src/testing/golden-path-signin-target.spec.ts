@@ -1,18 +1,63 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { platformPlan, type Environment } from "../config/index.js";
-import { goldenPathSignInTarget } from "./golden-path-signin-target.js";
+import {
+  featureEnabled,
+  platformPlan,
+  registeredServiceOrganization,
+  type Environment,
+} from "../config/index.js";
+import {
+  goldenPathSignInOrganization,
+  goldenPathSignInTarget,
+} from "./golden-path-signin-target.js";
 
 vi.mock("../config/index.js", () => ({
+  featureEnabled: vi.fn(() => true),
   platformPlan: vi.fn(() => ({
     domain: "kore.internal",
     organizationId: "platform",
   })),
+  recordOrganizationHostFlag: "record-organization-host",
+  registeredServiceOrganization: vi.fn(async () => "canary"),
 }));
 
 const environment = { name: "local" } as unknown as Environment;
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.mocked(featureEnabled).mockReturnValue(true);
+});
+
+describe("goldenPathSignInOrganization", () => {
+  it("reads the organization from the Service record while the record-organization-host flag is on", async () => {
+    expect(
+      await goldenPathSignInOrganization(
+        "/repo",
+        environment,
+        "golden-path-example",
+      ),
+    ).toBe("canary");
+    expect(featureEnabled).toHaveBeenCalledWith(
+      environment,
+      "record-organization-host",
+    );
+    expect(registeredServiceOrganization).toHaveBeenCalledWith(
+      "/repo",
+      "local",
+      "golden-path-example",
+    );
+  });
+
+  it("names the platform organization while the flag is off, and reads no record", async () => {
+    vi.mocked(featureEnabled).mockReturnValue(false);
+    expect(
+      await goldenPathSignInOrganization(
+        "/repo",
+        environment,
+        "golden-path-example",
+      ),
+    ).toBe("platform");
+    expect(registeredServiceOrganization).not.toHaveBeenCalled();
+  });
 });
 
 describe("goldenPathSignInTarget", () => {

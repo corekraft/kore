@@ -168,6 +168,7 @@ export {
   serviceListenerSetsFlag,
   signinAwaitsPortal,
   suborgDeliveryProjectFlag,
+  recordOrganizationHostFlag,
   suborgImagePolicyFlag,
 } from "./features.js";
 export {

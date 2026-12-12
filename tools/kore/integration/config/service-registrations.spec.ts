@@ -103,7 +103,11 @@ async function registrations(): Promise<
   );
 }
 
-async function applicationSet(name: string, organization: string) {
+async function applicationSet(
+  name: string,
+  organization: string,
+  recordOrganizationHost = true,
+) {
   const root = await findRoot();
   const { stdout } = await run("helm", [
     "template",
@@ -119,6 +123,10 @@ async function applicationSet(name: string, organization: string) {
     `templateImages=${templateImages}`,
     "--set",
     `ingress.platformDomain=${platform.domain}`,
+    "--set",
+    "ingress.platformOrganization=platform",
+    "--set",
+    `ingress.recordOrganizationHost=${recordOrganizationHost}`,
     "--set",
     "ingress.gatewayClassName=agentgateway",
     "--set",
@@ -181,6 +189,20 @@ test("the golden-path delivery renders the undercurrent host as undercurrent.can
     set,
     /- name: ingress\.host\n\s+value: 'undercurrent\.canary\.kore\.internal'/,
   );
+});
+
+test("with the record-organization-host flag off, the golden-path delivery renders every host from the platform organization, not from the record", async () => {
+  const record = await readRecord(await findRoot(), undercurrentFile);
+  const set = await applicationSet(
+    stringAt(record["metadata"], "name"),
+    stringAt(record["spec"], "organization"),
+    false,
+  );
+  assert.match(
+    set,
+    /- name: ingress\.host\n\s+value: 'undercurrent\.platform\.kore\.internal'/,
+  );
+  assert.doesNotMatch(set, /\{\{ \.spec\.organization \}\}/);
 });
 
 test("the golden-path delivery renders the undercurrent destination namespace as undercurrent--local, from the record's name", async () => {
