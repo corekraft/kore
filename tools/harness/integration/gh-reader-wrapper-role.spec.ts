@@ -68,8 +68,15 @@ describe("the agents role delivers the gh wrapper", () => {
     );
   });
 
-  it("installs keyutils, so the token can stay in the kernel keyring", () => {
-    expect(read("tasks/main.yaml")).toMatch(/^ {6}- keyutils$/m);
+  it("installs keyutils only while the flag is on, so a host with the flag off changes nothing for it", () => {
+    const tasks = read("tasks/main.yaml");
+    const install = taskNamed(tasks, /^Install the keyring package/);
+
+    expect(install).toMatch(/^ {6}- keyutils$/m);
+    expect(install).toMatch(/^ {2}when: agents_gh_reader_enabled$/m);
+    expect(
+      taskNamed(tasks, /^(- name: )?Install the agent runtime packages/),
+    ).not.toMatch(/- keyutils/);
   });
 
   it("leaves git's credential helper on the owner's login through the mise shim", () => {

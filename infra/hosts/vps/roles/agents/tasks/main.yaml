@@ -6,7 +6,6 @@
       - docker.io
       - git
       - jq
-      - keyutils
       - lsof
       - pipx
       - tmux
@@ -119,6 +118,13 @@
     owner: "{{ agents_user }}"
     group: "{{ agents_user }}"
     mode: "0755"
+
+- name: Install the keyring package the gh reader wrapper's token needs
+  ansible.builtin.apt:
+    name:
+      - keyutils
+    state: present
+  when: agents_gh_reader_enabled
 
 - name: Install the gh reader wrapper ahead of the mise shim
   ansible.builtin.copy:
