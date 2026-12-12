@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { Runner, RunResult } from "../runtime/index.js";
 import { resolveBdDatabase } from "./database.js";
-import { LanesError } from "./lanes-error.js";
+import { LanesError, NoBdDatabaseError } from "./lanes-error.js";
 
 function runnerReturning(result: Partial<RunResult>) {
   const run = vi.fn<Runner["run"]>(() =>
@@ -45,10 +45,19 @@ describe("resolving the bd database once, before any read or write", () => {
       }),
     });
     const attempt = resolveBdDatabase(runner, "/repo");
-    await expect(attempt).rejects.toBeInstanceOf(LanesError);
+    await expect(attempt).rejects.toBeInstanceOf(NoBdDatabaseError);
     await expect(attempt).rejects.toThrow(
       /bd where found no database for \/repo: No active beads workspace found\..*BEADS_DIR.*bd init/,
     );
+  });
+
+  it("keeps a workspace that names no database path a plain lanes error, not a missing one", async () => {
+    const { runner } = runnerReturning({
+      stdout: JSON.stringify({ path: "" }),
+    });
+    const attempt = resolveBdDatabase(runner, "/repo");
+    await expect(attempt).rejects.toBeInstanceOf(LanesError);
+    await expect(attempt).rejects.not.toBeInstanceOf(NoBdDatabaseError);
   });
 
   it("names bd's stderr when bd where fails without a JSON message", async () => {

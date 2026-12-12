@@ -15,6 +15,8 @@ Usage:
   kore app status <name> [--environment <name>] [--json]   (reports degraded when the registry or verifier is down)
   kore data export --environment <name> [--namespace reference] [--json]
   kore data restore --environment <name> --from <file | object key in the backup target> [--into <database>] [--identity <age-key-file>] [--overwrite-data --yes] [--json]   (a key with a slash is pulled from the target with the controller's read credential, decrypted locally, and loaded into the primary; it refuses a PostgreSQL major mismatch before decrypting, and --into names a new scratch database, created beside the live one, which is refused when it already exists, with or without --overwrite-data --yes; it runs only while database-backups is on)
+  kore data backup|clone --environment <name>   (not built yet: each refuses, naming database-backups, until its handler is built)
+  kore data openbao-restore --environment <name>   (not built yet: it refuses, naming openbao-snapshots, until its handler is built)
   kore backup prune --environment <name> [--json]   (deletes the environment's backups past the newest 14 per database, each object with its manifest, using the controller's read and delete credentials; it lists first, then asks for consent on a terminal and refuses without one, nothing is deleted when consent is not given, and it refuses in a job or a pod and while database-backups is off)
   kore backup ledger-copy --environment <name> [--json]   (reads the stage ledger from stdin, encrypts it with age to the environment's recipients in .sops.yaml and stores it in the backup target under the write-only credential; it takes the environment lock and journals the copy; it refuses while database-backups is off, before it reads stdin or decrypts anything; it prints the result with --json)
   kore backup policy --environment <name> [--json]   (read-only: prints the write-only policy the backup job's credential is attached to in the target, scoped to the environment's prefix; it allows only s3:PutObject and denies every delete and retention right)
@@ -118,7 +120,7 @@ marker. It is unchanged when already current, and a file without the marker is
 never overwritten. "dns uninstall" runs "sudo rm -f" on that file only when it
 carries the marker, after the same confirmation. Undo either with the other.
 
-With the platform-dns flag on, "local up" runs the same install first when the
+"local up" runs the same install first when the
 file is missing or out of date, asking on the terminal before any "sudo" and
 failing fast, naming the cause, when you decline. A correct file is left alone
 and asks nothing. Without a terminal it asks nothing, finishes the cluster, and

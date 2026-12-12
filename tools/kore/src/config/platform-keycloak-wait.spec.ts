@@ -5,6 +5,7 @@ import { platformHelmArgs } from "./platform-domain.js";
 
 const platform = {
   platform: { domain: "kore.internal", organizationId: "platform" },
+  componentsOff: ["kore-platform-dns"],
 };
 const hosts = [
   "--set-string",

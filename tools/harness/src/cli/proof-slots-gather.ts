@@ -104,7 +104,7 @@ export async function gatherSlots(
     readGraphIssues(deps.runner, repo, { kind: "open" }),
   );
   const graph = await refusing(() => buildWorkGraph(issues));
-  const priorities = await bdPriorities(deps.runner, root);
+  const priorities = await bdPriorities(deps, root);
   const ranking = await refusing(() => readRanking(deps));
   const positions = positionsOf(issues, graph, priorities, ranking);
   const rows = rowsOf(
