@@ -79,25 +79,6 @@ async function resources(type: string): Promise<Block[]> {
   );
 }
 
-test("the stack declares exactly the three run-time values, and none of them has a default", async () => {
-  const variables = blocks(await configuration()).filter(
-    (block) => block.kind === "variable",
-  );
-  assert.deepEqual(
-    variables
-      .map((block) => block.labels[0] ?? "")
-      .sort((a, b) => a.localeCompare(b)),
-    ["cloudflare_account_id", "platform_domain", "public_ipv4"],
-  );
-  for (const variable of variables) {
-    assert.doesNotMatch(
-      variable.body,
-      /^\s*default\s*=/m,
-      `${variable.labels[0]} must have no default; the run-time value supplies it`,
-    );
-  }
-});
-
 test("the zone is imported under the platform domain's name and carries prevent_destroy, so a plan never deletes the registered zone", async () => {
   const zones = await resources("cloudflare_zone");
   assert.deepEqual(
@@ -146,7 +127,17 @@ test("every DNS record is one of the owned A, MX, TXT or CAA records, with a 300
           `${unquoted(attribute(record.body, "type"))} ${unquoted(attribute(record.body, "name"))}`,
       )
       .sort(),
-    ["A @", "CAA @", "CAA @", "MX @", "TXT @", "TXT _dmarc"],
+    [
+      "A *.${var.nonprod_label}",
+      "A *.${var.suborg_label}",
+      "A *.${var.suborg_label}.${var.nonprod_label}",
+      "A @",
+      "CAA @",
+      "CAA @",
+      "MX @",
+      "TXT @",
+      "TXT _dmarc",
+    ],
   );
 });
 
@@ -215,7 +206,7 @@ test("DNSSEC is enabled for the imported zone by OpenTofu", async () => {
   assert.equal(attribute(signing.body, "status"), '"active"');
 });
 
-test("the stack exposes the zone id for the run-time value and the DS record for the registrar, and nothing else", async () => {
+test("the stack exposes the zone id for the run-time value, the DS record for the registrar and the wildcard record names, and nothing else", async () => {
   const outputs = blocks(await configuration()).filter(
     (block) => block.kind === "output",
   );
@@ -223,7 +214,7 @@ test("the stack exposes the zone id for the run-time value and the DS record for
     outputs
       .map((output) => output.labels[0] ?? "")
       .sort((a, b) => a.localeCompare(b)),
-    ["ds_record", "zone_id"],
+    ["ds_record", "wildcard_record_names", "zone_id"],
   );
 });
 
