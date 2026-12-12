@@ -1,5 +1,7 @@
+import { homedir } from "node:os";
 import { join } from "node:path";
 import { alertEmailErrors, alertEmailWarnings } from "./alert-email.js";
+import { backupEndpointErrors } from "./backup-endpoint.js";
 import { backupTargetErrors } from "./backup-target.js";
 import { canaryProberImageErrors } from "./canary-prober-image.js";
 import {
@@ -10,6 +12,7 @@ import {
 import { exists } from "./files.js";
 import { flagManifestErrors } from "./flag-manifest.js";
 import { k3sPinErrors } from "./k3s-pin.js";
+import { loadRunTimeFile, runTimeFilePath, runTimeValues } from "./run-time.js";
 import { hostPortTableErrors } from "./overlay-port-table.js";
 import { providerFlagErrors } from "./provider-flag-errors.js";
 import { suborgServiceRangeErrors } from "./platform-cluster-resolution.js";
@@ -171,6 +174,10 @@ async function missingValueFileErrors(
     .map(({ message }) => message);
 }
 
+async function readRunTimeValues(): Promise<Record<string, string>> {
+  return runTimeValues(await loadRunTimeFile(runTimeFilePath(homedir())));
+}
+
 export async function overlayErrors(repository: Repository): Promise<string[]> {
   const { environment, catalog } = repository;
   const components: Component[] = catalog.components ?? [];
@@ -185,6 +192,11 @@ export async function overlayErrors(repository: Repository): Promise<string[]> {
     ...suborgServiceRangeErrors(environment),
     ...flagManifestErrors(repository),
     ...backupTargetErrors(repository),
+    ...(await backupEndpointErrors(
+      environment,
+      process.env,
+      readRunTimeValues,
+    )),
     ...canaryProberImageErrors(repository),
     ...k3sPinErrors(repository),
     ...featureFlagErrors(environment, components),

@@ -1,5 +1,6 @@
 {
   "ownerLogin": "junners",
+  "reviewerLogins": ["junners", "app/kore-reviewer"],
   "retireSoakDays": 14,
   "cost": {
     "trailingIdeas": 5,
