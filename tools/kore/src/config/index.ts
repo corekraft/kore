@@ -151,6 +151,7 @@ export {
   gatewayClassName,
   goldenPathAppImagesFlag,
   goldenPathDatabasesFlag,
+  goldenPathDigestPrFlag,
   ingressFlag,
   gatewayNamespaceMarksFlag,
   keycloakRealmWaitFlag,

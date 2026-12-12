@@ -44,6 +44,16 @@ test("usage lists the stage-ledger copy under backup, with its environment flag"
   expect(usage).toContain("kore backup ledger-copy --environment <name>");
 });
 
+test("usage says --service narrows only the wait, and the backup job still dumps every database", () => {
+  const line = usage
+    .split("\n")
+    .find((candidate) => candidate.includes("kore data backup --environment"));
+  expect(line).toBeDefined();
+  expect(line).toContain(
+    "--service narrows only the wait; the job still dumps every database it is handed",
+  );
+});
+
 test("usage describes the validate warnings and the environment exemptionCheck mode", () => {
   expect(usage).toContain(
     "environment exemptionCheck: audit|enforce, unset reads as audit",
@@ -123,6 +133,15 @@ test("usage lists kore status read-only, and the validate --platform-claims chec
   expect(usage).toContain(
     "skipped with a warning while the platform-organization-service-apis flag is off",
   );
+});
+
+test("usage describes platform digest-pr as read-only and shadow: it prints the body, opens no pull request, and needs its flag on", () => {
+  const line = usage
+    .split("\n")
+    .find((candidate) => candidate.includes("kore platform digest-pr"));
+  expect(line).toContain("--tag <vX.Y.Z>");
+  expect(line).toContain("opens no pull request");
+  expect(line).toContain("golden-path-digest-pr");
 });
 
 test("usage names platform render's --offline mode and says it contacts no cluster", () => {
