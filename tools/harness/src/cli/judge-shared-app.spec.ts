@@ -41,7 +41,10 @@ vi.mock("../runtime/index.js", async (importOriginal) => ({
 vi.mock("./judge-evidence.js");
 vi.mock("./judge-self-change.js");
 
-const MODES = { scan: "audit" } as unknown as ItemModes;
+const MODES = {
+  scan: "audit",
+  "merged-result": "audit",
+} as unknown as ItemModes;
 const INVENTORY = {} as Awaited<ReturnType<typeof readInventory>>;
 const readFile = vi.fn();
 const context = () =>
@@ -79,11 +82,7 @@ describe("checked precheck in app mode skips the kore-only reads and guards", ()
     });
     expect(readInventory).toHaveBeenCalledWith(expect.any(Function), "/main");
     expect(modesFrom).toHaveBeenCalledWith(INVENTORY);
-    expect(applyChecklist).toHaveBeenCalledWith(
-      read,
-      expect.objectContaining(MODES),
-      new Set(),
-    );
+    expect(applyChecklist).toHaveBeenCalledWith(read, MODES, new Set());
     expect(withEvidence).not.toHaveBeenCalled();
     expect(charterGuardOn).not.toHaveBeenCalled();
     expect(guardCharter).not.toHaveBeenCalled();

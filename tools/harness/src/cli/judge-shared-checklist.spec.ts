@@ -48,7 +48,7 @@ vi.mock("./judge-self-change.js", () => ({
   guardSelfChange: (...args: unknown[]) => Promise.resolve(args[2]),
 }));
 
-const MODES = { scan: "audit" } as unknown as ItemModes;
+const MODES = { "merged-result": "audit" } as unknown as ItemModes;
 const SCAN = {
   item: "scan",
   rule: "judge-scan",
@@ -73,6 +73,7 @@ function ledgerWith(
 
 beforeEach(() => {
   vi.mocked(bundleMainRoot).mockResolvedValue("/main");
+  vi.mocked(modesFrom).mockReturnValue(MODES);
   vi.mocked(withEvidence).mockImplementation((_c, _root, _repo, report) =>
     Promise.resolve(report),
   );
@@ -84,11 +85,7 @@ describe("judge checklist modes", () => {
   it("reads the inventory of the main checkout, never the working directory's, and returns its item modes", async () => {
     const inventory = { guardrails: [] };
     vi.mocked(readInventory).mockResolvedValue(inventory);
-    vi.mocked(modesFrom).mockReturnValue(MODES);
-    expect(await checklistModes(context())).toEqual({
-      ...MODES,
-      "merged-result": "audit",
-    });
+    expect(await checklistModes(context())).toEqual(MODES);
     expect(readInventory).toHaveBeenCalledWith(expect.any(Function), "/main");
     expect(modesFrom).toHaveBeenCalledWith(inventory);
   });
@@ -126,56 +123,44 @@ describe("judge checked precheck", () => {
     const read = reportOf();
     const applied = reportOf({ audited: [SCAN] });
     vi.mocked(readInventory).mockResolvedValue({ guardrails: [] });
-    vi.mocked(modesFrom).mockReturnValue(MODES);
     vi.mocked(precheck).mockResolvedValue(read);
     vi.mocked(applyChecklist).mockReturnValue(applied);
     const c = context();
     expect(await checkedPrecheck(c, "/r", "o/k", 42, ["bot"])).toBe(applied);
     expect(precheck).toHaveBeenCalledTimes(1);
-    expect(applyChecklist).toHaveBeenCalledWith(
-      read,
-      expect.objectContaining(MODES),
-      new Set(),
-    );
+    expect(applyChecklist).toHaveBeenCalledWith(read, MODES, new Set());
   });
 
   it("reads the change evidence onto the report before the modes are applied to it", async () => {
     const read = reportOf();
     const withFindings = reportOf({ evidence: [] });
     vi.mocked(readInventory).mockResolvedValue({ guardrails: [] });
-    vi.mocked(modesFrom).mockReturnValue(MODES);
     vi.mocked(precheck).mockResolvedValue(read);
     vi.mocked(withEvidence).mockResolvedValue(withFindings);
     vi.mocked(applyChecklist).mockReturnValue(withFindings);
     const c = context();
     await checkedPrecheck(c, "/r", "o/k", 42, []);
     expect(withEvidence).toHaveBeenCalledWith(c, "/r", "o/k", read);
-    expect(applyChecklist).toHaveBeenCalledWith(
-      withFindings,
-      expect.objectContaining(MODES),
-      new Set(),
-    );
+    expect(applyChecklist).toHaveBeenCalledWith(withFindings, MODES, new Set());
   });
 
   it("reads the activation events from the shared ledger only when the diff changes the inventory", async () => {
     const read = reportOf({ guardrailChanges: ["a:audit>enforce"] });
     const fake = ledgerWith([{ label: "a:audit>enforce" }, {}]);
     vi.mocked(readInventory).mockResolvedValue({ guardrails: [] });
-    vi.mocked(modesFrom).mockReturnValue(MODES);
     vi.mocked(precheck).mockResolvedValue(read);
     vi.mocked(applyChecklist).mockReturnValue(read);
     await checkedPrecheck(context(), "/r", "o/k", 42, []);
     expect(fake.list.mock.calls).toEqual([[{ kind: "guardrail.activated" }]]);
     expect(applyChecklist).toHaveBeenCalledWith(
       read,
-      expect.objectContaining(MODES),
+      MODES,
       new Set(["a:audit>enforce"]),
     );
   });
 
   it("opens no ledger when the diff leaves the inventory alone", async () => {
     vi.mocked(readInventory).mockResolvedValue({ guardrails: [] });
-    vi.mocked(modesFrom).mockReturnValue(MODES);
     vi.mocked(precheck).mockResolvedValue(reportOf());
     vi.mocked(applyChecklist).mockReturnValue(reportOf());
     await checkedPrecheck(context(), "/r", "o/k", 42, []);
@@ -196,7 +181,6 @@ describe("judge checked precheck with the charter guard on", () => {
     const read = reportOf();
     const guarded = reportOf({ ok: false });
     vi.mocked(readInventory).mockResolvedValue({ guardrails: [] });
-    vi.mocked(modesFrom).mockReturnValue(MODES);
     vi.mocked(precheck).mockResolvedValue(read);
     vi.mocked(guardCharter).mockResolvedValue(guarded);
     vi.mocked(applyChecklist).mockReturnValue(guarded);
@@ -213,16 +197,11 @@ describe("judge checked precheck with the charter guard on", () => {
       { root: "/work", repo: "o/k", owner: "o" },
       read,
     );
-    expect(applyChecklist).toHaveBeenCalledWith(
-      guarded,
-      expect.objectContaining(MODES),
-      new Set(),
-    );
+    expect(applyChecklist).toHaveBeenCalledWith(guarded, MODES, new Set());
   });
 
   it("guards nothing while the flag is off", async () => {
     vi.mocked(readInventory).mockResolvedValue({ guardrails: [] });
-    vi.mocked(modesFrom).mockReturnValue(MODES);
     vi.mocked(precheck).mockResolvedValue(reportOf());
     vi.mocked(applyChecklist).mockReturnValue(reportOf());
     await checkedPrecheck(context(), "/work", "o/k", 42, ["bot"]);
@@ -233,7 +212,6 @@ describe("judge checked precheck with the charter guard on", () => {
 describe("judge checked precheck with an unreadable config", () => {
   it("says to fix the file, and never suggests --reviewer, which cannot help", async () => {
     vi.mocked(readInventory).mockResolvedValue({ guardrails: [] });
-    vi.mocked(modesFrom).mockReturnValue(MODES);
     vi.mocked(charterGuardOn).mockResolvedValue(true);
     vi.mocked(parseHarnessConfig).mockReturnValue({ error: "bad config" });
     const c = contextWith(
