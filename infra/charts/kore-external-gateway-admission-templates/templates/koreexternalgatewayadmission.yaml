@@ -50,7 +50,12 @@ spec:
           r := rules[_]
           not rule_serves_challenge_only(r)
         }
+        solver_labelled {
+          labels := object.get(route.metadata, "labels", {})
+          object.get(labels, "acme.cert-manager.io/http01-solver", "") == "true"
+        }
         solver_route {
+          solver_labelled
           count(rules) > 0
           not other_rule
         }
