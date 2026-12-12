@@ -123,7 +123,7 @@
       "judge-release-proof": true,
       "judge-overlay-layers": false,
       "judge-integration-check": false,
-      "main-red-gate": false,
+      "main-red-gate": true,
       "judge-merged-result": true,
       "workflow-permissions-unreadable-on": true,
       "main-session-figures": true,
