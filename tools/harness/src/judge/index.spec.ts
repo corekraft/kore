@@ -98,6 +98,7 @@ const EXPORTED: readonly string[] = [
   "SCAN_JOB",
   "UPSTREAM_RULE",
   "VERDICT_CARRY_FLAG",
+  "activationCheck",
   "activationGate",
   "activationOn",
   "activeReleaseRun",

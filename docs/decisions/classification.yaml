@@ -1202,4 +1202,9 @@
       "home": "name-serving",
       "why": "The public ports of the ingress host route names to a cluster's Gateway, which is Name serving's resource.",
     },
+  "0270":
+    {
+      "home": "factory",
+      "why": "The gh wrapper on the agent hosts routes known reads to the kore-reader App, in the agents role and the harness flag, which are the factory's delivery and agent tooling.",
+    },
 }

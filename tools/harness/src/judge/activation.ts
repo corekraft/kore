@@ -18,6 +18,7 @@ export interface ActivationInput {
   requires(flag: string): Promise<string[]>;
   outcomes: OutcomeRecords;
   clearance(): Promise<boolean>;
+  nonprodAccepted?: (() => Promise<boolean>) | undefined;
   stop(): Promise<string | undefined>;
   comment(id: string): Promise<string | undefined>;
 }
@@ -106,6 +107,7 @@ async function proofRefusal(
       release: undefined,
       production: flip.production,
       accepted: () => input.clearance(),
+      nonprodAccepted: input.nonprodAccepted,
     }),
   );
   if (!found.ok) {
