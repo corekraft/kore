@@ -40,15 +40,20 @@ async function bodyOf({ runner, root, repo, pr }: GateInput): Promise<string> {
       `gh could not read the body of PR #${pr}: ${done.stderr.trim()}`,
     );
   }
-  let parsed: { body?: unknown } | null;
+  let parsed: unknown;
   try {
-    parsed = JSON.parse(done.stdout) as { body?: unknown } | null;
+    parsed = JSON.parse(done.stdout);
   } catch {
     throw new ReadError(
       `gh could not read the body of PR #${pr}: it printed no JSON.`,
     );
   }
-  return typeof parsed?.body === "string" ? parsed.body : "";
+  return typeof parsed === "object" &&
+    parsed !== null &&
+    "body" in parsed &&
+    typeof parsed.body === "string"
+    ? parsed.body
+    : "";
 }
 
 async function isRepair(input: GateInput, red: readonly RedRun[]) {
