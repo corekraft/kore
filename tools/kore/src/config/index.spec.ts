@@ -3,6 +3,7 @@ import * as config from "./index.js";
 
 vi.mock("./alert-email.js", () => ({
   alertEmailHelmArgs: vi.fn(),
+  refuseAlertRemoval: vi.fn(),
   smtpSecretName: "grafana-smtp",
   smtpSecretNamespace: "observability",
 }));
@@ -57,6 +58,7 @@ vi.mock("./features.js", () => ({
   componentGatedOff: vi.fn(),
   readinessGatedOff: vi.fn(),
   driftListingMappingsFlag: "drift-listing-mappings",
+  k3dSecretsEncryptionFlag: "k3d-secrets-encryption",
   enabledComponents: vi.fn(),
   featureEnabled: vi.fn(),
   featureHelmArgs: vi.fn(),
@@ -195,6 +197,7 @@ const entryPoints = [
   "internalGateway",
   "isAgeRecipient",
   "isLocalProvider",
+  "k3dSecretsEncryptionFlag",
   "keycloakHostname",
   "keycloakOperatorProbeHelmArgs",
   "keycloakRealmWaitFlag",
@@ -244,6 +247,7 @@ const entryPoints = [
   "providerOwnsCrd",
   "readinessGatedOff",
   "recordPromotionEvidence",
+  "refuseAlertRemoval",
   "registeredServiceHelmArgs",
   "registryByName",
   "registryConsumers",
