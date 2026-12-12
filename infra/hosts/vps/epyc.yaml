@@ -16,6 +16,7 @@
     - base
     - sshd
     - hc
+    - epyc-guest-keys
 
 - name: Converge the agent runner VM
   hosts: kore-agent-runner
@@ -24,3 +25,6 @@
     - sshd
     - agents
     - agents-housekeeping
+    - role: epyc-guest-keys
+      vars:
+        epyc_guest_keys_users: [debian, agent]

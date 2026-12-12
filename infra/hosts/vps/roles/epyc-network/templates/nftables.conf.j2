@@ -29,11 +29,23 @@ table inet kore_epyc {
     udp sport 547 udp dport 546 accept
   }
 
+  chain prerouting {
+    type nat hook prerouting priority dstnat; policy accept;
+
+{% for vm in epyc_vms %}
+    iifname "tailscale0" tcp dport {{ vm.ssh_port }} dnat ip to {{ vm.address }}:22
+{% endfor %}
+  }
+
   chain forward {
     type filter hook forward priority filter; policy drop;
 
     ct state established,related accept
     ct state invalid drop
+
+{% for vm in epyc_vms %}
+    iifname "tailscale0" oifname "{{ vm.bridge }}" ip daddr {{ vm.address }} tcp dport 22 ct status dnat accept
+{% endfor %}
 
     iifname "{{ agents.bridge }}" oifname "{{ nonprod.bridge }}" accept
     iifname "{{ agents.bridge }}" oifname "{{ prod.bridge }}" ip daddr {{ prod.address }} tcp dport {{ epyc_network_registry_port }} accept

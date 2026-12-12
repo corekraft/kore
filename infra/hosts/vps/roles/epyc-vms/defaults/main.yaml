@@ -11,6 +11,7 @@ epyc_vms:
     bridge: incusbr-prod
     bridge_address: 10.80.0.1/24
     address: 10.80.0.10
+    ssh_port: 2210
   - name: kore-nonprod
     cpus: 12
     memory: 24GiB
@@ -19,6 +20,7 @@ epyc_vms:
     bridge: incusbr-nonprod
     bridge_address: 10.81.0.1/24
     address: 10.81.0.10
+    ssh_port: 2211
   - name: kore-agent-runner
     cpus: 24
     memory: 60GiB
@@ -27,3 +29,4 @@ epyc_vms:
     bridge: incusbr-agents
     bridge_address: 10.82.0.1/24
     address: 10.82.0.10
+    ssh_port: 2212
