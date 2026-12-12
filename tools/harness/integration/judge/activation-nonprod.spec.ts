@@ -1,8 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
-import { parseIdea } from "../idea/index.js";
-import type { ChangedFile } from "./diff.js";
-import { activationCheck, type ActivationInput } from "./activation.js";
-import type { OverlayPair } from "./activation-rule.js";
+import { parseIdea } from "../../src/idea/index.js";
+import type { ChangedFile } from "../../src/judge/diff.js";
+import {
+  activationCheck,
+  type ActivationInput,
+} from "../../src/judge/activation.js";
+import type { OverlayPair } from "../../src/judge/activation-rule.js";
 
 const FLAG = "ingress-agentgateway";
 const BODY =
