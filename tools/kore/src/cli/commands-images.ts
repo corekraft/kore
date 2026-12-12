@@ -44,6 +44,7 @@ async function lockCommand(context: CommandContext): Promise<number> {
     commit: requiredFlag(parsed, "commit", "lock"),
     frontend: requiredFlag(parsed, "frontend", "lock"),
     bff: requiredFlag(parsed, "bff", "lock"),
+    source: requiredFlag(parsed, "source", "lock"),
   };
   return await context.mutate("images lock", async (runner) => {
     const entry = await lockAppImage(runner, repository, request);
@@ -72,6 +73,6 @@ export async function imagesCommand(context: CommandContext): Promise<number> {
     return await copyAppCommand(context);
   }
   throw new Error(
-    `images takes the action lock or copy-app, not ${context.action ?? "none"}; run kore images lock --environment <name> --service <name> --commit <40 hex> --frontend sha256:<hex> --bff sha256:<hex>, or kore images copy-app --environment <name> --service <name>`,
+    `images takes the action lock or copy-app, not ${context.action ?? "none"}; run kore images lock --environment <name> --service <name> --commit <40 hex> --frontend sha256:<hex> --bff sha256:<hex> --source <folder>, or kore images copy-app --environment <name> --service <name>`,
   );
 }
