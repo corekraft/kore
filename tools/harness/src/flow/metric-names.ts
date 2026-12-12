@@ -48,11 +48,19 @@ export const GUARD_METRICS: readonly string[] = [
   "leadTimePerMergedChange.current",
 ];
 
+export const proofActivationMetric = (environment: string): string =>
+  `proofActivation.${environment}.seconds`;
+
+const NAMED_PROOF_ACTIVATION_ENVIRONMENTS = ["vps"];
+
 export function flowMetricNames(): string[] {
-  return metricPaths(
-    buildReport([], {
-      asOf: new Date("2026-01-01T00:00:00.000Z"),
-      minCompletedIdeas: 1,
-    }),
-  );
+  return [
+    ...metricPaths(
+      buildReport([], {
+        asOf: new Date("2026-01-01T00:00:00.000Z"),
+        minCompletedIdeas: 1,
+      }),
+    ),
+    ...NAMED_PROOF_ACTIVATION_ENVIRONMENTS.map(proofActivationMetric),
+  ];
 }

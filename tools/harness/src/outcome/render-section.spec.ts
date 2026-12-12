@@ -61,6 +61,33 @@ describe("renderSection", () => {
   });
 });
 
+describe("renderSection run", () => {
+  it("puts the run line after the environment line, and only when a run is named", () => {
+    const flagged = outcome({
+      kind: "verification",
+      source: "live-run",
+      flag: { name: "ingress-agentgateway", environment: "local" },
+      run: "run-2026-12-10",
+    });
+    expect(renderSection(flagged, "2026-11-14")).toBe(
+      [
+        "## Outcome",
+        "",
+        "- Result: confirmed",
+        "- Kind: verification",
+        "- Source: live-run",
+        "- Flag: ingress-agentgateway",
+        "- Environment: local",
+        "- Run: run-2026-12-10",
+        "- Evidence: kore local up p50 41s before, 29s after",
+        "- Recorded: 2026-11-14",
+        "",
+        "Up time fell from 41s to 29s.",
+      ].join("\n"),
+    );
+  });
+});
+
 describe("renderSection provenance", () => {
   it("puts the build, wiring and path lines after the charts and before the evidence", () => {
     const proven = outcome({

@@ -21,6 +21,10 @@
             "type": "boolean",
             "description": "Only an environment flag is marked never-retire (ADR 0148)."
           },
+          "retired": {
+            "type": "boolean",
+            "description": "Only a harness flag is marked retired. Its entries stay until a later change shows that no older harness bundle reads them; the local overlay keeps it true (A feature or harness flag retires once it is proven and activated in local)."
+          },
           "requires": {
             "type": "array",
             "description": "The flags that must be on in an environment before this flag may be turned on there (ADR 0148).",

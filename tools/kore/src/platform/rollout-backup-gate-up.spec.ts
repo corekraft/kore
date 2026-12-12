@@ -3,6 +3,7 @@ import { backedUpDatabases, restorable } from "../cluster/index.js";
 import { featureEnabled, type Repository } from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
 import { platformPreflight } from "./preflight.js";
+import { refuseRecover } from "./recovery-hold-refusal.js";
 import { guardRollout, readReleaseFiles } from "./rollout-backup-gate.js";
 import {
   platformUpGated,
@@ -13,8 +14,12 @@ vi.mock("../cluster/index.js", () => ({
   backedUpDatabases: vi.fn(),
   restorable: vi.fn(),
 }));
-vi.mock("../config/index.js", () => ({ featureEnabled: vi.fn() }));
+vi.mock("../config/index.js", () => ({
+  featureEnabled: vi.fn(),
+  platformRecoveryHoldFlag: "platform-recovery-hold",
+}));
 vi.mock("./preflight.js");
+vi.mock("./recovery-hold-refusal.js");
 vi.mock("./rollout-backup-gate.js");
 
 const repository = {
@@ -52,16 +57,72 @@ beforeEach(() => {
 test("platform up with database-backups off applies the rollout once, after the read-only preflight, without listing databases or reading the release files", async () => {
   const up = vi.fn(async () => {});
   await platformUpGated(input(up));
-  expect(platformPreflight).toHaveBeenCalledWith(repository, runner, {
-    chartLock,
-    templateLock: undefined,
-  });
+  expect(platformPreflight).toHaveBeenCalledWith(
+    repository,
+    runner,
+    { chartLock, templateLock: undefined },
+    { onHost: false },
+  );
   expect(up).toHaveBeenCalledOnce();
   expect(backedUpDatabases).not.toHaveBeenCalled();
   expect(readReleaseFiles).not.toHaveBeenCalled();
   expect(guardRollout).not.toHaveBeenCalled();
   const [preflight] = vi.mocked(platformPreflight).mock.invocationCallOrder;
   expect(preflight).toBeLessThan(up.mock.invocationCallOrder[0] ?? Infinity);
+});
+
+test("a plain up never reaches the --recover refusal, so it runs the preflight and the rollout as before", async () => {
+  const up = vi.fn(async () => {});
+  await platformUpGated(input(up));
+  expect(refuseRecover).not.toHaveBeenCalled();
+  expect(platformPreflight).toHaveBeenCalledOnce();
+  expect(up).toHaveBeenCalledOnce();
+});
+
+test("with platform-recovery-hold off, --recover runs as a plain up: nothing is refused, and the preflight, rollout and runner see what a plain up sees", async () => {
+  const up = vi.fn(async () => {});
+  const run = vi.fn();
+  await platformUpGated({
+    ...input(up),
+    runner: { run } as unknown as Runner,
+    recover: true,
+  });
+  expect(refuseRecover).not.toHaveBeenCalled();
+  expect(platformPreflight).toHaveBeenCalledOnce();
+  expect(up).toHaveBeenCalledOnce();
+  expect(run).not.toHaveBeenCalled();
+});
+
+test("with platform-recovery-hold on, --recover is refused before the preflight, so no runner call runs and nothing is applied", async () => {
+  vi.mocked(featureEnabled).mockImplementation(
+    (_environment, flag) => flag === "platform-recovery-hold",
+  );
+  const up = vi.fn(async () => {});
+  vi.mocked(refuseRecover).mockImplementation(() => {
+    throw new Error("--recover is refused in vps");
+  });
+  await expect(
+    platformUpGated({ ...input(up), recover: true }),
+  ).rejects.toThrow("--recover is refused in vps");
+  expect(refuseRecover).toHaveBeenCalledWith(repository);
+  expect(platformPreflight).not.toHaveBeenCalled();
+  expect(up).not.toHaveBeenCalled();
+});
+
+test("an on-host platform up hands the on-host option to the preflight, so the on-host checks run", async () => {
+  await platformUpGated({ ...input(async () => {}), onHost: true });
+  expect(platformPreflight).toHaveBeenCalledWith(
+    repository,
+    runner,
+    expect.anything(),
+    { onHost: true },
+  );
+});
+
+test("a platform up without the on-host option never hands the preflight an on-host mode", async () => {
+  await platformUpGated(input(async () => {}));
+  const [, , , options] = vi.mocked(platformPreflight).mock.calls[0]!;
+  expect(options?.onHost).not.toBe(true);
 });
 
 test("the rollout gate is switched by the database-backups flag of the repository's environment, read by its quoted name", async () => {
@@ -113,7 +174,7 @@ test("with database-backups on, the gate reads the release files named by the ch
       restorable: expect.any(Function),
       takeOnDemandBackup: expect.any(Function),
     },
-    up,
+    expect.any(Function),
   );
   expect(up).not.toHaveBeenCalled();
 });

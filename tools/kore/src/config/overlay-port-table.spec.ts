@@ -13,11 +13,20 @@ vi.mock("./overlay-files.js", () => ({ loadJSON: vi.fn() }));
 const tablePath = "/repo/infra/hosts/vps/port-table.yaml";
 const gatewayValues =
   "/repo/infra/environments/vps/values/platform-config.yaml";
+const dnsValues =
+  "/repo/infra/environments/vps/values/mirror/platform-dns.yaml";
 
 const publish = [
   { service: "kore-gateway-external", nodePort: 30080 },
+  { service: "kore-gateway-external", nodePort: 30444 },
   { service: "kore-gateway", nodePort: 30443 },
+  { service: "platform-dns", nodePort: 31053 },
 ];
+
+const dnsGateOn = {
+  "host-published-ports": true,
+  "platform-dns-host-address": true,
+};
 
 let files: Record<string, unknown> = {};
 
@@ -40,6 +49,9 @@ const vpsRepository = (
       componentValues: {
         "kore-platform-config": [
           "infra/environments/vps/values/platform-config.yaml",
+        ],
+        "kore-platform-dns": [
+          "infra/environments/vps/values/mirror/platform-dns.yaml",
         ],
       },
     }),
@@ -65,6 +77,24 @@ test("a vps overlay whose Gateway node ports the table publishes is accepted", a
     gateway: { service: { type: "NodePort", nodePort: 30443 } },
   };
   expect(await hostPortTableErrors(vpsRepository())).toEqual([]);
+});
+
+test("a vps overlay whose external Gateway HTTPS node port the table publishes is accepted", async () => {
+  files[gatewayValues] = {
+    externalGateway: { service: { nodePort: 30080, httpsNodePort: 30444 } },
+    gateway: { service: { type: "NodePort", nodePort: 30443 } },
+  };
+  expect(await hostPortTableErrors(vpsRepository())).toEqual([]);
+});
+
+test("an external Gateway HTTPS node port the table does not publish is refused by name, with its key, values file, service and the table", async () => {
+  files[gatewayValues] = {
+    externalGateway: { service: { nodePort: 30080, httpsNodePort: 30099 } },
+    gateway: { service: { type: "NodePort", nodePort: 30443 } },
+  };
+  expect(await hostPortTableErrors(vpsRepository())).toEqual([
+    "kore-platform-config: externalGateway.service.httpsNodePort 30099 in infra/environments/vps/values/platform-config.yaml is not published for kore-gateway-external in infra/hosts/vps/port-table.yaml; publish it in the table, then run mise run vps-apply to publish the host's facts",
+  ]);
 });
 
 test("an external Gateway node port the table does not publish is refused by name, with its key, values file, service and the table", async () => {
@@ -129,4 +159,54 @@ test("a port table that does not exist is refused by name, since the flag needs 
   expect(await hostPortTableErrors(vpsRepository())).toEqual([
     "infra/hosts/vps/port-table.yaml does not exist; host-published-ports needs the host's port table. Restore infra/hosts/vps/port-table.yaml, or set host-published-ports to false in the vps overlay",
   ]);
+});
+
+test("with platform-dns-host-address on, a platform DNS node port the table does not publish is refused by name, with its key, values file, service and the table", async () => {
+  files[dnsValues] = { service: { nodePort: 31099 } };
+  expect(await hostPortTableErrors(vpsRepository(dnsGateOn))).toEqual([
+    "kore-platform-dns: service.nodePort 31099 in infra/environments/vps/values/mirror/platform-dns.yaml is not published for platform-dns in infra/hosts/vps/port-table.yaml; publish it in the table, then run mise run vps-apply to publish the host's facts",
+  ]);
+});
+
+test("with platform-dns-host-address on, the platform DNS node port the table publishes for platform-dns is accepted", async () => {
+  files[dnsValues] = { service: { nodePort: 31053 } };
+  expect(await hostPortTableErrors(vpsRepository(dnsGateOn))).toEqual([]);
+});
+
+test("with platform-dns-host-address on, a node port the table publishes only for a Gateway Service is refused for platform-dns", async () => {
+  files[dnsValues] = { service: { nodePort: 30080 } };
+  expect(await hostPortTableErrors(vpsRepository(dnsGateOn))).toHaveLength(1);
+});
+
+test("with platform-dns-host-address on, a platform DNS overlay with no service node port declares nothing to check", async () => {
+  files[dnsValues] = { service: { type: "ClusterIP" } };
+  expect(await hostPortTableErrors(vpsRepository(dnsGateOn))).toEqual([]);
+});
+
+test("with platform-dns-host-address off, an unlisted platform DNS node port is not refused, and an unlisted Gateway node port still is", async () => {
+  files[dnsValues] = { service: { nodePort: 31099 } };
+  files[gatewayValues] = { externalGateway: { service: { nodePort: 30099 } } };
+  expect(
+    await hostPortTableErrors(
+      vpsRepository({
+        "host-published-ports": true,
+        "platform-dns-host-address": false,
+      }),
+    ),
+  ).toEqual([
+    "kore-platform-config: externalGateway.service.nodePort 30099 in infra/environments/vps/values/platform-config.yaml is not published for kore-gateway-external in infra/hosts/vps/port-table.yaml; publish it in the table, then run mise run vps-apply to publish the host's facts",
+  ]);
+});
+
+test("with host-published-ports off, the platform DNS check does not read the port table even when platform-dns-host-address is on", async () => {
+  files[dnsValues] = { service: { nodePort: 31099 } };
+  expect(
+    await hostPortTableErrors(
+      vpsRepository({
+        "host-published-ports": false,
+        "platform-dns-host-address": true,
+      }),
+    ),
+  ).toEqual([]);
+  expect(loadJSON).not.toHaveBeenCalled();
 });

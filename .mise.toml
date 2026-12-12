@@ -22,7 +22,9 @@ zizmor = "1.31.1"
 ast-grep = "0.51.3"
 hadolint = "2.15.1"
 gradle = "9.9.1"
+"npm:squawk-cli" = "2.75.0"
 "github:theseus-rs/postgresql-binaries" = "17.12.0"
+"github:open-telemetry/weaver" = "0.29.0"
 "pipx:ansible-core" = "2.21.6"
 "pipx:ansible-lint" = "26.11.0"
 
@@ -54,7 +56,7 @@ description = "Run the tools/kore unit tests with their coverage threshold, then
 run = "npm --prefix tools/kore test && npm --prefix apps/reference test"
 
 [tasks.test-related]
-description = "Typecheck, lint and run only the unit tests of the files given, through the commit hook's related-tests script: mise run test-related <files>. Each source file runs its own specs (same name, or the name and a hyphen), and only a file with no own spec runs the specs that import it. Starts no cluster or integration run. The full suites and kb-check run only in full.yml, once per landing"
+description = "Typecheck, lint and run only the unit tests of the files given, through the commit hook's related-tests script: mise run test-related <files>. Each source file runs its own specs (same name, or the name and a hyphen), and only a file with no own spec runs the specs that import it. With the related-tests-in-ci flag on, it runs only the spec files named, except in CI check, which sets KORE_CI_CHECK=true and keeps each source file's own specs. Starts no cluster or integration run. The full suites and kb-check run only in full.yml, once per landing"
 run = "node tools/kore/.husky/test-related.mjs"
 
 [tasks.test-static-frontend]
@@ -64,6 +66,30 @@ run = "node --test templates/static-frontend/test/flags.spec.js"
 [tasks.test-kotlin-bff-flags]
 description = "Run the flag specs of the kotlin-bff template that the static frontend flag endpoint touches: the reader, the controller unit spec and the route spec, under pinned Gradle and Java"
 run = "mise exec java@temurin-21.0.13.1+2.0.LTS gradle@9.9.1 -- gradle --no-daemon -p templates/kotlin-bff test --tests 'dev.kore.bff.flags.FlagReaderTest' --tests 'dev.kore.bff.flags.FlagsControllerTest' --tests 'dev.kore.bff.flags.FlagsRouteTest'"
+
+[tasks.test-kotlin-bff-contract]
+description = "Run the contract spec of the kotlin-bff template: the OpenAPI file in openapi/ must describe the /api routes the app serves, by path and method, and each documented response must match its status, content type and schema. Under pinned Gradle and Java, with no Docker"
+run = "mise exec java@temurin-21.0.13.1+2.0.LTS gradle@9.9.1 -- gradle --no-daemon -p templates/kotlin-bff test --tests 'dev.kore.bff.contract.BffContractTest'"
+
+[tasks.test-kotlin-bff-migration]
+description = "Run the unit specs of the kotlin-bff migrate command and of the session schema it leaves to the migrations: the PG settings, the Flyway configuration and the schema's skip rule, with no database and no Docker"
+run = "mise exec java@temurin-21.0.13.1+2.0.LTS gradle@9.9.1 -- gradle --no-daemon -p templates/kotlin-bff test --tests 'dev.kore.bff.migration.MigrationSettingsTest' --tests 'dev.kore.bff.migration.MigrateTest' --tests 'dev.kore.bff.session.SessionSchemaTest'"
+
+[tasks.test-kotlin-bff-migration-postgres]
+description = "Run the PostgreSQL spec of the kotlin-bff migrate command: Testcontainers starts a PostgreSQL pinned by digest, so it needs Docker and runs on GitHub Actions through pr evidence"
+run = "KOTLIN_BFF_POSTGRES_TESTS=true mise exec java@temurin-21.0.13.1+2.0.LTS gradle@9.9.1 -- gradle --no-daemon -p templates/kotlin-bff test --tests 'dev.kore.bff.migration.MigratePostgresTest'"
+
+[tasks.lint-kotlin-bff-migrations]
+description = "Lint each kotlin-bff migration with squawk at the pinned version. Every migration skips require-timeout-settings, because the migrate command's initSql sets lock_timeout and statement_timeout on each connection, so no migration file needs a SET line. V1 also skips the column type rules its Spring Session columns trip"
+run = 'mise install -q npm:squawk-cli && for m in templates/kotlin-bff/src/main/resources/db/migration/*.sql; do case "$m" in *V1__create_session_tables.sql) x="--exclude require-timeout-settings,ban-char-field,prefer-bigint-over-int,prefer-text-field";; *) x="--exclude require-timeout-settings";; esac; mise exec -- squawk $x "$m" || exit 1; done'
+
+[tasks.test-integration-kotlin-bff-template]
+description = "Run the integration spec of the kotlin-bff template alone: its pins, the migrate command, the migration file and the squawk wiring. No cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/config/kotlin-bff-template.spec.ts"
+
+[tasks.test-golden-path-bff-no-tokens-chart]
+description = "Render the golden-path charts with real helm and check that the no-tokens setting reaches the BFF only while sign-in is on. An integration spec that needs helm, so it is given to pr evidence as a --test rather than run on a laptop"
+run = "cd tools/kore && npx vitest run --config vitest.integration.config.ts integration/config/golden-path-bff-no-tokens-chart.spec.ts"
 
 [tasks.test-integration]
 description = "Run the integration tier of tools/kore and tools/harness: real units together, no cluster. Not part of the default test run or the commit hook"
@@ -76,6 +102,14 @@ run = "npm --prefix tools/kore run test:integration"
 [tasks.test-integration-harness]
 description = "Run the integration tier of tools/harness alone: the integration merge check's integration-harness job"
 run = "mise install yq && mise exec -- npm --prefix tools/harness run test:integration"
+
+[tasks.render-workload-identity]
+description = "Render the golden-path workload chart offline with real helm for the local, vps and managed-example issuers, with golden-path-bff-shared-session off, and print a SHA-256 of each render, so the merge base and the head can be compared. Read-only: it writes no file"
+run = '''A=$(printf 'a%.0s' $(seq 64)); B=$(printf 'b%.0s' $(seq 64)); for pair in local:kore-local-ca vps:letsencrypt-staging managed-example:managed-cluster-issuer; do name=${pair%%:*}; issuer=${pair#*:}; out=$(helm template golden-path-workload infra/charts/golden-path-workload --set service=auth --set frontend.image=ghcr.io/corekraft/kore/static-frontend-template@sha256:$A --set bff.image=ghcr.io/corekraft/kore/kotlin-bff-template@sha256:$B --set ingress.host=auth.acme.kore.internal --set ingress.gatewayClassName=agentgateway --set ingress.issuer=$issuer --set bffSharedSession=false) || exit 1; printf '%s %s\n' "$name" "$(printf '%s' "$out" | shasum -a 256)"; done'''
+
+[tasks.render-baseline]
+description = "Render the platform-dns chart offline for the local, vps and managed-example overlays, with no cluster, no network fetch and no secret, and print one SHA-256 per environment. The checkout's commit is replaced by a fixed placeholder before hashing. Read-only: it writes no file under the repository"
+run = ["npm --prefix tools/kore run build --silent", "node tools/kore/scripts/render-baseline.mjs"]
 
 [tasks.test-render-identity]
 description = "Run the opt-in integration test that renders the grafana chart twice with real helm and asserts the two offline renders match byte for byte. Needs network for the pinned chart"
@@ -142,6 +176,14 @@ run = ".claude/hooks/harness.sh hook kb-check"
 description = "Opt-in: check skill triggering and principles-review with live claude runs (costs tokens)"
 run = "node .claude/evals/eval.mjs"
 
+[tasks.eval-light]
+description = "Opt-in: run the nine light-path cases once on the judge definition, on Sonnet at medium effort, with live claude runs (costs tokens). Prints the head and the model, exits non-zero when one case misses, and saves each judge answer, tool calls and grader reason under .kore/eval-light/. Pass -- --case \"<name of a light case>\" to run that one case as a diagnostic, which counts for no measure and adds no history line"
+run = "node .claude/evals/eval.mjs --kind light"
+
+[tasks.test-eval-specs]
+description = "Run the eval specs (the lab runner's tests, with the model call mocked) after installing the harness dependencies, so a fresh checkout such as pr evidence's has vitest. Starts no model"
+run = ["mise install yq", "mise exec -- npm ci --prefix tools/harness", "mise exec -- npm --prefix tools/harness run test:integration -- evals/"]
+
 [tasks.validate]
 description = "Validate catalogs, environments, and release ordering for every environment"
 run = [
@@ -171,7 +213,7 @@ depends = ["build"]
 
 [tasks.test-promtool]
 description = "Check and unit test Prometheus rule files with promtool"
-run = ["promtool check rules infra/observability/config/files/flagged-rules/collector-health.yaml", "promtool check rules infra/observability/config/files/rules/services.yaml", "promtool check rules infra/observability/config/files/flagged-rules/agentgateway-data-plane.yaml", "promtool test rules infra/observability/config/tests/platform.test.yaml", "promtool test rules infra/observability/config/tests/services.test.yaml"]
+run = ["promtool check rules infra/observability/config/files/flagged-rules/collector-health.yaml", "promtool check rules infra/observability/config/files/rules/services.yaml", "promtool check rules infra/observability/config/files/flagged-rules/agentgateway-data-plane.yaml", "promtool test rules infra/observability/config/tests/platform.test.yaml", "promtool test rules infra/observability/config/tests/services.test.yaml", "node --test infra/observability/config/tests/render-service-alert-rules.test.mjs", "node infra/observability/config/tests/render-service-alert-rules.mjs infra/observability/config/tests/rendered/service-alerts.rules.yaml", "promtool check rules infra/observability/config/tests/rendered/service-alerts.rules.yaml", "promtool test rules infra/observability/config/tests/service-alerts.test.yaml"]
 
 [tasks.scan-secrets]
 description = "Scan git history and tracked files for secrets with TruffleHog (verification needs network); .kore/ and SOPS ciphertext are excluded. A pull request's history scan reads only its own commits; any other run reads the history of the checked-out commit, never every branch (tools/kore/scripts/secret-history.sh, ADR 0197)"
@@ -206,4 +248,4 @@ run = "hadolint apps/reference/Dockerfile templates/static-frontend/Dockerfile i
 
 [tasks.scan]
 description = "Run every security and quality scan"
-depends = ["scan-secrets", "scan-vulns", "scan-sast-test", "scan-sast", "scan-sast-audit", "scan-workflows", "scan-dockerfiles"]
+depends = ["scan-secrets", "scan-vulns", "scan-sast-test", "scan-sast", "scan-sast-audit", "scan-workflows", "scan-dockerfiles", "lint-kotlin-bff-migrations"]

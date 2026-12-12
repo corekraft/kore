@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  activationProof,
+  activationProofWithRunGate,
+  readManifestText,
   clearanceAccepted,
   clearanceProof,
   flagRequires,
@@ -19,7 +20,7 @@ vi.mock("./flag-activate-messages.js");
 vi.mock("./outcome-provenance.js");
 vi.mock("../flag/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../flag/index.js")>()),
-  activationProof: vi.fn(),
+  activationProofWithRunGate: vi.fn(),
   clearanceAccepted: vi.fn(),
   clearanceProof: vi.fn(),
   flagRequires: vi.fn(),
@@ -27,6 +28,8 @@ vi.mock("../flag/index.js", async (importOriginal) => ({
     (_fs: unknown, _root: string, target: { environment: string }) =>
       Promise.resolve(target.environment),
   ),
+  readManifestText: vi.fn(),
+  parseManifest: vi.fn(() => []),
   readOverlay: vi.fn(),
   withFlagOn: vi.fn(),
 }));
@@ -43,6 +46,7 @@ const flagContext = (environment: string) =>
   fakeContext({ options: { environment }, operand: FLAG });
 
 beforeEach(() => {
+  vi.mocked(readManifestText).mockResolvedValue('{"flags":[]}');
   vi.mocked(flagRequires).mockResolvedValue([]);
   vi.mocked(provenanceOn).mockResolvedValue(false);
   vi.mocked(readOverlay).mockResolvedValue({
@@ -52,7 +56,7 @@ beforeEach(() => {
     features: { [FLAG]: false },
     production: false,
   });
-  vi.mocked(activationProof).mockResolvedValue({
+  vi.mocked(activationProofWithRunGate).mockResolvedValue({
     proof: undefined,
     refused: [],
   });
@@ -113,7 +117,7 @@ describe("flag activate still refuses without an accepted clearance", () => {
     expect(writeFile).not.toHaveBeenCalled();
   });
 
-  it("refuses a recorded clearance while the clearance flag is off", async () => {
+  it("refuses a recorded clearance when no local overlay accepts one", async () => {
     vi.mocked(clearanceAccepted).mockResolvedValue(false);
     const { context, err, writeFile } = flagContext(CLEARED_IN);
     expect(await activate.run(context)).toBe(1);
@@ -136,8 +140,8 @@ describe("flag activate still refuses without an accepted clearance", () => {
   });
 });
 
-describe("flag activate names the clearance in a refusal while the clearance flag is on", () => {
-  it("passes the clearance flag to the refusal message for a non-local environment", async () => {
+describe("flag activate names the clearance in a refusal when a local overlay accepts one", () => {
+  it("passes true to the refusal message for a non-local environment", async () => {
     vi.mocked(clearanceProof).mockResolvedValue(undefined);
     expect(await activate.run(flagContext(CLEARED_IN).context)).toBe(1);
     expect(noOutcomeMessage).toHaveBeenLastCalledWith(
@@ -149,7 +153,7 @@ describe("flag activate names the clearance in a refusal while the clearance fla
     );
   });
 
-  it("passes false while the clearance flag is off, and never reads it for local", async () => {
+  it("passes false when no local overlay accepts one, and never asks for local", async () => {
     vi.mocked(clearanceProof).mockResolvedValue(undefined);
     vi.mocked(clearanceAccepted).mockResolvedValue(false);
     expect(await activate.run(flagContext(CLEARED_IN).context)).toBe(1);
@@ -172,9 +176,9 @@ describe("flag activate names the clearance in a refusal while the clearance fla
     );
   });
 
-  it("adds the clearance to a chart-lock refusal while the clearance flag is on", async () => {
+  it("adds the clearance to a chart-lock refusal when a local overlay accepts one", async () => {
     vi.mocked(clearanceProof).mockResolvedValue(undefined);
-    vi.mocked(activationProof).mockResolvedValue({
+    vi.mocked(activationProofWithRunGate).mockResolvedValue({
       proof: undefined,
       refused: ["docs/ideas/0002-proof.md: its main-lock charts differ"],
     });

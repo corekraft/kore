@@ -1,7 +1,7 @@
 import { isBranchReview } from "./schema-review.js";
 import {
   PAYLOAD_RULES,
-  type EvidenceOrigin,
+  type PayloadOrigin,
   type RolloutOrigin,
   type WorktreePrunedOrigin,
 } from "./schema-payload.js";
@@ -61,7 +61,7 @@ export interface EventInput
     Partial<TerminalOrigin>,
     Partial<RolloutOrigin>,
     Partial<WorktreePrunedOrigin>,
-    Partial<EvidenceOrigin> {
+    Partial<PayloadOrigin> {
   id?: string;
   source: Source;
   kind: Kind;
@@ -222,7 +222,8 @@ const RULES: readonly Rule[] = [
     field: "role",
     check: isText(NAME),
     hint: NAME_HINT,
-    kinds: [...LAUNCH_KINDS, "spawn.unstamped", ...WRITER_KINDS],
+    kinds: [...LAUNCH_KINDS, "spawn.unstamped", "github.call", ...WRITER_KINDS],
+    omittableOn: ["github.call"],
   },
   { field: "tier", check: isText(NAME), hint: NAME_HINT, kinds: LAUNCH_KINDS },
   ...LINK_RULES,

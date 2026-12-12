@@ -66,7 +66,7 @@ printf '{"ServerURL":"%s","Username":"%s","Secret":"%s"}' "$server" "$${prefix}_
 async function writeCopyFiles(
   directory: string,
   ca: string,
-  systemRoots: string,
+  systemRoots: string | undefined,
 ): Promise<void> {
   await writeFile(
     join(directory, "config.json"),
@@ -81,7 +81,7 @@ async function writeCopyFiles(
   await writeFile(join(directory, "ca.crt"), ca, { mode: 0o600 });
   await writeFile(
     join(directory, "ca-bundle.pem"),
-    `${systemRoots.trimEnd()}\n${ca}`,
+    systemRoots === undefined ? ca : `${systemRoots.trimEnd()}\n${ca}`,
     {
       mode: 0o600,
     },
@@ -121,12 +121,15 @@ export interface CopyEnvironment {
 export async function withCopyEnvironment<T>(
   credentials: { ghcr: GhcrLogin; push: RegistryCredential },
   ca: string,
-  systemRootsPath: string,
+  systemRootsPath: string | undefined,
   action: (environment: CopyEnvironment) => Promise<T>,
 ): Promise<T> {
   const { ghcr, push } = credentials;
   return await withSecretsRedacted([ghcr.token, push.password], async () => {
-    const systemRoots = await readFile(systemRootsPath, "utf8");
+    const systemRoots =
+      systemRootsPath === undefined
+        ? undefined
+        : await readFile(systemRootsPath, "utf8");
     const directory = await mkdtemp(join(tmpdir(), "kore-image-copy-"));
     try {
       await writeCopyFiles(directory, ca, systemRoots);

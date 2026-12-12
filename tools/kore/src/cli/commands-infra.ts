@@ -4,9 +4,6 @@ import {
   clusterStatus,
   clusterStop,
   clusterUp,
-  exportRetainedData,
-  restoreFromTarget,
-  restoreRetainedData,
 } from "../cluster/index.js";
 import {
   bootstrapControllers,
@@ -18,24 +15,17 @@ import {
   platformStatusReport,
   platformStop,
   composePlatformDelivery,
-  platformUp,
-  platformUpGated,
   readinessFailureSummary,
   uninstallGatedRelease,
 } from "../platform/index.js";
-import type { Runner } from "../runtime/index.js";
 import { mutateAction } from "./context.js";
 import type { CommandContext } from "./context.js";
-import {
-  boolFlag,
-  scratchDatabaseFlag,
-  stringFlag,
-  throwawayAdminPasswordOption,
-} from "./flags.js";
+import { platformUpAction } from "./platform-up-action.js";
+import { boolFlag, stringFlag, throwawayAdminPasswordOption } from "./flags.js";
 import { imageLockFlag } from "./image-lock-flag.js";
 import { print } from "./output.js";
 
-export { backupCommand } from "./commands-backup.js";
+export { backupCommand, dataCommand } from "./commands-backup.js";
 
 function destroyOptions(context: CommandContext): {
   yes: boolean;
@@ -82,30 +72,6 @@ export async function statusCommand(context: CommandContext): Promise<number> {
   const report = await platformClaimsStatus(context.repository, context.runner);
   print(report, context.json);
   return report.status === "degraded" ? 1 : 0;
-}
-
-async function platformUpAction(
-  context: CommandContext,
-  mutationRunner: Runner,
-): Promise<void> {
-  const locks = {
-    chartLock: stringFlag(context.parsed, "platform-chart-lock"),
-    templateLock: stringFlag(context.parsed, "platform-template-lock"),
-  };
-  await platformUpGated({
-    repository: context.repository,
-    runner: mutationRunner,
-    locks,
-    up: async () =>
-      await platformUp(
-        await composePlatformDelivery(
-          context.repository,
-          mutationRunner,
-          locks,
-        ),
-        mutationRunner,
-      ),
-  });
 }
 
 function renderLocksGiven(context: CommandContext): boolean {
@@ -165,7 +131,7 @@ export async function platformCommand(
   }
   return await mutateAction(context, {
     bootstrap: async (_context, mutationRunner) =>
-      await bootstrapControllers(repository, mutationRunner),
+      void (await bootstrapControllers(repository, mutationRunner)),
     up: async (_context, mutationRunner) =>
       await platformUpAction(context, mutationRunner),
     "gate-check": async (_context, mutationRunner) => {
@@ -204,7 +170,7 @@ export async function platformCommand(
 
 async function platformUninstall(
   context: CommandContext,
-  runner: Runner,
+  runner: CommandContext["runner"],
 ): Promise<void> {
   const name = context.parsed.positional[0];
   if (!name) {
@@ -259,53 +225,4 @@ export async function appCommand(context: CommandContext): Promise<number> {
     },
     `app ${context.action ?? ""} ${name}`,
   );
-}
-
-export async function dataCommand(context: CommandContext): Promise<number> {
-  const { repository, parsed, json } = context;
-  return await mutateAction(context, {
-    export: async (_context, runner) =>
-      print(
-        await exportRetainedData(repository, runner, {
-          namespace: stringFlag(parsed, "namespace") ?? "reference",
-        }),
-        json,
-      ),
-    restore: async (_context, runner) => {
-      const from = stringFlag(parsed, "from");
-      if (!from) {
-        throw new Error(
-          "data restore requires --from <artifact file name in .kore/exports/<environment>>, or the object key the backup target holds",
-        );
-      }
-      const identity = stringFlag(parsed, "identity");
-      const into = scratchDatabaseFlag(parsed);
-      if (from.includes("/")) {
-        const restored = await restoreFromTarget(repository, runner, {
-          from,
-          ...(into ? { into } : {}),
-          ...(identity ? { identity } : {}),
-          overwriteData: boolFlag(parsed, "overwrite-data"),
-          yes: boolFlag(parsed, "yes"),
-          inCluster: process.env["KUBERNETES_SERVICE_HOST"] !== undefined,
-        });
-        print(restored, json);
-        return;
-      }
-      if (into !== undefined) {
-        throw new Error(
-          "--into applies only to a restore from the backup target (an object key with a slash); a local export loads into the database it holds, so drop --into or pass the object key of a backup in the target",
-        );
-      }
-      print(
-        await restoreRetainedData(repository, runner, {
-          from,
-          ...(identity ? { identity } : {}),
-          overwriteData: boolFlag(parsed, "overwrite-data"),
-          yes: boolFlag(parsed, "yes"),
-        }),
-        json,
-      );
-    },
-  });
 }

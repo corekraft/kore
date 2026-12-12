@@ -8,6 +8,11 @@ import {
   type ApplicationImage,
   type Repository,
 } from "../config/index.js";
+import type { AppImageLock } from "../images/index.js";
+import {
+  appImageValues,
+  composeAppImageLock,
+} from "./golden-path-delivery-app-references.js";
 import { withLockedApplicationImages } from "./golden-path-delivery-app-lock.js";
 import { composeGoldenPathDelivery } from "./golden-path-delivery.js";
 import { git, koreRepositoryURL } from "./kore-repository.js";
@@ -19,6 +24,7 @@ import {
 
 vi.mock("node:fs/promises");
 vi.mock("../config/index.js");
+vi.mock("./golden-path-delivery-app-references.js");
 vi.mock("./golden-path-delivery-app-lock.js");
 vi.mock("./kore-repository.js");
 vi.mock("./golden-path-delivery-database-claims.js");
@@ -45,6 +51,13 @@ const release: ApplicationImage = {
   file: "infra/environments/local/services/undercurrent.json",
   repository: "github.com/corekraft/undercurrent",
   digests: [digest("3")],
+};
+const appLock: AppImageLock = { version: 1, services: {} };
+const appImages = {
+  undercurrent: {
+    frontend: `ghcr.io/corekraft/undercurrent/frontend@${digest("3")}`,
+    bff: `ghcr.io/corekraft/undercurrent/bff@${digest("4")}`,
+  },
 };
 
 function compose(repo: Repository) {
@@ -73,13 +86,15 @@ beforeEach(() => {
   vi.mocked(withLockedApplicationImages).mockImplementation(
     async (repo) => repo,
   );
+  vi.mocked(composeAppImageLock).mockResolvedValue(appLock);
+  vi.mocked(appImageValues).mockReturnValue({ appImages });
 });
 
 test("composes the list that the app lock step returns as applicationImages", async () => {
   const locked = { ...repository, applicationImages: [release] };
   vi.mocked(withLockedApplicationImages).mockResolvedValue(locked);
   const composed = await compose(repository);
-  expect(withLockedApplicationImages).toHaveBeenCalledWith(repository);
+  expect(withLockedApplicationImages).toHaveBeenCalledWith(repository, appLock);
   expect(composed.applicationImages).toEqual([release]);
 });
 
@@ -100,4 +115,33 @@ test("refuses before any change when the app lock step refuses", async () => {
   await expect(compose(repository)).rejects.toThrow(
     "has no spec.repository of the form github.com/<owner>/<name>",
   );
+});
+
+test("reads the app image lock once and gives it to the app lock step and to the app image values", async () => {
+  await compose(repository);
+  expect(composeAppImageLock).toHaveBeenCalledTimes(1);
+  expect(composeAppImageLock).toHaveBeenCalledWith(repository);
+  expect(withLockedApplicationImages).toHaveBeenCalledWith(repository, appLock);
+  expect(appImageValues).toHaveBeenCalledWith(appLock);
+});
+
+test("delivers the app images that the app image values give", async () => {
+  const composed = await compose(repository);
+  expect(composed.goldenPathDelivery?.appImages).toEqual(appImages);
+});
+
+test("delivers no app images when the app image values give none", async () => {
+  vi.mocked(appImageValues).mockReturnValue({});
+  const composed = await compose(repository);
+  expect(composed.goldenPathDelivery).not.toHaveProperty("appImages");
+});
+
+test("refuses before the app lock step runs when the app image lock refuses", async () => {
+  vi.mocked(composeAppImageLock).mockRejectedValue(
+    new Error("golden-path-app-images is on in environment local"),
+  );
+  await expect(compose(repository)).rejects.toThrow(
+    "golden-path-app-images is on in environment local",
+  );
+  expect(withLockedApplicationImages).not.toHaveBeenCalled();
 });

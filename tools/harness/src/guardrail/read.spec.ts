@@ -53,10 +53,18 @@ describe("readInventory", () => {
     expect(parseInventory).not.toHaveBeenCalled();
   });
 
-  it("rethrows a read error other than a missing file, unchanged", async () => {
+  it("names the inventory's path in a read error other than a missing file, and keeps the cause", async () => {
     const { readFile } = fakeFileSystem();
     readFile.mockRejectedValue(EACCES);
-    await expect(readInventory(readFile, "/repo")).rejects.toBe(EACCES);
+    const caught: unknown = await readInventory(readFile, "/repo").catch(
+      (error: unknown) => error,
+    );
+    expect(caught).toBeInstanceOf(Error);
+    expect((caught as Error).message).toContain(
+      "/repo/.claude/guardrails.yaml",
+    );
+    expect((caught as Error).message).toContain("EACCES");
+    expect((caught as Error).cause).toBe(EACCES);
     expect(parseInventory).not.toHaveBeenCalled();
   });
 
@@ -97,7 +105,9 @@ describe("findInventory", () => {
   it("stops at the first error that is not a missing file, without climbing", async () => {
     const { readFile } = fakeFileSystem();
     readFile.mockRejectedValue(EACCES);
-    await expect(findInventory(readFile, "/a/b/c")).rejects.toBe(EACCES);
+    await expect(findInventory(readFile, "/a/b/c")).rejects.toMatchObject({
+      cause: EACCES,
+    });
     expect(readFile.mock.calls).toEqual([["/a/b/c/.claude/guardrails.yaml"]]);
   });
 

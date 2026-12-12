@@ -24,12 +24,29 @@ async function ungated(name: string): Promise<Repository> {
   };
 }
 
+function retiredFlagsOn(base: Repository): Record<string, boolean> {
+  return Object.fromEntries(
+    base.flags.flags
+      .filter((entry) => entry.retired === true)
+      .map((entry) => [entry.name, true]),
+  );
+}
+
 async function featuresMessage(features: unknown): Promise<string> {
   const base = await ungated("local");
+  const isMap =
+    typeof features === "object" &&
+    features !== null &&
+    !Array.isArray(features);
   try {
     await validateRepository({
       ...base,
-      environment: { ...base.environment, features } as never,
+      environment: {
+        ...base.environment,
+        features: (isMap
+          ? { ...retiredFlagsOn(base), ...features }
+          : features) as never,
+      },
     });
   } catch (error) {
     return (error as Error).message;
@@ -126,6 +143,17 @@ test("app-delivery is listed false in every overlay, so no record is delivered u
     const repository = await loadRepository(name);
     assert.equal(
       repository.environment.features?.["app-delivery"],
+      false,
+      `${name} overlay`,
+    );
+  }
+});
+
+test("golden-path-external-frontend is listed false in every overlay, so no workload drops its frontend until a recorded live outcome turns it on", async () => {
+  for (const name of ["local", "vps", "managed-example"]) {
+    const repository = await loadRepository(name);
+    assert.equal(
+      repository.environment.features?.["golden-path-external-frontend"],
       false,
       `${name} overlay`,
     );
@@ -250,11 +278,13 @@ test("the managed-example overlay validates with and without flags", async () =>
         "ingress-agentgateway": false,
         "external-dns": false,
         "event-push-target": false,
+        "service-probes": false,
         openbao: false,
         "otlp-route": false,
         "platform-argocd-delivery": false,
-        "platform-dns": false,
         "platform-hostname-ownership": false,
+        "external-gateway-suborg-routes": false,
+        "policy-inventory": false,
         "platform-organization-service-apis": false,
         "platform-portal": false,
         "platform-shared-gateway": false,

@@ -21,6 +21,7 @@ import * as registryClient from "./registry-client.js";
 import * as registryCopy from "./registry-copy.js";
 import * as localPublish from "./local-publish.js";
 import * as registryRotation from "./registry-rotation.js";
+import * as registryPullSecretApply from "./registry-pull-secret.js";
 import * as releaseImage from "./release-image.js";
 import * as imageCopy from "./image-copy.js";
 import * as imageCopyPlan from "./image-copy-plan.js";
@@ -29,6 +30,7 @@ import * as appImageReferenceModule from "./app-image-reference.js";
 import * as appImageVerify from "./app-image-verify.js";
 import * as serviceSourceRepository from "./service-source-repository.js";
 import * as appImageLocking from "./app-image-locking.js";
+import * as appImageCopy from "./app-image-copy.js";
 
 vi.mock("./image-lock.js");
 vi.mock("./platform-image-lock.js");
@@ -50,6 +52,7 @@ vi.mock("./registry-client.js");
 vi.mock("./registry-copy.js");
 vi.mock("./local-publish.js");
 vi.mock("./registry-rotation.js");
+vi.mock("./registry-pull-secret.js");
 vi.mock("./release-image.js");
 vi.mock("./image-copy.js");
 vi.mock("./app-image-lock.js");
@@ -57,6 +60,7 @@ vi.mock("./app-image-reference.js");
 vi.mock("./app-image-verify.js");
 vi.mock("./service-source-repository.js");
 vi.mock("./app-image-locking.js");
+vi.mock("./app-image-copy.js");
 
 test("the images barrel exposes exactly the public surface, each name from the module that owns it", () => {
   const owners: Record<string, unknown> = {
@@ -103,6 +107,7 @@ test("the images barrel exposes exactly the public surface, each name from the m
     publishImageCopy: localPublish.publishImageCopy,
     withPublishSession: localPublish.withPublishSession,
     rotateRegistryCredentials: registryRotation.rotateRegistryCredentials,
+    applyRegistryPullSecret: registryPullSecretApply.applyRegistryPullSecret,
     assertReleaseAutomationImage: releaseImage.assertReleaseAutomationImage,
     isReleaseAutomationSigner: releaseImage.isReleaseAutomationSigner,
     forwardAddress: registryName.forwardAddress,
@@ -116,6 +121,7 @@ test("the images barrel exposes exactly the public surface, each name from the m
     readServiceSourceRepository:
       serviceSourceRepository.readServiceSourceRepository,
     lockAppImage: appImageLocking.lockAppImage,
+    copyAppImageService: appImageCopy.copyAppImageService,
   };
 
   expect(Object.keys(images).sort()).toEqual(Object.keys(owners).sort());

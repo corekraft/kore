@@ -11,10 +11,10 @@ import type {
   CommandContext,
   CommandHelp,
 } from "../runtime/index.js";
-import { signedBody, withoutSender } from "../sender/index.js";
+import { evidenceSigned, writerAuthorOf } from "./pr-author-marker.js";
 import { failed, prNumber, repoOf } from "./judge-shared.js";
 import { onActionsWhenOn } from "./pr-evidence-route.js";
-import { refusalsOf } from "./pr-evidence-refusals.js";
+import { refusalsOf, testFileRefusalsOf } from "./pr-evidence-refusals.js";
 import { liveProofReaders } from "./outcome-provenance.js";
 
 export { refusalsOf };
@@ -42,7 +42,7 @@ function diagramPort(
   };
 }
 
-async function refuseBlocked(
+export async function refuseBlocked(
   context: CommandContext,
   commands: readonly string[],
   tests: readonly string[],
@@ -55,6 +55,7 @@ async function refuseBlocked(
   const reasons = [
     ...(await refusalsOf(commands, "command", deps, root)),
     ...(await refusalsOf(tests, "test", deps, root)),
+    ...(await testFileRefusalsOf(tests, deps.runner, root)),
   ];
   if (reasons.length > 0) {
     throw new JudgeError(
@@ -73,6 +74,7 @@ export async function writeEvidenceFor(
 ): Promise<EvidenceResult> {
   const { deps } = context;
   const root = await refuseBlocked(context, commands, tests);
+  const author = await writerAuthorOf(context);
   return writeEvidence(deps.runner, {
     pr,
     repo: await repoOf(context),
@@ -82,7 +84,7 @@ export async function writeEvidenceFor(
     env: deps.env,
     ...liveProofReaders(deps.fs, deps.clock, root),
     ...diagramPort(deps, diagram),
-    sign: (body) => signedBody(deps.env, "pr evidence", withoutSender(body)),
+    sign: (body) => evidenceSigned(deps.env, body, author),
   });
 }
 
@@ -164,13 +166,13 @@ export async function prEvidenceRun(context: CommandContext): Promise<number> {
 
 const evidenceHelp: CommandHelp = {
   purpose:
-    "Runs each named command in a clean checkout of a pull request's head commit, after installing from each lockfile the dependencies of tools/kore or tools/harness its change touches (npm ci, a failed install refuses the runs), then writes the Run part of the PR body's Evidence section: each command's exit code and its output, cut to its last 60 lines with the full output collapsed when it fits. Each named test runs in a clean checkout of the merge base of the head and the PR's base, with only the test files the PR changes applied from the head, after the --run commands have run there once as setup (their output is not proof); the Proof part then shows each test's output and what it proves: a test that fails at the merge base proves the change, one that passes does not, one that fails only on a missing import or module is not enough, and one that could not run there, exit 126 or 127 or a command not found, does not prove it and is stated as could not run at the merge base, naming the missing command. The evidence profile comes from the PR's one shape label, else its changed paths, when every one is Markdown outside the agent and skill prompts (a docs-only profile), else its safety pattern, and is printed: a code profile needs a Diagram part, a Mermaid file given with --diagram and included as written, and a Proof part, at least one --test; a contract profile (shape:contract) needs the same, and its Run part also renders each environment overlay its change touches at the merge base and at the head, with kore platform render --offline, and shows the diff, stated byte-identical when it is empty, and not met when the renders differ or cannot be compared. The two renders of one overlay comparison share one throwaway admin password when the built kore CLI takes --throwaway-admin-password-stdin: it goes on stdin, never on argv or disk, so the renders differ only by what the change does. When the CLI takes no such flag, the run says the renders were given no throwaway admin password, since the random admin password can make the renders differ. When the CLI cannot print its usage, the run stops with an error that names the rebuild, and nothing is posted; a docs-only profile needs a --run that names kb-check, and a Diagram part only when the change alters a plan's or ADR's structure or a flow; a decision needs its brief, a Refs line in the body; a part a profile does not need is a stated skip line. A part the profile needs but the writer did not supply refuses, before anything runs, with the flag that supplies it. Then it posts the kore/evidence commit status on the head commit, carrying a digest of the section, so a later edit or push is detectable: success when every command exits 0, failure otherwise. With the evidence-on-actions flag on in the local overlay (off by default) the command starts the evidence workflow on main with the same arguments instead, after the same refusals, reads the --diagram file here and sends its text, waits for the run, prints its URL and conclusion, and exits 0 only when the run succeeded; the workflow then runs the commands and writes the section and the status.",
+    "Runs each named command in a clean checkout of a pull request's head commit, after installing from each lockfile the dependencies of tools/kore or tools/harness its change touches (npm ci, a failed install refuses the runs), then writes the Run part of the PR body's Evidence section: each command's exit code and its output, cut to its last 60 lines with the full output collapsed when it fits. A writer session, while light-path or loop-self-change is on, also adds its own author line to the body and keeps every author line already there, whether the run is on this host or starts the evidence workflow: with evidence-on-actions on, the host adds the line to the body before it starts the workflow, since the workflow gets no model. Each named test runs in a clean checkout of the merge base of the head and the PR's base, with only the test files the PR changes applied from the head, where tools/harness is installed and its harness bundle built only when the merge base has tools/harness/package-lock.json, before the --run commands run there once as setup (their output is not proof); the Proof part then shows each test's output and what it proves: a test that fails at the merge base proves the change, one that passes does not, one that fails only on a missing import or module is not enough, and one that could not run there, exit 126 or 127 or a command not found, does not prove it and is stated as could not run at the merge base, naming the missing command. The evidence profile comes from the PR's one shape label, else its changed paths, when every one is Markdown outside the agent and skill prompts (a docs-only profile), else its safety pattern, and is printed: a code profile needs a Diagram part, a Mermaid file given with --diagram and included as written, and a Proof part, at least one --test; a contract profile (shape:contract) needs the same, and its Run part also renders each environment overlay its change touches at the merge base and at the head, with kore platform render --offline, and shows the diff, stated byte-identical when it is empty, and not met when the renders differ or cannot be compared. The two renders of one overlay comparison share one throwaway admin password when the built kore CLI takes --throwaway-admin-password-stdin: it goes on stdin, never on argv or disk, so the renders differ only by what the change does. When the CLI takes no such flag, the run says the renders were given no throwaway admin password, since the random admin password can make the renders differ. When the CLI cannot print its usage, the run stops with an error that names the rebuild, and nothing is posted; a docs-only profile needs a --run that names kb-check, and a Diagram part only when the change alters a plan's or ADR's structure or a flow; a decision needs its brief, a Refs line in the body; a part a profile does not need is a stated skip line. A part the profile needs but the writer did not supply refuses, before anything runs, with the flag that supplies it. Then it posts the kore/evidence commit status on the head commit, carrying a digest of the section, so a later edit or push is detectable: success when every command exits 0, failure otherwise. With the evidence-on-actions flag on in the local overlay (off by default) the command starts the evidence workflow on main with the same arguments instead, after the same refusals, reads the --diagram file here and sends its text, adds a writer session's author line to the PR body here before it starts, waits for the run, prints its URL and conclusion, and exits 0 only when the run succeeded; the workflow then runs the commands and writes the section and the status.",
   when: "When a pull request's head is pushed and its change should show what it does and which tests prove it, before the judge reads it.",
   whenNot:
     "When the PR's checks are needed: use pr checks. A command or test that reaches a cluster, such as kubectl, helm or kore local, is refused, because evidence runs locally and never on a cluster.",
   flags: {
     run: "One command to run in the clean checkout of the head, as a shell line. Repeatable: the commands run in the order given. Required.",
-    test: "One named test to run at the merge base with only the test files applied, as a shell line that runs it. Repeatable, in the order given. Required for a code profile; for other profiles, without one the Proof part is a stated skip line.",
+    test: "One named test to run at the merge base with only the test files applied, as a shell line that runs it, never a bare path to a file without an execute bit, which is refused: give a command that runs the file: mise run test-related <path> for a unit spec (a *.spec.ts file under a package's src, and never a *.live.spec.ts file), npm --prefix <package> run test:integration -- <path inside the package> for an integration spec under integration/ in tools/harness or tools/kore. For any other file, including a *.live.spec.ts file, pass the command that runs the test, as a shell line. Repeatable, in the order given. Required for a code profile; for other profiles, without one the Proof part is a stated skip line.",
     diagram:
       "A file holding the change's Mermaid diagram, included in the Diagram part as it is written and never parsed. Required for a code profile; for other profiles, without one the Diagram part is a stated skip line.",
     "args-json":
@@ -200,13 +202,13 @@ const evidenceHelp: CommandHelp = {
     {
       code: 1,
       meaning:
-        "refused before anything ran: no --run, a command or test that reaches a cluster or that the guard would block, a PR that cannot be read or has no Safety pattern line, two shape labels, a part its profile requires that was not supplied (a --diagram or a --test), a --diagram file that cannot be read or is empty, a head that cannot be checked out, a merge base this checkout cannot name, or a contract whose kore CLI is not built. Refused before posting: a secret the scan finds, a scanner that cannot run, a body over GitHub's limit, a gh edit that fails, or a contract whose built kore CLI cannot print its usage, which stops with an error that names the rebuild, npm --prefix tools/kore run build. A status post that fails after the body is written exits 1 and names the rerun. A command that exited non-zero, or a contract whose renders differ or cannot be compared, is still posted, with a failure status, and the run exits 1.",
+        "refused before anything ran: no --run, a command or test that reaches a cluster or that the guard would block, a test that is a file path without an execute bit, a PR that cannot be read or has no Safety pattern line, two shape labels, a part its profile requires that was not supplied (a --diagram or a --test), a --diagram file that cannot be read or is empty, a head that cannot be checked out, a merge base this checkout cannot name, or a contract whose kore CLI is not built. Refused before posting: a merge base whose tree git cannot read, which fails after the --run commands ran at the head and before pr evidence checks out the merge base for the named tests, a merge base whose harness bundle cannot build, which fails after the --run commands ran at the head and before any named test runs, a secret the scan finds, a scanner that cannot run, a body over GitHub's limit, a gh edit that fails, or a contract whose built kore CLI cannot print its usage, which stops with an error that names the rebuild, npm --prefix tools/kore run build. A status post that fails after the body is written exits 1 and names the rerun. A command that exited non-zero, or a contract whose renders differ or cannot be compared, is still posted, with a failure status, and the run exits 1. With evidence-on-actions on, a stop after the author line is written, a failed gh workflow run, a run that never appears or a run that does not finish, also exits 1, and that line stays in the body.",
     },
   ],
   effects: {
     kind: "mutates",
     detail:
-      "checks the PR's head out as a detached checkout under .kore/evidence, runs each command there, removes the checkout; for a contract, checks the merge base and the head out the same way, renders each touched environment overlay in each with the built kore CLI, offline, and removes both checkouts and its render output; for named tests, checks the merge base out the same way, applies the changed test files, runs each test there, and removes it; replaces the body's Evidence section through gh, and posts the kore/evidence commit status on the head through gh api; with the evidence-on-actions flag on it instead starts evidence.yml on main with gh workflow run, polls gh run list and gh run view until the run completes, and writes nothing here; a refusal changes nothing",
+      "checks the PR's head out as a detached checkout under .kore/evidence, runs each command there, removes the checkout; for a contract, checks the merge base and the head out the same way, renders each touched environment overlay in each with the built kore CLI, offline, and removes both checkouts and its render output; for named tests, checks the merge base out the same way, applies the changed test files, installs tools/harness and builds its bundle there only when the merge base has tools/harness/package-lock.json, runs each test there, and removes it; replaces the body's Evidence section through gh, and posts the kore/evidence commit status on the head through gh api; with the evidence-on-actions flag on it instead, for a writer session with a model while light-path or loop-self-change is on, reads the PR body and writes it back through gh pr view and gh pr edit with the writer's author line added and every other line kept, then starts evidence.yml on main with gh workflow run, polls gh run list and gh run view until the run completes, and writes no Evidence section here; a refusal of the arguments or of the signer changes nothing, and a failed body read or write starts no workflow; a stop on this host after the author line is written, such as a failed gh workflow run, a run that never appears or a run that does not finish, keeps that line in the body, and so does a refusal the workflow makes",
   },
   seeAlso: ["pr open", "pr check", "pr checks"],
 };

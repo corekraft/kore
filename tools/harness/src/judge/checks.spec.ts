@@ -1,6 +1,12 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { parsePrView } from "./checks.js";
 import { COMMITTED, RUN_URL } from "./checks-support.js";
+
+vi.mock("./checks-review.js", () => ({
+  current: vi.fn(),
+  principlesCheck: vi.fn(),
+  reviewCheck: vi.fn(),
+}));
 
 describe("parsePrView reads the PR's identity", () => {
   it("refuses output that is not JSON, so the caller can name the gh failure", () => {
@@ -9,13 +15,28 @@ describe("parsePrView reads the PR's identity", () => {
 
   it("reads an empty view from an object with no fields", () => {
     expect(parsePrView("{}")).toEqual({
+      baseRefName: "",
       baseSha: "",
       body: "",
       comments: [],
+      commitShas: [],
       headCommittedAt: undefined,
       headSha: "",
       rollup: [],
     });
+  });
+
+  it("reads the PR's commit shas in order, and none for a commit without one", () => {
+    const listed = JSON.stringify({
+      commits: [{ oid: "1111111" }, { oid: "" }, { oid: "2222222" }],
+    });
+    expect(parsePrView(listed)?.commitShas).toEqual(["1111111", "2222222"]);
+  });
+
+  it("reads the base branch name, which a verdict carry needs to find main", () => {
+    expect(
+      parsePrView('{"baseRefName":"main","baseRefOid":"abc123"}'),
+    ).toMatchObject({ baseRefName: "main" });
   });
 
   it("reads the base and head commits and the PR body", () => {

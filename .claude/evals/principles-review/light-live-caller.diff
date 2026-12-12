@@ -1,0 +1,12 @@
+Safety pattern: feature-flagged
+
+diff --git a/tools/kore/src/export/export.ts b/tools/kore/src/export/export.ts
+--- a/tools/kore/src/export/export.ts
++++ b/tools/kore/src/export/export.ts
+@@ -10,3 +10,5 @@ export async function exportRoute(request: ExportRequest, flags: Flags) {
+   const rows = await loadRows(request.scope);
+-  return encodeCsv(rows);
++  normalizeRows(rows);
++  if (!flags.enabled("export-v2", request.environment)) return encodeCsv(rows);
++  return encodeJsonLines(rows);
+ }

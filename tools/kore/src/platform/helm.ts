@@ -20,7 +20,9 @@ import { trailingArgs } from "./helm-trailing-args.js";
 
 export { assertAcmeTokenSecret } from "./acme-dns01-token.js";
 export { releaseGatewayClassChange } from "./gateway-class-change.js";
+export { applyGoldenPathAppImages } from "./golden-path-delivery-app-images-apply.js";
 export { refuseRemovedPrimaryDatabase } from "./golden-path-delivery-database-claims.js";
+export { goldenPathDeliveryRelease } from "./golden-path-delivery.js";
 export { refuseMovedServiceNamespace } from "./golden-path-delivery-namespace-move.js";
 
 const PATCH_PLUGIN = "kore-patch";
@@ -77,12 +79,18 @@ function chartDeliveryArgs(
     `platformDomain=${delivery.platformDomain}`,
     "--set-string",
     `platformHostname=${delivery.platformHostname}`,
+    ...(delivery.platformMirror === undefined
+      ? []
+      : ["--set-string", `platformMirror=${delivery.platformMirror}`]),
     ...databaseRoutesDeliveryArgs(delivery),
     ...(delivery.inClusterCa === true ? ["--set", "inClusterCa=true"] : []),
     ...(delivery.workloadDefaults === true
       ? ["--set", "workloadDefaults=true"]
       : []),
     ...(delivery.pvcOwnership === true ? ["--set", "pvcOwnership=true"] : []),
+    ...(delivery.externalGatewayAdmission === true
+      ? ["--set", "externalGatewayAdmission=true"]
+      : []),
     ...(delivery.syncWindow === true ? ["--set", "syncWindow=true"] : []),
     ...(delivery.serviceClassInstances === true
       ? ["--set", "serviceClassInstances=true"]

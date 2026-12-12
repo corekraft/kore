@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { noOutcomeMessage } from "./flag-activate-messages.js";
+import {
+  activationReport,
+  noOutcomeMessage,
+} from "./flag-activate-messages.js";
 
 const FLAG = "ingress-agentgateway";
 const record = (environment: string) =>
@@ -42,7 +45,7 @@ describe("noOutcomeMessage in a local environment", () => {
   });
 });
 
-describe("noOutcomeMessage when the clearance flag is on (ADR 0188)", () => {
+describe("noOutcomeMessage when a local overlay accepts a clearance of local proof", () => {
   const overlay = {
     path: "infra/environments/managed-example/environment.yaml",
   };
@@ -54,7 +57,7 @@ describe("noOutcomeMessage when the clearance flag is on (ADR 0188)", () => {
     );
   });
 
-  it("is unchanged while the clearance flag is off", () => {
+  it("omits the clearance when no local overlay accepts one", () => {
     expect(noOutcomeMessage(FLAG, "managed-example", overlay, false)).toBe(
       noOutcomeMessage(FLAG, "managed-example", overlay),
     );
@@ -100,5 +103,68 @@ describe("noOutcomeMessage while proof-provenance is on (ADR 0089)", () => {
       true,
     );
     expect(message).toContain(`run \`${clearance}\`.`);
+  });
+});
+
+describe("activationReport for a flag with an outcome", () => {
+  const proof = {
+    idea: "0001",
+    path: "docs/ideas/0001-proof.md",
+    source: "live-run" as const,
+  };
+
+  it("names the proof path, as before measuring existed", () => {
+    expect(activationReport(FLAG, "local", proof, [], false)).toBe(
+      `Flag ${FLAG} is on in local; proof: docs/ideas/0001-proof.md\n`,
+    );
+  });
+
+  it("names the basis when the proof rests on an owner waiver", () => {
+    expect(
+      activationReport(
+        FLAG,
+        "vps",
+        { ...proof, source: "owner-waiver" },
+        [],
+        false,
+      ),
+    ).toBe(
+      `Flag ${FLAG} is on in vps under an owner waiver, not a live run; proof: docs/ideas/0001-proof.md\n`,
+    );
+  });
+
+  it("warns about each refused live run before the text", () => {
+    expect(
+      activationReport(FLAG, "local", proof, ["its charts differ"], false),
+    ).toBe(
+      `warning: a live run of ${FLAG} in local was refused, its charts differ\nFlag ${FLAG} is on in local; proof: docs/ideas/0001-proof.md\n`,
+    );
+  });
+
+  it("prints the idea, proof path and source as JSON, with the refusals when there are any", () => {
+    expect(
+      JSON.parse(activationReport(FLAG, "local", proof, ["stale"], true)),
+    ).toEqual({
+      flag: FLAG,
+      environment: "local",
+      idea: "0001",
+      proof: "docs/ideas/0001-proof.md",
+      source: "live-run",
+      refused: ["stale"],
+    });
+  });
+});
+
+describe("activationReport for a flag with no outcome in local", () => {
+  it("names the measurement proof in the text, with no proof path", () => {
+    expect(activationReport(FLAG, "local", undefined, [], false)).toBe(
+      `Flag ${FLAG} is on in local for measurement, with no verification outcome yet; proof: measurement\n`,
+    );
+  });
+
+  it("names the measurement source in the JSON, with no idea or proof path", () => {
+    expect(
+      JSON.parse(activationReport(FLAG, "local", undefined, [], true)),
+    ).toEqual({ flag: FLAG, environment: "local", source: "measurement" });
   });
 });

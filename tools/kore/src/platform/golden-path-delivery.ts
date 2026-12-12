@@ -4,7 +4,6 @@ import {
   autoscalingFlag,
   committedEnvironment,
   gatewayClassName,
-  goldenPathDatabasesFlag,
   helmInstalledComponents,
   internalDomain,
   internalGateway,
@@ -13,13 +12,23 @@ import {
   platformArgocdDeliveryFlag,
   platformPlan,
   platformPortalFlag,
+  registryPlan,
   suborgDeliveryProjectFlag,
   type GoldenPathPreviewValues,
   type Repository,
 } from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
+import {
+  appImageValues,
+  composeAppImageLock,
+} from "./golden-path-delivery-app-references.js";
 import { withLockedApplicationImages } from "./golden-path-delivery-app-lock.js";
-import { refuseUnacceptedDatabases } from "./golden-path-delivery-database-claims.js";
+import {
+  derivedValues,
+  migrationHookValues,
+  recordOrganizationHostValues,
+} from "./golden-path-delivery-derived.js";
+import { undercurrentDeliveryValues } from "./golden-path-delivery-undercurrent.js";
 import { git, koreRepositoryURL } from "./kore-repository.js";
 
 export const goldenPathDeliveryRelease = "kore-golden-path-delivery";
@@ -95,9 +104,13 @@ function previewValues(
     : {};
 }
 
-function appDeliveryValues(repository: Repository): { appDelivery?: true } {
-  return repository.environment.features?.[appDeliveryFlag] === true
-    ? { appDelivery: true }
+function appDeliveryValues(repository: Repository): {
+  appDelivery?: true;
+  registryAddress?: string;
+} {
+  const { environment } = repository;
+  return environment.features?.[appDeliveryFlag] === true
+    ? { appDelivery: true, registryAddress: registryPlan(environment).address }
     : {};
 }
 
@@ -137,41 +150,29 @@ function bffSharedSessionValues(repository: Repository): {
     : {};
 }
 
-async function checkedServiceDatabasesValues(
-  repository: Repository,
-  runner: Runner,
-  revision: string,
-  templates: ReturnType<typeof templateImages>,
-): Promise<{ serviceDatabases?: true }> {
-  if (repository.environment.features?.[goldenPathDatabasesFlag] !== true) {
-    return {};
-  }
-  await refuseUnacceptedDatabases(
-    repository,
-    runner,
-    revision,
-    templates,
-    migrationHookValues(repository).migrationHook === true,
-  );
-  return { serviceDatabases: true };
-}
-
-function migrationHookValues(repository: Repository): {
-  migrationHook?: true;
+function sessionClaimPruneGuardValues(repository: Repository): {
+  goldenPathSessionClaimPruneGuard?: true;
 } {
-  const features = repository.environment.features;
-  return features?.[goldenPathDatabasesFlag] === true &&
-    features?.[appDeliveryFlag] === true &&
-    features?.["database-backups"] === true
-    ? { migrationHook: true }
+  return repository.environment.features?.[
+    "golden-path-session-claim-prune-guard"
+  ] === true
+    ? { goldenPathSessionClaimPruneGuard: true }
     : {};
 }
 
-function undercurrentDeliveryValues(repository: Repository): {
-  undercurrentDelivery?: true;
+function bffNoTokensValues(repository: Repository): {
+  bffNoTokens?: true;
 } {
-  return repository.environment.features?.["undercurrent-delivery"] === true
-    ? { undercurrentDelivery: true }
+  return repository.environment.features?.["golden-path-bff-no-tokens"] === true
+    ? { bffNoTokens: true }
+    : {};
+}
+
+function dynamicDdlCredentialValues(repository: Repository): {
+  dynamicDdlCredential?: true;
+} {
+  return repository.environment.features?.["dynamic-ddl-credential"] === true
+    ? { dynamicDdlCredential: true }
     : {};
 }
 
@@ -196,11 +197,7 @@ function serviceListenerSetsValues(repository: Repository): {
     : {};
 }
 
-function listenerIngressValues(repository: Repository): {
-  internalDomain?: string;
-  internalGateway?: { name: string; namespace: string };
-  externalGateway?: { name: string; namespace: string };
-} {
+function listenerIngressValues(repository: Repository) {
   const { environment } = repository;
   if (environment.features?.["service-listener-sets"] !== true) {
     return {};
@@ -211,7 +208,12 @@ function listenerIngressValues(repository: Repository): {
     internalGateway: gatewayName(internalGateway(environment)),
     ...(external === undefined
       ? {}
-      : { externalGateway: gatewayName(external) }),
+      : {
+          externalGateway: {
+            ...gatewayName(external),
+            issuer: external.issuer,
+          },
+        }),
   };
 }
 
@@ -219,6 +221,7 @@ function ingressValues(repository: Repository) {
   return {
     platformDomain: platformPlan(repository.environment).domain,
     gatewayClassName: gatewayClassName(repository.environment),
+    ...recordOrganizationHostValues(repository.environment),
     ...listenerIngressValues(repository),
   };
 }
@@ -233,6 +236,12 @@ function workloadFlagValues(repository: Repository) {
     ...imageDigestEnvValues(repository),
     ...serviceIdentityValues(repository),
     ...bffSharedSessionValues(repository),
+    ...sessionClaimPruneGuardValues(repository),
+    ...bffNoTokensValues(repository),
+    ...(repository.environment.features?.["golden-path-external-frontend"] ===
+    true
+      ? { goldenPathExternalFrontend: true }
+      : {}),
   };
 }
 
@@ -250,7 +259,8 @@ export async function composeGoldenPathDelivery(
     return repository;
   }
   const templates = await lockedTemplateImages(repository, lockPath);
-  const locked = await withLockedApplicationImages(repository);
+  const appImageLock = await composeAppImageLock(repository);
+  const locked = await withLockedApplicationImages(repository, appImageLock);
   const previewRequest = previewValues(repository, preview);
   const repoURL = await koreRepositoryURL(
     repository,
@@ -265,6 +275,7 @@ export async function composeGoldenPathDelivery(
       revision,
       environment: committedEnvironment(repository.environment),
       templateImages: templates,
+      ...appImageValues(appImageLock),
       ingress: ingressValues(repository),
       ...serviceListenerSetsValues(repository),
       sharedGateway:
@@ -275,7 +286,8 @@ export async function composeGoldenPathDelivery(
       autoscaling: repository.environment.features?.[autoscalingFlag] === true,
       ...workloadFlagValues(repository),
       ...migrationHookValues(repository),
-      ...undercurrentDeliveryValues(repository),
+      ...dynamicDdlCredentialValues(repository),
+      ...(await undercurrentDeliveryValues(repository)),
       ...appDeliveryValues(repository),
       ...suborgTenancyValues(repository),
       ...previewRequest,
@@ -293,14 +305,9 @@ export async function composeGoldenPathDelivery(
         : {}),
     },
   };
-  const databases = await checkedServiceDatabasesValues(
-    composed,
-    runner,
-    revision,
-    templates,
-  );
+  const derived = await derivedValues(composed, runner, revision, templates);
   return {
     ...composed,
-    goldenPathDelivery: { ...composed.goldenPathDelivery, ...databases },
+    goldenPathDelivery: { ...composed.goldenPathDelivery, ...derived },
   };
 }

@@ -15,9 +15,10 @@ import {
   reviewersOf,
 } from "./judge-shared.js";
 import { mockAudits } from "./pr-check-mocks.js";
-import { prCheckRun } from "./pr-check-command.js";
+import { prCheckCommand, prCheckRun } from "./pr-check-command.js";
 
 vi.mock("../judge/index.js", () => ({
+  UPSTREAM_RULE: "judge-upstream-gate",
   JudgeError: class JudgeFault extends Error {},
   authorCheck: vi.fn<(report: unknown) => AuthorCheck>(),
 }));
@@ -193,6 +194,14 @@ describe("harness pr check adds the unit spec mock audit of the PR head, and nev
     expect(mockAudits).toHaveBeenCalledWith(f.context.deps, "/repo", undefined);
     expect(f.stdout).toHaveBeenCalledWith(
       "PR #12: ready for the judge\naudit: unit-spec-mock a.spec.ts:4: unmocked b.ts: mock it; fix: mock the dependency; reported, not sent back\n",
+    );
+  });
+});
+
+describe("harness pr check says when an earlier status draws the warning", () => {
+  it("says an earlier status draws the warning only when no clean merge of main carries it to the head", () => {
+    expect(prCheckCommand.help?.purpose).toContain(
+      "when the status is on an earlier commit (with the verdict-carry flag on in the local overlay, only one that no clean merge of main carries to the head)",
     );
   });
 });

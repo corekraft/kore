@@ -5,6 +5,7 @@ import {
   helmInstalledComponents,
   keycloakHostname,
   platformPlan,
+  registryPlan,
 } from "../config/index.js";
 import { withLockedApplicationImages } from "./golden-path-delivery-app-lock.js";
 import { refuseUnacceptedDatabases } from "./golden-path-delivery-database-claims.js";
@@ -17,11 +18,14 @@ import {
 } from "./platform-support.js";
 
 vi.mock("node:fs/promises");
+vi.mock("./golden-path-delivery-app-references.js");
 vi.mock("./golden-path-delivery-app-lock.js");
 vi.mock("./golden-path-delivery-database-claims.js");
 vi.mock("./kore-repository.js");
 vi.mock("../config/index.js", () => ({
   appDeliveryFlag: "app-delivery",
+  featureEnabled: vi.fn(() => false),
+  recordOrganizationHostFlag: "record-organization-host",
   autoscalingFlag: "autoscaling-defaults",
   goldenPathAppImagesFlag: "golden-path-app-images",
   goldenPathDatabasesFlag: "golden-path-databases",
@@ -34,6 +38,7 @@ vi.mock("../config/index.js", () => ({
   helmInstalledComponents: vi.fn(),
   keycloakHostname: vi.fn(),
   platformPlan: vi.fn(),
+  registryPlan: vi.fn(),
 }));
 
 const sha = "a".repeat(40);
@@ -84,6 +89,11 @@ beforeEach(() => {
   ]);
   vi.mocked(gatewayClassName).mockReturnValue("agentgateway");
   vi.mocked(keycloakHostname).mockReturnValue("keycloak.kore.internal");
+  vi.mocked(registryPlan).mockReturnValue({
+    address: "registry.kore.internal:5000",
+    host: "registry.kore.internal",
+    port: "5000",
+  });
   vi.mocked(platformPlan).mockReturnValue({
     domain: "kore.internal",
     organizationId: "platform",

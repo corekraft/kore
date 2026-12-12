@@ -8,7 +8,19 @@
   "extraArgs":
     {
       "gateway-label-filter": "platform.kore.dev/gateway=external",
+      "gateway-listener-sets": true,
       "min-ttl": "300"
+    },
+  "rbac":
+    {
+      "additionalPermissions":
+        [
+          {
+            "apiGroups": ["gateway.networking.k8s.io"],
+            "resources": ["listenersets"],
+            "verbs": ["get", "list", "watch"]
+          }
+        ]
     },
   "podAnnotations":
     { "prometheus.io/scrape": "true", "prometheus.io/port": "7979" }

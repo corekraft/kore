@@ -8,6 +8,10 @@ const root = await findRoot();
 const stackDirectory = join(root, "infra/tofu/stacks/backup-bucket");
 const day = 86_400;
 const keptDailyBackups = 14;
+const buckets = [
+  { label: "backups", name: "kore-backups" },
+  { label: "stage_ledger", name: "kore-stage-ledger" },
+];
 
 interface Block {
   kind: string;
@@ -73,11 +77,17 @@ async function readme(): Promise<string> {
   return readFile(join(stackDirectory, "README.md"), "utf8");
 }
 
-async function only(type: string): Promise<Block> {
-  const found = blocks(await configuration()).filter(
+async function resources(type: string): Promise<Block[]> {
+  return blocks(await configuration()).filter(
     (block) => block.kind === "resource" && block.labels[0] === type,
   );
-  assert.equal(found.length, 1, `exactly one ${type}`);
+}
+
+async function named(type: string, label: string): Promise<Block> {
+  const found = (await resources(type)).filter(
+    (block) => block.labels[1] === label,
+  );
+  assert.equal(found.length, 1, `exactly one ${type} named ${label}`);
   const [block] = found;
   assert.ok(block);
   return block;
@@ -96,65 +106,92 @@ test("the stack declares only the account id as a run-time value, with no defaul
   }
 });
 
-test("the backup bucket is created in the run-time account and carries prevent_destroy, so a plan never deletes the backups", async () => {
-  const bucket = await only("cloudflare_r2_bucket");
-  assert.equal(
-    attribute(bucket.body, "account_id"),
-    "var.cloudflare_account_id",
+test("the stack declares exactly two buckets, the database backups and the stage-ledger copy, and no other", async () => {
+  const names = (await resources("cloudflare_r2_bucket")).map((block) =>
+    attribute(block.body, "name"),
   );
-  assert.equal(attribute(bucket.body, "name"), '"kore-backups"');
-  assert.match(
-    bucket.body,
-    /lifecycle\s*\{[^}]*prevent_destroy\s*=\s*true[^}]*\}/,
+  const expected = buckets.map((bucket) => `"${bucket.name}"`);
+  assert.deepEqual(
+    names.sort((left, right) => (left ?? "").localeCompare(right ?? "")),
+    expected.sort((left, right) => left.localeCompare(right)),
   );
 });
 
-test("the lock and the lifecycle rules apply to the backup bucket itself", async () => {
-  for (const type of [
-    "cloudflare_r2_bucket_lock",
-    "cloudflare_r2_bucket_lifecycle",
-  ]) {
-    const block = await only(type);
+test.each(buckets)(
+  "the $name bucket is created in the run-time account and carries prevent_destroy, so a plan never deletes it",
+  async ({ label, name }) => {
+    const bucket = await named("cloudflare_r2_bucket", label);
     assert.equal(
-      attribute(block.body, "account_id"),
+      attribute(bucket.body, "account_id"),
       "var.cloudflare_account_id",
-      type,
     );
+    assert.equal(attribute(bucket.body, "name"), `"${name}"`);
+    assert.match(
+      bucket.body,
+      /lifecycle\s*\{[^}]*prevent_destroy\s*=\s*true[^}]*\}/,
+    );
+  },
+);
+
+test("no bucket names a jurisdiction, so R2 chooses the location of each one", async () => {
+  assert.doesNotMatch(await configuration(), /jurisdiction/);
+});
+
+test.each(buckets)(
+  "the lock and the lifecycle rules apply to the $name bucket itself",
+  async ({ label }) => {
+    for (const type of [
+      "cloudflare_r2_bucket_lock",
+      "cloudflare_r2_bucket_lifecycle",
+    ]) {
+      const block = await named(type, label);
+      assert.equal(
+        attribute(block.body, "account_id"),
+        "var.cloudflare_account_id",
+        type,
+      );
+      assert.equal(
+        attribute(block.body, "bucket_name"),
+        `cloudflare_r2_bucket.${label}.name`,
+        type,
+      );
+    }
+  },
+);
+
+test.each(buckets)(
+  "every object in the $name bucket is locked by age for all but the last of its fourteen days, so no key can delete or overwrite a newer copy",
+  async ({ label }) => {
+    const lock = await named("cloudflare_r2_bucket_lock", label);
+    assert.equal(attribute(lock.body, "enabled"), "true");
+    assert.equal(attribute(lock.body, "prefix"), '""');
+    assert.equal(attribute(lock.body, "type"), '"Age"');
     assert.equal(
-      attribute(block.body, "bucket_name"),
-      "cloudflare_r2_bucket.backups.name",
-      type,
+      seconds(lock.body, "max_age_seconds"),
+      (keptDailyBackups - 1) * day,
     );
-  }
-});
+  },
+);
 
-test("every object is locked by age for all but the last of its fourteen days, so the box's key cannot delete or overwrite a newer backup", async () => {
-  const lock = await only("cloudflare_r2_bucket_lock");
-  assert.equal(attribute(lock.body, "enabled"), "true");
-  assert.equal(attribute(lock.body, "prefix"), '""');
-  assert.equal(attribute(lock.body, "type"), '"Age"');
-  assert.equal(
-    seconds(lock.body, "max_age_seconds"),
-    (keptDailyBackups - 1) * day,
-  );
-});
-
-test("the lifecycle deletes an object after fourteen days, once its lock has ended, and aborts stale multipart uploads", async () => {
-  const lock = await only("cloudflare_r2_bucket_lock");
-  const lifecycle = await only("cloudflare_r2_bucket_lifecycle");
-  const deletion =
-    /delete_objects_transition\s*=\s*\{[\s\S]*?max_age\s*=\s*(\d+)/.exec(
-      lifecycle.body,
-    )?.[1];
-  assert.ok(deletion, "a delete_objects_transition with an age");
-  assert.equal(Number(deletion), keptDailyBackups * day);
-  assert.ok(
-    Number(deletion) > seconds(lock.body, "max_age_seconds"),
-    "the deletion age must be longer than the lock age",
-  );
-  assert.match(lifecycle.body, /abort_multipart_uploads_transition\s*=/);
-  assert.equal(attribute(lifecycle.body, "prefix"), '""');
-});
+test.each(buckets)(
+  "the lifecycle deletes each object in the $name bucket after fourteen days, once its lock has ended, and aborts stale multipart uploads",
+  async ({ label }) => {
+    const lock = await named("cloudflare_r2_bucket_lock", label);
+    const lifecycle = await named("cloudflare_r2_bucket_lifecycle", label);
+    const deletion =
+      /delete_objects_transition\s*=\s*\{[\s\S]*?max_age\s*=\s*(\d+)/.exec(
+        lifecycle.body,
+      )?.[1];
+    assert.ok(deletion, "a delete_objects_transition with an age");
+    assert.equal(Number(deletion), keptDailyBackups * day);
+    assert.ok(
+      Number(deletion) > seconds(lock.body, "max_age_seconds"),
+      "the deletion age must be longer than the lock age",
+    );
+    assert.match(lifecycle.body, /abort_multipart_uploads_transition\s*=/);
+    assert.equal(attribute(lifecycle.body, "prefix"), '""');
+  },
+);
 
 test("no resource or data source names a token, so no credential enters the local state", async () => {
   const names = blocks(await configuration())
@@ -192,4 +229,23 @@ test("the runbook names the token scope, that a person applies it, and how to re
   assert.match(runbook, /never\s+by\s+CI\s+or\s+an\s+agent/);
   assert.match(runbook, /tofu\s+import/);
   assert.match(runbook, /public\s+facts/);
+});
+
+test.each(buckets)(
+  "the runbook gives the import step that recovers the $name bucket after a state loss",
+  async ({ label, name }) => {
+    const runbook = await readme();
+    assert.match(
+      runbook,
+      new RegExp(
+        `tofu import cloudflare_r2_bucket\\.${label} '<account_id>/${name}/default'`,
+      ),
+    );
+  },
+);
+
+test("the runbook states the free storage of the account and the monthly spend ceiling, so a person watches the size", async () => {
+  const runbook = await readme();
+  assert.match(runbook, /10 GB/);
+  assert.match(runbook, /1 US dollar each month/);
 });

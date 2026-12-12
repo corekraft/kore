@@ -35,6 +35,7 @@ export interface Component {
   readiness: string[];
   readinessFlags?: Record<string, string>;
   valuesFlags?: Record<string, string>;
+  layersFilteredByValuesFlags?: boolean;
   helm?: HelmOptions;
   patches?: ProbePatch[];
 }
@@ -87,6 +88,7 @@ export interface FlagEntry {
   kind: FlagKind;
   applies: string[];
   neverRetire?: boolean;
+  retired?: boolean;
   requires?: string[];
   pending?: boolean;
   notApplicable?: string[];
@@ -173,16 +175,13 @@ export interface Environment {
   enrollmentExemptions?: Record<string, string>;
   providerOwnedCRDGroups?: Record<string, string>;
   features?: Record<string, boolean>;
+  componentsOff?: string[];
   backup?: BackupDeclaration;
   alertEmail?: {
     addresses?: string[];
     smtp?: { host?: string; port?: number; from?: string };
   };
-  platform: {
-    domain: string;
-    organizationId: string;
-    internalDomain?: string;
-  };
+  platform: { domain: string; organizationId: string; internalDomain?: string };
   gateway?: GatewayRef;
   gateways?: { internal?: GatewayEntry; external?: GatewayEntry };
   secrets: { storeName: string; sourceNamespace: string };
@@ -193,7 +192,6 @@ export interface Environment {
 
 export type SeedProvenance =
   { signed: true; issuer: string; identity: string } | { signed: false };
-
 export interface SeedEvidence {
   method: string;
   source: string;
@@ -254,24 +252,31 @@ export interface GoldenPathDeliveryValues {
   revision: string;
   environment: string;
   templateImages: Record<string, { image: string; digest: string }>;
+  appImages?: Record<string, { frontend: string; bff: string }>;
+  claimedNames?: Record<string, string[]>;
   ingress: {
     platformDomain: string;
     gatewayClassName: string;
     internalDomain?: string;
     internalGateway?: { name: string; namespace: string };
-    externalGateway?: { name: string; namespace: string };
+    externalGateway?: { name: string; namespace: string; issuer?: string };
   };
   serviceListenerSets?: boolean;
+  goldenPathExternalFrontend?: boolean;
+  goldenPathSessionClaimPruneGuard?: boolean;
   sharedGateway?: boolean;
   templateAdmission?: boolean;
   safetyDefaults?: boolean;
   imageDigestEnv?: boolean;
   serviceIdentity?: boolean;
   bffSharedSession?: boolean;
+  bffNoTokens?: boolean;
   serviceDatabases?: boolean;
   migrationHook?: boolean;
+  dynamicDdlCredential?: boolean;
   undercurrentDelivery?: boolean;
   appDelivery?: boolean;
+  registryAddress?: string;
   autoscaling?: boolean;
   serviceRecords?: boolean;
   suborgTenancy?: boolean;
@@ -304,7 +309,7 @@ export interface Repository {
   goldenPathDelivery?: GoldenPathDeliveryValues | undefined;
   suborgDelivery?: { repoURL: string } | undefined;
   sopsRecipients?: string[] | undefined;
-  registeredServices?: readonly string[] | undefined;
+  serviceRecords?: { name: string; organization: string }[] | undefined;
   backupFacts?: BackupFacts | undefined;
   suborgs?: readonly string[] | undefined;
   foreignNames?: readonly string[] | undefined;

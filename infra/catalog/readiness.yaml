@@ -38,6 +38,8 @@
             "kore-policy-sync",
             "kore-hostname-ownership-templates",
             "kore-hostname-ownership",
+            "kore-external-gateway-admission-templates",
+            "kore-external-gateway-admission",
             "kore-workload-defaults-templates",
             "kore-workload-defaults",
             "kore-pvc-ownership-templates",
@@ -211,6 +213,12 @@
         "step": 11,
         "capability": "endpoint",
         "components": ["kore-canary-prober"]
+      },
+      {
+        "name": "service-probes",
+        "step": 11,
+        "capability": "endpoint",
+        "components": ["kore-service-probes"]
       }
     ]
 }

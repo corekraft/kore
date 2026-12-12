@@ -10,6 +10,7 @@ import {
   findRoot,
   loadRepository,
   type Repository,
+  validateRepository,
 } from "../../src/config/index.js";
 
 const run = promisify(execFile);
@@ -122,4 +123,21 @@ test("the prober chart accepts a features map that is handed in, with image and 
   ]);
   assert.match(stdout, /^kind: CronJob$/m);
   assert.match(stdout, /^kind: Deployment$/m);
+});
+
+test("the real catalog refuses canary-prober on where the environment leaves the platform DNS out, before any cluster work", async () => {
+  const base = await loadRepository("local");
+  const repository: Repository = {
+    ...base,
+    environment: {
+      ...base.environment,
+      name: "vps",
+      componentsOff: ["kore-platform-dns"],
+      features: { [proberFlag]: true },
+    },
+  };
+  await assert.rejects(
+    validateRepository(repository),
+    /canary-prober is on, but the environment leaves out kore-platform-dns/,
+  );
 });

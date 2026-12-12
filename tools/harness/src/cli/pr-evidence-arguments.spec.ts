@@ -23,8 +23,10 @@ vi.mock("../sender/index.js", () => ({
   signedBody: vi.fn(),
   withoutSender: vi.fn(),
 }));
+vi.mock("./pr-author-marker.js");
 vi.mock("../outcome/index.js", () => ({ recordedOutcomeReader: vi.fn() }));
 vi.mock("../judge/index.js", () => ({
+  UPSTREAM_RULE: "judge-upstream-gate",
   JudgeError: class JudgeFault extends Error {},
 }));
 vi.mock("../hook/index.js", () => ({

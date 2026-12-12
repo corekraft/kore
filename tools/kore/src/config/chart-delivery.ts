@@ -5,6 +5,7 @@ import {
   databaseRoleSplitFlag,
   databaseRoutesFlag,
   enabledComponents,
+  externalGatewaySuborgRoutesFlag,
   inClusterCaFlag,
   featureEnabled,
   gatewayClassName,
@@ -32,9 +33,11 @@ export interface ChartDeliveryValues {
   databaseBackups?: true;
   backupNamespaces?: string[];
   dynamicDdlCredential?: true;
+  platformMirror?: string;
   inClusterCa?: true;
   workloadDefaults?: true;
   pvcOwnership?: true;
+  externalGatewayAdmission?: true;
   syncWindow?: true;
   organizationId?: string;
   gatewayName?: string;
@@ -42,6 +45,7 @@ export interface ChartDeliveryValues {
 }
 
 const dynamicDdlCredentialFlag = "dynamic-ddl-credential";
+const postgresqlImageMirrorFlag = "postgresql-image-mirror";
 const imagePolicy = "kore-image-policy";
 const digestPattern = /^sha256:[0-9a-f]{64}$/;
 const chartPattern = /^[^@:\s/]+(:[0-9]+)?(\/[^@:\s/]+)+$/;
@@ -125,6 +129,24 @@ function copyNamespaces(repository: Repository): string[] {
   return [...new Set([backupCopyNamespace, ...claims, ...platform])].sort();
 }
 
+function platformMirrorValues(
+  repository: Repository,
+): Pick<ChartDeliveryValues, "platformMirror"> {
+  const mirror = repository.environment.platformMirror;
+  return featureEnabled(repository.environment, postgresqlImageMirrorFlag) &&
+    mirror
+    ? { platformMirror: mirror }
+    : {};
+}
+
+function externalGatewayAdmissionValues(
+  repository: Repository,
+): Pick<ChartDeliveryValues, "externalGatewayAdmission"> {
+  return featureEnabled(repository.environment, externalGatewaySuborgRoutesFlag)
+    ? { externalGatewayAdmission: true }
+    : {};
+}
+
 export function chartDeliveryValues(
   repository: Repository,
   lock: unknown,
@@ -156,6 +178,7 @@ export function chartDeliveryValues(
     ...(featureEnabled(repository.environment, dynamicDdlCredentialFlag)
       ? { dynamicDdlCredential: true as const }
       : {}),
+    ...platformMirrorValues(repository),
     ...(featureEnabled(repository.environment, inClusterCaFlag)
       ? { inClusterCa: true as const }
       : {}),
@@ -165,6 +188,7 @@ export function chartDeliveryValues(
     ...(featureEnabled(repository.environment, pvcOwnershipAdmissionFlag)
       ? { pvcOwnership: true as const }
       : {}),
+    ...externalGatewayAdmissionValues(repository),
     ...(featureEnabled(repository.environment, platformSyncWindowFlag)
       ? { syncWindow: true as const }
       : {}),

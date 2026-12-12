@@ -60,8 +60,8 @@ test("each command's mutating actions are exactly the actions that change its en
     policy: [],
     cluster: ["up", "stop", "destroy"],
     platform: ["bootstrap", "up", "gate-check", "stop", "destroy", "uninstall"],
-    data: ["export", "restore"],
-    backup: ["prune"],
+    data: ["export", "restore", "backup", "clone", "openbao-restore"],
+    backup: ["prune", "ledger-copy"],
     app: ["up", "down"],
     local: ["up", "down"],
     signer: ["swap-key"],
@@ -71,7 +71,7 @@ test("each command's mutating actions are exactly the actions that change its en
     dns: ["install", "uninstall"],
     eval: [],
     "app-images": [],
-    images: ["lock"],
+    images: ["lock", "copy-app"],
   });
 });
 

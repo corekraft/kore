@@ -10,6 +10,7 @@ import {
   orphanCheckDeferred,
 } from "./bootstrap.js";
 import { assertNoOrphanedReleases } from "./gated-release.js";
+import { checkOrphansOrRemove } from "./rollout-removal.js";
 import {
   awaitArgocdDelivery,
   awaitSigninApplications,
@@ -28,6 +29,7 @@ vi.mock("./bootstrap.js");
 vi.mock("./handover.js");
 vi.mock("./enrollment.js");
 vi.mock("./gated-release.js");
+vi.mock("./rollout-removal.js");
 vi.mock("./platform-state.js");
 
 const local = fakeRepository({ provider: "k3d" });
@@ -51,8 +53,14 @@ let order: string[];
 
 beforeEach(() => {
   order = [];
+  vi.mocked(checkOrphansOrRemove).mockImplementation((repo, runner) =>
+    assertNoOrphanedReleases(repo, runner),
+  );
   const record = (name: string) => async () => void order.push(name);
-  vi.mocked(bootstrapControllers).mockImplementation(record("bootstrap"));
+  vi.mocked(bootstrapControllers).mockImplementation(async (repo) => {
+    order.push("bootstrap");
+    return repo;
+  });
   vi.mocked(installLocalTrust).mockImplementation(record("trust"));
   vi.mocked(ensureGatewayNamespace).mockImplementation(record("marks"));
   vi.mocked(reconcileConfigurations).mockImplementation(record("configure"));
@@ -82,12 +90,36 @@ test("platform up bootstraps the controllers before anything else", async () => 
   expect(order[0]).toBe("bootstrap");
 });
 
+test("platform up gives the repository that bootstrap returned to every step after it, so the later steps see the live alert settings", async () => {
+  const filled = fakeRepository({
+    provider: "k3d",
+    features: { "platform-alert-keep": true },
+  });
+  vi.mocked(bootstrapControllers).mockResolvedValue(filled);
+  const { runner } = fakeRunner();
+  await platformUp(local, runner);
+  expect(installLocalTrust).toHaveBeenCalledWith(filled, runner);
+  expect(reconcileConfigurations).toHaveBeenCalledWith(filled, runner, {
+    onHost: false,
+  });
+  expect(awaitArgocdDelivery).toHaveBeenCalledWith(filled, runner);
+  expect(reconcileStagedConfigurations).toHaveBeenCalledWith(filled, runner, {
+    onHost: false,
+  });
+  expect(awaitSigninApplications).toHaveBeenCalledWith(filled, runner);
+  expect(enrollPlatformNamespaces).toHaveBeenCalledWith(filled, runner);
+  expect(openApplicationAdmission).toHaveBeenCalledWith(filled, runner);
+  expect(writePlatformState).toHaveBeenCalledWith(filled, "ready");
+});
+
 test("platform up with recover set hands it to the controller bootstrap, which asks the recover gate before anything else", async () => {
   const { runner } = fakeRunner();
   await platformUp(local, runner, { recover: true });
   expect(bootstrapControllers).toHaveBeenCalledWith(local, runner, {
     orphanCheck: "caller",
     recover: true,
+    refuseLiveHold: true,
+    onHost: false,
   });
 });
 
@@ -96,6 +128,8 @@ test("platform up with recover unset hands the controller bootstrap no recover, 
   await platformUp(local, runner);
   expect(bootstrapControllers).toHaveBeenCalledWith(local, runner, {
     orphanCheck: "caller",
+    refuseLiveHold: true,
+    onHost: false,
   });
   expect(order[0]).toBe("bootstrap");
 });
@@ -148,9 +182,13 @@ test("the configuration is reconciled after trust, then the Argo CD delivery is 
 test("the configuration and the Argo CD delivery are each given the repository and runner of this run", async () => {
   const { runner } = fakeRunner();
   await platformUp(local, runner);
-  expect(reconcileConfigurations).toHaveBeenCalledWith(local, runner);
+  expect(reconcileConfigurations).toHaveBeenCalledWith(local, runner, {
+    onHost: false,
+  });
   expect(awaitArgocdDelivery).toHaveBeenCalledWith(local, runner);
-  expect(reconcileStagedConfigurations).toHaveBeenCalledWith(local, runner);
+  expect(reconcileStagedConfigurations).toHaveBeenCalledWith(local, runner, {
+    onHost: false,
+  });
 });
 
 test("enrollment runs after the delivery wait, and before the gate opens", async () => {
@@ -236,6 +274,8 @@ test("up hands the orphan check to itself and runs it after the configuration, b
   await platformUp(local, fakeRunner().runner);
   expect(bootstrapControllers).toHaveBeenCalledWith(local, expect.anything(), {
     orphanCheck: "caller",
+    refuseLiveHold: true,
+    onHost: false,
   });
   expect(order).toEqual([
     "bootstrap",
@@ -249,6 +289,18 @@ test("up hands the orphan check to itself and runs it after the configuration, b
     "open-gate",
     "state:ready",
   ]);
+});
+
+test("up runs the removal in place of the deferred orphan check, after the configuration, on an on-host run with the flag on", async () => {
+  vi.mocked(orphanCheckDeferred).mockReturnValue(true);
+  vi.mocked(featureEnabled).mockReturnValue(true);
+  vi.mocked(checkOrphansOrRemove).mockImplementation(async () => {
+    order.push("removal");
+  });
+  const { runner } = fakeRunner();
+  await platformUp(local, runner, { onHost: true });
+  expect(checkOrphansOrRemove).toHaveBeenCalledWith(local, runner, true);
+  expect(order.slice(2, 4)).toEqual(["configure", "removal"]);
 });
 
 test("a deferred orphan refusal fails up after configuring, and leaves the gate closed and the state unwritten", async () => {

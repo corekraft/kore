@@ -3,7 +3,7 @@ status: accepted
 scope: platform
 summary: The factory runs one lane per product: a domain product is a domain found by grouping capabilities, and a cross-domain product owns only the integration of the domains it needs.
 date: 2026-11-28
-last-verified: 2026-11-28
+last-verified: 2026-12-09
 ---
 
 # ADR 0190: Lanes are products built from capabilities
@@ -37,9 +37,9 @@ split between `config/` and `delivery/`.
 - **The owner ranks products and capabilities; priority is computed** from
   that ranking, what each item unblocks and its size, never set by a lane.
   Products compete for writers, reviews and merge slots by that priority.
-- **Limits sit on the slow stages,** not on the number of agents: open pull
-  requests per product, approved but unlanded pull requests, and unproven
-  dark flags. Landing goes through a merge queue: the harness's, serialized
+- **Limits sit on the slow stages,** not on the number of agents: approved
+  but unlanded pull requests and unproven dark flags. Open pull requests per
+  product have no limit (see the amendment below). Landing goes through a merge queue: the harness's, serialized
   through the coordinator's `judge merge`, not GitHub's, whose merge groups
   re-run paid CI and would need a ruleset change.
 - **Parallelism comes from the plan.** The dependency graph sets how much can
@@ -58,3 +58,14 @@ split between `config/` and `delivery/`.
   domain's documents ([ADR 0193](0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md)).
 - A domain judge and the existing principles review both pass a change, so a
   domain's shared assumptions are checked from outside it.
+
+## Amendment, 2026-12-09: no limit on open pull requests per product
+
+The owner removed the limit of 2 open pull requests per product. With that
+limit, one product lead and an open-to-merge median near 1 hour landed about
+2 pull requests per hour. Over 2026-12-08 and 2026-12-09 the factory merged
+about 3.3 pull requests per hour, and `harness flow constraint` named slot
+wait as the largest wait (440 open spans), while the agent host load was
+about 0.6 and 286 ready tickets waited. The limit held work back on an idle
+host, so a product lead now starts a writer for each ready ticket. The other
+two limits and the load guard in the product lead's definition stay.

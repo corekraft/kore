@@ -122,18 +122,20 @@ test("local is not refused for service-listener-sets with platform-hostname-owne
         "platform-shared-gateway": true,
         "service-listener-sets": true,
         "platform-hostname-ownership": true,
+        "policy-inventory": true,
         "suborg-tenancy": true,
       }),
     ),
   );
 });
 
-test("with the three listener-set flags on, each suborg keeps its platform wildcard and loses the internal one, which the Organization composition owns", async () => {
+test("with the three listener-set flags on, platform and each suborg keep only their outer wildcard: the Organization composition owns each suborg's internal one and makes none for the root organization platform", async () => {
   const rendered = await renderCertificate(
     await vpsWithListenerSets(true, true),
     ["reference", "team-a"],
   );
   assert.deepEqual(wildcardNames(rendered), [
+    ["*.platform.example.com"],
     ["*.reference.example.com"],
     ["*.team-a.example.com"],
   ]);
@@ -145,6 +147,8 @@ test("with service-listener-sets on but suborg-tenancy off, no composition issue
     ["reference"],
   );
   assert.deepEqual(wildcardNames(rendered), [
+    ["*.platform.example.com"],
+    ["*.platform.internal.example.com"],
     ["*.reference.example.com"],
     ["*.reference.internal.example.com"],
   ]);
@@ -156,6 +160,8 @@ test("with the listener-set flags off, the platform chart issues both wildcards 
     ["reference"],
   );
   assert.deepEqual(wildcardNames(rendered), [
+    ["*.platform.example.com"],
+    ["*.platform.internal.example.com"],
     ["*.reference.example.com"],
     ["*.reference.internal.example.com"],
   ]);

@@ -31,6 +31,7 @@ vi.mock("../config/index.js", () => ({
   suborgDeliveryArgs: vi.fn(),
   applicationImageArgs: vi.fn(),
   registeredServiceHelmArgs: vi.fn(),
+  probeTargetHelmArgs: vi.fn(() => []),
   registryConsumers: ["oci-registry", "kore-image-policy"],
   registryHelmArgs: vi.fn(),
 }));
@@ -160,7 +161,10 @@ test("a component's registered Service names come from the config domain, given 
     'services=["shop"]',
   ]);
   const args = helmUpgradeArgs(
-    { ...repository, registeredServices: ["shop"] },
+    {
+      ...repository,
+      serviceRecords: [{ name: "shop", organization: "platform" }],
+    },
     fakeComponent({ name: "kore-service-observability" }),
   );
   expect(args.slice(-2)).toEqual(["--set-json", 'services=["shop"]']);

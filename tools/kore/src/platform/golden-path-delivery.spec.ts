@@ -5,6 +5,7 @@ import {
   gatewayClassName,
   helmInstalledComponents,
   keycloakHostname,
+  featureEnabled,
   platformPlan,
 } from "../config/index.js";
 import { withLockedApplicationImages } from "./golden-path-delivery-app-lock.js";
@@ -18,9 +19,11 @@ import {
 
 vi.mock("node:fs/promises");
 vi.mock("../config/index.js");
+vi.mock("./golden-path-delivery-app-references.js");
 vi.mock("./kore-repository.js");
 vi.mock("./golden-path-delivery-app-lock.js");
 vi.mock("./golden-path-delivery-database-claims.js");
+vi.mock("./golden-path-delivery-undercurrent.js");
 
 const sha = "a".repeat(40);
 const digest = (c: string) => `sha256:${c.repeat(64)}`;
@@ -58,6 +61,7 @@ beforeEach(() => {
   ]);
   vi.mocked(committedEnvironment).mockReturnValue(repository.environment.name);
   vi.mocked(gatewayClassName).mockReturnValue("agentgateway");
+  vi.mocked(featureEnabled).mockReturnValue(false);
   vi.mocked(keycloakHostname).mockReturnValue("keycloak.kore.internal");
   vi.mocked(platformPlan).mockReturnValue({
     domain: "kore.internal",
@@ -87,6 +91,8 @@ test("the values carry the lock's digests, the checked-out commit and the enviro
     ingress: {
       platformDomain: "kore.internal",
       gatewayClassName: "agentgateway",
+      recordOrganizationHost: false,
+      platformOrganization: "platform",
     },
     sharedGateway: false,
     autoscaling: false,

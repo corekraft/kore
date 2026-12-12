@@ -9,6 +9,7 @@ import { findRoot } from "../../src/config/index.js";
 
 const run = promisify(execFile);
 const revision = "c".repeat(40);
+const registryAddress = "registry.kore.internal:5000";
 const lockEntries = JSON.stringify({
   "static-frontend": {
     image: "ghcr.io/corekraft/kore/static-frontend-template",
@@ -30,6 +31,8 @@ async function render(extra: string[]): Promise<string> {
     "repoURL=https://github.com/corekraft/kore.git",
     "--set",
     `revision=${revision}`,
+    "--set",
+    `registryAddress=${registryAddress}`,
     "--set-json",
     `templateImages=${lockEntries}`,
     ...extra,
@@ -123,7 +126,10 @@ test("with suborgTenancy on the records Application syncs the environment's serv
   const app = records(await render(tenancy));
   assert.ok(app, "the records Application is rendered");
   assert.match(app, /path: "infra\/environments\/local\/services"/);
-  assert.match(app, /include: "\*\.json"\n\s+exclude: "\*\.release\.json"/);
+  assert.match(
+    app,
+    /include: "\*\.json"\n\s+exclude: "\{\*\.release\.json,undercurrent\.json\}"/,
+  );
   assert.doesNotMatch(app, /infra\/services/);
   assert.match(app, /prune: false/);
 });
@@ -234,13 +240,13 @@ test("with suborgTenancy and app-delivery on each Deployment and the migration J
     "--set",
     "appDelivery=true",
   ]);
-  const released = (reference: string) =>
-    `${reference.split("@")[0]}@${releaseDigest}`;
+  const released = (component: string) =>
+    `${registryAddress}/corekraft/${service}/${component}@${releaseDigest}`;
   assert.deepEqual(imagesOf(manifests, "Deployment"), [
-    released(appBff),
-    released(appFrontend),
+    released("bff"),
+    released("frontend"),
   ]);
-  assert.deepEqual(imagesOf(manifests, "Job"), [released(appBff)]);
+  assert.deepEqual(imagesOf(manifests, "Job"), [released("bff")]);
 });
 
 test("with suborgTenancy on the workload prunes a deleted record and the records Application keeps every object it applied", async () => {

@@ -3,6 +3,8 @@ import type { BaseOverlay, FlagConstant } from "./hints.js";
 import { nonTestSources } from "./source-kind.js";
 import type { GateTexts } from "./upstream-gate.js";
 import { fileAt } from "./hostname-claims-tree.js";
+import { featuresOf } from "./overlay-features.js";
+import { flagConstants, harnessFlagConstantsOf } from "./flag-constants.js";
 import { MANIFEST, VERSIONS } from "./tooling.js";
 
 export type Api = (args: readonly string[]) => Promise<string>;
@@ -86,49 +88,16 @@ export async function mergeBaseOf(
 
 const OVERLAY = /^infra\/environments\/[^/]+\/environment\.yaml$/;
 
-function featuresOf(text: string): Record<string, unknown> | null {
-  try {
-    const features = (JSON.parse(text) as { features?: unknown } | null)
-      ?.features;
-    if (features === undefined) {
-      return {};
-    }
-    return typeof features === "object" &&
-      features !== null &&
-      !Array.isArray(features)
-      ? (features as Record<string, unknown>)
-      : null;
-  } catch (error) {
-    if (error instanceof SyntaxError) {
-      return null;
-    }
-    throw error;
-  }
-}
-
 const lines = (text: string): string[] =>
   text.split("\n").filter((line) => line.length > 0);
 
 const FEATURES = "tools/kore/src/config/features.ts";
 
-const EXPORTED_STRING =
-  /^export const ([A-Za-z_$][\w$]*)\s*(?::\s*string\s*)?=\s*(["'`])([^"'`\n]*)\2/gm;
-
-function flagConstants(text: string): FlagConstant[] {
-  return [...text.matchAll(EXPORTED_STRING)].flatMap((m) =>
-    m[1] === undefined || m[3] === undefined
-      ? []
-      : [{ name: m[1], flag: m[3] }],
-  );
-}
-
 async function flagConstantsOf(
   api: Api,
   repo: string,
-  baseSha: string,
-  headSha: string,
+  mergeBase: string,
 ): Promise<{ constants: FlagConstant[]; unreadable: string[] }> {
-  const mergeBase = await mergeBaseOf(api, repo, baseSha, headSha);
   const text = await fileAt(api, repo, FEATURES, mergeBase);
   return text === undefined
     ? { constants: [], unreadable: [FEATURES] }
@@ -141,7 +110,8 @@ export async function baseFlagConstants(
   baseSha: string,
   headSha: string,
 ): Promise<FlagConstant[]> {
-  return (await flagConstantsOf(api, repo, baseSha, headSha)).constants;
+  const mergeBase = await mergeBaseOf(api, repo, baseSha, headSha);
+  return (await flagConstantsOf(api, repo, mergeBase)).constants;
 }
 
 export async function baseOverlays(
@@ -193,12 +163,19 @@ export async function flagSources(
   repo: string,
   baseSha: string,
   headSha: string,
+  files: readonly ChangedFile[],
 ): Promise<FlagSources> {
-  const [overlays, found] = await Promise.all([
+  const mergeBase = await mergeBaseOf(api, repo, baseSha, headSha);
+  const [overlays, found, harness] = await Promise.all([
     baseOverlays(api, repo, baseSha, headSha),
-    flagConstantsOf(api, repo, baseSha, headSha),
+    flagConstantsOf(api, repo, mergeBase),
+    harnessFlagConstantsOf(api, repo, mergeBase, headSha, files),
   ]);
-  return { overlays, constants: found.constants, unreadable: found.unreadable };
+  return {
+    overlays,
+    constants: [...found.constants, ...harness],
+    unreadable: found.unreadable,
+  };
 }
 
 export async function withManifestSides(

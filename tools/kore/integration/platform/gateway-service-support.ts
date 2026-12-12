@@ -4,17 +4,19 @@ import { type Repository } from "../../src/config/index.js";
 import { helmTemplateArgs } from "../../src/platform/index.js";
 import { withAbsoluteChart } from "../../src/testing/index.js";
 
-export function render(repository: Repository): string {
+export function render(
+  repository: Repository,
+  extraArgs: string[] = [],
+): string {
   const component = repository.catalog.components.find(
     (c) => c.name === "kore-platform-config",
   )!;
   return execFileSync(
     "helm",
-    withAbsoluteChart(
-      repository,
-      component,
-      helmTemplateArgs(repository, component),
-    ),
+    withAbsoluteChart(repository, component, [
+      ...helmTemplateArgs(repository, component),
+      ...extraArgs,
+    ]),
     { cwd: repository.root, encoding: "utf8" },
   );
 }

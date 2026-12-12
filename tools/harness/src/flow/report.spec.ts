@@ -10,6 +10,7 @@ import {
   outcomes,
   unstampedSpawns,
 } from "./idea-metrics.js";
+import { mergeStageSplitIn, type MergeStageSplit } from "./merge-stage.js";
 import { groupByIdea, select } from "./select.js";
 import { inWindow, scopeOf, windowOf } from "./scope.js";
 import { Tally } from "./tally.js";
@@ -29,6 +30,7 @@ import {
 
 vi.mock("./github-waits.js");
 vi.mock("./idea-metrics.js");
+vi.mock("./merge-stage.js");
 vi.mock("./select.js");
 vi.mock("./scope.js");
 vi.mock("./tally.js");
@@ -42,6 +44,7 @@ beforeEach(() => {
   vi.mocked(newLife).mockReturnValue(fakeLife());
   cover(new Map());
   vi.mocked(unstampedSpawns).mockReturnValue({ total: 0, withReason: 0 });
+  vi.mocked(mergeStageSplitIn).mockReturnValue({});
 });
 
 describe("buildReport scope and ideas", () => {
@@ -49,13 +52,12 @@ describe("buildReport scope and ideas", () => {
     const tally = fakeTally();
     vi.mocked(tally.stages).mockReturnValue([]);
     const r = run([]);
-    expect(r.version).toBe(44);
+    expect(r.version).toBe(45);
     expect(r.asOf).toBe("1970-01-01T00:00:01.000Z");
     expect(r.scope).toBe(SCOPE);
     expect(r.stages).toEqual([]);
     expect(scopeOf).toHaveBeenCalledWith({ asOf: ASOF, minCompletedIdeas: 1 });
   });
-
   it("counts a completed idea only when its outcome is inside the window", () => {
     fakeTally();
     const own1 = [ev(1, "issue.opened")];
@@ -270,6 +272,21 @@ describe("buildReport GitHub waits", () => {
     );
     run([]);
     expect(githubWaits).toHaveBeenCalledWith(expect.any(Tally), [], [[0, 30]]);
+  });
+});
+
+describe("buildReport merge stage split", () => {
+  it("holds the merge stage split its merge stage module gives for the window and the options", () => {
+    fakeTally();
+    const split = {
+      queueWait: { count: 1, p50Seconds: 100, p60Seconds: 100 },
+      timeToReviewStart: { count: 0, p50Seconds: null, p60Seconds: null },
+      reviewTime: { count: 0, p50Seconds: null, p60Seconds: null },
+    } satisfies MergeStageSplit;
+    vi.mocked(mergeStageSplitIn).mockReturnValue({ mergeStageSplit: split });
+    const options = { asOf: ASOF, minCompletedIdeas: 0, mergeStage: true };
+    expect(buildReport([], options).mergeStageSplit).toBe(split);
+    expect(mergeStageSplitIn).toHaveBeenCalledWith([], WINDOW, options);
   });
 });
 

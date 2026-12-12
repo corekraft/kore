@@ -5,6 +5,7 @@ import {
   briefSessionName,
   callSignature,
   humanText,
+  isAgentSetting,
   isOrchestratorBrief,
   ownWords,
   phrasesOf,
@@ -18,6 +19,19 @@ import {
 
 const GUARD_TAG = /\[guard:([a-z0-9-]+)\]/g;
 const SLASH_COMMAND = /<command-name>\/?([a-z0-9:-]+)<\/command-name>/;
+
+const typedContent = (content: unknown): string => {
+  if (typeof content === "string") {
+    return content;
+  }
+  if (!Array.isArray(content)) {
+    return "";
+  }
+  return (content as Block[])
+    .filter((block) => block.type === "text")
+    .map((block) => block.text ?? "")
+    .join("\n");
+};
 
 type Ordered =
   | { kind: "call"; id: string; name: string; signature: string }
@@ -113,6 +127,10 @@ const LEADING_TAG =
 const tagsIn = (text: string): string[] =>
   [...text.matchAll(GUARD_TAG)].map((match) => match[1] ?? "");
 
+export interface AnalysisOptions {
+  launchPromptExclusion?: boolean;
+}
+
 export class SessionAnalysis {
   readonly guards: Record<string, GuardCounts> = {};
   readonly failures: { tool: string; error: string }[] = [];
@@ -131,13 +149,17 @@ export class SessionAnalysis {
   private readonly calls = new Map<string, string>();
   private readonly excerpts = new Map<string, string>();
   private failedSinceHuman = false;
+  private launchOpen = false;
+  private readonly launchPromptExclusion: boolean;
 
-  constructor(session: Transcript) {
+  constructor(session: Transcript, options: AnalysisOptions = {}) {
+    this.launchPromptExclusion = options.launchPromptExclusion === true;
     for (const event of session.events) {
       for (const block of blocksOf(event)) {
         this.block(event, block);
       }
       this.attachment(event);
+      this.launchOpen ||= isAgentSetting(event);
       this.human(event);
       this.slash(event);
     }
@@ -265,7 +287,9 @@ export class SessionAnalysis {
       this.sessionName = briefSessionName(text);
     }
     const own = ownWords(text);
-    const brief = isOrchestratorBrief(text);
+    const launch = this.launchPromptExclusion && this.launchOpen;
+    this.launchOpen = false;
+    const brief = launch || isOrchestratorBrief(text);
     if (!brief && (this.failedSinceHuman || readsAsCorrection(own))) {
       for (const phrase of phrasesOf(own)) {
         this.phrases.push({ phrase, line: event.line });
@@ -275,11 +299,10 @@ export class SessionAnalysis {
   }
 
   private slash(event: TranscriptEvent): void {
-    const content = event.message?.content;
-    if (typeof content !== "string" || event.type !== "user") {
+    if (event.type !== "user") {
       return;
     }
-    const match = SLASH_COMMAND.exec(content);
+    const match = SLASH_COMMAND.exec(typedContent(event.message?.content));
     if (match) {
       this.slashCommands.push(match[1] ?? "");
     }

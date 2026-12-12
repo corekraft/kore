@@ -2,10 +2,11 @@
   "environment": "vps",
   "gateway": { "port": 443, "certificateSecret": "kore-local-tls" },
   "issuer": { "name": "kore-local-ca" },
+  "acmeDns01": { "certificateIssuer": "letsencrypt-production" },
   "secrets": { "sourceNamespace": "external", "storeName": "platform-secrets" },
   "externalGateway":
     {
-      "service": { "nodePort": 30080 },
+      "service": { "nodePort": 30080, "httpsNodePort": 30444 },
       "limits":
         {
           "concurrentRequests": 256,

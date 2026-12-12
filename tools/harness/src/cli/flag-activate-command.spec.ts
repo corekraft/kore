@@ -1,7 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  activationProof,
+  activationProofWithRunGate,
+  exitAfterCleanupTicket,
   flagRequires,
+  parseManifest,
+  readManifestText,
   readOverlay,
   withFlagOn,
 } from "../flag/index.js";
@@ -9,17 +12,22 @@ import { openLedger } from "./ledger-commands.js";
 import { noOutcomeMessage } from "./flag-activate-messages.js";
 import { provenanceOn } from "./outcome-provenance.js";
 import { activate } from "./flag-activate-command.js";
+import { recordedLabels } from "./flag-activation-records.js";
 import type { CommandContext } from "../runtime/index.js";
 import { fakeContext, fakeLedger, NOW } from "./command-support.js";
 
 vi.mock("../idea/index.js", () => ({ IdeaRepository: vi.fn() }));
-vi.mock("./ledger-commands.js");
-vi.mock("./flag-activate-messages.js");
-vi.mock("./outcome-provenance.js");
+vi.mock("./ledger-commands.js", () => ({ openLedger: vi.fn() }));
+vi.mock("./flag-activation-records.js", () => ({ recordedLabels: vi.fn() }));
+vi.mock("./flag-activate-messages.js", () => ({ noOutcomeMessage: vi.fn() }));
+vi.mock("./outcome-provenance.js", () => ({ provenanceOn: vi.fn() }));
 vi.mock("../flag/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../flag/index.js")>()),
-  activationProof: vi.fn(),
+  activationProofWithRunGate: vi.fn(),
+  exitAfterCleanupTicket: vi.fn(() => Promise.resolve(0)),
   flagRequires: vi.fn(),
+  readManifestText: vi.fn(),
+  parseManifest: vi.fn(() => []),
   proofEnvironments: vi.fn(
     (_fs: unknown, _root: string, target: { environment: string }) =>
       Promise.resolve(target.environment),
@@ -57,12 +65,18 @@ function overlay(on: boolean) {
 }
 
 beforeEach(() => {
+  vi.mocked(readManifestText).mockResolvedValue('{"flags":[]}');
+  vi.mocked(parseManifest).mockReturnValue([]);
   vi.mocked(flagRequires).mockResolvedValue([]);
   vi.mocked(readOverlay).mockResolvedValue(overlay(false));
-  vi.mocked(activationProof).mockResolvedValue({ proof: PROOF, refused: [] });
+  vi.mocked(activationProofWithRunGate).mockResolvedValue({
+    proof: PROOF,
+    refused: [],
+  });
   vi.mocked(withFlagOn).mockReturnValue("TURNED ON");
   vi.mocked(provenanceOn).mockResolvedValue(false);
   vi.mocked(openLedger).mockResolvedValue({ ledger: fakeLedger().ledger });
+  vi.mocked(recordedLabels).mockResolvedValue(new Set());
 });
 
 describe("flag activate refusals before any write", () => {
@@ -104,6 +118,28 @@ describe("flag activate refusals before any write", () => {
     );
     expect(writeFile).not.toHaveBeenCalled();
   });
+});
+
+describe("flag activate on a retired flag", () => {
+  it("refuses a retired flag, saying it is retired, and leaves the overlay alone", async () => {
+    vi.mocked(parseManifest).mockReturnValue([
+      {
+        name: FLAG,
+        kind: "harness",
+        applies: ["local"],
+        requires: [],
+        pending: false,
+        notApplicable: [],
+        retired: true,
+      },
+    ]);
+    const { context, err, writeFile } = flagContext();
+    expect(await activate.run(context)).toBe(FAILED);
+    expect(err()).toContain(
+      `${FLAG} is retired, so flag activate changes nothing`,
+    );
+    expect(writeFile).not.toHaveBeenCalled();
+  });
 
   it("says none is declared when the overlay has no flags", async () => {
     vi.mocked(readOverlay).mockResolvedValue({
@@ -116,7 +152,7 @@ describe("flag activate refusals before any write", () => {
   });
 
   it("refuses a flag with no verification outcome: passes the overlay to the wording module and throws what it returns, leaving the overlay unchanged", async () => {
-    vi.mocked(activationProof).mockResolvedValue(NO_PROOF);
+    vi.mocked(activationProofWithRunGate).mockResolvedValue(NO_PROOF);
     noOutcome.mockReturnValue("NO OUTCOME MESSAGE");
     const { context, err, writeFile } = flagContext();
     expect(await activate.run(context)).toBe(FAILED);
@@ -142,7 +178,7 @@ describe("flag activate help names --path for a live run while proof-provenance 
 
 describe("flag activate refusal while proof-provenance is on", () => {
   it("tells the wording module that proof-provenance is on, so the live-run command names --path", async () => {
-    vi.mocked(activationProof).mockResolvedValue(NO_PROOF);
+    vi.mocked(activationProofWithRunGate).mockResolvedValue(NO_PROOF);
     vi.mocked(provenanceOn).mockResolvedValue(true);
     noOutcome.mockReturnValue("NO OUTCOME MESSAGE");
     const { context, err, writeFile } = flagContext();
@@ -216,11 +252,24 @@ describe("flag activate writes", () => {
       source: "live-run",
     });
   });
+
+  it("runs the cleanup ticket step for the flag after the overlay is written, and exits 0 from it", async () => {
+    vi.mocked(openLedger).mockResolvedValue({ ledger: fakeLedger().ledger });
+    const { context } = flagContext();
+    expect(await activate.run(context)).toBe(0);
+    expect(exitAfterCleanupTicket).toHaveBeenCalledTimes(1);
+    const call = vi.mocked(exitAfterCleanupTicket).mock.calls[0];
+    expect([call?.[1], call?.[2], call?.[3]?.environment]).toEqual([
+      "/repo",
+      FLAG,
+      "local",
+    ]);
+  });
 });
 
 describe("flag activate under an owner waiver", () => {
   it("says a flag turned on under an owner waiver rests on the waiver, not a live run", async () => {
-    vi.mocked(activationProof).mockResolvedValue({
+    vi.mocked(activationProofWithRunGate).mockResolvedValue({
       proof: { ...PROOF, source: "owner-waiver" },
       refused: [],
     });
@@ -244,26 +293,6 @@ describe("flag activate under an owner waiver", () => {
     expect(err()).toBe(
       `${FLAG} is on in local, but its ledger event was rejected: bad label. Fix the ledger, then rerun \`harness flag activate ${FLAG} --environment local\` to record it.\n`,
     );
-  });
-
-  it("does not rewrite a flag already on with its event recorded", async () => {
-    vi.mocked(readOverlay).mockResolvedValue(overlay(true));
-    const recorded = fakeLedger([{ label: `${FLAG}@local` }]);
-    vi.mocked(openLedger).mockResolvedValue({ ledger: recorded.ledger });
-    const { context, writeFile } = flagContext();
-    expect(await activate.run(context)).toBe(0);
-    expect(writeFile).not.toHaveBeenCalled();
-    expect(recorded.write).not.toHaveBeenCalled();
-  });
-
-  it("repairs a missing event on a flag already on, without rewriting the overlay", async () => {
-    vi.mocked(readOverlay).mockResolvedValue(overlay(true));
-    const unrecorded = fakeLedger([]);
-    vi.mocked(openLedger).mockResolvedValue({ ledger: unrecorded.ledger });
-    const { context, writeFile } = flagContext();
-    expect(await activate.run(context)).toBe(0);
-    expect(writeFile).not.toHaveBeenCalled();
-    expect(unrecorded.write).toHaveBeenCalledTimes(1);
   });
 });
 

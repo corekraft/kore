@@ -8,6 +8,7 @@ import {
   type RangeVerdict,
 } from "../host-update/index.js";
 import type { Command, CommandContext, CommandHelp } from "../runtime/index.js";
+import { rollout } from "./host-rollout-command.js";
 
 const ACCEPTED = 0;
 const HELD = 1;
@@ -127,4 +128,4 @@ const accept: Command = {
   },
 };
 
-export const hostCommands: Record<string, Command> = { accept };
+export const hostCommands: Record<string, Command> = { accept, rollout };

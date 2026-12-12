@@ -33,12 +33,6 @@ vi.mock("./tick-live-proof.js", () => ({
   liveProofsOn: vi.fn(),
 }));
 vi.mock("./tick-leased.js", () => ({ leasedPass: vi.fn() }));
-vi.mock("./tick-heartbeat.js", () => ({
-  TICK_HEARTBEAT_GAP_MS: 1,
-  TICK_STARTED: "tick.started",
-  TICK_STOPPED: "tick.stopped",
-  tickHeartbeat: vi.fn(),
-}));
 vi.mock("./tick-loop.js", () => ({
   TICK_LOOP_INTERVAL_MS: 1,
   TickLoop: vi.fn(),
@@ -85,15 +79,12 @@ const EXPORTED = [
   "TICK_COMMAND",
   "TICK_ENV",
   "TICK_FLAG",
-  "TICK_HEARTBEAT_GAP_MS",
   "TICK_JOB_LABEL",
   "TICK_LEASE_MAX_AGE_MS",
   "TICK_LOOP_INTERVAL_MS",
   "TICK_POLL_MS",
   "TICK_SELF_UPDATE_FAILED",
   "TICK_SELF_UPDATE_FLAG",
-  "TICK_STARTED",
-  "TICK_STOPPED",
   "Tick",
   "TickBounds",
   "TickCli",
@@ -112,6 +103,7 @@ const EXPORTED = [
   "checkPlan",
   "judgmentBrief",
   "leasedPass",
+  "lightPathFlagOn",
   "liveProofsOn",
   "loopProofsOn",
   "pieceNameProblem",
@@ -124,7 +116,6 @@ const EXPORTED = [
   "retroFlagOn",
   "runTicks",
   "tickFlagOn",
-  "tickHeartbeat",
   "tickSelfUpdateOn",
   "unsettledOf",
 ];

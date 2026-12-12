@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { isTooling } from "./tooling.js";
-import { add, ctx, del, file } from "./tooling.fixtures.js";
+import { file } from "./tooling.fixtures.js";
 
 describe("isTooling: paths", () => {
   it.each([
@@ -142,6 +142,18 @@ describe("isTooling: the full workflow", () => {
   });
 });
 
+describe("isTooling: the evidence workflow", () => {
+  it("is tooling for the exact workflow file", () => {
+    expect(isTooling(file(".github/workflows/evidence.yml"))).toBe(true);
+  });
+
+  it("is product for a workflow that is not in the tooling list", () => {
+    expect(isTooling(file(".github/workflows/published-ports.yml"))).toBe(
+      false,
+    );
+  });
+});
+
 describe("isTooling: live helpers", () => {
   it.each([
     "tools/kore/src/platform/gateway-cluster.live.ts",
@@ -279,29 +291,6 @@ describe("isTooling: renames", () => {
     expect(isTooling(file("tools/kore/package.json", [], "package.json"))).toBe(
       false,
     );
-  });
-});
-
-describe("isTooling: .gitignore", () => {
-  it("is tooling when its only change adds the test-results ignore line", () => {
-    expect(
-      isTooling(
-        file(".gitignore", [
-          [ctx("skills/bin/harness.mjs.*.tmp"), add("test-results/")],
-        ]),
-      ),
-    ).toBe(true);
-  });
-
-  it.each([
-    ["adds another ignore line", [add("cosign.key")]],
-    ["removes the test-results line", [del("test-results/")]],
-    [
-      "adds the test-results line beside another line",
-      [add("test-results/"), add("secrets.txt")],
-    ],
-  ])("is product when it %s", (_, lines) => {
-    expect(isTooling(file(".gitignore", [lines]))).toBe(false);
   });
 });
 

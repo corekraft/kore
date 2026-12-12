@@ -10,6 +10,7 @@ import type { ChangedFile } from "./diff.js";
 import { hintsFor, type Hints } from "./hints.js";
 import { closedIssues, type PrClosing } from "./none-evidence.js";
 import { flagSources, gateTextsOf, type Api } from "./manifest-source.js";
+import { overlayEditGatesOf } from "./overlay-edit-sources.js";
 import { provesAtBase } from "./proof-at-base.js";
 export { declarationOf } from "./declaration-gate.js";
 export { withManifestSides } from "./manifest-source.js";
@@ -20,6 +21,7 @@ export {
 } from "./declaration-audit.js";
 export { releaseEvidence } from "./release-evidence.js";
 export type { Api, Declaration, Hints, Pattern };
+export type { Report } from "./precheck-report.js";
 export { parseDeclaration };
 const NO_GATES = {
   before: new Map<string, string>(),
@@ -51,11 +53,14 @@ export async function hintsOf(
   }
   const { overlays, constants, unreadable } =
     pattern === "feature-flagged" || pattern === NONE
-      ? await flagSources(api, repo, view.baseSha, view.headSha)
+      ? await flagSources(api, repo, view.baseSha, view.headSha, files)
       : { overlays: [], constants: [], unreadable: [] };
   const gates =
     pattern === "feature-flagged"
-      ? await gateTextsOf(api, repo, view.baseSha, view.headSha, files)
+      ? {
+          ...(await gateTextsOf(api, repo, view.baseSha, view.headSha, files)),
+          ...(await overlayEditGatesOf(overlays, api, repo, view, files)),
+        }
       : NO_GATES;
   const hints = hintsFor(pattern, files, overlays, constants, gates);
   if (pattern !== NONE) {
@@ -96,7 +101,15 @@ export function withMode(
 }
 export function verdictReport<
   T extends {
-    upstreamAudit?: { file: string; detail: string; rule: string } | undefined;
+    upstreamAudit?:
+      | {
+          file: string;
+          detail: string;
+          rule: string;
+          gate?: string;
+          flags?: string;
+        }
+      | undefined;
   },
 >({ upstreamAudit: upstream, ...fields }: T, changes: Changes) {
   return upstream === undefined
@@ -111,6 +124,8 @@ export function verdictReport<
             file: upstream.file,
             detail: upstream.detail,
             fix: UPSTREAM_FIX,
+            ...(upstream.gate === undefined ? {} : { gate: upstream.gate }),
+            ...(upstream.flags === undefined ? {} : { flags: upstream.flags }),
           },
         ],
       };

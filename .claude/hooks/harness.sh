@@ -30,8 +30,14 @@ if [ ! -f "$bundle" ]; then
 fi
 
 client="$(dirname "$bundle")/hook-client.mjs"
+light="$(dirname "$bundle")/harness-guard.mjs"
+ran="$bundle"
 if [ "$serve" -eq 1 ] && [ -f "$client" ]; then
   set -- "$client" "$bundle" "$@"
+elif [ "$guard" -eq 1 ] && [ "$#" -eq 2 ] && [ -f "$light" ] \
+  && [ -z "$(find "$bundle" -newer "$light")" ]; then
+  ran="$light"
+  set -- "$light" "$@"
 else
   set -- "$bundle" "$@"
 fi
@@ -40,10 +46,12 @@ if [ "$guard" -eq 0 ]; then
   exec node "$@"
 fi
 
+NODE_COMPILE_CACHE="$root/.kore/compile-cache"
+export NODE_COMPILE_CACHE
 node "$@"
 status=$?
 if [ "$status" -ne 0 ] && [ "$status" -ne 2 ]; then
-  echo "Blocked: the guard hook failed with exit $status (bundle $bundle); a crashed guard must not allow the call. Rebuild it in a terminal outside this session: \`mise run harness-build\`." >&2
+  echo "Blocked: the guard hook failed with exit $status (bundle $ran); a crashed guard must not allow the call. Rebuild it in a terminal outside this session: \`mise run harness-build\`." >&2
   exit 2
 fi
 exit "$status"

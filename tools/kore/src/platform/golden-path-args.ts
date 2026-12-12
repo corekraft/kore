@@ -36,15 +36,49 @@ export function goldenPathArgs(
     ...(golden.safetyDefaults ? ["--set", "safetyDefaults=true"] : []),
     ...(golden.imageDigestEnv ? ["--set", "imageDigestEnv=true"] : []),
     ...(golden.appDelivery ? ["--set", "appDelivery=true"] : []),
+    ...registryAddressArgs(golden),
     ...(golden.serviceIdentity ? ["--set", "serviceIdentity=true"] : []),
-    ...(golden.bffSharedSession ? ["--set", "bffSharedSession=true"] : []),
+    ...bffArgs(golden),
     ...(golden.serviceDatabases ? ["--set", "serviceDatabases=true"] : []),
     ...(golden.migrationHook ? ["--set", "migrationHook=true"] : []),
+    ...(golden.dynamicDdlCredential
+      ? ["--set", "dynamicDdlCredential=true"]
+      : []),
     ...(golden.undercurrentDelivery
       ? ["--set", "undercurrentDelivery=true"]
       : []),
+    ...appImagesArgs(golden),
+    ...claimedNamesArgs(golden),
     ...listenerArgs(golden),
+    ...(golden.goldenPathExternalFrontend
+      ? ["--set", "goldenPathExternalFrontend=true"]
+      : []),
   ];
+}
+
+function bffArgs(golden: GoldenPathDeliveryValues): string[] {
+  return [
+    ...(golden.bffSharedSession ? ["--set", "bffSharedSession=true"] : []),
+    ...(golden.bffNoTokens ? ["--set", "bffNoTokens=true"] : []),
+  ];
+}
+
+function claimedNamesArgs(golden: GoldenPathDeliveryValues): string[] {
+  return Object.keys(golden.claimedNames ?? {}).length > 0
+    ? ["--set-json", `claimedNames=${JSON.stringify(golden.claimedNames)}`]
+    : [];
+}
+
+function registryAddressArgs(golden: GoldenPathDeliveryValues): string[] {
+  return golden.registryAddress === undefined
+    ? []
+    : ["--set-string", `registryAddress=${golden.registryAddress}`];
+}
+
+function appImagesArgs(golden: GoldenPathDeliveryValues): string[] {
+  return Object.keys(golden.appImages ?? {}).length > 0
+    ? ["--set-json", `appImages=${JSON.stringify(golden.appImages)}`]
+    : [];
 }
 
 function listenerArgs(golden: GoldenPathDeliveryValues): string[] {
@@ -72,6 +106,12 @@ function listenerArgs(golden: GoldenPathDeliveryValues): string[] {
           `ingress.externalGateway.name=${externalGateway.name}`,
           "--set-string",
           `ingress.externalGateway.namespace=${externalGateway.namespace}`,
+          ...(externalGateway.issuer === undefined
+            ? []
+            : [
+                "--set-string",
+                `ingress.externalGateway.issuer=${externalGateway.issuer}`,
+              ]),
         ]),
   ];
 }

@@ -69,6 +69,7 @@ function inputs(
     release: undefined,
     flag: FLAG,
     entry: ENTRY,
+    manifest: [ENTRY],
     ...overrides,
   };
 }
@@ -217,7 +218,30 @@ describe("retireFactsOf: the outcomes, the reverts and the soak", () => {
     const facts = await retireFactsOf(inputs(ledger, { entry }));
     expect(retirementEnvironments).toHaveBeenCalledWith(entry);
     expect(facts.environments.map((e) => e.name)).toEqual(["vps"]);
-    expect(readOverlay).toHaveBeenCalledTimes(1);
     expect(readOverlay).toHaveBeenCalledWith(fs, BASE, "vps");
+  });
+});
+
+describe("retireFactsOf: the local rule and the flags that require this one", () => {
+  it("reads the local rule from the local overlay, and lists the flags that require this one", async () => {
+    vi.mocked(readOverlay).mockImplementation((_fs, _base, name) =>
+      Promise.resolve({
+        environment: name,
+        path: `infra/environments/${name}/environment.yaml`,
+        text: "",
+        features:
+          name === "local"
+            ? { [FLAG]: true, "flag-retire-local": true }
+            : { [FLAG]: true },
+        production: false,
+      }),
+    );
+    const { ledger } = ledgerWith([]);
+    const waiting = { ...ENTRY, name: "flag-waiting", requires: [FLAG] };
+    const facts = await retireFactsOf(
+      inputs(ledger, { manifest: [ENTRY, waiting] }),
+    );
+    expect(facts.localRule).toBe(true);
+    expect(facts.requiredBy).toEqual(["flag-waiting"]);
   });
 });

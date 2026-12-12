@@ -20,6 +20,38 @@ describe("touchedPackages names the packages whose files a change touches", () =
     ]);
   });
 
+  it("names tools/harness for a change to the YAML lint suite under ast-grep, which the harness tier runs", () => {
+    expect(
+      touchedPackages(["ast-grep/tests/lint-yaml-flow.integration.test.mjs"]),
+    ).toEqual(["tools/harness"]);
+  });
+
+  it("names tools/kore for a change under infra/, whose validate task needs tools/kore's tsc", () => {
+    expect(touchedPackages(["infra/hosts/vps/site.yaml", "docs/x.md"])).toEqual(
+      ["tools/kore"],
+    );
+  });
+
+  it("names tools/harness for a change under .claude/, whose evidence run installs its dependencies", () => {
+    expect(touchedPackages([".claude/agents/writer.md"])).toEqual([
+      "tools/harness",
+    ]);
+  });
+
+  it("names tools/harness for a change to AGENTS.md, whose evidence run installs its dependencies", () => {
+    expect(touchedPackages(["AGENTS.md"])).toEqual(["tools/harness"]);
+  });
+
+  it("names tools/harness for a change to the pull request template, whose evidence run installs its dependencies", () => {
+    expect(touchedPackages([".github/pull_request_template.md"])).toEqual([
+      "tools/harness",
+    ]);
+  });
+
+  it("names nothing for a change under docs/, which installs no package", () => {
+    expect(touchedPackages(["docs/x.md"])).toEqual([]);
+  });
+
   it("names nothing for a change outside every package", () => {
     expect(touchedPackages(["docs/x.md", ".mise.toml"])).toEqual([]);
   });

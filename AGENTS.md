@@ -14,6 +14,10 @@ the plans and ADRs record why. Find them through
   verification outcome for that flag and environment, a recorded release-gate
   clearance of local proof (when the clearance path is enabled), or an owner
   waiver ([ADR 0188](docs/domains/evidence-activation/decisions/0188-local-proof-clears-a-flag-for-every-non-local-environment.md)).
+  Decided, not yet applied by the command: in local, `harness flag activate`
+  will also turn a declared harness flag on under the measurement proof, with no
+  recorded outcome, once the change that wires it lands
+  ([Local turns a harness flag on to measure it](docs/domains/evidence-activation/decisions/0256-local-turns-a-harness-flag-on-to-measure-it.md)).
   Inside the owner's charter, the loop runs it itself after a confirmed
   outcome, in a production environment too once the advisor or a challenged
   brief decides it
@@ -27,6 +31,8 @@ the plans and ADRs record why. Find them through
   `no-behaviour-change` has no flag, so it needs a live run before merge, unless a
   green identity check proves its output identical (the identity-check decision of [Code and config carry no comments](docs/decisions/0204-code-and-config-carry-no-comments.md#decision)). When a
   run does fail, it fails fast and names the cause, never just a timeout.
+  A feature or harness flag that applies to `local` retires once it is on, proven and activated in `local`, with no soak and no read of any other environment. Retirement is an exception to the live-proof gate above, because the behaviour starts elsewhere at its next rollout without a live run. This rule starts only while the `flag-retire-local` flag is on in the local overlay; while it is off, the soak rule of [A feature flag retires after it soaks on in every environment it applies to](docs/domains/evidence-activation/decisions/0149-a-feature-flag-retires-after-it-soaks-on-in-every-environment-it-applies-to.md) applies. A retired harness flag keeps its catalog entry, marked `retired: true`, and its local overlay entry as `true`, until a later change can show that no older harness bundle reads them ([A feature or harness flag retires once it is proven and activated in local](docs/domains/evidence-activation/decisions/0252-a-feature-or-harness-flag-retires-once-it-is-proven-and-activated-in-local.md)).
+  Some changes act only on a first install, and no flag can hold them. Such a change needs a live run on an empty target of each environment that the change alters, before merge ([A first-install change that no flag can hold proves itself on an empty target](docs/decisions/0248-a-first-install-change-that-no-flag-can-hold-proves-itself-on-an-empty-target.md)).
   _Audited: `flag-activation`; kb-check reports `harness flag audit`._
 - **Desired state lives in the repository.** Catalogs, environment overlays,
   charts, and manifests are the source of truth. Kore coordinates upstream tools
@@ -43,9 +49,11 @@ the plans and ADRs record why. Find them through
 - **Deploy what was verified.** Images are deployed by signed digest, never by
   tag; local builds never alter the release lock. _Audited: `image-digest`._
 - **Secrets never touch disk or git in plaintext.** Encrypt at rest, stream
-  plaintext through stdin only. The one recorded exception is the vps OpenBao
-  static seal key, a root-only file on the root filesystem
-  ([ADR 0168](docs/domains/secrets/decisions/0168-the-openbao-static-seal-key-is-a-recorded-exception-to-no-plaintext-on-disk.md)).
+  plaintext through stdin only. The rule has two exceptions:
+  - the vps OpenBao static seal key. It is a root-only file on the root filesystem
+    ([The OpenBao static seal key is a recorded exception to no plaintext on disk](docs/domains/secrets/decisions/0168-the-openbao-static-seal-key-is-a-recorded-exception-to-no-plaintext-on-disk.md)).
+  - the k3s Secrets encryption key. It is a root-only file in the k3s data directory
+    ([The k3s on-disk Secrets key is a second recorded exception to no plaintext on disk](docs/domains/secrets/decisions/0261-the-k3s-on-disk-secrets-key-is-a-second-recorded-exception-to-no-plaintext-on-disk.md)).
   _Enforced: `secret-path`, `sops-plaintext`._
 - **Audit before enforce.** New policies start in audit mode. The loop may
   move a guardrail to enforce. It moves one back only when the advisor or a
@@ -112,8 +120,16 @@ the plans and ADRs record why. Find them through
   under 100 ms ([ADR 0098](docs/decisions/0098-unit-tests-mock-everything-outside-the-unit-and-integration-tests-gate-only-a-release.md);
   domains convert one at a time under [plan 14](infra/plans/14-test-tiers.md)).
 - **Integration tests run real domains together,** never a cluster. They gate
-  a release, and a merge only for a change to the commit hooks; they never gate
-  a commit.
+  a release, and a merge for a pull request that changes the paths of an
+  integration job. The `integration` check passes when every job that ran
+  passed. They never gate a commit.
+- **Integration jobs run by path.** On a pull request, `integration-kore` runs
+  for a change to `tools/kore/`, and `integration-harness` for a change to
+  `tools/harness/`. Both run for a change to `.claude/hooks/`, `.claude/evals/`,
+  `ast-grep/` or the workflow file. The path filter skips a job whose paths do
+  not change, and a skipped job passes. Both jobs run on each push to `main`.
+  The full path lists are in `.github/workflows/integration.yml`, and the reason is in
+  [Refinement, 2026-12-10: the integration jobs run by path](docs/decisions/0098-unit-tests-mock-everything-outside-the-unit-and-integration-tests-gate-only-a-release.md#refinement-2026-12-10-the-integration-jobs-run-by-path).
 - **Live tests are opt-in.** Anything that creates or destroys a cluster runs
   only when requested, never in ordinary runs. A cluster-facing `no-behaviour-change`
   still needs a live run before merge, unless a green identity check proves its
@@ -126,13 +142,30 @@ the plans and ADRs record why. Find them through
 ## Changes
 
 - **Conventional Commits,** lowercase imperative subjects. Enforced on commit.
-- **Typecheck, lint, format, and the unit tests related to the change pass**
-  before anything is committed. CI `check` runs that fast set and the scans on each
-  pull request; the full unit suites and coverage run in CI `full`, once per landing,
-  and must be green for the head before it lands: `harness queue merge` dispatches
-  it, and `judge merge` refuses a head with no green full run. _Enforced: commit
-  hooks (related tests), stop hook (typecheck), CI `check` (fast set and scans), CI `full` (full suites), judge
-  precheck (full run for the head)._
+- **Typecheck, lint, format, and related unit tests pass before a commit or in CI `check`.**
+  With `related-tests-in-ci` and `type-aware-lint-in-ci` on in the local overlay, the
+  commit hook typechecks each package the commit changes (`tools/kore` also for `apps/`
+  and some `infra/` folders), runs plain oxlint on the staged TypeScript of
+  `tools/kore/src`, `tools/harness/src` and `tools/harness/tests`, and formats it with
+  prettier. It runs no related unit tests, except that a commit which deletes a file
+  runs them, and a commit which changes a package's config file runs that package's
+  whole unit suite. CI `check` runs the typecheck, the plain lint of the changed files,
+  the type-aware lint of each changed package, and the related unit tests of each
+  changed source file. CI `check` reads only the files a change
+  adds, copies, modifies or renames, so a change that only deletes files runs no
+  typecheck, lint or test in it; the commit hook runs the related tests of a deleted file,
+  and CI `full` covers the rest. No CI job checks format. With `evidence-in-ci` and
+  `evidence-on-actions` on, `pr open` and `pr evidence` run their `--run` checks in the
+  evidence workflow, not on the host, except that `pr evidence --args-json` runs them on
+  the host. The full unit suites and coverage run in CI `full`, once per landing, and
+  must be green for the head before it lands: `harness queue merge` dispatches it, and
+  `judge merge` refuses a head with no green full run. The split is in
+  [The commit hook typechecks, lints and formats, and CI check runs the related tests and type-aware lint](docs/decisions/0253-the-commit-hook-typechecks-lints-and-formats-and-ci-check-runs-the-related-tests-and-type-aware-lint.md).
+  _Enforced: commit hooks (typecheck, plain lint, format), post-edit hook (plain lint and
+  a format check of each edited TypeScript file under `tools/kore/src`, `tools/harness/src`
+  and `tools/harness/tests`), stop hook (typecheck), CI `check` (typecheck,
+  lint, related tests, scans), CI `full` (full suites), judge precheck (full run for the
+  head)._
 - **Refs until green.** An issue whose outcome needs a live or nightly run gets
   `Refs #n` in its pull request, never `Closes`; it closes once a green run is
   recorded on it ([ADR 0097](docs/decisions/0097-an-outcome-issue-closes-on-recorded-proof-not-on-merge.md)).

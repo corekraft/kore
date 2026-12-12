@@ -76,8 +76,12 @@ start and names it and the flag. `application.yaml` holds no connection value.
   so the AOT training and verify runs need no database.
 - With sign-in on and the flag off, the context starts with no datasource and the
   sessions in memory.
-- The tables are created at start by an idempotent script under a PostgreSQL
-  advisory lock, so replicas that start together do not race.
+- The `migrate` command creates the two session tables (see Migrations below).
+  The app creates nothing once `schema_migrations` exists. If a session table is
+  missing then, the app refuses to start and names the migrate command. Only a
+  database that `migrate` has never run against gets the tables created at start,
+  by an idempotent script under a PostgreSQL advisory lock, so replicas that start
+  together do not race.
 - A session lasts 30 minutes from its last request, and each replica deletes
   expired rows every five minutes.
 - The database is not part of `/actuator/health`: a database blip does not
@@ -91,6 +95,49 @@ high-availability claims wait for the live runs on issue 1841.
 Pinned sign-in dependencies and their evidence are in
 [`infra/catalog/compatibility.md`](../../infra/catalog/compatibility.md).
 
+## Migrations
+
+Flyway runs only in the `migrate` command, `dev.kore.bff.migration.MigrateKt`,
+never at app start. The migration files live in
+`src/main/resources/db/migration`, on the classpath as `db/migration`, and are
+recorded in the `schema_migrations` table. The command reads `PGHOST`, `PGPORT`, `PGDATABASE`,
+`PGUSER`, `PGPASSWORD` and `PGSSLMODE`, the variables the platform Job sets. A
+missing or blank variable stops it and names that variable. The password is
+never printed.
+
+To migrate a local PostgreSQL, set the five variables and `PGSSLMODE`, then run
+`gradle migrate` in `templates/kotlin-bff`. Each migration file holds no `SET`
+line: the command sets the lock and statement timeouts on each connection.
+
+The `migrate` command creates the two session tables, `SPRING_SESSION` and
+`SPRING_SESSION_ATTRIBUTES`, and their two indexes, `SPRING_SESSION_IX2` and
+`SPRING_SESSION_IX3`. The app creates them at start only on a database that
+`migrate` has never run against, as described under Session store. `migrate`
+refuses two states of a database, and each refusal names the steps to run on it:
+
+- **A database the app started against before `migrate` ran.** It holds the
+  session tables but no `schema_migrations` history. To recover, stop the app,
+  drop the two session tables, and run the migrate command again (locally:
+  `gradle migrate` in the app's BFF folder) before the app starts again. The
+  tables hold only sessions, so every signed-in user signs in again. Drop the
+  attributes table with the session table in one statement:
+  `DROP TABLE SPRING_SESSION_ATTRIBUTES, SPRING_SESSION;`.
+- **A session migration that did not finish, or a session index left INVALID.**
+  A failed session migration is recorded in `schema_migrations`. An index that a
+  build is still creating is listed in `pg_stat_progress_create_index`, and
+  `migrate` does not refuse it. To recover from a failed build, run these steps
+  on that database, in order, and then run the migrate command again (locally:
+  `gradle migrate` in the app's BFF folder):
+  1. `DROP INDEX CONCURRENTLY IF EXISTS SPRING_SESSION_IX2;`
+  2. `DROP INDEX CONCURRENTLY IF EXISTS SPRING_SESSION_IX3;`
+  3. `DELETE FROM schema_migrations WHERE success = false;`
+
+  Dropping a session index that is valid is harmless, because the migration
+  builds it again.
+
+A failed migration of any other version is not refused with these steps. Flyway
+reports it unchanged.
+
 ## App flags
 
 The workload chart mounts the service's flag state as the directory
@@ -101,3 +148,22 @@ the file at most every 30 seconds, so a change reaches a flag in up to that
 long. A missing file, a malformed file, a file that is not a JSON object, a flag
 it does not name and a value that is not `true` all read as off. The reader
 never writes the file.
+
+## OpenAPI contract
+
+`openapi/bff.openapi.json` is the OpenAPI 3.1 contract of the routes the app
+serves under `/api`. It sits outside `src/main`, so the build never puts it in
+the jar or the image. It describes `GET /api/flags` only. The sign-in probe
+`GET /api/whoami` exists only while sign-in is on, so it is not part of the
+contract.
+
+`BffContractTest` checks the contract against the running app, with sign-in
+off and no database:
+
+- The file names exactly the `/api` routes the app's own classes serve, by path
+  and method, in both directions.
+- Each operation answers a status and a content type its responses name.
+- Each body matches the schema of its response. The check reads the JSON Schema
+  keywords `type`, `properties`, `required`, `additionalProperties` and `items`.
+
+Run it with `mise run test-kotlin-bff-contract`. It needs no Docker.

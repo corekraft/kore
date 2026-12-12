@@ -1,8 +1,8 @@
 import type { LedgerEvent } from "../ledger/index.js";
 import type { Span } from "./intervals.js";
 
-const STARTED = /^started:[0-9a-f]{7,40}$/;
-const VERDICT = /^(?:posted|unchanged):[0-9a-f]{7,40}$/;
+export const STARTED = /^started:[0-9a-f]{7,40}$/;
+export const VERDICT = /^(?:posted|unchanged):[0-9a-f]{7,40}$/;
 
 export interface IntervalFigure {
   count: number;
@@ -15,14 +15,14 @@ export interface ReviewHandoff {
   startToVerdict: IntervalFigure;
 }
 
-const at = (event: LedgerEvent): number => Date.parse(event.occurredAt);
+export const at = (event: LedgerEvent): number => Date.parse(event.occurredAt);
 
 function percentile(sorted: number[], q: number): number | null {
   const rank = Math.max(Math.ceil(q * sorted.length), 1);
   return sorted[rank - 1] ?? null;
 }
 
-function figureOf(seconds: number[]): IntervalFigure {
+export function figureOf(seconds: number[]): IntervalFigure {
   const sorted = [...seconds].sort((a, b) => a - b);
   return {
     count: sorted.length,
@@ -31,7 +31,7 @@ function figureOf(seconds: number[]): IntervalFigure {
   };
 }
 
-function earliest(
+export function earliest(
   events: LedgerEvent[],
   keep: (event: LedgerEvent) => boolean,
   from: number,

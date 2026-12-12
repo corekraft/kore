@@ -6,7 +6,12 @@ import {
 } from "../platform/index.js";
 import { platformCommand } from "./commands-infra.js";
 import { actionsOf, flags } from "./commands-infra-support.js";
-import { fakeContext, fakeRepository, sharedRunner } from "./cli-support.js";
+import {
+  fakeContext,
+  fakeRepository,
+  parsedArgs,
+  sharedRunner,
+} from "./cli-support.js";
 
 vi.mock("../platform/index.js");
 vi.mock("./context.js");
@@ -38,5 +43,39 @@ test("platform up hands the gate a run that composes the chart lock, then the te
     sharedRunner,
     { chartLock: "l.json", templateLock: "t.json" },
   );
-  expect(platformUp).toHaveBeenCalledWith(withURL, sharedRunner);
+  expect(platformUp).toHaveBeenCalledWith(withURL, sharedRunner, {
+    onHost: false,
+  });
 });
+
+test("platform up without --recover hands the rollout gate recover as false, so a plain up is never refused as a recover", async () => {
+  const context = fakeContext({
+    command: "platform",
+    action: "up",
+    parsed: parsedArgs({}),
+  });
+  await platformCommand(context);
+  await actionsOf().up!(context, sharedRunner);
+  expect(platformUpGated).toHaveBeenCalledWith(
+    expect.objectContaining({ recover: false }),
+  );
+});
+
+test.each([
+  ["as a bare flag", true],
+  ["with a value of true", "true"],
+])(
+  "platform up hands --recover to the rollout gate when it is given %s",
+  async (_form, value) => {
+    const context = fakeContext({
+      command: "platform",
+      action: "up",
+      parsed: parsedArgs({ recover: value }),
+    });
+    await platformCommand(context);
+    await actionsOf().up!(context, sharedRunner);
+    expect(platformUpGated).toHaveBeenCalledWith(
+      expect.objectContaining({ recover: true }),
+    );
+  },
+);

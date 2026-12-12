@@ -7,8 +7,11 @@ import {
 } from "../guardrail/index.js";
 import { IdeaError, IdeaRepository } from "../idea/index.js";
 import {
+  carryOf,
+  challengedHeads,
   JudgeError,
   loopSelfChangeOn,
+  readChangeCommits,
   readPr,
   selfChangeCheck,
   type Check,
@@ -22,7 +25,7 @@ export interface SelfChangeTarget {
   readonly reviewers: readonly string[];
 }
 
-async function mayChangeTheLoop(
+export async function mayChangeTheLoop(
   context: CommandContext,
   main: string,
   ref: string,
@@ -109,9 +112,20 @@ export async function guardSelfChange(
       `The head of PR #${pr} moved while the precheck read it. Rerun \`harness judge precheck ${pr}\`.`,
     );
   }
+  const commits = await readChangeCommits(context.deps.runner, {
+    root,
+    repo,
+    pr,
+  });
+  const carry = await carryOf(context.deps, root, view);
+  const heads = await challengedHeads(root, view, reviewers, {
+    ...carry,
+    runner: context.deps.runner,
+    repo,
+  });
   return withItem(
     report,
-    selfChangeCheck(view, reviewers, parseWriterMarker),
+    selfChangeCheck(view, reviewers, parseWriterMarker, commits, heads),
     await challengeMode(context, main),
   );
 }

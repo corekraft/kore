@@ -6,7 +6,13 @@ const PREFIX = "Sent back by the judge: ";
 export const sendBackBody = (reason: string, head: string): string =>
   `${PREFIX}${reason}\n\nhead ${head}`;
 
-export const hasSentBack = (view: PrView, reason: string): boolean =>
+export const hasSentBack = (
+  view: {
+    readonly comments: readonly { readonly body: string }[];
+    readonly headSha: string;
+  },
+  reason: string,
+): boolean =>
   view.comments.some(
     (c) => withoutSender(c.body) === sendBackBody(reason, view.headSha),
   );

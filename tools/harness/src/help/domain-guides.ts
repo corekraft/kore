@@ -29,6 +29,11 @@ export const domainGuides: Record<DomainName, DomainGuide> = {
       "Reads, requests changes to and activates the guardrails that block or warn on tool calls, and generates the settings deny list.",
     flow: "Run guardrail status to read each guardrail, guardrail request to ask a person to approve a mode change, and guardrail activate to apply it only after that approval; guardrail replay checks a rule change against recorded calls first, and guardrail deny keeps the settings deny list in step with the inventory.",
   },
+  canary: {
+    purpose:
+      "Counts the canary prober's minutes, up, down or excluded, for each UTC day of a range read from the log reader of a named kubectl context; it only reads.",
+    flow: "Run canary report --from <yyyy-mm-dd> --context <name>, with --to for the last day of a range; it prints one JSON object and writes no file.",
+  },
   hook: {
     purpose:
       "The commands the agent host runs on session, prompt and tool events, and the repository checks mise runs; a usage error here exits 1, so a typo cannot block a tool call.",
@@ -37,8 +42,8 @@ export const domainGuides: Record<DomainName, DomainGuide> = {
   },
   host: {
     purpose:
-      "Judges the commits of main against the accept rule of the host update, and reports what the rule accepts or holds. It applies nothing and reaches no host.",
-    flow: "Run host accept with --since for the applied commit; each held commit is named with its reasons, and a held range leaves the host where it is.",
+      "Judges the commits of main against the accept rule of the host update, and against the holds of the rollout timer of kore-vps, except its image-signer hold, and reports what each rule accepts or holds. It applies nothing and reaches no host.",
+    flow: "Run host accept with --since for the applied commit; each held commit is named with its reasons, and a held range leaves the host where it is. Run host rollout with --since, --release and --host-applied to judge the commits after the applied commit against the rollout timer's holds; it reports only, and needs all three flags.",
   },
   session: {
     purpose:
@@ -125,7 +130,7 @@ export const domainGuides: Record<DomainName, DomainGuide> = {
   pr: {
     purpose:
       "Opens a pull request with its declared safety pattern, reads its checks, and says what its writer must fix for the judge's precheck.",
-    flow: "Run pr open with --run to open a PR and write its Evidence section and kore/evidence status, pr checks --wait to follow its checks, and pr check to list the failures its writer owns to fix.",
+    flow: "Run pr open with --run to open a PR and write its Evidence section and kore/evidence status, pr checks --wait to follow its checks, pr check to list the failures its writer owns to fix, and pr body to rewrite the summary of an open PR whose scope has widened.",
   },
   ledger: {
     purpose:

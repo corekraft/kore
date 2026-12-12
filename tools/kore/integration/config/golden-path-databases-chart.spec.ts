@@ -40,6 +40,10 @@ const signinOn = [
   "signin.issuerUri=https://keycloak.kore.internal/realms/platform",
 ];
 const sharedSessionOn = ["--set", "bffSharedSession=true"];
+const pruneGuardOn = [
+  "--set",
+  "features.golden-path-session-claim-prune-guard=true",
+];
 const databases = (...entries: object[]) => [
   "--set-json",
   `databases=${JSON.stringify(entries)}`,
@@ -255,26 +259,33 @@ test("only the primary claim takes the early wave, so a suffix claim keeps the d
   expect(claimAnnotations(docs, "auth-db-reports")).toBe(retained);
 });
 
-test("with the migration off a claim takes no sync wave, from an entry or from the shared session", async () => {
-  const fromEntry = await render(...workload, ...databases(authDb));
-  expect(claimAnnotations(fromEntry, "auth-db")).toBe(retained);
-  const fromSession = await render(
-    ...workload,
-    ...signinOn,
-    ...sharedSessionOn,
-  );
-  expect(claimAnnotations(fromSession, "auth-db")).toBeUndefined();
+const sessionDocs = (...set: string[]) =>
+  render(...workload, ...signinOn, ...sharedSessionOn, ...set);
+const sessionClaim = async (...set: string[]) =>
+  claimAnnotations(await sessionDocs(...set), "auth-db");
+
+test("with the migration off a claim takes no sync wave from an entry, and the shared session's claim takes none with the prune guard off", async () => {
+  expect(
+    claimAnnotations(
+      await render(...workload, ...databases(authDb)),
+      "auth-db",
+    ),
+  ).toBe(retained);
+  expect(await sessionClaim()).toBeUndefined();
 });
 
-test("the shared session's claim takes the early wave and no other annotation, and satisfies the migration alone", async () => {
-  const docs = await render(
-    ...workload,
-    ...signinOn,
-    ...sharedSessionOn,
-    ...migrationOn,
-  );
+test("with the prune guard on, the shared session's claim keeps Prune=false and Delete=false with the migration off, so a pruned record never reaches its database", async () => {
+  expect(await sessionClaim(...pruneGuardOn)).toBe(retained);
+});
+
+test("with the prune guard off, the shared session's claim takes the early wave and no other annotation, as main renders it", async () => {
+  expect(await sessionClaim(...migrationOn)).toBe(claimWave);
+});
+
+test("with the prune guard on, the shared session's claim keeps Prune=false and Delete=false before the early wave, and satisfies the migration alone", async () => {
+  const docs = await sessionDocs(...pruneGuardOn, ...migrationOn);
   expect(ofKind(docs, "PostgreSQLInstance")).toHaveLength(1);
-  expect(claimAnnotations(docs, "auth-db")).toBe(claimWave);
+  expect(claimAnnotations(docs, "auth-db")).toBe(`${retained}\n${claimWave}`);
 });
 
 test("no Deployment or Service takes a sync wave, so the workload rolls out after every hook", async () => {

@@ -1,0 +1,9 @@
+- name: Authorise the extra client keys on the VM
+  ansible.builtin.lineinfile:
+    path: "/home/{{ item.0 }}/.ssh/authorized_keys"
+    line: "{{ lookup('ansible.builtin.file', item.1).split()[:2] | join(' ') }}"
+    create: true
+    owner: "{{ item.0 }}"
+    group: "{{ item.0 }}"
+    mode: "0600"
+  loop: "{{ epyc_guest_keys_users | product(epyc_guest_keys_files) | list }}"

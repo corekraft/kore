@@ -44,6 +44,8 @@ vi.mock("./flag-command-helpers.js", async (importOriginal) => ({
 vi.mock("./outcome-provenance.js");
 vi.mock("../flag/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../flag/index.js")>()),
+  readManifestText: vi.fn(() => Promise.resolve('{"flags":[]}')),
+  parseManifest: vi.fn(() => []),
   clearanceAccepted: vi.fn(() => Promise.resolve(false)),
   flagRequires: vi.fn(),
   isWaiverRefusal: vi.fn(),
@@ -125,7 +127,11 @@ beforeEach(() => {
   vi.mocked(activationFor).mockResolvedValue({ proof: PROOF, refused: [] });
   vi.mocked(withFlagOn).mockReturnValue("TURNED ON");
   vi.mocked(openLedger).mockResolvedValue({ ledger: fakeLedger().ledger });
-  vi.mocked(proofAudit).mockResolvedValue({ unproven: [], waived: [] });
+  vi.mocked(proofAudit).mockResolvedValue({
+    unproven: [],
+    waived: [],
+    measuring: [],
+  });
   vi.mocked(unprovenLine).mockImplementation((u) => `line ${u.flag}`);
   vi.mocked(waivedLine).mockImplementation((w) => `waived ${w.flag}`);
   vi.mocked(isWaiverRefusal).mockReturnValue(false);

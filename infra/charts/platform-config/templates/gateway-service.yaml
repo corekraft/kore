@@ -101,6 +101,13 @@ data:
       ports:
         - port: {{ .Values.externalGateway.port }}
           nodePort: {{ .Values.externalGateway.service.nodePort }}
+        {{- with .Values.externalGateway.service.httpsNodePort }}
+        - port: 443
+          targetPort: 443
+          name: https
+          protocol: TCP
+          nodePort: {{ . }}
+        {{- end }}
 {{- else if eq .Values.gateway.className "agentgateway" }}
 ---
 apiVersion: agentgateway.dev/v1alpha1
@@ -116,5 +123,12 @@ spec:
       ports:
         - port: {{ .Values.externalGateway.port }}
           nodePort: {{ .Values.externalGateway.service.nodePort }}
+        {{- with .Values.externalGateway.service.httpsNodePort }}
+        - port: 443
+          targetPort: 443
+          name: https
+          protocol: TCP
+          nodePort: {{ . }}
+        {{- end }}
 {{- end }}
 {{- end }}

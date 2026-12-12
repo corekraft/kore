@@ -47,6 +47,7 @@ export {
   withSecretsRedacted,
 } from "./registry-auth.js";
 export type { RegistryCredential } from "./registry-auth.js";
+export { applyRegistryPullSecret } from "./registry-pull-secret.js";
 export {
   ensureRegistryTrust,
   loadRegistryCa,
@@ -63,6 +64,8 @@ export { verifyAppImageService } from "./app-image-verify.js";
 export { readServiceSourceRepository } from "./service-source-repository.js";
 export { lockAppImage } from "./app-image-locking.js";
 export type { AppImageLockRequest } from "./app-image-locking.js";
+export { copyAppImageService } from "./app-image-copy.js";
+export type { AppImageCopyResult } from "./app-image-copy.js";
 export type { ServiceSourceRepository } from "./service-source-repository.js";
 export type { AppImageVerdict } from "./app-image-verify.js";
 export type { CopyCandidate, CopyVerdict } from "./registry-copy.js";

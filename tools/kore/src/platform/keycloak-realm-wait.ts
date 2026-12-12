@@ -1,4 +1,9 @@
-import { featureEnabled, keycloakRealmWaitFlag } from "../config/index.js";
+import {
+  featureEnabled,
+  gatewayEntryPort,
+  keycloakHostname,
+  keycloakRealmWaitFlag,
+} from "../config/index.js";
 import type { Repository } from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
 import { errorMessage } from "./probe.js";
@@ -6,9 +11,9 @@ import { ReadinessTimeout, pollUntil } from "./readiness-poll.js";
 
 const NAMESPACE = "keycloak";
 const BOUND = "5m";
-const DISCOVERY_PATH = `/api/v1/namespaces/${NAMESPACE}/services/keycloak-service:8080/proxy/realms/platform/.well-known/openid-configuration`;
+const DISCOVERY_PATH = "/realms/platform/.well-known/openid-configuration";
 const RESTARTING =
-  /ServiceUnavailable|no endpoints available|connection refused|\(503\)|\(502\)|BadGateway|Timeout|timed out/i;
+  /ServiceUnavailable|no endpoints available|connection refused|connection reset|Empty reply|Recv failure|SSL_connect|\(503\)|\(502\)|BadGateway|Timeout|timed out/i;
 
 export const SETTLED_READS = 3;
 
@@ -69,8 +74,40 @@ function keycloakNotReady(state: KeycloakState): string | undefined {
   return undefined;
 }
 
+async function gatewayDiscovery(
+  runner: Runner,
+  host: string,
+): Promise<string | undefined> {
+  const { stdout } = await runner.run(
+    "curl",
+    [
+      "--silent",
+      "--show-error",
+      "--insecure",
+      "--max-time",
+      "10",
+      "--resolve",
+      `${host}:${gatewayEntryPort}:127.0.0.1`,
+      "--write-out",
+      "\n%{http_code}",
+      `https://${host}${DISCOVERY_PATH}`,
+    ],
+    { capture: true },
+  );
+  const separator = stdout.lastIndexOf("\n");
+  const body = stdout.slice(0, separator);
+  const status = stdout.slice(separator + 1);
+  if (status !== "200") {
+    return `the gateway answered the OIDC discovery with HTTP ${status}: ${body.trim()}`;
+  }
+  return body.includes('"issuer"')
+    ? undefined
+    : "the discovery reply carried no issuer";
+}
+
 async function readNotSettled(
   read: (args: string[]) => Promise<string>,
+  discovery: () => Promise<string | undefined>,
 ): Promise<string | undefined> {
   const namespaced = ["--namespace", NAMESPACE, "get"];
   const rolling = statefulSetRolling(
@@ -97,9 +134,7 @@ async function readNotSettled(
   if (notReady !== undefined) {
     return notReady;
   }
-  return (await read(["get", "--raw", DISCOVERY_PATH])).includes('"issuer"')
-    ? undefined
-    : "the discovery reply carried no issuer";
+  return discovery();
 }
 
 export async function waitForKeycloakRealm(
@@ -109,6 +144,12 @@ export async function waitForKeycloakRealm(
   if (!featureEnabled(repository.environment, keycloakRealmWaitFlag)) {
     return;
   }
+  const environment = repository.environment.name;
+  if (environment !== "local") {
+    throw new Error(
+      `${keycloakRealmWaitFlag} reads the Keycloak gateway on 127.0.0.1, which only the local environment has, but this environment is "${environment}". Turn ${keycloakRealmWaitFlag} off in the "${environment}" overlay.`,
+    );
+  }
   const context = repository.environment.kubeContext;
   const read = async (args: string[]): Promise<string> =>
     (
@@ -116,7 +157,9 @@ export async function waitForKeycloakRealm(
         capture: true,
       })
     ).stdout;
-  const notSettled = (): Promise<string | undefined> => readNotSettled(read);
+  const host = keycloakHostname(repository.environment);
+  const notSettled = (): Promise<string | undefined> =>
+    readNotSettled(read, () => gatewayDiscovery(runner, host));
   let clean = 0;
   try {
     await pollUntil(BOUND, async () => {
@@ -142,7 +185,7 @@ export async function waitForKeycloakRealm(
       throw error;
     }
     throw new Error(
-      `the Keycloak rollout did not settle and the realm platform did not answer OIDC discovery ${SETTLED_READS} times in a row within ${BOUND}: ${error.message}. The portal's sign-in proxy exits when discovery fails and Kubernetes backs its restart off, so the portal was not rolled out. Check kubectl --context ${context} --namespace ${NAMESPACE} get pods and kubectl --context ${context} --namespace ${NAMESPACE} get statefulset,keycloak, then the keycloak-0 logs.`,
+      `the Keycloak rollout did not settle and the realm platform did not answer OIDC discovery through the gateway ${SETTLED_READS} times in a row within ${BOUND}: ${error.message}. The portal's sign-in proxy exits when discovery fails and Kubernetes backs its restart off, so the portal was not rolled out. Check kubectl --context ${context} --namespace ${NAMESPACE} get pods and kubectl --context ${context} --namespace ${NAMESPACE} get statefulset,keycloak, then the keycloak-0 logs.`,
     );
   }
 }

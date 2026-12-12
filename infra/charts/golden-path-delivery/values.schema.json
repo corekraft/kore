@@ -53,12 +53,20 @@
       "description": "Set by kore only while golden-path-bff-shared-session is on (ADR 0184). The sync then passes bffSharedSession=true to each workload, so the signed-in BFF keeps its session in the claimed PostgreSQL database. Off, the sync sets no such parameter.",
       "type": "boolean"
     },
+    "bffNoTokens": {
+      "description": "Set by kore only while golden-path-bff-no-tokens is on. The sync then passes bffNoTokens=true to each workload, which sets GOLDEN_PATH_BFF_NO_TOKENS=true on the signed-in BFF. The BFF does not read it yet, so until a later change the BFF keeps its tokens. Off, the sync sets no such parameter.",
+      "type": "boolean"
+    },
     "serviceDatabases": {
       "description": "Set by kore only while golden-path-databases is on (The golden-path BFF keeps its session in the platform PostgreSQL database: docs/domains/golden-path/decisions/0184-the-golden-path-bff-keeps-its-session-in-the-platform-postgresql-database.md). The sync then passes each Service record's spec.databases to its workload as a Helm value, so the chart renders one PostgreSQL claim for each entry. Off, the sync passes no such value.",
       "type": "boolean"
     },
     "migrationHook": {
       "description": "Set by kore only while golden-path-databases, app-delivery and database-backups are all on. The sync then passes each record's spec.migration to its workload as a migration value, and the databases value with it, so the workload chart renders the migration hooks. Off, the sync passes no migration and no features value.",
+      "type": "boolean"
+    },
+    "dynamicDdlCredential": {
+      "description": "Set by kore only while dynamic-ddl-credential is on. With migrationHook, the sync then adds the dynamic-ddl-credential feature to each migration, so the workload chart mounts a projected token for the OpenBao login, as [The migration DDL credential is issued on demand by OpenBao's database engine behind dynamic-ddl-credential](../../../docs/domains/secrets/decisions/0218-the-migration-ddl-credential-is-issued-on-demand-by-openbao-s-database-engine-behind-dynamic-ddl-credential.md) records. Off, the sync passes no such feature.",
       "type": "boolean"
     },
     "undercurrentDelivery": {
@@ -68,6 +76,11 @@
     "appDelivery": {
       "description": "Set by kore only while app-delivery is on (ADR 0166, ADR 0172). The sync then gives each Application its service's release file and flags file as optional values files, so the workload deploys the release's digest. Off, the sync sets no values file, except with suborgTenancy, which passes the release file and imageLockOnly=true, so the release's digest is not used.",
       "type": "boolean"
+    },
+    "registryAddress": {
+      "description": "The environment's registry address, a host with an optional port, from its registry.address. Set by kore only while app-delivery is on. The sync then passes each Application releaseRepository <registryAddress>/corekraft/<service>, the repository its released component images are pulled from. Required with appDelivery.",
+      "type": "string",
+      "pattern": "^[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:[0-9]{1,5})?$"
     },
     "preview": {
       "description": "Set by kore only while app-delivery is on and a preview of one service's candidate release is requested (ADR 0174). The sync then renders one Application that deploys the candidate's components into <suborg>--preview with the flag under proof on. Absent, the sync renders no preview Application.",
@@ -104,6 +117,14 @@
     },
     "serviceListenerSets": {
       "description": "Set by kore only while service-listener-sets is on, with suborg-tenancy. The sync then passes features.service-listener-sets to each workload, which renders the route and ListenerSets from ingress.names, and gives it the ingress values kore passes. Off, the sync passes no listener value.",
+      "type": "boolean"
+    },
+    "goldenPathExternalFrontend": {
+      "description": "Set by kore only while golden-path-external-frontend is on. The sync then passes features.golden-path-external-frontend to each workload, which reads its externalFrontend declaration and renders no frontend workload for a declaring service. Off, the sync passes no external-frontend value.",
+      "type": "boolean"
+    },
+    "goldenPathSessionClaimPruneGuard": {
+      "description": "Set by kore only while golden-path-session-claim-prune-guard is on, with golden-path-bff-shared-session. The sync then passes features.golden-path-session-claim-prune-guard to each workload, which gives the shared-session database claim the Prune=false and Delete=false sync options, so a pruned record never reaches its database. Off, the sync passes no such value and every claim is unchanged.",
       "type": "boolean"
     },
     "suborgTenancy": {
@@ -156,6 +177,17 @@
         "$ref": "#/definitions/appImage"
       }
     },
+    "claimedNames": {
+      "description": "Maps a Service's name to the foreign names it claims on the external Gateway, sorted. Passed by the delivery only while service-listener-sets is on, and only for a Service that claims a name; each claimed name gets an HTTP-01 Certificate from the external Gateway's issuer, through the Application's externalCertificates.",
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$"
+      },
+      "additionalProperties": {
+        "type": "array",
+        "items": { "type": "string", "minLength": 1 }
+      }
+    },
     "ingress": {
       "description": "HTTPS for each Service's default host. Without it the Applications carry no ingress parameter.",
       "type": "object",
@@ -170,6 +202,17 @@
         "gatewayClassName": {
           "type": "string",
           "minLength": 1
+        },
+        "recordOrganizationHost": {
+          "type": "boolean",
+          "description": "Whether each Service's default host takes its organization from the Service record. Kore always passes it: true while record-organization-host is on, false while it is off, when every default host takes the platform organization. Absent, the record's organization names the host."
+        },
+        "platformOrganization": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 63,
+          "pattern": "^[a-z0-9]([a-z0-9]|-[a-z0-9])*$",
+          "description": "The platform organization's id, which a default host takes while recordOrganizationHost is off."
         },
         "internalDomain": {
           "description": "The internal domain each service's internal name is derived under, which kore passes only while service-listener-sets is on. It is the environment's internal domain, or its platform domain when none is declared.",
@@ -194,7 +237,8 @@
           "additionalProperties": false,
           "properties": {
             "name": { "type": "string", "minLength": 1 },
-            "namespace": { "type": "string", "minLength": 1 }
+            "namespace": { "type": "string", "minLength": 1 },
+            "issuer": { "type": "string", "minLength": 1 }
           }
         },
         "issuer": {

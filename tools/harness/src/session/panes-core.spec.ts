@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { restartPanes, type RestartPorts } from "./panes-core.js";
 import { causeOf, labelsOf, launchOf } from "./panes-launch.js";
+import { panesOf } from "./panes-live.js";
 import { STOP_RECORD_VERSION } from "./panes-record.js";
 import { paneOf, readOf, restartWith, stopWith } from "./panes-core-support.js";
 import {
@@ -26,6 +27,10 @@ vi.mock("./panes-record.js", async (importOriginal) => ({
   stopRecordPath: vi.fn(),
 }));
 
+vi.mock("./panes-live.js", () => ({
+  panesOf: vi.fn(),
+}));
+
 vi.mock("./panes-window-check.js", () => ({
   windowRefusal: vi.fn(() => undefined),
 }));
@@ -41,6 +46,10 @@ beforeEach(() => {
 
 describe("stopPanes refuses to stop anything it cannot confirm", () => {
   it("stops nothing and writes nothing until consent is given, naming each live pane", async () => {
+    vi.mocked(panesOf).mockReturnValue([
+      paneOf("issue-1", "t1"),
+      paneOf("issue-2", "t2"),
+    ]);
     const log: string[] = [];
     const terminals = fakeTerminals(
       [agentPane("t1", "issue-1"), agentPane("t2", "issue-2")],
@@ -76,6 +85,10 @@ describe("stopPanes refuses to stop anything it cannot confirm", () => {
 
 describe("stopPanes never stops the terminal it runs in", () => {
   it("keeps the terminal the stop runs in, and stops the other panes", async () => {
+    vi.mocked(panesOf).mockReturnValue([
+      paneOf("issue-1", "t1"),
+      paneOf("issue-self", "me"),
+    ]);
     const terminals = fakeTerminals(
       [
         agentPane("t1", "issue-1", undefined, "me"),
@@ -98,6 +111,10 @@ describe("stopPanes never stops the terminal it runs in", () => {
 
 describe("stopPanes records each pane before it kills it", () => {
   it("writes the record, then kills and removes each pane, in order", async () => {
+    vi.mocked(panesOf).mockReturnValue([
+      paneOf("issue-1", "t1"),
+      paneOf("issue-2", "t2"),
+    ]);
     const log: string[] = [];
     const terminals = fakeTerminals(
       [agentPane("t1", "issue-1"), agentPane("t2", "issue-2")],
@@ -125,6 +142,7 @@ describe("stopPanes records each pane before it kills it", () => {
   });
 
   it("adds the panes it stops to those an earlier record still lists", async () => {
+    vi.mocked(panesOf).mockReturnValue([paneOf("issue-2", "t2")]);
     const terminals = fakeTerminals([agentPane("t2", "issue-2")]);
     const memory = memoryStore({
       state: "read",
@@ -141,6 +159,10 @@ describe("stopPanes records each pane before it kills it", () => {
 
 describe("stopPanes reports the pane it cannot stop and keeps the record honest", () => {
   it("stops at a pane it cannot kill, restores the record to before it, and names the cause", async () => {
+    vi.mocked(panesOf).mockReturnValue([
+      paneOf("issue-1", "t1"),
+      paneOf("issue-2", "t2"),
+    ]);
     const terminals = fakeTerminals(
       [agentPane("t1", "issue-1"), agentPane("t2", "issue-2")],
       { kill: "t2" },
@@ -161,6 +183,7 @@ describe("stopPanes reports the pane it cannot stop and keeps the record honest"
   });
 
   it("keeps a killed pane recorded, and says how to remove its terminal when removal fails", async () => {
+    vi.mocked(panesOf).mockReturnValue([paneOf("issue-1", "t1")]);
     const terminals = fakeTerminals([agentPane("t1", "issue-1")], {
       remove: "t1",
     });

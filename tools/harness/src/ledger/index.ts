@@ -1,4 +1,11 @@
 export { pollGithub, type GithubPollResult } from "./github-poll.js";
+export { checkOutcome, type CheckOutcome } from "./check-outcome.js";
+export {
+  pollAttemptPath,
+  pollReadCache,
+  readCachePath,
+  type ReadCache,
+} from "./github-read-cache.js";
 export { APPROVED_MARKER, REFUSED_MARKER } from "./github-owner-actions.js";
 export { decisionOverturnEvents } from "./github-decision-overturns.js";
 export { DEFAULT_DECISION, overturnEvents } from "./github-overturns.js";
@@ -17,6 +24,11 @@ export { readSharedPollStamp, writePollStamp } from "./poll-stamp.js";
 export { followTerminals, type FollowEnd } from "./terminal-follow.js";
 export { lastReadings, planTerminals } from "./terminal-watch.js";
 export { hasOpenBackground } from "./background.js";
+export {
+  copyStageLedger,
+  type LedgerCopy,
+  type StageLedgerCopy,
+} from "./stage-ledger-copy.js";
 export { hasOpenQuestion } from "./open-question.js";
 export {
   OWNER_ITEMS_ISSUE,
@@ -32,6 +44,7 @@ export {
 export {
   DEFAULT_LEDGER,
   Ledger,
+  LedgerPin,
   type ListFilter,
   type ListResult,
   type RecordResult,

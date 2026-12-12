@@ -8,7 +8,10 @@ import {
   RECORDED_MERGED,
 } from "./flow-ladder-two-way.fixtures.js";
 
-vi.mock("../judge/index.js", () => ({ parseDeclaration: vi.fn() }));
+vi.mock("../judge/index.js", () => ({
+  UPSTREAM_RULE: "judge-upstream-gate",
+  parseDeclaration: vi.fn(),
+}));
 
 const ok = (stdout: string): RunResult => ({ code: 0, stdout, stderr: "" });
 const failed = (stderr: string): RunResult => ({ code: 1, stdout: "", stderr });

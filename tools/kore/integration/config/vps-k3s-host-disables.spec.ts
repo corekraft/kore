@@ -49,10 +49,11 @@ test("the k3s role reads the packaged-add-ons flag from the vps overlay, with no
   );
 });
 
-test("k3s-packaged-addons-off is listed and off in vps and managed-example, and absent from local", async () => {
-  for (const name of ["managed-example", "vps"]) {
+test("k3s-packaged-addons-off is on in vps, off in managed-example, and absent from local", async () => {
+  const expected: Record<string, boolean> = { vps: true, "managed-example": false };
+  for (const [name, value] of Object.entries(expected)) {
     const { environment } = await loadRepository(name);
-    assert.equal(environment.features?.[flag], false, name);
+    assert.equal(environment.features?.[flag], value, name);
   }
   const local = await loadRepository("local");
   assert.equal(local.environment.features?.[flag], undefined);

@@ -3,6 +3,7 @@ import type { CliDeps, FileSystem } from "../runtime/index.js";
 import { readPlans } from "../plan/index.js";
 import { hookCommand } from "./io.js";
 import {
+  launchPromptExclusionOn,
   lastRetrospective,
   markerInstant,
   MarkerError,
@@ -42,6 +43,7 @@ vi.mock("./retro-agents.js", () => ({
   skillNames: vi.fn(),
 }));
 vi.mock("./retro-scan.js", () => ({
+  launchPromptExclusionOn: vi.fn(),
   lastRetrospective: vi.fn(),
   MarkerError: class extends Error {},
   markerInstant: vi.fn(),
@@ -143,6 +145,22 @@ beforeEach(() => {
   vi.mocked(agentSection).mockResolvedValue(EXTRA);
   vi.mocked(sessionRoles).mockResolvedValue({});
   vi.mocked(recordScanFigures).mockResolvedValue(false);
+  vi.mocked(launchPromptExclusionOn).mockResolvedValue(false);
+});
+
+describe("retro-scan command: the launch-prompt exclusion flag", () => {
+  it("passes the local overlay's retro-launch-prompt-exclusion value on to the scan", async () => {
+    vi.mocked(launchPromptExclusionOn).mockResolvedValue(true);
+    await run();
+    expect(vi.mocked(launchPromptExclusionOn)).toHaveBeenCalledWith(
+      expect.anything(),
+      "/repo",
+    );
+    expect(vi.mocked(scan)).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ launchPromptExclusion: true }),
+    );
+  });
 });
 
 describe("retro-scan command: the main session's figures (#940)", () => {
@@ -242,6 +260,7 @@ describe("retro-scan command: the window", () => {
       evidence: false,
       ledgerAudits: WINDOW,
       roles: {},
+      launchPromptExclusion: false,
     });
     expect(result).toEqual({
       stdout: `${JSON.stringify({ since: "2026-11-12", ...SCANNED, ...EXTRA, peakRssMb: 100 }, null, 2)}\n`,
@@ -291,6 +310,7 @@ describe("retro-scan command: skills, audit rules and evidence", () => {
       evidence: false,
       ledgerAudits: WINDOW,
       roles: {},
+      launchPromptExclusion: false,
     });
     expect(result.stderr).toBe("");
   });

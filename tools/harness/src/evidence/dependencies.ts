@@ -2,14 +2,24 @@ import { JudgeError } from "../judge/index.js";
 import type { Runner } from "../runtime/index.js";
 
 const PACKAGES = ["tools/kore", "tools/harness"];
+const EXTRA_ROOTS_BY_PACKAGE: Readonly<Record<string, readonly string[]>> = {
+  "tools/harness": [
+    "ast-grep/",
+    ".claude/",
+    "AGENTS.md",
+    ".github/pull_request_template.md",
+  ],
+  "tools/kore": ["infra/"],
+};
 
 export function touchedPackages(
   paths: readonly string[],
   packages: readonly string[] = PACKAGES,
 ): string[] {
-  return packages.filter((pkg) =>
-    paths.some((path) => path.startsWith(`${pkg}/`)),
-  );
+  return packages.filter((pkg) => {
+    const roots = [`${pkg}/`, ...(EXTRA_ROOTS_BY_PACKAGE[pkg] ?? [])];
+    return paths.some((path) => roots.some((root) => path.startsWith(root)));
+  });
 }
 
 export interface CheckoutAt {

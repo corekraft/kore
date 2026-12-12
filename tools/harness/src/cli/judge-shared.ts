@@ -1,6 +1,6 @@
 import { join, resolve } from "node:path";
 import { HARNESS_CONFIG, parseHarnessConfig } from "../flow/index.js";
-import { DEFAULT_LEDGER, Ledger } from "../ledger/index.js";
+import { DEFAULT_LEDGER, Ledger, LedgerPin } from "../ledger/index.js";
 import { bundleMainRoot, type CommandContext } from "../runtime/index.js";
 import { recordEvidence, withEvidence } from "./judge-evidence.js";
 import { guardSelfChange } from "./judge-self-change.js";
@@ -17,7 +17,7 @@ import {
 export { checklistModes } from "./judge-modes.js";
 import {
   checklistModes,
-  ownerStopReader,
+  precheckReaders,
   upstreamGateMode,
 } from "./judge-modes.js";
 
@@ -30,21 +30,23 @@ export function prNumber(operand: string | undefined, usage: string): number {
   return Number(operand);
 }
 
-export async function openJudgeLedger({
-  deps,
-}: CommandContext): Promise<Ledger> {
+const commandLedgerPins = new WeakMap<CommandContext, LedgerPin>();
+
+export async function openJudgeLedger(
+  context: CommandContext,
+): Promise<Ledger> {
+  const { deps } = context;
   const main = await bundleMainRoot(deps);
   if (main === undefined) {
     throw new JudgeError(
       "Cannot find the main checkout from the harness bundle's location, so there is no ledger to record to. Run the built skills/bin/harness.mjs (mise run harness-build) from inside the repository.",
     );
   }
-  return new Ledger(
-    deps.fs,
-    deps.clock,
-    deps.ids,
-    resolve(main, DEFAULT_LEDGER),
-  );
+  const path = resolve(main, DEFAULT_LEDGER);
+  const pin =
+    commandLedgerPins.get(context) ?? new LedgerPin(deps.fs, deps.clock, path);
+  commandLedgerPins.set(context, pin);
+  return new Ledger(deps.fs, deps.clock, deps.ids, path, { pin });
 }
 
 async function activatedBy(
@@ -112,10 +114,9 @@ export async function checkedPrecheck(...args: CheckedArgs): Promise<Report> {
     return applyChecklist(read, modes, await activatedBy(context, read));
   }
   const owner = await charterOwnerOf(context, repo);
-  const upstreamGate = await upstreamGateMode(context);
   const read = await precheck(context, root, repo, pr, reviewers, {
-    upstreamGate,
-    ownerStop: ownerStopReader(context),
+    upstreamGate: await upstreamGateMode(context),
+    ...precheckReaders(context),
   });
   const report = await withEvidence(
     context,
@@ -154,6 +155,7 @@ async function recordAudits(
     (await ledger.list({ kind: "guard.audit" })).events.map((e) => e.id),
   );
   const idea = report.idea;
+  const upstream = report.audits?.find(({ item }) => item === UPSTREAM_RULE);
   for (const rule of failing) {
     const id = `judge.audit:${report.pr}:${report.head}:${rule}`;
     if (logged.has(id)) {
@@ -167,6 +169,9 @@ async function recordAudits(
       id,
       ...(idea !== undefined && /^[\w.:/#@-]{1,128}$/.test(idea)
         ? { idea }
+        : {}),
+      ...(rule === UPSTREAM_RULE
+        ? { gate: upstream?.gate, flags: upstream?.flags }
         : {}),
     });
     if (!event.ok) {
@@ -196,6 +201,9 @@ export async function recordTracked(
     ...(report.checklist ?? [])
       .filter(({ rule, result }) => TRACKED.includes(rule) && result === "pass")
       .map(({ rule }) => ({ kind: "guard.pass", rule, tag: "pass" })),
+    ...(report.upstreamPass === undefined
+      ? []
+      : [{ kind: "guard.pass", rule: UPSTREAM_RULE, tag: "pass" }]),
   ];
   const events = results.length === 0 ? [] : (await ledger.list({})).events;
   for (const { kind, rule, tag } of results) {

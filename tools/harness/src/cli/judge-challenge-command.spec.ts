@@ -2,8 +2,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWriterMarker } from "../decision/index.js";
 import {
   challengeMarker,
+  changeWriters,
+  lightPathOn,
   loopSelfChangeOn,
-  readAuthor,
+  readAuthors,
+  readChangeCommits,
   readPr,
 } from "../judge/index.js";
 import { bundleMainRoot } from "../runtime/index.js";
@@ -17,8 +20,11 @@ vi.mock("../decision/index.js");
 vi.mock("../judge/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../judge/index.js")>()),
   challengeMarker: vi.fn(),
+  lightPathOn: vi.fn(),
   loopSelfChangeOn: vi.fn(),
-  readAuthor: vi.fn(),
+  changeWriters: vi.fn(),
+  readAuthors: vi.fn(),
+  readChangeCommits: vi.fn(),
   readPr: vi.fn(),
 }));
 vi.mock("../runtime/index.js", async (importOriginal) => ({
@@ -38,6 +44,7 @@ vi.mock("./text-option.js", () => ({ readTextOption: vi.fn() }));
 
 const HEAD = "a".repeat(40);
 const AUTHOR = { session: "w1", model: "claude-haiku-5-5" };
+const SONNET_AUTHOR = { session: "w2", model: "claude-sonnet-5-5" };
 const ENV = {
   KORE_ROLE: "challenger",
   KORE_AGENT: "c1",
@@ -69,6 +76,7 @@ const said = () => stderr.mock.calls.flat().join("");
 beforeEach(() => {
   vi.mocked(bundleMainRoot).mockResolvedValue("/main");
   vi.mocked(loopSelfChangeOn).mockResolvedValue(true);
+  vi.mocked(lightPathOn).mockResolvedValue(false);
   vi.mocked(repoOf).mockResolvedValue("o/r");
   vi.mocked(prNumber).mockReturnValue(7);
   vi.mocked(failed).mockImplementation((_context, error) => {
@@ -87,7 +95,9 @@ beforeEach(() => {
     headSha: HEAD,
     comments: [],
   } as never);
-  vi.mocked(readAuthor).mockReturnValue(AUTHOR);
+  vi.mocked(readAuthors).mockReturnValue([AUTHOR]);
+  vi.mocked(readChangeCommits).mockResolvedValue([]);
+  vi.mocked(changeWriters).mockReturnValue({ models: [AUTHOR.model] });
   vi.mocked(renderWriterMarker).mockReturnValue("WRITER");
   vi.mocked(challengeMarker).mockReturnValue("VERDICT");
   vi.mocked(signedBody).mockImplementation((_env, _command, body) => ({
@@ -114,7 +124,7 @@ describe("harness judge challenge", () => {
         "--repo",
         "o/r",
         "--body",
-        "sender\nWRITER\nVERDICT\nholds",
+        "sender\nWRITER\nVERDICT\nCovers the author models: claude-haiku-5-5.\nholds",
       ],
       { cwd: "/wt" },
     );
@@ -130,13 +140,25 @@ describe("harness judge challenge", () => {
   });
 });
 
+describe("harness judge challenge posts while light-path is on", () => {
+  it("posts a verdict with loop-self-change off when light-path is on", async () => {
+    vi.mocked(loopSelfChangeOn).mockResolvedValue(false);
+    vi.mocked(lightPathOn).mockResolvedValue(true);
+    expect(await challenge()).toBe(0);
+    expect(run).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("harness judge challenge refuses", () => {
   it.each([
     [
-      "the flag is off",
-      () => vi.mocked(loopSelfChangeOn).mockResolvedValue(false),
+      "both flags are off",
+      () => {
+        vi.mocked(loopSelfChangeOn).mockResolvedValue(false);
+        vi.mocked(lightPathOn).mockResolvedValue(false);
+      },
       ENV,
-      "loop-self-change",
+      "light-path",
     ],
     [
       "the session is not a challenger",
@@ -151,28 +173,85 @@ describe("harness judge challenge refuses", () => {
       "KORE_MODEL",
     ],
     [
-      "the model is the author's",
+      "every writer model is the challenger's",
       () => {},
       { ...ENV, KORE_MODEL: AUTHOR.model },
       "another model",
     ],
     [
-      "the session is the author's",
+      "the challenger's session is an author line's session",
       () => {},
       { ...ENV, KORE_AGENT: "w1" },
-      "another",
+      "another session",
     ],
     [
-      "the PR names no author model",
-      () => vi.mocked(readAuthor).mockReturnValue(undefined),
+      "the PR names no author line",
+      () => vi.mocked(readAuthors).mockReturnValue([]),
       ENV,
       "pr open",
+    ],
+    [
+      "the writers cannot be counted",
+      () =>
+        vi
+          .mocked(changeWriters)
+          .mockReturnValue({ unknown: "commit abc12345 names no known model" }),
+      ENV,
+      "commit abc12345",
     ],
   ])("posts nothing when %s", async (_name, arrange, env, named) => {
     arrange();
     expect(await challenge(env)).toBe(1);
     expect(said()).toContain(named);
     expect(run).not.toHaveBeenCalled();
+  });
+});
+
+describe("harness judge challenge with several writer models", () => {
+  beforeEach(() => {
+    vi.mocked(readAuthors).mockReturnValue([AUTHOR, SONNET_AUTHOR]);
+    vi.mocked(changeWriters).mockReturnValue({
+      models: [AUTHOR.model, SONNET_AUTHOR.model],
+    });
+  });
+
+  it("reads every author line, so a Haiku challenger posts for a Sonnet writer", async () => {
+    const haiku = { ...ENV, KORE_AGENT: "c2", KORE_MODEL: AUTHOR.model };
+    expect(await challenge(haiku)).toBe(0);
+    expect(run).toHaveBeenCalledWith(
+      "gh",
+      expect.arrayContaining([
+        "--body",
+        "sender\nWRITER\nVERDICT\nCovers the author models: claude-sonnet-5-5.\nholds",
+      ]),
+      { cwd: "/wt" },
+    );
+  });
+
+  it("names only the models that the verdict covers", async () => {
+    expect(await challenge()).toBe(0);
+    expect(run.mock.calls[0]?.[1]).toContain(
+      "sender\nWRITER\nVERDICT\nCovers the author models: claude-haiku-5-5.\nholds",
+    );
+  });
+
+  it("names a writer model that only a commit trailer names in the comment", async () => {
+    vi.mocked(readAuthors).mockReturnValue([AUTHOR]);
+    vi.mocked(readChangeCommits).mockResolvedValue([
+      { sha: "b".repeat(40), parents: 1, message: "feat: x" },
+    ]);
+    vi.mocked(changeWriters).mockReturnValue({
+      models: [AUTHOR.model, SONNET_AUTHOR.model],
+    });
+    const haiku = { ...ENV, KORE_AGENT: "c2", KORE_MODEL: AUTHOR.model };
+    expect(await challenge(haiku)).toBe(0);
+    expect(changeWriters).toHaveBeenCalledWith(
+      [AUTHOR],
+      [{ sha: "b".repeat(40), parents: 1, message: "feat: x" }],
+    );
+    expect(run.mock.calls[0]?.[1]).toContain(
+      "sender\nWRITER\nVERDICT\nCovers the author models: claude-sonnet-5-5.\nholds",
+    );
   });
 });
 
@@ -216,6 +295,14 @@ describe("harness judge challenge under --json", () => {
     await challengeCommands["challenge"]!.run(context);
     expect(stdout).toHaveBeenLastCalledWith(
       `${JSON.stringify({ pr: 7, verdict: "agree", head: HEAD, posted: true })}\n`,
+    );
+  });
+});
+
+describe("harness judge challenge summary", () => {
+  it("says the verdict covers each writer model other than the challenger's", () => {
+    expect(challengeCommands["challenge"]!.summary).toBe(
+      "give the challenger's verdict on a self-change PR, covering each writer model other than the challenger's own",
     );
   });
 });

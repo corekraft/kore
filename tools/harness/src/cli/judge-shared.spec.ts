@@ -1,8 +1,8 @@
 import { join, resolve } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { parseHarnessConfig } from "../flow/index.js";
-import { Ledger } from "../ledger/index.js";
-import { JudgeError, reviewersFor } from "../judge/index.js";
+import { Ledger, LedgerPin } from "../ledger/index.js";
+import { JudgeError, originRepoOf, reviewersFor } from "../judge/index.js";
 import { bundleMainRoot } from "../runtime/index.js";
 import { contextWith, fakeLedger } from "./command-support.js";
 import {
@@ -23,11 +23,13 @@ vi.mock("../flow/index.js", async (importOriginal) => ({
 }));
 vi.mock("../judge/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../judge/index.js")>()),
+  originRepoOf: vi.fn(),
   reviewersFor: vi.fn(),
 }));
 vi.mock("../ledger/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../ledger/index.js")>()),
   Ledger: vi.fn(),
+  LedgerPin: vi.fn(),
 }));
 vi.mock("../runtime/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../runtime/index.js")>()),
@@ -52,6 +54,7 @@ function contextOf(
       ids: { ids: true },
       stderr,
       runner: { run },
+      env: {},
     },
     options,
     json,
@@ -118,12 +121,40 @@ describe("judge ledger", () => {
 
     await openJudgeLedger(context);
     expect(resolve).toHaveBeenCalledWith(MAIN, expect.any(String));
+    expect(LedgerPin).toHaveBeenCalledWith(context.deps.fs, CLOCK, LEDGER_PATH);
     expect(Ledger).toHaveBeenCalledWith(
       context.deps.fs,
       CLOCK,
       context.deps.ids,
       LEDGER_PATH,
+      { pin: vi.mocked(LedgerPin).mock.instances[0] },
     );
+  });
+
+  it("reads the ledger once for every ledger one command opens, by sharing one pin", async () => {
+    const { context } = contextOf();
+    vi.mocked(bundleMainRoot).mockResolvedValue(MAIN);
+    vi.mocked(resolve).mockReturnValue(LEDGER_PATH);
+
+    await openJudgeLedger(context);
+    await openJudgeLedger(context);
+
+    expect(LedgerPin).toHaveBeenCalledTimes(1);
+    const pins = vi.mocked(Ledger).mock.calls.map((call) => call[4]?.pin);
+    expect(pins).toHaveLength(2);
+    expect(pins[0]).toBe(pins[1]);
+  });
+
+  it("gives a second command its own pin, so it reads the ledger as it is when it runs", async () => {
+    const first = contextOf().context;
+    const second = contextOf().context;
+    vi.mocked(bundleMainRoot).mockResolvedValue(MAIN);
+    vi.mocked(resolve).mockReturnValue(LEDGER_PATH);
+
+    await openJudgeLedger(first);
+    await openJudgeLedger(second);
+
+    expect(LedgerPin).toHaveBeenCalledTimes(2);
   });
 
   it("refuses to open a ledger when the bundle's main checkout is unknown, and says how to fix it", async () => {
@@ -207,27 +238,21 @@ describe("judge reviewers from the harness config", () => {
 });
 
 describe("judge repository", () => {
-  const remoteOf = (stdout: string, code = 0) => ({ stdout, stderr: "", code });
+  it("names the repository the origin lookup returns when no --repo is given", async () => {
+    const { context } = contextOf();
+    vi.mocked(originRepoOf).mockResolvedValue("corekraft/kore");
 
-  it.each([
-    ["https://github.com/corekraft/kore.git\n", "corekraft/kore"],
-    ["git@github.com:corekraft/kore.git\n", "corekraft/kore"],
-    ["https://github.com/corekraft/kore/\n", "corekraft/kore"],
-  ])("reads %j as the GitHub repository %s", async (stdout, repo) => {
-    const { context, run } = contextOf();
-    vi.mocked(bundleMainRoot).mockResolvedValue(MAIN);
-    vi.mocked(run).mockResolvedValue(remoteOf(stdout));
-
-    expect(await repoOf(context)).toBe(repo);
-    expect(vi.mocked(run).mock.calls).toEqual([
-      ["git", ["remote", "get-url", "origin"], { cwd: MAIN }],
-    ]);
+    expect(await repoOf(context)).toBe("corekraft/kore");
+    expect(originRepoOf).toHaveBeenCalledExactlyOnceWith(context.deps);
   });
 
-  it("refuses an origin that is not a GitHub repository, and says how to set it", async () => {
-    const { context, run } = contextOf();
-    vi.mocked(bundleMainRoot).mockResolvedValue(MAIN);
-    vi.mocked(run).mockResolvedValue(remoteOf("https://example.com/x.git\n"));
+  it("refuses when the origin lookup refuses, with the lookup's message", async () => {
+    const { context } = contextOf();
+    vi.mocked(originRepoOf).mockRejectedValue(
+      new JudgeError(
+        "The main checkout's origin remote is not a GitHub repository (https://example.com/x.git). Set it with `git remote set-url origin <url>`, then rerun.",
+      ),
+    );
 
     await expect(repoOf(context)).rejects.toThrow(
       "The main checkout's origin remote is not a GitHub repository (https://example.com/x.git). Set it with `git remote set-url origin <url>`, then rerun.",

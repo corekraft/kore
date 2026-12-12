@@ -23,6 +23,8 @@ spec:
           value: {{ printf "%s@%s" $frontend.image $frontend.digest | quote }}
         - name: bff.image
           value: {{ printf "%s@%s" $bff.image $bff.digest | quote }}
+        - name: releaseRepository
+          value: {{ printf "%s/corekraft/%s" .Values.registryAddress $preview.service | quote }}
       valuesObject:
         spec:
           components:

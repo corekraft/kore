@@ -1,22 +1,28 @@
-import { isCharterPath } from "./charter-paths.js";
 import type { ChangedFile } from "./diff.js";
 import type { Pattern } from "./declaration.js";
 import { isTooling } from "./tooling.js";
-import { addsSource, CODE, TEST_FILE, unreadable } from "./none-files.js";
+import {
+  addsSource,
+  CODE,
+  TEST_FILE,
+  touchesCharter,
+  unreadable,
+} from "./none-files.js";
 import { prereqSplit } from "./hints-prereq.js";
+import { readsFlag, type FlagConstant } from "./hints-reads.js";
 import {
-  allQuiet,
-  NOT_BEHAVIOUR,
-  nonTestSources,
-  testSupport,
-} from "./source-kind.js";
-export { NOT_BEHAVIOUR };
-import {
+  editsOverlay,
+  featureFlaggedGates,
   NO_GATE_TEXTS,
-  offEverywhere,
-  upstreamGates,
-  type GateTexts,
-} from "./upstream-gate.js";
+  OVERLAY,
+  overlayEditOf,
+  overlaysReadable,
+  type FeatureGates,
+  type OverlayEditReading,
+} from "./hints-feature.js";
+import { allQuiet, NOT_BEHAVIOUR } from "./source-kind.js";
+export { NOT_BEHAVIOUR };
+export type { FlagConstant };
 
 export interface FlagChange {
   flag: string;
@@ -31,12 +37,6 @@ export interface BaseOverlay {
   features: Record<string, unknown> | null;
 }
 
-export interface FlagConstant {
-  name: string;
-  flag: string;
-}
-
-const OVERLAY = /^infra\/environments\/([^/]+)\/environment\.yaml$/;
 const ENTRY = /"?([\w.-]+)"?\s*:\s*(true|false)\b/g;
 const INLINE = /^\s*"?features"?\s*:\s*\{(.*)\}\s*,?\s*$/;
 const OPEN = /^\s*"?features"?\s*:\s*\{(.*)$/;
@@ -183,43 +183,14 @@ function flagsOutsideLocal(
   return [...new Set([...added, ...read])];
 }
 
-const quoted = (name: string) => [`"${name}"`, `'${name}'`, `\`${name}\``];
-
-const IDENTIFIER = /[\w$]+/g;
-
-const identifiersIn = (line: string): string[] => line.match(IDENTIFIER) ?? [];
-
-function readsFlag(
-  files: readonly ChangedFile[],
-  constants: readonly FlagConstant[],
-): (name: string) => boolean {
-  const source = files
-    .filter((f) => !allQuiet(f) && !testSupport(f))
-    .flatMap((f) => f.added);
-  return (name) => {
-    const names = constants.filter((c) => c.flag === name).map((c) => c.name);
-    return source.some(
-      (line) =>
-        quoted(name).some((q) => line.includes(q)) ||
-        identifiersIn(line).some((id) => names.includes(id)),
-    );
-  };
-}
-
-const overlaysReadable = (
-  files: readonly ChangedFile[],
-  overlays: readonly BaseOverlay[],
-): boolean =>
-  !files.some((f) => [f.path, f.previousPath].some((p) => OVERLAY.test(p))) &&
-  overlays.length > 0 &&
-  overlays.every((o) => o.features !== null);
-
 function existingFlags(
   files: readonly ChangedFile[],
   overlays: readonly BaseOverlay[],
   constants: readonly FlagConstant[],
+  edit: OverlayEditReading,
+  gated: boolean,
 ): string[] {
-  if (!overlaysReadable(files, overlays)) {
+  if (!overlaysReadable(files, overlays, edit)) {
     return [];
   }
   const values = new Map<string, unknown[]>();
@@ -229,7 +200,11 @@ function existingFlags(
     }
   }
   const { kept, owners } = prereqSplit(files);
-  const reads = readsFlag(kept, constants);
+  const reads = readsFlag(
+    gated ? kept.filter((f) => !editsOverlay(f)) : kept,
+    constants,
+    true,
+  );
   const read = [...values.keys()].filter((n) => reads(n) || owners.includes(n));
   return read.length > 0 &&
     read.every((name) => values.get(name)?.every((v) => v === false))
@@ -241,7 +216,7 @@ type Builder = (
   files: readonly ChangedFile[],
   overlays: readonly BaseOverlay[],
   constants: readonly FlagConstant[],
-  gates: GateTexts,
+  gates: FeatureGates,
 ) => Hints;
 
 const BUILDERS: Record<Pattern, Builder> = {
@@ -262,16 +237,32 @@ const BUILDERS: Record<Pattern, Builder> = {
     if (flags.length > 0) {
       return { flags, flagPresentAndOff: flags.every((f) => !f.value) };
     }
-    const read = existingFlags(files, overlays, constants);
+    const edit = overlayEditOf(files, overlays, constants, gates.overlayEdit);
+    const read = existingFlags(
+      files,
+      overlays,
+      constants,
+      edit,
+      gates.overlayEdit !== undefined,
+    );
     if (read.length > 0) {
       return { flags, flagPresentAndOff: true, existingFlags: read };
     }
-    const upstream = overlaysReadable(files, overlays)
-      ? upstreamGates(nonTestSources(files), offEverywhere(overlays), gates)
-      : [];
-    return upstream.length > 0
-      ? { flags, flagPresentAndOff: false, upstreamGates: upstream }
-      : { flags, flagPresentAndOff: false };
+    const { upstream, reached } = featureFlaggedGates(
+      files,
+      overlays,
+      gates,
+      edit,
+    );
+    return {
+      flags,
+      flagPresentAndOff: false,
+      ...(upstream.length > 0 ? { upstreamGates: upstream } : {}),
+      ...(reached.length > 0 ? { componentGates: reached } : {}),
+      ...(gates.overlayEdit !== undefined && !edit.ok
+        ? { overlayEditRefusal: edit.reason }
+        : {}),
+    };
   },
   "dark-launched": (files) => {
     const flags = flagChanges(files);
@@ -299,9 +290,7 @@ const BUILDERS: Record<Pattern, Builder> = {
   activation: () => ({}),
   none: (files, overlays, constants) => ({
     flagsOutsideLocal: flagsOutsideLocal(files, overlays, constants),
-    charterPaths: files
-      .filter((f) => [f.path, f.previousPath].some(isCharterPath))
-      .map(named),
+    charterPaths: files.filter(touchesCharter).map(named),
     clusterFacing: clusterFacing(files),
     testChanged: files.some((f) => TEST_CHANGE.test(f.path)),
     externalPaths: files
@@ -324,7 +313,7 @@ export function hintsFor(
   files: readonly ChangedFile[],
   overlays: readonly BaseOverlay[] = [],
   constants: readonly FlagConstant[] = [],
-  gates: GateTexts = NO_GATE_TEXTS,
+  gates: FeatureGates = NO_GATE_TEXTS,
 ): Hints {
   return BUILDERS[pattern](files, overlays, constants, gates);
 }

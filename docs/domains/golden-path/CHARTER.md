@@ -33,6 +33,7 @@ owns:
     "tools/kore/integration/config/autoscaling-flag.spec.ts",
     "tools/kore/integration/config/golden-path-workload-autoscaling.spec.ts",
     "tools/kore/integration/config/golden-path-migration-chart.spec.ts",
+    "tools/kore/integration/config/golden-path-release-repository-chart.spec.ts",
     "tools/kore/integration/config/golden-path-workload-pull-secret.spec.ts",
     "tools/kore/integration/config/golden-path-shadow-migration-chart.spec.ts",
     "tools/kore/integration/config/golden-path-safety-defaults-chart.spec.ts",
@@ -60,7 +61,7 @@ Golden-path app kit is that shape. It holds the two templates a service's
 repository is made from, and the workload chart that runs what they build: the
 frontend and BFF Deployments, how they scale, and the files they mount. A team
 may leave the shape, but the escape hatch is recorded
-([vision, The Golden Path](../../vision.md#the-golden-path-frontend-bff-data)).
+([vision, The Golden Path](https://github.com/corekraft/kore-vision/blob/main/docs/vision.md#the-golden-path-frontend-bff-data)).
 
 Read [`AGENTS.md`](../../../AGENTS.md), then the
 [context map](../context-map.md), then this charter, then this domain's

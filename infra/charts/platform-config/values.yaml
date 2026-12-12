@@ -19,7 +19,7 @@ gateway:
     guaranteed: { cpu: 2000m, memory: 1024Mi }
 externalGateway:
   port: 80
-  service: { nodePort: null }
+  service: { nodePort: null, httpsNodePort: null }
 issuer: { name: kore-local-ca }
 suborgListeners: { names: [], domain: "" }
 secrets: { sourceNamespace: kore-secret-source, storeName: platform-secrets }

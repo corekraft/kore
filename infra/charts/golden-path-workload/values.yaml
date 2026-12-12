@@ -29,11 +29,13 @@ bffSharedSession: false
 
 imagePullSecret: ""
 
+releaseRepository: ""
+
 rolloutDefaults:
   minReadySeconds: 10
   progressDeadlineSeconds: 600
   preStopSleepSeconds: 10
-  terminationGracePeriodSeconds: 30
+  terminationGracePeriodSeconds: 45
 
 migration:
   enabled: false
@@ -58,6 +60,8 @@ migration:
 externalCertificates:
   issuer: ""
   names: []
+  ownZone: ""
+  ownZoneIssuer: ""
   http01:
     labelKey: platform.kore.dev/acme-challenge
     labelValue: "http01"

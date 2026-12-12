@@ -155,7 +155,7 @@ stages, while no app runs:
 
 These rules apply to each change that reaches kore-vps:
 
-- **A merge is a deploy.** A merge to main updates kore-vps. So a
+- **A merge is a deploy.** A merge to main reaches the cluster through the rollout timer, when its apply flag is on. See [A timer on kore-vps rolls out the platform from main](../../docs/domains/platform-releases/decisions/0247-a-timer-on-kore-vps-rolls-out-the-platform-from-main.md). So a
   cluster-facing pull request declares a safety pattern. Its flag-off render
   must be equal to the render of main. Or a green identity check must prove
   its output identical.
@@ -508,8 +508,8 @@ starts, because a judge refuses a bundle that is behind main.
   - [ ] Land [mark the gateway namespace for Helm on a non-local up](https://github.com/corekraft/kore/pull/4084)
         and [give the vps internal Gateway a node port](https://github.com/corekraft/kore/pull/4085).
   - [ ] The live runner installs kore on kore-vps one time, with
-        `platform-argocd-delivery` on. After this, Argo CD syncs the cluster
-        from main, and a merge is a deploy.
+        `platform-argocd-delivery` on. After this, a merge reaches the cluster
+        by a hand rollout. The rollout timer replaces this when its apply flag is on. See [A timer on kore-vps rolls out the platform from main](../../docs/domains/platform-releases/decisions/0247-a-timer-on-kore-vps-rolls-out-the-platform-from-main.md).
   - [ ] [Run the host updater of kore-vps as a shadow with no root access, flag off](https://github.com/corekraft/kore/issues/4018).
         Then turn it on. After this, the live runner on the Mac stops.
 - [ ] Platform base, restarts first.

@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { JudgeError, type AuditFinding } from "../judge/index.js";
-import { FakeRunner } from "../testing/index.js";
 import { evidenceAudits } from "./audit.js";
 import { judgeEvidence } from "./judge-evidence.js";
+import { EvidenceReadError } from "./read-error.js";
 import {
   PROFILE_ITEM,
   profileFindings,
@@ -10,15 +10,19 @@ import {
 } from "./profile-match.js";
 import { changeOf, profileOf, type Profile } from "./profile.js";
 import { sectionIn } from "./section.js";
+import { FakeRunner } from "./write-support.js";
 
-vi.mock("./audit.js");
-vi.mock("./profile.js");
+vi.mock("../judge/index.js", () => ({
+  JudgeError: class JudgeFault extends Error {},
+}));
+vi.mock("./audit.js", () => ({ evidenceAudits: vi.fn() }));
+vi.mock("./profile.js", () => ({ changeOf: vi.fn(), profileOf: vi.fn() }));
 vi.mock("./profile-match.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./profile-match.js")>()),
   profileFindings: vi.fn(),
   unprovenFindings: vi.fn(),
 }));
-vi.mock("./section.js");
+vi.mock("./section.js", () => ({ sectionIn: vi.fn() }));
 
 const HEAD = "0123456789abcdef0123456789abcdef01234567";
 const INPUT = { pr: 12, repo: "corekraft/kore", root: "/repo", head: HEAD };
@@ -77,7 +81,7 @@ describe("judgeEvidence", () => {
       "--repo",
       "corekraft/kore",
       "--json",
-      "body,labels,files",
+      "body,labels,files,baseRefName",
     ]);
     expect(evidenceAudits).toHaveBeenCalledWith(runner, {
       ...INPUT,
@@ -141,6 +145,14 @@ describe("judgeEvidence", () => {
   });
 });
 
+describe("judgeEvidence names a failed gh read as a read failure", () => {
+  it("refuses a failed gh read as a read failure, not as unreadable output", async () => {
+    await expect(judgeEvidence(github(VIEW, 1), INPUT)).rejects.toBeInstanceOf(
+      EvidenceReadError,
+    );
+  });
+});
+
 describe("judgeEvidence reads the change its changed paths make", () => {
   it("reads the change from the PR's changed paths, so a docs-only change reaches its profile", async () => {
     const runner = github({ ...VIEW, files: [{ path: "README.md" }] });
@@ -178,6 +190,22 @@ describe("judgeEvidence checks that the evidence proves the change only when ask
     });
     vi.mocked(unprovenFindings).mockReturnValue([UNPROVEN]);
     const found = await judgeEvidence(github(VIEW), { ...INPUT, valid: true });
-    expect(found.map((f) => f.item)).toEqual([PROFILE_ITEM, "evidence-unproven"]);
+    expect(found.map((f) => f.item)).toEqual([
+      PROFILE_ITEM,
+      "evidence-unproven",
+    ]);
+  });
+});
+
+describe("judgeEvidence lets the audit carry a status across a merge of the PR's base, when asked", () => {
+  it("hands the audit the PR's base branch when carryOn is set", async () => {
+    await judgeEvidence(github({ ...VIEW, baseRefName: "main" }), {
+      ...INPUT,
+      carryOn: true,
+    });
+    expect(evidenceAudits).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ carry: { base: "main" } }),
+    );
   });
 });

@@ -55,8 +55,14 @@ export const COMMANDS: ReadonlyMap<string, CommandSpec> = new Map<
       run: platformCommand,
     },
   ],
-  ["data", { mutations: ["export", "restore"], run: dataCommand }],
-  ["backup", { mutations: ["prune"], run: backupCommand }],
+  [
+    "data",
+    {
+      mutations: ["export", "restore", "backup", "clone", "openbao-restore"],
+      run: dataCommand,
+    },
+  ],
+  ["backup", { mutations: ["prune", "ledger-copy"], run: backupCommand }],
   ["app", { mutations: ["up", "down"], run: appCommand }],
   ["local", { mutations: ["up", "down"], run: localCommand }],
   ["signer", { mutations: ["swap-key"], run: signerCommand }],
@@ -73,7 +79,7 @@ export const COMMANDS: ReadonlyMap<string, CommandSpec> = new Map<
   ["dns", { mutations: ["install", "uninstall"], run: dnsCommand }],
   ["eval", { mutations: [], noAction: true, run: evalCommand }],
   ["app-images", { mutations: [], noAction: true, run: appImagesCommand }],
-  ["images", { mutations: ["lock"], run: imagesCommand }],
+  ["images", { mutations: ["lock", "copy-app"], run: imagesCommand }],
 ]);
 
 export function isMutating(

@@ -174,6 +174,22 @@ describe("reworkMetrics", () => {
     });
   });
 
+  it("leaves the judge-upstream-gate's own audits out of frictionPerIdea, and keeps the other audits", () => {
+    vi.mocked(closedIdeas).mockReturnValue([
+      {
+        idea: "#1",
+        at: 1,
+        own: [
+          event("guard.audit", { label: "judge-upstream-gate" }),
+          event("guard.audit", { label: "x" }),
+        ],
+      },
+    ]);
+    reworkMetrics(new Map(), WINDOW, 5);
+    const frictionValues = vi.mocked(trailingMetric).mock.calls[2]?.[0];
+    expect(frictionValues).toEqual([{ idea: "#1", value: 1 }]);
+  });
+
   it("reports insufficient history, never zero, when no idea has closed", () => {
     vi.mocked(closedIdeas).mockReturnValue([]);
     reworkMetrics(new Map(), WINDOW, 5);

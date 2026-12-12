@@ -123,6 +123,7 @@ async function conclusion(context: CommandContext) {
     environment: text(context.options, "environment"),
     lock: text(context.options, "lock"),
     charts: text(context.options, "charts"),
+    run: text(context.options, "run"),
   });
   const recorded = (await ctx.repo.get(ref)).outcome !== undefined;
   const provenance = recorded
@@ -165,6 +166,7 @@ const recordHelp: CommandHelp = {
     lock: "The chart lock the proof ran on: main or release. It needs flag, environment, live-run as the source, and charts, so activation can compare a main lock with the release lock.",
     charts:
       "The charts the proof ran on, as name=version@sha256:<64 hex digits>, separated by semicolons. It needs lock.",
+    run: "Names the shared run of a flag live run: lowercase letters, digits and hyphens, at most 64 characters. It needs --kind verification and --source live-run with --flag and --environment. Without it, the record is unchanged.",
     path: "The flagged path a flag live run exercised, on one line. While the local overlay turns proof-provenance on, a flag live run needs it. The record then names, read from the checkout the record is written in: its HEAD commit, which must have no uncommitted changes to tracked files; the flag's state in its overlay for the environment and a sha256 of that overlay's features map; and this path. With the flag off it is refused.",
     ledger:
       "A ledger file to append the outcome event to, relative to the working directory; by default the shared ledger in the main checkout.",
@@ -218,6 +220,7 @@ const record: Command = {
     environment: "string",
     lock: "string",
     charts: "string",
+    run: "string",
     path: "string",
     ledger: "string",
   },

@@ -20,6 +20,7 @@ const ENFORCE: ItemModes = {
   "guardrail-activation": "enforce",
   "charter-review": "enforce",
   evidence: "enforce",
+  "live-run": "enforce",
 };
 const CHECKS: Checks = {
   ci: { result: "pass" },

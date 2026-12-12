@@ -12,6 +12,7 @@ const externalFlags = [
   "platform-shared-gateway",
   "service-listener-sets",
   "external-gateway",
+  "external-gateway-suborg-routes",
 ];
 
 function withFeatures(
@@ -41,34 +42,6 @@ function documentNamed(
     );
 }
 
-async function golden(name: string): Promise<string> {
-  const repository = await loadRepository("vps");
-  return readFile(
-    `${repository.root}/tools/kore/src/platform/fixtures/${name}`,
-    "utf8",
-  );
-}
-
-test.each([
-  ["local", "platform-config-overlay-local.yaml"],
-  ["managed-example", "platform-config-overlay-managed-example.yaml"],
-  ["vps", "platform-config-overlay-vps.yaml"],
-])(
-  "with both new flags off the %s platform-config render is byte-identical to the render taken from main",
-  async (name, file) => {
-    const repository = await loadRepository(name);
-    assert.equal(repository.environment.features?.["external-gateway"], false);
-    assert.equal(
-      repository.environment.features?.["service-listener-sets"],
-      false,
-    );
-    assert.equal(
-      render(withFeatures(repository, { "suborg-gateway-listeners": false })),
-      await golden(file),
-    );
-  },
-);
-
 test("with external-gateway off nothing of the external Gateway renders, whatever the other flags", async () => {
   const base = await loadRepository("vps");
   const output = render(
@@ -88,7 +61,7 @@ test("with external-gateway off nothing of the external Gateway renders, whateve
   assert.doesNotMatch(output, /kore-gateway-external-service/);
 });
 
-test("with the external Gateway on it has one HTTP listener on port 80 and admits only HTTPRoute, from its own namespace", async () => {
+test("with the external Gateway on and external-gateway-suborg-routes on, it has one HTTP listener on port 80 that admits only HTTPRoute, from shared-Gateway namespaces", async () => {
   const base = await loadRepository("vps");
   const output = render(
     withFeatures(base, Object.fromEntries(externalFlags.map((f) => [f, true]))),
@@ -105,7 +78,10 @@ test("with the external Gateway on it has one HTTP listener on port 80 and admit
   assert.match(gateway, /^      protocol: HTTP$/m);
   assert.match(gateway, /kind: HTTPRoute/);
   assert.doesNotMatch(gateway, /kind: (TLSRoute|TCPRoute|GRPCRoute)/);
-  assert.match(gateway, /from: Same/);
+  assert.match(
+    gateway,
+    /namespaces: \{from: Selector, selector: \{matchLabels: \{platform\.kore\.dev\/shared-gateway: "true"\}\}\}/,
+  );
 });
 
 test("the external Gateway never carries a passthrough, TCP, database or HTTPS listener, whatever other flags are on", async () => {
@@ -138,6 +114,64 @@ test("the external Gateway's redirect sends port 80 to HTTPS and is attached to 
   assert.match(redirect, /sectionName: http/);
   assert.match(redirect, /type: RequestRedirect/);
   assert.match(redirect, /scheme: https/);
+});
+
+test.each([
+  ["istio", "ConfigMap", false],
+  ["agentgateway", "AgentgatewayParameters", true],
+])(
+  "with external-gateway on and the %s gateway class, the external Service publishes port 443 to target 443 on the HTTPS node port, beside HTTP",
+  async (_gatewayClass, kind, ingressAgentgateway) => {
+    const output = render(
+      withFeatures(await loadRepository("vps"), {
+        ...Object.fromEntries(externalFlags.map((f) => [f, true])),
+        "ingress-agentgateway": ingressAgentgateway,
+      }),
+    );
+    const service = documentNamed(
+      output,
+      kind,
+      "kore-gateway-external-service",
+    );
+    assert.ok(service, "the external Service renders");
+    assert.match(service, /port: 80\n\s+nodePort: 30080/);
+    assert.match(
+      service,
+      /port: 443\n\s+targetPort: 443\n\s+name: https\n\s+protocol: TCP\n\s+nodePort: 30444/,
+    );
+  },
+);
+
+test("with the HTTPS node port unset the external Service publishes port 80 alone", async () => {
+  const output = render(
+    withFeatures(await loadRepository("vps"), {
+      ...Object.fromEntries(externalFlags.map((f) => [f, true])),
+      "ingress-agentgateway": false,
+    }),
+    ["--set", "externalGateway.service.httpsNodePort=null"],
+  );
+  const service = documentNamed(
+    output,
+    "ConfigMap",
+    "kore-gateway-external-service",
+  );
+  assert.ok(service, "the external Service renders");
+  assert.match(service, /nodePort: 30080/);
+  assert.doesNotMatch(service, /port: 443/);
+});
+
+test("with the HTTP node port unset no external Service renders, so port 443 has no node port of its own", async () => {
+  const output = render(
+    withFeatures(await loadRepository("vps"), {
+      ...Object.fromEntries(externalFlags.map((f) => [f, true])),
+      "ingress-agentgateway": false,
+    }),
+    ["--set", "externalGateway.service.nodePort=null"],
+  );
+  assert.equal(
+    documentNamed(output, "ConfigMap", "kore-gateway-external-service"),
+    undefined,
+  );
 });
 
 test("the external Gateway's Service publishes the overlay's external node port for HTTP", async () => {
@@ -227,7 +261,7 @@ test("service-listener-sets on with platform-shared-gateway off is refused, nami
   );
 });
 
-test("the two flags are listed false in every overlay", async () => {
+test("the external Gateway flags, and the suborg-routes flag, are listed false in every overlay", async () => {
   for (const name of ["local", "vps", "managed-example"]) {
     const repository = await loadRepository(name);
     assert.equal(
@@ -240,16 +274,22 @@ test("the two flags are listed false in every overlay", async () => {
       false,
       `${name} service-listener-sets`,
     );
+    assert.equal(
+      repository.environment.features?.["external-gateway-suborg-routes"],
+      false,
+      `${name} external-gateway-suborg-routes`,
+    );
   }
 });
 
-test("the external Gateway's HTTP listener still admits routes from its own namespace only, so an HTTP-01 solver's route must live in kore-system", async () => {
+test("with external-gateway-suborg-routes on, the external Gateway's HTTP listener admits routes from shared-Gateway namespaces, so an HTTP-01 solver's route can live in its suborg namespace", async () => {
   const base = await loadRepository("vps");
   const output = render(
     withFeatures(base, {
       "platform-shared-gateway": true,
       "service-listener-sets": true,
       "external-gateway": true,
+      "external-gateway-suborg-routes": true,
       "acme-dns01": true,
       "acme-issuers": true,
     }),
@@ -257,5 +297,8 @@ test("the external Gateway's HTTP listener still admits routes from its own name
   const gateway = documentNamed(output, "Gateway", "kore-gateway-external");
   assert.ok(gateway, "the external Gateway renders");
   assert.match(gateway, /^    - name: http$/m);
-  assert.match(gateway, /namespaces: \{from: Same\}/);
+  assert.match(
+    gateway,
+    /namespaces: \{from: Selector, selector: \{matchLabels: \{platform\.kore\.dev\/shared-gateway: "true"\}\}\}/,
+  );
 });

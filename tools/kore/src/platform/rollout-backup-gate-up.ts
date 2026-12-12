@@ -1,8 +1,13 @@
 import { join } from "node:path";
 import { backedUpDatabases, restorable } from "../cluster/index.js";
-import { featureEnabled, type Repository } from "../config/index.js";
+import {
+  featureEnabled,
+  platformRecoveryHoldFlag,
+  type Repository,
+} from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
 import { platformPreflight, type PreflightLocks } from "./preflight.js";
+import { refuseRecover } from "./recovery-hold-refusal.js";
 import {
   guardRollout,
   readReleaseFiles,
@@ -13,7 +18,9 @@ export interface PlatformUpGatedInput {
   repository: Repository;
   runner: Runner;
   locks: PreflightLocks;
-  up: () => Promise<void>;
+  onHost?: boolean;
+  recover?: boolean;
+  up: (options?: { onHost: boolean }) => Promise<void>;
 }
 
 function releasePaths(repository: Repository, chartLock: string | undefined) {
@@ -45,10 +52,19 @@ async function takeOnDemandBackup(subject: string): Promise<OnDemandBackup> {
 export async function platformUpGated(
   input: PlatformUpGatedInput,
 ): Promise<void> {
-  const { repository, runner, locks, up } = input;
-  await platformPreflight(repository, runner, locks);
+  const { repository, runner, locks, onHost, recover, up } = input;
+  const run = () => up({ onHost: onHost === true });
+  if (
+    recover === true &&
+    featureEnabled(repository.environment, platformRecoveryHoldFlag)
+  ) {
+    refuseRecover(repository);
+  }
+  await platformPreflight(repository, runner, locks, {
+    onHost: onHost === true,
+  });
   if (!featureEnabled(repository.environment, "database-backups")) {
-    await up();
+    await run();
     return;
   }
   await guardRollout(
@@ -60,6 +76,6 @@ export async function platformUpGated(
       restorable,
       takeOnDemandBackup,
     },
-    up,
+    run,
   );
 }

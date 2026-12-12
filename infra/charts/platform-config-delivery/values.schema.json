@@ -58,6 +58,11 @@
       "description": "Only while dynamic-ddl-credential is on, kore passes true, and the PostgreSQL API's Application takes it as a Helm parameter, so the composition issues the migration DDL credential on demand from OpenBao (ADR 0218). Absent, the Application carries none.",
       "type": "boolean"
     },
+    "platformMirror": {
+      "description": "Only while postgresql-image-mirror is on and the environment names a platformMirror, kore passes that mirror, and the PostgreSQL API's Application takes it as the platform.mirror.repository Helm parameter, so the composition takes cnpg-postgresql-16, -17 and -18 from the mirror. Absent, the Application carries none.",
+      "type": "string",
+      "minLength": 1
+    },
     "inClusterCa": {
       "description": "Only while in-cluster-ca is on, kore passes true, and the AppProject admits the cert-manager ClusterIssuer kind and the cert-manager namespace that kore-local-tls renders the CA into (ADR 0142). Absent, the project is unchanged.",
       "type": "boolean"
@@ -68,6 +73,10 @@
     },
     "pvcOwnership": {
       "description": "Only while pvc-ownership-admission is on, kore passes true, and the AppProject admits the PVC-ownership constraint kind (issue 1666). Absent, the project is unchanged.",
+      "type": "boolean"
+    },
+    "externalGatewayAdmission": {
+      "description": "Only while external-gateway-suborg-routes is on, kore passes true, and the AppProject admits the external gateway admission constraint kind. Absent, the project is unchanged.",
       "type": "boolean"
     },
     "windowVerdicts": {
@@ -133,6 +142,10 @@
         "kore-policy-sync": { "$ref": "#/definitions/entry" },
         "kore-hostname-ownership-templates": { "$ref": "#/definitions/entry" },
         "kore-hostname-ownership": { "$ref": "#/definitions/entry" },
+        "kore-external-gateway-admission-templates": {
+          "$ref": "#/definitions/entry"
+        },
+        "kore-external-gateway-admission": { "$ref": "#/definitions/entry" },
         "kore-workload-defaults-templates": { "$ref": "#/definitions/entry" },
         "kore-workload-defaults": { "$ref": "#/definitions/entry" },
         "kore-pvc-ownership-templates": { "$ref": "#/definitions/entry" },
@@ -155,6 +168,12 @@
           "$ref": "#/definitions/valuesFiles"
         },
         "kore-hostname-ownership": { "$ref": "#/definitions/valuesFiles" },
+        "kore-external-gateway-admission-templates": {
+          "$ref": "#/definitions/valuesFiles"
+        },
+        "kore-external-gateway-admission": {
+          "$ref": "#/definitions/valuesFiles"
+        },
         "kore-workload-defaults-templates": {
           "$ref": "#/definitions/valuesFiles"
         },
@@ -186,6 +205,12 @@
           "$ref": "#/definitions/namespace"
         },
         "kore-hostname-ownership": { "$ref": "#/definitions/namespace" },
+        "kore-external-gateway-admission-templates": {
+          "$ref": "#/definitions/namespace"
+        },
+        "kore-external-gateway-admission": {
+          "$ref": "#/definitions/namespace"
+        },
         "kore-workload-defaults-templates": {
           "$ref": "#/definitions/namespace"
         },

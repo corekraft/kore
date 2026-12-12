@@ -5,6 +5,8 @@ import { FAILED } from "./output.js";
 import {
   emptyFlag,
   groupRefusal,
+  judgeConflictRefusal,
+  judgeQueueRefusal,
   leaseRefusal,
   type Refusal,
 } from "./spawn-hc-gate.js";
@@ -37,6 +39,18 @@ export async function admit(
     groupRefusal(options.group);
   if (gate !== undefined) {
     return gate;
+  }
+  const queue = await judgeQueueRefusal(deps, requested.values.role);
+  if (queue !== undefined) {
+    return queue;
+  }
+  const conflict = await judgeConflictRefusal(
+    deps,
+    requested.values.role,
+    options.pr,
+  );
+  if (conflict !== undefined) {
+    return conflict;
   }
   const terminals = terminalsFor(deps);
   const parent = await resolveParent(terminals);

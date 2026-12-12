@@ -1,4 +1,5 @@
 import type { Terminal, TerminalError, Terminals } from "../terminal/index.js";
+import { sessionNameOf } from "./panes-exec-argv.js";
 import type { Launch, PaneRef } from "./panes-record.js";
 
 export type Relaunched =
@@ -11,48 +12,10 @@ export const RECORD_LOCATION =
 const HC_LABEL_PREFIX = "herdr.";
 const SESSION_LABEL = "kore-session";
 const HELD = "--hold";
-const SESSION_FLAGS = ["--role", "--model", "--effort", "--name"];
-const HARNESS_BUNDLE = /(^|[\\/])harness\.mjs$/;
-const BRIEF_POINTER =
-  /^Your brief is longer than one command line can carry, so it is in (.+)\. Read that file in full and do the work it describes\.$/;
 const NOT_KNOWN_SHAPE =
   "its launch is not the known session exec shape, so its argv is not recorded";
 const HELD_LAUNCH =
   "its launch is a held launch: its brief is sent after a model check, which a restart does not repeat";
-
-function sessionNameOf(argv: readonly string[]): string | undefined {
-  const [node, bundle, session, exec, ...rest] = argv;
-  if (
-    node !== "node" ||
-    bundle === undefined ||
-    !HARNESS_BUNDLE.test(bundle) ||
-    session !== "session" ||
-    exec !== "exec"
-  ) {
-    return undefined;
-  }
-  const values: Record<string, string> = {};
-  for (const [index, flag] of SESSION_FLAGS.entries()) {
-    const value = rest[index * 2 + 1];
-    if (
-      rest[index * 2] !== flag ||
-      value === undefined ||
-      value.startsWith("--")
-    ) {
-      return undefined;
-    }
-    values[flag] = value;
-  }
-  const operand = rest.slice(SESSION_FLAGS.length * 2);
-  const path = BRIEF_POINTER.exec(operand[0] ?? "")?.[1];
-  const name = values["--name"];
-  return operand.length === 1 &&
-    path !== undefined &&
-    name !== undefined &&
-    path.endsWith(`/.kore/brief/${name}.md`)
-    ? name
-    : undefined;
-}
 
 export function launchOf(argv: readonly string[] | undefined): Launch {
   if (argv === undefined || argv.length === 0) {

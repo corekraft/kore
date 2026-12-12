@@ -10,12 +10,16 @@ import { flowCommands } from "./flow-commands.js";
 import { contextOf, emptyReport, ledgerOf } from "./flow-commands-support.js";
 
 vi.mock("node:path");
+vi.mock("./flow-report-proofs.js", () => ({
+  reportProofsOf: vi.fn(() => Promise.resolve([])),
+}));
 vi.mock("../flow/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../flow/index.js")>()),
   buildReport: vi.fn(),
   parseHarnessConfig: vi.fn(),
 }));
 vi.mock("./ledger-commands.js");
+vi.mock("./flow-merge-stage.js");
 
 const run = (context: CommandContext) => flowCommands.report?.run(context);
 

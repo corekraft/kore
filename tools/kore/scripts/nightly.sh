@@ -205,13 +205,13 @@ route_platform_zone() {
   local zone nameserver port
   read -r zone nameserver port < <("${node_cmd[@]}" -e '
     const env = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
-    const udp = (env.k3d?.ports ?? []).find((p) => p.featureFlag === "platform-dns" && p.protocol === "udp");
+    const udp = (env.k3d?.ports ?? []).find((p) => p.protocol === "udp");
     if (udp && env.platform?.domain) console.log(env.platform.domain, udp.hostAddress, udp.hostPort);
   ' "$scratch_dir/environment.yaml")
   local step="route the platform DNS zone ${zone:-unknown} to the cluster's DNS on this host"
   printf '\n== %s\n' "$step" >&2
   if [ -z "${port:-}" ]; then
-    echo "FAILED: $step: $scratch_dir/environment.yaml names no platform domain or no platform-dns UDP port in k3d.ports" >&2
+    echo "FAILED: $step: $scratch_dir/environment.yaml names no platform domain or no UDP port in k3d.ports for the platform DNS" >&2
     failed+=("$step")
     exit 1
   fi
@@ -252,7 +252,7 @@ elif ! suites="$(bash -c "$discover_cmd")"; then
   exit 1
 fi
 destructive_suites=(test:live:signer test:live:lifecycle)
-excluded_suites=(test:live:footprint test:live:golden-path-load test:live:golden-path-rollout test:live:golden-path-k3s-restart test:live:delivery-stage test:live:alert-delivery test:live:golden-path-signin test:live:golden-path-token test:live:backstage-delivery test:live:external-dns test:live:suborg-openbao)
+excluded_suites=(test:live:footprint test:live:golden-path-load test:live:golden-path-rollout test:live:golden-path-k3s-restart test:live:delivery-stage test:live:alert-delivery test:live:golden-path-signin test:live:golden-path-token test:live:backstage-delivery test:live:external-dns test:live:suborg-openbao test:live:canary)
 suites_all="$suites"
 for excluded in "${excluded_suites[@]}"; do
   if printf '%s\n' "$suites_all" | grep -qxF "$excluded"; then

@@ -4,9 +4,12 @@ import {
   s3ObjectAdmin,
 } from "../cluster/index.js";
 import { terminalConfirm } from "../resolver/index.js";
+import { ledgerCopy } from "./commands-backup-ledger.js";
 import { mutateAction } from "./context.js";
 import type { CommandContext } from "./context.js";
 import { print } from "./output.js";
+
+export { dataCommand } from "./commands-backup-data.js";
 
 export async function backupCommand(context: CommandContext): Promise<number> {
   const { repository, json } = context;
@@ -24,6 +27,9 @@ export async function backupCommand(context: CommandContext): Promise<number> {
     return 0;
   }
   return await mutateAction(context, {
+    "ledger-copy": async (_context, runner) => {
+      print(await ledgerCopy(repository, runner), json);
+    },
     prune: async (_context, runner) => {
       print(
         await pruneBackups(repository, {

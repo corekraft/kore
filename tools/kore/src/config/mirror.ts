@@ -1,5 +1,6 @@
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
+import { valuesGatedOff } from "./features.js";
 import { manifestImages } from "./manifest-images.js";
 import type { ApprovedEntry } from "./approved.js";
 import type { Repository } from "./types.js";
@@ -102,11 +103,11 @@ export function mirrorRewriteErrors(input: MirrorRewriteInput): string[] {
 
 export const unmirroredImages: Record<string, string> = {
   "cnpg-postgresql-16":
-    "chosen by the local PostgreSQL composition's image table; no managed composition exists yet",
+    "the PostgreSQL chart takes the mirror only while postgresql-image-mirror is on",
   "cnpg-postgresql-17":
-    "chosen by the local PostgreSQL composition's image table; no managed composition exists yet",
+    "the PostgreSQL chart takes the mirror only while postgresql-image-mirror is on",
   "cnpg-postgresql-18":
-    "chosen by the local PostgreSQL composition's image table; no managed composition exists yet",
+    "the PostgreSQL chart takes the mirror only while postgresql-image-mirror is on",
   "kore-backup":
     "nothing deploys the backup image until the scheduled backup job is built (ADR 0155); the release's mirror job copies it, and an overlay rewrites it when the job lands",
   "canary-prober":
@@ -131,6 +132,25 @@ function manifestText(
   };
 }
 
+function activeOverlayLayers(repository: Repository): string[] {
+  const components = new Map(
+    repository.catalog.components.map((component) => [
+      component.name,
+      component,
+    ]),
+  );
+  return Object.entries(repository.environment.componentValues ?? {}).flatMap(
+    ([name, layers]) => {
+      const component = components.get(name);
+      return layers.filter(
+        (path) =>
+          component === undefined ||
+          !valuesGatedOff(repository.environment, component, path),
+      );
+    },
+  );
+}
+
 export async function managedMirrorErrors(
   repository: Repository,
   approved: ApprovedEntry[],
@@ -139,11 +159,7 @@ export async function managedMirrorErrors(
   if (mirror === undefined) {
     return [];
   }
-  const files = [
-    ...new Set(
-      Object.values(repository.environment.componentValues ?? {}).flat(),
-    ),
-  ];
+  const files = [...new Set(activeOverlayLayers(repository))];
   const overlays = await Promise.all(
     files.map(async (file) => {
       try {

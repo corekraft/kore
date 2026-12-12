@@ -1,11 +1,7 @@
 export { FlagError, environments, readOverlay, withFlagOn } from "./overlay.js";
 export type { Overlay } from "./overlay.js";
 export { proofEnvironments } from "./proof-names-switch.js";
-export {
-  CLEARANCE_FLAG,
-  LOCAL_ENVIRONMENT,
-  clearanceAccepted,
-} from "./clearance.js";
+export { LOCAL_ENVIRONMENT, clearanceAccepted } from "./clearance.js";
 export { parseManifest } from "./manifest.js";
 export {
   FLAG_MANIFEST,
@@ -16,8 +12,13 @@ export {
 export { remainingReferences } from "./retire-references.js";
 export type { Reference } from "./retire-references.js";
 export { withoutManifestEntry } from "./retire-manifest.js";
+export { withRetiredMark } from "./retire-mark.js";
 export { withoutFlag } from "./retire-overlay.js";
-export { retireRefusals, retirementEnvironments } from "./retire-verdict.js";
+export {
+  keepsLocalEntry,
+  retireRefusals,
+  retirementEnvironments,
+} from "./retire-verdict.js";
 export type { RetireEnvironment, RetireFacts } from "./retire-verdict.js";
 export { platformWindows } from "./app-window-store.js";
 export { recordAppFlagWindow } from "./app-window-writer.js";
@@ -37,17 +38,24 @@ export type {
   VerdictManifestStore,
   VerdictManifestWriter,
 } from "./verdict-manifest-file.js";
-export { activationProof } from "./activation-gate.js";
+export {
+  activationProof,
+  activationProofWithRunGate,
+} from "./activation-gate.js";
+export { isRunRefusal } from "./run-gate.js";
 export type { OutcomeRecords } from "./outcome-records.js";
 export type { OutcomeEnvironment } from "./environment-names.js";
+export { namedBy, namesOf } from "./environment-names.js";
 export {
   clearanceProof,
   findProof,
   liveRunFlags,
   isWaiverRefusal,
+  lines as outcomeFields,
   recordedProofs,
 } from "./proof.js";
 export { datedProofs } from "./dated-proofs.js";
+export { exitAfterCleanupTicket } from "./cleanup-ticket-activation.js";
 export type { DatedProof } from "./dated-proofs.js";
 export { readManifest, readManifestText } from "./manifest.js";
 export type { FlagKind, ManifestEntry } from "./manifest.js";
@@ -60,6 +68,7 @@ export type {
 } from "./progress.js";
 export { renderProgress } from "./progress-text.js";
 export type { ActivationProof, Proof, ProofSource } from "./proof.js";
+export { MEASUREMENT_PROOF } from "./measurement.js";
 export { parseCharts, renderCharts } from "./recorded-lock.js";
 export type { RecordedChart } from "./recorded-lock.js";
 export { parseReleaseLock } from "./release-lock.js";
@@ -67,6 +76,7 @@ export type { ReleaseLock } from "./release-lock.js";
 export {
   VPS_ENVIRONMENT,
   proofAudit,
+  measuringLine,
   unprovenFlags,
   unprovenLine,
   vpsLine,

@@ -1,0 +1,78 @@
+- name: Read the placeholder volume that the provider install left in the volume group
+  ansible.builtin.command: lvs --noheadings {{ epyc_vg }}/{{ epyc_placeholder_lv }}
+  register: epyc_placeholder
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Free the placeholder volume
+  when: epyc_placeholder.rc == 0
+  block:
+    - name: List the files on the placeholder volume
+      ansible.builtin.find:
+        paths: "{{ epyc_placeholder_mount }}"
+        file_type: any
+        hidden: true
+        excludes: lost+found
+      register: epyc_placeholder_files
+
+    - name: Refuse to free a placeholder volume that holds data
+      ansible.builtin.assert:
+        that: epyc_placeholder_files.matched == 0
+        fail_msg: >-
+          {{ epyc_vg }}/{{ epyc_placeholder_lv }} at {{ epyc_placeholder_mount }} holds
+          {{ epyc_placeholder_files.matched }} files. It is the provider install's
+          placeholder and must be empty. Move the files off it, then run the playbook again.
+        quiet: true
+
+    - name: Unmount the placeholder volume
+      ansible.builtin.command: umount {{ epyc_placeholder_mount }}
+      register: epyc_umount
+      changed_when: epyc_umount.rc == 0
+      failed_when: epyc_umount.rc not in [0, 32]
+
+    - name: Remove the placeholder volume from fstab
+      ansible.builtin.lineinfile:
+        path: /etc/fstab
+        regexp: '\s{{ epyc_placeholder_mount | regex_escape }}\s'
+        state: absent
+
+    - name: Remove the placeholder volume
+      ansible.builtin.command: lvremove --yes {{ epyc_vg }}/{{ epyc_placeholder_lv }}
+      changed_when: true
+
+    - name: Remove the placeholder mount point
+      ansible.builtin.file:
+        path: "{{ epyc_placeholder_mount }}"
+        state: absent
+
+- name: Read the VM thin pool
+  ansible.builtin.command: lvs --noheadings {{ epyc_vg }}/{{ epyc_thinpool }}
+  register: epyc_thinpool_lv
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Read the free space of the volume group
+  ansible.builtin.command: vgs --noheadings --units g --nosuffix -o vg_free {{ epyc_vg }}
+  register: epyc_vg_free
+  changed_when: false
+  check_mode: false
+  when: epyc_thinpool_lv.rc != 0
+
+- name: Refuse a thin pool that does not fit the volume group
+  ansible.builtin.assert:
+    that: (epyc_vg_free.stdout | trim | float) > (epyc_thinpool_size | regex_replace('g$', '') | float) + 1
+    fail_msg: >-
+      The volume group {{ epyc_vg }} has {{ epyc_vg_free.stdout | trim }} GiB free, and the
+      thin pool needs {{ epyc_thinpool_size }} plus room for its metadata. Lower
+      epyc_thinpool_size in roles/epyc-storage/defaults/main.yaml and run the playbook again.
+    quiet: true
+  when: epyc_thinpool_lv.rc != 0 and not ansible_check_mode
+
+- name: Create the VM thin pool at its fixed size
+  ansible.builtin.command: >-
+    lvcreate --type thin-pool --size {{ epyc_thinpool_size }}
+    --name {{ epyc_thinpool }} {{ epyc_vg }}
+  when: epyc_thinpool_lv.rc != 0
+  changed_when: true

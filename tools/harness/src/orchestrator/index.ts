@@ -24,6 +24,7 @@ export {
 } from "./retro-launch.js";
 export { retroBrief } from "./retro-launch.js";
 export { retroFlagOn } from "./retro-flag.js";
+export { lightPathFlagOn } from "./light-path-flag.js";
 export { judgmentBrief, readerBrief, rebriefBrief } from "./judgment-briefs.js";
 export {
   RetroFiling,
@@ -83,14 +84,6 @@ export {
   WaitingTicketNotice,
   type WaitingPorts,
 } from "./tick-ticket-waiting.js";
-export {
-  TICK_HEARTBEAT_GAP_MS,
-  TICK_STARTED,
-  TICK_STOPPED,
-  tickHeartbeat,
-  type TickEvent,
-  type TickHeartbeat,
-} from "./tick-heartbeat.js";
 export {
   TICK_SELF_UPDATE_FLAG,
   tickSelfUpdateOn,

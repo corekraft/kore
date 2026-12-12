@@ -50,6 +50,7 @@ export const KEYS = [
   "finishDetection",
   "stalledPanes",
   "terminal",
+  "proofActivation",
   "skippedLines",
 ];
 

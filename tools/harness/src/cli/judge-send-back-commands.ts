@@ -3,10 +3,13 @@ import {
   hasSentBack,
   approvedAfter,
   readPr,
+  recordSendBackEvent,
   sendBackBody,
+  sendBackLabel,
   sentBackAt,
-  trailOf,
   type PrView,
+  type SentBack,
+  type Trail,
 } from "../judge/index.js";
 import {
   SEND_BACK_CATEGORIES,
@@ -15,15 +18,13 @@ import {
 import type { Command, CommandContext, CommandHelp } from "../runtime/index.js";
 import { signedBody } from "../sender/index.js";
 import { failed, openJudgeLedger, prNumber, repoOf } from "./judge-shared.js";
-import { ownerLoginFor } from "./judge-owner.js";
 import { appModeOf } from "./judge-target.js";
 import { readTextOption } from "./text-option.js";
+import { carryJson, carryLines, trailFor } from "./judge-verdict.js";
 
 const SEND_BACK_USAGE =
-  'Run `harness judge send-back <pr> --reason "<why>" --category <category> [--repo <owner/name>]`.';
+  'Run `harness judge send-back <pr> [--json] --reason "<why>" --category <category> [--repo <owner/name>]`.';
 const CATEGORY_LIST = SEND_BACK_CATEGORIES.join(", ");
-const LABEL_MAX = 100;
-
 function namedOf(context: CommandContext): string | undefined {
   const flag = context.options["repo"];
   return typeof flag === "string" ? flag : undefined;
@@ -32,7 +33,7 @@ function namedOf(context: CommandContext): string | undefined {
 function sendBackUsage(named: string | undefined): string {
   return named === undefined
     ? SEND_BACK_USAGE
-    : `Run \`harness judge send-back <pr> --reason "<why>" --category <category> --repo ${named}\`.`;
+    : `Run \`harness judge send-back <pr> [--json] --reason "<why>" --category <category> --repo ${named}\`.`;
 }
 
 function sendBackRerun(pr: number, named: string | undefined): string {
@@ -57,26 +58,6 @@ function categoryOf(
   return found;
 }
 
-function labelFor(reason: string, head: string): string {
-  const tail = ` @${head.slice(0, 7)}`;
-  const line = reason
-    .split("")
-    .map((ch) =>
-      ch.charCodeAt(0) < 0x20 || ch.charCodeAt(0) === 0x7f ? " " : ch,
-    )
-    .join("")
-    .replace(/\s+/g, " ")
-    .trim();
-  const room = LABEL_MAX - tail.length;
-  return `${line.length <= room ? line : `${line.slice(0, room - 1)}…`}${tail}`;
-}
-
-interface SentBack {
-  pr: number;
-  label: string;
-  category: SendBackCategory;
-}
-
 async function recordSendBack(
   context: CommandContext,
   ledger: Awaited<ReturnType<typeof openJudgeLedger>>,
@@ -86,25 +67,12 @@ async function recordSendBack(
   if (app) {
     return;
   }
-  const { pr, label, category } = sent;
-  const logged = await ledger.list({ kind: "send-back" });
-  const newest = logged.events.filter((e) => e.number === pr).at(-1);
-  if (newest?.label === label && newest?.category === category) {
-    return;
-  }
-  const event = await ledger.record({
-    source: "github",
-    kind: "send-back",
-    occurredAt: context.deps.clock.now().toISOString(),
-    number: pr,
-    label,
-    category,
-  });
-  if (!event.ok) {
-    throw new JudgeError(
-      `The reason is on PR #${pr}, but its ledger event was rejected: ${event.message} Fix the ledger, then rerun \`harness judge send-back ${pr}\`; the comment is not posted twice.`,
-    );
-  }
+  await recordSendBackEvent(
+    ledger,
+    context.deps.clock,
+    sent,
+    `harness judge send-back ${sent.pr}`,
+  );
 }
 
 async function reasonOf(
@@ -136,34 +104,21 @@ async function reasonOf(
   return reason;
 }
 
-interface Target {
-  readonly root: string;
-  readonly repo: string;
-  readonly pr: number;
-  readonly rerun: string;
-}
-
-async function postDue(
-  context: CommandContext,
-  target: Target,
-  view: PrView,
-  reason: string,
-): Promise<boolean> {
+function postDue(view: PrView, reason: string, trail: Trail): boolean {
   if (!hasSentBack(view, reason)) {
     return true;
   }
-  const trail = await trailOf(context, {
-    root: target.root,
-    repo: target.repo,
-    pr: target.pr,
-    owner: await ownerLoginFor(context, target.repo),
-    rerun: target.rerun,
-  });
   return approvedAfter(trail, view.headSha, sentBackAt(view, reason));
 }
 
+function sentBackText(pr: number, repo: string, app: boolean): string {
+  return app
+    ? `PR #${pr} of ${repo}: sent back; the reason is on that PR and no send-back event is recorded\n`
+    : `PR #${pr}: sent back with the reason on the queue\n`;
+}
+
 async function runSendBack(context: CommandContext): Promise<number> {
-  const { deps } = context;
+  const { deps, json } = context;
   try {
     const named = namedOf(context);
     const pr = prNumber(context.operand, sendBackUsage(named));
@@ -183,8 +138,13 @@ async function runSendBack(context: CommandContext): Promise<number> {
       pr,
       sendBackRerun(pr, named),
     );
-    const rerun = sendBackRerun(pr, named);
-    if (await postDue(context, { root, repo, pr, rerun }, view, reason)) {
+    const trail = await trailFor(context, {
+      root,
+      repo,
+      pr,
+      rerun: sendBackRerun(pr, named),
+    });
+    if (postDue(view, reason, trail)) {
       const signed = signedBody(
         deps.env,
         "judge send-back",
@@ -207,13 +167,14 @@ async function runSendBack(context: CommandContext): Promise<number> {
     await recordSendBack(
       context,
       ledger,
-      { pr, label: labelFor(reason, view.headSha), category },
+      { pr, label: sendBackLabel(reason, view.headSha), category },
       app,
     );
+    const carries = trail.carries ?? [];
     deps.stdout(
-      app
-        ? `PR #${pr} of ${repo}: sent back; the reason is on that PR and no send-back event is recorded\n`
-        : `PR #${pr}: sent back with the reason on the queue\n`,
+      json
+        ? `${JSON.stringify({ pr, sentBack: true, recorded: !app, ...carryJson(carries) })}\n`
+        : `${sentBackText(pr, repo, app)}${carryLines(carries)}`,
     );
     return 0;
   } catch (error) {
@@ -223,7 +184,7 @@ async function runSendBack(context: CommandContext): Promise<number> {
 
 export const sendBackHelp: CommandHelp = {
   purpose:
-    "Returns a change to its writer: posts the reason as a comment on the PR, where the orchestrator reads its queue, and records a send-back event with its category at the shared ledger, for origin only. It merges and approves nothing.",
+    "Returns a change to its writer: posts the reason as a comment on the PR, where the orchestrator reads its queue, and records a send-back event with its category at the shared ledger, for origin only. It merges and approves nothing. It prints each carry as a carry line, and under --json as carries, with the send-back as one JSON object: pr, sentBack, recorded and carries.",
   when: "For the judge, when the precheck fails or the change should not merge, with a reason the writer can act on.",
   whenNot:
     "When the change passes, approve and merge it instead. A pane that is not the judge reports to the judge, which sends the change back.",
@@ -265,7 +226,7 @@ export const sendBackHelp: CommandHelp = {
     {
       code: 1,
       meaning:
-        "refused: no reason, both reason flags given, a missing or unknown category, gh could not post the comment, the ledger rejected the event, or, on a repeated reason, the owner's login or the reviews and comments cannot be read; stderr names the fix",
+        "refused: no reason, both reason flags given, a missing or unknown category, gh could not post the comment, the ledger rejected the event, or the owner's login or the reviews and comments cannot be read; stderr names the fix",
     },
     {
       code: 2,
@@ -276,7 +237,7 @@ export const sendBackHelp: CommandHelp = {
   effects: {
     kind: "mutates",
     detail:
-      "posts one comment on the PR with the reason, signed with the pane's sender line, unless the same reason is already on that head and no approval of that head is newer than it; when a newer approval exists, it posts again; then appends one send-back event to the shared ledger, unless the newest send-back on the PR already has this reason and category or --repo names another repository (app mode), where no event is appended; nothing is merged or approved",
+      "posts one comment on the PR with the reason, signed with the pane's sender line, unless the same reason is already on that head and no approval of that head is newer than it; when a newer approval exists, it posts again. With the verdict-carry flag on in the local overlay, an approval carried onto that head counts as one on it; with the flag off, only an approval given on that head counts. With the verdict-carry flag on, git first fetches main and the head from GitHub, and a failed fetch carries nothing. Then it appends one send-back event to the shared ledger, unless the newest send-back on the PR already has this reason and category or --repo names another repository (app mode), where no event is appended; nothing is merged or approved",
   },
   seeAlso: ["judge precheck", "judge merge", "queue escalate"],
 };

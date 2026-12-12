@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { IdeaError } from "../idea/index.js";
 import {
   followUpOf,
@@ -10,6 +10,8 @@ import {
   RESULTS,
 } from "./model.js";
 import { ideaRecord } from "./outcome-support.js";
+
+vi.mock("./run.js");
 
 const valid = {
   kind: "experiment",

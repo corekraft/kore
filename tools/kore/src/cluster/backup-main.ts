@@ -2,6 +2,11 @@ import { parseArgs } from "node:util";
 import { ProcessRunner, type Runner } from "../runtime/index.js";
 import { backupConfigFromEnv } from "./backup-config.js";
 import {
+  runWeeklyRestoreDrill,
+  type WeeklyRestoreDrillInputs,
+  type WeeklyRestoreDrillVerdict,
+} from "./backup-drill.js";
+import {
   NotBuiltError,
   databaseBackupsFlag,
   openbaoSnapshotsFlag,
@@ -16,13 +21,22 @@ import {
 import { s3ObjectStore } from "./backup-s3.js";
 import { dumpDatabase, encryptDump, readPassword } from "./backup-tools.js";
 
+export type WeeklyDrillDeps = Pick<
+  WeeklyRestoreDrillInputs,
+  "canary" | "evidence"
+> & { features: Record<string, boolean> };
+
 export interface BackupProgramInput {
   argv: readonly string[];
   env: NodeJS.ProcessEnv;
   runner: Runner;
   now: Date;
   clock?: () => Date;
+  weeklyDrill?: WeeklyDrillDeps;
 }
+
+const passwordDirWithoutDatabases =
+  "--password-dir is only used with --databases, which names each database's password file; a single database takes --namespace, --cluster and --database";
 
 const unbuiltModes = new Map<string, { flag: string; ticket: number }>([
   ["openbao-snapshot", { flag: openbaoSnapshotsFlag, ticket: 1659 }],
@@ -126,18 +140,54 @@ async function backupDatabases(
   });
 }
 
+async function weeklyRestoreDrill(
+  input: BackupProgramInput,
+  drill: WeeklyDrillDeps,
+  values: BackupArgs,
+): Promise<WeeklyRestoreDrillVerdict> {
+  if (values.databases !== undefined) {
+    throw new Error(
+      "the weekly restore drill checks one canary database: --databases names a list, so give --namespace, --cluster and --database instead",
+    );
+  }
+  if (values["password-dir"] !== undefined) {
+    throw new Error(passwordDirWithoutDatabases);
+  }
+  const environment = requiredFlag(values.environment, "environment");
+  return await runWeeklyRestoreDrill({
+    job: {
+      environment,
+      namespace: requiredFlag(values.namespace, "namespace"),
+      cluster: requiredFlag(values.cluster, "cluster"),
+      database: requiredFlag(values.database, "database"),
+      drillRecipient: requiredFlag(
+        values["drill-recipient"],
+        "drill-recipient",
+      ),
+    },
+    canary: drill.canary,
+    environment: { name: environment, features: drill.features },
+    evidence: drill.evidence,
+    now: input.now,
+  });
+}
+
 export async function backupProgram(
   input: BackupProgramInput,
-): Promise<BackupOutcome | BackupBatch> {
+): Promise<BackupOutcome | BackupBatch | WeeklyRestoreDrillVerdict> {
   const values = parseBackupArgs(input.argv);
+  if (
+    values.mode === "weekly-restore-drill" &&
+    input.weeklyDrill?.features[databaseBackupsFlag] === true
+  ) {
+    return await weeklyRestoreDrill(input, input.weeklyDrill, values);
+  }
   refuseUnbuiltMode(values.mode);
   if (values.databases !== undefined) {
     return await backupDatabases(input, values, values.databases);
   }
   if (values["password-dir"] !== undefined) {
-    throw new Error(
-      "--password-dir is only used with --databases, which names each database's password file; a single database takes --namespace, --cluster and --database",
-    );
+    throw new Error(passwordDirWithoutDatabases);
   }
   const job = {
     environment: requiredFlag(values.environment, "environment"),
@@ -169,9 +219,13 @@ export async function backupProgram(
 }
 
 export function reportBackup(
-  outcome: BackupOutcome | BackupBatch,
+  outcome: BackupOutcome | BackupBatch | WeeklyRestoreDrillVerdict,
   output: Pick<Console, "log" | "error">,
 ): number {
+  if ("verdict" in outcome) {
+    output.log(JSON.stringify(outcome));
+    return outcome.verdict === "failed" ? 1 : 0;
+  }
   if (!("backups" in outcome)) {
     output.log(JSON.stringify(outcome));
     return 0;

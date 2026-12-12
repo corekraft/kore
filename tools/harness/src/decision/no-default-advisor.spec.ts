@@ -93,14 +93,19 @@ describe("advisorTakesNoDefault", () => {
   it("is false when the money screen holds the screened text, so the owner keeps money", () => {
     vi.mocked(moneyScreenHolds).mockReturnValue(true);
     expect(advisorTakesNoDefault(routing())).toBe(false);
-    expect(moneyScreenHolds).toHaveBeenCalledWith(SCREENED);
+    expect(moneyScreenHolds).toHaveBeenCalledWith(SCREENED, false);
   });
 
   it("reads the screened text, not the matcher text, through the money screen", () => {
     advisorTakesNoDefault(
       routing({ text: "Which store?", screened: "Pay 5." }),
     );
-    expect(moneyScreenHolds).toHaveBeenCalledWith("Pay 5.");
+    expect(moneyScreenHolds).toHaveBeenCalledWith("Pay 5.", false);
+  });
+
+  it("passes the zero-cost release to the money screen only when the routing turns it on", () => {
+    advisorTakesNoDefault(routing({ zeroCostOn: true }));
+    expect(moneyScreenHolds).toHaveBeenLastCalledWith(SCREENED, true);
   });
 
   it("reads the money screen only after the matchers keep nothing, so a kept brief is not screened again", () => {

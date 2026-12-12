@@ -144,6 +144,7 @@
             "infra/environments/common/values/policy-controller-qos.yaml": "data-path-guaranteed-qos",
             "infra/environments/common/values/policy-controller-priority.yaml": "data-path-priority-class"
           },
+        "layersFilteredByValuesFlags": true,
         "readiness":
           [
             "deployment/policy-controller-webhook",
@@ -594,6 +595,19 @@
         "readiness": ["deployment/kore-event-push-target"]
       },
       {
+        "name": "kore-service-probes",
+        "phase": "observability",
+        "namespace": "observability",
+        "kind": "local-chart",
+        "chart": "infra/charts/service-probes",
+        "version": "local",
+        "featureFlag": "service-probes",
+        "ownsCRDs": [],
+        "dependencies": [],
+        "timeout": "3m",
+        "readiness": ["deployment/kore-blackbox-exporter"]
+      },
+      {
         "name": "kore-canary-prober",
         "phase": "observability",
         "namespace": "canary-prober",
@@ -635,8 +649,10 @@
             "infra/environments/common/values/prometheus-event-push-reload.yaml": "event-push-target",
             "infra/environments/local/values/prometheus-data-plane-reload.yaml": "agentgateway-pod-scrape-rules",
             "infra/environments/vps/values/prometheus-data-plane-reload.yaml": "agentgateway-pod-scrape-rules",
+            "infra/environments/vps/values/prometheus-disk-reload.yaml": "prometheus-disk-alerts",
             "infra/environments/vps/values/prometheus-disk-alerts.yaml": "prometheus-disk-alerts"
-          }
+          },
+        "layersFilteredByValuesFlags": true
       },
       {
         "name": "loki",
@@ -992,7 +1008,7 @@
         "kind": "local-chart",
         "chart": "infra/charts/kore-policy-sync",
         "version": "local",
-        "featureFlag": "platform-hostname-ownership",
+        "featureFlag": "policy-inventory",
         "ownsCRDs": [],
         "dependencies": ["gatekeeper", "kore-platform-apis"],
         "timeout": "5m",
@@ -1035,6 +1051,41 @@
           ]
       },
       {
+        "name": "kore-external-gateway-admission-templates",
+        "phase": "configuration",
+        "owner": "argocd",
+        "namespace": "gatekeeper-system",
+        "kind": "local-chart",
+        "chart": "infra/charts/kore-external-gateway-admission-templates",
+        "version": "local",
+        "featureFlag": "external-gateway-suborg-routes",
+        "ownsCRDs": [],
+        "dependencies": ["gatekeeper"],
+        "timeout": "5m",
+        "readiness":
+          [
+            "constrainttemplate.templates.gatekeeper.sh/koreexternalgatewayadmission",
+            "crd/koreexternalgatewayadmission.constraints.gatekeeper.sh"
+          ]
+      },
+      {
+        "name": "kore-external-gateway-admission",
+        "phase": "configuration",
+        "owner": "argocd",
+        "namespace": "gatekeeper-system",
+        "kind": "local-chart",
+        "chart": "infra/charts/kore-external-gateway-admission",
+        "version": "local",
+        "featureFlag": "external-gateway-suborg-routes",
+        "ownsCRDs": [],
+        "dependencies": ["kore-external-gateway-admission-templates"],
+        "timeout": "5m",
+        "readiness":
+          [
+            "koreexternalgatewayadmission.constraints.gatekeeper.sh/kore-external-gateway-admission"
+          ]
+      },
+      {
         "name": "kore-workload-defaults-templates",
         "phase": "configuration",
         "owner": "argocd",
@@ -1062,7 +1113,12 @@
         "version": "local",
         "featureFlag": "workload-defaults-admission",
         "ownsCRDs": [],
-        "dependencies": ["gatekeeper", "kore-workload-defaults-templates"],
+        "dependencies":
+          [
+            "gatekeeper",
+            "kore-workload-defaults-templates",
+            "kore-policy-sync"
+          ],
         "timeout": "5m",
         "readiness":
           [
@@ -1121,7 +1177,6 @@
         "kind": "local-chart",
         "chart": "infra/charts/platform-dns",
         "version": "local",
-        "featureFlag": "platform-dns",
         "ownsCRDs": [],
         "dependencies": ["kore-platform-config"],
         "timeout": "5m",

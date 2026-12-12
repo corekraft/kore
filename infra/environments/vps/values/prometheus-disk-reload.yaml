@@ -1,0 +1,24 @@
+{
+  "configmapReload":
+    {
+      "prometheus":
+        {
+          "extraConfigmapMounts":
+            [
+              {
+                "name": "kore-prometheus-rules",
+                "mountPath": "/etc/kore/rules",
+                "configMap": "kore-prometheus-rules",
+                "readOnly": true
+              },
+              {
+                "name": "kore-prometheus-disk-rules",
+                "mountPath": "/etc/kore/disk-rules",
+                "configMap": "kore-prometheus-disk-rules",
+                "readOnly": true
+              }
+            ],
+          "extraVolumeDirs": ["/etc/kore/rules", "/etc/kore/disk-rules"]
+        }
+    }
+}

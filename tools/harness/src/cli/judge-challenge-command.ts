@@ -2,10 +2,14 @@ import { renderWriterMarker } from "../decision/index.js";
 import {
   CHALLENGE_VERDICTS,
   challengeMarker,
+  changeWriters,
   JudgeError,
+  LIGHT_PATH_FLAG,
   LOOP_SELF_CHANGE_FLAG,
+  lightPathOn,
   loopSelfChangeOn,
-  readAuthor,
+  readAuthors,
+  readChangeCommits,
   readPr,
   type ChallengeVerdict,
   type PrView,
@@ -36,9 +40,10 @@ async function requireFlag(context: CommandContext): Promise<void> {
       "Cannot find the main checkout from the harness bundle's location, so the flag cannot be read. Run the built skills/bin/harness.mjs (mise run harness-build) from inside the repository.",
     );
   }
-  if (!(await loopSelfChangeOn(context.deps.fs, main))) {
+  const { fs } = context.deps;
+  if (!(await loopSelfChangeOn(fs, main)) && !(await lightPathOn(fs, main))) {
     throw new JudgeError(
-      `The ${LOOP_SELF_CHANGE_FLAG} flag is off in the local overlay, so no verdict was posted. Turn it on after its recorded outcome with harness flag activate.`,
+      `The ${LOOP_SELF_CHANGE_FLAG} and ${LIGHT_PATH_FLAG} flags are both off in the local overlay, so no verdict was posted. Turn one on after its recorded outcome with harness flag activate.`,
     );
   }
 }
@@ -95,11 +100,12 @@ interface Posting {
   readonly challenger: ReturnType<typeof challengerOf>;
   readonly verdict: ChallengeVerdict;
   readonly reason: string;
+  readonly covers: readonly string[];
 }
 
 async function postVerdict(
   { deps, json }: CommandContext,
-  { pr, root, repo, view, challenger, verdict, reason }: Posting,
+  { pr, root, repo, view, challenger, verdict, reason, covers }: Posting,
 ): Promise<void> {
   const say = (posted: boolean, text: string) =>
     deps.stdout(
@@ -117,7 +123,12 @@ async function postVerdict(
   const signed = signedBody(
     deps.env,
     "judge challenge",
-    [writer, marker, reason].join("\n"),
+    [
+      writer,
+      marker,
+      `Covers the author models: ${covers.join(", ")}.`,
+      reason,
+    ].join("\n"),
   );
   if ("error" in signed) {
     throw new JudgeError(signed.error);
@@ -135,6 +146,26 @@ async function postVerdict(
   say(true, `posted ${verdict} for head ${view.headSha.slice(0, 8)}`);
 }
 
+function coversOf(
+  pr: number,
+  challenger: ReturnType<typeof challengerOf>,
+  authors: readonly { readonly session: string }[],
+  models: readonly string[],
+): string[] {
+  if (authors.some((author) => author.session === challenger.session)) {
+    throw new JudgeError(
+      `PR #${pr} was written in part by session ${challenger.session}, so its verdict must come from another session. Spawn a new challenger with \`harness session spawn --model\`, then rerun.`,
+    );
+  }
+  const covers = models.filter((model) => model !== challenger.model);
+  if (covers.length === 0) {
+    throw new JudgeError(
+      `PR #${pr} was written only on ${challenger.model}, so a challenger on ${challenger.model} covers none of it. Spawn a challenger on another model with \`harness session spawn --model\`, then rerun.`,
+    );
+  }
+  return covers;
+}
+
 async function runChallenge(context: CommandContext): Promise<number> {
   const { deps } = context;
   try {
@@ -146,20 +177,18 @@ async function runChallenge(context: CommandContext): Promise<number> {
     const root = await deps.root();
     const repo = await repoOf(context);
     const view = await readPr(context, root, repo, pr);
-    const author = readAuthor(view.body);
-    if (author === undefined) {
+    const authors = readAuthors(view.body);
+    if (authors.length === 0) {
       throw new JudgeError(
-        `PR #${pr} names no author model, so no verdict can be checked against it. Its author closes it and opens it again with \`harness pr open --idea <n>\` from a spawned session.`,
+        `PR #${pr} names no author model, so no verdict can be checked against it. Its author closes it and opens it again with \`harness pr open\` from a spawned session while the light-path flag is on. With light-path off, the author opens it with \`harness pr open --idea <n>\` naming a harness idea, from a spawned session while loop-self-change is on.`,
       );
     }
-    if (
-      author.model === challenger.model ||
-      author.session === challenger.session
-    ) {
-      throw new JudgeError(
-        `PR #${pr} was written by session ${author.session} on ${author.model}; the verdict must come from another session on another model. Spawn the challenger with \`harness session spawn --model\`, then rerun.`,
-      );
+    const commits = await readChangeCommits(deps.runner, { root, repo, pr });
+    const writers = changeWriters(authors, commits);
+    if ("unknown" in writers) {
+      throw new JudgeError(`PR #${pr} cannot be checked: ${writers.unknown}`);
     }
+    const covers = coversOf(pr, challenger, authors, writers.models);
     await postVerdict(context, {
       pr,
       root,
@@ -168,6 +197,7 @@ async function runChallenge(context: CommandContext): Promise<number> {
       challenger,
       verdict,
       reason,
+      covers,
     });
     return 0;
   } catch (error) {
@@ -178,7 +208,7 @@ async function runChallenge(context: CommandContext): Promise<number> {
 export const challengeCommands: Record<string, Command> = {
   challenge: {
     summary:
-      "give the challenger's verdict on a self-change PR, from a model other than its author's",
+      "give the challenger's verdict on a self-change PR, covering each writer model other than the challenger's own",
     operand: "pr",
     options: { verdict: "string", reason: "string", "reason-file": "string" },
     help: challengeHelp,

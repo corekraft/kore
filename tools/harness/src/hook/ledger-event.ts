@@ -7,10 +7,12 @@ import {
   type LedgerEvent,
 } from "../ledger/index.js";
 import { mainRoot, type CliDeps } from "../runtime/index.js";
+import { ghCallFields } from "./github-calls.js";
 import { hcTerminalId, sessionIdentity } from "./guard-identity.js";
 
 export interface EventCall {
   tool_name?: unknown;
+  tool_input?: unknown;
   session_id?: unknown;
 }
 
@@ -83,5 +85,11 @@ export async function recordEvent(
       return;
     }
     await ledger.record(event);
+    if (kind === "tool.end") {
+      const { tool: _tool, outcome: _outcome, ...shared } = event;
+      for (const fields of ghCallFields(call, deps.env)) {
+        await ledger.record({ ...shared, kind: "github.call", ...fields });
+      }
+    }
   } catch {}
 }

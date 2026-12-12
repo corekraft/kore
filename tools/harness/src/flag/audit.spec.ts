@@ -20,6 +20,7 @@ vi.mock("./proof-names-switch.js");
 vi.mock("./read-overlays.js");
 vi.mock("./proof.js");
 vi.mock("./clearance.js");
+vi.mock("./measurement.js", () => ({ measuringRule: async () => () => false }));
 
 const BASE = "/repo";
 const fs: FileSystem = fakeFileSystem();
@@ -184,6 +185,7 @@ describe("proofAudit", () => {
           proof: "docs/ideas/0027-proof.md",
         },
       ],
+      measuring: [],
     });
   });
 
@@ -226,6 +228,7 @@ describe("proofAudit in a production environment (ADR 0147)", () => {
         },
       ],
       waived: [],
+      measuring: [],
     });
   });
 });

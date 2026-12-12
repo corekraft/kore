@@ -18,6 +18,9 @@
 {{- if and .Values.serviceListenerSets (not .Values.suborgTenancy) }}
 {{- fail "serviceListenerSets needs suborgTenancy: the ListenerSets are created in each record's suborg namespace, which only suborgTenancy names" }}
 {{- end }}
+{{- if and .Values.appDelivery (not .Values.registryAddress) }}
+{{- fail "appDelivery needs registryAddress: each Application's releaseRepository is <registryAddress>/corekraft/<service>. Pass --set registryAddress=<host[:port]> with the environment's registry.address, or turn appDelivery off." }}
+{{- end }}
 {{- if and .Values.serviceListenerSets (not (and .Values.ingress .Values.ingress.internalDomain .Values.ingress.internalGateway .Values.ingress.internalGateway.name .Values.ingress.internalGateway.namespace)) }}
 {{- fail "serviceListenerSets needs ingress.internalDomain and ingress.internalGateway with a name and a namespace: kore passes them while service-listener-sets is on, and each route and ListenerSet is named from them" }}
 {{- end }}
@@ -70,7 +73,7 @@ spec:
         path: {{ .Values.workloadPath | quote }}
         helm:
 {{- if .Values.migrationHook }}
-          values: '{{`{{ $v := dict "databases" (dig "databases" (list) .spec) }}{{ with dig "migration" "command" (list) .spec }}{{ $_ := set $v "migration" (dict "enabled" true "command" . "connectionSecret" (dict "name" (printf "%s-db-connection" $.metadata.name)) "credentialSecret" (dict "name" (printf "%s-db-app" $.metadata.name))) }}{{ $_ := set $v "features" (dict "app-delivery" true "database-backups" true) }}{{ end }}`}}{{- if .Values.serviceListenerSets }}{{ include "golden-path-delivery.listenerValues" . }}{{- end }}{{`{{ toJson $v }}`}}'
+          values: '{{`{{ $v := dict "databases" (dig "databases" (list) .spec) }}{{ with dig "migration" "command" (list) .spec }}{{ $_ := set $v "migration" (dict "enabled" true "command" . "connectionSecret" (dict "name" (printf "%s-db-connection" $.metadata.name)) "credentialSecret" (dict "name" (printf "%s-db-app" $.metadata.name))) }}{{ $_ := set $v "features" (dict "app-delivery" true "database-backups" true`}}{{- if .Values.dynamicDdlCredential }} "dynamic-ddl-credential" true{{- end }}{{`) }}{{ end }}`}}{{- if .Values.serviceListenerSets }}{{ include "golden-path-delivery.listenerValues" . }}{{- end }}{{`{{ toJson $v }}`}}'
 {{- else if .Values.serviceListenerSets }}
           values: '{{`{{ $v := dict }}`}}{{- if .Values.serviceDatabases }}{{`{{ $_ := set $v "databases" (dig "databases" (list) .spec) }}`}}{{- end }}{{ include "golden-path-delivery.listenerValues" . }}{{`{{ toJson $v }}`}}'
 {{- else if .Values.serviceDatabases }}
@@ -83,6 +86,10 @@ spec:
               value: {{ $frontendRef | quote }}
             - name: bff.image
               value: {{ $bffRef | quote }}
+            {{- if .Values.appDelivery }}
+            - name: releaseRepository
+              value: '{{ .Values.registryAddress }}/corekraft/{{`{{ .metadata.name }}`}}'
+            {{- end }}
             {{- if and .Values.appImagePullSecret .Values.appImages }}
             - name: imagePullSecret
               value: {{ $pullSecretRef | quote }}
@@ -107,6 +114,14 @@ spec:
             - name: features.service-listener-sets
               value: "true"
             {{- end }}
+            {{- if .Values.goldenPathExternalFrontend }}
+            - name: features.golden-path-external-frontend
+              value: "true"
+            {{- end }}
+            {{- if .Values.goldenPathSessionClaimPruneGuard }}
+            - name: features.golden-path-session-claim-prune-guard
+              value: "true"
+            {{- end }}
             {{- if .Values.serviceIdentity }}
             - name: serviceIdentity
               value: "true"
@@ -115,9 +130,13 @@ spec:
             - name: bffSharedSession
               value: "true"
             {{- end }}
+            {{- if .Values.bffNoTokens }}
+            - name: bffNoTokens
+              value: "true"
+            {{- end }}
             {{- with .Values.ingress }}
             - name: ingress.host
-              value: '{{`{{ .metadata.name }}`}}.{{`{{ .spec.organization }}`}}.{{ .platformDomain }}'
+              value: '{{`{{ .metadata.name }}`}}.{{ if and (hasKey . "recordOrganizationHost") (not .recordOrganizationHost) }}{{ .platformOrganization | default "platform" }}{{ else }}{{`{{ .spec.organization }}`}}{{ end }}.{{ .platformDomain }}'
             - name: ingress.gatewayClassName
               value: {{ .gatewayClassName | quote }}
             - name: ingress.issuer

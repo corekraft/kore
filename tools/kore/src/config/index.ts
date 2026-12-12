@@ -1,5 +1,7 @@
 export {
+  alertEmailErrors,
   alertEmailHelmArgs,
+  refuseAlertRemoval,
   smtpSecretName,
   smtpSecretNamespace,
 } from "./alert-email.js";
@@ -8,14 +10,19 @@ export {
   acmeCertificateIssuer,
   externalGatewayAcmeIssuersErrors,
 } from "./acme-issuers.js";
+export { acmeDns01Values } from "./acme-dns01.js";
 export { dashboardSidecarHelmArgs } from "./dashboard-sidecar.js";
 export { keycloakOperatorProbeHelmArgs } from "./keycloak-operator-probe.js";
 export { prometheusPortalHelmArgs } from "./prometheus-memory.js";
+export { registeredServiceOrganization } from "./service-organization.js";
 export {
+  loadServiceRecords,
   loadServiceRegistrations,
   registeredServiceHelmArgs,
   serviceRegistrationsDirectory,
+  type ServiceRecord,
 } from "./service-registrations.js";
+export { probeTargetHelmArgs } from "./probe-targets.js";
 export { committedEnvironment, isLocalProvider } from "./provider.js";
 export {
   externalDnsComponent,
@@ -62,6 +69,7 @@ export type {
   PromotionRecord,
 } from "./policy-promotion.js";
 export { internalDomain, internalGateway } from "./gateways.js";
+export { externalGatewaySuborgRoutesErrors } from "./gateways-suborg-routes.js";
 export {
   backstageHostname,
   gatewayEntryPort,
@@ -91,7 +99,10 @@ export {
 } from "./run-time.js";
 export type { RunTimeFile } from "./run-time.js";
 export { registryByName, registryHostname } from "./registry-name.js";
-export { foreignCertificateName } from "./foreign-certificates.js";
+export {
+  foreignCertificateName,
+  foreignCertificateNames,
+} from "./foreign-certificates.js";
 export {
   registryConsumers,
   registryHelmArgs,
@@ -126,9 +137,11 @@ export {
   appImageTrustFlag,
   autoscalingFlag,
   databaseBackupsFlag,
+  openbaoSnapshotsFlag,
   componentGatedOff,
   readinessGatedOff,
   driftListingMappingsFlag,
+  k3dSecretsEncryptionFlag,
   enabledComponents,
   featureEnabled,
   featureHelmArgs,
@@ -143,19 +156,25 @@ export {
   keycloakWaitFlag,
   localImageReuseFlag,
   organizationServiceApisFlag,
+  platformAlertKeepFlag,
   platformArgocdDeliveryFlag,
-  platformDnsFlag,
+  platformDnsOn,
   platformPortalFlag,
+  platformRecoveryHoldFlag,
+  platformRolloutRemoveFlag,
+  platformSyncWindowFlag,
   portalStagedInstallFlag,
   releaseRecoveryArgocdRefusalFlag,
   startsAfterDelivery,
   imageCopyFlag,
   registryPruneFlag,
   registryTailnetForwardFlag,
+  externalGatewaySuborgRoutesFlag,
   revertKeepFlag,
   serviceListenerSetsFlag,
   signinAwaitsPortal,
   suborgDeliveryProjectFlag,
+  recordOrganizationHostFlag,
   suborgImagePolicyFlag,
 } from "./features.js";
 export {
@@ -191,6 +210,7 @@ export { findRoot } from "./config.js";
 export {
   appliedFlags,
   flagEntry,
+  flagManifestErrors,
   neverRetires,
   notApplicableReason,
   requiredFlags,

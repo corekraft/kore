@@ -1,0 +1,30 @@
+config:
+  limits.cpu: "{{ vm.cpus }}"
+  limits.memory: {{ vm.memory }}
+  boot.autostart: "true"
+  cloud-init.user-data: |
+    #cloud-config
+    users:
+      - name: debian
+        groups: [sudo]
+        shell: /bin/bash
+        sudo: "ALL=(ALL) NOPASSWD:ALL"
+        lock_passwd: false
+        hashed_passwd: "*"
+        ssh_authorized_keys:
+          - {{ lookup('ansible.builtin.file', epyc_vms_ssh_pubkey_file).split()[:2] | join(' ') }}
+    packages:
+      - openssh-server
+      - python3
+    ssh_pwauth: false
+devices:
+  root:
+    path: /
+    pool: default
+    size: {{ vm.disk }}
+    type: disk
+  eth0:
+    name: eth0
+    network: {{ vm.bridge }}
+    type: nic
+    ipv4.address: {{ vm.address }}

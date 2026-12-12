@@ -190,6 +190,21 @@ describe("a judge warning that cannot be read is never heeded, and counts once",
   });
 });
 
+describe("the judge rules include the upstream gate, whose row counts its would-pass warnings", () => {
+  it("counts a would-pass warning of the upstream gate in its own row", async () => {
+    const figures = await windowFigures(
+      [judge("guard.audit", "judge-upstream-gate", 42, "abc1234", WARN)],
+      SINCE,
+      reader({ 42: MERGED }),
+    );
+
+    expect(judgeRow(figures, "judge-upstream-gate")).toMatchObject({
+      warnings: 1,
+      overridden: 1,
+    });
+  });
+});
+
 describe("windowFigures lists the factory-budget row last, from the factory figures", () => {
   it("hands the factory figures the same ledger events and window start, and returns their row", async () => {
     const events = [judge("guard.audit", CHARTER, 42, "abc1234", WARN)];

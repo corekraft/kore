@@ -11,6 +11,7 @@ import {
 } from "../config/index.js";
 import { closeExistingAdmissionGate } from "./admission-gate.js";
 import { bootstrapControllers } from "./bootstrap.js";
+import { liveAlertEmail } from "./live-alert-email.js";
 import { fakeRepository, fakeRunner } from "./platform-support.js";
 
 vi.mock("../cluster/index.js", async (importOriginal) => ({
@@ -24,12 +25,14 @@ vi.mock("../config/index.js");
 vi.mock("../images/index.js");
 vi.mock("./admission-gate.js");
 vi.mock("./gated-release.js");
+vi.mock("./live-alert-email.js");
 
 class RecoverRefused extends Error {}
 
 const local = fakeRepository({ provider: "k3d" });
 
 beforeEach(() => {
+  vi.mocked(liveAlertEmail).mockImplementation(async (repo) => repo);
   vi.mocked(isLocalProvider).mockReturnValue(true);
   vi.mocked(enabledComponents).mockReturnValue([]);
 });

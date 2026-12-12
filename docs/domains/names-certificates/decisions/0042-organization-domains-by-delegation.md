@@ -2,12 +2,12 @@
 status: accepted
 summary: Organizations bring domains by delegating a zone under any TLD to the platform's DNS, services are subdomains within those zones, and every organization also gets one default zone under a per-environment platform domain.
 date: 2026-11-09
-last-verified: 2026-11-23
+last-verified: 2026-12-11
 ---
 
 # ADR 0042: Bring organization domains by delegation, with one platform default zone each
 
-Source: [`docs/vision.md` § Domains and Hosts](../../../vision.md#domains-and-hosts)
+Source: [kore-vision `docs/vision.md` § Domains and Hosts](https://github.com/corekraft/kore-vision/blob/main/docs/vision.md#domains-and-hosts)
 
 Refines: [ADR 0012](../../../decisions/0012-environment-overlays-hold-provider-specifics.md), which
 gains a per-environment platform domain and DNS provider.
@@ -15,6 +15,8 @@ gains a per-environment platform domain and DNS provider.
 > Accepted refinement by [ADR 0132](0132-local-names-resolve-through-platform-dns-and-one-loopback-entry-point.md): the local platform domain is `kore.internal`, answered by a platform DNS in the cluster; the separateness rule and the platform's ownership of `<org-id>.kore.internal` only are unchanged.
 
 > Refined by [ADR 0163](0163-one-cloudflare-zone-holds-the-platform-domain-opentofu-owns-fixed-records-and-external-dns-owns-route-records.md): for vps, delegated zones are retired; a suborg's default zone is `<suborg>.<platform domain>` inside the one Cloudflare zone, with no NS delegation.
+
+> Public Suffix List scope: [One Cloudflare zone holds the platform domain; OpenTofu owns fixed records and external-dns owns route records](0163-one-cloudflare-zone-holds-the-platform-domain-opentofu-owns-fixed-records-and-external-dns-owns-route-records.md) keeps the submission clause of this decision, and it is not a v1 task. Cookie isolation between suborg subdomains is not a v1 property, because v1 hosts only the owner's own apps, so there is no Public Suffix List entry until outside tenants are admitted.
 
 > Refined by spec [#1612](https://github.com/corekraft/kore/issues/1612) (issue [#1629](https://github.com/corekraft/kore/issues/1629)): every organization also owns an internal zone, `<organizationId>.<internal domain>`, beside its default zone. The internal domain is the platform domain on a one-domain platform and `internal.<platform domain>` with an external Gateway, and the two zones of one organization never coincide where those domains differ.
 

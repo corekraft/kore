@@ -1,28 +1,44 @@
 import {
   itemsOf,
+  verdictCarryOn,
   type MergeQueueInput,
   type QueuedPr,
 } from "../queue/index.js";
 import {
-  FULL_WORKFLOW,
-  fullWorkflowPresent,
+  CI_JOB,
   gatherAppChecks,
   gatherChecks,
   approvedHead,
+  carriedTrailOf,
+  INTEGRATION_JOB,
+  isLightPullRequest,
+  job,
+  lightHeadsOf,
+  localFlagOn,
   sendBackStanding,
-  JudgeError,
   readPr,
   RELEASE_BRANCH,
   releaseProofOn,
+  SCAN_JOB,
   trailFromRecord,
+  withLightReview,
   type AppChecks,
+  type FullRunRow,
+  type GatherTarget,
   type PrView,
 } from "../judge/index.js";
 import { ownerLoginFor, reviewersOf } from "./judge-owner.js";
 import type { CommandContext } from "../runtime/index.js";
 import { bdPriorities } from "./queue-bd.js";
-import { QueueError } from "./queue-error.js";
-import { gh, listRows } from "./queue-gh.js";
+import { listRows } from "./queue-gh.js";
+import {
+  evidenceAt,
+  fullRunsOf,
+  judgeRead,
+  type Pull,
+} from "./queue-judge-reads.js";
+
+export { judgeRead };
 import {
   graphOf,
   openIssues,
@@ -30,9 +46,10 @@ import {
   rankingOf,
 } from "./queue-lanes-ready.js";
 
-const EVIDENCE_CONTEXT = "kore/evidence";
+const INTEGRATION_FLAG = "judge-integration-check";
 const REFERENCE = /Refs #(\d+)/;
-const PULL_FIELDS = "number,headRefOid,mergeStateStatus,body,reviews,comments";
+const PULL_FIELDS =
+  "number,baseRefName,headRefOid,mergeStateStatus,body,reviews,comments";
 const RELEASE_FIELDS = `${PULL_FIELDS},headRefName,isCrossRepository`;
 
 export type ReadMode =
@@ -40,13 +57,6 @@ export type ReadMode =
   | { readonly app: true; readonly platform: string };
 
 const PLATFORM: ReadMode = { app: false };
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-const recordOf = (value: unknown): Record<string, unknown> =>
-  isRecord(value) ? value : {};
 
 const APP_REFERENCE = /Refs ([\w.-]+\/[\w.-]+)#(\d+)/g;
 
@@ -75,34 +85,10 @@ interface ReadScope {
   readonly mode: ReadMode;
   readonly owner: string;
   readonly releaseGate: boolean;
-}
-
-function parsedStatus(text: string, head: string): unknown {
-  try {
-    const parsed: unknown = JSON.parse(text);
-    return parsed;
-  } catch {
-    throw new QueueError(
-      `gh returned unreadable commit status for ${head.slice(0, 7)}; rerun the command.`,
-    );
-  }
-}
-
-async function evidenceAt(
-  { context, repo, root }: ReadScope,
-  head: string,
-): Promise<string | undefined> {
-  const text = await gh(
-    context,
-    ["api", `repos/${repo}/commits/${head}/status`],
-    root,
-  );
-  const statuses = parsedStatus(text, head);
-  const list = recordOf(statuses)["statuses"];
-  const evidence = (Array.isArray(list) ? list : [])
-    .map(recordOf)
-    .find((status) => status["context"] === EVIDENCE_CONTEXT);
-  return evidence?.["state"] === "success" ? head : undefined;
+  readonly integration: boolean;
+  readonly waitForChecks: boolean;
+  readonly carryOn: boolean;
+  readonly fullRuns: () => Promise<FullRunRow[]>;
 }
 
 type Reviewers = () => Promise<string[]>;
@@ -121,7 +107,7 @@ type Checks = AppChecks["checks"];
 
 async function checksOf(
   { context, root, mode }: ReadScope,
-  target: { repo: string; pr: number },
+  target: GatherTarget,
   view: PrView,
   reviewers: string[],
 ): Promise<Checks> {
@@ -130,42 +116,45 @@ async function checksOf(
     const app = await gatherAppChecks(runner, root, target, view, reviewers);
     return app.checks;
   }
-  return gatherChecks(runner, root, target, view, reviewers);
+  const gathered = await gatherChecks(runner, root, target, view, reviewers);
+  const light = await isLightPullRequest(
+    context,
+    root,
+    target.repo,
+    target.pr,
+    view,
+  );
+  const heads = light
+    ? await lightHeadsOf(
+        { runner, root, repo: target.repo },
+        view,
+        reviewers,
+        target.carry,
+      )
+    : [view.headSha];
+  return withLightReview(gathered, view, light, heads);
 }
 
 async function fullFactsOf(
   scope: ReadScope,
   reviewers: Reviewers,
-  pr: number,
-  head: string,
+  pull: Pull,
 ): Promise<FullFacts> {
   const { context, repo, root, mode } = scope;
+  const { pr, head } = pull;
   const view = await judgeRead(() => readPr(context, root, repo, pr));
   const trusted = await judgeRead(reviewers);
+  const runs = await scope.fullRuns();
+  const carry = {
+    base: view.baseRefName ?? "",
+    carryOn: scope.carryOn,
+    warn: (line: string) => context.deps.stderr(`${line}\n`),
+  };
+  const integration = scope.integration ? { integration: true } : {};
   const checks = await judgeRead(() =>
-    checksOf(scope, { repo, pr }, view, trusted),
+    checksOf(scope, { repo, pr, runs, carry, ...integration }, view, trusted),
   );
-  const evidence = mode.app ? head : await evidenceAt(scope, head);
-  const present =
-    !mode.app || (await fullWorkflowPresent(context.deps.runner, root, repo));
-  const runs = present
-    ? await listRows(
-        context,
-        repo,
-        root,
-        [
-          "run",
-          "list",
-          "--workflow",
-          FULL_WORKFLOW,
-          "--event",
-          "workflow_dispatch",
-          "--json",
-          "databaseId,headSha,status",
-        ],
-        "run list",
-      )
-    : [];
+  const evidence = mode.app ? head : await evidenceAt(scope, pull);
   return {
     readyExceptCoverage:
       checks.ci.result === "pass" &&
@@ -179,27 +168,16 @@ async function fullFactsOf(
   };
 }
 
-export async function judgeRead<T>(read: () => Promise<T>): Promise<T> {
-  try {
-    return await read();
-  } catch (error) {
-    if (error instanceof JudgeError) {
-      throw new QueueError(error.message);
-    }
-    throw error;
-  }
-}
-
 async function evidenceHeadOf(
   scope: ReadScope,
-  head: string,
+  pull: Pull,
   approved: boolean,
   behindMain: boolean,
 ): Promise<string | undefined> {
   if (scope.mode.app) {
-    return approved ? head : undefined;
+    return approved ? pull.head : undefined;
   }
-  return approved && !behindMain ? evidenceAt(scope, head) : undefined;
+  return approved && !behindMain ? evidenceAt(scope, pull) : undefined;
 }
 
 const releaseRow = (
@@ -210,19 +188,36 @@ const releaseRow = (
   row["headRefName"] === RELEASE_BRANCH &&
   row["isCrossRepository"] === false;
 
+async function pendingChecksOf(
+  { context, repo, root, mode, integration }: ReadScope,
+  pr: number,
+): Promise<string[]> {
+  const view = await judgeRead(() => readPr(context, root, repo, pr));
+  const named = mode.app ? [CI_JOB] : [CI_JOB, SCAN_JOB];
+  const required = integration ? [...named, INTEGRATION_JOB] : named;
+  return required.filter((name) => job(view, name).result === "pending");
+}
+
 async function queuedOf(
   scope: ReadScope,
   reviewers: Reviewers,
   row: Record<string, unknown>,
-  { number, head }: { number: number; head: string },
+  pull: Pull,
 ): Promise<QueuedPr> {
+  const { pr: number, head } = pull;
   const trail = await judgeRead(async () =>
-    trailFromRecord(row, number, scope.owner),
+    scope.carryOn
+      ? await carriedTrailOf(scope.context, scope, row, number, scope.owner)
+      : trailFromRecord(row, number, scope.owner),
   );
   const approved = approvedHead(trail, head);
   const held = sendBackStanding(trail, head) !== undefined;
   const behindMain = row["mergeStateStatus"] === "BEHIND";
   const release = releaseRow(scope, row);
+  const pendingChecks =
+    approved && scope.waitForChecks
+      ? await pendingChecksOf(scope, number)
+      : undefined;
   return {
     number,
     head,
@@ -232,24 +227,22 @@ async function queuedOf(
     ...(release ? { release } : {}),
     evidenceHead: await evidenceHeadOf(
       scope,
-      head,
+      pull,
       approved,
       behindMain && !release,
     ),
     issue: referencedIssue(row["body"], scope.mode),
-    ...(approved
-      ? NO_FULL_FACTS
-      : await fullFactsOf(scope, reviewers, number, head)),
+    ...(approved ? NO_FULL_FACTS : await fullFactsOf(scope, reviewers, pull)),
+    ...(pendingChecks === undefined ? {} : { pendingChecks }),
   };
 }
 
-function pullOf(
-  row: Record<string, unknown>,
-): { number: number; head: string } | undefined {
+function pullOf(row: Record<string, unknown>): Pull | undefined {
   const number = row["number"];
   const head = row["headRefOid"];
+  const base = row["baseRefName"];
   return typeof number === "number" && typeof head === "string"
-    ? { number, head }
+    ? { pr: number, head, base: typeof base === "string" ? base : "" }
     : undefined;
 }
 
@@ -265,12 +258,14 @@ export async function readMergeQueue(
   const priorities = itemsOf({
     issues,
     edges: graph.edges,
-    priorities: await bdPriorities(context.deps.runner, root),
+    priorities: await bdPriorities(context.deps, root),
     ranking,
     products: productsOf(graph),
   });
   const releaseGate =
     !mode.app && (await judgeRead(() => releaseProofOn(context.deps)));
+  const integration =
+    !mode.app && (await localFlagOn(context.deps.fs, root, INTEGRATION_FLAG));
   const fields = releaseGate ? RELEASE_FIELDS : PULL_FIELDS;
   const rows = await listRows(
     context,
@@ -280,7 +275,24 @@ export async function readMergeQueue(
     "PR list",
   );
   const owner = await judgeRead(() => ownerLoginFor(context, repo));
-  const scope = { context, repo, root, mode, owner, releaseGate };
+  const carryOn = await verdictCarryOn(context.deps.fs, root);
+  let runs: Promise<FullRunRow[]> | undefined;
+  const fullRuns = () => {
+    runs ??= fullRunsOf(context, repo, root, mode.app);
+    return runs;
+  };
+  const scope = {
+    context,
+    repo,
+    root,
+    mode,
+    owner,
+    releaseGate,
+    integration,
+    waitForChecks: carryOn,
+    carryOn,
+    fullRuns,
+  };
   let trusted: Promise<string[]> | undefined;
   const reviewers: Reviewers = () => {
     trusted ??= reviewersOf(context, repo);

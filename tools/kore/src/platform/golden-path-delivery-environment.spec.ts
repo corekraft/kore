@@ -15,6 +15,7 @@ import {
 
 vi.mock("node:fs/promises");
 vi.mock("../config/index.js");
+vi.mock("./golden-path-delivery-app-references.js");
 vi.mock("./kore-repository.js");
 vi.mock("./golden-path-delivery-database-claims.js");
 
