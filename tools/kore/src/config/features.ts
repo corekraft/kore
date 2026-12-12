@@ -18,6 +18,8 @@ export function featureHelmArgs(
 
 export const ingressFlag = "ingress-agentgateway";
 
+export const recordOrganizationHostFlag = "record-organization-host";
+
 export const gatewayClassChangeFlag = "gateway-class-change-release";
 
 export const gatewayRollbackOrderFlag = "gateway-rollback-order";
