@@ -10,7 +10,6 @@ import {
 vi.mock("node:fs/promises");
 
 const chartText = "apiVersion: apiextensions.crossplane.io/v2";
-const templateText = "apiVersion: apiextensions.crossplane.io/v2\nkind: X";
 const xrdSpec = { type: "object", required: ["organization"] };
 
 function enoent(): Error {
@@ -31,8 +30,7 @@ function fakeRunner(
       code: 0,
     };
   });
-  const runner: Runner = { run };
-  return { run, runner };
+  return { run, runner: { run } as unknown as Runner };
 }
 
 function input(
@@ -49,7 +47,7 @@ function input(
 }
 
 test("the ServiceRelease schema is read from the catalog", async () => {
-  vi.mocked(readFile).mockResolvedValue(JSON.stringify(xrdSpec));
+  vi.mocked(readFile).mockResolvedValue(JSON.stringify(xrdSpec) as never);
   expect(await serviceReleaseSchema("/repo")).toEqual(xrdSpec);
   expect(readFile).toHaveBeenCalledWith(
     "/repo/infra/catalog/schemas/service-release.schema.json",
@@ -57,47 +55,35 @@ test("the ServiceRelease schema is read from the catalog", async () => {
   );
 });
 
-test("with service-slo-field off, the schema is read from the Service XRD template file, and helm does not run", async () => {
-  vi.mocked(readFile).mockResolvedValue(templateText);
+test("the schema is rendered by helm from the platform-apis chart's Service XRD template, with service-slo-field off by default", async () => {
   const { run, runner } = fakeRunner();
   expect(await serviceSpecSchema(input(runner))).toEqual(xrdSpec);
-  expect(readFile).toHaveBeenCalledWith(
-    "/repo/infra/charts/platform-apis/templates/service-xrd.yaml",
-    "utf8",
-  );
-  expect(run).not.toHaveBeenCalledWith(
-    "helm",
-    expect.anything(),
-    expect.anything(),
-  );
-});
-
-test("with service-slo-field off, yq reads the template text it was given", async () => {
-  vi.mocked(readFile).mockResolvedValue(templateText);
-  const { run, runner } = fakeRunner();
-  await serviceSpecSchema(input(runner));
-  expect(run).toHaveBeenCalledWith(
-    "yq",
-    expect.arrayContaining(["--output-format=json"]),
-    expect.objectContaining({ input: templateText }),
-  );
-});
-
-test("with service-slo-field on, the schema is rendered by helm from the platform-apis chart with the flag set on", async () => {
-  const { run, runner } = fakeRunner();
-  expect(await serviceSpecSchema(input(runner, { sloFieldOn: true }))).toEqual(
-    xrdSpec,
-  );
   expect(run).toHaveBeenCalledWith(
     "helm",
     expect.arrayContaining([
       "/repo/infra/charts/platform-apis",
       "--show-only",
       "templates/service-xrd.yaml",
-      "features.service-slo-field=true",
+      "features.service-slo-field=false",
     ]),
     expect.objectContaining({ cwd: "/repo" }),
   );
+});
+
+test("with service-slo-field on, the render sets the flag on", async () => {
+  const { run, runner } = fakeRunner();
+  await serviceSpecSchema(input(runner, { sloFieldOn: true }));
+  expect(run).toHaveBeenCalledWith(
+    "helm",
+    expect.arrayContaining(["features.service-slo-field=true"]),
+    expect.anything(),
+  );
+});
+
+test("yq reads the schema from the helm render, not from the template file", async () => {
+  const { run, runner } = fakeRunner();
+  await serviceSpecSchema(input(runner));
+  expect(readFile).not.toHaveBeenCalled();
   expect(run).toHaveBeenCalledWith(
     "yq",
     expect.arrayContaining(["--output-format=json"]),
@@ -105,15 +91,14 @@ test("with service-slo-field on, the schema is rendered by helm from the platfor
   );
 });
 
-test("with service-slo-field on, a missing helm names the pinned version and the mise command that installs it", async () => {
+test("a missing helm names the pinned version and the mise command that installs it", async () => {
   const { runner } = fakeRunner("helm");
-  await expect(
-    serviceSpecSchema(input(runner, { sloFieldOn: true })),
-  ).rejects.toThrow("install helm 4.3.1 with mise (mise install helm@4.3.1)");
+  await expect(serviceSpecSchema(input(runner))).rejects.toThrow(
+    "install helm 4.3.1 with mise (mise install helm@4.3.1)",
+  );
 });
 
 test("a missing yq names the pinned version and the mise command that installs it", async () => {
-  vi.mocked(readFile).mockResolvedValue(templateText);
   const { runner } = fakeRunner("yq");
   await expect(serviceSpecSchema(input(runner))).rejects.toThrow(
     "install yq 4.54.2 with mise (mise install yq@4.54.2)",
@@ -121,7 +106,6 @@ test("a missing yq names the pinned version and the mise command that installs i
 });
 
 test("a Service XRD with no v1alpha1 spec schema is refused by name", async () => {
-  vi.mocked(readFile).mockResolvedValue(templateText);
   const { runner } = fakeRunner(undefined, "null");
   await expect(serviceSpecSchema(input(runner))).rejects.toThrow(
     "has no v1alpha1 spec schema",

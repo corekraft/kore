@@ -35,7 +35,7 @@ export async function serviceReleaseSchema(root: string): Promise<SchemaNode> {
 }
 
 async function renderServiceXrd(input: ServiceSchemaInput): Promise<string> {
-  const { root, runner, helmVersion } = input;
+  const { root, runner, helmVersion, sloFieldOn } = input;
   try {
     const { stdout } = await runner.run(
       "helm",
@@ -47,7 +47,7 @@ async function renderServiceXrd(input: ServiceSchemaInput): Promise<string> {
         serviceXrdTemplate,
         "--skip-schema-validation",
         "--set",
-        "features.service-slo-field=true",
+        `features.service-slo-field=${sloFieldOn === true}`,
       ],
       { capture: true, cwd: root },
     );
@@ -62,21 +62,11 @@ async function renderServiceXrd(input: ServiceSchemaInput): Promise<string> {
   }
 }
 
-async function serviceXrdText(input: ServiceSchemaInput): Promise<string> {
-  if (input.sloFieldOn === true) {
-    return renderServiceXrd(input);
-  }
-  return readFile(
-    join(input.root, serviceChartPath, serviceXrdTemplate),
-    "utf8",
-  );
-}
-
 export async function serviceSpecSchema(
   input: ServiceSchemaInput,
 ): Promise<SchemaNode> {
   const { root, runner, yqVersion } = input;
-  const xrd = await serviceXrdText(input);
+  const xrd = await renderServiceXrd(input);
   let text: string;
   try {
     ({ stdout: text } = await runner.run(
