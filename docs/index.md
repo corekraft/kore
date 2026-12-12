@@ -629,6 +629,12 @@ decisions; read one only when planning that area, and expect it to change.
 - [`docs/ideas/0226-the-judge-precheck-refuses-a-full-run-with-no-merge-step.md`](ideas/0226-the-judge-precheck-refuses-a-full-run-with-no-merge-step.md) — The judge precheck refuses a full run that did not merge main
 - [`docs/ideas/0227-no-merge-lands-while-a-push-run-of-main-stays-failed.md`](ideas/0227-no-merge-lands-while-a-push-run-of-main-stays-failed.md) — Refuse a merge while a push run of main stays failed, and clear the red state only by a repair or a passed full run on main
 - [`docs/ideas/0233-release-gate-clearance-of-platform-shared-gateway-from-local.md`](ideas/0233-release-gate-clearance-of-platform-shared-gateway-from-local.md) — Release-gate clearance of platform-shared-gateway from local proof
+- [`docs/ideas/0234-release-gate-clearance-of-platform-organization-service-apis.md`](ideas/0234-release-gate-clearance-of-platform-organization-service-apis.md) — Release-gate clearance of platform-organization-service-apis from local proof
+- [`docs/ideas/0235-release-gate-clearance-of-platform-argocd-delivery-from-loca.md`](ideas/0235-release-gate-clearance-of-platform-argocd-delivery-from-loca.md) — Release-gate clearance of platform-argocd-delivery from local proof
+- [`docs/ideas/0236-release-gate-clearance-of-platform-portal-from-local-proof.md`](ideas/0236-release-gate-clearance-of-platform-portal-from-local-proof.md) — Release-gate clearance of platform-portal from local proof
+- [`docs/ideas/0237-release-gate-clearance-of-golden-path-signin-from-local-proo.md`](ideas/0237-release-gate-clearance-of-golden-path-signin-from-local-proo.md) — Release-gate clearance of golden-path-signin from local proof
+- [`docs/ideas/0238-release-gate-clearance-of-undercurrent-delivery-from-local-p.md`](ideas/0238-release-gate-clearance-of-undercurrent-delivery-from-local-p.md) — Release-gate clearance of undercurrent-delivery from local proof
+- [`docs/ideas/0239-release-gate-clearance-of-golden-path-databases-from-local-p.md`](ideas/0239-release-gate-clearance-of-golden-path-databases-from-local-p.md) — Release-gate clearance of golden-path-databases from local proof
 
 ## Operations and Guides
 
