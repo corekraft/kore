@@ -76,7 +76,7 @@ describe("identities wizard --transfer sends the keychain, encrypted", () => {
       .filter((line) => line.startsWith("ssh "));
     expect(ssh).toHaveLength(2);
     expect(ssh[0]).toBe(
-      'ssh -- agent@kore-agents age-keygen -y "$HOME/.config/sops/age/keys.txt"',
+      'ssh -- agent@kore-agents mise exec -- age-keygen -y "$HOME/.config/sops/age/keys.txt"',
     );
     expect(ssh[1]).toContain("-- agent@kore-agents");
     expect(ssh[1]).toContain(
