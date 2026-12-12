@@ -19,6 +19,7 @@ import { contextOf, REPO, reportOf, ROOT } from "./judge-command-support.js";
 import { closeTickets, planTickets } from "./judge-merge-tickets.js";
 
 vi.mock("../judge/index.js", () => ({
+  mainRedGate: vi.fn(),
   UPSTREAM_RULE: "judge-upstream-gate",
   JudgeError: class extends Error {},
   summary: vi.fn(),
