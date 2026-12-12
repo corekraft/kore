@@ -1,18 +1,13 @@
 import type { Json } from "./gateway-proof.js";
+import { pairEnforces } from "./network-policy-pair.js";
+import type { Connection, PairObservation } from "./network-policy-pair.js";
 
 export type Pair = "enrolled" | "unenrolled";
-export type Connection = "connected" | "blocked" | "error";
 export type Verdict = "enforced" | "not enforced" | "mixed";
 
 export interface Names {
   source: string;
   target: string;
-}
-
-export interface PairObservation {
-  baseline: Connection;
-  denied: Connection;
-  allowed: Connection;
 }
 
 export interface ProbeOptions {
@@ -179,14 +174,6 @@ export function parseConnection(output: string): Connection {
     return "connected";
   }
   return word === "timeout" || word === "ECONNREFUSED" ? "blocked" : "error";
-}
-
-export function pairEnforces(observation: PairObservation): boolean {
-  return (
-    observation.baseline === "connected" &&
-    observation.denied === "blocked" &&
-    observation.allowed === "connected"
-  );
 }
 
 export function verdict(observations: Record<Pair, PairObservation>): Verdict {

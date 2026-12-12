@@ -1,19 +1,21 @@
 import assert from "node:assert/strict";
-import { test } from "vitest";
+import { test, vi } from "vitest";
 import type { Json } from "./gateway-proof.js";
 import {
   allowPolicy,
   connectCommand,
   deleteNamespaceArgs,
   denyPolicy,
-  pairEnforces,
   pairNamespaces,
   parseConnection,
   probePods,
   throwawayNames,
   verdict,
 } from "./network-policy-proof.js";
-import type { PairObservation } from "./network-policy-proof.js";
+import { pairEnforces } from "./network-policy-pair.js";
+import type { PairObservation } from "./network-policy-pair.js";
+
+vi.mock("./network-policy-pair.js", () => ({ pairEnforces: vi.fn() }));
 
 const options = {
   image: "kore/reference@sha256:" + "a".repeat(64),
@@ -42,6 +44,7 @@ const observed = (
 
 const enforcing = observed("connected", "blocked", "connected");
 const open = observed("connected", "connected", "connected");
+const brokenBaseline = observed("blocked", "blocked", "connected");
 
 test("an enrolled namespace carries the ambient mesh label and an unenrolled one carries none", () => {
   assert.deepEqual(
@@ -133,30 +136,47 @@ test("a connected socket reads as connected, a dropped or refused one as blocked
   assert.equal(parseConnection("ENOTFOUND\n"), "error");
 });
 
-test("a pair enforces only when the denied client is blocked and the allowed client connects", () => {
-  assert.equal(pairEnforces(enforcing), true);
-  assert.equal(pairEnforces(open), false);
-  assert.equal(
-    pairEnforces(observed("connected", "blocked", "blocked")),
-    false,
+test("the verdict asks the pair check about each pair's observation", () => {
+  vi.mocked(pairEnforces).mockReturnValue(false);
+  verdict({ enrolled: enforcing, unenrolled: open });
+  assert.deepEqual(
+    vi.mocked(pairEnforces).mock.calls.map((call) => call[0]),
+    [enforcing, open],
   );
 });
 
-test("a pair does not enforce when the baseline cannot connect, even if the policy checks read as enforced", () => {
-  assert.equal(
-    pairEnforces(observed("blocked", "blocked", "connected")),
-    false,
-  );
-  assert.equal(pairEnforces(observed("error", "blocked", "connected")), false);
-});
-
-test("the verdict is enforced, not enforced, or mixed by how many pairs block and admit", () => {
+test("the verdict is enforced when every pair's check passes", () => {
+  vi.mocked(pairEnforces).mockReturnValue(true);
   assert.equal(
     verdict({ enrolled: enforcing, unenrolled: enforcing }),
     "enforced",
   );
+});
+
+test("the verdict is not enforced when no pair's check passes", () => {
+  vi.mocked(pairEnforces).mockReturnValue(false);
   assert.equal(verdict({ enrolled: open, unenrolled: open }), "not enforced");
+});
+
+test("the verdict is mixed when only some pairs pass", () => {
+  vi.mocked(pairEnforces).mockImplementation(
+    (observation) => observation === enforcing,
+  );
   assert.equal(verdict({ enrolled: enforcing, unenrolled: open }), "mixed");
+});
+
+test("a pair with a blocked baseline never counts toward an enforced verdict", () => {
+  vi.mocked(pairEnforces).mockImplementation(
+    (observation) => observation === enforcing,
+  );
+  assert.equal(
+    verdict({ enrolled: enforcing, unenrolled: brokenBaseline }),
+    "mixed",
+  );
+  assert.equal(
+    verdict({ enrolled: brokenBaseline, unenrolled: brokenBaseline }),
+    "not enforced",
+  );
 });
 
 test("the cleanup deletes every named namespace without waiting, and ignores ones already gone", () => {
