@@ -9,7 +9,9 @@ Where the role identities live on each host, and how to fill a Linux host's stor
 With `role-tokens` on, `harness session spawn` reads a role's identity before it
 splits a pane: each GitHub App's `app-id`, `installation-id` and `private-key`
 (`kore.<role>.*`, roles `writer`, `reviewer`, `orchestrator`, `judge`), and the
-machine-user PAT `kore.judge.pat`.
+machine-user PAT `kore.judge.pat`. The read-only polling App keeps its three items
+as `kore.reader.*`; no role reads them yet
+([Polling moves to a read-only kore-reader App](../domains/factory/decisions/0265-polling-moves-to-a-read-only-kore-reader-app.md)).
 
 | Host  | Store                                                                                                           | Read with                                           |
 | ----- | --------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
@@ -67,6 +69,47 @@ bash tools/harness/wizards/identities.sh --judge agent@kore-vps
 
 The judge option sends only the four judge items. It sends no agent identity,
 and it removes nothing from kore-agents.
+
+## Create the kore-reader App
+
+On the Mac, as an owner of the `corekraft` organization, the reader step creates
+the read-only polling App and stores its three items. It touches no other
+identity, so run it on its own. A fresh setup runs the full wizard first, then
+this step.
+
+```bash
+bash tools/harness/wizards/identities.sh --reader --dry-run
+bash tools/harness/wizards/identities.sh --reader
+```
+
+The wizard walks you through these steps, in order:
+
+1. It opens the new-App page. Set the GitHub App name to `kore-reader`, the
+   Homepage URL to `https://github.com/corekraft/kore`, and untick Webhook
+   Active.
+2. Under repository permissions, set every one to Read-only: Contents, Pull
+   requests, Issues, Checks, Actions, Commit statuses and Metadata. Grant
+   nothing else.
+3. Set where the App can be installed to Only on this account. Click Create
+   GitHub App, then paste the App ID the page shows.
+4. Under Private keys, click Generate a private key. Your browser downloads a
+   `.pem` file, which is the only time the key touches disk. Paste its path. The
+   wizard stores it in the keychain as `kore.reader.private-key`, then asks
+   whether to delete the file with `rm -P`. Answer yes.
+5. Install the App on `corekraft` with Only select repositories, picking `kore`
+   and `undercurrent`. Copy the number at the end of the page address, which
+   ends in `/installations/<number>`, and paste it. The wizard stores it as
+   `kore.reader.installation-id`.
+
+Then send the items to kore-agents, the host that runs the agents:
+
+```bash
+bash tools/harness/wizards/identities.sh --transfer agent@kore-agents --dry-run
+bash tools/harness/wizards/identities.sh --transfer agent@kore-agents
+```
+
+The transfer sends the reader items with the other agent items. It never sends
+them to the judge host.
 
 ## Check it
 
