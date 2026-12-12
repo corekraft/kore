@@ -27,10 +27,16 @@ function handedOverNames(repository: Repository): string[] {
   return enabledComponents(repository).map((component) => component.name);
 }
 
+const gatewayFlags = {
+  "service-listener-sets": true,
+  "external-gateway": true,
+};
+
 test.each(admissionReleases)(
   "with external-gateway-suborg-routes off, %s is not handed over, so the render is the render on main",
   async (name) => {
     const repository = await withFlags({
+      ...gatewayFlags,
       "external-gateway-suborg-routes": false,
     });
     expect(handedOverNames(repository)).not.toContain(name);
@@ -41,8 +47,7 @@ test.each(admissionReleases)(
   "with external-gateway-suborg-routes on, %s is handed over",
   async (name) => {
     const repository = await withFlags({
-      "service-listener-sets": true,
-      "external-gateway": true,
+      ...gatewayFlags,
       "external-gateway-suborg-routes": true,
     });
     expect(handedOverNames(repository)).toContain(name);
