@@ -69,11 +69,11 @@ test("the certificate is valid for 30 days and is issued again when fewer than 7
   const tasks = await readRoot(`${ROLE}/tasks/main.yaml`);
   assert.match(
     taskBlock(tasks, "Read how long the runner's client certificate has left"),
-    /-checkend, "\{\{ epyc_runner_renew_within_seconds \}\}"/,
+    /-checkend\n {6}- "\{\{ epyc_runner_renew_within_seconds \}\}"/,
   );
   assert.match(
     taskBlock(tasks, "Sign the runner's certificate on kore-nonprod"),
-    /-days, "\{\{ epyc_runner_cert_days \}\}"/,
+    /-days\n {6}- "\{\{ epyc_runner_cert_days \}\}"/,
   );
 });
 
