@@ -350,7 +350,7 @@
       {
         "name": "app-delivery",
         "kind": "feature",
-        "applies": ["local", "vps", "managed-example"]
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
       },
       {
         "name": "app-image-trust",
