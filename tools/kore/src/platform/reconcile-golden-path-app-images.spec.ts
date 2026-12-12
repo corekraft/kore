@@ -5,7 +5,7 @@ import { applyGoldenPathAppImages } from "./golden-path-delivery-app-images-appl
 import { goldenPathDeliveryRelease } from "./golden-path-delivery.js";
 import { desiredFingerprint, helmReleaseArgs } from "./fingerprint.js";
 import { withAbsoluteChart } from "./helm.js";
-import { helmReleaseStatus } from "./probe.js";
+import { helmReleaseStatus, rolloutLabelArgs } from "./probe.js";
 import { waitFor } from "./readiness.js";
 import { reconcileConfiguration, reconcileIfNeeded } from "./reconcile.js";
 import { upgradeRecovering } from "./upgrade-recovery.js";
@@ -57,6 +57,7 @@ const commands = (run: { mock: { calls: Parameters<Run>[] } }) =>
   run.mock.calls.map(([, args]) => args[0]);
 
 beforeEach(() => {
+  vi.mocked(rolloutLabelArgs).mockResolvedValue([]);
   vi.mocked(withFailFast).mockImplementation((_repo, runner, _c, run) =>
     run(runner),
   );

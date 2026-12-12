@@ -1,0 +1,2 @@
+epyc_guest_keys_files: "{{ query('ansible.builtin.fileglob', '~/.config/kore/epyc-guest-keys/*.pub') }}"
+epyc_guest_keys_users: [debian]

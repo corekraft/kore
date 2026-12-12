@@ -25,7 +25,8 @@
       "ast-grep": "0.51.3",
       "hadolint": "2.15.1",
       "gradle": "9.9.1",
-      "docker": "29.7.2"
+      "docker": "29.7.2",
+      "weaver": "0.29.0"
     },
   "actions":
     {

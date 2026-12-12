@@ -4,6 +4,7 @@ import { FAILED, USAGE_ERROR } from "./output.js";
 import { spawnLoadRefusal } from "./spawn-load.js";
 
 export { judgeConflictRefusal } from "./spawn-judge-conflict.js";
+export { judgeQueueRefusal } from "./spawn-judge-queue.js";
 
 export interface Refusal {
   error: string;

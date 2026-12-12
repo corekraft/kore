@@ -2,7 +2,11 @@ import { beforeEach, expect, test, vi } from "vitest";
 import { withFailFast } from "./fail-fast.js";
 import { desiredFingerprint, helmReleaseArgs } from "./fingerprint.js";
 import { envOption, helmEnv, withAbsoluteChart } from "./helm.js";
-import { externalDnsSecretVersion, helmReleaseStatus } from "./probe.js";
+import {
+  externalDnsSecretVersion,
+  helmReleaseStatus,
+  rolloutLabelArgs,
+} from "./probe.js";
 import { reconcileComponent, reconcileIfNeeded } from "./reconcile.js";
 import {
   fakeComponent,
@@ -26,6 +30,7 @@ const deployed = (description: string) =>
   JSON.stringify([{ revision: 1, status: "deployed", description }]);
 
 beforeEach(() => {
+  vi.mocked(rolloutLabelArgs).mockResolvedValue([]);
   vi.mocked(withFailFast).mockImplementation((_repo, runner, _c, run) =>
     run(runner),
   );

@@ -9,6 +9,7 @@ import { ensureRegistryAuth } from "../images/index.js";
 import { closeExistingAdmissionGate } from "./admission-gate.js";
 import { bootstrapControllers, orphanCheckDeferred } from "./bootstrap.js";
 import { assertNoOrphanedReleases } from "./gated-release.js";
+import { liveAlertEmail } from "./live-alert-email.js";
 import { reconcileIfNeeded } from "./reconcile.js";
 import {
   fakeComponent,
@@ -25,6 +26,7 @@ vi.mock("../config/index.js");
 vi.mock("../images/index.js");
 vi.mock("./admission-gate.js");
 vi.mock("./gated-release.js");
+vi.mock("./live-alert-email.js");
 vi.mock("./portal-secrets.js");
 vi.mock("./readiness-gate.js");
 vi.mock("./reconcile.js");
@@ -43,6 +45,7 @@ beforeEach(() => {
     record("close-gate"),
   );
   vi.mocked(assertNoOrphanedReleases).mockImplementation(record("orphans"));
+  vi.mocked(liveAlertEmail).mockImplementation(async (repo) => repo);
   vi.mocked(reconcileIfNeeded).mockImplementation(async (_repo, _runner, c) => {
     order.push(`reconcile:${c.name}`);
   });

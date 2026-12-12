@@ -1,6 +1,7 @@
 export const QUEUE_FLAG = "judge-queue";
 export const JUDGE_LABEL = "judge-ready";
-export const JUDGE_HOST = "kore-judge";
+export const JUDGE_DEFAULTS_PATH =
+  "infra/hosts/vps/roles/judge/defaults/main.yaml";
 export const JUDGE_REPOSITORY = "corekraft/kore";
 export const QUEUE_REPOSITORIES = [JUDGE_REPOSITORY, "corekraft/undercurrent"];
 
@@ -9,6 +10,11 @@ export interface Candidate {
   readonly number: number;
   readonly head: string;
 }
+
+const JUDGE_NAME = /^judge_name:\s*"?([a-z0-9][a-z0-9-]*)"?\s*$/m;
+
+export const judgeHostOf = (defaults: string): string | undefined =>
+  JUDGE_NAME.exec(defaults)?.[1];
 
 export const judgeBrief = (pr: number): string =>
   `Judge pull request ${pr} with the judge role's checks.`;

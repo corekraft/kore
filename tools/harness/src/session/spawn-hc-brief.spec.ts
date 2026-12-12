@@ -1,6 +1,10 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { fakeFileSystem, type FakeFileSystem } from "./deps-support.js";
-import { briefOperand, INLINE_BRIEF_BYTES } from "./spawn-hc-brief.js";
+import {
+  briefOperand,
+  briefPointer,
+  INLINE_BRIEF_BYTES,
+} from "./spawn-hc-brief.js";
 
 let fs: FakeFileSystem;
 
@@ -26,6 +30,14 @@ describe("briefOperand passes a brief that fits one argv element unchanged", () 
       briefOperand(fs, "/main", "image-trust-writer", brief),
     ).resolves.toBe(brief);
     expect(fs.writeFile).not.toHaveBeenCalled();
+  });
+});
+
+describe("briefPointer names the brief file and says to read it in full", () => {
+  it("returns the operand that a session exec launch reads its brief from", () => {
+    expect(briefPointer("/main/.kore/brief/issue-1.md")).toBe(
+      "Your brief is longer than one command line can carry, so it is in /main/.kore/brief/issue-1.md. Read that file in full and do the work it describes.",
+    );
   });
 });
 

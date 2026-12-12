@@ -130,6 +130,21 @@ export const TAGGED_TOGGLES: readonly TaggedToggle[] = [
 
 const toggles = TAGGED_TOGGLES.flatMap(({ args }) => args);
 
+const migration = [
+  "--set",
+  "migration.enabled=true",
+  "--set",
+  "features.app-delivery=true",
+  "--set-json",
+  `migration.command=${JSON.stringify(["node", "--experimental-strip-types", "src/migrate-main.ts"])}`,
+  "--set",
+  "migration.credentialSecret.name=auth-db-ddl",
+  "--set",
+  "migration.connectionSecret.name=auth-db-connection",
+  "--set-json",
+  'databases=[{"name":"auth-db","version":17,"size":"1Gi","retentionPolicy":"Retain"}]',
+];
+
 export const CHART_FIXTURES: ChartFixtures = new Map([
   [
     "infra/charts/golden-path-workload",
@@ -138,6 +153,7 @@ export const CHART_FIXTURES: ChartFixtures = new Map([
       [...workload, ...sharedGateway],
       [...workload, ...ownGateway, ...toggles],
       [...workload, ...sharedGateway, ...toggles],
+      [...workload, ...ownGateway, ...migration],
     ],
   ],
 ]);
