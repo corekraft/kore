@@ -136,6 +136,11 @@ cluster VMs, from the pin in the `agents` role, which installs it for `agent`
 in the agent runner. Add each box once with `hc machine add`:
 `kore-epyc`, `kore-prod`, `kore-nonprod` and `agent@kore-agent-runner`. The
 last three need the `ProxyJump` hosts from your `~/.ssh/config`.
+From a device on the tailnet, ports 2210, 2211 and 2212 of `kore-epyc`
+forward to SSH on `kore-prod`, `kore-nonprod` and `kore-agent-runner`. The
+firewall accepts them only from `tailscale0`. The `epyc-guest-keys` role
+authorizes each `~/.config/kore/epyc-guest-keys/*.pub` on the controller in the
+VMs, for a client that cannot use `ProxyJump`, such as a phone.
 k3s in the two cluster VMs is not built yet.
 
 ## Published ports
