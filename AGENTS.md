@@ -13,10 +13,8 @@ the plans and ADRs record why. Find them through
   `harness flag activate` turns a platform flag on, after a recorded live-run
   verification outcome for that flag and environment, a recorded release-gate
   clearance of local proof (when the clearance path is enabled), a green live run
-  on kore-nonprod that clears the flag for kore-prod in the same change, while
-  `nonprod-clears-prod` is on in the local overlay
-  ([A green run on kore-nonprod counts as proof of a flag](docs/domains/host-node/decisions/0260-a-green-run-on-kore-nonprod-counts-as-proof-of-a-flag.md)),
-  or an owner waiver ([ADR 0188](docs/domains/evidence-activation/decisions/0188-local-proof-clears-a-flag-for-every-non-local-environment.md)).
+  on kore-nonprod that clears the flag for kore-prod while `nonprod-clears-prod` is on
+  ([A green run on kore-nonprod counts as proof of a flag](docs/domains/host-node/decisions/0260-a-green-run-on-kore-nonprod-counts-as-proof-of-a-flag.md)), or an owner waiver ([ADR 0188](docs/domains/evidence-activation/decisions/0188-local-proof-clears-a-flag-for-every-non-local-environment.md)).
   Decided, not yet applied by the command: in local, `harness flag activate`
   will also turn a declared harness flag on under the measurement proof, with no
   recorded outcome, once the change that wires it lands
@@ -57,7 +55,7 @@ the plans and ADRs record why. Find them through
     ([The OpenBao static seal key is a recorded exception to no plaintext on disk](docs/domains/secrets/decisions/0168-the-openbao-static-seal-key-is-a-recorded-exception-to-no-plaintext-on-disk.md)).
   - the k3s Secrets encryption key. It is a root-only file in the k3s data directory
     ([The k3s on-disk Secrets key is a second recorded exception to no plaintext on disk](docs/domains/secrets/decisions/0261-the-k3s-on-disk-secrets-key-is-a-second-recorded-exception-to-no-plaintext-on-disk.md)).
-  _Enforced: `secret-path`, `sops-plaintext`._
+    _Enforced: `secret-path`, `sops-plaintext`._
 - **Audit before enforce.** New policies start in audit mode. The loop may
   move a guardrail to enforce. It moves one back only when the advisor or a
   challenged brief decides it

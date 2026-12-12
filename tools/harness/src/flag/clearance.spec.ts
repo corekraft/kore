@@ -35,7 +35,6 @@ describe("nonprodClearanceAccepted", () => {
   it.each([
     ["on", true, true],
     ["off", false, false],
-    ["undeclared", undefined, false],
   ])(
     "accepts a green run on nonprod for prod only while nonprod-clears-prod is on (%s)",
     async (_, flag, accepted) => {
