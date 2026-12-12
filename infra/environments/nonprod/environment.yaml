@@ -44,7 +44,6 @@
       "openbao": false,
       "otlp-route": false,
       "platform-argocd-delivery": false,
-      "platform-dns": false,
       "platform-hostname-ownership": false,
       "platform-organization-service-apis": false,
       "platform-portal": false,
