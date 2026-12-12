@@ -59,6 +59,40 @@ test("with external-gateway on and the host-address ConfigMap absent, the refusa
   expect(problem?.fix).toContain("host-published-ports");
 });
 
+test("with platform-dns-host-address on and the host-address ConfigMap absent, the refusal names the ConfigMap and the host command that publishes it", async () => {
+  const { runner } = fakeRunner(() => "");
+  const problems = await hostAddressProblems(
+    vps({ "platform-dns-host-address": true }),
+    runner,
+  );
+  expect(problems).toHaveLength(1);
+  const [problem] = problems;
+  expect(problem?.name).toBe("host addresses");
+  expect(problem?.problem).toContain("kore-host-addresses");
+  expect(problem?.fix).toContain("mise run vps-apply");
+});
+
+test("with platform-dns on and platform-dns-host-address off, the host-address ConfigMap is not read", async () => {
+  const { runner, run } = fakeRunner(() => "");
+  expect(
+    await hostAddressProblems(
+      vps({ "platform-dns": true, "platform-dns-host-address": false }),
+      runner,
+    ),
+  ).toEqual([]);
+  expect(run).not.toHaveBeenCalled();
+});
+
+test("with platform-dns-host-address on and the host-address ConfigMap present, no prerequisite is missing", async () => {
+  const { runner } = fakeRunner(() => configMapPresent);
+  expect(
+    await hostAddressProblems(
+      vps({ "platform-dns-host-address": true }),
+      runner,
+    ),
+  ).toEqual([]);
+});
+
 test("the read is a get of that one ConfigMap by name in kore-system, in the environment's context, printing only its name", async () => {
   const { runner, run } = fakeRunner(() => configMapPresent);
   await hostAddressProblems(vps({ "external-gateway": true }), runner);

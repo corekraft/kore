@@ -7,6 +7,10 @@ const NAMESPACE = "kore-system";
 const CONFIG_MAP = "kore-host-addresses";
 const NAME = "host addresses";
 const BOUND = "10s";
+const FLAGS_NEEDING_CONFIG_MAP = [
+  "external-gateway",
+  "platform-dns-host-address",
+];
 const FIX =
   "run mise run vps-apply from kore-agents with host-published-ports on in the vps overlay, which publishes the host's addresses to the cluster, then rerun the preflight";
 
@@ -20,11 +24,17 @@ export async function hostAddressProblems(
   ];
 }
 
+function needsConfigMap(repository: Repository): boolean {
+  return FLAGS_NEEDING_CONFIG_MAP.some(
+    (flag) => repository.environment.features?.[flag] === true,
+  );
+}
+
 async function configMapProblems(
   repository: Repository,
   runner: Runner,
 ): Promise<MissingPrerequisite[]> {
-  if (repository.environment.features?.["external-gateway"] !== true) {
+  if (!needsConfigMap(repository)) {
     return [];
   }
   const context = repository.environment.kubeContext;
