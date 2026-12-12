@@ -27,6 +27,7 @@ owns:
     "docs/index.md",
     "docs/decisions/**",
     "docs/domains/context-map.md",
+    "docs/domains/shared-domain-terms-operator-portal-to-kore-cli.md",
     "infra/plans/**",
   ]
 ---
@@ -593,129 +594,7 @@ terms from the Evidence and activation, Suborg tenancy and App release pipeline
 glossaries and the root glossary, which now links here. The Product lanes,
 Testing and Work graph terms, and ADR, come from the root glossary.
 
-#### From Operator portal and GitOps
-
-**Operator portal**:
-The platform organization's Backstage, which its operators sign in to and read
-through: the services, their Argo CD view and the clusters, as the operator.
-_Avoid_: Developer portal, dashboard, console
-
-**Platform organization**:
-The organization the platform runs for itself. Its Backstage and Argo CD live in
-it, apart from the tenant organizations' services (ADR 0111).
-_Avoid_: Platform tenant, root tenant
-
-**Backstage**:
-The developer and operator portal the platform runs, with the Kubernetes plugin
-that reads the clusters and the Argo CD view. Operator portal and GitOps runs it;
-each service's entry in its catalog is a Catalog entity of that domain.
-_Avoid_: Portal UI, service catalog app
-
-**Argo CD**:
-The GitOps controller that syncs an Application's chart into its namespace. The
-platform runs one for the platform organization, installed in the core phase
-(ADR 0043).
-_Avoid_: Flux, deployer, pipeline
-
-#### From Admission policy
-
-**Constraint**:
-A Gatekeeper constraint: one instance of a template, with the objects it matches
-and its enforcement action. Each family is named for the rule it checks, such as
-`KoreSecrets` or `KoreMeshEnrollment`. The domain that owns the rule owns the
-family (ADR 0017).
-_Avoid_: Policy (when one family is meant), rule, check
-
-**Dryrun**:
-The enforcement action of a constraint that reports each violation and admits
-everything. AGENTS.md calls it audit mode. Every constraint starts in dryrun, and
-the admission gate does too (ADRs 0017, 0054).
-_Avoid_: Audit mode (in the code), warn mode, report-only
-
-**Deny**:
-The enforcement action of a constraint that refuses each violating object. A
-constraint reaches it only through its promotion record (ADRs 0059, 0072).
-_Avoid_: Enforce, block mode, enforcing
-
-**Admission gate**:
-The one Gatekeeper constraint, `KoreApplicationAdmission`, that refuses
-application workloads, PostgreSQL claims and namespace activations outside the
-platform namespaces while the gate is closed or stale. Bootstrap writes it at
-runtime, and it is not kept in the repository. It ships in dryrun, and only a
-promotion to deny lets the cluster refuse (ADRs 0004, 0054).
-_Avoid_: Gate (alone), admission check, kill switch
-
-**Namespace activation**:
-The label `platform.kore.dev/activation-generation` that bootstrap puts on an
-application namespace, naming the generation it was activated for. A label that
-names another generation, or one a non-bootstrap identity sets or removes, is
-refused (ADR 0054).
-_Avoid_: Activation (alone), enablement, opt-in
-
-**Platform namespace**:
-A namespace the admission gate never gates: the system namespaces and each
-catalog component's namespace, listed in the constraint's parameters (ADR 0054).
-_Avoid_: Platform project, infra namespace
-
-#### From Data services
-
-**Composition**:
-The Crossplane composition that turns a claim into a composed database, its connection
-Secret, its certificate and its status. Each environment has one, and each publishes
-the same Secret schema and readiness contract.
-_Avoid_: Template, manifest
-
-**Database claim**:
-An app's namespaced request for one PostgreSQL database, written in the application's
-release. It names a connection Secret and a retention policy, and it names no provider.
-_Avoid_: Database request, database resource, database object
-
-**Reference app**:
-The sample app in `apps/reference`, which shows the platform's database access: the
-client, the password reference and the readiness check
-([ADR 0024](data-services/decisions/0024-reference-app-database-access.md#decision)).
-_Avoid_: Demo app, example app
-
-**Retention label**:
-The `platform.kore.dev/retention` label the composition puts on the composed database's
-volumes, matching the claim's retention policy. Retained-data discovery reads it
-([ADR 0020](data-services/decisions/0020-postgresql-api-scoped-rbac-status-and-retention.md#decision)).
-_Avoid_: Retention tag, retention annotation
-
-#### From Local environment
-
-**Local environment**:
-The one k3d cluster, `kore-local`, that `kore local up` converges on a
-developer's machine. It is reached through the local context and built from the
-local overlay ([ADR 0076](local-environment/decisions/0076-k3d-replaces-minikube.md#decision)).
-_Avoid_: Dev cluster, Minikube cluster
-
-**Local overlay**:
-The folder `infra/environments/local`: its environment file, the component
-values and the SOPS documents the local environment reads. Its provider is `k3d`.
-_Avoid_: Local config, dev values
-
-**Profile**:
-What a local environment keeps on the machine: its cluster and the state kept
-for it. `kore local up` converges it from a fresh or an existing profile.
-_Avoid_: Cluster state, dev state
-
-**Host lease**:
-The host file `~/.kore/locks/host-lease.lock`. `kore local up` and the live
-integration specs take it before their environment lock, and `session spawn`
-refuses a new writer while it is held
-([ADR 0094](local-environment/decisions/0094-worktrees-sharing-a-cluster-share-its-locks-tags-and-forward.md#decision)).
-_Avoid_: Host lock, machine lock
-
-#### From Kore CLI
-
-**Environment lock**:
-The lock file a **Mutating action** holds for its environment, so mutations of
-one environment run one at a time. A live holder is waited for and then named;
-a lock whose owner is provably dead is recovered; a nested kore call run by the
-holder passes through. Not a chart lock or the release lock, which pin
-versions and digests.
-_Avoid_: Mutex, lock (alone)
+The terms from Operator portal and GitOps through Kore CLI are defined in [Shared domain terms: Operator portal to Kore CLI](shared-domain-terms-operator-portal-to-kore-cli.md).
 
 #### From Name serving
 
@@ -1020,12 +899,12 @@ these is a recommended merge.
 - **Claim:** a component's claim on CRD groups, and the claims that bind later
   (Catalog engine, _claim_, ADRs 0057 and 0086); an app's request for one
   PostgreSQL database (Data services, _database claim_, the
-  [shared term](#shared-domain-terms)).
+  [shared term](shared-domain-terms-operator-portal-to-kore-cli.md#from-data-services)).
 - **Flag:** a command-line option such as `--json` (Kore CLI, _command-line
   flag_); a feature, environment or harness flag everywhere else
   ([shared terms](#shared-terms)).
 - **Lock:** the environment lock a mutation holds, the
-  [shared term](#shared-domain-terms) of the Kore CLI and Local environment,
+  [shared term](shared-domain-terms-operator-portal-to-kore-cli.md#from-kore-cli) of the Kore CLI and Local environment,
   against a file of pinned versions or digests (Platform releases, _chart lock_,
   _main chart lock_, _release chart lock_; Images, _release lock_).
 - **Activation:** the label bootstrap puts on an application namespace (Admission

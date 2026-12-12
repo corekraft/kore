@@ -98,7 +98,7 @@ _Avoid_: Seed list (alone), bootstrap image list
 
 **Platform image inventory**:
 The record of every running platform image, taken before the
-[admission gate](../context-map.md#shared-domain-terms) opens ([ADR 0056](decisions/0056-platform-image-inventory.md#decision)).
+[admission gate](../shared-domain-terms-operator-portal-to-kore-cli.md#from-admission-policy) opens ([ADR 0056](decisions/0056-platform-image-inventory.md#decision)).
 _Avoid_: Image scan, SBOM
 
 **Platform image mirror**:
@@ -164,7 +164,9 @@ _Avoid_: Provenance, report
 
 ## Shared domain terms this domain uses
 
-Each is defined once in the [context map](../context-map.md#shared-domain-terms)
+Each is defined once in the [context map](../context-map.md#shared-domain-terms),
+or, for the Admission policy and Local environment terms, in
+[Shared domain terms: Operator portal to Kore CLI](../shared-domain-terms-operator-portal-to-kore-cli.md),
 and used here in the same sense:
 
 - **Constraint**, **Dryrun** and **Deny**, the Admission policy terms the image
