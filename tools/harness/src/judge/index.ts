@@ -221,4 +221,4 @@ export {
 } from "./queue-run.js";
 export { mainRedGate, type GateOutcome } from "./main-red-gate.js";
 export { readMainRed, type MainRedRead } from "./main-red-read.js";
-export { MAIN_RED_RULE, redSummaryOf, type RedRun } from "./main-red.js";
+export { fixOf, MAIN_RED_RULE, redSummaryOf, type RedRun } from "./main-red.js";

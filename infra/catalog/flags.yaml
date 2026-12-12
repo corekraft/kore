@@ -208,12 +208,16 @@
         "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
         "requires": ["service-listener-sets", "external-gateway"]
       },
-      { "name": "acme-dns01", "kind": "feature", "applies": ["vps"] },
+      {
+        "name": "acme-dns01",
+        "kind": "feature",
+        "applies": ["vps", "nonprod", "prod"]
+      },
       { "name": "domain-expiry-alert", "kind": "feature", "applies": ["vps"] },
       {
         "name": "acme-issuers",
         "kind": "feature",
-        "applies": ["vps"],
+        "applies": ["vps", "nonprod", "prod"],
         "requires": ["acme-dns01"]
       },
       {
@@ -260,7 +264,7 @@
       {
         "name": "golden-path-signin",
         "kind": "feature",
-        "applies": ["local", "vps", "managed-example"]
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
       },
       {
         "name": "golden-path-bff-shared-session",
@@ -288,12 +292,12 @@
       {
         "name": "golden-path-databases",
         "kind": "feature",
-        "applies": ["local", "vps", "managed-example"]
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
       },
       {
         "name": "undercurrent-delivery",
         "kind": "feature",
-        "applies": ["local", "vps"],
+        "applies": ["local", "vps", "nonprod", "prod"],
         "requires": ["platform-argocd-delivery"]
       },
       {
@@ -305,6 +309,12 @@
         "name": "golden-path-signin-after-portal",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example"]
+      },
+      {
+        "name": "keycloak-public-route",
+        "kind": "feature",
+        "applies": ["nonprod", "prod"],
+        "requires": ["golden-path-signin", "platform-shared-gateway"]
       },
       {
         "name": "postgresql-service-class-instances",
@@ -491,7 +501,7 @@
       {
         "name": "in-cluster-ca",
         "kind": "environment",
-        "applies": ["vps", "managed-example"],
+        "applies": ["vps", "managed-example", "nonprod", "prod"],
         "neverRetire": true
       },
       {
@@ -845,6 +855,12 @@
         "name": "image-scan-report",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example"]
+      },
+      {
+        "name": "app-image-ghcr-pull",
+        "kind": "feature",
+        "applies": ["nonprod", "prod"],
+        "requires": ["app-delivery"]
       }
     ]
 }

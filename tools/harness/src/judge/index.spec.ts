@@ -122,6 +122,7 @@ const EXPORTED: readonly string[] = [
   "closingReferences",
   "diffStat",
   "findingsFrom",
+  "fixOf",
   "frictionOf",
   "fullRunListArgs",
   "fullWorkflowPresent",

@@ -1,5 +1,10 @@
 import type { Runner } from "../runtime/index.js";
-import { FULL_JOB, fullRunListArgs, viewArgs } from "./full-run-args.js";
+import {
+  dispatchedMainRunListArgs,
+  FULL_JOB,
+  fullRunListArgs,
+  viewArgs,
+} from "./full-run-args.js";
 import {
   CHECK_WORKFLOW,
   redRunsOf,
@@ -55,6 +60,7 @@ function pushRunOf(row: Row): PushRun {
     conclusion: typeof row.conclusion === "string" ? row.conclusion : null,
     headSha: String(row.head_sha),
     url: String(row.html_url),
+    attempt: Number(row.run_attempt),
   };
 }
 
@@ -98,7 +104,7 @@ export async function fullRunPassed(
   );
 }
 
-async function clearedRuns(
+async function repairClears(
   runner: Runner,
   root: string,
   repo: string,
@@ -142,6 +148,51 @@ async function clearedRuns(
   return cleared;
 }
 
+async function atOrAfter(
+  runner: Runner,
+  root: string,
+  repo: string,
+  base: string,
+  head: string,
+): Promise<boolean> {
+  const done = await runner.run(
+    "gh",
+    ["api", `repos/${repo}/compare/${base}...${head}`, "--jq", ".status"],
+    { cwd: root },
+  );
+  return done.code === 0 && ["ahead", "identical"].includes(done.stdout.trim());
+}
+
+async function dispatchClears(
+  runner: Runner,
+  root: string,
+  repo: string,
+  failed: readonly PushRun[],
+): Promise<Set<number>> {
+  const cleared = new Set<number>();
+  if (failed.length === 0) {
+    return cleared;
+  }
+  const what = "list the full runs dispatched on main";
+  const passed = rowsOf(
+    await ghJson(runner, root, dispatchedMainRunListArgs(repo), what),
+    what,
+  ).filter(
+    (row) => row["status"] === "completed" && row["conclusion"] === "success",
+  );
+  for (const run of failed) {
+    for (const row of passed) {
+      if (
+        await atOrAfter(runner, root, repo, run.headSha, String(row["headSha"]))
+      ) {
+        cleared.add(run.id);
+        break;
+      }
+    }
+  }
+  return cleared;
+}
+
 export async function readMainRed(
   runner: Runner,
   root: string,
@@ -151,8 +202,16 @@ export async function readMainRed(
     const red = redRunsOf(await pushRuns(runner, root, repo));
     const failed = red
       .filter((entry) => entry.reason !== "running")
-      .map((entry) => entry.run.id);
-    const cleared = await clearedRuns(runner, root, repo, failed);
+      .map((entry) => entry.run);
+    const cleared = new Set([
+      ...(await repairClears(
+        runner,
+        root,
+        repo,
+        failed.map((run) => run.id),
+      )),
+      ...(await dispatchClears(runner, root, repo, failed)),
+    ]);
     return {
       ok: true,
       red: red.filter((entry) => !cleared.has(entry.run.id)),
