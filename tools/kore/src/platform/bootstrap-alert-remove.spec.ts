@@ -21,7 +21,9 @@ import {
 vi.mock("../cluster/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../cluster/index.js")>()),
   assertExpectedCluster: vi.fn(),
+  assertRunningK3dMatchesOverlay: vi.fn(),
   clusterUp: vi.fn(),
+  refuseGate: vi.fn(),
 }));
 vi.mock("../config/index.js");
 vi.mock("../images/index.js");
