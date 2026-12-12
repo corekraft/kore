@@ -1,0 +1,5 @@
+epyc_vg: vg
+epyc_placeholder_lv: reserve
+epyc_placeholder_mount: /srv/vg-reserve
+epyc_thinpool: incus
+epyc_thinpool_size: 425g

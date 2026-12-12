@@ -7,7 +7,7 @@ last-verified: 2026-11-09
 
 # ADR 0050: Isolate telemetry per tenant with a Grafana each and tenant-scoped queries
 
-Source: [`docs/vision.md` § Observability Out of the Box](../../../vision.md#observability-out-of-the-box)
+Source: [kore-vision `docs/vision.md` § Observability Out of the Box](https://github.com/corekraft/kore-vision/blob/main/docs/vision.md#observability-out-of-the-box)
 
 Refines: [ADR 0010](0010-opentelemetry-collector-ingestion.md) and
 [ADR 0019](0019-telemetry-pipeline-wiring.md).

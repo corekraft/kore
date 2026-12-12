@@ -1,0 +1,23 @@
+networks:
+{% for vm in epyc_vms %}
+  - name: {{ vm.bridge }}
+    type: bridge
+    config:
+      ipv4.address: {{ vm.bridge_address }}
+      ipv4.nat: "true"
+      ipv6.address: none
+{% endfor %}
+storage_pools:
+  - name: default
+    driver: lvm
+    config:
+      source: {{ epyc_vg }}
+      lvm.thinpool_name: {{ epyc_thinpool }}
+      lvm.vg.force_reuse: "true"
+profiles:
+  - name: default
+    devices:
+      root:
+        path: /
+        pool: default
+        type: disk

@@ -1,0 +1,65 @@
+- name: Install Incus and the VM runtime
+  ansible.builtin.apt:
+    name:
+      - incus
+      - qemu-system-x86
+      - ovmf
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Read the Incus storage pools
+  ansible.builtin.command: incus storage list --format csv
+  register: epyc_pools
+  changed_when: false
+  failed_when: epyc_pools.rc != 0 and not ansible_check_mode
+  check_mode: false
+
+- name: Initialise Incus from the preseed
+  ansible.builtin.command:
+    cmd: incus admin init --preseed
+    stdin: "{{ lookup('ansible.builtin.template', 'preseed.yaml.j2') }}"
+  when: epyc_pools.stdout | trim | length == 0
+  changed_when: true
+
+- name: Converge each VM
+  ansible.builtin.include_tasks: vm.yaml
+  loop: "{{ epyc_vms }}"
+  loop_control:
+    loop_var: vm
+    label: "{{ vm.name }}"
+
+- name: Write the VM CPU weight script
+  ansible.builtin.template:
+    src: kore-vm-cpu-weight.sh.j2
+    dest: /usr/local/sbin/kore-vm-cpu-weight
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Write the VM CPU weight units
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: /etc/systemd/system/{{ item }}
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - kore-vm-cpu-weight.service
+    - kore-vm-cpu-weight.timer
+  notify: Reload systemd
+
+- name: Reload systemd before the timer starts
+  ansible.builtin.meta: flush_handlers
+
+- name: Set the VM CPU weights on a timer
+  ansible.builtin.systemd_service:
+    name: kore-vm-cpu-weight.timer
+    enabled: true
+    state: started
+
+- name: Set the VM CPU weights now
+  ansible.builtin.command: /bin/sh /usr/local/sbin/kore-vm-cpu-weight
+  register: epyc_vm_weight
+  changed_when: epyc_vm_weight.stdout | length > 0
+  when: not ansible_check_mode

@@ -1,10 +1,17 @@
 import { join } from "node:path";
 import type { Clock, FileSystem, Runner } from "../runtime/index.js";
+import { checkOutcome, type CheckOutcome } from "./check-outcome.js";
 import { repositoryGraphql, type Raw } from "./github-graphql.js";
 import { acquire } from "./poll-lock.js";
 
-const SELECTION = `pulls: pullRequests(first: 100, states: OPEN) { totalCount nodes { number headRefOid mergeable reviewDecision labels(first: 50) { nodes { name } } commits(last: 1) { nodes { commit { statusCheckRollup { state } } } } } }
+const SELECTION = `pulls: pullRequests(first: 100, states: OPEN) { totalCount nodes { number headRefOid mergeable reviewDecision labels(first: 50) { nodes { name } } commits(last: 1) { nodes { commit { statusCheckRollup { state contexts(first: 100) { totalCount nodes { ... on CheckRun { name status conclusion detailsUrl } ... on StatusContext { context state targetUrl } } } } } } } } }
 ready: issues(first: 100, states: OPEN, labels: ["ready-for-agent"]) { totalCount nodes { number title labels(first: 50) { nodes { name } } } }`;
+
+export interface CachedCheck {
+  name: string;
+  outcome: CheckOutcome;
+  url: string;
+}
 
 export interface CachedPull {
   number: number;
@@ -12,6 +19,7 @@ export interface CachedPull {
   mergeable: string;
   reviewDecision: string | null;
   checks: string | null;
+  checkRuns: CachedCheck[];
   labels: string[];
 }
 
@@ -67,27 +75,73 @@ const items = (value: unknown): Raw[] =>
 const names = (labels: unknown): string[] =>
   items(rec(labels)["nodes"]).map((node) => String(node["name"]));
 
-const checksOf = (raw: Raw): string | null => {
+const rollupOf = (raw: Raw): Raw => {
   const last = items(rec(raw["commits"])["nodes"]).at(0);
-  const state = rec(rec(last?.["commit"])["statusCheckRollup"])["state"];
+  return rec(rec(last?.["commit"])["statusCheckRollup"]);
+};
+
+const checksOf = (raw: Raw): string | null => {
+  const state = rollupOf(raw)["state"];
   return typeof state === "string" ? state : null;
 };
 
-const pullOf = (raw: Raw): CachedPull | undefined => {
+const checkRunOf = (node: Raw): CachedCheck | undefined => {
+  const name = node["name"] ?? node["context"];
+  const url = node["detailsUrl"] ?? node["targetUrl"];
+  return typeof name === "string"
+    ? {
+        name,
+        outcome: checkOutcome(node),
+        url: typeof url === "string" ? url : "",
+      }
+    : undefined;
+};
+
+const checkRunsOf = (
+  raw: Raw,
+  number: number,
+): CachedCheck[] | string | undefined => {
+  const contexts = rec(rollupOf(raw)["contexts"]);
+  const nodes = items(contexts["nodes"]);
+  const total = contexts["totalCount"];
+  if (typeof total === "number" && total > nodes.length) {
+    return `PR #${number} has ${total} checks, but the read returned ${nodes.length}, so the cache would miss some and is not written. Split the read in github-read-cache.ts into pages, then rerun.`;
+  }
+  const out: CachedCheck[] = [];
+  for (const node of nodes) {
+    const check = checkRunOf(node);
+    if (check === undefined) {
+      return undefined;
+    }
+    out.push(check);
+  }
+  return out;
+};
+
+const pullOf = (raw: Raw): CachedPull | string | undefined => {
   const { number, headRefOid: head, mergeable, reviewDecision } = raw;
-  if (!Number.isSafeInteger(number) || typeof head !== "string") {
+  if (
+    typeof number !== "number" ||
+    !Number.isSafeInteger(number) ||
+    typeof head !== "string"
+  ) {
     return undefined;
   }
   if (typeof mergeable !== "string") {
     return undefined;
   }
+  const checkRuns = checkRunsOf(raw, number);
+  if (checkRuns === undefined || typeof checkRuns === "string") {
+    return checkRuns;
+  }
   const review = typeof reviewDecision === "string" ? reviewDecision : null;
   return {
-    number: number as number,
+    number,
     head,
     mergeable,
     reviewDecision: review,
     checks: checksOf(raw),
+    checkRuns,
     labels: names(raw["labels"]),
   };
 };
@@ -100,7 +154,7 @@ const issueOf = ({ number, title, ...raw }: Raw): CachedIssue | undefined =>
 function readList<T>(
   connection: unknown,
   what: string,
-  parse: (raw: Raw) => T | undefined,
+  parse: (raw: Raw) => T | string | undefined,
 ): T[] | string {
   const { totalCount, nodes } = rec(connection);
   if (typeof totalCount !== "number" || !Array.isArray(nodes)) {
@@ -113,6 +167,9 @@ function readList<T>(
   const out: T[] = [];
   for (const raw of raws) {
     const item = parse(raw);
+    if (typeof item === "string") {
+      return item;
+    }
     if (item === undefined) {
       return `GitHub's read of ${what} printed an entry with no number or field the cache needs, so the cache is not written. Rerun the poll; if it repeats, check gh auth status.`;
     }

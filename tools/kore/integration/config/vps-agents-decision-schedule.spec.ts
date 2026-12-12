@@ -51,19 +51,31 @@ test("the decision schedule's timer unit is copied into systemd, root-owned", as
   );
 });
 
-test("the decision schedule's timer is enabled and started after systemd reloads its units", async () => {
+test("the decision schedule's timer is enabled and started on the loop host only, after systemd reloads its units", async () => {
   const tasks = await readRoot(tasksPath);
   assert.equal(
-    taskBlock(tasks, "Run the decision schedule's timer hourly"),
+    taskBlock(
+      tasks,
+      "Run the decision schedule's timer hourly on the loop host only",
+    ),
     [
       "  ansible.builtin.systemd_service:",
       "    name: kore-decision-schedule.timer",
       "    daemon_reload: true",
-      "    enabled: true",
-      "    state: started",
+      '    enabled: "{{ agents_loop_host }}"',
+      "    state: \"{{ 'started' if agents_loop_host else 'stopped' }}\"",
       "",
     ].join("\n"),
   );
+});
+
+test("the agent runner keeps its decision schedule timer stopped, since its inventory sets agents_loop_host to false", async () => {
+  const inventory = await readRoot("infra/hosts/vps/inventory.yaml");
+  const runner = inventory
+    .split("    kore-agent-runner:\n")[1]
+    ?.split(/\n {4}\S/)[0];
+  assert.ok(runner, "the inventory has a kore-agent-runner entry");
+  assert.match(runner, /^ {6}agents_loop_host: false$/m);
 });
 
 test("the timer fires hourly, catches up after downtime, and starts the service", async () => {
