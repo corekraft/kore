@@ -91,16 +91,19 @@ export function pushStaleBuildOnly(remote: string): string {
 }
 
 export function bareGit(remote: string, ...args: string[]): string {
-  return execFileSync("git", ["--git-dir", remote, ...args], {
-    encoding: "utf8",
-    env: {
-      ...cleanGitEnv(),
-      GIT_AUTHOR_NAME: "outside",
-      GIT_AUTHOR_EMAIL: "outside@kore.internal",
-      GIT_COMMITTER_NAME: "outside",
-      GIT_COMMITTER_EMAIL: "outside@kore.internal",
-    },
-  });
+  return execFileSync(
+    "git",
+    [
+      "-c",
+      "user.name=outside",
+      "-c",
+      "user.email=outside@kore.internal",
+      "--git-dir",
+      remote,
+      ...args,
+    ],
+    { encoding: "utf8", env: cleanGitEnv() },
+  );
 }
 
 export const buildOnlyRunUrl =
