@@ -1,11 +1,11 @@
 import {
   featureEnabled,
-  serviceSloFieldFlag,
   type Environment,
   type ServiceRecord,
 } from "../config/index.js";
 
 const serviceObservabilityComponent = "kore-service-observability";
+const sloFieldFlag = "service-slo-field";
 
 export function sloValueHelmArgs(
   environment: Pick<Environment, "features">,
@@ -14,7 +14,7 @@ export function sloValueHelmArgs(
 ): string[] {
   if (
     component !== serviceObservabilityComponent ||
-    !featureEnabled(environment, serviceSloFieldFlag)
+    !featureEnabled(environment, sloFieldFlag)
   ) {
     return [];
   }
