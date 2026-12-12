@@ -14,6 +14,7 @@ export { purgeRetainedResources, retainedResources } from "./retained.js";
 export { exportRetainedData } from "./export.js";
 export { restoreRetainedData } from "./restore.js";
 export { restoreFromTarget } from "./restore-target.js";
+export { cloneDatabase } from "./backup-clone.js";
 export type {
   TargetRestoreOptions,
   TargetRestoreResult,

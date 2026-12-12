@@ -1,4 +1,5 @@
 import {
+  cloneDatabase,
   exportRetainedData,
   restoreFromTarget,
   restoreRetainedData,
@@ -6,7 +7,12 @@ import {
 import { databaseBackupsFlag, openbaoSnapshotsFlag } from "../config/index.js";
 import { mutateAction } from "./context.js";
 import type { CommandContext } from "./context.js";
-import { boolFlag, scratchDatabaseFlag, stringFlag } from "./flags.js";
+import {
+  boolFlag,
+  scratchDatabaseFlag,
+  stringFlag,
+  type ParsedArgs,
+} from "./flags.js";
 import { print } from "./output.js";
 
 interface Ticket {
@@ -17,12 +23,6 @@ interface Ticket {
 const takeBackupOnDemand: Ticket = {
   title: "Take a backup on demand with kore data backup",
   url: "https://github.com/corekraft/kore/issues/1649",
-};
-
-const cloneDatabase: Ticket = {
-  title:
-    "Clone a database from the live primary into a scratch database, never stored",
-  url: "https://github.com/corekraft/kore/issues/1657",
 };
 
 const restoreOpenBaoSnapshot: Ticket = {
@@ -41,8 +41,29 @@ export function dataBackupCommand(): never {
   throw notBuilt("kore data backup", databaseBackupsFlag, takeBackupOnDemand);
 }
 
-export function dataCloneCommand(): never {
-  throw notBuilt("kore data clone", databaseBackupsFlag, cloneDatabase);
+function requiredCloneFlag(parsed: ParsedArgs, name: string): string {
+  const value = stringFlag(parsed, name);
+  if (!value) {
+    throw new Error(
+      `data clone requires --${name} <value>, the ${name} of the cluster it copies from`,
+    );
+  }
+  return value;
+}
+
+function cloneCeilingBytes(parsed: ParsedArgs): number {
+  const value = stringFlag(parsed, "ceiling-bytes");
+  if (value === undefined) {
+    throw new Error(
+      "data clone requires --ceiling-bytes <bytes>, the largest database it may copy into a scratch database; nothing was read or copied",
+    );
+  }
+  if (!/^\d+$/.test(value)) {
+    throw new Error(
+      `--ceiling-bytes must be a whole number of bytes, not "${value}"; pass the largest size the clone may copy, such as --ceiling-bytes 1073741824`,
+    );
+  }
+  return Number(value);
 }
 
 export function openbaoSnapshotRestoreCommand(): never {
@@ -100,7 +121,16 @@ export async function dataCommand(context: CommandContext): Promise<number> {
       );
     },
     backup: async () => dataBackupCommand(),
-    clone: async () => dataCloneCommand(),
+    clone: async (_context, runner) =>
+      print(
+        await cloneDatabase(repository, runner, {
+          namespace: requiredCloneFlag(parsed, "namespace"),
+          cluster: requiredCloneFlag(parsed, "cluster"),
+          database: requiredCloneFlag(parsed, "database"),
+          ceilingBytes: cloneCeilingBytes(parsed),
+        }),
+        json,
+      ),
     "openbao-restore": async () => openbaoSnapshotRestoreCommand(),
   });
 }

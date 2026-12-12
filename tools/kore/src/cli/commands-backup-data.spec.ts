@@ -1,30 +1,33 @@
 import { beforeEach, expect, test, vi } from "vitest";
 import {
   dataBackupCommand,
-  dataCloneCommand,
   dataCommand,
   openbaoSnapshotRestoreCommand,
 } from "./commands-backup-data.js";
 import { mutateAction } from "./context.js";
-import { actionsOf } from "./commands-infra-support.js";
+import { actionsOf, flags } from "./commands-infra-support.js";
 import { fakeContext, sharedRunner } from "./cli-support.js";
+import { cloneDatabase } from "../cluster/index.js";
 
 vi.mock("./context.js");
+vi.mock("./flags.js");
+vi.mock("./output.js");
 vi.mock("../cluster/index.js");
 
 beforeEach(() => {
   vi.mocked(mutateAction).mockResolvedValue(0);
 });
 
+const cloneFlags = {
+  namespace: "golden-path--vps",
+  cluster: "pg-main",
+  database: "app",
+  "ceiling-bytes": "1000000",
+};
+
 test("kore data backup refuses, naming database-backups and the ticket that builds it", () => {
   expect(() => dataBackupCommand()).toThrow(
     "kore data backup is not built yet: it is gated by the flag database-backups and built by Take a backup on demand with kore data backup (https://github.com/corekraft/kore/issues/1649), so it refuses until then",
-  );
-});
-
-test("kore data clone refuses, naming database-backups and the ticket that builds it", () => {
-  expect(() => dataCloneCommand()).toThrow(
-    "kore data clone is not built yet: it is gated by the flag database-backups and built by Clone a database from the live primary into a scratch database, never stored (https://github.com/corekraft/kore/issues/1657), so it refuses until then",
   );
 });
 
@@ -40,10 +43,6 @@ test.each([
     "kore data backup is not built yet: it is gated by the flag database-backups and built by Take a backup on demand with kore data backup (https://github.com/corekraft/kore/issues/1649), so it refuses until then",
   ],
   [
-    "clone",
-    "kore data clone is not built yet: it is gated by the flag database-backups and built by Clone a database from the live primary into a scratch database, never stored (https://github.com/corekraft/kore/issues/1657), so it refuses until then",
-  ],
-  [
     "openbao-restore",
     "the OpenBao snapshot restore is not built yet: it is gated by the flag openbao-snapshots and built by Restore an OpenBao snapshot from the controller into a fresh instance (https://github.com/corekraft/kore/issues/1660), so it refuses until then",
   ],
@@ -56,3 +55,47 @@ test.each([
     ).rejects.toThrow(refusal);
   },
 );
+
+test("kore data clone copies the named database with the ceiling its flags give", async () => {
+  flags(cloneFlags);
+  await dataCommand(fakeContext({ command: "data", action: "clone" }));
+
+  await actionsOf().clone!(fakeContext(), sharedRunner);
+
+  expect(cloneDatabase).toHaveBeenCalledWith(expect.anything(), sharedRunner, {
+    namespace: "golden-path--vps",
+    cluster: "pg-main",
+    database: "app",
+    ceilingBytes: 1000000,
+  });
+});
+
+test("kore data clone refuses without --ceiling-bytes, naming the flag, before it reads the cluster", async () => {
+  flags({ namespace: "golden-path--vps", cluster: "pg-main", database: "app" });
+  await dataCommand(fakeContext({ command: "data", action: "clone" }));
+
+  await expect(actionsOf().clone!(fakeContext(), sharedRunner)).rejects.toThrow(
+    "data clone requires --ceiling-bytes <bytes>",
+  );
+  expect(cloneDatabase).not.toHaveBeenCalled();
+});
+
+test("kore data clone refuses a ceiling that is not a whole number of bytes", async () => {
+  flags({ ...cloneFlags, "ceiling-bytes": "2G" });
+  await dataCommand(fakeContext({ command: "data", action: "clone" }));
+
+  await expect(actionsOf().clone!(fakeContext(), sharedRunner)).rejects.toThrow(
+    '--ceiling-bytes must be a whole number of bytes, not "2G"',
+  );
+  expect(cloneDatabase).not.toHaveBeenCalled();
+});
+
+test("kore data clone refuses without --namespace, naming the flag", async () => {
+  flags({ cluster: "pg-main", database: "app", "ceiling-bytes": "1000000" });
+  await dataCommand(fakeContext({ command: "data", action: "clone" }));
+
+  await expect(actionsOf().clone!(fakeContext(), sharedRunner)).rejects.toThrow(
+    "data clone requires --namespace <value>",
+  );
+  expect(cloneDatabase).not.toHaveBeenCalled();
+});
