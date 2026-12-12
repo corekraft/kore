@@ -314,6 +314,12 @@
         "applies": ["local", "vps", "managed-example"]
       },
       {
+        "name": "keycloak-public-route",
+        "kind": "feature",
+        "applies": ["nonprod", "prod"],
+        "requires": ["golden-path-signin", "platform-shared-gateway"]
+      },
+      {
         "name": "postgresql-service-class-instances",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example"]
