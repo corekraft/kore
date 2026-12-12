@@ -20,7 +20,10 @@ const probesEnvironments = ["local", "vps", "managed-example"];
 const exporterObjects = [
   `Deployment/${exporterName}`,
   `Service/${exporterName}`,
+  "ConfigMap/kore-service-probes-scrape",
 ];
+const scrapeTarget = (host: string, service: string) =>
+  `targets=${JSON.stringify([{ service, host }])}`;
 
 function documents(rendered: string): string[] {
   return rendered.split(/^---$/m).filter((doc) => /^kind: /m.test(doc));
@@ -79,7 +82,7 @@ test("the chart renders no object while service-probes is off", async () => {
   assert.deepEqual(documents(await renderProbes()), []);
 });
 
-test("the chart renders exactly one exporter Deployment and one Service while service-probes is on", async () => {
+test("the chart renders exactly one exporter Deployment, one Service and one scrape ConfigMap while service-probes is on", async () => {
   const rendered = await renderProbes(...flagOn);
   assert.deepEqual(
     documents(rendered).map(identityOf).sort(),
@@ -135,4 +138,28 @@ test("the Service is a ClusterIP with no load balancer, node port or route", asy
   const service = documentOf(await renderProbes(...flagOn), "Service");
   assert.match(service, /^  type: ClusterIP$/m);
   assert.doesNotMatch(service, /LoadBalancer|NodePort/);
+});
+
+test("the scrape job probes each target's HTTPS host through the exporter, labelled with its Service", async () => {
+  const rendered = await renderProbes(
+    ...flagOn,
+    "--set-json",
+    scrapeTarget("shop.platform.kore.local", "shop"),
+  );
+  const scrape = documents(rendered).find((doc) =>
+    doc.includes("  name: kore-service-probes-scrape\n"),
+  );
+  assert.ok(scrape, "the scrape ConfigMap is rendered");
+  assert.ok(scrape.includes('"targets":["https://shop.platform.kore.local/"]'));
+  assert.ok(scrape.includes('"labels":{"service":"shop"}'));
+  assert.ok(
+    scrape.includes('"replacement":"kore-blackbox-exporter.default.svc:9115"'),
+  );
+});
+
+test("a Service that is no longer a target has no scrape target, and the chart declares no probe CRD", async () => {
+  const rendered = await renderProbes(...flagOn, "--set-json", "targets=[]");
+  assert.doesNotMatch(rendered, /shop\.platform/);
+  assert.doesNotMatch(rendered, /^kind: (Probe|ServiceMonitor|PodMonitor)$/m);
+  assert.doesNotMatch(rendered, /^kind: CustomResourceDefinition$/m);
 });
