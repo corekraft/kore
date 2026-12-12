@@ -1,5 +1,6 @@
 epyc_vms_image: images:debian/13/cloud
 epyc_vms_ssh_pubkey_file: ~/.ssh/id_ed25519.pub
+epyc_vms_slice: kore-vms.slice
 
 epyc_vms:
   - name: kore-prod

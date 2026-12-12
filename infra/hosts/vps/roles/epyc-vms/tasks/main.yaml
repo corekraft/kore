@@ -61,5 +61,5 @@
 - name: Set the VM CPU weights now
   ansible.builtin.command: /bin/sh /usr/local/sbin/kore-vm-cpu-weight
   register: epyc_vm_weight
-  changed_when: "'set ' in epyc_vm_weight.stdout"
+  changed_when: epyc_vm_weight.stdout | length > 0
   when: not ansible_check_mode

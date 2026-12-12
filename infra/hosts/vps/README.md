@@ -116,8 +116,11 @@ prod included.
 | `kore-nonprod`      | 12   | 24 GiB | 60 GiB  | 300        | `incusbr-nonprod` |
 | `kore-agent-runner` | 24   | 60 GiB | 220 GiB | 50         | `incusbr-agents`  |
 
-Incus sets no CPU weight on a VM, so the timer `kore-vm-cpu-weight.timer`
-writes each VM's weight into the cgroup of its QEMU process every minute. The
+Incus sets no CPU weight on a VM and runs every QEMU process in the one cgroup
+of `incus.service`. So every minute the timer `kore-vm-cpu-weight.timer` moves
+each VM's QEMU process into its own scope, `kore-vm-<name>.scope` in
+`kore-vms.slice`, and sets the scope's CPU weight. A VM that restarts is back
+in `incus.service` until the next tick. The
 firewall drops forwarded traffic between the bridges, except from the agent
 runner to `kore-nonprod` and to TCP 5000 on `kore-prod`, the registry. In the
 agent runner, `fstrim.timer` gives freed blocks back to the thin pool, and

@@ -1,6 +1,5 @@
 set -eu
 status=0
-seen=""
 while read -r name weight; do
   state=$(incus list "$name" --format csv --columns s)
   [ "$state" = "RUNNING" ] || continue
@@ -11,24 +10,26 @@ while read -r name weight; do
     continue
   fi
   pid=$(cat "$pidfile")
+  scope="kore-vm-$name.scope"
   cgroup=$(sed -n 's/^0:://p' "/proc/$pid/cgroup" 2>/dev/null || true)
-  if [ -z "$cgroup" ]; then
-    echo "kore-vm-cpu-weight: no cgroup v2 path for $name (pid $pid) in /proc/$pid/cgroup" >&2
-    status=1
-    continue
-  fi
-  case " $seen " in
-    *" $cgroup "*)
-      echo "kore-vm-cpu-weight: $name shares the cgroup $cgroup with another VM, so a weight cannot rank them" >&2
+  if [ "$cgroup" != "/{{ epyc_vms_slice }}/$scope" ]; then
+    if systemctl is-active --quiet "$scope"; then
+      systemctl stop "$scope" 2>/dev/null || true
+    fi
+    if ! busctl call org.freedesktop.systemd1 /org/freedesktop/systemd1 \
+      org.freedesktop.systemd1.Manager StartTransientUnit 'ssa(sv)a(sa(sv))' \
+      "$scope" fail 3 PIDs au 1 "$pid" Slice s {{ epyc_vms_slice }} CPUWeight t "$weight" 0 >/dev/null; then
+      echo "kore-vm-cpu-weight: could not move $name (pid $pid) from $cgroup into $scope" >&2
       status=1
       continue
-      ;;
-  esac
-  seen="$seen $cgroup"
-  file="/sys/fs/cgroup$cgroup/cpu.weight"
-  if [ "$(cat "$file")" != "$weight" ]; then
-    echo "$weight" > "$file"
-    echo "kore-vm-cpu-weight: set $name to $weight in $file"
+    fi
+    echo "kore-vm-cpu-weight: moved $name (pid $pid) into $scope with weight $weight"
+    continue
+  fi
+  current=$(systemctl show "$scope" --property CPUWeight --value)
+  if [ "$current" != "$weight" ]; then
+    systemctl set-property --runtime "$scope" CPUWeight="$weight"
+    echo "kore-vm-cpu-weight: set $name to $weight"
   fi
 done <<WEIGHTS
 {% for vm in epyc_vms %}
