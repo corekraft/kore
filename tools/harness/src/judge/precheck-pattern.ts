@@ -99,34 +99,39 @@ export function withMode(
     ? { ...hints, upstreamMode: mode ?? "audit" }
     : hints;
 }
+type GateAudit =
+  | {
+      file: string;
+      detail: string;
+      rule: string;
+      gate?: string;
+      flags?: string;
+    }
+  | undefined;
+
+const COMPONENT_FIX =
+  "the reach rule is in audit mode, so the verdict stays a mismatch; enforce does not pass the pattern yet, so a later change wires that first";
+
+const auditEntry = (audit: NonNullable<GateAudit>, fix: string) => ({
+  item: audit.rule,
+  file: audit.file,
+  detail: audit.detail,
+  fix,
+  ...(audit.gate === undefined ? {} : { gate: audit.gate }),
+  ...(audit.flags === undefined ? {} : { flags: audit.flags }),
+});
+
 export function verdictReport<
-  T extends {
-    upstreamAudit?:
-      | {
-          file: string;
-          detail: string;
-          rule: string;
-          gate?: string;
-          flags?: string;
-        }
-      | undefined;
-  },
->({ upstreamAudit: upstream, ...fields }: T, changes: Changes) {
-  return upstream === undefined
+  T extends { upstreamAudit?: GateAudit; componentAudit?: GateAudit },
+>(
+  { upstreamAudit: upstream, componentAudit: component, ...fields }: T,
+  changes: Changes,
+) {
+  const extra = [
+    ...(upstream === undefined ? [] : [auditEntry(upstream, UPSTREAM_FIX)]),
+    ...(component === undefined ? [] : [auditEntry(component, COMPONENT_FIX)]),
+  ];
+  return extra.length === 0
     ? { ...fields, ...changes }
-    : {
-        ...fields,
-        ...changes,
-        audits: [
-          ...(changes.audits ?? []),
-          {
-            item: upstream.rule,
-            file: upstream.file,
-            detail: upstream.detail,
-            fix: UPSTREAM_FIX,
-            ...(upstream.gate === undefined ? {} : { gate: upstream.gate }),
-            ...(upstream.flags === undefined ? {} : { flags: upstream.flags }),
-          },
-        ],
-      };
+    : { ...fields, ...changes, audits: [...(changes.audits ?? []), ...extra] };
 }
