@@ -7,6 +7,7 @@ import {
   orderedComponents,
   organizationServiceApisFlag,
   platformClaimErrors,
+  type Repository,
 } from "../config/index.js";
 import { managedLockErrors } from "../images/index.js";
 import {
@@ -69,6 +70,13 @@ async function checkPlatformClaims(
   return { status: "valid", count: (claims as unknown[]).length };
 }
 
+function appRecordTools(repository: Repository) {
+  return {
+    yqVersion: repository.versions.tools.yq ?? "",
+    helmVersion: repository.versions.tools.helm ?? "",
+  };
+}
+
 export async function validateCommand(
   context: CommandContext,
 ): Promise<number> {
@@ -93,7 +101,7 @@ export async function validateCommand(
     root: repository.root,
     environment: repository.environment.name,
     runner: context.runner,
-    yqVersion: repository.versions.tools.yq ?? "",
+    ...appRecordTools(repository),
     recordBase: stringFlag(context.parsed, "record-base"),
     backupTarget: repository.environment.backup !== undefined,
     backupKind: repository.environment.backup?.target.kind,
