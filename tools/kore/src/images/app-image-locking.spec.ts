@@ -1,5 +1,9 @@
 import { beforeEach, expect, test, vi, type Mock } from "vitest";
-import { trustedAppSubjects, type Repository } from "../config/index.js";
+import {
+  featureEnabled,
+  trustedAppSubjects,
+  type Repository,
+} from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
 import {
   writeAppImageService,
@@ -13,6 +17,7 @@ import { readServiceSourceRepository } from "./service-source-repository.js";
 
 vi.mock("../config/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../config/index.js")>()),
+  featureEnabled: vi.fn(),
   trustedAppSubjects: vi.fn(),
 }));
 vi.mock("./app-image-lock.js");
@@ -29,10 +34,7 @@ const frontend = `sha256:${"1".repeat(64)}`;
 const bff = `sha256:${"2".repeat(64)}`;
 const repository = {
   root: "/repo",
-  environment: {
-    name: "local",
-    features: { "golden-path-app-images": true },
-  },
+  environment: { name: "local" },
 } as unknown as Repository;
 const runner = { run: vi.fn() } as unknown as Runner;
 const checkout = "/work/undercurrent";
@@ -57,6 +59,7 @@ const entry: AppImageService = {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.mocked(featureEnabled).mockReturnValue(true);
   vi.mocked(readServiceSourceRepository).mockResolvedValue({
     file: "/repo/infra/environments/local/services/undercurrent.json",
     repository: source,
@@ -86,12 +89,13 @@ function nothingRead(): void {
 }
 
 test("a lock while golden-path-app-images is off names the flag and writes nothing, before any record or migration is read", async () => {
-  const flagOff = {
-    ...repository,
-    environment: { name: "local", features: {} },
-  } as unknown as Repository;
+  vi.mocked(featureEnabled).mockReturnValue(false);
 
-  await expect(lockAppImage(runner, flagOff, request)).rejects.toThrow(
+  await expect(lockAppImage(runner, repository, request)).rejects.toThrow(
+    "golden-path-app-images",
+  );
+  expect(featureEnabled).toHaveBeenCalledWith(
+    repository.environment,
     "golden-path-app-images",
   );
   nothingRead();
