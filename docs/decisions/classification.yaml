@@ -1207,4 +1207,9 @@
       "home": "factory",
       "why": "The gh wrapper on the agent hosts routes known reads to the kore-reader App, in the agents role and the harness flag, which are the factory's delivery and agent tooling.",
     },
+  "0271":
+    {
+      "home": "kore-api",
+      "why": "The two API layers of the Kore API, a resource layer and a task layer, which the kore-api charter offers.",
+    },
 }
