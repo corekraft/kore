@@ -41,7 +41,7 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
 
 This domain is dormant. It has accepted ADRs but no lane: the owner has not
 ranked it or one of its items, so its one open item, #2052, waits like any
-unranked item ([context map](../context-map.md#dormant-domains)).
+unranked item ([Dormant domains](../dormant-domains.md)).
 
 ## What it offers
 
