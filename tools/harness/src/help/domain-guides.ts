@@ -45,6 +45,12 @@ export const domainGuides: Record<DomainName, DomainGuide> = {
       "Judges the commits of main against the accept rule of the host update, and against the holds of the rollout timer of kore-vps, except its image-signer hold, and reports what each rule accepts or holds. It applies nothing and reaches no host.",
     flow: "Run host accept with --since for the applied commit; each held commit is named with its reasons, and a held range leaves the host where it is. Run host rollout with --since, --release and --host-applied to judge the commits after the applied commit against the rollout timer's holds; it reports only, and needs all three flags.",
   },
+  "gh-reader": {
+    purpose:
+      "Serves the gh wrapper on the agent hosts, which sends known read calls to the read-only kore-reader App instead of the owner's login, and measures the effect.",
+    flow: "Run gh-reader limits before and after one lane runs with KORE_GH_READER=on, passing the first reading's JSON as --before; the kore-reader line is the one only that lane moves. The wrapper itself runs gh-reader token to renew the token it holds in the kernel keyring.",
+    seeAlso: ["gh-reader limits", "gh-reader token"],
+  },
   session: {
     purpose:
       "Starts, waits for, messages and closes the Claude sessions that run as hc terminals, checks the agent terminals, and reports a role's tier.",

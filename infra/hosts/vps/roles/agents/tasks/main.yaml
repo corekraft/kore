@@ -6,6 +6,7 @@
       - docker.io
       - git
       - jq
+      - keyutils
       - lsof
       - pipx
       - tmux
@@ -118,6 +119,29 @@
     owner: "{{ agents_user }}"
     group: "{{ agents_user }}"
     mode: "0755"
+
+- name: Install the gh reader wrapper ahead of the mise shim
+  ansible.builtin.copy:
+    src: gh-reader-wrapper
+    dest: "/home/{{ agents_user }}/.local/bin/gh"
+    owner: "{{ agents_user }}"
+    group: "{{ agents_user }}"
+    mode: "0755"
+
+- name: Create the agent's kore configuration directory
+  ansible.builtin.file:
+    path: "/home/{{ agents_user }}/.config/kore"
+    state: directory
+    owner: "{{ agents_user }}"
+    group: "{{ agents_user }}"
+
+- name: Render the gh reader wrapper's configuration
+  ansible.builtin.template:
+    src: gh-reader.conf.j2
+    dest: "/home/{{ agents_user }}/.config/kore/gh-reader.conf"
+    owner: "{{ agents_user }}"
+    group: "{{ agents_user }}"
+    mode: "0644"
 
 - name: Remove the old herdr link and shim
   ansible.builtin.file:
