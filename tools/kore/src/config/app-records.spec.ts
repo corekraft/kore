@@ -36,11 +36,11 @@ const pathKey = (path: unknown): string =>
   typeof path === "string" ? path : "";
 
 const run = vi.fn();
-const runner = { run } as unknown as Runner;
+const runner: Runner = { run };
 
 beforeEach(() => {
   files = {};
-  vi.mocked(serviceSpecSchema).mockResolvedValue(xrdSpec as never);
+  vi.mocked(serviceSpecSchema).mockResolvedValue(xrdSpec);
   vi.mocked(readdir).mockImplementation(async (path) => {
     const names = Object.keys(files)
       .filter((file) => file.startsWith(`${pathKey(path)}/`))
@@ -149,7 +149,7 @@ test("a release file is checked against the ServiceRelease schema read from the 
     [`${dir}/leads.json`]: spec,
     [`${dir}/leads.release.json`]: release,
   };
-  vi.mocked(serviceReleaseSchema).mockResolvedValue({} as never);
+  vi.mocked(serviceReleaseSchema).mockResolvedValue({});
   await check();
   expect(serviceReleaseSchema).toHaveBeenCalledWith(root);
   expect(releaseFileErrors).toHaveBeenCalledWith(
