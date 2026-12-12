@@ -10,7 +10,7 @@ import {
 import { alertEmailErrors, alertEmailWarnings } from "./alert-email.js";
 import { backupTargetErrors } from "./backup-target.js";
 import { canaryProberImageErrors } from "./canary-prober-image.js";
-import { componentGatedOff } from "./features.js";
+import { componentGatedOff, featureEnabled } from "./features.js";
 import { exists } from "./files.js";
 import { providerFlagErrors } from "./provider-flag-errors.js";
 import { flagManifestErrors } from "./flag-manifest.js";
@@ -163,6 +163,33 @@ test("an enabled component may not depend on one that its flag gates off", async
   ]);
 });
 
+test("an enabled component may not depend on one its environment leaves out, and the message names that leave-out", async () => {
+  vi.mocked(componentGatedOff).mockImplementation(
+    (_, component) => component.name === "kore-gate",
+  );
+  const enabled = fakeComponent({ name: "kore-ui", dependencies: ["kore-gate"] });
+  const gated = fakeComponent({ name: "kore-gate" });
+  expect(await overlayErrors(repository([enabled, gated]))).toEqual([
+    "kore-ui: depends on kore-gate, which the environment leaves out in componentsOff; leave kore-ui out too, or drop the dependency",
+  ]);
+});
+
+test("canary-prober may not be on in an environment that leaves the platform DNS out, since the prober needs its CA and DNS", async () => {
+  vi.mocked(featureEnabled).mockImplementation(
+    (_, flag) => flag === "canary-prober",
+  );
+  const leftOut = fakeEnvironment({
+    componentsOff: ["kore-platform-dns"],
+    features: { "canary-prober": true },
+  });
+  const dns = [fakeComponent({ name: "kore-platform-dns" })];
+  expect(await overlayErrors(repository(dns, leftOut))).toEqual([
+    "canary-prober is on, but the environment leaves out kore-platform-dns, which the prober needs for its CA and DNS; turn canary-prober off here, or remove kore-platform-dns from componentsOff",
+  ]);
+  vi.mocked(featureEnabled).mockReturnValue(false);
+  expect(await overlayErrors(repository(dns, leftOut))).toEqual([]);
+});
+
 test("a component that its own flag gates off may depend on a gated one, since both are off together", async () => {
   vi.mocked(componentGatedOff).mockReturnValue(true);
   const gated = fakeComponent({ name: "kore-ui", dependencies: ["kore-gate"] });
@@ -175,6 +202,13 @@ test("overlay component values must name a component of the catalog", async () =
   });
   expect(await overlayErrors(repository([], environment))).toEqual([
     "unknown environment component values: kore-ghost",
+  ]);
+});
+
+test("the components an environment leaves out must name a component of the catalog", async () => {
+  const environment = fakeEnvironment({ componentsOff: ["kore-ghost"] });
+  expect(await overlayErrors(repository([], environment))).toEqual([
+    "unknown environment components left out: kore-ghost",
   ]);
 });
 
