@@ -2,7 +2,11 @@ import { join } from "node:path";
 import { alertEmailErrors, alertEmailWarnings } from "./alert-email.js";
 import { backupTargetErrors } from "./backup-target.js";
 import { canaryProberImageErrors } from "./canary-prober-image.js";
-import { componentGatedOff } from "./features.js";
+import {
+  componentGatedOff,
+  featureEnabled,
+  platformDnsComponent,
+} from "./features.js";
 import { exists } from "./files.js";
 import { flagManifestErrors } from "./flag-manifest.js";
 import { k3sPinErrors } from "./k3s-pin.js";
@@ -72,12 +76,29 @@ function gatedDependencyErrors(
     return component.dependencies.flatMap((dependency) => {
       const target = byName.get(dependency);
       return target && componentGatedOff(environment, target)
-        ? [
-            `${component.name}: depends on ${dependency}, which feature ${target.featureFlag} gates off; gate ${component.name} with the same flag or drop the dependency`,
-          ]
+        ? [gatedDependencyError(component.name, dependency, target.featureFlag)]
         : [];
     });
   });
+}
+
+function gatedDependencyError(
+  component: string,
+  dependency: string,
+  featureFlag: string | undefined,
+): string {
+  return featureFlag === undefined
+    ? `${component}: depends on ${dependency}, which the environment leaves out in componentsOff; leave ${component} out too, or drop the dependency`
+    : `${component}: depends on ${dependency}, which feature ${featureFlag} gates off; gate ${component} with the same flag or drop the dependency`;
+}
+
+function canaryProberDnsErrors(environment: Environment): string[] {
+  return featureEnabled(environment, "canary-prober") &&
+    (environment.componentsOff ?? []).includes(platformDnsComponent)
+    ? [
+        `canary-prober is on, but the environment leaves out ${platformDnsComponent}, which the prober needs for its CA and DNS; turn canary-prober off here, or remove ${platformDnsComponent} from componentsOff`,
+      ]
+    : [];
 }
 
 function unknownOverlayErrors(
@@ -168,6 +189,7 @@ export async function overlayErrors(repository: Repository): Promise<string[]> {
     ...k3sPinErrors(repository),
     ...featureFlagErrors(environment, components),
     ...gatedDependencyErrors(environment, components),
+    ...canaryProberDnsErrors(environment),
     ...unknownOverlayErrors(environment, names),
     ...unknownLeftOutErrors(environment, names),
     ...(await componentSourceErrors(repository, manifests)),
