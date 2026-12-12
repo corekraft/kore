@@ -1157,4 +1157,9 @@
       "home": "host-node",
       "why": "The layout of the kore-epyc host: its disks, its three Incus VMs and the firewall between them.",
     },
+  "0258":
+    {
+      "home": "secrets",
+      "why": "The k3s Secrets encryption key is the second recorded exception to no plaintext on disk.",
+    },
 }

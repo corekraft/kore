@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 summary: The k3s key that encrypts Secrets in the datastore sits in plaintext beside that datastore, is a second recorded exception to "secrets never touch disk in plaintext", is rotated by hand, and is readable by root on the host only.
 date: 2026-12-12
 last-verified: 2026-12-12
@@ -15,7 +15,13 @@ It also refines the rule "secrets never touch disk or git in plaintext" in [AGEN
 
 ## Status
 
-Proposed on 2026-12-12 on the issue that files it. The owner accepts this record, as the owner accepted [the OpenBao static seal key record](0168-the-openbao-static-seal-key-is-a-recorded-exception-to-no-plaintext-on-disk.md).
+Accepted on 2026-12-12.
+
+The closed decision on [Secrets encryption in the k3s datastore](https://github.com/corekraft/kore/issues/3244) chose option A.
+Option A records the on-disk key as a second recorded exception.
+It sits beside [The OpenBao static seal key is a recorded exception to no plaintext on disk](0168-the-openbao-static-seal-key-is-a-recorded-exception-to-no-plaintext-on-disk.md).
+
+[Capability request (Secrets): record the k3s on-disk Secrets key as a second recorded exception](https://github.com/corekraft/kore/issues/4893) proposed this record.
 
 ## Context
 
