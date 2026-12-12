@@ -77,6 +77,11 @@ The facts this ADR rests on, each with its source:
   `kore-service-rules` ConfigMap. It also renders the recording rules of each
   SLO. No person applies generated output by hand. No other tool writes a
   service rule.
+- **The recording rules reach Prometheus through its values only.** The chart
+  renders the recording rules into its output. The Prometheus values under
+  `infra/environments` then name the file that Prometheus loads. Those values
+  are the loader only. They hold no rule text and no second writer. How the
+  recording rules reach that file is open; see open decision 1.
 - **Generated alerts are Grafana-managed.** Each generated alerting rule renders
   into `kore-service-rules`, as the existing Service alerts do. Grafana evaluates
   it. Prometheus loads only the recording rules of an SLO.
@@ -116,10 +121,11 @@ The facts this ADR rests on, each with its source:
 
 This ADR stays proposed until the owner answers these points.
 
-1. **The route of the generated alerting rules.** The Decision keeps alerting in
+1. **The route of the generated rules.** The Decision keeps alerting in
    Grafana, under the Service alert rules decision. The owner may instead keep
    all generated rules in Prometheus. That reverses the Service alert rules
-   decision.
+   decision. The owner also names how the recording rules reach the Prometheus
+   rule file. The Prometheus values only load that file.
 2. **The hand-written alerts.** The Decision replaces only `ServiceHighErrorRatio`,
    for a Service with an SLO. The owner may replace all three. The owner may also
    keep all three and accept two alerts on one error ratio.
