@@ -110,7 +110,7 @@ export async function registeredServiceOrganization(
   service: string,
 ): Promise<string> {
   const file =
-    (await environmentRegistrations(root, environment)).get(service) ??
+    (await environmentRegistrations(root, environment)).get(service)?.relative ??
     (await registrationPaths(root)).get(service);
   if (file === undefined) {
     throw new Error(

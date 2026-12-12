@@ -276,7 +276,15 @@ test("a Service registered in the environment's own services directory is read f
       registration({ organization: "platform", environments: ["vps"] }),
     );
   vi.mocked(environmentRegistrations).mockResolvedValue(
-    new Map([["checkout", "infra/environments/vps/services/checkout.json"]]),
+    new Map([
+      [
+        "checkout",
+        {
+          record: { name: "checkout", organization: "platform" },
+          relative: "infra/environments/vps/services/checkout.json",
+        },
+      ],
+    ]),
   );
   expect(await registeredServiceOrganization(root, "vps", "checkout")).toBe(
     "platform",
