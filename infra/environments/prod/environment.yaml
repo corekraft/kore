@@ -36,6 +36,8 @@
     },
   "features":
     {
+      "acme-dns01": false,
+      "acme-issuers": false,
       "argocd-core-sync-waves": false,
       "autoscaling-defaults": false,
       "canary-prober": false,
