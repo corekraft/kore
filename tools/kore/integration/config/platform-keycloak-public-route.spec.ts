@@ -145,3 +145,25 @@ test("refuses an allow list that names the master realm, which holds the adminis
     /publicGateway\.pathPrefixes names \/realms\/master/,
   );
 });
+
+test("refuses an allow list that names /realms, because that prefix covers the master realm", async () => {
+  await assert.rejects(
+    render([
+      ...publicRouteOn,
+      "--set",
+      "publicGateway.pathPrefixes={/realms/platform,/realms}",
+    ]),
+    /publicGateway\.pathPrefixes names \/realms, which covers the refused path \/realms\/master/,
+  );
+});
+
+test("refuses an allow list that names /realms/, because the trailing slash still covers the master realm", async () => {
+  await assert.rejects(
+    render([
+      ...publicRouteOn,
+      "--set",
+      "publicGateway.pathPrefixes={/realms/platform,/realms/}",
+    ]),
+    /publicGateway\.pathPrefixes names \/realms\/, which covers the refused path \/realms\/master/,
+  );
+});
