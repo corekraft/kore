@@ -1,3 +1,5 @@
 environment: local
 
 services: []
+
+probeRuleServices: []
