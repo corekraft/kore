@@ -7,7 +7,7 @@ last-verified: 2026-11-30
 
 # ADR 0132: Local names resolve through platform DNS and one loopback entry point
 
-Source: [`docs/vision.md` § Domains and Hosts](../../../vision.md#domains-and-hosts)
+Source: [kore-vision `docs/vision.md` § Domains and Hosts](https://github.com/corekraft/kore-vision/blob/main/docs/vision.md#domains-and-hosts)
 
 Refines: [ADR 0013](0013-local-tls-before-gateway.md),
 [ADR 0042](0042-organization-domains-by-delegation.md),

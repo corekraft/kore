@@ -131,9 +131,9 @@ agent runner, `fstrim.timer` gives freed blocks back to the thin pool, and
 `kore-worktree-prune.timer` runs `harness session prune --apply` every 6 hours.
 The agent runner sets `agents_loop_host: false`, so the delivery loop's timers
 (triage, decision schedule, ledger copy, delivery, scorecard) stay on
-`kore-agents`. The `hc` role installs hc for `debian` on the host and the two
-cluster VMs, from the pin in the `agents` role, which installs it for `agent`
-in the agent runner. Add each box once with `hc machine add`:
+`kore-agents`. The `hc` role installs hc for `debian` on the host, the two
+cluster VMs, the agent runner and `kore-agents`, from the pin in the `agents`
+role, which installs it for `agent` in the agent runner and `kore-agents`. Add each box once with `hc machine add`:
 `kore-epyc`, `kore-prod`, `kore-nonprod` and `agent@kore-agent-runner`. The
 last three need the `ProxyJump` hosts from your `~/.ssh/config`.
 From a device on the tailnet, ports 2210, 2211 and 2212 of `kore-epyc`
