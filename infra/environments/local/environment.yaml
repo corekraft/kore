@@ -88,6 +88,7 @@
       "platform-dns": true,
       "platform-dns-host-address": false,
       "drift-listing-mappings": true,
+      "k3d-secrets-encryption": false,
       "platform-shared-gateway": true,
       "service-listener-sets": false,
       "suborg-gateway-listeners": true,

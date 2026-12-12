@@ -135,6 +135,7 @@ export {
   componentGatedOff,
   readinessGatedOff,
   driftListingMappingsFlag,
+  k3dSecretsEncryptionFlag,
   enabledComponents,
   featureEnabled,
   featureHelmArgs,
