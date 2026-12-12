@@ -6,7 +6,7 @@ import { ProcessRunner } from "../dist/src/runtime/index.js";
 import {
   baselineEnvironments,
   renderBaselineHash,
-} from "../dist/src/platform/index.js";
+} from "../dist/integration/platform/render-baseline-support.js";
 
 const runner = new ProcessRunner();
 

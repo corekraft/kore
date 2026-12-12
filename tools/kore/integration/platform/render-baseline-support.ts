@@ -1,9 +1,9 @@
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import type { Repository } from "../config/index.js";
-import { CommandError, type Runner } from "../runtime/index.js";
-import { platformRender } from "./render.js";
+import type { Repository } from "../../src/config/index.js";
+import { platformRender } from "../../src/platform/index.js";
+import { CommandError, type Runner } from "../../src/runtime/index.js";
 
 export const baselineComponent = "kore-platform-dns";
 export const baselineEnvironments = [
