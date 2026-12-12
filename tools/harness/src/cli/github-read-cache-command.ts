@@ -1,4 +1,4 @@
-import { FlagError, environments, readOverlay } from "../flag/index.js";
+import { FlagError } from "../flag/index.js";
 import { pollReadCache, readCachePath } from "../ledger/index.js";
 import {
   DEFAULT_REPOSITORY,
@@ -10,21 +10,15 @@ import {
   type CommandHelp,
 } from "../runtime/index.js";
 import { root } from "./flag-command-helpers.js";
+import { READ_CACHE_FLAG, readCacheOn } from "./read-cache-flag.js";
 
-const FLAG = "github-read-cache";
-
-const OFF = `${FLAG} is off, so poll-read-cache does nothing and writes no file. It turns on with harness flag activate ${FLAG} --environment local, after a recorded verification outcome or a waiver; then rerun.`;
+const OFF = `${READ_CACHE_FLAG} is off, so poll-read-cache does nothing and writes no file. It turns on with harness flag activate ${READ_CACHE_FLAG} --environment local, after a recorded verification outcome or a waiver; then rerun.`;
 
 const NO_MAIN =
   "poll-read-cache writes to the main checkout's .kore/state, and no main checkout was found. Run it inside a kore checkout, or set KORE_ROOT to its path.";
 
 async function flagOn(context: CommandContext): Promise<boolean> {
-  const base = await root(context);
-  const { fs } = context.deps;
-  if (!(await environments(fs, base)).includes("local")) {
-    return false;
-  }
-  return (await readOverlay(fs, base, "local")).features[FLAG] === true;
+  return readCacheOn(context.deps.fs, await root(context));
 }
 
 function say(
