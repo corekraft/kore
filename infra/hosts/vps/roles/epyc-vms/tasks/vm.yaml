@@ -47,7 +47,7 @@
   changed_when: false
   check_mode: false
 
-- name: Start {{ vm.name }} when it is stopped
+- name: Start the stopped VM {{ vm.name }}
   ansible.builtin.command: incus start {{ vm.name }}
   when: epyc_vm_state.stdout | trim != "RUNNING"
   changed_when: true
