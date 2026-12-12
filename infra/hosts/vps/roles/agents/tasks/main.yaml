@@ -7,6 +7,7 @@
       - git
       - jq
       - lsof
+      - pipx
       - tmux
       - unzip
     state: present
@@ -225,6 +226,29 @@
     chdir: "/home/{{ agents_user }}"
   register: agents_mise_install
   changed_when: "'installed 0 tools' not in agents_mise_install.stderr"
+
+- name: Create the agent's age key directory
+  ansible.builtin.file:
+    path: "/home/{{ agents_user }}/.config/sops/age"
+    state: directory
+    owner: "{{ agents_user }}"
+    group: "{{ agents_user }}"
+    mode: "0700"
+
+- name: Create the agent's age key when none exists
+  ansible.builtin.command:
+    argv:
+      - /usr/local/bin/mise
+      - exec
+      - --
+      - age-keygen
+      - -o
+      - "/home/{{ agents_user }}/.config/sops/age/keys.txt"
+  args:
+    chdir: "/home/{{ agents_user }}"
+    creates: "/home/{{ agents_user }}/.config/sops/age/keys.txt"
+  become: true
+  become_user: "{{ agents_user }}"
 
 - name: Create the agent's mkcert CA directory
   ansible.builtin.file:
