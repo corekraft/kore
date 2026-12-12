@@ -1,0 +1,15 @@
+model
+  schema 1.1
+
+type user
+
+type platform
+  relations
+    define operator: [user]
+
+type organization
+  relations
+    define platform: [platform]
+    define parent: [organization]
+    define admin: [user]
+    define can_view: admin or can_view from parent or operator from platform
