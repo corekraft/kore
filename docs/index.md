@@ -376,6 +376,7 @@ repository root; `mise run kb-check` keeps this list complete.
 - [`docs/domains/telemetry/decisions/0264-run-obi-as-a-flagged-daemonset-in-its-own-namespace-closed-until-tenant-routing-exists.md`](domains/telemetry/decisions/0264-run-obi-as-a-flagged-daemonset-in-its-own-namespace-closed-until-tenant-routing-exists.md) — OBI runs as a privileged, feature-flagged DaemonSet in its own Pod Security namespace, selects workloads by an allow list, and stays off until tenant routing is built.
 
 - [`docs/domains/factory/decisions/0265-polling-moves-to-a-read-only-kore-reader-app.md`](domains/factory/decisions/0265-polling-moves-to-a-read-only-kore-reader-app.md) — Polling moves from the owner's login to a read-only kore-reader GitHub App with its own API limit; commits, pull requests and judge actions keep their identities, and no role gets the reader token yet.
+- [`docs/domains/app-release/decisions/0266-a-managed-pod-pulls-an-app-image-from-ghcr-io-by-digest.md`](domains/app-release/decisions/0266-a-managed-pod-pulls-an-app-image-from-ghcr-io-by-digest.md) — In nonprod and prod only, a pod pulls a public app image from ghcr.io by digest, with no copy, no node certificate and no pull secret, behind a new flag that is off; the judge's bump check becomes the only signature gate and runs cosign verify on each digest.
 
 ## Proposed Decisions
 
