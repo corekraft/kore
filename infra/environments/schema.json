@@ -328,6 +328,12 @@
       "propertyNames": { "pattern": "^[a-z][a-z0-9-]*$" },
       "additionalProperties": { "type": "boolean" }
     },
+    "componentsOff": {
+      "type": "array",
+      "description": "Components of the catalog this environment leaves out, by name. A listed component is gated off as if its feature flag were off, with no flag to name.",
+      "uniqueItems": true,
+      "items": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" }
+    },
     "componentSources": {
       "type": "object",
       "additionalProperties": { "type": "string", "minLength": 1 }

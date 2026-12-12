@@ -175,16 +175,13 @@ export interface Environment {
   enrollmentExemptions?: Record<string, string>;
   providerOwnedCRDGroups?: Record<string, string>;
   features?: Record<string, boolean>;
+  componentsOff?: string[];
   backup?: BackupDeclaration;
   alertEmail?: {
     addresses?: string[];
     smtp?: { host?: string; port?: number; from?: string };
   };
-  platform: {
-    domain: string;
-    organizationId: string;
-    internalDomain?: string;
-  };
+  platform: { domain: string; organizationId: string; internalDomain?: string };
   gateway?: GatewayRef;
   gateways?: { internal?: GatewayEntry; external?: GatewayEntry };
   secrets: { storeName: string; sourceNamespace: string };
@@ -195,7 +192,6 @@ export interface Environment {
 
 export type SeedProvenance =
   { signed: true; issuer: string; identity: string } | { signed: false };
-
 export interface SeedEvidence {
   method: string;
   source: string;
