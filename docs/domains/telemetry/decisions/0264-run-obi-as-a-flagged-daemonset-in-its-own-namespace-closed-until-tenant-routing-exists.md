@@ -5,7 +5,7 @@ date: 2026-12-12
 last-verified: 2026-12-12
 ---
 
-# ADR 0264: Run OBI as a flagged DaemonSet in its own namespace, closed until tenant routing is built
+# ADR 0264: Run OBI as a flagged DaemonSet in its own namespace, closed until tenant routing exists
 
 Source: [`infra/plans/2-implementation.md` § Step 11](../../../../infra/plans/2-implementation.md#step-11-observability)
 
