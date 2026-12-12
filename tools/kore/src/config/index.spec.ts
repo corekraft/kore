@@ -285,6 +285,7 @@ const entryPoints = [
   "suborgDeliveryProjectFlag",
   "suborgImagePolicyFlag",
   "suborgNames",
+  "suborgTenancyFlag",
   "trustedAppSubjects",
   "trustedSigners",
   "validateRepository",

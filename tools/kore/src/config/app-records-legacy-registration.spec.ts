@@ -17,6 +17,7 @@ import { serviceReleaseSchema, serviceSpecSchema } from "./service-schema.js";
 vi.mock("node:fs/promises");
 vi.mock("./app-record-base.js");
 vi.mock("./app-record-rules.js");
+vi.mock("./hostname-check.js");
 vi.mock("./service-registrations.js");
 vi.mock("./service-schema.js");
 
