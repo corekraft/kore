@@ -604,6 +604,11 @@ decisions; read one only when planning that area, and expect it to change.
 - [`docs/ideas/0217-prove-acme-dns01-on-kore-vps.md`](ideas/0217-prove-acme-dns01-on-kore-vps.md) — cert-manager on kore-vps issues the platform wildcard certificates by DNS-01, from Let's Encrypt staging and then production
 - [`docs/ideas/0218-judge-close-tickets-closes-the-tickets-a-judge-merge-closes.md`](ideas/0218-judge-close-tickets-closes-the-tickets-a-judge-merge-closes.md) — With judge-close-tickets on in local, a judge merge closes each ticket its pull request names with Closes and leaves each ticket it names with Refs open.
 - [`docs/ideas/0219-judge-integration-check-refuses-a-head-not-green.md`](ideas/0219-judge-integration-check-refuses-a-head-not-green.md) — With judge-integration-check on in local, the judge refuses a head whose integration check failed or is still pending.
+- [`docs/ideas/0220-recalibrate-the-factory-budget-warning-that-is-overridden-20.md`](ideas/0220-recalibrate-the-factory-budget-warning-that-is-overridden-20.md) — Recalibrate the factory-budget warning that is overridden 206 times in 207
+- [`docs/ideas/0221-recalibrate-judge-loop-challenge-which-is-overridden-in-23-o.md`](ideas/0221-recalibrate-judge-loop-challenge-which-is-overridden-in-23-o.md) — Recalibrate judge-loop-challenge, which is overridden in 23 of 33 warnings
+- [`docs/ideas/0222-promote-the-append-only-guardrail-to-enforce-after-a-clean-a.md`](ideas/0222-promote-the-append-only-guardrail-to-enforce-after-a-clean-a.md) — Promote the append-only guardrail to enforce after a clean audit window
+- [`docs/ideas/0223-stop-role-no-merge-blocking-commands-that-merge-nothing.md`](ideas/0223-stop-role-no-merge-blocking-commands-that-merge-nothing.md) — Stop role-no-merge blocking commands that merge nothing
+- [`docs/ideas/0224-stop-unquoted-glob-reading-quoted-jq-and-grep-patterns-as-zs.md`](ideas/0224-stop-unquoted-glob-reading-quoted-jq-and-grep-patterns-as-zs.md) — Stop unquoted-glob reading quoted jq and grep patterns as zsh globs
 
 ## Operations and Guides
 
