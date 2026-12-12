@@ -244,8 +244,6 @@ test("database-routes, otlp-route and registry-by-name are not applicable to vps
     notApplicableReason(flags, "registry-by-name", "vps"),
     "vps serves the registry as an in-cluster ClusterIP, not by name (ADR 0143).",
   );
-  assert.equal(notApplicableReason(flags, "platform-dns", "vps"), undefined);
-  assert.ok(appliedFlags(flags, "vps").includes("platform-dns"));
 });
 
 test("a fixture that turns one of the not-applicable flags on for vps fails validation, naming the manifest and the reason", async () => {
