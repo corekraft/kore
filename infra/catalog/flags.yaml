@@ -821,6 +821,12 @@
         "name": "image-scan-report",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example"]
+      },
+      {
+        "name": "app-image-ghcr-pull",
+        "kind": "feature",
+        "applies": ["nonprod", "prod"],
+        "requires": ["app-delivery"]
       }
     ]
 }
