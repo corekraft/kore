@@ -16,6 +16,7 @@ export const vpsAppliedFlags = [
   "platform-alert-keep",
   "service-probes",
   "platform-organization-service-apis",
+  "service-slo-field",
   "platform-argocd-delivery",
   "suborg-tenancy",
   "suborg-network-policy",
