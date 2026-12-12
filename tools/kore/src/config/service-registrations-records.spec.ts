@@ -3,6 +3,9 @@ import { beforeEach, expect, test, vi } from "vitest";
 import { loadServiceRecords } from "./service-registrations.js";
 
 vi.mock("node:fs/promises");
+vi.mock("./features.js");
+vi.mock("./platform-domain.js");
+vi.mock("./foreign-certificates.js");
 
 let files: Record<string, string> = {};
 

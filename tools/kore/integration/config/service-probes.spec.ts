@@ -9,6 +9,7 @@ import {
   findRoot,
   loadRepository,
 } from "../../src/config/index.js";
+import { localPlatform } from "../local-platform-support.js";
 
 const run = promisify(execFile);
 
@@ -141,16 +142,17 @@ test("the Service is a ClusterIP with no load balancer, node port or route", asy
 });
 
 test("the scrape job probes each target's HTTPS host through the exporter, labelled with its Service", async () => {
+  const { domain } = await localPlatform();
   const rendered = await renderProbes(
     ...flagOn,
     "--set-json",
-    scrapeTarget("shop.platform.kore.local", "shop"),
+    scrapeTarget(`shop.platform.${domain}`, "shop"),
   );
   const scrape = documents(rendered).find((doc) =>
     doc.includes("  name: kore-service-probes-scrape\n"),
   );
   assert.ok(scrape, "the scrape ConfigMap is rendered");
-  assert.ok(scrape.includes('"targets":["https://shop.platform.kore.local/"]'));
+  assert.ok(scrape.includes(`"targets":["https://shop.platform.${domain}/"]`));
   assert.ok(scrape.includes('"labels":{"service":"shop"}'));
   assert.ok(
     scrape.includes('"replacement":"kore-blackbox-exporter.default.svc:9115"'),
