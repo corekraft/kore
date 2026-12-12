@@ -11,6 +11,7 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { cleanGitEnv } from "../src/testing/git-env.js";
 
 export const WRAPPER = resolve(
   dirname(fileURLToPath(import.meta.url)),
@@ -84,7 +85,7 @@ export function gh(
 ): { stdout: string; stderr: string; status: number | null } {
   mkdirSync(join(where.root, "run"), { recursive: true });
   const result = spawnSync("bash", [WRAPPER, ...args], {
-    env: { ...where.env, ...extra },
+    env: cleanGitEnv({ ...where.env, ...extra }),
     cwd,
     encoding: "utf8",
   });
