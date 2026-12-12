@@ -38,6 +38,7 @@
     - hc
     - agents
     - agents-housekeeping
+    - runner-cluster-access
     - role: epyc-guest-keys
       vars:
         epyc_guest_keys_users: [debian, agent]
