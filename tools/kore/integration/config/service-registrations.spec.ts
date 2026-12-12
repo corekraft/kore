@@ -46,9 +46,9 @@ function stringAt(container: unknown, key: string): string {
 }
 
 const undercurrentSpec = {
-  organization: "canary",
+  organization: "platform",
   repository: "github.com/corekraft/undercurrent",
-  environments: ["local"],
+  environments: ["local", "nonprod", "prod"],
   gateway: "internal",
   components: { frontend: {}, bff: {} },
   databases: [
@@ -157,7 +157,7 @@ test("every Service registration is an XRD-admitted Service in an organization i
   }
 });
 
-test("the undercurrent record is the canary tenant's Service in local, with its two components and its internal gateway", async () => {
+test("the undercurrent record is the platform tenant's Service in local, nonprod and prod, with its two components and its internal gateway", async () => {
   const root = await findRoot();
   const record = await readRecord(root, undercurrentFile);
   assert.deepEqual(record, undercurrent);
@@ -169,7 +169,7 @@ test("the Service record validation accepts the undercurrent record with its com
   assert.ok(names.includes("undercurrent"), names.join(", "));
 });
 
-test("the golden-path delivery renders the undercurrent host as undercurrent.canary.kore.internal, from the record's name and organization", async () => {
+test("the golden-path delivery renders the undercurrent host as undercurrent.platform.kore.internal, from the record's name and organization", async () => {
   const record = await readRecord(await findRoot(), undercurrentFile);
   const set = await applicationSet(
     stringAt(record["metadata"], "name"),
@@ -177,7 +177,7 @@ test("the golden-path delivery renders the undercurrent host as undercurrent.can
   );
   assert.match(
     set,
-    /- name: ingress\.host\n\s+value: 'undercurrent\.canary\.kore\.internal'/,
+    /- name: ingress\.host\n\s+value: 'undercurrent\.platform\.kore\.internal'/,
   );
 });
 

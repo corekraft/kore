@@ -52,7 +52,11 @@
       "service-probes": false,
       "workload-defaults-admission": false,
       "external-gateway-suborg-routes": false,
-      "k3s-kubelet-reserves": false
+      "k3s-kubelet-reserves": false,
+      "undercurrent-delivery": false,
+      "golden-path-databases": false,
+      "in-cluster-ca": false,
+      "platform-shared-gateway": false
     },
   "secrets": { "storeName": "platform-secrets", "sourceNamespace": "external" },
   "telemetry":
