@@ -1,34 +1,34 @@
-import { expect, test } from "vitest";
+import { beforeEach, expect, test, vi } from "vitest";
 import { fakeEnvironment, fakeRepository } from "./config-support.js";
+import { trustedSigners } from "./image-trust.js";
 import { releaseVerifySubjects } from "./release-verify-subjects.js";
-import type { Repository } from "./types.js";
+
+vi.mock("./image-trust.js", () => ({
+  localSigner: "local-kore-key",
+  trustedSigners: vi.fn(),
+}));
 
 const release =
   "https://github.com/corekraft/kore/.github/workflows/release.yaml@refs/tags/v1.2.3";
 
-function repositoryWith(
-  environment: string,
-  trust: Record<string, unknown> | undefined,
-): Repository {
-  return fakeRepository({
-    environment: fakeEnvironment({ name: environment }),
-    ...(trust === undefined ? {} : { imageTrustValues: { trust } }),
-  });
-}
+beforeEach(() => {
+  vi.clearAllMocks();
+});
 
 test("a keyless authority gives its release subjects", () => {
-  const repository = repositoryWith("kore-nonprod", {
-    type: "keyless",
-    subjects: [release],
+  vi.mocked(trustedSigners).mockReturnValue([release]);
+  const repository = fakeRepository({
+    environment: fakeEnvironment({ name: "kore-nonprod" }),
   });
 
   expect(releaseVerifySubjects(repository)).toEqual([release]);
+  expect(trustedSigners).toHaveBeenCalledWith(repository);
 });
 
 test("a key authority is refused by name, with the environment and the fix, and gives no signer", () => {
-  const repository = repositoryWith("local", {
-    type: "key",
-    keyRef: { name: "local-kore-key", namespace: "cosign-system" },
+  vi.mocked(trustedSigners).mockReturnValue(["local-kore-key"]);
+  const repository = fakeRepository({
+    environment: fakeEnvironment({ name: "local" }),
   });
 
   expect(() => releaseVerifySubjects(repository)).toThrow(
@@ -37,5 +37,7 @@ test("a key authority is refused by name, with the environment and the fix, and 
 });
 
 test("an environment with no image trust gives no subject, so each component fails closed", () => {
-  expect(releaseVerifySubjects(repositoryWith("local", undefined))).toEqual([]);
+  vi.mocked(trustedSigners).mockReturnValue([]);
+
+  expect(releaseVerifySubjects(fakeRepository())).toEqual([]);
 });

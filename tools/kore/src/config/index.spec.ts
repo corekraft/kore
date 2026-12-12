@@ -107,9 +107,6 @@ vi.mock("./policy-promotion-change.js", () => ({
   recordPromotionEvidence: vi.fn(),
   rollbackConstraint: vi.fn(),
 }));
-vi.mock("./release-verify-subjects.js", () => ({
-  releaseVerifySubjects: vi.fn(),
-}));
 vi.mock("./provider.js", () => ({
   committedEnvironment: vi.fn(),
   isLocalProvider: vi.fn(),
