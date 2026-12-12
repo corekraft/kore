@@ -36,13 +36,17 @@ test("the prod overlay is the kore-prod VM with one node, 12 vCPU, 32 GiB and 10
   assert.equal(isProduction(environment), true);
 });
 
-test("every feature flag of the nonprod and prod overlays is off", async () => {
+test("the nonprod and prod overlays turn on in-cluster-ca and no other feature flag", async () => {
   for (const name of ["nonprod", "prod"]) {
     const { environment } = await loadRepository(name);
     const on = Object.entries(environment.features ?? {})
       .filter(([, value]) => value !== false)
       .map(([flag]) => flag);
-    assert.deepEqual(on, [], `${name} turns on ${on.join(", ")}`);
+    assert.deepEqual(
+      on,
+      ["in-cluster-ca"],
+      `${name} turns on ${on.join(", ")}`,
+    );
   }
 });
 

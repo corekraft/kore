@@ -17,6 +17,13 @@ test("openbao applies to the nonprod and prod overlays, and stays off local and 
   assert.deepEqual(openbao?.notApplicable, ["local", "managed-example"]);
 });
 
+test("in-cluster-ca applies to the nonprod and prod overlays in the flag catalog", async () => {
+  const { flags } = await loadRepository("local");
+  const entry = flagEntry(flags, "in-cluster-ca");
+  assert.ok(entry?.applies.includes("nonprod"));
+  assert.ok(entry?.applies.includes("prod"));
+});
+
 test("otlp-route is not applicable to the nonprod and prod overlays, as it is not to vps", async () => {
   const { flags } = await loadRepository("local");
   const otlp = flagEntry(flags, "otlp-route");

@@ -475,7 +475,7 @@
       {
         "name": "in-cluster-ca",
         "kind": "environment",
-        "applies": ["vps", "managed-example"],
+        "applies": ["vps", "managed-example", "nonprod", "prod"],
         "neverRetire": true
       },
       {

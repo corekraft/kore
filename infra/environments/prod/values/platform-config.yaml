@@ -1,1 +1,1 @@
-{ "environment": "prod" }
+{ "environment": "prod", "issuer": { "name": "kore-local-ca" } }
