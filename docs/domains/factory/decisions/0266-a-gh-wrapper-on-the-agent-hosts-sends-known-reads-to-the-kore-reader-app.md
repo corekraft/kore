@@ -41,7 +41,7 @@ showed 4505).
   enterprise token set is never changed, so the judge, the reviewer and a
   role-token pane keep their identity.
 - **The token lives in the kernel keyring.** The wrapper asks
-  `harness gh-reader token` to mint a token and holds it in the user keyring
+  the token command of the flag change ([add the gh-reader token command behind the gh-reader-wrapper flag](https://github.com/corekraft/kore/pull/5106)) to mint a token and holds it in the user keyring
   (`keyctl`, from the `keyutils` package) with an expiry of 45 minutes, so the next
   call after that mints a new one before GitHub expires the old one at 60 minutes.
   A mint holds a lock first, so many lanes mint once. No token is written to a
@@ -55,9 +55,9 @@ showed 4505).
   `~/.config/kore/gh-reader.conf`. With it off the wrapper only runs the real `gh`.
   The environment variable `KORE_GH_READER=on` turns the wrapper on in one shell, so
   one lane can run it before the flag moves.
-- **The effect is measured.** `harness gh-reader limits` reads the remaining
-  `core` and `graphql` limit of the current login and of the reader, and with
-  `--before` says what each side spent since an earlier reading.
+- **The effect is measured.** The owner reads the remaining limit with
+  `gh api rate_limit` before and after the flag turns on, and compares the two
+  readings on one lane.
 
 ## Consequences
 
@@ -68,7 +68,7 @@ showed 4505).
   configuration on each call. A lane or a unit whose `PATH` lacks that directory
   keeps the real `gh` until it restarts.
 - The wrapper mints through the bundle in the main checkout, so that bundle must
-  hold `gh-reader token`. Before that, a routed call falls back to the current
+  hold the token command of the flag change. Before that, a routed call falls back to the current
   login and names the cause.
 - An unrecognised read stays on the owner's login. A new route is a change to the
   wrapper's list, with a test.
@@ -82,8 +82,8 @@ the Ansible delivery installs it.
 
 - [feat(harness): add the gh wrapper that sends known reads to the kore-reader App](https://github.com/corekraft/kore/tree/gh-reader-script):
   the wrapper script and its integration tests.
-- [feat(harness): add the gh-reader token and limits commands behind the gh-reader-wrapper flag](https://github.com/corekraft/kore/tree/gh-reader-command):
-  the flag `gh-reader-wrapper`, off in the local overlay, and the `harness gh-reader` commands.
+- [add the gh-reader token command behind the gh-reader-wrapper flag](https://github.com/corekraft/kore/pull/5106):
+  the flag `gh-reader-wrapper`, off in the local overlay, and the token command of the flag change.
 - Deliver the gh reader wrapper through the agents Ansible role: the role's
   defaults, tasks, template and the file that installs the wrapper. It needs the
   first two pull requests. It has no link yet, because it is not open.
