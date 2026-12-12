@@ -1,3 +1,5 @@
+export const serviceSloFieldFlag = "service-slo-field";
+
 export interface ServiceSloInput {
   file: string;
   manifest: unknown;
