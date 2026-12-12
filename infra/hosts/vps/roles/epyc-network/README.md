@@ -35,5 +35,6 @@ they are done.
 2. Open TCP 80 and 443 to that address at the provider firewall.
 3. Create the Cloudflare DNS record for the public name, pointing at that address.
 4. Create the Cloudflare token that the record needs.
-5. Set `epyc_network_public_interface` to the name of the host's public interface,
-   then set `epyc_network_public_ports_flag` to `true` in the play.
+5. Set `epyc_network_public_interface` to the name of the host's public interface.
+   Turning `epyc_network_public_ports_flag` on is a separate decision. This role does not
+   take it, and the change that turns it on goes through the owner's flag decision first.
