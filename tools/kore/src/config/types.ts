@@ -271,6 +271,7 @@ export interface GoldenPathDeliveryValues {
   serviceIdentity?: boolean;
   bffSharedSession?: boolean;
   bffNoTokens?: boolean;
+  followMain?: boolean;
   serviceDatabases?: boolean;
   migrationHook?: boolean;
   dynamicDdlCredential?: boolean;

@@ -1,5 +1,9 @@
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { ghcrPullReleaseErrors } from "./service-organization.js";
+
+vi.mock("node:fs/promises");
+vi.mock("./organization-records.js");
+vi.mock("./service-registrations.js");
 
 const checkout = {
   name: "checkout",

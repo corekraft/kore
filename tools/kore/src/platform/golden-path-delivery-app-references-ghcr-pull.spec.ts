@@ -1,9 +1,16 @@
-import { expect, test } from "vitest";
-import type { Repository } from "../config/index.js";
+import { expect, test, vi } from "vitest";
 import { appImageGhcrPullValues } from "./golden-path-delivery-app-references.js";
+import { fakeRepository } from "./platform-support.js";
 
-function repository(features: Record<string, boolean>): Repository {
-  return { environment: { name: "nonprod", features } } as Repository;
+vi.mock("../config/index.js");
+vi.mock("../images/index.js");
+
+function repository(features: Record<string, boolean>) {
+  const base = fakeRepository();
+  return {
+    ...base,
+    environment: { ...base.environment, name: "nonprod", features },
+  };
 }
 
 test("with app-image-ghcr-pull and app-delivery on the values carry appImageGhcrPull, so each Application pulls from ghcr.io", () => {

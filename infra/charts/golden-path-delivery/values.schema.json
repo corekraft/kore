@@ -9,9 +9,9 @@
       "pattern": "^https://.+"
     },
     "revision": {
-      "description": "A full commit sha, never a branch or tag, so the sync follows a reviewed commit.",
+      "description": "A full commit sha, so the sync follows a reviewed commit, or the exact word main, which kore passes only while golden-path-follow-main is on, so the sync follows main. Never another branch or tag.",
       "type": "string",
-      "pattern": "^[0-9a-f]{40}$"
+      "pattern": "^([0-9a-f]{40}|main)$"
     },
     "environment": {
       "type": "string",
