@@ -1,0 +1,81 @@
+- name: Create the user's bin directory for hc
+  ansible.builtin.file:
+    path: "/home/{{ hc_user }}/.local/bin"
+    state: directory
+    owner: "{{ hc_user }}"
+    group: "{{ hc_user }}"
+    mode: "0755"
+
+- name: Download the pinned herdr-core for hc
+  register: hc_download
+  ansible.builtin.get_url:
+    url: "https://releases.herdr.dev/core/{{ hc_version }}/herdr-core-linux-x86_64.tar.gz"
+    dest: "/var/cache/herdr-core-{{ hc_version }}.tar.gz"
+    checksum: "sha256:{{ hc_sha256 }}"
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Install herdr-core for hc
+  ansible.builtin.unarchive:
+    src: "/var/cache/herdr-core-{{ hc_version }}.tar.gz"
+    dest: "/home/{{ hc_user }}/.local/bin"
+    remote_src: true
+    include:
+      - herdr-core
+    owner: "{{ hc_user }}"
+    group: "{{ hc_user }}"
+    mode: "0755"
+  when: not (ansible_check_mode and hc_download.changed)
+
+- name: Link hc to herdr-core
+  ansible.builtin.file:
+    src: herdr-core
+    dest: "/home/{{ hc_user }}/.local/bin/hc"
+    state: link
+    follow: false
+    owner: "{{ hc_user }}"
+    group: "{{ hc_user }}"
+
+- name: Put hc on the user's non-interactive PATH
+  ansible.builtin.lineinfile:
+    path: "/home/{{ hc_user }}/.bashrc"
+    regexp: '^export PATH="\$HOME/\.local/bin:'
+    line: 'export PATH="$HOME/.local/bin:$PATH"'
+    insertbefore: BOF
+    owner: "{{ hc_user }}"
+    group: "{{ hc_user }}"
+    mode: "0644"
+    create: true
+
+- name: Keep the user's hc terminals running after logout
+  ansible.builtin.command: loginctl enable-linger {{ hc_user }}
+  args:
+    creates: "/var/lib/systemd/linger/{{ hc_user }}"
+
+- name: Read the user's id for hc
+  ansible.builtin.getent:
+    database: passwd
+    key: "{{ hc_user }}"
+
+- name: Read where the user's hc core listens
+  ansible.builtin.command: "/home/{{ hc_user }}/.local/bin/hc server status"
+  become: true
+  become_user: "{{ hc_user }}"
+  environment:
+    XDG_RUNTIME_DIR: "/run/user/{{ ansible_facts.getent_passwd[hc_user][1] }}"
+  register: hc_status
+  changed_when: false
+  failed_when: false
+  when: not ansible_check_mode
+
+- name: Stop an hc core that listens outside the user's runtime directory
+  ansible.builtin.command: "/home/{{ hc_user }}/.local/bin/hc server stop"
+  become: true
+  become_user: "{{ hc_user }}"
+  environment:
+    HC_SOCKET: "{{ (hc_status.stdout ~ hc_status.stderr) | regex_search('listens at (\\S+?),', '\\1') | first }}"
+  changed_when: true
+  when:
+    - not ansible_check_mode
+    - "'differs from where the core started' in (hc_status.stdout ~ hc_status.stderr)"
