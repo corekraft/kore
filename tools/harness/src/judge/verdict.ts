@@ -4,6 +4,12 @@ import { NONE_PROVEN, type ProvenPaths } from "./identity.js";
 import { clusterFacing, type FlagChange, type Hints } from "./hints.js";
 import { isFixTitle, type ClosedIssue } from "./none-evidence.js";
 import { UPSTREAM_RULE, type UpstreamGate } from "./upstream-gate.js";
+import { fitted } from "./audit-text.js";
+import {
+  componentGatesOf,
+  componentReportOf,
+  type ComponentAudit,
+} from "./component-audit.js";
 
 export { clusterFacing };
 
@@ -20,6 +26,7 @@ export interface Assessment {
     flags: string;
   };
   upstreamPass?: { file: string; rule: string };
+  componentAudit?: ComponentAudit;
 }
 
 const isUpstreamGate = (value: unknown): value is UpstreamGate =>
@@ -33,20 +40,6 @@ const upstreamGatesOf = (hints: Hints): UpstreamGate[] => {
   const gates = hints["upstreamGates"];
   return Array.isArray(gates) && gates.every(isUpstreamGate) ? gates : [];
 };
-
-const LEDGER_TEXT = 400;
-
-const moreOf = (left: number, separator: string) =>
-  left === 0 ? "" : `${separator}and ${left} more`;
-
-function fitted(items: readonly string[], separator: string): string {
-  for (let kept = items.length; ; kept -= 1) {
-    const text = `${items.slice(0, kept).join(separator)}${moreOf(items.length - kept, separator)}`;
-    if (text.length <= LEDGER_TEXT || kept === 0) {
-      return text;
-    }
-  }
-}
 
 function upstreamAuditOf(gates: readonly UpstreamGate[]) {
   return {
@@ -296,6 +289,8 @@ export function assess(
   const effective = afterIdentity(pattern, hints, identityProven);
   const found = excused ? undefined : MISMATCH[pattern](effective);
   const gates = pattern === "feature-flagged" ? upstreamGatesOf(effective) : [];
+  const reached =
+    pattern === "feature-flagged" ? componentGatesOf(effective) : [];
   const held = found !== undefined && gates.length > 0;
   const enforced = effective["upstreamMode"] === "enforce";
   const mismatch = held && enforced ? undefined : found;
@@ -321,5 +316,6 @@ export function assess(
       ...(cluster ? [live] : []),
     ],
     ...upstreamReportOf(held, enforced, gates),
+    ...componentReportOf(found !== undefined, reached),
   };
 }
