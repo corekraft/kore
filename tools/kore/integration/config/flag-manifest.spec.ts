@@ -203,11 +203,11 @@ test("external-gateway applies to local, vps, managed-example, nonprod and prod,
   }
 });
 
-test("external-gateway-suborg-routes applies to local, vps and managed-example, and every one of those overlays lists it false", async () => {
+test("external-gateway-suborg-routes applies to local, vps, managed-example, nonprod and prod, and every one of the first three overlays lists it false", async () => {
   const { flags } = await loadRepository("vps");
   assert.deepEqual(
     flagEntry(flags, "external-gateway-suborg-routes")?.applies,
-    ["local", "vps", "managed-example"],
+    ["local", "vps", "managed-example", "nonprod", "prod"],
   );
   for (const name of ["local", "vps", "managed-example"]) {
     const repository = await loadRepository(name);
