@@ -60,8 +60,7 @@ export function otlpCaptureToSamples(
   const unsupported = new Set<string>();
   for (const [index, line] of text.split("\n").entries()) {
     if (line.trim() !== "") {
-      const exported = parseExport(line, index + 1, source);
-      samples.push(...samplesOf(exported, source, unsupported));
+      samples.push(...samplesOfLine(line, index + 1, source, unsupported));
     }
   }
   return { samples, unsupported: [...unsupported] };
@@ -70,14 +69,15 @@ export function otlpCaptureToSamples(
 const EXPORT_HINT =
   "Write the capture as one OTLP/JSON export per line, as the OpenTelemetry Collector file exporter does.";
 
-function parseExport(
+function samplesOfLine(
   line: string,
   lineNumber: number,
   source: string,
-): OtlpExport {
-  let parsed: unknown;
+  unsupported: Set<string>,
+): Record<string, unknown>[] {
+  let exported: unknown;
   try {
-    parsed = JSON.parse(line);
+    exported = JSON.parse(line);
   } catch (error) {
     if (!(error instanceof SyntaxError)) {
       throw error;
@@ -86,25 +86,19 @@ function parseExport(
       `Line ${lineNumber} of ${source} is not JSON. ${EXPORT_HINT}`,
     );
   }
-  if (!isExport(parsed)) {
+  try {
+    if (typeof exported !== "object" || exported === null) {
+      throw new TypeError(`${typeof exported} is not an export`);
+    }
+    return samplesOf(exported as OtlpExport, source, unsupported);
+  } catch (error) {
+    if (!(error instanceof TypeError)) {
+      throw error;
+    }
     throw new Error(
       `Line ${lineNumber} of ${source} is not an OTLP/JSON export. ${EXPORT_HINT}`,
     );
   }
-  return parsed;
-}
-
-function isExport(value: unknown): value is OtlpExport {
-  if (typeof value !== "object" || value === null) {
-    return false;
-  }
-  const blocks: unknown = Reflect.get(value, "resourceSpans") ?? [];
-  return (
-    Array.isArray(blocks) &&
-    blocks.every((block) =>
-      Array.isArray(Reflect.get(Object(block), "scopeSpans")),
-    )
-  );
 }
 
 function samplesOf(
