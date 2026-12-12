@@ -107,6 +107,7 @@ test("with database-backups on the values carry kore-backup, each backed-up data
       backupNamespaces: [
         "keycloak",
         "kore-backup",
+        "kore-backup-freshness",
         "leads--local",
         "orders--local",
       ],
@@ -124,7 +125,7 @@ test("with database-backups on the values carry kore-backup, each backed-up data
   expect(off).not.toHaveProperty("backupNamespaces");
 });
 
-test("with database-backups on and no backup facts handed in, the namespaces are kore-backup alone, and the platform-owned claims are not read", () => {
+test("with database-backups on and no backup facts handed in, the namespaces are kore-backup and the freshness namespace alone, and the platform-owned claims are not read", () => {
   vi.mocked(platformOwnedClaims).mockClear();
   vi.mocked(featureEnabled).mockImplementation(
     (_environment, flag) => flag === "database-backups",
@@ -132,7 +133,7 @@ test("with database-backups on and no backup facts handed in, the namespaces are
   try {
     expect(chartDeliveryValues(repository, lock())).toMatchObject({
       databaseBackups: true,
-      backupNamespaces: ["kore-backup"],
+      backupNamespaces: ["kore-backup", "kore-backup-freshness"],
     });
     expect(platformOwnedClaims).not.toHaveBeenCalled();
   } finally {

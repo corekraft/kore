@@ -3,7 +3,12 @@ import type {
   DrillEvidenceReader,
   DrillEvidenceRecord,
 } from "./backup-evidence.js";
-import type { FreshnessRecord, RestorableVerdict } from "./backup-records.js";
+import {
+  freshnessConfigMap,
+  freshnessNamespace,
+  type FreshnessRecord,
+  type RestorableVerdict,
+} from "./backup-records.js";
 
 const HOUR_MS = 60 * 60 * 1000;
 
@@ -86,7 +91,7 @@ export async function restorableBackup(
   }
   if (freshness === undefined || freshness.database !== database) {
     return refuse(
-      `there is no freshness record for ${database}, so the backup job has not recorded a backup; the job runs as kore-backup-daily in kore-backup, so check that it has run and completed`,
+      `there is no freshness record for ${database} in the ConfigMap ${freshnessConfigMap} in the namespace ${freshnessNamespace}, so the backup job has not recorded a backup; the job runs as kore-backup-daily in kore-backup, so check that it has run and completed`,
     );
   }
   if (
