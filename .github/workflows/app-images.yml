@@ -172,6 +172,17 @@ jobs:
       BASE: ${{ github.event.before }}
       ISSUER: https://token.actions.githubusercontent.com
     steps:
+      - name: Refuse a caller that is not a push to the default branch
+        env:
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$DEFAULT_BRANCH" || "$EVENT" != "push" || "$REF" != "refs/heads/$DEFAULT_BRANCH" ]]; then
+            echo "app-images runs only for a push to the default branch, but its caller ran on the event \"$EVENT\" with the ref \"$REF\" and the default branch \"$DEFAULT_BRANCH\", so nothing is signed. Call the workflow from a push to the default branch, then rerun it." >&2
+            exit 1
+          fi
       - name: Resolve the platform commit from this workflow's own identity
         id: platform
         run: |
