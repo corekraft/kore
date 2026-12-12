@@ -8,11 +8,13 @@ import { mutateAction } from "./context.js";
 import { actionsOf, flags } from "./commands-infra-support.js";
 import { fakeContext, fakeRepository, sharedRunner } from "./cli-support.js";
 import { cloneDatabase, cloneGateMessage } from "../cluster/index.js";
+import { databaseBackupsFlag, featureEnabled } from "../config/index.js";
 
 vi.mock("./context.js");
 vi.mock("./flags.js");
 vi.mock("./output.js");
 vi.mock("../cluster/index.js");
+vi.mock("../config/index.js");
 
 beforeEach(() => {
   vi.mocked(mutateAction).mockResolvedValue(0);
@@ -59,6 +61,7 @@ test.each([
 );
 
 test("kore data clone refuses while database-backups is off, with the library's refusal text, before it reads the cluster", async () => {
+  vi.mocked(featureEnabled).mockReturnValue(false);
   vi.mocked(cloneGateMessage).mockReturnValue(
     "the library's clone refusal names database-backups",
   );
@@ -68,11 +71,16 @@ test("kore data clone refuses while database-backups is off, with the library's 
   await expect(actionsOf().clone!(fakeContext(), sharedRunner)).rejects.toThrow(
     "the library's clone refusal names database-backups",
   );
+  expect(featureEnabled).toHaveBeenCalledWith(
+    expect.anything(),
+    databaseBackupsFlag,
+  );
   expect(cloneGateMessage).toHaveBeenCalledWith("local");
   expect(cloneDatabase).not.toHaveBeenCalled();
 });
 
 test("kore data clone accepts a ceiling of the largest safe integer, Number.MAX_SAFE_INTEGER", async () => {
+  vi.mocked(featureEnabled).mockReturnValue(true);
   flags({ ...cloneFlags, "ceiling-bytes": "9007199254740991" });
   await dataCommand(
     fakeContext({ command: "data", action: "clone", repository: backupsOn }),
@@ -88,6 +96,7 @@ test("kore data clone accepts a ceiling of the largest safe integer, Number.MAX_
 });
 
 test("kore data clone refuses a ceiling above the largest safe integer, naming that largest value, before it reads the cluster", async () => {
+  vi.mocked(featureEnabled).mockReturnValue(true);
   flags({ ...cloneFlags, "ceiling-bytes": "9007199254740993" });
   await dataCommand(
     fakeContext({ command: "data", action: "clone", repository: backupsOn }),
@@ -100,6 +109,7 @@ test("kore data clone refuses a ceiling above the largest safe integer, naming t
 });
 
 test("kore data clone copies the named database with the ceiling its flags give", async () => {
+  vi.mocked(featureEnabled).mockReturnValue(true);
   flags(cloneFlags);
   await dataCommand(
     fakeContext({ command: "data", action: "clone", repository: backupsOn }),
@@ -116,6 +126,7 @@ test("kore data clone copies the named database with the ceiling its flags give"
 });
 
 test("kore data clone refuses without --ceiling-bytes, naming the flag, before it reads the cluster", async () => {
+  vi.mocked(featureEnabled).mockReturnValue(true);
   flags({ namespace: "golden-path--vps", cluster: "pg-main", database: "app" });
   await dataCommand(
     fakeContext({ command: "data", action: "clone", repository: backupsOn }),
@@ -128,6 +139,7 @@ test("kore data clone refuses without --ceiling-bytes, naming the flag, before i
 });
 
 test("kore data clone refuses a ceiling that is not a whole number of bytes", async () => {
+  vi.mocked(featureEnabled).mockReturnValue(true);
   flags({ ...cloneFlags, "ceiling-bytes": "2G" });
   await dataCommand(
     fakeContext({ command: "data", action: "clone", repository: backupsOn }),
@@ -140,6 +152,7 @@ test("kore data clone refuses a ceiling that is not a whole number of bytes", as
 });
 
 test("kore data clone refuses without --namespace, naming the flag", async () => {
+  vi.mocked(featureEnabled).mockReturnValue(true);
   flags({ cluster: "pg-main", database: "app", "ceiling-bytes": "1000000" });
   await dataCommand(
     fakeContext({ command: "data", action: "clone", repository: backupsOn }),
@@ -150,3 +163,26 @@ test("kore data clone refuses without --namespace, naming the flag", async () =>
   );
   expect(cloneDatabase).not.toHaveBeenCalled();
 });
+
+test.each([
+  ["namespace", "the Kubernetes namespace that holds the source cluster"],
+  [
+    "cluster",
+    "the name of the CloudNativePG cluster that holds the source database",
+  ],
+  ["database", "the database to copy"],
+])(
+  "kore data clone refuses without --%s, and its hint says %s",
+  async (name, hint) => {
+    vi.mocked(featureEnabled).mockReturnValue(true);
+    flags({ ...cloneFlags, [name]: undefined });
+    await dataCommand(
+      fakeContext({ command: "data", action: "clone", repository: backupsOn }),
+    );
+
+    await expect(
+      actionsOf().clone!(fakeContext(), sharedRunner),
+    ).rejects.toThrow(`data clone requires --${name} <value>, ${hint}`);
+    expect(cloneDatabase).not.toHaveBeenCalled();
+  },
+);

@@ -46,14 +46,36 @@ export function dataBackupCommand(): never {
   throw notBuilt("kore data backup", databaseBackupsFlag, takeBackupOnDemand);
 }
 
-function requiredCloneFlag(parsed: ParsedArgs, name: string): string {
+function requiredCloneFlag(
+  parsed: ParsedArgs,
+  name: string,
+  hint: string,
+): string {
   const value = stringFlag(parsed, name);
   if (!value) {
-    throw new Error(
-      `data clone requires --${name} <value>, the ${name} of the cluster it copies from`,
-    );
+    throw new Error(`data clone requires --${name} <value>, ${hint}`);
   }
   return value;
+}
+
+function cloneSource(parsed: ParsedArgs): {
+  namespace: string;
+  cluster: string;
+  database: string;
+} {
+  return {
+    namespace: requiredCloneFlag(
+      parsed,
+      "namespace",
+      "the Kubernetes namespace that holds the source cluster",
+    ),
+    cluster: requiredCloneFlag(
+      parsed,
+      "cluster",
+      "the name of the CloudNativePG cluster that holds the source database",
+    ),
+    database: requiredCloneFlag(parsed, "database", "the database to copy"),
+  };
 }
 
 function cloneCeilingBytes(parsed: ParsedArgs): number {
@@ -138,9 +160,7 @@ export async function dataCommand(context: CommandContext): Promise<number> {
       }
       print(
         await cloneDatabase(repository, runner, {
-          namespace: requiredCloneFlag(parsed, "namespace"),
-          cluster: requiredCloneFlag(parsed, "cluster"),
-          database: requiredCloneFlag(parsed, "database"),
+          ...cloneSource(parsed),
           ceilingBytes: cloneCeilingBytes(parsed),
         }),
         json,
