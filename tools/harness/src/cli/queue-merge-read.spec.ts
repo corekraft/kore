@@ -40,6 +40,7 @@ vi.mock("../queue/index.js", () => ({
   verdictCarryOn: vi.fn(),
 }));
 vi.mock("../judge/index.js", async (importOriginal) => ({
+  integrationGateOn: vi.fn(),
   JudgeError: (await importOriginal<typeof import("../judge/index.js")>())
     .JudgeError,
   CI_JOB: "check",
