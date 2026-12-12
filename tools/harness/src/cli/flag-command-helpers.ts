@@ -6,6 +6,7 @@ import {
   clearanceProof,
   FlagError,
   flagRequires,
+  nonprodClearanceAccepted,
   parseReleaseLock,
   proofEnvironments,
   type ActivationProof,
@@ -106,7 +107,11 @@ export async function activationFor(
     repo,
     flag,
     outcomeEnvironment,
-    { release, production },
+    {
+      release,
+      production,
+      nonprodAccepted: () => nonprodClearanceAccepted(deps.fs, base),
+    },
   );
   if (found.proof !== undefined) {
     return found;

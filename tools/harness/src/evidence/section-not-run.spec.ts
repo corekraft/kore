@@ -16,7 +16,7 @@ vi.mock("./proof.js", () => ({
 const HEAD = "0123456789abcdef0123456789abcdef01234567";
 const BASE = "fedcba9876543210fedcba9876543210fedcba98";
 const DIAGRAM =
-  "### Diagram\n\nSkipped: this profile needs no diagram, and none was given (ADR 0195).\n\n";
+  "### Diagram\n\nSkipped: this profile needs no diagram, and none was given (see [Every pull request carries evidence tied to its head commit](https://github.com/corekraft/kore/blob/main/docs/decisions/0195-every-pull-request-carries-evidence-tied-to-its-head-commit.md)).\n\n";
 
 beforeEach(() => {
   vi.clearAllMocks();

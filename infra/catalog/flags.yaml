@@ -18,6 +18,11 @@
         "applies": ["local", "vps", "managed-example"]
       },
       {
+        "name": "gateway-cluster-ip",
+        "kind": "feature",
+        "applies": ["nonprod", "prod"]
+      },
+      {
         "name": "app-repository-plaintext-scan",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example"]
@@ -208,12 +213,16 @@
         "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
         "requires": ["service-listener-sets", "external-gateway"]
       },
-      { "name": "acme-dns01", "kind": "feature", "applies": ["vps"] },
+      {
+        "name": "acme-dns01",
+        "kind": "feature",
+        "applies": ["vps", "nonprod", "prod"]
+      },
       { "name": "domain-expiry-alert", "kind": "feature", "applies": ["vps"] },
       {
         "name": "acme-issuers",
         "kind": "feature",
-        "applies": ["vps"],
+        "applies": ["vps", "nonprod", "prod"],
         "requires": ["acme-dns01"]
       },
       {
@@ -305,6 +314,12 @@
         "name": "golden-path-signin-after-portal",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example"]
+      },
+      {
+        "name": "keycloak-public-route",
+        "kind": "feature",
+        "applies": ["nonprod", "prod"],
+        "requires": ["golden-path-signin", "platform-shared-gateway"]
       },
       {
         "name": "postgresql-service-class-instances",
@@ -473,6 +488,11 @@
         "name": "registry-revert-keep",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example"]
+      },
+      {
+        "name": "platform-dns-fixed-service",
+        "kind": "feature",
+        "applies": ["nonprod", "prod"]
       },
       {
         "name": "platform-dns-host-address",
@@ -833,6 +853,11 @@
       },
       { "name": "verdict-carry", "kind": "harness", "applies": ["local"] },
       { "name": "flag-retire-local", "kind": "harness", "applies": ["local"] },
+      {
+        "name": "nonprod-clears-prod",
+        "kind": "harness",
+        "applies": ["local"]
+      },
       {
         "name": "judge-close-tickets",
         "kind": "harness",
