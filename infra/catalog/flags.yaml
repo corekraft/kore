@@ -581,6 +581,7 @@
         "kind": "harness",
         "applies": ["local"]
       },
+      { "name": "main-red-gate", "kind": "harness", "applies": ["local"] },
       {
         "name": "judge-merged-result",
         "kind": "harness",

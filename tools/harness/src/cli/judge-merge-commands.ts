@@ -1,6 +1,8 @@
 import {
   approvalText,
   JudgeError,
+  mainRedGate,
+  MAIN_RED_RULE,
   summary,
   type Approval,
   type ItemVerdict,
@@ -92,9 +94,38 @@ function refused(
   return FAILED;
 }
 
-function resultsOf(report: Report, app: boolean) {
+async function mainRedAudit(
+  context: CommandContext,
+  root: string,
+  target: { repo: string; pr: number; head: string; rerun: string },
+): Promise<ItemVerdict[]> {
+  const { deps } = context;
+  const gate = await mainRedGate({
+    fs: deps.fs,
+    runner: deps.runner,
+    root,
+    ...target,
+  });
+  if (gate?.refusal === undefined) {
+    return [];
+  }
+  if (gate.mode === "enforce") {
+    throw new JudgeError(gate.refusal);
+  }
+  return [
+    {
+      item: MAIN_RED_RULE,
+      rule: MAIN_RED_RULE,
+      mode: "audit",
+      result: "fail",
+      detail: gate.refusal,
+    },
+  ];
+}
+
+function resultsOf(report: Report, app: boolean, extra: ItemVerdict[]) {
   return {
-    audited: report.audited ?? [],
+    audited: [...(report.audited ?? []), ...extra],
     unverified: app ? (report.unverified ?? []) : [],
   };
 }
@@ -195,6 +226,12 @@ async function runMerge(context: CommandContext): Promise<number> {
     if (!report.ok || report.head === undefined || report.head === "") {
       return refused(context, report, pr, app, repo);
     }
+    const redAudit = await mainRedAudit(context, root, {
+      repo,
+      pr,
+      head: report.head,
+      rerun: `harness judge merge ${pr}${repoHint(app, repo)}`,
+    });
     const { approval, carries } = await verdictOf(
       { context, root, repo, pr, app },
       report.head,
@@ -205,15 +242,14 @@ async function runMerge(context: CommandContext): Promise<number> {
       { repo, pr, rerun: `harness judge merge ${pr}${repoHint(app, repo)}` },
       report.idea,
     );
-    const scope = { context, root, repo, pr, head: report.head };
     await (report.releaseProof === undefined
-      ? squashMerge(scope, app)
-      : mergeRelease(scope));
+      ? squashMerge({ context, root, repo, pr, head: report.head }, app)
+      : mergeRelease({ context, root, repo, pr, head: report.head }));
     const outcome =
       tickets === undefined
         ? undefined
         : await closeTickets(context, root, tickets);
-    const { audited, unverified } = resultsOf(report, app);
+    const { audited, unverified } = resultsOf(report, app, redAudit);
     deps.stdout(
       json
         ? `${JSON.stringify({ pr, merged: true, head: report.head, approval: approvalJson(approval), ...carryJson(carries), ...(audited.length === 0 ? {} : { audited }), ...(unverified.length === 0 ? {} : { unverified }), ...(outcome === undefined ? {} : { tickets: outcome }) })}\n`

@@ -1187,4 +1187,9 @@
       "home": "app-release",
       "why": "It decides how a managed pod pulls an app image and what the judge's bump check verifies, which is the app release pipeline's route.",
     },
+  "0267":
+    {
+      "home": "factory",
+      "why": "A merge waits while a push run of main is red, and a rerun or a repair pull request clears it, in the judge's merge path.",
+    },
 }
