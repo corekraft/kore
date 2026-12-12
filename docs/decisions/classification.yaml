@@ -1182,4 +1182,9 @@
       "home": "telemetry",
       "why": "OBI's flagged DaemonSet and its tenant overwrite are Telemetry's OBI items, closed until tenant routing is built.",
     },
+  "0266":
+    {
+      "home": "factory",
+      "why": "A merge waits while a push run of main is red, and a rerun or a repair pull request clears it, in the judge's merge path.",
+    },
 }
