@@ -57,14 +57,22 @@ function dockerCalls(root: string): string {
 }
 
 describe("a rerun skips an image an earlier run already tagged", () => {
-  it("skips an image whose version tag already resolves, so a rerun neither pushes nor re-signs it", async () => {
-    const result = await runBuild(`echo "${EARLIER}"; exit 0`);
+  it("skips an image whose version tag already names its digest, so a rerun neither pushes nor re-signs it", async () => {
+    const result = await runBuild(`echo "${DIGEST}"; exit 0`);
     expect(result.status).toBe(0);
     expect(result.stderr).toBe("");
-    expect(dockerCalls(result.root)).not.toContain("crane");
+    expect(dockerCalls(result.root)).not.toContain("crane push");
     expect(
       readFileSync(join(result.root, "out", "candidates.ndjson"), "utf8"),
     ).toBe("");
+  });
+
+  it("does not skip an image whose version tag names another digest, so kore eval refuses it before any signature", async () => {
+    const result = await runBuild(`echo "${EARLIER}"; exit 0`);
+    expect(result.status).toBe(0);
+    expect(
+      readFileSync(join(result.root, "out", "candidates.ndjson"), "utf8"),
+    ).toContain(`"digest":"${DIGEST}"`);
   });
 
   it("pushes an image whose version tag is not on the registry yet, by digest, and records it as a candidate", async () => {
@@ -85,6 +93,6 @@ describe("a rerun skips an image an earlier run already tagged", () => {
     expect(result.status).not.toBe(0);
     expect(result.stderr).toContain(`${REF}:1.2.3_0123456789ab`);
     expect(result.stderr).toContain("packages: write");
-    expect(dockerCalls(result.root)).not.toContain("crane");
+    expect(dockerCalls(result.root)).not.toContain("crane push");
   });
 });

@@ -356,13 +356,14 @@ jobs:
             name="$(jq -r .name <<< "$image")"
             carries="$(jq -r .carriesPlan <<< "$image")"
             ref="$REGISTRY/${REPO,,}/$name"
-            # An earlier run applies the version tag only after it has signed every image of this commit, so a
-            # tag that already resolves names a signed digest. Skip the image: a rebuild gets a new digest, which
-            # kore eval refuses as a version already published, so a rerun could never finish.
+            # An earlier run applies the version tag only after it has signed every image of this commit, so a tag
+            # that already resolves names that run's digest. The tag is read here and compared with this build's
+            # digest below, so an image is skipped only when both digests are the same.
+            tagged=""
             signed_err="$OUT/$name.signed.err"
             if signed="$(docker buildx imagetools inspect "$ref:$tag" --format '{{.Manifest.Digest}}' 2> "$signed_err")"; then
-              echo "$name: $ref:$tag is already signed at $signed by an earlier run, so it is not rebuilt or signed again"
-              continue
+              tagged="$signed"
+              echo "$name: $ref:$tag names $tagged from an earlier run, so this build compares its own digest with it"
             elif ! grep -qi 'not found\|manifest unknown' "$signed_err"; then
               cat "$signed_err" >&2
               echo "$name: could not read $ref:$tag from the registry, so nothing is signed. Check the registry login for $REGISTRY and that this job holds packages: write, then rerun the workflow." >&2
@@ -388,6 +389,13 @@ jobs:
             if [[ ! "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
               echo "$name: crane did not report a sha256 digest for its $kind tar file, so nothing is pushed or signed. Check the tar file from $from, then rerun the workflow." >&2
               exit 1
+            fi
+            if [[ -n "$tagged" ]]; then
+              if [[ "$tagged" == "$digest" ]]; then
+                echo "$name: $ref:$tag already names the signed digest $digest from an earlier run, so it is not rebuilt or signed again"
+                continue
+              fi
+              echo "$name: $ref:$tag names $tagged, not the digest $digest of this build, so it is not skipped"
             fi
             (cd "$GITHUB_WORKSPACE/platform" && mise exec -- crane push "$tar" "$ref@$digest")
             jq -cn --arg name "$name" --arg ref "$ref" --arg digest "$digest" \
@@ -478,11 +486,20 @@ jobs:
             done 4< "$entries"
           done 3< "$OUT/candidates.ndjson"
       - name: Apply the version tag after signing
+        working-directory: platform
         run: |
           set -euo pipefail
           tag="$(jq -r .version "$OUT/plan.json")_${SHA:0:12}"
           while read -r -u 3 candidate; do
+            name="$(jq -r .name <<< "$candidate")"
             ref="$(jq -r .ref <<< "$candidate")"
             digest="$(jq -r .digest <<< "$candidate")"
-            docker buildx imagetools create --tag "$ref:$tag" "$ref@$digest"
+            # crane tag copies the signed manifest unchanged. buildx imagetools create wraps it in a new index,
+            # which the signature does not cover, so the tag would name an unsigned digest.
+            mise exec -- crane tag "$ref@$digest" "$tag"
+            tagged="$(mise exec -- crane digest "$ref:$tag")"
+            if [[ "$tagged" != "$digest" ]]; then
+              echo "$name: the version tag $ref:$tag names $tagged, not the signed digest $digest, so it does not name the signed image. Check the tag in the registry, then rerun the workflow." >&2
+              exit 1
+            fi
           done 3< "$OUT/candidates.ndjson"
