@@ -97,6 +97,10 @@ run = "cd tools/kore && npx vitest run --config vitest.integration.config.ts int
 description = "Render the golden-path charts with real helm and check that app-image-ghcr-pull gives a released service its ghcr.io digest and no pull secret, and that the catalog and overlays keep it off. An integration spec that needs helm, so it is given to pr evidence as a --test rather than run on a laptop"
 run = "cd tools/kore && npx vitest run --config vitest.integration.config.ts integration/config/golden-path-ghcr-pull-chart.spec.ts integration/config/app-image-ghcr-pull-flag.spec.ts"
 
+[tasks.test-golden-path-app-migrations-chart]
+description = "Render the golden-path delivery and workload charts with real helm and check that appMigrations gives a listed service its migrate Job from the ghcr.io digest image of its release file, gives no other service a Job, and leaves every render unchanged while it is absent. An integration spec that needs helm, so it is given to pr evidence as a --test rather than run on a laptop"
+run = "cd tools/kore && npx vitest run --config vitest.integration.config.ts integration/config/golden-path-app-migrations-chart.spec.ts"
+
 [tasks.test-golden-path-follow-main-chart]
 description = "Render the golden-path delivery chart with real helm and check that revision accepts a full commit sha or the exact word main, and refuses any other branch or tag. An integration spec that needs helm, so it is given to pr evidence as a --test rather than run on a laptop"
 run = "cd tools/kore && npx vitest run --config vitest.integration.config.ts integration/config/golden-path-follow-main-chart.spec.ts"

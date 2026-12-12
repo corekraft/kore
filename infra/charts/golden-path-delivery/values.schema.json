@@ -181,6 +181,14 @@
         "$ref": "#/definitions/appImage"
       }
     },
+    "appMigrations": {
+      "description": "The names of the Services that run their migrate command as an Argo CD Sync hook Job, from the image of their release file digest. A Service gets the migration values only if its name is here and its record has spec.migration.command. Needs appDelivery and serviceDatabases. Absent, no Service gets a Job and every render is unchanged.",
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$"
+      }
+    },
     "claimedNames": {
       "description": "Maps a Service's name to the foreign names it claims on the external Gateway, sorted. Passed by the delivery only while service-listener-sets is on, and only for a Service that claims a name; each claimed name gets an HTTP-01 Certificate from the external Gateway's issuer, through the Application's externalCertificates.",
       "type": "object",
