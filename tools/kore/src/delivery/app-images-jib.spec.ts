@@ -1,5 +1,7 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { planAppImages } from "./app-images.js";
+
+vi.mock("./app-image-visibility.js", () => ({ visibilityOf: () => ({}) }));
 
 const PATHS: Record<string, "file" | "directory"> = {
   web: "directory",
