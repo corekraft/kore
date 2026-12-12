@@ -53,6 +53,7 @@
       "workload-defaults-admission": false,
       "external-gateway-suborg-routes": false,
       "golden-path-follow-main": false,
+      "golden-path-follow-proof": false,
       "k3s-kubelet-reserves": false
     },
   "secrets": { "storeName": "platform-secrets", "sourceNamespace": "external" },
@@ -60,6 +61,7 @@
     { "otlpEndpoint": "http://otel-collector.observability.svc:4318" },
   "componentValues":
     {
-      "kore-image-policy": ["infra/environments/nonprod/values/image-policy.yaml"]
+      "kore-image-policy":
+        ["infra/environments/nonprod/values/image-policy.yaml"]
     }
 }

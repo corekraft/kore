@@ -280,6 +280,13 @@
         "applies": ["nonprod", "prod"]
       },
       {
+        "name": "golden-path-follow-proof",
+        "kind": "feature",
+        "applies": ["nonprod", "prod"],
+        "notApplicable": ["prod"],
+        "reason": "A proof branch carries a flag under proof on nonprod only; prod never follows a proof branch, and the chart refuses one on prod."
+      },
+      {
         "name": "golden-path-databases",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example"]
@@ -821,7 +828,11 @@
         "applies": ["local"]
       },
       { "name": "judge-expand-proof", "kind": "harness", "applies": ["local"] },
-      { "name": "flag-cleanup-tickets", "kind": "harness", "applies": ["local"] },
+      {
+        "name": "flag-cleanup-tickets",
+        "kind": "harness",
+        "applies": ["local"]
+      },
       { "name": "judge-queue", "kind": "harness", "applies": ["local"] },
       {
         "name": "image-scan-report",

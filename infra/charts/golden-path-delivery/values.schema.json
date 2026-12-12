@@ -3,15 +3,28 @@
   "type": "object",
   "required": ["repoURL", "revision", "environment", "templateImages"],
   "additionalProperties": false,
+  "allOf": [
+    {
+      "if": {
+        "required": ["environment"],
+        "properties": { "environment": { "const": "prod" } }
+      },
+      "then": {
+        "properties": {
+          "revision": { "not": { "pattern": "^proof/" } }
+        }
+      }
+    }
+  ],
   "properties": {
     "repoURL": {
       "type": "string",
       "pattern": "^https://.+"
     },
     "revision": {
-      "description": "A full commit sha, so the sync follows a reviewed commit, or the exact word main, which kore passes only while golden-path-follow-main is on, so the sync follows main. Never another branch or tag.",
+      "description": "A full commit sha, so the sync follows a reviewed commit; the exact word main, which kore passes only while golden-path-follow-main is on; or proof/<flag>, which kore passes only while golden-path-follow-proof is on in nonprod, so the sync follows a proof branch. Never another branch or tag, and never a proof branch on prod.",
       "type": "string",
-      "pattern": "^([0-9a-f]{40}|main)$"
+      "pattern": "^([0-9a-f]{40}|main|proof/[a-z0-9-]+)$"
     },
     "environment": {
       "type": "string",
