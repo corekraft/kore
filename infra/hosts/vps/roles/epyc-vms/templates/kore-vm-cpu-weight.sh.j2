@@ -1,0 +1,24 @@
+#!/bin/sh
+set -eu
+status=0
+while read -r name weight; do
+  pidfile="/run/incus/$name/qemu.pid"
+  [ -r "$pidfile" ] || continue
+  pid=$(cat "$pidfile")
+  cgroup=$(sed -n 's/^0:://p' "/proc/$pid/cgroup" 2>/dev/null || true)
+  if [ -z "$cgroup" ]; then
+    echo "kore-vm-cpu-weight: no cgroup for $name (pid $pid)" >&2
+    status=1
+    continue
+  fi
+  file="/sys/fs/cgroup$cgroup/cpu.weight"
+  if [ "$(cat "$file")" != "$weight" ]; then
+    echo "$weight" > "$file"
+    echo "kore-vm-cpu-weight: set $name to $weight in $file"
+  fi
+done <<WEIGHTS
+{% for vm in epyc_vms %}
+{{ vm.name }} {{ vm.cpu_weight }}
+{% endfor %}
+WEIGHTS
+exit "$status"

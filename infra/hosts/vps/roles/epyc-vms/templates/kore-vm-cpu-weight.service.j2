@@ -1,0 +1,7 @@
+[Unit]
+Description=Set the CPU weight of each kore-epyc VM
+After=incus.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/kore-vm-cpu-weight
