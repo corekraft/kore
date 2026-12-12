@@ -249,6 +249,7 @@ test("names the run that never finished, and not a second error", () => {
   });
   expect(result.status).toBe(1);
   expect(result.stderr).toMatch(/no finished run for commit/);
+  expect(result.stderr).toMatch(/rerun build-only with the same SHA/);
   expect(result.stderr).not.toMatch(/could not read the jobs/);
 });
 

@@ -168,7 +168,7 @@ publish() {
 }
 
 poll_run() {
-  local sha="$1" json fields i
+  local sha="$1" subcommand="${2:-run}" json fields i
   for (( i = 0; i < ${KORE_PROOF_POLLS:-180}; i++ )); do
     json="$(gh run list --repo "$REPO" --commit "$sha" --json databaseId,status,conclusion,url)" \
       || fail "gh could not list the runs of commit $sha in $REPO; rerun run with the same SHA to wait again"
@@ -183,7 +183,7 @@ console.log(!run || run.status !== "completed" ? "pending" : [run.databaseId, ru
     fi
     sleep "${KORE_PROOF_POLL_SECONDS:-20}"
   done
-  fail "no finished run for commit $sha in $REPO after the polls; rerun run with the same SHA to wait again"
+  fail "no finished run for commit $sha in $REPO after the polls; rerun $subcommand with the same SHA to wait again"
 }
 
 wait_run() {
@@ -379,7 +379,7 @@ build_only() {
     || fail "gh could not read .github/workflows/app-images.yml of kore at $sha, so build-only pushed nothing. Fix: check that the SHA is a commit of corekraft/kore and that gh can read it, then rerun build-only"
   check_build_only_workflow "$workflow"
   push_build_only "$sha"
-  finished="$(poll_run "$BUILD_ONLY_SHA")"
+  finished="$(poll_run "$BUILD_ONLY_SHA" build-only)"
   read -r RUN_ID RUN_CONCLUSION RUN_URL <<< "$finished"
   expect_build_only_jobs
   printf 'build-only run of kore %s in %s\n' "$sha" "$REPO"
