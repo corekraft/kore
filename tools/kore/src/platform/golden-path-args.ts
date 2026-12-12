@@ -15,8 +15,7 @@ export function goldenPathArgs(
   return [
     "--set-string",
     `repoURL=${golden.repoURL}`,
-    "--set-string",
-    `revision=${golden.revision}`,
+    ...revisionArgs(golden),
     "--set-string",
     `environment=${golden.environment}`,
     "--set-json",
@@ -54,6 +53,11 @@ export function goldenPathArgs(
       ? ["--set", "goldenPathExternalFrontend=true"]
       : []),
   ];
+}
+
+function revisionArgs(golden: GoldenPathDeliveryValues): string[] {
+  const revision = golden.followMain === true ? "main" : golden.revision;
+  return ["--set-string", `revision=${revision}`];
 }
 
 function bffArgs(golden: GoldenPathDeliveryValues): string[] {

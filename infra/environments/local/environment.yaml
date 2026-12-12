@@ -122,6 +122,8 @@
       "judge-release-proof": true,
       "judge-overlay-layers": false,
       "judge-integration-check": false,
+      "main-red-gate": false,
+      "judge-merged-result": false,
       "workflow-permissions-unreadable-on": true,
       "main-session-figures": true,
       "pane-result-summary": true,

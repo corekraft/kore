@@ -5,7 +5,7 @@ date: 2026-12-12
 last-verified: 2026-12-12
 ---
 
-# ADR 0267: A live proof on kore-nonprod clears the same flag for kore-prod
+# ADR 0268: A live proof on kore-nonprod clears the same flag for kore-prod
 
 Source: [`infra/plans/11-agent-delivery-loop.md` § Step 4](../../../../infra/plans/11-agent-delivery-loop.md#step-4-feature-flags-and-activation-proof)
 

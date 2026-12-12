@@ -179,6 +179,11 @@ export const domainGuides: Record<DomainName, DomainGuide> = {
       "Mirrors GitHub's open issues and pull requests into bd for the plan 18 lanes: creates the missing items, adds the missing blocks edges and closes what GitHub has closed.",
     flow: "Run lanes sync --dry-run to read the bd writes it would make, then lanes sync to apply them; sync only adds and closes, so a rerun after a failed write is safe.",
   },
+  "main-red": {
+    purpose:
+      "Reads whether main is red: a push run of check.yml on main that failed, is still running, or ended unknown, and no rerun or repair pull request clears.",
+    flow: "Run main-red status to print the red runs of main and exit 1 while main stays red; in enforce mode the judge's merge refuses a pull request while main is red, unless the pull request is a repair that names the failed run.",
+  },
   capability: {
     purpose:
       "Each planned capability's status, written from its evidence: the decision, contract, implementation and live proof recorded for it in GitHub, the flag records and the ledger, never by hand.",
