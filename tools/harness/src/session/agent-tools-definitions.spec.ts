@@ -9,9 +9,13 @@ describe("every agent definition", () => {
   it.each(readdirSync(AGENTS).filter((file) => file.endsWith(".md")))(
     "%s sends the agent only to tools its tools line grants",
     (file) => {
-      expect(undeclaredTools(readFileSync(join(AGENTS, file), "utf8"))).toEqual(
-        [],
-      );
+      const markdown = readFileSync(join(AGENTS, file), "utf8");
+      expect(
+        undeclaredTools(markdown).map(
+          ({ tool, line }) =>
+            `.claude/agents/${file}:${line} names ${tool}, which its tools line does not give`,
+        ),
+      ).toEqual([]);
     },
   );
 });
