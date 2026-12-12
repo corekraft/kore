@@ -47,7 +47,7 @@ const printedBy = (stdout: ReturnType<typeof vi.fn>) =>
   stdout.mock.calls.map((call) => String(call[0])).join("");
 
 describe("the queue command refuses while the judge-queue flag is off", () => {
-  it("names the flag and the fix, reads the local overlay of the checkout, and reads and posts nothing", async () => {
+  it("names the flag, reads the local overlay of the checkout, and reads and posts nothing", async () => {
     vi.mocked(localFlagOn).mockResolvedValue(false);
     const { context } = contextOf();
 
