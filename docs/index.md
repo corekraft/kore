@@ -16,12 +16,12 @@ repository root; `mise run kb-check` keeps this list complete.
   cross-domain products with their slugs and open items, the dormant domains,
   who asks whom for capabilities, shared terms and homonyms, and the files the
   platform owner holds. Read right after AGENTS.md, before a domain's charter.
-- [`docs/vision.md`](vision.md) — where Kore is going: a multi-tenant
+- [Platform Vision Board](https://github.com/corekraft/kore-vision/blob/main/docs/vision.md), in corekraft/kore-vision — where Kore is going: a multi-tenant
   business and developer platform of organizations, sub-organizations, and
   services on their own domains, with static frontends, autoscaled backends for
   frontend, org-scoped data services and telemetry, and Backstage and Argo CD
   out of the box. Read before planning work beyond Plan 2. Rendered as a
-  page in [`docs/vision.html`](vision.html).
+  page in that repository's `docs/vision.html`.
 
 ## Plans
 
@@ -367,7 +367,8 @@ repository root; `mise run kb-check` keeps this list complete.
 - [`docs/domains/evidence-activation/decisions/0256-local-turns-a-harness-flag-on-to-measure-it.md`](domains/evidence-activation/decisions/0256-local-turns-a-harness-flag-on-to-measure-it.md) — A harness flag turns on in local to measure it, with no outcome; the rule widens to every flag kind later, together with the failure pointer for kore local up.
 - [`docs/domains/platform-releases/decisions/0254-the-rollout-timer-on-kore-vps-removes-a-release-only-when-five-conditions-hold.md`](domains/platform-releases/decisions/0254-the-rollout-timer-on-kore-vps-removes-a-release-only-when-five-conditions-hold.md) — The rollout timer on kore-vps removes a release only when five conditions hold, and a session removes each release that stays; the flag platform-rollout-remove holds the rule, is added off in vps by the ticket that selects the releases to remove, and is read later by the labeling ticket. Read when a timer run or a session removes a platform release.
 - [`docs/domains/host-node/decisions/0257-kore-epyc-runs-prod-k3s-non-prod-k3s-and-the-agents-as-incus-vms-on-one-host.md`](domains/host-node/decisions/0257-kore-epyc-runs-prod-k3s-non-prod-k3s-and-the-agents-as-incus-vms-on-one-host.md) — The KS-7 box kore-epyc splits into a prod k3s VM, a non-prod k3s VM and an agents VM on one Incus thin pool, ranked by CPU weight, with the agents able to reach non-prod and the prod registry but nothing else on prod.
-- [`docs/domains/secrets/decisions/0258-the-k3s-on-disk-secrets-key-is-a-second-recorded-exception-to-no-plaintext-on-disk.md`](domains/secrets/decisions/0258-the-k3s-on-disk-secrets-key-is-a-second-recorded-exception-to-no-plaintext-on-disk.md) — The k3s key that encrypts Secrets sits in plaintext beside the datastore. It is a second recorded exception to "secrets never touch disk in plaintext". An operator rotates it by hand. Only root on the host reads it. Read when touching the k3s Secrets encryption key or the plaintext-on-disk rule.
+- [`docs/domains/images/decisions/0258-image-scanning-uses-syft-and-grype-audit-first.md`](domains/images/decisions/0258-image-scanning-uses-syft-and-grype-audit-first.md) — Kore builds an image SBOM with Syft and finds image vulnerabilities with Grype, audit first, with no scan tool in the kore CLI.
+- [`docs/domains/secrets/decisions/0259-the-k3s-on-disk-secrets-key-is-a-second-recorded-exception-to-no-plaintext-on-disk.md`](domains/secrets/decisions/0259-the-k3s-on-disk-secrets-key-is-a-second-recorded-exception-to-no-plaintext-on-disk.md) — The k3s key that encrypts Secrets sits in plaintext beside the datastore. It is a second recorded exception to "secrets never touch disk in plaintext". An operator rotates it by hand, with the runbook [Rotate the k3s Secrets key by hand](domains/secrets/runbooks/rotate-the-k3s-secrets-key.md). Only root on the host reads it. Read when touching the k3s Secrets encryption key or the plaintext-on-disk rule.
 
 ## Proposed Decisions
 
@@ -615,6 +616,7 @@ decisions; read one only when planning that area, and expect it to change.
 - [`docs/guides/application-onboarding.md`](guides/application-onboarding.md) — the contract an application meets and the steps to deploy one. Read before adding an application.
 - [`docs/guides/database-by-name.md`](guides/database-by-name.md) — reaching a PostgreSQL claim from the host by name on port 5432 with a verified certificate from the local CA, the Postgres 16 port-forward fallback, and the opt-out of the host port. Read when connecting to a database; it applies only while `database-routes` is on.
 - [`docs/operations/support-and-upgrades.md`](operations/support-and-upgrades.md) — support window, upgrade order, rollback, and the gaps. Read before upgrading a pin or Kore.
+- [`docs/domains/secrets/runbooks/rotate-the-k3s-secrets-key.md`](domains/secrets/runbooks/rotate-the-k3s-secrets-key.md) — Rotate the k3s Secrets key by hand with `k3s secrets-encrypt rotate-keys` on the k3s server host, then check that the rotation finishes. Read before rotating the k3s Secrets encryption key.
 - [`docs/operations/registry.md`](operations/registry.md) — registry backup, restore, recovery objectives, garbage collection, signature retention, and the digest policy. Read when the registry or its data is lost or full.
 - [`docs/operations/signing-and-keys.md`](operations/signing-and-keys.md) — signing identities, key and identity rotation, compromise response, pipeline controls, and break-glass. Read when changing who may sign.
 - [`docs/operations/trust-and-rotation.md`](operations/trust-and-rotation.md) — every trust root, certificate and secret rotation, and workload identity incident response. Read when rotating or revoking anything.

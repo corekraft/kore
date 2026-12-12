@@ -23,6 +23,7 @@
   roles:
     - base
     - sshd
+    - hc
     - agents
     - agents-housekeeping
     - role: epyc-guest-keys

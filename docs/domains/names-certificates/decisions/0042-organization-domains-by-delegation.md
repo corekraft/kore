@@ -7,7 +7,7 @@ last-verified: 2026-12-11
 
 # ADR 0042: Bring organization domains by delegation, with one platform default zone each
 
-Source: [`docs/vision.md` § Domains and Hosts](../../../vision.md#domains-and-hosts)
+Source: [kore-vision `docs/vision.md` § Domains and Hosts](https://github.com/corekraft/kore-vision/blob/main/docs/vision.md#domains-and-hosts)
 
 Refines: [ADR 0012](../../../decisions/0012-environment-overlays-hold-provider-specifics.md), which
 gains a per-environment platform domain and DNS provider.

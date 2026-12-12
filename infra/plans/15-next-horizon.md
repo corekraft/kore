@@ -10,7 +10,7 @@ last-verified: 2026-11-23
 
 The vision's Next horizon is "A service is a first-class object, delivered from
 git, and it scales"
-([`docs/vision.md` § Horizons](../../docs/vision.md#horizons)). No other plan
+([`docs/vision.md` § Horizons](https://github.com/corekraft/kore-vision/blob/main/docs/vision.md#horizons)). No other plan
 delivers it: plan 2 covers Now, and plans 3–14 are harness, k3d, agentgateway
 and test work. This plan gives Next ordered steps, exit criteria and an
 outcome. Terms follow [`GLOSSARY.md`](../../GLOSSARY.md). Tracking issue: #616.

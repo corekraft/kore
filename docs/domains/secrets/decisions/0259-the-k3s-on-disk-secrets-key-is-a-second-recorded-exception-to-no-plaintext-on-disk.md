@@ -5,7 +5,7 @@ date: 2026-12-12
 last-verified: 2026-12-12
 ---
 
-# ADR 0258: The k3s on-disk Secrets key is a second recorded exception to no plaintext on disk
+# ADR 0259: The k3s on-disk Secrets key is a second recorded exception to no plaintext on disk
 
 Source: [Capability request (Secrets): record the k3s on-disk Secrets key as a second recorded exception](https://github.com/corekraft/kore/issues/4893).
 It follows the closed decision on [Secrets encryption in the k3s datastore](https://github.com/corekraft/kore/issues/3244).
@@ -36,7 +36,7 @@ The OpenBao static seal key is the one recorded exception today ([The OpenBao st
 - **A second exception, named.** The k3s Secrets encryption key at `server/cred/encryption-config.json` in the k3s data directory is the second secret allowed on disk in plaintext. No other secret gains this exception. The OpenBao static seal key keeps its own exception.
 - **Placement stays where k3s writes it.** The node keeps the key in the path that k3s uses. No repository file, Helm value, Kubernetes Secret, log or git history holds a copy of it.
 - **Read access is root on the host.** Only root on the host reads the key file. No other host account, no pod and no workload reads it.
-- **Rotation runs by hand.** An operator rotates the key on the host with `k3s secrets-encrypt rotate-keys`. A written procedure names the steps. No schedule, timer or workflow rotates the key.
+- **Rotation runs by hand.** An operator rotates the key on the host with `k3s secrets-encrypt rotate-keys`. The [runbook Rotate the k3s Secrets key by hand](../runbooks/rotate-the-k3s-secrets-key.md) names the steps. No schedule, timer or workflow rotates the key.
 - **Limit.** A compromise of the host reads both the key and the data. The key sits beside the datastore, so the exception gives no protection against theft of the data volume or of a copy of the datastore. This differs from the OpenBao key, which sits off the data volume.
 - **Copies carry the key.** A copy of the k3s data directory carries the key. Where such copies go, and who reads them, belongs to the backup decision.
 
