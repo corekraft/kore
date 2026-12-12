@@ -113,7 +113,7 @@ the local PostgreSQL composition, with the values the local delivery passes:
 | Rollout surge                  | 1                | The surge pod a rollout adds                                                                 |
 | Total needed                   | 11               |                                                                                              |
 | Headroom                       | 2                | Small, local and reversible                                                                  |
-| Pods in the quota, old and new | 10 to 13         | `canary.json`                                                                                |
+| Pods in the quota, old and new | 10 to 13         | `canary.json`. The old value, 10, is read from the diff; no command reads it.                |
 
 The other quantities of the quota are unchanged:
 
