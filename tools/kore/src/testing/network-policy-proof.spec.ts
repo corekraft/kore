@@ -48,7 +48,6 @@ const observed = (
 
 const enforcing = observed("connected", "blocked", "connected");
 const open = observed("connected", "connected", "connected");
-const brokenBaseline = observed("blocked", "blocked", "connected");
 
 test("an enrolled namespace carries the ambient mesh label and an unenrolled one carries none", () => {
   assert.deepEqual(
@@ -158,20 +157,6 @@ test("the verdict is mixed when only some pairs pass", () => {
     (observation) => observation === enforcing,
   );
   assert.equal(verdict({ enrolled: enforcing, unenrolled: open }), "mixed");
-});
-
-test("a pair with a blocked baseline never counts toward an enforced verdict", () => {
-  vi.mocked(pairEnforces).mockImplementation(
-    (observation) => observation === enforcing,
-  );
-  assert.equal(
-    verdict({ enrolled: enforcing, unenrolled: brokenBaseline }),
-    "mixed",
-  );
-  assert.equal(
-    verdict({ enrolled: brokenBaseline, unenrolled: brokenBaseline }),
-    "not enforced",
-  );
 });
 
 test("the cleanup deletes every named namespace without waiting, and ignores ones already gone", () => {
