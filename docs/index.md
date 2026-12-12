@@ -619,6 +619,7 @@ decisions; read one only when planning that area, and expect it to change.
 - [`docs/ideas/0222-promote-the-append-only-guardrail-to-enforce-after-a-clean-a.md`](ideas/0222-promote-the-append-only-guardrail-to-enforce-after-a-clean-a.md) — Promote the append-only guardrail to enforce after a clean audit window
 - [`docs/ideas/0223-stop-role-no-merge-blocking-commands-that-merge-nothing.md`](ideas/0223-stop-role-no-merge-blocking-commands-that-merge-nothing.md) — Stop role-no-merge blocking commands that merge nothing
 - [`docs/ideas/0224-stop-unquoted-glob-reading-quoted-jq-and-grep-patterns-as-zs.md`](ideas/0224-stop-unquoted-glob-reading-quoted-jq-and-grep-patterns-as-zs.md) — Stop unquoted-glob reading quoted jq and grep patterns as zsh globs
+- [`docs/ideas/0225-send-known-github-reads-to-the-read-only-kore-reader-app-to.md`](ideas/0225-send-known-github-reads-to-the-read-only-kore-reader-app-to.md) — Send known GitHub reads to the read-only kore-reader App to relieve the owner login limit
 
 ## Operations and Guides
 
