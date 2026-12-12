@@ -24,7 +24,7 @@ describe("Ledger.record keeps an append that arrives while an archive commits", 
       clock,
       fakeIds(),
       LEDGER,
-      new MemoryArchiveFiles(fs.files),
+      { archives: new MemoryArchiveFiles(fs.files) },
     );
     const result = await ledger.record({
       source: "claude",
