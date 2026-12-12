@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import { test, vi } from "vitest";
-import type { Json } from "./gateway-proof.js";
 import {
   allowPolicy,
   connectCommand,
@@ -14,6 +13,7 @@ import {
 } from "./network-policy-proof.js";
 import { pairEnforces } from "./network-policy-pair.js";
 import type { PairObservation } from "./network-policy-pair.js";
+import type { Json } from "./network-policy-proof.js";
 
 vi.mock("./network-policy-pair.js", () => ({ pairEnforces: vi.fn() }));
 
@@ -24,11 +24,15 @@ const options = {
 const enrolled = throwawayNames("a1b2c3", "enrolled");
 const unenrolled = throwawayNames("a1b2c3", "unenrolled");
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
 function get(value: unknown, path: string): unknown {
   return path
     .split(".")
     .reduce<unknown>(
-      (node, key) => (node as Record<string, unknown> | undefined)?.[key],
+      (node, key) => (isRecord(node) ? node[key] : undefined),
       value,
     );
 }

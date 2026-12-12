@@ -1,7 +1,7 @@
-import type { Json } from "./gateway-proof.js";
 import { pairEnforces } from "./network-policy-pair.js";
 import type { Connection, PairObservation } from "./network-policy-pair.js";
 
+export type Json = Record<string, unknown>;
 export type Pair = "enrolled" | "unenrolled";
 export type Verdict = "enforced" | "not enforced" | "mixed";
 
