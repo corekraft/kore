@@ -90,6 +90,7 @@ export interface FlagEntry {
   neverRetire?: boolean;
   retired?: boolean;
   requires?: string[];
+  requiresAny?: string[];
   pending?: boolean;
   notApplicable?: string[];
   reason?: string;

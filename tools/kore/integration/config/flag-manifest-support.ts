@@ -1,3 +1,9 @@
+import {
+  loadRepository,
+  validateRepository,
+} from "../../src/config/index.js";
+import type { Repository } from "../../src/config/index.js";
+
 export const vpsAppliedFlags = [
   "agentgateway-mesh-enrollment",
   "autoscaling-defaults",
@@ -29,6 +35,7 @@ export const vpsAppliedFlags = [
   "platform-recovery-hold",
   "platform-shared-gateway",
   "service-listener-sets",
+  "external-gateway-static-listener",
   "external-gateway",
   "external-gateway-limits",
   "external-dns",
@@ -91,3 +98,22 @@ export const vpsAppliedFlags = [
   "host-update-shadow",
   "image-scan-report",
 ];
+
+export async function withFeatures(
+  name: string,
+  features: Record<string, boolean>,
+): Promise<Repository> {
+  const base = await loadRepository(name);
+  return {
+    ...base,
+    environment: { ...base.environment, features: { ...features } },
+  };
+}
+
+export async function rejectionOf(repository: Repository): Promise<string> {
+  return validateRepository(repository).then(
+    () => "",
+    (error: unknown) =>
+      error instanceof Error ? error.message : String(error),
+  );
+}

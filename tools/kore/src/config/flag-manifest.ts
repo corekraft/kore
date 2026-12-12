@@ -62,6 +62,23 @@ function requiresErrors(entry: FlagEntry, declared: Set<string>): string[] {
   });
 }
 
+function requiresAnyErrors(entry: FlagEntry, declared: Set<string>): string[] {
+  const requiresAny: unknown = entry.requiresAny;
+  if (
+    !Array.isArray(requiresAny) ||
+    !requiresAny.every((name) => typeof name === "string")
+  ) {
+    return [`flag ${entry.name} requiresAny must be a list of flag names`];
+  }
+  return requiresAny.flatMap((needed: string) =>
+    declared.has(needed)
+      ? []
+      : [
+          `flag ${entry.name} requires ${needed}, which has no entry in ${flagManifestPath}; declare ${needed} in the manifest or drop it from the requiresAny of ${entry.name}`,
+        ],
+  );
+}
+
 export function notApplicableReason(
   manifest: FlagManifest,
   name: string,
@@ -181,6 +198,9 @@ function entryErrors(manifest: FlagManifest): string[] {
     if (entry.requires !== undefined) {
       errors.push(...requiresErrors(entry, declared));
     }
+    if (entry.requiresAny !== undefined) {
+      errors.push(...requiresAnyErrors(entry, declared));
+    }
     if (
       entry.neverRetire !== undefined &&
       typeof entry.neverRetire !== "boolean"
@@ -265,6 +285,25 @@ function requiresOverlayErrors(repository: Repository): string[] {
   );
 }
 
+function requiresAnyOverlayErrors(repository: Repository): string[] {
+  const { environment, flags } = repository;
+  const env = environment.name;
+  const features = environment.features ?? {};
+  return Object.keys(features).flatMap((name) => {
+    const needed = flagEntry(flags, name)?.requiresAny;
+    if (
+      features[name] !== true ||
+      !Array.isArray(needed) ||
+      needed.some((flag) => features[flag] === true)
+    ) {
+      return [];
+    }
+    return [
+      `flag ${name} is on in the ${env} overlay but requires one of ${needed.join(" or ")}, and none is on there; set ${needed.map((flag) => `"${flag}": true`).join(" or ")} in the ${env} overlay, or turn ${name} off`,
+    ];
+  });
+}
+
 export function flagManifestErrors(repository: Repository): string[] {
   if (!Array.isArray(repository.flags?.flags)) {
     return [`${flagManifestPath} must declare a flags list`];
@@ -274,6 +313,7 @@ export function flagManifestErrors(repository: Repository): string[] {
     ...deadEdgeErrors(repository.flags),
     ...overlayFlagErrors(repository),
     ...requiresOverlayErrors(repository),
+    ...requiresAnyOverlayErrors(repository),
     ...retiredOverlayErrors(repository),
   ];
 }
