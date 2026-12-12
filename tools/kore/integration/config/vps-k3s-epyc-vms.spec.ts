@@ -128,21 +128,33 @@ test("the kubeconfig the role writes names the API host, so a VM's file points a
   assert.doesNotMatch(write, /'https:\/\/' ~ inventory_hostname/);
 });
 
-const SECRET_TASKS = [
+const KUBECONFIG_TASKS = [
   "Read the cluster kubeconfig",
   "Write the kubeconfig on the controller",
+];
+
+const REGISTRY_TASKS = [
   "Look for the registry's TLS Secret on the cluster",
   "Read the registry's public CA from the cluster",
   "Refuse a registry CA that is not a bare certificate",
   "Install the registry's public CA on the node",
 ];
 
-test("each task that reads or writes the kubeconfig or a registry Secret sets no_log and diff false, so the role prints neither", async () => {
+test("each task that reads or writes the kubeconfig sets no_log and diff false, so the role prints no key or token", async () => {
   const tasks = await readRoot("infra/hosts/vps/roles/k3s/tasks/main.yaml");
-  for (const name of SECRET_TASKS) {
+  for (const name of KUBECONFIG_TASKS) {
     const block = taskBlock(tasks, name);
     assert.match(block, /^ {2}no_log: true$/m, name);
     assert.match(block, /^ {2}diff: false$/m, name);
+  }
+});
+
+test("each task that reads a registry Secret or its CA sets diff false and not no_log, so an assert or kubectl error still names its cause", async () => {
+  const tasks = await readRoot("infra/hosts/vps/roles/k3s/tasks/main.yaml");
+  for (const name of REGISTRY_TASKS) {
+    const block = taskBlock(tasks, name);
+    assert.match(block, /^ {2}diff: false$/m, name);
+    assert.doesNotMatch(block, /^ {2}no_log:/m, name);
   }
 });
 
