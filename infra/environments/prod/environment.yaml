@@ -53,6 +53,7 @@
       "workload-defaults-admission": false,
       "external-gateway-suborg-routes": false,
       "k3s-kubelet-reserves": false,
+      "golden-path-follow-main": false,
       "epyc-public-ports": false
     },
   "secrets": { "storeName": "platform-secrets", "sourceNamespace": "external" },

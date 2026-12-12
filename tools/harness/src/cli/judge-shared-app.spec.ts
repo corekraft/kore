@@ -26,6 +26,7 @@ vi.mock("../judge/index.js", async (importOriginal) => ({
   applyChecklist: vi.fn(),
   charterGuardOn: vi.fn(),
   guardCharter: vi.fn(),
+  mergedResultGateOn: vi.fn(),
   modesFrom: vi.fn(),
   precheck: vi.fn(),
 }));
@@ -40,7 +41,10 @@ vi.mock("../runtime/index.js", async (importOriginal) => ({
 vi.mock("./judge-evidence.js");
 vi.mock("./judge-self-change.js");
 
-const MODES = { scan: "audit" } as unknown as ItemModes;
+const MODES = {
+  scan: "audit",
+  "merged-result": "audit",
+} as unknown as ItemModes;
 const INVENTORY = {} as Awaited<ReturnType<typeof readInventory>>;
 const readFile = vi.fn();
 const context = () =>

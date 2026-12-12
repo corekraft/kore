@@ -242,6 +242,9 @@ function workloadFlagValues(repository: Repository) {
     true
       ? { goldenPathExternalFrontend: true }
       : {}),
+    ...(repository.environment.features?.["golden-path-follow-main"] === true
+      ? { followMain: true }
+      : {}),
   };
 }
 
