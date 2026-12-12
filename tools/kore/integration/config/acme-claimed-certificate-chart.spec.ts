@@ -121,7 +121,7 @@ test("with service-listener-sets off, claimed names and an issuer render no Cert
   expect(certificates(off)).toEqual([]);
 });
 
-test("a claimed name on an internal service renders no Certificate", async () => {
+test("with service-listener-sets on, a claimed name on an internal service renders no Certificate", async () => {
   const rendered = await render(suborg, ...edge("internal", []), ...claimed, ...flagOn);
   expect(certificates(rendered)).toEqual([]);
 });
