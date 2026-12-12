@@ -16,6 +16,7 @@ import { backupFactsHelmArgs } from "./backup-facts-values.js";
 import { canaryProberHelmArgs } from "./canary-prober-values.js";
 import { goldenPathArgs } from "./golden-path-args.js";
 import { platformChartArgs } from "./platform-chart-args.js";
+import { sloValueHelmArgs } from "./slo-values.js";
 
 export function trailingArgs(
   repository: Repository,
@@ -48,6 +49,11 @@ function alertAndServiceArgs(
       deliveredServiceRecords(repository).map(({ name }) => name),
     ),
     ...probeTargetHelmArgs(
+      repository.environment,
+      component.name,
+      deliveredServiceRecords(repository),
+    ),
+    ...sloValueHelmArgs(
       repository.environment,
       component.name,
       deliveredServiceRecords(repository),

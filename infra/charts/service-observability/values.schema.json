@@ -24,6 +24,27 @@
         "not": { "pattern": "--" }
       }
     },
+    "slos": {
+      "description": "The SLO of each Service that declares one, keyed by Service name. Empty for a Service with no SLO. No template reads it yet.",
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["objective", "errorQuery", "totalQuery"],
+        "properties": {
+          "objective": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "exclusiveMaximum": 100
+          },
+          "errorQuery": { "type": "string", "minLength": 1 },
+          "totalQuery": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
     "alerts": {
       "type": "object",
       "additionalProperties": false,

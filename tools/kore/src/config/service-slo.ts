@@ -1,5 +1,11 @@
 export const serviceSloFieldFlag = "service-slo-field";
 
+export interface ServiceSlo {
+  objective: number;
+  errorQuery: string;
+  totalQuery: string;
+}
+
 export interface ServiceSloInput {
   file: string;
   manifest: unknown;
