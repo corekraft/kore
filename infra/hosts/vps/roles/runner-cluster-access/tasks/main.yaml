@@ -12,6 +12,15 @@
   no_log: true
   diff: false
 
+- name: Own the runner's client key
+  ansible.builtin.file:
+    path: "{{ epyc_runner_key }}"
+    owner: "{{ epyc_runner_user }}"
+    group: "{{ epyc_runner_user }}"
+    mode: "0600"
+  no_log: true
+  diff: false
+
 - name: Read how long the runner's client certificate has left
   ansible.builtin.command: {argv: [openssl, x509, -checkend, "{{ epyc_runner_renew_within_seconds }}", -noout, -in, "{{ epyc_runner_cert }}"]}
   register: epyc_runner_cert_due
@@ -99,4 +108,4 @@
   register: epyc_runner_binding
   delegate_to: "{{ epyc_runner_cluster }}"
   become: true
-  changed_when: "'unchanged' not in epyc_runner_binding.stdout"
+  changed_when: "'created' in epyc_runner_binding.stdout or 'configured' in epyc_runner_binding.stdout"

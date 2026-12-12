@@ -104,6 +104,6 @@ test("a second run reports no change from the cluster access, because kubectl sa
   const tasks = await readRoot(`${ROLE}/tasks/main.yaml`);
   assert.match(
     taskBlock(tasks, "Apply the runner's access on kore-nonprod"),
-    /^ {2}changed_when: "'unchanged' not in epyc_runner_binding\.stdout"$/m,
+    /^ {2}changed_when: "'created' in epyc_runner_binding\.stdout or 'configured' in epyc_runner_binding\.stdout"$/m,
   );
 });
