@@ -7,7 +7,7 @@ last-verified: 2026-11-14
 
 # ADR 0053: Keep a forensic telemetry archive in Quickwit on the object store
 
-Source: [`docs/vision.md` § Observability Out of the Box](../../../vision.md#observability-out-of-the-box)
+Source: [kore-vision `docs/vision.md` § Observability Out of the Box](https://github.com/corekraft/kore-vision/blob/main/docs/vision.md#observability-out-of-the-box)
 
 Refines: [ADR 0019](0019-telemetry-pipeline-wiring.md),
 [ADR 0050](0050-tenant-telemetry-isolation.md), and

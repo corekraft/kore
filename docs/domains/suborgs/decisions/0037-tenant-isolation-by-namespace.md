@@ -7,7 +7,7 @@ last-verified: 2026-11-23
 
 # ADR 0037: Isolate tenants by namespace in one shared cluster
 
-Source: [`docs/vision.md` § Tenancy Model](../../../vision.md#tenancy-model)
+Source: [kore-vision `docs/vision.md` § Tenancy Model](https://github.com/corekraft/kore-vision/blob/main/docs/vision.md#tenancy-model)
 
 Refines: [ADR 0025](../../mesh-security/decisions/0025-application-namespace-ambient-enrollment.md), once the
 `Service` API exists.
