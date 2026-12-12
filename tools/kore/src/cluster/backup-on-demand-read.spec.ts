@@ -107,6 +107,13 @@ test("names the job and the cluster when the job cannot be read", async () => {
   );
 });
 
+test("names the kubectl command, and that its output is not JSON, when kubectl prints no JSON", async () => {
+  const { runner } = cluster({ job: ["not json"] });
+  await expect(readJobState(runner, CONTEXT, JOB)).rejects.toThrow(
+    `the output of \`kubectl --context ${CONTEXT} get job ${JOB} -n ${NAMESPACE} -o json\` is not JSON: `,
+  );
+});
+
 test("refuses while a daily backup job is active, naming that job", async () => {
   const { runner } = cluster({
     jobs: [activeJob(`${dailyBackupCronJob}-20261212030000`)],

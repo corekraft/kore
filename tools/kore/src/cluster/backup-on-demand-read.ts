@@ -32,8 +32,14 @@ export async function kubectl(
   return stdout;
 }
 
-function parseJson<T>(text: string): T {
-  return JSON.parse(text || "{}") as T;
+function parseJson<T>(text: string, command: string): T {
+  try {
+    return JSON.parse(text || "{}") as T;
+  } catch (error) {
+    throw new Error(
+      `the output of \`${command}\` is not JSON: ${errorText(error)}. Run that command by hand to see what it printed; it must print one JSON object`,
+    );
+  }
 }
 
 function isMissing(error: unknown): boolean {
@@ -93,7 +99,10 @@ export async function refuseActiveDump(
   const items =
     parseJson<{
       items?: { metadata?: { name?: string }; status?: { active?: number } }[];
-    }>(stdout).items ?? [];
+    }>(
+      stdout,
+      `kubectl --context ${context} get jobs -n ${backupJobNamespace} -o json`,
+    ).items ?? [];
   const active = items.find(
     (item) =>
       (item.metadata?.name ?? "").startsWith(`${dailyBackupCronJob}-`) &&
@@ -129,7 +138,11 @@ export async function readFreshness(
       `could not read the freshness record in ${context}: ${errorText(error)}. Check the cluster with kubectl --context ${context} cluster-info`,
     );
   }
-  const data = parseJson<{ data?: Record<string, string> }>(stdout).data ?? {};
+  const data =
+    parseJson<{ data?: Record<string, string> }>(
+      stdout,
+      `kubectl --context ${context} get configmap ${freshnessConfigMap} -n ${freshnessNamespace} -o json`,
+    ).data ?? {};
   return new Map(
     Object.entries(data).map(([database, text]) => [
       database,
@@ -164,7 +177,10 @@ export async function readJobState(
       status?: {
         conditions?: { type?: string; status?: string; reason?: string }[];
       };
-    }>(stdout).status?.conditions ?? [];
+    }>(
+      stdout,
+      `kubectl --context ${context} get job ${job} -n ${backupJobNamespace} -o json`,
+    ).status?.conditions ?? [];
   const failed = conditions.find(
     (condition) => condition.type === "Failed" && condition.status === "True",
   );
