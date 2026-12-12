@@ -212,6 +212,8 @@ spec:
                   properties:
                     objective:
                       type: number
+                      exclusiveMinimum: 0
+                      exclusiveMaximum: 100
                       description: "the target percentage, above 0 and below 100, such as 99.9"
                     errorQuery:
                       type: string
