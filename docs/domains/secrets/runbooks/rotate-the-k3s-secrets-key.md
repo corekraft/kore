@@ -11,7 +11,8 @@ An operator runs this runbook by hand. No timer, schedule or workflow rotates th
 
 ## Before you start
 
-- Log in to the k3s server host as the `debian` user. Use `sudo` for each command.
+- This runbook applies to the host `kore-vps` in the vps environment, and to no other host.
+- Log in to `kore-vps` as the `debian` user. Use `sudo` for each command.
 - The host runs one k3s server. Rotation runs on that server only.
 - Do not print, copy or paste the key file at `/var/lib/rancher/k3s/server/cred/encryption-config.json`.
 - Do not copy the k3s data directory off the host while you run this runbook.
