@@ -38,6 +38,8 @@ owns:
     "tools/kore/src/platform/render*",
     "tools/kore/src/platform/up.ts",
     "tools/kore/src/platform/up.spec.ts",
+    "tools/kore/src/platform/up-finish.ts",
+    "tools/kore/src/platform/up-pull-secrets.spec.ts",
     "tools/kore/src/platform/status.ts",
     "tools/kore/src/platform/status.spec.ts",
     "tools/kore/src/platform/lifecycle*",
