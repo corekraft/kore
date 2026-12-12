@@ -25,8 +25,6 @@ owns:
     "tools/kore/package-lock.json",
     "tools/harness/package-lock.json",
     "docs/index.md",
-    "docs/vision.md",
-    "docs/vision.html",
     "docs/decisions/**",
     "docs/domains/context-map.md",
     "infra/plans/**",

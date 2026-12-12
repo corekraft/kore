@@ -1,0 +1,31 @@
+- name: Converge the kore-epyc host
+  hosts: kore-epyc
+  roles:
+    - base
+    - tailscale
+    - sshd
+    - neovim
+    - hc
+    - epyc-storage
+    - epyc-vms
+    - epyc-network
+
+- name: Converge the k3s VMs of kore-epyc
+  hosts: kore-prod:kore-nonprod
+  roles:
+    - base
+    - sshd
+    - hc
+    - epyc-guest-keys
+
+- name: Converge the agent runner VM
+  hosts: kore-agent-runner
+  roles:
+    - base
+    - sshd
+    - hc
+    - agents
+    - agents-housekeeping
+    - role: epyc-guest-keys
+      vars:
+        epyc_guest_keys_users: [debian, agent]

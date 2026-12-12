@@ -7,7 +7,7 @@ last-verified: 2026-11-14
 
 # ADR 0045: Serve static frontends in the cluster as signed images
 
-Source: [`docs/vision.md` § The Golden Path: Frontend, BFF, Data](../../../vision.md#the-golden-path-frontend-bff-data)
+Source: [kore-vision `docs/vision.md` § The Golden Path: Frontend, BFF, Data](https://github.com/corekraft/kore-vision/blob/main/docs/vision.md#the-golden-path-frontend-bff-data)
 
 ## Context
 

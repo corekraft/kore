@@ -1,0 +1,53 @@
+- name: Read the VM {{ vm.name }}
+  ansible.builtin.command: incus info {{ vm.name }}
+  register: epyc_vm_info
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Create the VM {{ vm.name }}
+  ansible.builtin.command:
+    argv:
+      - incus
+      - launch
+      - "{{ epyc_vms_image }}"
+      - "{{ vm.name }}"
+      - --vm
+    stdin: "{{ lookup('ansible.builtin.template', 'instance.yaml.j2') }}"
+  when: epyc_vm_info.rc != 0
+  changed_when: true
+
+- name: Read the CPU and memory limits of {{ vm.name }}
+  ansible.builtin.command: incus config get {{ vm.name }} {{ item }}
+  loop:
+    - limits.cpu
+    - limits.memory
+  register: epyc_vm_limits
+  changed_when: false
+  check_mode: false
+  when: epyc_vm_info.rc == 0
+
+- name: Set the CPU and memory limits of {{ vm.name }}
+  ansible.builtin.command: incus config set {{ vm.name }} {{ item.item }}={{ epyc_vm_want[item.item] }}
+  vars:
+    epyc_vm_want:
+      limits.cpu: "{{ vm.cpus | string }}"
+      limits.memory: "{{ vm.memory }}"
+  loop: "{{ epyc_vm_limits.results | default([]) }}"
+  loop_control:
+    label: "{{ item.item | default('') }}"
+  when:
+    - epyc_vm_info.rc == 0
+    - item.stdout | trim != epyc_vm_want[item.item]
+  changed_when: true
+
+- name: Read the state of {{ vm.name }}
+  ansible.builtin.command: incus list {{ vm.name }} --format csv --columns s
+  register: epyc_vm_state
+  changed_when: false
+  check_mode: false
+
+- name: Start the stopped VM {{ vm.name }}
+  ansible.builtin.command: incus start {{ vm.name }}
+  when: epyc_vm_state.stdout | trim != "RUNNING"
+  changed_when: true

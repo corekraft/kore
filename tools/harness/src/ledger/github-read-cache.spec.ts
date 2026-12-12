@@ -1,9 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { repositoryGraphql } from "./github-graphql.js";
+import { checkOutcome } from "./check-outcome.js";
 import { pollReadCache, readCachePath } from "./github-read-cache.js";
 import { fakeClock, fakeFileSystem, fakeRunner } from "./ledger-support.js";
 import { acquire } from "./poll-lock.js";
 
+vi.mock("./check-outcome.js", () => ({ checkOutcome: vi.fn() }));
 vi.mock("./github-graphql.js", () => ({ repositoryGraphql: vi.fn() }));
 vi.mock("./poll-lock.js", () => ({ acquire: vi.fn() }));
 
@@ -11,13 +13,37 @@ const PATH = "/repo/.kore/state/github-read-cache.json";
 const LOCK = `${PATH}.lock`;
 const READ_START = "2026-01-02T03:00:00.000Z";
 
+const CHECK_URL = "https://github.com/corekraft/kore/actions/runs/1";
+
 const pull = {
   number: 7,
   headRefOid: "abc123",
   mergeable: "MERGEABLE",
   reviewDecision: "APPROVED",
   labels: { nodes: [{ name: "shape:impl" }] },
-  commits: { nodes: [{ commit: { statusCheckRollup: { state: "SUCCESS" } } }] },
+  commits: {
+    nodes: [
+      {
+        commit: {
+          statusCheckRollup: {
+            state: "SUCCESS",
+            contexts: {
+              totalCount: 2,
+              nodes: [
+                {
+                  name: "check",
+                  status: "COMPLETED",
+                  conclusion: "SUCCESS",
+                  detailsUrl: CHECK_URL,
+                },
+                { context: "scan", state: "FAILURE", targetUrl: CHECK_URL },
+              ],
+            },
+          },
+        },
+      },
+    ],
+  },
 };
 
 const issue = {
@@ -94,6 +120,10 @@ describe("pollReadCache writes what GitHub holds", () => {
     vi.mocked(acquire).mockResolvedValue(heldLock());
     vi.mocked(repositoryGraphql).mockResolvedValue(answer([pull], [issue]));
 
+    vi.mocked(checkOutcome)
+      .mockReturnValueOnce("pass")
+      .mockReturnValueOnce("fail");
+
     expect((await pollReadCache(d)).ok).toBe(true);
     expect(repositoryGraphql).toHaveBeenCalledTimes(1);
     expect(repositoryGraphql).toHaveBeenCalledWith(
@@ -113,6 +143,10 @@ describe("pollReadCache writes what GitHub holds", () => {
           mergeable: "MERGEABLE",
           reviewDecision: "APPROVED",
           checks: "SUCCESS",
+          checkRuns: [
+            { name: "check", outcome: "pass", url: CHECK_URL },
+            { name: "scan", outcome: "fail", url: CHECK_URL },
+          ],
           labels: ["shape:impl"],
         },
       ],

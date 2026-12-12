@@ -7,7 +7,7 @@ last-verified: 2026-11-14
 
 # ADR 0038: Cap organization depth at four and label namespaces by tenant and organization
 
-Source: [`docs/vision.md` § Tenancy Model](../../../vision.md#tenancy-model)
+Source: [kore-vision `docs/vision.md` § Tenancy Model](https://github.com/corekraft/kore-vision/blob/main/docs/vision.md#tenancy-model)
 
 ## Context
 

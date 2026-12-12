@@ -66,8 +66,21 @@ describe("the agents role installs the stage-ledger copy timer only while its lo
 
   it("reads the flag from the local overlay, off when that overlay does not set it", () => {
     expect(read("defaults/main.yaml")).toMatch(
-      /^agents_ledger_copy_enabled: "\{\{ agents_local_environment\.features\['kore-ledger-copy-timer'\] \| default\(false\) \}\}"$/m,
+      /^agents_ledger_copy_enabled: "\{\{ agents_loop_host and agents_local_environment\.features\['kore-ledger-copy-timer'\] \| default\(false\) \}\}"$/m,
     );
+  });
+
+  it("stays off on the agent runner, since its inventory sets agents_loop_host to false", () => {
+    const inventory = readFileSync(
+      join(INFRA, "hosts/vps/inventory.yaml"),
+      "utf8",
+    );
+    const runner = inventory
+      .split("    kore-agent-runner:\n")[1]
+      ?.split(/\n {4}\S/)[0];
+
+    expect(runner).toBeDefined();
+    expect(runner).toMatch(/^ {6}agents_loop_host: false$/m);
   });
 
   it("turns the flag on in local only, so the local overlay governs kore-agents and no other host", () => {
