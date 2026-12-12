@@ -421,7 +421,7 @@
       {
         "name": "database-backups",
         "kind": "feature",
-        "applies": ["local", "vps", "managed-example"],
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
         "notApplicable": ["local", "managed-example"],
         "reason": "The scheduled backup job is a vps job; local backs up with kore data export (ADR 0155)."
       },

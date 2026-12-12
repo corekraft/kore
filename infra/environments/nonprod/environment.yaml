@@ -38,6 +38,7 @@
     {
       "autoscaling-defaults": false,
       "canary-prober": false,
+      "database-backups": false,
       "event-push-target": false,
       "external-dns": false,
       "ingress-agentgateway": false,
@@ -53,6 +54,20 @@
       "workload-defaults-admission": false,
       "external-gateway-suborg-routes": false,
       "k3s-kubelet-reserves": false
+    },
+  "backup":
+    {
+      "target":
+        {
+          "kind": "off-host",
+          "endpoint": "https://s3.example.com",
+          "bucket": "kore-backups",
+          "region": "auto",
+          "pathStyle": true,
+          "credentials": { "secret": "backup-write" }
+        },
+      "retention": { "daily": 14 },
+      "schedule": "09:00"
     },
   "secrets": { "storeName": "platform-secrets", "sourceNamespace": "external" },
   "telemetry":
