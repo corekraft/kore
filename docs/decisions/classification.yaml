@@ -1152,4 +1152,9 @@
       "home": "evidence-activation",
       "why": "The local activation rule for flags, which says what a flag turned on in local rests on.",
     },
+  "0257":
+    {
+      "home": "host-node",
+      "why": "The layout of the kore-epyc host: its disks, its three Incus VMs and the firewall between them.",
+    },
 }
