@@ -112,6 +112,6 @@ test("a requiresAny that names an undeclared flag is refused, naming the flag an
     },
   );
   expect(flagManifestErrors(repository)).toEqual([
-    "flag external-gateway requires service-listener-sets, which has no entry in infra/catalog/flags.yaml; declare service-listener-sets in the manifest or drop it from the requiresAny of external-gateway",
+    "flag external-gateway lists service-listener-sets in requiresAny, which has no entry in infra/catalog/flags.yaml; declare service-listener-sets in the manifest or drop it from the requiresAny of external-gateway",
   ]);
 });

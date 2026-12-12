@@ -74,7 +74,7 @@ function requiresAnyErrors(entry: FlagEntry, declared: Set<string>): string[] {
     declared.has(needed)
       ? []
       : [
-          `flag ${entry.name} requires ${needed}, which has no entry in ${flagManifestPath}; declare ${needed} in the manifest or drop it from the requiresAny of ${entry.name}`,
+          `flag ${entry.name} lists ${needed} in requiresAny, which has no entry in ${flagManifestPath}; declare ${needed} in the manifest or drop it from the requiresAny of ${entry.name}`,
         ],
   );
 }
