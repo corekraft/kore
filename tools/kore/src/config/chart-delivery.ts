@@ -1,6 +1,7 @@
 import { platformOwnedClaims } from "./backup-claims.js";
 import { internalGateway } from "./gateways.js";
 import {
+  argocdCoreSyncWavesFlag,
   databaseBackupsFlag,
   databaseRoleSplitFlag,
   databaseRoutesFlag,
@@ -16,7 +17,7 @@ import {
 } from "./features.js";
 import { platformPlan, platformWildcard } from "./platform-domain.js";
 import { serviceNamespace } from "./service-namespace.js";
-import type { Repository } from "./types.js";
+import type { Component, Repository } from "./types.js";
 
 export const backupCopyNamespace = "kore-backup";
 
@@ -29,6 +30,7 @@ export interface ChartDeliveryValues {
   platformDomain: string;
   platformHostname: string;
   releaseValues?: Record<string, string[]>;
+  releaseOrder?: string[];
   databaseRoutes?: true;
   serviceClassInstances?: true;
   databaseRoleSplit?: true;
@@ -148,6 +150,15 @@ function platformMirrorValues(
     : {};
 }
 
+function releaseOrderValues(
+  repository: Repository,
+  components: readonly Component[],
+): Pick<ChartDeliveryValues, "releaseOrder"> {
+  return featureEnabled(repository.environment, argocdCoreSyncWavesFlag)
+    ? { releaseOrder: components.map(({ name }) => name) }
+    : {};
+}
+
 function externalGatewayAdmissionValues(
   repository: Repository,
 ): Pick<ChartDeliveryValues, "externalGatewayAdmission"> {
@@ -167,7 +178,6 @@ export function chartDeliveryValues(
   const entries = entriesOf(lock)!;
   const components = handedOver(repository);
   const { domain, organizationId } = platformPlan(repository.environment);
-  const routes = featureEnabled(repository.environment, databaseRoutesFlag);
   return {
     ...(featureEnabled(
       repository.environment,
@@ -188,6 +198,7 @@ export function chartDeliveryValues(
       ? { dynamicDdlCredential: true as const }
       : {}),
     ...platformMirrorValues(repository),
+    ...releaseOrderValues(repository, components),
     ...(featureEnabled(repository.environment, inClusterCaFlag)
       ? { inClusterCa: true as const }
       : {}),
@@ -201,7 +212,7 @@ export function chartDeliveryValues(
     ...(featureEnabled(repository.environment, platformSyncWindowFlag)
       ? { syncWindow: true as const }
       : {}),
-    ...(routes
+    ...(featureEnabled(repository.environment, databaseRoutesFlag)
       ? {
           databaseRoutes: true as const,
           organizationId,
