@@ -15,19 +15,6 @@ import { serviceRecords } from "./golden-path-delivery-database-claims.js";
 import { deliveredNamespace } from "./golden-path-delivery-namespace-move.js";
 import { pollUntil, ReadinessTimeout } from "./readiness-poll.js";
 
-function deliveryTimeout(repository: Repository): string {
-  const { name } = repository.environment;
-  const component = enabledComponents(repository).find(
-    (candidate) => candidate.name === "kore-golden-path-delivery",
-  );
-  if (component === undefined) {
-    throw new Error(
-      `kore-golden-path-delivery is not enabled in ${name}, so kore has no wait time for its namespaces; enable its featureFlag in the ${name} overlay`,
-    );
-  }
-  return component.timeout;
-}
-
 async function awaitNamespace(
   repository: Repository,
   runner: Runner,
@@ -60,21 +47,24 @@ export async function applyGoldenPathPullSecrets(
   if (golden === undefined || !koreManagesRegistryAuth(repository)) {
     return;
   }
-  const { environment } = repository;
-  const appDelivery = featureEnabled(environment, appDeliveryFlag);
-  if (!appDelivery && !featureEnabled(environment, goldenPathAppImagesFlag)) {
+  const { name } = repository.environment;
+  const appDelivery = featureEnabled(repository.environment, appDeliveryFlag);
+  if (
+    !appDelivery &&
+    !featureEnabled(repository.environment, goldenPathAppImagesFlag)
+  ) {
     return;
   }
   const locked = new Set(
     (repository.applicationImages ?? []).map(({ service }) => service),
   );
-  const records = await serviceRecords(repository, runner, golden.revision);
   const namespaces = new Set(
-    records
+    (await serviceRecords(repository, runner, golden.revision))
       .filter(
-        ({ name }) =>
-          (name !== "undercurrent" || golden.undercurrentDelivery === true) &&
-          (appDelivery || locked.has(name)),
+        (record) =>
+          (record.name !== "undercurrent" ||
+            golden.undercurrentDelivery === true) &&
+          (appDelivery || locked.has(record.name)),
       )
       .map((record) =>
         deliveredNamespace(
@@ -87,7 +77,14 @@ export async function applyGoldenPathPullSecrets(
   if (namespaces.size === 0) {
     return;
   }
-  const timeout = deliveryTimeout(repository);
+  const timeout = enabledComponents(repository).find(
+    (component) => component.name === "kore-golden-path-delivery",
+  )?.timeout;
+  if (timeout === undefined) {
+    throw new Error(
+      `kore-golden-path-delivery is not enabled in ${name}, so kore has no wait time for its namespaces; enable its featureFlag in the ${name} overlay`,
+    );
+  }
   const credential = await loadRegistryCredential(repository, runner, "read");
   for (const namespace of namespaces) {
     await awaitNamespace(repository, runner, namespace, timeout);

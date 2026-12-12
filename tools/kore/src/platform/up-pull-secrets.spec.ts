@@ -14,9 +14,9 @@ import {
   reconcileConfigurations,
   reconcileStagedConfigurations,
 } from "./handover.js";
-import { platformUp } from "./up.js";
-import { checkOrphansOrRemove } from "./rollout-removal.js";
 import type { ReadinessEvidence } from "./readiness-manifest.js";
+import { checkOrphansOrRemove } from "./rollout-removal.js";
+import { platformUp } from "./up.js";
 import { writePlatformState } from "./platform-state.js";
 import { fakeRepository, fakeRunner } from "./platform-support.js";
 
@@ -30,16 +30,6 @@ vi.mock("./rollout-removal.js");
 vi.mock("./platform-state.js");
 
 const local = fakeRepository({ provider: "k3d" });
-const openEvidence: ReadinessEvidence = {
-  manifestVersion: 1,
-  environment: "local",
-  context: "k3d-kore-local",
-  generation: "g",
-  state: "open",
-  evaluatedAt: "2026-11-14T08:00:00.000Z",
-  requirements: [],
-  failures: [],
-};
 let order: string[];
 
 beforeEach(() => {
@@ -51,6 +41,7 @@ beforeEach(() => {
   });
   vi.mocked(installLocalTrust).mockImplementation(step("trust"));
   vi.mocked(reconcileConfigurations).mockImplementation(step("configure"));
+  vi.mocked(checkOrphansOrRemove).mockImplementation(step("orphans"));
   vi.mocked(applyGoldenPathPullSecrets).mockImplementation(
     step("pull-secrets"),
   );
@@ -60,16 +51,13 @@ beforeEach(() => {
   vi.mocked(enrollPlatformNamespaces).mockImplementation(step("enroll"));
   vi.mocked(openApplicationAdmission).mockImplementation(async () => {
     order.push("open-gate");
-    return openEvidence;
+    return {} as ReadinessEvidence;
   });
   vi.mocked(writePlatformState).mockImplementation(async (_repo, status) => {
     order.push(`state:${status}`);
   });
   vi.mocked(isLocalProvider).mockReturnValue(true);
   vi.mocked(orphanCheckDeferred).mockReturnValue(true);
-  vi.mocked(checkOrphansOrRemove).mockImplementation(async () => {
-    order.push("orphans");
-  });
 });
 
 test("the pull secrets step runs after the configuration and the orphan check, and before the delivery wait", async () => {

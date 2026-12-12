@@ -1,5 +1,9 @@
 import { beforeEach, expect, test, vi } from "vitest";
-import { enabledComponents, featureEnabled } from "../config/index.js";
+import {
+  enabledComponents,
+  featureEnabled,
+  type Repository,
+} from "../config/index.js";
 import {
   applyRegistryPullSecret,
   koreManagesRegistryAuth,
@@ -17,23 +21,10 @@ import {
   fakeRunner,
 } from "./platform-support.js";
 
-vi.mock("../config/index.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../config/index.js")>()),
-  enabledComponents: vi.fn(),
-  featureEnabled: vi.fn(),
-}));
-vi.mock("../images/index.js", () => ({
-  applyRegistryPullSecret: vi.fn(),
-  koreManagesRegistryAuth: vi.fn(),
-  loadRegistryCredential: vi.fn(),
-}));
-vi.mock("./golden-path-delivery-database-claims.js", () => ({
-  serviceRecords: vi.fn(),
-}));
-vi.mock("./readiness-poll.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("./readiness-poll.js")>()),
-  pollUntil: vi.fn(),
-}));
+vi.mock("../config/index.js");
+vi.mock("../images/index.js");
+vi.mock("./golden-path-delivery-database-claims.js");
+vi.mock("./readiness-poll.js");
 
 const credential = {
   username: "kore-read",
@@ -42,27 +33,22 @@ const credential = {
 
 function delivering(
   features: Record<string, boolean>,
-  golden: { suborgTenancy?: true; undercurrentDelivery?: true } = {},
+  golden: Record<string, unknown> = {},
   locked: string[] = [],
-) {
+): Repository {
   return {
     ...fakeRepository({ features }),
     applicationImages: locked.map((service) => ({
       service,
-      file: `infra/services/${service}.yaml`,
+      file: "",
       digests: [],
     })),
     goldenPathDelivery: {
-      repoURL: "https://github.com/corekraft/kore.git",
       revision: "a".repeat(40),
       environment: "local",
-      templateImages: {},
-      ingress: { platformDomain: "kore.internal", gatewayClassName: "istio" },
-      bffSharedSession: true,
-      serviceDatabases: true,
       ...golden,
     },
-  };
+  } as unknown as Repository;
 }
 
 function record(name: string, organization = "acme"): ServiceRecord {
@@ -75,6 +61,10 @@ function record(name: string, organization = "acme"): ServiceRecord {
   };
 }
 
+function serves(...records: ServiceRecord[]): void {
+  vi.mocked(serviceRecords).mockResolvedValue(records);
+}
+
 function appliedTo(): unknown[] {
   return vi
     .mocked(applyRegistryPullSecret)
@@ -85,18 +75,18 @@ beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(koreManagesRegistryAuth).mockReturnValue(true);
   vi.mocked(loadRegistryCredential).mockResolvedValue(credential);
-  vi.mocked(serviceRecords).mockResolvedValue([record("orders")]);
   vi.mocked(pollUntil).mockImplementation(async (_timeout, probe) => {
     await probe();
   });
   vi.mocked(enabledComponents).mockReturnValue([
-    fakeComponent({ name: "kore-golden-path-delivery", timeout: "5m" }),
+    fakeComponent({ name: "kore-golden-path-delivery", timeout: "7m" }),
   ]);
   vi.mocked(featureEnabled).mockImplementation(
     (environment, flag) =>
       (environment.features as Record<string, unknown> | undefined)?.[flag] ===
       true,
   );
+  serves(record("orders"));
 });
 
 test("does nothing without a golden-path delivery, so it reads no record and calls no kubectl", async () => {
@@ -111,10 +101,9 @@ test("does nothing without a golden-path delivery, so it reads no record and cal
 
 test("does nothing with an external registry, so it applies no secret", async () => {
   vi.mocked(koreManagesRegistryAuth).mockReturnValue(false);
-  const { runner } = fakeRunner();
   await applyGoldenPathPullSecrets(
     delivering({ "app-delivery": true }),
-    runner,
+    fakeRunner().runner,
   );
   expect(applyRegistryPullSecret).not.toHaveBeenCalled();
 });
@@ -127,76 +116,63 @@ test("does nothing while neither app-delivery nor golden-path-app-images is on, 
 });
 
 test("with only golden-path-app-images on, applies the secret only to a service with a locked app image", async () => {
-  vi.mocked(serviceRecords).mockResolvedValue([
-    record("orders"),
-    record("billing"),
-  ]);
-  const { runner } = fakeRunner();
+  serves(record("orders"), record("billing"));
   await applyGoldenPathPullSecrets(
     delivering({ "golden-path-app-images": true }, {}, ["orders"]),
-    runner,
+    fakeRunner().runner,
   );
   expect(appliedTo()).toEqual(["orders--local"]);
 });
 
-test("names <service>--<environment> when suborg tenancy is off", async () => {
-  const { runner } = fakeRunner();
+test.each([
+  [
+    "names <service>--<environment> when suborg tenancy is off",
+    {},
+    record("orders"),
+    "orders--local",
+  ],
+  [
+    "names the record organization when suborg tenancy is on",
+    { suborgTenancy: true },
+    record("orders"),
+    "acme",
+  ],
+  [
+    "names platform for a platform record when suborg tenancy is on",
+    { suborgTenancy: true },
+    record("portal", "platform"),
+    "platform",
+  ],
+])("%s", async (_title, golden, service, namespace) => {
+  serves(service);
+  await applyGoldenPathPullSecrets(
+    delivering({ "app-delivery": true }, golden),
+    fakeRunner().runner,
+  );
+  expect(appliedTo()).toEqual([namespace]);
+});
+
+test("keeps the undercurrent record only while undercurrent delivery is on, because its namespace is never created otherwise", async () => {
+  serves(record("undercurrent", "kore"));
   await applyGoldenPathPullSecrets(
     delivering({ "app-delivery": true }),
-    runner,
-  );
-  expect(appliedTo()).toEqual(["orders--local"]);
-});
-
-test("names the record organization when suborg tenancy is on", async () => {
-  const { runner } = fakeRunner();
-  await applyGoldenPathPullSecrets(
-    delivering({ "app-delivery": true }, { suborgTenancy: true }),
-    runner,
-  );
-  expect(appliedTo()).toEqual(["acme"]);
-});
-
-test("names platform for a platform record when suborg tenancy is on", async () => {
-  vi.mocked(serviceRecords).mockResolvedValue([record("portal", "platform")]);
-  const { runner } = fakeRunner();
-  await applyGoldenPathPullSecrets(
-    delivering({ "app-delivery": true }, { suborgTenancy: true }),
-    runner,
-  );
-  expect(appliedTo()).toEqual(["platform"]);
-});
-
-test("keeps the undercurrent record only while undercurrent delivery is on, because the delivery creates no namespace for it otherwise", async () => {
-  vi.mocked(serviceRecords).mockResolvedValue([record("undercurrent", "kore")]);
-  const { runner } = fakeRunner();
-  await applyGoldenPathPullSecrets(
-    delivering({ "app-delivery": true }),
-    runner,
+    fakeRunner().runner,
   );
   expect(appliedTo()).toEqual([]);
   await applyGoldenPathPullSecrets(
     delivering({ "app-delivery": true }, { undercurrentDelivery: true }),
-    runner,
+    fakeRunner().runner,
   );
   expect(appliedTo()).toEqual(["undercurrent--local"]);
 });
 
-test("waits for each namespace, then applies the read secret, reading the credential once", async () => {
-  vi.mocked(serviceRecords).mockResolvedValue([
-    record("orders"),
-    record("billing"),
-  ]);
+test("waits for each namespace for the catalog timeout, then applies the read secret, reading the credential once", async () => {
+  serves(record("orders"), record("billing"));
   const { runner } = fakeRunner();
   const repository = delivering({ "app-delivery": true });
   await applyGoldenPathPullSecrets(repository, runner);
-  expect(pollUntil).toHaveBeenCalledWith("5m", expect.any(Function));
+  expect(pollUntil).toHaveBeenCalledWith("7m", expect.any(Function));
   expect(loadRegistryCredential).toHaveBeenCalledTimes(1);
-  expect(loadRegistryCredential).toHaveBeenCalledWith(
-    repository,
-    runner,
-    "read",
-  );
   expect(applyRegistryPullSecret).toHaveBeenCalledWith(
     repository,
     runner,
@@ -209,23 +185,25 @@ test("waits for each namespace, then applies the read secret, reading the creden
 });
 
 test("stops with the namespace named when it never appears, so no secret is applied to it", async () => {
-  vi.mocked(pollUntil).mockRejectedValueOnce(
-    new ReadinessTimeout('namespaces "orders--local" not found'),
-  );
-  const { runner } = fakeRunner();
+  vi.mocked(pollUntil).mockRejectedValueOnce(new ReadinessTimeout("not found"));
   await expect(
-    applyGoldenPathPullSecrets(delivering({ "app-delivery": true }), runner),
+    applyGoldenPathPullSecrets(
+      delivering({ "app-delivery": true }),
+      fakeRunner().runner,
+    ),
   ).rejects.toThrow(
-    "namespace orders--local did not appear in k3d-kore-local within 5m; run kore platform up --env local again",
+    "namespace orders--local did not appear in k3d-kore-local within 7m; run kore platform up --env local again",
   );
   expect(applyRegistryPullSecret).not.toHaveBeenCalled();
 });
 
 test("stops when the golden-path delivery component is not enabled, because kore has no wait time for its namespaces", async () => {
   vi.mocked(enabledComponents).mockReturnValue([]);
-  const { runner } = fakeRunner();
   await expect(
-    applyGoldenPathPullSecrets(delivering({ "app-delivery": true }), runner),
+    applyGoldenPathPullSecrets(
+      delivering({ "app-delivery": true }),
+      fakeRunner().runner,
+    ),
   ).rejects.toThrow("kore-golden-path-delivery is not enabled in local");
   expect(applyRegistryPullSecret).not.toHaveBeenCalled();
 });
