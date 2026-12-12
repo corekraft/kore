@@ -30,6 +30,10 @@ vi.mock("./post-supersession.js", () => ({
   checkSuperseded: vi.fn(),
   recordSupersession: vi.fn(),
 }));
+vi.mock("./post-dedupe.js", () => ({
+  closeSuperseded: vi.fn(),
+  refuseDuplicate: vi.fn(),
+}));
 
 const ENV = {
   KORE_ROLE: "researcher",
