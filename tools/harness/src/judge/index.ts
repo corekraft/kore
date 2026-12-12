@@ -66,15 +66,6 @@ export { cliBuilt, KORE_CLI } from "./hostname-claims-validate.js";
 export type { ChangedFile } from "./diff.js";
 export type { AuditFinding } from "./file-length.js";
 export { renderPrBody, type PrBody, type PrBodyInput } from "./pr-body.js";
-export {
-  MIGRATION,
-  OWN_GATEWAY,
-  RENDER_CHART,
-  SHARED_GATEWAY,
-  TAGGED_TOGGLES,
-  WORKLOAD,
-  renderTableOf,
-} from "./render-table.js";
 export { patternCheckOf, type PatternCheck } from "./pattern-check.js";
 export { precheck, type Report } from "./precheck.js";
 export { summary } from "./precheck-summary.js";

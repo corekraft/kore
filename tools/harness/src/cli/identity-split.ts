@@ -10,7 +10,7 @@ import {
   SHARED_GATEWAY,
   TAGGED_TOGGLES,
   WORKLOAD,
-} from "../judge/index.js";
+} from "./render-table.ts";
 
 export type ChartFixtures = ReadonlyMap<string, readonly (readonly string[])[]>;
 

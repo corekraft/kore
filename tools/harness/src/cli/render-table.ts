@@ -1,5 +1,3 @@
-import type { RenderTable } from "./render-compare.js";
-
 export const RENDER_CHART = "infra/charts/golden-path-workload";
 
 const frontend = `ghcr.io/corekraft/kore/static-frontend-template@sha256:${"a".repeat(64)}`;
@@ -69,6 +67,13 @@ export const MIGRATION = [
   "--set-json",
   'databases=[{"name":"auth-db","version":17,"size":"1Gi","retentionPolicy":"Retain"}]',
 ];
+
+export interface RenderTable {
+  chart: string;
+  workload: readonly string[];
+  gateways: readonly (readonly string[])[];
+  toggles: readonly TaggedToggle[];
+}
 
 export function renderTableOf(): RenderTable {
   return {
