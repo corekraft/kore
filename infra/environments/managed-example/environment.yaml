@@ -38,6 +38,7 @@
     },
   "features":
     {
+      "openfga-service": false,
       "registry-revert-keep": false,
       "app-repository-plaintext-scan": false,
       "image-scan-report": false,

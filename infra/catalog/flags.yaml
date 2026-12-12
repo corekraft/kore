@@ -85,6 +85,11 @@
         "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
       },
       {
+        "name": "openfga-service",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
+      },
+      {
         "name": "platform-organization-service-apis",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example", "nonprod", "prod"]

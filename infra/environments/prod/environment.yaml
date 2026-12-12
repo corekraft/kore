@@ -36,6 +36,7 @@
     },
   "features":
     {
+      "openfga-service": false,
       "autoscaling-defaults": false,
       "canary-prober": false,
       "event-push-target": false,
