@@ -11,3 +11,11 @@ test("gateway-namespace-marks is on in vps after its live run on kore-vps, off i
     assert.equal(environment.features?.[flag], value, name);
   }
 });
+
+test("gateway-namespace-marks is on in the nonprod and prod overlays, so their platform up marks the Gateway namespace before the configuration is reconciled", async () => {
+  const expected = { nonprod: true, prod: true };
+  for (const [name, value] of Object.entries(expected)) {
+    const { environment } = await loadRepository(name);
+    assert.equal(environment.features?.[flag], value, name);
+  }
+});

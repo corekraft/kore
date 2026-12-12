@@ -24,6 +24,13 @@ test("in-cluster-ca applies to the nonprod and prod overlays in the flag catalog
   assert.ok(entry?.applies.includes("prod"));
 });
 
+test("gateway-namespace-marks applies to the nonprod and prod overlays in the flag catalog, so a managed run marks the Gateway namespace for Helm", async () => {
+  const { flags } = await loadRepository("local");
+  const entry = flagEntry(flags, "gateway-namespace-marks");
+  assert.ok(entry?.applies.includes("nonprod"));
+  assert.ok(entry?.applies.includes("prod"));
+});
+
 test("otlp-route is not applicable to the nonprod and prod overlays, as it is not to vps", async () => {
   const { flags } = await loadRepository("local");
   const otlp = flagEntry(flags, "otlp-route");
