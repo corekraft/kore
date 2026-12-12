@@ -12,22 +12,19 @@
           {
             "hostAddress": "127.0.0.1",
             "hostPort": 443,
-            "loadBalancerPort": 30443,
-            "featureFlag": "platform-dns"
+            "loadBalancerPort": 30443
           },
           {
             "hostAddress": "127.0.0.1",
             "hostPort": 1053,
             "loadBalancerPort": 31053,
-            "protocol": "tcp",
-            "featureFlag": "platform-dns"
+            "protocol": "tcp"
           },
           {
             "hostAddress": "127.0.0.1",
             "hostPort": 1053,
             "loadBalancerPort": 31053,
-            "protocol": "udp",
-            "featureFlag": "platform-dns"
+            "protocol": "udp"
           },
           {
             "hostAddress": "127.0.0.1",
@@ -86,9 +83,9 @@
       "platform-recovery-hold": false,
       "release-recovery-argocd-refusal": false,
       "database-routes": true,
-      "platform-dns": true,
       "platform-dns-host-address": false,
       "drift-listing-mappings": true,
+      "k3d-secrets-encryption": false,
       "platform-shared-gateway": true,
       "service-listener-sets": false,
       "suborg-gateway-listeners": true,

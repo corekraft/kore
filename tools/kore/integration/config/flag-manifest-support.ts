@@ -72,7 +72,6 @@ export const vpsAppliedFlags = [
   "dynamic-ddl-credential",
   "postgresql-image-mirror",
   "registry-revert-keep",
-  "platform-dns",
   "platform-dns-host-address",
   "in-cluster-ca",
   "k3s-registry-trust",

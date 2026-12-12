@@ -236,6 +236,11 @@
         "applies": ["local", "vps", "managed-example"]
       },
       {
+        "name": "k3d-secrets-encryption",
+        "kind": "feature",
+        "applies": ["local"]
+      },
+      {
         "name": "golden-path-signin",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example"]
@@ -443,15 +448,9 @@
         "applies": ["local", "vps", "managed-example"]
       },
       {
-        "name": "platform-dns",
-        "kind": "feature",
-        "applies": ["local", "vps", "managed-example"]
-      },
-      {
         "name": "platform-dns-host-address",
         "kind": "feature",
-        "applies": ["local", "vps", "managed-example"],
-        "requires": ["platform-dns"]
+        "applies": ["local", "vps", "managed-example"]
       },
       {
         "name": "registry-by-name",
@@ -526,8 +525,7 @@
       {
         "name": "canary-prober",
         "kind": "feature",
-        "applies": ["local", "vps", "managed-example"],
-        "requires": ["platform-dns"]
+        "applies": ["local", "vps", "managed-example"]
       },
       { "name": "judge-host", "kind": "feature", "applies": ["vps"] },
       { "name": "host-update-shadow", "kind": "feature", "applies": ["vps"] },

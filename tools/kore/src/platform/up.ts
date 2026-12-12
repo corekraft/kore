@@ -15,7 +15,6 @@ import {
   openApplicationAdmission,
   orphanCheckDeferred,
 } from "./bootstrap.js";
-import { assertNoOrphanedReleases } from "./gated-release.js";
 import { enrollPlatformNamespaces } from "./enrollment.js";
 import {
   awaitArgocdDelivery,
@@ -23,12 +22,17 @@ import {
   reconcileConfigurations,
   reconcileStagedConfigurations,
 } from "./handover.js";
+import { checkOrphansOrRemove } from "./rollout-removal.js";
 import { writePlatformState } from "./platform-state.js";
 
 export async function platformUp(
   initial: Repository,
   runner: Runner,
-  options: { recover?: boolean | undefined; onHost?: boolean | undefined } = {},
+  options: {
+    recover?: boolean | undefined;
+    onHost?: boolean | undefined;
+    removeAlertDelivery?: boolean | undefined;
+  } = {},
 ): Promise<void> {
   const onHost =
     options.onHost === true &&
@@ -38,6 +42,7 @@ export async function platformUp(
     recover: options.recover,
     refuseLiveHold: true,
     onHost,
+    removeAlertDelivery: options.removeAlertDelivery,
   });
   if (isLocalProvider(repository.environment)) {
     await installLocalTrust(repository, runner);
@@ -48,7 +53,7 @@ export async function platformUp(
   }
   await reconcileConfigurations(repository, runner, { onHost });
   if (orphanCheckDeferred(repository)) {
-    await assertNoOrphanedReleases(repository, runner);
+    await checkOrphansOrRemove(repository, runner, onHost);
   }
   await awaitArgocdDelivery(repository, runner);
   await reconcileStagedConfigurations(repository, runner, { onHost });

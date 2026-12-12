@@ -7,8 +7,6 @@ export const resolverDirectory = "/etc/resolver";
 export const resolverMarker =
   "# Managed by kore dns install; kore dns uninstall removes this file.";
 
-const platformDnsFlag = "platform-dns";
-
 const privateUseSuffixes = new Set([
   "internal",
   "local",
@@ -49,11 +47,11 @@ export interface ResolverResult<Status extends string> {
 export function resolverTarget(environment: Environment): ResolverTarget {
   const { domain } = platformPlan(environment);
   const mapping = (environment.k3d?.ports ?? []).find(
-    (port) => port.featureFlag === platformDnsFlag && port.protocol === "udp",
+    (port) => port.protocol === "udp",
   );
   if (mapping === undefined) {
     throw new Error(
-      `environment ${environment.name} declares no platform-dns UDP port in k3d.ports; add the loopback UDP mapping with featureFlag platform-dns (ADR 0132)`,
+      `environment ${environment.name} declares no UDP port in k3d.ports for the platform DNS; add the loopback UDP mapping with protocol udp`,
     );
   }
   const nameserver = mapping.hostAddress;
