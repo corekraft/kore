@@ -135,19 +135,25 @@ test("the controller image is approved by its exact tag and digest, for the seal
   assert.equal(entry?.image, imageReference);
 });
 
-test("the controller values pin the approved image by registry, repository and digest", async () => {
-  const repository = await loadRepository("nonprod");
-  const component = repository.catalog.components.find(
-    (c) => c.name === "sealed-secrets",
-  );
-  assert.ok(component, "sealed-secrets is a catalog component");
-  const paths = componentValues(repository, component);
-  assert.deepEqual(paths, [
-    "infra/environments/common/values/sealed-secrets.yaml",
-  ]);
-  const values = await readJson(repository, paths[0] ?? "");
-  assert.ok(isControllerValues(values));
-  assert.equal(values.image.registry, "docker.io");
-  assert.equal(values.image.repository, "bitnami/sealed-secrets-controller");
-  assert.equal(values.image.tag, `0.41.2@${chartDigest}`);
+test("the controller values in nonprod and prod pin the mirror of the approved image by registry, repository and digest", async () => {
+  for (const overlay of overlays) {
+    const repository = await loadRepository(overlay);
+    const component = repository.catalog.components.find(
+      (c) => c.name === "sealed-secrets",
+    );
+    assert.ok(component, "sealed-secrets is a catalog component");
+    const paths = componentValues(repository, component);
+    assert.deepEqual(paths, [
+      "infra/environments/common/values/sealed-secrets.yaml",
+      `infra/environments/${overlay}/values/mirror/sealed-secrets.yaml`,
+    ]);
+    const values = await readJson(repository, paths[1] ?? "");
+    assert.ok(isControllerValues(values));
+    assert.equal(values.image.registry, "ghcr.io");
+    assert.equal(
+      values.image.repository,
+      "corekraft/kore/mirror/sealed-secrets-controller",
+    );
+    assert.equal(values.image.tag, `0.41.2@${chartDigest}`);
+  }
 });
