@@ -107,3 +107,11 @@ domain. This refines the Decision above and the Decided by the owner section:
 - The run-time variable `KORE_PLATFORM_DOMAIN` stays as an optional override,
   read only in `platformPlan()`. The fail-closed rule on the placeholder, the
   `kore doctor` report and the rule that claims name labels stay as written.
+
+## Amendment, 2026-12-12: nonprod and prod
+
+Proposed on [Record the public name decisions for nonprod and prod](https://github.com/corekraft/kore/issues/5162) by the names lead. The owner has not accepted it yet.
+
+- **Scope.** The run-time rule, the placeholder rule and the fail-closed rule of the Decision apply to kore-nonprod and kore-prod, as they apply to vps.
+- **Platform domains.** The platform domain of nonprod is `nonprod.corekraft.ca`, and the platform domain of prod is `corekraft.ca`. The issue [Record the public name decisions for nonprod and prod](https://github.com/corekraft/kore/issues/5162) names both.
+- **Overlays.** The local overlay and the managed example keep their values, as the refinement of 2026-12-09 says. This amendment does not decide whether the nonprod and prod overlays name their domain in git, as the vps overlay does. The change that edits each of those overlays decides it.
