@@ -1197,4 +1197,9 @@
       "home": "evidence-activation",
       "why": "A live proof on kore-nonprod clears the same flag for kore-prod, with no separate prod live run and no waiver.",
     },
+  "0269":
+    {
+      "home": "name-serving",
+      "why": "The public ports of the ingress host route names to a cluster's Gateway, which is Name serving's resource.",
+    },
 }
