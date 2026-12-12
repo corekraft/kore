@@ -94,7 +94,7 @@ _Avoid_: Platform config (alone), base config
 
 The shared terms are linked from the [context map](../context-map.md#shared-terms);
 this domain uses them in their shared sense. Four terms this domain defines are
-used the same way by other domains, so the [context map](../context-map.md#shared-domain-terms)
+used the same way by other domains, so [Shared domain terms: Operator portal to Kore CLI](../shared-domain-terms-operator-portal-to-kore-cli.md#from-operator-portal-and-gitops)
 defines them once: **Operator portal**, **Platform organization**, **Backstage**
 and **Argo CD**. See the context map's
 [app model](../context-map.md#app-model) for **Service** and

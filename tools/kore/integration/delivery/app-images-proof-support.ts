@@ -1,5 +1,12 @@
 import { execFileSync } from "node:child_process";
-import { writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import {
+  chmodSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 
 export const ghStub = [
@@ -139,12 +146,72 @@ export const buildOnlyGhStub = [
   "    ;;",
   "  run)",
   '    if [[ "$2" == list ]]; then cat "$STUB_DIR/run-list.json"; exit 0; fi',
+  '    if [[ "$2" == download ]]; then cp -R "$STUB_DIR/artifact/." "${@: -1}" 2>/dev/null || { echo "no valid artifacts found to download" >&2; exit 1; }; exit 0; fi',
   '    cat "$STUB_DIR/run-jobs.json"',
   "    exit 0",
   "    ;;",
   "esac",
   "exit 1",
 ];
+
+export const craneStub = [
+  "#!/usr/bin/env bash",
+  'echo "$*" >> "$STUB_LOG"',
+  'if [[ -n "${CRANE_OUTPUT:-}" ]]; then echo "$CRANE_OUTPUT"; exit 0; fi',
+  'echo "sha256:$(sha256sum "$3" | cut -d" " -f1)"',
+];
+
+export const passingWorkflow = [
+  "name: app-images",
+  "jobs:",
+  "  build-jib:",
+  "    runs-on: ubuntu-latest",
+  "    steps:",
+  "      - run: echo build",
+  "  sign:",
+  "    needs: build-jib",
+  "    runs-on: ubuntu-latest",
+  "    steps:",
+  "      - run: echo sign",
+  "",
+].join("\n");
+
+function writeStub(bin: string, name: string, lines: string[]): void {
+  const path = join(bin, name);
+  writeFileSync(path, `${lines.join("\n")}\n`);
+  chmodSync(path, 0o755);
+}
+
+export function writeStubs(bin: string): void {
+  writeStub(bin, "gh", buildOnlyGhStub);
+  writeStub(bin, "crane", craneStub);
+}
+
+export function seedPassingRun(remote: string, dir: string): void {
+  pushOutsideCommit(remote, join(dir, "seed"));
+  writeRunFiles(dir, passingJobs);
+}
+
+export function writeArtifact(dir: string): void {
+  mkdirSync(join(dir, "artifact"));
+  writeFileSync(join(dir, "artifact", "app.tar"), "app image\n");
+  writeFileSync(join(dir, "artifact", "web.tar"), "web image\n");
+}
+
+function sha256Of(file: string): string {
+  return createHash("sha256").update(readFileSync(file)).digest("hex");
+}
+
+export function artifactDigests(dir: string): string[] {
+  return readdirSync(join(dir, "artifact"))
+    .filter((name) => name.endsWith(".tar"))
+    .sort()
+    .map((name) => `${name} sha256:${sha256Of(join(dir, "artifact", name))}`);
+}
+
+export function digestsIn(stdout: string): string[] {
+  return stdout.split("\n").filter((line) => line.includes(" sha256:"));
+}
 
 export function cleanGitEnv(
   env: Readonly<Record<string, string | undefined>> = process.env,
