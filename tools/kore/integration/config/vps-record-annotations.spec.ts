@@ -32,6 +32,7 @@ beforeEach(async () => {
     join(root, "docs/decisions"),
     { recursive: true },
   );
+  await cp(new URL(".sops.yaml", repository), join(root, ".sops.yaml"));
   process.env.KORE_ROOT = root;
 });
 
