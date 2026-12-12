@@ -59,7 +59,7 @@ Expected result: a line such as `Forwarding from 127.0.0.1:8443 -> 443`.
 
 ## App images
 
-Precondition: the app image lock applies only when the flag `golden-path-app-images` is on. That flag applies to local and vps only, in the [flag catalog](../../infra/catalog/flags.yaml). The trust check needs the flag `app-image-trust`, which also skips prod. The `appSubjects` list is absent from the [prod image policy](../../infra/environments/prod/values/image-policy.yaml). Until both change, the delivery keeps the template images.
+Precondition: the app image lock applies only when the flag `golden-path-app-images` is on. That flag applies to local and vps only, in the [flag catalog](../../infra/catalog/flags.yaml). The trust check needs the flag `app-image-trust`, which also skips prod. The `appSubjects` list is absent from the [prod image policy](../../infra/environments/prod/values/image-policy.yaml). The `kore images lock` command refuses to write a lock while that flag is off, so no lock exists on prod today. Until both change, the delivery keeps the template images.
 
 Print the lock digests. The lock is in the state folder of the kore checkout. Git ignores that folder.
 
