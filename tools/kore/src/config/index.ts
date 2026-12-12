@@ -136,6 +136,7 @@ export {
   appImageTrustFlag,
   autoscalingFlag,
   databaseBackupsFlag,
+  openbaoSnapshotsFlag,
   componentGatedOff,
   readinessGatedOff,
   driftListingMappingsFlag,
