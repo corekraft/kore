@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Runner } from "../runtime/index.js";
-import { needsGitHubFacts } from "./accept-rule.js";
+import { needsGitHubFacts, type CommitChange } from "./accept-rule.js";
 import { listCommits, readChanges } from "./git-history.js";
 import {
   ghPathGetter,
@@ -138,13 +138,9 @@ describe("readCommitFacts", () => {
 describe("readCommitFacts with a given needs", () => {
   it("reads no pull request or check run when the given needs says no, and asks it about each commit's changes", async () => {
     const needs = vi.fn().mockReturnValue(false);
-    const [fact] = await readCommitFacts(
-      runner,
-      ROOT,
-      options,
-      undefined,
+    const [fact] = await readCommitFacts(runner, ROOT, options, undefined, {
       needs,
-    );
+    });
     expect(needs).toHaveBeenCalledWith({
       parents: ["p"],
       paths: ["x"],
@@ -154,5 +150,86 @@ describe("readCommitFacts with a given needs", () => {
     expect(fact).toMatchObject({ unread: [], pullRequests: [], runs: [] });
     expect(readPullRequests).not.toHaveBeenCalled();
     expect(readCheckRuns).not.toHaveBeenCalled();
+  });
+});
+
+const threeCommits = [
+  { sha: "a", parents: ["p"] },
+  { sha: "b", parents: ["a"] },
+  { sha: "c", parents: ["b"] },
+];
+
+const readShas = (mock: { mock: { calls: unknown[][] } }) =>
+  mock.mock.calls.map((call) => call[2]);
+
+describe("readCommitFacts with a read cap", () => {
+  beforeEach(() => {
+    vi.mocked(listCommits).mockResolvedValue(threeCommits);
+  });
+
+  it("reads GitHub for every commit when no cap is given", async () => {
+    await readCommitFacts(runner, ROOT, options, undefined, {});
+    expect(readShas(vi.mocked(readPullRequests))).toEqual(["a", "b", "c"]);
+  });
+
+  it("reads GitHub for the oldest commits up to the cap, so a cap of 2 reads at most two commits", async () => {
+    await readCommitFacts(runner, ROOT, options, undefined, { cap: 2 });
+    expect(readShas(vi.mocked(readPullRequests))).toEqual(["a", "b"]);
+    expect(readShas(vi.mocked(readCheckRuns))).toEqual(["a", "b"]);
+  });
+
+  it("marks each commit past the cap as not read, so the rule holds it for that reason", async () => {
+    const facts = await readCommitFacts(runner, ROOT, options, undefined, {
+      cap: 2,
+    });
+    expect(facts[2]).toStrictEqual({
+      sha: "c",
+      parents: ["b"],
+      paths: ["x"],
+      links: ["x"],
+      unread: [
+        "the GitHub facts of commit c are not read in this run, because this run reads at most 2 commits from GitHub. A later run reads them.",
+      ],
+      pullRequests: [],
+      runs: [],
+    });
+  });
+
+  it("does not count a commit that needs no GitHub fact toward the cap", async () => {
+    const needs = vi.fn(
+      (change: CommitChange) =>
+        change.parents.includes("a") || change.parents.includes("b"),
+    );
+    await readCommitFacts(runner, ROOT, options, undefined, {
+      needs,
+      cap: 1,
+    });
+    expect(readShas(vi.mocked(readPullRequests))).toEqual(["b"]);
+  });
+});
+
+describe("readCommitFacts stops at a held commit", () => {
+  beforeEach(() => {
+    vi.mocked(listCommits).mockResolvedValue(threeCommits);
+  });
+
+  it("reads no GitHub fact for a commit after a held commit, and stops at the first held one", async () => {
+    const held = vi.fn((fact: { sha: string }) => fact.sha === "a");
+    const facts = await readCommitFacts(runner, ROOT, options, undefined, {
+      held,
+    });
+    expect(readShas(vi.mocked(readPullRequests))).toEqual(["a"]);
+    expect(facts[1]).toMatchObject({
+      sha: "b",
+      unread: [
+        "the GitHub facts of commit b are not read in this run, because commit a before it is held. A later run reads them once commit a is accepted.",
+      ],
+      pullRequests: [],
+      runs: [],
+    });
+    expect(facts[2]).toMatchObject({
+      sha: "c",
+      unread: [expect.stringContaining("because commit a before it is held")],
+    });
   });
 });

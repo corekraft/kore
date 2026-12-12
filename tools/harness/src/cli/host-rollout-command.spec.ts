@@ -25,6 +25,7 @@ function verdictOf(
     verdict,
     head: commits[commits.length - 1]?.sha,
     commits,
+    safeThrough: undefined,
   };
 }
 

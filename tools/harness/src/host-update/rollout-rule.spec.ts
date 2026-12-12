@@ -271,6 +271,7 @@ describe("judgeRollout, a range with no rollout commit", () => {
       verdict: "skip",
       head: undefined,
       commits: [],
+      safeThrough: undefined,
     });
   });
 });

@@ -22,12 +22,15 @@ export interface RolloutInput {
   judge: string;
   hostChanges: readonly string[];
   chartChanges: readonly string[];
+  accepted?: string | undefined;
+  head?: string | undefined;
 }
 
 export interface RolloutVerdict {
   verdict: RolloutState;
   head: string | undefined;
   commits: RolloutCommitVerdict[];
+  safeThrough: string | undefined;
 }
 
 const isInert = (path: string): boolean =>
@@ -54,7 +57,10 @@ function pathReasons(paths: readonly string[]): string[] {
   ];
 }
 
-function judgeCommit(commit: CommitFact, judge: string): RolloutCommitVerdict {
+export function judgeCommit(
+  commit: CommitFact,
+  judge: string,
+): RolloutCommitVerdict {
   if (!startsRollout(commit)) {
     return { sha: commit.sha, verdict: "skip", reasons: [] };
   }
@@ -84,15 +90,40 @@ function headReasons({ hostChanges, chartChanges }: RolloutInput): string[] {
   ];
 }
 
+function safeThroughOf(
+  verdicts: readonly RolloutCommitVerdict[],
+  accepted: string | undefined,
+): string | undefined {
+  let safe = accepted;
+  for (const verdict of verdicts) {
+    if (verdict.verdict === "hold") {
+      return safe;
+    }
+    safe = verdict.sha;
+  }
+  return safe;
+}
+
 export function judgeRollout(input: RolloutInput): RolloutVerdict {
   const verdicts = input.commits.map((commit) =>
     judgeCommit(commit, input.judge),
   );
-  const head = input.commits[input.commits.length - 1]?.sha;
-  if (verdicts.every((verdict) => verdict.verdict === "skip")) {
-    return { verdict: "skip", head, commits: verdicts };
-  }
+  const head = input.head ?? input.commits[input.commits.length - 1]?.sha;
+  const safeThrough = safeThroughOf(verdicts, input.accepted);
   const reasons = headReasons(input);
+  if (verdicts.length === 0) {
+    return head === undefined || reasons.length === 0
+      ? { verdict: "skip", head, commits: [], safeThrough }
+      : {
+          verdict: "hold",
+          head,
+          commits: [{ sha: head, verdict: "hold", reasons }],
+          safeThrough,
+        };
+  }
+  if (verdicts.every((verdict) => verdict.verdict === "skip")) {
+    return { verdict: "skip", head, commits: verdicts, safeThrough };
+  }
   const commits = verdicts.map((verdict, index): RolloutCommitVerdict =>
     index === verdicts.length - 1 && reasons.length > 0
       ? {
@@ -108,5 +139,6 @@ export function judgeRollout(input: RolloutInput): RolloutVerdict {
       : "accept",
     head,
     commits,
+    safeThrough,
   };
 }
