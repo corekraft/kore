@@ -408,6 +408,7 @@
     owner: root
     group: root
     mode: "0644"
+  register: agents_delivery_unit_install
   when: agents_delivery_enabled
 
 - name: Look for the kore repository on the agent's host
@@ -432,6 +433,7 @@
         daemon_reload: true
         enabled: true
         state: started
+      when: not (ansible_check_mode and agents_delivery_unit_install.changed)
   rescue:
     - name: Read the kore-delivery journal
       ansible.builtin.command:
@@ -490,6 +492,7 @@
     owner: root
     group: root
     mode: "0644"
+  register: agents_decision_schedule_timer_install
 
 - name: Run the decision schedule's timer hourly on the loop host only
   ansible.builtin.systemd_service:
@@ -497,6 +500,7 @@
     daemon_reload: true
     enabled: "{{ agents_loop_host }}"
     state: "{{ 'started' if agents_loop_host else 'stopped' }}"
+  when: not (ansible_check_mode and agents_decision_schedule_timer_install.changed)
 
 - name: Install the triage service unit
   ansible.builtin.template:
@@ -513,6 +517,7 @@
     owner: root
     group: root
     mode: "0644"
+  register: agents_triage_timer_install
 
 - name: Run the triage timer hourly on the loop host only
   ansible.builtin.systemd_service:
@@ -520,6 +525,7 @@
     daemon_reload: true
     enabled: "{{ agents_loop_host }}"
     state: "{{ 'started' if agents_loop_host else 'stopped' }}"
+  when: not (ansible_check_mode and agents_triage_timer_install.changed)
 
 - name: Look for the stage ledger copy's timer on the agent's host
   ansible.builtin.stat:
@@ -560,6 +566,7 @@
     owner: root
     group: root
     mode: "0644"
+  register: agents_ledger_copy_timer_install
   when: agents_ledger_copy_enabled
 
 - name: Run the stage ledger copy timer daily
@@ -568,7 +575,7 @@
     daemon_reload: true
     enabled: true
     state: started
-  when: agents_ledger_copy_enabled
+  when: agents_ledger_copy_enabled and not (ansible_check_mode and agents_ledger_copy_timer_install.changed)
 
 - name: Look for the scorecard timer on the agent's host
   ansible.builtin.stat:
@@ -609,6 +616,7 @@
     owner: root
     group: root
     mode: "0644"
+  register: agents_scorecard_timer_install
   when: agents_scorecard_enabled
 
 - name: Run the scorecard timer weekly
@@ -617,4 +625,4 @@
     daemon_reload: true
     enabled: true
     state: started
-  when: agents_scorecard_enabled
+  when: agents_scorecard_enabled and not (ansible_check_mode and agents_scorecard_timer_install.changed)

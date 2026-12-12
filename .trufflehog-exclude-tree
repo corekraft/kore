@@ -6,3 +6,4 @@
 \.enc\.yaml$
 (^|/)infra/charts/keycloak-operator/templates/crd-keycloaks\.yaml$
 ^CHANGELOG\.md$
+(^|/)infra/catalog/semconv/model/url/registry\.yaml$

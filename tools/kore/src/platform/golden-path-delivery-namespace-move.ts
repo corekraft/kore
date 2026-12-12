@@ -12,7 +12,7 @@ import {
 
 const partOf = "app.kubernetes.io/part-of";
 
-function deliveredNamespace(
+export function deliveredNamespace(
   record: ServiceRecord,
   environment: string,
   suborgTenancy: boolean,

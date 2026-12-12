@@ -22,6 +22,7 @@ AGENT_ITEMS=(
   kore.writer.app-id kore.writer.installation-id kore.writer.private-key
   kore.reviewer.app-id kore.reviewer.installation-id kore.reviewer.private-key
   kore.orchestrator.app-id kore.orchestrator.installation-id kore.orchestrator.private-key
+  kore.reader.app-id kore.reader.installation-id kore.reader.private-key
 )
 JUDGE_ITEMS=(kore.judge.pat kore.judge.app-id kore.judge.installation-id kore.judge.private-key)
 JUDGE_VM=kore-judge
@@ -267,15 +268,17 @@ REPO="corekraft/kore"
 ACCOUNT="kore"
 ENV_FILE=/dev/null
 
-USAGE='Usage: identities.sh [--dry-run] [--transfer <user@host> [--no-judge]] [--judge <user@vps>]'
+USAGE='Usage: identities.sh [--dry-run] [--transfer <user@host> [--no-judge]] [--judge <user@vps>] [--reader]'
 DRY_RUN=0
 TRANSFER_HOST=""
 JUDGE_HOST=""
 NO_JUDGE=0
+READER_ONLY=0
 while (( $# )); do
   case "$1" in
     --dry-run) DRY_RUN=1 ;;
     --no-judge) NO_JUDGE=1 ;;
+    --reader) READER_ONLY=1 ;;
     --transfer)
       [[ $# -ge 2 ]] || { printf -- '--transfer needs a host. %s\n' "$USAGE" >&2; exit 2; }
       TRANSFER_HOST="$2"
@@ -296,6 +299,10 @@ if (( NO_JUDGE )) && [[ -z "$TRANSFER_HOST" ]]; then
 fi
 if [[ -n "$JUDGE_HOST" && -n "$TRANSFER_HOST" ]]; then
   printf -- '--judge sends only to the judge host, so it cannot go with --transfer. %s\n' "$USAGE" >&2
+  exit 2
+fi
+if (( READER_ONLY )) && [[ -n "$TRANSFER_HOST$JUDGE_HOST" ]]; then
+  printf -- '--reader sets up the kore-reader App only, so it cannot go with --transfer or --judge. %s\n' "$USAGE" >&2
   exit 2
 fi
 
@@ -368,10 +375,13 @@ transfer_identities() {
     note "[dry run] would ask $host for its age public key (age-keygen -y)"
     age_pub="age1dryrun"
   else
-    age_pub=$(ssh -- "$host" 'age-keygen -y "$HOME/.config/sops/age/keys.txt"' 2>/dev/null | paste -sd, -) || age_pub=""
+    age_pub=$(ssh -- "$host" 'mise exec -- age-keygen -y "$HOME/.config/sops/age/keys.txt"' | paste -sd, -) || age_pub=""
     if [[ ! "$age_pub" =~ ^age1[a-z0-9]+(,age1[a-z0-9]+)*$ ]]; then
       warn "could not read an age public key on $host"
-      say "On $host, install age and sops, then create the key: age-keygen -o ~/.config/sops/age/keys.txt"
+      say "Converge $host with Ansible from infra/hosts/vps, which installs age and sops, then rerun this step:"
+      say "kore-agents: ansible-playbook --diff site.yaml --limit kore-agents"
+      say "kore-agent-runner: ansible-playbook --diff epyc.yaml --limit kore-agent-runner"
+      say "If the key file is missing on $host, create it there: age-keygen -o ~/.config/sops/age/keys.txt"
       exit 1
     fi
     printf '  %s✓ read%s the age public key of %s\n' "$GREEN" "$RESET" "$host"
@@ -386,7 +396,7 @@ transfer_identities() {
     return 0
   fi
   confirm "Send $COUNT identity item(s) to $host, replacing its identity store?" || exit 1
-  remote="umask 077 && mkdir -p \"\$HOME/.config/kore\" && { sops --config /dev/null encrypt --age $age_pub --input-type json --output-type json /dev/stdin > \"\$HOME/.config/kore/identities.sops.json.new\" && mv \"\$HOME/.config/kore/identities.sops.json.new\" \"\$HOME/.config/kore/identities.sops.json\"; } || { rm -f \"\$HOME/.config/kore/identities.sops.json.new\"; exit 1; }"
+  remote="umask 077 && mkdir -p \"\$HOME/.config/kore\" && { mise exec -- sops --config /dev/null encrypt --age $age_pub --input-type json --output-type json /dev/stdin > \"\$HOME/.config/kore/identities.sops.json.new\" && mv \"\$HOME/.config/kore/identities.sops.json.new\" \"\$HOME/.config/kore/identities.sops.json\"; } || { rm -f \"\$HOME/.config/kore/identities.sops.json.new\"; exit 1; }"
   if printf '%s' "$JSON" | ssh -- "$host" "$remote"; then
     unset JSON
     printf '  %s✓ stored%s the identities on %s, encrypted\n' "$GREEN" "$RESET" "$host"
@@ -473,6 +483,34 @@ app_identity() {
     keychain_store "$installation_item" "$INSTALLATION_ID" || exit 1
   fi
 }
+
+if (( READER_ONLY )); then
+  TOTAL_STAGES=4
+  banner "Kore reader identity: the read-only kore-reader GitHub App"
+
+  stage "Check you are ready"
+  say "This creates the identity that polls GitHub for every agent, so polling stops using your login."
+  note "Reader: GitHub App kore-reader, read only: contents, pull requests, issues, checks, actions, commit statuses and metadata."
+  if (( DRY_RUN )); then
+    note "Dry run: nothing is opened, read, stored or deleted."
+  else
+    command -v security >/dev/null 2>&1 || { warn "needs macOS's \`security\` tool"; exit 1; }
+  fi
+  confirm "You are an owner of the $ORG organization, so continue?" || exit 1
+
+  app_identity reader kore-reader "kore and undercurrent" \
+    "Contents → Read-only" \
+    "Pull requests → Read-only" \
+    "Issues → Read-only" \
+    "Checks → Read-only" \
+    "Actions → Read-only" \
+    "Commit statuses → Read-only" \
+    "Metadata → Read-only"
+
+  say "The reader identity is in place. Next: \`bash tools/harness/wizards/identities.sh --transfer agent@kore-agents\` on the Mac sends it to kore-agents."
+  finish
+  return 0
+fi
 
 banner "Kore role identities: the writer, reviewer and orchestrator Apps and the judge"
 
