@@ -44,7 +44,7 @@ paged, or which traffic the mesh lets past its capture.
 It is a dormant domain: it has accepted ADRs and owned code, and its open items
 are the paused OBI items (#1134 to #1137) and Weaver items (#1179 to #1182). The
 map ranks none of them, so it has no lane until the owner ranks the domain or one
-of its items ([context map](../context-map.md#dormant-domains)).
+of its items ([Dormant domains](../dormant-domains.md)).
 
 Read [`AGENTS.md`](../../../AGENTS.md), then the
 [context map](../context-map.md), then this charter, then this domain's

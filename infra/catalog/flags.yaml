@@ -90,6 +90,12 @@
         "applies": ["local", "vps", "managed-example"]
       },
       {
+        "name": "service-slo-field",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example"],
+        "requires": ["platform-organization-service-apis"]
+      },
+      {
         "name": "platform-argocd-delivery",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example"]
@@ -134,6 +140,11 @@
         "kind": "feature",
         "applies": ["local", "vps", "managed-example"],
         "requires": ["suborg-tenancy"]
+      },
+      {
+        "name": "record-organization-host",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example"]
       },
       {
         "name": "platform-sync-window",
@@ -448,15 +459,9 @@
         "applies": ["local", "vps", "managed-example"]
       },
       {
-        "name": "platform-dns",
-        "kind": "feature",
-        "applies": ["local", "vps", "managed-example"]
-      },
-      {
         "name": "platform-dns-host-address",
         "kind": "feature",
-        "applies": ["local", "vps", "managed-example"],
-        "requires": ["platform-dns"]
+        "applies": ["local", "vps", "managed-example"]
       },
       {
         "name": "registry-by-name",
@@ -531,8 +536,7 @@
       {
         "name": "canary-prober",
         "kind": "feature",
-        "applies": ["local", "vps", "managed-example"],
-        "requires": ["platform-dns"]
+        "applies": ["local", "vps", "managed-example"]
       },
       { "name": "judge-host", "kind": "feature", "applies": ["vps"] },
       { "name": "host-update-shadow", "kind": "feature", "applies": ["vps"] },

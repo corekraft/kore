@@ -32,6 +32,7 @@ export {
   gatherAppChecks,
   type AppChecks,
 } from "./checks-app.js";
+export { INTEGRATION_JOB } from "./integration-check.js";
 export {
   CI_JOB,
   FULL_JOB,

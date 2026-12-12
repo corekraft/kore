@@ -15,18 +15,15 @@ import {
 } from "./app-record-base.js";
 import { hostnameFileErrors, type HostnameCheck } from "./hostname-check.js";
 import { registrationPaths } from "./service-registrations.js";
-import type { SchemaNode } from "./schema-subset.js";
-
-export const serviceXrdPath =
-  "infra/charts/platform-apis/templates/service-xrd.yaml";
-export const serviceReleaseSchemaPath =
-  "infra/catalog/schemas/service-release.schema.json";
+import { serviceReleaseSchema, serviceSpecSchema } from "./service-schema.js";
 
 export interface AppRecordCheck {
   root: string;
   environment: string;
   runner: Runner;
   yqVersion: string;
+  helmVersion: string;
+  sloFieldOn?: boolean | undefined;
   recordBase?: string | undefined;
   hostnames?: HostnameCheck | undefined;
   backupTarget?: boolean | undefined;
@@ -106,36 +103,6 @@ async function readRecord(
   }
 }
 
-async function serviceSpecSchema(check: AppRecordCheck): Promise<SchemaNode> {
-  const { root, runner, yqVersion } = check;
-  let text: string;
-  try {
-    ({ stdout: text } = await runner.run(
-      "yq",
-      [
-        "--output-format=json",
-        '.spec.versions[] | select(.name == "v1alpha1") | .schema.openAPIV3Schema.properties.spec',
-        join(root, serviceXrdPath),
-      ],
-      { capture: true, cwd: root },
-    ));
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
-      throw new Error(
-        `kore validate reads the Service schema from ${serviceXrdPath} with yq, and yq is not installed: install yq ${yqVersion} with mise (mise install yq@${yqVersion}), then rerun`,
-      );
-    }
-    throw error;
-  }
-  const spec: unknown = JSON.parse(text);
-  if (!isRecord(spec)) {
-    throw new Error(
-      `${serviceXrdPath} has no v1alpha1 spec schema; the Service XRD must keep its v1alpha1 version`,
-    );
-  }
-  return spec as SchemaNode;
-}
-
 async function checkSpecs(
   check: AppRecordCheck,
   specs: Map<string, string>,
@@ -175,9 +142,7 @@ async function checkReleases(
   if (files.releases.size === 0) {
     return;
   }
-  const releaseSchema = JSON.parse(
-    await readFile(join(check.root, serviceReleaseSchemaPath), "utf8"),
-  ) as SchemaNode;
+  const releaseSchema = await serviceReleaseSchema(check.root);
   for (const [stem, file] of files.releases) {
     const record = await readRecord(check.root, file, errors);
     if (record === undefined) {
