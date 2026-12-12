@@ -1,6 +1,6 @@
 ---
 status: active
-summary: The domains and cross-domain products of plan 18 and the kore-api domain, each with its slug and open items, the dormant domains, who files capability requests against whom, shared terms, homonym pairs, and the files the platform owner holds.
+summary: The domains and cross-domain products of the Product Lanes Plan and the kore-api domain, each with its slug and open items, the dormant domains, who files capability requests against whom, shared terms, homonym pairs, and the files the platform owner holds.
 last-verified: 2026-12-12
 owner: platform
 owns:
@@ -72,9 +72,9 @@ product label check (#2284). Its layout is fixed:
 - `Items` is `none`, or open issue numbers written `#<number>` and separated by
   `, `. An issue number appears in one row only. Pull requests are never listed;
   a pull request's product comes from the label on its linked issue.
-- Rows run in this order: the 17 domain products, the 16 in the order of plan
-  18's map and then kore-api, the dormant domains, the cross-domain products,
-  then `none`.
+- Rows run in this order: the 17 domain products, the 16 in the order of the
+  map in [Product Lanes Plan](../../infra/plans/18-product-lanes.md), and then
+  kore-api, the dormant domains, the cross-domain products, then `none`.
 
 A change to the layout is a change to this contract and to both scripts at once.
 

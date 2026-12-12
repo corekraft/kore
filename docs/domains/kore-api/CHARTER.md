@@ -1,6 +1,6 @@
 ---
 status: active
-summary: The Kore API keeps tenant state as data in PostgreSQL, offers it through a resource layer and a task layer, and lets an app repository register its own services, databases, names, grants and secret references without a change to the Kore repository. Spec 5190 sets the direction; no ADR accepts a decision yet, so it offers no capability.
+summary: The Kore API keeps tenant state as data in PostgreSQL, offers it through a resource layer and a task layer, and lets an app repository register its own services, databases, names, grants and secret references without a change to the Kore repository. The Kore API spec sets the direction; no ADR accepts a decision yet, so it offers no capability.
 last-verified: 2026-12-12
 owns:
   [
