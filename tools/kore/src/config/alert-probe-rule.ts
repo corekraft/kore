@@ -1,9 +1,9 @@
 import { featureEnabled } from "./features.js";
-import { serviceProbesFlag } from "./probe-targets.js";
 import type { ServiceRecord } from "./service-registrations.js";
 import type { Environment } from "./types.js";
 
 export const serviceObservabilityComponent = "kore-service-observability";
+const serviceProbesFlag = "service-probes";
 
 export function probeAlertHelmArgs(
   environment: Environment,
