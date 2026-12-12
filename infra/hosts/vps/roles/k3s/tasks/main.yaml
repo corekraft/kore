@@ -199,6 +199,8 @@
   when: k3s_registry_trust | bool
 
 - name: Look for the registry's TLS Secret on the cluster
+  no_log: true
+  diff: false
   ansible.builtin.command:
     argv:
       - kubectl
@@ -243,6 +245,8 @@
   when: k3s_registry_trust | bool and k3s_controller_kubeconfig_stat.stat.exists and not k3s_registry_deployed | bool
 
 - name: Read the registry's public CA from the cluster
+  no_log: true
+  diff: false
   ansible.builtin.command:
     argv:
       - kubectl
@@ -261,6 +265,8 @@
   when: k3s_registry_trust | bool and k3s_registry_deployed | bool
 
 - name: Refuse a registry CA that is not a bare certificate
+  no_log: true
+  diff: false
   ansible.builtin.assert:
     that:
       - "'-----BEGIN CERTIFICATE-----' in k3s_registry_ca_pem"
@@ -274,6 +280,8 @@
   when: k3s_registry_trust | bool and k3s_registry_deployed | bool
 
 - name: Install the registry's public CA on the node
+  no_log: true
+  diff: false
   ansible.builtin.copy:
     content: "{{ k3s_registry_ca_read.stdout | b64decode }}"
     dest: "{{ k3s_registry_ca_path }}"
@@ -395,12 +403,16 @@
   no_log: true
 
 - name: Read the cluster kubeconfig
+  no_log: true
+  diff: false
   ansible.builtin.slurp:
     src: /etc/rancher/k3s/k3s.yaml
   register: k3s_kubeconfig
   when: not ansible_check_mode
 
 - name: Write the kubeconfig on the controller
+  no_log: true
+  diff: false
   ansible.builtin.copy:
     content: >-
       {{ k3s_kubeconfig.content | b64decode

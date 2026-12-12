@@ -128,6 +128,24 @@ test("the kubeconfig the role writes names the API host, so a VM's file points a
   assert.doesNotMatch(write, /'https:\/\/' ~ inventory_hostname/);
 });
 
+const SECRET_TASKS = [
+  "Read the cluster kubeconfig",
+  "Write the kubeconfig on the controller",
+  "Look for the registry's TLS Secret on the cluster",
+  "Read the registry's public CA from the cluster",
+  "Refuse a registry CA that is not a bare certificate",
+  "Install the registry's public CA on the node",
+];
+
+test("each task that reads or writes the kubeconfig or a registry Secret sets no_log and diff false, so the role prints neither", async () => {
+  const tasks = await readRoot("infra/hosts/vps/roles/k3s/tasks/main.yaml");
+  for (const name of SECRET_TASKS) {
+    const block = taskBlock(tasks, name);
+    assert.match(block, /^ {2}no_log: true$/m, name);
+    assert.match(block, /^ {2}diff: false$/m, name);
+  }
+});
+
 test("the config names the TLS address through its variable and binds the API only when a bind address is set, so kore-vps's file keeps no bind line", async () => {
   const template = await readRoot(
     "infra/hosts/vps/roles/k3s/templates/config.yaml.j2",
