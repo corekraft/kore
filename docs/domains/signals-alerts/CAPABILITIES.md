@@ -1,7 +1,7 @@
 ---
 status: active
 summary: The capabilities Signals and alerts offers, each with its status written by harness capability status from its evidence, its flag, the products it serves and its items; the external-dns and certificate alerts are decided and built with no live proof, the two disk rules moved to Grafana-managed rules behind `prometheus-disk-alerts` and the five collector rules have Grafana-managed copies behind `collector-health-alerts` (#3236), with Prometheus loading the collector rules only while the flag is off (#3295), and alerts from events that are not series are decided by #2544 (the event-alert-path capability) and built behind two flags, both off: the verdict route (`window-verdict-alerts`, #3257) and the push route (`event-push-target`, #3259).
-last-verified: 2026-12-04
+last-verified: 2026-12-12
 capabilities:
   [
     {
@@ -30,6 +30,16 @@ capabilities:
       items: [1159],
       decided-by: [114, 177],
       environments: { local: "idea 0075 outcome, live run 2026-11-22 (#1118)" },
+    },
+    {
+      id: service-probe-failure-alert,
+      title: Notify-only alert for a failed HTTPS probe of a registered Service,
+      status: decided,
+      flag: service-probes,
+      products: [signals-alerts],
+      items: [1245],
+      decided-by: [114, 177],
+      environments: {},
     },
     {
       id: disk-fill-alerts,
@@ -164,6 +174,31 @@ series.
 - **Items:** #1159 (paused): promtool fixtures for the three rules.
 - **Environments:** local, from the same live run (#1118), which fired
   `ServiceUnavailable`.
+
+## service-probe-failure-alert
+
+The service-observability chart adds `ServiceProbeFailed` to each registered
+Service's group in `kore-service-rules`, when the Service is handed to it. The
+rule is notify-only, and it fires while that Service's HTTPS probe reads
+`probe_success` below one for five minutes. Its summary names the Service and
+the HTTPS probe; it does not name the failing step. It renders only while
+`service-probes` is on, and the probe targets come from the same service
+records the Service rules read.
+
+- **Decided by** [Give the platform organization default dashboards, notify-only alerts and default retention](decisions/0114-give-the-platform-organization-default-dashboards-notify-only-alerts-and-default-retention.md)
+  (accepted), which gives notify-only alerts, and [Service alert rules are Grafana-managed rules over the Prometheus datasource](decisions/0177-service-alert-rules-are-grafana-managed-rules-over-the-prometheus-datasource.md)
+  (accepted), which makes the rule a Grafana-managed rule over the Prometheus
+  datasource.
+- **Flag:** `service-probes`, declared in `infra/catalog/flags.yaml` and off in
+  every environment.
+- **Products:** Signals and alerts itself.
+- **Items:** [Add the notify-only probe-failure alert rule](https://github.com/corekraft/kore/issues/1245)
+  (paused until the owner resumes it): the request. The rule is built behind
+  the flag. The alert delivery proof is owed to
+  [platform alert wiring and live alert delivery proof](https://github.com/corekraft/kore/issues/1105).
+  The step name in the summary waits on
+  [Name the failing step in the probe-failure alert summary](https://github.com/corekraft/kore/issues/5039).
+- **Environments:** none activated. No live proof is recorded.
 
 ## disk-fill-alerts
 
@@ -321,5 +356,6 @@ notify-only rule notifies while a pushed event is younger than fifteen minutes
 
 ## Not yet a capability
 
-- **SLO burn-rate alerts** (#1158 to #1162) and the **probe-failure alert**
-  (#1245) are paused and have no accepted decision yet.
+- **SLO burn-rate alerts**, the work of [Confirm Sloth's licence and promtool check and write the SLO alert rules ADR](https://github.com/corekraft/kore/issues/1158) through [Run the generated SLO rules live once and record the outcome](https://github.com/corekraft/kore/issues/1162), are paused and have no accepted
+  decision yet. The probe-failure alert is built behind `service-probes`, as
+  the capability `service-probe-failure-alert` above says.

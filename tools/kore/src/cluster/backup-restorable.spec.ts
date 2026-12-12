@@ -5,6 +5,7 @@ import type {
   DrillEvidenceRecord,
 } from "./backup-evidence.js";
 import { restorableBackup } from "./backup-restorable.js";
+import { freshnessNamespace } from "./backup-records.js";
 import type { FreshnessRecord } from "./backup-records.js";
 
 vi.mock("../config/index.js", () => ({
@@ -250,6 +251,18 @@ describe("the restorable rule's inputs and refusals", () => {
       inputs.environment,
       "database-backups",
     );
+  });
+
+  test("a database with no freshness record is refused, and the refusal names the namespace the record is read from", async () => {
+    const verdict = await restorableBackup(
+      "app",
+      inputsFor({ freshness: undefined }),
+    );
+    expect(verdict).toEqual({
+      restorable: false,
+      database: "app",
+      reason: expect.stringContaining(freshnessNamespace),
+    });
   });
 
   test("a freshness record for another database does not make this database restorable", async () => {
