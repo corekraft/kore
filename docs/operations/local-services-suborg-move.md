@@ -135,8 +135,8 @@ needs its own ticket and decision.
 
 Run these commands on the local host, in order. Each read names its context,
 `k3d-kore-local`. None of them changes the cluster. Each step gives the result
-it must show. Part A runs with the flag change, which is pull request one. Part
-B runs after the records and the quota, which is pull request two, have merged.
+it must show. Part A runs with the flag change, which is [feat(suborgs): gate the record organization host behind a local flag](https://github.com/corekraft/kore/pull/5015). Part
+B runs after the records and the quota, which are [feat(suborgs): name canary for the two local Services and raise its pod quota](https://github.com/corekraft/kore/pull/5054), have merged.
 
 ### Part A: the flag change, with the records as they are
 
@@ -168,7 +168,7 @@ A4. Run the golden-path sign-in check on local:
 Expected: the check passes both assertions, `signed-in call succeeds` and
 `request with no sign-in is refused`.
 
-### Part B: the records and the canary quota, after pull request two merges
+### Part B: the records and the canary quota, after [feat(suborgs): name canary for the two local Services and raise its pod quota](https://github.com/corekraft/kore/pull/5054) merges
 
 B1. Read the hosts of every route:
 
