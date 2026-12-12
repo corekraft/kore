@@ -255,6 +255,25 @@ new one. Images signed with the old key are denied until they are signed again
 identities, not a key. Safe to rerun after a failure. The opt-in live proof is
 `npm --prefix tools/kore run test:live:signer`.
 
+### Proving NetworkPolicy enforcement
+
+The opt-in live proof asks whether the local cluster enforces Kubernetes
+NetworkPolicy, for a namespace enrolled in the ambient mesh and one that is not.
+It creates two throwaway namespaces per pair, deletes all four when it ends (also
+after a failure), and changes no Kore resource:
+
+```sh
+mise exec -- npm --prefix tools/kore run test:live:network-policy
+```
+
+The run takes the live lock, so one live run at a time on the idle host. For each
+pair a client in one namespace must connect to a server in the other before any
+policy, be blocked under a default-deny policy, and connect again under an
+explicit allow for one labelled client. The test fails with the observed outcome
+per pair; the verdict is `enforced`, `not enforced`, or `mixed`. Record the verdict
+and the cluster arguments on the issue it proves. It is never part of an ordinary
+run.
+
 ### Storage classes
 
 The `platform-storage` release defines two StorageClasses. Both allow volume

@@ -6,6 +6,7 @@ const {
   statusCommand,
   judgeCommands,
   expandProofCommands,
+  queueCommands,
   reviewCommands,
   prCommands,
 } = vi.hoisted(() => ({
@@ -13,6 +14,7 @@ const {
   statusCommand: {},
   judgeCommands: { judge: {} },
   expandProofCommands: { "expand-proof": {} },
+  queueCommands: { queue: {} },
   reviewCommands: { review: {} },
   prCommands: { pr: {} },
 }));
@@ -25,6 +27,7 @@ vi.mock("./judge-commands.js", () => ({
   prCommands,
 }));
 vi.mock("./judge-expand-proof-command.js", () => ({ expandProofCommands }));
+vi.mock("./judge-queue-command.js", () => ({ queueCommands }));
 
 describe("delivery records command map", () => {
   it("groups the delivery loop's records under exactly these domain words", () => {
@@ -43,10 +46,11 @@ describe("delivery records command map", () => {
     expect(deliveryRecords.pr).toBe(prCommands);
   });
 
-  it("maps judge to its command map with expand-proof added", () => {
+  it("maps judge to its command map with expand-proof and queue added", () => {
     expect(deliveryRecords.judge).toEqual({
       judge: {},
       "expand-proof": {},
+      queue: {},
     });
   });
 
