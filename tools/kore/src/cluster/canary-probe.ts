@@ -15,6 +15,8 @@ export interface CanaryProbeRequest {
 
 export interface CanaryProbeResponse {
   status: number;
+  headers: { get(name: string): string | null };
+  text(): Promise<string>;
 }
 
 export type CanaryProbeFetch = (
@@ -35,7 +37,15 @@ export interface CanaryProbeOptions {
 
 const MAX_TIMEOUT_MS = 10_000;
 const PROBE_CELL = -1;
-const PROBE_COLOR = "#1f6feb";
+const PROBE_COLOR = "#c0ffee";
+const POD_HEADER = "X-Kore-Pod";
+const DIGEST_HEADER = "X-Kore-Digest";
+
+interface TileReadOutcome {
+  result: CanaryResult;
+  pod: string | null;
+  digest: string | null;
+}
 
 const utcMinuteOf = (instant: Date): string =>
   `${instant.toISOString().slice(0, 16)}Z`;
@@ -139,6 +149,61 @@ function probeTileWrite(options: CanaryProbeOptions): Promise<CanaryResult> {
   );
 }
 
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+const isProbeTile = (tile: unknown): boolean =>
+  isRecord(tile) &&
+  tile.x === PROBE_CELL &&
+  tile.y === PROBE_CELL &&
+  tile.color === PROBE_COLOR;
+
+const holdsProbeTile = (snapshot: unknown): boolean =>
+  isRecord(snapshot) &&
+  Array.isArray(snapshot.tiles) &&
+  snapshot.tiles.some(isProbeTile);
+
+const headerValue = (
+  response: CanaryProbeResponse,
+  name: string,
+): string | null => response.headers.get(name) || null;
+
+async function snapshotResult(
+  response: CanaryProbeResponse,
+): Promise<CanaryResult> {
+  if (!isSuccessStatus(response.status)) {
+    return resultFromStatus(response.status);
+  }
+  const snapshot: unknown = JSON.parse(await response.text());
+  return holdsProbeTile(snapshot)
+    ? { ok: true, status: response.status }
+    : {
+        ok: false,
+        status: null,
+        error: `the probe tile at x -1 and y -1 in colour ${PROBE_COLOR} is not in the tile snapshot`,
+      };
+}
+
+function probeTileRead(options: CanaryProbeOptions): Promise<TileReadOutcome> {
+  return withTimeout(options.timeoutMs, async (signal) => {
+    const response = await options.fetch(tilesUrl(options.baseUrl), {
+      signal,
+      method: "GET",
+      headers: {},
+      credentials: "omit",
+    });
+    return {
+      result: await snapshotResult(response),
+      pod: headerValue(response, POD_HEADER),
+      digest: headerValue(response, DIGEST_HEADER),
+    };
+  }).catch((error: unknown) => ({
+    result: failure(error),
+    pod: null,
+    digest: null,
+  }));
+}
+
 export async function runCanaryProbe(
   options: CanaryProbeOptions,
 ): Promise<CanaryRecord> {
@@ -146,11 +211,12 @@ export async function runCanaryProbe(
   const minute = utcMinuteOf(options.clock.now());
   const page = await probePage(options);
   const tileWrite = await probeTileWrite(options);
+  const tileRead = await probeTileRead(options);
   return buildCanaryRecord({
     minute,
-    results: { page, tileWrite, tileRead: null, stream: null },
+    results: { page, tileWrite, tileRead: tileRead.result, stream: null },
     sequences: [],
-    digest: null,
-    pod: null,
+    digest: tileRead.digest,
+    pod: tileRead.pod,
   });
 }

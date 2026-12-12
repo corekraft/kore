@@ -16,13 +16,21 @@ const probeWith = (fetch: CanaryProbeFetch) =>
   });
 
 test("a probe that answers 200 builds a record the canary record validator accepts", async () => {
-  const record = await probeWith(async () => ({ status: 200 }));
+  const record = await probeWith(async () => ({
+    status: 200,
+    headers: new Headers(),
+    text: async () => "",
+  }));
   expect(canaryRecordErrors(record)).toEqual([]);
   expect(record.results.page).toEqual({ ok: true, status: 200 });
 });
 
 test("a probe that answers 500 builds a record the canary record validator accepts", async () => {
-  const record = await probeWith(async () => ({ status: 500 }));
+  const record = await probeWith(async () => ({
+    status: 500,
+    headers: new Headers(),
+    text: async () => "",
+  }));
   expect(canaryRecordErrors(record)).toEqual([]);
   expect(record.results.page).toEqual({
     ok: false,
