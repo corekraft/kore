@@ -5,6 +5,7 @@
     - tailscale
     - sshd
     - neovim
+    - hc
     - epyc-storage
     - epyc-vms
     - epyc-network
@@ -14,6 +15,7 @@
   roles:
     - base
     - sshd
+    - hc
 
 - name: Converge the agent runner VM
   hosts: kore-agent-runner

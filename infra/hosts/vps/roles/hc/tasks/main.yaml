@@ -1,0 +1,43 @@
+- name: Create the user's bin directory for hc
+  ansible.builtin.file:
+    path: "/home/{{ hc_user }}/.local/bin"
+    state: directory
+    owner: "{{ hc_user }}"
+    group: "{{ hc_user }}"
+    mode: "0755"
+
+- name: Download the pinned herdr-core for hc
+  register: hc_download
+  ansible.builtin.get_url:
+    url: "https://releases.herdr.dev/core/{{ hc_version }}/herdr-core-linux-x86_64.tar.gz"
+    dest: "/var/cache/herdr-core-{{ hc_version }}.tar.gz"
+    checksum: "sha256:{{ hc_sha256 }}"
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Install herdr-core for hc
+  ansible.builtin.unarchive:
+    src: "/var/cache/herdr-core-{{ hc_version }}.tar.gz"
+    dest: "/home/{{ hc_user }}/.local/bin"
+    remote_src: true
+    include:
+      - herdr-core
+    owner: "{{ hc_user }}"
+    group: "{{ hc_user }}"
+    mode: "0755"
+  when: not (ansible_check_mode and hc_download.changed)
+
+- name: Link hc to herdr-core
+  ansible.builtin.file:
+    src: herdr-core
+    dest: "/home/{{ hc_user }}/.local/bin/hc"
+    state: link
+    follow: false
+    owner: "{{ hc_user }}"
+    group: "{{ hc_user }}"
+
+- name: Keep the user's hc terminals running after logout
+  ansible.builtin.command: loginctl enable-linger {{ hc_user }}
+  args:
+    creates: "/var/lib/systemd/linger/{{ hc_user }}"
