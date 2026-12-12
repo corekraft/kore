@@ -1,0 +1,11 @@
+---
+summary: Release-gate clearance of platform-portal from local proof
+hypothesis: Local proof of platform-portal, recorded as a confirmed verification, lets the release gate clear platform-portal for nonprod and prod.
+expected-outcome: The idea records a confirmed local verification of platform-portal from release-gate-clearance evidence.
+measurement: Read the idea's Outcome section and its outcome event in the ledger for platform-portal in local, with the evidence it cites.
+safety-pattern: feature-flagged
+date: 2026-12-12
+issue: https://github.com/corekraft/kore/issues/5196
+---
+
+# Idea 0228: Release-gate clearance of platform-portal from local proof
