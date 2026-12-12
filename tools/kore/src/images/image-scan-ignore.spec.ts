@@ -1,0 +1,85 @@
+import { expect, test } from "vitest";
+import {
+  grypeIgnoreConfig,
+  parseImageScanIgnore,
+  splitByExpiry,
+} from "./image-scan-ignore.js";
+
+const accepted = {
+  vulnerability: "CVE-2026-0001",
+  reason:
+    "No fixed version exists, and the owner accepted the risk until the expiry date",
+  expires: "2027-01-16",
+};
+
+test("reads an accepted finding with its reason and expiry date", () => {
+  expect(parseImageScanIgnore(JSON.stringify({ entries: [accepted] }))).toEqual(
+    [accepted],
+  );
+});
+
+test("reads an ignore file with no entries as no accepted findings", () => {
+  expect(parseImageScanIgnore('{"entries": []}')).toEqual([]);
+});
+
+test("refuses an ignore entry with no expiry date, and names the vulnerability", () => {
+  const entry = {
+    vulnerability: accepted.vulnerability,
+    reason: accepted.reason,
+  };
+  expect(() =>
+    parseImageScanIgnore(JSON.stringify({ entries: [entry] })),
+  ).toThrow(
+    'Ignore entry CVE-2026-0001 has no expiry date. Set "expires" to a date as YYYY-MM-DD.',
+  );
+});
+
+test("refuses an ignore entry with no reason, and names the vulnerability", () => {
+  const entry = {
+    vulnerability: accepted.vulnerability,
+    expires: accepted.expires,
+  };
+  expect(() =>
+    parseImageScanIgnore(JSON.stringify({ entries: [entry] })),
+  ).toThrow(
+    "Ignore entry CVE-2026-0001 has no reason. Write why the finding is accepted.",
+  );
+});
+
+test("refuses an expiry date that is not a calendar day, and shows the date it read", () => {
+  const entry = { ...accepted, expires: "2027-02-30" };
+  expect(() =>
+    parseImageScanIgnore(JSON.stringify({ entries: [entry] })),
+  ).toThrow(
+    "Ignore entry CVE-2026-0001 has an expiry date that is not a calendar day: 2027-02-30. Use YYYY-MM-DD.",
+  );
+});
+
+test("keeps an entry through its expiry day and drops it the day after", () => {
+  expect(splitByExpiry([accepted], "2027-01-16")).toEqual({
+    active: [accepted],
+    expired: [],
+  });
+  expect(splitByExpiry([accepted], "2027-01-17")).toEqual({
+    active: [],
+    expired: [accepted],
+  });
+});
+
+test("gives Grype only the unexpired entries, so an expired finding is no longer ignored", () => {
+  const expired = {
+    vulnerability: "CVE-2025-0002",
+    reason: "Accepted before the fix shipped",
+    expires: "2026-12-01",
+  };
+  const { active } = splitByExpiry([accepted, expired], "2026-12-12");
+  expect(JSON.parse(grypeIgnoreConfig(active))).toEqual({
+    ignore: [{ vulnerability: "CVE-2026-0001", reason: accepted.reason }],
+  });
+});
+
+test("refuses an ignore file that is not JSON, and says how to write it", () => {
+  expect(() => parseImageScanIgnore("entries: []")).toThrow(
+    "The image scan ignore file is not valid JSON. Write it as JSON-compatible YAML, as infra/catalog/image-scan-ignore.json is.",
+  );
+});
