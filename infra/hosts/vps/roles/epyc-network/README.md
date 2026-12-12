@@ -36,5 +36,5 @@ they are done.
 3. Create the Cloudflare DNS record for the public name, pointing at that address.
 4. Create the Cloudflare token that the record needs.
 5. Set `epyc_network_public_interface` to the name of the host's public interface.
-   Turning `epyc_network_public_ports_flag` on is a separate decision. This role does not
-   take it, and the change that turns it on goes through the owner's flag decision first.
+   Turning `epyc_network_public_ports_flag` on is not part of this change. Its activation
+   path is an open question for the owner, and the flag stays `false` until that question is answered.
