@@ -213,6 +213,10 @@
             "message": "import from the ste barrel (ste/index.js), not one of its files"
           },
           {
+            "group": ["**/telemetry/**", "!**/telemetry/index.js"],
+            "message": "import from the telemetry barrel (telemetry/index.js), not one of its files"
+          },
+          {
             "group": ["**/terminal/**", "!**/terminal/index.js"],
             "message": "import from the terminal barrel (terminal/index.js), not one of its files"
           },
@@ -398,6 +402,10 @@
               {
                 "group": ["**/ste/**", "!**/ste/index.js"],
                 "message": "import from the ste barrel (ste/index.js), not one of its files"
+              },
+              {
+                "group": ["**/telemetry/**", "!**/telemetry/index.js"],
+                "message": "import from the telemetry barrel (telemetry/index.js), not one of its files"
               },
               {
                 "group": ["**/terminal/**", "!**/terminal/index.js"],
