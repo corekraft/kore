@@ -1,12 +1,30 @@
 import { vi } from "vitest";
+import type { Repository } from "../config/index.js";
 import type { Runner, RunResult } from "../runtime/index.js";
 import type { FreshnessRecord } from "../cluster/index.js";
 
 export const CONTEXT = "k3d-kore-local";
 export const NAMESPACE = "kore-backup";
 export const JOB = "kore-backup-daily-manual-20261212093000";
-const OLD_TIME = "2026-12-12T03:30:00.000Z";
+export const NOW = new Date("2026-12-12T09:30:00.000Z");
+export const OLD_TIME = "2026-12-12T03:30:00.000Z";
+export const NEW_TIME = "2026-12-12T09:31:00.000Z";
 const DIGEST = "ab12cd34".repeat(8);
+
+export function repository(
+  features: Record<string, boolean> = { "database-backups": true },
+): Repository {
+  return {
+    environment: { name: "vps", kubeContext: CONTEXT, features },
+    backupFacts: {
+      targetKind: "off-host",
+      services: {
+        undercurrent: { hasData: true, backedUpDatabases: ["undercurrent"] },
+        leads: { hasData: true, backedUpDatabases: ["leads"] },
+      },
+    },
+  } as unknown as Repository;
+}
 
 export function record(
   database: string,
@@ -80,3 +98,19 @@ export const freshnessMap = (...records: FreshnessRecord[]) =>
       records.map((item) => [item.database, JSON.stringify(item)]),
     ),
   });
+
+export function timing() {
+  return {
+    now: () => NOW,
+    sleep: vi.fn(async () => undefined),
+    waitMs: 60_000,
+    pollMs: 10_000,
+  };
+}
+
+export function started(run: { mock: { calls: unknown[][] } }): boolean {
+  return run.mock.calls.some((call) => {
+    const args = call[1];
+    return Array.isArray(args) && args.includes("create");
+  });
+}

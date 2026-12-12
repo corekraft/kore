@@ -232,8 +232,13 @@ const FORWARDS: Record<string, readonly string[]> = {
     "JOB",
     "jobWith",
     "NAMESPACE",
+    "NEW_TIME",
     "noJobs",
+    "OLD_TIME",
     "record",
+    "repository",
+    "started",
+    "timing",
   ],
 };
 

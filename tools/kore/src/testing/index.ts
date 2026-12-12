@@ -252,6 +252,11 @@ export {
   JOB,
   jobWith,
   NAMESPACE,
+  NEW_TIME,
   noJobs,
+  OLD_TIME,
   record,
+  repository,
+  started,
+  timing,
 } from "./backup-on-demand.fixtures.js";
