@@ -30,6 +30,9 @@
 {{- if and .Values.appMigrations (not .Values.serviceDatabases) }}
 {{- fail "appMigrations needs serviceDatabases: the migrate Job connects to the database claim of the service, which the databases value renders. Turn serviceDatabases on, or leave appMigrations empty." }}
 {{- end }}
+{{- if and .Values.appMigrations (not .Values.appImageGhcrPull) }}
+{{- fail "appMigrations needs appImageGhcrPull: the migrate Job runs the ghcr.io image of the release file digest, and without it a release with no bff digest leaves the Job on the template image. Turn appImageGhcrPull on, or leave appMigrations empty." }}
+{{- end }}
 {{- if and .Values.serviceListenerSets (not (and .Values.ingress .Values.ingress.internalDomain .Values.ingress.internalGateway .Values.ingress.internalGateway.name .Values.ingress.internalGateway.namespace)) }}
 {{- fail "serviceListenerSets needs ingress.internalDomain and ingress.internalGateway with a name and a namespace: kore passes them while service-listener-sets is on, and each route and ListenerSet is named from them" }}
 {{- end }}

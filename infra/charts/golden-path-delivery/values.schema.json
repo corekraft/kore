@@ -182,7 +182,7 @@
       }
     },
     "appMigrations": {
-      "description": "The names of the Services that run their migrate command as an Argo CD Sync hook Job, from the image of their release file digest. A Service gets the migration values only if its name is here and its record has spec.migration.command. Needs appDelivery and serviceDatabases. Absent, no Service gets a Job and every render is unchanged.",
+      "description": "The names of the Services that run their migrate command as an Argo CD Sync hook Job, from the image of their release file digest. A Service gets the migration values only if its name is here and its record has spec.migration.command. Needs appDelivery, appImageGhcrPull and serviceDatabases. Absent, no Service gets a Job and every render is unchanged.",
       "type": "array",
       "items": {
         "type": "string",
