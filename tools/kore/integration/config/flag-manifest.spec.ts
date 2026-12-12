@@ -105,14 +105,11 @@ test("the real manifest declares each prerequisite the overlay check enforces, s
     assert.deepEqual(requiredFlags(flags, name), ["platform-shared-gateway"]);
   }
   assert.deepEqual(requiredFlags(flags, "external-gateway-static-listener"), [
+    "external-gateway",
     "platform-shared-gateway",
     "golden-path-signin",
   ]);
   assert.deepEqual(requiredFlags(flags, "external-gateway"), []);
-  assert.deepEqual(flagEntry(flags, "external-gateway")?.requiresAny, [
-    "service-listener-sets",
-    "external-gateway-static-listener",
-  ]);
   assert.deepEqual(requiredFlags(flags, "acme-issuers"), ["acme-dns01"]);
   assert.deepEqual(requiredFlags(flags, "external-gateway-limits"), [
     "external-gateway",
@@ -152,6 +149,7 @@ test("each prerequisite edge is refused by validation when the flag is on and it
     ["otlp-route", "platform-shared-gateway"],
     ["service-listener-sets", "platform-shared-gateway"],
     ["external-gateway-static-listener", "platform-shared-gateway"],
+    ["external-gateway-static-listener", "external-gateway"],
     ["external-gateway-limits", "external-gateway"],
     ["external-dns", "external-gateway"],
     ["external-gateway-suborg-routes", "service-listener-sets"],

@@ -188,14 +188,12 @@
         "name": "external-gateway-static-listener",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
-        "requires": ["platform-shared-gateway", "golden-path-signin"]
+        "requires": ["external-gateway", "platform-shared-gateway", "golden-path-signin"]
       },
       {
         "name": "external-gateway",
         "kind": "feature",
-        "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
-        "requiresAny":
-          ["service-listener-sets", "external-gateway-static-listener"]
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
       },
       {
         "name": "external-gateway-limits",

@@ -12,6 +12,7 @@ test("external-gateway-static-listener is refused on while golden-path-signin is
     await withFeatures("local", {
       ...allOff,
       "platform-shared-gateway": true,
+      "external-gateway": true,
       "external-gateway-static-listener": true,
     }),
   );
@@ -23,7 +24,28 @@ test("external-gateway-static-listener is refused on while golden-path-signin is
   );
 });
 
-test("external-gateway is refused on while neither of its prerequisites is on, naming both and the fix", async () => {
+test("external-gateway-static-listener is refused on while external-gateway is off, naming external-gateway and the fix", async () => {
+  const { environment } = await loadRepository("local");
+  const allOff = Object.fromEntries(
+    Object.keys(environment.features ?? {}).map((name) => [name, false]),
+  );
+  const message = await rejectionOf(
+    await withFeatures("local", {
+      ...allOff,
+      "platform-shared-gateway": true,
+      "golden-path-signin": true,
+      "external-gateway-static-listener": true,
+    }),
+  );
+  assert.ok(
+    message.includes(
+      'flag external-gateway-static-listener is on in the local overlay but requires external-gateway, which is off there; set "external-gateway": true in the local overlay, or turn external-gateway-static-listener off',
+    ),
+    message,
+  );
+});
+
+test("external-gateway on with service-listener-sets off is not refused for a prerequisite, since it names none", async () => {
   const { environment } = await loadRepository("local");
   const allOff = Object.fromEntries(
     Object.keys(environment.features ?? {}).map((name) => [name, false]),
@@ -31,10 +53,5 @@ test("external-gateway is refused on while neither of its prerequisites is on, n
   const message = await rejectionOf(
     await withFeatures("local", { ...allOff, "external-gateway": true }),
   );
-  assert.ok(
-    message.includes(
-      'flag external-gateway is on in the local overlay but requires one of service-listener-sets or external-gateway-static-listener, and none is on there; set "service-listener-sets": true or "external-gateway-static-listener": true in the local overlay, or turn external-gateway off',
-    ),
-    message,
-  );
+  assert.doesNotMatch(message, /flag external-gateway is on/);
 });
