@@ -95,7 +95,7 @@ _Avoid_: Merge queue, release train
 The repository an application's source lives in, outside the Kore repository. It holds source, a build file and the application's declarations, never manifests.
 _Avoid_: App repo mirror, source mirror
 
-- [App record](../context-map.md#app-model): shared (context map)
+- [App record](../app-model.md): shared (context map)
 
 **Spec file**:
 The half of an app record that says what a service is and may do: its suborg, repository, components, resources, grants, hostnames and gateway.

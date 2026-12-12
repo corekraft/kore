@@ -110,10 +110,10 @@ Data goes only through the data-removal command and its second opt-in
 (ADR 0165, ADR 0003, #1582).
 _Avoid_: Purge, wipe
 
-- [Service](../context-map.md#app-model): shared (context map)
+- [Service](../app-model.md): shared (context map)
 
-- [Suborg](../context-map.md#app-model): shared (context map)
+- [Suborg](../app-model.md): shared (context map)
 
-- [Suborg namespace](../context-map.md#app-model): shared (context map)
+- [Suborg namespace](../app-model.md): shared (context map)
 
-- [Grant](../context-map.md#app-model): shared (context map)
+- [Grant](../app-model.md): shared (context map)
