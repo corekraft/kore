@@ -97,20 +97,14 @@ function refused(
 async function mainRedAudit(
   context: CommandContext,
   root: string,
-  repo: string,
-  pr: number,
-  head: string,
-  rerun: string,
+  target: { repo: string; pr: number; head: string; rerun: string },
 ): Promise<ItemVerdict[]> {
   const { deps } = context;
   const gate = await mainRedGate({
     fs: deps.fs,
     runner: deps.runner,
     root,
-    repo,
-    pr,
-    head,
-    rerun,
+    ...target,
   });
   if (gate?.refusal === undefined) {
     return [];
@@ -232,14 +226,12 @@ async function runMerge(context: CommandContext): Promise<number> {
     if (!report.ok || report.head === undefined || report.head === "") {
       return refused(context, report, pr, app, repo);
     }
-    const redAudit = await mainRedAudit(
-      context,
-      root,
+    const redAudit = await mainRedAudit(context, root, {
       repo,
       pr,
-      report.head,
-      `harness judge merge ${pr}${repoHint(app, repo)}`,
-    );
+      head: report.head,
+      rerun: `harness judge merge ${pr}${repoHint(app, repo)}`,
+    });
     const { approval, carries } = await verdictOf(
       { context, root, repo, pr, app },
       report.head,

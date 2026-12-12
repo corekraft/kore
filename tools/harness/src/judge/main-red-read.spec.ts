@@ -29,7 +29,11 @@ const ok = (value: unknown): Answer => ({
 function ghWith(answers: Answers): Runner {
   return {
     run: async (_command, args) =>
-      answers(args) ?? { code: 1, stdout: "", stderr: `no answer for ${args}` },
+      answers(args) ?? {
+        code: 1,
+        stdout: "",
+        stderr: `no answer for ${args.join(" ")}`,
+      },
   };
 }
 
