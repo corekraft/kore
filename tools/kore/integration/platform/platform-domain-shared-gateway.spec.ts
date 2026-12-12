@@ -26,7 +26,6 @@ async function local(sharedGateway: boolean): Promise<Repository> {
       features: {
         ...base.environment.features,
         [sharedGatewayFlag]: sharedGateway,
-        "platform-dns": true,
       },
     },
   };

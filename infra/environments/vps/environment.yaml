@@ -84,7 +84,6 @@
       "platform-recovery-hold": false,
       "release-recovery-argocd-refusal": false,
       "database-routes": false,
-      "platform-dns": true,
       "platform-dns-host-address": false,
       "drift-listing-mappings": false,
       "platform-shared-gateway": true,

@@ -1,9 +1,16 @@
-import { LanesError, resolveBdDatabase } from "../lanes/index.js";
-import type { Runner } from "../runtime/index.js";
+import {
+  LanesError,
+  NoBdDatabaseError,
+  resolveBdDatabase,
+} from "../lanes/index.js";
+import type { CliDeps } from "../runtime/index.js";
 import { QueueError } from "./queue-error.js";
 
 const DEFAULT_PRIORITY = 2;
 const GH_LABEL = /^gh-(\d+)$/;
+const NO_WORKSPACE_LINE = `no bd workspace on this host; ranking by GitHub data only, bd priority treated as ${DEFAULT_PRIORITY}\n`;
+
+type BdDeps = Pick<CliDeps, "runner" | "stderr">;
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -42,19 +49,23 @@ function rowsOf(output: string): unknown[] {
 }
 
 export async function bdPriorities(
-  runner: Runner,
+  deps: BdDeps,
   root: string,
 ): Promise<Map<number, number>> {
   let database: string;
   try {
-    database = await resolveBdDatabase(runner, root);
+    database = await resolveBdDatabase(deps.runner, root);
   } catch (error) {
+    if (error instanceof NoBdDatabaseError) {
+      deps.stderr(NO_WORKSPACE_LINE);
+      return new Map();
+    }
     if (error instanceof LanesError) {
       throw new QueueError(error.message);
     }
     throw error;
   }
-  const done = await runner.run(
+  const done = await deps.runner.run(
     "bd",
     [
       "--db",

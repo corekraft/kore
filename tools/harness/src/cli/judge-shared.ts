@@ -1,6 +1,6 @@
 import { join, resolve } from "node:path";
 import { HARNESS_CONFIG, parseHarnessConfig } from "../flow/index.js";
-import { DEFAULT_LEDGER, Ledger } from "../ledger/index.js";
+import { DEFAULT_LEDGER, Ledger, LedgerPin } from "../ledger/index.js";
 import { bundleMainRoot, type CommandContext } from "../runtime/index.js";
 import { recordEvidence, withEvidence } from "./judge-evidence.js";
 import { guardSelfChange } from "./judge-self-change.js";
@@ -30,21 +30,23 @@ export function prNumber(operand: string | undefined, usage: string): number {
   return Number(operand);
 }
 
-export async function openJudgeLedger({
-  deps,
-}: CommandContext): Promise<Ledger> {
+const commandLedgerPins = new WeakMap<CommandContext, LedgerPin>();
+
+export async function openJudgeLedger(
+  context: CommandContext,
+): Promise<Ledger> {
+  const { deps } = context;
   const main = await bundleMainRoot(deps);
   if (main === undefined) {
     throw new JudgeError(
       "Cannot find the main checkout from the harness bundle's location, so there is no ledger to record to. Run the built skills/bin/harness.mjs (mise run harness-build) from inside the repository.",
     );
   }
-  return new Ledger(
-    deps.fs,
-    deps.clock,
-    deps.ids,
-    resolve(main, DEFAULT_LEDGER),
-  );
+  const path = resolve(main, DEFAULT_LEDGER);
+  const pin =
+    commandLedgerPins.get(context) ?? new LedgerPin(deps.fs, deps.clock, path);
+  commandLedgerPins.set(context, pin);
+  return new Ledger(deps.fs, deps.clock, deps.ids, path, { pin });
 }
 
 async function activatedBy(

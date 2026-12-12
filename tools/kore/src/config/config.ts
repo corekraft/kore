@@ -13,7 +13,7 @@ import {
 } from "./overlay-files.js";
 import {
   loadForeignNames,
-  loadServiceRegistrations,
+  loadServiceRecords,
 } from "./service-registrations.js";
 import { validateRepository } from "./validate.js";
 import { ExemptionCheck } from "./exemption-check.js";
@@ -95,6 +95,7 @@ export async function loadRepository(
     ]);
   const imageTrustValues = await loadImageTrustValues(root, environment);
   const applicationImages = await loadApplicationImages(root, environment);
+  const serviceRecords = await loadServiceRecords(root, environmentName);
   const repository = {
     root,
     versions,
@@ -110,7 +111,7 @@ export async function loadRepository(
       root,
       environment,
     ),
-    registeredServices: await loadServiceRegistrations(root, environmentName),
+    serviceRecords,
     foreignNames: await loadForeignNames(root, environment),
     backupFacts: await loadBackupFacts(root, environment),
     sopsRecipients: await loadSopsRecipients(root, environmentName),
