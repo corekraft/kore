@@ -1,59 +1,68 @@
-import { describe, expect, it } from "vitest";
-import { NONE_PROVEN } from "./identity.js";
-import { assess } from "./verdict.js";
+import { describe, expect, it, vi } from "vitest";
+import { componentGatesOf, componentReportOf } from "./component-audit.js";
+import { COMPONENT_RULE, type ComponentGate } from "./component-reach.js";
+
+vi.mock("./audit-text.js", () => ({
+  fitted: vi.fn((items: readonly string[], separator: string) =>
+    items.join(separator),
+  ),
+}));
 
 const PATH = "tools/kore/src/cluster/canary-probe.ts";
-const REACHED = {
-  flags: [],
-  flagPresentAndOff: false,
-  componentGates: [
-    { file: PATH, component: "kore-canary-prober", flag: "canary-prober" },
-  ],
+const GATE: ComponentGate = {
+  file: PATH,
+  component: "kore-canary-prober",
+  flag: "canary-prober",
 };
-const MISMATCH =
-  "feature-flagged, but the diff adds no flag that is off in an environment overlay, and reads no declared flag that is off in every overlay";
 
-describe("assess feature-flagged reports a component reach as an audit that names the file, the component and the flag", () => {
-  it("keeps the pattern a mismatch and names the file, the component and the flag", () => {
-    const found = assess("feature-flagged", REACHED, [], false, NONE_PROVEN);
-    expect(found).toMatchObject({
-      patternMatches: false,
-      patternMismatch: MISMATCH,
-    });
-    expect(found.componentAudit).toMatchObject({
-      rule: "judge-component-gate",
+describe("componentGatesOf keeps only the component gates that name a file, a component and a flag", () => {
+  it("gives the gates of the hint when each one is complete", () => {
+    expect(componentGatesOf({ componentGates: [GATE] })).toStrictEqual([GATE]);
+  });
+
+  it("gives no gates when one gate has no flag", () => {
+    expect(
+      componentGatesOf({
+        componentGates: [{ file: PATH, component: "kore-canary-prober" }],
+      }),
+    ).toStrictEqual([]);
+  });
+
+  it("gives no gates when the hint names none", () => {
+    expect(componentGatesOf({})).toStrictEqual([]);
+  });
+});
+
+describe("componentReportOf reports a reached component as an audit that names the file, the component and the flag", () => {
+  it("names the file, the component and the flag, and states that the report sends nothing back", () => {
+    const { componentAudit } = componentReportOf(true, [GATE]);
+    expect(componentAudit).toMatchObject({
+      rule: COMPONENT_RULE,
       file: PATH,
       gate: "kore-canary-prober",
       flags: "canary-prober",
     });
-    expect(found.componentAudit?.detail).toContain(PATH);
-    expect(found.componentAudit?.detail).toContain("kore-canary-prober");
-    expect(found.componentAudit?.detail).toContain("canary-prober");
+    expect(componentAudit?.detail).toContain(PATH);
+    expect(componentAudit?.detail).toContain("kore-canary-prober");
+    expect(componentAudit?.detail).toContain("canary-prober");
+    expect(componentAudit?.detail).toContain("reported, not sent back");
   });
 
-  it("keeps the pattern a mismatch in enforce too, because the reach rule does not pass the pattern yet", () => {
-    expect(
-      assess(
-        "feature-flagged",
-        { ...REACHED, upstreamMode: "enforce" },
-        [],
-        false,
-        NONE_PROVEN,
-      ),
-    ).toMatchObject({ patternMatches: false });
+  it("lists each flag once, even when two reached gates share it", () => {
+    const { componentAudit } = componentReportOf(true, [
+      GATE,
+      { ...GATE, file: "tools/kore/src/cluster/other-probe.ts" },
+    ]);
+    expect(componentAudit?.flags).toBe("canary-prober");
   });
 
-  it("reports no component audit when the hint names no component gate", () => {
-    expect(
-      assess("feature-flagged", { flags: [], flagPresentAndOff: false }, [])
-        .componentAudit,
-    ).toBeUndefined();
+  it("reports nothing when the change is not a mismatch", () => {
+    expect(componentReportOf(false, [GATE])).not.toHaveProperty(
+      "componentAudit",
+    );
   });
 
-  it("reports no component audit for another pattern", () => {
-    expect(
-      assess("dark-launched", { ...REACHED, flagOnlyInLocal: false }, [])
-        .componentAudit,
-    ).toBeUndefined();
+  it("reports nothing when no component is reached", () => {
+    expect(componentReportOf(true, [])).not.toHaveProperty("componentAudit");
   });
 });
