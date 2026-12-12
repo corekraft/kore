@@ -77,6 +77,7 @@ export const configModule = () => ({
     errors: [],
     organizations: [],
   })),
+  featureEnabled: vi.fn(() => false),
   loadRepository: vi.fn(async (environment) => ({
     ...repository,
     environment: { ...repository.environment, name: environment },
