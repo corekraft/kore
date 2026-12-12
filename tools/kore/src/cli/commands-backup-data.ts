@@ -9,22 +9,48 @@ import type { CommandContext } from "./context.js";
 import { boolFlag, scratchDatabaseFlag, stringFlag } from "./flags.js";
 import { print } from "./output.js";
 
-function notBuilt(subject: string, flag: string, ticket: number): Error {
+interface Ticket {
+  title: string;
+  url: string;
+}
+
+const takeBackupOnDemand: Ticket = {
+  title: "Take a backup on demand with kore data backup",
+  url: "https://github.com/corekraft/kore/issues/1649",
+};
+
+const cloneDatabase: Ticket = {
+  title:
+    "Clone a database from the live primary into a scratch database, never stored",
+  url: "https://github.com/corekraft/kore/issues/1657",
+};
+
+const restoreOpenBaoSnapshot: Ticket = {
+  title:
+    "Restore an OpenBao snapshot from the controller into a fresh instance",
+  url: "https://github.com/corekraft/kore/issues/1660",
+};
+
+function notBuilt(subject: string, flag: string, ticket: Ticket): Error {
   return new Error(
-    `${subject} is not built yet: it is gated by the flag ${flag} and built by #${ticket}, so it refuses until then`,
+    `${subject} is not built yet: it is gated by the flag ${flag} and built by ${ticket.title} (${ticket.url}), so it refuses until then`,
   );
 }
 
 export function dataBackupCommand(): never {
-  throw notBuilt("kore data backup", databaseBackupsFlag, 1649);
+  throw notBuilt("kore data backup", databaseBackupsFlag, takeBackupOnDemand);
 }
 
 export function dataCloneCommand(): never {
-  throw notBuilt("kore data clone", databaseBackupsFlag, 1657);
+  throw notBuilt("kore data clone", databaseBackupsFlag, cloneDatabase);
 }
 
 export function openbaoSnapshotRestoreCommand(): never {
-  throw notBuilt("the OpenBao snapshot restore", openbaoSnapshotsFlag, 1660);
+  throw notBuilt(
+    "the OpenBao snapshot restore",
+    openbaoSnapshotsFlag,
+    restoreOpenBaoSnapshot,
+  );
 }
 
 export async function dataCommand(context: CommandContext): Promise<number> {
