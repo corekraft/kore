@@ -47,7 +47,7 @@ This ADR links those records and copies none of their rules. Four points remain 
 ## Work left to tickets
 
 - The host derivation in point 3, which picks the one place.
-- Network isolation between suborgs. The Organization composition owns two NetworkPolicies for each suborg: the default-deny ingress and the egress. [A suborg is the namespace, quota and trust boundary of its services](0165-a-suborg-is-the-namespace-quota-and-trust-boundary-of-its-services.md) records this owner. This ADR keeps it. The open spec [Spec: default-deny and egress for tenant namespaces from the Service composition](https://github.com/corekraft/kore/issues/1233) may move both policies to the Service composition.
+- Network isolation between suborgs. This ADR names the owner of the two NetworkPolicies that each suborg namespace carries, the default-deny ingress and the egress. The Organization composition renders both, in [the Organization composition template](../../../../infra/charts/platform-apis/templates/organization-composition.yaml). This ADR keeps that owner. The open spec [Spec: default-deny and egress for tenant namespaces from the Service composition](https://github.com/corekraft/kore/issues/1233) may move both policies to the Service composition.
 
 ## Consequences
 
