@@ -105,6 +105,8 @@ export const platformDnsFlag = "platform-dns";
 
 export const driftListingMappingsFlag = "drift-listing-mappings";
 
+export const k3dSecretsEncryptionFlag = "k3d-secrets-encryption";
+
 export const platformHostnameOwnershipFlag = "platform-hostname-ownership";
 
 export const registryByNameFlag = "registry-by-name";
