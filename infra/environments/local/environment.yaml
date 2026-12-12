@@ -43,6 +43,7 @@
       "lane-critical-path-order": true,
       "app-repository-plaintext-scan": false,
       "image-scan-report": false,
+      "sealed-secrets": false,
       "proof-provenance": true,
       "agentgateway-mesh-enrollment": true,
       "autoscaling-defaults": true,

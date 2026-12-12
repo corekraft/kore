@@ -1182,4 +1182,9 @@
       "home": "telemetry",
       "why": "OBI's flagged DaemonSet and its tenant overwrite are Telemetry's OBI items, closed until tenant routing is built.",
     },
+  "0266":
+    {
+      "home": "platform",
+      "why": "The Sealed Secrets controller is a platform component that seals two domains' secrets for nonprod and prod, so no one domain owns it.",
+    },
 }

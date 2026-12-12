@@ -65,7 +65,8 @@
       "grafana": "10.5.15",
       "opentelemetry-collector": "0.178.2",
       "external-dns": "1.24.0",
-      "openbao": "0.30.8"
+      "openbao": "0.30.8",
+      "sealed-secrets": "2.22.0"
     },
   "images":
     {

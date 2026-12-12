@@ -1,0 +1,131 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { test } from "vitest";
+import {
+  componentValues,
+  enabledComponents,
+  featureEnabled,
+  loadRepository,
+  type Repository,
+} from "../../src/config/index.js";
+
+const flag = "sealed-secrets";
+const overlays = ["nonprod", "prod"];
+const chartDigest =
+  "sha256:e63ec6ec2b12a471bf781081bd370a93ca7b7b3999e5b9243341379aeb801d0b";
+const imageReference =
+  "docker.io/bitnami/sealed-secrets-controller:0.41.2@sha256:e63ec6ec2b12a471bf781081bd370a93ca7b7b3999e5b9243341379aeb801d0b";
+
+interface ApprovedImages {
+  images: { image: string; name: string; component: string }[];
+}
+
+interface Versions {
+  components: Record<string, string>;
+}
+
+interface ControllerValues {
+  image: { registry: string; repository: string; tag: string };
+}
+
+async function readJson<T>(repository: Repository, path: string): Promise<T> {
+  return JSON.parse(await readFile(join(repository.root, path), "utf8")) as T;
+}
+
+for (const name of overlays) {
+  test(`${name} declares sealed-secrets off, so no controller is installed`, async () => {
+    const repository = await loadRepository(name);
+    assert.equal(repository.environment.features?.[flag], false);
+    assert.equal(featureEnabled(repository.environment, flag), false);
+    assert.equal(
+      enabledComponents(repository).some((c) => c.name === "sealed-secrets"),
+      false,
+    );
+  });
+}
+
+test("the sealed-secrets flag is applicable to nonprod and prod and to no other overlay", async () => {
+  const repository = await loadRepository("nonprod");
+  const entries = repository.flags.flags.filter((entry) => entry.name === flag);
+  assert.equal(entries.length, 1);
+  const [entry] = entries;
+  assert.equal(entry?.kind, "feature");
+  const applicable = (entry?.applies ?? []).filter(
+    (overlay) => !(entry?.notApplicable ?? []).includes(overlay),
+  );
+  assert.deepEqual([...applicable].sort(), ["nonprod", "prod"]);
+});
+
+for (const name of ["local", "vps", "managed-example"]) {
+  test(`${name} declares sealed-secrets off, the flag not applying there`, async () => {
+    const repository = await loadRepository(name);
+    assert.equal(repository.environment.features?.[flag], false);
+  });
+}
+
+test("the sealed-secrets component is gated by its flag, in its own namespace, with no dependency", async () => {
+  const repository = await loadRepository("nonprod");
+  const component = repository.catalog.components.find(
+    (c) => c.name === "sealed-secrets",
+  );
+  assert.ok(component, "sealed-secrets is a catalog component");
+  assert.equal(component.featureFlag, flag);
+  assert.equal(component.namespace, "sealed-secrets");
+  assert.equal(component.kind, "helm");
+  assert.equal(
+    component.repository,
+    "oci://registry-1.docker.io/bitnamicharts/sealed-secrets",
+  );
+  assert.equal(component.chart, "sealed-secrets");
+  assert.deepEqual(component.dependencies, []);
+  assert.deepEqual(component.ownsCRDs, []);
+});
+
+test("the sealed-secrets readiness is its controller deployment", async () => {
+  const repository = await loadRepository("nonprod");
+  const component = repository.catalog.components.find(
+    (c) => c.name === "sealed-secrets",
+  );
+  assert.deepEqual(component?.readiness, ["deployment/sealed-secrets"]);
+});
+
+test("the sealed-secrets chart is pinned by exact version in the versions catalog", async () => {
+  const repository = await loadRepository("nonprod");
+  const versions = await readJson<Versions>(
+    repository,
+    "infra/catalog/versions.yaml",
+  );
+  assert.equal(versions.components["sealed-secrets"], "2.22.0");
+});
+
+test("the controller image is approved by its exact tag and digest, for the sealed-secrets component", async () => {
+  const repository = await loadRepository("nonprod");
+  const approved = await readJson<ApprovedImages>(
+    repository,
+    "infra/catalog/approved-images.yaml",
+  );
+  const entries = approved.images.filter(
+    (entry) => entry.name === "sealed-secrets-controller",
+  );
+  assert.equal(entries.length, 1);
+  const [entry] = entries;
+  assert.equal(entry?.component, "sealed-secrets");
+  assert.equal(entry?.image, imageReference);
+});
+
+test("the controller values pin the approved image by registry, repository and digest", async () => {
+  const repository = await loadRepository("nonprod");
+  const component = repository.catalog.components.find(
+    (c) => c.name === "sealed-secrets",
+  );
+  assert.ok(component, "sealed-secrets is a catalog component");
+  const paths = componentValues(repository, component);
+  assert.deepEqual(paths, [
+    "infra/environments/common/values/sealed-secrets.yaml",
+  ]);
+  const values = await readJson<ControllerValues>(repository, paths[0] ?? "");
+  assert.equal(values.image.registry, "docker.io");
+  assert.equal(values.image.repository, "bitnami/sealed-secrets-controller");
+  assert.equal(values.image.tag, `0.41.2@${chartDigest}`);
+});

@@ -376,6 +376,7 @@ repository root; `mise run kb-check` keeps this list complete.
 - [`docs/domains/telemetry/decisions/0264-run-obi-as-a-flagged-daemonset-in-its-own-namespace-closed-until-tenant-routing-exists.md`](domains/telemetry/decisions/0264-run-obi-as-a-flagged-daemonset-in-its-own-namespace-closed-until-tenant-routing-exists.md) — OBI runs as a privileged, feature-flagged DaemonSet in its own Pod Security namespace, selects workloads by an allow list, and stays off until tenant routing is built.
 
 - [`docs/domains/factory/decisions/0265-polling-moves-to-a-read-only-kore-reader-app.md`](domains/factory/decisions/0265-polling-moves-to-a-read-only-kore-reader-app.md) — Polling moves from the owner's login to a read-only kore-reader GitHub App with its own API limit; commits, pull requests and judge actions keep their identities, and no role gets the reader token yet.
+- [`docs/decisions/0266-the-sealed-secrets-controller-seals-the-backup-write-key-and-the-dns-01-token-for-nonprod-and-prod.md`](decisions/0266-the-sealed-secrets-controller-seals-the-backup-write-key-and-the-dns-01-token-for-nonprod-and-prod.md) — On nonprod and prod, a Sealed Secrets controller makes its own key in the cluster and seals two secrets, each derived from a sops document in git.
 
 ## Proposed Decisions
 
