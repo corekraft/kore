@@ -27,6 +27,7 @@ owns:
     "docs/index.md",
     "docs/decisions/**",
     "docs/domains/context-map.md",
+    "docs/domains/terms-with-two-meanings.md",
     "docs/domains/shared-domain-terms-operator-portal-to-kore-cli.md",
     "infra/plans/**",
   ]
@@ -46,7 +47,7 @@ amended by the owner's
 [domain map decisions](../../infra/plans/18-product-lanes.md#domain-map-decisions-owner-2026-11-28-on-recommendation)
 and the domains grilling of 2026-11-28 (spec #2157). The terms used here
 (domain, dormant domain, domain product, cross-domain product, charter) are
-defined in [Product lanes](#product-lanes), below in this map.
+defined in [Product lanes](product-lanes.md).
 
 ## Slugs
 
@@ -415,7 +416,7 @@ terms today:
 
 - **Product lanes:** capability, domain, dormant domain, domain product,
   cross-domain product, charter, context map and platform-wide ADR, defined
-  below under [Product lanes](#product-lanes), and code domain, defined below
+  in [Product lanes](product-lanes.md), and code domain, defined below
   under [Testing](#testing).
 - **Lane:** defined below under [Lane](#lane), since the product-lane terms use
   it without defining it.
@@ -424,12 +425,12 @@ terms today:
   [Delivery loop](#delivery-loop); outcome stays in the
   [root glossary](../../GLOSSARY.md#delivery-loop).
 - **Flags:** feature flag, environment flag, harness flag, flag manifest, proof
-  run, retirement, defined below under [Flags](#flags).
+  run, retirement, defined in [Flags](flags.md).
 - **Work graph:** shape, needed-to-build edge, needed-to-prove edge, hot-file
   edge, contract test and merge queue, defined below under
   [Work graph](#work-graph).
 - **App model:** service, suborg, suborg namespace, app record, grant, defined
-  below under [App model](#app-model).
+  in [App model](app-model.md).
 - **Change safety:** capacity budget and maintenance window, defined below
   under [Change safety](#change-safety), not in the root glossary.
 - **Domain terms that two or more domains use in one sense:** Argo CD,
@@ -447,7 +448,7 @@ terms today:
 The line of work the factory runs for one product: its own backlog, researcher,
 challenger, judge and workers. A domain product's lane builds one domain, and a
 cross-domain product's lane owns the integration of the domains it needs
-([Product lanes](#product-lanes)). The factory runs one lane per
+([Product lanes](product-lanes.md)). The factory runs one lane per
 product ([ADR 0190](../decisions/0190-lanes-are-products-built-from-capabilities.md)).
 
 ### Change safety
@@ -569,106 +570,6 @@ The one place the owner reads decisions waiting for them, sorted by how many
 items each unblocks.
 _Avoid_: Owner queue, needs-the-owner list
 
-#### Flags
-
-**Feature flag**:
-A flag that holds back a platform capability until it is proven live. It is
-retired once it is on in every environment it applies to.
-_Avoid_: Toggle, switch
-
-**Environment flag**:
-A flag that selects how one kind of environment is built, not a capability. It
-stays a flag and is never retired.
-_Avoid_: Feature flag, environment variable
-
-**Harness flag**:
-A flag for the delivery loop's own tooling. It is read where the loop runs, not
-in the cluster.
-_Avoid_: Platform flag
-
-**Flag manifest**:
-The one file that declares each flag's kind, the environments it applies to and
-the flags it requires.
-_Avoid_: Flag registry, flag list
-
-**Proof run**:
-A live run that turns one new flag on in an environment from the pull request
-that carries it, using only release chart and image locks, to produce that
-flag's outcome.
-_Avoid_: Test run, canary
-
-**Retirement**:
-Deleting a feature flag, its off path and their tests once it has soaked.
-_Avoid_: Cleanup, removal
-
-#### App model
-
-**Service**:
-The deployed unit of an application: one name, one suborg, one set of components, one app record. A repository may hold several.
-_Avoid_: App (informal only), microservice, workload
-
-**Suborg**:
-An organization one level below the tenant root. It is the namespace, quota and trust boundary of its services, the second label of their hostnames, and may be a short-lived sandbox that is torn down whole.
-_Avoid_: Team, project, tenant
-
-**Suborg namespace**:
-The one namespace a suborg's services share, named exactly like the suborg and owned by the platform, never by Argo CD or a service.
-_Avoid_: App namespace, service namespace
-
-**App record**:
-The pair of files in the Kore repository that describe one service: the spec file, which people review, and the release file, which only the platform writes.
-_Avoid_: Registration, service manifest
-
-**Grant**:
-An entry in a service's spec that lets another named service in another suborg reach it. Without one, traffic between suborgs is denied.
-_Avoid_: Allow rule, exception
-
-#### Product lanes
-
-**Capability**:
-One thing the platform offers, said in user terms, such as "an operator
-restores a database into a scratch copy". It climbs from decided to contract,
-built behind a flag, proven and live.
-_Avoid_: Feature, story
-
-**Domain**:
-A set of capabilities that share vocabulary, invariants and data, and change
-together. It is found by grouping capabilities, never by folder, and it owns
-the code it declares.
-_Avoid_: Code domain, area, topic lane
-
-**Dormant domain**:
-A domain with no open work. It has a charter, capabilities, a glossary and
-ADRs, but no lane until work arrives.
-_Avoid_: Inactive domain, legacy area
-
-**Domain product**:
-The lane that builds one domain. It is the domain, with its own backlog,
-researcher, challenger, judge and workers.
-_Avoid_: Topic lane, team
-
-**Cross-domain product**:
-A lane that owns a result needing several domains. It owns only the
-integration: the end-to-end contract, the glue, the end-to-end live proof and
-the activation. It asks domains for capabilities and never changes their code.
-_Avoid_: Epic, integration team
-
-**Charter**:
-A domain's statement of what it offers and refuses, its invariants and the
-code it owns.
-_Avoid_: Mission, README
-
-**Context map**:
-The list of domains and cross-domain products, how they depend on each other,
-the terms they share and the terms that mean different things in different
-domains.
-_Avoid_: Domain map, architecture diagram
-
-**Platform-wide ADR**:
-An ADR that sets a rule for how the whole repository or factory works, or binds
-many domains. It stays at the root; every other ADR lives with its domain.
-_Avoid_: Global ADR, shared ADR
-
 #### Testing
 
 **Unit**:
@@ -735,96 +636,7 @@ The single ordered line in which approved pull requests land, one at a time,
 each brought up to date with main and re-proven before it merges.
 _Avoid_: Auto-merge, merge train
 
-## Terms with two meanings
-
-Each word below means different things in different domains. Read it in the
-sense of the domain you are in; each domain keeps its own meaning, and none of
-these is a recommended merge.
-
-- **Domain:** a group of capabilities (product lanes, shared); the bought
-  domain names are served under (Names and certificates, _platform domain_ and
-  _foreign domain_); a group of code units inside one tool (_code domain_,
-  shared).
-- **Soak:** the time a release stays active before a contract step may follow
-  (Platform releases, _soak_); the time a flag stays on everywhere before it
-  may retire (Evidence and activation, _flag soak_); the time a rollout must
-  hold its criteria (App flags, _soak window_); the time a last-used release
-  must have run before a contract release (Database change safety, _soak
-  window_).
-- **Release:** a catalog component, the release the catalog declares and the
-  engine installs (Catalog engine, _component_); a platform release, a version
-  tag of this repository (Platform releases, _platform release_); an app's
-  release, as in Database change safety's _contract release_ and _last-used
-  release_.
-- **Resume:** the engine's resume of a partial run (Catalog engine, _resume_,
-  ADR 0063); an interrupted operation the Kore CLI keeps in its journal (Kore
-  CLI).
-- **Rollout:** how an app flag is exposed, with its criteria (App flags,
-  _rollout_); a run that brings an environment to a release (Platform releases,
-  _rollout run_); the Kubernetes rollout of a workload's pods (Kore CLI,
-  _rollout feasibility_; Database change safety, _N-1 check_, which names a
-  failed rollout's old pods).
-- **Contract:** the render-only step of a capability's chain (Factory delivery
-  loop, _shape_); a schema change that removes what an earlier release stopped
-  using (Database change safety, _contract migration_ and _contract release_).
-- **Outcome:** the observed result that closes an idea. Outcomes are Factory
-  delivery loop's (ADR 0079); what a verification outcome proves is Evidence
-  and activation's, such as one activation window's verdict for an app flag
-  (_app flag outcome_).
-- **Window:** the time a host may take its one outage (Host and node,
-  _maintenance window_); the period the platform reads an app flag's evidence
-  (Evidence and activation, _activation window_).
-- **Tier:** the model and effort a role runs at (Factory delivery loop); a data
-  service's tenancy level (Data services, ADR 0048).
-- **Gateway:** the internal or external ingress Gateway (Name serving); the
-  central OpenTelemetry Collector that receives OTLP (Telemetry, ADR 0019).
-- **Candidate:** an image digest built and signed but not yet deployed
-  (Images and App release pipeline); the ruleset that audit rules sync into
-  before promotion (Factory delivery loop, ADR 0090).
-- **Claim:** a component's claim on CRD groups, and the claims that bind later
-  (Catalog engine, _claim_, ADRs 0057 and 0086); an app's request for one
-  PostgreSQL database (Data services, _database claim_, the
-  [shared term](shared-domain-terms-operator-portal-to-kore-cli.md#from-data-services)).
-- **Flag:** a command-line option such as `--json` (Kore CLI, _command-line
-  flag_); a feature, environment or harness flag everywhere else
-  ([shared terms](#shared-terms)).
-- **Lock:** the environment lock a mutation holds, the
-  [shared term](shared-domain-terms-operator-portal-to-kore-cli.md#from-kore-cli) of the Kore CLI and Local environment,
-  against a file of pinned versions or digests (Platform releases, _chart lock_,
-  _main chart lock_, _release chart lock_; Images, _release lock_).
-- **Activation:** the label bootstrap puts on an application namespace (Admission
-  policy, _namespace activation_); turning one flag on in one named environment
-  (Evidence and activation, _activation_).
-- **Application:** the Argo CD Application that binds one release to its chart
-  digest (Operator portal and GitOps, _Argo CD Application_); an app and its
-  service or repository, in the app model's sense (App model, _app record_,
-  _app repository_).
-- **Enrollment:** putting a namespace or pod in the ambient mesh with its label
-  (Mesh and network security, _mesh enrollment_); Images' inclusion label for
-  Policy Controller image admission (ADR 0056), which is not mesh enrollment.
-- **Freshness:** whether old proof still fits a candidate (Evidence and
-  activation, _evidence freshness_); a backup's last-success record (Data
-  protection and recovery, _freshness record_).
-- **Group:** the label `group=<name>` that `session spawn` sets on a session
-  started as part of a pair (Factory delivery loop, _group_); a realm group that
-  mirrors one organization in Keycloak (Identity and access, _realm group_).
-- **Identity:** a workload's SPIFFE identity on a mutual TLS connection (Mesh
-  and network security, _peer identity_); an age key that decrypts only the
-  canary database's backups (Data protection and recovery, _drill-only
-  identity_); a workload's principal, the SPIFFE identity an Istio policy
-  names (Identity and access, _principal_).
-- **Manifest:** the record beside an export or a backup (Data protection and
-  recovery, _manifest_); the flag manifest (shared) and an app's `flags.yaml`
-  (App flags, _app flags manifest_); the readiness manifest (Catalog engine,
-  _readiness manifest_); and a rendered Kubernetes manifest.
-- **Host:** the machine the platform runs on: the rented server (Host and node,
-  _host_, _host playbook_), and the developer's machine in Local environment
-  (_host lease_, _host port mapping_); against a served hostname, the name a
-  service is reached at (Name serving, _default host_, _hostname owner_).
-- **Handover:** a message from a cheap session to the stronger one that passes
-  on a case (Factory delivery loop, _handover_); the one-time
-  move of a configuration release from Helm to Argo CD (Portal, _configuration
-  handover_).
+A word with two meanings in different domains is listed in [Terms with two meanings](terms-with-two-meanings.md).
 
 ## What reaches the owner from this map
 

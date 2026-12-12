@@ -42,6 +42,7 @@
       "lane-factory-budget": true,
       "lane-critical-path-order": true,
       "app-repository-plaintext-scan": false,
+      "image-scan-report": false,
       "proof-provenance": true,
       "agentgateway-mesh-enrollment": true,
       "autoscaling-defaults": true,

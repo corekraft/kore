@@ -1172,4 +1172,14 @@
       "home": "secrets",
       "why": "The k3s Secrets encryption key is the second recorded exception to no plaintext on disk.",
     },
+  "0263":
+    {
+      "home": "platform",
+      "why": "OpenFGA backs Backstage's permission policy from tuples the Organization resources derive, for identity, suborgs and portal: three domains.",
+    },
+  "0264":
+    {
+      "home": "telemetry",
+      "why": "OBI's flagged DaemonSet and its tenant overwrite are Telemetry's OBI items, closed until tenant routing is built.",
+    },
 }
