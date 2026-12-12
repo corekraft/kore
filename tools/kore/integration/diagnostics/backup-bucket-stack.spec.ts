@@ -110,9 +110,10 @@ test("the stack declares exactly two buckets, the database backups and the stage
   const names = (await resources("cloudflare_r2_bucket")).map((block) =>
     attribute(block.body, "name"),
   );
+  const expected = buckets.map((bucket) => `"${bucket.name}"`);
   assert.deepEqual(
-    names.sort(),
-    buckets.map((bucket) => `"${bucket.name}"`).sort(),
+    names.sort((left, right) => (left ?? "").localeCompare(right ?? "")),
+    expected.sort((left, right) => left.localeCompare(right)),
   );
 });
 
