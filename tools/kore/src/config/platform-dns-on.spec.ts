@@ -1,5 +1,7 @@
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { componentGatedOff, platformDnsOn } from "./features.js";
+
+vi.mock("./order.js");
 
 test("a component its environment leaves out is gated off, with no flag on the component", () => {
   const leftOut = { componentsOff: ["kore-platform-dns"] };
