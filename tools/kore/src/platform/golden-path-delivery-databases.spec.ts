@@ -20,6 +20,7 @@ vi.mock("node:fs/promises");
 vi.mock("./golden-path-delivery-app-references.js");
 vi.mock("./golden-path-delivery-app-lock.js");
 vi.mock("./golden-path-delivery-database-claims.js");
+vi.mock("./golden-path-delivery-app-migrations.js");
 vi.mock("./kore-repository.js");
 vi.mock("../config/index.js", () => ({
   appDeliveryFlag: "app-delivery",
