@@ -12,6 +12,7 @@ import {
   openbaoSnapshotsFlag,
 } from "./backup-records.js";
 import {
+  freshnessRecorder,
   parseBatchDatabases,
   runBackup,
   runBackupBatch,
@@ -111,6 +112,7 @@ async function backupDatabases(
     credentials: config.credentials,
   });
   const clock = input.clock ?? (() => new Date());
+  const record = freshnessRecorder(input.env);
   return await runBackupBatch(list, async (database) => {
     const password = await readPassword(passwordDir, database.cluster);
     return await runBackup(
@@ -124,6 +126,7 @@ async function backupDatabases(
         encrypt: (recipients, plaintext) =>
           encryptDump(input.runner, recipients, plaintext),
         store,
+        record,
       },
       {
         environment,
