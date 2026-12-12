@@ -17,14 +17,21 @@
 - name: Apply the firewall behind a rollback timer
   when: (epyc_network_firewall.changed or epyc_network_table.rc != 0) and not ansible_check_mode
   block:
+    - name: Read the address the controller reaches the host at
+      ansible.builtin.command: printenv SSH_CONNECTION
+      become: false
+      register: epyc_network_ssh
+      changed_when: false
+      failed_when: false
+
     - name: Require the connection to come through the tailnet
       ansible.builtin.assert:
         that:
-          - ansible_env.SSH_CONNECTION is defined
-          - ansible_env.SSH_CONNECTION.split()[2] is regex('^100\\.(6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])\\.')
+          - epyc_network_ssh.stdout | length > 0
+          - epyc_network_ssh.stdout.split()[2] is regex('^100\\.(6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])\\.')
         fail_msg: >-
           The firewall admits SSH only on tailscale0, and this run reaches the host at
-          {{ ansible_env.SSH_CONNECTION | default('an unknown address') }}. Run it over the
+          {{ epyc_network_ssh.stdout | default('an unknown address', true) }}. Run it over the
           tailnet: drop -e ansible_host and connect to kore-epyc by its tailnet name.
 
     - name: Clear a rollback timer left from an earlier run
