@@ -1,102 +1,104 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { Runner } from "../runtime/index.js";
 import { gatherChecks } from "./checks.js";
-import { MERGE_JOBS, MERGE_STEP } from "./full-run-merge.js";
-import { HEAD, REVIEWERS, ok, view } from "./checks-support.js";
+import { fullRunOf } from "./full-run.js";
+import { mergeCheck } from "./full-run-merge.js";
+import { HEAD, REVIEWERS, view } from "./checks-support.js";
 
 vi.mock("./checks-review.js", () => ({
   principlesCheck: vi.fn(async () => ({ result: "pass" })),
   reviewCheck: vi.fn(() => ({ result: "pass" })),
   current: vi.fn(),
 }));
+vi.mock("./full-run.js", () => ({
+  coverage: vi.fn(),
+  fullRunOf: vi.fn(),
+}));
+vi.mock("./full-run-merge.js", () => ({
+  mergeCheck: vi.fn(),
+}));
 
-const runner = { run: vi.fn<Runner["run"]>() };
+const runner = { run: vi.fn() };
 const ROOT = "/repo";
-const RUN_URL = "https://github.com/corekraft/kore/actions/runs/777";
 const TARGET = {
   repo: "corekraft/kore",
   pr: 7,
-  runs: [{ databaseId: 777, headSha: HEAD, url: RUN_URL }],
+  runs: [{ databaseId: 777, headSha: HEAD, url: "https://example.com/777" }],
   mergedResult: true,
 };
-
-type Step = { name: string; conclusion: string };
-
-const runWithJobs = (jobs: { name: string; steps: Step[] }[]) =>
-  ok(
-    JSON.stringify({
-      status: "completed",
-      url: RUN_URL,
-      jobs: [
-        { name: "full", conclusion: "success", steps: [] },
-        ...jobs.map((job) => ({ ...job, conclusion: "success" })),
-      ],
-    }),
-  );
-
-const mergedJobs = () =>
-  MERGE_JOBS.map((name) => ({
-    name,
-    steps: [{ name: MERGE_STEP, conclusion: "success" }],
-  }));
+const JOBS = [{ name: "unit-kore", steps: [] }];
+const RUN = { check: { result: "pass" as const }, jobs: JOBS };
 
 const gather = (target: object) =>
-  gatherChecks(runner, ROOT, target as typeof TARGET, view(), REVIEWERS);
+  gatherChecks(
+    runner as never,
+    ROOT,
+    target as typeof TARGET,
+    view(),
+    REVIEWERS,
+  );
 
 beforeEach(() => {
-  runner.run.mockReset();
+  vi.mocked(fullRunOf).mockReset();
+  vi.mocked(fullRunOf).mockResolvedValue(RUN);
+  vi.mocked(mergeCheck).mockReset();
+  vi.mocked(mergeCheck).mockReturnValue({ result: "pass" });
 });
 
-describe("gatherChecks gives the merged-result check from the steps of the full run", () => {
-  it("refuses the merged-result check when a merge job lacks the merge step, and names the job", async () => {
-    const jobs = mergedJobs();
-    jobs[0] = { name: "unit-kore", steps: [] };
-    runner.run.mockResolvedValueOnce(runWithJobs(jobs));
-
-    const checks = await gather(TARGET);
-
-    expect(checks.mergedResult?.result).toBe("fail");
-    expect(checks.mergedResult?.detail).toContain("unit-kore");
-  });
-
-  it("passes the merged-result check when every merge job holds the merge step with success", async () => {
-    runner.run.mockResolvedValueOnce(runWithJobs(mergedJobs()));
-
-    const checks = await gather(TARGET);
-
-    expect(checks.mergedResult).toEqual({ result: "pass" });
-  });
-
-  it("reads the full run once for both the coverage check and the merged-result check", async () => {
-    runner.run.mockResolvedValueOnce(runWithJobs(mergedJobs()));
-
+describe("gatherChecks gives the merged-result check the jobs of the full run it reads", () => {
+  it("reads the full run once, for the target and the head", async () => {
     await gather(TARGET);
 
-    expect(runner.run).toHaveBeenCalledExactlyOnceWith(
-      "gh",
-      expect.arrayContaining(["run", "view", "777"]),
-      { cwd: ROOT },
+    expect(fullRunOf).toHaveBeenCalledExactlyOnceWith(
+      runner,
+      ROOT,
+      TARGET,
+      expect.objectContaining({ headSha: HEAD }),
     );
   });
 
-  it("fails the merged-result check closed when the run cannot be read", async () => {
-    runner.run.mockResolvedValueOnce({
-      stdout: "",
-      stderr: "HTTP 500",
-      code: 1,
+  it("gives the merge check the jobs of the full run", async () => {
+    await gather(TARGET);
+
+    expect(mergeCheck).toHaveBeenCalledWith(JOBS, expect.any(String));
+  });
+
+  it("reports the result the merge check returns as the merged-result check", async () => {
+    vi.mocked(mergeCheck).mockReturnValue({
+      result: "fail",
+      detail: "unit-kore: no step",
     });
 
     const checks = await gather(TARGET);
 
-    expect(checks.mergedResult?.result).toBe("missing");
-    expect(checks.mergedResult?.detail).toContain("HTTP 500");
+    expect(checks.mergedResult).toEqual({
+      result: "fail",
+      detail: "unit-kore: no step",
+    });
   });
 
-  it("gives no merged-result check when the target does not ask for one", async () => {
-    runner.run.mockResolvedValueOnce(runWithJobs(mergedJobs()));
+  it("gives the merge check the reason the full run could not be read when the run is unreadable", async () => {
+    vi.mocked(fullRunOf).mockResolvedValue({
+      check: { result: "missing", detail: "gh run view 777 failed: HTTP 500" },
+    });
 
+    await gather(TARGET);
+
+    expect(mergeCheck).toHaveBeenCalledWith(
+      undefined,
+      "gh run view 777 failed: HTTP 500",
+    );
+  });
+
+  it("keeps the coverage check of the full run beside the merged-result check", async () => {
+    const checks = await gather(TARGET);
+
+    expect(checks.coverage).toEqual(RUN.check);
+  });
+
+  it("gives no merged-result check and runs no merge check when the target does not ask for one", async () => {
     const checks = await gather({ ...TARGET, mergedResult: undefined });
 
     expect(checks).not.toHaveProperty("mergedResult");
+    expect(mergeCheck).not.toHaveBeenCalled();
   });
 });
