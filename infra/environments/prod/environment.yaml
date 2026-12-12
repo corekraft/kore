@@ -52,8 +52,9 @@
       "service-probes": false,
       "workload-defaults-admission": false,
       "external-gateway-suborg-routes": false,
+      "k3s-kubelet-reserves": false,
       "golden-path-follow-main": false,
-      "k3s-kubelet-reserves": false
+      "epyc-public-ports": false
     },
   "secrets": { "storeName": "platform-secrets", "sourceNamespace": "external" },
   "telemetry":
