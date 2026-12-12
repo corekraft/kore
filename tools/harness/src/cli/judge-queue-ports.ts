@@ -10,7 +10,7 @@ import { hcMessage, terminalsFor } from "../session/index.js";
 
 type Deps = Pick<CliDeps, "runner" | "env">;
 
-const RERUN = "Rerun `harness judge queue`.";
+const RERUN = "Rerun the judge queue pass.";
 
 async function gh(deps: Deps, root: string, args: string[]): Promise<string> {
   const done = await deps.runner.run("gh", args, { cwd: root });
