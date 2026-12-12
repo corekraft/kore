@@ -1,4 +1,9 @@
 #!/usr/bin/env bash
+config="${KORE_GH_READER_CONFIG:-$HOME/.config/kore/gh-reader.conf}"
+if [ -r "$config" ]; then
+  . "$config"
+fi
+
 REAL_GH="${KORE_GH_REAL:-}"
 if [ -z "$REAL_GH" ]; then
   echo "gh-reader: KORE_GH_REAL is not set, so this wrapper cannot find the real gh. Converge the agents role, or set KORE_GH_REAL to the real gh path." >&2

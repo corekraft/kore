@@ -127,6 +127,13 @@
     owner: "{{ agents_user }}"
     group: "{{ agents_user }}"
     mode: "0755"
+  when: agents_gh_reader_enabled
+
+- name: Remove the gh reader wrapper while its flag is off
+  ansible.builtin.file:
+    path: "/home/{{ agents_user }}/.local/bin/gh"
+    state: absent
+  when: not agents_gh_reader_enabled
 
 - name: Create the agent's kore configuration directory
   ansible.builtin.file:
@@ -142,6 +149,13 @@
     owner: "{{ agents_user }}"
     group: "{{ agents_user }}"
     mode: "0644"
+  when: agents_gh_reader_enabled
+
+- name: Remove the gh reader wrapper's configuration while its flag is off
+  ansible.builtin.file:
+    path: "/home/{{ agents_user }}/.config/kore/gh-reader.conf"
+    state: absent
+  when: not agents_gh_reader_enabled
 
 - name: Remove the old herdr link and shim
   ansible.builtin.file:

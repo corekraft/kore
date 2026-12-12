@@ -1,4 +1,6 @@
-import { readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
@@ -74,6 +76,75 @@ describe("the agents role delivers the gh wrapper", () => {
     expect(read("defaults/main.yaml")).toMatch(
       /agents_gh_helper: "!\/home\/\{\{ agents_user \}\}\/\.local\/share\/mise\/shims\/gh auth git-credential"/,
     );
+  });
+});
+
+describe("the agents role holds the gh wrapper behind its flag", () => {
+  it("installs the wrapper and its configuration only while the flag is on, and removes them while it is off", () => {
+    const tasks = read("tasks/main.yaml");
+    const install = taskNamed(tasks, /^Install the gh reader wrapper/);
+    const render = taskNamed(
+      tasks,
+      /^Render the gh reader wrapper's configuration/,
+    );
+    const removeWrapper = taskNamed(
+      tasks,
+      /^Remove the gh reader wrapper while its flag is off/,
+    );
+    const removeConfiguration = taskNamed(
+      tasks,
+      /^Remove the gh reader wrapper's configuration while its flag is off/,
+    );
+
+    expect(install).toMatch(/^ {2}when: agents_gh_reader_enabled$/m);
+    expect(render).toMatch(/^ {2}when: agents_gh_reader_enabled$/m);
+    expect(removeWrapper).toMatch(/state: absent/);
+    expect(removeWrapper).toMatch(
+      /path: "\/home\/\{\{ agents_user \}\}\/\.local\/bin\/gh"/,
+    );
+    expect(removeWrapper).toMatch(/^ {2}when: not agents_gh_reader_enabled$/m);
+    expect(removeConfiguration).toMatch(/state: absent/);
+    expect(removeConfiguration).toMatch(
+      /path: "\/home\/\{\{ agents_user \}\}\/\.config\/kore\/gh-reader\.conf"/,
+    );
+    expect(removeConfiguration).toMatch(
+      /^ {2}when: not agents_gh_reader_enabled$/m,
+    );
+  });
+});
+
+describe("the delivered gh wrapper, run as the agent's gh", () => {
+  const WRAPPER = join(ROLE, "files/gh-reader-wrapper");
+
+  function runWrapper(configuration: string, args: string[]): string {
+    const dir = mkdtempSync(join(tmpdir(), "gh-reader-role-"));
+    const realGh = join(dir, "real-gh");
+    writeFileSync(realGh, '#!/usr/bin/env bash\necho "real gh: $*"\n');
+    chmodSync(realGh, 0o755);
+    const conf = join(dir, "gh-reader.conf");
+    writeFileSync(conf, configuration.replaceAll("REAL_GH", realGh));
+    return execFileSync(WRAPPER, args, {
+      env: { PATH: process.env.PATH ?? "", KORE_GH_READER_CONFIG: conf },
+      encoding: "utf8",
+    });
+  }
+
+  it("finds the real gh through the rendered configuration when the environment names none", () => {
+    const output = runWrapper(
+      ': "${KORE_GH_READER:=off}"\n: "${KORE_GH_REAL:=REAL_GH}"\n: "${KORE_GH_READER_MINT:=/bin/false}"\n',
+      ["pr", "list"],
+    );
+
+    expect(output).toBe("real gh: pr list\n");
+  });
+
+  it("passes a known read through to the real gh with the flag off, without minting a token", () => {
+    const output = runWrapper(
+      "KORE_GH_READER=off\nKORE_GH_REAL=REAL_GH\nKORE_GH_READER_MINT=/bin/false\n",
+      ["pr", "view", "1"],
+    );
+
+    expect(output).toBe("real gh: pr view 1\n");
   });
 });
 
