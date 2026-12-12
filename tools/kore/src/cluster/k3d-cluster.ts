@@ -1,5 +1,9 @@
 import type { Environment, K3dCluster, Repository } from "../config/index.js";
-import { driftListingMappingsFlag, featureEnabled } from "../config/index.js";
+import {
+  driftListingMappingsFlag,
+  featureEnabled,
+  k3dSecretsEncryptionFlag,
+} from "../config/index.js";
 import {
   k3dTrustDirectory,
   koreManagesRegistryAuth,
@@ -80,6 +84,9 @@ export function k3dCreateArgs(
     "--disable=metrics-server@server:*",
     "--k3s-arg",
     `--service-cidr=${cluster.serviceCidr}@server:*`,
+    ...(featureEnabled(repository.environment, k3dSecretsEncryptionFlag)
+      ? ["--k3s-arg", "--secrets-encryption@server:*"]
+      : []),
     ...cluster.ports.flatMap((port) => [
       "--port",
       `${port.hostAddress}:${port.hostPort}:${port.loadBalancerPort}${port.protocol === "udp" ? "/udp" : ""}@loadbalancer`,

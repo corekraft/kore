@@ -42,6 +42,7 @@ vi.mock("../config/index.js", () => ({
   applicationImageArgs: vi.fn(),
   registryConsumers: ["oci-registry", "kore-image-policy"],
   registeredServiceHelmArgs: vi.fn(),
+  probeTargetHelmArgs: vi.fn(() => []),
   registryHelmArgs: vi.fn(),
 }));
 vi.mock("./patches.js");

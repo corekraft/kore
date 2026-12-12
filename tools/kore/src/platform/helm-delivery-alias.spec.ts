@@ -24,6 +24,7 @@ vi.mock("../config/index.js", async (importOriginal) => ({
   suborgDeliveryArgs: vi.fn(),
   applicationImageArgs: vi.fn(),
   registeredServiceHelmArgs: vi.fn(),
+  probeTargetHelmArgs: vi.fn(() => []),
   registryConsumers: ["oci-registry", "kore-image-policy"],
   registryHelmArgs: vi.fn(),
 }));
