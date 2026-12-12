@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { beforeEach, expect, test, vi } from "vitest";
 import { registrationPaths } from "./service-registrations.js";
 import {
+  registeredServiceOrganization,
   registrationOrganizationErrors,
   serviceOrganizationError,
 } from "./service-organization.js";
@@ -216,6 +217,33 @@ test("a registration whose file is missing is skipped, and the registrations tha
   expect(readFile).toHaveBeenCalledWith(
     join(root, "infra/services/gone.yaml"),
     "utf8",
+  );
+});
+
+test("a registered Service's organization is the one its record names", async () => {
+  records[join(root, "infra/services/checkout.yaml")] = JSON.stringify(
+    registration({ organization: "canary", environments: ["local"] }),
+  );
+  vi.mocked(registrationPaths).mockResolvedValue(
+    new Map([["checkout", "infra/services/checkout.yaml"]]),
+  );
+  expect(await registeredServiceOrganization(root, "checkout")).toBe("canary");
+});
+
+test("a Service with no registration file is refused, and the error names the Service and the directory to add it to", async () => {
+  vi.mocked(registrationPaths).mockResolvedValue(new Map());
+  await expect(registeredServiceOrganization(root, "checkout")).rejects.toThrow(
+    "No registration file for the Service checkout: add infra/services/checkout.yaml with spec.organization, or check the name",
+  );
+});
+
+test("a record with no spec.organization string is refused, and the error names the file and spec.organization", async () => {
+  records[join(root, file)] = JSON.stringify(
+    registration({ environments: ["local"] }),
+  );
+  vi.mocked(registrationPaths).mockResolvedValue(new Map([["checkout", file]]));
+  await expect(registeredServiceOrganization(root, "checkout")).rejects.toThrow(
+    `${file}: spec.organization is not a string: name the suborg the Service belongs to`,
   );
 });
 

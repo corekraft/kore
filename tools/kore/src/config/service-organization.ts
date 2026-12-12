@@ -101,6 +101,27 @@ export async function serviceOrganizationError(
   return notDeclared(file, organization);
 }
 
+export async function registeredServiceOrganization(
+  root: string,
+  service: string,
+): Promise<string> {
+  const file = (await registrationPaths(root)).get(service);
+  if (file === undefined) {
+    throw new Error(
+      `No registration file for the Service ${service}: add infra/services/${service}.yaml with spec.organization, or check the name`,
+    );
+  }
+  const organization = recordAt(await registrationAt(root, file), "spec")[
+    "organization"
+  ];
+  if (typeof organization !== "string") {
+    throw new Error(
+      `${file}: spec.organization is not a string: name the suborg the Service belongs to`,
+    );
+  }
+  return organization;
+}
+
 function notDeclared(file: string, organization: unknown): string {
   return `${file}: spec.organization ${JSON.stringify(organization)} is neither platform nor a suborg declared for every environment in spec.environments: set spec.organization to platform, or add infra/environments/<environment>/organizations/<name>.json for every environment in spec.environments`;
 }

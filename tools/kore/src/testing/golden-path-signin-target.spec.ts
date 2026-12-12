@@ -16,9 +16,11 @@ beforeEach(() => {
 });
 
 describe("goldenPathSignInTarget", () => {
-  it("targets the Service's host in the platform organization's zone, in the platform realm, on the golden-path sign-in paths", () => {
-    expect(goldenPathSignInTarget(environment, "golden-path-example")).toEqual({
-      host: "golden-path-example.platform.kore.internal",
+  it("targets the Service's host in the organization its record names, in the platform realm, on the golden-path sign-in paths", () => {
+    expect(
+      goldenPathSignInTarget(environment, "golden-path-example", "canary"),
+    ).toEqual({
+      host: "golden-path-example.canary.kore.internal",
       realm: "platform",
       paths: {
         startPath: "/oauth2/authorization/golden-path",
@@ -28,6 +30,26 @@ describe("goldenPathSignInTarget", () => {
     });
     expect(platformPlan).toHaveBeenCalledWith(environment);
   });
+
+  it("does not build the host from the platform organization when the record names a suborg", () => {
+    expect(
+      goldenPathSignInTarget(environment, "golden-path-example", "canary").host,
+    ).not.toBe("golden-path-example.platform.kore.internal");
+  });
+
+  it.each(["", "Canary", "can.ary", "-canary", "canary-", "can ary"])(
+    "refuses the organization %j by name before any host is built from it",
+    (organization) => {
+      expect(() =>
+        goldenPathSignInTarget(
+          environment,
+          "golden-path-example",
+          organization,
+        ),
+      ).toThrow("spec.organization must be one DNS label");
+      expect(platformPlan).not.toHaveBeenCalled();
+    },
+  );
 
   it.each([
     "",
@@ -42,17 +64,17 @@ describe("goldenPathSignInTarget", () => {
   ])(
     "refuses the Service name %j by name before any host is built from it",
     (service) => {
-      expect(() => goldenPathSignInTarget(environment, service)).toThrow(
-        "KORE_SIGNIN_SERVICE must be one DNS label",
-      );
+      expect(() =>
+        goldenPathSignInTarget(environment, service, "canary"),
+      ).toThrow("KORE_SIGNIN_SERVICE must be one DNS label");
       expect(platformPlan).not.toHaveBeenCalled();
     },
   );
 
   it("accepts a one-label name of 63 characters, the longest a DNS label may be", () => {
     const name = "a".repeat(63);
-    expect(goldenPathSignInTarget(environment, name).host).toBe(
-      `${name}.platform.kore.internal`,
+    expect(goldenPathSignInTarget(environment, name, "canary").host).toBe(
+      `${name}.canary.kore.internal`,
     );
   });
 });
