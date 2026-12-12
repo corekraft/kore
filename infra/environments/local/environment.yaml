@@ -73,6 +73,7 @@
       "registry-tag-pruning": false,
       "registry-revert-keep": true,
       "platform-organization-service-apis": true,
+      "service-slo-field": false,
       "platform-argocd-delivery": true,
       "undercurrent-delivery": true,
       "suborg-tenancy": false,

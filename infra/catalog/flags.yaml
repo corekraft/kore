@@ -90,6 +90,12 @@
         "applies": ["local", "vps", "managed-example"]
       },
       {
+        "name": "service-slo-field",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example"],
+        "requires": ["platform-organization-service-apis"]
+      },
+      {
         "name": "platform-argocd-delivery",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example"]
