@@ -80,6 +80,9 @@ describe("a rerun skips an image an earlier run already tagged", () => {
   it("digests an image whose version tag is not on the registry yet, records it as a candidate, and pushes nothing", async () => {
     const result = await runBuild(`echo "manifest unknown" >&2; exit 1`);
     expect(result.status).toBe(0);
+    expect(dockerCalls(result.root)).toContain(
+      `mise exec -- crane digest --tarball ${join(result.root, "images", "api.tar")}`,
+    );
     expect(dockerCalls(result.root)).not.toContain("crane push");
     expect(
       readFileSync(join(result.root, "out", "candidates.ndjson"), "utf8"),

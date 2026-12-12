@@ -284,7 +284,9 @@ describe("the digest step records a Jib image as a candidate and pushes nothing"
     expect(callsOf(result)).toContain(
       `mise exec -- crane digest --tarball ${tar}`,
     );
-    expect(callsOf(result)).not.toContain("crane push");
+    expect(callsOf(result)).not.toContain(
+      `mise exec -- crane push ${tar} ${REF}@${DIGEST}`,
+    );
     expect(callsOf(result)).not.toContain("buildx build");
     const candidates = readFileSync(
       join(result.root, "out", "candidates.ndjson"),

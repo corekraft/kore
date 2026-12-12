@@ -1,7 +1,5 @@
-import { describe, expect, test, vi } from "vitest";
+import { describe, expect, test } from "vitest";
 import { planAppImages, type AppImagesInput } from "./app-images.js";
-
-vi.mock("./app-image-visibility.js", () => ({ visibilityOf: () => ({}) }));
 
 const GOOD_IMAGES = JSON.stringify([
   {
@@ -74,25 +72,33 @@ describe("planAppImages accepts a well-formed app", () => {
     });
   });
 
-  test.each([
-    ["no carrier", false],
-    ["one carrier", true],
-  ])(
-    "accepts %s when the app has no migrations/",
-    async (_case, carriesPlan) => {
-      const images = JSON.stringify([
-        {
-          name: "api",
-          context: ".",
-          dockerfile: "api/Dockerfile",
-          carriesPlan,
-        },
-      ]);
-      await expect(
-        planAppImages(input({ imagesText: images, migrations: false })),
-      ).resolves.toMatchObject({ migrations: false });
-    },
-  );
+  test("accepts no carrier when the app has no migrations/", async () => {
+    const images = JSON.stringify([
+      {
+        name: "api",
+        context: ".",
+        dockerfile: "api/Dockerfile",
+        carriesPlan: false,
+      },
+    ]);
+    await expect(
+      planAppImages(input({ imagesText: images, migrations: false })),
+    ).resolves.toMatchObject({ migrations: false });
+  });
+
+  test("accepts one carrier when the app has no migrations/", async () => {
+    const images = JSON.stringify([
+      {
+        name: "api",
+        context: ".",
+        dockerfile: "api/Dockerfile",
+        carriesPlan: true,
+      },
+    ]);
+    await expect(
+      planAppImages(input({ imagesText: images, migrations: false })),
+    ).resolves.toMatchObject({ migrations: false });
+  });
 });
 
 describe("planAppImages refuses a VERSION it cannot use, naming the fix", () => {

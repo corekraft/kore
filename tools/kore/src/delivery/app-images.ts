@@ -155,7 +155,6 @@ function imageOf(
   if (typeof carriesPlan !== "boolean") {
     problems.push(`${at} needs carriesPlan: true or false`);
   }
-  const access = visibilityOf(visibility, name, at, problems);
   if (
     problems.length > before ||
     typeof name !== "string" ||
@@ -166,11 +165,24 @@ function imageOf(
     return undefined;
   }
   if (builder === "jib") {
-    return { name, context, builder: "jib", carriesPlan, ...access };
+    return {
+      name,
+      context,
+      builder: "jib",
+      carriesPlan,
+      ...visibilityOf(visibility, name, at, problems),
+    };
   }
-  return isInsideApp(dockerfile)
-    ? { name, context, dockerfile, carriesPlan, ...access }
-    : undefined;
+  if (!isInsideApp(dockerfile)) {
+    return undefined;
+  }
+  return {
+    name,
+    context,
+    dockerfile,
+    carriesPlan,
+    ...visibilityOf(visibility, name, at, problems),
+  };
 }
 
 function formProblems(
