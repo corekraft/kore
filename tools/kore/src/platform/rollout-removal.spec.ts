@@ -280,6 +280,33 @@ test("stops the run at a failed retained-data read and removes nothing", async (
   expect(uninstallGatedRelease).not.toHaveBeenCalled();
 });
 
+test("prints nothing for an off release that helm list does not show, so a rerun never reports a release that was never installed", async () => {
+  const { runner } = fakeRunner(helmListing(["otlp-route"]));
+  await rollout(
+    [removable("otlp-route"), removable("never-installed")],
+    runner,
+  );
+  expect(uninstallGatedRelease).toHaveBeenCalledOnce();
+  expect(printed()).toBe("removed otlp-route\n");
+});
+
+test("a failed retained-data read of a namespace that holds no listed release does not stop the run", async () => {
+  vi.mocked(retainedResources).mockImplementation(
+    async (_repo, _run, namespace) => {
+      if (namespace === "data") {
+        throw new Error("kubectl timed out");
+      }
+      return [];
+    },
+  );
+  const { runner } = fakeRunner(helmListing(["otlp-route"]));
+  await rollout(
+    [removable("otlp-route"), removable("unrelated", "data")],
+    runner,
+  );
+  expect(printed()).toBe("removed otlp-route\n");
+});
+
 test.each([
   ["the rollout-removal flag is off", false, true],
   ["the run is not on host", true, false],

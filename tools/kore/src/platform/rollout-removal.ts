@@ -190,11 +190,6 @@ async function removeOffReleases(
   runner: Runner,
 ): Promise<void> {
   const { components } = repository.catalog;
-  const offComponents = components.filter(
-    (component) =>
-      component.kind !== "manifest" &&
-      componentGatedOff(repository.environment, component),
-  );
   const listing = await runner.run(
     "helm",
     [
@@ -209,10 +204,17 @@ async function removeOffReleases(
     ],
     { capture: true },
   );
+  const labelledReleases = labelledReleaseNames(listing.stdout);
+  const offComponents = components.filter(
+    (component) =>
+      component.kind !== "manifest" &&
+      componentGatedOff(repository.environment, component) &&
+      labelledReleases.includes(component.name),
+  );
   const plan = selectRolloutRemovals({
     components,
     offReleases: offComponents.map((component) => component.name),
-    labelledReleases: labelledReleaseNames(listing.stdout),
+    labelledReleases,
     retainedByNamespace: await retainedByNamespace(
       repository,
       runner,
