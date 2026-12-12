@@ -13,7 +13,7 @@ const NAMESPACE = "keycloak";
 const BOUND = "5m";
 const DISCOVERY_PATH = "/realms/platform/.well-known/openid-configuration";
 const RESTARTING =
-  /ServiceUnavailable|no endpoints available|connection refused|\(503\)|\(502\)|BadGateway|Timeout|timed out/i;
+  /ServiceUnavailable|no endpoints available|connection refused|connection reset|Empty reply|Recv failure|SSL_connect|\(503\)|\(502\)|BadGateway|Timeout|timed out/i;
 
 export const SETTLED_READS = 3;
 
@@ -143,6 +143,12 @@ export async function waitForKeycloakRealm(
 ): Promise<void> {
   if (!featureEnabled(repository.environment, keycloakRealmWaitFlag)) {
     return;
+  }
+  const environment = repository.environment.name;
+  if (environment !== "local") {
+    throw new Error(
+      `${keycloakRealmWaitFlag} reads the Keycloak gateway on 127.0.0.1, which only the local environment has, but this environment is "${environment}". Turn ${keycloakRealmWaitFlag} off in the "${environment}" overlay.`,
+    );
   }
   const context = repository.environment.kubeContext;
   const read = async (args: string[]): Promise<string> =>

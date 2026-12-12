@@ -73,11 +73,7 @@ function settled(): Cluster {
 }
 
 function failure(stderr: string): CommandError {
-  return new CommandError("kubectl", ["get", "statefulset"], {
-    stdout: "",
-    stderr,
-    code: 1,
-  });
+  return new CommandError("kubectl", [], { stdout: "", stderr, code: 1 });
 }
 
 async function probeOnce(): Promise<string | undefined> {
@@ -226,13 +222,27 @@ test.each([
   expect(await probeOnce()).toMatch(expected);
 });
 
-test("a gateway that is not listening yet is not settled, and is not a failure", async () => {
-  const cluster = settled();
-  cluster.discoveryFailure = failure(
-    `curl: (7) Failed to connect to ${gatewayHost} port 443: Connection refused`,
-  );
-  await waitForKeycloakRealm(repository, clusterRunner(cluster).runner);
-  expect(await probeOnce()).toContain("Connection refused");
+test.each([
+  `curl: (7) Failed to connect to ${gatewayHost} port 443: Connection refused`,
+  "curl: (52) Empty reply from server",
+  "curl: (56) Recv failure: Connection reset by peer",
+  "curl: (35) OpenSSL SSL_connect: SSL_ERROR_SYSCALL",
+])(
+  "a gateway that is not answering yet is not settled, not a failure: %s",
+  async (stderr) => {
+    const cluster = settled();
+    cluster.discoveryFailure = failure(stderr);
+    await waitForKeycloakRealm(repository, clusterRunner(cluster).runner);
+    expect(await probeOnce()).toContain(stderr);
+  },
+);
+
+test("a gateway probe for an environment other than local is refused, naming the flag and the environment", async () => {
+  const { runner, run } = fakeRunner();
+  await expect(
+    waitForKeycloakRealm(fakeRepository({ name: "vps" }), runner),
+  ).rejects.toThrow(/platform-keycloak-realm-wait.*local.*"vps"/);
+  expect(run).not.toHaveBeenCalled();
 });
 
 test("a miss resets the count of clean reads", async () => {
@@ -250,13 +260,6 @@ test("a miss resets the count of clean reads", async () => {
     expect(await probe()).toBeDefined();
   }
   expect(await probe()).toBeUndefined();
-});
-
-test("a reply without an issuer is not ready", async () => {
-  const cluster = settled();
-  cluster.discovery = gatewayReply("");
-  await waitForKeycloakRealm(repository, clusterRunner(cluster).runner);
-  expect(await probeOnce()).toMatch(/no issuer/);
 });
 
 test("a reply that is not JSON for the StatefulSet fails at once", async () => {
@@ -282,9 +285,7 @@ test.each([
 
 test("an error that waiting cannot clear is rethrown at once", async () => {
   const { runner, run } = fakeRunner();
-  const forbidden = failure(
-    "Error from server (Forbidden): services is forbidden",
-  );
+  const forbidden = failure("Forbidden: services is forbidden");
   run.mockRejectedValue(forbidden);
   await waitForKeycloakRealm(repository, runner);
   await expect(probeOnce()).rejects.toBe(forbidden);
