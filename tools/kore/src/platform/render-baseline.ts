@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Repository } from "../config/index.js";
-import type { Runner } from "../runtime/index.js";
+import { CommandError, type Runner } from "../runtime/index.js";
 import { platformRender } from "./render.js";
 
 export const baselineComponent = "kore-platform-dns";
@@ -51,6 +51,9 @@ export async function renderBaselineHash(
       { offline: true },
     );
   } catch (error) {
+    if (!(error instanceof CommandError)) {
+      throw error;
+    }
     throw new Error(
       `the ${baselineComponent} render for ${environment} failed: ${errorMessage(error)}. Fix the cause it names, then rerun the baseline.`,
     );

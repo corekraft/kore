@@ -7,15 +7,16 @@ import {
   baselineEnvironments,
   renderBaselineHash,
 } from "../dist/src/platform/index.js";
-import { git } from "../dist/src/platform/kore-repository.js";
 
 const runner = new ProcessRunner();
 
 try {
-  const commit = await git(await loadRepository("local"), runner, [
-    "rev-parse",
-    "HEAD",
-  ]);
+  const local = await loadRepository("local");
+  const head = await runner.run("git", ["rev-parse", "HEAD"], {
+    capture: true,
+    cwd: local.root,
+  });
+  const commit = head.stdout.trim();
   for (const environment of baselineEnvironments) {
     const repository = await loadRepository(environment);
     const directory = await mkdtemp(join(tmpdir(), "kore-render-baseline-"));

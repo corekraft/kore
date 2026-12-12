@@ -4,7 +4,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "vitest";
 import { loadRepository } from "../../src/config/index.js";
-import { ProcessRunner, type Runner } from "../../src/runtime/index.js";
+import {
+  CommandError,
+  ProcessRunner,
+  type Runner,
+} from "../../src/runtime/index.js";
 import {
   baselineEnvironments,
   renderBaselineHash,
@@ -36,13 +40,17 @@ test("a baseline render whose helm call fails is refused, and the refusal names 
   const failingHelm: Runner = {
     async run(command, args, options) {
       if (command === "helm") {
-        throw new Error("helm exited 1");
+        throw new CommandError(command, args, {
+          stdout: "",
+          stderr: "helm exited 1",
+          code: 1,
+        });
       }
       return new ProcessRunner().run(command, args, options);
     },
   };
   await assert.rejects(
     hashOf("vps", failingHelm),
-    /render for vps failed: helm exited 1/,
+    /render for vps failed: helm template .* failed \(1\): helm exited 1/,
   );
 });

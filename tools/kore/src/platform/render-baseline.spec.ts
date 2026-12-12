@@ -1,6 +1,6 @@
 import { expect, test, vi } from "vitest";
 import type { Repository } from "../config/index.js";
-import type { Runner } from "../runtime/index.js";
+import { CommandError, type Runner } from "../runtime/index.js";
 import { platformRender } from "./render.js";
 import { baselineHash, renderBaselineHash } from "./render-baseline.js";
 
@@ -31,10 +31,25 @@ test("gives a different hash when a byte other than the commit changes", () => {
 
 test("refuses an environment whose DNS component fails to render, and names the environment and the cause", async () => {
   const repository = repositoryWith([{ name: "kore-platform-dns" }]);
-  vi.mocked(platformRender).mockRejectedValueOnce(new Error("helm exited 1"));
+  vi.mocked(platformRender).mockRejectedValueOnce(
+    new CommandError("helm", ["template"], {
+      stdout: "",
+      stderr: "helm exited 1",
+      code: 1,
+    }),
+  );
   await expect(
     renderBaselineHash(repository, runner, commit, "/unused"),
   ).rejects.toThrow(/vps.*helm exited 1/);
+});
+
+test("rethrows a bug in the render unchanged, so it is not reported as a failed render", async () => {
+  const repository = repositoryWith([{ name: "kore-platform-dns" }]);
+  const bug = new TypeError("cannot read a value of undefined");
+  vi.mocked(platformRender).mockRejectedValueOnce(bug);
+  await expect(
+    renderBaselineHash(repository, runner, commit, "/unused"),
+  ).rejects.toBe(bug);
 });
 
 test("refuses an environment with no DNS component, and names the component it needs", async () => {
