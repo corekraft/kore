@@ -1,9 +1,12 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
+import { cp, mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { test } from "vitest";
 import {
+  featureHelmArgs,
   findRoot,
   loadRepository,
   platformHelmArgs,
@@ -13,14 +16,15 @@ import { localPlatform } from "../local-platform-support.js";
 const run = promisify(execFile);
 const publicRouteFlag = "keycloak-public-route";
 const publicRouteOn = ["--set", `features.${publicRouteFlag}=true`];
+const environments = ["local", "vps", "managed-example", "nonprod", "prod"];
 
-async function render(set: string[] = []): Promise<string> {
+async function render(set: string[] = [], chart?: string): Promise<string> {
   const root = await findRoot();
   const repository = await loadRepository("local");
   const { stdout } = await run("helm", [
     "template",
     "kore-platform-keycloak",
-    join(root, "infra/charts/platform-keycloak"),
+    chart ?? join(root, "infra/charts/platform-keycloak"),
     "--namespace",
     "keycloak",
     ...platformHelmArgs(repository.environment, "kore-platform-keycloak"),
@@ -42,6 +46,20 @@ test("with keycloak-public-route off, no public route renders, and the render is
   assert.equal(publicRouteDocument(unset), undefined);
 });
 
+test("with keycloak-public-route off, the render is identical to the render of the chart without the public route template, which is the chart before this change", async () => {
+  const root = await findRoot();
+  const before = await mkdtemp(join(tmpdir(), "platform-keycloak-before-"));
+  try {
+    await cp(join(root, "infra/charts/platform-keycloak"), before, {
+      recursive: true,
+    });
+    await rm(join(before, "templates", "route-public.yaml"));
+    assert.equal(await render(), await render([], before));
+  } finally {
+    await rm(before, { recursive: true, force: true });
+  }
+});
+
 test("with keycloak-public-route on, the render adds only the public route, so every other document stays byte-identical to the flag-off render", async () => {
   const off = documents(await render());
   const on = documents(await render(publicRouteOn));
@@ -50,6 +68,23 @@ test("with keycloak-public-route on, the render adds only the public route, so e
     off,
   );
   assert.equal(on.length, off.length + 1);
+});
+
+test("the environment's feature value reaches the chart as features.keycloak-public-route, so the public route renders when the environment turns the flag on", async () => {
+  const args = featureHelmArgs({ features: { [publicRouteFlag]: true } });
+  assert.deepEqual(args, publicRouteOn);
+  assert.ok(publicRouteDocument(await render(args)));
+});
+
+test("the flag is off in every environment overlay, so no environment renders the public route", async () => {
+  for (const name of environments) {
+    const repository = await loadRepository(name);
+    assert.notEqual(
+      repository.environment.features?.[publicRouteFlag],
+      true,
+      `the ${name} overlay turns ${publicRouteFlag} on`,
+    );
+  }
 });
 
 test("the public route attaches to the external Gateway's https-platform listener and reaches only the Keycloak service, on its allow-listed path prefixes", async () => {
