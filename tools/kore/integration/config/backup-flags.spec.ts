@@ -119,7 +119,7 @@ test("the backup flags are declared as features, openbao-snapshots requires open
   }
 });
 
-test("a vps overlay with the backup flags on and no backup target is refused, naming each flag, its target and its prerequisite", async () => {
+test("a vps overlay with the backup flags on and no run-time endpoint is refused, naming each flag, the variable and its prerequisite", async () => {
   const base = await loadRepository("vps");
   const message = await rejectionOf({
     ...base,
@@ -135,9 +135,10 @@ test("a vps overlay with the backup flags on and no backup target is refused, na
   assert.equal(
     message,
     [
-      "flag database-backups is on in the vps overlay but backup.target is not declared; declare backup.target, or turn database-backups off (ADR 0155)",
-      "flag openbao-snapshots is on in the vps overlay but backup.target is not declared; declare backup.target, or turn openbao-snapshots off (ADR 0155)",
+      "flag database-backups is on in the vps overlay, which needs the run-time value KORE_BACKUP_ENDPOINT, the endpoint of the off-host bucket; set it in the shell that runs kore or in ~/.kore/runtime.env, or turn database-backups off",
       'flag openbao-snapshots is on in the vps overlay but requires openbao, which is off there; set "openbao": true in the vps overlay, or turn openbao-snapshots off (ADR 0148)',
+      "flag openbao-snapshots is on in the vps overlay, which needs the run-time value KORE_BACKUP_ENDPOINT, the endpoint of the off-host bucket; set it in the shell that runs kore or in ~/.kore/runtime.env, or turn openbao-snapshots off",
+      "recipients must list two public age recipients for vps, the vps recipient and the recovery recipient, and .sops.yaml lists 1: add the owner's recovery public recipient to that creation rule (ADR 0155)",
     ].join("\n"),
   );
 });

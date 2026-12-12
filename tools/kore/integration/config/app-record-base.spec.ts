@@ -3,6 +3,7 @@ import {
   dir,
   fixture,
   record,
+  withoutHelm,
   withoutYq,
   type Fixture,
 } from "./app-records-support.js";
@@ -66,12 +67,19 @@ test("when origin/main does not resolve, the immutability check is skipped with 
   });
 });
 
-test("an environment with no services directory has nothing to check, so it needs no yq and no base", async () => {
+test("an environment with no services directory has nothing to check, so it needs no helm, no yq and no base", async () => {
   const f = await repo({}, { origin: false });
-  expect(await f.check({ runner: withoutYq })).toEqual({
+  expect(await f.check({ runner: withoutHelm })).toEqual({
     errors: [],
     warnings: [],
   });
+});
+
+test("without helm the check fails, naming the pinned version and the mise command that installs it", async () => {
+  const f = await repo({ [`${dir}/leads.json`]: record("leads") });
+  await expect(
+    f.check({ runner: withoutHelm, sloFieldOn: true }),
+  ).rejects.toThrow("install helm 4.3.1 with mise (mise install helm@4.3.1)");
 });
 
 test("without yq the check fails, naming the pinned version and the mise command that installs it", async () => {
