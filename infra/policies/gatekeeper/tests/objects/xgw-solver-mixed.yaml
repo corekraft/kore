@@ -5,7 +5,11 @@ metadata:
   namespace: acme
 spec:
   parentRefs:
-    - {group: gateway.networking.k8s.io, kind: Gateway, name: kore-gateway-external, namespace: kore-system, sectionName: http}
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      name: kore-gateway-external
+      namespace: kore-system
+      sectionName: http
   rules:
     - matches:
         - path: {type: PathPrefix, value: /.well-known/acme-challenge/token-1}
