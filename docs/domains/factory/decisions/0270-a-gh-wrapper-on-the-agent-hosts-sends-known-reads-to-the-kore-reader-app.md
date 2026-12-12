@@ -1,6 +1,6 @@
 ---
 status: accepted
-summary: A gh wrapper on the agent hosts sends only known read calls to the kore-reader App, holds its token in the kernel keyring and never on disk, and ships off behind the gh-reader-wrapper harness flag.
+summary: A gh wrapper on the agent hosts sends only known read calls to the kore-reader App, holds its token in the kernel keyring and never on disk, and its gh-reader-wrapper harness flag has a catalog default of off.
 date: 2026-12-12
 last-verified: 2026-12-12
 ---
@@ -50,8 +50,11 @@ showed 4505).
 - **A failure never stops a read.** When the token cannot be minted, or `keyctl`
   is missing, the call runs on the current login and the wrapper says on stderr
   what to fix.
-- **The flag is off by default.** The harness flag `gh-reader-wrapper` (local
-  overlay, `false`) sets the default that the role renders into
+- **The flag is off by default.** The catalog default of the harness flag
+  `gh-reader-wrapper` is off. The flag is on in the local overlay since
+  [turn gh-reader-wrapper on in local](https://github.com/corekraft/kore/pull/5207).
+  It is off in each other environment until the owner activates it there after a
+  recorded live proof. The flag sets the default that the role renders into
   `~/.config/kore/gh-reader.conf`. With it off the wrapper only runs the real `gh`.
   The environment variable `KORE_GH_READER=on` turns the wrapper on in one shell, so
   one lane can run it before the flag moves.
@@ -84,7 +87,7 @@ the Ansible delivery installs it.
 - [feat(harness): add the gh wrapper that sends known reads to the kore-reader App](https://github.com/corekraft/kore/tree/gh-reader-script):
   the wrapper script and its integration tests.
 - [add the gh-reader token command behind the gh-reader-wrapper flag](https://github.com/corekraft/kore/pull/5106):
-  the flag `gh-reader-wrapper`, off in the local overlay, and the token command of the flag change.
+  the flag `gh-reader-wrapper`, with its catalog default off, and the token command of the flag change. The local overlay turned the flag on in [turn gh-reader-wrapper on in local](https://github.com/corekraft/kore/pull/5207).
 - [feat(infra): deliver the gh reader wrapper through the agents role](https://github.com/corekraft/kore/pull/5126):
   it delivers the wrapper to the hosts through the agents role: the role's
   defaults, tasks, template and the file that installs the wrapper. It needs the
