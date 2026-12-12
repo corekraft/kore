@@ -75,7 +75,7 @@ _Avoid_: Ansible variable, role toggle
 _Avoid_: k3s channel, k3s tag
 
 **Maintenance window** _(proposed, ADR 0151)_:
-The shared [Maintenance window](../context-map.md#change-safety), defined in
+The shared [Maintenance window](../change-safety.md), defined in
 the context map. This domain's copy differs: it places the window in the vps
 inventory as repository data, and it runs a k3s upgrade inside it as well as
 the kernel reboot the shared term names. The status is proposed; the shared
@@ -107,7 +107,7 @@ k3s volume (ADR 0152).
 _Avoid_: Capacity, node size
 
 **Capacity budget** _(proposed, ADR 0152)_:
-The shared [Capacity budget](../context-map.md#change-safety), defined in the
+The shared [Capacity budget](../change-safety.md), defined in the
 context map. This domain's copy differs: it reads the budget as **Allocatable**
 less the platform's own pod requests, taken from the rendered platform
 releases, never declared as a number, and unjudged while a platform pod has no

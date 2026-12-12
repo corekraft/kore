@@ -78,11 +78,11 @@ domain's glossary ([ADR 0193](docs/decisions/0193-each-domain-keeps-its-own-char
 
 ## Testing
 
-- [Unit](docs/domains/context-map.md#testing): shared (context map)
-- [Unit test](docs/domains/context-map.md#testing): shared (context map)
-- [Integration test](docs/domains/context-map.md#testing): shared (context map)
-- [Live test](docs/domains/context-map.md#testing): shared (context map)
-- [Code domain](docs/domains/context-map.md#testing): shared (context map)
+- [Unit](docs/domains/testing-terms.md): shared (context map)
+- [Unit test](docs/domains/testing-terms.md): shared (context map)
+- [Integration test](docs/domains/testing-terms.md): shared (context map)
+- [Live test](docs/domains/testing-terms.md): shared (context map)
+- [Code domain](docs/domains/testing-terms.md): shared (context map)
 
 ## Flags and production
 
@@ -122,10 +122,10 @@ domain's glossary ([ADR 0193](docs/decisions/0193-each-domain-keeps-its-own-char
 
 ## Work graph
 
-- [Shape](docs/domains/context-map.md#work-graph): shared (context map)
-- [Needed-to-build edge](docs/domains/context-map.md#work-graph): shared (context map)
-- [Needed-to-prove edge](docs/domains/context-map.md#work-graph): shared (context map)
-- [Hot-file edge](docs/domains/context-map.md#work-graph): shared (context map)
-- [Contract test](docs/domains/context-map.md#work-graph): shared (context map)
-- [Merge queue](docs/domains/context-map.md#work-graph): shared (context map)
+- [Shape](docs/domains/work-graph.md): shared (context map)
+- [Needed-to-build edge](docs/domains/work-graph.md): shared (context map)
+- [Needed-to-prove edge](docs/domains/work-graph.md): shared (context map)
+- [Hot-file edge](docs/domains/work-graph.md): shared (context map)
+- [Contract test](docs/domains/work-graph.md): shared (context map)
+- [Merge queue](docs/domains/work-graph.md): shared (context map)
 - [Resume state](docs/domains/factory/GLOSSARY.md#work-graph): Factory delivery loop

@@ -409,16 +409,13 @@ charter's; the front-matter parser (#2278) reads it.
 
 ## Shared terms
 
-A term with one meaning in every domain is defined once, in this map, and every
-domain glossary links to it. The root glossary is this map's term index; each
-domain's move pull request brings its shared terms here (#2314). The shared
-terms today:
+The rule for shared terms is in [Shared terms](shared-terms.md). The shared terms today:
 
 - **Product lanes:** capability, domain, dormant domain, domain product,
   cross-domain product, charter, context map and platform-wide ADR, defined
-  in [Product lanes](product-lanes.md), and code domain, defined below
-  under [Testing](#testing).
-- **Lane:** defined below under [Lane](#lane), since the product-lane terms use
+  in [Product lanes](product-lanes.md), and code domain, defined in
+  [Testing](testing-terms.md).
+- **Lane:** defined in [Lane](lane.md), since the product-lane terms use
   it without defining it.
 - **Delivery loop:** ADR, idea, safety pattern, two-way door, one-way door,
   decision brief, default on silence and owner inbox, defined below under
@@ -427,12 +424,12 @@ terms today:
 - **Flags:** feature flag, environment flag, harness flag, flag manifest, proof
   run, retirement, defined in [Flags](flags.md).
 - **Work graph:** shape, needed-to-build edge, needed-to-prove edge, hot-file
-  edge, contract test and merge queue, defined below under
-  [Work graph](#work-graph).
+  edge, contract test and merge queue, defined in
+  [Work graph](work-graph.md).
 - **App model:** service, suborg, suborg namespace, app record, grant, defined
   in [App model](app-model.md).
-- **Change safety:** capacity budget and maintenance window, defined below
-  under [Change safety](#change-safety), not in the root glossary.
+- **Change safety:** capacity budget and maintenance window, defined in
+  [Change safety](change-safety.md), not in the root glossary.
 - **Domain terms that two or more domains use in one sense:** Argo CD,
   Operator portal, Backstage, Platform organization, Constraint, Dryrun, Deny,
   Admission gate, Namespace activation, Platform namespace, Composition, Database
@@ -441,34 +438,6 @@ terms today:
   Foreign name and
   Distroless runtime image, Internal zone, defined once below under
   [Shared domain terms](#shared-domain-terms).
-
-### Lane
-
-**Lane**:
-The line of work the factory runs for one product: its own backlog, researcher,
-challenger, judge and workers. A domain product's lane builds one domain, and a
-cross-domain product's lane owns the integration of the domains it needs
-([Product lanes](product-lanes.md)). The factory runs one lane per
-product ([ADR 0190](../decisions/0190-lanes-are-products-built-from-capabilities.md)).
-
-### Change safety
-
-The two terms the suborgs and platform-releases charters use with the same
-meaning. Their accepted definitions were the root glossary's Change safety
-section; this map now holds them, and the root glossary no longer does (#2433).
-
-**Capacity budget**:
-What one cluster may commit to apps: what the node can allocate, less what the
-platform's own pods request. The suborg quotas together may use only a fixed
-share of it, so a rollout has headroom. An app that does not fit is refused
-before it is delivered.
-_Avoid_: Quota (a quota enforces one suborg's share of the budget, it is not the
-budget), limit
-
-**Maintenance window**:
-The announced time in which the one outage a host needs, a kernel reboot, is
-allowed to happen. Everything else about maintenance leaves apps up.
-_Avoid_: Downtime, outage window
 
 ### Shared domain terms
 
@@ -569,72 +538,6 @@ _Avoid_: Auto-approval, lazy consensus
 The one place the owner reads decisions waiting for them, sorted by how many
 items each unblocks.
 _Avoid_: Owner queue, needs-the-owner list
-
-#### Testing
-
-**Unit**:
-One class, or one function treated as a class with a single method. It is the
-thing a unit test exercises.
-_Avoid_: Module, component
-
-**Unit test**:
-A test of one unit alone. Everything the unit depends on that has behaviour is
-replaced with a mock, including pure helpers and other units in its own
-domain. Only types, error classes and constants are real. Unit tests gate
-every commit.
-_Avoid_: Fast test, spec
-
-**Integration test**:
-A test that real units from built domains work together. It may run local
-processes and use files, but never a cluster or the network. It may replace a
-domain's own cluster-facing modules with scripted replies. Integration tests
-never gate a commit. They gate a release. The rule for a merge is in
-[Testing](../../AGENTS.md#testing).
-_Avoid_: Script test, wiring test, bundle test
-
-**Live test**:
-A test that creates, changes or destroys a cluster. It runs only when asked.
-_Avoid_: Integration test, live spec, e2e test
-
-**Code domain**:
-A group of units with one area of responsibility inside one tool. Units in
-other code domains reach it only through its public surface. It sits inside
-one domain's owned code. Older ADRs and plans call it a domain.
-_Avoid_: Domain (that is the capability grouping), package, layer
-
-#### Work graph
-
-**Shape**:
-The one kind of step a ticket is in a capability's chain: decision, contract,
-implementation, live proof or activation, or developer tooling outside any
-chain.
-_Avoid_: Ticket type, category
-
-**Needed-to-build edge**:
-A blocked-by link without which the blocked ticket cannot be written. Any edge
-into a ticket that is not a live proof or an activation.
-_Avoid_: Hard dependency
-
-**Needed-to-prove edge**:
-A blocked-by link that only a proof needs: an edge into a live-proof or
-activation ticket. The build it belongs to proceeds against a stub.
-_Avoid_: Soft dependency
-
-**Hot-file edge**:
-A blocked-by link that exists only because two tickets change the same file,
-so they never run at once.
-_Avoid_: Merge conflict, lock
-
-**Contract test**:
-A test of the boundary between two products, written and owned by the
-product that asks for a capability and passed by the product that provides
-it before the request closes.
-_Avoid_: Integration test, acceptance test
-
-**Merge queue**:
-The single ordered line in which approved pull requests land, one at a time,
-each brought up to date with main and re-proven before it merges.
-_Avoid_: Auto-merge, merge train
 
 A word with two meanings in different domains is listed in [Terms with two meanings](terms-with-two-meanings.md).
 
