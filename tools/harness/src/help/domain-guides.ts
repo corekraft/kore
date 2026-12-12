@@ -181,8 +181,8 @@ export const domainGuides: Record<DomainName, DomainGuide> = {
   },
   "main-red": {
     purpose:
-      "Reads whether main is red: a push run of check.yml on main that failed, is still running, or ended unknown, and no rerun or repair pull request clears.",
-    flow: "Run main-red status to print the red runs of main and exit 1 while main stays red; in enforce mode the judge's merge refuses a pull request while main is red, unless the pull request is a repair that names the failed run.",
+      "Reads whether main is red: a push run of check.yml on main that failed, is still running as a rerun, or ended unknown, and no rerun, repair pull request or passed full run dispatched on main clears.",
+    flow: "Run main-red status to print the red runs of main, with the fixes, and exit 1 while main stays red; in enforce mode the judge's merge refuses a pull request while main is red, unless the pull request is a repair that names the failed run.",
   },
   capability: {
     purpose:
