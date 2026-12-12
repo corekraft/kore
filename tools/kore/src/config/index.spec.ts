@@ -3,6 +3,7 @@ import * as config from "./index.js";
 
 vi.mock("./alert-email.js", () => ({
   alertEmailHelmArgs: vi.fn(),
+  refuseAlertRemoval: vi.fn(),
   smtpSecretName: "grafana-smtp",
   smtpSecretNamespace: "observability",
 }));
@@ -242,6 +243,7 @@ const entryPoints = [
   "providerOwnsCrd",
   "readinessGatedOff",
   "recordPromotionEvidence",
+  "refuseAlertRemoval",
   "registeredServiceHelmArgs",
   "registryByName",
   "registryConsumers",

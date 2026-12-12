@@ -1,6 +1,7 @@
 export {
   alertEmailErrors,
   alertEmailHelmArgs,
+  refuseAlertRemoval,
   smtpSecretName,
   smtpSecretNamespace,
 } from "./alert-email.js";
