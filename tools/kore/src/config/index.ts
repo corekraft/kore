@@ -14,6 +14,7 @@ export { acmeDns01Values } from "./acme-dns01.js";
 export { dashboardSidecarHelmArgs } from "./dashboard-sidecar.js";
 export { keycloakOperatorProbeHelmArgs } from "./keycloak-operator-probe.js";
 export { prometheusPortalHelmArgs } from "./prometheus-memory.js";
+export { registeredServiceOrganization } from "./service-organization.js";
 export {
   loadServiceRecords,
   loadServiceRegistrations,
@@ -136,6 +137,7 @@ export {
   appImageTrustFlag,
   autoscalingFlag,
   databaseBackupsFlag,
+  openbaoSnapshotsFlag,
   componentGatedOff,
   readinessGatedOff,
   driftListingMappingsFlag,
@@ -156,7 +158,7 @@ export {
   organizationServiceApisFlag,
   platformAlertKeepFlag,
   platformArgocdDeliveryFlag,
-  platformDnsFlag,
+  platformDnsOn,
   platformPortalFlag,
   platformRecoveryHoldFlag,
   platformRolloutRemoveFlag,
@@ -172,6 +174,7 @@ export {
   serviceListenerSetsFlag,
   signinAwaitsPortal,
   suborgDeliveryProjectFlag,
+  recordOrganizationHostFlag,
   suborgImagePolicyFlag,
 } from "./features.js";
 export {

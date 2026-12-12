@@ -1,5 +1,5 @@
 import { beforeEach, expect, test, vi } from "vitest";
-import { featureEnabled } from "../config/index.js";
+import { platformDnsOn } from "../config/index.js";
 import { ensureLocalCaTrust } from "../security/index.js";
 import { enrollSharedGatewayRoute } from "./enrollment.js";
 import { waitForKeycloakRealm } from "./keycloak-realm-wait.js";
@@ -31,7 +31,7 @@ let order: string[];
 beforeEach(() => {
   vi.resetAllMocks();
   order = [];
-  vi.mocked(featureEnabled).mockReturnValue(true);
+  vi.mocked(platformDnsOn).mockReturnValue(true);
   vi.mocked(ensureLocalCaTrust).mockImplementation(async (_r, _n, ns) => {
     order.push(`ca:${ns}`);
   });
@@ -43,7 +43,7 @@ beforeEach(() => {
   });
 });
 
-test("with platform-dns on the portal's pods get the local CA, in the portal's namespace, before its route is enrolled", async () => {
+test("with the platform DNS on the portal's pods get the local CA, in the portal's namespace, before its route is enrolled", async () => {
   const { runner } = fakeRunner();
   await prepareConfigurationRelease(repository, runner, portal);
   expect(order).toEqual([
@@ -58,7 +58,7 @@ test("with platform-dns on the portal's pods get the local CA, in the portal's n
   );
 });
 
-test("with platform-dns on the canary prober's pods get the local CA, in the prober's namespace", async () => {
+test("with the platform DNS on the canary prober's pods get the local CA, in the prober's namespace", async () => {
   const { runner } = fakeRunner();
   await prepareConfigurationRelease(repository, runner, prober);
   expect(order).toEqual([
@@ -72,9 +72,9 @@ test("with platform-dns on the canary prober's pods get the local CA, in the pro
   );
 });
 
-test("the local CA is applied for no component but the portal and the canary prober, nor for either with platform-dns off", async () => {
+test("the local CA is applied for no component but the portal and the canary prober, nor for either with the platform DNS left out", async () => {
   await prepareConfigurationRelease(repository, fakeRunner().runner, other);
-  vi.mocked(featureEnabled).mockReturnValue(false);
+  vi.mocked(platformDnsOn).mockReturnValue(false);
   await prepareConfigurationRelease(repository, fakeRunner().runner, portal);
   await prepareConfigurationRelease(repository, fakeRunner().runner, prober);
   expect(ensureLocalCaTrust).not.toHaveBeenCalled();
