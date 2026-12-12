@@ -23,7 +23,7 @@ The vps k3s role sets `secrets-encryption: true` in its config template, [config
 
 The key for that provider is a plaintext file at `server/cred/encryption-config.json` in the k3s data directory. It sits beside the datastore that it protects. k3s reads the key from disk each time it starts.
 
-The OpenBao static seal key is the one recorded exception today ([ADR 0168](0168-the-openbao-static-seal-key-is-a-recorded-exception-to-no-plaintext-on-disk.md)). That record already notes that k3s keeps its Secret-encryption key on the same disks. No record names the k3s key as an exception, so the rule and the node disagree.
+The OpenBao static seal key is the one recorded exception today ([The OpenBao static seal key is a recorded exception to no plaintext on disk](0168-the-openbao-static-seal-key-is-a-recorded-exception-to-no-plaintext-on-disk.md)). That record already notes that k3s keeps its Secret-encryption key on the same disks. No record names the k3s key as an exception, so the rule and the node disagree.
 
 ## Decision
 
