@@ -1,0 +1,142 @@
+- name: Make the runner's kube directory
+  ansible.builtin.file:
+    path: "{{ epyc_runner_kube_dir }}"
+    state: directory
+    owner: "{{ epyc_runner_user }}"
+    group: "{{ epyc_runner_user }}"
+    mode: "0700"
+
+- name: Make the runner's client key
+  ansible.builtin.command:
+    argv:
+      - openssl
+      - ecparam
+      - -name
+      - prime256v1
+      - -genkey
+      - -noout
+      - -out
+      - "{{ epyc_runner_key }}"
+    creates: "{{ epyc_runner_key }}"
+  register: epyc_runner_key_made
+  no_log: true
+  diff: false
+
+- name: Own the runner's client key
+  ansible.builtin.file:
+    path: "{{ epyc_runner_key }}"
+    owner: "{{ epyc_runner_user }}"
+    group: "{{ epyc_runner_user }}"
+    mode: "0600"
+  no_log: true
+  diff: false
+
+- name: Read how long the runner's client certificate has left
+  ansible.builtin.command:
+    argv:
+      - openssl
+      - x509
+      - -checkend
+      - "{{ epyc_runner_renew_within_seconds }}"
+      - -noout
+      - -in
+      - "{{ epyc_runner_cert }}"
+  register: epyc_runner_cert_due
+  failed_when: epyc_runner_cert_due.rc not in [0, 1]
+  changed_when: false
+
+- name: Look for the runner's kubeconfig
+  ansible.builtin.stat: {path: "{{ epyc_runner_kubeconfig }}"}
+  register: epyc_runner_kubeconfig_stat
+
+- name: Note whether the runner's client certificate is issued this run
+  ansible.builtin.set_fact:
+    epyc_runner_issue: >-
+      {{ epyc_runner_key_made.changed | default(false)
+      or epyc_runner_cert_due.rc | default(1) != 0
+      or not epyc_runner_kubeconfig_stat.stat.exists }}
+
+- name: Make the certificate request from the runner's client key
+  ansible.builtin.command:
+    argv:
+      - openssl
+      - req
+      - -new
+      - -key
+      - "{{ epyc_runner_key }}"
+      - -subj
+      - "/CN={{ epyc_runner_common_name }}/O={{ epyc_runner_group }}"
+  register: epyc_runner_csr
+  when: epyc_runner_issue | bool
+  changed_when: false
+  no_log: true
+  diff: false
+
+- name: Sign the runner's certificate on kore-nonprod
+  ansible.builtin.command:
+    argv:
+      - openssl
+      - x509
+      - -req
+      - -in
+      - /dev/stdin
+      - -CA
+      - /var/lib/rancher/k3s/server/tls/client-ca.crt
+      - -CAkey
+      - /var/lib/rancher/k3s/server/tls/client-ca.key
+      - -set_serial
+      - "{{ range(1, 2147483647) | random }}"
+      - -days
+      - "{{ epyc_runner_cert_days }}"
+    stdin: "{{ epyc_runner_csr.stdout }}"
+  register: epyc_runner_signed
+  delegate_to: "{{ epyc_runner_cluster }}"
+  become: true
+  when: epyc_runner_issue | bool
+  no_log: true
+  diff: false
+
+- name: Write the runner's client certificate
+  ansible.builtin.copy:
+    content: "{{ epyc_runner_signed.stdout }}\n"
+    dest: "{{ epyc_runner_cert }}"
+    owner: "{{ epyc_runner_user }}"
+    group: "{{ epyc_runner_user }}"
+    mode: "0600"
+  when: epyc_runner_issue | bool
+  no_log: true
+  diff: false
+
+- name: Read the server CA of kore-nonprod for the runner's kubeconfig
+  ansible.builtin.slurp: {src: /var/lib/rancher/k3s/server/tls/server-ca.crt}
+  register: epyc_runner_server_ca_read
+  delegate_to: "{{ epyc_runner_cluster }}"
+  become: true
+  when: epyc_runner_issue | bool
+
+- name: Read the runner's client key for the kubeconfig
+  ansible.builtin.slurp: {src: "{{ epyc_runner_key }}"}
+  register: epyc_runner_key_read
+  when: epyc_runner_issue | bool
+  no_log: true
+  diff: false
+
+- name: Write the runner's kubeconfig for kore-nonprod
+  ansible.builtin.template:
+    src: kubeconfig.yaml.j2
+    dest: "{{ epyc_runner_kubeconfig }}"
+    owner: "{{ epyc_runner_user }}"
+    group: "{{ epyc_runner_user }}"
+    mode: "0600"
+  when: epyc_runner_issue | bool
+  no_log: true
+  diff: false
+
+- name: Apply the runner's access on kore-nonprod
+  ansible.builtin.command:
+    argv: [k3s, kubectl, --context=default, apply, -f, "-"]
+    stdin: "{{ lookup('ansible.builtin.template', 'kore-runner-rbac.yaml.j2') }}"
+  register: epyc_runner_binding
+  delegate_to: "{{ epyc_runner_cluster }}"
+  become: true
+  changed_when: "'created' in epyc_runner_binding.stdout or 'configured' in epyc_runner_binding.stdout"
