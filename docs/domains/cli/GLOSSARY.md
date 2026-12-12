@@ -13,7 +13,7 @@ terms (feature flag, environment flag), _code domain_ and the **Environment
 lock**, which [Shared domain terms: Operator portal to Kore CLI](../shared-domain-terms-operator-portal-to-kore-cli.md#from-kore-cli) defines
 once for every domain that uses it. One word here has another meaning
 elsewhere, and the charter proposes it as a pair for the context map's
-[Terms with two meanings](../context-map.md#terms-with-two-meanings): a
+[Terms with two meanings](../terms-with-two-meanings.md): a
 **Command-line flag** is not a feature flag.
 
 **Command**:
