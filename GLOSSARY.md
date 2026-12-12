@@ -22,14 +22,14 @@ domain's glossary ([ADR 0193](docs/decisions/0193-each-domain-keeps-its-own-char
 
 ## Product lanes
 
-- [Capability](docs/domains/context-map.md#product-lanes): shared (context map)
-- [Domain](docs/domains/context-map.md#product-lanes): shared (context map)
-- [Dormant domain](docs/domains/context-map.md#product-lanes): shared (context map)
-- [Domain product](docs/domains/context-map.md#product-lanes): shared (context map)
-- [Cross-domain product](docs/domains/context-map.md#product-lanes): shared (context map)
-- [Charter](docs/domains/context-map.md#product-lanes): shared (context map)
-- [Context map](docs/domains/context-map.md#product-lanes): shared (context map)
-- [Platform-wide ADR](docs/domains/context-map.md#product-lanes): shared (context map)
+- [Capability](docs/domains/product-lanes.md): shared (context map)
+- [Domain](docs/domains/product-lanes.md): shared (context map)
+- [Dormant domain](docs/domains/product-lanes.md): shared (context map)
+- [Domain product](docs/domains/product-lanes.md): shared (context map)
+- [Cross-domain product](docs/domains/product-lanes.md): shared (context map)
+- [Charter](docs/domains/product-lanes.md): shared (context map)
+- [Context map](docs/domains/product-lanes.md): shared (context map)
+- [Platform-wide ADR](docs/domains/product-lanes.md): shared (context map)
 
 ## Agent roles
 
@@ -86,12 +86,12 @@ domain's glossary ([ADR 0193](docs/decisions/0193-each-domain-keeps-its-own-char
 
 ## Flags and production
 
-- [Feature flag](docs/domains/context-map.md#flags): shared (context map)
-- [Environment flag](docs/domains/context-map.md#flags): shared (context map)
-- [Harness flag](docs/domains/context-map.md#flags): shared (context map)
-- [Flag manifest](docs/domains/context-map.md#flags): shared (context map)
-- [Proof run](docs/domains/context-map.md#flags): shared (context map)
-- [Retirement](docs/domains/context-map.md#flags): shared (context map)
+- [Feature flag](docs/domains/flags.md): shared (context map)
+- [Environment flag](docs/domains/flags.md): shared (context map)
+- [Harness flag](docs/domains/flags.md): shared (context map)
+- [Flag manifest](docs/domains/flags.md): shared (context map)
+- [Proof run](docs/domains/flags.md): shared (context map)
+- [Retirement](docs/domains/flags.md): shared (context map)
 
 ## Backup and recovery
 
@@ -105,13 +105,13 @@ domain's glossary ([ADR 0193](docs/decisions/0193-each-domain-keeps-its-own-char
 
 ## App model
 
-- [Service](docs/domains/context-map.md#app-model): shared (context map)
+- [Service](docs/domains/app-model.md): shared (context map)
 - [App repository](docs/domains/app-release/GLOSSARY.md#app-repository-and-spec-file): App release pipeline
-- [App record](docs/domains/context-map.md#app-model): shared (context map)
+- [App record](docs/domains/app-model.md): shared (context map)
 - [Spec file](docs/domains/app-release/GLOSSARY.md#app-repository-and-spec-file): App release pipeline
-- [Suborg](docs/domains/context-map.md#app-model): shared (context map)
-- [Suborg namespace](docs/domains/context-map.md#app-model): shared (context map)
-- [Grant](docs/domains/context-map.md#app-model): shared (context map)
+- [Suborg](docs/domains/app-model.md): shared (context map)
+- [Suborg namespace](docs/domains/app-model.md): shared (context map)
+- [Grant](docs/domains/app-model.md): shared (context map)
 
 ## App delivery
 
