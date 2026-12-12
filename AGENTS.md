@@ -52,6 +52,8 @@ the plans and ADRs record why. Find them through
   plaintext through stdin only. The one recorded exception is the vps OpenBao
   static seal key, a root-only file on the root filesystem
   ([ADR 0168](docs/domains/secrets/decisions/0168-the-openbao-static-seal-key-is-a-recorded-exception-to-no-plaintext-on-disk.md)).
+  The agent runner's client key is a second: a file of its user's kube directory
+  ([The agent runner client key is a recorded exception to no plaintext on disk](docs/domains/host-node/decisions/0261-the-agent-runner-client-key-is-a-recorded-exception-to-no-plaintext-on-disk.md)).
   _Enforced: `secret-path`, `sops-plaintext`._
 - **Audit before enforce.** New policies start in audit mode. The loop may
   move a guardrail to enforce. It moves one back only when the advisor or a
