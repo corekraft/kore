@@ -42,16 +42,12 @@
       - -in
       - "{{ epyc_runner_cert }}"
   register: epyc_runner_cert_due
-  failed_when: false
+  failed_when: rc not in [0, 1]
   changed_when: false
-  no_log: true
-  diff: false
 
 - name: Look for the runner's kubeconfig
   ansible.builtin.stat: {path: "{{ epyc_runner_kubeconfig }}"}
   register: epyc_runner_kubeconfig_stat
-  no_log: true
-  diff: false
 
 - name: Note whether the runner's client certificate is issued this run
   ansible.builtin.set_fact:
@@ -59,8 +55,6 @@
       {{ epyc_runner_key_made.changed | default(false)
       or epyc_runner_cert_due.rc | default(1) != 0
       or not epyc_runner_kubeconfig_stat.stat.exists }}
-  no_log: true
-  diff: false
 
 - name: Make the certificate request from the runner's client key
   ansible.builtin.command:
@@ -121,8 +115,6 @@
   delegate_to: "{{ epyc_runner_cluster }}"
   become: true
   when: epyc_runner_issue | bool
-  no_log: true
-  diff: false
 
 - name: Read the runner's client key for the kubeconfig
   ansible.builtin.slurp: {src: "{{ epyc_runner_key }}"}
