@@ -1,0 +1,100 @@
+import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
+import { join } from "node:path";
+import { promisify } from "node:util";
+import { test } from "vitest";
+import {
+  featureEnabled,
+  findRoot,
+  flagEntry,
+  loadRepository,
+  platformPlan,
+  recordOrganizationHostFlag,
+} from "../../src/config/index.js";
+import {
+  goldenPathSignInOrganization,
+  goldenPathSignInTarget,
+} from "../../src/testing/index.js";
+
+const run = promisify(execFile);
+const signinFlag = "golden-path-signin";
+const service = "undercurrent";
+const revision = "c".repeat(40);
+const signer = "s";
+const lockEntries = JSON.stringify({
+  "static-frontend": {
+    image: "ghcr.io/corekraft/kore/static-frontend-template",
+    digest: `sha256:${"a".repeat(64)}`,
+    signer,
+  },
+  "kotlin-bff": {
+    image: "ghcr.io/corekraft/kore/kotlin-bff-template",
+    digest: `sha256:${"b".repeat(64)}`,
+    signer,
+  },
+});
+
+async function applicationSetHostTemplate(
+  domain: string,
+  organization: string,
+): Promise<string> {
+  const root = await findRoot();
+  const { stdout } = await run("helm", [
+    "template",
+    "golden-path-delivery",
+    join(root, "infra/charts/golden-path-delivery"),
+    "--set-string",
+    "repoURL=https://github.com/corekraft/kore.git",
+    "--set-string",
+    `revision=${revision}`,
+    "--set-string",
+    "environment=nonprod",
+    "--set-json",
+    `templateImages=${lockEntries}`,
+    "--set-string",
+    `ingress.platformDomain=${domain}`,
+    "--set-string",
+    "ingress.gatewayClassName=agentgateway",
+    "--set",
+    "ingress.recordOrganizationHost=false",
+    "--set-string",
+    `ingress.platformOrganization=${organization}`,
+  ]);
+  const match = /- name: ingress\.host\n\s+value: '([^']*)'/.exec(stdout);
+  assert.ok(match, "the ApplicationSet renders an ingress.host value");
+  return match[1]!;
+}
+
+test("with record-organization-host off and golden-path-signin declared off, the nonprod sign-in host is the ApplicationSet host undercurrent.platform.<domain>", async () => {
+  const root = await findRoot();
+  const { environment } = await loadRepository("nonprod");
+  assert.equal(environment.features?.[signinFlag], false);
+  assert.equal(featureEnabled(environment, recordOrganizationHostFlag), false);
+  const { domain, organizationId } = platformPlan(environment);
+  const organization = await goldenPathSignInOrganization(
+    root,
+    environment,
+    service,
+  );
+  assert.equal(organization, organizationId);
+  const signin = goldenPathSignInTarget(environment, service, organization);
+  const template = await applicationSetHostTemplate(domain, organizationId);
+  assert.equal(template, `{{ .metadata.name }}.${organizationId}.${domain}`);
+  assert.equal(signin.host, template.replace("{{ .metadata.name }}", service));
+  assert.equal(signin.host, `undercurrent.platform.${domain}`);
+});
+
+test("golden-path-signin applies to nonprod and prod, and both overlays declare it off", async () => {
+  const { flags } = await loadRepository("nonprod");
+  assert.deepEqual(flagEntry(flags, signinFlag)?.applies, [
+    "local",
+    "vps",
+    "managed-example",
+    "nonprod",
+    "prod",
+  ]);
+  for (const name of ["nonprod", "prod"]) {
+    const repository = await loadRepository(name);
+    assert.equal(repository.environment.features?.[signinFlag], false, name);
+  }
+});

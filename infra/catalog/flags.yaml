@@ -260,7 +260,7 @@
       {
         "name": "golden-path-signin",
         "kind": "feature",
-        "applies": ["local", "vps", "managed-example"]
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
       },
       {
         "name": "golden-path-bff-shared-session",
@@ -288,12 +288,12 @@
       {
         "name": "golden-path-databases",
         "kind": "feature",
-        "applies": ["local", "vps", "managed-example"]
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
       },
       {
         "name": "undercurrent-delivery",
         "kind": "feature",
-        "applies": ["local", "vps"],
+        "applies": ["local", "vps", "nonprod", "prod"],
         "requires": ["platform-argocd-delivery"]
       },
       {
@@ -491,7 +491,7 @@
       {
         "name": "in-cluster-ca",
         "kind": "environment",
-        "applies": ["vps", "managed-example"],
+        "applies": ["vps", "managed-example", "nonprod", "prod"],
         "neverRetire": true
       },
       {
