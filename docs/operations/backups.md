@@ -76,8 +76,12 @@ overlay, so nothing here runs until a live proof turns a flag on.
   ([The off-host backup target is a Cloudflare R2 bucket locked for 13 days and expired at 14](../domains/data-protection/decisions/0237-the-off-host-backup-target-is-a-cloudflare-r2-bucket-locked-for-13-days-and-expired-at-14.md)).
   `kore validate` checks the declaration: its fields, an off-host endpoint that
   names the box or its cluster, a backup flag on without a target, and a target
-  with no usable age recipient in `.sops.yaml`. The vps overlay declares no
-  target yet, and both backup flags are off in every overlay.
+  with no usable age recipient in `.sops.yaml`. The vps overlay declares the
+  off-host target with a placeholder endpoint. When a backup flag is on,
+  `kore validate` checks the run-time value `KORE_BACKUP_ENDPOINT` instead.
+  The job's inputs still read the placeholder until that substitution lands,
+  so no backup flag turns on before it does. Both backup flags are off in
+  every overlay.
 - **Who holds what.** The box holds only public recipients and a write-only
   credential, so it can write backups and never read or delete them. Restore,
   decryption and deletion run only on the controller, which holds the read and
