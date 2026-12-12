@@ -15,23 +15,11 @@ frontend public-https
 {% for route in epyc_ingress_routes %}
     use_backend {{ route.cluster }}-https if { req.ssl_sni -i {{ route.host }} }
 {% endfor %}
-
-frontend public-http
-    mode http
-    bind :80 interface {{ public_interface }}
-{% for route in epyc_ingress_routes %}
-    use_backend {{ route.cluster }}-http if { hdr(host) -i {{ route.host }} }
-{% endfor %}
 {% for cluster in ['kore-prod', 'kore-nonprod'] %}
 {% set vm = epyc_vms | selectattr('name', 'equalto', cluster) | first %}
-{% set ports = epyc_ingress_node_ports[cluster] | default({}) %}
-{% set node_ports_message = "Set `epyc_ingress_node_ports` to the HTTP and HTTPS node ports of " ~ cluster ~ ", or set `epyc_ingress_proxy` to false." %}
+{% set node_port_message = "Set `epyc_ingress_node_ports` to the HTTPS node port of " ~ cluster ~ ", or set `epyc_ingress_proxy` to false." %}
 
 backend {{ cluster }}-https
     mode tcp
-    server {{ cluster }} {{ vm.address }}:{{ ports.https | mandatory(node_ports_message) }}
-
-backend {{ cluster }}-http
-    mode http
-    server {{ cluster }} {{ vm.address }}:{{ ports.http | mandatory(node_ports_message) }}
+    server {{ cluster }} {{ vm.address }}:{{ epyc_ingress_node_ports[cluster] | mandatory(node_port_message) }}
 {% endfor %}

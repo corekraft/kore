@@ -14,10 +14,7 @@ const prodAddress = "10.80.0.10";
 const nonprodAddress = "10.81.0.10";
 const prodHost = "prod.example.test";
 const nonprodHost = "nonprod.example.test";
-const nodePorts = {
-  "kore-prod": { http: 30080, https: 30444 },
-  "kore-nonprod": { http: 31080, https: 31444 },
-};
+const nodePorts = { "kore-prod": 30444, "kore-nonprod": 31444 };
 const routes = [
   { host: prodHost, cluster: "kore-prod" },
   { host: nonprodHost, cluster: "kore-nonprod" },
@@ -126,11 +123,21 @@ test("with the proxy flag off, the render writes no HAProxy config", async () =>
   assert.equal(await renderIngress({}), null);
 });
 
-test("with the proxy flag on, the proxy listens on TCP 80 and 443 of the public interface only", async () => {
+test("with the proxy flag on, the proxy listens on TCP 443 of the public interface only", async () => {
   const rendered = (await renderIngress(proxyOn)) ?? "";
   assertRule(rendered, `bind :443 interface ${publicInterface}`);
-  assertRule(rendered, `bind :80 interface ${publicInterface}`);
-  assert.doesNotMatch(rendered, /^\s*bind (?!:\d+ interface )/m);
+  assert.doesNotMatch(rendered, /^\s*bind (?!:443 interface )/m);
+});
+
+test("with the proxy flag on, TCP 80 is refused: the render opens no listener on port 80 and routes no Host header", async () => {
+  const rendered = (await renderIngress(proxyOn)) ?? "";
+  assert.doesNotMatch(rendered, /bind :80\b/);
+  assert.doesNotMatch(rendered, /hdr\(host\)/);
+});
+
+test("with the proxy flag on, a host name not in the route map gets no route, so its connection closes", async () => {
+  const rendered = (await renderIngress(proxyOn)) ?? "";
+  assert.doesNotMatch(rendered, /default_backend/);
 });
 
 test("with the proxy flag on, TCP 443 routes each host name by its SNI to that cluster's Gateway HTTPS node port", async () => {
@@ -143,33 +150,10 @@ test("with the proxy flag on, TCP 443 routes each host name by its SNI to that c
     rendered,
     `use_backend kore-nonprod-https if { req.ssl_sni -i ${nonprodHost} }`,
   );
+  assertRule(rendered, `server kore-prod ${prodAddress}:${nodePorts["kore-prod"]}`);
   assertRule(
     rendered,
-    `server kore-prod ${prodAddress}:${nodePorts["kore-prod"].https}`,
-  );
-  assertRule(
-    rendered,
-    `server kore-nonprod ${nonprodAddress}:${nodePorts["kore-nonprod"].https}`,
-  );
-});
-
-test("with the proxy flag on, TCP 80 routes each host name by its Host header to that cluster's Gateway HTTP node port", async () => {
-  const rendered = (await renderIngress(proxyOn)) ?? "";
-  assertRule(
-    rendered,
-    `use_backend kore-prod-http if { hdr(host) -i ${prodHost} }`,
-  );
-  assertRule(
-    rendered,
-    `use_backend kore-nonprod-http if { hdr(host) -i ${nonprodHost} }`,
-  );
-  assertRule(
-    rendered,
-    `server kore-prod ${prodAddress}:${nodePorts["kore-prod"].http}`,
-  );
-  assertRule(
-    rendered,
-    `server kore-nonprod ${nonprodAddress}:${nodePorts["kore-nonprod"].http}`,
+    `server kore-nonprod ${nonprodAddress}:${nodePorts["kore-nonprod"]}`,
   );
 });
 
@@ -178,11 +162,9 @@ test("with the proxy flag on, a host name never reaches the other cluster's VM",
   const prodServers = rulesOf(rendered).filter((line) =>
     line.startsWith("server kore-prod "),
   );
-  assert.equal(prodServers.length, 2);
-  for (const server of prodServers) {
-    assert.ok(server.includes(prodAddress), `wrong VM: ${server}`);
-    assert.ok(!server.includes(nonprodAddress), `wrong VM: ${server}`);
-  }
+  assert.deepEqual(prodServers, [
+    `server kore-prod ${prodAddress}:${nodePorts["kore-prod"]}`,
+  ]);
 });
 
 test("with the proxy flag on and no public interface, the render refuses and names the variable to set", async () => {
