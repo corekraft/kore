@@ -1,4 +1,5 @@
 import type { ChartDeliveryValues } from "./chart-delivery.js";
+import type { ServiceSlo } from "./service-slo.js";
 export type Phase =
   "bootstrap" | "core" | "observability" | "configuration" | "enforcement";
 export type Owner = "kore" | "argocd";
@@ -309,7 +310,9 @@ export interface Repository {
   goldenPathDelivery?: GoldenPathDeliveryValues | undefined;
   suborgDelivery?: { repoURL: string } | undefined;
   sopsRecipients?: string[] | undefined;
-  serviceRecords?: { name: string; organization: string }[] | undefined;
+  serviceRecords?:
+    | { name: string; organization: string; slo?: ServiceSlo | undefined }[]
+    | undefined;
   backupFacts?: BackupFacts | undefined;
   suborgs?: readonly string[] | undefined;
   foreignNames?: readonly string[] | undefined;

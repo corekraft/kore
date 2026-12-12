@@ -2,4 +2,6 @@ environment: local
 
 services: []
 
+slos: {}
+
 probeRuleServices: []

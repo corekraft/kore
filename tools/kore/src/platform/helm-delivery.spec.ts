@@ -14,6 +14,8 @@ import { fakeComponent, fakeRepository } from "./platform-support.js";
 
 vi.mock("../config/index.js", () => ({
   absolute: vi.fn(),
+  featureEnabled: vi.fn(() => false),
+  serviceSloFieldFlag: "service-slo-field",
   alertEmailHelmArgs: vi.fn(),
   alertForwardingHelmArgs: vi.fn(),
   componentValues: vi.fn(),

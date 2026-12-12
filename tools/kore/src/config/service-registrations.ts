@@ -7,6 +7,8 @@ import {
   platformPortalFlag,
 } from "./features.js";
 import { platformPlan } from "./platform-domain.js";
+import { isServiceSlo } from "./service-slo-values.js";
+import type { ServiceSlo } from "./service-slo.js";
 import type { Environment } from "./types.js";
 
 export const serviceRegistrationsDirectory = "infra/services";
@@ -33,6 +35,7 @@ function nameErrors(name: string): string | undefined {
 export interface ServiceRecord {
   name: string;
   organization: string;
+  slo?: ServiceSlo | undefined;
 }
 
 interface Registration {
@@ -58,7 +61,7 @@ async function registrationRecord(
     kind?: unknown;
     metadata?: { name?: unknown };
     limits?: unknown;
-    spec?: { limits?: unknown; organization?: unknown };
+    spec?: { limits?: unknown; organization?: unknown; slo?: unknown };
   };
   if (record.kind !== "Service") {
     throw new Error(
@@ -86,7 +89,10 @@ async function registrationRecord(
       `${relative}: the Service manifest needs spec.organization, a DNS label naming the organization the Service belongs to`,
     );
   }
-  return { name, organization };
+  const slo = record.spec?.slo;
+  return isServiceSlo(slo)
+    ? { name, organization, slo }
+    : { name, organization };
 }
 
 async function entriesOf(
