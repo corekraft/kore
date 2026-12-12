@@ -88,6 +88,9 @@ function chartDeliveryArgs(
       ? ["--set", "workloadDefaults=true"]
       : []),
     ...(delivery.pvcOwnership === true ? ["--set", "pvcOwnership=true"] : []),
+    ...(delivery.externalGatewayAdmission === true
+      ? ["--set", "externalGatewayAdmission=true"]
+      : []),
     ...(delivery.syncWindow === true ? ["--set", "syncWindow=true"] : []),
     ...(delivery.serviceClassInstances === true
       ? ["--set", "serviceClassInstances=true"]

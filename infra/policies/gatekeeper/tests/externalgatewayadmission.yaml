@@ -1,0 +1,31 @@
+kind: Suite
+apiVersion: test.gatekeeper.sh/v1alpha1
+tests:
+  - name: external-gateway-admission
+    template: ../../../charts/kore-external-gateway-admission-templates/templates/koreexternalgatewayadmission.yaml
+    constraint: ../../../charts/kore-external-gateway-admission/templates/koreexternalgatewayadmission.yaml
+    cases:
+      - name: admits-solver-route-from-suborg-namespace
+        object: objects/xgw-solver-suborg.yaml
+        assertions: [{ violations: 0 }]
+      - name: admits-platform-redirect-route
+        object: objects/xgw-redirect.yaml
+        assertions: [{ violations: 0 }]
+      - name: reports-application-route-on-port-80
+        object: objects/xgw-app-port-80.yaml
+        assertions: [{ violations: 1, message: port 80 }]
+      - name: reports-route-with-no-section-name-as-port-80
+        object: objects/xgw-no-section.yaml
+        assertions: [{ violations: 1, message: port 80 }]
+      - name: reports-solver-route-that-also-serves-an-application-path
+        object: objects/xgw-solver-mixed.yaml
+        assertions: [{ violations: 1, message: port 80 }]
+      - name: reports-redirect-name-forged-in-suborg-namespace
+        object: objects/xgw-forged-redirect.yaml
+        assertions: [{ violations: 1, message: port 80 }]
+      - name: admits-route-on-https-listener-set
+        object: objects/xgw-https-listener-set.yaml
+        assertions: [{ violations: 0 }]
+      - name: admits-route-on-another-gateway
+        object: objects/xgw-other-gateway.yaml
+        assertions: [{ violations: 0 }]
