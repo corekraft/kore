@@ -1,10 +1,21 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { pollAttemptPath } from "../ledger/index.js";
+import { mainRoot } from "../runtime/index.js";
 import { settle, type ChecksReport } from "./pr-checks.js";
-import { CACHE_MAX_AGE_MS, readCachedChecks } from "./pr-checks-cache.js";
+import {
+  CACHE_MAX_AGE_MS,
+  checksReader,
+  readCachedChecks,
+} from "./pr-checks-cache.js";
+import { readCacheOn } from "./read-cache-flag.js";
 
+vi.mock("../runtime/main-root.js", () => ({ mainRoot: vi.fn() }));
+vi.mock("./read-cache-flag.js", () => ({ readCacheOn: vi.fn() }));
 vi.mock("./pr-checks.js", () => ({ settle: vi.fn() }));
-vi.mock("../ledger/index.js", () => ({ pollAttemptPath: vi.fn() }));
+vi.mock("../ledger/index.js", () => ({
+  pollAttemptPath: vi.fn(),
+  readCachePath: (root: string) => `${root}/.kore/state/cache.json`,
+}));
 
 const NOW = Date.parse("2026-01-02T03:00:00.000Z");
 const PATH = "/main/.kore/state/cache.json";
@@ -175,5 +186,164 @@ describe("the reader refuses a cache it cannot trust, so the wait reads GitHub d
         /This pull request is not among the open pull requests.*harness ledger poll-read-cache/,
       ),
     });
+  });
+});
+
+function readerDeps(initial: Record<string, string>, flag: boolean) {
+  const fs = filesOf(initial);
+  const stderr = vi.fn<(text: string) => void>();
+  vi.mocked(mainRoot).mockResolvedValue("/main");
+  vi.mocked(readCacheOn).mockResolvedValue(flag);
+  return {
+    fs,
+    stderr,
+    deps: {
+      fs,
+      clock: clock(),
+      stderr,
+      root: () => Promise.resolve("/repo"),
+      env: {},
+      cwd: "/repo",
+      runner: { run: vi.fn() },
+    } as unknown as Parameters<typeof checksReader>[0],
+  };
+}
+
+describe("checksReader reads the cache only while github-read-cache is on", () => {
+  it("reads GitHub directly, and never the file, while the flag is off", async () => {
+    const { fs, deps } = readerDeps({ [PATH]: cacheText() }, false);
+    const direct = vi.fn().mockResolvedValue(report("red"));
+
+    const read = await checksReader(deps, {
+      repo: "corekraft/kore",
+      pr: 7,
+      head: undefined,
+      direct,
+    });
+
+    expect(await read()).toEqual(report("red"));
+    expect(direct).toHaveBeenCalledOnce();
+    expect(fs.exists).not.toHaveBeenCalled();
+  });
+
+  it("serves a fresh pending result from the cache, with no GitHub read", async () => {
+    vi.mocked(settle).mockReturnValue(report("pending"));
+    const { deps } = readerDeps({ [PATH]: cacheText() }, true);
+    const direct = vi.fn();
+
+    const read = await checksReader(deps, {
+      repo: "corekraft/kore",
+      pr: 7,
+      head: undefined,
+      direct,
+    });
+
+    expect(await read()).toEqual(report("pending"));
+    expect(direct).not.toHaveBeenCalled();
+  });
+
+  it("asks the flag reader for the flag the target names", async () => {
+    const { fs, deps } = readerDeps({ [PATH]: cacheText() }, false);
+
+    await checksReader(deps, {
+      repo: "corekraft/kore",
+      pr: 7,
+      head: undefined,
+      flag: "some-other-flag",
+      direct: vi.fn(),
+    });
+
+    expect(readCacheOn).toHaveBeenCalledWith(fs, "/main", "some-other-flag");
+  });
+
+  it("lets a flag that cannot be read fail the read, so pr checks fails with its error", async () => {
+    const { deps } = readerDeps({ [PATH]: cacheText() }, false);
+    const error = new Error("the local overlay cannot be read");
+    vi.mocked(readCacheOn).mockRejectedValue(error);
+
+    await expect(
+      checksReader(deps, {
+        repo: "corekraft/kore",
+        pr: 7,
+        head: undefined,
+        direct: vi.fn(),
+      }),
+    ).rejects.toBe(error);
+  });
+});
+
+describe("checksReader confirms a cached result with GitHub before it reports it", () => {
+  it("reads GitHub once before it reports a cached green result, and reports what that read says", async () => {
+    const { deps } = readerDeps({ [PATH]: cacheText() }, true);
+    const direct = vi.fn().mockResolvedValue(report("red"));
+
+    const read = await checksReader(deps, {
+      repo: "corekraft/kore",
+      pr: 7,
+      head: undefined,
+      direct,
+    });
+
+    expect(await read()).toEqual(report("red"));
+    expect(direct).toHaveBeenCalledOnce();
+  });
+
+  it("reads GitHub directly, with a warning, when the cached head is not the expected head", async () => {
+    vi.mocked(settle).mockReturnValue(report("pending"));
+    const { deps, stderr } = readerDeps({ [PATH]: cacheText() }, true);
+    const direct = vi.fn().mockResolvedValue(report("pending"));
+
+    const read = await checksReader(deps, {
+      repo: "corekraft/kore",
+      pr: 7,
+      head: "def456",
+      direct,
+    });
+
+    await read();
+    expect(direct).toHaveBeenCalledOnce();
+    expect(stderr).toHaveBeenCalledWith(
+      expect.stringMatching(/abc123.*def456/),
+    );
+  });
+
+  it("serves the cached result for a short --head that starts the cached head", async () => {
+    vi.mocked(settle).mockReturnValue(report("pending"));
+    const { deps } = readerDeps({ [PATH]: cacheText() }, true);
+    const direct = vi.fn();
+
+    const read = await checksReader(deps, {
+      repo: "corekraft/kore",
+      pr: 7,
+      head: "abc",
+      direct,
+    });
+
+    expect(await read()).toEqual(report("pending"));
+    expect(direct).not.toHaveBeenCalled();
+  });
+
+  it("warns once however many waits fall back to a direct read", async () => {
+    const { deps, stderr } = readerDeps(
+      { [PATH]: cacheText({ polledAt: readAt(CACHE_MAX_AGE_MS + 1_000) }) },
+      true,
+    );
+    const direct = vi.fn().mockResolvedValue(report("pending"));
+
+    const read = await checksReader(deps, {
+      repo: "corekraft/kore",
+      pr: 7,
+      head: undefined,
+      direct,
+    });
+    await read();
+    await read();
+    await read();
+
+    expect(direct).toHaveBeenCalledTimes(3);
+    expect(stderr).toHaveBeenCalledOnce();
+    expect(stderr).toHaveBeenCalledWith(
+      expect.stringMatching(/^warning: .*read GitHub directly/),
+    );
   });
 });

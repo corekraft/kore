@@ -54,7 +54,10 @@ const FORWARDS: Record<string, readonly string[]> = {
   "./signin-check.js": ["checkSignIn"],
   "./signin-token-check.js": ["checkSessionTokens"],
   "./backstage-delivery-check.js": ["checkBackstageDelivery"],
-  "./golden-path-signin-target.js": ["goldenPathSignInTarget"],
+  "./golden-path-signin-target.js": [
+    "goldenPathSignInOrganization",
+    "goldenPathSignInTarget",
+  ],
   "./chromium-program.js": ["chromiumProgram"],
   "./headless-browser.js": ["pinnedBrowserImage", "runHeadlessBrowser"],
   "../platform/reconcile.js": [
@@ -208,6 +211,19 @@ const FORWARDS: Record<string, readonly string[]> = {
     "run",
     "useNightlySandbox",
   ],
+  "./network-policy-proof.js": [
+    "PROBE_PODS",
+    "allowPolicy",
+    "connectCommand",
+    "deleteNamespaceArgs",
+    "denyPolicy",
+    "pairNamespaces",
+    "parseConnection",
+    "probePods",
+    "throwawayNames",
+    "verdict",
+  ],
+  "./network-policy-pair.js": ["pairEnforces"],
 };
 
 const parse = (entry: string) => {

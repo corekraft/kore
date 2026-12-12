@@ -24,6 +24,8 @@ vi.mock("./golden-path-delivery-database-claims.js");
 vi.mock("./kore-repository.js");
 vi.mock("../config/index.js", () => ({
   appDeliveryFlag: "app-delivery",
+  featureEnabled: vi.fn(() => false),
+  recordOrganizationHostFlag: "record-organization-host",
   autoscalingFlag: "autoscaling-defaults",
   goldenPathAppImagesFlag: "golden-path-app-images",
   goldenPathDatabasesFlag: "golden-path-databases",

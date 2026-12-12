@@ -18,6 +18,8 @@ export function featureHelmArgs(
 
 export const ingressFlag = "ingress-agentgateway";
 
+export const recordOrganizationHostFlag = "record-organization-host";
+
 export const gatewayClassChangeFlag = "gateway-class-change-release";
 
 export const gatewayRollbackOrderFlag = "gateway-rollback-order";
@@ -184,6 +186,8 @@ export const databaseRoutesFlag = "database-routes";
 export const databaseRoleSplitFlag = "database-role-split";
 
 export const databaseBackupsFlag = "database-backups";
+
+export const openbaoSnapshotsFlag = "openbao-snapshots";
 
 export const postgresqlServiceClassInstancesFlag =
   "postgresql-service-class-instances";

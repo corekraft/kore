@@ -90,6 +90,12 @@
         "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
       },
       {
+        "name": "service-slo-field",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example"],
+        "requires": ["platform-organization-service-apis"]
+      },
+      {
         "name": "platform-argocd-delivery",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
@@ -134,6 +140,11 @@
         "kind": "feature",
         "applies": ["local", "vps", "managed-example"],
         "requires": ["suborg-tenancy"]
+      },
+      {
+        "name": "record-organization-host",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example"]
       },
       {
         "name": "platform-sync-window",
