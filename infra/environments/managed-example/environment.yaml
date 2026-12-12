@@ -117,7 +117,8 @@
       "platform-release-failure-logs": false,
       "workload-defaults-admission": false,
       "pvc-ownership-admission": false,
-      "canary-prober": false
+      "canary-prober": false,
+      "openfga-service": false
     },
   "secrets": { "storeName": "platform-secrets", "sourceNamespace": "external" },
   "telemetry":

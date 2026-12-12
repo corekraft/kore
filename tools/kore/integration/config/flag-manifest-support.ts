@@ -15,6 +15,7 @@ export const vpsAppliedFlags = [
   "event-push-target",
   "platform-alert-keep",
   "service-probes",
+  "openfga-service",
   "platform-organization-service-apis",
   "service-slo-field",
   "platform-argocd-delivery",

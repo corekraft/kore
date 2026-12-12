@@ -204,7 +204,8 @@
       "judge-expand-proof": false,
       "flag-cleanup-tickets": false,
       "flag-retire-local": true,
-      "decision-advisor": true
+      "decision-advisor": true,
+      "openfga-service": false
     },
   "imageInventory": "audit",
   "exemptionCheck": "audit",
