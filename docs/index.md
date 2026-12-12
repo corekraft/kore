@@ -16,12 +16,12 @@ repository root; `mise run kb-check` keeps this list complete.
   cross-domain products with their slugs and open items, the dormant domains,
   who asks whom for capabilities, shared terms and homonyms, and the files the
   platform owner holds. Read right after AGENTS.md, before a domain's charter.
-- [`docs/vision.md`](vision.md) — where Kore is going: a multi-tenant
+- [Platform Vision Board](https://github.com/corekraft/kore-vision/blob/main/docs/vision.md), in corekraft/kore-vision — where Kore is going: a multi-tenant
   business and developer platform of organizations, sub-organizations, and
   services on their own domains, with static frontends, autoscaled backends for
   frontend, org-scoped data services and telemetry, and Backstage and Argo CD
   out of the box. Read before planning work beyond Plan 2. Rendered as a
-  page in [`docs/vision.html`](vision.html).
+  page in that repository's `docs/vision.html`.
 
 ## Plans
 

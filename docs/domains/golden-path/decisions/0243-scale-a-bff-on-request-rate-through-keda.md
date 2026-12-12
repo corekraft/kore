@@ -7,7 +7,7 @@ last-verified: 2026-12-09
 
 # ADR 0243: Scale a BFF on request rate through KEDA
 
-Source: [`docs/vision.md` § Backend for Frontend](../../../vision.md#backend-for-frontend)
+Source: [kore-vision `docs/vision.md` § Backend for Frontend](https://github.com/corekraft/kore-vision/blob/main/docs/vision.md#backend-for-frontend)
 
 Refines: [Autoscale on metrics-server first, then KEDA](0047-autoscaling-metrics-server-then-keda.md)
 
