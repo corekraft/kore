@@ -34,5 +34,5 @@ export const mainRedHelp: CommandHelp = {
     detail:
       "reads the push runs of check.yml on main, the merged pull requests of main and their full runs through gh; writes nothing",
   },
-  seeAlso: ["harness judge merge"],
+  seeAlso: ["judge merge"],
 };

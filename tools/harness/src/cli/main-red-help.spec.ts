@@ -54,7 +54,7 @@ describe("the main-red status help record", () => {
     expect(mainRedHelp.effects.detail).toContain("writes nothing");
   });
 
-  it("points to harness judge merge as its related command", () => {
-    expect(mainRedHelp.seeAlso).toEqual(["harness judge merge"]);
+  it("points to judge merge, a command the registry finds, as its related command", () => {
+    expect(mainRedHelp.seeAlso).toEqual(["judge merge"]);
   });
 });
