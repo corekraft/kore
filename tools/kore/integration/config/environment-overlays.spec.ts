@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { loadRepository } from "./config.js";
-import { flagEntry } from "./flag-manifest.js";
+import { loadRepository } from "../../src/config/config.js";
+import { flagEntry } from "../../src/config/flag-manifest.js";
 
 const everyOverlay = ["local", "vps", "managed-example", "nonprod", "prod"];
 
