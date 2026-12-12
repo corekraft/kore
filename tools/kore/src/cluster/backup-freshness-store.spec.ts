@@ -61,7 +61,7 @@ test("a write the API answers with a conflict names the status and says to rerun
     .mockResolvedValueOnce({ status: 409, body: "conflict" });
 
   await expect(store(request).put("pg-main", RECORD)).rejects.toThrow(
-    `updating the freshness record ConfigMap ${CONFIG_MAP} in ${NAMESPACE} failed with HTTP 409: conflict. The record was not written; run the backup job again to write it`,
+    `updating the freshness record ConfigMap ${CONFIG_MAP} in ${NAMESPACE} failed with HTTP 409: conflict. The backup is stored, but its freshness record is missing: fix the API error above, then write the record or run a new backup`,
   );
 });
 

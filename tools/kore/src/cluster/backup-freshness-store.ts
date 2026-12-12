@@ -38,7 +38,7 @@ function refused(
   const remedy =
     response.status === 401 || response.status === 403
       ? `The backup job's Role in ${namespace} must grant get, create and update on ConfigMaps there`
-      : "The record was not written; run the backup job again to write it";
+      : "The backup is stored, but its freshness record is missing: fix the API error above, then write the record or run a new backup";
   return new Error(`${prefix} ${remedy}`);
 }
 
