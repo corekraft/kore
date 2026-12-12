@@ -239,6 +239,11 @@ test("every local Service names a suborg that has a local organization record, a
   }
 });
 
+test("the local overlay holds record-organization-host off, so each host takes the platform organization until the activation turns the flag on in local", async () => {
+  const { environment } = await loadRepository("local");
+  assert.equal(environment.features?.["record-organization-host"], false);
+});
+
 test("loading the repository carries exactly the Service names the registration files declare, sorted", async () => {
   const declared = (await registrations())
     .map(({ service }) => stringAt(service["metadata"], "name"))

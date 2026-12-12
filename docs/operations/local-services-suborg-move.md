@@ -22,10 +22,10 @@ of its own in `platform`. Each record now names `canary`, which has a record
 in `infra/environments/local/organizations/canary.json`.
 
 This change adds no flag. It uses the flag `record-organization-host`, which
-the merged pull request added. The flag is on in `local` and
-off in every other overlay, `vps` and `managed-example` included. Both records
-list only `local`, so the move acts in local alone, and the records of other
-environments do not change. The flag gates two things, and not the record name:
+the merged pull request added. This change sets the flag off in every overlay,
+`local` included, until the activation turns it on in local. `vps` and
+`managed-example` stay off. Both records list only `local`, so the move acts in
+local alone, and the records of other environments do not change. The flag gates two things, and not the record name:
 
 - The ingress host of each Service. On, the host takes the Service record's
   organization, so `golden-path-example` and `delivery-probe` become
@@ -38,19 +38,21 @@ environments do not change. The flag gates two things, and not the record name:
 The record name is never gated. A Service record keeps `canary` whatever the
 flag says, because a platform record is refused by the code.
 
-The off state is coherent. With the flag off, the sign-in target and the
-ingress hosts name the platform organization, and no Service's namespace moves,
-since `suborg-tenancy` is off. Turning the flag off in local is a rollback of
-the hosts. It moves `undercurrent` too, whose record already names `canary`, to
-its platform host, so a person checks that host after a rollback.
+With the flag off, the sign-in target and the ingress hosts name the platform
+organization, and no Service's namespace moves, since `suborg-tenancy` is off.
+While the flag is off in local, `undercurrent` moves from its canary host,
+`undercurrent.canary.kore.internal`, to its platform host,
+`undercurrent.platform.kore.internal`. That move is accepted until the
+activation turns the flag on in local, which restores the canary host.
 
 The namespace of each Service does not change while
 `suborg-tenancy` is off. Each Service stays in `<service>--local`.
 
 ## Order of the steps
 
-1. **Merge the change.** The judge lands the pull request. The flag is on in
-   local, so Argo CD applies the new ingress hosts on the next sync.
+1. **Merge the change.** The judge lands the pull request. The flag is off in
+   local, so Argo CD applies the platform hosts on the next sync, and
+   `undercurrent` moves to its platform host until the activation.
 2. **Let Argo CD apply, and do not remove objects by hand.** Argo CD
    self-heal restores any object that a person removes while the old delivery
    is still applied. Change the record, then wait for the sync. Remove nothing.
@@ -145,7 +147,7 @@ A1. Check the flag values in the overlays:
 
     grep -n '"record-organization-host"' infra/environments/local/environment.yaml infra/environments/vps/environment.yaml infra/environments/managed-example/environment.yaml
 
-Expected: local shows `true`; vps and managed-example show `false`.
+Expected: local shows `false`; vps and managed-example show `false`.
 
 A2. Check the chart renders with the flag, using the integration specs:
 
@@ -157,10 +159,9 @@ A3. Read the host of every route:
 
     kubectl --context k3d-kore-local get httproutes.gateway.networking.k8s.io -A -o jsonpath='{range .items[*]}{.metadata.namespace}/{.metadata.name} {.spec.hostnames}{"\n"}{end}'
 
-Expected: the hosts are the same as before the flag change. `undercurrent` is on
-`undercurrent.canary.kore.internal`, and `golden-path-example` and
-`delivery-probe` are on `<service>.platform.kore.internal`, because their
-records still name the platform root.
+Expected: with the flag off, `undercurrent` is on `undercurrent.platform.kore.internal`,
+which is the move this change accepts, and `golden-path-example` and
+`delivery-probe` are on `<service>.platform.kore.internal`.
 
 A4. Run the golden-path sign-in check on local:
 
@@ -181,7 +182,9 @@ B1. Read the hosts of every route:
 
 Expected: `golden-path-example` and `delivery-probe` are on
 `<service>.canary.kore.internal`, and `undercurrent` is on
-`undercurrent.canary.kore.internal`.
+`undercurrent.canary.kore.internal`. Part B runs with the flag on in local, which
+the activation sets after the local live check. The live check turns it on in a
+throwaway copy of the local overlay, so the committed overlay stays false.
 
 B2. Check the name resolves through the platform DNS:
 
@@ -218,7 +221,8 @@ because no pod runs in the canary namespace to test it.
 
 ## The flag
 
-The flag `record-organization-host` retires once it is proven and activated in
-local, under the rule that a feature or harness flag retires once it is proven
-and activated in local. Until then, it stays on in local and off in `vps` and
-`managed-example`. Nothing is turned on outside local.
+The flag `record-organization-host` is off in every overlay in this change. It
+stays off in local until the activation turns it on there, after the local live
+check. It retires once it is proven and activated in local, under the rule that
+a feature or harness flag retires once it is proven and activated in local.
+Nothing is turned on outside local.
