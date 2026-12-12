@@ -61,7 +61,7 @@ test("a successful sign job fails when the app identity does not sign the app-si
   const result = verify("success");
   expect(result.status).toBe(1);
   expect(result.stderr).toMatch(/cosign did not verify/);
-  expect(result.stderr).toContain("none of the expected identities");
+  expect(result.stderr).toContain("no matching CertificateIdentity found");
   expect(result.stderr).not.toMatch(/has no valid signature/);
 });
 
@@ -167,6 +167,49 @@ test("a successful sign job passes when the app identity signs the app image, an
   expect(calls()).toContain(
     `cosign verify --certificate-identity ${appIdentity} --certificate-oidc-issuer https://token.actions.githubusercontent.com ${appSigned}`,
   );
+});
+
+test.each([
+  ["none of the expected identities: the unlisted identity"],
+  ["no matching signatures:"],
+])(
+  "a successful sign job still refuses the unlisted identity when cosign says %s, because the older refusal texts stay known",
+  (text) => {
+    const web = `${base}/web@${digests.web}`;
+    const api = `${base}/api@${digests.api}`;
+    setup({
+      pushed: pushedBoth(),
+      resolves: tagsBoth,
+      signed: [...signedBoth, appSignedByApp],
+      refusalTexts: {
+        [`${web} ${unlistedIdentity}`]: text,
+        [`${api} ${unlistedIdentity}`]: text,
+        [`${appSigned} ${identity}`]: text,
+      },
+    });
+    const result = verify("success");
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain(
+      `refused: ${web} for identity ${unlistedIdentity}`,
+    );
+    expect(result.stderr).not.toMatch(/the refusal is unknown/);
+  },
+);
+
+test("a successful sign job fails with the cosign text shown when cosign gives a text that is no known refusal", () => {
+  const web = `${base}/web@${digests.web}`;
+  setup({
+    pushed: pushedBoth(),
+    resolves: tagsBoth,
+    signed: [...signedBoth, appSignedByApp],
+    refusalTexts: {
+      [`${web} ${unlistedIdentity}`]: "context deadline exceeded",
+    },
+  });
+  const result = verify("success");
+  expect(result.status).toBe(1);
+  expect(result.stderr).toContain("context deadline exceeded");
+  expect(result.stderr).toMatch(/the refusal is unknown/);
 });
 
 test("a failed sign job makes no app-signed check, so an empty app digest and identity do not fail it", () => {
