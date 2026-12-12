@@ -1,0 +1,136 @@
+import { describe, expect, it, vi } from "vitest";
+import type { FileSystem } from "../runtime/index.js";
+import {
+  MERGE_JOBS,
+  MERGE_STEP,
+  MERGED_RESULT_FLAG,
+  mergeCheck,
+  mergedResultGateOn,
+} from "./full-run-merge.js";
+import { localFlagOn } from "./self-change-flag.js";
+
+vi.mock("./self-change-flag.js");
+
+type Step = { name: string; conclusion: string };
+
+const job = (name: string, steps: Step[]) => ({ name, steps });
+
+const mergedJob = (name: string) =>
+  job(name, [{ name: MERGE_STEP, conclusion: "success" }]);
+
+const everyMergeJobMerged = () => MERGE_JOBS.map((name) => mergedJob(name));
+
+const UNREAD = "the run view could not be read";
+
+describe("mergeCheck passes a full run whose merge jobs all merged main", () => {
+  it("passes when each merge job holds the merge step with the conclusion success", () => {
+    expect(mergeCheck(everyMergeJobMerged(), UNREAD)).toEqual({
+      result: "pass",
+    });
+  });
+});
+
+describe("mergeCheck refuses a full run without the merge step", () => {
+  it("refuses a merge job with no merge step, and names the job, the step and the fix", () => {
+    const jobs = [
+      job("unit-kore", []),
+      mergedJob("unit-harness"),
+      mergedJob("static-checks"),
+    ];
+
+    const check = mergeCheck(jobs, UNREAD);
+
+    expect(check.result).toBe("fail");
+    expect(check.detail).toContain("unit-kore");
+    expect(check.detail).toContain(MERGE_STEP);
+    expect(check.detail).toContain("Merge origin/main into the branch, push");
+    expect(check.detail).toContain("harness queue merge");
+  });
+
+  it("refuses a run with no merge job at all, and names the missing job", () => {
+    const jobs = [mergedJob("unit-kore"), mergedJob("unit-harness")];
+
+    const check = mergeCheck(jobs, UNREAD);
+
+    expect(check.result).toBe("fail");
+    expect(check.detail).toContain("static-checks");
+  });
+
+  it("refuses a merge step that was skipped, and names its job and conclusion", () => {
+    const jobs = [
+      mergedJob("unit-kore"),
+      job("unit-harness", [{ name: MERGE_STEP, conclusion: "skipped" }]),
+      mergedJob("static-checks"),
+    ];
+
+    const check = mergeCheck(jobs, UNREAD);
+
+    expect(check.result).toBe("fail");
+    expect(check.detail).toContain("unit-harness");
+    expect(check.detail).toContain("skipped");
+  });
+
+  it("refuses a merge step that failed", () => {
+    const jobs = [
+      mergedJob("unit-kore"),
+      mergedJob("unit-harness"),
+      job("static-checks", [{ name: MERGE_STEP, conclusion: "failure" }]),
+    ];
+
+    expect(mergeCheck(jobs, UNREAD).result).toBe("fail");
+  });
+
+  it("does not pass a merge step that has not finished", () => {
+    const jobs = [
+      mergedJob("unit-kore"),
+      mergedJob("unit-harness"),
+      job("static-checks", [{ name: MERGE_STEP, conclusion: "" }]),
+    ];
+
+    const check = mergeCheck(jobs, UNREAD);
+
+    expect(check.result).toBe("pending");
+    expect(check.detail).toContain("static-checks");
+  });
+});
+
+describe("mergeCheck fails closed when the run cannot be read", () => {
+  it("refuses with the reason the run could not be read when the jobs are unknown", () => {
+    const check = mergeCheck(undefined, UNREAD);
+
+    expect(check.result).toBe("missing");
+    expect(check.detail).toContain(UNREAD);
+  });
+
+  it("refuses a job whose steps are not a list", () => {
+    const jobs = [
+      { name: "unit-kore" },
+      mergedJob("unit-harness"),
+      mergedJob("static-checks"),
+    ];
+
+    expect(mergeCheck(jobs, UNREAD).result).toBe("missing");
+  });
+});
+
+describe("mergedResultGateOn reads the judge-merged-result flag from the local overlay", () => {
+  const FS = {} as FileSystem;
+  const ROOT = "/repo";
+
+  it("is on when the local overlay sets the judge-merged-result flag true", async () => {
+    vi.mocked(localFlagOn).mockResolvedValue(true);
+
+    expect(await mergedResultGateOn(FS, ROOT)).toBe(true);
+    expect(localFlagOn).toHaveBeenCalledExactlyOnceWith(
+      FS,
+      ROOT,
+      MERGED_RESULT_FLAG,
+    );
+  });
+
+  it("is off when the local overlay sets the judge-merged-result flag false", async () => {
+    vi.mocked(localFlagOn).mockResolvedValue(false);
+
+    expect(await mergedResultGateOn(FS, ROOT)).toBe(false);
+  });
+});

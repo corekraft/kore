@@ -275,6 +275,11 @@
         "requires": ["golden-path-signin"]
       },
       {
+        "name": "golden-path-follow-main",
+        "kind": "feature",
+        "applies": ["nonprod", "prod"]
+      },
+      {
         "name": "golden-path-databases",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example"]
@@ -573,6 +578,11 @@
       },
       {
         "name": "judge-integration-check",
+        "kind": "harness",
+        "applies": ["local"]
+      },
+      {
+        "name": "judge-merged-result",
         "kind": "harness",
         "applies": ["local"]
       },
