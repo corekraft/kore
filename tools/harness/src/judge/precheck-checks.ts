@@ -33,7 +33,13 @@ export async function gatheredOf(read: GatherRead): Promise<Gathered> {
   const gathered = await gatherChecks(
     context.deps.runner,
     root,
-    { repo, pr, carry, ...(integrationOn ? { integration: true } : {}) },
+    {
+      repo,
+      pr,
+      carry,
+      mergedResult: true,
+      ...(integrationOn ? { integration: true } : {}),
+    },
     view,
     reviewers,
   );

@@ -22,6 +22,7 @@ export {
 export { charterGuardOn } from "./charter-flag.js";
 export { guardCharter } from "./charter-gather.js";
 export { applyChecklist, modesFrom, type ItemModes } from "./checklist.js";
+export { mergedResultGateOn } from "./full-run-merge.js";
 export type { ItemVerdict } from "./checks.js";
 export { JudgeError } from "./errors.js";
 export { closingReferences, type ClosingReference } from "./closing-audit.js";
