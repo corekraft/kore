@@ -193,7 +193,7 @@ nothing else from this domain:
   (`proposed`), with contact points from each `Organization`, and would come
   as a filed capability request once a tenant exists.
 - **SLO burn-rate alerts.** Signals and alerts does not offer them today. They
-  wait on their own ADR (#1158, then #1159 to #1162), are paused and undecided,
+  wait on their own ADR ([Confirm Sloth's licence and promtool check and write the SLO alert rules ADR](https://github.com/corekraft/kore/issues/1158), then [Promtool-test the existing service alert rules from a rendered file](https://github.com/corekraft/kore/issues/1159) through [Run the generated SLO rules live once and record the outcome](https://github.com/corekraft/kore/issues/1162)), are paused and undecided,
   so they are not a capability yet. The probe-failure alert is offered above,
   built behind `service-probes`.
 - **The signals themselves.** Signals and alerts does not collect, store or

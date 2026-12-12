@@ -356,6 +356,6 @@ notify-only rule notifies while a pushed event is younger than fifteen minutes
 
 ## Not yet a capability
 
-- **SLO burn-rate alerts** (#1158 to #1162) are paused and have no accepted
+- **SLO burn-rate alerts**, the work of [Confirm Sloth's licence and promtool check and write the SLO alert rules ADR](https://github.com/corekraft/kore/issues/1158) through [Run the generated SLO rules live once and record the outcome](https://github.com/corekraft/kore/issues/1162), are paused and have no accepted
   decision yet. The probe-failure alert is built behind `service-probes`, as
   the capability `service-probe-failure-alert` above says.
