@@ -37,6 +37,17 @@
     owner: "{{ hc_user }}"
     group: "{{ hc_user }}"
 
+- name: Put hc on the user's non-interactive PATH
+  ansible.builtin.lineinfile:
+    path: "/home/{{ hc_user }}/.bashrc"
+    regexp: '^export PATH="\$HOME/\.local/bin:'
+    line: 'export PATH="$HOME/.local/bin:$PATH"'
+    insertbefore: BOF
+    owner: "{{ hc_user }}"
+    group: "{{ hc_user }}"
+    mode: "0644"
+    create: true
+
 - name: Keep the user's hc terminals running after logout
   ansible.builtin.command: loginctl enable-linger {{ hc_user }}
   args:
