@@ -46,7 +46,7 @@ async function renderRules(...args: string[]): Promise<AlertRule[]> {
     .split("\n")
     .map((line) => line.replace(/^ {4}/, ""))
     .join("\n");
-  const file = JSON.parse(text) as { groups: { rules: AlertRule[] }[] };
+  const file: { groups: { rules: AlertRule[] }[] } = JSON.parse(text);
   return file.groups.flatMap((group) => group.rules);
 }
 

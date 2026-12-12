@@ -238,6 +238,7 @@ const entryPoints = [
   "platformSyncWindowFlag",
   "policyPromotionErrors",
   "portalStagedInstallFlag",
+  "probeAlertHelmArgs",
   "probeFields",
   "probeNames",
   "probeTargetHelmArgs",
