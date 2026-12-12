@@ -135,6 +135,7 @@ export {
   agentgatewayMeshEnrollmentFlag,
   apiserverReadyFlag,
   appDeliveryFlag,
+  appImageGhcrPullFlag,
   appImageTrustFlag,
   autoscalingFlag,
   databaseBackupsFlag,
