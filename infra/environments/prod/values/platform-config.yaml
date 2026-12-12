@@ -1,1 +1,5 @@
-{ "environment": "prod", "issuer": { "name": "kore-local-ca" } }
+{
+  "environment": "prod",
+  "gateway": { "service": { "type": "ClusterIP" } },
+  "issuer": { "name": "kore-local-ca" }
+}
