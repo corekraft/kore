@@ -20,7 +20,7 @@ const body = (head: string, proof: string) =>
     "",
     "### Diagram",
     "",
-    "Skipped: this profile needs no diagram, and none was given (ADR 0195).",
+    "Skipped: this profile needs no diagram, and none was given (see [Every pull request carries evidence tied to its head commit](https://github.com/corekraft/kore/blob/main/docs/decisions/0195-every-pull-request-carries-evidence-tied-to-its-head-commit.md)).",
     "",
     "### Proof",
     "",
@@ -74,7 +74,7 @@ describe("provesAtBase reads the Evidence section for the head", () => {
       provesAtBase(
         body(
           HEAD,
-          "Skipped: no `--test` was given, so harness pr evidence ran no test at the merge base (ADR 0195).",
+          "Skipped: no `--test` was given, so harness pr evidence ran no test at the merge base (see [Every pull request carries evidence tied to its head commit](https://github.com/corekraft/kore/blob/main/docs/decisions/0195-every-pull-request-carries-evidence-tied-to-its-head-commit.md)).",
         ),
         HEAD,
       ),
