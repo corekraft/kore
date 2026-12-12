@@ -14,7 +14,7 @@ delivery loop terms (two-way door, safety pattern) and the app model terms
 [factory glossary](../factory/GLOSSARY.md#progress-and-evidence), _live_ and _built_,
 bound what a local run counts for: a local run never counts above _built_. A
 word with another meaning elsewhere is listed as a pair under
-[Terms with two meanings](../context-map.md#terms-with-two-meanings).
+[Terms with two meanings](../terms-with-two-meanings.md).
 **Local environment**, **Local overlay**, **Profile**, **Host lease** and
 **Environment lock** are used the same way by other domains, so the
 [context map](../context-map.md#shared-domain-terms) defines them once; this

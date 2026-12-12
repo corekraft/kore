@@ -14,7 +14,7 @@ terms are used here in their shared sense, defined once in the
 [context map](../context-map.md#shared-domain-terms): **Admission gate** and
 **Argo CD**.
 
-The context map's [Terms with two meanings](../context-map.md#terms-with-two-meanings)
+The context map's [Terms with two meanings](../terms-with-two-meanings.md)
 lists Manifest, Claim, Release and Resume with this domain's senses, and
 **Readiness manifest** below is one more sense of the listed Manifest term, not
 a new homonym. The other homonyms this domain meets that the map does not list

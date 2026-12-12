@@ -16,7 +16,7 @@ safety pattern, and the app model's suborg namespace (the
 A word with another meaning elsewhere keeps that meaning in its own domain. This
 domain's senses of _activation_ and _gate_ are the namespace label and the
 admission gate below. _Activation_ is listed under
-[Terms with two meanings](../context-map.md#terms-with-two-meanings); _gate_ is
+[Terms with two meanings](../terms-with-two-meanings.md); _gate_ is
 not (see [Open questions](#open-questions)).
 
 **Admission gate**, **Namespace activation**, **Platform namespace**,
