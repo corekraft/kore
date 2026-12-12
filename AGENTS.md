@@ -34,10 +34,13 @@ the plans and ADRs record why. Find them through
   A feature or harness flag that applies to `local` retires once it is on, proven and activated in `local`, with no soak and no read of any other environment. Retirement is an exception to the live-proof gate above, because the behaviour starts elsewhere at its next rollout without a live run. This rule starts only while the `flag-retire-local` flag is on in the local overlay; while it is off, the soak rule of [A feature flag retires after it soaks on in every environment it applies to](docs/domains/evidence-activation/decisions/0149-a-feature-flag-retires-after-it-soaks-on-in-every-environment-it-applies-to.md) applies. A retired harness flag keeps its catalog entry, marked `retired: true`, and its local overlay entry as `true`, until a later change can show that no older harness bundle reads them ([A feature or harness flag retires once it is proven and activated in local](docs/domains/evidence-activation/decisions/0252-a-feature-or-harness-flag-retires-once-it-is-proven-and-activated-in-local.md)).
   Some changes act only on a first install, and no flag can hold them. Such a change needs a live run on an empty target of each environment that the change alters, before merge ([A first-install change that no flag can hold proves itself on an empty target](docs/decisions/0248-a-first-install-change-that-no-flag-can-hold-proves-itself-on-an-empty-target.md)).
   _Audited: `flag-activation`; kb-check reports `harness flag audit`._
-- **Desired state lives in the repository.** Catalogs, environment overlays,
-  charts, and manifests are the source of truth. Kore coordinates upstream tools
-  (k3d, Helm, kubectl, OpenTofu, controllers) and never reimplements their
-  reconciliation.
+- **Desired state lives in the repository, except tenant state.** Platform state
+  stays in the repository: catalogs, environment overlays, charts, and manifests
+  are its source of truth. Tenant state is data in the Kore API, which keeps it in
+  PostgreSQL and is its only source of truth. A rebuild restores the Kore API
+  database before a tenant syncs ([The Kore API keeps tenant state in PostgreSQL](docs/domains/kore-api/decisions/0271-the-kore-api-keeps-tenant-state-in-postgresql.md)).
+  Kore coordinates upstream tools (k3d, Helm, kubectl, OpenTofu, controllers) and
+  never reimplements their reconciliation.
 - **One owner per resource.** Every resource has exactly one desired-state
   owner. Don't let two tools or two components manage the same thing.
 - **Pin everything.** Tools, dependencies, charts, images, providers, and policy
