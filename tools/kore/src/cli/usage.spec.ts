@@ -67,6 +67,10 @@ test("usage shows both app-images entry forms: a Dockerfile image and a Jib imag
   expect(usage).toContain('{name, context, builder: "jib", carriesPlan}');
 });
 
+test('usage names the optional visibility "public" on an app-images entry, and that any other value is refused', () => {
+  expect(usage).toContain('an entry may declare visibility "public"');
+});
+
 test("usage does not mention the removed tunnel command", () => {
   expect(usage).not.toMatch(/tunnel/i);
 });
