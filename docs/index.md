@@ -624,6 +624,7 @@ decisions; read one only when planning that area, and expect it to change.
 - [`docs/ideas/0224-stop-unquoted-glob-reading-quoted-jq-and-grep-patterns-as-zs.md`](ideas/0224-stop-unquoted-glob-reading-quoted-jq-and-grep-patterns-as-zs.md) — Stop unquoted-glob reading quoted jq and grep patterns as zsh globs
 - [`docs/ideas/0225-send-known-github-reads-to-the-read-only-kore-reader-app-to.md`](ideas/0225-send-known-github-reads-to-the-read-only-kore-reader-app-to.md) — Send known GitHub reads to the read-only kore-reader App to relieve the owner login limit
 - [`docs/ideas/0226-the-judge-precheck-refuses-a-full-run-with-no-merge-step.md`](ideas/0226-the-judge-precheck-refuses-a-full-run-with-no-merge-step.md) — The judge precheck refuses a full run that did not merge main
+- [`docs/ideas/0227-release-gate-clearance-of-platform-shared-gateway-from-local.md`](ideas/0227-release-gate-clearance-of-platform-shared-gateway-from-local.md) — Release-gate clearance of platform-shared-gateway from local proof
 
 ## Operations and Guides
 
