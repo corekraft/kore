@@ -1,0 +1,62 @@
+apiVersion: templates.gatekeeper.sh/v1
+kind: ConstraintTemplate
+metadata: { name: koreexternalgatewayadmission }
+spec:
+  crd:
+    spec:
+      names: { kind: KoreExternalGatewayAdmission }
+  targets:
+    - target: admission.k8s.gatekeeper.sh
+      rego: |
+        package kore.externalgatewayadmission
+        import future.keywords.in
+        gateway_name := "kore-gateway-external"
+        gateway_namespace := "kore-system"
+        redirect_route := "kore-gateway-external-redirect"
+        challenge_prefix := "/.well-known/acme-challenge/"
+        route := input.review.object
+        route_ns := route.metadata.namespace
+        route_name := route.metadata.name
+        refs := object.get(route.spec, "parentRefs", [])
+        rules := object.get(route.spec, "rules", [])
+        port80_ref(ref) {
+          object.get(ref, "group", "gateway.networking.k8s.io") == "gateway.networking.k8s.io"
+          object.get(ref, "kind", "Gateway") == "Gateway"
+          ref.name == gateway_name
+          object.get(ref, "namespace", route_ns) == gateway_namespace
+          object.get(ref, "sectionName", "http") == "http"
+        }
+        port80_attached {
+          ref := refs[_]
+          port80_ref(ref)
+        }
+        platform_redirect {
+          route_ns == gateway_namespace
+          route_name == redirect_route
+        }
+        challenge_match(m) {
+          object.get(object.get(m, "path", {}), "type", "") in {"PathPrefix", "Exact"}
+          startswith(object.get(object.get(m, "path", {}), "value", ""), challenge_prefix)
+        }
+        rule_serves_challenge_only(rule) {
+          count(object.get(rule, "matches", [])) > 0
+          not rule_has_other_match(rule)
+        }
+        rule_has_other_match(rule) {
+          m := object.get(rule, "matches", [])[_]
+          not challenge_match(m)
+        }
+        other_rule {
+          r := rules[_]
+          not rule_serves_challenge_only(r)
+        }
+        solver_route {
+          count(rules) > 0
+          not other_rule
+        }
+        violation[{"msg": msg}] {
+          port80_attached
+          not platform_redirect
+          not solver_route
+          msg := sprintf("HTTPRoute %s/%s attaches to port 80 of %s, which serves only the redirect to HTTPS and the HTTP-01 challenge paths; attach it to an HTTPS listener set instead", [route_ns, route_name, gateway_name])
+        }

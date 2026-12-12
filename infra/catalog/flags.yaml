@@ -142,6 +142,11 @@
         "requires": ["suborg-tenancy"]
       },
       {
+        "name": "record-organization-host",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example"]
+      },
+      {
         "name": "platform-sync-window",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example"]

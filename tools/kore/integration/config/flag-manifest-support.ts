@@ -24,6 +24,7 @@ export const vpsAppliedFlags = [
   "suborg-secret-store",
   "suborg-image-policy",
   "service-namespace-move-guard",
+  "record-organization-host",
   "platform-sync-window",
   "platform-recovery-hold",
   "platform-shared-gateway",
