@@ -15,10 +15,13 @@ export { dashboardSidecarHelmArgs } from "./dashboard-sidecar.js";
 export { keycloakOperatorProbeHelmArgs } from "./keycloak-operator-probe.js";
 export { prometheusPortalHelmArgs } from "./prometheus-memory.js";
 export {
+  loadServiceRecords,
   loadServiceRegistrations,
   registeredServiceHelmArgs,
   serviceRegistrationsDirectory,
+  type ServiceRecord,
 } from "./service-registrations.js";
+export { probeTargetHelmArgs } from "./probe-targets.js";
 export { committedEnvironment, isLocalProvider } from "./provider.js";
 export {
   externalDnsComponent,
@@ -153,7 +156,7 @@ export {
   organizationServiceApisFlag,
   platformAlertKeepFlag,
   platformArgocdDeliveryFlag,
-  platformDnsFlag,
+  platformDnsOn,
   platformPortalFlag,
   platformRecoveryHoldFlag,
   platformRolloutRemoveFlag,

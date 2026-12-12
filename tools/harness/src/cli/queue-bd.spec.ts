@@ -1,5 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { LanesError, resolveBdDatabase } from "../lanes/index.js";
+import {
+  LanesError,
+  NoBdDatabaseError,
+  resolveBdDatabase,
+} from "../lanes/index.js";
 import type { Runner, RunResult } from "../runtime/index.js";
 import { bdPriorities, priorityByIssue } from "./queue-bd.js";
 import { QueueError } from "./queue-error.js";
@@ -11,6 +15,8 @@ vi.mock("../lanes/index.js", async (importOriginal) => ({
 
 const DB = "/repo/.beads/embeddeddolt";
 const ROOT = "/repo";
+const NO_WORKSPACE_LINE =
+  "no bd workspace on this host; ranking by GitHub data only, bd priority treated as 2\n";
 const LIST = [
   "--db",
   DB,
@@ -74,7 +80,8 @@ function fakeBd(list: RunResult) {
     );
   });
   const runner: Runner = { run };
-  return { run, runner };
+  const stderr = vi.fn<(text: string) => void>();
+  return { run, runner, stderr, deps: { runner, stderr } };
 }
 
 const ok = (stdout: string): RunResult => ({ stdout, stderr: "", code: 0 });
@@ -86,38 +93,73 @@ beforeEach(() => {
 
 describe("bdPriorities", () => {
   it("reads the bd list of the named database in the checkout and maps the priorities", async () => {
-    const { run, runner } = fakeBd(ok(JSON.stringify([item(["gh-5"], 1)])));
-    expect([...(await bdPriorities(runner, ROOT))]).toEqual([[5, 1]]);
+    const { run, runner, deps } = fakeBd(
+      ok(JSON.stringify([item(["gh-5"], 1)])),
+    );
+    expect([...(await bdPriorities(deps, ROOT))]).toEqual([[5, 1]]);
     expect(resolveBdDatabase).toHaveBeenCalledWith(runner, ROOT);
     expect(run).toHaveBeenCalledWith("bd", LIST, { cwd: ROOT });
   });
 
   it("makes only the bd list read, never a write", async () => {
-    const { run, runner } = fakeBd(ok("[]"));
-    await bdPriorities(runner, ROOT);
+    const { run, deps } = fakeBd(ok("[]"));
+    await bdPriorities(deps, ROOT);
     expect(run.mock.calls.map(([, args]) => args[2])).toEqual(["list"]);
   });
 
+  it("prints no fallback line when the host has a bd workspace", async () => {
+    const { deps, stderr } = fakeBd(ok("[]"));
+    await bdPriorities(deps, ROOT);
+    expect(stderr).not.toHaveBeenCalled();
+  });
+
+  it("ranks by GitHub data alone and prints one line when the host has no bd workspace", async () => {
+    const { run, deps, stderr } = fakeBd(ok("[]"));
+    vi.mocked(resolveBdDatabase).mockRejectedValue(
+      new NoBdDatabaseError(
+        "bd where found no database for /repo: No active beads workspace found.",
+      ),
+    );
+    expect([...(await bdPriorities(deps, ROOT))]).toEqual([]);
+    expect(stderr).toHaveBeenCalledTimes(1);
+    expect(stderr).toHaveBeenCalledWith(NO_WORKSPACE_LINE);
+    expect(run).not.toHaveBeenCalled();
+  });
+
+  it("keeps failing when bd where names a workspace it cannot read, since that workspace exists", async () => {
+    const { run, deps, stderr } = fakeBd(ok("[]"));
+    vi.mocked(resolveBdDatabase).mockRejectedValue(
+      new LanesError("bd where named no database path for /repo"),
+    );
+    const failure = bdPriorities(deps, ROOT);
+    await expect(failure).rejects.toBeInstanceOf(QueueError);
+    await expect(failure).rejects.toThrow(
+      "bd where named no database path for /repo",
+    );
+    expect(stderr).not.toHaveBeenCalled();
+    expect(run).not.toHaveBeenCalled();
+  });
+
   it("turns the resolver's reason and fix into a queue error, so the command reports it", async () => {
-    const { runner } = fakeBd(ok("[]"));
+    const { deps } = fakeBd(ok("[]"));
     vi.mocked(resolveBdDatabase).mockRejectedValue(
       new LanesError("bd where found no database"),
     );
-    const failure = bdPriorities(runner, ROOT);
+    const failure = bdPriorities(deps, ROOT);
     await expect(failure).rejects.toBeInstanceOf(QueueError);
     await expect(failure).rejects.toThrow("bd where found no database");
   });
 
   it("names the database and the fix when bd list fails", async () => {
-    const { runner } = fakeBd({ stdout: "", stderr: "boom", code: 1 });
-    await expect(bdPriorities(runner, ROOT)).rejects.toThrow(
+    const { deps } = fakeBd({ stdout: "", stderr: "boom", code: 1 });
+    await expect(bdPriorities(deps, ROOT)).rejects.toThrow(
       `bd list failed in bd database ${DB}: boom`,
     );
   });
 
   it("refuses bd output that is not a JSON list, naming what to run by hand", async () => {
-    const { runner } = fakeBd(ok("not json"));
-    await expect(bdPriorities(runner, ROOT)).rejects.toThrow(
+    const { deps } = fakeBd(ok("not json"));
+    await expect(bdPriorities(deps, ROOT)).rejects.toThrow(
       "bd list returned unreadable output, not a JSON list",
     );
   });
