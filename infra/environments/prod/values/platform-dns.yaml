@@ -1,0 +1,3 @@
+zone: corekraft.ca
+gateway:
+  serviceName: kore-gateway-istio
