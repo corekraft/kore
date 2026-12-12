@@ -17,12 +17,14 @@ vi.mock("./history.js");
 vi.mock("./schema.js");
 vi.mock("./stored-line.js");
 
-beforeEach(async () => {
-  const actual =
-    await vi.importActual<typeof import("./stored-line.js")>(
-      "./stored-line.js",
-    );
-  vi.mocked(parseStoredLine).mockImplementation(actual.parseStoredLine);
+beforeEach(() => {
+  vi.mocked(parseStoredLine).mockImplementation((line) => {
+    try {
+      return JSON.parse(line) as LedgerEvent;
+    } catch {
+      return undefined;
+    }
+  });
 });
 
 function setup() {
