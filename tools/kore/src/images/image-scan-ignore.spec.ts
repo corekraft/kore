@@ -83,3 +83,9 @@ test("refuses an ignore file that is not JSON, and says how to write it", () => 
     "The image scan ignore file is not valid JSON. Write it as JSON-compatible YAML, as infra/catalog/image-scan-ignore.json is.",
   );
 });
+
+test("refuses an ignore entry that is not an object, and says what an entry holds", () => {
+  expect(() => parseImageScanIgnore('{"entries": [null]}')).toThrow(
+    "An ignore entry must be an object with vulnerability, reason and expires.",
+  );
+});

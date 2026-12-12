@@ -29,19 +29,25 @@ export function parseImageScanIgnore(text: string): ImageScanIgnoreEntry[] {
 }
 
 function validateEntry(value: unknown): ImageScanIgnoreEntry {
+  if (typeof value !== "object" || value === null) {
+    throw new Error(
+      "An ignore entry must be an object with vulnerability, reason and expires.",
+    );
+  }
   const entry = value as Partial<ImageScanIgnoreEntry>;
-  const vulnerability = entry.vulnerability ?? "";
+  const vulnerability =
+    typeof entry.vulnerability === "string" ? entry.vulnerability : "";
   if (!vulnerability) {
     throw new Error(
       'An ignore entry has no vulnerability ID. Name it, such as "CVE-2026-0001".',
     );
   }
-  if (!entry.reason?.trim()) {
+  if (typeof entry.reason !== "string" || !entry.reason.trim()) {
     throw new Error(
       `Ignore entry ${vulnerability} has no reason. Write why the finding is accepted.`,
     );
   }
-  const expires = entry.expires ?? "";
+  const expires = typeof entry.expires === "string" ? entry.expires : "";
   if (!calendarDayPattern.test(expires)) {
     throw new Error(
       `Ignore entry ${vulnerability} has no expiry date. Set "expires" to a date as YYYY-MM-DD.`,
