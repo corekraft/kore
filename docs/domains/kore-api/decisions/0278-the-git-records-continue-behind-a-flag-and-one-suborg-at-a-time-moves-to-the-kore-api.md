@@ -5,7 +5,7 @@ date: 2026-12-12
 last-verified: 2026-12-12
 ---
 
-# ADR 0271: The git records continue behind a flag, and one suborg at a time moves to the Kore API
+# ADR 0278: The git records continue behind a flag, and one suborg at a time moves to the Kore API
 
 Source: decision 11 of [Spec: the Kore API keeps tenant state as data, and app repositories register their own services](https://github.com/corekraft/kore/issues/5190)
 
