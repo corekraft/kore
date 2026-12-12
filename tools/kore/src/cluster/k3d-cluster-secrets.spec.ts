@@ -20,6 +20,20 @@ import {
 } from "./k3d-cluster-support.js";
 
 vi.mock("../images/index.js");
+vi.mock("../config/index.js", () => ({
+  driftListingMappingsFlag: "drift-listing-mappings",
+  k3dSecretsEncryptionFlag: "k3d-secrets-encryption",
+  featureEnabled: (
+    environment: { features?: Record<string, boolean> },
+    flag: string,
+  ): boolean => environment.features?.[flag] === true,
+}));
+vi.mock("./k3d-drift.js", () => ({ apiHostAddress: () => "127.0.0.1" }));
+vi.mock("./k3d-ports.js", () => ({
+  activePorts: (environment: { k3d: { ports: unknown } }) =>
+    environment.k3d.ports,
+  checkHostPorts: vi.fn(),
+}));
 vi.mock("./readiness.js");
 vi.mock("./k3d-listing.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./k3d-listing.js")>()),
