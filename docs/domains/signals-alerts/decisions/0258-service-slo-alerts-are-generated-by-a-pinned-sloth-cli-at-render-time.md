@@ -130,7 +130,7 @@ This ADR stays proposed until the advisor or a challenged brief decides these po
    for a Service with an SLO. The decision may replace all three instead. It may
    also keep all three and accept two alerts on one error ratio.
 3. **The record decision.** The `slo` field depends on the record decision. The
-   decision says whether the field may land before that decision is accepted.
+   advisor or a challenged brief decides whether the field may land first.
 
 ## Consequences
 
@@ -139,8 +139,8 @@ This ADR stays proposed until the advisor or a challenged brief decides these po
 - Each Sloth release is a pin change. Its promtool check runs on each Service's
   own SLO output. The one-example check does not cover any Service.
 - Sloth's licence is Apache-2.0. This ADR raises no licence question.
-- The record decision is accepted before the `slo` field lands, unless the
-  advisor or a challenged brief decides otherwise.
+- The advisor or a challenged brief approves the record decision before the
+  `slo` field lands, unless it decides otherwise.
 - This ADR covers only the SLO alerts of a Service. The probe-failure alert and
   the other Tier 6 items are separate work in
   [the capability tiers plan](../../../../infra/plans/19-capability-tiers.md).
