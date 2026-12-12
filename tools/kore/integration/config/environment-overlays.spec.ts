@@ -61,6 +61,15 @@ test("the nonprod and prod overlays declare the Undercurrent flags and the share
   }
 });
 
+test("the nonprod and prod overlays declare the acme-dns01 and acme-issuers flags, each one off", async () => {
+  for (const name of ["nonprod", "prod"]) {
+    const { environment } = await loadRepository(name);
+    for (const flag of ["acme-dns01", "acme-issuers"]) {
+      assert.equal(environment.features?.[flag], false, `${name} ${flag}`);
+    }
+  }
+});
+
 test("the nonprod and prod overlays hold a placeholder platform name and no external gateway", async () => {
   for (const name of ["nonprod", "prod"]) {
     const { environment } = await loadRepository(name);
