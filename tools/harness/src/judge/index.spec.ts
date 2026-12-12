@@ -79,6 +79,8 @@ const EXPORTED: readonly string[] = [
   "LIGHT_PATH_FLAG",
   "LOOP_SELF_CHANGE_FLAG",
   "MAX_REVIEW_RUNS",
+  "MERGE_JOBS",
+  "MERGE_STEP",
   "NONE",
   "PATTERNS",
   "PATTERN_NONE_FLAG",
