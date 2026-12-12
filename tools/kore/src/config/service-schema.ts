@@ -19,10 +19,19 @@ export interface ServiceSchemaInput {
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
+const isSchemaNode = (value: unknown): value is SchemaNode => isRecord(value);
+
+const isEnoent = (error: unknown): boolean =>
+  error instanceof Error && "code" in error && error.code === "ENOENT";
+
 export async function serviceReleaseSchema(root: string): Promise<SchemaNode> {
-  return JSON.parse(
+  const schema: unknown = JSON.parse(
     await readFile(join(root, serviceReleaseSchemaPath), "utf8"),
-  ) as SchemaNode;
+  );
+  if (!isSchemaNode(schema)) {
+    throw new Error(`${serviceReleaseSchemaPath} must hold a JSON object`);
+  }
+  return schema;
 }
 
 async function renderServiceXrd(input: ServiceSchemaInput): Promise<string> {
@@ -44,7 +53,7 @@ async function renderServiceXrd(input: ServiceSchemaInput): Promise<string> {
     );
     return stdout;
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+    if (isEnoent(error)) {
       throw new Error(
         `kore validate renders the Service schema from ${serviceChartPath} with helm while service-slo-field is on, and helm is not installed: install helm ${helmVersion} with mise (mise install helm@${helmVersion}), then rerun`,
       );
@@ -79,7 +88,7 @@ export async function serviceSpecSchema(
       { capture: true, cwd: root, input: xrd },
     ));
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+    if (isEnoent(error)) {
       throw new Error(
         `kore validate reads the Service schema from ${serviceChartPath} with yq, and yq is not installed: install yq ${yqVersion} with mise (mise install yq@${yqVersion}), then rerun`,
       );
@@ -87,10 +96,10 @@ export async function serviceSpecSchema(
     throw error;
   }
   const spec: unknown = JSON.parse(text);
-  if (!isRecord(spec)) {
+  if (!isSchemaNode(spec)) {
     throw new Error(
       `${serviceChartPath}/${serviceXrdTemplate} has no v1alpha1 spec schema; the Service XRD must keep its v1alpha1 version`,
     );
   }
-  return spec as SchemaNode;
+  return spec;
 }
