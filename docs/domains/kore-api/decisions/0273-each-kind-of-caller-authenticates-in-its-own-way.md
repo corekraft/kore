@@ -5,7 +5,7 @@ date: 2026-12-12
 last-verified: 2026-12-12
 ---
 
-# ADR 0271: Each kind of caller authenticates in its own way
+# ADR 0273: Each kind of caller authenticates in its own way
 
 Source: [`infra/plans/18-product-lanes.md` § Draft Product Map](../../../../infra/plans/18-product-lanes.md#draft-product-map)
 
