@@ -1,5 +1,5 @@
 import { featureEnabled, type Repository } from "../config/index.js";
-import type { Runner } from "../runtime/index.js";
+import type { Runner, RunResult } from "../runtime/index.js";
 import { databaseBackupsFlag } from "./backup-records.js";
 import { execArgs } from "./export-cluster.js";
 import { targetPrimary } from "./restore.js";
@@ -25,6 +25,63 @@ export interface CloneResult {
   sizeBytes: number;
 }
 
+const plainDatabaseName = /^[A-Za-z_][A-Za-z0-9_]*$/;
+
+function errorText(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+function dropCommand(
+  repository: Repository,
+  namespace: string,
+  primary: string,
+  scratch: string,
+): string {
+  return `kubectl --context ${repository.environment.kubeContext} --namespace ${namespace} exec ${primary} --container=postgres -- psql --dbname postgres --command 'DROP DATABASE "${scratch}"'`;
+}
+
+async function dumpPrimary(
+  repository: Repository,
+  runner: Runner,
+  namespace: string,
+  primary: string,
+  database: string,
+): Promise<RunResult> {
+  try {
+    return await runner.run(
+      "kubectl",
+      execArgs(repository, namespace, primary, { stdin: false }, [
+        "pg_dump",
+        "--format=plain",
+        "--no-password",
+        `--dbname=${database}`,
+      ]),
+      { capture: true },
+    );
+  } catch (error) {
+    throw new Error(
+      `the dump of ${database} from ${primary} failed (${errorText(error)}); nothing was created, so rerun kore data clone`,
+      { cause: error },
+    );
+  }
+}
+
+async function dropScratch(
+  repository: Repository,
+  runner: Runner,
+  cell: ServerCell,
+  scratch: string,
+): Promise<void> {
+  try {
+    await dropDatabase(repository, runner, cell, scratch);
+  } catch (error) {
+    throw new Error(
+      `the scratch database "${scratch}" was loaded but could not be dropped (${errorText(error)}); drop it with ${dropCommand(repository, cell.namespace, cell.primary, scratch)}, then rerun kore data clone`,
+      { cause: error },
+    );
+  }
+}
+
 export async function cloneDatabase(
   repository: Repository,
   runner: Runner,
@@ -36,6 +93,11 @@ export async function cloneDatabase(
     );
   }
   const { namespace, cluster, database, ceilingBytes } = options;
+  if (!plainDatabaseName.test(database)) {
+    throw new Error(
+      `"${database}" is not a plain database name: use letters, digits and underscores, starting with a letter or an underscore, so the clone can name it in SQL; nothing was read or copied`,
+    );
+  }
   const scratch = `${database}_clone`;
   const primary = await targetPrimary(repository, runner, namespace, cluster);
   const cell: ServerCell = { namespace, primary, cluster };
@@ -62,21 +124,18 @@ export async function cloneDatabase(
       `${scratch} already exists in ${cluster}: the clone needs a scratch name that no database in ${cluster} has yet. Drop ${scratch}, then rerun kore data clone; nothing was dumped`,
     );
   }
-  const dump = await runner.run(
-    "kubectl",
-    execArgs(repository, namespace, primary, { stdin: false }, [
-      "pg_dump",
-      "--format=plain",
-      "--no-password",
-      `--dbname=${database}`,
-    ]),
-    { capture: true },
+  const dump = await dumpPrimary(
+    repository,
+    runner,
+    namespace,
+    primary,
+    database,
   );
   await loadDump(repository, runner, cell, scratch, {
     create: true,
     replace: false,
     plaintext: dump.stdout,
   });
-  await dropDatabase(repository, runner, cell, scratch);
+  await dropScratch(repository, runner, cell, scratch);
   return { cloned: true, database, scratch, sizeBytes };
 }

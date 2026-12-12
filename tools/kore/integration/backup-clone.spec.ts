@@ -1,9 +1,6 @@
 import { expect, test } from "vitest";
 import type { Repository } from "../src/config/index.js";
-import {
-  cloneDatabase,
-  type CloneOptions,
-} from "../src/cluster/backup-clone.js";
+import { cloneDatabase, type CloneOptions } from "../src/cluster/index.js";
 import type { Runner, RunOptions, RunResult } from "../src/runtime/index.js";
 
 const DUMP = "CREATE TABLE orders (id int);\nINSERT INTO orders VALUES (1);\n";

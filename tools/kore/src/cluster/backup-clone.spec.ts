@@ -19,6 +19,17 @@ vi.mock("./restore-target-server.js", () => ({
   psqlOutput: vi.fn(),
 }));
 vi.mock("./restore.js", () => ({ targetPrimary: vi.fn() }));
+vi.mock("./export-cluster.js", () => ({
+  execArgs: vi.fn(
+    (
+      _repository: unknown,
+      _namespace: string,
+      primary: string,
+      _options: unknown,
+      command: readonly string[],
+    ) => ["exec", primary, "--", ...command],
+  ),
+}));
 
 const DUMP = "CREATE TABLE orders (id int);\n";
 
@@ -92,6 +103,44 @@ test("refuses a scratch database name that already exists, before any dump start
   );
   expect(commandLines(run).some((line) => line.includes("pg_dump"))).toBe(
     false,
+  );
+  expect(loadDump).not.toHaveBeenCalled();
+});
+
+test("refuses a database name that is not a plain identifier, before it reaches the cluster", async () => {
+  const { runner } = fakeRunner(() => DUMP);
+
+  await expect(
+    cloneDatabase(repository(), runner, {
+      ...options,
+      database: "app'; DROP DATABASE postgres; --",
+    }),
+  ).rejects.toThrow("is not a plain database name");
+  expect(targetPrimary).not.toHaveBeenCalled();
+  expect(loadDump).not.toHaveBeenCalled();
+});
+
+test("names the scratch database and the drop command when the drop fails after a good load", async () => {
+  vi.mocked(dropDatabase).mockRejectedValue(new Error("psql: connection lost"));
+  const { runner } = fakeRunner((command, args) =>
+    args.includes("pg_dump") ? DUMP : "",
+  );
+
+  await expect(cloneDatabase(repository(), runner, options)).rejects.toThrow(
+    'the scratch database "app_clone" was loaded but could not be dropped (psql: connection lost); drop it with',
+  );
+});
+
+test("says nothing was created when the dump from the primary fails", async () => {
+  const { runner } = fakeRunner((command, args) => {
+    if (args.includes("pg_dump")) {
+      throw new Error("pg_dump: server closed the connection");
+    }
+    return "";
+  });
+
+  await expect(cloneDatabase(repository(), runner, options)).rejects.toThrow(
+    "the dump of app from pg-main-1 failed (pg_dump: server closed the connection); nothing was created, so rerun kore data clone",
   );
   expect(loadDump).not.toHaveBeenCalled();
 });
