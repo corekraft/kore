@@ -1,72 +1,98 @@
 ---
 status: accepted
-summary: The off-host backup target is one Cloudflare R2 bucket, kore-backups, made by a person-applied OpenTofu stack with no backend; every object is locked for 13 days and expired by R2 at 14, so retention needs no prune key; R2 has no write-only key, so the box holds an Object Read & Write key limited to the bucket and the lock, not the key, is what stops a delete.
+summary: The off-host backup target is two Cloudflare R2 buckets, kore-backups for the database backups and kore-stage-ledger for the stage-ledger copy, made by a person-applied OpenTofu stack with no backend; every object in each bucket is locked for 13 days and expired by R2 at 14, so retention needs no prune key; R2 has no write-only key, so each writer holds an Object Read & Write key limited to its bucket, and the lock, not the key, is what stops a delete.
 date: 2026-12-08
 last-verified: 2026-12-08
 ---
 
 # ADR 0237: The off-host backup target is a Cloudflare R2 bucket locked for 13 days and expired at 14
 
-Refines [Retained databases are backed up by a scheduled age-encrypted dump and restored only from the controller](0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md)
-(the provider was still to be picked, and the box's credential was write-only).
-Builds on [One Cloudflare zone holds the platform domain; OpenTofu owns fixed records and external-dns owns route records](../../names-certificates/decisions/0163-one-cloudflare-zone-holds-the-platform-domain-opentofu-owns-fixed-records-and-external-dns-owns-route-records.md)
-(the same Cloudflare account, and the same rules for a person-applied stack).
+This record refines [Retained databases are backed up by a scheduled age-encrypted dump and restored only from the controller](0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md).
+That record did not pick the provider, and it gave the box a write-only credential.
+It builds on [One Cloudflare zone holds the platform domain; OpenTofu owns fixed records and external-dns owns route records](../../names-certificates/decisions/0163-one-cloudflare-zone-holds-the-platform-domain-opentofu-owns-fixed-records-and-external-dns-owns-route-records.md).
+It uses the same Cloudflare account and the same rules for a person-applied stack.
 
 ## Status
 
-Accepted on 2026-12-08 by the owner, in a working session: the owner chose
-Cloudflare R2, made by OpenTofu, and asked that objects are deleted after 14
-days because no service with data is live yet. The owner then accepted the
-13-day lock and the Object Read & Write box key that replaces the write-only
-credential.
+Accepted on 2026-12-08 by the owner, in a working session. The owner chose
+Cloudflare R2, made by OpenTofu. The owner asked that objects expire after 14
+days, because no service with data is live yet. The owner then accepted the
+13-day lock and the Object Read & Write box key. That key replaces the
+write-only credential.
+
+The advisor amended the record on 2026-12-12. See the refinement below.
 
 ## Context
 
 The backup decision asks for an S3-compatible bucket outside the box's failure
-domain, with object lock, and a box credential that can create objects but
-never delete or overwrite them. The owner already holds the Cloudflare account
-for the platform zone, and an OpenTofu token for it.
+domain. The bucket has object lock. The box has a credential that creates
+objects, but never deletes or overwrites them. The owner already holds the
+Cloudflare account for the platform zone, and an OpenTofu token for it.
 
-R2 differs from S3 in two ways that matter here. It has bucket lock rules
-(retention by prefix and age) in place of S3 Object Lock, and its keys have
-four fixed levels (Admin Read & Write, Admin Read only, Object Read & Write,
-Object Read only), with no write-only level.
+R2 differs from S3 in two ways that matter here. R2 has bucket lock rules, which
+retain objects by prefix and age. S3 has Object Lock instead. R2 keys have four
+fixed levels: Admin Read & Write, Admin Read only, Object Read & Write and Object
+Read only. R2 has no write-only level.
 
 ## Decision
 
-- **The provider is Cloudflare R2.** One bucket, `kore-backups`, in the same
-  account as the platform zone. The name is fixed in the repository: R2 bucket
-  names are per account and the name reveals nothing.
-- **A separate stack, `infra/tofu/stacks/backup-bucket`.** Not the zone stack:
-  the bucket belongs to data protection, and applying the zone stack has its
-  own first-run steps. It follows the zone stack's rules: applied by a person,
-  never by CI or an agent; no backend; local, gitignored state with only
-  public facts; the provider pinned to the zone stack's version; the account
-  id a run-time value with no default; `prevent_destroy` on the bucket.
-- **Locked for 13 days, expired at 14.** One lock rule locks every object for
-  13 days from its upload. One lifecycle rule deletes every object 14 days
-  after its upload and aborts a multipart upload older than one day. The
-  bucket keeps the newest 14 daily backups, as the backup decision asks, and
-  retention needs no prune key. The lock must end before the expiry, or R2
-  cannot delete the object.
-- **The box holds an Object Read & Write key, limited to this bucket.** It
-  is the narrowest R2 level that can write. It can read and list, but every
-  object is age-encrypted to public recipients only, so a read gives no
-  plaintext. It can delete or overwrite only an object older than 13 days,
-  which the lifecycle deletes one day later anyway. The controller holds an
-  Object Read only key for restores. Both keys are made by hand in the
-  dashboard after the bucket exists; OpenTofu creates no key.
+- **The provider is Cloudflare R2.** Two buckets, in the same account as the
+  platform zone: `kore-backups` for the database backups, and
+  `kore-stage-ledger` for the stage-ledger copy. The repository fixes the names.
+  R2 bucket names are per account, and the names reveal nothing.
+- **A separate stack, `infra/tofu/stacks/backup-bucket`.** Not the zone stack,
+  because the buckets belong to data protection. Applying the zone stack has its
+  own first-run steps.
+- **The stack's rules.** The stack follows the zone stack's rules. A person
+  applies it, never CI or an agent. It has no backend. Git ignores its local
+  state, which holds only public facts.
+- **Pins.** The provider version matches the zone stack's version. The account
+  id is a run-time value with no default. Each bucket carries `prevent_destroy`.
+- **Lock.** Each bucket has one lock rule. The rule locks every object for 13
+  days from its upload.
+- **Lifecycle.** Each bucket has one lifecycle rule. The rule deletes every
+  object 14 days after its upload, and it aborts a multipart upload older than
+  one day. The lock must end before the expiry, or R2 cannot delete the object.
+  Each bucket keeps the newest 14 daily copies, as the backup decision asks, so
+  retention needs no prune key.
+- **Writer keys.** Each writer holds an Object Read & Write key, limited to its
+  bucket. That is the narrowest R2 level that can write.
+- **Reads.** The box key can read and list `kore-backups`. Every object is
+  age-encrypted to public recipients only, so a read gives no plaintext. A key
+  can delete or overwrite only an object older than 13 days, and the lifecycle
+  deletes that object one day later anyway.
+- **Other keys.** The controller holds an Object Read only key for restores. The
+  stage-ledger copy holds its own Object Read & Write key, limited to
+  `kore-stage-ledger`. A person makes every key by hand, after its bucket
+  exists. OpenTofu creates no key.
 
 ## Consequences
 
 - `kore backup policy` prints an S3 policy that R2 cannot apply. The R2 key
   level and the lock replace it for this target.
 - Expiry is by age, not by count. If the backup job stops, R2 still deletes
-  each object at 14 days, so the bucket is empty 14 days after the last
+  each object at 14 days, so each bucket is empty 14 days after the last
   success. The missed-job alert of the backup decision is what catches a
   stopped job, long before that.
 - The 14-day expiry is for the time before a service with data is live. A
   longer window is a change to this stack and to this decision.
+- The two buckets use the free 10 GB of the account. The owner's ceiling is 1
+  US dollar each month. The stack README sets out the size watch.
 - The vps overlay still declares no `backup.target`. Declaring it as kind
-  `off-host` with this bucket, and the box key's sops document, are separate
+  `off-host` with these buckets, and the box key's sops document, are separate
   changes.
+
+## Refinement, 2026-12-12: the stage-ledger copy has its own bucket
+
+The stage-ledger copy needs a bucket of its own. A token scope is per bucket.
+A key that writes the ledger copy cannot also write the database backups. So the
+copy needs its own bucket and its own key. The advisor decided this on
+2026-12-12, in the ticket
+[Declare the R2 buckets for the database backups and the stage ledger in OpenTofu](https://github.com/corekraft/kore/issues/3630).
+
+No second database backup bucket exists. The database backups stay in
+`kore-backups` alone. The ledger bucket uses the same rules as `kore-backups`:
+a 13-day lock, a 14-day expiry, no jurisdiction and `prevent_destroy`. The
+ticket's first draft asked for 30-day rules and the `eu` jurisdiction. The
+advisor kept the 13-day lock and the 14-day expiry, and no jurisdiction. The
+30-day rules and the `eu` jurisdiction do not apply.
