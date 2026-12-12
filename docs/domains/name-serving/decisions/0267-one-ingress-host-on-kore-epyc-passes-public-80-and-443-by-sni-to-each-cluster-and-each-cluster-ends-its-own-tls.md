@@ -20,19 +20,20 @@ Each cluster already gets its own DNS-01 wildcard from its own cert-manager, und
 ## Decision
 
 - **One ingress host.** kore-epyc runs one host-level ingress. It takes the public TCP ports 80 and 443 for every name under `corekraft.ca`. The external Gateway of either cluster does not own these ports.
-- **Pass by SNI, never end TLS.** The ingress reads the server name in each TLS hello. It sends the stream unchanged to the Gateway node port of the cluster that owns that name. It holds no certificate and no key. The ingress closes each name that no cluster owns.
+- **Pass by SNI, never end TLS.** The ingress reads the server name in each TLS hello. It sends the stream unchanged to the Gateway node port of the cluster that owns the name's suffix. It holds no certificate and no key. A name that no record owns still passes to the cluster that owns its suffix, and that cluster's Gateway refuses it. The ingress closes only a connection with no SNI, or with an SNI outside both suffixes.
 - **Port 80.** The role's ticket chooses between passing port 80 by its Host header and refusing it.
 - **Each cluster ends its own TLS.** Each cluster's cert-manager orders its own wildcard, so each key stays in the cluster that serves the name. A wildcard covers one label, so each cluster has its own wildcard for its platform domain.
 - **The names.** The platform domain of nonprod is `nonprod.corekraft.ca` and the platform domain of prod is `corekraft.ca`. The names are:
   - prod: `undercurrent.platform.corekraft.ca`, served by kore-prod;
   - nonprod: `undercurrent.platform.nonprod.corekraft.ca`, served by kore-nonprod.
-- **The routing table comes from records.** Each service's record gives the table that maps each name to its cluster. A script renders the table, and nobody edits it by hand on the host.
+- **The routing table has two suffix rules.** It has no entry for any one service. The suffix `.nonprod.corekraft.ca` goes to kore-nonprod, and the longest match wins. The suffix `.corekraft.ca` goes to kore-prod. A generator in tools/kore reads the platform domain of each overlay and writes the table.
+- **The apex.** The apex `corekraft.ca` goes to kore-prod.
 - **Gated by one host variable.** The role is off by default. A later change turns it on, and that change is its own live run.
-- **No existing name moves.** This decision adds routes only. It names no public address of any host, because the repository is public.
+- **No DNS record changes.** This decision changes no DNS record. It names no public address of any host, because the repository is public.
 
 ## Consequences
 
 - When one cluster is down, only its names fail. The other cluster's names keep answering on their own certificate.
-- Both clusters' DNS-01 tokens are separate secrets in each cluster. Neither token enters git.
-- Both clusters draw on one Let's Encrypt issuance budget for the same registered domain, `corekraft.ca`. The [cert-manager solves DNS-01 through Cloudflare and issues per-suborg wildcards behind acme-dns01, amendment of 2026-12-12](../../names-certificates/decisions/0161-cert-manager-solves-dns-01-through-cloudflare-and-issues-per-suborg-wildcards-behind-acme-dns01.md#amendment-2026-12-12-nonprod-and-prod) states the budget.
+- Each cluster's DNS-01 token is a Sealed Secret, sealed by that cluster's controller certificate. No plaintext token enters git.
+- Three clusters, kore-vps, kore-nonprod and kore-prod, draw on one Let's Encrypt issuance budget for the registered domain `corekraft.ca`. The [cert-manager solves DNS-01 through Cloudflare and issues per-suborg wildcards behind acme-dns01, amendment of 2026-12-12](../../names-certificates/decisions/0161-cert-manager-solves-dns-01-through-cloudflare-and-issues-per-suborg-wildcards-behind-acme-dns01.md#amendment-2026-12-12-nonprod-and-prod) states the budget.
 - The Gateway node port of each cluster carries public names only from the ingress host. The [vps has an internal Gateway on the tailnet and an external Gateway on public 443](0160-vps-has-an-internal-gateway-on-the-tailnet-and-an-external-gateway-on-public-443.md#amendment-2026-12-12-nonprod-and-prod) names its listener.
