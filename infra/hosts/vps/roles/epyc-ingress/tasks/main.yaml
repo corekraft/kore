@@ -1,0 +1,30 @@
+- name: Install HAProxy at its pinned Debian package version
+  ansible.builtin.apt:
+    name: haproxy={{ epyc_ingress_package_version }}
+    state: present
+    update_cache: true
+  when: epyc_ingress_proxy | bool
+
+- name: Hold the HAProxy package at its pinned version
+  ansible.builtin.dpkg_selections:
+    name: haproxy
+    selection: hold
+  when: epyc_ingress_proxy | bool
+
+- name: Write the HAProxy config
+  ansible.builtin.template:
+    src: haproxy.cfg.j2
+    dest: /etc/haproxy/haproxy.cfg
+    owner: root
+    group: root
+    mode: "0644"
+    validate: /usr/sbin/haproxy -c -f %s
+  notify: Reload HAProxy
+  when: epyc_ingress_proxy | bool
+
+- name: Start HAProxy at boot
+  ansible.builtin.systemd_service:
+    name: haproxy
+    enabled: true
+    state: started
+  when: epyc_ingress_proxy | bool

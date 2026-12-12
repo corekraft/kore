@@ -1,5 +1,9 @@
 - name: Converge the kore-epyc host
   hosts: kore-epyc
+  vars:
+    epyc_ingress_proxy: >-
+      {{ (lookup('ansible.builtin.file', playbook_dir ~ '/../../environments/prod/environment.yaml')
+      | from_yaml).features['epyc-ingress-proxy'] | default(false) }}
   roles:
     - base
     - tailscale
@@ -9,6 +13,7 @@
     - epyc-storage
     - epyc-vms
     - epyc-network
+    - epyc-ingress
 
 - name: Converge the k3s VMs of kore-epyc
   hosts: kore-prod:kore-nonprod
