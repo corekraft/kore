@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { test } from "vitest";
-import { findRoot } from "../../src/config/index.js";
+import { findRoot, loadRepository } from "../../src/config/index.js";
 
 const run = promisify(execFile);
 const playbookPath = "infra/hosts/vps/test/render-epyc-firewall.yaml";
@@ -94,6 +94,26 @@ test("the kore-epyc play converges the epyc network role, so the public ports re
     await readRepo("infra/hosts/vps/epyc.yaml"),
     /^    - epyc-network$/m,
   );
+});
+
+test("the kore-epyc play reads the prod overlay's epyc-public-ports feature into the public ports flag, as the vps play reads its features", async () => {
+  const [koreEpycPlay] = (await readRepo("infra/hosts/vps/epyc.yaml")).split(
+    "- name: Converge the k3s VMs",
+  );
+  assert.match(
+    koreEpycPlay ?? "",
+    /^ {4}epyc_network_public_ports_flag: >-\n {6}\{\{ \(lookup\('ansible\.builtin\.file', playbook_dir ~ '\/\.\.\/\.\.\/environments\/prod\/environment\.yaml'\)\n {6}\| from_yaml\)\.features\['epyc-public-ports'\] \| default\(false\) \}\}$/m,
+  );
+});
+
+test("the epyc-public-ports feature is off in the prod overlay, and the flag catalog applies it to prod only", async () => {
+  const { environment } = await loadRepository("prod");
+  assert.equal(environment.features?.["epyc-public-ports"], false);
+  const catalog: { flags: { name: string; applies: string[] }[] } = JSON.parse(
+    await readRepo("infra/catalog/flags.yaml"),
+  );
+  const entry = catalog.flags.find(({ name }) => name === "epyc-public-ports");
+  assert.deepEqual(entry?.applies, ["prod"]);
 });
 
 test("with the public ports flag off, the firewall renders no rule for the public ports", async () => {
