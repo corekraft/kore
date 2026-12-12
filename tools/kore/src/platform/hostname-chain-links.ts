@@ -118,7 +118,10 @@ function listenerFacts(
   });
 }
 
-function listenerLink(claim: Claim, facts: ListenerFact[]): ChainLink {
+function listenerLink(
+  claim: Claim,
+  facts: ListenerFact[],
+): ChainLink {
   const own = facts.find((fact) => fact.namespace === claim.namespace);
   if (!own) {
     return {

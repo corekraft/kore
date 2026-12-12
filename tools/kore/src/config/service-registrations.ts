@@ -30,10 +30,20 @@ function nameErrors(name: string): string | undefined {
   return undefined;
 }
 
-async function registrationName(
+export interface ServiceRecord {
+  name: string;
+  organization: string;
+}
+
+interface Registration {
+  record: ServiceRecord;
+  relative: string;
+}
+
+async function registrationRecord(
   root: string,
   relative: string,
-): Promise<string> {
+): Promise<ServiceRecord> {
   let manifest: unknown;
   try {
     manifest = JSON.parse(await readFile(`${root}/${relative}`, "utf8"));
@@ -48,7 +58,7 @@ async function registrationName(
     kind?: unknown;
     metadata?: { name?: unknown };
     limits?: unknown;
-    spec?: { limits?: unknown };
+    spec?: { limits?: unknown; organization?: unknown };
   };
   if (record.kind !== "Service") {
     throw new Error(
@@ -70,7 +80,13 @@ async function registrationName(
   if (error !== undefined) {
     throw new Error(`${relative}: ${error}`);
   }
-  return name;
+  const organization = record.spec?.organization;
+  if (typeof organization !== "string" || nameErrors(organization)) {
+    throw new Error(
+      `${relative}: the Service manifest needs spec.organization, a DNS label naming the organization the Service belongs to`,
+    );
+  }
+  return { name, organization };
 }
 
 async function entriesOf(
@@ -87,21 +103,23 @@ async function entriesOf(
   }
 }
 
-async function legacyRegistrations(root: string): Promise<Map<string, string>> {
-  const owners = new Map<string, string>();
+async function legacyRegistrations(
+  root: string,
+): Promise<Map<string, Registration>> {
+  const owners = new Map<string, Registration>();
   for (const entry of await entriesOf(
     `${root}/${serviceRegistrationsDirectory}`,
     (file) => file.endsWith(".yaml"),
   )) {
     const relative = `${serviceRegistrationsDirectory}/${entry}`;
-    const name = await registrationName(root, relative);
-    const owner = owners.get(name);
+    const record = await registrationRecord(root, relative);
+    const owner = owners.get(record.name);
     if (owner !== undefined) {
       throw new Error(
-        `${relative}: the registered Service name ${name} is already registered in ${owner}`,
+        `${relative}: the registered Service name ${record.name} is already registered in ${owner.relative}`,
       );
     }
-    owners.set(name, relative);
+    owners.set(record.name, { record, relative });
   }
   return owners;
 }
@@ -114,32 +132,46 @@ const isSpecFile = (entry: string): boolean =>
 async function environmentRegistrations(
   root: string,
   environment: string,
-): Promise<Map<string, string>> {
+): Promise<Map<string, Registration>> {
   const directory = environmentServicesDirectory(environment);
-  const names = new Map<string, string>();
+  const names = new Map<string, Registration>();
   for (const entry of await entriesOf(`${root}/${directory}`, isSpecFile)) {
     const relative = `${directory}/${entry}`;
     const stem = entry.slice(0, -".json".length);
-    const name = await registrationName(root, relative);
-    if (name !== stem) {
+    const record = await registrationRecord(root, relative);
+    if (record.name !== stem) {
       throw new Error(
-        `${relative}: metadata.name ${name} must equal the file name ${stem}, so the record is named after its file`,
+        `${relative}: metadata.name ${record.name} must equal the file name ${stem}, so the record is named after its file`,
       );
     }
-    names.set(name, relative);
+    names.set(record.name, { record, relative });
   }
   return names;
+}
+
+export async function loadServiceRecords(
+  root: string,
+  environment: string,
+): Promise<ServiceRecord[]> {
+  const registrations = new Map<string, Registration>(
+    await legacyRegistrations(root),
+  );
+  for (const [name, registration] of await environmentRegistrations(
+    root,
+    environment,
+  )) {
+    registrations.set(name, registration);
+  }
+  return [...registrations.values()]
+    .map(({ record }) => record)
+    .sort((a, b) => (a.name < b.name ? -1 : 1));
 }
 
 export async function loadServiceRegistrations(
   root: string,
   environment: string,
 ): Promise<string[]> {
-  const names = new Set<string>([
-    ...(await legacyRegistrations(root)).keys(),
-    ...(await environmentRegistrations(root, environment)).keys(),
-  ]);
-  return [...names].sort();
+  return (await loadServiceRecords(root, environment)).map(({ name }) => name);
 }
 
 export async function loadForeignNames(
@@ -162,7 +194,12 @@ export async function loadForeignNames(
 export async function registrationPaths(
   root: string,
 ): Promise<Map<string, string>> {
-  return legacyRegistrations(root);
+  return new Map(
+    [...(await legacyRegistrations(root))].map(([name, registration]) => [
+      name,
+      registration.relative,
+    ]),
+  );
 }
 
 export function registeredServiceHelmArgs(
