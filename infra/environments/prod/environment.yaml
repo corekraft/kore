@@ -61,6 +61,11 @@
     {
       "kore-image-policy": ["infra/environments/prod/values/image-policy.yaml"],
       "kore-storage": ["infra/environments/prod/values/platform-storage.yaml"],
-      "loki": ["infra/environments/prod/values/loki.yaml"]
+      "loki": ["infra/environments/prod/values/loki.yaml"],
+      "istio-cni": ["infra/environments/prod/values/istio-cni.yaml"],
+      "policy-controller":
+        ["infra/environments/prod/values/policy-controller.yaml"],
+      "kore-platform-config":
+        ["infra/environments/prod/values/platform-config.yaml"]
     }
 }
