@@ -10,17 +10,17 @@ import {
 } from "../flag/index.js";
 import type { FileSystem } from "../runtime/index.js";
 import { openLedger } from "./ledger-commands.js";
-import { noOutcomeMessage } from "./flag-activate-messages.js";
+import {
+  activationReport,
+  noOutcomeMessage,
+} from "./flag-activate-messages.js";
 import { provenanceOn } from "./outcome-provenance.js";
 import { activate } from "./flag-activate-command.js";
 import { fakeContext, fakeLedger, NOW } from "./command-support.js";
 
 vi.mock("../idea/index.js", () => ({ IdeaRepository: vi.fn() }));
 vi.mock("./ledger-commands.js");
-vi.mock("./flag-activate-messages.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("./flag-activate-messages.js")>()),
-  noOutcomeMessage: vi.fn(),
-}));
+vi.mock("./flag-activate-messages.js");
 vi.mock("./outcome-provenance.js");
 vi.mock("../flag/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../flag/index.js")>()),
@@ -77,6 +77,7 @@ beforeEach(() => {
   vi.mocked(withFlagOn).mockReturnValue("TURNED ON");
   vi.mocked(openLedger).mockResolvedValue({ ledger: fakeLedger().ledger });
   vi.mocked(noOutcomeMessage).mockReturnValue("NO OUTCOME MESSAGE");
+  vi.mocked(activationReport).mockReturnValue("ACTIVATION REPORT\n");
 });
 
 describe("flag activate accepts a clearance in a non-local environment", () => {
@@ -92,7 +93,7 @@ describe("flag activate accepts a clearance in a non-local environment", () => {
     expect(await activate.run(context)).toBe(0);
   });
 
-  it("turns the flag on, records the activation, and names the clearance of local proof", async () => {
+  it("turns the flag on, records the activation, and hands the clearance to the activation report", async () => {
     const { context, writeFile, out } = flagContext(CLEARED_IN);
     const ledger = fakeLedger();
     vi.mocked(openLedger).mockResolvedValue({ ledger: ledger.ledger });
@@ -111,9 +112,14 @@ describe("flag activate accepts a clearance in a non-local environment", () => {
         },
       ],
     ]);
-    expect(out()).toBe(
-      `Flag ${FLAG} is on in ${CLEARED_IN} under a release-gate clearance of local proof, not a live run; proof: ${CLEARANCE.path}\n`,
+    expect(activationReport).toHaveBeenCalledWith(
+      FLAG,
+      CLEARED_IN,
+      CLEARANCE,
+      [],
+      false,
     );
+    expect(out()).toBe("ACTIVATION REPORT\n");
   });
 });
 
