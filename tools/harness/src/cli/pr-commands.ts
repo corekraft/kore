@@ -134,6 +134,7 @@ const checksHelp: CommandHelp = {
     "When you need the writer's view of what to fix, with the judge's precheck applied: use pr check. To wait on several things at once, use harness wait.",
   flags: {
     wait: "Polls the checks every 15 seconds until they settle or about nine minutes pass; without it, reads them once.",
+    head: "The commit the checks must be on, as a full or short SHA. A cached result for another head is not served, and a direct read runs with a warning. Without it, no head comparison runs.",
   },
   operand: "The pull request number, such as 746.",
   examples: [
@@ -242,7 +243,7 @@ export const prCommands: Record<string, Command> = {
     summary:
       "Reads a pull request's check runs and says whether they are green, red or pending.",
     operand: "pr",
-    options: { wait: "boolean" },
+    options: { wait: "boolean", head: "string" },
     help: checksHelp,
     run: prChecksRun,
   },

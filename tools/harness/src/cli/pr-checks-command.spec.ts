@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { CommandContext } from "../runtime/index.js";
 import { failed, prNumber, repoOf } from "./judge-shared.js";
 import { prChecksRun } from "./pr-checks-command.js";
+import { checksReader } from "./pr-checks-cache.js";
 import {
   readChecks,
   waitForChecks,
@@ -19,6 +20,9 @@ vi.mock("./pr-checks.js", () => ({
   CHECKS_POLL_MS: 15_000,
   readChecks: vi.fn(),
   waitForChecks: vi.fn(),
+}));
+vi.mock("./pr-checks-cache.js", () => ({
+  checksReader: vi.fn(),
 }));
 
 const URL = "https://github.com/corekraft/kore/actions/runs/1";
@@ -71,6 +75,10 @@ beforeEach(() => {
   vi.mocked(failed).mockReturnValue(1);
   vi.mocked(readChecks).mockReset();
   vi.mocked(waitForChecks).mockReset();
+  vi.mocked(checksReader).mockReset();
+  vi.mocked(checksReader).mockImplementation(
+    async (_deps, target) => target.direct,
+  );
 });
 
 describe("harness pr checks exits 0 on green, 1 on red and 2 while checks are still pending at the bound", () => {
@@ -159,6 +167,58 @@ describe("harness pr checks waits through the injected clock, with the placehold
       "corekraft/kore",
       9,
     );
+  });
+});
+
+describe("harness pr checks reads through the checks reader, which may serve the read cache", () => {
+  it("passes the pull request, its repository and the --head given to the reader", async () => {
+    const f = fixture({ wait: true, head: "abc123" });
+    vi.mocked(waitForChecks).mockResolvedValue(
+      settled("green", [check("check", "pass")]),
+    );
+    await prChecksRun(f.context);
+    expect(checksReader).toHaveBeenCalledWith(f.context.deps, {
+      repo: "corekraft/kore",
+      pr: 9,
+      head: "abc123",
+      direct: expect.any(Function),
+    });
+  });
+
+  it("gives the reader no expected head when --head is not given, so no head comparison runs", async () => {
+    const f = fixture({ wait: true });
+    vi.mocked(waitForChecks).mockResolvedValue(
+      settled("green", [check("check", "pass")]),
+    );
+    await prChecksRun(f.context);
+    expect(checksReader).toHaveBeenCalledWith(f.context.deps, {
+      repo: "corekraft/kore",
+      pr: 9,
+      head: undefined,
+      direct: expect.any(Function),
+    });
+  });
+
+  it("polls the reader's read, not the direct read, so a cached result can settle the wait", async () => {
+    const f = fixture({ wait: true });
+    const cached = vi.fn(() => Promise.resolve(settled("green", [])));
+    vi.mocked(checksReader).mockResolvedValue(cached);
+    vi.mocked(waitForChecks).mockResolvedValue(settled("green", []));
+    await prChecksRun(f.context);
+    expect(waitForChecks).toHaveBeenCalledWith(cached, f.context.deps.clock, {
+      wait: true,
+      boundMs: 540_000,
+      pollMs: 15_000,
+    });
+  });
+
+  it("hands an unreadable read-cache flag to the shared failure path, so pr checks fails with its error", async () => {
+    const f = fixture({ wait: true });
+    const error = new Error("the local overlay cannot be read");
+    vi.mocked(checksReader).mockRejectedValue(error);
+    expect(await prChecksRun(f.context)).toBe(1);
+    expect(failed).toHaveBeenCalledWith(f.context, error);
+    expect(f.stdout).not.toHaveBeenCalled();
   });
 });
 
