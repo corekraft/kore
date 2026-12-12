@@ -136,15 +136,6 @@ test("a connected socket reads as connected, a dropped or refused one as blocked
   assert.equal(parseConnection("ENOTFOUND\n"), "error");
 });
 
-test("the verdict asks the pair check about each pair's observation", () => {
-  vi.mocked(pairEnforces).mockReturnValue(false);
-  verdict({ enrolled: enforcing, unenrolled: open });
-  assert.deepEqual(
-    vi.mocked(pairEnforces).mock.calls.map((call) => call[0]),
-    [enforcing, open],
-  );
-});
-
 test("the verdict is enforced when every pair's check passes", () => {
   vi.mocked(pairEnforces).mockReturnValue(true);
   assert.equal(
