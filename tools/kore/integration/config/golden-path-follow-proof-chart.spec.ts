@@ -46,7 +46,14 @@ async function failure(
   try {
     await delivery(revision, environment);
   } catch (error) {
-    return String((error as { stderr?: string }).stderr);
+    if (
+      error instanceof Error &&
+      "stderr" in error &&
+      typeof error.stderr === "string"
+    ) {
+      return error.stderr;
+    }
+    throw error;
   }
   return assert.fail(
     `expected revision ${revision} on ${environment} to be refused`,
