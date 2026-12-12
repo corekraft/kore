@@ -42,10 +42,6 @@ table inet kore_epyc {
 {% for vm in epyc_vms %}
     iifname "tailscale0" tcp dport {{ vm.ssh_port }} dnat ip to {{ vm.address }}:22
 {% endfor %}
-{% if epyc_network_public_ports_flag | bool %}
-    iifname "{{ public_interface }}" tcp dport 80 dnat ip to {{ prod.address }}:{{ epyc_network_public_http_node_port }}
-    iifname "{{ public_interface }}" tcp dport 443 dnat ip to {{ prod.address }}:{{ epyc_network_public_https_node_port }}
-{% endif %}
   }
 
   chain forward {
@@ -57,10 +53,6 @@ table inet kore_epyc {
 {% for vm in epyc_vms %}
     iifname "tailscale0" oifname "{{ vm.bridge }}" ip daddr {{ vm.address }} tcp dport 22 ct status dnat accept
 {% endfor %}
-
-{% if epyc_network_public_ports_flag | bool %}
-    iifname "{{ public_interface }}" oifname "{{ prod.bridge }}" ip daddr {{ prod.address }} tcp dport { {{ epyc_network_public_http_node_port }}, {{ epyc_network_public_https_node_port }} } ct status dnat accept
-{% endif %}
 
     iifname "{{ agents.bridge }}" oifname "{{ nonprod.bridge }}" accept
     iifname "{{ agents.bridge }}" oifname "{{ prod.bridge }}" ip daddr {{ prod.address }} tcp dport {{ epyc_network_registry_port }} accept

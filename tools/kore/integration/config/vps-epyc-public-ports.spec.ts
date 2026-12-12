@@ -10,17 +10,9 @@ import { findRoot, loadRepository } from "../../src/config/index.js";
 const run = promisify(execFile);
 const playbookPath = "infra/hosts/vps/test/render-epyc-firewall.yaml";
 const publicInterface = "ens3";
-const prodAddress = "10.80.0.10";
-const prodBridge = "incusbr-prod";
-const nonprodAddress = "10.81.0.10";
-const nonprodBridge = "incusbr-nonprod";
 const publicOn = {
   epyc_network_public_ports_flag: "true",
   epyc_network_public_interface: publicInterface,
-};
-
-type Overlay = {
-  externalGateway: { service: { nodePort: number; httpsNodePort: number } };
 };
 
 async function readRepo(path: string): Promise<string> {
@@ -69,16 +61,6 @@ function rulesOf(rendered: string): string[] {
 
 function assertRule(rendered: string, rule: string): void {
   assert.ok(rulesOf(rendered).includes(rule), `missing rule: ${rule}`);
-}
-
-async function gatewayNodePorts(): Promise<{ http: number; https: number }> {
-  const overlay: Overlay = JSON.parse(
-    await readRepo("infra/environments/vps/values/platform-config.yaml"),
-  );
-  return {
-    http: overlay.externalGateway.service.nodePort,
-    https: overlay.externalGateway.service.httpsNodePort,
-  };
 }
 
 test("the public ports flag is in the epyc network role and is false, and the public interface has no default", async () => {
@@ -130,39 +112,14 @@ test("with the public ports flag on, the firewall accepts public TCP 80 and 443 
   );
 });
 
-test("with the public ports flag on, public TCP 80 and 443 reach the prod VM's Gateway node ports that the vps overlay sets", async () => {
-  const { http, https } = await gatewayNodePorts();
-  const rendered = await renderFirewall(publicOn);
-  assertRule(
-    rendered,
-    `iifname "${publicInterface}" tcp dport 80 dnat ip to ${prodAddress}:${http}`,
-  );
-  assertRule(
-    rendered,
-    `iifname "${publicInterface}" tcp dport 443 dnat ip to ${prodAddress}:${https}`,
-  );
-  assertRule(
-    rendered,
-    `iifname "${publicInterface}" oifname "${prodBridge}" ip daddr ${prodAddress} tcp dport { ${http}, ${https} } ct status dnat accept`,
-  );
-});
-
-test("with the public ports flag on, the firewall adds rules only for the public interface, and none for the nonprod VM", async () => {
+test("with the public ports flag on, the firewall adds exactly the public interface's accept, and no DNAT or forward rule", async () => {
   const off = rulesOf(await renderFirewall({}));
   const added = rulesOf(await renderFirewall(publicOn)).filter(
     (rule) => !off.includes(rule),
   );
-  assert.ok(added.length > 0, "the flag on adds no rule");
-  for (const rule of added) {
-    assert.ok(
-      rule.includes(publicInterface),
-      `added rule names no public interface: ${rule}`,
-    );
-    assert.ok(
-      !rule.includes(nonprodAddress) && !rule.includes(nonprodBridge),
-      `added rule names the nonprod VM: ${rule}`,
-    );
-  }
+  assert.deepEqual(added, [
+    `iifname "${publicInterface}" tcp dport { 80, 443 } accept`,
+  ]);
 });
 
 test("with the public ports flag on and no public interface, the render refuses and names the variable to set", async () => {
