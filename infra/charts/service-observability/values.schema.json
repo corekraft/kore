@@ -45,6 +45,17 @@
         }
       }
     },
+    "probeRuleServices": {
+      "description": "Registered Service names that get the ServiceProbeFailed rule over their HTTPS probe. Kore passes them only while the service-probes flag is on (the probe-failure alert rule).",
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "maxLength": 61,
+        "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$",
+        "not": { "pattern": "--" }
+      }
+    },
     "alerts": {
       "type": "object",
       "additionalProperties": false,

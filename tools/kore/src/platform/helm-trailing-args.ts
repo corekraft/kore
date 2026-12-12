@@ -5,6 +5,7 @@ import {
   dashboardSidecarHelmArgs,
   keycloakOperatorProbeHelmArgs,
   prometheusPortalHelmArgs,
+  probeAlertHelmArgs,
   probeTargetHelmArgs,
   registeredServiceHelmArgs,
   suborgDeliveryArgs,
@@ -49,6 +50,11 @@ function alertAndServiceArgs(
       deliveredServiceRecords(repository).map(({ name }) => name),
     ),
     ...probeTargetHelmArgs(
+      repository.environment,
+      component.name,
+      deliveredServiceRecords(repository),
+    ),
+    ...probeAlertHelmArgs(
       repository.environment,
       component.name,
       deliveredServiceRecords(repository),
