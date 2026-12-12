@@ -84,8 +84,9 @@ the Ansible delivery installs it.
   the wrapper script and its integration tests.
 - [add the gh-reader token command behind the gh-reader-wrapper flag](https://github.com/corekraft/kore/pull/5106):
   the flag `gh-reader-wrapper`, off in the local overlay, and the token command of the flag change.
-- Deliver the gh reader wrapper through the agents Ansible role: the role's
+- [feat(infra): deliver the gh reader wrapper through the agents role](https://github.com/corekraft/kore/pull/5126):
+  it delivers the wrapper to the hosts through the agents role: the role's
   defaults, tasks, template and the file that installs the wrapper. It needs the
-  first two pull requests. It has no link yet, because it is not open.
+  first two pull requests.
 - This record and the operations page on role identities, which document the
   reader poll.
