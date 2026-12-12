@@ -236,6 +236,11 @@
         "applies": ["local", "vps", "managed-example"]
       },
       {
+        "name": "k3d-secrets-encryption",
+        "kind": "feature",
+        "applies": ["local"]
+      },
+      {
         "name": "golden-path-signin",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example"]
