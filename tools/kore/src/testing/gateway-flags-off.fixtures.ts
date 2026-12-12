@@ -8,7 +8,6 @@ const gatewayFlags = [
   "registry-by-name",
   "database-routes",
   "otlp-route",
-  "platform-dns",
   "platform-portal",
   "drift-listing-mappings",
 ] as const;
@@ -28,16 +27,6 @@ export function withGatewayFlagsOff(repository: Repository): Repository {
   return {
     ...repository,
     environment: { ...repository.environment, features },
-  };
-}
-
-export function withPlatformDnsOn(repository: Repository): Repository {
-  return {
-    ...repository,
-    environment: {
-      ...repository.environment,
-      features: { ...repository.environment.features, "platform-dns": true },
-    },
   };
 }
 

@@ -156,7 +156,7 @@ export {
   organizationServiceApisFlag,
   platformAlertKeepFlag,
   platformArgocdDeliveryFlag,
-  platformDnsFlag,
+  platformDnsOn,
   platformPortalFlag,
   platformRecoveryHoldFlag,
   platformRolloutRemoveFlag,

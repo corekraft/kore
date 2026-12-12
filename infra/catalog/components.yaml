@@ -1142,7 +1142,6 @@
         "kind": "local-chart",
         "chart": "infra/charts/platform-dns",
         "version": "local",
-        "featureFlag": "platform-dns",
         "ownsCRDs": [],
         "dependencies": ["kore-platform-config"],
         "timeout": "5m",
