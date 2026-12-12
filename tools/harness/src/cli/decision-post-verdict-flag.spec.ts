@@ -13,15 +13,17 @@ import { postCommands } from "./decision-post-commands.js";
 import { routePorts } from "./decision-post-route.js";
 import { openLedger } from "./ledger-commands.js";
 
-vi.mock("../decision/index.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../decision/index.js")>()),
+vi.mock("../decision/index.js", () => ({
+  DecisionError: class extends Error {},
   decisionBriefDedupeOn: vi.fn(() => Promise.resolve(false)),
+  decisionCharterMatcherOn: vi.fn(),
+  decisionTwoWayCheckOn: vi.fn(),
   postVerdict: vi.fn(),
   recordVerdictRoute: vi.fn(),
-  decisionTwoWayCheckOn: vi.fn(),
+  refuseThirdRound: vi.fn(),
 }));
-vi.mock("../idea/index.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../idea/index.js")>()),
+vi.mock("../idea/index.js", () => ({
+  IdeaError: class extends Error {},
   numberedIssue: vi.fn(),
 }));
 vi.mock("./decision-post-route.js", () => ({ routePorts: vi.fn() }));

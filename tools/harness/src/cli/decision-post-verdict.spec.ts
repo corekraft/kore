@@ -6,18 +6,22 @@ import { FAILED, USAGE, fail } from "./decision-post-fail.js";
 import { postOneVerdict } from "./decision-post-verdict.js";
 import { openLedger } from "./ledger-commands.js";
 
-vi.mock("../decision/index.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../decision/index.js")>()),
+vi.mock("../decision/index.js", () => ({
+  DecisionError: class extends Error {},
+  decisionBriefDedupeOn: vi.fn(() => Promise.resolve(false)),
+  decisionCharterMatcherOn: vi.fn(),
   decisionTwoWayCheckOn: vi.fn(),
   postVerdict: vi.fn(),
   recordVerdictRoute: vi.fn(),
+  refuseThirdRound: vi.fn(),
 }));
-vi.mock("../idea/index.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../idea/index.js")>()),
+vi.mock("../idea/index.js", () => ({
+  IdeaError: class extends Error {},
   numberedIssue: vi.fn(),
 }));
-vi.mock("./decision-post-fail.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("./decision-post-fail.js")>()),
+vi.mock("./decision-post-fail.js", () => ({
+  FAILED: 1,
+  USAGE: 2,
   fail: vi.fn((_context: unknown, _message: string, code: number) => code),
 }));
 vi.mock("./decision-post-route.js", () => ({ routePorts: vi.fn() }));

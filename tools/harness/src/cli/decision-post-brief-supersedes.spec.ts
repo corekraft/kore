@@ -16,8 +16,8 @@ import { contextWith, fakeLedger } from "./command-support.js";
 import { postOneVerdict } from "./decision-post-verdict.js";
 import { openLedger } from "./ledger-commands.js";
 
-vi.mock("../decision/index.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../decision/index.js")>()),
+vi.mock("../decision/index.js", () => ({
+  DecisionError: class extends Error {},
   postBrief: vi.fn(),
 }));
 vi.mock("./decision-post-brief.js", () => ({

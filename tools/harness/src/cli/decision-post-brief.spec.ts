@@ -19,10 +19,10 @@ vi.mock("./decision-supersessions.js", () => ({
   forgetSupersessions: vi.fn(),
 }));
 
-vi.mock("../decision/index.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../decision/index.js")>()),
-  decisionBriefDedupeOn: vi.fn(() => Promise.resolve(false)),
+vi.mock("../decision/index.js", () => ({
   BRIEF_LABEL: "shape:decision",
+  DecisionError: class extends Error {},
+  decisionBriefDedupeOn: vi.fn(() => Promise.resolve(false)),
   decisionResearchFirstOn: vi.fn(),
   decisionSupersedesOn: vi.fn(),
 }));

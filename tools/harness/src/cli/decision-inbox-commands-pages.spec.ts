@@ -15,8 +15,7 @@ import { inboxFlags, type InboxFlags } from "./decision-inbox-flags.js";
 import { openLedger } from "./ledger-commands.js";
 import { context } from "./decision-two-way-digest-support.js";
 
-vi.mock("../decision/index.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../decision/index.js")>()),
+vi.mock("../decision/index.js", () => ({
   decisionBriefDedupeOn: vi.fn(),
   decisionInboxCounterOn: vi.fn(),
   decisionInboxRecheckOn: vi.fn(),

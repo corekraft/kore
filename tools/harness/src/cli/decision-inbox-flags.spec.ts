@@ -31,10 +31,7 @@ vi.mock("../decision/index.js", () => ({
   decisionInboxRecheckOn: vi.fn(),
   decisionTwoWayCheckOn: vi.fn(),
 }));
-vi.mock("../flag/index.js", async (importOriginal) => ({
-  FlagError: (await importOriginal<typeof import("../flag/index.js")>())
-    .FlagError,
-}));
+vi.mock("../flag/index.js", () => ({ FlagError: class extends Error {} }));
 vi.mock("./decision-carry.js", () => ({ carriedOfPort: vi.fn() }));
 
 const WHERE = { repo: "corekraft/kore", root: "/repo" };

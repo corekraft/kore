@@ -9,11 +9,13 @@ import { contextWith, fakeLedger } from "./command-support.js";
 import { postCommands } from "./decision-post-commands.js";
 import { openLedger } from "./ledger-commands.js";
 
-vi.mock("../decision/index.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../decision/index.js")>()),
+vi.mock("../decision/index.js", () => ({
+  BRIEF_LABEL: "shape:decision",
+  DecisionError: class extends Error {},
   decisionBriefDedupeOn: vi.fn(() => Promise.resolve(false)),
-  postBrief: vi.fn(),
   decisionResearchFirstOn: vi.fn(() => Promise.resolve(false)),
+  decisionSupersedesOn: vi.fn(),
+  postBrief: vi.fn(),
 }));
 vi.mock("./ledger-commands.js");
 
