@@ -27,6 +27,7 @@ gradle = "9.9.1"
 "npm:squawk-cli" = "2.75.0"
 "github:theseus-rs/postgresql-binaries" = "17.12.0"
 "github:open-telemetry/weaver" = "0.29.0"
+"github:openfga/cli" = "0.9.0"
 "pipx:ansible-core" = "2.21.6"
 "pipx:ansible-lint" = "26.11.0"
 
@@ -206,6 +207,10 @@ run = [
   "opa test infra/policies/opa/bundles/v1 -v",
   "opa test --v0-compatible infra/charts/image-policy/policies -v",
 ]
+
+[tasks.test-openfga-model]
+description = "Run the model test of the OpenFGA organization tree with the pinned fga CLI: each check in the test file must get the answer it names from the model beside it. No cluster and no service starts"
+run = "fga model test --tests infra/policies/openfga/organization.fga.yaml"
 
 [tasks.test-gatekeeper]
 description = "Run Gatekeeper constraint template suites with the pinned gator CLI"

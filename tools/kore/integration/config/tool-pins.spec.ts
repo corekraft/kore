@@ -46,6 +46,16 @@ test("a GitHub-backed tool whose version differs between .mise.toml and the tool
   );
 });
 
+test("a GitHub-backed OpenFGA CLI pinned in .mise.toml under its backend name, github:openfga/cli, matches its tool-catalog name openfga-cli at the same version", () => {
+  assert.deepEqual(
+    comparePinnedTools(
+      { "github:openfga/cli": "0.9.0" },
+      { "openfga-cli": "0.9.0" },
+    ),
+    [],
+  );
+});
+
 test("a tool pinned only in .mise.toml fails and is named", () => {
   assert.deepEqual(comparePinnedTools({ gh: "2.99.0" }, {}), [
     "gh is pinned in .mise.toml but not in infra/catalog/versions.yaml; add it to the catalog or allow it",
