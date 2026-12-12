@@ -12,7 +12,7 @@ splits a pane: each GitHub App's `app-id`, `installation-id` and `private-key`
 machine-user PAT `kore.judge.pat`. The read-only polling App keeps its three items
 as `kore.reader.*`; no role reads them. Only the gh wrapper uses them
 ([Polling moves to a read-only kore-reader App](../domains/factory/decisions/0265-polling-moves-to-a-read-only-kore-reader-app.md),
-[A gh wrapper on the agent hosts sends known reads to the kore-reader App](../domains/factory/decisions/0266-a-gh-wrapper-on-the-agent-hosts-sends-known-reads-to-the-kore-reader-app.md)).
+[A gh wrapper on the agent hosts sends known reads to the kore-reader App](../domains/factory/decisions/0270-a-gh-wrapper-on-the-agent-hosts-sends-known-reads-to-the-kore-reader-app.md)).
 
 | Host  | Store                                                                                                           | Read with                                           |
 | ----- | --------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
