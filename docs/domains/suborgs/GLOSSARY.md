@@ -110,6 +110,12 @@ Data goes only through the data-removal command and its second opt-in
 (ADR 0165, ADR 0003, #1582).
 _Avoid_: Purge, wipe
 
+**Sign-in client**:
+A Keycloak client made for one **Service** so that its end users can sign in
+to it. No team makes one until a person decides how end users sign in
+([Each Service field names its owner and a negative test](decisions/0262-each-service-field-names-its-owner-and-a-negative-test.md)).
+_Avoid_: App client, OIDC client
+
 - [Service](../context-map.md#app-model): shared (context map)
 
 - [Suborg](../context-map.md#app-model): shared (context map)
