@@ -26,6 +26,7 @@ vi.mock("../judge/index.js", async (importOriginal) => ({
   applyChecklist: vi.fn(),
   charterGuardOn: vi.fn(),
   guardCharter: vi.fn(),
+  mergedResultGateOn: vi.fn(),
   modesFrom: vi.fn(),
   precheck: vi.fn(),
 }));
@@ -78,7 +79,11 @@ describe("checked precheck in app mode skips the kore-only reads and guards", ()
     });
     expect(readInventory).toHaveBeenCalledWith(expect.any(Function), "/main");
     expect(modesFrom).toHaveBeenCalledWith(INVENTORY);
-    expect(applyChecklist).toHaveBeenCalledWith(read, MODES, new Set());
+    expect(applyChecklist).toHaveBeenCalledWith(
+      read,
+      expect.objectContaining(MODES),
+      new Set(),
+    );
     expect(withEvidence).not.toHaveBeenCalled();
     expect(charterGuardOn).not.toHaveBeenCalled();
     expect(guardCharter).not.toHaveBeenCalled();

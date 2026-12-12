@@ -31,6 +31,7 @@ vi.mock("../judge/index.js", async (importOriginal) => ({
   applyChecklist: vi.fn(),
   charterGuardOn: vi.fn(),
   guardCharter: vi.fn(),
+  mergedResultGateOn: vi.fn(),
   modesFrom: vi.fn(),
   precheck: vi.fn(),
 }));
@@ -84,7 +85,10 @@ describe("judge checklist modes", () => {
     const inventory = { guardrails: [] };
     vi.mocked(readInventory).mockResolvedValue(inventory);
     vi.mocked(modesFrom).mockReturnValue(MODES);
-    expect(await checklistModes(context())).toBe(MODES);
+    expect(await checklistModes(context())).toEqual({
+      ...MODES,
+      "merged-result": "audit",
+    });
     expect(readInventory).toHaveBeenCalledWith(expect.any(Function), "/main");
     expect(modesFrom).toHaveBeenCalledWith(inventory);
   });
@@ -128,7 +132,11 @@ describe("judge checked precheck", () => {
     const c = context();
     expect(await checkedPrecheck(c, "/r", "o/k", 42, ["bot"])).toBe(applied);
     expect(precheck).toHaveBeenCalledTimes(1);
-    expect(applyChecklist).toHaveBeenCalledWith(read, MODES, new Set());
+    expect(applyChecklist).toHaveBeenCalledWith(
+      read,
+      expect.objectContaining(MODES),
+      new Set(),
+    );
   });
 
   it("reads the change evidence onto the report before the modes are applied to it", async () => {
@@ -142,7 +150,11 @@ describe("judge checked precheck", () => {
     const c = context();
     await checkedPrecheck(c, "/r", "o/k", 42, []);
     expect(withEvidence).toHaveBeenCalledWith(c, "/r", "o/k", read);
-    expect(applyChecklist).toHaveBeenCalledWith(withFindings, MODES, new Set());
+    expect(applyChecklist).toHaveBeenCalledWith(
+      withFindings,
+      expect.objectContaining(MODES),
+      new Set(),
+    );
   });
 
   it("reads the activation events from the shared ledger only when the diff changes the inventory", async () => {
@@ -156,7 +168,7 @@ describe("judge checked precheck", () => {
     expect(fake.list.mock.calls).toEqual([[{ kind: "guardrail.activated" }]]);
     expect(applyChecklist).toHaveBeenCalledWith(
       read,
-      MODES,
+      expect.objectContaining(MODES),
       new Set(["a:audit>enforce"]),
     );
   });
@@ -201,7 +213,11 @@ describe("judge checked precheck with the charter guard on", () => {
       { root: "/work", repo: "o/k", owner: "o" },
       read,
     );
-    expect(applyChecklist).toHaveBeenCalledWith(guarded, MODES, new Set());
+    expect(applyChecklist).toHaveBeenCalledWith(
+      guarded,
+      expect.objectContaining(MODES),
+      new Set(),
+    );
   });
 
   it("guards nothing while the flag is off", async () => {
