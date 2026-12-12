@@ -144,6 +144,7 @@ const EXPORTED: readonly string[] = [
   "localFlagOn",
   "loopSelfChangeOn",
   "mainMergeCheck",
+  "mergedResultGateOn",
   "modesFrom",
   "movedDeclaration",
   "nextCandidate",
