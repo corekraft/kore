@@ -88,6 +88,7 @@ test("check.yml runs the fast set and the scans only", () => {
   assert.deepEqual(runs, [
     ...installSteps,
     'mise run lint:unit-spec-mocks -- --base "$BASE_SHA" --head "$HEAD_SHA"',
+    "mise run test-openfga-model",
     "mise run lint:comments",
     "mise run lint:yaml-flow",
     "mise run scan",
@@ -158,7 +159,7 @@ test("mise installs only the tools the checks need", () => {
   const text = check();
   assert.match(
     text,
-    /install_args: node npm opa gator helm promtool opentofu ast-grep$/m,
+    /install_args: node npm opa gator helm promtool opentofu ast-grep github:openfga\/cli$/m,
   );
   assert.match(
     text,
