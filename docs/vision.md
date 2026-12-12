@@ -27,6 +27,7 @@ Markdown file is the source; update both together.
 | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **One home for every app**                       | Nothing is a one-off: services follow one contract, and the platform components outside it are a listed, recorded set.                                                                                                   | [Plan 1](../infra/plans/1-initialize.md), [ADR 0002](decisions/0002-tool-responsibility-boundaries.md)                                                                                                                                                              |
 | **Static frontends, small backends**             | Frontends are static builds hosted anywhere static. Each one gets a small, stateless backend for frontend (BFF) that holds its secrets and scales horizontally.                                                          | [ADR 0009](domains/secrets/decisions/0009-encrypted-secrets-through-external-secrets.md), [ADR 0006](decisions/0006-istio-ambient-gateway-api.md)                                                                                                                   |
+| **Driven by an API**                             | A bare install sets up only the platform apps that enable multi-tenancy. Everything else goes through the Kore API and its data, not only a CLI.                                                                         | New: Kore API. Chosen 2026-12-12, ADR to write.                                                                                                                                                                                                                     |
 | **Organizations are tenants**                    | An organization is one tenant. It can hold sub-organizations (an umbrella of companies), and each one hosts its own services under its own domains.                                                                      | New: tenancy API                                                                                                                                                                                                                                                    |
 | **Every dependency, scoped to the organization** | Object storage, a durable message bus, document, relational, and key-value stores are claims against platform APIs, isolated by organization.                                                                            | [ADR 0008](domains/data-services/decisions/0008-crossplane-postgresql-platform-api.md), [ADR 0003](decisions/0003-separate-claims-and-retain-data.md)                                                                                                               |
 | **A developer portal out of the box**            | Every tenant gets its own Backstage, Argo CD, and Keycloak (the platform Keycloak first, tenant Keycloaks later), wired to the tenancy model: each organization sees its own catalog and delivers its services from git. | New: portal, GitOps delivery                                                                                                                                                                                                                                        |
@@ -101,6 +102,69 @@ These follow the pattern of the PostgreSQL API ([ADR
 0008](domains/data-services/decisions/0008-crossplane-postgresql-platform-api.md)): a portable
 Crossplane API that controllers reconcile. Kore coordinates it and never
 reconciles it itself.
+
+## Control Plane: The Kore API Is the Way In
+
+_Chosen 2026-12-12, ADR to write._ A bare install sets up only the platform apps that enable
+multi-tenancy. Everything after that goes through the Kore API and the data
+behind it. A CLI is one client of the API, not the only way in.
+
+```mermaid
+graph LR
+  C["Console, CLI, agents"] --> API["Kore API"]
+  API --> DB[("Database: the source of truth")]
+  API -->|"renders custom resources"| S["Rendered store per tenant, no hand edits"]
+  S -->|"sync: a diff and a revert per change"| A["Argo CD"]
+  A --> K["Cluster: one namespace per service"]
+```
+
+- **A database is the source of truth.** A database behind the API holds the
+  desired state. The API renders the Kubernetes custom resources from it, and
+  tenant YAML is no longer committed. _Chosen 2026-12-12, ADR to write._
+- **Rendered YAML goes to a store nobody edits by hand.** The API writes the
+  rendered YAML to a store per tenant, and Argo CD syncs it, so each change
+  has a diff and a revert. _Chosen 2026-12-12, ADR to write._
+- **Namespaces first, virtual clusters later.** Tenants are isolated by
+  namespace first. Virtual clusters come later, as an upsell or for hosting.
+  _Chosen 2026-12-12, ADR to write._
+- **kubectl is break-glass only.** It is for `get`, `logs`, `exec` and
+  `port-forward`. Auditing every kubectl session is suggested, not decided.
+  _Chosen 2026-12-12, ADR to write._
+
+### Access Model: Products, Teams, and Users
+
+_Chosen 2026-12-12, ADR to write._ The access model lives in the API, and the API can render it as custom
+resources.
+
+```mermaid
+graph TD
+  P["Product"] -->|"groups"| S1["Service: checkout"]
+  P -->|"groups"| S2["Service: catalog"]
+  T["Team"] -->|"owns"| S1
+  U["User"] -->|"belongs to or owns"| T
+  U -->|"belongs to or owns"| P
+  S1 --> N["Namespace, labelled with product and team"]
+```
+
+| Object  | What it is                                        | Who gets access                                 |
+| ------- | ------------------------------------------------- | ----------------------------------------------- |
+| Product | A group of services                               | The users who belong to the product or own it   |
+| Team    | The owner of services                             | The users who belong to the team or own it      |
+| User    | A person who belongs to teams and products        | Only what their products and teams give them    |
+| Service | One namespace, labelled with its product and team | The users of its product and of its owning team |
+
+Rules the model keeps:
+
+- **Access comes from membership.** A user's access comes from the products
+  and teams the user belongs to or owns.
+- **One namespace per service.** Each service gets one namespace, labelled
+  with its product and its team.
+- **No access means nothing to see.** A user without access cannot see the
+  namespace or anything attached to it: logs, metrics, databases, domains.
+- **The API hides what Kubernetes cannot.** Kubernetes cannot filter a
+  namespace list, so the API, the console and a kubectl filtering proxy hide
+  the namespaces a user has no access to. capsule-proxy is one example of such
+  a proxy; no proxy is picked yet.
 
 ## Domains and Hosts
 
@@ -480,6 +544,11 @@ What exists or is in flight today, and what the vision adds.
 | Org-scoped telemetry: organization attributes, per-org queries, retention                                                                    | New                                                                                  |
 | Default dashboards and alerts per service, routed to the organization                                                                        | New                                                                                  |
 | Forensic telemetry archive: Quickwit on the object store, fed through Kafka                                                                  | New                                                                                  |
+| Kore API backed by a database that renders the Kubernetes custom resources                                                                   | New                                                                                  |
+| A rendered store per tenant, synced by Argo CD, with a diff and a revert per change                                                          | New                                                                                  |
+| Access model in the API: products, teams, and users                                                                                          | New                                                                                  |
+| A namespace per service, labelled with product and team, hidden without access in the API, the console, and a kubectl filtering proxy        | New                                                                                  |
+| Break-glass kubectl: `get`, `logs`, `exec`, `port-forward`                                                                                   | New                                                                                  |
 | Tenancy API (`Organization`, `Service`)                                                                                                      | New                                                                                  |
 | Quotas and per-organization limits                                                                                                           | New                                                                                  |
 | Golden-path templates (static frontend, Kotlin BFF built with Jib)                                                                           | New                                                                                  |
@@ -563,7 +632,8 @@ What exists or is in flight today, and what the vision adds.
 
 Each Decision links its ADR and is labelled with that ADR's status: "Chosen,
 proposed" while the ADR is proposed, and "Decided" only once it is accepted. The
-numbers stay stable so earlier references still resolve.
+numbers stay stable so earlier references still resolve. "Chosen 2026-12-12, ADR to write" marks a
+decision the owner took on 2026-12-12 that no ADR records yet.
 
 1. **Isolation tier.** Decided (ADR 0037): one shared cluster, a namespace per service
    environment, no Capsule, and vCluster as a later dedicated tier
@@ -622,3 +692,27 @@ numbers stay stable so earlier references still resolve.
     in a Quickwit archive on the object store, fed through Kafka, write-once
     with signed batch digests
     ([ADR 0053](domains/telemetry/decisions/0053-forensic-telemetry-archive.md)).
+18. **Driven by an API.** Chosen 2026-12-12, ADR to write: a bare install sets up only the platform apps
+    that enable multi-tenancy; everything else goes through the Kore API and
+    its data, not only a CLI
+    ([Control Plane](#control-plane-the-kore-api-is-the-way-in)).
+19. **Source of truth.** Chosen 2026-12-12, ADR to write: a database behind the API is the source of
+    truth. The API renders the Kubernetes custom resources, and tenant YAML is
+    no longer committed.
+20. **Rendered store.** Chosen 2026-12-12, ADR to write: the API writes the rendered YAML to a store per
+    tenant that nobody edits by hand, and Argo CD syncs it, with a diff and a
+    revert per change.
+21. **Isolation first.** Chosen 2026-12-12, ADR to write: namespace isolation first; virtual clusters
+    later, as an upsell or for hosting.
+22. **Access model.** Chosen 2026-12-12, ADR to write: in the API, and it can render as custom resources.
+    Products group services, teams own services, and users belong to teams.
+    A user's access comes from the products and teams the user belongs to or
+    owns ([Access Model](#access-model-products-teams-and-users)).
+23. **Namespace visibility.** Chosen 2026-12-12, ADR to write: one namespace per service, labelled with
+    product and team. Without access a user cannot see the namespace or
+    anything attached: logs, metrics, databases, domains. Kubernetes cannot
+    filter namespace lists, so the API, the console and a kubectl filtering
+    proxy hide them; capsule-proxy is one example, and no proxy is picked.
+24. **kubectl.** Chosen 2026-12-12, ADR to write: break-glass only, for `get`, `logs`, `exec` and
+    `port-forward`. Auditing every kubectl session is suggested, not decided.
+25. **License.** Chosen 2026-12-12, ADR to write: open, and parked.

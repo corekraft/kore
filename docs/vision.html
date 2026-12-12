@@ -796,7 +796,7 @@
 
       <section aria-labelledby="board">
         <div class="section-head">
-          <span class="eyebrow">Nine pillars</span>
+          <span class="eyebrow">Ten pillars</span>
           <h2 id="board">The board</h2>
         </div>
         <div class="board">
@@ -837,6 +837,18 @@
                 href="https://github.com/corekraft/kore/blob/main/docs/decisions/0006-istio-ambient-gateway-api.md"
                 >ADR 0006</a
               >
+            </div>
+          </article>
+          <article class="tile">
+            <h3>Driven by an API</h3>
+            <p>
+              A bare install sets up only the platform apps that enable
+              multi-tenancy. Everything else goes through the Kore API and its
+              data, not only a CLI.
+            </p>
+            <div class="chips">
+              <span class="pill new">New: Kore API</span>
+              <span class="pill new">Chosen 2026-12-12, ADR to write</span>
             </div>
           </article>
           <article class="tile">
@@ -1194,6 +1206,161 @@
           >): a portable Crossplane API that controllers reconcile. Kore
           coordinates it and never reconciles it itself.
         </p>
+      </section>
+
+      <section aria-labelledby="control-plane">
+        <div class="section-head">
+          <span class="eyebrow"
+            >Control plane · Chosen 2026-12-12, ADR to write</span
+          >
+          <h2 id="control-plane">The Kore API is the way in</h2>
+          <p class="lede">
+            A bare install sets up only the platform apps that enable
+            multi-tenancy. Everything after that goes through the Kore API and
+            the data behind it. A CLI is one client of the API, not the only way
+            in.
+          </p>
+        </div>
+        <div
+          class="flow"
+          role="img"
+          aria-label="The console, the CLI and agents call the Kore API; the API keeps desired state in a database and renders custom resources into a store per tenant; Argo CD syncs that store into the cluster, one namespace per service"
+        >
+          <div class="stage">
+            <div class="box">
+              <b>Console, CLI, agents</b><small>Clients of the API</small>
+            </div>
+          </div>
+          <div class="arrow" aria-hidden="true">→</div>
+          <div class="stage">
+            <div class="box">
+              <b>Kore API</b><small>Renders the custom resources</small>
+            </div>
+            <div class="box">
+              <b>Database</b><small>The source of truth</small>
+            </div>
+          </div>
+          <div class="arrow" aria-hidden="true">→</div>
+          <div class="stage">
+            <div class="box">
+              <b>Rendered store per tenant</b
+              ><small>Nobody edits it by hand</small>
+            </div>
+          </div>
+          <div class="arrow" aria-hidden="true">→</div>
+          <div class="stage">
+            <div class="box">
+              <b>Argo CD</b><small>A diff and a revert per change</small>
+            </div>
+            <div class="box">
+              <b>Cluster</b><small>One namespace per service</small>
+            </div>
+          </div>
+        </div>
+        <ul class="rules">
+          <li>
+            <strong>A database is the source of truth.</strong
+            ><span
+              >A database behind the API holds the desired state. The API
+              renders the Kubernetes custom resources from it, and tenant YAML
+              is no longer committed.</span
+            >
+          </li>
+          <li>
+            <strong>Rendered YAML goes to a store nobody edits by hand.</strong
+            ><span
+              >The API writes the rendered YAML to a store per tenant, and Argo
+              CD syncs it, so each change has a diff and a revert.</span
+            >
+          </li>
+          <li>
+            <strong>Namespaces first, virtual clusters later.</strong
+            ><span
+              >Tenants are isolated by namespace first. Virtual clusters come
+              later, as an upsell or for hosting.</span
+            >
+          </li>
+          <li>
+            <strong>kubectl is break-glass only.</strong
+            ><span
+              >It is for <code>get</code>, <code>logs</code>,
+              <code>exec</code> and <code>port-forward</code>. Auditing every
+              kubectl session is suggested, not decided.</span
+            >
+          </li>
+        </ul>
+        <div class="section-head">
+          <h3 id="access-model">Access model: products, teams, and users</h3>
+          <p class="lede">
+            The access model lives in the API, and the API can render it as
+            custom resources. Chosen 2026-12-12, ADR to write.
+          </p>
+        </div>
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Object</th>
+                <th>What it is</th>
+                <th>Who gets access</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Product</td>
+                <td>A group of services</td>
+                <td>The users who belong to the product or own it</td>
+              </tr>
+              <tr>
+                <td>Team</td>
+                <td>The owner of services</td>
+                <td>The users who belong to the team or own it</td>
+              </tr>
+              <tr>
+                <td>User</td>
+                <td>A person who belongs to teams and products</td>
+                <td>Only what their products and teams give them</td>
+              </tr>
+              <tr>
+                <td>Service</td>
+                <td>One namespace, labelled with its product and team</td>
+                <td>The users of its product and of its owning team</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <ul class="rules">
+          <li>
+            <strong>Access comes from membership.</strong
+            ><span
+              >A user's access comes from the products and teams the user
+              belongs to or owns.</span
+            >
+          </li>
+          <li>
+            <strong>One namespace per service.</strong
+            ><span
+              >Each service gets one namespace, labelled with its product and
+              its team.</span
+            >
+          </li>
+          <li>
+            <strong>No access means nothing to see.</strong
+            ><span
+              >A user without access cannot see the namespace or anything
+              attached to it: logs, metrics, databases, domains.</span
+            >
+          </li>
+          <li>
+            <strong>The API hides what Kubernetes cannot.</strong
+            ><span
+              >Kubernetes cannot filter a namespace list, so the API, the
+              console and a kubectl filtering proxy hide the namespaces a user
+              has no access to. capsule-proxy is one example of such a proxy; no
+              proxy is picked yet.</span
+            >
+          </li>
+        </ul>
       </section>
 
       <section aria-labelledby="domains">
@@ -2180,6 +2347,39 @@
               </tr>
               <tr>
                 <td>
+                  Kore API backed by a database that renders the Kubernetes
+                  custom resources
+                </td>
+                <td><span class="pill new">New</span></td>
+              </tr>
+              <tr>
+                <td>
+                  A rendered store per tenant, synced by Argo CD, with a diff
+                  and a revert per change
+                </td>
+                <td><span class="pill new">New</span></td>
+              </tr>
+              <tr>
+                <td>Access model in the API: products, teams, and users</td>
+                <td><span class="pill new">New</span></td>
+              </tr>
+              <tr>
+                <td>
+                  A namespace per service, labelled with product and team,
+                  hidden without access in the API, the console, and a kubectl
+                  filtering proxy
+                </td>
+                <td><span class="pill new">New</span></td>
+              </tr>
+              <tr>
+                <td>
+                  Break-glass kubectl: <code>get</code>, <code>logs</code>,
+                  <code>exec</code>, <code>port-forward</code>
+                </td>
+                <td><span class="pill new">New</span></td>
+              </tr>
+              <tr>
+                <td>
                   Tenancy API (<code>Organization</code>, <code>Service</code>)
                 </td>
                 <td><span class="pill new">New</span></td>
@@ -2685,7 +2885,7 @@
               >
             </div>
           </li>
-          <li class="decided wide">
+          <li class="decided">
             <div>
               <strong>Forensic telemetry</strong
               ><span
@@ -2697,6 +2897,85 @@
                 href="https://github.com/corekraft/kore/blob/main/docs/domains/telemetry/decisions/0053-forensic-telemetry-archive.md"
                 >Chosen, proposed · ADR 0053</a
               >
+            </div>
+          </li>
+          <li class="decided">
+            <div>
+              <strong>Driven by an API</strong
+              ><span
+                >A bare install sets up only the platform apps that enable
+                multi-tenancy; everything else goes through the Kore API and its
+                data, not only a CLI.</span
+              ><span class="pill new">Chosen 2026-12-12, ADR to write</span>
+            </div>
+          </li>
+          <li class="decided">
+            <div>
+              <strong>Source of truth</strong
+              ><span
+                >A database behind the API is the source of truth. The API
+                renders the Kubernetes custom resources, and tenant YAML is no
+                longer committed.</span
+              ><span class="pill new">Chosen 2026-12-12, ADR to write</span>
+            </div>
+          </li>
+          <li class="decided">
+            <div>
+              <strong>Rendered store</strong
+              ><span
+                >The API writes the rendered YAML to a store per tenant that
+                nobody edits by hand, and Argo CD syncs it, with a diff and a
+                revert per change.</span
+              ><span class="pill new">Chosen 2026-12-12, ADR to write</span>
+            </div>
+          </li>
+          <li class="decided">
+            <div>
+              <strong>Isolation first</strong
+              ><span
+                >Namespace isolation first; virtual clusters later, as an upsell
+                or for hosting.</span
+              ><span class="pill new">Chosen 2026-12-12, ADR to write</span>
+            </div>
+          </li>
+          <li class="decided">
+            <div>
+              <strong>Access model</strong
+              ><span
+                >In the API, and it can render as custom resources. Products
+                group services, teams own services, and users belong to teams. A
+                user's access comes from the products and teams the user belongs
+                to or owns.</span
+              ><span class="pill new">Chosen 2026-12-12, ADR to write</span>
+            </div>
+          </li>
+          <li class="decided">
+            <div>
+              <strong>Namespace visibility</strong
+              ><span
+                >One namespace per service, labelled with product and team.
+                Without access a user cannot see the namespace or anything
+                attached: logs, metrics, databases, domains. Kubernetes cannot
+                filter namespace lists, so the API, the console and a kubectl
+                filtering proxy hide them; capsule-proxy is one example, and no
+                proxy is picked.</span
+              ><span class="pill new">Chosen 2026-12-12, ADR to write</span>
+            </div>
+          </li>
+          <li class="decided">
+            <div>
+              <strong>kubectl</strong
+              ><span
+                >Break-glass only, for <code>get</code>, <code>logs</code>,
+                <code>exec</code> and <code>port-forward</code>. Auditing every
+                kubectl session is suggested, not decided.</span
+              ><span class="pill new">Chosen 2026-12-12, ADR to write</span>
+            </div>
+          </li>
+          <li class="decided wide">
+            <div>
+              <strong>License</strong><span>Open, and parked.</span
+              ><span class="pill new">Chosen 2026-12-12, ADR to write</span>
             </div>
           </li>
         </ol>
