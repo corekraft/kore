@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 import { expect, test } from "vitest";
-import type { Repository } from "../../src/config/index.js";
+import { findRoot, type Repository } from "../../src/config/index.js";
 import { helmTemplateArgs } from "../../src/platform/index.js";
 import { withAbsoluteChart } from "../../src/testing/index.js";
 import {
@@ -328,4 +330,24 @@ test("through the values kore itself hands, with platform-portal on the job take
     name: "KORE_BACKUP_KIND",
     value: "interim",
   });
+});
+
+test("with database-backups on the rendered daily job matches the golden flag-on render", async () => {
+  const job = cronJob(
+    render(await vpsRepository(true, copyFacts), contractJob, [
+      "--show-only",
+      "templates/backup-job.yaml",
+    ]),
+  );
+  expect(job).toEqual(
+    JSON.parse(
+      await readFile(
+        join(
+          await findRoot(),
+          "tools/kore/integration/platform/backup-job-flag-on.json",
+        ),
+        "utf8",
+      ),
+    ),
+  );
 });
