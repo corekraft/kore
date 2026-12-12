@@ -8,6 +8,7 @@ import {
   readOverlay,
   withFlagOn,
 } from "../flag/index.js";
+import type { FileSystem } from "../runtime/index.js";
 import { openLedger } from "./ledger-commands.js";
 import { noOutcomeMessage } from "./flag-activate-messages.js";
 import { provenanceOn } from "./outcome-provenance.js";
@@ -16,7 +17,10 @@ import { fakeContext, fakeLedger, NOW } from "./command-support.js";
 
 vi.mock("../idea/index.js", () => ({ IdeaRepository: vi.fn() }));
 vi.mock("./ledger-commands.js");
-vi.mock("./flag-activate-messages.js");
+vi.mock("./flag-activate-messages.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./flag-activate-messages.js")>()),
+  noOutcomeMessage: vi.fn(),
+}));
 vi.mock("./outcome-provenance.js");
 vi.mock("../flag/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../flag/index.js")>()),
@@ -42,8 +46,13 @@ const CLEARANCE = {
   source: "release-gate-clearance" as const,
 };
 
-const flagContext = (environment: string) =>
-  fakeContext({ options: { environment }, operand: FLAG });
+const flagContext = (environment: string) => {
+  const fake = fakeContext({ options: { environment }, operand: FLAG });
+  fake.deps.fs.readdir = vi.fn<FileSystem["readdir"]>(() =>
+    Promise.resolve([]),
+  );
+  return fake;
+};
 
 beforeEach(() => {
   vi.mocked(readManifestText).mockResolvedValue('{"flags":[]}');
