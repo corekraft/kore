@@ -129,6 +129,16 @@ test("the flag is declared off in the local overlay, and the role reads it from 
   );
   assert.match(
     defaults,
-    /agents_delivery_enabled: "\{\{ agents_local_environment\.features\['kore-delivery-parent'\] \| default\(false\) \}\}"/,
+    /agents_delivery_enabled: "\{\{ agents_loop_host and agents_local_environment\.features\['kore-delivery-parent'\] \| default\(false\) \}\}"/,
   );
+});
+
+test("the delivery parent stays off on the agent runner, since its inventory sets agents_loop_host to false", async () => {
+  const inventory = await readRoot("infra/hosts/vps/inventory.yaml");
+  const runner = inventory
+    .split("    kore-agent-runner:\n")[1]
+    ?.split(/\n {4}\S/)[0];
+
+  assert.ok(runner, "the inventory has a kore-agent-runner entry");
+  assert.match(runner, /^ {6}agents_loop_host: false$/m);
 });
