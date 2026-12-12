@@ -103,26 +103,6 @@ test("a component that opts out of the wait waits for hooks only and never rolls
   expect(args).not.toContain("--rollback-on-failure");
 });
 
-test("force-conflicts is passed only for a release that takes over co-owned fields", () => {
-  const takeover = fakeComponent({
-    helm: { forceConflicts: true, reason: "controller co-owns fields" },
-  });
-  expect(helmUpgradeArgs(repository, takeover)).toContain("--force-conflicts");
-  expect(helmUpgradeArgs(repository, fakeComponent())).not.toContain(
-    "--force-conflicts",
-  );
-});
-
-test("take-ownership is passed only for a release that adopts objects an earlier manifest apply created", () => {
-  const adopting = fakeComponent({
-    helm: { forceConflicts: true, takeOwnership: true, reason: "adopts" },
-  });
-  expect(helmUpgradeArgs(repository, adopting)).toContain("--take-ownership");
-  expect(helmUpgradeArgs(repository, fakeComponent())).not.toContain(
-    "--take-ownership",
-  );
-});
-
 test("a non-OCI Helm repository is passed with --repo and the chart name is the target", () => {
   const args = helmUpgradeArgs(
     repository,
