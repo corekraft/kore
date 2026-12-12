@@ -34,9 +34,12 @@ function refused(
   response: ApiResponse,
 ): Error {
   const { namespace, configMap } = options;
-  return new Error(
-    `${action} the freshness record ConfigMap ${configMap} in ${namespace} failed with HTTP ${response.status}: ${response.body.trim()}. The backup job's Role in ${namespace} must grant get, create and update on ConfigMaps there`,
-  );
+  const prefix = `${action} the freshness record ConfigMap ${configMap} in ${namespace} failed with HTTP ${response.status}: ${response.body.trim()}.`;
+  const remedy =
+    response.status === 401 || response.status === 403
+      ? `The backup job's Role in ${namespace} must grant get, create and update on ConfigMaps there`
+      : "The record was not written; run the backup job again to write it";
+  return new Error(`${prefix} ${remedy}`);
 }
 
 export function freshnessStore(options: FreshnessStoreOptions): FreshnessStore {

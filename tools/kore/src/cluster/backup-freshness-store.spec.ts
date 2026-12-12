@@ -54,6 +54,17 @@ test("a later record keeps the other databases' records and writes back the vers
   });
 });
 
+test("a write the API answers with a conflict names the status and says to rerun the backup, without blaming the Role", async () => {
+  const request = vi
+    .fn<ApiRequest>()
+    .mockResolvedValueOnce({ status: 200, body: JSON.stringify({ data: {} }) })
+    .mockResolvedValueOnce({ status: 409, body: "conflict" });
+
+  await expect(store(request).put("pg-main", RECORD)).rejects.toThrow(
+    `updating the freshness record ConfigMap ${CONFIG_MAP} in ${NAMESPACE} failed with HTTP 409: conflict. The record was not written; run the backup job again to write it`,
+  );
+});
+
 test("a read the API refuses names the ConfigMap, its namespace and the verbs the job's Role grants", async () => {
   const request = vi
     .fn<ApiRequest>()
