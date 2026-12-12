@@ -57,9 +57,10 @@ The namespace of each Service does not change while
    self-heal restores any object that a person removes while the old delivery
    is still applied. Change the record, then wait for the sync. Remove nothing.
 3. **Check the sign-in target.** A person runs the golden-path sign-in check
-   with `KORE_SIGNIN_SERVICE=golden-path-example` and records the result. The
-   check reads the organization from the record, so it calls
-   `golden-path-example.canary.kore.internal`.
+   with `KORE_SIGNIN_SERVICE=golden-path-example` and records the result. With
+   the flag off, the check calls `golden-path-example.platform.kore.internal`.
+   Once the activation turns the flag on in local, the check reads the
+   organization from the record and calls `golden-path-example.canary.kore.internal`.
 4. **Check the names resolve.** Step B2 checks that
    `golden-path-example.canary.kore.internal` resolves, and step B3 checks the
    gateway answer for it. Step B1 reads the host of `delivery-probe`; no step
@@ -139,7 +140,7 @@ needs its own ticket and decision.
 Run these commands on the local host, in order. Each read names its context,
 `k3d-kore-local`. None of them changes the cluster. Each step gives the result
 it must show. Part A runs with the flag change, which is [feat(suborgs): gate the record organization host behind a local flag](https://github.com/corekraft/kore/pull/5015). Part
-B runs after the records and the quota, which are [feat(suborgs): name canary for the two local Services and raise its pod quota](https://github.com/corekraft/kore/pull/5054), have merged.
+B runs after the records and the quota, which are [feat(suborgs): name canary for the two local Services and raise its pod quota](https://github.com/corekraft/kore/pull/5084), have merged.
 
 ### Part A: the flag change, with the records as they are
 
@@ -170,7 +171,7 @@ A4. Run the golden-path sign-in check on local:
 Expected: the check passes both assertions, `signed-in call succeeds` and
 `request with no sign-in is refused`.
 
-### Part B: the records and the canary quota, after [feat(suborgs): name canary for the two local Services and raise its pod quota](https://github.com/corekraft/kore/pull/5054) merges
+### Part B: the records and the canary quota, after [feat(suborgs): name canary for the two local Services and raise its pod quota](https://github.com/corekraft/kore/pull/5084) merges
 
 Steps B2 to B5 cover `golden-path-example` only. No step reads a service's
 namespace, because the move to the canary namespace needs `suborg-tenancy`,
@@ -182,9 +183,10 @@ B1. Read the hosts of every route:
 
 Expected: `golden-path-example` and `delivery-probe` are on
 `<service>.canary.kore.internal`, and `undercurrent` is on
-`undercurrent.canary.kore.internal`. Part B runs with the flag on in local, which
-the activation sets after the local live check. The live check turns it on in a
-throwaway copy of the local overlay, so the committed overlay stays false.
+`undercurrent.canary.kore.internal`. Part B needs the flag on in local. The activation turns it on after the local
+live check, so Part B runs after that activation. The copy steps below check the
+overlay offline. Steps B1 to B6 read the live cluster, and Argo CD sets the
+cluster from git, so only the activation changes the cluster; no copy does.
 
 B2. Check the name resolves through the platform DNS:
 
@@ -218,6 +220,35 @@ because the canary namespace is created by the suborg composition:
 Expected while `suborg-tenancy` is off: `NotFound`. Expected once it is on:
 `13`. Until then, the memory admission question in this runbook stays open,
 because no pod runs in the canary namespace to test it.
+
+## Throwaway copy of the local overlay
+
+These steps check the local overlay with the flag on, offline. They change
+neither the committed overlay nor the cluster, and they need no cluster.
+
+C1. Make the copy of the parts of the repository that the checks read:
+
+    THROW=$(mktemp -d) && mkdir -p "$THROW/infra" "$THROW/docs" && cp -r infra/. "$THROW/infra/" && cp -r apps "$THROW/apps" && cp -r docs/decisions "$THROW/docs/decisions"
+
+Expected: the command exits 0, and `ls "$THROW/infra/environments/local/environment.yaml"` prints that path.
+
+C2. Turn the flag on in the copy only:
+
+    sed -i 's/"record-organization-host": false,/"record-organization-host": true,/' "$THROW/infra/environments/local/environment.yaml"
+
+Expected: `grep -n '"record-organization-host"' "$THROW/infra/environments/local/environment.yaml"` prints `true`, and `grep -n '"record-organization-host"' infra/environments/local/environment.yaml` still prints `false`.
+
+C3. Run the overlay check against the copy:
+
+    cd tools/kore && KORE_ROOT="$THROW" ./node_modules/.bin/vitest run --config vitest.integration.config.ts integration/config/service-registrations.spec.ts -t "holds record-organization-host off"
+
+Expected: the check fails with an assertion that the flag is `true`. That failure shows the copy was read and holds the flag on. A pass would mean the copy was not read.
+
+C4. Delete the copy:
+
+    cd ../.. && rm -rf "$THROW"
+
+Expected: `ls "$THROW"` reports that no such file or directory exists.
 
 ## The flag
 
