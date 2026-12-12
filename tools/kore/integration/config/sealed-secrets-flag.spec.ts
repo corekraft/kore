@@ -29,8 +29,30 @@ interface ControllerValues {
   image: { registry: string; repository: string; tag: string };
 }
 
-async function readJson<T>(repository: Repository, path: string): Promise<T> {
-  return JSON.parse(await readFile(join(repository.root, path), "utf8")) as T;
+function isObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
+function isApprovedImages(value: unknown): value is ApprovedImages {
+  return isObject(value) && Array.isArray(value.images);
+}
+
+function isVersions(value: unknown): value is Versions {
+  return isObject(value) && isObject(value.components);
+}
+
+function isControllerValues(value: unknown): value is ControllerValues {
+  return isObject(value) && isObject(value.image);
+}
+
+async function readJson(
+  repository: Repository,
+  path: string,
+): Promise<unknown> {
+  const value: unknown = JSON.parse(
+    await readFile(join(repository.root, path), "utf8"),
+  );
+  return value;
 }
 
 for (const name of overlays) {
@@ -92,19 +114,18 @@ test("the sealed-secrets readiness is its controller deployment", async () => {
 
 test("the sealed-secrets chart is pinned by exact version in the versions catalog", async () => {
   const repository = await loadRepository("nonprod");
-  const versions = await readJson<Versions>(
-    repository,
-    "infra/catalog/versions.yaml",
-  );
+  const versions = await readJson(repository, "infra/catalog/versions.yaml");
+  assert.ok(isVersions(versions));
   assert.equal(versions.components["sealed-secrets"], "2.22.0");
 });
 
 test("the controller image is approved by its exact tag and digest, for the sealed-secrets component", async () => {
   const repository = await loadRepository("nonprod");
-  const approved = await readJson<ApprovedImages>(
+  const approved = await readJson(
     repository,
     "infra/catalog/approved-images.yaml",
   );
+  assert.ok(isApprovedImages(approved));
   const entries = approved.images.filter(
     (entry) => entry.name === "sealed-secrets-controller",
   );
@@ -124,7 +145,8 @@ test("the controller values pin the approved image by registry, repository and d
   assert.deepEqual(paths, [
     "infra/environments/common/values/sealed-secrets.yaml",
   ]);
-  const values = await readJson<ControllerValues>(repository, paths[0] ?? "");
+  const values = await readJson(repository, paths[0] ?? "");
+  assert.ok(isControllerValues(values));
   assert.equal(values.image.registry, "docker.io");
   assert.equal(values.image.repository, "bitnami/sealed-secrets-controller");
   assert.equal(values.image.tag, `0.41.2@${chartDigest}`);
