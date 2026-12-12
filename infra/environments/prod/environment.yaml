@@ -57,7 +57,13 @@
       "external-gateway-suborg-routes": false,
       "k3s-kubelet-reserves": false,
       "golden-path-follow-main": false,
-      "epyc-public-ports": false
+      "epyc-public-ports": false,
+      "undercurrent-delivery": false,
+      "golden-path-databases": false,
+      "in-cluster-ca": false,
+      "platform-shared-gateway": false,
+      "golden-path-signin": false,
+      "keycloak-public-route": false
     },
   "secrets": { "storeName": "platform-secrets", "sourceNamespace": "external" },
   "telemetry":

@@ -119,6 +119,51 @@
     group: "{{ agents_user }}"
     mode: "0755"
 
+- name: Install the keyring package the gh reader wrapper's token needs
+  ansible.builtin.apt:
+    name:
+      - keyutils
+    state: present
+  when: agents_gh_reader_enabled
+
+- name: Install the gh reader wrapper ahead of the mise shim
+  ansible.builtin.copy:
+    src: gh-reader-wrapper
+    dest: "/home/{{ agents_user }}/.local/bin/gh"
+    owner: "{{ agents_user }}"
+    group: "{{ agents_user }}"
+    mode: "0755"
+  when: agents_gh_reader_enabled
+
+- name: Remove the gh reader wrapper while its flag is off
+  ansible.builtin.file:
+    path: "/home/{{ agents_user }}/.local/bin/gh"
+    state: absent
+  when: not agents_gh_reader_enabled
+
+- name: Create the agent's kore configuration directory
+  ansible.builtin.file:
+    path: "/home/{{ agents_user }}/.config/kore"
+    state: directory
+    owner: "{{ agents_user }}"
+    group: "{{ agents_user }}"
+  when: agents_gh_reader_enabled
+
+- name: Render the gh reader wrapper's configuration
+  ansible.builtin.template:
+    src: gh-reader.conf.j2
+    dest: "/home/{{ agents_user }}/.config/kore/gh-reader.conf"
+    owner: "{{ agents_user }}"
+    group: "{{ agents_user }}"
+    mode: "0644"
+  when: agents_gh_reader_enabled
+
+- name: Remove the gh reader wrapper's configuration while its flag is off
+  ansible.builtin.file:
+    path: "/home/{{ agents_user }}/.config/kore/gh-reader.conf"
+    state: absent
+  when: not agents_gh_reader_enabled
+
 - name: Remove the old herdr link and shim
   ansible.builtin.file:
     path: "{{ item }}"

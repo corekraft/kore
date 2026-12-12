@@ -56,7 +56,13 @@
       "app-image-ghcr-pull": false,
       "external-gateway-suborg-routes": false,
       "golden-path-follow-main": false,
-      "k3s-kubelet-reserves": false
+      "k3s-kubelet-reserves": false,
+      "undercurrent-delivery": false,
+      "golden-path-databases": false,
+      "in-cluster-ca": false,
+      "platform-shared-gateway": false,
+      "golden-path-signin": false,
+      "keycloak-public-route": false
     },
   "secrets": { "storeName": "platform-secrets", "sourceNamespace": "external" },
   "telemetry":

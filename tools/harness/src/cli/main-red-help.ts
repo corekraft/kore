@@ -2,7 +2,7 @@ import type { CommandHelp } from "../runtime/index.js";
 
 export const mainRedHelp: CommandHelp = {
   purpose:
-    "Reads whether main is red. Main is red while a push run of check.yml on main is still running, ended with a conclusion other than success, or is unreadable, and no clear answers it: a rerun that passed, or a merged pull request whose body has a Repairs line that names the failed run and whose full run passed on its head. A later green push run clears nothing. It reads the newest page of push runs through gh, and prints each red run with its commit, its link and its id. It exits 1 while main stays red, or while the red state cannot be read. It changes nothing.",
+    "Reads whether main is red. Main is red while a push run of check.yml on main has ended with a conclusion other than success, is still running as a rerun, or is unreadable, and no clear answers it. A first attempt that is still running is not red. The clears are: a rerun that passed; a merged pull request whose body has a Repairs line that names the failed run and whose full run passed on its head; and a full run dispatched on main, at or after the failed commit, that passed. A later green push run clears nothing. It reads the newest page of push runs through gh, and prints each red run with its commit, its link, its id and the fixes. It exits 1 while main stays red, or while the red state cannot be read. It changes nothing.",
   when: "Before an admin merge, and when harness judge merge refuses a pull request for a red main, to see which run is red and how to clear it.",
   whenNot:
     "To read a workflow other than check.yml, or a push run of a branch other than main.",

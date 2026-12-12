@@ -17,6 +17,7 @@ const failedRun: RedRun = {
     conclusion: "failure",
     headSha: "abcdef1234567890",
     url: "https://github.com/corekraft/kore/actions/runs/8",
+    attempt: 1,
   },
   reason: "failed",
 };
@@ -31,7 +32,7 @@ describe("harness main-red status", () => {
     const { context, stdout } = contextOf(undefined);
     expect(await mainRedStatusCommand.run(context)).toBe(1);
     expect(stdout).toHaveBeenCalledWith(
-      "main is red. The check run 8 of commit abcdef1 on main failed: https://github.com/corekraft/kore/actions/runs/8.\n",
+      "main is red. The check run 8 of commit abcdef1 on main failed: https://github.com/corekraft/kore/actions/runs/8. Fix it: rerun run 8 with `gh run rerun 8 --repo corekraft/kore`; or open a pull request whose body has the line `Repairs: 8` and whose full run passes on its head; or while main stays red, have a person dispatch `gh workflow run full.yml --ref main` and let it pass.\n",
     );
   });
 
