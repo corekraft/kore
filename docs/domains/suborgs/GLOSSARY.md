@@ -116,10 +116,10 @@ to it. No team makes one until a person decides how end users sign in
 ([Each Service field names its owner and a negative test](decisions/0262-each-service-field-names-its-owner-and-a-negative-test.md)).
 _Avoid_: App client, OIDC client
 
-- [Service](../context-map.md#app-model): shared (context map)
+- [Service](../app-model.md): shared (context map)
 
-- [Suborg](../context-map.md#app-model): shared (context map)
+- [Suborg](../app-model.md): shared (context map)
 
-- [Suborg namespace](../context-map.md#app-model): shared (context map)
+- [Suborg namespace](../app-model.md): shared (context map)
 
-- [Grant](../context-map.md#app-model): shared (context map)
+- [Grant](../app-model.md): shared (context map)

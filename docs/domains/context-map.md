@@ -47,7 +47,7 @@ amended by the owner's
 [domain map decisions](../../infra/plans/18-product-lanes.md#domain-map-decisions-owner-2026-11-28-on-recommendation)
 and the domains grilling of 2026-11-28 (spec #2157). The terms used here
 (domain, dormant domain, domain product, cross-domain product, charter) are
-defined in [Product lanes](#product-lanes), below in this map.
+defined in [Product lanes](product-lanes.md).
 
 ## Slugs
 
@@ -416,7 +416,7 @@ terms today:
 
 - **Product lanes:** capability, domain, dormant domain, domain product,
   cross-domain product, charter, context map and platform-wide ADR, defined
-  below under [Product lanes](#product-lanes), and code domain, defined below
+  in [Product lanes](product-lanes.md), and code domain, defined below
   under [Testing](#testing).
 - **Lane:** defined below under [Lane](#lane), since the product-lane terms use
   it without defining it.
@@ -425,12 +425,12 @@ terms today:
   [Delivery loop](#delivery-loop); outcome stays in the
   [root glossary](../../GLOSSARY.md#delivery-loop).
 - **Flags:** feature flag, environment flag, harness flag, flag manifest, proof
-  run, retirement, defined below under [Flags](#flags).
+  run, retirement, defined in [Flags](flags.md).
 - **Work graph:** shape, needed-to-build edge, needed-to-prove edge, hot-file
   edge, contract test and merge queue, defined below under
   [Work graph](#work-graph).
 - **App model:** service, suborg, suborg namespace, app record, grant, defined
-  below under [App model](#app-model).
+  in [App model](app-model.md).
 - **Change safety:** capacity budget and maintenance window, defined below
   under [Change safety](#change-safety), not in the root glossary.
 - **Domain terms that two or more domains use in one sense:** Argo CD,
@@ -448,7 +448,7 @@ terms today:
 The line of work the factory runs for one product: its own backlog, researcher,
 challenger, judge and workers. A domain product's lane builds one domain, and a
 cross-domain product's lane owns the integration of the domains it needs
-([Product lanes](#product-lanes)). The factory runs one lane per
+([Product lanes](product-lanes.md)). The factory runs one lane per
 product ([ADR 0190](../decisions/0190-lanes-are-products-built-from-capabilities.md)).
 
 ### Change safety
@@ -569,106 +569,6 @@ _Avoid_: Auto-approval, lazy consensus
 The one place the owner reads decisions waiting for them, sorted by how many
 items each unblocks.
 _Avoid_: Owner queue, needs-the-owner list
-
-#### Flags
-
-**Feature flag**:
-A flag that holds back a platform capability until it is proven live. It is
-retired once it is on in every environment it applies to.
-_Avoid_: Toggle, switch
-
-**Environment flag**:
-A flag that selects how one kind of environment is built, not a capability. It
-stays a flag and is never retired.
-_Avoid_: Feature flag, environment variable
-
-**Harness flag**:
-A flag for the delivery loop's own tooling. It is read where the loop runs, not
-in the cluster.
-_Avoid_: Platform flag
-
-**Flag manifest**:
-The one file that declares each flag's kind, the environments it applies to and
-the flags it requires.
-_Avoid_: Flag registry, flag list
-
-**Proof run**:
-A live run that turns one new flag on in an environment from the pull request
-that carries it, using only release chart and image locks, to produce that
-flag's outcome.
-_Avoid_: Test run, canary
-
-**Retirement**:
-Deleting a feature flag, its off path and their tests once it has soaked.
-_Avoid_: Cleanup, removal
-
-#### App model
-
-**Service**:
-The deployed unit of an application: one name, one suborg, one set of components, one app record. A repository may hold several.
-_Avoid_: App (informal only), microservice, workload
-
-**Suborg**:
-An organization one level below the tenant root. It is the namespace, quota and trust boundary of its services, the second label of their hostnames, and may be a short-lived sandbox that is torn down whole.
-_Avoid_: Team, project, tenant
-
-**Suborg namespace**:
-The one namespace a suborg's services share, named exactly like the suborg and owned by the platform, never by Argo CD or a service.
-_Avoid_: App namespace, service namespace
-
-**App record**:
-The pair of files in the Kore repository that describe one service: the spec file, which people review, and the release file, which only the platform writes.
-_Avoid_: Registration, service manifest
-
-**Grant**:
-An entry in a service's spec that lets another named service in another suborg reach it. Without one, traffic between suborgs is denied.
-_Avoid_: Allow rule, exception
-
-#### Product lanes
-
-**Capability**:
-One thing the platform offers, said in user terms, such as "an operator
-restores a database into a scratch copy". It climbs from decided to contract,
-built behind a flag, proven and live.
-_Avoid_: Feature, story
-
-**Domain**:
-A set of capabilities that share vocabulary, invariants and data, and change
-together. It is found by grouping capabilities, never by folder, and it owns
-the code it declares.
-_Avoid_: Code domain, area, topic lane
-
-**Dormant domain**:
-A domain with no open work. It has a charter, capabilities, a glossary and
-ADRs, but no lane until work arrives.
-_Avoid_: Inactive domain, legacy area
-
-**Domain product**:
-The lane that builds one domain. It is the domain, with its own backlog,
-researcher, challenger, judge and workers.
-_Avoid_: Topic lane, team
-
-**Cross-domain product**:
-A lane that owns a result needing several domains. It owns only the
-integration: the end-to-end contract, the glue, the end-to-end live proof and
-the activation. It asks domains for capabilities and never changes their code.
-_Avoid_: Epic, integration team
-
-**Charter**:
-A domain's statement of what it offers and refuses, its invariants and the
-code it owns.
-_Avoid_: Mission, README
-
-**Context map**:
-The list of domains and cross-domain products, how they depend on each other,
-the terms they share and the terms that mean different things in different
-domains.
-_Avoid_: Domain map, architecture diagram
-
-**Platform-wide ADR**:
-An ADR that sets a rule for how the whole repository or factory works, or binds
-many domains. It stays at the root; every other ADR lives with its domain.
-_Avoid_: Global ADR, shared ADR
 
 #### Testing
 
