@@ -94,8 +94,12 @@ description = "Render the golden-path charts with real helm and check that the n
 run = "cd tools/kore && npx vitest run --config vitest.integration.config.ts integration/config/golden-path-bff-no-tokens-chart.spec.ts"
 
 [tasks.test-epyc-ingress]
-description = "Render the kore-epyc ingress proxy config with ansible-playbook, offline: the flag gate, the SNI and Host routes, the refusals and the task gate. No cluster and no host change"
+description = "Render the kore-epyc ingress proxy config with ansible-playbook, offline: the flag gate, the SNI routes, the port-80 refusal, the node-port and interface refusals and the task gate. No cluster and no host change"
 run = "cd tools/kore && npx vitest run --config vitest.integration.config.ts integration/config/vps-epyc-ingress.spec.ts"
+
+[tasks.test-golden-path-follow-main-chart]
+description = "Render the golden-path delivery chart with real helm and check that revision accepts a full commit sha or the exact word main, and refuses any other branch or tag. An integration spec that needs helm, so it is given to pr evidence as a --test rather than run on a laptop"
+run = "cd tools/kore && npx vitest run --config vitest.integration.config.ts integration/config/golden-path-follow-main-chart.spec.ts"
 
 [tasks.test-integration]
 description = "Run the integration tier of tools/kore and tools/harness: real units together, no cluster. Not part of the default test run or the commit hook"

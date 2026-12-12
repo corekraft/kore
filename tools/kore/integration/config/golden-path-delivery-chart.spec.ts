@@ -156,8 +156,8 @@ test("a missing template lock entry fails the render rather than rendering a par
   assert.match(message, /kotlin-bff/);
 });
 
-test("a branch name is refused as the revision so the sync follows a reviewed commit", async () => {
-  const message = await failure(delivery("--set", "revision=main"));
+test("a branch name other than main is refused as the revision so the sync follows a reviewed commit", async () => {
+  const message = await failure(delivery("--set", "revision=release"));
   assert.match(message, /revision/);
 });
 
