@@ -49,6 +49,7 @@ test("the platform barrel exposes exactly the runtime names its callers use", ()
       "helmRenderer",
       "helmTemplateArgs",
       "helmUpgradeArgs",
+      "hostAddressProblems",
       "imageInventoryStatusName",
       "platformClaimsStatus",
       "platformDestroy",

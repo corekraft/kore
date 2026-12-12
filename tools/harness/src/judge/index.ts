@@ -199,6 +199,17 @@ export {
 export {
   JUDGE_DEFAULTS_PATH,
   JUDGE_LABEL,
+  JUDGE_REPOSITORY,
   QUEUE_FLAG,
+  QUEUE_REPOSITORIES,
   judgeHostOf,
+  nextCandidate,
+  parseCandidates,
+  type Candidate,
 } from "./queue.js";
+export {
+  holdText,
+  runQueue,
+  type QueuePorts,
+  type QueueReport,
+} from "./queue-run.js";

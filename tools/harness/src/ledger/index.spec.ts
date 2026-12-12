@@ -61,6 +61,7 @@ describe("the ledger barrel", () => {
       "parseCutoff",
       "parseEvent",
       "planTerminals",
+      "pollAttemptPath",
       "pollBudget",
       "pollEvery",
       "pollGithub",

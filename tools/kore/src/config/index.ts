@@ -1,6 +1,7 @@
 export {
   alertEmailErrors,
   alertEmailHelmArgs,
+  refuseAlertRemoval,
   smtpSecretName,
   smtpSecretNamespace,
 } from "./alert-email.js";
@@ -136,6 +137,7 @@ export {
   componentGatedOff,
   readinessGatedOff,
   driftListingMappingsFlag,
+  k3dSecretsEncryptionFlag,
   enabledComponents,
   featureEnabled,
   featureHelmArgs,
