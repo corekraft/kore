@@ -17,7 +17,6 @@ const FILES = [
   "README.md",
   "GLOSSARY.md",
   "docs/index.md",
-  "docs/vision.md",
 ];
 
 const FLAGS_KEPT_UNTIL_1802 = [".claude/agents/", "skills/write-adr/"];
