@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { judgeApproval } from "./judge-approval-support.js";
 import { run } from "../../src/cli/index.js";
+import { fullRunView } from "./judge-full-jobs-support.js";
 import { testHarness, type FakeResponse } from "../../src/testing/index.js";
 export const REPO = "corekraft/kore";
 export const BUNDLE = "file:///repo/skills/bin/harness.mjs";
@@ -191,11 +192,7 @@ function fullRunResponses(s: Scenario): FakeResponse[] {
     {
       match: (c, a) => c === "gh" && a[0] === "run" && a[1] === "view",
       result: {
-        stdout: JSON.stringify({
-          status: "completed",
-          url: RUN_URL,
-          jobs: s.fullJobs ?? [{ name: "full", conclusion: "success" }],
-        }),
+        stdout: fullRunView(RUN_URL, s.fullJobs),
       },
     },
   ];

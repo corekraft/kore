@@ -583,6 +583,11 @@
       },
       { "name": "main-red-gate", "kind": "harness", "applies": ["local"] },
       {
+        "name": "judge-merged-result",
+        "kind": "harness",
+        "applies": ["local"]
+      },
+      {
         "name": "workflow-permissions-unreadable-on",
         "kind": "harness",
         "applies": ["local"]
