@@ -258,7 +258,7 @@ export async function readMergeQueue(
   const priorities = itemsOf({
     issues,
     edges: graph.edges,
-    priorities: await bdPriorities(context.deps.runner, root),
+    priorities: await bdPriorities(context.deps, root),
     ranking,
     products: productsOf(graph),
   });
