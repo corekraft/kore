@@ -86,6 +86,34 @@ describe("the reader serves the checks a fresh cache holds for the pull request"
   });
 });
 
+describe("the reader refuses a poll it cannot trust, so the wait reads GitHub directly", () => {
+  it("refuses a poll attempt stamp it cannot read, so a failed poll is never trusted", async () => {
+    const fs = filesOf({
+      [PATH]: cacheText(),
+      [`${PATH}.last-request`]: "not a time",
+    });
+
+    expect(await readCachedChecks({ fs, clock: clock() }, target)).toEqual({
+      ok: false,
+      warning: expect.stringMatching(/harness ledger poll-read-cache/),
+    });
+  });
+
+  it("refuses a read that a failed poll followed, so an old check result is never current", async () => {
+    const fs = filesOf({
+      [PATH]: cacheText(),
+      [`${PATH}.last-request`]: readAt(-1_000),
+    });
+
+    expect(await readCachedChecks({ fs, clock: clock() }, target)).toEqual({
+      ok: false,
+      warning: expect.stringMatching(
+        /poll of GitHub started .* gh auth status/,
+      ),
+    });
+  });
+});
+
 describe("the reader refuses a cache it cannot trust, so the wait reads GitHub directly", () => {
   it("treats a cache with no read time, an unreadable one or a future read time as stale", async () => {
     const texts = [
@@ -113,20 +141,6 @@ describe("the reader refuses a cache it cannot trust, so the wait reads GitHub d
     expect(await readCachedChecks({ fs, clock: clock() }, target)).toEqual({
       ok: false,
       warning: expect.stringMatching(/cannot be read, so pr checks/),
-    });
-  });
-
-  it("refuses a read that a failed poll followed, so an old check result is never current", async () => {
-    const fs = filesOf({
-      [PATH]: cacheText(),
-      [`${PATH}.last-request`]: readAt(-1_000),
-    });
-
-    expect(await readCachedChecks({ fs, clock: clock() }, target)).toEqual({
-      ok: false,
-      warning: expect.stringMatching(
-        /poll of GitHub started .* gh auth status/,
-      ),
     });
   });
 

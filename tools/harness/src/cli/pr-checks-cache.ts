@@ -56,6 +56,11 @@ export async function readCachedChecks(
   const attempt = pollAttemptPath(path);
   if (await deps.fs.exists(attempt)) {
     const started = Date.parse((await deps.fs.readFile(attempt)).trim());
+    if (Number.isNaN(started)) {
+      return refuse(
+        `The poll attempt stamp at ${attempt} cannot be read, so pr checks cannot tell whether the last poll failed, and read GitHub directly. ${REFRESH}`,
+      );
+    }
     if (started > read) {
       return refuse(
         `A poll of GitHub started at ${new Date(started).toISOString()}, after the cache was read at ${cache.polledAt}, and wrote no newer cache, so pr checks read GitHub directly. Check gh auth status, then run harness ledger poll-read-cache.`,
