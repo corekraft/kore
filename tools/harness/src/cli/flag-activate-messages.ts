@@ -24,6 +24,8 @@ const BASIS: Record<ProofSource, string> = {
   "owner-waiver": " under an owner waiver, not a live run",
   "release-gate-clearance":
     " under a release-gate clearance of local proof, not a live run",
+  "nonprod-clearance":
+    " under a green live run on nonprod that clears it for prod, not a live run in prod",
 };
 
 export function activationReport(
