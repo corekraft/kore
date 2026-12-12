@@ -5,7 +5,7 @@ date: 2026-12-12
 last-verified: 2026-12-12
 ---
 
-# ADR 0267: One ingress host on kore-epyc passes public 80 and 443 by SNI to each cluster, and each cluster ends its own TLS
+# ADR 0269: One ingress host on kore-epyc passes public 80 and 443 by SNI to each cluster, and each cluster ends its own TLS
 
 Source: [`infra/plans/23-undercurrent-on-corekraft.md` § The Live Point](../../../../infra/plans/23-undercurrent-on-corekraft.md#the-live-point)
 

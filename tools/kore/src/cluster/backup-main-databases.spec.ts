@@ -2,6 +2,7 @@ import { beforeEach, expect, test, vi } from "vitest";
 import { backupProgram } from "./backup-main.js";
 import { backupConfigFromEnv } from "./backup-config.js";
 import {
+  freshnessRecorder,
   parseBatchDatabases,
   runBackup,
   runBackupBatch,
@@ -155,6 +156,19 @@ test("a database is backed up as its own job, under its namespace and cluster, w
       kind: "interim",
       recipients: RECIPIENTS,
     }),
+  );
+});
+
+test("a database's backup run records its freshness through the recorder the batch builds from its environment", async () => {
+  const record = vi.fn(async () => {});
+  vi.mocked(freshnessRecorder).mockReturnValue(record);
+  await batch();
+  await backupOne()(LEADS);
+
+  expect(freshnessRecorder).toHaveBeenCalledWith({});
+  expect(runBackup).toHaveBeenCalledWith(
+    expect.objectContaining({ record }),
+    expect.objectContaining({ cluster: "leads-db" }),
   );
 });
 
