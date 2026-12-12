@@ -5,7 +5,11 @@ metadata:
   namespace: kore-system
 spec:
   parentRefs:
-    - {group: gateway.networking.k8s.io, kind: Gateway, name: kore-gateway-external, namespace: kore-system, sectionName: http}
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      name: kore-gateway-external
+      namespace: kore-system
+      sectionName: http
   rules:
     - filters:
         - type: RequestRedirect

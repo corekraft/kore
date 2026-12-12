@@ -5,7 +5,10 @@ metadata:
   namespace: acme
 spec:
   parentRefs:
-    - {group: gateway.networking.k8s.io, kind: ListenerSet, name: acme-https, sectionName: https}
+    - group: gateway.networking.k8s.io
+      kind: ListenerSet
+      name: acme-https
+      sectionName: https
   rules:
     - matches:
         - path: {type: PathPrefix, value: /app}
