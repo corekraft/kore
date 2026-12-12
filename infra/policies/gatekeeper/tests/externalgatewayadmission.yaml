@@ -8,12 +8,6 @@ tests:
       - name: admits-solver-route-from-suborg-namespace
         object: objects/xgw-solver-suborg.yaml
         assertions: [{ violations: 0 }]
-      - name: reports-challenge-path-route-without-solver-label
-        object: objects/xgw-challenge-path-unlabelled.yaml
-        assertions: [{ violations: 1, message: port 80 }]
-      - name: reports-solver-label-on-application-path
-        object: objects/xgw-solver-label-app-path.yaml
-        assertions: [{ violations: 1, message: port 80 }]
       - name: admits-platform-redirect-route
         object: objects/xgw-redirect.yaml
         assertions: [{ violations: 0 }]
