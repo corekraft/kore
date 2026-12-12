@@ -400,7 +400,7 @@
         "kind": "feature",
         "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
         "notApplicable": ["local", "managed-example"],
-        "reason": "OpenBao holds application secrets on vps only until nonprod and prod run it; local keeps sops with age and managed-example has no host role to place the seal key (Application secrets come from OpenBao behind the platform secrets contract, one path per suborg)."
+        "reason": "OpenBao holds application secrets on vps only until nonprod and prod run it; local keeps sops with age and managed-example has no host role to place the seal key ([Application secrets come from OpenBao behind the platform secrets contract, one path per suborg](docs/domains/secrets/decisions/0167-application-secrets-come-from-openbao-behind-the-platform-secrets-contract-one-path-per-suborg.md))."
       },
       {
         "name": "database-backups",
