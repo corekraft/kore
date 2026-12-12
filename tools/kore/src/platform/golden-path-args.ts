@@ -47,6 +47,7 @@ export function goldenPathArgs(
       ? ["--set", "undercurrentDelivery=true"]
       : []),
     ...appImagesArgs(golden),
+    ...appMigrationsArgs(golden),
     ...claimedNamesArgs(golden),
     ...listenerArgs(golden),
     ...(golden.goldenPathExternalFrontend
@@ -83,6 +84,12 @@ function appImagesArgs(golden: GoldenPathDeliveryValues): string[] {
   return Object.keys(golden.appImages ?? {}).length > 0
     ? ["--set-json", `appImages=${JSON.stringify(golden.appImages)}`]
     : [];
+}
+
+function appMigrationsArgs(golden: GoldenPathDeliveryValues): string[] {
+  return golden.appMigrations === undefined
+    ? []
+    : ["--set-json", `appMigrations=${JSON.stringify(golden.appMigrations)}`];
 }
 
 function listenerArgs(golden: GoldenPathDeliveryValues): string[] {

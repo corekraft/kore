@@ -8,6 +8,7 @@ import {
   type Repository,
 } from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
+import { appMigrationValues } from "./golden-path-delivery-app-migrations.js";
 import { refuseUnacceptedDatabases } from "./golden-path-delivery-database-claims.js";
 import { claimedNameValues } from "./golden-path-delivery-claimed-names.js";
 
@@ -58,6 +59,7 @@ export async function derivedValues(
   return {
     ...databases,
     ...(await claimedNameValues(repository, runner, revision)),
+    ...(await appMigrationValues(repository, runner, revision)),
   };
 }
 
