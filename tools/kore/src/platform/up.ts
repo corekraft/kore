@@ -28,7 +28,11 @@ import { writePlatformState } from "./platform-state.js";
 export async function platformUp(
   initial: Repository,
   runner: Runner,
-  options: { recover?: boolean | undefined; onHost?: boolean | undefined } = {},
+  options: {
+    recover?: boolean | undefined;
+    onHost?: boolean | undefined;
+    removeAlertDelivery?: boolean | undefined;
+  } = {},
 ): Promise<void> {
   const onHost =
     options.onHost === true &&
@@ -38,6 +42,7 @@ export async function platformUp(
     recover: options.recover,
     refuseLiveHold: true,
     onHost,
+    removeAlertDelivery: options.removeAlertDelivery,
   });
   if (isLocalProvider(repository.environment)) {
     await installLocalTrust(repository, runner);
