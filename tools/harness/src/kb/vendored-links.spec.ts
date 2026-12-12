@@ -3,16 +3,19 @@ import { findings } from "./findings.js";
 import { FIX_LINK } from "./kb-support.js";
 import { finding, proseLines, resolve } from "./markdown.js";
 
+vi.mock("../flow/index.js", () => ({ flowMetricNames: vi.fn(() => []) }));
 vi.mock("./command-checks.js", () => ({ commandFindings: vi.fn(() => []) }));
 vi.mock("./domain-checks.js", () => ({ domainFindings: vi.fn(() => []) }));
 vi.mock("./document-checks.js", () => ({ checkFrontmatter: vi.fn(() => []) }));
-vi.mock("./idea-checks.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("./idea-checks.js")>()),
+vi.mock("./idea-checks.js", () => ({
   checkIdea: vi.fn(() => []),
+  ideaNumbers: vi.fn(() => ({ ideas: new Map(), problems: [] })),
 }));
 vi.mock("./markdown.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./markdown.js")>()),
+  anchors: vi.fn(() => []),
   finding: vi.fn(),
+  isExternal: vi.fn(() => false),
   proseLines: vi.fn(),
   resolve: vi.fn(),
 }));
