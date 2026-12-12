@@ -26,6 +26,8 @@ This ADR links those records and copies none of their rules. Four points remain 
 
 [Isolate tenants by namespace in one shared cluster](0037-tenant-isolation-by-namespace.md) and [One owner per resource](../../../../AGENTS.md#platform) hold for every point below.
 
+The platform namespace's two NetworkPolicies are a case of the same owner: the suborgs domain owns the platform APIs chart that renders them.
+
 [Derive identity from ServiceAccounts and layer authorization](../../identity/decisions/0007-workload-identity-and-layered-authorization.md) does not decide how end users sign in. [Run a Keycloak for the platform organization's operators](../../identity/decisions/0113-run-a-keycloak-for-the-platform-organization-s-operators.md) runs the Keycloak that the platform's operators use. The golden-path BFF keeps its session and tokens on the server, as [The golden-path BFF keeps its session and tokens on the server](../../golden-path/decisions/0241-the-golden-path-bff-keeps-its-session-and-tokens-on-the-server.md) records.
 
 ## Decision
