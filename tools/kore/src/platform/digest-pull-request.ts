@@ -68,6 +68,17 @@ async function downloadAsset(
   return stdout;
 }
 
+function signedAtTag(lock: unknown, tag: string): boolean {
+  const signers = (lock as { authorizedSigners?: unknown }).authorizedSigners;
+  return (
+    Array.isArray(signers) &&
+    signers.every(
+      (signer) =>
+        typeof signer === "string" && signer.endsWith(`@refs/tags/${tag}`),
+    )
+  );
+}
+
 function lockDigest(tag: string, asset: string, text: string): LockDigest {
   let lock: unknown;
   try {
@@ -80,7 +91,7 @@ function lockDigest(tag: string, asset: string, text: string): LockDigest {
     }
     throw error;
   }
-  if (!isReleaseLock(lock)) {
+  if (!isReleaseLock(lock) || !signedAtTag(lock, tag)) {
     throw new Error(
       `${asset} is signed by ${describeSigners(lock)}, which is not release automation at ${tag}; a lock signed on main is never a release lock. To fix: attach the lock the release workflow published for ${tag}`,
     );

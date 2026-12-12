@@ -59,7 +59,9 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(featureEnabled).mockReturnValue(true);
   vi.mocked(isReleaseLock).mockImplementation((lock) =>
-    signersOf(lock).every((signer) => signer === releaseSigner),
+    signersOf(lock).every((signer) =>
+      /@refs\/tags\/v\d+\.\d+\.\d+$/.test(signer),
+    ),
   );
   vi.mocked(describeSigners).mockImplementation((lock) =>
     signersOf(lock).join(", "),
@@ -125,6 +127,21 @@ test("refuses a lock signed by a main identity, naming the asset and the signer 
     shadowDigestPullRequest(runner, repository, tag),
   ).rejects.toThrow(
     `platform-charts.lock.json is signed by ${mainSigner}, which is not release automation at ${tag}`,
+  );
+});
+
+test("refuses a lock signed at another release tag, so a lock cannot ride on a different release", async () => {
+  const otherSigner = releaseSigner.replace(tag, "v1.0.0");
+  const assets = completeRelease();
+  assets["backstage-image.lock.json"] = lockText(
+    "backstage-image.lock.json",
+    otherSigner,
+  );
+  const { runner } = releaseRunner(assets);
+  await expect(
+    shadowDigestPullRequest(runner, repository, tag),
+  ).rejects.toThrow(
+    `backstage-image.lock.json is signed by ${otherSigner}, which is not release automation at ${tag}`,
   );
 });
 
