@@ -18,6 +18,11 @@
         "applies": ["local", "vps", "managed-example"]
       },
       {
+        "name": "gateway-cluster-ip",
+        "kind": "feature",
+        "applies": ["nonprod", "prod"]
+      },
+      {
         "name": "app-repository-plaintext-scan",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example"]

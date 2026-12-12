@@ -9,6 +9,8 @@ import { routeProblem } from "./gateway-proof.js";
 import { gatewayDeclaresClusterIP } from "./gateway-service-type.js";
 import { pollUntil } from "./readiness-poll.js";
 
+const clusterIPFlag = "gateway-cluster-ip";
+
 export interface GatewayContext {
   repository: Repository;
   runner: Runner;
@@ -109,6 +111,7 @@ async function unpublished(
   if (
     assigned.length === 0 &&
     items.some((i) => i.spec?.type === "ClusterIP") &&
+    featureEnabled(repository.environment, clusterIPFlag) &&
     (await gatewayDeclaresClusterIP(repository))
   ) {
     return undefined;
