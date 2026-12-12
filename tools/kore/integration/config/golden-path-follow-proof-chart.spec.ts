@@ -60,32 +60,46 @@ test("a revision of proof/<flag> on nonprod renders an ApplicationSet that follo
   assert.doesNotMatch(set, new RegExp(sha));
 });
 
-test("a proof branch on prod is refused, so prod never follows a proof branch", async () => {
+test("a proof branch on prod is refused by the rule that refuses a proof revision on prod, so prod never follows a proof branch", async () => {
   const message = await failure("proof/golden-path-databases", "prod");
-  assert.match(message, /revision/);
+  assert.match(message, /'allOf' failed/);
+  assert.match(message, /at '\/revision': 'not' failed/);
 });
 
-test("a proof name with uppercase letters is refused, so the proof branch name matches the pattern exactly", async () => {
+test("a main or commit sha revision still renders on prod, so the prod refusal is the proof rule alone", async () => {
+  const mainSet = await delivery("main", "prod");
+  assert.match(mainSet, /^ {8}revision: "main"$/m);
+  const shaSet = await delivery(sha, "prod");
+  assert.match(shaSet, new RegExp(`revision: "${sha}"`));
+});
+
+test("a proof name with uppercase letters is refused by the proof pattern, so the proof branch name matches it exactly", async () => {
   const message = await failure("proof/Golden-Path");
-  assert.match(message, /revision/);
+  assert.match(
+    message,
+    /at '\/revision': 'proof\/Golden-Path' does not match pattern/,
+  );
 });
 
-test("a proof name with an underscore is refused, so the proof branch name matches the pattern exactly", async () => {
+test("a proof name with an underscore is refused by the proof pattern, so the proof branch name matches it exactly", async () => {
   const message = await failure("proof/golden_path");
-  assert.match(message, /revision/);
+  assert.match(
+    message,
+    /at '\/revision': 'proof\/golden_path' does not match pattern/,
+  );
 });
 
-test("a proof name with no flag after the slash is refused", async () => {
+test("a proof name with no flag after the slash is refused by the proof pattern", async () => {
   const message = await failure("proof/");
-  assert.match(message, /revision/);
+  assert.match(message, /at '\/revision': 'proof\/' does not match pattern/);
 });
 
-test("a branch other than main or proof/<flag> is refused, so the sync never follows any other branch", async () => {
+test("a branch other than main or proof/<flag> is refused by the revision pattern, so the sync never follows any other branch", async () => {
   const message = await failure("release");
-  assert.match(message, /revision/);
+  assert.match(message, /at '\/revision': 'release' does not match pattern/);
 });
 
-test("a tag is refused, so the sync never follows a tag", async () => {
+test("a tag is refused by the revision pattern, so the sync never follows a tag", async () => {
   const message = await failure("v1.0.0");
-  assert.match(message, /revision/);
+  assert.match(message, /at '\/revision': 'v1\.0\.0' does not match pattern/);
 });

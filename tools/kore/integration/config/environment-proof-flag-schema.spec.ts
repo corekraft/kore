@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { test } from "vitest";
 
-test("the environment schema names the proof flag key as a string that must be a flag name, so a value that is not a flag name fails the overlay check", async () => {
+test("the environment schema accepts a flag name for goldenPathProofFlag and refuses a name with an underscore", async () => {
   const schema = JSON.parse(
     await readFile(
       new URL("../../../../infra/environments/schema.json", import.meta.url),
@@ -13,9 +13,9 @@ test("the environment schema names the proof flag key as a string that must be a
       goldenPathProofFlag: { type: string; pattern: string };
     };
   };
-  assert.deepEqual(schema.properties.goldenPathProofFlag.type, "string");
-  assert.equal(
-    schema.properties.goldenPathProofFlag.pattern,
-    "^[a-z][a-z0-9-]*$",
-  );
+  const { type, pattern } = schema.properties.goldenPathProofFlag;
+  assert.equal(type, "string");
+  const flagName = new RegExp(pattern);
+  assert.equal(flagName.test("golden-path-databases"), true);
+  assert.equal(flagName.test("Golden_Path"), false);
 });
