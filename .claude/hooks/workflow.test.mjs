@@ -78,6 +78,56 @@ test("full.yml runs every full-suite check the commit and stop hooks run, in ord
   ]);
 });
 
+const mergeStep = "      - name: Merge origin/main into the branch\n";
+
+const fullJob = (name) =>
+  full()
+    .split(/^ {2}(?=[\w-]+:\n)/m)
+    .find((job) => job.startsWith(`${name}:\n`)) ?? "";
+
+const mergeStepBody = (job) =>
+  job
+    .slice(job.indexOf(mergeStep) + mergeStep.length)
+    .split(/^      - name:/m)[0];
+
+test("each full.yml job that runs tests merges origin/main into the branch after its checkout and before its installs", () => {
+  for (const name of ["unit-kore", "unit-harness", "static-checks"]) {
+    const job = fullJob(name);
+    const merge = job.indexOf(mergeStep);
+    assert.ok(
+      merge >= 0,
+      `${name} has a step named Merge origin/main into the branch`,
+    );
+    assert.ok(
+      merge > job.indexOf("uses: actions/checkout@"),
+      `${name} merges after its checkout`,
+    );
+    assert.ok(
+      merge < job.indexOf("npm ci --prefix tools/kore"),
+      `${name} merges before its installs, so the installs read the merged tree`,
+    );
+  }
+});
+
+test("the merge step is local: it never pushes, and it names the cause and the fix when the branch conflicts with main", () => {
+  for (const name of ["unit-kore", "unit-harness", "static-checks"]) {
+    const body = mergeStepBody(fullJob(name));
+    assert.doesNotMatch(body, /git push/, `${name} never pushes the merge`);
+    assert.match(body, /git merge --no-edit --no-ff origin\/main/, name);
+    assert.match(body, /branch conflicts with main/, name);
+    assert.match(body, /git diff --name-only --diff-filter=U/, name);
+    assert.match(
+      body,
+      /merge origin\/main into the branch, never rebase/,
+      name,
+    );
+  }
+});
+
+test("the full job runs no tests and so merges nothing", () => {
+  assert.doesNotMatch(fullJob("full"), /Merge origin\/main/);
+});
+
 test("check.yml runs the fast set and the scans only", () => {
   const text = check();
   assert.match(
@@ -96,7 +146,9 @@ test("check.yml runs the fast set and the scans only", () => {
 
 test("check.yml runs the type-aware lint of each changed package only when the type-aware-lint-in-ci flag is on", () => {
   const text = check();
-  const start = text.indexOf("      - name: Type-aware lint of each changed package");
+  const start = text.indexOf(
+    "      - name: Type-aware lint of each changed package",
+  );
   const end = text.indexOf("      - name: Audit unit spec mocks");
   assert.ok(start > 0 && end > start, "check.yml has no type-aware lint step");
   assert.equal(
@@ -104,8 +156,8 @@ test("check.yml runs the type-aware lint of each changed package only when the t
     [
       "      - name: Type-aware lint of each changed package",
       "        env:",
-      '          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}',
-      '          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}',
+      "          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}",
+      "          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}",
       "        run: |",
       '          on="$(node --input-type=module -e \'import { readTypeAwareLintInCi } from "./tools/kore/.husky/type-aware-lint-flag.mjs"; process.stdout.write(String(readTypeAwareLintInCi(process.cwd())))\')"',
       '          if [ "$on" != "true" ]; then',

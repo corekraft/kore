@@ -16,6 +16,7 @@ const ENFORCE: ItemModes = {
   evidence: "enforce",
   "charter-review": "enforce",
   "live-run": "enforce",
+  "merged-result": "enforce",
 };
 
 const report: Report = {

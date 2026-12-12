@@ -3,6 +3,7 @@ import { bundleMainRoot, type CommandContext } from "../runtime/index.js";
 import { GuardrailError, readInventory } from "../guardrail/index.js";
 import {
   JudgeError,
+  mergedResultGateOn,
   modesFrom,
   upstreamGateModeOf,
   type ItemModes,
@@ -19,9 +20,15 @@ export async function checklistModes({
     );
   }
   try {
-    return modesFrom(
+    const modes = modesFrom(
       await readInventory((path) => deps.fs.readFile(path), main),
     );
+    return {
+      ...modes,
+      "merged-result": (await mergedResultGateOn(deps.fs, main))
+        ? "enforce"
+        : "audit",
+    };
   } catch (error) {
     if (error instanceof GuardrailError) {
       throw new JudgeError(
