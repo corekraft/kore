@@ -130,7 +130,7 @@ async function call(
   }
   if (response.status === 503) {
     throw new HookFailure(
-      "OpenBao is sealed: unseal it through the static seal (ADR 0168), then rerun the sync.",
+      "OpenBao is sealed: unseal it through the static seal, as the secrets domain's static seal key decision records, then rerun the sync.",
     );
   }
   if (response.status === 403) {

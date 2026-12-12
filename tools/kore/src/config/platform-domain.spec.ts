@@ -10,6 +10,7 @@ import type { Environment } from "./types.js";
 
 const local = fakeEnvironment({
   platform: { domain: "kore.internal", organizationId: "platform" },
+  componentsOff: ["kore-platform-dns"],
 });
 
 function declared(platform: unknown): Environment {
@@ -185,6 +186,7 @@ const sharedGateway = {
 };
 const sharedGatewayOn = fakeEnvironment({
   ...sharedGateway,
+  componentsOff: ["kore-platform-dns"],
   features: { "platform-shared-gateway": true },
 });
 
@@ -216,9 +218,10 @@ test("with platform-shared-gateway off or omitted no shared Gateway value is han
   for (const off of [
     fakeEnvironment({
       ...sharedGateway,
+      componentsOff: ["kore-platform-dns"],
       features: { "platform-shared-gateway": false },
     }),
-    fakeEnvironment(sharedGateway),
+    fakeEnvironment({ ...sharedGateway, componentsOff: ["kore-platform-dns"] }),
   ]) {
     expect(platformHelmArgs(off, "kore-platform-backstage")).toEqual([
       "--set-string",
@@ -241,12 +244,9 @@ test("the shared Gateway's domain follows the environment's organization and dom
   );
 });
 
-const dnsOn = fakeEnvironment({
-  ...sharedGateway,
-  features: { "platform-dns": true },
-});
+const dnsOn = fakeEnvironment(sharedGateway);
 
-test("with platform-dns on the portal is handed the CA bundle its pods trust, and the DNS component the Gateway whose Service it rewrites to", () => {
+test("with the platform DNS on the portal is handed the CA bundle its pods trust, and the DNS component the Gateway whose Service it rewrites to", () => {
   expect(platformHelmArgs(dnsOn, "kore-platform-backstage")).toEqual([
     "--set-string",
     "backstageHostname=backstage.kore.internal",
@@ -265,10 +265,9 @@ test("with platform-dns on the portal is handed the CA bundle its pods trust, an
   ]);
 });
 
-test("with platform-dns off or omitted the portal is handed no CA bundle", () => {
+test("with the platform DNS left out the portal is handed no CA bundle", () => {
   for (const off of [
-    fakeEnvironment({ ...sharedGateway, features: { "platform-dns": false } }),
-    fakeEnvironment(sharedGateway),
+    fakeEnvironment({ ...sharedGateway, componentsOff: ["kore-platform-dns"] }),
   ]) {
     expect(platformHelmArgs(off, "kore-platform-backstage")).toEqual([
       "--set-string",

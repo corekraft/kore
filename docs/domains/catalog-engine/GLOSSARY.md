@@ -11,7 +11,7 @@ shared term in the [context map](../context-map.md#shared-terms): from it this
 domain uses the delivery loop terms (safety pattern, two-way door), the flag
 terms (feature flag, environment flag) and _code domain_. Two shared domain
 terms are used here in their shared sense, defined once in the
-[context map](../context-map.md#shared-domain-terms): **Admission gate** and
+[Shared domain terms: Operator portal to Kore CLI](../shared-domain-terms-operator-portal-to-kore-cli.md): **Admission gate** and
 **Argo CD**.
 
 The context map's [Terms with two meanings](../terms-with-two-meanings.md)

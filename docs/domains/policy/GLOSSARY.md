@@ -21,7 +21,7 @@ not (see [Open questions](#open-questions)).
 
 **Admission gate**, **Namespace activation**, **Platform namespace**,
 **Constraint**, **Dryrun** and **Deny** are used the same way by other domains,
-so the [context map](../context-map.md#shared-domain-terms) defines them once.
+so [Shared domain terms: Operator portal to Kore CLI](../shared-domain-terms-operator-portal-to-kore-cli.md#from-admission-policy) defines them once.
 
 ## The gate
 

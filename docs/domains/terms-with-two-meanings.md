@@ -47,12 +47,12 @@ these is a recommended merge.
 - **Claim:** a component's claim on CRD groups, and the claims that bind later
   (Catalog engine, _claim_, ADRs 0057 and 0086); an app's request for one
   PostgreSQL database (Data services, _database claim_, the
-  [shared term](#shared-domain-terms)).
+  [shared term](shared-domain-terms-operator-portal-to-kore-cli.md#from-data-services)).
 - **Flag:** a command-line option such as `--json` (Kore CLI, _command-line
   flag_); a feature, environment or harness flag everywhere else
   ([shared terms](#shared-terms)).
 - **Lock:** the environment lock a mutation holds, the
-  [shared term](#shared-domain-terms) of the Kore CLI and Local environment,
+  [shared term](shared-domain-terms-operator-portal-to-kore-cli.md#from-kore-cli) of the Kore CLI and Local environment,
   against a file of pinned versions or digests (Platform releases, _chart lock_,
   _main chart lock_, _release chart lock_; Images, _release lock_).
 - **Activation:** the label bootstrap puts on an application namespace (Admission

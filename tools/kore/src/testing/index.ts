@@ -2,7 +2,6 @@ export {
   loadLocalGatewayFlagsOff,
   withDriftListingMappingsOff,
   withGatewayFlagsOff,
-  withPlatformDnsOn,
 } from "./gateway-flags-off.fixtures.js";
 export {
   digest,
@@ -227,3 +226,18 @@ export {
   run,
   useNightlySandbox,
 } from "../runtime/nightly-script.fixtures.js";
+export {
+  PROBE_PODS,
+  allowPolicy,
+  connectCommand,
+  deleteNamespaceArgs,
+  denyPolicy,
+  pairNamespaces,
+  parseConnection,
+  probePods,
+  throwawayNames,
+  verdict,
+} from "./network-policy-proof.js";
+export type { Names, Pair, ProbeOptions } from "./network-policy-proof.js";
+export { pairEnforces } from "./network-policy-pair.js";
+export type { Connection, PairObservation } from "./network-policy-pair.js";
