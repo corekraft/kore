@@ -432,6 +432,7 @@
         daemon_reload: true
         enabled: true
         state: started
+      ignore_errors: "{{ ansible_check_mode }}"
   rescue:
     - name: Read the kore-delivery journal
       ansible.builtin.command:
@@ -569,6 +570,7 @@
     enabled: true
     state: started
   when: agents_ledger_copy_enabled
+  ignore_errors: "{{ ansible_check_mode }}"
 
 - name: Look for the scorecard timer on the agent's host
   ansible.builtin.stat:
@@ -618,3 +620,4 @@
     enabled: true
     state: started
   when: agents_scorecard_enabled
+  ignore_errors: "{{ ansible_check_mode }}"
