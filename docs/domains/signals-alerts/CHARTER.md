@@ -78,8 +78,8 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
   HTTPS probe reads `probe_success` below one. The rule names the Service and
   the HTTPS probe, not the failing step. It is built behind the flag and the
   flag stays off: no environment turns it on until a live run is recorded.
-  Decided by [ADR 0177](decisions/0177-service-alert-rules-are-grafana-managed-rules-over-the-prometheus-datasource.md)
-  and [ADR 0114](decisions/0114-give-the-platform-organization-default-dashboards-notify-only-alerts-and-default-retention.md).
+  Decided by [Service alert rules are Grafana-managed rules over the Prometheus datasource](decisions/0177-service-alert-rules-are-grafana-managed-rules-over-the-prometheus-datasource.md)
+  and [Give the platform organization default dashboards, notify-only alerts and default retention](decisions/0114-give-the-platform-organization-default-dashboards-notify-only-alerts-and-default-retention.md).
 - **Node disk and volume fill alerts**
   (capability `disk-fill-alerts`). Under `prometheus-disk-alerts`, the vps
   metrics store records the free-space series `kore:node_filesystem_free_ratio`

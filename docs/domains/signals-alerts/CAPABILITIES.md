@@ -185,15 +185,19 @@ the HTTPS probe; it does not name the failing step. It renders only while
 `service-probes` is on, and the probe targets come from the same service
 records the Service rules read.
 
-- **Decided by** ADR 0114 (accepted), which gives notify-only alerts, and ADR
-  0177 (accepted), which makes the rule a Grafana-managed rule over the
-  Prometheus datasource.
+- **Decided by** [Give the platform organization default dashboards, notify-only alerts and default retention](decisions/0114-give-the-platform-organization-default-dashboards-notify-only-alerts-and-default-retention.md)
+  (accepted), which gives notify-only alerts, and [Service alert rules are Grafana-managed rules over the Prometheus datasource](decisions/0177-service-alert-rules-are-grafana-managed-rules-over-the-prometheus-datasource.md)
+  (accepted), which makes the rule a Grafana-managed rule over the Prometheus
+  datasource.
 - **Flag:** `service-probes`, declared in `infra/catalog/flags.yaml` and off in
   every environment.
 - **Products:** Signals and alerts itself.
-- **Items:** #1245 (paused until the owner resumes it): the request. The rule is
-  built behind the flag. The alert delivery proof is #1105's. The step name in
-  the summary waits on its own follow-up ticket.
+- **Items:** [Add the notify-only probe-failure alert rule](https://github.com/corekraft/kore/issues/1245)
+  (paused until the owner resumes it): the request. The rule is built behind
+  the flag. The alert delivery proof is owed to
+  [platform alert wiring and live alert delivery proof](https://github.com/corekraft/kore/issues/1105).
+  The step name in the summary waits on
+  [Name the failing step in the probe-failure alert summary](https://github.com/corekraft/kore/issues/5039).
 - **Environments:** none activated. No live proof is recorded.
 
 ## disk-fill-alerts
