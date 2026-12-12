@@ -38,7 +38,6 @@ test("the load balancer maps the Gateway host port to the node port the overlay 
         hostAddress: "127.0.0.1",
         hostPort: gatewayEntryPort,
         loadBalancerPort: nodePort,
-        featureFlag: "platform-dns",
       },
     ],
   );

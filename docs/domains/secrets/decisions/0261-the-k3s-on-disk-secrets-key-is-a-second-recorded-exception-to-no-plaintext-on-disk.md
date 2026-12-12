@@ -5,7 +5,7 @@ date: 2026-12-12
 last-verified: 2026-12-12
 ---
 
-# ADR 0260: The k3s on-disk Secrets key is a second recorded exception to no plaintext on disk
+# ADR 0261: The k3s on-disk Secrets key is a second recorded exception to no plaintext on disk
 
 Source: [Capability request (Secrets): record the k3s on-disk Secrets key as a second recorded exception](https://github.com/corekraft/kore/issues/4893).
 It follows the closed decision on [Secrets encryption in the k3s datastore](https://github.com/corekraft/kore/issues/3244).

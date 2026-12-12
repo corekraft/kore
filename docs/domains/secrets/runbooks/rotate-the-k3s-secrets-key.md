@@ -5,7 +5,7 @@ last-verified: 2026-12-12
 
 # Runbook: rotate the k3s Secrets key by hand
 
-This runbook rotates the key that k3s uses to encrypt Secrets in its datastore. The key is a second recorded exception to the rule that secrets never touch disk in plaintext. Read [The k3s on-disk Secrets key is a second recorded exception to no plaintext on disk](../decisions/0260-the-k3s-on-disk-secrets-key-is-a-second-recorded-exception-to-no-plaintext-on-disk.md) first.
+This runbook rotates the key that k3s uses to encrypt Secrets in its datastore. The key is a second recorded exception to the rule that secrets never touch disk in plaintext. Read [The k3s on-disk Secrets key is a second recorded exception to no plaintext on disk](../decisions/0261-the-k3s-on-disk-secrets-key-is-a-second-recorded-exception-to-no-plaintext-on-disk.md) first.
 
 An operator runs this runbook by hand. No timer, schedule or workflow rotates the key.
 

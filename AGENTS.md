@@ -53,7 +53,7 @@ the plans and ADRs record why. Find them through
   - the vps OpenBao static seal key. It is a root-only file on the root filesystem
     ([The OpenBao static seal key is a recorded exception to no plaintext on disk](docs/domains/secrets/decisions/0168-the-openbao-static-seal-key-is-a-recorded-exception-to-no-plaintext-on-disk.md)).
   - the k3s Secrets encryption key. It is a root-only file in the k3s data directory
-    ([The k3s on-disk Secrets key is a second recorded exception to no plaintext on disk](docs/domains/secrets/decisions/0260-the-k3s-on-disk-secrets-key-is-a-second-recorded-exception-to-no-plaintext-on-disk.md)).
+    ([The k3s on-disk Secrets key is a second recorded exception to no plaintext on disk](docs/domains/secrets/decisions/0261-the-k3s-on-disk-secrets-key-is-a-second-recorded-exception-to-no-plaintext-on-disk.md)).
   _Enforced: `secret-path`, `sops-plaintext`._
 - **Audit before enforce.** New policies start in audit mode. The loop may
   move a guardrail to enforce. It moves one back only when the advisor or a

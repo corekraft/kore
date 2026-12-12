@@ -20,7 +20,6 @@ import {
 const run = promisify(execFile);
 
 export const proofFlags = [
-  "platform-dns",
   "platform-shared-gateway",
   "platform-hostname-ownership",
   "platform-portal",
