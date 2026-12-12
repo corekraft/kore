@@ -137,7 +137,7 @@ enters `CAPABILITIES.md` only once it is decided (ADR 0193, Refinements of
 - **Contract** means two things: here, a schema change that removes data
   (_contract migration_, _contract release_); in Factory delivery loop, a
   render-only step of a capability's chain
-  ([context map](../context-map.md#terms-with-two-meanings)).
+  ([context map](../terms-with-two-meanings.md)).
 
 ## Invariants
 

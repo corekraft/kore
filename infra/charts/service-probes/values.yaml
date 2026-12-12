@@ -1,4 +1,5 @@
 features: {}
+targets: []
 image:
   repository: quay.io/prometheus/blackbox-exporter
   tag: v0.30.0

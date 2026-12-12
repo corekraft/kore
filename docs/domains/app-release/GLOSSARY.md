@@ -11,7 +11,7 @@ shared term in the [context map](../context-map.md#shared-terms). From it this
 domain uses the app model terms (service, app record), the flag terms (feature
 flag, flag manifest, proof run) and the work graph's merge queue. A word with
 another meaning elsewhere is listed as a pair under
-[Terms with two meanings](../context-map.md#terms-with-two-meanings). This
+[Terms with two meanings](../terms-with-two-meanings.md). This
 domain reads _candidate_ in Images' sense, an image digest built and signed but
 not yet deployed, and _soak window_ in App flags' sense.
 

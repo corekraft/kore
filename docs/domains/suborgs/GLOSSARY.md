@@ -12,7 +12,7 @@ domain uses the app model's service, suborg, suborg namespace, app record and
 grant, the flag terms (feature flag, flag manifest, proof run), and the
 delivery loop's safety pattern and outcome. No term here is listed under the
 context map's
-[Terms with two meanings](../context-map.md#terms-with-two-meanings).
+[Terms with two meanings](../terms-with-two-meanings.md).
 
 A **Reserved name** in Name serving is a hostname label
 ([its glossary](../name-serving/GLOSSARY.md)); a **Reserved suborg name**
@@ -109,6 +109,12 @@ record of its services, and a read-only check that names anything left behind.
 Data goes only through the data-removal command and its second opt-in
 (ADR 0165, ADR 0003, #1582).
 _Avoid_: Purge, wipe
+
+**Sign-in client**:
+A Keycloak client made for one **Service** so that its end users can sign in
+to it. No team makes one until a person decides how end users sign in
+([Each Service field names its owner and a negative test](decisions/0262-each-service-field-names-its-owner-and-a-negative-test.md)).
+_Avoid_: App client, OIDC client
 
 - [Service](../app-model.md): shared (context map)
 

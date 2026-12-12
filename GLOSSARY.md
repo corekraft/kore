@@ -9,7 +9,7 @@ domain's glossary ([ADR 0193](docs/decisions/0193-each-domain-keeps-its-own-char
 
 - [ADR](docs/domains/context-map.md#delivery-loop): shared (context map)
 - [Idea](docs/domains/context-map.md#delivery-loop): shared (context map)
-- [Outcome](docs/domains/context-map.md#terms-with-two-meanings): two meanings (context map)
+- [Outcome](docs/domains/terms-with-two-meanings.md): two meanings (context map)
 - [Safe delivery](docs/domains/factory/GLOSSARY.md#delivery-loop): Factory delivery loop
 - [Safety pattern](docs/domains/context-map.md#delivery-loop): shared (context map)
 - [Safety pattern none](docs/domains/context-map.md#delivery-loop): shared (context map), ADR 0224
@@ -38,7 +38,7 @@ domain's glossary ([ADR 0193](docs/decisions/0193-each-domain-keeps-its-own-char
 - [Main session](docs/domains/factory/GLOSSARY.md#agent-roles): Factory delivery loop
 - [Terminal](docs/domains/factory/GLOSSARY.md#agent-roles): Factory delivery loop
 - [Report](docs/domains/factory/GLOSSARY.md#agent-roles): Factory delivery loop
-- [Group](docs/domains/context-map.md#terms-with-two-meanings): two meanings (context map)
+- [Group](docs/domains/terms-with-two-meanings.md): two meanings (context map)
 - [Reader](docs/domains/factory/GLOSSARY.md#agent-roles): Factory delivery loop
 - [Writer](docs/domains/factory/GLOSSARY.md#agent-roles): Factory delivery loop
 - [Follow-up](docs/domains/factory/GLOSSARY.md#agent-roles): Factory delivery loop
@@ -48,13 +48,13 @@ domain's glossary ([ADR 0193](docs/decisions/0193-each-domain-keeps-its-own-char
 
 ## Cost
 
-- [Handover](docs/domains/context-map.md#terms-with-two-meanings): two meanings (context map)
+- [Handover](docs/domains/terms-with-two-meanings.md): two meanings (context map)
 
 ## Self-improvement
 
 - [Harness](docs/domains/factory/GLOSSARY.md#self-improvement): Factory delivery loop
 - [Guardrail](docs/domains/factory/GLOSSARY.md#self-improvement): Factory delivery loop
-- [Tier](docs/domains/context-map.md#terms-with-two-meanings): two meanings (context map)
+- [Tier](docs/domains/terms-with-two-meanings.md): two meanings (context map)
 - [Primary metric](docs/domains/factory/GLOSSARY.md#self-improvement): Factory delivery loop
 - [Ledger](docs/domains/factory/GLOSSARY.md#self-improvement): Factory delivery loop
 
@@ -117,7 +117,7 @@ domain's glossary ([ADR 0193](docs/decisions/0193-each-domain-keeps-its-own-char
 
 - [Platform workflow](docs/domains/images/GLOSSARY.md#platform-workflow-and-attestations): Images: supply and trust
 - [Attestation](docs/domains/images/GLOSSARY.md#platform-workflow-and-attestations): Images: supply and trust
-- [Candidate](docs/domains/context-map.md#terms-with-two-meanings): two meanings (context map)
+- [Candidate](docs/domains/terms-with-two-meanings.md): two meanings (context map)
 - [Bump](docs/domains/app-release/GLOSSARY.md#bumps-and-the-delivery-queue): App release pipeline
 
 ## Work graph

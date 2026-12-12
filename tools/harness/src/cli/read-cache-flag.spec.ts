@@ -46,6 +46,12 @@ describe("readCacheOn reads github-read-cache from the local overlay", () => {
     expect(readOverlay).not.toHaveBeenCalled();
   });
 
+  it("reads the flag name it is given, not github-read-cache, when one is passed", async () => {
+    localOverlayWith({ "some-other-flag": true, "github-read-cache": false });
+
+    expect(await readCacheOn(fs, BASE, "some-other-flag")).toBe(true);
+  });
+
   it("lets an unreadable local overlay's error reach the caller", async () => {
     vi.mocked(environments).mockResolvedValue(["local"]);
     vi.mocked(readOverlay).mockRejectedValue(new Error("overlay is broken."));

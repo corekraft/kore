@@ -77,6 +77,8 @@ export const configModule = () => ({
     errors: [],
     organizations: [],
   })),
+  featureEnabled: vi.fn(() => false),
+  serviceSloFieldFlag: "service-slo-field",
   loadRepository: vi.fn(async (environment) => ({
     ...repository,
     environment: { ...repository.environment, name: environment },

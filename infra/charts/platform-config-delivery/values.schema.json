@@ -75,6 +75,10 @@
       "description": "Only while pvc-ownership-admission is on, kore passes true, and the AppProject admits the PVC-ownership constraint kind (issue 1666). Absent, the project is unchanged.",
       "type": "boolean"
     },
+    "externalGatewayAdmission": {
+      "description": "Only while external-gateway-suborg-routes is on, kore passes true, and the AppProject admits the external gateway admission constraint kind. Absent, the project is unchanged.",
+      "type": "boolean"
+    },
     "windowVerdicts": {
       "description": "Only while window-verdict-alerts is on, kore passes the environment and the repository's https URL, and the configuration project takes one Application that syncs infra/window-verdicts/<environment> from the repository's main branch into observability (ADR 0177, issue 3486). Absent, the project and the Applications are unchanged.",
       "type": "object",
@@ -138,6 +142,10 @@
         "kore-policy-sync": { "$ref": "#/definitions/entry" },
         "kore-hostname-ownership-templates": { "$ref": "#/definitions/entry" },
         "kore-hostname-ownership": { "$ref": "#/definitions/entry" },
+        "kore-external-gateway-admission-templates": {
+          "$ref": "#/definitions/entry"
+        },
+        "kore-external-gateway-admission": { "$ref": "#/definitions/entry" },
         "kore-workload-defaults-templates": { "$ref": "#/definitions/entry" },
         "kore-workload-defaults": { "$ref": "#/definitions/entry" },
         "kore-pvc-ownership-templates": { "$ref": "#/definitions/entry" },
@@ -160,6 +168,12 @@
           "$ref": "#/definitions/valuesFiles"
         },
         "kore-hostname-ownership": { "$ref": "#/definitions/valuesFiles" },
+        "kore-external-gateway-admission-templates": {
+          "$ref": "#/definitions/valuesFiles"
+        },
+        "kore-external-gateway-admission": {
+          "$ref": "#/definitions/valuesFiles"
+        },
         "kore-workload-defaults-templates": {
           "$ref": "#/definitions/valuesFiles"
         },
@@ -191,6 +205,12 @@
           "$ref": "#/definitions/namespace"
         },
         "kore-hostname-ownership": { "$ref": "#/definitions/namespace" },
+        "kore-external-gateway-admission-templates": {
+          "$ref": "#/definitions/namespace"
+        },
+        "kore-external-gateway-admission": {
+          "$ref": "#/definitions/namespace"
+        },
         "kore-workload-defaults-templates": {
           "$ref": "#/definitions/namespace"
         },

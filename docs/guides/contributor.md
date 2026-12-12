@@ -1066,8 +1066,11 @@ The judge's precheck and merge trust principles-review verdicts only from the
 reviewer logins they name: `reviewerLogins` in `.claude/harness.json` when set,
 else the owner login (`ownerLogin`, else the repository's owner). A verdict from
 any other login is unverified. A GitHub App's login is written `app/<slug>`, such
-as `app/kore-reviewer` for the Reviewer App; the owner names it in `reviewerLogins`
-once the App posts (the owner's step). A reviewer login given to `harness judge precheck` (`harness judge precheck --help` names the option) overrides both, and
+as `app/kore-reviewer` for the Reviewer App. The repository's `reviewerLogins`
+already names `junners` and `app/kore-reviewer`, so a verdict the App posts on
+the current head counts. A change to that list is a pull request that an advisor
+decides, because [The owner keeps only money](../decisions/0222-the-owner-keeps-only-money.md).
+A reviewer login given to `harness judge precheck` (`harness judge precheck --help` names the option) overrides both, and
 `harness judge precheck` prints the reviewers it used in its text and JSON output.
 
 A light pull request is the exception. While the `light-path` flag is on, its precheck passes the principles-review check with no review comment, and a failed verdict from any author on its current head still fails it. The judge approves a light pull request only from a Sonnet session.

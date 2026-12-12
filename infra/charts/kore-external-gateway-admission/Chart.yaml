@@ -1,0 +1,6 @@
+apiVersion: v2
+name: kore-external-gateway-admission
+description: The dryrun KoreExternalGatewayAdmission constraint that reports each route other than the redirect and solver routes on port 80 of the external Gateway, behind the external-gateway-suborg-routes flag
+type: application
+version: 0.1.0
+appVersion: 0.1.0

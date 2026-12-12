@@ -11,7 +11,7 @@ shared term in the [context map](../context-map.md#shared-terms). From it this
 domain uses the flag terms (feature flag, flag manifest, proof run), the
 delivery loop's safety pattern and outcome, and the app model's service and
 app record. Three of its terms are listed under the context map's
-[Terms with two meanings](../context-map.md#terms-with-two-meanings): **Freshness
+[Terms with two meanings](../terms-with-two-meanings.md): **Freshness
 record**, **Drill-only identity** and **Manifest**.
 
 **Restorable backup** is defined here, and every other domain reads it from

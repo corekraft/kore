@@ -16,12 +16,12 @@ safety pattern, and the app model's suborg namespace (the
 A word with another meaning elsewhere keeps that meaning in its own domain. This
 domain's senses of _activation_ and _gate_ are the namespace label and the
 admission gate below. _Activation_ is listed under
-[Terms with two meanings](../context-map.md#terms-with-two-meanings); _gate_ is
+[Terms with two meanings](../terms-with-two-meanings.md); _gate_ is
 not (see [Open questions](#open-questions)).
 
 **Admission gate**, **Namespace activation**, **Platform namespace**,
 **Constraint**, **Dryrun** and **Deny** are used the same way by other domains,
-so the [context map](../context-map.md#shared-domain-terms) defines them once.
+so [Shared domain terms: Operator portal to Kore CLI](../shared-domain-terms-operator-portal-to-kore-cli.md#from-admission-policy) defines them once.
 
 ## The gate
 

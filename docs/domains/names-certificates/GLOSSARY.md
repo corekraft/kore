@@ -12,7 +12,7 @@ domain uses the app model's service, suborg and app record, the flag terms
 (feature flag, environment flag, flag manifest, proof run), and the delivery
 loop's safety pattern. A word with another meaning elsewhere is listed as a
 pair under
-[Terms with two meanings](../context-map.md#terms-with-two-meanings): this
+[Terms with two meanings](../terms-with-two-meanings.md): this
 domain reads _domain_ as a bought DNS domain (the _platform domain_ or a
 _foreign domain_), not as a group of capabilities or a code domain, and
 _Gateway_ in Name serving's sense.

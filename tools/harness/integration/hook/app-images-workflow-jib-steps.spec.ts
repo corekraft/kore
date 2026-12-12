@@ -15,7 +15,7 @@ const SHA = "0123456789abcdef0123456789abcdef01234567";
 const REF = "ghcr.io/corekraft/kore/bff";
 const CHECK_NAMES = "Read the Jib entries of images.json and check their names";
 const BUILD_JIB = "Build each Jib image and save it as a tar file";
-const SIGN_BUILD = "Build and push each image by digest, with no tag";
+const SIGN_BUILD = "Push each image tar file by digest, with no tag";
 const JIB_ENTRY = {
   name: "bff",
   context: "bff",
