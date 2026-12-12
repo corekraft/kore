@@ -58,10 +58,11 @@ The namespace of each Service does not change while
    with `KORE_SIGNIN_SERVICE=golden-path-example` and records the result. The
    check reads the organization from the record, so it calls
    `golden-path-example.canary.kore.internal`.
-4. **Check the names resolve.** A person confirms that
-   `golden-path-example.canary.kore.internal` and `delivery-probe.canary.kore.internal`
-   resolve and are served on the local gateway. The suborg zone of `canary` is
-   `canary.kore.internal`, from the organization record.
+4. **Check the names resolve.** Step B2 checks that
+   `golden-path-example.canary.kore.internal` resolves, and step B3 checks the
+   gateway answer for it. Step B1 reads the host of `delivery-probe`; no step
+   checks that name's resolution or gateway answer. The suborg zone of `canary`
+   is `canary.kore.internal`, from the organization record.
 5. **Put the namespace-change refusal in place first.** Before
    `suborg-tenancy` turns on in any environment, the refusal from
    [Deliver services from the per-environment records into their suborg namespaces](https://github.com/corekraft/kore/issues/1554)
@@ -169,6 +170,10 @@ Expected: the check passes both assertions, `signed-in call succeeds` and
 `request with no sign-in is refused`.
 
 ### Part B: the records and the canary quota, after [feat(suborgs): name canary for the two local Services and raise its pod quota](https://github.com/corekraft/kore/pull/5054) merges
+
+Steps B2 to B5 cover `golden-path-example` only. No step reads a service's
+namespace, because the move to the canary namespace needs `suborg-tenancy`,
+which is off.
 
 B1. Read the hosts of every route:
 
