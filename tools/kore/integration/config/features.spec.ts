@@ -215,13 +215,15 @@ test("pvc-ownership-admission is listed false in every overlay, so the PVC-owner
   }
 });
 
-test("canary-prober is a feature in the manifest that applies to local, vps and managed-example", async () => {
+test("canary-prober is a feature in the manifest that applies to local, vps, managed-example, nonprod and prod", async () => {
   const { flags } = await loadRepository("local");
   assert.equal(flagEntry(flags, "canary-prober")?.kind, "feature");
   assert.deepEqual(flagEntry(flags, "canary-prober")?.applies, [
     "local",
     "vps",
     "managed-example",
+    "nonprod",
+    "prod",
   ]);
 });
 

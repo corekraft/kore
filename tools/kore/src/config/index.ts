@@ -23,6 +23,7 @@ export {
   type ServiceRecord,
 } from "./service-registrations.js";
 export { probeTargetHelmArgs } from "./probe-targets.js";
+export { probeAlertHelmArgs } from "./alert-probe-rule.js";
 export { committedEnvironment, isLocalProvider } from "./provider.js";
 export {
   externalDnsComponent,
@@ -224,6 +225,7 @@ export {
 } from "./sops-recipients.js";
 export { exists } from "./files.js";
 export { platformClaimErrors } from "./platform-claims.js";
+export { serviceSloFieldFlag } from "./service-slo.js";
 export {
   checkAppRecords,
   servicesDirectory,

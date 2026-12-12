@@ -18,7 +18,7 @@ uses both with the same meaning and does not restate them. The migration
 credential and the runtime credential are
 [Database change safety's](../database-change/GLOSSARY.md): this domain renders
 those two roles and does not define them. A word with another meaning elsewhere
-is listed under [Terms with two meanings](../context-map.md#terms-with-two-meanings):
+is listed under [Terms with two meanings](../terms-with-two-meanings.md):
 here _tier_ means a data service's tenancy level. _Dedicated_ is not listed there
 yet; the charter's [open question on the homonym list](CHARTER.md#open-questions)
 (#2573) decides whether it is, and until then _dedicated store_ names a store one

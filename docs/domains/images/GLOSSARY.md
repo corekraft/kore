@@ -12,7 +12,7 @@ domain uses the product-lane terms (capability, domain, charter, platform-wide
 ADR) and _code domain_. The domain terms it shares with another domain are
 listed at the end, linked to the map and not repeated here. Three words here have
 another meaning elsewhere, and the map lists each as a pair under
-[Terms with two meanings](../context-map.md#terms-with-two-meanings): **Candidate**,
+[Terms with two meanings](../terms-with-two-meanings.md): **Candidate**,
 **Lock** and **Enrollment**. Lock's Images sense is the release image lock defined
 below, and Enrollment's is image admission enrollment.
 
@@ -178,7 +178,7 @@ and used here in the same sense:
 - **Distroless runtime image**, the runtime image rule ADR 0116 sets. The golden
   path and Data protection use it in the same sense.
 
-Three of the map's [Terms with two meanings](../context-map.md#terms-with-two-meanings)
+Three of the map's [Terms with two meanings](../terms-with-two-meanings.md)
 also apply here: **Candidate**, defined above, **Lock**, whose Images sense is
 the release image lock, and **Enrollment**, whose Images sense is image admission
 enrollment.

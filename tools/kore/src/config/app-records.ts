@@ -127,6 +127,7 @@ async function checkSpecs(
         xrdSpec,
         backupTarget: check.backupTarget,
         backupKind: check.backupKind,
+        sloFieldOn: check.sloFieldOn,
       }),
     );
   }

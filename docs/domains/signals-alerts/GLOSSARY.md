@@ -13,7 +13,7 @@ proof run), the app model's service, and the delivery loop's outcome. The
 signals the rules read, and the evidence set an activation window reads
 ([Evidence and activation's glossary](../evidence-activation/GLOSSARY.md)), are
 other domains' terms. A word with another meaning elsewhere is listed as a pair under
-[Terms with two meanings](../context-map.md#terms-with-two-meanings).
+[Terms with two meanings](../terms-with-two-meanings.md).
 
 **Notify-only alert**:
 An alert that tells an operator and does nothing else: it never blocks

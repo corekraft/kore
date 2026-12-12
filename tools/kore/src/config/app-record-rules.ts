@@ -4,6 +4,7 @@ import {
   type BackupKind,
 } from "./external-gateway-data.js";
 import { serviceNameErrors } from "./platform-claims.js";
+import { serviceSloErrors } from "./service-slo.js";
 import { schemaErrors, type SchemaNode } from "./schema-subset.js";
 
 export const serviceApiVersion = "platform.kore.dev/v1alpha1";
@@ -104,6 +105,7 @@ export interface SpecFileInput {
   xrdSpec: SchemaNode;
   backupTarget?: boolean | undefined;
   backupKind?: BackupKind | undefined;
+  sloFieldOn?: boolean | undefined;
 }
 
 export function specFileErrors(input: SpecFileInput): string[] {
@@ -120,6 +122,11 @@ export function specFileErrors(input: SpecFileInput): string[] {
   return [
     ...errors,
     ...nameErrors(file, stem, manifest),
+    ...serviceSloErrors({
+      file,
+      manifest,
+      sloFieldOn: input.sloFieldOn === true,
+    }),
     ...databaseBackupErrors({
       file,
       manifest,

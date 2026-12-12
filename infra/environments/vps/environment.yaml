@@ -58,6 +58,7 @@
     {
       "registry-revert-keep": false,
       "app-repository-plaintext-scan": false,
+      "image-scan-report": false,
       "agentgateway-mesh-enrollment": false,
       "autoscaling-defaults": false,
       "gateway-class-change-release": false,

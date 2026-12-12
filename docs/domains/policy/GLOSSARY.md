@@ -10,13 +10,13 @@ The terms this domain defines. A term every domain uses with one meaning is a
 shared term in the [context map](../context-map.md#shared-terms). From it this
 domain uses the feature flag and environment flag, the flag manifest, the
 safety pattern, and the app model's suborg namespace (the
-[context map](../context-map.md#flags) and
-[app model](../context-map.md#app-model)).
+[flags](../flags.md) and
+[app model](../app-model.md)).
 
 A word with another meaning elsewhere keeps that meaning in its own domain. This
 domain's senses of _activation_ and _gate_ are the namespace label and the
 admission gate below. _Activation_ is listed under
-[Terms with two meanings](../context-map.md#terms-with-two-meanings); _gate_ is
+[Terms with two meanings](../terms-with-two-meanings.md); _gate_ is
 not (see [Open questions](#open-questions)).
 
 **Admission gate**, **Namespace activation**, **Platform namespace**,

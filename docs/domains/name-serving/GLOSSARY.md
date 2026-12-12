@@ -12,7 +12,7 @@ domain uses the app model's service, suborg, suborg namespace and app record,
 the flag terms (feature flag, flag manifest, proof run), and the delivery
 loop's safety pattern. A word with another meaning elsewhere is listed as a
 pair under
-[Terms with two meanings](../context-map.md#terms-with-two-meanings): this
+[Terms with two meanings](../terms-with-two-meanings.md): this
 domain reads _Gateway_ as a Gateway API ingress Gateway, defined below, not as
 Telemetry's OpenTelemetry Collector gateway, and _domain_ as Names and
 certificates' platform domain when it names a host.
@@ -23,7 +23,7 @@ this domain uses each in that sense, never its own:
 - the _platform domain_ and the _foreign name_, defined once in the context
   map's [Shared domain terms](../context-map.md#from-names-and-certificates),
   and the _platform domain_ listed under _Domain_ in the context map's
-  [Terms with two meanings](../context-map.md#terms-with-two-meanings);
+  [Terms with two meanings](../terms-with-two-meanings.md);
 - the _internal zone_, listed in the context map's
   [Shared terms](../context-map.md#shared-terms) until #2573 decides its word and
   its move.
