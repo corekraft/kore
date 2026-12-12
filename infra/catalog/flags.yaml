@@ -10,7 +10,7 @@
       {
         "name": "autoscaling-defaults",
         "kind": "feature",
-        "applies": ["local", "vps", "managed-example"]
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
       },
       {
         "name": "gateway-class-change-release",
@@ -30,7 +30,7 @@
       {
         "name": "ingress-agentgateway",
         "kind": "feature",
-        "applies": ["local", "vps", "managed-example"]
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
       },
       {
         "name": "agentgateway-data-plane-metrics",
@@ -72,7 +72,7 @@
       {
         "name": "event-push-target",
         "kind": "feature",
-        "applies": ["local", "vps", "managed-example"]
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
       },
       {
         "name": "platform-alert-keep",
@@ -82,22 +82,28 @@
       {
         "name": "service-probes",
         "kind": "feature",
-        "applies": ["local", "vps", "managed-example"]
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
       },
       {
         "name": "platform-organization-service-apis",
         "kind": "feature",
-        "applies": ["local", "vps", "managed-example"]
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
+      },
+      {
+        "name": "service-slo-field",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example"],
+        "requires": ["platform-organization-service-apis"]
       },
       {
         "name": "platform-argocd-delivery",
         "kind": "feature",
-        "applies": ["local", "vps", "managed-example"]
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
       },
       {
         "name": "suborg-tenancy",
         "kind": "feature",
-        "applies": ["local", "vps", "managed-example"],
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
         "requires":
           [
             "platform-organization-service-apis",
@@ -153,12 +159,12 @@
       {
         "name": "platform-shared-gateway",
         "kind": "feature",
-        "applies": ["local", "vps", "managed-example"]
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
       },
       {
         "name": "service-listener-sets",
         "kind": "feature",
-        "applies": ["local", "vps", "managed-example"],
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
         "requires":
           [
             "platform-shared-gateway",
@@ -175,7 +181,7 @@
       {
         "name": "external-gateway",
         "kind": "feature",
-        "applies": ["local", "vps", "managed-example"],
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
         "requires": ["service-listener-sets"]
       },
       {
@@ -187,13 +193,13 @@
       {
         "name": "external-dns",
         "kind": "feature",
-        "applies": ["local", "vps", "managed-example"],
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
         "requires": ["external-gateway"]
       },
       {
         "name": "external-gateway-suborg-routes",
         "kind": "feature",
-        "applies": ["local", "vps", "managed-example"],
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
         "requires": ["service-listener-sets", "external-gateway"]
       },
       { "name": "acme-dns01", "kind": "feature", "applies": ["vps"] },
@@ -214,21 +220,21 @@
       {
         "name": "otlp-route",
         "kind": "feature",
-        "applies": ["local", "vps", "managed-example"],
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
         "requires": ["platform-shared-gateway"],
-        "notApplicable": ["vps"],
+        "notApplicable": ["vps", "nonprod", "prod"],
         "reason": "pods send OTLP to the in-cluster collector, and no route goes on a Gateway reachable without OTLP authentication (ADR 0174, ADR 0140)."
       },
       {
         "name": "platform-hostname-ownership",
         "kind": "feature",
-        "applies": ["local", "vps", "managed-example"],
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
         "requires": ["policy-inventory"]
       },
       {
         "name": "platform-portal",
         "kind": "feature",
-        "applies": ["local", "vps", "managed-example"]
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
       },
       {
         "name": "portal-staged-install",
@@ -365,19 +371,19 @@
       {
         "name": "workload-defaults-admission",
         "kind": "feature",
-        "applies": ["local", "vps", "managed-example"],
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
         "requires": ["policy-inventory"]
       },
       {
         "name": "policy-inventory",
         "kind": "feature",
-        "applies": ["local", "vps", "managed-example"],
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
         "requires": ["platform-organization-service-apis"]
       },
       {
         "name": "pvc-ownership-admission",
         "kind": "feature",
-        "applies": ["local", "vps", "managed-example"]
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
       },
       {
         "name": "release-recovery-argocd-refusal",
@@ -408,9 +414,9 @@
       {
         "name": "openbao",
         "kind": "feature",
-        "applies": ["local", "vps", "managed-example"],
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
         "notApplicable": ["local", "managed-example"],
-        "reason": "OpenBao holds application secrets on vps only; local keeps sops with age and managed-example has no host role to place the seal key (ADR 0167)."
+        "reason": "OpenBao holds application secrets on vps only until nonprod and prod run it; local keeps sops with age and managed-example has no host role to place the seal key ([Application secrets come from OpenBao behind the platform secrets contract, one path per suborg](docs/domains/secrets/decisions/0167-application-secrets-come-from-openbao-behind-the-platform-secrets-contract-one-path-per-suborg.md))."
       },
       {
         "name": "database-backups",
@@ -481,7 +487,7 @@
       {
         "name": "k3s-kubelet-reserves",
         "kind": "environment",
-        "applies": ["vps", "managed-example"],
+        "applies": ["vps", "managed-example", "nonprod", "prod"],
         "neverRetire": true
       },
       {
@@ -530,7 +536,7 @@
       {
         "name": "canary-prober",
         "kind": "feature",
-        "applies": ["local", "vps", "managed-example"]
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
       },
       { "name": "judge-host", "kind": "feature", "applies": ["vps"] },
       { "name": "host-update-shadow", "kind": "feature", "applies": ["vps"] },

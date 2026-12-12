@@ -11,7 +11,7 @@ shared term in the [context map](../context-map.md#shared-terms). From it this
 domain uses the flag terms (feature flag, flag manifest, proof run), the
 delivery loop's safety pattern and the work graph's shape. A word with another
 meaning elsewhere is listed as a pair under
-[Terms with two meanings](../context-map.md#terms-with-two-meanings): this
+[Terms with two meanings](../terms-with-two-meanings.md): this
 domain reads _soak_ and _rollout run_ in its own sense, defined below, not as
 Evidence and activation's flag soak or App flags' rollout.
 

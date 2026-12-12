@@ -180,7 +180,7 @@ none goes to the batched refusal brief #2306.
   validate before any image is pushed or admitted.
 - **Mesh and network security** owns mesh enrollment. Images' inclusion label for
   Policy Controller image admission is not mesh enrollment
-  ([context map, terms with two meanings](../context-map.md#terms-with-two-meanings)).
+  ([context map, terms with two meanings](../terms-with-two-meanings.md)).
 
 ## Invariants
 
