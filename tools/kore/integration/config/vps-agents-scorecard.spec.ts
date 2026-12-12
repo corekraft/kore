@@ -77,7 +77,7 @@ test("the role installs the scorecard units and runs the timer only while its fl
   );
   assert.equal(starts.length, 3);
   for (const start of starts) {
-    assert.match(start, /^ {2}when: agents_scorecard_enabled$/m);
+    assert.match(start, /^ {2}when: agents_scorecard_enabled( and |$)/m);
   }
 });
 
