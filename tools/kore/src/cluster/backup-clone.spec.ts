@@ -169,3 +169,19 @@ test("pipes the primary's dump into the scratch database, runs no age or decrypt
     "app_clone",
   );
 });
+
+test("a failed load names the removed scratch database and the rerun, and drops nothing a second time", async () => {
+  vi.mocked(loadDump).mockRejectedValue(
+    new Error(
+      'the load into scratch database "app_clone" in pg-main failed: ERROR:  syntax error. The scratch database was removed, so rerun the same command',
+    ),
+  );
+  const { runner } = fakeRunner((command, args) =>
+    args.includes("pg_dump") ? DUMP : "",
+  );
+
+  await expect(cloneDatabase(repository(), runner, options)).rejects.toThrow(
+    'the clone of app into app_clone failed (the load into scratch database "app_clone" in pg-main failed: ERROR:  syntax error. The scratch database was removed, so rerun the same command); rerun kore data clone',
+  );
+  expect(dropDatabase).not.toHaveBeenCalled();
+});
