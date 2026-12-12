@@ -361,7 +361,7 @@ jobs:
         with:
           name: oci-images
           path: ${{ runner.temp }}/images
-      - name: Digest each image tar file and record it as a candidate, with no push
+      - name: Push each image tar file by digest, with no tag
         working-directory: app
         run: |
           set -euo pipefail
@@ -412,10 +412,17 @@ jobs:
               fi
               echo "$name: $ref:$tag names $tagged, not the digest $digest of this build, so it is not skipped"
             fi
-            echo "$name: $ref@$digest is recorded here and pushed only after kore eval passes for every image"
+            if [[ "$(jq -r '.visibility // "private"' <<< "$image")" == "public" ]]; then
+              jq -cn --arg name "$name" --arg ref "$ref" --arg digest "$digest" \
+                --arg tar "$tar" --argjson carries "$carries" \
+                '{name: $name, ref: $ref, digest: $digest, carriesPlan: $carries, tar: $tar, visibility: "public"}' \
+                >> "$OUT/candidates.ndjson"
+              continue
+            fi
+            (cd "$GITHUB_WORKSPACE/platform" && mise exec -- crane push "$tar" "$ref@$digest")
             jq -cn --arg name "$name" --arg ref "$ref" --arg digest "$digest" \
-              --arg tar "$tar" --argjson carries "$carries" \
-              '{name: $name, ref: $ref, digest: $digest, carriesPlan: $carries, tar: $tar}' \
+              --argjson carries "$carries" \
+              '{name: $name, ref: $ref, digest: $digest, carriesPlan: $carries}' \
               >> "$OUT/candidates.ndjson"
           done 3< "$OUT/images.ndjson"
           cat "$OUT/candidates.ndjson"
@@ -469,16 +476,17 @@ jobs:
             fi
             echo "$name: eval passed"
           done 3< "$OUT/candidates.ndjson"
-      - name: Push each image tar file by digest, with no tag
+      - name: Push each public image tar file by digest, after kore eval passes
         working-directory: platform
         run: |
           set -euo pipefail
+          jq -c 'select(.visibility == "public")' "$OUT/candidates.ndjson" > "$OUT/public-candidates.ndjson"
           while read -r -u 3 candidate; do
             ref="$(jq -r .ref <<< "$candidate")"
             digest="$(jq -r .digest <<< "$candidate")"
             tar="$(jq -r .tar <<< "$candidate")"
             mise exec -- crane push "$tar" "$ref@$digest"
-          done 3< "$OUT/candidates.ndjson"
+          done 3< "$OUT/public-candidates.ndjson"
       - name: Sign each image digest, keylessly
         working-directory: platform
         run: |
