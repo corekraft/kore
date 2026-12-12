@@ -19,6 +19,7 @@ const contractNames: Record<string, string> = {
   dailyCronJob: "kore-backup-daily",
   openbaoSnapshotCronJob: "kore-backup-openbao-snapshot",
   weeklyRestoreDrillCronJob: "kore-backup-weekly-restore-drill",
+  freshnessNamespace: "kore-backup-freshness",
   freshnessConfigMap: "kore-backup-freshness",
   lastSuccessTimestampMetric: "kore:backup_last_success_timestamp_seconds",
   lastSuccessSizeMetric: "kore:backup_last_success_size_bytes",
