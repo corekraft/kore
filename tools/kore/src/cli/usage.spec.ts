@@ -62,6 +62,20 @@ test("usage describes images copy-app: its two flags, the copy of the locked ima
   expect(line).toContain("--json");
 });
 
+test("usage describes images verify-release: the file, the trust subjects, the three causes, the exit status and --json", () => {
+  const line = usage
+    .split("\n")
+    .find((candidate) => candidate.includes("kore images verify-release"));
+  expect(line).toBeDefined();
+  expect(line).toContain("<file>");
+  expect(line).toContain("trust.subjects");
+  expect(line).toContain("bad signature");
+  expect(line).toContain("rejected digest");
+  expect(line).toContain("missing attestation");
+  expect(line).toContain("exits 1");
+  expect(line).toContain("--json");
+});
+
 test("usage shows both app-images entry forms: a Dockerfile image and a Jib image", () => {
   expect(usage).toContain("{name, context, dockerfile, carriesPlan}");
   expect(usage).toContain('{name, context, builder: "jib", carriesPlan}');
