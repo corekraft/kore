@@ -10,6 +10,7 @@ vi.mock("./main-red.js", async (importOriginal) => ({
 }));
 vi.mock("./full-run-args.js", () => ({
   FULL_JOB: "full",
+  dispatchedMainRunListArgs: vi.fn(() => ["run", "list", "--branch", "main"]),
   fullRunListArgs: vi.fn(() => ["run", "list"]),
   viewArgs: vi.fn(() => ["run", "view"]),
 }));
@@ -59,6 +60,7 @@ function redRun(id: number, reason: RedRun["reason"]): RedRun {
       conclusion: "failure",
       headSha: `sha${id}`,
       url: `https://github.com/corekraft/kore/actions/runs/${id}`,
+      attempt: 1,
     },
     reason,
   };
@@ -123,9 +125,95 @@ describe("readMainRed", () => {
       if (args[0] === "api") {
         return ok(runsPage(2, pushRun(9, "success"), pushRun(8, "failure")));
       }
-      return args[0] === "pr" ? ok([]) : undefined;
+      return args[0] === "pr" || args.includes("--branch") ? ok([]) : undefined;
     });
     expect(redIds(await readMainRed(runner, ROOT, REPO))).toEqual([8]);
+  });
+});
+
+const PASSED_FULL_RUN = {
+  databaseId: 50,
+  headSha: "sha9",
+  status: "completed",
+  conclusion: "success",
+};
+
+function dispatchRunner(
+  compare: Answer | undefined,
+  dispatched: unknown[] = [PASSED_FULL_RUN],
+): Runner {
+  return ghWith((args) => {
+    if (args[0] === "api" && args[1]?.includes("/compare/")) {
+      return compare;
+    }
+    if (args[0] === "api") {
+      return ok(runsPage(1, pushRun(8, "failure")));
+    }
+    if (args[0] === "pr") {
+      return ok([]);
+    }
+    if (args.includes("--branch")) {
+      return ok(dispatched);
+    }
+    return undefined;
+  });
+}
+
+describe("readMainRed clears a failed run with a full run dispatched on main", () => {
+  beforeEach(() => {
+    vi.mocked(redRunsOf).mockReturnValue([redRun(8, "failed")]);
+  });
+
+  it("clears a failed run once a passed full run dispatched on main is ahead of its commit", async () => {
+    const runner = dispatchRunner({ code: 0, stdout: "ahead\n", stderr: "" });
+    expect(redIds(await readMainRed(runner, ROOT, REPO))).toEqual([]);
+  });
+
+  it("clears a failed run once a passed full run dispatched on main has the same commit", async () => {
+    const runner = dispatchRunner({
+      code: 0,
+      stdout: "identical\n",
+      stderr: "",
+    });
+    expect(redIds(await readMainRed(runner, ROOT, REPO))).toEqual([]);
+  });
+
+  it("keeps a failed run red when the passed full run is before its commit", async () => {
+    const runner = dispatchRunner({ code: 0, stdout: "behind\n", stderr: "" });
+    expect(redIds(await readMainRed(runner, ROOT, REPO))).toEqual([8]);
+  });
+
+  it("keeps a failed run red when the compare of the full run fails", async () => {
+    const runner = dispatchRunner(undefined);
+    expect(redIds(await readMainRed(runner, ROOT, REPO))).toEqual([8]);
+  });
+
+  it("keeps a failed run red when the dispatched full run did not pass", async () => {
+    const runner = dispatchRunner({ code: 0, stdout: "ahead\n", stderr: "" }, [
+      {
+        databaseId: 50,
+        headSha: "sha9",
+        status: "completed",
+        conclusion: "failure",
+      },
+    ]);
+    expect(redIds(await readMainRed(runner, ROOT, REPO))).toEqual([8]);
+  });
+
+  it("refuses to read the red state when the dispatched full runs cannot be listed", async () => {
+    const runner = ghWith((args) => {
+      if (args[0] === "api") {
+        return ok(runsPage(1, pushRun(8, "failure")));
+      }
+      if (args[0] === "pr") {
+        return ok([]);
+      }
+      if (args.includes("--branch")) {
+        return { code: 1, stdout: "", stderr: "HTTP 502" };
+      }
+      return undefined;
+    });
+    expect((await readMainRed(runner, ROOT, REPO)).ok).toBe(false);
   });
 });
 

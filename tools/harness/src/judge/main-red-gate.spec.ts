@@ -11,7 +11,8 @@ vi.mock("../guardrail/index.js", () => ({
   readInventory: vi.fn(),
   modeOf: vi.fn(),
 }));
-vi.mock("./main-red-read.js", () => ({
+vi.mock("./main-red-read.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./main-red-read.js")>()),
   readMainRed: vi.fn(),
   fullRunPassed: vi.fn(),
 }));
@@ -34,6 +35,7 @@ const failedRun: RedRun = {
     conclusion: "failure",
     headSha: "abcdef1234567890",
     url: "https://github.com/corekraft/kore/actions/runs/8",
+    attempt: 1,
   },
   reason: "failed",
 };
@@ -120,6 +122,17 @@ describe("mainRedGate", () => {
     expect(await mainRedGate(input(""))).toEqual({
       mode: "audit",
       refusal: REFUSAL,
+    });
+  });
+
+  it("records a pull request body that is not JSON as an unreadable read in audit mode, and throws nothing", async () => {
+    vi.mocked(modeOf).mockReturnValue("audit");
+    const runner: Runner = {
+      run: vi.fn().mockResolvedValue({ code: 0, stdout: "<html>", stderr: "" }),
+    };
+    expect(await mainRedGate({ ...input(""), runner })).toEqual({
+      mode: "audit",
+      refusal: `main's red state cannot be read: gh could not read the body of PR #42: it printed no JSON. PR #42 was not merged. Fix the read, then rerun \`${RERUN}\`.`,
     });
   });
 });

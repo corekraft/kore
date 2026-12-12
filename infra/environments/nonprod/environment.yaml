@@ -56,7 +56,12 @@
       "external-gateway-suborg-routes": false,
       "golden-path-follow-main": false,
       "k3s-kubelet-reserves": false,
-      "sealed-secrets": false
+      "sealed-secrets": false,
+      "undercurrent-delivery": false,
+      "golden-path-databases": false,
+      "in-cluster-ca": false,
+      "platform-shared-gateway": false,
+      "golden-path-signin": false
     },
   "secrets": { "storeName": "platform-secrets", "sourceNamespace": "external" },
   "telemetry":
