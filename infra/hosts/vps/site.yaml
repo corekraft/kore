@@ -32,5 +32,6 @@
   roles:
     - base
     - sshd
+    - hc
     - agents
     - tailscale

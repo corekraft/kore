@@ -172,6 +172,6 @@ test("the flag is declared off in the local overlay, and the role reads it from 
   assert.match(overlay, /"kore-scorecard-timer": false,/);
   assert.match(
     defaults,
-    /agents_scorecard_enabled: "\{\{ agents_local_environment\.features\['kore-scorecard-timer'\] \| default\(false\) \}\}"/,
+    /agents_scorecard_enabled: "\{\{ agents_loop_host and agents_local_environment\.features\['kore-scorecard-timer'\] \| default\(false\) \}\}"/,
   );
 });
