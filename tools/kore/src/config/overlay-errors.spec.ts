@@ -8,6 +8,7 @@ import {
   malformed,
 } from "./config-support.js";
 import { alertEmailErrors, alertEmailWarnings } from "./alert-email.js";
+import { backupEndpointErrors } from "./backup-endpoint.js";
 import { backupTargetErrors } from "./backup-target.js";
 import { canaryProberImageErrors } from "./canary-prober-image.js";
 import { componentGatedOff, featureEnabled } from "./features.js";
@@ -19,6 +20,7 @@ import { hostPortTableErrors } from "./overlay-port-table.js";
 
 vi.mock("node:path");
 vi.mock("./alert-email.js");
+vi.mock("./backup-endpoint.js", () => ({ backupEndpointErrors: vi.fn() }));
 vi.mock("./backup-target.js", () => ({ backupTargetErrors: vi.fn() }));
 vi.mock("./canary-prober-image.js", () => ({
   canaryProberImageErrors: vi.fn(),
@@ -41,6 +43,7 @@ beforeEach(() => {
   vi.mocked(providerFlagErrors).mockReturnValue([]);
   vi.mocked(flagManifestErrors).mockReturnValue([]);
   vi.mocked(backupTargetErrors).mockReturnValue([]);
+  vi.mocked(backupEndpointErrors).mockResolvedValue([]);
   vi.mocked(canaryProberImageErrors).mockReturnValue([]);
   vi.mocked(hostPortTableErrors).mockResolvedValue([]);
 });
@@ -167,7 +170,10 @@ test("an enabled component may not depend on one its environment leaves out, and
   vi.mocked(componentGatedOff).mockImplementation(
     (_, component) => component.name === "kore-gate",
   );
-  const enabled = fakeComponent({ name: "kore-ui", dependencies: ["kore-gate"] });
+  const enabled = fakeComponent({
+    name: "kore-ui",
+    dependencies: ["kore-gate"],
+  });
   const gated = fakeComponent({ name: "kore-gate" });
   expect(await overlayErrors(repository([enabled, gated]))).toEqual([
     "kore-ui: depends on kore-gate, which the environment leaves out in componentsOff; leave kore-ui out too, or drop the dependency",
