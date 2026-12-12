@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { parseDefinition } from "./agent-definition.js";
-import { undeclaredTools } from "./agent-tools.js";
+import { describeUndeclared, undeclaredTools } from "./agent-tools.js";
 
 vi.mock("./agent-definition.js");
 
@@ -11,6 +11,19 @@ function declaring(tools: string[] | undefined) {
 }
 
 const DEFINITION = (body: string) => `---\ntools: x\n---\n${body}`;
+
+describe("describeUndeclared says where a tool is named and how to fix it", () => {
+  it("names the file, the line and the tool, and says how to fix the mention", () => {
+    expect(
+      describeUndeclared(".claude/agents/judge.md", {
+        tool: "Write",
+        line: 14,
+      }),
+    ).toBe(
+      ".claude/agents/judge.md:14 names Write, which its tools line does not give. Remove the mention, or add Write to the tools line if this role should have it.",
+    );
+  });
+});
 
 describe("undeclaredTools finds tools a body names that its tools line omits", () => {
   it("names each missing tool in the order the body mentions it", () => {

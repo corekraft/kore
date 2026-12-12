@@ -21,6 +21,13 @@ const COMMON = ["Agent", "Bash", "Edit", "Glob", "Grep", "Read", "Write"];
 
 const FRONTMATTER = /^---\n[\s\S]*?\n---/;
 
+export function describeUndeclared(
+  path: string,
+  { tool, line }: UndeclaredTool,
+): string {
+  return `${path}:${line} names ${tool}, which its tools line does not give. Remove the mention, or add ${tool} to the tools line if this role should have it.`;
+}
+
 export function undeclaredTools(markdown: string): UndeclaredTool[] {
   const { tools } = parseDefinition(markdown);
   if (tools === undefined) {
