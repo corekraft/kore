@@ -21,6 +21,7 @@ MINT_COMMAND="${KORE_GH_READER_MINT:-}"
 args=("$@")
 
 pass_through() {
+  exec 9>&-
   exec "$REAL_GH" "${args[@]}"
 }
 
@@ -45,6 +46,18 @@ is_allowed_repository() {
   esac
   return 1
 }
+
+for argument in "${args[@]}"; do
+  case "$argument" in
+    *@me*) pass_through ;;
+    https://github.com/*/*)
+      url_path=${argument#https://github.com/}
+      url_owner=${url_path%%/*}
+      url_path=${url_path#*/}
+      is_allowed_repository "$url_owner/${url_path%%/*}" || pass_through
+      ;;
+  esac
+done
 
 repository_of_directory() {
   local url
@@ -125,7 +138,7 @@ is_known_api_read() {
       "" | @*) return 1 ;;
     esac
     case "${query,,}" in
-      *mutation* | *subscription*) return 1 ;;
+      *mutation* | *subscription* | *viewer*) return 1 ;;
     esac
     if is_placeholder "$owner" || is_placeholder "$name"; then
       repo=$(repository_of_directory) || return 1
@@ -158,8 +171,8 @@ is_known_api_read() {
 
 is_known_read() {
   case "${1:-} ${2:-}" in
-    "pr view" | "pr list" | "pr diff" | "pr checks" | "pr status" | \
-      "issue view" | "issue list" | "issue status" | \
+    "pr view" | "pr list" | "pr diff" | "pr checks" | \
+      "issue view" | "issue list" | \
       "run view" | "run list" | "run watch" | \
       "workflow list" | "workflow view" | \
       "release list" | "release view" | "label list")
@@ -179,22 +192,18 @@ held_value() {
 hold_value() {
   local id
   id=$(printf '%s' "$2" | keyctl padd user "$1" @u 2>/dev/null) || return 1
-  keyctl timeout "$id" "$3" 2>/dev/null
-}
-
-redacted() {
-  printf '%s' "${1//$'\n'/ }" | sed -E 's/(gh[a-z]_|eyJ)[A-Za-z0-9._-]*/[redacted]/g'
+  keyctl timeout "$id" "$3" >/dev/null 2>&1 && return 0
+  keyctl unlink "$id" @u >/dev/null 2>&1
+  return 1
 }
 
 mint_token() {
-  local output code reason
-  output=$($MINT_COMMAND 2>&1)
+  local code
+  token=$($MINT_COMMAND 2>/dev/null)
   code=$?
-  token=${output##*$'\n'}
   if [ "$code" -ne 0 ] || ! [[ "$token" =~ ^gh[a-z]_[A-Za-z0-9._-]+$ ]]; then
-    reason=$(redacted "$output")
-    hold_value "$FAILURE_KEY" "$reason" "$FAILURE_KEEP_SECONDS"
-    fall_back "could not mint the kore-reader token (${reason}). Run \`harness gh-reader token\` to see the error, then fix the identity as docs/operations/role-identities.md says."
+    hold_value "$FAILURE_KEY" "exit $code" "$FAILURE_KEEP_SECONDS"
+    fall_back "could not mint the kore-reader token (exit $code). Run \`harness gh-reader token\` to see the error, then fix the identity as docs/operations/role-identities.md says."
   fi
   hold_value "$TOKEN_KEY" "$token" "$TOKEN_KEEP_SECONDS" ||
     fall_back "keyctl could not hold the kore-reader token in the kernel keyring."
@@ -204,12 +213,14 @@ reader_token() {
   local failure lock="${XDG_RUNTIME_DIR:-${TMPDIR:-/tmp}}/kore-gh-reader.lock"
   command -v keyctl >/dev/null 2>&1 ||
     fall_back "keyctl is not installed. Install the keyutils package (the agents Ansible role does), so the token stays in the kernel keyring and never on disk."
+  keyctl link @u @s >/dev/null 2>&1
   token=$(held_value "$TOKEN_KEY") && [ -n "$token" ] && return 0
   failure=$(held_value "$FAILURE_KEY") && [ -n "$failure" ] &&
     fall_back "the last mint failed (${failure}); the next try is within a minute."
   [ -n "$MINT_COMMAND" ] ||
     fall_back "KORE_GH_READER_MINT is not set, so there is no way to mint the kore-reader token. Converge the agents role, or set it."
-  exec 9>"$lock"
+  { exec 9>"$lock"; } 2>/dev/null ||
+    fall_back "cannot open the token lock file $lock."
   flock -w "$LOCK_WAIT_SECONDS" 9 ||
     fall_back "another call held the token lock for more than ${LOCK_WAIT_SECONDS} seconds."
   token=$(held_value "$TOKEN_KEY") && [ -n "$token" ] && return 0
@@ -221,4 +232,5 @@ if ! is_known_read "$@"; then
 fi
 
 reader_token
+exec 9>&-
 GH_TOKEN=$token exec "$REAL_GH" "${args[@]}"

@@ -5,6 +5,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  readdirSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
@@ -27,6 +28,8 @@ printf 'token=%s args=%s\\n' "\${GH_TOKEN-none}" "$*"
 const FAKE_KEYCTL = `#!/usr/bin/env bash
 ring="$FAKE_RING"
 case "$1" in
+  timeout) exit "\${FAKE_TIMEOUT_EXIT:-0}" ;;
+  unlink) rm -f "$ring/$2" ;;
   search) [ -f "$ring/$4" ] && printf '%s\\n' "$4" ;;
   pipe) cat "$ring/$2" ;;
   padd) cat > "$ring/$3"; printf '%s\\n' "$3" ;;
@@ -40,6 +43,7 @@ exit 0
 const FAKE_MINT = `#!/usr/bin/env bash
 printf 'minted\\n' >> "$FAKE_MINT_LOG"
 printf '%s' "$FAKE_TOKEN"
+printf '%s' "\${FAKE_MINT_STDERR:-}" >&2
 exit "\${FAKE_MINT_EXIT:-0}"
 `;
 
@@ -101,6 +105,9 @@ export function gh(
     status: result.status,
   };
 }
+
+export const heldKeys = (where: Box): string[] =>
+  readdirSync(join(where.root, "ring"));
 
 export const mints = (where: Box): number =>
   existsSync(where.mintLog)

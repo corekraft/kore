@@ -3,6 +3,7 @@ import {
   READER_TOKEN,
   box,
   gh,
+  heldKeys,
   mints,
   removeBox,
   type Box,
@@ -88,5 +89,73 @@ describe("the gh wrapper and the token it mints", () => {
       expect(made.stderr).not.toContain("ghs_");
       expect(made.stderr).not.toContain("eyJ");
     }
+  });
+});
+
+describe("the gh wrapper and reads that stay the caller's own", () => {
+  it.each([
+    ["pr", "status", "-R", "corekraft/kore"],
+    ["issue", "status", "-R", "corekraft/kore"],
+    ["pr", "list", "--author", "@me", "-R", "corekraft/kore"],
+    ["issue", "list", "--assignee=@me", "-R", "corekraft/kore"],
+    [
+      "pr",
+      "view",
+      "https://github.com/other/repo/pull/1",
+      "-R",
+      "corekraft/kore",
+    ],
+    ["pr", "view", "1", "-R", "other/repo"],
+    ["api", "repos/other/repo/pulls/1"],
+    [
+      "api",
+      "graphql",
+      "-f",
+      "query=mutation { x }",
+      "-f",
+      "owner=corekraft",
+      "-f",
+      "name=kore",
+    ],
+    [
+      "api",
+      "graphql",
+      "-f",
+      "query=query { viewer { login } }",
+      "-f",
+      "owner=corekraft",
+      "-f",
+      "name=kore",
+    ],
+  ])("keeps gh %s %s %s on the current login", (...args) => {
+    const where = fresh();
+
+    expect(gh(where, args).stdout).toContain(OWNER);
+    expect(mints(where)).toBe(0);
+  });
+
+  it("leaves a call with a preset token alone", () => {
+    const where = fresh();
+
+    expect(gh(where, read, { GH_TOKEN: "preset" }).stdout).toContain(
+      "token=preset",
+    );
+    expect(mints(where)).toBe(0);
+  });
+
+  it("routes a read whose mint also writes a warning on stderr", () => {
+    const made = gh(fresh(), read, { FAKE_MINT_STDERR: "\nwarning: slow" });
+
+    expect(made.stdout).toContain(ROUTED);
+    expect(made.stderr).toBe("");
+  });
+
+  it("keeps no key that it cannot give a timeout", () => {
+    const where = fresh();
+
+    const made = gh(where, read, { FAKE_TIMEOUT_EXIT: "1" });
+
+    expect(made.stdout).toContain(OWNER);
+    expect(heldKeys(where)).not.toContain("kore-reader-token");
   });
 });
