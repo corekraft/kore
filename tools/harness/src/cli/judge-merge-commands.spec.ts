@@ -1,5 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { approvalText, JudgeError, summary } from "../judge/index.js";
+import {
+  approvalText,
+  JudgeError,
+  mainRedGate,
+  summary,
+} from "../judge/index.js";
 import { targetOf, verdictOf } from "./judge-merge-verdict.js";
 import {
   checkedPrecheck,
@@ -17,6 +22,8 @@ vi.mock("../judge/index.js", () => ({
   JudgeError: class extends Error {},
   summary: vi.fn(),
   approvalText: vi.fn(),
+  mainRedGate: vi.fn(),
+  MAIN_RED_RULE: "main-red",
 }));
 vi.mock("../flow/index.js", () => ({ DEFAULT_COST: {} }));
 vi.mock("../runtime/index.js", () => ({ REPOSITORY_OPTIONS: {} }));
@@ -260,6 +267,49 @@ describe("harness judge merge: the approval gate", () => {
     expect(verdictOf).toHaveBeenCalledWith(
       { context, root: ROOT, repo: REPO, pr: 42, app: false },
       "abc1234",
+    );
+  });
+});
+
+describe("harness judge merge: the main-red gate", () => {
+  const REFUSAL = "main is red. PR #42 was not merged.";
+
+  beforeEach(() => {
+    vi.mocked(prNumber).mockReturnValue(42);
+    vi.mocked(checkedPrecheck).mockResolvedValue(reportOf());
+    vi.mocked(mainRedGate).mockResolvedValue(undefined);
+  });
+
+  it("refuses to squash while main is red, in enforce mode", async () => {
+    vi.mocked(mainRedGate).mockResolvedValue({
+      mode: "enforce",
+      refusal: REFUSAL,
+    });
+    const { context, run } = contextOf("42");
+    vi.mocked(failed).mockReturnValue(1);
+
+    expect(await mergeCommands.merge?.run(context)).toBe(1);
+    expect(run).not.toHaveBeenCalledWith(
+      "gh",
+      expect.arrayContaining(["--squash"]),
+      expect.anything(),
+    );
+    const [, error] = vi.mocked(failed).mock.calls[0] ?? [];
+    expect((error as Error).message).toBe(REFUSAL);
+  });
+
+  it("lists a red main as audited and still squashes, in audit mode", async () => {
+    vi.mocked(mainRedGate).mockResolvedValue({
+      mode: "audit",
+      refusal: REFUSAL,
+    });
+    const { context, stdout } = contextOf("42");
+
+    expect(await mergeCommands.merge?.run(context)).toBe(0);
+    expect(stdout).toHaveBeenCalledWith(
+      expect.stringContaining(
+        `audit: main-red fail (${REFUSAL}); logged, did not block the merge\n`,
+      ),
     );
   });
 });

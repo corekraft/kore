@@ -36,6 +36,7 @@
     },
   "features":
     {
+      "argocd-core-sync-waves": false,
       "autoscaling-defaults": false,
       "canary-prober": false,
       "event-push-target": false,
@@ -51,9 +52,11 @@
       "pvc-ownership-admission": false,
       "service-probes": false,
       "workload-defaults-admission": false,
+      "app-image-ghcr-pull": false,
       "external-gateway-suborg-routes": false,
+      "k3s-kubelet-reserves": false,
       "golden-path-follow-main": false,
-      "k3s-kubelet-reserves": false
+      "epyc-public-ports": false
     },
   "secrets": { "storeName": "platform-secrets", "sourceNamespace": "external" },
   "telemetry":

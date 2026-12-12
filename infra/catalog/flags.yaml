@@ -101,6 +101,12 @@
         "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
       },
       {
+        "name": "argocd-core-sync-waves",
+        "kind": "feature",
+        "applies": ["nonprod", "prod"],
+        "requires": ["platform-argocd-delivery"]
+      },
+      {
         "name": "suborg-tenancy",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
@@ -348,6 +354,11 @@
         "requires": ["platform-argocd-delivery"]
       },
       {
+        "name": "golden-path-digest-pr",
+        "kind": "feature",
+        "applies": ["local"]
+      },
+      {
         "name": "golden-path-external-frontend",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example"]
@@ -545,6 +556,7 @@
       },
       { "name": "judge-host", "kind": "feature", "applies": ["vps"] },
       { "name": "host-update-shadow", "kind": "feature", "applies": ["vps"] },
+      { "name": "epyc-public-ports", "kind": "feature", "applies": ["prod"] },
       { "name": "automatic-retro", "kind": "harness", "applies": ["local"] },
       { "name": "automatic-approval", "kind": "harness", "applies": ["local"] },
       { "name": "automatic-revert", "kind": "harness", "applies": ["local"] },
@@ -578,6 +590,12 @@
       },
       {
         "name": "judge-integration-check",
+        "kind": "harness",
+        "applies": ["local"]
+      },
+      { "name": "main-red-gate", "kind": "harness", "applies": ["local"] },
+      {
+        "name": "judge-merged-result",
         "kind": "harness",
         "applies": ["local"]
       },
@@ -827,6 +845,12 @@
         "name": "image-scan-report",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example"]
+      },
+      {
+        "name": "app-image-ghcr-pull",
+        "kind": "feature",
+        "applies": ["nonprod", "prod"],
+        "requires": ["app-delivery"]
       }
     ]
 }
