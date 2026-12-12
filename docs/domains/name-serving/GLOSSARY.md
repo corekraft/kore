@@ -21,7 +21,7 @@ Names and certificates defines the terms this domain's hosts sit under, and
 this domain uses each in that sense, never its own:
 
 - the _platform domain_ and the _foreign name_, defined once in the context
-  map's [Shared domain terms](../context-map.md#from-names-and-certificates),
+  map's [Shared domain terms](../shared-domain-terms-names-and-certificates.md),
   and the _platform domain_ listed under _Domain_ in the context map's
   [Terms with two meanings](../terms-with-two-meanings.md);
 - the _internal zone_, listed in the context map's
@@ -29,7 +29,7 @@ this domain uses each in that sense, never its own:
   its move.
 
 Both domains use the internal zone with one meaning, so its definition is the
-context map's shared [Internal zone](../context-map.md#from-name-serving) entry,
+context map's shared [Internal zone](../shared-domain-terms-name-serving.md) entry,
 not one of this domain's. The terms below were split out of the
 root glossary by #2429 and keep its meaning.
 

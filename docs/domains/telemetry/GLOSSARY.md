@@ -10,7 +10,7 @@ The terms this domain defines. A term every domain uses with one meaning is a
 shared term in the [context map](../context-map.md#shared-terms). From it this
 domain uses the flag terms (feature flag, flag manifest,
 [proof run](../flags.md)) and the delivery loop's
-[safety pattern](../context-map.md#delivery-loop). The flag terms are in
+[safety pattern](../shared-domain-terms-images-and-delivery-loop.md). The flag terms are in
 [flags](../flags.md). Three words this domain uses also mean
 other things elsewhere, and each is read in this domain's sense: _gateway_ (the
 OpenTelemetry gateway Collector here, not the Name serving Gateway, a pair the

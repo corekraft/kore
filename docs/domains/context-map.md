@@ -421,8 +421,8 @@ terms today:
 - **Lane:** defined below under [Lane](#lane), since the product-lane terms use
   it without defining it.
 - **Delivery loop:** ADR, idea, safety pattern, two-way door, one-way door,
-  decision brief, default on silence and owner inbox, defined below under
-  [Delivery loop](#delivery-loop); outcome stays in the
+  decision brief, default on silence and owner inbox, defined in
+  [Delivery loop](shared-domain-terms-images-and-delivery-loop.md); outcome stays in the
   [root glossary](../../GLOSSARY.md#delivery-loop).
 - **Flags:** feature flag, environment flag, harness flag, flag manifest, proof
   run, retirement, defined in [Flags](flags.md).
@@ -482,93 +482,7 @@ Testing and Work graph terms, and ADR, come from the root glossary.
 
 The terms from Operator portal and GitOps through Kore CLI are defined in [Shared domain terms: Operator portal to Kore CLI](shared-domain-terms-operator-portal-to-kore-cli.md).
 
-#### From Name serving
-
-**Internal zone**:
-`<organizationId>.<internal domain>`: the name an organization owns under the
-internal domain, beside its public zone, so suborg `api` owns
-`api.internal.example.com` on a platform with an external Gateway. On a
-one-domain platform the internal zone is the public zone. A suborg states its
-internal zone in its record, as it states its zone; the two never coincide
-where the domains differ.
-_Avoid_: Private zone, tailnet zone
-
-#### From Names and certificates
-
-**Platform domain**:
-The one bought domain the platform serves apps under, held as a single zone at
-the DNS provider. Every suborg's default names derive from it. The vps overlay
-holds the bought domain, `corekraft.ca`; the other environments hold only the
-placeholder domain, and a run-time value can override the vps overlay.
-_Avoid_: Root domain, base domain
-
-**Run-time value**:
-A setting supplied by the environment of the machine that runs Kore and never
-committed, for a fact that is public but kept out of the repository, such as
-the platform domain or the host's public address. It is not a secret, so it is
-not encrypted.
-_Avoid_: Local config, env override
-
-**Foreign name**:
-A claimed hostname under a domain the platform does not own. It is served only
-on the External Gateway, and only after a certificate authority has proved that
-its public DNS points at the platform.
-_Avoid_: External domain, custom domain
-
-#### From Images
-
-**Distroless runtime image**:
-The image an application runs in, holding no shell and no package manager. Images may be built in any stage, but only a distroless one runs.
-_Avoid_: Slim image, minimal image
-
-#### Delivery loop
-
-**ADR**:
-An architecture decision record in `docs/decisions`: one numbered Markdown file
-holding a decision, the context behind it and its consequences, listed in
-`docs/index.md`.
-_Avoid_: Design doc, decision log
-
-**Idea**:
-A proposed change, stated with the outcome it is expected to produce. The
-start of the delivery loop.
-_Avoid_: Feature request, task
-
-**Safety pattern**:
-The declared reason a change is safe to land on trunk: no behaviour change,
-feature flagged, dark launched, branch by abstraction, or expand and contract.
-A change that none of these fits declares `Safety pattern: none` with one
-`Reason:` line instead; none is the lack of a pattern, not a sixth one, and
-the judge matches it only for a revertable fix its own test proves
-([ADR 0224](../decisions/0224-a-change-no-pattern-fits-declares-none-with-one-reason.md)).
-_Avoid_: Merge strategy
-
-**Two-way door**:
-A change or decision that is behind an off flag or changes no behaviour, is
-undone completely by a revert, has no external effect and destroys or
-supersedes nothing. Something other than its author judges it so.
-_Avoid_: Low-risk, safe decision
-
-**One-way door**:
-A change or decision that fails any part of the two-way-door test. It never
-takes a default and waits for the owner.
-_Avoid_: Risky change
-
-**Decision brief**:
-The one-page form in which a decision reaches the owner: question, options,
-evidence, recommendation, reversibility and what was tried to make it
-reversible, what it unblocks, and its default if it is a two-way door.
-_Avoid_: Proposal, RFC
-
-**Default on silence**:
-A two-way-door decision taking its recommended option when the owner has not
-answered by its stated date.
-_Avoid_: Auto-approval, lazy consensus
-
-**Owner inbox**:
-The one place the owner reads decisions waiting for them, sorted by how many
-items each unblocks.
-_Avoid_: Owner queue, needs-the-owner list
+The terms in [From Name serving](shared-domain-terms-name-serving.md), [From Names and certificates](shared-domain-terms-names-and-certificates.md), [From Images](shared-domain-terms-images-and-delivery-loop.md) and [Delivery loop](shared-domain-terms-images-and-delivery-loop.md) are defined in those linked files.
 
 #### Testing
 

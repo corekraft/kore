@@ -7,17 +7,17 @@ domain's glossary ([ADR 0193](docs/decisions/0193-each-domain-keeps-its-own-char
 
 ## Delivery loop
 
-- [ADR](docs/domains/context-map.md#delivery-loop): shared (context map)
-- [Idea](docs/domains/context-map.md#delivery-loop): shared (context map)
+- [ADR](docs/domains/shared-domain-terms-images-and-delivery-loop.md): shared (context map)
+- [Idea](docs/domains/shared-domain-terms-images-and-delivery-loop.md): shared (context map)
 - [Outcome](docs/domains/terms-with-two-meanings.md): two meanings (context map)
 - [Safe delivery](docs/domains/factory/GLOSSARY.md#delivery-loop): Factory delivery loop
-- [Safety pattern](docs/domains/context-map.md#delivery-loop): shared (context map)
-- [Safety pattern none](docs/domains/context-map.md#delivery-loop): shared (context map), ADR 0224
-- [Two-way door](docs/domains/context-map.md#delivery-loop): shared (context map)
-- [One-way door](docs/domains/context-map.md#delivery-loop): shared (context map)
-- [Decision brief](docs/domains/context-map.md#delivery-loop): shared (context map)
-- [Default on silence](docs/domains/context-map.md#delivery-loop): shared (context map)
-- [Owner inbox](docs/domains/context-map.md#delivery-loop): shared (context map)
+- [Safety pattern](docs/domains/shared-domain-terms-images-and-delivery-loop.md): shared (context map)
+- [Safety pattern none](docs/domains/shared-domain-terms-images-and-delivery-loop.md): shared (context map), ADR 0224
+- [Two-way door](docs/domains/shared-domain-terms-images-and-delivery-loop.md): shared (context map)
+- [One-way door](docs/domains/shared-domain-terms-images-and-delivery-loop.md): shared (context map)
+- [Decision brief](docs/domains/shared-domain-terms-images-and-delivery-loop.md): shared (context map)
+- [Default on silence](docs/domains/shared-domain-terms-images-and-delivery-loop.md): shared (context map)
+- [Owner inbox](docs/domains/shared-domain-terms-images-and-delivery-loop.md): shared (context map)
 - [Friction](docs/domains/factory/GLOSSARY.md#delivery-loop): Factory delivery loop
 
 ## Product lanes

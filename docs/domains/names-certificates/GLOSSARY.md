@@ -21,12 +21,12 @@ Name serving and Suborg tenancy read the _internal zone_ and the _default zone_
 with this domain's meaning. They are shared-term candidates for #2573 and stay
 defined below until it decides (see [Open questions](#open-questions)). The
 terms below that the context map's
-[shared domain terms](../context-map.md#from-names-and-certificates) hold link
+[shared domain terms](../shared-domain-terms-names-and-certificates.md) hold link
 to it and keep its meaning, without a second definition.
 
 **Platform domain**:
 As defined in the context map's
-[shared domain terms](../context-map.md#from-names-and-certificates); this
+[shared domain terms](../shared-domain-terms-names-and-certificates.md); this
 domain keeps that meaning. The environment's `platform.domain` field names it,
 and locally it is `kore.internal` (ADR 0175).
 _Avoid_: Root domain, base domain
@@ -38,7 +38,7 @@ _Avoid_: Fake domain, dummy domain
 
 **Run-time value**:
 As defined in the context map's
-[shared domain terms](../context-map.md#from-names-and-certificates); this
+[shared domain terms](../shared-domain-terms-names-and-certificates.md); this
 domain keeps that meaning. The **Platform domain** is one on vps (ADR 0164,
 accepted on #2633).
 _Avoid_: Local config, env override
@@ -80,7 +80,7 @@ _Avoid_: Custom domain, external domain
 
 **Foreign name**:
 As defined in the context map's
-[shared domain terms](../context-map.md#from-names-and-certificates); this
+[shared domain terms](../shared-domain-terms-names-and-certificates.md); this
 domain keeps that meaning. Its proof is an **HTTP-01 challenge** (ADR 0157,
 accepted on #2633).
 _Avoid_: External domain, custom domain

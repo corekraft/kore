@@ -431,23 +431,23 @@ _Avoid_: Suggestion, recommendation
 
 ## Delivery loop
 
-- [Idea](../context-map.md#delivery-loop): shared (context map)
+- [Idea](../shared-domain-terms-images-and-delivery-loop.md): shared (context map)
 
 **Safe delivery**:
 A change that can land on trunk without exposing users to unproven behaviour.
 _Avoid_: Safe to deploy
 
-- [Safety pattern](../context-map.md#delivery-loop): shared (context map)
+- [Safety pattern](../shared-domain-terms-images-and-delivery-loop.md): shared (context map)
 
-- [Two-way door](../context-map.md#delivery-loop): shared (context map)
+- [Two-way door](../shared-domain-terms-images-and-delivery-loop.md): shared (context map)
 
-- [One-way door](../context-map.md#delivery-loop): shared (context map)
+- [One-way door](../shared-domain-terms-images-and-delivery-loop.md): shared (context map)
 
-- [Decision brief](../context-map.md#delivery-loop): shared (context map)
+- [Decision brief](../shared-domain-terms-images-and-delivery-loop.md): shared (context map)
 
-- [Default on silence](../context-map.md#delivery-loop): shared (context map)
+- [Default on silence](../shared-domain-terms-images-and-delivery-loop.md): shared (context map)
 
-- [Owner inbox](../context-map.md#delivery-loop): shared (context map)
+- [Owner inbox](../shared-domain-terms-images-and-delivery-loop.md): shared (context map)
 
 **Friction**:
 Anything that makes Kore fail to just work for its user; treated as a breaking
