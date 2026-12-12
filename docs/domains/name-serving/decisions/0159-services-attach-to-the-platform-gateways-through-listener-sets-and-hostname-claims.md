@@ -85,3 +85,11 @@ The change is [Route a platform app to the listener https-platform when the inte
 - **Exception.** While `service-listener-sets` is on and the internal domain equals the platform domain, a service of the organization `platform` parents its route on the `https-platform` listener of the internal Gateway alone. It has no ListenerSet parent for its suborg.
 - **Why.** With equal domains the chart creates no ListenerSet `internal` in the namespace `platform`. Its names `<service>.platform.<internalDomain>` then match only the shared Gateway's `https-platform` listener, whose hostname is `*.platform.<platformDomain>`.
 - **Other cases.** Other organizations, and the namespace `platform` while the domains differ, keep the parents of the Decision.
+
+## Amendment, 2026-12-12: a static wildcard listener on the external Gateway
+
+Proposed on [Record the public name decisions for nonprod and prod](https://github.com/corekraft/kore/issues/5162) by the names lead. The owner has not accepted it yet.
+
+- **Decision sentence.** The Decision of this ADR says the external Gateway has no wildcard listener. On kore-nonprod and kore-prod, while `external-gateway-static-listener` is on, it has one static HTTPS listener for `*.platform.<platform domain>`. That listener is a second way to attach, beside the ListenerSet of the Decision. It needs no `service-listener-sets`.
+- **Admission.** The listener admits routes only from namespaces labelled `platform.kore.dev/shared-gateway`.
+- **Layers.** While the static listener is on, layer 2 of the Decision does not hold for a name under the platform domain. The listener matches every such name. Layer 1, the check in validation and the judge, still applies to each claim. Layer 4, the Gatekeeper constraint, is the detector. It starts in `dryrun`, as the Decision says.

@@ -15,7 +15,7 @@ vi.mock("./backup-drill-check.js", async (importOriginal) => ({
 vi.mock("./backup-drill-record.js");
 
 const NOW = new Date("2026-12-10T03:30:00.000Z");
-const ENVIRONMENT = { name: "vps", features: {} };
+const ENVIRONMENT = { name: "vps", features: { "database-backups": true } };
 const EVIDENCE = { append: vi.fn(), read: vi.fn() };
 const NEWEST = "vps/kore-backup/canary-db/canary/2026-12-08T03-30-00Z.sql.age";
 
@@ -108,6 +108,23 @@ test("an error that is not a refusal goes up to the caller and records no drill"
 
   await expect(drill()).rejects.toBe(failure);
 
+  expect(recordRestoreDrill).not.toHaveBeenCalled();
+});
+
+test("the weekly drill refuses while database-backups is off, naming the flag, and reads no canary and records no drill", async () => {
+  await expect(
+    runWeeklyRestoreDrill({
+      job: JOB,
+      canary: CANARY,
+      environment: { name: "vps", features: { "database-backups": false } },
+      evidence: EVIDENCE,
+      now: NOW,
+    }),
+  ).rejects.toThrow(
+    "database-backups is off in vps, so the weekly canary drill ran nothing",
+  );
+
+  expect(checkNewestCanary).not.toHaveBeenCalled();
   expect(recordRestoreDrill).not.toHaveBeenCalled();
 });
 
