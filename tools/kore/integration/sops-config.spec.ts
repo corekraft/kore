@@ -12,6 +12,15 @@ const PROD_RECIPIENT =
 const OWNER_RECOVERY_RECIPIENT =
   "age1fj5rf7qrnp2l90fauyh3fqkj5kanezt5ap8d8vkrnwc677pd8gqsk40hcz";
 
+function secretsPathRegex(config: string, environment: string): RegExp {
+  const rule = config
+    .split(/^\s*-\s+path_regex:/m)
+    .find((chunk) => chunk.includes(`environments/${environment}/secrets/`));
+  const pattern = rule?.match(/^\s*(\S+)/)?.[1];
+  assert.ok(pattern, `the ${environment} creation rule names a path_regex`);
+  return new RegExp(pattern);
+}
+
 async function read(path: string): Promise<string> {
   const { root } = await loadRepository("local");
   return readFile(join(root, path), "utf8");
@@ -48,6 +57,20 @@ test("the prod SOPS rule encrypts to the prod recipient and the owner recovery r
     PROD_RECIPIENT,
     OWNER_RECOVERY_RECIPIENT,
   ]);
+});
+
+test("the nonprod SOPS rule's path covers the nonprod secrets and no prod or vps secret", async () => {
+  const path = secretsPathRegex(await read(".sops.yaml"), "nonprod");
+  assert.ok(path.test("infra/environments/nonprod/secrets/app.enc.yaml"));
+  assert.ok(!path.test("infra/environments/prod/secrets/app.enc.yaml"));
+  assert.ok(!path.test("infra/environments/vps/secrets/app.enc.yaml"));
+});
+
+test("the prod SOPS rule's path covers the prod secrets and no nonprod or vps secret", async () => {
+  const path = secretsPathRegex(await read(".sops.yaml"), "prod");
+  assert.ok(path.test("infra/environments/prod/secrets/app.enc.yaml"));
+  assert.ok(!path.test("infra/environments/nonprod/secrets/app.enc.yaml"));
+  assert.ok(!path.test("infra/environments/vps/secrets/app.enc.yaml"));
 });
 
 test("the committed local canary secret is SOPS-encrypted to every local recipient", async () => {
