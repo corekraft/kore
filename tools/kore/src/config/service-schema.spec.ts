@@ -31,7 +31,8 @@ function fakeRunner(
       code: 0,
     };
   });
-  return { run, runner: { run } as unknown as Runner };
+  const runner: Runner = { run };
+  return { run, runner };
 }
 
 function input(
@@ -48,7 +49,7 @@ function input(
 }
 
 test("the ServiceRelease schema is read from the catalog", async () => {
-  vi.mocked(readFile).mockResolvedValue(JSON.stringify(xrdSpec) as never);
+  vi.mocked(readFile).mockResolvedValue(JSON.stringify(xrdSpec));
   expect(await serviceReleaseSchema("/repo")).toEqual(xrdSpec);
   expect(readFile).toHaveBeenCalledWith(
     "/repo/infra/catalog/schemas/service-release.schema.json",
@@ -57,7 +58,7 @@ test("the ServiceRelease schema is read from the catalog", async () => {
 });
 
 test("with service-slo-field off, the schema is read from the Service XRD template file, and helm does not run", async () => {
-  vi.mocked(readFile).mockResolvedValue(templateText as never);
+  vi.mocked(readFile).mockResolvedValue(templateText);
   const { run, runner } = fakeRunner();
   expect(await serviceSpecSchema(input(runner))).toEqual(xrdSpec);
   expect(readFile).toHaveBeenCalledWith(
@@ -72,7 +73,7 @@ test("with service-slo-field off, the schema is read from the Service XRD templa
 });
 
 test("with service-slo-field off, yq reads the template text it was given", async () => {
-  vi.mocked(readFile).mockResolvedValue(templateText as never);
+  vi.mocked(readFile).mockResolvedValue(templateText);
   const { run, runner } = fakeRunner();
   await serviceSpecSchema(input(runner));
   expect(run).toHaveBeenCalledWith(
@@ -112,7 +113,7 @@ test("with service-slo-field on, a missing helm names the pinned version and the
 });
 
 test("a missing yq names the pinned version and the mise command that installs it", async () => {
-  vi.mocked(readFile).mockResolvedValue(templateText as never);
+  vi.mocked(readFile).mockResolvedValue(templateText);
   const { runner } = fakeRunner("yq");
   await expect(serviceSpecSchema(input(runner))).rejects.toThrow(
     "install yq 4.54.2 with mise (mise install yq@4.54.2)",
@@ -120,7 +121,7 @@ test("a missing yq names the pinned version and the mise command that installs i
 });
 
 test("a Service XRD with no v1alpha1 spec schema is refused by name", async () => {
-  vi.mocked(readFile).mockResolvedValue(templateText as never);
+  vi.mocked(readFile).mockResolvedValue(templateText);
   const { runner } = fakeRunner(undefined, "null");
   await expect(serviceSpecSchema(input(runner))).rejects.toThrow(
     "has no v1alpha1 spec schema",
