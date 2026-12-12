@@ -48,18 +48,36 @@ test("the role grants no cluster-admin, its one cluster-wide grant is create on 
   assert.match(defaults, /^epyc_runner_proof_namespace: golden-path-proof$/m);
 });
 
-test("each task that handles the key, the certificate, the signing or the kubeconfig sets no_log and diff false", async () => {
+test("no_log and diff false sit on the tasks that carry key or certificate material, and on no other task", async () => {
   const tasks = await readRoot(`${ROLE}/tasks/main.yaml`);
-  const secretful = ("\n" + tasks)
-    .split("\n- name: ")
-    .slice(1)
-    .filter((block) => /openssl|kubeconfig|certificate|key|slurp/i.test(block));
-  assert.ok(secretful.length >= 6, "the role has its secret tasks");
-  for (const block of secretful) {
-    const heading = block.slice(0, 60);
-    assert.match(block, /^ {2}no_log: true$/m, heading);
-    assert.match(block, /^ {2}diff: false$/m, heading);
+  for (const name of [
+    "Make the runner's client key",
+    "Own the runner's client key",
+    "Make the certificate request from the runner's client key",
+    "Sign the runner's certificate on kore-nonprod",
+    "Write the runner's client certificate",
+    "Read the runner's client key for the kubeconfig",
+    "Write the runner's kubeconfig for kore-nonprod",
+  ]) {
+    const block = taskBlock(tasks, name);
+    assert.match(block, /^ {2}no_log: true$/m, name);
+    assert.match(block, /^ {2}diff: false$/m, name);
   }
+  for (const name of [
+    "Read how long the runner's client certificate has left",
+    "Look for the runner's kubeconfig",
+    "Note whether the runner's client certificate is issued this run",
+    "Read the server CA of kore-nonprod for the runner's kubeconfig",
+  ]) {
+    assert.doesNotMatch(taskBlock(tasks, name), /^ {2}no_log: true$/m, name);
+  }
+});
+
+test("the expiry check fails the run on any return code but 0 and 1, so an openssl error never reissues the certificate", async () => {
+  const tasks = await readRoot(`${ROLE}/tasks/main.yaml`);
+  const check = taskBlock(tasks, "Read how long the runner's client certificate has left");
+  assert.match(check, /^ {2}failed_when: rc not in \[0, 1\]$/m);
+  assert.doesNotMatch(check, /failed_when: false/);
 });
 
 test("the certificate is valid for 30 days and is issued again when fewer than 7 days remain", async () => {
