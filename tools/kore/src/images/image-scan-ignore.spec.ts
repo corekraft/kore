@@ -66,16 +66,19 @@ test("keeps an entry through its expiry day and drops it the day after", () => {
   });
 });
 
-test("gives Grype only the unexpired entries, so an expired finding is no longer ignored", () => {
-  const expired = {
-    vulnerability: "CVE-2025-0002",
-    reason: "Accepted before the fix shipped",
-    expires: "2026-12-01",
-  };
-  const { active } = splitByExpiry([accepted, expired], "2026-12-12");
-  expect(JSON.parse(grypeIgnoreConfig(active))).toEqual({
+test("writes each entry it is given to the Grype config with its vulnerability ID and reason", () => {
+  expect(JSON.parse(grypeIgnoreConfig([accepted]))).toEqual({
     ignore: [{ vulnerability: "CVE-2026-0001", reason: accepted.reason }],
   });
+});
+
+test("refuses an expiry date whose month is not a month, and says it is not a calendar day", () => {
+  const entry = { ...accepted, expires: "2027-13-01" };
+  expect(() =>
+    parseImageScanIgnore(JSON.stringify({ entries: [entry] })),
+  ).toThrow(
+    "Ignore entry CVE-2026-0001 has an expiry date that is not a calendar day: 2027-13-01. Use YYYY-MM-DD.",
+  );
 });
 
 test("refuses an ignore file that is not JSON, and says how to write it", () => {

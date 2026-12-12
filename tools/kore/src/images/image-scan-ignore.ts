@@ -53,7 +53,11 @@ function validateEntry(value: unknown): ImageScanIgnoreEntry {
       `Ignore entry ${vulnerability} has no expiry date. Set "expires" to a date as YYYY-MM-DD.`,
     );
   }
-  if (new Date(`${expires}T00:00:00Z`).toISOString().slice(0, 10) !== expires) {
+  const parsed = new Date(`${expires}T00:00:00Z`);
+  if (
+    Number.isNaN(parsed.getTime()) ||
+    parsed.toISOString().slice(0, 10) !== expires
+  ) {
     throw new Error(
       `Ignore entry ${vulnerability} has an expiry date that is not a calendar day: ${expires}. Use YYYY-MM-DD.`,
     );
