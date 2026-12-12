@@ -9,7 +9,7 @@ last-verified: 2026-12-12
 
 Source: the advisor decided this on 2026-12-12, on [add the nonprod and prod environment overlays](https://github.com/corekraft/kore/issues/4947).
 
-Refines [Local proof clears a flag for every non-local environment](0188-local-proof-clears-a-flag-for-every-non-local-environment.md).
+Refines [Local proof clears a flag for every non-local environment](../../evidence-activation/decisions/0188-local-proof-clears-a-flag-for-every-non-local-environment.md).
 
 Refines [kore-epyc runs prod k3s, non-prod k3s and the agents as Incus VMs on one host](0257-kore-epyc-runs-prod-k3s-non-prod-k3s-and-the-agents-as-incus-vms-on-one-host.md).
 
@@ -22,7 +22,7 @@ The release gate clears a flag only from a release-gate clearance recorded for t
 ## Decision
 
 - **A green run on kore-nonprod is live proof for nonprod.** A green live proof on `kore-nonprod` is the recorded live proof of a flag for the environment `nonprod`.
-- **The same run is local proof for prod.** The same run counts as local proof under [Local proof clears a flag for every non-local environment](0188-local-proof-clears-a-flag-for-every-non-local-environment.md) for a flag that applies to prod. Clearance permits the flip. A release is the confirmed activation.
+- **The same run is local proof for prod.** The same run counts as local proof under [Local proof clears a flag for every non-local environment](../../evidence-activation/decisions/0188-local-proof-clears-a-flag-for-every-non-local-environment.md) for a flag that applies to prod. Clearance permits the flip. A release is the confirmed activation.
 - **One case is not covered.** This decision does not cover a flag whose behaviour needs a public name, a public network path or the real data of prod. Such a flag still needs proof where those exist.
 - **Prod keeps its own activation step.** This decision grants no permission and replaces no consent gate.
 
@@ -37,4 +37,4 @@ A later change makes the release gate accept a green run on `nonprod`. It is [fe
 - This record changes no code. The release gate behaves as it does today.
 - The outcome of a green run on kore-nonprod counts as the recorded live proof for `nonprod`.
 - Prod keeps its own activation step. A release is the confirmed activation.
-- This record refines the local-proof rule of [Local proof clears a flag for every non-local environment](0188-local-proof-clears-a-flag-for-every-non-local-environment.md). It does not remove the release-gate clearance for local.
+- This record refines the local-proof rule of [Local proof clears a flag for every non-local environment](../../evidence-activation/decisions/0188-local-proof-clears-a-flag-for-every-non-local-environment.md). It does not remove the release-gate clearance for local.
