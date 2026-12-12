@@ -14,6 +14,7 @@ const {
   decisionCommands,
   prCommands,
   canaryCommands,
+  ghReaderCommands,
 } = vi.hoisted(() => {
   const HELP: CommandHelp = {
     purpose: "A stub command.",
@@ -42,6 +43,7 @@ const {
     decisionCommands: { make: command("decision make") },
     prCommands: { open: command("pr open") },
     canaryCommands: { report: command("canary report") },
+    ghReaderCommands: { token: command("gh-reader token") },
   };
 });
 
@@ -59,6 +61,7 @@ vi.mock("./delivery-records.js", () => ({
   },
 }));
 vi.mock("./canary-commands.js", () => ({ canaryCommands }));
+vi.mock("./gh-reader-commands.js", () => ({ ghReaderCommands }));
 vi.mock("./outcome-commands.js", () => ({ outcomeCommands }));
 vi.mock("./decision-commands.js", () => ({ decisionCommands }));
 
@@ -68,6 +71,7 @@ describe("records command map", () => {
       "canary",
       "decision",
       "flag",
+      "gh-reader",
       "idea",
       "judge",
       "outcome",
@@ -97,6 +101,10 @@ describe("records command map", () => {
 
   it("maps canary to the canary report commands", () => {
     expect(records.canary).toBe(canaryCommands);
+  });
+
+  it("maps gh-reader to the gh-reader commands", () => {
+    expect(records["gh-reader"]).toBe(ghReaderCommands);
   });
 
   it("gives status the empty command word, since it is the domain's only command", () => {
