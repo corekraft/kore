@@ -27,6 +27,14 @@ The agent runner reaches the API of the non-prod cluster with a client certifica
 - **Limit.** A compromise of the runner VM reads the key and acts with those rights on the non-prod cluster until the certificate expires. It reaches no other cluster: the kubeconfig names the non-prod cluster alone, and that cluster's CA signs the certificate.
 - **Owner.** The prod-path lead, on the advisor's decision recorded on the ticket.
 
+## Proof for the lanes
+
+The proof runs on the agent runner with its own kubeconfig file:
+
+`kubectl --kubeconfig ~/.kube/kore-nonprod.yaml get pods --namespace golden-path-proof`
+
+The file names the context kore-nonprod as its current context. The runner does not merge the file into its default kubeconfig, so the kubeconfigs of other clusters stay as they are. The group has no right on nodes, so a proof that reads nodes fails.
+
 ## Consequences
 
 - The rule "secrets never touch disk or git in plaintext" has a second recorded exception. Any other plaintext secret on disk is still a violation.
