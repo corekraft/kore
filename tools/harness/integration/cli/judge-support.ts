@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { judgeApproval } from "./judge-approval-support.js";
 import { run } from "../../src/cli/index.js";
+import { MERGE_JOBS, MERGE_STEP } from "../../src/judge/full-run-merge.js";
 import { testHarness, type FakeResponse } from "../../src/testing/index.js";
 export const REPO = "corekraft/kore";
 export const BUNDLE = "file:///repo/skills/bin/harness.mjs";
@@ -194,7 +195,14 @@ function fullRunResponses(s: Scenario): FakeResponse[] {
         stdout: JSON.stringify({
           status: "completed",
           url: RUN_URL,
-          jobs: s.fullJobs ?? [{ name: "full", conclusion: "success" }],
+          jobs: s.fullJobs ?? [
+            { name: "full", conclusion: "success" },
+            ...MERGE_JOBS.map((name) => ({
+              name,
+              conclusion: "success",
+              steps: [{ name: MERGE_STEP, conclusion: "success" }],
+            })),
+          ],
         }),
       },
     },
