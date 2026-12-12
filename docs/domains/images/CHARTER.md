@@ -6,6 +6,8 @@ owns:
   [
     "docs/domains/images/**",
     "tools/kore/src/images/**",
+    "tools/kore/src/platform/golden-path-pull-secrets.ts",
+    "tools/kore/src/platform/golden-path-pull-secrets.spec.ts",
     "tools/kore/src/cli/commands-images*",
     "tools/kore/integration/images/local-*",
     "tools/kore/integration/images/registry-*",
