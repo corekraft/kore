@@ -1,15 +1,11 @@
 import type { Runner } from "../runtime/index.js";
 import { principlesCheck, type CarryOption } from "./checks-review.js";
 import { INTEGRATION_JOB, withIntegration } from "./integration-check.js";
-import {
-  FULL_JOB,
-  FULL_WORKFLOW,
-  fullRunListArgs,
-  ghCause,
-  rerun,
-  typed,
-  viewArgs,
-} from "./full-run-args.js";
+import { fullRunOf } from "./full-run.js";
+import { mergeCheck } from "./full-run-merge.js";
+import { text, type Row } from "./json-rows.js";
+
+export { coverage } from "./full-run.js";
 
 export { FULL_JOB, FULL_WORKFLOW, fullRunListArgs } from "./full-run-args.js";
 export { gatherExpandStep } from "./expand-gather.js";
@@ -54,6 +50,7 @@ export interface Checks {
   principlesReview: Check;
   expandStep?: Check;
   loopChallenge?: Check;
+  mergedResult?: Check;
 }
 
 export interface PrComment {
@@ -95,39 +92,12 @@ export type GatherTarget = {
   runs?: readonly FullRunRow[];
   carry?: CarryOption;
   integration?: boolean;
+  mergedResult?: boolean;
 };
 
 export const CI_JOB = "check";
 export const SCAN_JOB = "scan";
-type Row = Record<string, unknown>;
-
 export type FullRunRow = Row;
-
-function isRow(value: unknown): value is Row {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function text(value: unknown): string {
-  return typeof value === "string" ? value : "";
-}
-
-function recordOf(stdout: string): Row | undefined {
-  try {
-    const value: unknown = JSON.parse(stdout);
-    return isRow(value) ? value : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
-function arrayOf(stdout: string): unknown[] | undefined {
-  try {
-    const value: unknown = JSON.parse(stdout);
-    return Array.isArray(value) ? value : undefined;
-  } catch {
-    return undefined;
-  }
-}
 
 export function parsePrView(stdout: string): PrView | undefined {
   try {
@@ -195,90 +165,6 @@ export function job(view: PrView, name: string): Check {
     : { result, detail: `${name}: ${found.conclusion || found.status}` };
 }
 
-export async function coverage(
-  runner: Runner,
-  root: string,
-  target: GatherTarget,
-  view: PrView,
-): Promise<Check> {
-  if (target.runs !== undefined) {
-    return ownRunCheck(runner, root, target, view, target.runs);
-  }
-  const { repo, pr } = target;
-  const listed = await runner.run("gh", fullRunListArgs(repo), { cwd: root });
-  if (listed.code !== 0) {
-    return {
-      result: "missing",
-      detail: `gh run list failed: ${ghCause(listed.stderr)}. Check \`gh auth status\`, ${rerun(pr)}`,
-    };
-  }
-  const rows = arrayOf(listed.stdout);
-  if (rows === undefined) {
-    return {
-      result: "missing",
-      detail: `gh run list returned unreadable output, not a JSON list: ${ghCause(listed.stderr)}. Run ${typed(fullRunListArgs(repo))} by hand to see what it printed, ${rerun(pr)}`,
-    };
-  }
-  return ownRunCheck(runner, root, target, view, rows);
-}
-
-async function ownRunCheck(
-  runner: Runner,
-  root: string,
-  target: GatherTarget,
-  view: PrView,
-  rows: readonly unknown[],
-): Promise<Check> {
-  const own = rows
-    .filter(isRow)
-    .find((row) => text(row["headSha"]) === view.headSha);
-  if (own === undefined || typeof own["databaseId"] !== "number") {
-    return {
-      result: "missing",
-      detail: `no full run for ${view.headSha.slice(0, 7)}: land it through harness queue merge, which dispatches ${FULL_WORKFLOW}'s ${FULL_JOB} job for the head`,
-    };
-  }
-  return fullJobCheck(runner, root, target, own["databaseId"]);
-}
-
-async function fullJobCheck(
-  runner: Runner,
-  root: string,
-  target: GatherTarget,
-  run: number,
-): Promise<Check> {
-  const { repo, pr } = target;
-  const done = await runner.run("gh", viewArgs(repo, run), { cwd: root });
-  if (done.code !== 0) {
-    return {
-      result: "missing",
-      detail: `gh run view ${run} failed: ${ghCause(done.stderr)}. Check \`gh auth status\`, ${rerun(pr)}`,
-    };
-  }
-  const view = recordOf(done.stdout);
-  if (view === undefined) {
-    return {
-      result: "missing",
-      detail: `gh run view ${run} returned unreadable output, not a JSON object: ${ghCause(done.stderr)}. Run ${typed(viewArgs(repo, run))} by hand to see what it printed, ${rerun(pr)}`,
-    };
-  }
-  const jobs = Array.isArray(view["jobs"]) ? view["jobs"].filter(isRow) : [];
-  const full = jobs.find((entry) => entry["name"] === FULL_JOB);
-  if (full === undefined) {
-    return {
-      result: "missing",
-      detail: `no "${FULL_JOB}" job in run ${run}, so that run did not run the full suites: land it through \`harness queue merge\`, which dispatches ${FULL_WORKFLOW}'s ${FULL_JOB} job for the head`,
-    };
-  }
-  const concluded = text(full["conclusion"]);
-  if (concluded === "") {
-    return { result: "pending", detail: `${FULL_JOB}: not finished` };
-  }
-  return concluded === "success"
-    ? { result: "pass" }
-    : { result: "fail", detail: `${FULL_JOB}: ${concluded}` };
-}
-
 export async function gatherChecks(
   runner: Runner,
   root: string,
@@ -287,18 +173,27 @@ export async function gatherChecks(
   reviewers: readonly string[],
 ): Promise<Checks> {
   const ci = job(view, CI_JOB);
+  const run = await fullRunOf(runner, root, target, view);
   return {
     ci:
       target.integration === true
         ? withIntegration(ci, job(view, INTEGRATION_JOB))
         : ci,
     scan: job(view, SCAN_JOB),
-    coverage: await coverage(runner, root, target, view),
+    coverage: run.check,
     principlesReview: await principlesCheck(
       { runner, root, repo: target.repo },
       view,
       reviewers,
       target.carry,
     ),
+    ...(target.mergedResult === true
+      ? {
+          mergedResult: mergeCheck(
+            run.jobs,
+            run.check.detail ?? "the full run could not be read",
+          ),
+        }
+      : {}),
   };
 }

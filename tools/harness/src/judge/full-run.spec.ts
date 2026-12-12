@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Runner } from "../runtime/index.js";
-import { coverage } from "./checks.js";
+import { coverage } from "./full-run.js";
 import { HEAD, runList, runView, view } from "./checks-support.js";
 
 vi.mock("./full-run-args.js", () => ({

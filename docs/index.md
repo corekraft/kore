@@ -376,6 +376,8 @@ repository root; `mise run kb-check` keeps this list complete.
 - [`docs/domains/telemetry/decisions/0264-run-obi-as-a-flagged-daemonset-in-its-own-namespace-closed-until-tenant-routing-exists.md`](domains/telemetry/decisions/0264-run-obi-as-a-flagged-daemonset-in-its-own-namespace-closed-until-tenant-routing-exists.md) — OBI runs as a privileged, feature-flagged DaemonSet in its own Pod Security namespace, selects workloads by an allow list, and stays off until tenant routing is built.
 
 - [`docs/domains/factory/decisions/0265-polling-moves-to-a-read-only-kore-reader-app.md`](domains/factory/decisions/0265-polling-moves-to-a-read-only-kore-reader-app.md) — Polling moves from the owner's login to a read-only kore-reader GitHub App with its own API limit; commits, pull requests and judge actions keep their identities, and no role gets the reader token yet.
+- [`docs/domains/app-release/decisions/0266-a-managed-pod-pulls-an-app-image-from-ghcr-io-by-digest.md`](domains/app-release/decisions/0266-a-managed-pod-pulls-an-app-image-from-ghcr-io-by-digest.md) — In nonprod and prod only, a pod pulls a public app image from ghcr.io by digest, with no copy, no node certificate and no pull secret, behind a new flag that is off; the judge's bump check becomes the only signature gate and runs cosign verify on each digest.
+- [`docs/domains/factory/decisions/0267-a-merge-waits-while-main-is-red-and-only-a-rerun-or-a-repair-pull-request-clears-the-red-state.md`](domains/factory/decisions/0267-a-merge-waits-while-main-is-red-and-only-a-rerun-or-a-repair-pull-request-clears-the-red-state.md) — No merge lands while a push run of the check workflow on main has failed and no clear answers it; a later green push run clears nothing.
 
 ## Proposed Decisions
 
@@ -619,6 +621,7 @@ decisions; read one only when planning that area, and expect it to change.
 - [`docs/ideas/0222-promote-the-append-only-guardrail-to-enforce-after-a-clean-a.md`](ideas/0222-promote-the-append-only-guardrail-to-enforce-after-a-clean-a.md) — Promote the append-only guardrail to enforce after a clean audit window
 - [`docs/ideas/0223-stop-role-no-merge-blocking-commands-that-merge-nothing.md`](ideas/0223-stop-role-no-merge-blocking-commands-that-merge-nothing.md) — Stop role-no-merge blocking commands that merge nothing
 - [`docs/ideas/0224-stop-unquoted-glob-reading-quoted-jq-and-grep-patterns-as-zs.md`](ideas/0224-stop-unquoted-glob-reading-quoted-jq-and-grep-patterns-as-zs.md) — Stop unquoted-glob reading quoted jq and grep patterns as zsh globs
+- [`docs/ideas/0225-send-known-github-reads-to-the-read-only-kore-reader-app-to.md`](ideas/0225-send-known-github-reads-to-the-read-only-kore-reader-app-to.md) — Send known GitHub reads to the read-only kore-reader App to relieve the owner login limit
 
 ## Operations and Guides
 
