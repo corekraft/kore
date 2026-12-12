@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
+import { join } from "node:path";
 
 export const ghStub = [
   "#!/usr/bin/env bash",
@@ -41,6 +42,37 @@ export const ghStub = [
   "exit 1",
 ];
 
+export const passingJobs = {
+  "build-image": "success",
+  "build-jib": "failure",
+  sign: "skipped",
+};
+
+export function bareGit(remote: string, ...args: string[]): string {
+  return execFileSync("git", ["--git-dir", remote, ...args], {
+    encoding: "utf8",
+    env: cleanGitEnv(),
+  });
+}
+
+export const buildOnlyRunUrl =
+  "https://github.com/corekraft/example-app-images/actions/runs/42";
+
+export function writeRunFiles(
+  dir: string,
+  conclusions: Readonly<Record<string, string>>,
+): void {
+  writeFileSync(
+    join(dir, "run-list.json"),
+    `[{"databaseId":42,"status":"completed","conclusion":"failure","url":"${buildOnlyRunUrl}"}]\n`,
+  );
+  const jobs = Object.entries(conclusions).map(([name, conclusion]) => ({
+    name: `app-images / ${name}`,
+    conclusion,
+  }));
+  writeFileSync(join(dir, "run-jobs.json"), JSON.stringify({ jobs }));
+}
+
 export const buildOnlyGhStub = [
   "#!/usr/bin/env bash",
   'echo "$*" >> "$STUB_LOG"',
@@ -52,6 +84,11 @@ export const buildOnlyGhStub = [
   "    ;;",
   "  api)",
   '    cat "$STUB_DIR/workflow"',
+  "    exit 0",
+  "    ;;",
+  "  run)",
+  '    if [[ "$2" == list ]]; then cat "$STUB_DIR/run-list.json"; exit 0; fi',
+  '    cat "$STUB_DIR/run-jobs.json"',
   "    exit 0",
   "    ;;",
   "esac",

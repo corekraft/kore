@@ -17,6 +17,7 @@ RUN_ID=""
 RUN_CONCLUSION=""
 RUN_URL=""
 RERUN_GUIDE="run all jobs of that workflow run again on GitHub, only for a transient failure, such as a network or runner error. Any other fix needs a new kore commit: move $STATE aside, then run with that commit's 40-character SHA"
+BUILD_ONLY_GUIDE="read the log of that run; a transient failure, such as a network or runner error, is rerun on GitHub. Any other fix needs a new kore commit on main, then rerun build-only with that commit's 40-character SHA"
 
 fail() {
   printf 'app-images-proof: %s\n' "$*" >&2
@@ -307,6 +308,56 @@ check_build_only_workflow() {
   fi
 }
 
+push_build_only() {
+  local sha="$1" heads dir
+  heads="$(git ls-remote --heads "$REMOTE" main)" \
+    || fail "git could not read branch main of $REPO, so nothing was pushed. Fix: check the network and the gh login, then rerun build-only with the same SHA"
+  if [[ -z "$heads" ]]; then
+    fail "the fixture main branch is empty, so build-only has nothing to branch from, and nothing was pushed. Fix: run the proof first with run <40-character kore main SHA>, then rerun build-only"
+  fi
+  dir="$(mktemp -d "${TMPDIR:-/tmp}/app-images-build-only.XXXXXX")"
+  gitc "$dir" init -q -b main
+  gitc "$dir" fetch -q "$REMOTE" main \
+    || fail "git could not fetch branch main of $REPO, so nothing was pushed. Fix: check the network and the gh login, then rerun build-only with the same SHA"
+  gitc "$dir" reset -q --hard FETCH_HEAD
+  mkdir -p "$dir/.github/workflows"
+  cp "$FIXTURES/app-images-build-only/images.json" "$dir/images.json"
+  sed "s/@KORE_SHA@/$sha/g" "$FIXTURES/app-images-build-only/app-images.yml" > "$dir/.github/workflows/app-images.yml"
+  gitc "$dir" add -A
+  gitc "$dir" commit -q -m "ci: build the app images only"
+  gitc "$dir" push -q "$REMOTE" HEAD:build-only \
+    || fail "git could not push branch build-only of $REPO, so no build-only run was added. Fix: if an earlier build-only run left the branch, delete it in $REPO, then rerun build-only with the same SHA"
+  BUILD_ONLY_SHA="$(gitc "$dir" rev-parse HEAD)"
+  rm -rf "$dir"
+}
+
+job_conclusion() {
+  node -e '
+const jobs = JSON.parse(process.argv[1]).jobs || [];
+const job = jobs.find((item) => item.name === process.argv[2]);
+console.log(job ? job.conclusion || "-" : "missing");
+' "$1" "$2"
+}
+
+expect_build_only_jobs() {
+  local view build_image build_jib sign
+  view="$(gh run view "$RUN_ID" --repo "$REPO" --json jobs)" \
+    || fail "gh could not read the jobs of run $RUN_URL; rerun build-only with the same SHA"
+  build_image="$(job_conclusion "$view" "app-images / build-image")"
+  build_jib="$(job_conclusion "$view" "app-images / build-jib")"
+  sign="$(job_conclusion "$view" "app-images / sign")"
+  if [[ "$build_image" != "success" ]]; then
+    fail "run $RUN_URL: the build-image job ended $build_image, not success, so the images were not built. Fix: $BUILD_ONLY_GUIDE"
+  fi
+  if [[ "$build_jib" != "failure" ]]; then
+    fail "run $RUN_URL: the build-jib job ended $build_jib, not failure, so the Jib entry was not refused as the build-only proof expects. Fix: $BUILD_ONLY_GUIDE"
+  fi
+  if [[ "$sign" != "skipped" ]]; then
+    fail "run $RUN_URL: the sign job ended $sign, not skipped, so a signature step ran after a failed build-jib. Fix: $BUILD_ONLY_GUIDE"
+  fi
+  printf 'job results: app-images / build-image %s; app-images / build-jib %s; app-images / sign %s\n' "$build_image" "$build_jib" "$sign"
+}
+
 build_only() {
   local sha="$1" visibility workflow
   if [[ ! "$sha" =~ ^[0-9a-f]{40}$ ]]; then
@@ -320,7 +371,11 @@ build_only() {
   workflow="$(gh api -H 'Accept: application/vnd.github.raw' "repos/corekraft/kore/contents/.github/workflows/app-images.yml?ref=$sha")" \
     || fail "gh could not read .github/workflows/app-images.yml of kore at $sha, so build-only pushed nothing. Fix: check that the SHA is a commit of corekraft/kore and that gh can read it, then rerun build-only"
   check_build_only_workflow "$workflow"
-  fail "build-only: the checks passed for kore $sha, and nothing was pushed; the build-only run is not added yet; see The build-only run itself, https://github.com/corekraft/kore/issues/4747"
+  push_build_only "$sha"
+  read -r RUN_ID RUN_CONCLUSION RUN_URL <<< "$(poll_run "$BUILD_ONLY_SHA")"
+  expect_build_only_jobs
+  printf 'build-only run of kore %s in %s\n' "$sha" "$REPO"
+  printf 'run: %s\n' "$RUN_URL"
 }
 
 case "${1:-}" in

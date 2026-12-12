@@ -12,7 +12,15 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, expect, test } from "vitest";
-import { buildOnlyGhStub, cleanGitEnv } from "./app-images-proof-support.js";
+import {
+  bareGit,
+  buildOnlyGhStub,
+  buildOnlyRunUrl,
+  cleanGitEnv,
+  passingJobs,
+  pushOutsideCommit,
+  writeRunFiles,
+} from "./app-images-proof-support.js";
 
 const script = fileURLToPath(new URL("./app-images-proof.sh", import.meta.url));
 const koreSha = "a".repeat(40);
@@ -169,12 +177,60 @@ test("refuses a workflow with continue-on-error, and pushes nothing", () => {
   expectNothingPushed();
 });
 
-test("with each check true, exits with an error that says the build-only run is not added yet, and pushes nothing", () => {
+test("pushes to build-only and never to main", () => {
+  pushOutsideCommit(remote, join(dir, "seed"));
+  const mainBefore = bareGit(remote, "rev-parse", "refs/heads/main");
+  writeRunFiles(dir, passingJobs);
+  buildOnly(koreSha);
+  expect(bareGit(remote, "rev-parse", "refs/heads/main")).toBe(mainBefore);
+  expect(
+    bareGit(remote, "show", "refs/heads/build-only:.github/workflows/app-images.yml"),
+  ).toContain(`@${koreSha}`);
+  expect(
+    bareGit(remote, "show", "refs/heads/build-only:images.json"),
+  ).toContain('"builder": "jib"');
+});
+
+test("stops and pushes nothing when the fixture main branch is empty", () => {
   const result = buildOnly(koreSha);
   expect(result.status).toBe(1);
-  expect(result.stderr).toMatch(/checks passed/);
-  expect(result.stderr).toMatch(/the build-only run is not added yet/);
+  expect(result.stderr).toMatch(/the fixture main branch is empty/);
   expectNothingPushed();
+});
+
+test("passes with build-image success, build-jib failure and sign skipped", () => {
+  pushOutsideCommit(remote, join(dir, "seed"));
+  writeRunFiles(dir, passingJobs);
+  const result = buildOnly(koreSha);
+  expect(result.status).toBe(0);
+  expect(result.stdout).toContain(koreSha);
+  expect(result.stdout).toContain(buildOnlyRunUrl);
+  expect(result.stdout).toContain("app-images / build-jib failure");
+});
+
+test("fails and names the run when a sign job is not skipped", () => {
+  pushOutsideCommit(remote, join(dir, "seed"));
+  writeRunFiles(dir, { ...passingJobs, sign: "success" });
+  const result = buildOnly(koreSha);
+  expect(result.status).toBe(1);
+  expect(result.stderr).toContain(buildOnlyRunUrl);
+  expect(result.stderr).toMatch(/sign job ended success, not skipped/);
+});
+
+test("fails when build-image is not a success", () => {
+  pushOutsideCommit(remote, join(dir, "seed"));
+  writeRunFiles(dir, { ...passingJobs, "build-image": "failure" });
+  const result = buildOnly(koreSha);
+  expect(result.status).toBe(1);
+  expect(result.stderr).toMatch(/build-image job ended failure, not success/);
+});
+
+test("fails when build-jib is not a failure", () => {
+  pushOutsideCommit(remote, join(dir, "seed"));
+  writeRunFiles(dir, { ...passingJobs, "build-jib": "success" });
+  const result = buildOnly(koreSha);
+  expect(result.status).toBe(1);
+  expect(result.stderr).toMatch(/build-jib job ended success, not failure/);
 });
 
 test("reads the workflow at the SHA it was given, from the kore repository", () => {
