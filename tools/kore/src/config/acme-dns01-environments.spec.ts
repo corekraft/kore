@@ -116,6 +116,50 @@ test("nonprod with the placeholder in force refuses naming the nonprod environme
   );
 });
 
+const vps: Environment = {
+  ...managed,
+  name: "vps",
+  kubeContext: "kore-vps",
+};
+const threeLabelDomain = "kore.example.com";
+
+test("the vps platform certificate keeps the platform domain as its solver zone for a three-label domain, as it did before the solver zone was derived", () => {
+  expect(
+    acmeDns01Values(
+      vps,
+      "kore-local-tls",
+      { KORE_PLATFORM_DOMAIN: threeLabelDomain },
+      [],
+      [],
+    ),
+  ).toEqual({
+    zone: threeLabelDomain,
+    solverZone: threeLabelDomain,
+    suborgs: ["platform"],
+  });
+});
+
+test("a platform domain of one label is refused, naming the domain, the two-label rule and the variable to set", () => {
+  expect(() =>
+    acmeDns01Values(
+      nonprod,
+      "kore-local-tls",
+      { KORE_PLATFORM_DOMAIN: "localhost" },
+      [],
+      [],
+    ),
+  ).toThrow(/localhost.*at least two labels.*KORE_PLATFORM_DOMAIN/);
+  expect(() =>
+    acmeDns01Values(
+      vps,
+      "kore-local-tls",
+      { KORE_PLATFORM_DOMAIN: "localhost" },
+      [],
+      [],
+    ),
+  ).toThrow(/localhost.*at least two labels.*KORE_PLATFORM_DOMAIN/);
+});
+
 test("with acme-dns01 off, nonprod and prod take no zone, no Cloudflare zone and no error, even with the placeholder in force", () => {
   vi.mocked(featureEnabled).mockReturnValue(false);
   for (const environment of [nonprod, prod]) {

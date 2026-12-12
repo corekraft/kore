@@ -51,8 +51,16 @@ export const platformOrganization = "platform";
 
 const cloudflareZoneLabels = 2;
 
+const solverZoneEnvironments: readonly string[] = ["nonprod", "prod"];
+
 export function cloudflareZone(domain: string): string {
   return domain.split(".").slice(-cloudflareZoneLabels).join(".");
+}
+
+function solverZoneFor(environment: Environment, domain: string): string {
+  return solverZoneEnvironments.includes(environment.name)
+    ? cloudflareZone(domain)
+    : domain;
 }
 
 export interface AcmeDns01Values {
@@ -81,9 +89,14 @@ export function acmeDns01Values(
   }
   const domain =
     runTimeDomain(environment, env) ?? environment.platform?.domain ?? "";
+  if (domain !== "" && domain.split(".").length < cloudflareZoneLabels) {
+    throw new Error(
+      `environment ${environment.name} turns on ${acmeDns01Flag} with the platform domain ${domain}, which has one label; ${acmeDns01Flag} needs at least two labels, such as example.com. Set ${platformDomainVariable} in the shell that runs kore to the platform domain with two labels or more, or turn ${acmeDns01Flag} off`,
+    );
+  }
   return {
     zone: domain,
-    solverZone: cloudflareZone(domain),
+    solverZone: solverZoneFor(environment, domain),
     suborgs: [...new Set([platformOrganization, ...suborgs])],
     ...(foreignNames.length > 0 ? { foreignNames: [...foreignNames] } : {}),
   };
