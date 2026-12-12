@@ -251,11 +251,12 @@ describe("the judge definition", () => {
 describe("the judge's send-back step", () => {
   const judge = read(".claude/agents/judge.md");
 
-  it("tells the judge a multi-line send-back reason goes in a --reason-file that the Write tool made", () => {
+  it("tells the judge a multi-line send-back reason goes in a --reason-file that a Bash heredoc wrote", () => {
     const step = judge.split("\n").find((l) => l.startsWith("3. ")) ?? "";
-    expect(step).toContain("`--reason-file <path>`");
-    expect(step).toContain("with the Write tool");
+    expect(step).toContain("`--reason-file /tmp/<name>.md`");
+    expect(step).toContain("with a Bash heredoc");
     expect(step).toContain("never pass both");
+    expect(step).not.toContain("the Write tool");
   });
 
   it("lists exactly the categories the command accepts, in the constant's order, each with a meaning", () => {
