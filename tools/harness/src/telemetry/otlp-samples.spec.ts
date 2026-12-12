@@ -151,12 +151,17 @@ describe("otlpCaptureToSamples reads a whole capture", () => {
   });
 
   it("names a line that is valid JSON but not an OTLP export, and says how to fix it", () => {
-    expect(() => otlpCaptureToSamples("null", SOURCE)).toThrow(
-      `Line 1 of ${SOURCE} is not an OTLP/JSON export. Write the capture`,
-    );
-    expect(() =>
-      otlpCaptureToSamples(captureOf({ resourceSpans: [{}] }), SOURCE),
-    ).toThrow(`Line 1 of ${SOURCE} is not an OTLP/JSON export.`);
+    const notExport = `Line 1 of ${SOURCE} is not an OTLP/JSON export. Write the capture`;
+    const lines = [
+      "null",
+      captureOf({ resourceSpans: [{}] }),
+      captureOf({ resourceSpans: [{ scopeSpans: [{}] }] }),
+      captureOf(exportOf([httpSpan({ attributes: [{ key: "x" }] })])),
+    ];
+
+    for (const line of lines) {
+      expect(() => otlpCaptureToSamples(line, SOURCE)).toThrow(notExport);
+    }
   });
 
   it("names the line that is not JSON and says how the capture must be written", () => {
