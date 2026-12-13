@@ -1,5 +1,5 @@
 import { platformOwnedClaims } from "./backup-claims.js";
-import { internalGateway } from "./gateways.js";
+import { externalGateway, internalGateway } from "./gateways.js";
 import {
   argocdCoreSyncWavesFlag,
   databaseBackupsFlag,
@@ -7,6 +7,7 @@ import {
   databaseRoutesFlag,
   enabledComponents,
   externalGatewaySuborgRoutesFlag,
+  externalGatewayStaticListenerFlag,
   inClusterCaFlag,
   featureEnabled,
   gatewayClassName,
@@ -42,6 +43,7 @@ export interface ChartDeliveryValues {
   workloadDefaults?: true;
   pvcOwnership?: true;
   externalGatewayAdmission?: true;
+  externalGatewayIssuer?: string;
   syncWindow?: true;
   organizationId?: string;
   gatewayName?: string;
@@ -159,12 +161,30 @@ function releaseOrderValues(
     : {};
 }
 
-function externalGatewayAdmissionValues(
+function externalGatewayIssuerValues(
   repository: Repository,
-): Pick<ChartDeliveryValues, "externalGatewayAdmission"> {
-  return featureEnabled(repository.environment, externalGatewaySuborgRoutesFlag)
-    ? { externalGatewayAdmission: true }
+): Pick<ChartDeliveryValues, "externalGatewayIssuer"> {
+  const issuer = externalGateway(repository.environment)?.issuer;
+  return featureEnabled(
+    repository.environment,
+    externalGatewayStaticListenerFlag,
+  ) && issuer !== undefined
+    ? { externalGatewayIssuer: issuer }
     : {};
+}
+
+function externalGatewayValues(
+  repository: Repository,
+): Pick<
+  ChartDeliveryValues,
+  "externalGatewayAdmission" | "externalGatewayIssuer"
+> {
+  return {
+    ...(featureEnabled(repository.environment, externalGatewaySuborgRoutesFlag)
+      ? { externalGatewayAdmission: true as const }
+      : {}),
+    ...externalGatewayIssuerValues(repository),
+  };
 }
 
 export function chartDeliveryValues(
@@ -208,7 +228,7 @@ export function chartDeliveryValues(
     ...(featureEnabled(repository.environment, pvcOwnershipAdmissionFlag)
       ? { pvcOwnership: true as const }
       : {}),
-    ...externalGatewayAdmissionValues(repository),
+    ...externalGatewayValues(repository),
     ...(featureEnabled(repository.environment, platformSyncWindowFlag)
       ? { syncWindow: true as const }
       : {}),

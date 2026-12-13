@@ -79,6 +79,13 @@
       "description": "Only while external-gateway-suborg-routes is on, kore passes true, and the AppProject admits the external gateway admission constraint kind. Absent, the project is unchanged.",
       "type": "boolean"
     },
+    "externalGatewayIssuer": {
+      "description": "Only while external-gateway-static-listener is on and the environment names gateways.external.issuer, kore passes that issuer, and the kore-platform-config Application takes it as the externalGateway.issuer Helm parameter, so Argo CD issues the external wildcard Certificate on it. Absent, the Application carries no externalGateway.issuer parameter.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 63,
+      "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
+    },
     "windowVerdicts": {
       "description": "Only while window-verdict-alerts is on, kore passes the environment and the repository's https URL, and the configuration project takes one Application that syncs infra/window-verdicts/<environment> from the repository's main branch into observability (ADR 0177, issue 3486). Absent, the project and the Applications are unchanged.",
       "type": "object",

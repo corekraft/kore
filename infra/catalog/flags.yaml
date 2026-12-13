@@ -193,7 +193,8 @@
         "name": "external-gateway-static-listener",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
-        "requires": ["external-gateway", "platform-shared-gateway", "golden-path-signin"]
+        "requires":
+          ["external-gateway", "platform-shared-gateway", "golden-path-signin"]
       },
       {
         "name": "external-gateway",
@@ -331,7 +332,12 @@
         "name": "keycloak-public-route",
         "kind": "feature",
         "applies": ["nonprod", "prod"],
-        "requires": ["golden-path-signin", "platform-shared-gateway"]
+        "requires":
+          [
+            "golden-path-signin",
+            "platform-shared-gateway",
+            "external-gateway-static-listener"
+          ]
       },
       {
         "name": "postgresql-service-class-instances",
