@@ -3,6 +3,11 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "vitest";
 import { flagEntry, loadRepository } from "../../src/config/index.js";
+import {
+  flagsOn,
+  flagsOnByEnvironment,
+  overlaysWithFlagsOn,
+} from "./flags-on-by-environment-support.js";
 
 const everyOverlay = ["local", "vps", "managed-example", "nonprod", "prod"];
 
@@ -38,27 +43,33 @@ test("the prod overlay is the kore-prod VM with one node, 12 vCPU, 32 GiB and 10
   assert.equal(isProduction(environment), true);
 });
 
-test("every feature flag of the nonprod and prod overlays is off", async () => {
-  for (const name of ["nonprod", "prod"]) {
+test("every feature flag of the nonprod and prod overlays is on only where flagsOnByEnvironment lists it", async () => {
+  for (const name of overlaysWithFlagsOn) {
     const { environment } = await loadRepository(name);
-    const on = Object.entries(environment.features ?? {})
-      .filter(([, value]) => value !== false)
-      .map(([flag]) => flag);
-    assert.deepEqual(on, [], `${name} turns on ${on.join(", ")}`);
+    const expected = [...flagsOnByEnvironment[name]].sort();
+    assert.deepEqual(
+      flagsOn(environment.features),
+      expected,
+      `${name} must turn on exactly the flags flagsOnByEnvironment lists: ${expected.join(", ")}`,
+    );
   }
 });
 
-test("the nonprod and prod overlays declare the Undercurrent flags and the shared gateway, each one off", async () => {
+test("the nonprod and prod overlays declare the Undercurrent flags and the shared gateway, each one on only where flagsOnByEnvironment lists it", async () => {
   const declared = [
     "undercurrent-delivery",
     "golden-path-databases",
     "in-cluster-ca",
     "platform-shared-gateway",
   ];
-  for (const name of ["nonprod", "prod"]) {
+  for (const name of overlaysWithFlagsOn) {
     const { environment } = await loadRepository(name);
     for (const flag of declared) {
-      assert.equal(environment.features?.[flag], false, `${name} ${flag}`);
+      assert.equal(
+        environment.features?.[flag],
+        flagsOnByEnvironment[name].includes(flag),
+        `${name} ${flag}`,
+      );
     }
   }
 });
