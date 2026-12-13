@@ -1,5 +1,5 @@
 ---
-summary: Run 15 on kore-nonprod ran with overlay-real-domain on and no KORE_PLATFORM_DOMAIN
+summary: Run 15 on kore-nonprod ran with overlay-real-domain on
 hypothesis: With overlay-real-domain on, the nonprod overlay gives the real domain nonprod.corekraft.ca to the platform and the app.
 expected-outcome: The release values name the real host and the platform wildcard host, and the external wildcard Certificate has the issuer letsencrypt-production.
 measurement: Read the run 15 reads of owner-relay on the ticket of the local runs, head bd73bea0.

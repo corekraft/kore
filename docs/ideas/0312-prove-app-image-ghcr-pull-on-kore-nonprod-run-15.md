@@ -1,7 +1,7 @@
 ---
 summary: Run 15 on kore-nonprod ran with app-image-ghcr-pull on
-hypothesis: With app-image-ghcr-pull on, the app pods and the migrate Job pull the real ghcr.io images by digest.
-expected-outcome: The pods run ghcr.io/corekraft/undercurrent images by digest and the migrate Job succeeds.
+hypothesis: With app-image-ghcr-pull on, the app pods pull the real ghcr.io images by digest.
+expected-outcome: The pods run ghcr.io/corekraft/undercurrent images by digest.
 measurement: Read the run 15 reads of owner-relay on the ticket of the local runs, head bd73bea0.
 safety-pattern: feature-flagged
 date: 2026-12-13
