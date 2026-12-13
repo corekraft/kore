@@ -22,6 +22,7 @@ externalGateway:
   httpsPort: 443
   platformCertificateSecret: kore-platform-external-wildcard-tls
   service: { nodePort: null, httpsNodePort: null }
+  platformDnsNames: []
 issuer: { name: kore-local-ca }
 suborgListeners: { names: [], domain: "" }
 secrets: { sourceNamespace: kore-secret-source, storeName: platform-secrets }

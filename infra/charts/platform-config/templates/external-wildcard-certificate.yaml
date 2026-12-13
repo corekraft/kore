@@ -8,7 +8,13 @@ metadata:
 spec:
   secretName: {{ .Values.externalGateway.platformCertificateSecret }}
   dnsNames:
+    {{- if .Values.externalGateway.platformDnsNames }}
+    {{- range .Values.externalGateway.platformDnsNames }}
+    - {{ . | quote }}
+    {{- end }}
+    {{- else }}
     - {{ required "set gateway.platformHostname, or render through kore, which derives it from the environment's platform field" .Values.gateway.platformHostname | quote }}
+    {{- end }}
   issuerRef:
     kind: ClusterIssuer
     name: {{ required "set externalGateway.issuer, or render through kore, which takes it from gateways.external.issuer, while external-gateway-static-listener is on" .Values.externalGateway.issuer }}

@@ -90,6 +90,48 @@ test("with external-gateway-static-listener on a wildcard Certificate for the pl
   );
 });
 
+test("with external-gateway-static-listener on and no platformDnsNames value, the external wildcard Certificate keeps its one dnsName, the platform wildcard", async () => {
+  const base = await loadRepository("vps");
+  const { domain } = base.environment.platform;
+  const output = render(withFeatures(base, staticListenerFlags));
+  const certificate = documentNamed(
+    output,
+    "Certificate",
+    "kore-platform-external-wildcard",
+  );
+  assert.ok(certificate, "the external wildcard Certificate renders");
+  assert.match(
+    certificate,
+    new RegExp(
+      `dnsNames:\\n    - "\\*\\.platform\\.${domain.replaceAll(".", "\\.")}"\\n  issuerRef:`,
+    ),
+  );
+});
+
+test("with external-gateway-static-listener on and platformDnsNames set to two host names, the external wildcard Certificate names exactly those two hosts and no wildcard", async () => {
+  const base = await loadRepository("vps");
+  const { domain } = base.environment.platform;
+  const consoleHost = `console.platform.${domain}`;
+  const statusHost = `status.platform.${domain}`;
+  const output = render(withFeatures(base, staticListenerFlags), [
+    "--set-json",
+    `externalGateway.platformDnsNames=${JSON.stringify([consoleHost, statusHost])}`,
+  ]);
+  const certificate = documentNamed(
+    output,
+    "Certificate",
+    "kore-platform-external-wildcard",
+  );
+  assert.ok(certificate, "the external wildcard Certificate renders");
+  assert.match(
+    certificate,
+    new RegExp(
+      `dnsNames:\\n    - "${consoleHost.replaceAll(".", "\\.")}"\\n    - "${statusHost.replaceAll(".", "\\.")}"\\n  issuerRef:`,
+    ),
+  );
+  assert.doesNotMatch(certificate, /\*\./);
+});
+
 test("with external-gateway off the static listener and its Certificate render nothing, even when the flag is on", async () => {
   const base = await loadRepository("vps");
   const output = render(
