@@ -1,5 +1,9 @@
 import { join } from "node:path";
-import { acmeDns01Flag, featureEnabled } from "./features.js";
+import {
+  acmeDns01Flag,
+  acmeDns01TokenCheckFlag,
+  featureEnabled,
+} from "./features.js";
 import { exists } from "./files.js";
 import type { Repository } from "./types.js";
 
@@ -9,7 +13,10 @@ export async function acmeDns01TokenDocumentErrors(
   repository: Repository,
 ): Promise<string[]> {
   const { environment, root } = repository;
-  if (!featureEnabled(environment, acmeDns01Flag)) {
+  if (
+    !featureEnabled(environment, acmeDns01Flag) ||
+    !featureEnabled(environment, acmeDns01TokenCheckFlag)
+  ) {
     return [];
   }
   const path = `infra/environments/${environment.name}/secrets/${acmeDns01TokenDocument}`;

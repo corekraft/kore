@@ -55,6 +55,7 @@
   "features":
     {
       "acme-dns01": false,
+      "acme-dns01-token-check": false,
       "acme-issuers": false,
       "argocd-core-sync-waves": false,
       "autoscaling-defaults": false,
