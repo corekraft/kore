@@ -150,7 +150,7 @@
       "golden-path-bff-shared-session": false,
       "golden-path-session-claim-prune-guard": false,
       "golden-path-bff-no-tokens": false,
-      "golden-path-databases": false,
+      "golden-path-databases": true,
       "golden-path-template-admission": false,
       "golden-path-signin-after-portal": true,
       "postgresql-service-class-instances": false,
