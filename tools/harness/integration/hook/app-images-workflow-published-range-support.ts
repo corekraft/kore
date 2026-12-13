@@ -35,7 +35,9 @@ case "$1" in
     found="$(awk -v t="\${2##*:}" '$1 == t { print $2 }' "$reg")"
     if [ -z "$found" ]; then echo "${failWith}" >&2; exit 1; fi
     echo "$found";;
-  ls) awk '{ print $1 }' "$reg";;
+  ls)
+    if grep -q '^ls-fails ' "$reg"; then echo "UNAUTHORIZED: ls refused" >&2; exit 1; fi
+    awk '{ print $1 }' "$reg";;
 esac`;
 
 const NOT_FOUND = "MANIFEST_UNKNOWN: manifest unknown";

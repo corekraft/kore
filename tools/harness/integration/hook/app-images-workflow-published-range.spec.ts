@@ -106,6 +106,18 @@ describe("the app-images find step reads the published commit only when the flag
   });
 });
 
+describe("the app-images find step fails closed when it cannot list the tags", () => {
+  it("stops and names the fix instead of falling back when crane ls fails", async () => {
+    const result = findRun(await text(), "true", () => ({
+      "published-main": DIGEST,
+      "ls-fails": DIGEST,
+    }));
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain("UNAUTHORIZED: ls refused");
+    expect(result.stderr).toContain("rerun the workflow");
+  });
+});
+
 describe("the app-images eval step takes the published commit as its base only when a base file exists", () => {
   it.each([
     ["the published commit", "3".repeat(40), "3".repeat(40)],
