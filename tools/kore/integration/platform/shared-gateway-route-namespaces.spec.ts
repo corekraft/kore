@@ -66,6 +66,15 @@ function allFlagsOn(repository: Repository): Repository {
       ...repository.environment,
       features: { ...features, "platform-shared-gateway": true },
       backup: backupDeclaration,
+      gateways: {
+        ...repository.environment.gateways,
+        external: {
+          namespace: "kore-system",
+          name: "kore-gateway-external",
+          port: 443,
+          issuer: "letsencrypt-staging",
+        },
+      },
     },
     backupFacts: { targetKind: "interim", services: {} },
     sopsRecipients: throwawayRecipients,
