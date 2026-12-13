@@ -71,7 +71,8 @@
       "golden-path-signin": false,
       "keycloak-public-route": false,
       "epyc-ingress-proxy": false,
-      "epyc-ingress-sni-routes": false
+      "epyc-ingress-sni-routes": false,
+      "postgresql-image-mirror": false
     },
   "backup":
     {
@@ -93,6 +94,7 @@
   "componentValues":
     {
       "kore-image-policy": ["infra/environments/prod/values/image-policy.yaml"],
-      "sealed-secrets": ["infra/environments/prod/values/mirror/sealed-secrets.yaml"]
+      "sealed-secrets":
+        ["infra/environments/prod/values/mirror/sealed-secrets.yaml"]
     }
 }

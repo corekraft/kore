@@ -23,6 +23,16 @@
             "retentionPolicy": "Retain",
             "backup": false
           }
-        ]
+        ],
+      "migration":
+        {
+          "command":
+            [
+              "java",
+              "-cp",
+              "/app/app.jar:/app/libs/*",
+              "dev.kore.bff.migration.MigrateKt"
+            ]
+        }
     }
 }
