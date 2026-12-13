@@ -165,9 +165,13 @@ test("the nonprod and prod platform-config values carry the external gateway iss
       repository.root,
       `infra/environments/${name}/values/platform-config.yaml`,
     );
-    const values = JSON.parse(await readFile(path, "utf8")) as {
-      externalGateway?: unknown;
-    };
+    const values: unknown = JSON.parse(await readFile(path, "utf8"));
+    assert.ok(
+      typeof values === "object" &&
+        values !== null &&
+        "externalGateway" in values,
+      `${name} platform-config values declare no externalGateway`,
+    );
     assert.deepEqual(values.externalGateway, {
       issuer: "letsencrypt-staging",
       service: { httpsNodePort: 30444 },
