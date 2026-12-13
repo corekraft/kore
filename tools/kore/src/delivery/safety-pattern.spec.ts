@@ -215,3 +215,18 @@ test("with the identity source on, a change under .github/ alone passes with no 
     }),
   ).toEqual([]);
 });
+
+test("with the identity source on, a change of only tests, docs and .github/ paths passes with no trailer", () => {
+  expect(
+    patternFailures({
+      pattern: "no-behaviour-change",
+      changedPaths: [
+        ".github/workflows/images.yml",
+        "tests/images-workflow.test.mjs",
+        "README.md",
+      ],
+      newFlags: [],
+      identity: { test: undefined },
+    }),
+  ).toEqual([]);
+});
