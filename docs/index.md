@@ -623,6 +623,11 @@ decisions; read one only when planning that area, and expect it to change.
 - [`docs/ideas/0266-agent-sessions-outlive-their-host.md`](ideas/0266-agent-sessions-outlive-their-host.md) — Each lane session keeps its state in an append-only log, so a host loss resumes sessions on another host
 - [`docs/ideas/0267-writers-run-as-blueprints.md`](ideas/0267-writers-run-as-blueprints.md) — A writer run is a fixed sequence: code does the fixed steps, the agent does only the judgment steps
 - [`docs/ideas/0268-dark-code-is-left-out-of-the-production-build.md`](ideas/0268-dark-code-is-left-out-of-the-production-build.md) — For a high-risk feature, the code behind an off flag is not in the production image
+- [`docs/ideas/0269-rules-load-by-directory.md`](ideas/0269-rules-load-by-directory.md) — A writer gets a short root core and the rules of the folders that it changes, not each rule at start
+- [`docs/ideas/0270-a-prefetched-brief-for-each-writer.md`](ideas/0270-a-prefetched-brief-for-each-writer.md) — Before a writer starts, the harness collects the ticket, its linked issues and ADRs, the named files and their tests into one brief
+- [`docs/ideas/0271-warm-writer-workspaces.md`](ideas/0271-warm-writer-workspaces.md) — The agent host keeps a pool of ready worktrees with dependencies installed and the harness bundle built, and a writer claims one
+- [`docs/ideas/0272-autofix-first-then-a-cap-on-rounds.md`](ideas/0272-autofix-first-then-a-cap-on-rounds.md) — On a CI failure, code runs the format and lint fixes first, and a writer gets at most two fix rounds
+- [`docs/ideas/0273-an-isolated-writer-needs-no-permission-prompts.md`](ideas/0273-an-isolated-writer-needs-no-permission-prompts.md) — A writer whose sandbox cannot reach production, secrets or the internet beyond an allowlist runs with no permission prompts
 
 ## Operations and Guides
 
