@@ -54,7 +54,15 @@ function outputOf(result: StepRun): string {
   return existsSync(file) ? readFileSync(file, "utf8") : "";
 }
 
-function evalRun(body: string, plaintextScan: string): StepRun {
+const FAILING_SCAN_MISE = `echo "mise $*" >> "$(dirname "$0")/../calls"
+case "$*" in *--plaintext-scan*) echo '{"scan":"failed"}'; exit 1;; esac`;
+
+function evalRun(
+  body: string,
+  plaintextScan: string,
+  visibility: "public" | undefined = undefined,
+  mise: string = `echo "mise $*" >> "$(dirname "$0")/../calls"`,
+): StepRun {
   return runStep(body, EVAL, {
     env: (root) => ({
       OUT: join(root, "out"),
@@ -67,7 +75,7 @@ function evalRun(body: string, plaintextScan: string): StepRun {
     }),
     stubs: {
       docker: `echo "docker $*" >> "$(dirname "$0")/../calls"; echo "manifest unknown" >&2; exit 1`,
-      mise: `echo "mise $*" >> "$(dirname "$0")/../calls"`,
+      mise,
     },
     setup: (root) => {
       mkdirSync(join(root, "out"));
@@ -77,7 +85,7 @@ function evalRun(body: string, plaintextScan: string): StepRun {
       );
       writeFileSync(
         join(root, "out", "candidates.ndjson"),
-        `${JSON.stringify({ name: "api", ref: REF, digest: DIGEST, carriesPlan: false })}\n`,
+        `${JSON.stringify({ name: "api", ref: REF, digest: DIGEST, carriesPlan: false, visibility })}\n`,
       );
     },
   });
@@ -218,4 +226,45 @@ describe("the app-images eval step adds --plaintext-scan only when the vps value
       expect(callsOf(result)).toEqual([]);
     },
   );
+});
+
+describe("the app-images eval step always scans a public image", () => {
+  it.each(["true", "false"])(
+    "passes --plaintext-scan to kore eval for a public image when the vps value is %s",
+    async (value) => {
+      const result = evalRun(await text(), value, "public");
+      expect(result.status).toBe(0);
+      expect(callsOf(result).filter((call) => call.startsWith("mise"))).toEqual(
+        [expect.stringContaining("--plaintext-scan")],
+      );
+    },
+  );
+
+  it("passes no scan flag for a private image when the vps value is false", async () => {
+    const result = evalRun(await text(), "false");
+    const [mise] = callsOf(result).filter((call) => call.startsWith("mise"));
+    expect(mise).not.toContain("--plaintext-scan");
+  });
+
+  it("still refuses a value that is not a boolean for a public image, so nothing is signed", async () => {
+    const result = evalRun(await text(), "yes", "public");
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).toContain(KEY);
+    expect(callsOf(result)).toEqual([]);
+  });
+
+  it("stops the run with a named failure when the scan of a public image fails, before the push step", async () => {
+    const body = await text();
+    const result = evalRun(body, "false", "public", FAILING_SCAN_MISE);
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain(
+      "api: kore eval failed, so nothing is signed",
+    );
+    expect(callsOf(result).join("\n")).not.toContain("crane push");
+    expect(body.indexOf(EVAL)).toBeLessThan(
+      body.indexOf(
+        "Push each public image tar file by digest, after kore eval passes",
+      ),
+    );
+  });
 });
