@@ -13,3 +13,5 @@ issue: https://github.com/corekraft/kore/issues/5437
 ## Context
 
 It is near the identity capability: one platform OPA authorizer decides protected requests on their context. Research must find if Keycloak token exchange and agentgateway can carry the user identity to a backend. Lane: tenancy-lead.
+
+Addition: the platform keeps credentials encrypted. It puts a credential on a request only when the request goes to its intended host. Thus no app or agent holds a key.
