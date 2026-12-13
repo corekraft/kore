@@ -60,7 +60,7 @@ case "$*" in *--plaintext-scan*) echo '{"scan":"failed"}'; exit 1;; esac`;
 function evalRun(
   body: string,
   plaintextScan: string,
-  visibility: "public" | undefined = undefined,
+  visibility?: "public",
   mise: string = `echo "mise $*" >> "$(dirname "$0")/../calls"`,
 ): StepRun {
   return runStep(body, EVAL, {

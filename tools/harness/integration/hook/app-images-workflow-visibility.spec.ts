@@ -270,13 +270,13 @@ describe("the app-images workflow skips the visibility check for an image that d
   });
 });
 
-describe("the app-images workflow lets a public image through whatever the plaintext scan value is", () => {
+describe("the app-images workflow lets a public image through and leaves its plaintext scan to kore eval", () => {
   it.each([
     ["the scan is false, in a public repository", PUBLIC, "false"],
     ["the scan is false, in a private repository", PRIVATE, "false"],
     ["the scan value is empty", PUBLIC, ""],
   ])(
-    "stops nothing and says the eval scans the image when %s",
+    "names the image and the scan, stops nothing, and makes no registry request when %s",
     async (_case, visibility, scan) => {
       const result = checkRun(
         await text(),
@@ -289,14 +289,22 @@ describe("the app-images workflow lets a public image through whatever the plain
       expect(result.stderr).toBe("");
       expect(result.stdout).toContain("frontend");
       expect(result.stdout).toContain("plaintext scan");
+      expect(result.stdout).toContain("app-repository-plaintext-scan");
+      expect(result.stdout).toContain(
+        "infra/environments/vps/environment.yaml",
+      );
+      expect(result.stdout).toContain("kore eval");
       expect(linesOf(result, "calls")).toEqual([]);
+      expect(linesOf(result, "gh-calls").join("\n")).not.toContain("packages");
     },
   );
 
-  it("reads the scan before the visibility check, and hands the check no scan value", async () => {
+  it("reads the scan before the visibility check, and passes its output into the check", async () => {
     const body = await text();
     expect(body.indexOf(SCAN_STEP)).toBeLessThan(body.indexOf(CHECK));
-    expect(stepText(body, CHECK)).not.toContain("PLAINTEXT_SCAN");
+    expect(stepText(body, CHECK)).toContain(
+      "PLAINTEXT_SCAN: ${{ steps.scan.outputs.plaintext_scan }}",
+    );
   });
 });
 

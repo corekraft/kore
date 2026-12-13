@@ -280,6 +280,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           ACTOR: ${{ github.actor }}
+          PLAINTEXT_SCAN: ${{ steps.scan.outputs.plaintext_scan }}
         run: |
           set -euo pipefail
           while read -r -u 3 image; do
@@ -287,7 +288,12 @@ jobs:
               continue
             fi
             name="$(jq -r .name <<< "$image")"
-            echo "app-images: $name declares visibility public, so kore eval always scans it with the plaintext scan before its push, whatever features.app-repository-plaintext-scan holds, and its visibility is not checked"
+            if [[ "${PLAINTEXT_SCAN:-}" != "true" ]]; then
+              echo "app-images: $name declares visibility public while features.app-repository-plaintext-scan in infra/environments/vps/environment.yaml is \"${PLAINTEXT_SCAN:-}\", not true, so kore eval still scans it with the plaintext scan before its push"
+            else
+              echo "app-images: $name declares visibility public and features.app-repository-plaintext-scan is true, so kore eval scans it with the plaintext scan before its push"
+            fi
+            echo "app-images: $name declares visibility public, so its visibility is not checked"
           done 3< "$OUT/images.ndjson"
           if ! private="$(GH_TOKEN="$GITHUB_TOKEN" gh api "repos/$GITHUB_REPOSITORY" --jq .private)"; then
             echo "app-images cannot read whether $GITHUB_REPOSITORY is public: gh api repos/$GITHUB_REPOSITORY failed, so nothing is pushed. Check that GITHUB_TOKEN can read the repository, then rerun the workflow." >&2
