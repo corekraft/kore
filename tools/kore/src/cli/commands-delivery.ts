@@ -116,6 +116,7 @@ export async function evalCommand(context: CommandContext): Promise<number> {
       published,
       today,
       carriesPlan: boolFlag(parsed, "carries-plan"),
+      identitySource: boolFlag(parsed, "identity-source"),
       plaintextScan: boolFlag(parsed, "plaintext-scan")
         ? { runner: context.runner, dir }
         : undefined,
