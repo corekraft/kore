@@ -666,6 +666,10 @@ decisions; read one only when planning that area, and expect it to change.
 - [`docs/ideas/0308-prove-epyc-ingress-sni-routes-on-kore-epyc.md`](ideas/0308-prove-epyc-ingress-sni-routes-on-kore-epyc.md) — Outside reads of the SNI routing on kore-epyc with epyc-ingress-sni-routes on
 - [`docs/ideas/0309-prove-overlay-mirror-values-after-attempt-6.md`](ideas/0309-prove-overlay-mirror-values-after-attempt-6.md) — Prove overlay-mirror-values on kore-nonprod with the reads after attempt 6
 - [`docs/ideas/0310-prove-postgresql-image-mirror-after-attempt-6.md`](ideas/0310-prove-postgresql-image-mirror-after-attempt-6.md) — Prove postgresql-image-mirror on kore-nonprod with the reads after attempt 6
+- [`docs/ideas/0311-prove-overlay-real-domain-on-kore-nonprod-run-15.md`](ideas/0311-prove-overlay-real-domain-on-kore-nonprod-run-15.md) — Run 15 on kore-nonprod ran with overlay-real-domain on and was confirmed
+- [`docs/ideas/0312-prove-app-image-ghcr-pull-on-kore-nonprod-run-15.md`](ideas/0312-prove-app-image-ghcr-pull-on-kore-nonprod-run-15.md) — Run 15 on kore-nonprod ran with app-image-ghcr-pull on and was confirmed
+- [`docs/ideas/0313-prove-golden-path-follow-main-on-kore-nonprod-run-15.md`](ideas/0313-prove-golden-path-follow-main-on-kore-nonprod-run-15.md) — Run 15 on kore-nonprod ran with golden-path-follow-main on and was confirmed
+- [`docs/ideas/0314-prove-golden-path-databases-on-kore-nonprod-run-15.md`](ideas/0314-prove-golden-path-databases-on-kore-nonprod-run-15.md) — Run 15 on kore-nonprod ran with golden-path-databases on and was confirmed
 
 ## Operations and Guides
 
