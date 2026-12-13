@@ -13,6 +13,7 @@ import {
 } from "../images/index.js";
 import type { Runner } from "../runtime/index.js";
 import { serviceRecords } from "./golden-path-delivery-database-claims.js";
+import { excludedServiceValues } from "./golden-path-delivery-excluded-services.js";
 import { deliveredNamespace } from "./golden-path-delivery-namespace-move.js";
 import { pollUntil, ReadinessTimeout } from "./readiness-poll.js";
 
@@ -63,10 +64,16 @@ export async function applyGoldenPathPullSecrets(
   const locked = new Set(
     (repository.applicationImages ?? []).map(({ service }) => service),
   );
+  const { excludedServices = [] } = await excludedServiceValues(
+    repository,
+    runner,
+    golden.revision,
+  );
   const namespaces = new Set(
     (await serviceRecords(repository, runner, golden.revision))
       .filter(
         (record) =>
+          !excludedServices.includes(record.name) &&
           (record.name !== "undercurrent" ||
             golden.undercurrentDelivery === true) &&
           (appDelivery || locked.has(record.name)),
