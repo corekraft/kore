@@ -6,6 +6,7 @@ import {
   gatewayClassName,
 } from "./features.js";
 import { platformPlan, platformWildcard } from "./platform-domain.js";
+import { externalGateway } from "./gateways.js";
 import {
   fakeComponent,
   fakeEnvironment,
@@ -67,5 +68,43 @@ test("with external-gateway-suborg-routes off the values carry no externalGatewa
   vi.mocked(featureEnabled).mockReturnValue(false);
   expect(chartDeliveryValues(repository, lock)).not.toHaveProperty(
     "externalGatewayAdmission",
+  );
+});
+
+test("with external-gateway-static-listener on and the overlay naming an external issuer, the values carry that issuer, so the kore-platform-config Application takes externalGateway.issuer", () => {
+  vi.mocked(featureEnabled).mockImplementation(
+    (_environment, flag) => flag === "external-gateway-static-listener",
+  );
+  vi.mocked(externalGateway).mockReturnValue({
+    namespace: "kore-system",
+    name: "kore-gateway-external",
+    port: 443,
+    issuer: "letsencrypt-staging",
+  });
+  expect(chartDeliveryValues(repository, lock)).toMatchObject({
+    externalGatewayIssuer: "letsencrypt-staging",
+  });
+});
+
+test("with external-gateway-static-listener on and the overlay naming no external issuer, the values carry none, so the Application is unchanged", () => {
+  vi.mocked(featureEnabled).mockImplementation(
+    (_environment, flag) => flag === "external-gateway-static-listener",
+  );
+  vi.mocked(externalGateway).mockReturnValue(undefined);
+  expect(chartDeliveryValues(repository, lock)).not.toHaveProperty(
+    "externalGatewayIssuer",
+  );
+});
+
+test("with external-gateway-static-listener off the values carry no external issuer even when the overlay names one, so an environment that has not turned the listener on keeps its Application", () => {
+  vi.mocked(featureEnabled).mockReturnValue(false);
+  vi.mocked(externalGateway).mockReturnValue({
+    namespace: "kore-system",
+    name: "kore-gateway-external",
+    port: 443,
+    issuer: "letsencrypt-staging",
+  });
+  expect(chartDeliveryValues(repository, lock)).not.toHaveProperty(
+    "externalGatewayIssuer",
   );
 });

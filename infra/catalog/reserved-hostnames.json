@@ -34,6 +34,7 @@
     "platform",
     "platform-configuration",
     "reference",
+    "sealed-secrets",
     "smtp",
     "www"
   ]

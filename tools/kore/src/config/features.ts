@@ -175,6 +175,9 @@ export const externalGatewayLimitsFlag = "external-gateway-limits";
 
 export const externalGatewaySuborgRoutesFlag = "external-gateway-suborg-routes";
 
+export const externalGatewayStaticListenerFlag =
+  "external-gateway-static-listener";
+
 export const externalDnsFlag = "external-dns";
 
 export const acmeDns01Flag = "acme-dns01";

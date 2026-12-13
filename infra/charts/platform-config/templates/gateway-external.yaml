@@ -38,6 +38,19 @@ spec:
 {{- else }}
         namespaces: {from: Same}
 {{- end }}
+{{- if include "platform-config.externalGatewayStaticListener" . }}
+    - name: https-platform
+      hostname: {{ .Values.gateway.platformHostname | quote }}
+      port: {{ .Values.externalGateway.httpsPort }}
+      protocol: HTTPS
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - {kind: Secret, name: {{ .Values.externalGateway.platformCertificateSecret }}}
+      allowedRoutes:
+        kinds: [{kind: HTTPRoute}]
+        namespaces: {from: Selector, selector: {matchLabels: {platform.kore.dev/shared-gateway: "true"}}}
+{{- end }}
 ---
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute

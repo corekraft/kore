@@ -60,7 +60,7 @@ refusal() {
   if cosign_cmd verify --certificate-identity "$identity" --certificate-oidc-issuer "$ISSUER" "$ref" > /dev/null 2> "$ERR"; then
     fail "$ref is accepted for $identity, but it must be refused. Fix: correct the signer identity that the verify job checks. $NEW_COMMIT"
   fi
-  if ! grep -q 'no matching signatures\|none of the expected identities' "$ERR"; then
+  if ! grep -q 'no matching signatures\|none of the expected identities\|no matching CertificateIdentity found' "$ERR"; then
     cat "$ERR" >&2
     fail "$ref: cosign could not check it for $identity, so the refusal is unknown. Fix: correct the cause shown above. $TRANSIENT $NEW_COMMIT"
   fi

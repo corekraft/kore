@@ -24,6 +24,15 @@
 {{- if and .Values.appImageGhcrPull (not .Values.appDelivery) }}
 {{- fail "appImageGhcrPull needs appDelivery: the release file that names each digest reaches the workload only while appDelivery is on. Turn appDelivery on, or turn appImageGhcrPull off." }}
 {{- end }}
+{{- if and .Values.appMigrations (not .Values.appDelivery) }}
+{{- fail "appMigrations needs appDelivery: the migrate Job runs the image of the release file, which reaches the workload only while appDelivery is on. Turn appDelivery on, or leave appMigrations empty." }}
+{{- end }}
+{{- if and .Values.appMigrations (not .Values.serviceDatabases) }}
+{{- fail "appMigrations needs serviceDatabases: the migrate Job connects to the database claim of the service, which the databases value renders. Turn serviceDatabases on, or leave appMigrations empty." }}
+{{- end }}
+{{- if and .Values.appMigrations (not .Values.appImageGhcrPull) }}
+{{- fail "appMigrations needs appImageGhcrPull: the migrate Job runs the ghcr.io image of the release file digest, and without it a release with no bff digest leaves the Job on the template image. Turn appImageGhcrPull on, or leave appMigrations empty." }}
+{{- end }}
 {{- if and .Values.serviceListenerSets (not (and .Values.ingress .Values.ingress.internalDomain .Values.ingress.internalGateway .Values.ingress.internalGateway.name .Values.ingress.internalGateway.namespace)) }}
 {{- fail "serviceListenerSets needs ingress.internalDomain and ingress.internalGateway with a name and a namespace: kore passes them while service-listener-sets is on, and each route and ListenerSet is named from them" }}
 {{- end }}
@@ -77,6 +86,8 @@ spec:
         helm:
 {{- if .Values.migrationHook }}
           values: '{{`{{ $v := dict "databases" (dig "databases" (list) .spec) }}{{ with dig "migration" "command" (list) .spec }}{{ $_ := set $v "migration" (dict "enabled" true "command" . "connectionSecret" (dict "name" (printf "%s-db-connection" $.metadata.name)) "credentialSecret" (dict "name" (printf "%s-db-app" $.metadata.name))) }}{{ $_ := set $v "features" (dict "app-delivery" true "database-backups" true`}}{{- if .Values.dynamicDdlCredential }} "dynamic-ddl-credential" true{{- end }}{{`) }}{{ end }}`}}{{- if .Values.serviceListenerSets }}{{ include "golden-path-delivery.listenerValues" . }}{{- end }}{{`{{ toJson $v }}`}}'
+{{- else if .Values.appMigrations }}
+          values: '{{`{{ $v := dict "databases" (dig "databases" (list) .spec) }}{{ with dig "migration" "command" (list) .spec }}{{ if has $.metadata.name (list`}}{{ range .Values.appMigrations }} {{ . | quote }}{{ end }}{{`) }}{{ $_ := set $v "migration" (dict "enabled" true "command" . "connectionSecret" (dict "name" (printf "%s-db-connection" $.metadata.name)) "credentialSecret" (dict "name" (printf "%s-db-app" $.metadata.name))) }}{{ $_ := set $v "features" (dict "app-delivery" true`}}{{- if .Values.dynamicDdlCredential }} "dynamic-ddl-credential" true{{- end }}{{`) }}{{ end }}{{ end }}`}}{{- if .Values.serviceListenerSets }}{{ include "golden-path-delivery.listenerValues" . }}{{- end }}{{`{{ toJson $v }}`}}'
 {{- else if .Values.serviceListenerSets }}
           values: '{{`{{ $v := dict }}`}}{{- if .Values.serviceDatabases }}{{`{{ $_ := set $v "databases" (dig "databases" (list) .spec) }}`}}{{- end }}{{ include "golden-path-delivery.listenerValues" . }}{{`{{ toJson $v }}`}}'
 {{- else if .Values.serviceDatabases }}

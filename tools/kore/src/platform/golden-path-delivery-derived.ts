@@ -75,3 +75,33 @@ export function recordOrganizationHostValues(environment: Environment): {
     platformOrganization: platformPlan(environment).organizationId,
   };
 }
+
+const followMainFlag = "golden-path-follow-main";
+const followProofFlag = "golden-path-follow-proof";
+const proofFlagName = /^[a-z][a-z0-9-]*$/;
+
+export function followRevisionValues(repository: Repository): {
+  followProof?: string;
+} {
+  const { environment } = repository;
+  if (environment.features?.[followProofFlag] !== true) {
+    return {};
+  }
+  if (environment.features?.[followMainFlag] === true) {
+    throw new Error(
+      `${followMainFlag} and ${followProofFlag} are both on; the revision can follow one branch, so turn one of them off`,
+    );
+  }
+  const proofFlag = environment.goldenPathProofFlag;
+  if (proofFlag === undefined) {
+    throw new Error(
+      `${followProofFlag} is on in ${environment.name} but goldenPathProofFlag is not set; add "goldenPathProofFlag": "<flag name>" to the ${environment.name} overlay, or turn ${followProofFlag} off`,
+    );
+  }
+  if (!proofFlagName.test(proofFlag)) {
+    throw new Error(
+      `goldenPathProofFlag ${proofFlag} must be lowercase letters, digits and hyphens, starting with a letter`,
+    );
+  }
+  return { followProof: proofFlag };
+}

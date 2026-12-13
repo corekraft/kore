@@ -42,6 +42,18 @@ test("a vps overlay declaring an off-host backup target on s3.example.com valida
   });
 });
 
+test("the nonprod and prod overlays declare the vps off-host backup target, with its retention and schedule, and nothing else", async () => {
+  const vps = await loadRepository("vps");
+  for (const name of ["nonprod", "prod"]) {
+    const repository = await loadRepository(name);
+    assert.deepEqual(
+      repository.environment.backup,
+      vps.environment.backup,
+      name,
+    );
+  }
+});
+
 async function vpsWithTarget(
   fields: Record<string, unknown>,
   retention: unknown = { daily: 14 },
@@ -116,6 +128,19 @@ test("the backup flags are declared as features, openbao-snapshots requires open
         `${name} ${flag}`,
       );
     }
+  }
+});
+
+test("database-backups is off in the nonprod and prod overlays, the two overlays it now applies to, and openbao-snapshots does not apply to them", async () => {
+  const { flags } = await loadRepository("prod");
+  assert.ok(!flagEntry(flags, "openbao-snapshots")?.applies.includes("prod"));
+  for (const name of ["nonprod", "prod"]) {
+    const repository = await loadRepository(name);
+    assert.equal(
+      repository.environment.features?.["database-backups"],
+      false,
+      name,
+    );
   }
 });
 

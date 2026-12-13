@@ -2,7 +2,18 @@ import { expect, test } from "vitest";
 import {
   loadRepository,
   releaseVerifySubjects,
+  trustedAppSubjects,
 } from "../../src/config/index.js";
+
+const appSubject =
+  "https://github.com/corekraft/kore/.github/workflows/app-images.yml@5bc4b7124cb2be0ab3e4c500dca089fe8756cd51";
+const releaseSubjects = [
+  "https://github.com/corekraft/kore/.github/workflows/release.yaml@refs/tags/v0.1.1",
+  "https://github.com/corekraft/kore/.github/workflows/release.yaml@refs/tags/v0.2.0",
+  "https://github.com/corekraft/kore/.github/workflows/release.yaml@refs/tags/v0.3.1",
+  "https://github.com/corekraft/kore/.github/workflows/release.yaml@refs/tags/v0.3.2",
+  "https://github.com/corekraft/kore/.github/workflows/release.yaml@refs/tags/v0.4.0",
+];
 
 test("the real local overlay trusts a key, so verify-release refuses it by name and gives no subject to verify against", async () => {
   const repository = await loadRepository("local");
@@ -11,3 +22,15 @@ test("the real local overlay trusts a key, so verify-release refuses it by name 
     "images verify-release needs keyless trust.subjects, and the environment local trusts a key (local-kore-key)",
   );
 });
+
+for (const environment of ["nonprod", "prod"]) {
+  test(`verify-release of ${environment} checks the five release subjects and the app subject of its overlay, once, while app-image-trust is off`, async () => {
+    const repository = await loadRepository(environment);
+
+    expect(trustedAppSubjects(repository)).toEqual([]);
+    expect(releaseVerifySubjects(repository)).toEqual([
+      ...releaseSubjects,
+      appSubject,
+    ]);
+  });
+}

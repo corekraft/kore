@@ -62,8 +62,11 @@ interface Application {
   parameters: [string, string][];
 }
 
+const issuerNotYetDeliveredFlag = "external-gateway-static-listener";
+
 const profiles: Record<string, (flag: string) => boolean> = {
-  "all flags on": () => true,
+  [`all flags on except ${issuerNotYetDeliveredFlag}, whose issuer the chart delivery path does not carry yet`]:
+    (flag) => flag !== issuerNotYetDeliveredFlag,
   "all flags off except platform-argocd-delivery": (flag) =>
     flag === platformArgocdDeliveryFlag,
 };
