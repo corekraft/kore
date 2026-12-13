@@ -614,6 +614,15 @@ decisions; read one only when planning that area, and expect it to change.
 - [`docs/ideas/0257-an-app-declares-a-scheduled-job.md`](ideas/0257-an-app-declares-a-scheduled-job.md) — An app declares a scheduled job in its spec, and the golden path runs it
 - [`docs/ideas/0258-one-platform-change-rewrites-every-app.md`](ideas/0258-one-platform-change-rewrites-every-app.md) — One platform change rewrites each app in one run, with proof and a revert for each app
 - [`docs/ideas/0259-share-an-app-with-people-outside-the-organization.md`](ideas/0259-share-an-app-with-people-outside-the-organization.md) — An app owner can give access to a person outside the organization, under a separate access model
+- [`docs/ideas/0260-a-flag-turns-on-in-steps-and-turns-itself-off.md`](ideas/0260-a-flag-turns-on-in-steps-and-turns-itself-off.md) — A platform flag turns on for one target first, widens step by step on good health, and turns itself off on a bad signal
+- [`docs/ideas/0261-agents-use-each-app-like-a-person-all-the-time.md`](ideas/0261-agents-use-each-app-like-a-person-all-the-time.md) — After publish, a test agent keeps running the paths in the spec.md of an app on kore-nonprod and files each regression
+- [`docs/ideas/0262-an-agent-usability-eval-for-the-kore-api.md`](ideas/0262-an-agent-usability-eval-for-the-kore-api.md) — A simulated builder agent tries to build, publish, share and turn off an app through the Kore API. A judge grades it on a rubric
+- [`docs/ideas/0263-each-app-has-a-standards-score.md`](ideas/0263-each-app-has-a-standards-score.md) — Each app gets a score from platform checks, and a fleet run fixes each failing app by a fixed script or by an agent
+- [`docs/ideas/0264-the-catalog-answers-agents.md`](ideas/0264-the-catalog-answers-agents.md) — The Backstage catalog answers agents through MCP: the owner of an app, its docs and what depends on it
+- [`docs/ideas/0265-a-throwaway-space-an-agent-claims-in-seconds.md`](ideas/0265-a-throwaway-space-an-agent-claims-in-seconds.md) — One Kore API call gives an agent a throwaway suborg from a warm pool, with read-only egress, that expires unless a person claims it
+- [`docs/ideas/0266-agent-sessions-outlive-their-host.md`](ideas/0266-agent-sessions-outlive-their-host.md) — Each lane session keeps its state in an append-only log, so a host loss resumes sessions on another host
+- [`docs/ideas/0267-writers-run-as-blueprints.md`](ideas/0267-writers-run-as-blueprints.md) — A writer run is a fixed sequence: code does the fixed steps, the agent does only the judgment steps
+- [`docs/ideas/0268-dark-code-is-left-out-of-the-production-build.md`](ideas/0268-dark-code-is-left-out-of-the-production-build.md) — For a high-risk feature, the code behind an off flag is not in the production image
 
 ## Operations and Guides
 

@@ -13,3 +13,5 @@ issue: https://github.com/corekraft/kore/issues/5438
 ## Context
 
 Kore already asks for a second opt-in before it destroys retained data. This idea puts the same gate into the task layer of the Kore API, for each call from an agent. Lane: kore-api-lead.
+
+Addition: each operation in the operation catalog declares itself read-only or destructive. Only a destructive operation needs the confirmation of the owner.
