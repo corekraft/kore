@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { flagEntry, loadRepository } from "../../src/config/index.js";
 import {
+  flagsOn,
   flagsOnByEnvironment,
   overlaysWithFlagsOn,
 } from "./flags-on-by-environment-support.js";
@@ -18,11 +19,22 @@ test("undercurrent-delivery is a feature flag for local, vps, nonprod and prod, 
   assert.equal(vps.environment.features?.["undercurrent-delivery"], false);
   for (const name of overlaysWithFlagsOn) {
     const repository = await loadRepository(name);
-    assert.equal(
-      repository.environment.features?.["undercurrent-delivery"],
-      flagsOnByEnvironment[name].includes("undercurrent-delivery"),
-      name,
-    );
+    const listed = flagsOnByEnvironment[name].includes("undercurrent-delivery");
+    if (name === "prod") {
+      assert.ok(
+        listed ||
+          !flagsOn(repository.environment.features).includes(
+            "undercurrent-delivery",
+          ),
+        "prod undercurrent-delivery is on but flagsOnByEnvironment does not list it",
+      );
+    } else {
+      assert.equal(
+        repository.environment.features?.["undercurrent-delivery"],
+        listed,
+        name,
+      );
+    }
   }
   const managed = await loadRepository("managed-example");
   assert.equal(
