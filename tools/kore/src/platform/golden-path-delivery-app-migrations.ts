@@ -6,11 +6,17 @@ import {
   isLocalProvider,
   serviceRegistrationsDirectory,
   servicesDirectory,
+  type GoldenPathDeliveryValues,
   type Repository,
 } from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
 import { refuseMigrationWithoutRoute } from "./golden-path-delivery-migration-exception.js";
 import { git } from "./kore-repository.js";
+
+export type GoldenPathDeliveryValuesWithMigrations =
+  GoldenPathDeliveryValues & {
+    appMigrations?: string[];
+  };
 
 const releaseSuffix = ".release.json";
 

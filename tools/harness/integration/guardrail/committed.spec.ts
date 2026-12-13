@@ -102,7 +102,6 @@ describe("the committed inventory", () => {
       "judge-loop-challenge",
       "judge-upstream-gate",
       "kubectl-exec",
-      "main-red",
       "platform-domain-leak",
       "pr-open-flag-names",
       "role-bare-comment",

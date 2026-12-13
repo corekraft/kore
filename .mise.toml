@@ -101,6 +101,10 @@ run = "npm --prefix tools/kore run test:integration -- integration/platform/gate
 description = "Render the golden-path charts with real helm and check that the no-tokens setting reaches the BFF only while sign-in is on. An integration spec that needs helm, so it is given to pr evidence as a --test rather than run on a laptop"
 run = "cd tools/kore && npx vitest run --config vitest.integration.config.ts integration/config/golden-path-bff-no-tokens-chart.spec.ts"
 
+[tasks.test-epyc-ingress]
+description = "Render the kore-epyc ingress proxy config with ansible-playbook, offline: the flag gate, the SNI routes, the port-80 refusal, the node-port and interface refusals and the task gate. No cluster and no host change"
+run = "cd tools/kore && npx vitest run --config vitest.integration.config.ts integration/config/vps-epyc-ingress.spec.ts"
+
 [tasks.test-golden-path-ghcr-pull-chart]
 description = "Render the golden-path charts with real helm and check that app-image-ghcr-pull gives a released service its ghcr.io digest and no pull secret, and that the catalog and overlays keep it off. An integration spec that needs helm, so it is given to pr evidence as a --test rather than run on a laptop"
 run = "cd tools/kore && npx vitest run --config vitest.integration.config.ts integration/config/golden-path-ghcr-pull-chart.spec.ts integration/config/app-image-ghcr-pull-flag.spec.ts"

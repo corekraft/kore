@@ -70,6 +70,7 @@
       "platform-shared-gateway": false,
       "golden-path-signin": false,
       "keycloak-public-route": false,
+      "epyc-ingress-proxy": false,
       "postgresql-image-mirror": false
     },
   "backup":
