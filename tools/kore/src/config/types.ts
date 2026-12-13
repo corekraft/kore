@@ -288,13 +288,13 @@ export interface GoldenPathDeliveryValues {
   preview?: GoldenPathPreviewValues | undefined;
 }
 
+type PreviewComponent = { digest: string; attestation: string };
+
 export interface GoldenPathPreviewValues {
   suborg: string;
   service: string;
   flag: string;
-  components: Partial<
-    Record<"frontend" | "bff", { digest: string; attestation: string }>
-  >;
+  components: Partial<Record<"frontend" | "bff", PreviewComponent>>;
 }
 
 export interface Repository {
