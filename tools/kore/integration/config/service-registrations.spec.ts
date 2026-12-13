@@ -69,6 +69,14 @@ const undercurrentSpec = {
       backup: false,
     },
   ],
+  migration: {
+    command: [
+      "java",
+      "-cp",
+      "/app/app.jar:/app/libs/*",
+      "dev.kore.bff.migration.MigrateKt",
+    ],
+  },
 };
 
 const undercurrent = {
