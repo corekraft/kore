@@ -650,6 +650,10 @@ decisions; read one only when planning that area, and expect it to change.
 - [`docs/ideas/0292-prove-postgresql-image-mirror-on-kore-nonprod-run-12.md`](ideas/0292-prove-postgresql-image-mirror-on-kore-nonprod-run-12.md) — Run 12 on kore-nonprod ran with postgresql-image-mirror on and passed
 - [`docs/ideas/0293-prove-backstage-after-config-on-kore-nonprod-run-12.md`](ideas/0293-prove-backstage-after-config-on-kore-nonprod-run-12.md) — Run 12 on kore-nonprod ran with backstage-after-config on and passed
 - [`docs/ideas/0294-prove-golden-path-signin-on-kore-nonprod-run-12.md`](ideas/0294-prove-golden-path-signin-on-kore-nonprod-run-12.md) — Run 12 on kore-nonprod ran with golden-path-signin on and passed
+- [`docs/ideas/0295-prove-in-cluster-ca-on-kore-nonprod-run-12.md`](ideas/0295-prove-in-cluster-ca-on-kore-nonprod-run-12.md) — Run 12 on kore-nonprod ran with in-cluster-ca on and passed
+- [`docs/ideas/0296-prove-epyc-public-ports-on-kore-epyc.md`](ideas/0296-prove-epyc-public-ports-on-kore-epyc.md) — The ingress run on kore-epyc ran with epyc-public-ports on and applied
+- [`docs/ideas/0297-prove-epyc-ingress-proxy-on-kore-epyc.md`](ideas/0297-prove-epyc-ingress-proxy-on-kore-epyc.md) — The ingress run on kore-epyc ran with epyc-ingress-proxy on and applied
+- [`docs/ideas/0298-prove-epyc-ingress-play-vars-on-kore-epyc.md`](ideas/0298-prove-epyc-ingress-play-vars-on-kore-epyc.md) — The ingress run on kore-epyc ran with epyc-ingress-play-vars on and applied
 
 ## Operations and Guides
 
