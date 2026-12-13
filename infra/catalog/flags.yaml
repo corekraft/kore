@@ -38,6 +38,11 @@
         "applies": ["local", "vps", "managed-example"]
       },
       {
+        "name": "app-eval-published-range",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example"]
+      },
+      {
         "name": "gateway-rollback-order",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example"]
