@@ -44,6 +44,26 @@ test("no value is passed when the overlay names no platformMirror, even with pos
   ).toEqual([]);
 });
 
+test("in nonprod with postgresql-image-mirror on, and a fixture overlay that names a platformMirror, the PostgreSQL API is handed the mirror repository", () => {
+  vi.mocked(featureEnabled).mockReturnValue(true);
+  expect(
+    platformMirrorArgs(
+      fakeEnvironment({ name: "nonprod", platformMirror: mirror }),
+      "kore-postgresql-api",
+    ),
+  ).toEqual(["--set-string", `platform.mirror.repository=${mirror}`]);
+});
+
+test("in nonprod with postgresql-image-mirror off, and a fixture overlay that names a platformMirror, no value is passed", () => {
+  vi.mocked(featureEnabled).mockReturnValue(false);
+  expect(
+    platformMirrorArgs(
+      fakeEnvironment({ name: "nonprod", platformMirror: mirror }),
+      "kore-postgresql-api",
+    ),
+  ).toEqual([]);
+});
+
 test("no other component takes the mirror repository, not even the PostgreSQL RBAC", () => {
   vi.mocked(featureEnabled).mockReturnValue(true);
   const environment = fakeEnvironment({ platformMirror: mirror });
