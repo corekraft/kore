@@ -295,6 +295,7 @@ test("the managed-example overlay validates with and without flags", async () =>
         "workload-defaults-admission": false,
         "pvc-ownership-admission": false,
         "canary-prober": false,
+        "sealed-secrets": false,
       },
     },
   });

@@ -14,6 +14,8 @@ Refines: [ADR 0043](../domains/portal/decisions/0043-platform-configuration-thro
 
 > Refined by [ADR 0185](../domains/images/decisions/0185-an-application-image-is-bound-to-its-record-by-one-enforce-policy-per-record-over-its-release-digests.md) (proposed): the binding compares the signature's GitHub workflow repository (Fulcio OID 1.3.6.1.4.1.57264.1.5), the only repository field Policy Controller v0.13.1 passes to a policy, with the record's `repository`, which must be `github.com/<owner>/<name>`.
 
+> Refined by [The git records continue behind a flag, and one suborg at a time moves to the Kore API](../domains/kore-api/decisions/0279-the-git-records-continue-behind-a-flag-and-one-suborg-at-a-time-moves-to-the-kore-api.md) (proposed): an imported suborg's services move to their own namespaces and to OCI charts from the Kore API, one suborg at a time.
+
 ## Context
 
 Today a service is a `kind: Service` file in `infra/services/*.yaml`. Nothing applies it to a cluster; the golden-path ApplicationSet and the service-observability chart read the directory from git. It carries an organization (the XRD allows only `platform`) and a list of environments, and the workload deploys the platform's two template images, not an image built from an application's own source.

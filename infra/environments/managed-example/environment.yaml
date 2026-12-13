@@ -41,6 +41,7 @@
       "registry-revert-keep": false,
       "app-repository-plaintext-scan": false,
       "image-scan-report": false,
+      "sealed-secrets": false,
       "agentgateway-mesh-enrollment": false,
       "autoscaling-defaults": false,
       "gateway-class-change-release": false,
@@ -73,6 +74,7 @@
       "drift-listing-mappings": false,
       "platform-shared-gateway": false,
       "service-listener-sets": false,
+      "external-gateway-static-listener": false,
       "external-gateway": false,
       "external-gateway-limits": false,
       "external-gateway-suborg-routes": false,
@@ -169,6 +171,10 @@
         ],
       "openbao":
         ["infra/environments/managed-example/values/mirror/openbao.yaml"],
+      "sealed-secrets":
+        [
+          "infra/environments/managed-example/values/mirror/sealed-secrets.yaml"
+        ],
       "external-secrets":
         [
           "infra/environments/managed-example/values/mirror/external-secrets.yaml"

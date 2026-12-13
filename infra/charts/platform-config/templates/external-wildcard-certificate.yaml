@@ -1,0 +1,15 @@
+{{- if include "platform-config.externalGatewayStaticListener" . }}
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: kore-platform-external-wildcard
+  namespace: kore-system
+  labels: {app.kubernetes.io/managed-by: Helm}
+spec:
+  secretName: {{ .Values.externalGateway.platformCertificateSecret }}
+  dnsNames:
+    - {{ required "set gateway.platformHostname, or render through kore, which derives it from the environment's platform field" .Values.gateway.platformHostname | quote }}
+  issuerRef:
+    kind: ClusterIssuer
+    name: {{ required "set externalGateway.issuer, or render through kore, which takes it from gateways.external.issuer, while external-gateway-static-listener is on" .Values.externalGateway.issuer }}
+{{- end }}

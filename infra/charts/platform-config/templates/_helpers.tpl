@@ -36,6 +36,10 @@
 {{- if index (.Values.features | default dict) "external-gateway" -}}true{{- end -}}
 {{- end -}}
 
+{{- define "platform-config.externalGatewayStaticListener" -}}
+{{- if and (include "platform-config.externalGateway" .) (index (.Values.features | default dict) "external-gateway-static-listener") -}}true{{- end -}}
+{{- end -}}
+
 {{- define "platform-config.externalGatewayLimits" -}}
 {{- if and (include "platform-config.externalGateway" .) (index (.Values.features | default dict) "external-gateway-limits") -}}true{{- end -}}
 {{- end -}}

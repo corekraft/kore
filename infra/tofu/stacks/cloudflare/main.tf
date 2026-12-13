@@ -27,6 +27,33 @@ resource "cloudflare_dns_record" "apex_address" {
   proxied = false
 }
 
+resource "cloudflare_dns_record" "wildcard_platform" {
+  zone_id = cloudflare_zone.platform.id
+  name    = "*.${var.suborg_label}"
+  type    = "A"
+  content = var.public_ipv4
+  ttl     = 300
+  proxied = false
+}
+
+resource "cloudflare_dns_record" "wildcard_nonprod" {
+  zone_id = cloudflare_zone.platform.id
+  name    = "*.${var.nonprod_label}"
+  type    = "A"
+  content = var.public_ipv4
+  ttl     = 300
+  proxied = false
+}
+
+resource "cloudflare_dns_record" "wildcard_platform_nonprod" {
+  zone_id = cloudflare_zone.platform.id
+  name    = "*.${var.suborg_label}.${var.nonprod_label}"
+  type    = "A"
+  content = var.public_ipv4
+  ttl     = 300
+  proxied = false
+}
+
 resource "cloudflare_dns_record" "apex_null_mx" {
   zone_id  = cloudflare_zone.platform.id
   name     = "@"

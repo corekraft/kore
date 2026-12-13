@@ -1,7 +1,12 @@
 export { FlagError, environments, readOverlay, withFlagOn } from "./overlay.js";
 export type { Overlay } from "./overlay.js";
 export { proofEnvironments } from "./proof-names-switch.js";
-export { LOCAL_ENVIRONMENT, clearanceAccepted } from "./clearance.js";
+export {
+  LOCAL_ENVIRONMENT,
+  clearanceAccepted,
+  nonprodClearanceAccepted,
+} from "./clearance.js";
+export { nonprodProof } from "./nonprod-proof.js";
 export { parseManifest } from "./manifest.js";
 export {
   FLAG_MANIFEST,
@@ -52,6 +57,7 @@ export {
   liveRunFlags,
   isWaiverRefusal,
   lines as outcomeFields,
+  lockJudge,
   recordedProofs,
 } from "./proof.js";
 export { datedProofs } from "./dated-proofs.js";

@@ -396,6 +396,39 @@
   loop_control:
     label: "{{ item.item }}"
 
+- name: Read the agent's git identity
+  ansible.builtin.command:
+    argv: [git, config, --global, --get, "{{ item.key }}"]
+  become: true
+  become_user: "{{ agents_user }}"
+  register: agents_git_identity_read
+  changed_when: false
+  failed_when: agents_git_identity_read.rc not in [0, 1]
+  check_mode: false
+  loop:
+    - key: user.name
+      value: "{{ agents_git_user_name }}"
+    - key: user.email
+      value: "{{ agents_git_user_email }}"
+  loop_control:
+    label: "{{ item.key }}"
+
+- name: Set the agent's git identity
+  ansible.builtin.command:
+    argv:
+      - git
+      - config
+      - --global
+      - "{{ item.item.key }}"
+      - "{{ item.item.value }}"
+  become: true
+  become_user: "{{ agents_user }}"
+  changed_when: true
+  when: item.stdout != item.item.value
+  loop: "{{ agents_git_identity_read.results }}"
+  loop_control:
+    label: "{{ item.item.key }}"
+
 - name: Look for the kore-delivery unit on the agent's host
   ansible.builtin.stat:
     path: /etc/systemd/system/kore-delivery.service

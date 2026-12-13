@@ -19,6 +19,8 @@ gateway:
     guaranteed: { cpu: 2000m, memory: 1024Mi }
 externalGateway:
   port: 80
+  httpsPort: 443
+  platformCertificateSecret: kore-platform-external-wildcard-tls
   service: { nodePort: null, httpsNodePort: null }
 issuer: { name: kore-local-ca }
 suborgListeners: { names: [], domain: "" }

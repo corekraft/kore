@@ -9,27 +9,11 @@ import {
   requiredFlags,
   validateRepository,
 } from "../../src/config/index.js";
-import type { Repository } from "../../src/config/index.js";
-import { vpsAppliedFlags } from "./flag-manifest-support.js";
-
-async function withFeatures(
-  name: string,
-  features: Record<string, boolean>,
-): Promise<Repository> {
-  const base = await loadRepository(name);
-  return {
-    ...base,
-    environment: { ...base.environment, features: { ...features } },
-  };
-}
-
-async function rejectionOf(repository: Repository): Promise<string> {
-  return validateRepository(repository).then(
-    () => "",
-    (error: unknown) =>
-      error instanceof Error ? error.message : String(error),
-  );
-}
+import {
+  rejectionOf,
+  vpsAppliedFlags,
+  withFeatures,
+} from "./flag-manifest-support.js";
 
 const beyondAlertContact = (warnings: readonly string[]) =>
   warnings.filter((w) => !w.startsWith("alerts have no contact point"));
@@ -120,9 +104,12 @@ test("the real manifest declares each prerequisite the overlay check enforces, s
   for (const name of ["registry-by-name", "otlp-route"]) {
     assert.deepEqual(requiredFlags(flags, name), ["platform-shared-gateway"]);
   }
-  assert.deepEqual(requiredFlags(flags, "external-gateway"), [
-    "service-listener-sets",
+  assert.deepEqual(requiredFlags(flags, "external-gateway-static-listener"), [
+    "external-gateway",
+    "platform-shared-gateway",
+    "golden-path-signin",
   ]);
+  assert.deepEqual(requiredFlags(flags, "external-gateway"), []);
   assert.deepEqual(requiredFlags(flags, "acme-issuers"), ["acme-dns01"]);
   assert.deepEqual(requiredFlags(flags, "external-gateway-limits"), [
     "external-gateway",
@@ -161,7 +148,8 @@ test("each prerequisite edge is refused by validation when the flag is on and it
     ["registry-by-name", "platform-shared-gateway"],
     ["otlp-route", "platform-shared-gateway"],
     ["service-listener-sets", "platform-shared-gateway"],
-    ["external-gateway", "service-listener-sets"],
+    ["external-gateway-static-listener", "platform-shared-gateway"],
+    ["external-gateway-static-listener", "external-gateway"],
     ["external-gateway-limits", "external-gateway"],
     ["external-dns", "external-gateway"],
     ["external-gateway-suborg-routes", "service-listener-sets"],
