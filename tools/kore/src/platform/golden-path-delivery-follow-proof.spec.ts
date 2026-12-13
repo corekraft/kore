@@ -7,6 +7,7 @@ import {
   platformPlan,
 } from "../config/index.js";
 import { withLockedApplicationImages } from "./golden-path-delivery-app-lock.js";
+import { followRevisionValues } from "./golden-path-delivery-derived.js";
 import { composeGoldenPathDelivery } from "./golden-path-delivery.js";
 import { git, koreRepositoryURL } from "./kore-repository.js";
 import {
@@ -20,14 +21,7 @@ vi.mock("../config/index.js");
 vi.mock("./golden-path-delivery-app-references.js");
 vi.mock("./golden-path-delivery-app-lock.js");
 vi.mock("./golden-path-delivery-database-claims.js");
-vi.mock("./golden-path-delivery-derived.js", async (importOriginal) => ({
-  ...(await importOriginal<
-    typeof import("./golden-path-delivery-derived.js")
-  >()),
-  derivedValues: vi.fn(),
-  migrationHookValues: vi.fn(),
-  recordOrganizationHostValues: vi.fn(),
-}));
+vi.mock("./golden-path-delivery-derived.js");
 vi.mock("./golden-path-delivery-undercurrent.js");
 vi.mock("./kore-repository.js");
 
@@ -57,25 +51,6 @@ function runner() {
   );
 }
 
-function withProofFlag(
-  on: boolean,
-  proofFlag: string | undefined,
-  followMain = false,
-) {
-  return {
-    ...repository,
-    environment: {
-      ...repository.environment,
-      name: "nonprod",
-      ...(proofFlag === undefined ? {} : { goldenPathProofFlag: proofFlag }),
-      features: {
-        "golden-path-follow-proof": on,
-        "golden-path-follow-main": followMain,
-      },
-    },
-  };
-}
-
 beforeEach(() => {
   vi.mocked(withLockedApplicationImages).mockImplementation(
     async (repo) => repo,
@@ -96,9 +71,12 @@ beforeEach(() => {
   vi.mocked(readFile).mockResolvedValue(JSON.stringify(lock));
 });
 
-test("with golden-path-follow-proof on the values carry followProof, the flag name from the nonprod overlay, so the sync follows the proof branch", async () => {
+test("the values carry the followProof that the proof-revision rule returns, so the sync follows the proof branch", async () => {
+  vi.mocked(followRevisionValues).mockReturnValue({
+    followProof: "golden-path-databases",
+  });
   const composed = await composeGoldenPathDelivery(
-    withProofFlag(true, "golden-path-databases"),
+    repository,
     runner(),
     "template.lock.json",
   );
@@ -107,57 +85,25 @@ test("with golden-path-follow-proof on the values carry followProof, the flag na
   );
 });
 
-test("with golden-path-follow-proof on the values keep the checked-out commit as the revision, so the records are read at that commit", async () => {
+test("the values keep the checked-out commit as the revision when a proof branch is followed, so the records are read at that commit", async () => {
+  vi.mocked(followRevisionValues).mockReturnValue({
+    followProof: "golden-path-databases",
+  });
   const composed = await composeGoldenPathDelivery(
-    withProofFlag(true, "golden-path-databases"),
+    repository,
     runner(),
     "template.lock.json",
   );
   expect(composed.goldenPathDelivery?.revision).toBe(sha);
 });
 
-test("with golden-path-follow-proof off the values carry no followProof, so the flag-off values are unchanged", async () => {
+test("the values carry no followProof when the proof-revision rule returns none, so the flag-off values are unchanged", async () => {
+  vi.mocked(followRevisionValues).mockReturnValue({});
   const composed = await composeGoldenPathDelivery(
-    withProofFlag(false, "golden-path-databases"),
+    repository,
     runner(),
     "template.lock.json",
   );
   expect(composed.goldenPathDelivery).not.toHaveProperty("followProof");
   expect(composed.goldenPathDelivery?.revision).toBe(sha);
-});
-
-test("with golden-path-follow-proof on and no goldenPathProofFlag in the overlay, composition refuses and names the overlay key to add", async () => {
-  await expect(
-    composeGoldenPathDelivery(
-      withProofFlag(true, undefined),
-      runner(),
-      "template.lock.json",
-    ),
-  ).rejects.toThrow(
-    'golden-path-follow-proof is on in nonprod but goldenPathProofFlag is not set; add "goldenPathProofFlag": "<flag name>" to the nonprod overlay, or turn golden-path-follow-proof off',
-  );
-});
-
-test("with golden-path-follow-proof on and a goldenPathProofFlag that is not a flag name, composition refuses and names the pattern", async () => {
-  await expect(
-    composeGoldenPathDelivery(
-      withProofFlag(true, "Golden_Path"),
-      runner(),
-      "template.lock.json",
-    ),
-  ).rejects.toThrow(
-    "goldenPathProofFlag Golden_Path must be lowercase letters, digits and hyphens, starting with a letter",
-  );
-});
-
-test("with golden-path-follow-main and golden-path-follow-proof both on, composition refuses, since the revision can follow one branch", async () => {
-  await expect(
-    composeGoldenPathDelivery(
-      withProofFlag(true, "golden-path-databases", true),
-      runner(),
-      "template.lock.json",
-    ),
-  ).rejects.toThrow(
-    "golden-path-follow-main and golden-path-follow-proof are both on; the revision can follow one branch, so turn one of them off",
-  );
 });
