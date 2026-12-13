@@ -31,8 +31,8 @@
     },
   "platform":
     {
-      "domain": "kore.internal",
-      "internalDomain": "internal.kore.internal",
+      "domain": "corekraft.ca",
+      "internalDomain": "internal.corekraft.ca",
       "organizationId": "platform"
     },
   "gateways":
@@ -102,7 +102,8 @@
       "epyc-ingress-play-vars": true,
       "postgresql-image-mirror": false,
       "overlay-mirror-values": false,
-      "overlay-real-domain": false
+      "overlay-real-domain": false,
+      "overlay-real-domain-prod": false
     },
   "backup":
     {

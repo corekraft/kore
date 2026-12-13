@@ -113,6 +113,17 @@ test("the nonprod and prod overlays hold a placeholder platform name, its intern
   }
 });
 
+test("the prod overlay keeps its real platform domains while overlay-real-domain-prod is on", async () => {
+  const { environment } = await loadRepository("prod", undefined, {
+    features: { "overlay-real-domain-prod": true },
+  });
+  assert.deepEqual(environment.platform, {
+    domain: "corekraft.ca",
+    internalDomain: "internal.corekraft.ca",
+    organizationId: "platform",
+  });
+});
+
 test("each kube context is unique among every overlay, so no two overlays point at one cluster", async () => {
   const contexts = await Promise.all(
     everyOverlay.map(async (name) => {
