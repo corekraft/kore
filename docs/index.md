@@ -628,6 +628,11 @@ decisions; read one only when planning that area, and expect it to change.
 - [`docs/ideas/0271-warm-writer-workspaces.md`](ideas/0271-warm-writer-workspaces.md) — The agent host keeps a pool of ready worktrees with dependencies installed and the harness bundle built, and a writer claims one
 - [`docs/ideas/0272-autofix-first-then-a-cap-on-rounds.md`](ideas/0272-autofix-first-then-a-cap-on-rounds.md) — On a CI failure, code runs the format and lint fixes first, and a writer gets at most two fix rounds
 - [`docs/ideas/0273-an-isolated-writer-needs-no-permission-prompts.md`](ideas/0273-an-isolated-writer-needs-no-permission-prompts.md) — A writer whose sandbox cannot reach production, secrets or the internet beyond an allowlist runs with no permission prompts
+- [`docs/ideas/0274-each-kore-api-resource-reports-conditions-and-one-ready.md`](ideas/0274-each-kore-api-resource-reports-conditions-and-one-ready.md) — Each app, suborg and release in the Kore API has the same status shape: conditions, one Ready and an observed generation
+- [`docs/ideas/0275-the-cluster-refuses-destructive-deletes.md`](ideas/0275-the-cluster-refuses-destructive-deletes.md) — An admission policy refuses the delete of a namespace with content, a CRD in use or a protected resource, and limits a scale-down
+- [`docs/ideas/0276-kore-measures-its-own-deploy-reliability.md`](ideas/0276-kore-measures-its-own-deploy-reliability.md) — Each deploy result is a platform fault or an app fault, and the platform tracks the share of deploys with no platform fault
+- [`docs/ideas/0277-the-same-checks-run-at-merge-and-in-the-cluster.md`](ideas/0277-the-same-checks-run-at-merge-and-in-the-cluster.md) — The policies that CI runs on rendered charts also run at admission, and the cluster refuses an app over its suborg quota at once
+- [`docs/ideas/0278-reboot-upgrade-and-repair-take-one-path.md`](ideas/0278-reboot-upgrade-and-repair-take-one-path.md) — Planned reboots, host upgrades and repairs go through one disruption path with a capacity budget
 
 ## Operations and Guides
 

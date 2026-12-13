@@ -13,3 +13,5 @@ issue: https://github.com/corekraft/kore/issues/5440
 ## Context
 
 It adds a first tier to [Spec: the Kore API keeps tenant state as data, and app repositories register their own services](https://github.com/corekraft/kore/issues/5190). Lane: kore-api-lead.
+
+Addition: an app gets one high-level resource and no direct rights on Kubernetes objects. Most apps need no Dockerfile. This makes the quick publish simple.
