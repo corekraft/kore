@@ -493,7 +493,7 @@
       {
         "name": "postgresql-image-mirror",
         "kind": "feature",
-        "applies": ["local", "vps", "managed-example"],
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
         "notApplicable": ["local"],
         "reason": "The local overlay names no platformMirror, so there is no mirror repository to hand the PostgreSQL chart."
       },
@@ -809,6 +809,11 @@
       },
       { "name": "loop-scorecard", "kind": "harness", "applies": ["local"] },
       { "name": "loop-owner-stop", "kind": "harness", "applies": ["local"] },
+      {
+        "name": "flag-activate-measurement",
+        "kind": "harness",
+        "applies": ["local"]
+      },
       { "name": "loop-self-change", "kind": "harness", "applies": ["local"] },
       {
         "name": "lane-factory-budget",

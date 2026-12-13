@@ -31,7 +31,10 @@ vi.mock("./ledger-commands.js");
 vi.mock("./flag-activate-owner-stop.js", () => ({
   underOwnerStop: <T>(wrapped: T): T => wrapped,
 }));
-vi.mock("./flag-activate-messages.js");
+vi.mock("./flag-activate-messages.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./flag-activate-messages.js")>()),
+  noOutcomeMessage: vi.fn(),
+}));
 vi.mock("./flag-command-helpers.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./flag-command-helpers.js")>()),
   activationFor: vi.fn(),

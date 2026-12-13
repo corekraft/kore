@@ -1,9 +1,18 @@
 import { LOCAL_ENVIRONMENT } from "./clearance.js";
 import { readManifest, type ManifestEntry } from "./manifest.js";
-import { FlagError } from "./overlay.js";
+import { FlagError, readOverlay } from "./overlay.js";
 import type { FileSystem } from "../runtime/index.js";
 
 export const MEASUREMENT_PROOF = "measurement";
+export const MEASUREMENT_FLAG = "flag-activate-measurement";
+
+export async function measurementAccepted(
+  fs: FileSystem,
+  root: string,
+): Promise<boolean> {
+  const local = await readOverlay(fs, root, LOCAL_ENVIRONMENT);
+  return local.features[MEASUREMENT_FLAG] === true;
+}
 
 interface MeasuredOverlay {
   environment: string;

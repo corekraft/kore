@@ -1,4 +1,4 @@
-import { managedMirrorErrors } from "./mirror.js";
+import { managedMirrorErrors, postgresqlImageMirrorErrors } from "./mirror.js";
 import { evidenceErrors, seedErrors } from "./seeds.js";
 import type { Repository, SeedEvidence } from "./types.js";
 
@@ -78,6 +78,7 @@ export async function imageListErrors(
   return [
     ...(await seedErrors(repository)),
     ...approvedErrors(repository),
+    ...postgresqlImageMirrorErrors(repository.environment),
     ...(Array.isArray(repository.approved?.images)
       ? await managedMirrorErrors(repository, approvedImageList(repository))
       : []),
