@@ -1,0 +1,27 @@
+---
+summary: Rehearsal 9 on kore-nonprod ran with gateway-cluster-ip on and passed twice
+hypothesis: With gateway-cluster-ip on, platform apply converges on kore-nonprod and the pods are Ready.
+expected-outcome: Both passes of the platform apply exit 0 and every pod runs or completes.
+measurement: Read the run record of rehearsal 9 on kore-nonprod, head 3bfdd74c, posted by owner-relay.
+safety-pattern: feature-flagged
+date: 2026-12-13
+issue: https://github.com/corekraft/kore/issues/5408
+outcome: confirmed
+---
+
+# Idea 0241: Prove gateway-cluster-ip on kore-nonprod with rehearsal 9
+
+## Outcome
+
+- Result: confirmed
+- Kind: verification
+- Source: live-run
+- Flag: gateway-cluster-ip
+- Environment: nonprod
+- Build: 1627a8d4ec63d5cc04a3fd8b8b7eef2ca63eec93
+- Wiring: gateway-cluster-ip on; features sha256:50083ca90cf6d34a472e4d169bbc8989208be2979680e40a532ce6f2680dd1ac
+- Path: tools/kore/src/platform/readiness-gateway.ts
+- Evidence: https://github.com/corekraft/kore/issues/4954#issuecomment-7665760225
+- Recorded: 2026-12-13
+
+Rehearsal 9 on kore-nonprod, head 3bfdd74c8991aacf30ca2cfa34e5c9e04adf2217, with the flag on in the nonprod overlay. Both platform apply passes exited 0 and all pods ran or completed. The cluster was not empty, so this is not a first-install pass. Sign-in was not tried from a browser. Nothing is public.

@@ -643,6 +643,9 @@ decisions; read one only when planning that area, and expect it to change.
 - [`docs/ideas/0237-release-gate-clearance-of-golden-path-signin-from-local-proo.md`](ideas/0237-release-gate-clearance-of-golden-path-signin-from-local-proo.md) — Release-gate clearance of golden-path-signin from local proof
 - [`docs/ideas/0238-release-gate-clearance-of-undercurrent-delivery-from-local-p.md`](ideas/0238-release-gate-clearance-of-undercurrent-delivery-from-local-p.md) — Release-gate clearance of undercurrent-delivery from local proof
 - [`docs/ideas/0239-release-gate-clearance-of-golden-path-databases-from-local-p.md`](ideas/0239-release-gate-clearance-of-golden-path-databases-from-local-p.md) — Release-gate clearance of golden-path-databases from local proof
+- [`docs/ideas/0240-prove-in-cluster-ca-on-kore-nonprod-with-rehearsal-9.md`](ideas/0240-prove-in-cluster-ca-on-kore-nonprod-with-rehearsal-9.md) — Rehearsal 9 on kore-nonprod ran with in-cluster-ca on and passed twice
+- [`docs/ideas/0241-prove-gateway-cluster-ip-on-kore-nonprod-with-rehearsal-9.md`](ideas/0241-prove-gateway-cluster-ip-on-kore-nonprod-with-rehearsal-9.md) — Rehearsal 9 on kore-nonprod ran with gateway-cluster-ip on and passed twice
+- [`docs/ideas/0242-prove-platform-dns-fixed-service-on-kore-nonprod-with-rehear.md`](ideas/0242-prove-platform-dns-fixed-service-on-kore-nonprod-with-rehear.md) — Rehearsal 9 on kore-nonprod ran with platform-dns-fixed-service on and passed twice
 
 ## Operations and Guides
 
