@@ -12,17 +12,10 @@ const playbookPath = "infra/hosts/vps/test/render-epyc-ingress.yaml";
 const publicInterface = "ens3";
 const prodAddress = "10.80.0.10";
 const nonprodAddress = "10.81.0.10";
-const prodHost = "prod.example.test";
-const nonprodHost = "nonprod.example.test";
 const nodePorts = { "kore-prod": 30444, "kore-nonprod": 31444 };
-const routes = [
-  { host: prodHost, cluster: "kore-prod" },
-  { host: nonprodHost, cluster: "kore-nonprod" },
-];
 const proxyOn = {
   epyc_ingress_proxy: true,
   epyc_ingress_public_interface: publicInterface,
-  epyc_ingress_routes: routes,
   epyc_ingress_node_ports: nodePorts,
 };
 
@@ -92,6 +85,14 @@ test("the proxy flag is in the epyc ingress role and is false, and the public in
   assert.doesNotMatch(defaults, /^epyc_ingress_public_interface:/m);
 });
 
+test("the role's SNI routes are an ordered list of exact names and suffixes, and the old map is gone", async () => {
+  const defaults = await readRepo(
+    "infra/hosts/vps/roles/epyc-ingress/defaults/main.yaml",
+  );
+  assert.match(defaults, /^epyc_ingress_sni_routes:$/m);
+  assert.doesNotMatch(defaults, /epyc_ingress_routes/);
+});
+
 test("the kore-epyc play converges the epyc ingress role after the network role", async () => {
   assert.match(
     await readRepo("infra/hosts/vps/epyc.yaml"),
@@ -135,21 +136,59 @@ test("with the proxy flag on, TCP 80 is refused: the render opens no listener on
   assert.doesNotMatch(rendered, /hdr\(host\)/);
 });
 
-test("with the proxy flag on, a host name not in the route map gets no route, so its connection closes", async () => {
+test("with the proxy flag on, a host name in neither suffix gets no route, so its connection closes", async () => {
   const rendered = (await renderIngress(proxyOn)) ?? "";
   assert.doesNotMatch(rendered, /default_backend/);
 });
 
-test("with the proxy flag on, TCP 443 routes each host name by its SNI to that cluster's Gateway HTTPS node port", async () => {
+test("with the proxy flag on, each exact name routes by its SNI to kore-prod", async () => {
   const rendered = (await renderIngress(proxyOn)) ?? "";
   assertRule(
     rendered,
-    `use_backend kore-prod-https if { req.ssl_sni -i ${prodHost} }`,
+    "use_backend kore-prod-https if { req.ssl_sni -i undercurrent.platform.corekraft.ca }",
   );
   assertRule(
     rendered,
-    `use_backend kore-nonprod-https if { req.ssl_sni -i ${nonprodHost} }`,
+    "use_backend kore-prod-https if { req.ssl_sni -i keycloak.platform.corekraft.ca }",
   );
+});
+
+test("with the proxy flag on, every name under platform.corekraft.ca routes by suffix to kore-prod", async () => {
+  const rendered = (await renderIngress(proxyOn)) ?? "";
+  assertRule(
+    rendered,
+    "use_backend kore-prod-https if { req.ssl_sni -i -m end .platform.corekraft.ca }",
+  );
+});
+
+test("with the proxy flag on, every name under platform.nonprod.corekraft.ca routes by suffix to kore-nonprod", async () => {
+  const rendered = (await renderIngress(proxyOn)) ?? "";
+  assertRule(
+    rendered,
+    "use_backend kore-nonprod-https if { req.ssl_sni -i -m end .platform.nonprod.corekraft.ca }",
+  );
+});
+
+test("with the proxy flag on, an exact name is tested before the suffix that contains it, so the first matching rule wins", async () => {
+  const rules = rulesOf((await renderIngress(proxyOn)) ?? "");
+  const exact = rules.indexOf(
+    "use_backend kore-prod-https if { req.ssl_sni -i undercurrent.platform.corekraft.ca }",
+  );
+  const suffix = rules.indexOf(
+    "use_backend kore-prod-https if { req.ssl_sni -i -m end .platform.corekraft.ca }",
+  );
+  assert.ok(exact >= 0, "the exact name has no rule");
+  assert.ok(suffix >= 0, "the suffix has no rule");
+  assert.ok(exact < suffix, "the exact name's rule comes after the suffix's");
+});
+
+test("with the proxy flag on, a suffix match starts at a dot, so a name that only ends in the same letters gets no route", async () => {
+  const rendered = (await renderIngress(proxyOn)) ?? "";
+  assert.doesNotMatch(rendered, /-m end platform\.corekraft\.ca\b/);
+});
+
+test("with the proxy flag on, TCP 443 routes to each cluster's Gateway HTTPS node port", async () => {
+  const rendered = (await renderIngress(proxyOn)) ?? "";
   assertRule(rendered, `server kore-prod ${prodAddress}:${nodePorts["kore-prod"]}`);
   assertRule(
     rendered,
@@ -170,7 +209,6 @@ test("with the proxy flag on, a host name never reaches the other cluster's VM",
 test("with the proxy flag on and no public interface, the render refuses and names the variable to set", async () => {
   const message = await refusal({
     epyc_ingress_proxy: true,
-    epyc_ingress_routes: routes,
     epyc_ingress_node_ports: nodePorts,
   });
   assert.match(message, /epyc_ingress_public_interface/);

@@ -17,12 +17,13 @@ unit.
 
 ## Routing
 
-- `epyc_ingress_routes` is a plain map from public host name to cluster, as a list of
-  `{host: <name>, cluster: kore-prod}` entries. A new name, including a name under the
-  nonprod cluster, is a data change to this list.
-- TCP 443 is read by its SNI name, and each listed name goes to that cluster's HTTPS
+- `epyc_ingress_sni_routes` is an ordered list of entries `{match, name, cluster}`.
+  `match` is `exact` for one public host name, or `suffix` for every name under a
+  domain, matched on a dot boundary. The first entry that matches wins, so the longer
+  names come first. A new name is a data change to this list.
+- TCP 443 is read by its SNI name, and each matched name goes to that cluster's HTTPS
   node port.
-- A name not in the list gets no route, so its connection closes.
+- A name matching no entry gets no route, so its connection closes.
 - `epyc_ingress_node_ports` gives the HTTPS node port of each cluster. Both
   `kore-prod` and `kore-nonprod` are required.
 - Each cluster's address comes from the VM list in the `epyc-vms` role.
