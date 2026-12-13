@@ -9,7 +9,7 @@ async function readFromRoot(path: string): Promise<string> {
   return await readFile(join(root, path), "utf8");
 }
 
-const workflow = () => readFromRoot(".github/workflows/release.yaml");
+const releaseWorkflow = () => readFromRoot(".github/workflows/release.yaml");
 
 function job(workflow: string, name: string): string {
   const lines = workflow.split("\n");
@@ -38,27 +38,27 @@ test("the flag is a feature in the catalog and off in every overlay", async () =
 });
 
 test("a flag job reads the flag from the vps overlay and refuses a value that is not a boolean", async () => {
-  const flagJob = job(await workflow(), "release-flag");
+  const flagJob = job(await releaseWorkflow(), "release-flag");
   assert.match(flagJob, /infra\/environments\/vps\/environment\.yaml/);
   assert.match(flagJob, new RegExp(`features\\["${flag}"\\]`));
   assert.match(flagJob, /not a boolean/);
 });
 
 test("with the flag off, release-please still waits for integration", async () => {
-  const serial = job(await workflow(), "release-please");
+  const serial = job(await releaseWorkflow(), "release-please");
   assert.match(serial, /needs: \[release-flag, integration\]/);
   assert.match(serial, /needs\.release-flag\.outputs\.parallel != 'true'/);
 });
 
 test("with the flag on, release-please starts with integration and does not need it", async () => {
-  const parallel = job(await workflow(), "release-please-parallel");
+  const parallel = job(await releaseWorkflow(), "release-please-parallel");
   assert.match(parallel, /needs: release-flag/);
   assert.doesNotMatch(parallel, /needs:.*integration/);
   assert.match(parallel, /needs\.release-flag\.outputs\.parallel == 'true'/);
 });
 
 test("the signing dispatch follows whichever release-please job ran", async () => {
-  const dispatch = job(await workflow(), "dispatch");
+  const dispatch = job(await releaseWorkflow(), "dispatch");
   assert.match(dispatch, /needs: \[release-please, release-please-parallel\]/);
   assert.match(dispatch, /always\(\)/);
   assert.match(dispatch, /needs\.release-please\.outputs\.release_created/);
@@ -69,7 +69,7 @@ test("the signing dispatch follows whichever release-please job ran", async () =
 });
 
 test("a failed integration writes the integration-failed asset with its run url on the release it raced", async () => {
-  const mark = job(await workflow(), "mark-integration-failed");
+  const mark = job(await releaseWorkflow(), "mark-integration-failed");
   assert.match(mark, /needs: \[integration, release-please-parallel\]/);
   assert.match(mark, /needs\.integration\.result == 'failure'/);
   assert.match(
