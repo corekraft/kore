@@ -14,6 +14,7 @@ import {
   serviceRecords,
   type ServiceRecord,
 } from "./golden-path-delivery-database-claims.js";
+import { excludedServiceValues } from "./golden-path-delivery-excluded-services.js";
 import { applyGoldenPathPullSecrets } from "./golden-path-pull-secrets.js";
 import { pollUntil, ReadinessTimeout } from "./readiness-poll.js";
 import {
@@ -25,6 +26,7 @@ import {
 vi.mock("../config/index.js");
 vi.mock("../images/index.js");
 vi.mock("./golden-path-delivery-database-claims.js");
+vi.mock("./golden-path-delivery-excluded-services.js");
 vi.mock("./readiness-poll.js");
 
 const credential = {
@@ -97,6 +99,7 @@ beforeEach(() => {
       ? "argocd"
       : "kore",
   );
+  vi.mocked(excludedServiceValues).mockResolvedValue({});
   serves(record("orders"));
 });
 
@@ -251,4 +254,43 @@ test("stops when the golden-path delivery component is not enabled, because kore
     ),
   ).rejects.toThrow("kore-golden-path-delivery is not enabled in local");
   expect(applyRegistryPullSecret).not.toHaveBeenCalled();
+});
+
+test("adds no namespace wait for a record the environment excludes, so the wait never times out on it", async () => {
+  vi.mocked(excludedServiceValues).mockResolvedValue({
+    excludedServices: ["delivery-probe"],
+  });
+  serves(record("orders"), record("delivery-probe"));
+  const { runner } = fakeRunner();
+  const repository = delivering({ "app-delivery": true });
+  await applyGoldenPathPullSecrets(repository, runner);
+  expect(excludedServiceValues).toHaveBeenCalledWith(
+    repository,
+    runner,
+    "a".repeat(40),
+  );
+  expect(appliedTo()).toEqual(["orders--local"]);
+  expect(pollUntil).toHaveBeenCalledTimes(1);
+});
+
+test("still waits for the namespace of a record the environment delivers while another is excluded", async () => {
+  vi.mocked(excludedServiceValues).mockResolvedValue({
+    excludedServices: ["delivery-probe"],
+  });
+  serves(record("orders"), record("billing"), record("delivery-probe"));
+  await applyGoldenPathPullSecrets(
+    delivering({ "app-delivery": true }),
+    fakeRunner().runner,
+  );
+  expect(appliedTo()).toEqual(["orders--local", "billing--local"]);
+});
+
+test("waits for every record while the environment excludes none, as it did before the record filter", async () => {
+  vi.mocked(excludedServiceValues).mockResolvedValue({});
+  serves(record("orders"), record("delivery-probe"));
+  await applyGoldenPathPullSecrets(
+    delivering({ "app-delivery": true }),
+    fakeRunner().runner,
+  );
+  expect(appliedTo()).toEqual(["orders--local", "delivery-probe--local"]);
 });
