@@ -54,6 +54,7 @@
     },
   "features":
     {
+      "app-delivery": false,
       "acme-dns01": false,
       "acme-issuers": false,
       "argocd-core-sync-waves": false,
