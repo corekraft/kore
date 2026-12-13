@@ -1,5 +1,45 @@
 # Changelog
 
+## [0.70.0](https://github.com/corekraft/kore/compare/v0.69.0...v0.70.0) (2026-12-13)
+
+
+### Features
+
+* **config:** add the migration command to the Undercurrent record ([#5391](https://github.com/corekraft/kore/issues/5391)) ([2271786](https://github.com/corekraft/kore/commit/227178633985a22eed5bcf63b6f27de6fcab7696))
+* **config:** apply postgresql-image-mirror to nonprod and prod, off in both ([#5404](https://github.com/corekraft/kore/issues/5404)) ([3b40826](https://github.com/corekraft/kore/commit/3b40826940aa1c8c0316c07ef240aa27d5f0a31b))
+* **config:** hold the Backstage install edges behind a backstage-after-config flag ([#5433](https://github.com/corekraft/kore/issues/5433)) ([e0a1305](https://github.com/corekraft/kore/commit/e0a1305c50af24fbda98da789b6caa12787dffd5))
+* **config:** name the external Gateway as a second parent of the shared route, behind a flag ([#5455](https://github.com/corekraft/kore/issues/5455)) ([b629180](https://github.com/corekraft/kore/commit/b6291807479544ac0a728e46fb6da4bc42ea9c4a))
+* **config:** set gateway-namespace-marks off in the nonprod and prod overlays ([#5432](https://github.com/corekraft/kore/issues/5432)) ([20c2e76](https://github.com/corekraft/kore/commit/20c2e76d3374131916f07911f839a79005c63271))
+* **golden-path:** make an Application only for a record that applies to the environment behind a flag ([#5483](https://github.com/corekraft/kore/issues/5483)) ([220cc9b](https://github.com/corekraft/kore/commit/220cc9b0beb2517cca9d63f0a4b0e8a1b446d728))
+* **harness:** move the main-red guardrail to enforce ([#5383](https://github.com/corekraft/kore/issues/5383)) ([d18640e](https://github.com/corekraft/kore/commit/d18640ebc9d0a59b69b7756eb8974652bb50808f))
+* **harness:** wire the measurement proof into flag activate in local ([#5396](https://github.com/corekraft/kore/issues/5396)) ([bb305ff](https://github.com/corekraft/kore/commit/bb305ffd3b8a0661aa32d0595903d8b87f16c943))
+* **host:** add the epyc-ingress role, HAProxy SNI passthrough behind a flag that stays off ([#5169](https://github.com/corekraft/kore/issues/5169)) ([2d3811c](https://github.com/corekraft/kore/commit/2d3811c1abfcc1fdda2dd2b6a3e24642f8430be2))
+* **host:** route epyc ingress names by an ordered list of exact and suffix matches ([#5424](https://github.com/corekraft/kore/issues/5424)) ([60bb4c6](https://github.com/corekraft/kore/commit/60bb4c6a47f6088ea09e005a34e21410ba98e97b))
+* **images:** scan a public image with the plaintext scan whatever the flag holds ([#5422](https://github.com/corekraft/kore/issues/5422)) ([dd2330f](https://github.com/corekraft/kore/commit/dd2330f6291334ae196c47bc44d06eaca5ce8bb8))
+* **images:** trust the new app workflow commit on nonprod and prod ([#5435](https://github.com/corekraft/kore/issues/5435)) ([1e5e9b4](https://github.com/corekraft/kore/commit/1e5e9b4a3c5a6ce4863d6c173087bc85d5a6a4e2))
+* **secrets:** deliver the SealedSecret files of nonprod and prod through Argo CD behind a flag ([#5425](https://github.com/corekraft/kore/issues/5425)) ([6f97755](https://github.com/corekraft/kore/commit/6f97755c8ff3a0cc4d1f39789c31853f29498b96))
+
+
+### Bug fixes
+
+* **agents:** commit as the owner so lane commits count as the owner's contributions ([#5545](https://github.com/corekraft/kore/issues/5545)) ([7dc8efa](https://github.com/corekraft/kore/commit/7dc8efa9d97ebaa2f000c999312532116d23fa41))
+* **golden-path:** hold the platform organization host behind a flag ([#5482](https://github.com/corekraft/kore/issues/5482)) ([b0c9de1](https://github.com/corekraft/kore/commit/b0c9de197fc829fba5d996b2523c07c3c37fdaa6))
+* **harness:** list main-red as an enforced rule in the committed guardrail spec ([#5397](https://github.com/corekraft/kore/issues/5397)) ([af39079](https://github.com/corekraft/kore/commit/af390799a52fa8ca88bb7dd9ecdf5b4d86e4748b))
+* **host:** set the epyc ingress play vars only behind epyc-ingress-play-vars ([#5449](https://github.com/corekraft/kore/issues/5449)) ([5048f93](https://github.com/corekraft/kore/commit/5048f9324a12ac6d54f408e446ac3d057f08930c))
+
+
+### Documentation
+
+* **ideas:** drop 49 settled ideas that will not be pursued ([#5405](https://github.com/corekraft/kore/issues/5405)) ([b60df9a](https://github.com/corekraft/kore/commit/b60df9a96760f380a5cb8cdd1637063ef4e5d3f3))
+* **ideas:** record build once, sign once, deploy to any environment in five minutes ([#5530](https://github.com/corekraft/kore/issues/5530)) ([f3911cb](https://github.com/corekraft/kore/commit/f3911cb0d81c5d5a76eb23de6c3c17591703a5f7))
+* **ideas:** record eleven ideas for running, observing and turning off apps ([#5479](https://github.com/corekraft/kore/issues/5479)) ([5a0f577](https://github.com/corekraft/kore/commit/5a0f57748f0aafebe35b5ec5a9a393d812c6773e))
+* **ideas:** record five ideas for faster, unattended writers ([#5513](https://github.com/corekraft/kore/issues/5513)) ([dbd6f29](https://github.com/corekraft/kore/commit/dbd6f2960c12982e1539d7f7be0c9cb7ffc90e8c))
+* **ideas:** record five ideas for platform status, safe deletes, reliability and policy ([#5524](https://github.com/corekraft/kore/issues/5524)) ([6598c06](https://github.com/corekraft/kore/commit/6598c06b8166b0e0b1c6ed7bf887cc76f8171e2a))
+* **ideas:** record nine ideas for safe rollout, agent use and fleet standards ([#5502](https://github.com/corekraft/kore/issues/5502)) ([9bbb5ea](https://github.com/corekraft/kore/commit/9bbb5ea1e4d97c02a25cdd139e5ee82d1bf05a23))
+* **ideas:** record six ideas for AI-built apps ([#5453](https://github.com/corekraft/kore/issues/5453)) ([0d90494](https://github.com/corekraft/kore/commit/0d904949fb3b47c10a11805b05a9be961acb38c4))
+* **ideas:** record the nonprod outcomes of rehearsal 9 ([#5423](https://github.com/corekraft/kore/issues/5423)) ([fda1cea](https://github.com/corekraft/kore/commit/fda1ceab47e4429c1f6f9075bdc37c00a088d536))
+* **kore-api:** decide one signed release for each app version ([#5536](https://github.com/corekraft/kore/issues/5536)) ([12fec94](https://github.com/corekraft/kore/commit/12fec948e27213fec1982ac22db9e545b88d25ef))
+
 ## [0.69.0](https://github.com/corekraft/kore/compare/v0.68.0...v0.69.0) (2026-12-13)
 
 

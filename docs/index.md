@@ -635,6 +635,7 @@ decisions; read one only when planning that area, and expect it to change.
 - [`docs/ideas/0277-the-same-checks-run-at-merge-and-in-the-cluster.md`](ideas/0277-the-same-checks-run-at-merge-and-in-the-cluster.md) — The policies that CI runs on rendered charts also run at admission, and the cluster refuses an app over its suborg quota at once
 - [`docs/ideas/0278-reboot-upgrade-and-repair-take-one-path.md`](ideas/0278-reboot-upgrade-and-repair-take-one-path.md) — Planned reboots, host upgrades and repairs go through one disruption path with a capacity budget
 - [`docs/ideas/0279-build-once-sign-once-deploy-to-any-environment-in-five-minutes.md`](ideas/0279-build-once-sign-once-deploy-to-any-environment-in-five-minutes.md) — CI builds, packages and signs one release for each app version, and each environment deploys that release with its own values. Build, package, sign and push take less than five minutes
+- [`docs/ideas/0280-prove-nonprod-clears-prod-by-a-cluster-free-replay-in-local.md`](ideas/0280-prove-nonprod-clears-prod-by-a-cluster-free-replay-in-local.md) — Prove nonprod-clears-prod by a cluster-free replay in local
 
 ## Operations and Guides
 
