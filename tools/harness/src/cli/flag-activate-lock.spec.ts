@@ -26,7 +26,10 @@ import { fakeContext, fakeLedger } from "./command-support.js";
 
 vi.mock("../idea/index.js", () => ({ IdeaRepository: vi.fn() }));
 vi.mock("../judge/index.js");
-vi.mock("./flag-activate-messages.js");
+vi.mock("./flag-activate-messages.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./flag-activate-messages.js")>()),
+  noOutcomeMessage: vi.fn(),
+}));
 vi.mock("./flag-command-helpers.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./flag-command-helpers.js")>()),
   activationFor: vi.fn(),

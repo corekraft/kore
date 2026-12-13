@@ -1,10 +1,18 @@
 import { describe, expect, it, vi } from "vitest";
-import { measuresInLocal, measuringRule } from "./measurement.js";
+import {
+  measurementAccepted,
+  measuresInLocal,
+  measuringRule,
+} from "./measurement.js";
 import { readManifest, type ManifestEntry } from "./manifest.js";
-import { FlagError } from "./overlay.js";
+import { FlagError, readOverlay } from "./overlay.js";
 import type { FileSystem } from "../runtime/index.js";
 
 vi.mock("./manifest.js");
+vi.mock("./overlay.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./overlay.js")>()),
+  readOverlay: vi.fn(),
+}));
 
 const HARNESS = { kind: "harness" as const };
 const LOCAL = { environment: "local", production: false };
@@ -82,5 +90,28 @@ describe("measuresInLocal", () => {
     expect(
       measuresInLocal(HARNESS, { environment: "local", production: true }),
     ).toBe(false);
+  });
+});
+
+describe("measurementAccepted", () => {
+  it("accepts the measurement wiring while its flag is on in the local overlay", async () => {
+    vi.mocked(readOverlay).mockResolvedValue({
+      environment: "local",
+      path: "infra/environments/local/environment.yaml",
+      text: "",
+      features: { "flag-activate-measurement": true },
+    });
+    expect(await measurementAccepted(FS, "/repo")).toBe(true);
+    expect(readOverlay).toHaveBeenCalledWith(FS, "/repo", "local");
+  });
+
+  it("refuses the measurement wiring while its flag is off in the local overlay", async () => {
+    vi.mocked(readOverlay).mockResolvedValue({
+      environment: "local",
+      path: "infra/environments/local/environment.yaml",
+      text: "",
+      features: { "flag-activate-measurement": false },
+    });
+    expect(await measurementAccepted(FS, "/repo")).toBe(false);
   });
 });
