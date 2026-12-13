@@ -70,14 +70,33 @@ test("the nonprod and prod overlays declare the acme-dns01 and acme-issuers flag
   }
 });
 
-test("the nonprod and prod overlays hold a placeholder platform name and no external gateway", async () => {
-  for (const name of ["nonprod", "prod"]) {
+const externalIssuers: Record<string, string> = {
+  nonprod: "letsencrypt-staging",
+  prod: "letsencrypt-production",
+};
+
+test("the nonprod and prod overlays declare the external Gateway with their certificate issuer, and an internal domain under the placeholder platform domain", async () => {
+  for (const [name, issuer] of Object.entries(externalIssuers)) {
     const { environment } = await loadRepository(name);
-    assert.deepEqual(environment.platform, {
-      domain: "kore.internal",
-      organizationId: "platform",
-    });
-    assert.equal(environment.gateways?.external, undefined, name);
+    assert.deepEqual(
+      environment.gateways?.external,
+      {
+        namespace: "kore-system",
+        name: "kore-gateway-external",
+        port: 443,
+        issuer,
+      },
+      name,
+    );
+    assert.deepEqual(
+      environment.platform,
+      {
+        domain: "kore.internal",
+        internalDomain: "internal.kore.internal",
+        organizationId: "platform",
+      },
+      name,
+    );
   }
 });
 
