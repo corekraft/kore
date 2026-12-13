@@ -1209,6 +1209,11 @@
     },
   "0271":
     {
+      "home": "kore-api",
+      "why": "The Kore API is the only source of truth for tenant objects, which it keeps in PostgreSQL, so the Kore API domain decides it.",
+    },
+  "0272":
+    {
       "home": "platform",
       "why": "The Sealed Secrets controller is a platform component that seals two domains' secrets for nonprod and prod, so no one domain owns it.",
     },

@@ -876,7 +876,7 @@
         "kind": "feature",
         "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
         "notApplicable": ["local", "vps", "managed-example"],
-        "reason": "The controller seals secrets for nonprod and prod only, so the other overlays leave it out ([The Sealed Secrets controller seals the backup write key and the DNS-01 token for nonprod and prod](docs/decisions/0271-the-sealed-secrets-controller-seals-the-backup-write-key-and-the-dns-01-token-for-nonprod-and-prod.md))."
+        "reason": "The controller seals secrets for nonprod and prod only, so the other overlays leave it out ([The Sealed Secrets controller seals the backup write key and the DNS-01 token for nonprod and prod](docs/decisions/0272-the-sealed-secrets-controller-seals-the-backup-write-key-and-the-dns-01-token-for-nonprod-and-prod.md))."
       },
       {
         "name": "app-image-ghcr-pull",
