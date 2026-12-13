@@ -54,6 +54,15 @@ test("kore-config-delivery is handed externalGatewayAdmission when the delivery 
   ).toEqual(["--set", "externalGatewayAdmission=true"]);
 });
 
+test("kore-config-delivery is handed externalGatewayIssuer when the delivery values name it, so the chart names its ClusterIssuer", () => {
+  expect(
+    deliveryArgs({
+      ...delivery,
+      externalGatewayIssuer: "letsencrypt-production",
+    }).slice(-2),
+  ).toEqual(["--set-string", "externalGatewayIssuer=letsencrypt-production"]);
+});
+
 test("kore-config-delivery is handed no externalGatewayAdmission while the delivery values omit it, so the AppProject is unchanged", () => {
   expect(deliveryArgs(delivery).join(" ")).not.toContain(
     "externalGatewayAdmission",

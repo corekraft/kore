@@ -18,6 +18,7 @@ import type { Runner } from "../runtime/index.js";
 import { featureFreeCharts } from "./feature-free-charts.js";
 import { applyProbePatches } from "./patches.js";
 import { trailingArgs } from "./helm-trailing-args.js";
+import { externalGatewayIssuerDeliveryArgs } from "./external-gateway-issuer-args.js";
 
 export { assertAcmeTokenSecret } from "./acme-dns01-token.js";
 export { releaseGatewayClassChange } from "./gateway-class-change.js";
@@ -101,6 +102,7 @@ function chartDeliveryArgs(
       : []),
     ...databaseBackupsDeliveryArgs(delivery),
     ...sealedSecretDeliveryArgs(delivery),
+    ...externalGatewayIssuerDeliveryArgs(delivery),
     ...(delivery.dynamicDdlCredential === true
       ? ["--set", "dynamicDdlCredential=true"]
       : []),
