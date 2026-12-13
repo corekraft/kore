@@ -519,6 +519,12 @@
         "reason": "The nonprod and prod overlays name a platformMirror, enrollment exemptions, component sources and the mirror values files; the loader drops them while this flag is off, so the overlays act as they did before they named them."
       },
       {
+        "name": "overlay-real-domain",
+        "kind": "feature",
+        "applies": ["nonprod", "prod"],
+        "reason": "The nonprod overlay names its real platform domains and the production external issuer; the loader holds the main values while this flag is off, so the nonprod hostnames and certificates do not move before a live run."
+      },
+      {
         "name": "registry-tag-pruning",
         "kind": "feature",
         "applies": ["local"]

@@ -3,6 +3,7 @@ import { exists } from "./files.js";
 import {
   loadApplicationImages,
   gateOverlayMirrorValues,
+  gateOverlayRealDomain,
   loadBackupFacts,
   loadFlagManifest,
   loadImageTrustValues,
@@ -108,7 +109,9 @@ export async function loadRepository(
       loadJSON<Environment>(
         join(root, "infra/environments", environmentName, "environment.yaml"),
       ).then((overlay) =>
-        gateOverlayMirrorValues(withFeatures(overlay, options.features)),
+        gateOverlayRealDomain(
+          gateOverlayMirrorValues(withFeatures(overlay, options.features)),
+        ),
       ),
     ]);
   const imageTrustValues = await loadImageTrustValues(root, environment);
