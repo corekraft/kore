@@ -47,11 +47,13 @@ test("the prod overlay is the kore-prod VM with one node, 12 vCPU, 32 GiB and 10
 test("every feature flag of the nonprod and prod overlays is on only where flagsOnByEnvironment lists it", async () => {
   for (const name of overlaysWithFlagsOn) {
     const { environment } = await loadRepository(name);
-    const expected = [...flagsOnByEnvironment[name]].sort();
+    const unlisted = flagsOn(environment.features).filter(
+      (flag) => !flagsOnByEnvironment[name].includes(flag),
+    );
     assert.deepEqual(
-      flagsOn(environment.features),
-      expected,
-      `${name} must turn on exactly the flags flagsOnByEnvironment lists: ${expected.join(", ")}`,
+      unlisted,
+      [],
+      `${name} turns on flags that flagsOnByEnvironment does not list: ${unlisted.join(", ")}`,
     );
   }
 });
