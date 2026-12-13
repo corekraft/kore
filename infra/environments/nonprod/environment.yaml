@@ -50,7 +50,6 @@
       "database-backups": false,
       "event-push-target": false,
       "external-dns": false,
-      "gateway-namespace-marks": false,
       "ingress-agentgateway": false,
       "openbao": false,
       "otlp-route": false,
@@ -70,6 +69,7 @@
       "external-gateway-suborg-routes": false,
       "backstage-after-config": false,
       "gateway-cluster-ip": false,
+      "gateway-namespace-marks": false,
       "golden-path-follow-main": false,
       "golden-path-follow-proof": false,
       "k3s-kubelet-reserves": false,
@@ -186,6 +186,7 @@
       "external-dns":
         ["infra/environments/nonprod/values/mirror/external-dns.yaml"],
       "openbao": ["infra/environments/nonprod/values/mirror/openbao.yaml"],
-      "sealed-secrets": ["infra/environments/nonprod/values/mirror/sealed-secrets.yaml"]
+      "sealed-secrets":
+        ["infra/environments/nonprod/values/mirror/sealed-secrets.yaml"]
     }
 }

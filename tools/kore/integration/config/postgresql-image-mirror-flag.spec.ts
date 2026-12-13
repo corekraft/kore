@@ -65,11 +65,9 @@ test("postgresql-image-mirror reports the reason local is not applicable, naming
   assert.equal(notApplicableReason(flags, flag, "vps"), undefined);
 });
 
-test("validate refuses postgresql-image-mirror on in nonprod once nonprod names no platformMirror, with the refusal text", async () => {
-  const nonprod = await loadRepository("nonprod");
-  const environment = { ...nonprod.environment };
-  delete environment.platformMirror;
-  const repository = withFlag({ ...nonprod, environment }, true);
+test("validate refuses postgresql-image-mirror on in nonprod, which names no platformMirror, with the refusal text", async () => {
+  const repository = withFlag(await loadRepository("nonprod"), true);
+  delete repository.environment.platformMirror;
   const message = await validateRepository(repository).then(
     () => "",
     (error: Error) => error.message,
