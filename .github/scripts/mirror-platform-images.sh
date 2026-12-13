@@ -44,7 +44,7 @@ if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
 fi
 
 if [ "$status" -ne 0 ]; then
-  failed="$(cat "$work"/entries/*.failed 2> /dev/null | sort | tr '\n' ' ')"
+  failed="$(cat "$work"/entries/*.failed 2> /dev/null | sort | tr '\n' ' ' || true)"
   echo "::error::mirror failed for: ${failed:-an image that left no name (xargs status $status)}. Read the group of each named image above."
   exit 1
 fi
