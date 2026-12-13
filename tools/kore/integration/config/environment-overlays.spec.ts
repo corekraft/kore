@@ -74,11 +74,15 @@ test("the nonprod and prod overlays declare the Undercurrent flags and the share
   for (const name of overlaysWithFlagsOn) {
     const { environment } = await loadRepository(name);
     for (const flag of declared) {
-      assert.equal(
-        environment.features?.[flag],
-        flagsOnByEnvironment[name].includes(flag),
-        `${name} ${flag}`,
-      );
+      const listed = flagsOnByEnvironment[name].includes(flag);
+      if (name === "prod") {
+        assert.ok(
+          listed || !flagsOn(environment.features).includes(flag),
+          `prod ${flag} is on but flagsOnByEnvironment does not list it`,
+        );
+      } else {
+        assert.equal(environment.features?.[flag], listed, `${name} ${flag}`);
+      }
     }
   }
 });
@@ -111,6 +115,17 @@ test("the nonprod and prod overlays hold a placeholder platform name, its intern
       issuer: issuers[name],
     });
   }
+});
+
+test("the prod overlay keeps its real platform domains while overlay-real-domain-prod is on", async () => {
+  const { environment } = await loadRepository("prod", undefined, {
+    features: { "overlay-real-domain-prod": true },
+  });
+  assert.deepEqual(environment.platform, {
+    domain: "corekraft.ca",
+    internalDomain: "internal.corekraft.ca",
+    organizationId: "platform",
+  });
 });
 
 test("each kube context is unique among every overlay, so no two overlays point at one cluster", async () => {

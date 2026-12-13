@@ -522,7 +522,13 @@
         "name": "overlay-real-domain",
         "kind": "feature",
         "applies": ["nonprod", "prod"],
-        "reason": "The nonprod overlay names its real platform domains and the production external issuer; the loader holds the main values while this flag is off, so the nonprod hostnames and certificates do not move before a live run."
+        "reason": "The nonprod overlay names its real platform domains and the production external issuer; the loader holds the main values while this flag is off, so the nonprod hostnames and certificates do not move before a live run. The prod gate keys on overlay-real-domain-prod, so this flag does not hold prod."
+      },
+      {
+        "name": "overlay-real-domain-prod",
+        "kind": "feature",
+        "applies": ["prod"],
+        "reason": "The prod overlay names its real platform domains; the loader holds the main values while this flag is off, so the prod hostnames do not move before a live run."
       },
       {
         "name": "registry-tag-pruning",
