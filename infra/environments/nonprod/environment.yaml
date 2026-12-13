@@ -31,8 +31,8 @@
     },
   "platform":
     {
-      "domain": "kore.internal",
-      "internalDomain": "internal.kore.internal",
+      "domain": "nonprod.corekraft.ca",
+      "internalDomain": "internal.nonprod.corekraft.ca",
       "organizationId": "platform"
     },
   "gateways":
@@ -49,7 +49,7 @@
           "namespace": "kore-system",
           "name": "kore-gateway-external",
           "port": 443,
-          "issuer": "letsencrypt-staging"
+          "issuer": "letsencrypt-production"
         }
     },
   "features":
@@ -90,6 +90,7 @@
       "sealed-secret-delivery": false,
       "undercurrent-delivery": true,
       "golden-path-databases": false,
+      "app-delivery": false,
       "in-cluster-ca": true,
       "platform-shared-gateway": true,
       "golden-path-signin": true,
