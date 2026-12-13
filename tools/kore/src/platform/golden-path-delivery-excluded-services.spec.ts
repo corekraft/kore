@@ -2,6 +2,7 @@ import { posix } from "node:path";
 import { beforeEach, expect, test, vi } from "vitest";
 import {
   committedEnvironment,
+  featureEnabled,
   isLocalProvider,
   servicesDirectory,
 } from "../config/index.js";
@@ -37,6 +38,7 @@ function excludedFor(name: string) {
 }
 
 beforeEach(() => {
+  vi.mocked(featureEnabled).mockReturnValue(true);
   vi.mocked(isLocalProvider).mockReturnValue(false);
   vi.mocked(committedEnvironment).mockImplementation(({ name }) => name);
   vi.mocked(servicesDirectory).mockImplementation(
@@ -148,4 +150,29 @@ test("passes nothing for a local provider, which runs every record", async () =>
 
   await expect(excludedFor("local")).resolves.toEqual({});
   expect(listing).not.toHaveBeenCalled();
+});
+
+test("with app-env-record-filter off, passes nothing and reads no record, so the render is as before", async () => {
+  vi.mocked(featureEnabled).mockReturnValue(false);
+  tree({ [`${registrations}/shop.yaml`]: { environments: ["local"] } });
+
+  const repository = fakeRepository({ name: "nonprod" });
+
+  await expect(
+    excludedServiceValues(repository, runner, revision),
+  ).resolves.toEqual({});
+  expect(featureEnabled).toHaveBeenCalledWith(
+    repository.environment,
+    "app-env-record-filter",
+  );
+  expect(listing).not.toHaveBeenCalled();
+});
+
+test("with app-env-record-filter on, names the records that leave the environment out", async () => {
+  vi.mocked(featureEnabled).mockReturnValue(true);
+  tree({ [`${registrations}/shop.yaml`]: { environments: ["local"] } });
+
+  await expect(excludedFor("nonprod")).resolves.toEqual({
+    excludedServices: ["shop"],
+  });
 });

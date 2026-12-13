@@ -1,5 +1,6 @@
 import {
   committedEnvironment,
+  featureEnabled,
   isLocalProvider,
   serviceRegistrationsDirectory,
   servicesDirectory,
@@ -14,6 +15,7 @@ import {
 } from "./golden-path-delivery-app-migrations.js";
 
 const releaseSuffix = ".release.json";
+const appEnvRecordFilterFlag = "app-env-record-filter";
 
 async function recordFiles(
   repository: Repository,
@@ -46,7 +48,10 @@ export async function excludedServiceValues(
   revision: string,
 ): Promise<{ excludedServices?: string[] }> {
   const { environment } = repository;
-  if (isLocalProvider(environment)) {
+  if (
+    !featureEnabled(environment, appEnvRecordFilterFlag) ||
+    isLocalProvider(environment)
+  ) {
     return {};
   }
   const excluded = new Set<string>();

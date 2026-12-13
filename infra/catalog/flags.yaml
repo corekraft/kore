@@ -930,6 +930,11 @@
         "kind": "feature",
         "applies": ["nonprod", "prod"],
         "requires": ["external-gateway-static-listener", "app-delivery"]
+      },
+      {
+        "name": "app-env-record-filter",
+        "kind": "feature",
+        "applies": ["nonprod", "prod"]
       }
     ]
 }
