@@ -134,6 +134,7 @@ test("the same status run is fully ready once the controller is back", async () 
       "external-dns",
       "kore-otlp-route",
       "openbao",
+      "sealed-secrets",
     ],
     "the components the local feature flag gates off report gated-off, not ready",
   );
