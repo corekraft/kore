@@ -18,6 +18,11 @@
         "applies": ["local", "vps", "managed-example"]
       },
       {
+        "name": "backstage-after-config",
+        "kind": "feature",
+        "applies": ["nonprod", "prod"]
+      },
+      {
         "name": "gateway-cluster-ip",
         "kind": "feature",
         "applies": ["nonprod", "prod"]

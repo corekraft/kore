@@ -291,6 +291,7 @@ const entryPoints = [
   "trustedAppSubjects",
   "trustedSigners",
   "validateRepository",
+  "withBackstageAfterConfig",
 ];
 
 test("the config barrel exposes exactly the entry points other domains use", () => {
