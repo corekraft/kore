@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "vitest";
-import { loadRepository } from "../../src/config/index.js";
+import { flagEntry, loadRepository } from "../../src/config/index.js";
 
 const everyOverlay = ["local", "vps", "managed-example", "nonprod", "prod"];
 const mirrorValuesOn = { features: { "overlay-mirror-values": true } };
@@ -104,6 +104,19 @@ test("the vps overlay still targets kore-vps as a production environment", async
   const { environment } = await loadRepository("vps");
   assert.equal(environment.kubeContext, "kore-vps");
   assert.equal(isProduction(environment), true);
+});
+
+test("every feature the nonprod and prod overlays declare applies to that overlay in the flag catalog", async () => {
+  for (const name of ["nonprod", "prod"]) {
+    const repository = await loadRepository(name);
+    for (const flag of Object.keys(repository.environment.features ?? {})) {
+      const entry = flagEntry(repository.flags, flag);
+      assert.ok(
+        entry?.applies.includes(name),
+        `${flag} does not apply to ${name}`,
+      );
+    }
+  }
 });
 
 test("the nonprod and prod overlays declare the external gateway flags, each one off", async () => {

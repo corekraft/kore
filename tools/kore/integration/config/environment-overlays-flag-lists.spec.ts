@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { flagEntry, loadRepository } from "../../src/config/index.js";
+import { loadRepository } from "../../src/config/index.js";
 import {
   flagsOn,
   flagsOnByEnvironment,
@@ -40,19 +40,6 @@ test("the nonprod and prod overlays declare the Undercurrent flags and the share
       } else {
         assert.equal(environment.features?.[flag], listed, `${name} ${flag}`);
       }
-    }
-  }
-});
-
-test("every feature the nonprod and prod overlays declare applies to that overlay in the flag catalog", async () => {
-  for (const name of ["nonprod", "prod"]) {
-    const repository = await loadRepository(name);
-    for (const flag of Object.keys(repository.environment.features ?? {})) {
-      const entry = flagEntry(repository.flags, flag);
-      assert.ok(
-        entry?.applies.includes(name),
-        `${flag} does not apply to ${name}`,
-      );
     }
   }
 });
