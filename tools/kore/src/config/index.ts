@@ -159,6 +159,7 @@ export {
   keycloakRealmWaitFlag,
   keycloakWaitFlag,
   localImageReuseFlag,
+  migrationWaitsForReleaseFlag,
   organizationServiceApisFlag,
   platformAlertKeepFlag,
   platformArgocdDeliveryFlag,
