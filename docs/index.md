@@ -597,6 +597,12 @@ decisions; read one only when planning that area, and expect it to change.
 - [`docs/ideas/0240-prove-in-cluster-ca-on-kore-nonprod-with-rehearsal-9.md`](ideas/0240-prove-in-cluster-ca-on-kore-nonprod-with-rehearsal-9.md) — Rehearsal 9 on kore-nonprod ran with in-cluster-ca on and passed twice
 - [`docs/ideas/0241-prove-gateway-cluster-ip-on-kore-nonprod-with-rehearsal-9.md`](ideas/0241-prove-gateway-cluster-ip-on-kore-nonprod-with-rehearsal-9.md) — Rehearsal 9 on kore-nonprod ran with gateway-cluster-ip on and passed twice
 - [`docs/ideas/0242-prove-platform-dns-fixed-service-on-kore-nonprod-with-rehear.md`](ideas/0242-prove-platform-dns-fixed-service-on-kore-nonprod-with-rehear.md) — Rehearsal 9 on kore-nonprod ran with platform-dns-fixed-service on and passed twice
+- [`docs/ideas/0243-mcp-front-door-for-the-kore-api.md`](ideas/0243-mcp-front-door-for-the-kore-api.md) — Each Kore API operation is an MCP tool. The console calls the same tools, so agents and people share one surface
+- [`docs/ideas/0244-apps-hold-no-credentials-the-gateway-carries-the-user.md`](ideas/0244-apps-hold-no-credentials-the-gateway-carries-the-user.md) — Each call from an app goes through a gateway with the identity of its user. The backend applies the permissions of that user
+- [`docs/ideas/0245-the-owner-confirms-each-risky-action.md`](ideas/0245-the-owner-confirms-each-risky-action.md) — An agent can only record a request to delete or transfer something. The owner confirms or cancels it, and it runs only when confirmed in time
+- [`docs/ideas/0246-tenant-apps-pass-a-check-before-they-publish.md`](ideas/0246-tenant-apps-pass-a-check-before-they-publish.md) — Each app keeps a spec.md of its expected behaviour and has staging slots with their own URL and test data. An agent-run browser test passes before it goes live
+- [`docs/ideas/0247-an-app-graduates-from-quick-publish-to-signed-releases.md`](ideas/0247-an-app-graduates-from-quick-publish-to-signed-releases.md) — Apps start as quick publishes with simple versions and rollback, then graduate to git-based signed releases from main when they matter
+- [`docs/ideas/0248-apps-are-private-by-default.md`](ideas/0248-apps-are-private-by-default.md) — A new app is private; its owner grants access to people, groups, agents or services, through the products, teams and users access model
 
 ## Operations and Guides
 
