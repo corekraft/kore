@@ -97,7 +97,8 @@
       "external-gateway": false,
       "external-gateway-static-listener": false,
       "postgresql-image-mirror": false,
-      "overlay-mirror-values": false
+      "overlay-mirror-values": false,
+      "overlay-real-domain": false
     },
   "backup":
     {

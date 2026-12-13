@@ -28,6 +28,8 @@ export const agentgatewayMeshEnrollmentFlag = "agentgateway-mesh-enrollment";
 
 export const overlayMirrorValuesFlag = "overlay-mirror-values";
 
+export const overlayRealDomainFlag = "overlay-real-domain";
+
 export function gatewayClassName(
   environment: Pick<Environment, "features">,
 ): string {
