@@ -4,11 +4,13 @@ import { join } from "node:path";
 import { test } from "vitest";
 import { loadRepository } from "../../src/config/index.js";
 
+const mirrorValuesOn = { features: { "overlay-mirror-values": true } };
+
 async function overlayValues(
   name: string,
   component: string,
 ): Promise<Record<string, unknown>> {
-  const repository = await loadRepository(name);
+  const repository = await loadRepository(name, undefined, mirrorValuesOn);
   const merged: Record<string, unknown> = {};
   for (const path of repository.environment.componentValues?.[component] ??
     []) {

@@ -18,11 +18,12 @@ import {
 
 const run = promisify(execFile);
 const mirror = "ghcr.io/corekraft/kore/mirror";
+const mirrorValuesOn = { features: { "overlay-mirror-values": true } };
 
 test("nonprod and prod declare the platform mirror that vps declares", async () => {
   const vps = await loadRepository("vps");
   for (const name of ["nonprod", "prod"]) {
-    const repository = await loadRepository(name);
+    const repository = await loadRepository(name, undefined, mirrorValuesOn);
     assert.equal(repository.environment.platformMirror, mirror, name);
     assert.equal(
       repository.environment.platformMirror,
@@ -36,7 +37,7 @@ test("nonprod and prod exempt the same namespaces from enrollment as vps, so the
   const vps = await loadRepository("vps");
   const vpsNamespaces = Object.keys(vps.environment.enrollmentExemptions ?? {}).sort();
   for (const name of ["nonprod", "prod"]) {
-    const repository = await loadRepository(name);
+    const repository = await loadRepository(name, undefined, mirrorValuesOn);
     assert.deepEqual(
       Object.keys(repository.environment.enrollmentExemptions ?? {}).sort(),
       vpsNamespaces,
@@ -47,7 +48,7 @@ test("nonprod and prod exempt the same namespaces from enrollment as vps, so the
 
 test("nonprod and prod pass the image list check against the platform mirror they declare", async () => {
   for (const name of ["nonprod", "prod"]) {
-    const repository = await loadRepository(name);
+    const repository = await loadRepository(name, undefined, mirrorValuesOn);
     assert.deepEqual(await imageListErrors(repository), [], name);
   }
 });
@@ -55,7 +56,7 @@ test("nonprod and prod pass the image list check against the platform mirror the
 test("nonprod and prod copy no vps host address, so the platform DNS host address stays a vps value", async () => {
   const root = await findRoot();
   for (const name of ["nonprod", "prod"]) {
-    const repository = await loadRepository(name);
+    const repository = await loadRepository(name, undefined, mirrorValuesOn);
     const layers =
       repository.environment.componentValues?.["kore-platform-dns"] ?? [];
     for (const layer of layers) {
@@ -67,7 +68,7 @@ test("nonprod and prod copy no vps host address, so the platform DNS host addres
 
 test("nonprod and prod render prometheus with no tag-only container, so the image inventory gate reads only digests", async () => {
   for (const name of ["nonprod", "prod"]) {
-    const repository = await loadRepository(name);
+    const repository = await loadRepository(name, undefined, mirrorValuesOn);
     const component = repository.catalog.components.find(
       (c) => c.name === "prometheus",
     );

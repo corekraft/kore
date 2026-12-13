@@ -10,6 +10,8 @@ import { ProcessRunner } from "../../src/runtime/index.js";
 
 const renderTimeout = 600_000;
 
+const mirrorValuesOn = { features: { "overlay-mirror-values": true } };
+
 const componentsThatNeedTheTemplateLock: ReadonlySet<string> = new Set([
   "kore-golden-path-delivery",
 ]);
@@ -37,7 +39,7 @@ for (const name of ["nonprod", "prod"]) {
   test(
     `the ${name} overlay renders every component the platform installs with each required value set, except the components that need the template lock and the components that depend on them, which platform up supplies at run time`,
     async () => {
-      const repository = await loadRepository(name);
+      const repository = await loadRepository(name, undefined, mirrorValuesOn);
       const installed = {
         ...repository,
         catalog: {

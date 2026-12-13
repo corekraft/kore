@@ -85,7 +85,8 @@
       "epyc-ingress-proxy": false,
       "epyc-ingress-sni-routes": false,
       "epyc-ingress-play-vars": false,
-      "postgresql-image-mirror": false
+      "postgresql-image-mirror": false,
+      "overlay-mirror-values": false
     },
   "backup":
     {

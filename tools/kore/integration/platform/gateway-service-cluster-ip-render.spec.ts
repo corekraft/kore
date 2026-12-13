@@ -24,7 +24,11 @@ function renderPlatformConfig(repository: Repository): string {
 test.each(["nonprod", "prod"])(
   "the %s internal Gateway gives its Service the ClusterIP type through its parameters, with no node port and no LoadBalancer, since the k3s host has no service load balancer to give one an address",
   async (name) => {
-    const output = renderPlatformConfig(await loadRepository(name));
+    const output = renderPlatformConfig(
+      await loadRepository(name, undefined, {
+        features: { "overlay-mirror-values": true },
+      }),
+    );
     assert.match(
       output,
       /^ {4}parametersRef: \{group: "", kind: ConfigMap, name: kore-gateway-service\}$/m,
