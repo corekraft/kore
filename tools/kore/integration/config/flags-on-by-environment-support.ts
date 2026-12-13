@@ -68,22 +68,6 @@ export const flagsOnByEnvironment: Readonly<
 
 export const overlaysWithFlagsOn = ["nonprod", "prod"] as const;
 
-export const flagsAwaitingNonprodActivation: readonly string[] = [
-  "golden-path-databases",
-];
-
-export function nonprodListMismatch(
-  flag: string,
-  listed: boolean,
-  value: unknown,
-  awaiting: readonly string[] = flagsAwaitingNonprodActivation,
-): boolean {
-  if (listed && value === false && awaiting.includes(flag)) {
-    return false;
-  }
-  return value !== listed;
-}
-
 export function flagsOn(
   features: Record<string, unknown> | undefined,
 ): string[] {
