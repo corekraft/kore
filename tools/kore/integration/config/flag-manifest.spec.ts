@@ -295,3 +295,24 @@ test("the real vps overlay, with platform-shared-gateway on, passes validation",
     [],
   );
 });
+
+test("gateway-namespace-marks applies to vps, managed-example, nonprod and prod, so the gateway namespace of nonprod can carry its label", async () => {
+  const { flags } = await loadRepository("vps");
+  assert.deepEqual(flagEntry(flags, "gateway-namespace-marks")?.applies, [
+    "vps",
+    "managed-example",
+    "nonprod",
+    "prod",
+  ]);
+});
+
+test("a nonprod overlay that sets gateway-namespace-marks false passes validation", async () => {
+  const base = await loadRepository("nonprod");
+  const message = await rejectionOf(
+    await withFeatures("nonprod", {
+      ...base.environment.features,
+      "gateway-namespace-marks": false,
+    }),
+  );
+  assert.equal(message, "");
+});
