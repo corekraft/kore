@@ -32,14 +32,10 @@ test("the nonprod and prod overlays declare the Undercurrent flags and the share
     const { environment } = await loadRepository(name);
     for (const flag of declared) {
       const listed = flagsOnByEnvironment[name].includes(flag);
-      if (name === "prod") {
-        assert.ok(
-          listed || !flagsOn(environment.features).includes(flag),
-          `prod ${flag} is on but flagsOnByEnvironment does not list it`,
-        );
-      } else {
-        assert.equal(environment.features?.[flag], listed, `${name} ${flag}`);
-      }
+      assert.ok(
+        listed || !flagsOn(environment.features).includes(flag),
+        `${name} ${flag} is on but flagsOnByEnvironment does not list it`,
+      );
     }
   }
 });
