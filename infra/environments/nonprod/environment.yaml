@@ -29,7 +29,12 @@
       "k3s.cattle.io": "k3s ships its addon and etcd-snapshot CRDs on the k3s host; the provider owns them (environments declare the CRD groups their provider owns).",
       "helm.cattle.io": "k3s's bundled Helm controller ships these CRDs on the k3s host; the provider owns them (environments declare the CRD groups their provider owns)."
     },
-  "platform": { "domain": "kore.internal", "organizationId": "platform" },
+  "platform":
+    {
+      "domain": "kore.internal",
+      "internalDomain": "internal.kore.internal",
+      "organizationId": "platform"
+    },
   "gateways":
     {
       "internal":
@@ -38,6 +43,13 @@
           "name": "kore-gateway",
           "port": 443,
           "issuer": "kore-local-ca"
+        },
+      "external":
+        {
+          "namespace": "kore-system",
+          "name": "kore-gateway-external",
+          "port": 443,
+          "issuer": "letsencrypt-staging"
         }
     },
   "features":
@@ -54,7 +66,7 @@
       "openbao": false,
       "otlp-route": false,
       "platform-argocd-delivery": true,
-      "platform-dns-fixed-service": false,
+      "platform-dns-fixed-service": true,
       "platform-hostname-ownership": false,
       "platform-organization-service-apis": true,
       "platform-portal": true,
@@ -64,24 +76,26 @@
       "workload-defaults-admission": false,
       "app-image-ghcr-pull": false,
       "app-route-external-parent": false,
-      "app-env-record-filter": false,
+      "app-env-record-filter": true,
       "migration-waits-for-release": false,
-      "app-host-platform-organization": false,
+      "app-host-platform-organization": true,
       "external-gateway-suborg-routes": false,
-      "backstage-after-config": false,
-      "gateway-cluster-ip": false,
-      "gateway-namespace-marks": false,
+      "backstage-after-config": true,
+      "gateway-cluster-ip": true,
+      "gateway-namespace-marks": true,
       "golden-path-follow-main": false,
       "golden-path-follow-proof": false,
       "k3s-kubelet-reserves": false,
-      "sealed-secrets": false,
+      "sealed-secrets": true,
       "sealed-secret-delivery": false,
       "undercurrent-delivery": true,
       "golden-path-databases": false,
-      "in-cluster-ca": false,
+      "in-cluster-ca": true,
       "platform-shared-gateway": true,
       "golden-path-signin": true,
       "keycloak-public-route": false,
+      "external-gateway": false,
+      "external-gateway-static-listener": false,
       "postgresql-image-mirror": false,
       "overlay-mirror-values": false
     },
