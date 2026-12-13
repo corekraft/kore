@@ -2,8 +2,10 @@ import { posix } from "node:path";
 import {
   appImageGhcrPullFlag,
   committedEnvironment,
+  featureEnabled,
   goldenPathDatabasesFlag,
   isLocalProvider,
+  migrationWaitsForReleaseFlag,
   serviceRegistrationsDirectory,
   servicesDirectory,
   type GoldenPathDeliveryValues,
@@ -122,14 +124,35 @@ export async function appMigrationValues(
     environment.name,
   );
   const features = environment.features;
+  const waitsForRelease = featureEnabled(
+    environment,
+    migrationWaitsForReleaseFlag,
+  );
+  const waiting: string[] = [];
   for (const service of migrating) {
+    const releaseFile = releases.has(service);
     refuseMigrationWithoutRoute({
       environment: environment.name,
       service,
       databases: features?.[goldenPathDatabasesFlag] === true,
       ghcrPull: features?.[appImageGhcrPullFlag] === true,
-      releaseFile: releases.has(service),
+      releaseFile,
+      waitsForRelease,
     });
+    if (waitsForRelease && !releaseFile) {
+      waiting.push(service);
+      migrating.delete(service);
+    }
   }
+  noticeOfWaitingMigrations(environment.name, waiting);
   return migrating.size === 0 ? {} : { appMigrations: [...migrating].sort() };
+}
+
+function noticeOfWaitingMigrations(environment: string, waiting: string[]) {
+  if (waiting.length === 0) {
+    return;
+  }
+  process.stderr.write(
+    `notice: ${migrationWaitsForReleaseFlag} is on, so the render for ${environment} leaves out the migration of ${waiting.sort().join(", ")}: no release file is committed yet. The render keeps the template images and the database claim. Publish the release and commit its infra/environments/${environment}/services/<service>.release.json, then run the command again.\n`,
+  );
 }

@@ -10,6 +10,7 @@ const ready: MigrationRoute = {
   databases: true,
   ghcrPull: true,
   releaseFile: true,
+  waitsForRelease: false,
 };
 
 function refusal(route: MigrationRoute): string {
@@ -72,5 +73,55 @@ test("names every false condition together", () => {
 
   expect(message).toContain("golden-path-databases is off");
   expect(message).toContain("app-image-ghcr-pull is off");
+  expect(message).toContain("undercurrent.release.json");
+});
+
+test("with the release wait on, a missing release file does not refuse", () => {
+  expect(() =>
+    refuseMigrationWithoutRoute({
+      ...ready,
+      releaseFile: false,
+      waitsForRelease: true,
+    }),
+  ).not.toThrow();
+});
+
+test("with the release wait on, a service with a release file is accepted", () => {
+  expect(() =>
+    refuseMigrationWithoutRoute({ ...ready, waitsForRelease: true }),
+  ).not.toThrow();
+});
+
+test("with the release wait on, golden-path-databases off still refuses", () => {
+  const message = refusal({
+    ...ready,
+    databases: false,
+    releaseFile: false,
+    waitsForRelease: true,
+  });
+
+  expect(message).toContain("golden-path-databases is off");
+  expect(message).not.toContain("release.json");
+});
+
+test("with the release wait on, app-image-ghcr-pull off still refuses", () => {
+  const message = refusal({
+    ...ready,
+    ghcrPull: false,
+    releaseFile: false,
+    waitsForRelease: true,
+  });
+
+  expect(message).toContain("app-image-ghcr-pull is off");
+  expect(message).not.toContain("release.json");
+});
+
+test("with the release wait off, a missing release file refuses as before", () => {
+  const message = refusal({
+    ...ready,
+    releaseFile: false,
+    waitsForRelease: false,
+  });
+
   expect(message).toContain("undercurrent.release.json");
 });

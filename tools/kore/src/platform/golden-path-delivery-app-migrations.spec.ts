@@ -1,6 +1,7 @@
 import { beforeEach, expect, test, vi } from "vitest";
 import {
   committedEnvironment,
+  featureEnabled,
   isLocalProvider,
   servicesDirectory,
 } from "../config/index.js";
@@ -44,6 +45,7 @@ const { runner } = fakeRunner();
 
 beforeEach(() => {
   vi.mocked(isLocalProvider).mockReturnValue(false);
+  vi.mocked(featureEnabled).mockReturnValue(false);
   vi.mocked(committedEnvironment).mockImplementation(({ name }) => name);
   vi.mocked(servicesDirectory).mockImplementation(
     (name) => `infra/environments/${name}/services`,
@@ -69,6 +71,7 @@ test("lists a service with a release file and a command, so the chart can run it
     databases: true,
     ghcrPull: true,
     releaseFile: true,
+    waitsForRelease: false,
   });
 });
 
@@ -153,6 +156,7 @@ test("passes the false conditions to the refusal, so a service with a command an
     databases: true,
     ghcrPull: false,
     releaseFile: false,
+    waitsForRelease: false,
   });
 });
 
@@ -199,4 +203,104 @@ test("names the record file when it is not JSON-compatible YAML", async () => {
   await expect(
     appMigrationValues(repositoryWith(flagsOn), runner, revision),
   ).rejects.toThrow("infra/services/ledger.yaml");
+});
+
+function withReleaseWait(on: boolean) {
+  vi.mocked(featureEnabled).mockImplementation(
+    (_environment, flag) => on && flag === "migration-waits-for-release",
+  );
+}
+
+function stderrSpy() {
+  return vi.spyOn(process.stderr, "write").mockReturnValue(true);
+}
+
+test("with migration-waits-for-release on and no release file, leaves the service out and still checks it", async () => {
+  withReleaseWait(true);
+  const write = stderrSpy();
+  tree({
+    [`${environmentDirectory}/ledger.json`]: record({ migration: { command } }),
+  });
+
+  await expect(
+    appMigrationValues(repositoryWith(flagsOn), runner, revision),
+  ).resolves.toEqual({});
+  expect(refuseMigrationWithoutRoute).toHaveBeenCalledWith({
+    environment: "nonprod",
+    service: "ledger",
+    databases: true,
+    ghcrPull: true,
+    releaseFile: false,
+    waitsForRelease: true,
+  });
+  write.mockRestore();
+});
+
+test("with migration-waits-for-release on and a release file, lists the service as with the flag off", async () => {
+  withReleaseWait(true);
+  const write = stderrSpy();
+  tree(
+    {
+      [`${environmentDirectory}/ledger.json`]: record({
+        migration: { command },
+      }),
+    },
+    [`${environmentDirectory}/ledger.release.json`],
+  );
+
+  await expect(
+    appMigrationValues(repositoryWith(flagsOn), runner, revision),
+  ).resolves.toEqual({ appMigrations: ["ledger"] });
+  expect(write).not.toHaveBeenCalled();
+  write.mockRestore();
+});
+
+test("with migration-waits-for-release on, keeps the services with a release file and names the one it leaves out in one notice", async () => {
+  withReleaseWait(true);
+  const write = stderrSpy();
+  tree(
+    {
+      [`${environmentDirectory}/ledger.json`]: record({
+        migration: { command },
+      }),
+      [`${environmentDirectory}/alpha.json`]: record({
+        migration: { command },
+      }),
+      "infra/services/zeta.yaml": record({ migration: { command } }),
+    },
+    [`${environmentDirectory}/ledger.release.json`],
+  );
+
+  await expect(
+    appMigrationValues(repositoryWith(flagsOn), runner, revision),
+  ).resolves.toEqual({ appMigrations: ["ledger"] });
+  expect(write).toHaveBeenCalledTimes(1);
+  const notice = String(write.mock.calls[0]?.[0]);
+  expect(notice).toContain("alpha");
+  expect(notice).toContain("zeta");
+  expect(notice).not.toContain("ledger");
+  expect(notice).toContain("migration-waits-for-release");
+  write.mockRestore();
+});
+
+test("with migration-waits-for-release off, prints no notice", async () => {
+  withReleaseWait(false);
+  const write = stderrSpy();
+  tree(
+    {
+      [`${environmentDirectory}/ledger.json`]: record({
+        migration: { command },
+      }),
+    },
+    [`${environmentDirectory}/ledger.release.json`],
+  );
+
+  await appMigrationValues(repositoryWith(flagsOn), runner, revision);
+
+  expect(write).not.toHaveBeenCalled();
+  expect(featureEnabled).toHaveBeenCalledWith(
+    expect.objectContaining({ name: "nonprod" }),
+    "migration-waits-for-release",
+  );
+  write.mockRestore();
 });

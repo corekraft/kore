@@ -9,6 +9,7 @@ export interface MigrationRoute {
   databases: boolean;
   ghcrPull: boolean;
   releaseFile: boolean;
+  waitsForRelease: boolean;
 }
 
 export function refuseMigrationWithoutRoute(route: MigrationRoute): void {
@@ -24,7 +25,7 @@ export function refuseMigrationWithoutRoute(route: MigrationRoute): void {
       `${appImageGhcrPullFlag} is off: wait until ${appImageGhcrPullFlag} is activated in ${environment}`,
     );
   }
-  if (!route.releaseFile) {
+  if (!route.releaseFile && !route.waitsForRelease) {
     falseConditions.push(
       `infra/environments/${environment}/services/${service}.release.json is not committed at the revision: publish the release and commit that file`,
     );

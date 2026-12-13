@@ -945,6 +945,11 @@
         "name": "app-host-platform-organization",
         "kind": "feature",
         "applies": ["nonprod", "prod"]
+      },
+      {
+        "name": "migration-waits-for-release",
+        "kind": "feature",
+        "applies": ["nonprod", "prod"]
       }
     ]
 }
