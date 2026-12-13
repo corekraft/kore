@@ -24,4 +24,4 @@ outcome: confirmed
 - Evidence: https://github.com/corekraft/kore/issues/4954#issuecomment-7669081392
 - Recorded: 2026-12-13
 
-Attempt 6, head 437a1cb288c16dedb545e0485d84e152158c98e5 (both passes exit 0): The well-known URL of Keycloak answers 200 and the app host answers 200, both with a verified certificate. Limit: a person login that lands in the app, the app database and the real Undercurrent images are not proven. Screenshots in the comment: sign-in page and template front page.
+Attempt 6, head 437a1cb288c16dedb545e0485d84e152158c98e5 (both passes exit 0): The well-known URL of Keycloak answers 200 and the app host answers 200, both with a verified certificate. Gap: the comment does not read the listener of the Gateway. Limit: a person login that lands in the app, the app database and the real Undercurrent images are not proven. Screenshots in the comment: sign-in page and template front page.

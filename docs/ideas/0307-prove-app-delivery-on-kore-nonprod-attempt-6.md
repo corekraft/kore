@@ -9,7 +9,7 @@ issue: https://github.com/corekraft/kore/issues/5598
 outcome: confirmed
 ---
 
-# Idea 0309: Prove app-delivery on kore-nonprod with attempt 6
+# Idea 0307: Prove app-delivery on kore-nonprod with attempt 6
 
 ## Outcome
 

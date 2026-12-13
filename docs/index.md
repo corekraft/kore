@@ -662,9 +662,7 @@ decisions; read one only when planning that area, and expect it to change.
 - [`docs/ideas/0304-prove-acme-dns01-on-kore-nonprod-attempt-6.md`](ideas/0304-prove-acme-dns01-on-kore-nonprod-attempt-6.md) — Attempt 6 on kore-nonprod ran with acme-dns01 on and passed
 - [`docs/ideas/0305-prove-acme-issuers-on-kore-nonprod-attempt-6.md`](ideas/0305-prove-acme-issuers-on-kore-nonprod-attempt-6.md) — Attempt 6 on kore-nonprod ran with acme-issuers on and passed
 - [`docs/ideas/0306-prove-app-route-external-parent-on-kore-nonprod-attempt-6.md`](ideas/0306-prove-app-route-external-parent-on-kore-nonprod-attempt-6.md) — Attempt 6 on kore-nonprod ran with app-route-external-parent on and passed
-- [`docs/ideas/0307-prove-overlay-mirror-values-on-kore-nonprod-attempt-6.md`](ideas/0307-prove-overlay-mirror-values-on-kore-nonprod-attempt-6.md) — Attempt 6 on kore-nonprod ran with overlay-mirror-values on and passed
-- [`docs/ideas/0308-prove-postgresql-image-mirror-on-kore-nonprod-attempt-6.md`](ideas/0308-prove-postgresql-image-mirror-on-kore-nonprod-attempt-6.md) — Attempt 6 on kore-nonprod ran with postgresql-image-mirror on and passed
-- [`docs/ideas/0309-prove-app-delivery-on-kore-nonprod-attempt-6.md`](ideas/0309-prove-app-delivery-on-kore-nonprod-attempt-6.md) — Attempt 6 on kore-nonprod ran with app-delivery on and passed
+- [`docs/ideas/0307-prove-app-delivery-on-kore-nonprod-attempt-6.md`](ideas/0307-prove-app-delivery-on-kore-nonprod-attempt-6.md) — Attempt 6 on kore-nonprod ran with app-delivery on and passed
 
 ## Operations and Guides
 

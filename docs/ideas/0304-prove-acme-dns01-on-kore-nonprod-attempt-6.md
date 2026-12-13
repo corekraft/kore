@@ -24,4 +24,4 @@ outcome: confirmed
 - Evidence: https://github.com/corekraft/kore/issues/4954#issuecomment-7669081392
 - Recorded: 2026-12-13
 
-Attempt 6, head 437a1cb288c16dedb545e0485d84e152158c98e5 (both passes exit 0): 13 certificates all Ready, certificate verified on both public hosts, and pass 1 issued the four suborg wildcards by DNS-01 (read by owner-relay). Gap: the issuer name and the Order list were not read. Limit: a person login that lands in the app, the app database and the real Undercurrent images are not proven. Screenshots in the comment: sign-in page and template front page.
+Attempt 6, head 437a1cb288c16dedb545e0485d84e152158c98e5 (both passes exit 0): 13 certificates all Ready and certificate verified on both public hosts. Gap: the issuer name, the Order list and the DNS-01 challenge were not read. Limit: a person login that lands in the app, the app database and the real Undercurrent images are not proven. Screenshots in the comment: sign-in page and template front page.
