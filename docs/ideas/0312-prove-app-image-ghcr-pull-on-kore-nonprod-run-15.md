@@ -24,4 +24,4 @@ outcome: confirmed
 - Evidence: https://github.com/corekraft/kore/issues/4954#issuecomment-7679066025
 - Recorded: 2026-12-13
 
-Run 15, head bd73bea085233c077e5c1f2864ac71b15a635325. The pods run ghcr.io/corekraft/undercurrent/bff@sha256:ce56d3c594fa808091e5b240df063ab79cd9193cc65f8436ecec0efc75f539c9 and frontend@sha256:6a4f35d655079bcd050a80e633fe85950125168c946aaf4c0778fcfe6162f661, 1/1, no restart. Migrations 1 to 3 succeeded. Limit: the packages are public, so the run does not show that the pull secret was needed.
+Run 15, head bd73bea085233c077e5c1f2864ac71b15a635325. The pods run ghcr.io/corekraft/undercurrent/bff@sha256:ce56d3c594fa808091e5b240df063ab79cd9193cc65f8436ecec0efc75f539c9 and frontend@sha256:6a4f35d655079bcd050a80e633fe85950125168c946aaf4c0778fcfe6162f661, 1/1, no restart. Migrations 1 to 3 succeeded. Limit: no line of the reads shows the pull secret by name. The run does not show a need for it.

@@ -1,7 +1,7 @@
 ---
 summary: Run 15 on kore-nonprod ran with overlay-real-domain on and no KORE_PLATFORM_DOMAIN
 hypothesis: With overlay-real-domain on, the nonprod overlay gives the real domain nonprod.corekraft.ca to the platform and the app.
-expected-outcome: The release values name the real host and the platform wildcard host, and the issuer is letsencrypt-production.
+expected-outcome: The release values name the real host and the platform wildcard host, and the external wildcard Certificate has the issuer letsencrypt-production.
 measurement: Read the run 15 reads of owner-relay on the ticket of the local runs, head bd73bea0.
 safety-pattern: feature-flagged
 date: 2026-12-13
@@ -24,4 +24,4 @@ outcome: confirmed
 - Evidence: https://github.com/corekraft/kore/issues/4954#issuecomment-7679066025
 - Recorded: 2026-12-13
 
-Run 15, head bd73bea085233c077e5c1f2864ac71b15a635325, no KORE_PLATFORM_DOMAIN. The release values gateway.hostname is nonprod.corekraft.ca and gateway.platformHostname is *.platform.nonprod.corekraft.ca. The external wildcard Certificate is Ready with issuer letsencrypt-production. Limit: the comment does not quote internalDomain, and the signed-in board and the tile write are not yet shown.
+Run 15, head bd73bea085233c077e5c1f2864ac71b15a635325. The release values gateway.hostname is nonprod.corekraft.ca and gateway.platformHostname is *.platform.nonprod.corekraft.ca. The external wildcard Certificate is Ready with issuer letsencrypt-production. Limit: the comment does not quote internalDomain, and the signed-in board and the tile write are not yet shown.
