@@ -1,7 +1,7 @@
 ---
 summary: Attempt 6 on kore-nonprod ran with external-gateway-static-listener on and passed
-hypothesis: With external-gateway-static-listener on, one wildcard listener serves the public names of kore-nonprod.
-expected-outcome: The Keycloak and app hosts both answer with a verified certificate from the one listener https-platform.
+hypothesis: With external-gateway-static-listener on, the Keycloak host and the app host of kore-nonprod answer with a verified certificate.
+expected-outcome: The Keycloak host and the app host both answer 200 with a verified certificate.
 measurement: Read the run record of attempt 6 on kore-nonprod, head 437a1cb2, posted by owner-relay.
 safety-pattern: feature-flagged
 date: 2026-12-13

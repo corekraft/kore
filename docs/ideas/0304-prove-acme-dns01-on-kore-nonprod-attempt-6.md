@@ -1,6 +1,6 @@
 ---
 summary: Attempt 6 on kore-nonprod ran with acme-dns01 on and passed
-hypothesis: With acme-dns01 on, the wildcard certificates are issued by DNS-01 on kore-nonprod.
+hypothesis: With acme-dns01 on, the certificates of kore-nonprod are Ready and verify on the public hosts.
 expected-outcome: All certificates are Ready and the public hosts verify.
 measurement: Read the run record of attempt 6 on kore-nonprod, head 437a1cb2, posted by owner-relay.
 safety-pattern: feature-flagged

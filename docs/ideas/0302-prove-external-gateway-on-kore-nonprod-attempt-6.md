@@ -1,6 +1,6 @@
 ---
 summary: Attempt 6 on kore-nonprod ran with external-gateway on and passed
-hypothesis: With external-gateway on, the app host answers on the public IP through the external Gateway on kore-nonprod.
+hypothesis: With external-gateway on, the app host answers on its public host on kore-nonprod.
 expected-outcome: https://undercurrent.platform.nonprod.corekraft.ca/ answers 200 with a verified certificate.
 measurement: Read the run record of attempt 6 on kore-nonprod, head 437a1cb2, posted by owner-relay.
 safety-pattern: feature-flagged

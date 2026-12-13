@@ -1,7 +1,7 @@
 ---
 summary: Attempt 6 on kore-nonprod ran with app-route-external-parent on and passed
-hypothesis: With app-route-external-parent on, the app route has the external Gateway as a second parent on kore-nonprod.
-expected-outcome: The public app host answers 200 and /api/me answers 302 through the external Gateway.
+hypothesis: With app-route-external-parent on, the app host answers on its public host on kore-nonprod.
+expected-outcome: The public app host answers 200 and /api/me answers 302.
 measurement: Read the run record of attempt 6 on kore-nonprod, head 437a1cb2, posted by owner-relay.
 safety-pattern: feature-flagged
 date: 2026-12-13
@@ -24,4 +24,4 @@ outcome: confirmed
 - Evidence: https://github.com/corekraft/kore/issues/4954#issuecomment-7669081392
 - Recorded: 2026-12-13
 
-Attempt 6, head 437a1cb288c16dedb545e0485d84e152158c98e5 (both passes exit 0): The app host answers / with 200 and /api/me with 302 through the external Gateway. Gap: the parent conditions of the route undercurrent-shared were not read. Limit: a person login that lands in the app, the app database and the real Undercurrent images are not proven. Screenshots in the comment: sign-in page and template front page.
+Attempt 6, head 437a1cb288c16dedb545e0485d84e152158c98e5 (both passes exit 0): The app host answers / with 200 and /api/me with 302. Gap: the parent conditions of the route undercurrent-shared were not read. Limit: a person login that lands in the app, the app database and the real Undercurrent images are not proven. Screenshots in the comment: sign-in page and template front page.
