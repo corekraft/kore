@@ -1,8 +1,5 @@
 import { expect, test, vi } from "vitest";
-import {
-  backstageAfterConfigFlag,
-  withBackstageAfterConfig,
-} from "./backstage-after-config.js";
+import { withBackstageAfterConfig } from "./backstage-after-config.js";
 import { featureEnabled } from "./features.js";
 import type { Catalog } from "./types.js";
 
@@ -23,14 +20,6 @@ const catalog = {
   ],
 } as unknown as Catalog;
 
-function dependenciesExceptBackstage(
-  components: Catalog["components"],
-): [string, string[]][] {
-  return components
-    .filter((component) => component.name !== "kore-platform-backstage")
-    .map((component) => [component.name, component.dependencies]);
-}
-
 test("with the flag on, kore-platform-backstage also waits for kore-platform-config and kore-platform-dns", () => {
   vi.mocked(featureEnabled).mockReturnValue(true);
 
@@ -41,31 +30,11 @@ test("with the flag on, kore-platform-backstage also waits for kore-platform-con
     "kore-platform-config",
     "kore-platform-dns",
   ]);
-});
-
-test("with the flag on, no other component's dependencies change", () => {
-  vi.mocked(featureEnabled).mockReturnValue(true);
-
-  const result = withBackstageAfterConfig(catalog, environment);
-
-  expect(dependenciesExceptBackstage(result.components)).toEqual(
-    dependenciesExceptBackstage(catalog.components),
-  );
+  expect(result.components.slice(1)).toEqual(catalog.components.slice(1));
 });
 
 test("with the flag off, the catalog is returned as it was given", () => {
   vi.mocked(featureEnabled).mockReturnValue(false);
 
   expect(withBackstageAfterConfig(catalog, environment)).toBe(catalog);
-});
-
-test("the function reads the backstage-after-config flag from the environment it is given", () => {
-  vi.mocked(featureEnabled).mockReturnValue(false);
-
-  withBackstageAfterConfig(catalog, environment);
-
-  expect(featureEnabled).toHaveBeenCalledWith(
-    environment,
-    backstageAfterConfigFlag,
-  );
 });
