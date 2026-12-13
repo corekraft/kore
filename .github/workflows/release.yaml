@@ -341,7 +341,82 @@ jobs:
           REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           ACTOR: ${{ github.actor }}
         run: printf '%s' "$REGISTRY_TOKEN" | mise exec -- crane auth login ghcr.io --username "$ACTOR" --password-stdin
-      - name: Mirror, verify, and sign each approved platform image, then write the lock
+      - name: Read the mirror-parallel value from the vps overlay
+        id: parallel
+        run: |
+          set -euo pipefail
+          overlay="infra/environments/vps/environment.yaml"
+          key="mirror-parallel"
+          if ! value="$(jq -r '.features["mirror-parallel"] | if type == "boolean" then tostring else error("not a boolean") end' "$overlay")"; then
+            echo "the mirror job cannot read $key from $overlay: the file is missing, unreadable, not JSON, or has no boolean there, so no image is mirrored. Fix: set features.$key in $overlay to a JSON boolean, true or false, on main in corekraft/kore, then tag the release again." >&2
+            exit 1
+          fi
+          echo "mirror_parallel=$value" >> "$GITHUB_OUTPUT"
+      - name: Mirror, verify, and sign each approved platform image
+        if: steps.parallel.outputs.mirror_parallel != 'true'
+        run: |
+          set -euo pipefail
+          # Both catalog files are JSON-compatible YAML, so jq reads them directly.
+          # The seeds are the bootstrap exception; approved-images.yaml holds the
+          # rest. Together they are the full approved list.
+          jq -c '.seeds[] | {ref: .image, name: .catalogImage, provenance: .evidence.provenance}' infra/catalog/seeds.yaml > approved.ndjson
+          jq -c '.images[] | {ref: .image, name: .name, provenance: .evidence.provenance}' infra/catalog/approved-images.yaml >> approved.ndjson
+          [ -s approved.ndjson ] || { echo "no approved platform images" >&2; exit 1; }
+          # A repeated name would overwrite a mirrored copy and collapse a lock entry.
+          repeated="$(jq -r .name approved.ndjson | sort | uniq -d)"
+          [ -z "$repeated" ] || { echo "duplicate mirror name: $repeated" >&2; exit 1; }
+          : > entries.ndjson
+          while IFS= read -r seed; do
+            ref="$(jq -r .ref <<< "$seed")"
+            name="$(jq -r .name <<< "$seed")"
+            digest="${ref##*@}"
+            upstream="${ref%@*}"
+            # Pull by the recorded digest; a different digest is a hard failure.
+            pulled="$(mise exec -- crane digest "$ref")"
+            if [ "$pulled" != "$digest" ]; then
+              echo "$name: upstream returned $pulled, catalog records $digest" >&2
+              exit 1
+            fi
+            if [ "$(jq -r .provenance.signed <<< "$seed")" = "true" ]; then
+              upstream_issuer="$(jq -r .provenance.issuer <<< "$seed")"
+              upstream_identity="$(jq -r .provenance.identity <<< "$seed")"
+              mise exec -- cosign verify \
+                --certificate-identity "$upstream_identity" \
+                --certificate-oidc-issuer "$upstream_issuer" \
+                "$ref" > /dev/null
+              provenance="$(jq -nc --arg i "$upstream_issuer" --arg d "$upstream_identity" '{result: "verified", issuer: $i, identity: $d}')"
+            else
+              echo "$name: upstream publishes no signature (unsigned-upstream)"
+              provenance='{"result":"unsigned-upstream"}'
+            fi
+            # GHCR creates a package from the repository token only when it is
+            # linked to the repository, so seed the link first. The copy itself
+            # stays bit-identical.
+            CRANE="mise exec -- crane" .github/scripts/link-mirror-package.sh "$MIRROR/$name"
+            mise exec -- crane copy "$ref" "$MIRROR/$name:$TAG"
+            copied="$(mise exec -- crane digest "$MIRROR/$name:$TAG")"
+            if [ "$copied" != "$digest" ]; then
+              echo "$name: mirror digest $copied differs from upstream $digest" >&2
+              exit 1
+            fi
+            mise exec -- cosign sign --yes "$MIRROR/$name@$digest"
+            mise exec -- cosign verify \
+              --certificate-identity "$IDENTITY" \
+              --certificate-oidc-issuer "$ISSUER" \
+              "$MIRROR/$name@$digest" > /dev/null
+            jq -nc --arg name "$name" --arg upstream "$upstream" --arg digest "$digest" \
+              --arg mirror "$MIRROR/$name@$digest" --argjson provenance "$provenance" --arg signer "$IDENTITY" \
+              '{key: $name, value: {upstream: $upstream, upstreamDigest: $digest, mirror: $mirror, provenance: $provenance, signer: $signer}}' >> entries.ndjson
+          done < approved.ndjson
+      - name: Write the platform image lock
+        if: steps.parallel.outputs.mirror_parallel != 'true'
+        run: |
+          jq -s --arg signer "$IDENTITY" \
+            '{version: 1, authorizedSigners: [$signer], entries: from_entries}' entries.ndjson \
+            > platform-images.lock.json
+          cat platform-images.lock.json
+      - name: Mirror, verify, and sign each approved platform image in parallel, then write the lock
+        if: steps.parallel.outputs.mirror_parallel == 'true'
         env:
           MIRROR_PARALLEL: "8"
         run: .github/scripts/mirror-platform-images.sh

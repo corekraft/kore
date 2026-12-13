@@ -446,7 +446,7 @@ test("the mirror job verifies the pulled digest, upstream provenance, and the co
   const order = [
     /crane digest "\$ref"/,
     /cosign verify \\\n\s+--certificate-identity "\$upstream_identity"/,
-    /link-mirror-package\.sh" "\$MIRROR\/\$name"/,
+    /link-mirror-package\.sh"? "\$MIRROR\/\$name"/,
     /crane copy "\$ref" "\$MIRROR\/\$name:\$TAG"/,
     /cosign sign --yes "\$MIRROR\/\$name@\$digest"/,
     /cosign verify \\\n\s+--certificate-identity "\$IDENTITY"/,
@@ -489,12 +489,41 @@ test("each mirror package is created linked to this repository before the bit-id
   assert.match(job, /\$copied" != "\$digest"/);
 });
 
-test("the mirror job runs the images in parallel through one script and writes the time", () => {
+test("the mirror job runs the parallel scripts only while mirror-parallel is on in the vps overlay, and the sequential loop otherwise", () => {
   const job = jobText("mirror");
+  assert.match(job, /\.features\["mirror-parallel"\]/);
+  assert.match(job, /infra\/environments\/vps\/environment\.yaml/);
+  assert.match(job, /if: steps\.parallel\.outputs\.mirror_parallel == 'true'/);
+  assert.equal(
+    job.match(/if: steps\.parallel\.outputs\.mirror_parallel != 'true'/g)
+      ?.length,
+    2,
+  );
   assert.match(job, /MIRROR_PARALLEL: "8"/);
   assert.match(job, /run: \.github\/scripts\/mirror-platform-images\.sh$/m);
   assert.match(mirrorScripts(), /xargs -n 1 -P "\$parallel"/);
   assert.match(mirrorScripts(), /GITHUB_STEP_SUMMARY/);
+});
+
+test("the mirror-parallel flag is declared and off in the catalog and every overlay it applies to", () => {
+  const flags = JSON.parse(
+    readFileSync(join(root, "infra/catalog/flags.yaml"), "utf8"),
+  );
+  const entry = JSON.stringify(flags).match(
+    /\{"name":"mirror-parallel"[^}]*\}/,
+  );
+  assert.ok(entry, "catalog entry");
+  const applies = JSON.parse(entry[0]).applies;
+  assert.deepEqual(applies, ["local", "vps", "managed-example"]);
+  for (const environment of applies) {
+    const overlay = JSON.parse(
+      readFileSync(
+        join(root, "infra/environments", environment, "environment.yaml"),
+        "utf8",
+      ),
+    );
+    assert.equal(overlay.features["mirror-parallel"], false, environment);
+  }
 });
 
 test("the mirror job emits a versioned platform image lock artifact beside the app lock", () => {
