@@ -458,7 +458,7 @@
       {
         "name": "gateway-namespace-marks",
         "kind": "feature",
-        "applies": ["vps", "managed-example"]
+        "applies": ["vps", "managed-example", "nonprod", "prod"]
       },
       {
         "name": "openbao",
