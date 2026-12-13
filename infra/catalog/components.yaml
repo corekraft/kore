@@ -891,7 +891,8 @@
             "keycloak-provider",
             "kore-postgresql-api",
             "kore-crossplane-functions",
-            "kore-platform-config"
+            "kore-platform-config",
+            "kore-platform-dns"
           ],
         "timeout": "10m",
         "values": ["infra/environments/common/values/platform-backstage.yaml"],
