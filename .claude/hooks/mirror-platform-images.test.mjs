@@ -41,6 +41,7 @@ case "$tool $sub" in
     [ "$1" = "--yes" ] && shift
     ref="$1"
     case "$ref" in *"/\${FAKE_FAIL_SIGN:-no-such-image}@"*) echo "fake sigstore refused $ref" >&2; exit 1 ;; esac
+    case "$ref" in *"/\${FAKE_KILL_IMAGE_SCRIPT:-no-such-image}@"*) kill -9 "$(ps -o ppid= -p "$PPID" | tr -d ' ')" ;; esac
     if [ -n "\${FAKE_BARRIER:-}" ]; then
       touch "$FAKE_BARRIER/$(echo "$ref" | tr '/:@' '___')"
       for _ in $(seq 1 100); do
@@ -162,6 +163,18 @@ test("one failed image fails the job, names the image, and leaves no lock", () =
   assert.notEqual(result.status, 0);
   assert.match(result.stdout, /::error::mirror failed for: mid /);
   assert.match(result.stdout, /::group::mirror mid/);
+  assert.equal(result.lock, undefined);
+});
+
+test("a mirror that dies without naming its image still fails the job with the xargs status", () => {
+  const ctx = setup(names);
+  const result = run(ctx, { FAKE_KILL_IMAGE_SCRIPT: "mid" });
+  rmSync(ctx.dir, { recursive: true });
+  assert.notEqual(result.status, 0);
+  assert.match(
+    result.stdout,
+    /::error::mirror failed for: an image that left no name \(xargs status \d+\)/,
+  );
   assert.equal(result.lock, undefined);
 });
 
