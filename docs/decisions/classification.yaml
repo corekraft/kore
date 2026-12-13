@@ -1197,4 +1197,19 @@
       "home": "evidence-activation",
       "why": "A live proof on kore-nonprod clears the same flag for kore-prod, with no separate prod live run and no waiver.",
     },
+  "0269":
+    {
+      "home": "name-serving",
+      "why": "The public ports of the ingress host route names to a cluster's Gateway, which is Name serving's resource.",
+    },
+  "0270":
+    {
+      "home": "factory",
+      "why": "The gh wrapper on the agent hosts routes known reads to the kore-reader App, in the agents role and the harness flag, which are the factory's delivery and agent tooling.",
+    },
+  "0271":
+    {
+      "home": "kore-api",
+      "why": "The Kore API is the only source of truth for tenant objects, which it keeps in PostgreSQL, so the Kore API domain decides it.",
+    },
 }

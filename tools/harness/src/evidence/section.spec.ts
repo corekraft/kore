@@ -2,9 +2,11 @@ import { createHash } from "node:crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { inlineCode, mermaid, renderOutput } from "./output.js";
 import {
+  DIAGRAM_SKIP,
   digestOf,
   hasDeclaration,
   NO_PROOF_SKIP,
+  PROOF_SKIP,
   renderSection,
   sectionIn,
   spliceSection,
@@ -18,7 +20,7 @@ vi.mock("./output.js", () => ({
 
 const HEAD = "0123456789abcdef0123456789abcdef01234567";
 const SKIPS =
-  "### Diagram\n\nSkipped: this profile needs no diagram, and none was given (ADR 0195).\n\n### Proof\n\nSkipped: no `--test` was given, so harness pr evidence ran no test at the merge base (ADR 0195).\n";
+  "### Diagram\n\nSkipped: this profile needs no diagram, and none was given (see [Every pull request carries evidence tied to its head commit](https://github.com/corekraft/kore/blob/main/docs/decisions/0195-every-pull-request-carries-evidence-tied-to-its-head-commit.md)).\n\n### Proof\n\nSkipped: no `--test` was given, so harness pr evidence ran no test at the merge base (see [Every pull request carries evidence tied to its head commit](https://github.com/corekraft/kore/blob/main/docs/decisions/0195-every-pull-request-carries-evidence-tied-to-its-head-commit.md)).\n";
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -114,7 +116,7 @@ describe("renderSection writes the Proof part from the named tests at the merge 
   const BASE = "fedcba9876543210fedcba9876543210fedcba98";
   const RUN = { command: "npm test", code: 0, output: "ok\n" };
   const DIAGRAM =
-    "### Diagram\n\nSkipped: this profile needs no diagram, and none was given (ADR 0195).\n\n";
+    "### Diagram\n\nSkipped: this profile needs no diagram, and none was given (see [Every pull request carries evidence tied to its head commit](https://github.com/corekraft/kore/blob/main/docs/decisions/0195-every-pull-request-carries-evidence-tied-to-its-head-commit.md)).\n\n";
 
   it("shows the test files applied, and each named test's verdict and output in place of the skip", () => {
     expect(
@@ -184,7 +186,7 @@ describe("renderSection says a named test that matched no test does not prove th
         },
       }),
     ).toBe(
-      `## Evidence\n\nHead: <code ${HEAD}>\n\n### Run\n\n<code npm test> exits 0\n\n<output ok\n>\n\n### Diagram\n\nSkipped: this profile needs no diagram, and none was given (ADR 0195).\n\n### Proof\n\nNo test file changed, so each named test runs unchanged at the merge base <code fedcba9876543210fedcba9876543210fedcba98>.\n\n<code npx vitest run typo> exits 1 at the merge base <code fedcba9876543210fedcba9876543210fedcba98> and matched no test, so it does not prove the change.\n\n<output No test files found, exiting with code 1\n>\n`,
+      `## Evidence\n\nHead: <code ${HEAD}>\n\n### Run\n\n<code npm test> exits 0\n\n<output ok\n>\n\n### Diagram\n\nSkipped: this profile needs no diagram, and none was given (see [Every pull request carries evidence tied to its head commit](https://github.com/corekraft/kore/blob/main/docs/decisions/0195-every-pull-request-carries-evidence-tied-to-its-head-commit.md)).\n\n### Proof\n\nNo test file changed, so each named test runs unchanged at the merge base <code fedcba9876543210fedcba9876543210fedcba98>.\n\n<code npx vitest run typo> exits 1 at the merge base <code fedcba9876543210fedcba9876543210fedcba98> and matched no test, so it does not prove the change.\n\n<output No test files found, exiting with code 1\n>\n`,
     );
   });
 });
@@ -308,4 +310,21 @@ describe("the stated docs-only Proof skip", () => {
     );
     expect(NO_PROOF_SKIP).not.toContain("CI check");
   });
+});
+
+const EVIDENCE_DECISION_CITATION =
+  "[Every pull request carries evidence tied to its head commit](https://github.com/corekraft/kore/blob/main/docs/decisions/0195-every-pull-request-carries-evidence-tied-to-its-head-commit.md)";
+
+describe("the skip texts cite the evidence decision by its title and link", () => {
+  it.each([
+    ["Diagram", DIAGRAM_SKIP],
+    ["Proof", PROOF_SKIP],
+    ["docs-only Proof", NO_PROOF_SKIP],
+  ])(
+    "the %s skip names the decision by its title and link, never by number",
+    (_name, text) => {
+      expect(text).toContain(EVIDENCE_DECISION_CITATION);
+      expect(text).not.toContain("ADR 0195");
+    },
+  );
 });

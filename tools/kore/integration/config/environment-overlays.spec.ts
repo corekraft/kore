@@ -36,17 +36,37 @@ test("the prod overlay is the kore-prod VM with one node, 12 vCPU, 32 GiB and 10
   assert.equal(isProduction(environment), true);
 });
 
-test("the nonprod and prod overlays turn on in-cluster-ca and gateway-namespace-marks and no other feature flag", async () => {
+test("the nonprod and prod overlays turn on no feature flag, so in-cluster-ca and gateway-namespace-marks wait for their own activation", async () => {
   for (const name of ["nonprod", "prod"]) {
     const { environment } = await loadRepository(name);
     const on = Object.entries(environment.features ?? {})
       .filter(([, value]) => value !== false)
       .map(([flag]) => flag);
-    assert.deepEqual(
-      on,
-      ["gateway-namespace-marks", "in-cluster-ca"],
-      `${name} turns on ${on.join(", ")}`,
-    );
+    assert.deepEqual(on, [], `${name} turns on ${on.join(", ")}`);
+  }
+});
+
+test("the nonprod and prod overlays declare the Undercurrent flags and the shared gateway, each one off", async () => {
+  const declared = [
+    "undercurrent-delivery",
+    "golden-path-databases",
+    "in-cluster-ca",
+    "platform-shared-gateway",
+  ];
+  for (const name of ["nonprod", "prod"]) {
+    const { environment } = await loadRepository(name);
+    for (const flag of declared) {
+      assert.equal(environment.features?.[flag], false, `${name} ${flag}`);
+    }
+  }
+});
+
+test("the nonprod and prod overlays declare the acme-dns01 and acme-issuers flags, each one off", async () => {
+  for (const name of ["nonprod", "prod"]) {
+    const { environment } = await loadRepository(name);
+    for (const flag of ["acme-dns01", "acme-issuers"]) {
+      assert.equal(environment.features?.[flag], false, `${name} ${flag}`);
+    }
   }
 });
 
@@ -68,7 +88,11 @@ test("each kube context is unique among every overlay, so no two overlays point 
       return environment.kubeContext;
     }),
   );
-  assert.equal(new Set(contexts).size, everyOverlay.length, contexts.join(", "));
+  assert.equal(
+    new Set(contexts).size,
+    everyOverlay.length,
+    contexts.join(", "),
+  );
 });
 
 test("the vps overlay still targets kore-vps as a production environment", async () => {
@@ -82,7 +106,10 @@ test("every feature the nonprod and prod overlays declare applies to that overla
     const repository = await loadRepository(name);
     for (const flag of Object.keys(repository.environment.features ?? {})) {
       const entry = flagEntry(repository.flags, flag);
-      assert.ok(entry?.applies.includes(name), `${flag} does not apply to ${name}`);
+      assert.ok(
+        entry?.applies.includes(name),
+        `${flag} does not apply to ${name}`,
+      );
     }
   }
 });
@@ -99,9 +126,11 @@ test("the nonprod and prod overlays read their own image-policy values, a copy o
   const vps = await loadRepository("vps");
   for (const name of ["nonprod", "prod"]) {
     const repository = await loadRepository(name);
-    const paths = repository.environment.componentValues?.["kore-image-policy"] ?? [];
-    assert.deepEqual(paths, [`infra/environments/${name}/values/image-policy.yaml`]);
+    const paths =
+      repository.environment.componentValues?.["kore-image-policy"] ?? [];
+    assert.deepEqual(paths, [
+      `infra/environments/${name}/values/image-policy.yaml`,
+    ]);
     assert.deepEqual(repository.imageTrustValues, vps.imageTrustValues, name);
   }
 });
-

@@ -1,6 +1,8 @@
 import {
   activationProof,
   clearanceProof,
+  lockJudge,
+  nonprodProof,
   type ActivationProof,
   type OutcomeEnvironment,
   type OutcomeRecords,
@@ -14,6 +16,7 @@ export interface ProofTarget {
   release: ReleaseLock | undefined;
   production: boolean;
   accepted: () => Promise<boolean>;
+  nonprodAccepted?: (() => Promise<boolean>) | undefined;
 }
 
 export async function activationGate(
@@ -32,5 +35,17 @@ export async function activationGate(
     return found;
   }
   const cleared = await clearanceProof(repo, flag, environment, accepted);
-  return { proof: cleared, refused: found.refused };
+  if (
+    cleared !== undefined ||
+    !production ||
+    target.nonprodAccepted === undefined ||
+    !(await target.nonprodAccepted())
+  ) {
+    return { proof: cleared, refused: found.refused };
+  }
+  const nonprod = await nonprodProof(repo, flag, lockJudge(release));
+  return {
+    proof: nonprod.proof,
+    refused: [...found.refused, ...nonprod.refused],
+  };
 }

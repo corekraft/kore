@@ -119,6 +119,51 @@
     group: "{{ agents_user }}"
     mode: "0755"
 
+- name: Install the keyring package the gh reader wrapper's token needs
+  ansible.builtin.apt:
+    name:
+      - keyutils
+    state: present
+  when: agents_gh_reader_enabled
+
+- name: Install the gh reader wrapper ahead of the mise shim
+  ansible.builtin.copy:
+    src: gh-reader-wrapper
+    dest: "/home/{{ agents_user }}/.local/bin/gh"
+    owner: "{{ agents_user }}"
+    group: "{{ agents_user }}"
+    mode: "0755"
+  when: agents_gh_reader_enabled
+
+- name: Remove the gh reader wrapper while its flag is off
+  ansible.builtin.file:
+    path: "/home/{{ agents_user }}/.local/bin/gh"
+    state: absent
+  when: not agents_gh_reader_enabled
+
+- name: Create the agent's kore configuration directory
+  ansible.builtin.file:
+    path: "/home/{{ agents_user }}/.config/kore"
+    state: directory
+    owner: "{{ agents_user }}"
+    group: "{{ agents_user }}"
+  when: agents_gh_reader_enabled
+
+- name: Render the gh reader wrapper's configuration
+  ansible.builtin.template:
+    src: gh-reader.conf.j2
+    dest: "/home/{{ agents_user }}/.config/kore/gh-reader.conf"
+    owner: "{{ agents_user }}"
+    group: "{{ agents_user }}"
+    mode: "0644"
+  when: agents_gh_reader_enabled
+
+- name: Remove the gh reader wrapper's configuration while its flag is off
+  ansible.builtin.file:
+    path: "/home/{{ agents_user }}/.config/kore/gh-reader.conf"
+    state: absent
+  when: not agents_gh_reader_enabled
+
 - name: Remove the old herdr link and shim
   ansible.builtin.file:
     path: "{{ item }}"
@@ -350,6 +395,39 @@
   loop: "{{ agents_git_helpers.results }}"
   loop_control:
     label: "{{ item.item }}"
+
+- name: Read the agent's git identity
+  ansible.builtin.command:
+    argv: [git, config, --global, --get, "{{ item.key }}"]
+  become: true
+  become_user: "{{ agents_user }}"
+  register: agents_git_identity_read
+  changed_when: false
+  failed_when: agents_git_identity_read.rc not in [0, 1]
+  check_mode: false
+  loop:
+    - key: user.name
+      value: "{{ agents_git_user_name }}"
+    - key: user.email
+      value: "{{ agents_git_user_email }}"
+  loop_control:
+    label: "{{ item.key }}"
+
+- name: Set the agent's git identity
+  ansible.builtin.command:
+    argv:
+      - git
+      - config
+      - --global
+      - "{{ item.item.key }}"
+      - "{{ item.item.value }}"
+  become: true
+  become_user: "{{ agents_user }}"
+  changed_when: true
+  when: item.stdout != item.item.value
+  loop: "{{ agents_git_identity_read.results }}"
+  loop_control:
+    label: "{{ item.item.key }}"
 
 - name: Look for the kore-delivery unit on the agent's host
   ansible.builtin.stat:

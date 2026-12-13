@@ -8,6 +8,7 @@ export interface PushRun {
   conclusion: string | null;
   headSha: string;
   url: string;
+  attempt: number;
 }
 
 export type RedReason = "failed" | "running" | "unknown";
@@ -32,10 +33,12 @@ const VERB: Record<RedReason, string> = {
 };
 
 const REPAIR_LINE = /^Repairs: (\d+)$/gm;
+const FIRST_ATTEMPT = 1;
+const FULL_RUN_CLEAR = "gh workflow run full.yml --ref main";
 
 function reasonOf(run: PushRun): RedReason | undefined {
   if (run.status !== "completed") {
-    return "running";
+    return run.attempt === FIRST_ATTEMPT ? undefined : "running";
   }
   if (run.conclusion === "success") {
     return undefined;
@@ -65,12 +68,7 @@ export function redSummaryOf(red: readonly RedRun[]): string {
   return `main is red. ${red.map(runLine).join(" ")}`;
 }
 
-export function refusalOf(
-  red: readonly RedRun[],
-  pr: number,
-  repo: string,
-  rerun: string,
-): string {
+export function fixOf(red: readonly RedRun[], repo: string): string {
   const rerunIds = red
     .filter((entry) => entry.reason !== "running")
     .map((entry) => entry.run.id);
@@ -85,11 +83,22 @@ export function refusalOf(
     const repairs = rerunIds.map((id) => `\`Repairs: ${id}\``).join(", ");
     const noun = rerunIds.length === 1 ? "line" : "lines";
     fixes.push(
-      `${reruns}, or open a pull request whose body has the ${noun} ${repairs} and whose full run passes on its head`,
+      reruns,
+      `open a pull request whose body has the ${noun} ${repairs} and whose full run passes on its head`,
+      `while main stays red, have a person dispatch \`${FULL_RUN_CLEAR}\` and let it pass`,
     );
   }
   if (waitIds.length > 0) {
     fixes.push(`wait for run ${waitIds.join(", ")} to finish`);
   }
-  return `${redSummaryOf(red)} PR #${pr} was not merged. Fix it: ${fixes.join("; or ")}. Then rerun \`${rerun}\`. Check the red state with \`harness main-red status\`.`;
+  return fixes.join("; or ");
+}
+
+export function refusalOf(
+  red: readonly RedRun[],
+  pr: number,
+  repo: string,
+  rerun: string,
+): string {
+  return `${redSummaryOf(red)} PR #${pr} was not merged. Fix it: ${fixOf(red, repo)}. Then rerun \`${rerun}\`. Check the red state with \`harness main-red status\`.`;
 }

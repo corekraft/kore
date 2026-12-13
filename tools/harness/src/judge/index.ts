@@ -8,6 +8,8 @@ export {
 export { PATTERN_NONE_FLAG, patternNoneOn } from "./pattern-none-flag.js";
 export { ACTIVATION_FLAG, activationOn } from "./activation-flag.js";
 export { activationGate, type ProofTarget } from "./activation-gate.js";
+export { activationCheck, type ActivationInput } from "./activation.js";
+export type { OverlayPair } from "./activation-rule.js";
 export { headOutcomes } from "./activation-outcomes.js";
 export { runNoneReplay } from "./none-replay-run.js";
 export { bundledRuleSources } from "./rule-bundle.js";
@@ -221,4 +223,4 @@ export {
 } from "./queue-run.js";
 export { mainRedGate, type GateOutcome } from "./main-red-gate.js";
 export { readMainRed, type MainRedRead } from "./main-red-read.js";
-export { MAIN_RED_RULE, redSummaryOf, type RedRun } from "./main-red.js";
+export { fixOf, MAIN_RED_RULE, redSummaryOf, type RedRun } from "./main-red.js";

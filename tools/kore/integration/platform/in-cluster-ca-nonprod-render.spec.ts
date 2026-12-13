@@ -9,6 +9,20 @@ import {
 import { helmTemplateArgs } from "../../src/platform/index.js";
 import { withAbsoluteChart } from "../../src/testing/index.js";
 
+async function nonprodWithInClusterCa(): Promise<Repository> {
+  const repository = await loadRepository("nonprod");
+  return {
+    ...repository,
+    environment: {
+      ...repository.environment,
+      features: {
+        ...repository.environment.features,
+        "in-cluster-ca": true,
+      },
+    },
+  };
+}
+
 function renderCertificate(repository: Repository): string {
   const component = repository.catalog.components.find(
     (c) => c.name === "kore-local-tls",
@@ -36,7 +50,7 @@ function documentsNamed(output: string, kind: string, name: string): string[] {
 }
 
 test("the nonprod platform-certificate chart renders the kore-local-ca ClusterIssuer with in-cluster-ca on", async () => {
-  const repository = await loadRepository("nonprod");
+  const repository = await nonprodWithInClusterCa();
   assert.ok(
     enabledComponents(repository).some((c) => c.name === "kore-local-tls"),
     "kore-local-tls is enabled in nonprod",
@@ -49,7 +63,7 @@ test("the nonprod platform-certificate chart renders the kore-local-ca ClusterIs
 });
 
 test("the nonprod platform-certificate chart signs with the kore-local-ca-key-pair Secret that cert-manager creates", async () => {
-  const repository = await loadRepository("nonprod");
+  const repository = await nonprodWithInClusterCa();
   const output = renderCertificate(repository);
   const [issuer] = documentsNamed(output, "ClusterIssuer", "kore-local-ca");
   assert.match(

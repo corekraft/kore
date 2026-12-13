@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  dispatchedMainRunListArgs,
   FULL_JOB,
   FULL_WORKFLOW,
   fullRunListArgs,
@@ -8,6 +9,27 @@ import {
   typed,
   viewArgs,
 } from "./full-run-args.js";
+
+describe("dispatchedMainRunListArgs lists the full.yml dispatch runs on main", () => {
+  it("asks for up to 100 dispatch runs on main with their id, head, status and conclusion", () => {
+    expect(dispatchedMainRunListArgs("corekraft/kore")).toEqual([
+      "run",
+      "list",
+      "--repo",
+      "corekraft/kore",
+      "--workflow",
+      "full.yml",
+      "--branch",
+      "main",
+      "--event",
+      "workflow_dispatch",
+      "--limit",
+      "100",
+      "--json",
+      "databaseId,headSha,status,conclusion",
+    ]);
+  });
+});
 
 describe("fullRunListArgs lists the full.yml dispatch runs of a repository", () => {
   it("asks for up to 100 dispatch runs with their id, head, status and url", () => {

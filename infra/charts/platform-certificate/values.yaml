@@ -16,6 +16,7 @@ acmeIssuers:
       sectionName: http
 acmeDns01:
   zone: ""
+  solverZone: ""
   suborgs: []
   foreignNames: []
   certificateIssuer: letsencrypt-staging
