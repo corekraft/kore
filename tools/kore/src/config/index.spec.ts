@@ -260,7 +260,6 @@ const entryPoints = [
   "registryPlan",
   "registryPruneFlag",
   "registryTailnetForwardFlag",
-  "releaseIntegrationParallelFlag",
   "releaseOwner",
   "releaseRecoveryArgocdRefusalFlag",
   "releaseVerifySubjects",
@@ -295,8 +294,9 @@ const entryPoints = [
   "withBackstageAfterConfig",
 ];
 
-test("the config barrel exposes exactly the entry points other domains use", () =>
-  expect(Object.keys(config).sort()).toEqual(entryPoints));
+test("the config barrel exposes exactly the entry points other domains use", () => {
+  expect(Object.keys(config).sort()).toEqual(entryPoints);
+});
 
 test("the barrel exports the database entry types, which have no runtime value, so a removed type fails the typecheck", () => {
   expectTypeOf<config.DatabaseEntry>().toHaveProperty("retentionPolicy");
