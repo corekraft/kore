@@ -62,7 +62,7 @@
       "golden-path-follow-proof": false,
       "k3s-kubelet-reserves": false,
       "undercurrent-delivery": true,
-      "golden-path-databases": true,
+      "golden-path-databases": false,
       "in-cluster-ca": false,
       "platform-shared-gateway": true,
       "golden-path-signin": true,
