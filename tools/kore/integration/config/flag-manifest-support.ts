@@ -1,7 +1,4 @@
-import {
-  loadRepository,
-  validateRepository,
-} from "../../src/config/index.js";
+import { loadRepository, validateRepository } from "../../src/config/index.js";
 import type { Repository } from "../../src/config/index.js";
 
 export const vpsAppliedFlags = [
@@ -9,6 +6,7 @@ export const vpsAppliedFlags = [
   "autoscaling-defaults",
   "gateway-class-change-release",
   "app-repository-plaintext-scan",
+  "app-eval-identity-source",
   "gateway-rollback-order",
   "ingress-agentgateway",
   "agentgateway-data-plane-metrics",

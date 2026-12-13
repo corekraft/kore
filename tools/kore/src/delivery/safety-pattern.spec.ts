@@ -1,5 +1,9 @@
 import { expect, test } from "vitest";
-import { patternFailures, safetyTrailer } from "./safety-pattern.js";
+import {
+  identityTrailer,
+  patternFailures,
+  safetyTrailer,
+} from "./safety-pattern.js";
 
 test("the safety pattern is read from the Safety-pattern trailer of the head commit", () => {
   expect(
@@ -121,6 +125,116 @@ test("a feature-flagged claim is not forced where no new flag or migration chang
       pattern: "feature-flagged",
       changedPaths: ["src/app.ts"],
       newFlags: [],
+    }),
+  ).toEqual([]);
+});
+
+test("the identity test is read from the Identity-test trailer of the head commit", () => {
+  expect(
+    identityTrailer(
+      "refactor: name the scheme\n\nSafety-pattern: no-behaviour-change\nIdentity-test: src/scheme.spec.ts\n",
+    ),
+  ).toBe("src/scheme.spec.ts");
+});
+
+test("a head commit with no Identity-test trailer reads as no identity test", () => {
+  expect(
+    identityTrailer("refactor: a\n\nSafety-pattern: no-behaviour-change\n"),
+  ).toBeUndefined();
+});
+
+test("with the identity source off, a source change under no-behaviour-change fails as it does today, even with a valid trailer", () => {
+  expect(
+    patternFailures({
+      pattern: "no-behaviour-change",
+      changedPaths: ["src/scheme.ts", "src/scheme.spec.ts"],
+      newFlags: [],
+    }),
+  ).toEqual([
+    "no-behaviour-change allows only tests and docs; these changed files are not: src/scheme.ts",
+  ]);
+});
+
+test("with the identity source on, a source file passes when the head commit names a test file that the same change touched", () => {
+  expect(
+    patternFailures({
+      pattern: "no-behaviour-change",
+      changedPaths: ["src/scheme.ts", "src/scheme.spec.ts"],
+      newFlags: [],
+      identity: { test: "src/scheme.spec.ts" },
+    }),
+  ).toEqual([]);
+});
+
+test("with the identity source on, a source file with no Identity-test trailer fails and the failure names the trailer", () => {
+  expect(
+    patternFailures({
+      pattern: "no-behaviour-change",
+      changedPaths: ["src/scheme.ts", "src/scheme.spec.ts"],
+      newFlags: [],
+      identity: { test: undefined },
+    }),
+  ).toEqual([
+    "no-behaviour-change changed src/scheme.ts, which is not a test or a doc, and the head commit has no Identity-test trailer; add the trailer Identity-test: <path of a test file this change adds or changes>",
+  ]);
+});
+
+test("with the identity source on, a trailer for a file that the change did not touch fails and the failure names the trailer", () => {
+  expect(
+    patternFailures({
+      pattern: "no-behaviour-change",
+      changedPaths: ["src/scheme.ts"],
+      newFlags: [],
+      identity: { test: "src/scheme.spec.ts" },
+    }),
+  ).toEqual([
+    "no-behaviour-change changed src/scheme.ts, which is not a test or a doc, and the Identity-test trailer names src/scheme.spec.ts, which this change does not add or change; name a test file in the change",
+  ]);
+});
+
+test("with the identity source on, a trailer for a file that is not a test fails and the failure names the trailer", () => {
+  expect(
+    patternFailures({
+      pattern: "no-behaviour-change",
+      changedPaths: ["src/scheme.ts", "src/other.ts"],
+      newFlags: [],
+      identity: { test: "src/other.ts" },
+    }),
+  ).toEqual([
+    "no-behaviour-change changed src/scheme.ts, src/other.ts, which are not a test or a doc, and the Identity-test trailer names src/other.ts, which is not a test file; name a spec or test file",
+  ]);
+});
+
+test("with the identity source on, a change under .github/ alone passes with no trailer", () => {
+  expect(
+    patternFailures({
+      pattern: "no-behaviour-change",
+      changedPaths: [".github/workflows/ci.yml"],
+      newFlags: [],
+      identity: { test: undefined },
+    }),
+  ).toEqual([]);
+});
+
+test("with the identity source off, a change under .github/ fails as it does today", () => {
+  expect(
+    patternFailures({
+      pattern: "no-behaviour-change",
+      changedPaths: [".github/workflows/ci.yml"],
+      newFlags: [],
+    }),
+  ).toEqual([
+    "no-behaviour-change allows only tests and docs; these changed files are not: .github/workflows/ci.yml",
+  ]);
+});
+
+test("the identity source does not relax any pattern other than no-behaviour-change", () => {
+  expect(
+    patternFailures({
+      pattern: "feature-flagged",
+      changedPaths: ["src/scheme.ts"],
+      newFlags: ["leads.new-checkout"],
+      identity: { test: "src/scheme.spec.ts" },
     }),
   ).toEqual([]);
 });

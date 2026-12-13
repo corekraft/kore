@@ -160,6 +160,30 @@ test("--plaintext-scan passes the command's runner and the app directory to the 
   );
 });
 
+test("an eval without --identity-source does not accept an identity trailer", async () => {
+  await evalCommand(
+    fakeContext({ parsed: parsedArgs(flags, ["/work/leads"]) }),
+  );
+  expect(evaluateApp).toHaveBeenCalledWith(
+    expect.anything(),
+    expect.objectContaining({ identitySource: false }),
+  );
+});
+
+test("--identity-source tells the evaluation to accept an Identity-test trailer", async () => {
+  await evalCommand(
+    fakeContext({
+      parsed: parsedArgs({ ...flags, "identity-source": true }, [
+        "/work/leads",
+      ]),
+    }),
+  );
+  expect(evaluateApp).toHaveBeenCalledWith(
+    expect.anything(),
+    expect.objectContaining({ identitySource: true }),
+  );
+});
+
 test("an eval without --carries-plan is not the carrier, so it attests the empty plan", async () => {
   await evalCommand(
     fakeContext({ parsed: parsedArgs(flags, ["/work/leads"]) }),

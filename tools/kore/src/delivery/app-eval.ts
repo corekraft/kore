@@ -12,7 +12,12 @@ import {
   type CarrierInput,
   type CarrierResult,
 } from "./migration-carrier.js";
-import { patternFailures, safetyTrailer } from "./safety-pattern.js";
+import {
+  identityTrailer,
+  patternFailures,
+  safetyTrailer,
+  type PatternInput,
+} from "./safety-pattern.js";
 import {
   plaintextFailures,
   type PlaintextScanInput,
@@ -34,6 +39,7 @@ export interface EvalInput {
   carriesPlan?: boolean | undefined;
   n1?: CarrierInput["n1"];
   plaintextScan?: PlaintextScanInput | undefined;
+  identitySource?: boolean | undefined;
 }
 
 export interface EvalAttestations {
@@ -77,14 +83,16 @@ export async function evaluateApp(
     retiredFlags: retiredFlagNames(base, flags.manifest),
     n1: input.n1,
   });
-  const plaintext =
-    input.plaintextScan === undefined
-      ? []
-      : await plaintextFailures(source, input.plaintextScan);
+  const plaintext = await scanFailures(source, input);
   const failures = [
     ...candidate.failures,
     ...flags.failures,
-    ...patternFailures({ pattern, changedPaths, newFlags }),
+    ...patternFailures({
+      pattern,
+      changedPaths,
+      newFlags,
+      ...identityInput(input, message),
+    }),
     ...migrations.failures,
     ...plaintext,
   ];
@@ -118,6 +126,24 @@ export async function evaluateApp(
       scanned: input.plaintextScan !== undefined,
     }),
   };
+}
+
+async function scanFailures(
+  source: AppSource,
+  input: EvalInput,
+): Promise<string[]> {
+  return input.plaintextScan === undefined
+    ? []
+    : plaintextFailures(source, input.plaintextScan);
+}
+
+function identityInput(
+  input: EvalInput,
+  message: string,
+): Pick<PatternInput, "identity"> {
+  return input.identitySource === true
+    ? { identity: { test: identityTrailer(message) } }
+    : {};
 }
 
 async function readManifest(source: AppSource): Promise<ParsedManifest> {

@@ -33,6 +33,11 @@
         "applies": ["local", "vps", "managed-example"]
       },
       {
+        "name": "app-eval-identity-source",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example"]
+      },
+      {
         "name": "gateway-rollback-order",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example"]
