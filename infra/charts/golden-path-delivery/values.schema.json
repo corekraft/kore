@@ -283,6 +283,16 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 190
+            },
+            "externalParent": {
+              "description": "Set by kore only while app-route-external-parent is on: the external Gateway that each shared route names as a second parent, on its https-platform listener. Absent, the sync passes no such parameter.",
+              "type": "object",
+              "required": ["name", "namespace"],
+              "additionalProperties": false,
+              "properties": {
+                "name": { "type": "string", "minLength": 1 },
+                "namespace": { "type": "string", "minLength": 1 }
+              }
             }
           }
         }

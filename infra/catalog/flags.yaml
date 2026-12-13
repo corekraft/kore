@@ -923,6 +923,12 @@
         "kind": "feature",
         "applies": ["nonprod", "prod"],
         "requires": ["app-delivery"]
+      },
+      {
+        "name": "app-route-external-parent",
+        "kind": "feature",
+        "applies": ["nonprod", "prod"],
+        "requires": ["external-gateway-static-listener", "app-delivery"]
       }
     ]
 }

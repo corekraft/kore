@@ -57,6 +57,7 @@
       "service-probes": false,
       "workload-defaults-admission": false,
       "app-image-ghcr-pull": false,
+      "app-route-external-parent": false,
       "external-gateway-suborg-routes": false,
       "backstage-after-config": false,
       "gateway-cluster-ip": false,
