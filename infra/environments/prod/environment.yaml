@@ -31,8 +31,8 @@
     },
   "platform":
     {
-      "domain": "kore.internal",
-      "internalDomain": "internal.kore.internal",
+      "domain": "corekraft.ca",
+      "internalDomain": "internal.corekraft.ca",
       "organizationId": "platform"
     },
   "gateways":

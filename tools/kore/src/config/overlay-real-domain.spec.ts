@@ -72,24 +72,58 @@ test("keeps the nonprod domains and external issuer while overlay-real-domain is
   expect(gateOverlayRealDomain(environment)).toStrictEqual(environment);
 });
 
-test("leaves prod's domains and external issuer unchanged while overlay-real-domain is off, because prod holds no value", () => {
+const prodPlatform = {
+  domain: "corekraft.ca",
+  internalDomain: "internal.corekraft.ca",
+  organizationId: "platform",
+};
+const prodGateways = {
+  internal: {
+    namespace: "kore-system",
+    name: "kore-gateway",
+    port: 443,
+    issuer: "kore-local-ca",
+  },
+  external: {
+    namespace: "kore-system",
+    name: "kore-gateway-external",
+    port: 443,
+    issuer: "letsencrypt-production",
+  },
+};
+
+test("holds the prod domains at their placeholders while overlay-real-domain is off, and keeps the prod external issuer", () => {
   vi.mocked(featureEnabled).mockReturnValue(false);
+  expect(
+    gateOverlayRealDomain(
+      fakeEnvironment({
+        name: "prod",
+        features: { "overlay-real-domain": false },
+        platform: prodPlatform,
+        gateways: prodGateways,
+      }),
+    ),
+  ).toStrictEqual(
+    fakeEnvironment({
+      name: "prod",
+      features: { "overlay-real-domain": false },
+      platform: {
+        domain: "kore.internal",
+        internalDomain: "internal.kore.internal",
+        organizationId: "platform",
+      },
+      gateways: prodGateways,
+    }),
+  );
+});
+
+test("keeps the prod domains and external issuer while overlay-real-domain is on", () => {
+  vi.mocked(featureEnabled).mockReturnValue(true);
   const environment = fakeEnvironment({
     name: "prod",
-    features: { "overlay-real-domain": false },
-    platform: {
-      domain: "kore.internal",
-      internalDomain: "internal.kore.internal",
-      organizationId: "platform",
-    },
-    gateways: {
-      external: {
-        namespace: "kore-system",
-        name: "kore-gateway-external",
-        port: 443,
-        issuer: "letsencrypt-production",
-      },
-    },
+    features: { "overlay-real-domain": true },
+    platform: prodPlatform,
+    gateways: prodGateways,
   });
   expect(gateOverlayRealDomain(environment)).toStrictEqual(environment);
 });

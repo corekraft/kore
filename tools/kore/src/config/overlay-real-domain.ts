@@ -1,40 +1,61 @@
 import { featureEnabled, overlayRealDomainFlag } from "./features.js";
 import type { Environment } from "./types.js";
 
-const nonprodName = "nonprod";
-const nonprodPlaceholders = {
-  domain: "kore.internal",
-  internalDomain: "internal.kore.internal",
-  externalIssuer: "letsencrypt-staging",
+type HeldValues = {
+  domain: string;
+  internalDomain: string;
+  externalIssuer?: string;
 };
 
+const heldValuesByEnvironment: ReadonlyMap<string, HeldValues> = new Map([
+  [
+    "nonprod",
+    {
+      domain: "kore.internal",
+      internalDomain: "internal.kore.internal",
+      externalIssuer: "letsencrypt-staging",
+    },
+  ],
+  [
+    "prod",
+    {
+      domain: "kore.internal",
+      internalDomain: "internal.kore.internal",
+    },
+  ],
+]);
+
 export function gateOverlayRealDomain(environment: Environment): Environment {
+  const held = heldValuesByEnvironment.get(environment.name);
   if (
-    environment.name !== nonprodName ||
+    held === undefined ||
     environment.platform === undefined ||
     environment.features?.[overlayRealDomainFlag] === undefined ||
     featureEnabled(environment, overlayRealDomainFlag)
   ) {
     return environment;
   }
-  const held: Environment = {
+  const withPlatform: Environment = {
     ...environment,
     platform: {
       ...environment.platform,
-      domain: nonprodPlaceholders.domain,
-      internalDomain: nonprodPlaceholders.internalDomain,
+      domain: held.domain,
+      internalDomain: held.internalDomain,
     },
   };
-  if (environment.gateways?.external === undefined) {
-    return held;
+  if (
+    held.externalIssuer === undefined ||
+    environment.gateways?.external === undefined
+  ) {
+    return withPlatform;
   }
   return {
-    ...held,
+    ...withPlatform,
     gateways: {
       ...environment.gateways,
       external: {
         ...environment.gateways.external,
-        issuer: nonprodPlaceholders.externalIssuer,
+        issuer: held.externalIssuer,
       },
     },
   };
