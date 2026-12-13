@@ -12,6 +12,4 @@ issue: https://github.com/corekraft/kore/issues/5436
 
 ## Context
 
-The owner took this idea from the Uber blog post on Vibe, its internal platform for AI-built apps (https://www.uber.com/ca/en/blog/ai-vibe-coding/), on 2026-12-13.
-
 It refines decision 6 of [Spec: the Kore API keeps tenant state as data, and app repositories register their own services](https://github.com/corekraft/kore/issues/5190). That decision has one operation catalog that makes the CLI, the MCP tools and the REST endpoints. This idea makes the MCP tools the main surface, and the console a client of them. Lane: kore-api-lead.

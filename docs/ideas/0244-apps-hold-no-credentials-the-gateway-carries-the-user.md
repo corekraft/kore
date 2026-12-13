@@ -12,6 +12,4 @@ issue: https://github.com/corekraft/kore/issues/5437
 
 ## Context
 
-The owner took this idea from the Uber blog post on Vibe, its internal platform for AI-built apps (https://www.uber.com/ca/en/blog/ai-vibe-coding/), on 2026-12-13.
-
 It is near the identity capability: one platform OPA authorizer decides protected requests on their context. Research must find if Keycloak token exchange and agentgateway can carry the user identity to a backend. Lane: tenancy-lead.

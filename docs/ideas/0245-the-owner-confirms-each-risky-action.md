@@ -12,6 +12,4 @@ issue: https://github.com/corekraft/kore/issues/5438
 
 ## Context
 
-The owner took this idea from the Uber blog post on Vibe, its internal platform for AI-built apps (https://www.uber.com/ca/en/blog/ai-vibe-coding/), on 2026-12-13.
-
 Kore already asks for a second opt-in before it destroys retained data. This idea puts the same gate into the task layer of the Kore API, for each call from an agent. Lane: kore-api-lead.

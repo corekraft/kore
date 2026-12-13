@@ -12,6 +12,4 @@ issue: https://github.com/corekraft/kore/issues/5441
 
 ## Context
 
-The owner took this idea from the Uber blog post on Vibe, its internal platform for AI-built apps (https://www.uber.com/ca/en/blog/ai-vibe-coding/), on 2026-12-13.
-
 It uses the access model of the vision: products, teams and users. It extends the owner grant between services to people, groups and agents. Lane: kore-api-lead.

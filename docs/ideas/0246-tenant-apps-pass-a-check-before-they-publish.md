@@ -12,6 +12,4 @@ issue: https://github.com/corekraft/kore/issues/5439
 
 ## Context
 
-The owner took this idea from the Uber blog post on Vibe, its internal platform for AI-built apps (https://www.uber.com/ca/en/blog/ai-vibe-coding/), on 2026-12-13.
-
 It applies the Kore proof gate to tenant apps. It is near [Prove an app flag in a preview app inside prod before its real namespace](https://github.com/corekraft/kore/issues/1562). Research must find the number of staging slots and the test agent. Lane: app-delivery-lead.

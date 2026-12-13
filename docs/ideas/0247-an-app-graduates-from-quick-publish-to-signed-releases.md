@@ -12,6 +12,4 @@ issue: https://github.com/corekraft/kore/issues/5440
 
 ## Context
 
-The owner took this idea from the Uber blog post on Vibe, its internal platform for AI-built apps (https://www.uber.com/ca/en/blog/ai-vibe-coding/), on 2026-12-13.
-
 It adds a first tier to [Spec: the Kore API keeps tenant state as data, and app repositories register their own services](https://github.com/corekraft/kore/issues/5190). Lane: kore-api-lead.
