@@ -636,6 +636,20 @@ decisions; read one only when planning that area, and expect it to change.
 - [`docs/ideas/0278-reboot-upgrade-and-repair-take-one-path.md`](ideas/0278-reboot-upgrade-and-repair-take-one-path.md) — Planned reboots, host upgrades and repairs go through one disruption path with a capacity budget
 - [`docs/ideas/0279-build-once-sign-once-deploy-to-any-environment-in-five-minutes.md`](ideas/0279-build-once-sign-once-deploy-to-any-environment-in-five-minutes.md) — CI builds, packages and signs one release for each app version, and each environment deploys that release with its own values. Build, package, sign and push take less than five minutes
 - [`docs/ideas/0280-prove-nonprod-clears-prod-by-a-cluster-free-replay-in-local.md`](ideas/0280-prove-nonprod-clears-prod-by-a-cluster-free-replay-in-local.md) — Prove nonprod-clears-prod by a cluster-free replay in local
+- [`docs/ideas/0281-prove-gateway-cluster-ip-on-kore-nonprod-run-12.md`](ideas/0281-prove-gateway-cluster-ip-on-kore-nonprod-run-12.md) — Run 12 on kore-nonprod ran with gateway-cluster-ip on and passed
+- [`docs/ideas/0282-prove-platform-dns-fixed-service-on-kore-nonprod-run-12.md`](ideas/0282-prove-platform-dns-fixed-service-on-kore-nonprod-run-12.md) — Run 12 on kore-nonprod ran with platform-dns-fixed-service on and passed
+- [`docs/ideas/0283-prove-gateway-namespace-marks-on-kore-nonprod-run-12.md`](ideas/0283-prove-gateway-namespace-marks-on-kore-nonprod-run-12.md) — Run 12 on kore-nonprod ran with gateway-namespace-marks on and passed
+- [`docs/ideas/0284-prove-platform-shared-gateway-on-kore-nonprod-run-12.md`](ideas/0284-prove-platform-shared-gateway-on-kore-nonprod-run-12.md) — Run 12 on kore-nonprod ran with platform-shared-gateway on and passed
+- [`docs/ideas/0285-prove-platform-organization-service-apis-on-kore-nonprod-run-12.md`](ideas/0285-prove-platform-organization-service-apis-on-kore-nonprod-run-12.md) — Run 12 on kore-nonprod ran with platform-organization-service-apis on and passed
+- [`docs/ideas/0286-prove-platform-portal-on-kore-nonprod-run-12.md`](ideas/0286-prove-platform-portal-on-kore-nonprod-run-12.md) — Run 12 on kore-nonprod ran with platform-portal on and passed
+- [`docs/ideas/0287-prove-undercurrent-delivery-on-kore-nonprod-run-12.md`](ideas/0287-prove-undercurrent-delivery-on-kore-nonprod-run-12.md) — Run 12 on kore-nonprod ran with undercurrent-delivery on and passed
+- [`docs/ideas/0288-prove-platform-argocd-delivery-on-kore-nonprod-run-12.md`](ideas/0288-prove-platform-argocd-delivery-on-kore-nonprod-run-12.md) — Run 12 on kore-nonprod ran with platform-argocd-delivery on and passed
+- [`docs/ideas/0289-prove-app-env-record-filter-on-kore-nonprod-run-12.md`](ideas/0289-prove-app-env-record-filter-on-kore-nonprod-run-12.md) — Run 12 on kore-nonprod ran with app-env-record-filter on and passed
+- [`docs/ideas/0290-prove-app-host-platform-organization-on-kore-nonprod-run-12.md`](ideas/0290-prove-app-host-platform-organization-on-kore-nonprod-run-12.md) — Run 12 on kore-nonprod ran with app-host-platform-organization on and passed
+- [`docs/ideas/0291-prove-sealed-secrets-on-kore-nonprod-run-12.md`](ideas/0291-prove-sealed-secrets-on-kore-nonprod-run-12.md) — Run 12 on kore-nonprod ran with sealed-secrets on and passed
+- [`docs/ideas/0292-prove-postgresql-image-mirror-on-kore-nonprod-run-12.md`](ideas/0292-prove-postgresql-image-mirror-on-kore-nonprod-run-12.md) — Run 12 on kore-nonprod ran with postgresql-image-mirror on and passed
+- [`docs/ideas/0293-prove-backstage-after-config-on-kore-nonprod-run-12.md`](ideas/0293-prove-backstage-after-config-on-kore-nonprod-run-12.md) — Run 12 on kore-nonprod ran with backstage-after-config on and passed
+- [`docs/ideas/0294-prove-golden-path-signin-on-kore-nonprod-run-12.md`](ideas/0294-prove-golden-path-signin-on-kore-nonprod-run-12.md) — Run 12 on kore-nonprod ran with golden-path-signin on and passed
 
 ## Operations and Guides
 

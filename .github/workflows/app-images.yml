@@ -294,6 +294,20 @@ jobs:
             exit 1
           fi
           echo "identity_source=$value" >> "$GITHUB_OUTPUT"
+      - name: Read the published-range value from the vps overlay at the platform commit the caller pinned
+        id: range
+        working-directory: platform
+        run: |
+          set -euo pipefail
+          overlay="infra/environments/vps/environment.yaml"
+          key="app-eval-published-range"
+          filter='.features["app-eval-published-range"] | if type == "boolean" then tostring else error("not a boolean") end'
+          fix="set features.$key in $overlay to a JSON boolean, true or false, on main in corekraft/kore, move the caller's app-images.yml pin to that commit, then rerun the workflow"
+          if ! value="$(jq -r "$filter" "$overlay")"; then
+            echo "app-images cannot read $key from $overlay: the file is missing, unreadable, not JSON, or has no boolean there, so nothing is evaluated or signed. Fix: $fix." >&2
+            exit 1
+          fi
+          echo "published_range=$value" >> "$GITHUB_OUTPUT"
       - name: Check each image name's visibility before any registry write
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -445,6 +459,60 @@ jobs:
               >> "$OUT/candidates.ndjson"
           done 3< "$OUT/images.ndjson"
           cat "$OUT/candidates.ndjson"
+      - name: Find the last published commit of each image
+        working-directory: platform
+        env:
+          PUBLISHED_RANGE: ${{ steps.range.outputs.published_range }}
+        run: |
+          set -euo pipefail
+          if [[ "${PUBLISHED_RANGE:-}" != "true" ]]; then
+            exit 0
+          fi
+          fix="Check the registry login for $REGISTRY and that this job holds packages: write, then rerun the workflow"
+          while read -r -u 3 candidate; do
+            name="$(jq -r .name <<< "$candidate")"
+            ref="$(jq -r .ref <<< "$candidate")"
+            err="$OUT/$name.published.err"
+            if ! main="$(mise exec -- crane digest "$ref:published-main" 2> "$err")"; then
+              if grep -qi 'not found\|manifest unknown\|name unknown' "$err"; then
+                echo "$name: $ref:published-main is missing, so the eval base is github.event.before"
+                continue
+              fi
+              cat "$err" >&2
+              echo "$name: could not read $ref:published-main from the registry, so nothing is signed. $fix." >&2
+              exit 1
+            fi
+            if ! listing="$(mise exec -- crane ls "$ref" 2> "$err")"; then
+              cat "$err" >&2
+              echo "$name: could not list the tags of $ref, so nothing is signed. $fix." >&2
+              exit 1
+            fi
+            valid=()
+            while read -r tag; do
+              commit="${tag#published-}"
+              if [[ "$commit" == "$SHA" ]]; then
+                continue
+              fi
+              if ! tagged="$(mise exec -- crane digest "$ref:$tag" 2> "$err")"; then
+                cat "$err" >&2
+                echo "$name: could not read $ref:$tag from the registry, so nothing is signed. $fix." >&2
+                exit 1
+              fi
+              if [[ "$tagged" != "$main" ]]; then
+                continue
+              fi
+              if git -C "$APP" cat-file -e "${commit}^{commit}" 2> /dev/null && git -C "$APP" merge-base --is-ancestor "$commit" "$SHA"; then
+                valid+=("$commit")
+              fi
+            done < <(grep -E '^published-[0-9a-f]{40}$' <<< "$listing" || true)
+            if (( ${#valid[@]} == 0 )); then
+              echo "$name: $ref:published-main names $main, but no published-<sha> tag on that digest is an earlier commit of this push, so the eval base is github.event.before"
+              continue
+            fi
+            published="$(git -C "$APP" rev-list --no-walk=sorted "${valid[@]}" | sed -n 1p)"
+            echo "$published" > "$OUT/$name.base"
+            echo "$name: the eval base is the last published commit $published"
+          done 3< "$OUT/candidates.ndjson"
       - name: Evaluate each image; a failing eval stops the run before any signature
         working-directory: platform
         env:
@@ -495,8 +563,12 @@ jobs:
             if [[ "$(jq -r '.visibility // "private"' <<< "$candidate")" == "public" ]]; then
               image_scan=(--plaintext-scan)
             fi
+            base="$BASE"
+            if [[ -s "$OUT/$name.base" ]]; then
+              base="$(< "$OUT/$name.base")"
+            fi
             report="$OUT/$name.eval.json"
-            if ! mise exec -- node "$KORE" eval "$APP" --base "$BASE" --version "$version" \
+            if ! mise exec -- node "$KORE" eval "$APP" --base "$base" --version "$version" \
               --digest "$digest" --published "$published" --today "$today" "${extra[@]}" "${image_scan[@]}" "${identity[@]}" > "$report"; then
               cat "$report" >&2
               echo "$name: kore eval failed, so nothing is signed" >&2
@@ -563,4 +635,26 @@ jobs:
               echo "$name: the version tag $ref:$tag names $tagged, not the signed digest $digest, so it does not name the signed image. Check the tag in the registry, then rerun the workflow." >&2
               exit 1
             fi
+          done 3< "$OUT/candidates.ndjson"
+      - name: Tag each signed image published-main and published-sha
+        working-directory: platform
+        env:
+          PUBLISHED_RANGE: ${{ steps.range.outputs.published_range }}
+        run: |
+          set -euo pipefail
+          if [[ "${PUBLISHED_RANGE:-}" != "true" ]]; then
+            exit 0
+          fi
+          while read -r -u 3 candidate; do
+            name="$(jq -r .name <<< "$candidate")"
+            ref="$(jq -r .ref <<< "$candidate")"
+            digest="$(jq -r .digest <<< "$candidate")"
+            for tag in "published-$SHA" published-main; do
+              mise exec -- crane tag "$ref@$digest" "$tag"
+              tagged="$(mise exec -- crane digest "$ref:$tag")"
+              if [[ "$tagged" != "$digest" ]]; then
+                echo "$name: the tag $ref:$tag names $tagged, not the signed digest $digest, so it does not name the signed image. Check the tag in the registry, then rerun the workflow." >&2
+                exit 1
+              fi
+            done
           done 3< "$OUT/candidates.ndjson"
