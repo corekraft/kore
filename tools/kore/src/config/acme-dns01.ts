@@ -1,4 +1,8 @@
-import { acmeDns01Flag, featureEnabled } from "./features.js";
+import {
+  acmeDns01Flag,
+  externalGatewayStaticListenerFlag,
+  featureEnabled,
+} from "./features.js";
 import {
   overlayDeclaresRealDomain,
   platformDomainVariable,
@@ -56,6 +60,18 @@ export interface AcmeDns01Values {
   foreignNames?: string[];
 }
 
+function acmeSuborgs(
+  environment: Environment,
+  suborgs: readonly string[],
+): string[] {
+  if (featureEnabled(environment, externalGatewayStaticListenerFlag)) {
+    return [...new Set(suborgs)].filter(
+      (suborg) => suborg !== platformOrganization,
+    );
+  }
+  return [...new Set([platformOrganization, ...suborgs])];
+}
+
 export function acmeDns01Values(
   environment: Environment,
   component: string,
@@ -83,7 +99,7 @@ export function acmeDns01Values(
   return {
     zone: domain,
     solverZone: cloudflareZone(domain),
-    suborgs: [...new Set([platformOrganization, ...suborgs])],
+    suborgs: acmeSuborgs(environment, suborgs),
     ...(foreignNames.length > 0 ? { foreignNames: [...foreignNames] } : {}),
   };
 }

@@ -1,12 +1,16 @@
 import { beforeEach, expect, test, vi } from "vitest";
 import { acmeDns01Values } from "./acme-dns01.js";
-import { featureEnabled } from "./features.js";
+import {
+  externalGatewayStaticListenerFlag,
+  featureEnabled,
+} from "./features.js";
 import { runTimeDomain } from "./run-time-domain.js";
 import type { Environment } from "./types.js";
 
 vi.mock("./features.js", () => ({
   featureEnabled: vi.fn(),
   acmeDns01Flag: "acme-dns01",
+  externalGatewayStaticListenerFlag: "external-gateway-static-listener",
 }));
 vi.mock("./run-time-domain.js", () => ({
   runTimeDomain: vi.fn(),
@@ -29,7 +33,9 @@ const managed: Environment = {
 
 beforeEach(() => {
   vi.resetAllMocks();
-  vi.mocked(featureEnabled).mockReturnValue(true);
+  vi.mocked(featureEnabled).mockImplementation(
+    (_environment, flag) => flag !== externalGatewayStaticListenerFlag,
+  );
   vi.mocked(runTimeDomain).mockImplementation((environment, env) =>
     environment.provider === "managed"
       ? env.KORE_PLATFORM_DOMAIN || undefined
@@ -67,6 +73,57 @@ test("the values leave out the foreign names when there are none, as the Helm ar
     zone: exampleDomain,
     solverZone: exampleDomain,
     suborgs: ["platform"],
+  });
+});
+
+test("with the static listener flag on, the values list no platform suborg, so the platform wildcard is issued once by kore-platform-config", () => {
+  vi.mocked(featureEnabled).mockReturnValue(true);
+  expect(
+    acmeDns01Values(
+      managed,
+      "kore-local-tls",
+      { KORE_PLATFORM_DOMAIN: exampleDomain },
+      ["reference"],
+      ["shop.example.org"],
+    ),
+  ).toEqual({
+    zone: exampleDomain,
+    solverZone: exampleDomain,
+    suborgs: ["reference"],
+    foreignNames: ["shop.example.org"],
+  });
+});
+
+test("with the static listener flag on, a platform suborg a caller passes is dropped, and the list can be empty", () => {
+  vi.mocked(featureEnabled).mockReturnValue(true);
+  expect(
+    acmeDns01Values(
+      managed,
+      "kore-local-tls",
+      { KORE_PLATFORM_DOMAIN: exampleDomain },
+      ["platform"],
+      [],
+    ),
+  ).toEqual({
+    zone: exampleDomain,
+    solverZone: exampleDomain,
+    suborgs: [],
+  });
+});
+
+test("with the static listener flag off, the values start the suborg list with the platform organization, even when a caller passes it later", () => {
+  expect(
+    acmeDns01Values(
+      managed,
+      "kore-local-tls",
+      { KORE_PLATFORM_DOMAIN: exampleDomain },
+      ["reference", "platform"],
+      [],
+    ),
+  ).toEqual({
+    zone: exampleDomain,
+    solverZone: exampleDomain,
+    suborgs: ["platform", "reference"],
   });
 });
 

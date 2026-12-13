@@ -5,13 +5,17 @@ import {
   acmeDns01Values,
   cloudflareZone,
 } from "./acme-dns01.js";
-import { featureEnabled } from "./features.js";
+import {
+  externalGatewayStaticListenerFlag,
+  featureEnabled,
+} from "./features.js";
 import { runTimeDomain } from "./run-time-domain.js";
 import type { Environment } from "./types.js";
 
 vi.mock("./features.js", () => ({
   featureEnabled: vi.fn(),
   acmeDns01Flag: "acme-dns01",
+  externalGatewayStaticListenerFlag: "external-gateway-static-listener",
 }));
 vi.mock("./run-time-domain.js", () => ({
   runTimeDomain: vi.fn(),
@@ -44,7 +48,9 @@ const prod: Environment = {
 
 beforeEach(() => {
   vi.resetAllMocks();
-  vi.mocked(featureEnabled).mockReturnValue(true);
+  vi.mocked(featureEnabled).mockImplementation(
+    (_environment, flag) => flag !== externalGatewayStaticListenerFlag,
+  );
   vi.mocked(runTimeDomain).mockImplementation((environment, env) =>
     environment.provider === "managed"
       ? env.KORE_PLATFORM_DOMAIN || undefined
