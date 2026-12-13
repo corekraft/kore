@@ -663,6 +663,7 @@ decisions; read one only when planning that area, and expect it to change.
 - [`docs/ideas/0305-prove-acme-issuers-on-kore-nonprod-attempt-6.md`](ideas/0305-prove-acme-issuers-on-kore-nonprod-attempt-6.md) — Attempt 6 on kore-nonprod ran with acme-issuers on and passed
 - [`docs/ideas/0306-prove-app-route-external-parent-on-kore-nonprod-attempt-6.md`](ideas/0306-prove-app-route-external-parent-on-kore-nonprod-attempt-6.md) — Attempt 6 on kore-nonprod ran with app-route-external-parent on and passed
 - [`docs/ideas/0307-prove-app-delivery-on-kore-nonprod-attempt-6.md`](ideas/0307-prove-app-delivery-on-kore-nonprod-attempt-6.md) — Attempt 6 on kore-nonprod ran with app-delivery on and passed
+- [`docs/ideas/0308-prove-epyc-ingress-sni-routes-on-kore-epyc.md`](ideas/0308-prove-epyc-ingress-sni-routes-on-kore-epyc.md) — Outside reads of the SNI routing on kore-epyc with epyc-ingress-sni-routes on
 
 ## Operations and Guides
 
