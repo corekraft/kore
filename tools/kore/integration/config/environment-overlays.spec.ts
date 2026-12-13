@@ -122,7 +122,32 @@ test("the nonprod and prod overlays declare the k3s host flag off, so their k3s 
   }
 });
 
-test("the nonprod and prod overlays read their own image-policy values, a copy of the vps trust", async () => {
+const appSubject =
+  "https://github.com/corekraft/kore/.github/workflows/app-images.yml@5bc4b7124cb2be0ab3e4c500dca089fe8756cd51";
+
+function withoutAppSubjects(
+  values: Record<string, unknown> | undefined,
+): Record<string, unknown> | undefined {
+  const trust = values?.["trust"];
+  if (values === undefined || typeof trust !== "object" || trust === null) {
+    return values;
+  }
+  return {
+    ...values,
+    trust: Object.fromEntries(
+      Object.entries(trust).filter(([key]) => key !== "appSubjects"),
+    ),
+  };
+}
+
+function appSubjectsOf(values: Record<string, unknown> | undefined): unknown {
+  const trust = values?.["trust"];
+  return typeof trust === "object" && trust !== null && "appSubjects" in trust
+    ? trust.appSubjects
+    : undefined;
+}
+
+test("the nonprod and prod overlays read their own image-policy values, a copy of the vps trust plus the app subject", async () => {
   const vps = await loadRepository("vps");
   for (const name of ["nonprod", "prod"]) {
     const repository = await loadRepository(name);
@@ -131,6 +156,15 @@ test("the nonprod and prod overlays read their own image-policy values, a copy o
     assert.deepEqual(paths, [
       `infra/environments/${name}/values/image-policy.yaml`,
     ]);
-    assert.deepEqual(repository.imageTrustValues, vps.imageTrustValues, name);
+    assert.deepEqual(
+      withoutAppSubjects(repository.imageTrustValues),
+      withoutAppSubjects(vps.imageTrustValues),
+      name,
+    );
+    assert.deepEqual(
+      appSubjectsOf(repository.imageTrustValues),
+      [appSubject],
+      name,
+    );
   }
 });
