@@ -274,7 +274,7 @@ describe("writeEvidence writes the Proof part its profile gives", () => {
       runs: [{ command: "npm test", code: 0, output: "" }],
       diagram: MERMAID,
       proofSkip:
-        "Skipped: the live-proof outcome this change is gated on is recorded on kore-vps, not in this section ([Live proofs run on kore-vps, top cross-domain products first](docs/decisions/0194-live-proofs-run-on-kore-vps-top-outcomes-first.md)).",
+        "Skipped: the live-proof outcome this change is gated on is recorded on kore-vps, not in this section ([Live proofs run on kore-vps, top cross-domain products first](https://github.com/corekraft/kore/blob/main/docs/decisions/0194-live-proofs-run-on-kore-vps-top-outcomes-first.md)).",
     });
   });
 });
