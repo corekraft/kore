@@ -11,6 +11,12 @@ import {
 
 const everyOverlay = ["local", "vps", "managed-example", "nonprod", "prod"];
 const mirrorValuesOn = { features: { "overlay-mirror-values": true } };
+const mirrorFlagsOff = {
+  features: {
+    "overlay-mirror-values": false,
+    "postgresql-image-mirror": false,
+  },
+};
 
 function isProduction(environment: object): boolean {
   return "production" in environment && environment.production === true;
@@ -186,9 +192,13 @@ test("the nonprod and prod overlays point kore-platform-config at their own plat
   }
 });
 
-test("with overlay-mirror-values off, the nonprod and prod overlays drop kore-platform-config and kore-local-tls, so flag-off is no behaviour change", async () => {
+test("with overlay-mirror-values and postgresql-image-mirror off, the nonprod and prod overlays drop kore-platform-config and kore-local-tls, so flag-off is no behaviour change", async () => {
   for (const name of ["nonprod", "prod"]) {
-    const { environment } = await loadRepository(name);
+    const { environment } = await loadRepository(
+      name,
+      undefined,
+      mirrorFlagsOff,
+    );
     assert.equal(
       environment.componentValues?.["kore-platform-config"],
       undefined,
