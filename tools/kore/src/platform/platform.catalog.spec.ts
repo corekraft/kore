@@ -43,6 +43,17 @@ test("Crossplane database permissions are installed before the PostgreSQL API", 
   );
 });
 
+test("kore-platform-backstage installs after kore-platform-config, which adds the shared gateway listener its OIDC discovery reaches", async () => {
+  const repository = await loadRepository("local");
+  const order = orderedComponents(repository.catalog).map(({ name }) => name);
+
+  assert.ok(order.indexOf("kore-platform-config") >= 0);
+  assert.ok(
+    order.indexOf("kore-platform-config") <
+      order.indexOf("kore-platform-backstage"),
+  );
+});
+
 test("Gateway chart does not create its TLS certificate in the same release", async () => {
   const repository = await loadRepository("local");
   const gateway = await readFile(
