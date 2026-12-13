@@ -17,6 +17,7 @@ vi.mock("./features.js", () => ({
 vi.mock("./provider.js", () => ({ isLocalProvider: vi.fn() }));
 vi.mock("./run-time-domain.js", () => ({
   runTimeDomain: vi.fn(),
+  overlayDeclaresRealDomain: vi.fn(),
   platformDomainVariable: "KORE_PLATFORM_DOMAIN",
 }));
 vi.mock("./run-time.js", () => ({
