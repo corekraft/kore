@@ -69,15 +69,15 @@ const settings: Record<
   },
 };
 
-const withoutArgument: ReadonlySet<keyof GoldenPathDeliveryValues> = new Set([
-  "goldenPathSessionClaimPruneGuard",
-  "preview",
-]);
-
 const argsFor = (values: Partial<GoldenPathDeliveryValues>) =>
   goldenPathArgs(
     {
-      ...fakeRepository({ features: { "app-image-ghcr-pull": true } }),
+      ...fakeRepository({
+        features: {
+          "app-image-ghcr-pull": true,
+          "golden-path-session-claim-prune-guard": true,
+        },
+      }),
       goldenPathDelivery: { ...base, ...values },
     },
     fakeComponent({ name: "kore-golden-path-delivery" }),
@@ -88,16 +88,9 @@ const isValueKey = (key: string): key is keyof GoldenPathDeliveryValues =>
 
 const keys = Object.keys(settings).filter(isValueKey);
 
-test.each(keys.filter((key) => !withoutArgument.has(key)))(
+test.each(keys)(
   "setting %s in the golden-path values changes the helm arguments, so the chart receives it",
   (key) => {
     expect(argsFor(settings[key])).not.toEqual(argsFor({}));
-  },
-);
-
-test.each([...withoutArgument])(
-  "%s is a known value with no helm argument; when it gains one, remove it from the list",
-  (key) => {
-    expect(argsFor(settings[key])).toEqual(argsFor({}));
   },
 );

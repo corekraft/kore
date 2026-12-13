@@ -7,6 +7,9 @@ import {
 } from "../config/index.js";
 import type { GoldenPathDeliveryValuesWithMigrations } from "./golden-path-delivery-app-migrations.js";
 
+const goldenPathSessionClaimPruneGuardFlag =
+  "golden-path-session-claim-prune-guard";
+
 export function goldenPathArgs(
   repository: Repository,
   component: Component,
@@ -58,7 +61,26 @@ export function goldenPathArgs(
     ...(golden.goldenPathExternalFrontend
       ? ["--set", "goldenPathExternalFrontend=true"]
       : []),
+    ...sessionClaimPruneGuardArgs(repository, golden),
+    ...previewArgs(golden),
   ];
+}
+
+function sessionClaimPruneGuardArgs(
+  repository: Repository,
+  golden: GoldenPathDeliveryValues,
+): string[] {
+  return repository.environment.features?.[
+    goldenPathSessionClaimPruneGuardFlag
+  ] === true && golden.goldenPathSessionClaimPruneGuard === true
+    ? ["--set", "goldenPathSessionClaimPruneGuard=true"]
+    : [];
+}
+
+function previewArgs(golden: GoldenPathDeliveryValues): string[] {
+  return golden.preview === undefined
+    ? []
+    : ["--set-json", `preview=${JSON.stringify(golden.preview)}`];
 }
 
 function revisionArgs(golden: GoldenPathDeliveryValues): string[] {
