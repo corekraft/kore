@@ -19,12 +19,15 @@ const REGISTRY_WRITES = [
   "Apply the version tag after signing",
 ];
 const CALLER = "corekraft/kore";
+const SCAN_STEP =
+  "Read the plaintext-scan value from the vps overlay at the platform commit the caller pinned";
 
 interface Name {
   readonly name: string;
   readonly token: string;
   readonly tags: string;
   readonly anonymous: string;
+  readonly visibility?: "public";
 }
 
 const pkg = (
@@ -76,6 +79,7 @@ function checkRun(
   visibility: string,
   names: readonly Name[],
   repo: string = CALLER,
+  plaintextScan: string = "true",
 ): StepRun {
   return runStep(body, CHECK, {
     env: (root) => ({
@@ -84,6 +88,7 @@ function checkRun(
       GITHUB_TOKEN: "github-token",
       GITHUB_REPOSITORY: repo,
       REPO: repo,
+      PLAINTEXT_SCAN: plaintextScan,
     }),
     stubs: {
       gh: `echo "$*" >> "$(dirname "$0")/../gh-calls"\necho "GH_TOKEN=$GH_TOKEN" >> "$(dirname "$0")/../gh-calls"\n${visibility}`,
@@ -94,7 +99,10 @@ function checkRun(
       writeFileSync(
         join(root, "out", "images.ndjson"),
         names
-          .map((entry) => `${JSON.stringify({ name: entry.name })}\n`)
+          .map(
+            (entry) =>
+              `${JSON.stringify({ name: entry.name, visibility: entry.visibility })}\n`,
+          )
           .join(""),
       );
       writeFileSync(
@@ -246,6 +254,56 @@ describe("the app-images workflow stops when it cannot read the caller's visibil
     expect(result.status).not.toBe(0);
     expect(result.stderr).toContain("maybe");
     expect(linesOf(result, "calls")).toEqual([]);
+  });
+});
+
+describe("the app-images workflow skips the visibility check for an image that declares public", () => {
+  it("skips the registry check for a public image that would pull anonymously, and still checks each private image", async () => {
+    const result = checkRun(await text(), PUBLIC, [
+      { ...pkg("frontend", { anonymous: "200" }), visibility: "public" },
+      pkg("api"),
+    ]);
+    expect(result.status).toBe(0);
+    const calls = linesOf(result, "calls").join("\n");
+    expect(calls).toContain("corekraft/kore/api/tags/list");
+    expect(calls).not.toContain("corekraft/kore/frontend");
+  });
+});
+
+describe("the app-images workflow refuses a public image unless the plaintext scan passed in this run", () => {
+  it.each([
+    ["the scan is false, in a public repository", PUBLIC, "false"],
+    ["the scan is false, in a private repository", PRIVATE, "false"],
+    ["the scan value is empty", PUBLIC, ""],
+  ])(
+    "stops, names the image and the scan, and makes no registry or GitHub request when %s",
+    async (_case, visibility, scan) => {
+      const result = checkRun(
+        await text(),
+        visibility,
+        [{ ...pkg("frontend"), visibility: "public" }],
+        CALLER,
+        scan,
+      );
+      expect(result.status).not.toBe(0);
+      expect(result.stderr).toContain("frontend");
+      expect(result.stderr).toContain("plaintext scan");
+      expect(result.stderr).toContain("app-repository-plaintext-scan");
+      expect(result.stderr).toContain(
+        "infra/environments/vps/environment.yaml",
+      );
+      expect(result.stderr).toContain("rerun the workflow");
+      expect(linesOf(result, "calls")).toEqual([]);
+      expect(linesOf(result, "gh-calls")).toEqual([]);
+    },
+  );
+
+  it("reads the scan before the visibility check, and passes its output into the check", async () => {
+    const body = await text();
+    expect(body.indexOf(SCAN_STEP)).toBeLessThan(body.indexOf(CHECK));
+    expect(stepText(body, CHECK)).toContain(
+      "PLAINTEXT_SCAN: ${{ steps.scan.outputs.plaintext_scan }}",
+    );
   });
 });
 
