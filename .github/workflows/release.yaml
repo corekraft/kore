@@ -32,9 +32,36 @@ jobs:
       - name: Run the integration tier
         run: mise run test-integration
 
-  release-please:
-    needs: integration
+  release-flag:
     if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      parallel: ${{ steps.read.outputs.parallel }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          sparse-checkout: infra/environments/vps/environment.yaml
+          sparse-checkout-cone-mode: false
+      - id: read
+        name: Read the release-integration-parallel value from the vps overlay
+        run: |
+          set -euo pipefail
+          overlay="infra/environments/vps/environment.yaml"
+          key="release-integration-parallel"
+          filter='.features["release-integration-parallel"] | if type == "boolean" then tostring else error("not a boolean") end'
+          if ! value="$(jq -r "$filter" "$overlay")"; then
+            echo "release cannot read $key from $overlay: the file is missing, unreadable, not JSON, or has no boolean there, so no release starts. Fix: set features.$key in $overlay to a JSON boolean, true or false, on main, then rerun the workflow." >&2
+            exit 1
+          fi
+          echo "parallel=$value" >> "$GITHUB_OUTPUT"
+
+  release-please:
+    needs: [release-flag, integration]
+    if: github.ref == 'refs/heads/main' && needs.release-flag.outputs.parallel != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     concurrency:
@@ -54,9 +81,49 @@ jobs:
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
 
+  release-please-parallel:
+    needs: release-flag
+    if: github.ref == 'refs/heads/main' && needs.release-flag.outputs.parallel == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: release-please
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+    outputs:
+      release_created: ${{ steps.release.outputs.release_created }}
+      tag_name: ${{ steps.release.outputs.tag_name }}
+    steps:
+      - id: release
+        uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7
+        with:
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+
+  mark-integration-failed:
+    needs: [integration, release-please-parallel]
+    if: always() && needs.integration.result == 'failure' && needs.release-please-parallel.outputs.release_created == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ needs.release-please-parallel.outputs.tag_name }}
+    steps:
+      - name: Write the integration-failed asset on the release
+        run: |
+          set -euo pipefail
+          printf '%s\n' "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" > integration-failed
+          gh release upload "$TAG" integration-failed
+
   dispatch:
-    needs: release-please
-    if: needs.release-please.outputs.release_created == 'true'
+    needs: [release-please, release-please-parallel]
+    if: always() && (needs.release-please.outputs.release_created == 'true' || needs.release-please-parallel.outputs.release_created == 'true')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -64,7 +131,7 @@ jobs:
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       GH_REPO: ${{ github.repository }}
-      TAG: ${{ needs.release-please.outputs.tag_name }}
+      TAG: ${{ needs.release-please.outputs.tag_name || needs.release-please-parallel.outputs.tag_name }}
     steps:
       - name: Run the signing workflow at the new tag
         run: gh workflow run release.yaml --ref "refs/tags/$TAG"

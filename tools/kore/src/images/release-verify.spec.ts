@@ -1,6 +1,13 @@
-import { expect, test, vi } from "vitest";
+import { beforeEach, expect, test, vi } from "vitest";
 import { CommandError, type Runner } from "../runtime/index.js";
+import { integrationFailureOf } from "./release-mark.js";
 import { verifyRelease } from "./release-verify.js";
+
+vi.mock("./release-mark.js");
+
+beforeEach(() => {
+  vi.resetAllMocks();
+});
 
 const subject =
   "https://github.com/corekraft/kore/.github/workflows/release.yaml@refs/tags/v1.2.3";
@@ -203,4 +210,38 @@ test("an unexpected runner error is rethrown, not reported as a bad signature", 
   await expect(
     verifyRelease({ run }, release(), [subject], file),
   ).rejects.toThrow("boom");
+});
+
+const markCause = `integration failed for release v1.2.3 of corekraft/kore, failed run https://github.com/corekraft/kore/actions/runs/42. To fix: deploy a release whose integration passed, or fix main, release again and deploy that release`;
+
+test("a signed component of a marked release fails with the mark cause while the flag is on", async () => {
+  const { runner } = fakeRunner();
+  vi.mocked(integrationFailureOf).mockResolvedValue(markCause);
+
+  const results = await verifyRelease(runner, release(), [subject], file, true);
+
+  expect(integrationFailureOf).toHaveBeenCalledWith(runner, subject);
+  expect(results.map((result) => result.ok)).toEqual([false, false]);
+  expect(results[0]?.line).toBe(
+    `fail undercurrent/frontend ${frontendDigest}: ${markCause}`,
+  );
+});
+
+test("an unmarked release still passes while the flag is on", async () => {
+  const { runner } = fakeRunner();
+  vi.mocked(integrationFailureOf).mockResolvedValue(undefined);
+
+  const results = await verifyRelease(runner, release(), [subject], file, true);
+
+  expect(results.map((result) => result.ok)).toEqual([true, true]);
+});
+
+test("a marked release passes while the flag is off, and the mark is never read", async () => {
+  const { runner } = fakeRunner();
+  vi.mocked(integrationFailureOf).mockResolvedValue(markCause);
+
+  const results = await verifyRelease(runner, release(), [subject], file);
+
+  expect(results.map((result) => result.ok)).toEqual([true, true]);
+  expect(integrationFailureOf).not.toHaveBeenCalled();
 });

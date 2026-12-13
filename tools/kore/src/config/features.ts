@@ -223,4 +223,6 @@ export const appRouteExternalParentFlag = "app-route-external-parent";
 
 export const appImageTrustFlag = "app-image-trust";
 
+export const releaseIntegrationParallelFlag = "release-integration-parallel";
+
 export const goldenPathSigninFlag = "golden-path-signin";
