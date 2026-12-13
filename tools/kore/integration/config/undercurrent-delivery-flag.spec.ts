@@ -1,8 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { flagEntry, loadRepository } from "../../src/config/index.js";
+import {
+  flagsOnByEnvironment,
+  overlaysWithFlagsOn,
+} from "./flags-on-by-environment-support.js";
 
-test("undercurrent-delivery is a feature flag for local, vps, nonprod and prod, requires platform-argocd-delivery, and is on in local and off in vps, nonprod and prod", async () => {
+test("undercurrent-delivery is a feature flag for local, vps, nonprod and prod, requires platform-argocd-delivery, is on in local, is off in vps, and is on in nonprod and prod only where flagsOnByEnvironment lists it", async () => {
   const { flags } = await loadRepository("local");
   const entry = flagEntry(flags, "undercurrent-delivery");
   assert.equal(entry?.kind, "feature");
@@ -10,11 +14,13 @@ test("undercurrent-delivery is a feature flag for local, vps, nonprod and prod, 
   assert.deepEqual(entry?.requires, ["platform-argocd-delivery"]);
   const local = await loadRepository("local");
   assert.equal(local.environment.features?.["undercurrent-delivery"], true);
-  for (const name of ["vps", "nonprod", "prod"]) {
+  const vps = await loadRepository("vps");
+  assert.equal(vps.environment.features?.["undercurrent-delivery"], false);
+  for (const name of overlaysWithFlagsOn) {
     const repository = await loadRepository(name);
     assert.equal(
       repository.environment.features?.["undercurrent-delivery"],
-      false,
+      flagsOnByEnvironment[name].includes("undercurrent-delivery"),
       name,
     );
   }
