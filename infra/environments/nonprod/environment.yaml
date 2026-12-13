@@ -61,6 +61,7 @@
       "golden-path-follow-main": false,
       "golden-path-follow-proof": false,
       "k3s-kubelet-reserves": false,
+      "sealed-secrets": false,
       "undercurrent-delivery": false,
       "golden-path-databases": false,
       "in-cluster-ca": false,
@@ -74,6 +75,7 @@
   "componentValues":
     {
       "kore-image-policy":
-        ["infra/environments/nonprod/values/image-policy.yaml"]
+        ["infra/environments/nonprod/values/image-policy.yaml"],
+      "sealed-secrets": ["infra/environments/nonprod/values/mirror/sealed-secrets.yaml"]
     }
 }

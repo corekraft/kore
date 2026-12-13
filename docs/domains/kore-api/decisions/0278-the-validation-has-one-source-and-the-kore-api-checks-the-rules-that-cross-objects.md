@@ -5,7 +5,7 @@ date: 2026-12-12
 last-verified: 2026-12-12
 ---
 
-# ADR 0277: The validation has one source, and the Kore API checks the rules that cross objects
+# ADR 0278: The validation has one source, and the Kore API checks the rules that cross objects
 
 Source: [`infra/plans/15-next-horizon.md` § Step 2](../../../../infra/plans/15-next-horizon.md#step-2-organization-and-service-platform-apis)
 

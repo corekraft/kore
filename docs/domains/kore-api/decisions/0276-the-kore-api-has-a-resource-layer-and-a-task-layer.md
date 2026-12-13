@@ -5,7 +5,7 @@ date: 2026-12-12
 last-verified: 2026-12-12
 ---
 
-# ADR 0275: The Kore API has a resource layer and a task layer
+# ADR 0276: The Kore API has a resource layer and a task layer
 
 Source: [`docs/domains/kore-api/CHARTER.md` § What it offers](../CHARTER.md#what-it-offers)
 

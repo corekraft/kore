@@ -5,7 +5,7 @@ date: 2026-12-12
 last-verified: 2026-12-12
 ---
 
-# ADR 0276: One Kore API serves nonprod and prod, and prod moves only after nonprod is healthy
+# ADR 0277: One Kore API serves nonprod and prod, and prod moves only after nonprod is healthy
 
 Source: [`infra/plans/23-undercurrent-on-corekraft.md` § Undercurrent inside, canary on](../../../../infra/plans/23-undercurrent-on-corekraft.md#undercurrent-inside-canary-on)
 

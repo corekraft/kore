@@ -5,7 +5,7 @@ date: 2026-12-12
 last-verified: 2026-12-12
 ---
 
-# ADR 0274: The Kore API renders a signed OCI chart for each service and environment
+# ADR 0275: The Kore API renders a signed OCI chart for each service and environment
 
 Source: [`infra/plans/18-product-lanes.md` § Domain products](../../../../infra/plans/18-product-lanes.md#domain-products)
 

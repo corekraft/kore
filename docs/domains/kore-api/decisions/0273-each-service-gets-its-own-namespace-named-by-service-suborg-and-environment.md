@@ -5,7 +5,7 @@ date: 2026-12-12
 last-verified: 2026-12-12
 ---
 
-# ADR 0272: Each service gets its own namespace, named by service, suborg and environment
+# ADR 0273: Each service gets its own namespace, named by service, suborg and environment
 
 Source: [Spec: the Kore API keeps tenant state as data, and app repositories register their own services](https://github.com/corekraft/kore/issues/5190)
 
