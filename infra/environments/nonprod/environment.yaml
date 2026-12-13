@@ -49,7 +49,7 @@
           "namespace": "kore-system",
           "name": "kore-gateway-external",
           "port": 443,
-          "issuer": "letsencrypt-staging"
+          "issuer": "letsencrypt-production"
         }
     },
   "features":

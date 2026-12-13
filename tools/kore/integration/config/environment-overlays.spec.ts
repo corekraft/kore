@@ -86,7 +86,7 @@ test("the nonprod and prod overlays declare the acme-dns01 and acme-issuers flag
 
 test("the nonprod and prod overlays hold a placeholder platform name, its internal domain, and the external gateway", async () => {
   const issuers: Record<string, string> = {
-    nonprod: "letsencrypt-staging",
+    nonprod: "letsencrypt-production",
     prod: "letsencrypt-production",
   };
   for (const name of ["nonprod", "prod"]) {
