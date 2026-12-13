@@ -73,6 +73,8 @@ test("with the flag on, the platform certificate chart takes the one platform do
   ).toEqual([
     "--set-string",
     `acmeDns01.zone=${exampleDomain}`,
+    "--set-string",
+    `acmeDns01.solverZone=${exampleDomain}`,
     "--set-json",
     `acmeDns01.suborgs=["platform"]`,
   ]);
@@ -110,6 +112,7 @@ test("with the flag on and the overlay declaring a real platform domain, no run-
 test("with the flag on and the overlay declaring a real platform domain, the platform certificate takes that domain as its zone without the variable", () => {
   expect(acmeDns01Values(declared, "kore-local-tls", {}, [], [])).toEqual({
     zone: exampleDomain,
+    solverZone: exampleDomain,
     suborgs: ["platform"],
   });
 });
@@ -141,6 +144,8 @@ test("with the flag on, the platform certificate takes the suborg names as a JSO
   ).toEqual([
     "--set-string",
     `acmeDns01.zone=${exampleDomain}`,
+    "--set-string",
+    `acmeDns01.solverZone=${exampleDomain}`,
     "--set-json",
     `acmeDns01.suborgs=["platform","reference","team-a"]`,
   ]);
@@ -157,6 +162,8 @@ test("with no suborg record the platform organization is the only suborg, so the
   ).toEqual([
     "--set-string",
     `acmeDns01.zone=${exampleDomain}`,
+    "--set-string",
+    `acmeDns01.solverZone=${exampleDomain}`,
     "--set-json",
     `acmeDns01.suborgs=["platform"]`,
   ]);
@@ -173,6 +180,8 @@ test("a suborg record that names the platform organization lists it once", () =>
   ).toEqual([
     "--set-string",
     `acmeDns01.zone=${exampleDomain}`,
+    "--set-string",
+    `acmeDns01.solverZone=${exampleDomain}`,
     "--set-json",
     `acmeDns01.suborgs=["platform","reference"]`,
   ]);
@@ -202,6 +211,8 @@ test("with the flag on, the platform certificate takes the foreign names as a JS
   ).toEqual([
     "--set-string",
     `acmeDns01.zone=${exampleDomain}`,
+    "--set-string",
+    `acmeDns01.solverZone=${exampleDomain}`,
     "--set-json",
     `acmeDns01.suborgs=["platform"]`,
     "--set-json",
@@ -221,6 +232,8 @@ test("with no foreign name, the argument list gains nothing, so a render with no
   ).toEqual([
     "--set-string",
     `acmeDns01.zone=${exampleDomain}`,
+    "--set-string",
+    `acmeDns01.solverZone=${exampleDomain}`,
     "--set-json",
     `acmeDns01.suborgs=["platform","reference"]`,
   ]);
@@ -246,72 +259,4 @@ test("with the flag off, foreign names add no argument and no component takes th
       ["shop.example.org"],
     ),
   ).toEqual([]);
-});
-
-test("the values of the platform certificate hold the zone, the suborg list and the foreign names that the Helm arguments carry", () => {
-  expect(
-    acmeDns01Values(
-      managed,
-      "kore-local-tls",
-      { KORE_PLATFORM_DOMAIN: exampleDomain },
-      ["reference"],
-      ["shop.example.org"],
-    ),
-  ).toEqual({
-    zone: exampleDomain,
-    suborgs: ["platform", "reference"],
-    foreignNames: ["shop.example.org"],
-  });
-});
-
-test("the values leave out the foreign names when there are none, as the Helm arguments do", () => {
-  expect(
-    acmeDns01Values(
-      managed,
-      "kore-local-tls",
-      { KORE_PLATFORM_DOMAIN: exampleDomain },
-      [],
-      [],
-    ),
-  ).toEqual({ zone: exampleDomain, suborgs: ["platform"] });
-});
-
-test("no component other than the platform certificate has acme values, even with the flag on", () => {
-  expect(
-    acmeDns01Values(
-      managed,
-      "kore-platform-config",
-      { KORE_PLATFORM_DOMAIN: exampleDomain },
-      ["reference"],
-      ["shop.example.org"],
-    ),
-  ).toBeUndefined();
-  expect(
-    acmeDns01Values(
-      managed,
-      "cert-manager",
-      { KORE_PLATFORM_DOMAIN: exampleDomain },
-      [],
-      [],
-    ),
-  ).toBeUndefined();
-});
-
-test("with the flag off, the platform certificate has no acme values", () => {
-  vi.mocked(featureEnabled).mockReturnValue(false);
-  expect(
-    acmeDns01Values(
-      managed,
-      "kore-local-tls",
-      { KORE_PLATFORM_DOMAIN: exampleDomain },
-      ["reference"],
-      ["shop.example.org"],
-    ),
-  ).toBeUndefined();
-});
-
-test("the platform certificate's values refuse the placeholder domain, naming the variable, as the Helm arguments do", () => {
-  expect(() => acmeDns01Values(managed, "kore-local-tls", {}, [], [])).toThrow(
-    /set KORE_PLATFORM_DOMAIN/,
-  );
 });

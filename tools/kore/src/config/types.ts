@@ -175,6 +175,7 @@ export interface Environment {
   enrollmentExemptions?: Record<string, string>;
   providerOwnedCRDGroups?: Record<string, string>;
   features?: Record<string, boolean>;
+  goldenPathProofFlag?: string;
   componentsOff?: string[];
   backup?: BackupDeclaration;
   alertEmail?: {
@@ -272,6 +273,7 @@ export interface GoldenPathDeliveryValues {
   bffSharedSession?: boolean;
   bffNoTokens?: boolean;
   followMain?: boolean;
+  followProof?: string;
   serviceDatabases?: boolean;
   migrationHook?: boolean;
   dynamicDdlCredential?: boolean;
@@ -286,13 +288,13 @@ export interface GoldenPathDeliveryValues {
   preview?: GoldenPathPreviewValues | undefined;
 }
 
+type PreviewComponent = { digest: string; attestation: string };
+
 export interface GoldenPathPreviewValues {
   suborg: string;
   service: string;
   flag: string;
-  components: Partial<
-    Record<"frontend" | "bff", { digest: string; attestation: string }>
-  >;
+  components: Partial<Record<"frontend" | "bff", PreviewComponent>>;
 }
 
 export interface Repository {

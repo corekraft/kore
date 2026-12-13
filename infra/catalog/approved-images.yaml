@@ -244,6 +244,18 @@
           }
       },
       {
+        "image": "docker.io/bitnami/sealed-secrets-controller:0.41.2@sha256:e63ec6ec2b12a471bf781081bd370a93ca7b7b3999e5b9243341379aeb801d0b",
+        "name": "sealed-secrets-controller",
+        "component": "sealed-secrets",
+        "evidence":
+          {
+            "method": "registry-digest",
+            "source": "crane digest docker.io/bitnami/sealed-secrets-controller:0.41.2 resolves to this digest, the default image of the bitnamicharts/sealed-secrets 2.22.0 chart (helm show values). cosign verify with a keyless identity finds no signatures, so this is recorded unsigned. Runs only under sealed-secrets, off in every overlay until its flag is turned on.",
+            "checked": "2026-12-12",
+            "provenance": { "signed": false }
+          }
+      },
+      {
         "image": "quay.io/kiwigrid/k8s-sidecar:2.5.0@sha256:a6b3f707f883108376514489a94d6629109a327b2978e1d826cd104c4ca436df",
         "name": "grafana-sidecar",
         "component": "grafana",

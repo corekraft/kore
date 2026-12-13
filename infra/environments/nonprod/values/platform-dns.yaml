@@ -1,0 +1,2 @@
+gateway:
+  serviceName: kore-gateway-istio

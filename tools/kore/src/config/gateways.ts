@@ -1,4 +1,5 @@
 import {
+  externalGatewayStaticListenerFlag,
   featureEnabled,
   platformSharedGatewayFlag,
   serviceListenerSetsFlag,
@@ -121,6 +122,27 @@ export function externalGateway(
   environment: Environment,
 ): GatewayEntry | undefined {
   return environment.gateways?.external;
+}
+
+const externalGatewayComponent = "kore-platform-config";
+
+export function externalStaticListenerArgs(
+  environment: Environment,
+  component: string,
+): string[] {
+  if (
+    component !== externalGatewayComponent ||
+    !featureEnabled(environment, externalGatewayStaticListenerFlag)
+  ) {
+    return [];
+  }
+  const issuer = environment.gateways?.external?.issuer;
+  if (issuer === undefined) {
+    throw new Error(
+      `external-gateway-static-listener is on in environment ${environment.name}, which needs an issuer on gateways.external: the external wildcard certificate comes from it; add an issuer to gateways.external, for example letsencrypt-staging, or turn external-gateway-static-listener off`,
+    );
+  }
+  return ["--set-string", `externalGateway.issuer=${issuer}`];
 }
 
 export function serviceListenerSetsOn(

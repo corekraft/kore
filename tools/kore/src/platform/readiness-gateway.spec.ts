@@ -27,6 +27,7 @@ vi.mock("../config/index.js", async (importOriginal) => ({
 }));
 vi.mock("./gateway-proof.js");
 vi.mock("./readiness-poll.js");
+vi.mock("./gateway-service-type.js");
 
 beforeEach(primeGatewayFakes);
 

@@ -68,7 +68,20 @@ export async function withFlags(on: boolean): Promise<Repository> {
         ...Object.fromEntries([...flags].map((flag) => [flag, on])),
         [platformArgocdDeliveryFlag]: true,
       },
-      ...(on ? { backup: backupDeclaration } : {}),
+      ...(on
+        ? {
+            backup: backupDeclaration,
+            gateways: {
+              ...repository.environment.gateways,
+              external: {
+                namespace: "kore-system",
+                name: "kore-gateway-external",
+                port: 443,
+                issuer: "letsencrypt-staging",
+              },
+            },
+          }
+        : {}),
     },
     ...(on
       ? {

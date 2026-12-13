@@ -10,6 +10,7 @@ import { platformHelmArgs } from "./platform-domain.js";
 
 vi.mock("./gateways.js", () => ({
   externalGateway: vi.fn(),
+  externalStaticListenerArgs: vi.fn(() => []),
   gatewayArgs: vi.fn(),
   internalGateway: vi.fn(),
   sharedGatewayArgs: vi.fn(() => []),
