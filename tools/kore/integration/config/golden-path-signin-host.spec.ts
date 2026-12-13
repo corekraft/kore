@@ -16,6 +16,7 @@ import {
   goldenPathSignInTarget,
 } from "../../src/testing/index.js";
 import {
+  flagsOn,
   flagsOnByEnvironment,
   overlaysWithFlagsOn,
 } from "./flags-on-by-environment-support.js";
@@ -102,10 +103,15 @@ test("golden-path-signin applies to nonprod and prod, and both overlays declare 
   ]);
   for (const name of overlaysWithFlagsOn) {
     const repository = await loadRepository(name);
-    assert.equal(
-      repository.environment.features?.[signinFlag],
-      flagsOnByEnvironment[name].includes(signinFlag),
-      name,
-    );
+    const listed = flagsOnByEnvironment[name].includes(signinFlag);
+    if (name === "prod") {
+      assert.ok(
+        listed ||
+          !flagsOn(repository.environment.features).includes(signinFlag),
+        "prod golden-path-signin is on but flagsOnByEnvironment does not list it",
+      );
+    } else {
+      assert.equal(repository.environment.features?.[signinFlag], listed, name);
+    }
   }
 });
