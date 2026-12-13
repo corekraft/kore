@@ -25,10 +25,10 @@ function withFlag(repository: Repository, on: boolean): Repository {
   };
 }
 
-test("postgresql-image-mirror is on in vps and nonprod, and is off in local, managed-example and prod, so only the overlays the activation turned it on for take a mirror repository", async () => {
+test("postgresql-image-mirror is on in vps, nonprod and prod, and is off in local and managed-example, so only the overlays the activation turned it on for take a mirror repository", async () => {
   for (const name of overlays) {
     const repository = await loadRepository(name);
-    const on = name === "vps" || name === "nonprod";
+    const on = name === "vps" || name === "nonprod" || name === "prod";
     assert.equal(repository.environment.features?.[flag], on, name);
     assert.equal(featureEnabled(repository.environment, flag), on, name);
   }
