@@ -1,15 +1,17 @@
+import { visibilityOf, type ImageVisibility } from "./app-image-visibility.js";
+
 const VERSION = /^\d+\.\d+\.\d+$/;
 const IMAGE_NAME = /^[a-z0-9]+(?:[._-][a-z0-9]+)*$/;
 const JIB_FILES = ["gradlew", "build.gradle.kts"] as const;
 
-export interface DockerfileImage {
+export interface DockerfileImage extends ImageVisibility {
   name: string;
   context: string;
   dockerfile: string;
   carriesPlan: boolean;
 }
 
-export interface JibImage {
+export interface JibImage extends ImageVisibility {
   name: string;
   context: string;
   builder: "jib";
@@ -126,7 +128,7 @@ function imageOf(
     );
     return undefined;
   }
-  const { name, context, dockerfile, builder, carriesPlan } = entry;
+  const { name, context, dockerfile, builder, carriesPlan, visibility } = entry;
   const before = problems.length;
   if (typeof name !== "string") {
     problems.push(`${at} needs a name`);
@@ -163,12 +165,24 @@ function imageOf(
     return undefined;
   }
   if (builder === "jib") {
-    return { name, context, builder: "jib", carriesPlan };
+    return {
+      name,
+      context,
+      builder: "jib",
+      carriesPlan,
+      ...visibilityOf(visibility, name, at, problems),
+    };
   }
   if (!isInsideApp(dockerfile)) {
     return undefined;
   }
-  return { name, context, dockerfile, carriesPlan };
+  return {
+    name,
+    context,
+    dockerfile,
+    carriesPlan,
+    ...visibilityOf(visibility, name, at, problems),
+  };
 }
 
 function formProblems(
