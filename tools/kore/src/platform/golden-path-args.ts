@@ -37,7 +37,7 @@ export function goldenPathArgs(
       : []),
     ...(golden.safetyDefaults ? ["--set", "safetyDefaults=true"] : []),
     ...(golden.imageDigestEnv ? ["--set", "imageDigestEnv=true"] : []),
-    ...(golden.appDelivery ? ["--set", "appDelivery=true"] : []),
+    ...appDeliveryArgs(golden),
     ...registryAddressArgs(golden),
     ...(golden.serviceIdentity ? ["--set", "serviceIdentity=true"] : []),
     ...bffArgs(golden),
@@ -105,6 +105,13 @@ function claimedNamesArgs(golden: GoldenPathDeliveryValues): string[] {
   return Object.keys(golden.claimedNames ?? {}).length > 0
     ? ["--set-json", `claimedNames=${JSON.stringify(golden.claimedNames)}`]
     : [];
+}
+
+function appDeliveryArgs(golden: GoldenPathDeliveryValues): string[] {
+  return [
+    ...(golden.appDelivery ? ["--set", "appDelivery=true"] : []),
+    ...(golden.appImageGhcrPull ? ["--set", "appImageGhcrPull=true"] : []),
+  ];
 }
 
 function registryAddressArgs(golden: GoldenPathDeliveryValues): string[] {
