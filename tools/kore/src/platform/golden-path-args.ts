@@ -3,6 +3,7 @@ import type {
   GoldenPathDeliveryValues,
   Repository,
 } from "../config/index.js";
+import type { GoldenPathDeliveryValuesWithMigrations } from "./golden-path-delivery-app-migrations.js";
 
 export function goldenPathArgs(
   repository: Repository,
@@ -92,7 +93,9 @@ function appImagesArgs(golden: GoldenPathDeliveryValues): string[] {
     : [];
 }
 
-function appMigrationsArgs(golden: GoldenPathDeliveryValues): string[] {
+function appMigrationsArgs(
+  golden: GoldenPathDeliveryValuesWithMigrations,
+): string[] {
   return golden.appMigrations === undefined
     ? []
     : ["--set-json", `appMigrations=${JSON.stringify(golden.appMigrations)}`];

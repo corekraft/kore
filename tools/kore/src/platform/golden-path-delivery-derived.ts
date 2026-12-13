@@ -8,7 +8,10 @@ import {
   type Repository,
 } from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
-import { appMigrationValues } from "./golden-path-delivery-app-migrations.js";
+import {
+  appMigrationValues,
+  type GoldenPathDeliveryValuesWithMigrations,
+} from "./golden-path-delivery-app-migrations.js";
 import { refuseUnacceptedDatabases } from "./golden-path-delivery-database-claims.js";
 import { claimedNameValues } from "./golden-path-delivery-claimed-names.js";
 
@@ -49,7 +52,7 @@ export async function derivedValues(
   runner: Runner,
   revision: string,
   templates: Templates,
-) {
+): Promise<Partial<GoldenPathDeliveryValuesWithMigrations>> {
   const databases = await checkedServiceDatabasesValues(
     repository,
     runner,

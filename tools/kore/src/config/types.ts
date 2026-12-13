@@ -280,7 +280,6 @@ export interface GoldenPathDeliveryValues {
   undercurrentDelivery?: boolean;
   appDelivery?: boolean;
   appImageGhcrPull?: boolean;
-  appMigrations?: string[];
   registryAddress?: string;
   autoscaling?: boolean;
   serviceRecords?: boolean;
