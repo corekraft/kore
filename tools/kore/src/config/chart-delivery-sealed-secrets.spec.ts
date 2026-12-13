@@ -1,7 +1,8 @@
 import { beforeEach, expect, test, vi } from "vitest";
 import { chartDeliveryValues } from "./chart-delivery.js";
-import { enabledComponents, featureEnabled } from "./features.js";
+import { enabledComponents } from "./features.js";
 import { platformPlan, platformWildcard } from "./platform-domain.js";
+import { sealedSecretValues } from "./sealed-secret-delivery.js";
 import {
   fakeComponent,
   fakeEnvironment,
@@ -10,11 +11,7 @@ import {
 
 vi.mock("./features.js");
 vi.mock("./platform-domain.js");
-
-const sealedSecretDelivery = {
-  repoURL: "https://github.com/corekraft/kore.git",
-  namespaces: ["cert-manager", "kore-backup"],
-};
+vi.mock("./sealed-secret-delivery.js");
 
 const digest = `sha256:${"a".repeat(64)}`;
 
@@ -31,23 +28,18 @@ const lock = () => ({
   },
 });
 
-function repositoryWith(block: typeof sealedSecretDelivery | undefined) {
-  return fakeRepository({
-    environment: fakeEnvironment({
-      name: "nonprod",
-      ...(block === undefined ? {} : { sealedSecretDelivery: block }),
-    }),
-    catalog: {
-      components: [
-        fakeComponent({
-          name: "kore-local-tls",
-          namespace: "cert",
-          owner: "argocd",
-        }),
-      ],
-    },
-  });
-}
+const repository = fakeRepository({
+  environment: fakeEnvironment({ name: "nonprod" }),
+  catalog: {
+    components: [
+      fakeComponent({
+        name: "kore-local-tls",
+        namespace: "cert",
+        owner: "argocd",
+      }),
+    ],
+  },
+});
 
 beforeEach(() => {
   vi.mocked(enabledComponents).mockImplementation((r) => r.catalog.components);
@@ -56,27 +48,23 @@ beforeEach(() => {
     organizationId: "platform",
   });
   vi.mocked(platformWildcard).mockReturnValue("*.platform.kore.internal");
-  vi.mocked(featureEnabled).mockImplementation(
-    (_environment, flag) => flag === "sealed-secret-delivery",
-  );
+  vi.mocked(sealedSecretValues).mockReturnValue({});
 });
 
-test("with sealed-secret-delivery off, the values carry no sealed secret delivery and no namespace list", () => {
-  vi.mocked(featureEnabled).mockReturnValue(false);
-  const values = chartDeliveryValues(
-    repositoryWith(sealedSecretDelivery),
-    lock(),
-  );
-  expect(values).not.toHaveProperty("sealedSecretDelivery");
-  expect(values).not.toHaveProperty("sealedSecretNamespaces");
+test("chartDeliveryValues asks the sealed secret delivery for the values of the repository it composes", () => {
+  chartDeliveryValues(repository, lock());
+  expect(sealedSecretValues).toHaveBeenCalledWith(repository);
 });
 
-test("with sealed-secret-delivery on, the values hand over the environment name, its repository URL and its namespaces by name", () => {
-  const values = chartDeliveryValues(
-    repositoryWith(sealedSecretDelivery),
-    lock(),
-  );
-  expect(values).toMatchObject({
+test("chartDeliveryValues hands the sealed secret values over unchanged", () => {
+  vi.mocked(sealedSecretValues).mockReturnValue({
+    sealedSecretDelivery: {
+      environment: "nonprod",
+      repoURL: "https://github.com/corekraft/kore.git",
+    },
+    sealedSecretNamespaces: ["cert-manager", "kore-backup"],
+  });
+  expect(chartDeliveryValues(repository, lock())).toMatchObject({
     sealedSecretDelivery: {
       environment: "nonprod",
       repoURL: "https://github.com/corekraft/kore.git",
@@ -85,20 +73,8 @@ test("with sealed-secret-delivery on, the values hand over the environment name,
   });
 });
 
-test("with sealed-secret-delivery on and no sealedSecretDelivery block in the environment, the values are refused with the key to add", () => {
-  const repository = fakeRepository({
-    environment: fakeEnvironment({ name: "nonprod" }),
-    catalog: {
-      components: [
-        fakeComponent({
-          name: "kore-local-tls",
-          namespace: "cert",
-          owner: "argocd",
-        }),
-      ],
-    },
-  });
-  expect(() => chartDeliveryValues(repository, lock())).toThrow(
-    "sealedSecretDelivery in infra/environments/nonprod/environment.yaml",
-  );
+test("chartDeliveryValues adds no sealed secret key when the sealed secret delivery gives none", () => {
+  const values = chartDeliveryValues(repository, lock());
+  expect(values).not.toHaveProperty("sealedSecretDelivery");
+  expect(values).not.toHaveProperty("sealedSecretNamespaces");
 });
