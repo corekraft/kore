@@ -10,6 +10,7 @@ import {
   loadRegistryComponentValues,
   loadSopsRecipients,
   loadSuborgNames,
+  withBackstageAfterConfig,
 } from "./overlay-files.js";
 import {
   loadForeignNames,
@@ -102,7 +103,7 @@ export async function loadRepository(
     seeds,
     readiness,
     approved,
-    catalog,
+    catalog: withBackstageAfterConfig(catalog, environment),
     flags,
     environment,
     imageTrustValues,
