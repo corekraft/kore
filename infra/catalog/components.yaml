@@ -1214,6 +1214,21 @@
         "readiness": ["statefulset/openbao"]
       },
       {
+        "name": "sealed-secrets",
+        "phase": "configuration",
+        "namespace": "sealed-secrets",
+        "kind": "helm",
+        "repository": "oci://registry-1.docker.io/bitnamicharts/sealed-secrets",
+        "chart": "sealed-secrets",
+        "version": "sealed-secrets",
+        "featureFlag": "sealed-secrets",
+        "ownsCRDs": [],
+        "dependencies": [],
+        "timeout": "5m",
+        "values": ["infra/environments/common/values/sealed-secrets.yaml"],
+        "readiness": ["deployment/sealed-secrets"]
+      },
+      {
         "name": "kore-local-tls",
         "phase": "configuration",
         "owner": "argocd",

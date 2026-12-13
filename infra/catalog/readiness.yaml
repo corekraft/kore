@@ -114,6 +114,12 @@
         "components": ["openbao"]
       },
       {
+        "name": "sealed-secrets",
+        "step": 8,
+        "capability": "health-condition",
+        "components": ["sealed-secrets"]
+      },
+      {
         "name": "keycloak-operator",
         "step": 8,
         "capability": "controller",
