@@ -30,6 +30,11 @@ type them into a file:
 | `TF_VAR_public_ipv4`           | `KORE_PUBLIC_IPV4`                    | the host's public address, for example `192.0.2.10`            |
 | `TF_VAR_cloudflare_account_id` | the Cloudflare dashboard's account id | not in the run-time file yet (see the open decision in the PR) |
 
+Two label values have defaults and need no run-time value. `nonprod_label`
+defaults to `nonprod`, and `suborg_label` defaults to `platform`. They name the
+wildcard records under the platform domain, so set one with a `TF_VAR_*` only
+when its name changes.
+
 The OpenTofu token is read from the environment as `CLOUDFLARE_API_TOKEN`. It is
 never written to a file.
 
@@ -77,6 +82,9 @@ curl -s -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
 3. For each record, `tofu import <address> <zone_id>/<dns_record_id>`, with the
    address and the id taken from the API response:
    - `cloudflare_dns_record.apex_address` (the A record at `@`)
+   - `cloudflare_dns_record.wildcard_platform` (the A record at `*.platform`)
+   - `cloudflare_dns_record.wildcard_nonprod` (the A record at `*.nonprod`)
+   - `cloudflare_dns_record.wildcard_platform_nonprod` (the A record at `*.platform.nonprod`)
    - `cloudflare_dns_record.apex_null_mx` (the MX record at `@`)
    - `cloudflare_dns_record.apex_spf` (the TXT record at `@`)
    - `cloudflare_dns_record.dmarc` (the TXT record at `_dmarc`)
@@ -115,6 +123,16 @@ Every record is IPv4 with a 300-second TTL, and proxy is off, so an address
 change is live in five minutes and nothing is served from Cloudflare's edge.
 There is no AAAA record: IPv6 waits for a separate change that proves the
 Gateway and the firewall answer over it.
+
+- **Wildcards** publish the run-time address for the names under the platform
+  domain that no other record names. There are three, each an A record:
+  `*.platform` (names under `platform.<domain>`), `*.nonprod` (names under
+  `nonprod.<domain>`) and `*.platform.nonprod` (names under
+  `platform.nonprod.<domain>`). A wildcard matches one label only, and it never
+  matches below a name that exists, so each depth needs its own record. The
+  nonprod names use the same address as the platform names, because one ingress
+  host routes them by SNI. The address does not tell the environments apart;
+  the host name does.
 
 - **CAA** allows only Let's Encrypt, for `issue` and `issuewild`. Staging and
   production issue from the same CA. The account binding is added once the first

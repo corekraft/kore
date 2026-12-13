@@ -58,7 +58,7 @@ describe("judge-evidence in audit", () => {
   it("writes a would-refuse for a section with no diagram, and no would-pass-missing, since the evidence is there", async () => {
     const section = EVIDENCE_SECTION.replace(
       /```mermaid[\s\S]*?```/,
-      "Skipped: this profile needs no diagram, and none was given (ADR 0195).",
+      "Skipped: this profile needs no diagram, and none was given (see [Every pull request carries evidence tied to its head commit](https://github.com/corekraft/kore/blob/main/docs/decisions/0195-every-pull-request-carries-evidence-tied-to-its-head-commit.md)).",
     );
     const h = scenario({ section });
     expect(await precheck(h)).toBe(0);

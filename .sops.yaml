@@ -10,3 +10,11 @@ creation_rules:
   - path_regex: infra/environments/vps/controller-secrets/.*\.enc\.yaml$
     encrypted_regex: "^(data|stringData)$"
     age: age1x9t7jczgl5xx3djfgy4x2cygnvj8k9qxjhnu0zxh79kr4aty3cgs6wulrg
+
+  - path_regex: infra/environments/nonprod/secrets/.*\.enc\.yaml$
+    encrypted_regex: "^(data|stringData)$"
+    age: age1u3q0sm4hkq4h4kr6khe9xungh9wttz9u963g00t0pe56r3f4hc8s7apfy6,age1fj5rf7qrnp2l90fauyh3fqkj5kanezt5ap8d8vkrnwc677pd8gqsk40hcz
+
+  - path_regex: infra/environments/prod/secrets/.*\.enc\.yaml$
+    encrypted_regex: "^(data|stringData)$"
+    age: age1h6uwxh4zzme5z7zan66wzwhhevxn8uqa2mvuavsuswk50z8afpaq8m9ncx,age1fj5rf7qrnp2l90fauyh3fqkj5kanezt5ap8d8vkrnwc677pd8gqsk40hcz

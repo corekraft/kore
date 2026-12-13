@@ -25,14 +25,22 @@ export { backupObject, backupStamp } from "./backup-layout.js";
 export { buildBackupManifest } from "./backup-manifest.js";
 export { decryptBackup } from "./backup-restore.js";
 export { recordRestoreDrill } from "./backup-drill-record.js";
+export { runWeeklyRestoreDrill } from "./backup-drill.js";
+export { runBackup } from "./backup-run.js";
 export type {
   DrillRecordOutcome,
   RestoreDrill,
   RestoreDrillInputs,
 } from "./backup-drill-record.js";
 export { backedUpDatabases } from "./backup-databases.js";
-export { restorable } from "./backup-records.js";
+export { freshnessNamespace, restorable } from "./backup-records.js";
 export { restorableBackup } from "./backup-restorable.js";
+export type { FreshnessRecord } from "./backup-records.js";
+export { runOnDemandBackup } from "./backup-on-demand.js";
+export type {
+  OnDemandBackupOptions,
+  OnDemandBackupResult,
+} from "./backup-on-demand.js";
 export type { RestorableInputs } from "./backup-restorable.js";
 export type {
   DrillEvidence,

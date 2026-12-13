@@ -1,8 +1,12 @@
 {{- $zone := required "zone is required: kore passes the environment's platform.domain" .Values.zone }}
 {{- $service := .Values.gateway.name }}
+{{- if and (index (.Values.features | default dict) "platform-dns-fixed-service") .Values.gateway.serviceName }}
+{{- $service = .Values.gateway.serviceName }}
+{{- else }}
 {{- range $found := (lookup "v1" "Service" .Values.gateway.namespace "" | default dict).items }}
 {{- if eq (index ($found.metadata.labels | default dict) "gateway.networking.k8s.io/gateway-name") $.Values.gateway.name }}
 {{- $service = $found.metadata.name }}
+{{- end }}
 {{- end }}
 {{- end }}
 apiVersion: v1

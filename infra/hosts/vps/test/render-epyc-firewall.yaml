@@ -1,0 +1,13 @@
+---
+- name: Render the kore-epyc firewall for the public ports check
+  hosts: localhost
+  gather_facts: false
+  vars_files:
+    - ../roles/epyc-vms/defaults/main.yaml
+    - ../roles/epyc-network/defaults/main.yaml
+  tasks:
+    - name: Render the firewall file
+      ansible.builtin.template:
+        src: ../roles/epyc-network/templates/nftables.conf.j2
+        dest: "{{ out }}"
+        mode: "0600"

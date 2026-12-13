@@ -12,6 +12,16 @@ test("a managed environment reads the run-time domain from KORE_PLATFORM_DOMAIN 
   expect(runTimeDomain(vps, {})).toBeUndefined();
 });
 
+test("the nonprod and prod environments read the run-time domain as managed environments do, and the placeholder overlay stays the fallback", () => {
+  for (const name of ["nonprod", "prod"]) {
+    const environment = fakeEnvironment({ name, provider: "managed" });
+    expect(runTimeDomain(environment, overridden)).toBe("example.com");
+    expect(platformDomainOrigin(environment, overridden)).toBe("run-time");
+    expect(runTimeDomain(environment, {})).toBeUndefined();
+    expect(platformDomainOrigin(environment, {})).toBe("overlay");
+  }
+});
+
 test("a local environment never reads the run-time domain, whatever the variable holds", () => {
   expect(runTimeDomain(local, overridden)).toBeUndefined();
 });

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { clearanceAccepted } from "../flag/index.js";
+import { clearanceAccepted, nonprodClearanceAccepted } from "../flag/index.js";
 import { bundleMainRoot, type CommandContext } from "../runtime/index.js";
 import { headOutcomes } from "./activation-outcomes.js";
 import { activationCheck, type ActivationResult } from "./activation.js";
@@ -12,7 +12,10 @@ import { activationOf, type ActivationTarget } from "./activation-run.js";
 import type { ChangedFile } from "./diff.js";
 import { mergeBaseOf, type Api } from "./manifest-source.js";
 
-vi.mock("../flag/index.js", () => ({ clearanceAccepted: vi.fn() }));
+vi.mock("../flag/index.js", () => ({
+  clearanceAccepted: vi.fn(),
+  nonprodClearanceAccepted: vi.fn(),
+}));
 vi.mock("../runtime/index.js", () => ({ bundleMainRoot: vi.fn() }));
 vi.mock("./activation-outcomes.js", () => ({ headOutcomes: vi.fn() }));
 vi.mock("./activation.js", () => ({ activationCheck: vi.fn() }));
@@ -191,6 +194,13 @@ describe("activationOf answers clearance from the bundle's main root", () => {
     const checked = await checkedInput();
     expect(await checked.clearance()).toBe(false);
     expect(clearanceAccepted).not.toHaveBeenCalled();
+  });
+
+  it("reads the nonprod clearance from the main root's local overlay", async () => {
+    vi.mocked(nonprodClearanceAccepted).mockResolvedValue(true);
+    const checked = await checkedInput();
+    expect(await checked.nonprodAccepted?.()).toBe(true);
+    expect(nonprodClearanceAccepted).toHaveBeenCalledWith(FS, MAIN);
   });
 });
 
