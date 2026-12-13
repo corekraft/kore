@@ -1,4 +1,1 @@
-{
-  "externalGateway":
-    { "issuer": "letsencrypt-staging", "service": { "httpsNodePort": 30444 } }
-}
+{ "externalGateway": { "service": { "httpsNodePort": 30444 } } }

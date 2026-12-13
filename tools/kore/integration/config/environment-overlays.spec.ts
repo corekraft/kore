@@ -168,7 +168,7 @@ test("the nonprod and prod overlays point kore-platform-config at their own plat
   }
 });
 
-test("the nonprod and prod platform-config values carry the external gateway issuer and HTTPS node port", async () => {
+test("the nonprod and prod platform-config values carry the external gateway HTTPS node port and no issuer of their own", async () => {
   for (const name of ["nonprod", "prod"]) {
     const repository = await loadRepository(name);
     const path = join(
@@ -183,7 +183,6 @@ test("the nonprod and prod platform-config values carry the external gateway iss
       `${name} platform-config values declare no externalGateway`,
     );
     assert.deepEqual(values.externalGateway, {
-      issuer: "letsencrypt-staging",
       service: { httpsNodePort: 30444 },
     });
   }
