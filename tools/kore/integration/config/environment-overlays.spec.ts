@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 import { test } from "vitest";
 import { flagEntry, loadRepository } from "../../src/config/index.js";
 import {
@@ -81,14 +83,24 @@ test("the nonprod and prod overlays declare the acme-dns01 and acme-issuers flag
   }
 });
 
-test("the nonprod and prod overlays hold a placeholder platform name and no external gateway", async () => {
+test("the nonprod and prod overlays hold a placeholder platform name, its internal domain, and the external gateway", async () => {
+  const issuers: Record<string, string> = {
+    nonprod: "letsencrypt-staging",
+    prod: "letsencrypt-production",
+  };
   for (const name of ["nonprod", "prod"]) {
     const { environment } = await loadRepository(name);
     assert.deepEqual(environment.platform, {
       domain: "kore.internal",
+      internalDomain: "internal.kore.internal",
       organizationId: "platform",
     });
-    assert.equal(environment.gateways?.external, undefined, name);
+    assert.deepEqual(environment.gateways?.external, {
+      namespace: "kore-system",
+      name: "kore-gateway-external",
+      port: 443,
+      issuer: issuers[name],
+    });
   }
 });
 
@@ -122,6 +134,68 @@ test("every feature the nonprod and prod overlays declare applies to that overla
         `${flag} does not apply to ${name}`,
       );
     }
+  }
+});
+
+test("the nonprod and prod overlays declare the external gateway flags, each one off", async () => {
+  const declared = [
+    "external-gateway-static-listener",
+    "external-gateway",
+    "keycloak-public-route",
+  ];
+  for (const name of ["nonprod", "prod"]) {
+    const { environment } = await loadRepository(name);
+    for (const flag of declared) {
+      assert.equal(environment.features?.[flag], false, `${name} ${flag}`);
+    }
+  }
+});
+
+test("the nonprod and prod overlays declare the sign-in, shared gateway, cluster IP and DNS flags, each with a value", async () => {
+  const declared = [
+    "golden-path-signin",
+    "platform-shared-gateway",
+    "gateway-cluster-ip",
+    "platform-dns-fixed-service",
+  ];
+  for (const name of ["nonprod", "prod"]) {
+    const { environment } = await loadRepository(name);
+    for (const flag of declared) {
+      assert.equal(
+        typeof environment.features?.[flag],
+        "boolean",
+        `${name} ${flag}`,
+      );
+    }
+  }
+});
+
+test("the nonprod and prod overlays point kore-platform-config at their own platform-config values file", async () => {
+  for (const name of ["nonprod", "prod"]) {
+    const { environment } = await loadRepository(name);
+    assert.deepEqual(environment.componentValues?.["kore-platform-config"], [
+      `infra/environments/${name}/values/platform-config.yaml`,
+    ]);
+  }
+});
+
+test("the nonprod and prod platform-config values carry the external gateway HTTPS node port and no issuer of their own", async () => {
+  for (const name of ["nonprod", "prod"]) {
+    const repository = await loadRepository(name);
+    const path = join(
+      repository.root,
+      `infra/environments/${name}/values/platform-config.yaml`,
+    );
+    const values: unknown = JSON.parse(await readFile(path, "utf8"));
+    assert.ok(
+      typeof values === "object" &&
+        values !== null &&
+        "externalGateway" in values,
+      `${name} platform-config values declare no externalGateway`,
+    );
+    assert.deepEqual(values.externalGateway, {
+      service: { httpsNodePort: 30444 },
+    });
   }
 });
 
