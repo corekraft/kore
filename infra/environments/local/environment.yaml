@@ -215,7 +215,7 @@
       "judge-expand-proof": false,
       "flag-cleanup-tickets": false,
       "flag-retire-local": true,
-      "nonprod-clears-prod": false,
+      "nonprod-clears-prod": true,
       "decision-advisor": true
     },
   "imageInventory": "audit",
