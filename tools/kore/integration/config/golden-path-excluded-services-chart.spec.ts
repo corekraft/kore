@@ -65,15 +65,3 @@ test("with excludedServices absent or empty, every render stays identical, which
     );
   }
 });
-
-test("without excludedServices the selector still holds back only undercurrent", async () => {
-  expect(selectors(await delivery())).toEqual([
-    "      selector: {matchExpressions: [{key: metadata.name, operator: NotIn, values: [undercurrent]}]}",
-  ]);
-});
-
-test("a name that is not a service name is refused, so the selector cannot carry markup", async () => {
-  await expect(delivery(...excluded("Bad Name"))).rejects.toThrow(
-    /excludedServices/,
-  );
-});

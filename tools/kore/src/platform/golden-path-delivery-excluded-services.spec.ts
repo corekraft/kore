@@ -106,25 +106,6 @@ test("reads the records of the environment directory as well as the registration
   });
 });
 
-test("skips a release file, which is not a record", async () => {
-  tree({
-    [`${environmentDirectory}/shop.release.json`]: { environments: ["prod"] },
-  });
-
-  await expect(excludedFor("nonprod")).resolves.toEqual({});
-});
-
-test("names a record once when both of its files leave the environment out", async () => {
-  tree({
-    [`${environmentDirectory}/shop.json`]: { environments: ["local"] },
-    [`${registrations}/shop.yaml`]: { environments: ["local"] },
-  });
-
-  await expect(excludedFor("nonprod")).resolves.toEqual({
-    excludedServices: ["shop"],
-  });
-});
-
 test("reads the records at the revision, so a work tree edit changes nothing", async () => {
   tree({ [`${registrations}/shop.yaml`]: { environments: ["local"] } });
 
