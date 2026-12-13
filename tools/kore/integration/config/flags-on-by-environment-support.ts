@@ -2,14 +2,22 @@ export const flagsOnByEnvironment: Readonly<
   Record<"nonprod" | "prod", readonly string[]>
 > = {
   nonprod: [
+    "app-env-record-filter",
+    "app-host-platform-organization",
+    "backstage-after-config",
+    "gateway-cluster-ip",
+    "gateway-namespace-marks",
+    "golden-path-signin",
+    "in-cluster-ca",
     "platform-argocd-delivery",
+    "platform-dns-fixed-service",
     "platform-organization-service-apis",
     "platform-portal",
-    "undercurrent-delivery",
     "platform-shared-gateway",
-    "golden-path-signin",
+    "sealed-secrets",
+    "undercurrent-delivery",
   ],
-  prod: [],
+  prod: ["platform-argocd-delivery", "platform-organization-service-apis"],
 };
 
 export const overlaysWithFlagsOn = ["nonprod", "prod"] as const;

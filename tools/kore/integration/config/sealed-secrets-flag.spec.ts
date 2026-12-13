@@ -55,14 +55,20 @@ async function readJson(
   return value;
 }
 
+const flagOnByOverlay: Record<string, boolean> = { nonprod: true, prod: false };
+
 for (const name of overlays) {
-  test(`${name} declares sealed-secrets off, so no controller is installed`, async () => {
+  const on = flagOnByOverlay[name] === true;
+  const state = on
+    ? "on, so the controller is installed"
+    : "off, so no controller is installed";
+  test(`${name} declares sealed-secrets ${state}`, async () => {
     const repository = await loadRepository(name);
-    assert.equal(repository.environment.features?.[flag], false);
-    assert.equal(featureEnabled(repository.environment, flag), false);
+    assert.equal(repository.environment.features?.[flag], on);
+    assert.equal(featureEnabled(repository.environment, flag), on);
     assert.equal(
       enabledComponents(repository).some((c) => c.name === "sealed-secrets"),
-      false,
+      on,
     );
   });
 }
