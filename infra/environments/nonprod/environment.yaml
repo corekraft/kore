@@ -59,6 +59,7 @@
       "external-gateway-suborg-routes": false,
       "gateway-cluster-ip": false,
       "golden-path-follow-main": false,
+      "golden-path-follow-proof": false,
       "k3s-kubelet-reserves": false,
       "undercurrent-delivery": false,
       "golden-path-databases": false,
@@ -72,6 +73,7 @@
     { "otlpEndpoint": "http://otel-collector.observability.svc:4318" },
   "componentValues":
     {
-      "kore-image-policy": ["infra/environments/nonprod/values/image-policy.yaml"]
+      "kore-image-policy":
+        ["infra/environments/nonprod/values/image-policy.yaml"]
     }
 }

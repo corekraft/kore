@@ -328,6 +328,11 @@
       "propertyNames": { "pattern": "^[a-z][a-z0-9-]*$" },
       "additionalProperties": { "type": "boolean" }
     },
+    "goldenPathProofFlag": {
+      "description": "The flag name a proof branch carries. Read by kore only while golden-path-follow-proof is on in nonprod, which sets the golden-path revision to proof/<this name>. Absent, kore refuses golden-path-follow-proof in nonprod until it is set.",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]*$"
+    },
     "componentsOff": {
       "type": "array",
       "description": "Components of the catalog this environment leaves out, by name. A listed component is gated off as if its feature flag were off, with no flag to name.",
