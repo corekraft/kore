@@ -12,4 +12,4 @@ issue: https://github.com/corekraft/kore/issues/5488
 
 ## Context
 
-Lane: kore-api-lead. Backstage is a dogfood user of the Kore API. This idea makes its catalog readable by agents through MCP.
+Lane: tenancy-lead. Backstage is a dogfood user of the Kore API. This idea makes its catalog readable by agents through MCP.

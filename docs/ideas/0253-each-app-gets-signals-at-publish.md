@@ -12,4 +12,4 @@ issue: https://github.com/corekraft/kore/issues/5461
 
 ## Context
 
-Lane: app-delivery-lead. Default notify-only alerts for each registered Service are proven already. This idea adds a default dashboard and an owner notice at publish, from the spec of the app. It also adds an agent triage of the first alert. It is part of the run, observe, turn off loop.
+Lane: evidence-lead. Default notify-only alerts for each registered Service are proven already. This idea adds a default dashboard and an owner notice at publish, from the spec of the app. It also adds an agent triage of the first alert. It is part of the run, observe, turn off loop.
