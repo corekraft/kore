@@ -26,6 +26,7 @@ import {
 import { withLockedApplicationImages } from "./golden-path-delivery-app-lock.js";
 import {
   derivedValues,
+  followRevisionValues,
   migrationHookValues,
   recordOrganizationHostValues,
 } from "./golden-path-delivery-derived.js";
@@ -289,6 +290,7 @@ export async function composeGoldenPathDelivery(
         true,
       autoscaling: repository.environment.features?.[autoscalingFlag] === true,
       ...workloadFlagValues(repository),
+      ...followRevisionValues(repository),
       ...migrationHookValues(repository),
       ...dynamicDdlCredentialValues(repository),
       ...(await undercurrentDeliveryValues(repository)),
