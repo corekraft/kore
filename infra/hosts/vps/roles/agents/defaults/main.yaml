@@ -27,8 +27,8 @@ agents_gh_helper: "!/home/{{ agents_user }}/.local/share/mise/shims/gh auth git-
 agents_gh_real: "/home/{{ agents_user }}/.local/share/mise/shims/gh"
 agents_gh_reader_mint: "/usr/bin/env node /home/{{ agents_user }}/development/corekraft/kore/skills/bin/harness.mjs gh-reader token"
 
-agents_git_user_name: kore-agent
-agents_git_user_email: kore-agent@users.noreply.github.com
+agents_git_user_name: Jun Jose
+agents_git_user_email: junners@users.noreply.github.com
 
 agents_platform_dns_zones:
   - platform.kore.internal
