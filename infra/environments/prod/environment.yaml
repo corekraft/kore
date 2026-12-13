@@ -41,6 +41,7 @@
       "argocd-core-sync-waves": false,
       "autoscaling-defaults": false,
       "canary-prober": false,
+      "database-backups": false,
       "event-push-target": false,
       "external-dns": false,
       "ingress-agentgateway": false,
@@ -69,6 +70,20 @@
       "platform-shared-gateway": false,
       "golden-path-signin": false,
       "keycloak-public-route": false
+    },
+  "backup":
+    {
+      "target":
+        {
+          "kind": "off-host",
+          "endpoint": "https://s3.example.com",
+          "bucket": "kore-backups",
+          "region": "auto",
+          "pathStyle": true,
+          "credentials": { "secret": "backup-write" }
+        },
+      "retention": { "daily": 14 },
+      "schedule": "09:00"
     },
   "secrets": { "storeName": "platform-secrets", "sourceNamespace": "external" },
   "telemetry":
