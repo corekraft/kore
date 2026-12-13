@@ -326,7 +326,18 @@
         "name": "keycloak-public-route",
         "kind": "feature",
         "applies": ["nonprod", "prod"],
-        "requires": ["golden-path-signin", "platform-shared-gateway"]
+        "requires":
+          [
+            "golden-path-signin",
+            "platform-shared-gateway",
+            "external-gateway-static-listener"
+          ]
+      },
+      {
+        "name": "external-gateway-static-listener",
+        "kind": "feature",
+        "applies": ["nonprod", "prod"],
+        "pending": true
       },
       {
         "name": "postgresql-service-class-instances",
