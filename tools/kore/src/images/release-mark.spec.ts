@@ -19,8 +19,7 @@ function fakeRunner(answer: (args: readonly string[]) => Answer) {
   return { runner: { run } satisfies Runner, run };
 }
 
-const assets = (...names: string[]): string =>
-  JSON.stringify({ assets: names.map((name) => ({ name })) });
+const assets = (...names: string[]): string => names.join("\n");
 
 test("a release with no integration-failed asset passes and downloads nothing", async () => {
   const { runner, run } = fakeRunner(() => ({ stdout: assets("sbom.json") }));
@@ -37,6 +36,8 @@ test("a release with no integration-failed asset passes and downloads nothing", 
     "corekraft/kore",
     "--json",
     "assets",
+    "--jq",
+    ".assets[].name",
   ]);
 });
 

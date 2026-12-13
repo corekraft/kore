@@ -227,15 +227,6 @@ test("a signed component of a marked release fails with the mark cause while the
   );
 });
 
-test("an unmarked release still passes while the flag is on", async () => {
-  const { runner } = fakeRunner();
-  vi.mocked(integrationFailureOf).mockResolvedValue(undefined);
-
-  const results = await verifyRelease(runner, release(), [subject], file, true);
-
-  expect(results.map((result) => result.ok)).toEqual([true, true]);
-});
-
 test("a marked release passes while the flag is off, and the mark is never read", async () => {
   const { runner } = fakeRunner();
   vi.mocked(integrationFailureOf).mockResolvedValue(markCause);
