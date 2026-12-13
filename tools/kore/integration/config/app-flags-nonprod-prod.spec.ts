@@ -1,5 +1,46 @@
 import { expect, test } from "vitest";
-import { appliedFlags, loadRepository } from "../../src/config/index.js";
+import {
+  appliedFlags,
+  flagEntry,
+  flagManifestErrors,
+  loadRepository,
+} from "../../src/config/index.js";
+
+test.each(["portal-staged-install", "golden-path-signin-after-portal"])(
+  "%s of the real catalog applies to local, vps, managed-example, nonprod and prod, in that order, so an overlay may name it in nonprod and prod",
+  async (name) => {
+    const { flags } = await loadRepository("local");
+    expect(flagEntry(flags, name)?.applies).toEqual([
+      "local",
+      "vps",
+      "managed-example",
+      "nonprod",
+      "prod",
+    ]);
+  },
+);
+
+test.each([
+  ["portal-staged-install", "nonprod"],
+  ["portal-staged-install", "prod"],
+  ["golden-path-signin-after-portal", "nonprod"],
+  ["golden-path-signin-after-portal", "prod"],
+])(
+  "%s turned on in the %s overlay passes the manifest check, because the real catalog applies it there",
+  async (name, environment) => {
+    const base = await loadRepository("local");
+    const repository = {
+      ...base,
+      environment: {
+        ...base.environment,
+        name: environment,
+        provider: "managed" as const,
+        features: { [name]: true },
+      },
+    };
+    expect(flagManifestErrors(repository)).toEqual([]);
+  },
+);
 
 test.each(["nonprod", "prod"])(
   "app-delivery of the real catalog applies to %s, so an overlay may name it",

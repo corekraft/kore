@@ -275,7 +275,7 @@
       {
         "name": "portal-staged-install",
         "kind": "feature",
-        "applies": ["local", "vps", "managed-example"]
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
       },
       {
         "name": "drift-listing-mappings",
@@ -341,7 +341,7 @@
       {
         "name": "golden-path-signin-after-portal",
         "kind": "feature",
-        "applies": ["local", "vps", "managed-example"]
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
       },
       {
         "name": "keycloak-public-route",
