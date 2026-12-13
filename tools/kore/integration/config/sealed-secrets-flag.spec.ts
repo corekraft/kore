@@ -55,7 +55,7 @@ async function readJson(
   return value;
 }
 
-const flagOnByOverlay: Record<string, boolean> = { nonprod: true, prod: false };
+const flagOnByOverlay: Record<string, boolean> = { nonprod: true, prod: true };
 
 for (const name of overlays) {
   const on = flagOnByOverlay[name] === true;
