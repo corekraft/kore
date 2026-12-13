@@ -1,16 +1,12 @@
 import { readFile } from "node:fs/promises";
 import { beforeEach, expect, test, vi } from "vitest";
-import { featureEnabled, releaseVerifySubjects } from "../config/index.js";
+import { releaseVerifySubjects } from "../config/index.js";
 import { verifyRelease, type ReleaseVerdict } from "../images/index.js";
 import { imagesCommand } from "./commands-images.js";
 import { fakeContext, parsedArgs } from "./cli-support.js";
 import { print } from "./output.js";
 
-vi.mock("../config/index.js", () => ({
-  featureEnabled: vi.fn(),
-  releaseIntegrationParallelFlag: "release-integration-parallel",
-  releaseVerifySubjects: vi.fn(),
-}));
+vi.mock("../config/index.js", () => ({ releaseVerifySubjects: vi.fn() }));
 vi.mock("node:fs/promises");
 vi.mock("../images/index.js");
 vi.mock("./output.js");
@@ -86,7 +82,6 @@ test("images verify-release checks the file against the trust subjects of the en
   vi.mocked(readFile).mockResolvedValue(JSON.stringify(manifest));
   vi.mocked(releaseVerifySubjects).mockReturnValue([releaseSubject]);
   vi.mocked(verifyRelease).mockResolvedValue([okVerdict]);
-  vi.mocked(featureEnabled).mockReturnValue(false);
   const context = verifyReleaseContext();
 
   await expect(imagesCommand(context)).resolves.toBe(0);
@@ -95,7 +90,6 @@ test("images verify-release checks the file against the trust subjects of the en
     manifest,
     [releaseSubject],
     releaseFile,
-    false,
   );
   expect(print).toHaveBeenCalledWith([okVerdict.line], false);
   expect(context.mutate).not.toHaveBeenCalled();
@@ -134,28 +128,3 @@ test("images verify-release stops with the refusal for key trust and runs no che
   expect(verifyRelease).not.toHaveBeenCalled();
   expect(print).not.toHaveBeenCalled();
 });
-
-test.each([true, false])(
-  "images verify-release reads the integration mark exactly when release-integration-parallel is %s for the environment",
-  async (on) => {
-    vi.mocked(readFile).mockResolvedValue(JSON.stringify(manifest));
-    vi.mocked(releaseVerifySubjects).mockReturnValue([releaseSubject]);
-    vi.mocked(verifyRelease).mockResolvedValue([okVerdict]);
-    vi.mocked(featureEnabled).mockReturnValue(on);
-    const context = verifyReleaseContext();
-
-    await imagesCommand(context);
-
-    expect(featureEnabled).toHaveBeenCalledWith(
-      context.repository.environment,
-      "release-integration-parallel",
-    );
-    expect(verifyRelease).toHaveBeenCalledWith(
-      context.runner,
-      manifest,
-      [releaseSubject],
-      releaseFile,
-      on,
-    );
-  },
-);

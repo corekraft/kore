@@ -1,6 +1,5 @@
 import { CommandError, type Runner } from "../runtime/index.js";
 import { ghcrHost, ghcrOrganization } from "./image-copy-plan.js";
-import { integrationFailureOf } from "./release-mark.js";
 
 const oidcIssuer = "https://token.actions.githubusercontent.com";
 const digestPattern = /^sha256:[0-9a-f]{64}$/;
@@ -28,7 +27,6 @@ interface Judged {
   subjects: readonly string[];
   file: string;
   runner: Runner;
-  checkIntegrationMark: boolean;
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -162,12 +160,6 @@ async function judge(judged: Judged): Promise<ReleaseVerdict> {
       `${signed.join("; ")}. To fix: sign the digest with the release workflow, or put the digest of a signed release in ${file}`,
     );
   }
-  const marked = judged.checkIntegrationMark
-    ? await integrationFailureOf(judged.runner, signed)
-    : undefined;
-  if (marked !== undefined) {
-    return failure(judged, marked);
-  }
   const component = `${service}/${entry.name}`;
   return {
     component,
@@ -182,21 +174,11 @@ export async function verifyRelease(
   manifest: unknown,
   subjects: readonly string[],
   file: string,
-  checkIntegrationMark = false,
 ): Promise<ReleaseVerdict[]> {
   const [service, entries] = entriesOf(manifest, file);
   const verdicts: ReleaseVerdict[] = [];
   for (const entry of entries) {
-    verdicts.push(
-      await judge({
-        service,
-        entry,
-        subjects,
-        file,
-        runner,
-        checkIntegrationMark,
-      }),
-    );
+    verdicts.push(await judge({ service, entry, subjects, file, runner }));
   }
   return verdicts;
 }
