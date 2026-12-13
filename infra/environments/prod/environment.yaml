@@ -74,6 +74,7 @@
       "keycloak-public-route": false,
       "epyc-ingress-proxy": false,
       "epyc-ingress-sni-routes": false,
+      "epyc-ingress-play-vars": false,
       "postgresql-image-mirror": false
     },
   "backup":
