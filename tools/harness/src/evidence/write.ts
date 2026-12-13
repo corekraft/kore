@@ -153,7 +153,7 @@ async function scanBody(
 }
 
 const OUTCOME_SKIP =
-  "Skipped: the live-proof outcome this change is gated on is recorded on kore-vps, not in this section (ADR 0194).";
+  "Skipped: the live-proof outcome this change is gated on is recorded on kore-vps, not in this section ([Live proofs run on kore-vps, top cross-domain products first](https://github.com/corekraft/kore/blob/main/docs/decisions/0194-live-proofs-run-on-kore-vps-top-outcomes-first.md)).";
 
 async function diagramOf(input: EvidenceInput): Promise<string | undefined> {
   if (input.diagram === undefined) {

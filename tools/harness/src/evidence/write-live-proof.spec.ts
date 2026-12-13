@@ -173,3 +173,17 @@ describe("writeEvidence shows a live proof's recorded kore-vps outcome in its Pr
     expect(vi.mocked(liveProofOf)).not.toHaveBeenCalled();
   });
 });
+
+describe("writeEvidence states an activation's skipped outcome by the decision's title", () => {
+  it("names the live-proof decision by its title, never by an ADR number, in the skipped-outcome line", async () => {
+    vi.mocked(profileOf).mockReturnValue({
+      name: "activation",
+      from: "shape:activation",
+      diagram: false,
+      proof: "outcome",
+    });
+    await writeEvidence(new FakeRunner([view]), input(["npm test"]));
+    const skip = vi.mocked(renderSection).mock.lastCall?.[0].proofSkip;
+    expect(skip).not.toMatch(/ADR \d/);
+  });
+});
