@@ -13,6 +13,7 @@ import {
 
 vi.mock("node:fs/promises");
 vi.mock("../config/index.js", () => ({
+  acmeDns01TokenDocument: "cloudflare-acme-dns01.enc.yaml",
   featureEnabled: vi.fn(),
   isLocalProvider: vi.fn(),
 }));

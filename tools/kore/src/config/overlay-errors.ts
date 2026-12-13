@@ -1,5 +1,6 @@
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { acmeDns01TokenDocumentErrors } from "./acme-dns01-token-document.js";
 import { alertEmailErrors, alertEmailWarnings } from "./alert-email.js";
 import { backupEndpointErrors } from "./backup-endpoint.js";
 import { backupTargetErrors } from "./backup-target.js";
@@ -125,9 +126,7 @@ function unknownLeftOutErrors(
   );
   return unknown.length === 0
     ? []
-    : [
-        `unknown environment components left out: ${unknown.join(", ")}`,
-      ];
+    : [`unknown environment components left out: ${unknown.join(", ")}`];
 }
 
 async function componentSourceErrors(
@@ -187,6 +186,7 @@ export async function overlayErrors(repository: Repository): Promise<string[]> {
   );
   return [
     ...featureErrors(environment),
+    ...(await acmeDns01TokenDocumentErrors(repository)),
     ...alertEmailErrors(environment),
     ...providerFlagErrors(environment),
     ...suborgServiceRangeErrors(environment),
