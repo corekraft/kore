@@ -643,6 +643,7 @@ decisions; read one only when planning that area, and expect it to change.
 - [`docs/ideas/0237-release-gate-clearance-of-golden-path-signin-from-local-proo.md`](ideas/0237-release-gate-clearance-of-golden-path-signin-from-local-proo.md) — Release-gate clearance of golden-path-signin from local proof
 - [`docs/ideas/0238-release-gate-clearance-of-undercurrent-delivery-from-local-p.md`](ideas/0238-release-gate-clearance-of-undercurrent-delivery-from-local-p.md) — Release-gate clearance of undercurrent-delivery from local proof
 - [`docs/ideas/0239-release-gate-clearance-of-golden-path-databases-from-local-p.md`](ideas/0239-release-gate-clearance-of-golden-path-databases-from-local-p.md) — Release-gate clearance of golden-path-databases from local proof
+- [`docs/ideas/0240-prove-golden-path-databases-live-in-local.md`](ideas/0240-prove-golden-path-databases-live-in-local.md) — Prove golden-path-databases live in local
 
 ## Operations and Guides
 
