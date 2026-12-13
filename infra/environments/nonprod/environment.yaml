@@ -83,7 +83,8 @@
     "golden-path-signin": true,
     "keycloak-public-route": false,
     "external-gateway": false,
-    "external-gateway-static-listener": false
+    "external-gateway-static-listener": false,
+    "postgresql-image-mirror": false
   },
   "backup": {
     "target": {
