@@ -1,0 +1,7 @@
+{
+  "webhook":
+    {
+      "podDisruptionBudget": { "enabled": false },
+      "registryCaBundle": { "name": "kore-registry-ca", "key": "ca.crt" }
+    }
+}

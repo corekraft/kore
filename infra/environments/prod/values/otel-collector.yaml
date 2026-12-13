@@ -1,0 +1,24 @@
+{
+  "config":
+    {
+      "processors":
+        {
+          "resource/environment":
+            {
+              "attributes":
+                [
+                  {
+                    "key": "k8s.cluster.name",
+                    "value": "kore-prod",
+                    "action": "upsert"
+                  },
+                  {
+                    "key": "deployment.environment.name",
+                    "value": "prod",
+                    "action": "upsert"
+                  }
+                ]
+            }
+        }
+    }
+}

@@ -26,6 +26,8 @@ export const gatewayRollbackOrderFlag = "gateway-rollback-order";
 
 export const agentgatewayMeshEnrollmentFlag = "agentgateway-mesh-enrollment";
 
+export const overlayMirrorValuesFlag = "overlay-mirror-values";
+
 export function gatewayClassName(
   environment: Pick<Environment, "features">,
 ): string {

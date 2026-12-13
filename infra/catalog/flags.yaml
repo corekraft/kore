@@ -513,6 +513,12 @@
         "reason": "The local overlay names no platformMirror, so there is no mirror repository to hand the PostgreSQL chart."
       },
       {
+        "name": "overlay-mirror-values",
+        "kind": "feature",
+        "applies": ["nonprod", "prod"],
+        "reason": "The nonprod and prod overlays name a platformMirror, enrollment exemptions, component sources and the mirror values files; the loader drops them while this flag is off, so the overlays act as they did before they named them."
+      },
+      {
         "name": "registry-tag-pruning",
         "kind": "feature",
         "applies": ["local"]
