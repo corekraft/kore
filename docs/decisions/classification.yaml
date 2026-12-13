@@ -1212,4 +1212,39 @@
       "home": "kore-api",
       "why": "The Kore API is the only source of truth for tenant objects, which it keeps in PostgreSQL, so the Kore API domain decides it.",
     },
+  "0272":
+    {
+      "home": "kore-api",
+      "why": "Each service gets its own namespace named by service, suborg and environment, and the Kore API owns that naming rule.",
+    },
+  "0273":
+    {
+      "home": "kore-api",
+      "why": "The Kore API's callers each authenticate in their own way, which is the Kore API's own offer.",
+    },
+  "0274":
+    {
+      "home": "kore-api",
+      "why": "The Kore API renders one signed OCI chart for each service and environment, and Argo CD syncs it by digest: the Kore API's own chart decision.",
+    },
+  "0275":
+    {
+      "home": "kore-api",
+      "why": "The two API layers of the Kore API, a resource layer and a task layer, which the kore-api charter offers.",
+    },
+  "0276":
+    {
+      "home": "kore-api",
+      "why": "One Kore API serves kore-nonprod and kore-prod, and the prod digest moves only after nonprod is healthy, which is the Kore API's promotion rule.",
+    },
+  "0277":
+    {
+      "home": "kore-api",
+      "why": "It sets where each tenant-object rule is checked, which is the Kore API's validation and its one schema.",
+    },
+  "0278":
+    {
+      "home": "kore-api",
+      "why": "The Kore API's decision on how tenant state moves from the git records one suborg at a time, behind a flag.",
+    },
 }
