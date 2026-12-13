@@ -9,6 +9,7 @@ export const vpsAppliedFlags = [
   "autoscaling-defaults",
   "gateway-class-change-release",
   "app-repository-plaintext-scan",
+  "app-eval-published-range",
   "gateway-rollback-order",
   "ingress-agentgateway",
   "agentgateway-data-plane-metrics",
