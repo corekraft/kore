@@ -2,13 +2,20 @@ export const flagsOnByEnvironment: Readonly<
   Record<"nonprod" | "prod", readonly string[]>
 > = {
   nonprod: [
+    "acme-dns01",
+    "acme-issuers",
+    "app-delivery",
     "app-env-record-filter",
     "app-host-platform-organization",
+    "app-route-external-parent",
     "backstage-after-config",
+    "external-gateway",
+    "external-gateway-static-listener",
     "gateway-cluster-ip",
     "gateway-namespace-marks",
     "golden-path-signin",
     "in-cluster-ca",
+    "keycloak-public-route",
     "platform-argocd-delivery",
     "platform-dns-fixed-service",
     "platform-organization-service-apis",
