@@ -57,7 +57,7 @@
   "features":
     {
       "registry-revert-keep": false,
-      "app-repository-plaintext-scan": false,
+      "app-repository-plaintext-scan": true,
       "app-eval-identity-source": true,
       "app-eval-published-range": true,
       "image-scan-report": false,
