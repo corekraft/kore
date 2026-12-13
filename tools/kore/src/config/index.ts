@@ -138,6 +138,7 @@ export {
   appDeliveryFlag,
   appImageGhcrPullFlag,
   appImageTrustFlag,
+  releaseIntegrationParallelFlag,
   autoscalingFlag,
   databaseBackupsFlag,
   openbaoSnapshotsFlag,

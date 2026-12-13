@@ -4,6 +4,7 @@ import {
   featureEnabled,
   goldenPathAppImagesFlag,
   registryTailnetForwardFlag,
+  releaseIntegrationParallelFlag,
   releaseVerifySubjects,
 } from "../config/index.js";
 import {
@@ -105,6 +106,10 @@ async function verifyReleaseCommand(context: CommandContext): Promise<number> {
     manifest,
     releaseVerifySubjects(context.repository),
     file,
+    featureEnabled(
+      context.repository.environment,
+      releaseIntegrationParallelFlag,
+    ),
   );
   print(
     context.json ? verdicts : verdicts.map((verdict) => verdict.line),

@@ -1,7 +1,4 @@
-import {
-  loadRepository,
-  validateRepository,
-} from "../../src/config/index.js";
+import { loadRepository, validateRepository } from "../../src/config/index.js";
 import type { Repository } from "../../src/config/index.js";
 
 export const vpsAppliedFlags = [
@@ -67,6 +64,7 @@ export const vpsAppliedFlags = [
   "golden-path-external-frontend",
   "app-delivery",
   "app-image-trust",
+  "release-integration-parallel",
   "shadow-migration",
   "app-sizing",
   "workload-defaults-admission",

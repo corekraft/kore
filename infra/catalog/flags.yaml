@@ -412,6 +412,11 @@
         "applies": ["local", "vps", "managed-example"]
       },
       {
+        "name": "release-integration-parallel",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example"]
+      },
+      {
         "name": "shadow-migration",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example"],
@@ -600,8 +605,16 @@
       { "name": "judge-host", "kind": "feature", "applies": ["vps"] },
       { "name": "host-update-shadow", "kind": "feature", "applies": ["vps"] },
       { "name": "epyc-ingress-proxy", "kind": "feature", "applies": ["prod"] },
-      { "name": "epyc-ingress-sni-routes", "kind": "feature", "applies": ["prod"] },
-      { "name": "epyc-ingress-play-vars", "kind": "feature", "applies": ["prod"] },
+      {
+        "name": "epyc-ingress-sni-routes",
+        "kind": "feature",
+        "applies": ["prod"]
+      },
+      {
+        "name": "epyc-ingress-play-vars",
+        "kind": "feature",
+        "applies": ["prod"]
+      },
       { "name": "epyc-public-ports", "kind": "feature", "applies": ["prod"] },
       { "name": "automatic-retro", "kind": "harness", "applies": ["local"] },
       { "name": "automatic-approval", "kind": "harness", "applies": ["local"] },
