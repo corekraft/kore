@@ -111,6 +111,39 @@ test("the kore-epyc play reads the prod overlay's epyc-ingress-proxy feature int
   );
 });
 
+test("the kore-epyc play reads the epyc-ingress-play-vars feature into the play's flag", async () => {
+  const [koreEpycPlay] = (await readRepo("infra/hosts/vps/epyc.yaml")).split(
+    "- name: Converge the k3s VMs",
+  );
+  assert.match(
+    koreEpycPlay ?? "",
+    /^ {4}epyc_ingress_play_vars_flag: >-\n {6}\{\{ \(lookup\('ansible\.builtin\.file', playbook_dir ~ '\/\.\.\/\.\.\/environments\/prod\/environment\.yaml'\)\n {6}\| from_yaml\)\.features\['epyc-ingress-play-vars'\] \| default\(false\) \}\}$/m,
+  );
+});
+
+test("the kore-epyc play sets the ingress and network public interfaces and the ingress node ports only while the play-vars flag is true", async () => {
+  const [koreEpycPlay] = (await readRepo("infra/hosts/vps/epyc.yaml")).split(
+    "- name: Converge the k3s VMs",
+  );
+  assert.match(
+    koreEpycPlay ?? "",
+    /^ {2}pre_tasks:\n {4}- name: .+\n {6}ansible\.builtin\.set_fact:\n {8}epyc_network_public_interface: "\{\{ ansible_facts\['default_ipv4'\]\['interface'\] \}\}"\n {8}epyc_ingress_public_interface: "\{\{ ansible_facts\['default_ipv4'\]\['interface'\] \}\}"\n {8}epyc_ingress_node_ports:\n {10}kore-prod: "\{\{ .*port-table\.yaml.*external-gateway-https.*\}\}"\n {10}kore-nonprod: "\{\{ .*port-table\.yaml.*external-gateway-https.*\}\}"\n {6}when: epyc_ingress_play_vars_flag \| bool$/m,
+  );
+});
+
+test("the epyc-ingress-play-vars feature is false in the prod overlay, and the flag catalog applies it to prod only", async () => {
+  const { environment } = await loadRepository("prod");
+  assert.equal(environment.features?.["epyc-ingress-play-vars"], false);
+  const catalog: {
+    flags: { name: string; kind: string; applies: string[] }[];
+  } = JSON.parse(await readRepo("infra/catalog/flags.yaml"));
+  const entry = catalog.flags.find(
+    ({ name }) => name === "epyc-ingress-play-vars",
+  );
+  assert.equal(entry?.kind, "feature");
+  assert.deepEqual(entry?.applies, ["prod"]);
+});
+
 test("the epyc-ingress-proxy feature is off in the prod overlay, and the flag catalog applies it to prod only", async () => {
   const { environment } = await loadRepository("prod");
   assert.equal(environment.features?.["epyc-ingress-proxy"], false);
