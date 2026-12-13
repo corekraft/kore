@@ -107,6 +107,7 @@
       "kore-image-policy": ["infra/environments/prod/values/image-policy.yaml"],
       "kore-platform-config":
         ["infra/environments/prod/values/platform-config.yaml"],
+      "kore-local-tls": ["infra/environments/prod/values/kore-local-tls.yaml"],
       "sealed-secrets":
         ["infra/environments/prod/values/mirror/sealed-secrets.yaml"]
     }

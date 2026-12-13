@@ -179,6 +179,27 @@ test("the nonprod and prod overlays point kore-platform-config at their own plat
   }
 });
 
+test("the prod overlay points kore-local-tls at a values file that sets the production ACME issuer", async () => {
+  const { environment, root } = await loadRepository("prod");
+  assert.deepEqual(environment.componentValues?.["kore-local-tls"], [
+    "infra/environments/prod/values/kore-local-tls.yaml",
+  ]);
+  const values: unknown = JSON.parse(
+    await readFile(
+      join(root, "infra/environments/prod/values/kore-local-tls.yaml"),
+      "utf8",
+    ),
+  );
+  assert.deepEqual(values, {
+    acmeDns01: { certificateIssuer: "letsencrypt-production" },
+  });
+});
+
+test("the nonprod overlay keeps the chart default ACME issuer for kore-local-tls, with no values file of its own", async () => {
+  const { environment } = await loadRepository("nonprod");
+  assert.equal(environment.componentValues?.["kore-local-tls"], undefined);
+});
+
 test("the nonprod and prod platform-config values carry the external gateway HTTPS node port and no issuer of their own", async () => {
   for (const name of ["nonprod", "prod"]) {
     const repository = await loadRepository(name);
