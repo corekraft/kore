@@ -118,7 +118,7 @@ jobs:
         run: |
           set -euo pipefail
           printf '%s\n' "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" > integration-failed
-          gh release upload "$TAG" integration-failed
+          gh release upload --clobber "$TAG" integration-failed
 
   dispatch:
     needs: [release-please, release-please-parallel]
