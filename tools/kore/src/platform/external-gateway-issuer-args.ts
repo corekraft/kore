@@ -1,9 +1,14 @@
-import type { ChartDeliveryValues } from "../config/index.js";
+import type { ChartDeliveryValues, Repository } from "../config/index.js";
 
 export function externalGatewayIssuerDeliveryArgs(
+  repository: Repository,
   delivery: ChartDeliveryValues,
 ): string[] {
-  if (delivery.externalGatewayIssuer === undefined) {
+  if (
+    repository.environment.features?.["external-gateway-static-listener"] !==
+      true ||
+    delivery.externalGatewayIssuer === undefined
+  ) {
     return [];
   }
   return [

@@ -102,7 +102,7 @@ function chartDeliveryArgs(
       : []),
     ...databaseBackupsDeliveryArgs(delivery),
     ...sealedSecretDeliveryArgs(delivery),
-    ...externalGatewayIssuerDeliveryArgs(delivery),
+    ...externalGatewayIssuerDeliveryArgs(repository, delivery),
     ...(delivery.dynamicDdlCredential === true
       ? ["--set", "dynamicDdlCredential=true"]
       : []),
