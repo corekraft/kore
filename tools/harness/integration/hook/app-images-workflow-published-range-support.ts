@@ -47,26 +47,16 @@ export interface Commits {
 
 function makeApp(app: string): Commits {
   mkdirSync(app, { recursive: true });
-  const git = (...args: string[]): string => {
-    const result = spawnSync(
+  const git = (...args: string[]): string =>
+    spawnSync(
       "git",
-      [
-        "-c",
-        "user.name=test",
-        "-c",
-        "user.email=test@example.com",
-        "-c",
-        "commit.gpgsign=false",
-        ...args,
-      ],
+      ["-c", "user.name=test", "-c", "user.email=test@example.com", ...args],
       {
         cwd: app,
         encoding: "utf8",
         env: cleanGitEnv({ ...process.env, HOME: app }),
       },
-    );
-    return result.stdout.trim();
-  };
+    ).stdout.trim();
   git("init", "-q");
   git("commit", "-q", "--allow-empty", "-m", "first");
   const older = git("rev-parse", "HEAD");
@@ -80,7 +70,6 @@ exec "$@"`;
 
 export interface Registry {
   readonly digests: Readonly<Record<string, string>>;
-  readonly failWith?: string;
 }
 
 const CRANE = (failWith: string): string => `reg="$(dirname "$0")/../registry"
@@ -94,6 +83,30 @@ case "$1" in
   ls) awk '{ print $1 }' "$reg";;
   tag) ;;
 esac`;
+
+function seed(root: string, registry: Registry): void {
+  writeFileSync(
+    join(root, "registry"),
+    Object.entries(registry.digests)
+      .map(([tag, digest]) => `${tag} ${digest}\n`)
+      .join(""),
+  );
+  mkdirSync(join(root, "out"));
+  const candidate = {
+    name: "api",
+    ref: REF,
+    digest: DIGEST,
+    carriesPlan: false,
+  };
+  writeFileSync(
+    join(root, "out", "candidates.ndjson"),
+    `${JSON.stringify(candidate)}\n`,
+  );
+  writeFileSync(
+    join(root, "out", "plan.json"),
+    JSON.stringify({ version: "1.2.3", migrations: false, images: [] }),
+  );
+}
 
 export function findRun(
   body: string,
@@ -114,17 +127,7 @@ export function findRun(
     stubs: { mise: MISE, crane: CRANE(failWith) },
     setup: (root) => {
       commits = makeApp(join(root, "app"));
-      writeFileSync(
-        join(root, "registry"),
-        Object.entries(registryOf(commits).digests)
-          .map(([tag, digest]) => `${tag} ${digest}\n`)
-          .join(""),
-      );
-      mkdirSync(join(root, "out"));
-      writeFileSync(
-        join(root, "out", "candidates.ndjson"),
-        `${JSON.stringify({ name: "api", ref: REF, digest: DIGEST, carriesPlan: false })}\n`,
-      );
+      seed(root, registryOf(commits));
     },
   });
 }
@@ -157,15 +160,7 @@ export function evalRun(body: string, withBase: string | undefined): StepRun {
       mise: `echo "mise $*" >> "$(dirname "$0")/../calls"`,
     },
     setup: (root) => {
-      mkdirSync(join(root, "out"));
-      writeFileSync(
-        join(root, "out", "plan.json"),
-        JSON.stringify({ version: "1.2.3", migrations: false, images: [] }),
-      );
-      writeFileSync(
-        join(root, "out", "candidates.ndjson"),
-        `${JSON.stringify({ name: "api", ref: REF, digest: DIGEST, carriesPlan: false })}\n`,
-      );
+      seed(root, { digests: {} });
       if (withBase !== undefined) {
         writeFileSync(join(root, "out", "api.base"), `${withBase}\n`);
       }
@@ -180,17 +175,13 @@ export function tagRun(body: string, publishedRange: string): StepRun {
       SHA: "4".repeat(40),
       PUBLISHED_RANGE: publishedRange,
     }),
-    stubs: {
-      mise: MISE,
-      crane: `echo "crane $*" >> "$(dirname "$0")/../calls"
-case "$1" in digest) echo "${DIGEST}";; esac`,
-    },
-    setup: (root) => {
-      mkdirSync(join(root, "out"));
-      writeFileSync(
-        join(root, "out", "candidates.ndjson"),
-        `${JSON.stringify({ name: "api", ref: REF, digest: DIGEST, carriesPlan: false })}\n`,
-      );
-    },
+    stubs: { mise: MISE, crane: CRANE("") },
+    setup: (root) =>
+      seed(root, {
+        digests: {
+          [`published-${"4".repeat(40)}`]: DIGEST,
+          "published-main": DIGEST,
+        },
+      }),
   });
 }

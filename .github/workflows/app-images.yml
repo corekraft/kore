@@ -289,10 +289,6 @@ jobs:
             echo "app-images cannot read $key from $overlay: the file is missing, unreadable, not JSON, or has no boolean there, so nothing is evaluated or signed. Fix: $fix." >&2
             exit 1
           fi
-          if [[ "$value" != "true" && "$value" != "false" ]]; then
-            echo "app-images cannot read $key from $overlay as a JSON boolean true or false, so nothing is evaluated or signed. Fix: $fix." >&2
-            exit 1
-          fi
           echo "published_range=$value" >> "$GITHUB_OUTPUT"
       - name: Check each image name's visibility before any registry write
         env:

@@ -1,6 +1,7 @@
 import { writeFileSync } from "node:fs";
 import { afterEach, describe, expect, it } from "vitest";
 import { removeStepRoots, text } from "./app-images-workflow-support.js";
+import type { Commits } from "./app-images-workflow-published-range-support.js";
 import {
   DIGEST,
   EVAL,
@@ -87,44 +88,29 @@ describe("the app-images find step reads the published commit only when the flag
 });
 
 describe("the app-images find step falls back to the push base", () => {
-  it("falls back to the push base and says so when published-main is missing", async () => {
-    const result = findRun(await text(), "true", () => ({ digests: {} }));
+  const stale = `published-${"2".repeat(40)}`;
+  it.each([
+    ["published-main is missing", () => ({ digests: {} })],
+    [
+      "no published-sha tag names the digest of published-main",
+      () => ({ digests: { "published-main": DIGEST, [stale]: OTHER_DIGEST } }),
+    ],
+    [
+      "the published commit is not a commit of this checkout",
+      () => ({ digests: { "published-main": DIGEST, [stale]: DIGEST } }),
+    ],
+    [
+      "the published commit is the head itself, as in a rerun",
+      (commits: Commits) => ({
+        digests: {
+          "published-main": DIGEST,
+          [`published-${commits.head}`]: DIGEST,
+        },
+      }),
+    ],
+  ])("when %s", async (_case, registry) => {
+    const result = findRun(await text(), "true", registry);
     expect(result.status).toBe(0);
-    expect(baseFile(result)).toBeUndefined();
-    expect(result.stdout).toContain("github.event.before");
-  });
-
-  it("falls back when no published-sha tag names the digest of published-main", async () => {
-    const result = findRun(await text(), "true", () => ({
-      digests: {
-        "published-main": DIGEST,
-        [`published-${"2".repeat(40)}`]: OTHER_DIGEST,
-      },
-    }));
-    expect(result.status).toBe(0);
-    expect(baseFile(result)).toBeUndefined();
-    expect(result.stdout).toContain("github.event.before");
-  });
-
-  it("falls back when the published commit is not a commit of this checkout", async () => {
-    const result = findRun(await text(), "true", () => ({
-      digests: {
-        "published-main": DIGEST,
-        [`published-${"2".repeat(40)}`]: DIGEST,
-      },
-    }));
-    expect(result.status).toBe(0);
-    expect(baseFile(result)).toBeUndefined();
-    expect(result.stdout).toContain("github.event.before");
-  });
-
-  it("falls back for a rerun whose published commit is the head itself", async () => {
-    const result = findRun(await text(), "true", (commits) => ({
-      digests: {
-        "published-main": DIGEST,
-        [`published-${commits.head}`]: DIGEST,
-      },
-    }));
     expect(baseFile(result)).toBeUndefined();
     expect(result.stdout).toContain("github.event.before");
   });
