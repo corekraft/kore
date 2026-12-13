@@ -17,6 +17,7 @@ import {
   workloadDefaultsAdmissionFlag,
 } from "./features.js";
 import { platformPlan, platformWildcard } from "./platform-domain.js";
+import { sealedSecretValues } from "./sealed-secret-delivery.js";
 import { serviceNamespace } from "./service-namespace.js";
 import type { Component, Repository } from "./types.js";
 
@@ -48,6 +49,12 @@ export interface ChartDeliveryValues {
   organizationId?: string;
   gatewayName?: string;
   gatewayNamespace?: string;
+  sealedSecretDelivery?: { environment: string; repoURL: string };
+  sealedSecretNamespaces?: string[];
+}
+
+export interface SealedSecrets {
+  sealedSecretDelivery?: { repoURL: string; namespaces: string[] };
 }
 
 const dynamicDdlCredentialFlag = "dynamic-ddl-credential";
@@ -187,6 +194,26 @@ function externalGatewayValues(
   };
 }
 
+function releaseEntries(
+  components: readonly Component[],
+  entries: Record<string, Entry>,
+): Pick<ChartDeliveryValues, "charts" | "namespaces"> {
+  return {
+    charts: Object.fromEntries(
+      components.map((c) => [
+        c.name,
+        {
+          chart: entries[c.name]!.chart as string,
+          digest: entries[c.name]!.digest as string,
+        },
+      ]),
+    ),
+    namespaces: Object.fromEntries(
+      components.map((c) => [c.name, c.namespace]),
+    ),
+  };
+}
+
 export function chartDeliveryValues(
   repository: Repository,
   lock: unknown,
@@ -218,6 +245,7 @@ export function chartDeliveryValues(
       ? { dynamicDdlCredential: true as const }
       : {}),
     ...platformMirrorValues(repository),
+    ...sealedSecretValues(repository),
     ...releaseOrderValues(repository, components),
     ...(featureEnabled(repository.environment, inClusterCaFlag)
       ? { inClusterCa: true as const }
@@ -240,18 +268,7 @@ export function chartDeliveryValues(
           gatewayNamespace: internalGateway(repository.environment).namespace,
         }
       : {}),
-    charts: Object.fromEntries(
-      components.map((c) => [
-        c.name,
-        {
-          chart: entries[c.name]!.chart as string,
-          digest: entries[c.name]!.digest as string,
-        },
-      ]),
-    ),
-    namespaces: Object.fromEntries(
-      components.map((c) => [c.name, c.namespace]),
-    ),
+    ...releaseEntries(components, entries),
     gatewayClassName: gatewayClassName(repository.environment),
     platformDomain: domain,
     platformHostname: platformWildcard(repository.environment),

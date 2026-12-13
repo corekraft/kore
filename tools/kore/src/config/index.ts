@@ -189,6 +189,7 @@ export {
   databaseBackupsDeliveryArgs,
   databaseRoutesDeliveryArgs,
 } from "./chart-delivery.js";
+export { sealedSecretDeliveryArgs } from "./sealed-secret-delivery.js";
 export type { ChartDeliveryValues } from "./chart-delivery.js";
 export type {
   ApplicationImage,

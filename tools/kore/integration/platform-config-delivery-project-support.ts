@@ -11,6 +11,7 @@ import {
   findRoot,
   loadRepository,
   platformArgocdDeliveryFlag,
+  sealedSecretDeliveryArgs,
   type ApprovedImageManifest,
   type Repository,
 } from "../src/config/index.js";
@@ -29,6 +30,13 @@ const backupDeclaration: NonNullable<Repository["environment"]["backup"]> = {
     credentials: { secret: "kore-backup-target-test" },
   },
   retention: { daily: 14 },
+};
+
+const sealedSecretDeclaration: NonNullable<
+  Repository["environment"]["sealedSecretDelivery"]
+> = {
+  repoURL: "https://github.com/corekraft/kore.git",
+  namespaces: ["cert-manager", "kore-backup"],
 };
 
 const throwawayRecipients = [
@@ -71,6 +79,7 @@ export async function withFlags(on: boolean): Promise<Repository> {
       ...(on
         ? {
             backup: backupDeclaration,
+            sealedSecretDelivery: sealedSecretDeclaration,
             gateways: {
               ...repository.environment.gateways,
               external: {
@@ -176,6 +185,7 @@ export async function renderDelivery(
       ? ["--set", "databaseRoleSplit=true"]
       : []),
     ...databaseBackupsDeliveryArgs(chartDelivery),
+    ...sealedSecretDeliveryArgs(chartDelivery),
     ...(chartDelivery.dynamicDdlCredential === true
       ? ["--set", "dynamicDdlCredential=true"]
       : []),
