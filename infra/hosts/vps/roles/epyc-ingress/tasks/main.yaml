@@ -6,6 +6,7 @@
   when: epyc_ingress_proxy | bool
 
 - name: Hold the HAProxy package at its pinned version
+  ignore_errors: "{{ ansible_check_mode }}"
   ansible.builtin.dpkg_selections:
     name: haproxy
     selection: hold
@@ -23,6 +24,7 @@
   when: epyc_ingress_proxy | bool
 
 - name: Start HAProxy at boot
+  ignore_errors: "{{ ansible_check_mode }}"
   ansible.builtin.systemd_service:
     name: haproxy
     enabled: true
