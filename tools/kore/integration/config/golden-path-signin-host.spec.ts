@@ -15,6 +15,10 @@ import {
   goldenPathSignInOrganization,
   goldenPathSignInTarget,
 } from "../../src/testing/index.js";
+import {
+  flagsOnByEnvironment,
+  overlaysWithFlagsOn,
+} from "./flags-on-by-environment-support.js";
 
 const run = promisify(execFile);
 const signinFlag = "golden-path-signin";
@@ -65,10 +69,13 @@ async function applicationSetHostTemplate(
   return match[1]!;
 }
 
-test("with record-organization-host off and golden-path-signin declared off, the nonprod sign-in host is the ApplicationSet host undercurrent.platform.<domain>", async () => {
+test("with record-organization-host off and golden-path-signin set as flagsOnByEnvironment sets it, the nonprod sign-in host is the ApplicationSet host undercurrent.platform.<domain>", async () => {
   const root = await findRoot();
   const { environment } = await loadRepository("nonprod");
-  assert.equal(environment.features?.[signinFlag], false);
+  assert.equal(
+    environment.features?.[signinFlag],
+    flagsOnByEnvironment.nonprod.includes(signinFlag),
+  );
   assert.equal(featureEnabled(environment, recordOrganizationHostFlag), false);
   const { domain, organizationId } = platformPlan(environment);
   const organization = await goldenPathSignInOrganization(
@@ -84,7 +91,7 @@ test("with record-organization-host off and golden-path-signin declared off, the
   assert.equal(signin.host, `undercurrent.platform.${domain}`);
 });
 
-test("golden-path-signin applies to nonprod and prod, and both overlays declare it off", async () => {
+test("golden-path-signin applies to nonprod and prod, and both overlays declare it on only where flagsOnByEnvironment lists it", async () => {
   const { flags } = await loadRepository("nonprod");
   assert.deepEqual(flagEntry(flags, signinFlag)?.applies, [
     "local",
@@ -93,8 +100,12 @@ test("golden-path-signin applies to nonprod and prod, and both overlays declare 
     "nonprod",
     "prod",
   ]);
-  for (const name of ["nonprod", "prod"]) {
+  for (const name of overlaysWithFlagsOn) {
     const repository = await loadRepository(name);
-    assert.equal(repository.environment.features?.[signinFlag], false, name);
+    assert.equal(
+      repository.environment.features?.[signinFlag],
+      flagsOnByEnvironment[name].includes(signinFlag),
+      name,
+    );
   }
 });

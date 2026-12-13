@@ -88,6 +88,7 @@ export async function renderedResources(
     await writeFile(file, text);
     values.push("--values", file);
   }
+  const externalIssuer = repository.environment.gateways?.external?.issuer;
   const { stdout } = await run("helm", [
     "template",
     name,
@@ -101,6 +102,9 @@ export async function renderedResources(
           "--set",
           `gateway.className=kore,gateway.hostname=${platform.domain},gateway.platformHostname=*.example.${platform.domain}`,
         ]),
+    ...(externalIssuer === undefined || name === "kore-postgresql-api"
+      ? []
+      : ["--set-string", `externalGateway.issuer=${externalIssuer}`]),
   ]);
   return resourcesOf(stdout);
 }
