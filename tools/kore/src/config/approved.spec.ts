@@ -1,6 +1,6 @@
 import { beforeEach, expect, test, vi } from "vitest";
 import { approvedImageList, imageListErrors } from "./approved.js";
-import { managedMirrorErrors } from "./mirror.js";
+import { managedMirrorErrors, postgresqlImageMirrorErrors } from "./mirror.js";
 import { evidenceErrors, seedErrors } from "./seeds.js";
 import type { Repository, SeedEvidence } from "./types.js";
 import {
@@ -42,7 +42,21 @@ function repositoryWith(
 beforeEach(() => {
   vi.mocked(seedErrors).mockResolvedValue([]);
   vi.mocked(managedMirrorErrors).mockResolvedValue([]);
+  vi.mocked(postgresqlImageMirrorErrors).mockReturnValue([]);
   vi.mocked(evidenceErrors).mockReturnValue([]);
+});
+
+test("a PostgreSQL mirror flag that names no platformMirror is reported with the other problems of the list", async () => {
+  vi.mocked(postgresqlImageMirrorErrors).mockReturnValue([
+    "postgresql flag problem",
+  ]);
+  const repository = repositoryWith([], []);
+  expect(await imageListErrors(repository)).toEqual([
+    "postgresql flag problem",
+  ]);
+  expect(vi.mocked(postgresqlImageMirrorErrors).mock.calls).toEqual([
+    [repository.environment],
+  ]);
 });
 
 test("the approved list is the seeds first, then the approved images that are not seeds, each flagged", () => {

@@ -69,7 +69,8 @@
       "in-cluster-ca": false,
       "platform-shared-gateway": true,
       "golden-path-signin": true,
-      "keycloak-public-route": false
+      "keycloak-public-route": false,
+      "postgresql-image-mirror": false
     },
   "backup":
     {
