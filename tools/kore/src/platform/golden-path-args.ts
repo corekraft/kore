@@ -56,8 +56,14 @@ export function goldenPathArgs(
 }
 
 function revisionArgs(golden: GoldenPathDeliveryValues): string[] {
-  const revision = golden.followMain === true ? "main" : golden.revision;
-  return ["--set-string", `revision=${revision}`];
+  return ["--set-string", `revision=${revisionOf(golden)}`];
+}
+
+function revisionOf(golden: GoldenPathDeliveryValues): string {
+  if (golden.followProof !== undefined) {
+    return `proof/${golden.followProof}`;
+  }
+  return golden.followMain === true ? "main" : golden.revision;
 }
 
 function bffArgs(golden: GoldenPathDeliveryValues): string[] {
