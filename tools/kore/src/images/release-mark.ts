@@ -12,25 +12,6 @@ function commandCause(error: unknown): string {
   return error.result.stderr.trim() || error.message;
 }
 
-function assetNames(stdout: string): string[] {
-  const release: unknown = JSON.parse(stdout);
-  const assets =
-    typeof release === "object" && release !== null && "assets" in release
-      ? release.assets
-      : undefined;
-  if (!Array.isArray(assets)) {
-    return [];
-  }
-  return assets.flatMap((asset: unknown) =>
-    typeof asset === "object" &&
-    asset !== null &&
-    "name" in asset &&
-    typeof asset.name === "string"
-      ? [asset.name]
-      : [],
-  );
-}
-
 export async function integrationFailureOf(
   runner: Runner,
   subject: string,
@@ -50,8 +31,10 @@ export async function integrationFailureOf(
       repository,
       "--json",
       "assets",
+      "--jq",
+      ".assets[].name",
     ]);
-    if (!assetNames(viewed.stdout).includes(integrationFailedAsset)) {
+    if (!viewed.stdout.split("\n").includes(integrationFailedAsset)) {
       return undefined;
     }
     const mark = await runner.run("gh", [
