@@ -664,6 +664,8 @@ decisions; read one only when planning that area, and expect it to change.
 - [`docs/ideas/0306-prove-app-route-external-parent-on-kore-nonprod-attempt-6.md`](ideas/0306-prove-app-route-external-parent-on-kore-nonprod-attempt-6.md) — Attempt 6 on kore-nonprod ran with app-route-external-parent on and passed
 - [`docs/ideas/0307-prove-app-delivery-on-kore-nonprod-attempt-6.md`](ideas/0307-prove-app-delivery-on-kore-nonprod-attempt-6.md) — Attempt 6 on kore-nonprod ran with app-delivery on and passed
 - [`docs/ideas/0308-prove-epyc-ingress-sni-routes-on-kore-epyc.md`](ideas/0308-prove-epyc-ingress-sni-routes-on-kore-epyc.md) — Outside reads of the SNI routing on kore-epyc with epyc-ingress-sni-routes on
+- [`docs/ideas/0309-prove-overlay-mirror-values-after-attempt-6.md`](ideas/0309-prove-overlay-mirror-values-after-attempt-6.md) — Prove overlay-mirror-values on kore-nonprod with the reads after attempt 6
+- [`docs/ideas/0310-prove-postgresql-image-mirror-after-attempt-6.md`](ideas/0310-prove-postgresql-image-mirror-after-attempt-6.md) — Prove postgresql-image-mirror on kore-nonprod with the reads after attempt 6
 
 ## Operations and Guides
 
