@@ -30,6 +30,8 @@ export const overlayMirrorValuesFlag = "overlay-mirror-values";
 
 export const overlayRealDomainFlag = "overlay-real-domain";
 
+export const overlayRealDomainProdFlag = "overlay-real-domain-prod";
+
 export function gatewayClassName(
   environment: Pick<Environment, "features">,
 ): string {
