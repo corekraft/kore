@@ -1,9 +1,8 @@
 import { IdeaRepository } from "../idea/index.js";
 import type { Clock, FileSystem } from "../runtime/index.js";
 import { UNRECORDED_WINDOWS, type ProofSources } from "./app-windows.js";
-import { clearanceAccepted } from "./clearance.js";
+import { auditProof } from "./audit-proof.js";
 import { measuringRule } from "./measurement.js";
-import { clearanceProof, findProof } from "./proof.js";
 import { proofEnvironments } from "./proof-names-switch.js";
 import { readOverlays } from "./read-overlays.js";
 
@@ -51,11 +50,10 @@ export async function proofAudit(
       if (!on) {
         continue;
       }
-      const proof =
-        (await findProof(repo, flag, names, sources, overlay.production)) ??
-        (await clearanceProof(repo, flag, overlay.environment, () =>
-          clearanceAccepted(fs, base),
-        ));
+      const proof = await auditProof(
+        { fs, repo, base, overlay, names, sources },
+        flag,
+      );
       if (proof === undefined) {
         const found = {
           flag,
