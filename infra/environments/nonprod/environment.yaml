@@ -63,6 +63,7 @@
       "golden-path-follow-proof": false,
       "k3s-kubelet-reserves": false,
       "sealed-secrets": false,
+      "sealed-secret-delivery": false,
       "undercurrent-delivery": true,
       "golden-path-databases": false,
       "in-cluster-ca": false,
@@ -86,6 +87,11 @@
       "schedule": "09:00"
     },
   "secrets": { "storeName": "platform-secrets", "sourceNamespace": "external" },
+  "sealedSecretDelivery":
+    {
+      "repoURL": "https://github.com/corekraft/kore.git",
+      "namespaces": ["cert-manager", "kore-backup"]
+    },
   "telemetry":
     { "otlpEndpoint": "http://otel-collector.observability.svc:4318" },
   "componentValues":

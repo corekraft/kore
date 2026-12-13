@@ -907,6 +907,12 @@
         "reason": "The controller seals secrets for nonprod and prod only, so the other overlays leave it out ([The Sealed Secrets controller seals the backup write key and the DNS-01 token for nonprod and prod](docs/decisions/0272-the-sealed-secrets-controller-seals-the-backup-write-key-and-the-dns-01-token-for-nonprod-and-prod.md))."
       },
       {
+        "name": "sealed-secret-delivery",
+        "kind": "feature",
+        "applies": ["nonprod", "prod"],
+        "requires": ["platform-argocd-delivery", "sealed-secrets"]
+      },
+      {
         "name": "app-image-ghcr-pull",
         "kind": "feature",
         "applies": ["nonprod", "prod"],

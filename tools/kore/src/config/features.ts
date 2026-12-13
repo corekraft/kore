@@ -215,6 +215,8 @@ export const pvcOwnershipAdmissionFlag = "pvc-ownership-admission";
 
 export const appDeliveryFlag = "app-delivery";
 
+export const sealedSecretDeliveryFlag = "sealed-secret-delivery";
+
 export const appImageGhcrPullFlag = "app-image-ghcr-pull";
 
 export const appImageTrustFlag = "app-image-trust";
