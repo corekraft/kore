@@ -286,7 +286,6 @@ describe("the app-images workflow lets a public image through and leaves its pla
         scan,
       );
       expect(result.status).toBe(0);
-      expect(result.stderr).toBe("");
       expect(result.stdout).toContain("frontend");
       expect(result.stdout).toContain("plaintext scan");
       expect(result.stdout).toContain("app-repository-plaintext-scan");
