@@ -83,7 +83,8 @@
       "golden-path-signin": false,
       "keycloak-public-route": false,
       "external-gateway": false,
-      "external-gateway-static-listener": false
+      "external-gateway-static-listener": false,
+      "epyc-ingress-proxy": false
     },
   "backup":
     {
