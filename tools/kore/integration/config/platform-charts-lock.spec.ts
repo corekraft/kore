@@ -80,7 +80,25 @@ test("the charts job packages, pushes by digest, signs and verifies every chart"
   assert.match(charts, /already published with a different digest/);
 });
 
-test("the chart lock names every chart by version and digest and is verified before upload", async () => {
+test("a chart job runs only the tools it needs and records the time of the steps it times", async () => {
+  const text = await workflow();
+  for (const name of ["charts", "charts-main"]) {
+    const body = job(text, name);
+    assert.match(body, /MISE_EXEC_AUTO_INSTALL: "false"/, name);
+    for (const label of [
+      "Log in to the registry",
+      "Verify every chart lock entry",
+    ]) {
+      assert.match(
+        body,
+        new RegExp(`record-step-time\\.sh "${label}" "\\$start"`),
+        `${name}: ${label}`,
+      );
+    }
+  }
+});
+
+test("the chart lock names every chart by version and digest and is verified in parallel before upload", async () => {
   const charts = job(await workflow(), "charts");
   const write = charts.indexOf("- name: Write the platform chart lock");
   const verify = charts.indexOf("- name: Verify every chart lock entry");
@@ -89,9 +107,14 @@ test("the chart lock names every chart by version and digest and is verified bef
   assert.match(charts.slice(write, verify), /authorizedSigners: \[\$signer\]/);
   assert.match(
     charts.slice(verify, upload),
-    /jq -r '\.entries\[\] \| "\\\(\.chart\)@\\\(\.digest\)"'/,
+    /verify-platform-chart-lock\.sh platform-charts\.lock\.json/,
   );
-  assert.match(charts.slice(verify, upload), /cosign verify/);
+  const verifier = await readFile(
+    join(await findRoot(), ".github/scripts/verify-platform-chart-lock.sh"),
+    "utf8",
+  );
+  assert.match(verifier, /cosign\[@\]\}" verify/);
+  assert.match(verifier, /xargs -0 -n 2 -P "\$jobs"/);
 });
 
 test("a separate write-assets job attaches the chart lock and never replaces a different one", async () => {
@@ -159,7 +182,7 @@ test("the charts-main job verifies every lock entry against the main identity be
   assert.match(main.slice(write, verify), /authorizedSigners: \[\$signer\]/);
   assert.match(
     main.slice(verify, upload),
-    /cosign verify[\s\S]*--certificate-identity "\$IDENTITY"/,
+    /verify-platform-chart-lock\.sh platform-charts\.lock\.json/,
   );
 });
 

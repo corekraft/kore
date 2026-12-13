@@ -566,6 +566,7 @@ jobs:
       id-token: write
     env:
       MISE_TASK_RUN_AUTO_INSTALL: "false"
+      MISE_EXEC_AUTO_INSTALL: "false"
       CHARTS: ghcr.io/corekraft/kore/charts
       ISSUER: https://token.actions.githubusercontent.com
       IDENTITY: https://github.com/corekraft/kore/.github/workflows/release.yaml@refs/tags/${{ github.ref_name }}
@@ -587,8 +588,10 @@ jobs:
           REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           ACTOR: ${{ github.actor }}
         run: |
+          start="$(date +%s)"
           printf '%s' "$REGISTRY_TOKEN" | mise exec -- crane auth login ghcr.io --username "$ACTOR" --password-stdin
           printf '%s' "$REGISTRY_TOKEN" | mise exec -- helm registry login ghcr.io --username "$ACTOR" --password-stdin
+          .github/scripts/record-step-time.sh "Log in to the registry" "$start"
       - name: Package, push, sign and verify each configuration chart
         run: |
           set -euo pipefail
@@ -628,12 +631,9 @@ jobs:
       - name: Verify every chart lock entry
         run: |
           set -euo pipefail
-          jq -r '.entries[] | "\(.chart)@\(.digest)"' platform-charts.lock.json | while IFS= read -r ref; do
-            mise exec -- cosign verify \
-              --certificate-identity "$IDENTITY" \
-              --certificate-oidc-issuer "$ISSUER" \
-              "$ref" > /dev/null
-          done
+          start="$(date +%s)"
+          .github/scripts/verify-platform-chart-lock.sh platform-charts.lock.json
+          .github/scripts/record-step-time.sh "Verify every chart lock entry" "$start"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: platform-charts.lock.json
@@ -654,6 +654,7 @@ jobs:
       id-token: write
     env:
       MISE_TASK_RUN_AUTO_INSTALL: "false"
+      MISE_EXEC_AUTO_INSTALL: "false"
       CHARTS: ghcr.io/corekraft/kore/charts
       ISSUER: https://token.actions.githubusercontent.com
       IDENTITY: https://github.com/corekraft/kore/.github/workflows/release.yaml@refs/heads/main
@@ -671,8 +672,10 @@ jobs:
           REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           ACTOR: ${{ github.actor }}
         run: |
+          start="$(date +%s)"
           printf '%s' "$REGISTRY_TOKEN" | mise exec -- crane auth login ghcr.io --username "$ACTOR" --password-stdin
           printf '%s' "$REGISTRY_TOKEN" | mise exec -- helm registry login ghcr.io --username "$ACTOR" --password-stdin
+          .github/scripts/record-step-time.sh "Log in to the registry" "$start"
       - name: Package, push and sign each configuration chart
         run: |
           set -euo pipefail
@@ -715,12 +718,9 @@ jobs:
       - name: Verify every chart lock entry
         run: |
           set -euo pipefail
-          jq -r '.entries[] | "\(.chart)@\(.digest)"' platform-charts.lock.json | while IFS= read -r ref; do
-            mise exec -- cosign verify \
-              --certificate-identity "$IDENTITY" \
-              --certificate-oidc-issuer "$ISSUER" \
-              "$ref" > /dev/null
-          done
+          start="$(date +%s)"
+          .github/scripts/verify-platform-chart-lock.sh platform-charts.lock.json
+          .github/scripts/record-step-time.sh "Verify every chart lock entry" "$start"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: platform-charts.lock.json-${{ github.sha }}

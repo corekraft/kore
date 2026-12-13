@@ -7,6 +7,8 @@ owns:
     "docs/domains/platform-releases/**",
     "docs/operations/support-and-upgrades.md",
     ".github/scripts/package-platform-charts.sh",
+    ".github/scripts/verify-platform-chart-lock.sh",
+    ".github/scripts/record-step-time.sh",
     "tools/kore/src/platform/chart-lock-fetch*",
     "tools/kore/src/platform/chart-lock-drift*",
     "tools/kore/src/platform/chart-version-status*",
@@ -15,6 +17,7 @@ owns:
     "tools/kore/src/platform/rollout-backup-gate*",
     "tools/kore/src/platform/release-recovery*",
     "tools/kore/integration/config/platform-charts-lock.spec.ts",
+    "tools/kore/integration/config/platform-charts-verify.spec.ts",
     "tools/harness/src/rollout/**",
     "tools/harness/src/cli/platform-commands*",
     "tools/harness/src/cli/platform-drift-commands.spec.ts",
@@ -249,6 +252,10 @@ The `owns:` globs above are the claim; the ownership check reads them.
   chart jobs and `kore local lock-check` run, and its integration spec
   `platform-charts-lock.spec.ts`, which reads the `charts` and `charts-main`
   jobs.
+- `.github/scripts/verify-platform-chart-lock.sh`: verifies each lock entry at
+  the same time, one check for each chart. `record-step-time.sh` writes the time
+  of a step to the job summary. Their integration spec is
+  `platform-charts-verify.spec.ts`.
 - `tools/kore/src/platform/`: `chart-lock-fetch*` (the main chart lock for a
   commit), `chart-lock-drift*` (the lock against the checkout),
   `chart-version-status*` (the chart version rows of `kore platform status`),
