@@ -19,11 +19,15 @@ import { fakeContext, fakeLedger, NOW } from "./command-support.js";
 vi.mock("../idea/index.js", () => ({ IdeaRepository: vi.fn() }));
 vi.mock("./ledger-commands.js", () => ({ openLedger: vi.fn() }));
 vi.mock("./flag-activation-records.js", () => ({ recordedLabels: vi.fn() }));
-vi.mock("./flag-activate-messages.js", () => ({ noOutcomeMessage: vi.fn() }));
+vi.mock("./flag-activate-messages.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./flag-activate-messages.js")>()),
+  noOutcomeMessage: vi.fn(),
+}));
 vi.mock("./outcome-provenance.js", () => ({ provenanceOn: vi.fn() }));
 vi.mock("../flag/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../flag/index.js")>()),
   activationProofWithRunGate: vi.fn(),
+  measurementAccepted: vi.fn(() => Promise.resolve(false)),
   exitAfterCleanupTicket: vi.fn(() => Promise.resolve(0)),
   flagRequires: vi.fn(),
   readManifestText: vi.fn(),

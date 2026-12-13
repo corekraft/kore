@@ -4,7 +4,10 @@ import {
   recordedLabels,
   type ActivationLedger,
 } from "./flag-activation-records.js";
-import { noOutcomeMessage } from "./flag-activate-messages.js";
+import {
+  activationReport,
+  noOutcomeMessage,
+} from "./flag-activate-messages.js";
 import { provenanceOn } from "./outcome-provenance.js";
 import type {
   Command,
@@ -15,16 +18,19 @@ import type {
 import {
   FlagError,
   LOCAL_ENVIRONMENT,
+  MEASUREMENT_PROOF,
   clearanceAccepted,
   isRunRefusal,
   isWaiverRefusal,
   exitAfterCleanupTicket,
+  measurementAccepted,
+  measuringRule,
   parseManifest,
   readManifestText,
   readOverlay,
   withFlagOn,
 } from "../flag/index.js";
-import type { Overlay, Proof, ProofSource } from "../flag/index.js";
+import type { Overlay } from "../flag/index.js";
 import {
   activationFor,
   assertCanTurnOn,
@@ -50,13 +56,13 @@ async function recordActivation(
   { deps }: CommandContext,
   flag: string,
   environment: string,
-  idea: string,
+  origin: { idea: string } | { proof: typeof MEASUREMENT_PROOF },
 ): Promise<void> {
   const event = await ledger.record({
     source: "claude",
     kind: "flag.activated",
     occurredAt: deps.clock.now().toISOString(),
-    idea,
+    ...origin,
     label: `${flag}@${environment}`,
   });
   if (!event.ok) {
@@ -97,31 +103,19 @@ async function activateByMergeRun(
   });
 }
 
-const BASIS: Record<ProofSource, string> = {
-  "live-run": "",
-  "owner-waiver": " under an owner waiver, not a live run",
-  "release-gate-clearance":
-    " under a release-gate clearance of local proof, not a live run",
-  "nonprod-clearance":
-    " under a green live run on nonprod that clears it for prod, not a live run in prod",
-};
-
-function activationReport(
+async function measuredHere(
+  fs: FileSystem,
+  base: string,
   flag: string,
-  environment: string,
-  proof: Proof,
-  refused: string[],
-  json: boolean,
-): string {
-  if (json) {
-    const found = { flag, environment, idea: proof.idea, proof: proof.path };
-    return `${JSON.stringify({ ...found, source: proof.source, ...(refused.length === 0 ? {} : { refused }) })}\n`;
+  overlay: Overlay,
+): Promise<boolean> {
+  if (overlay.environment !== LOCAL_ENVIRONMENT) {
+    return false;
   }
-  const warnings = refused.map(
-    (reason) =>
-      `warning: a live run of ${flag} in ${environment} was refused, ${reason}\n`,
+  return (
+    (await measurementAccepted(fs, base)) &&
+    (await measuringRule(fs, base))(flag, overlay)
   );
-  return `${warnings.join("")}Flag ${flag} is on in ${environment}${BASIS[proof.source]}; proof: ${proof.path}\n`;
 }
 
 interface Unproven {
@@ -184,7 +178,10 @@ async function activateFlag(context: CommandContext): Promise<number> {
       refused,
     );
   }
-  if (proof === undefined) {
+  if (
+    proof === undefined &&
+    !(await measuredHere(deps.fs, base, flag, overlay))
+  ) {
     throw new FlagError(
       noOutcomeMessage(
         flag,
@@ -215,7 +212,7 @@ async function activateFlag(context: CommandContext): Promise<number> {
       context,
       flag,
       environment,
-      proof.idea,
+      proof === undefined ? { proof: MEASUREMENT_PROOF } : { idea: proof.idea },
     );
   }
   deps.stdout(activationReport(flag, environment, proof, refused, json));

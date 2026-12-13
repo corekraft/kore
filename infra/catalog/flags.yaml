@@ -808,6 +808,11 @@
       },
       { "name": "loop-scorecard", "kind": "harness", "applies": ["local"] },
       { "name": "loop-owner-stop", "kind": "harness", "applies": ["local"] },
+      {
+        "name": "flag-activate-measurement",
+        "kind": "harness",
+        "applies": ["local"]
+      },
       { "name": "loop-self-change", "kind": "harness", "applies": ["local"] },
       {
         "name": "lane-factory-budget",
