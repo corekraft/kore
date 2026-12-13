@@ -12,8 +12,8 @@ test("gateway-namespace-marks is on in vps after its live run on kore-vps, off i
   }
 });
 
-test("gateway-namespace-marks is on in the nonprod overlay, so its platform up marks the Gateway namespace, and off in the prod overlay, so its platform up leaves that namespace unmarked", async () => {
-  const expected = { nonprod: true, prod: false };
+test("gateway-namespace-marks is on in the nonprod and prod overlays, so their platform up marks the Gateway namespace", async () => {
+  const expected = { nonprod: true, prod: true };
   for (const [name, value] of Object.entries(expected)) {
     const { environment } = await loadRepository(name);
     assert.equal(environment.features?.[flag], value, name);
