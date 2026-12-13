@@ -18,6 +18,7 @@ const proxyOn = {
   epyc_ingress_public_interface: publicInterface,
   epyc_ingress_node_ports: nodePorts,
 };
+const sniOn = { ...proxyOn, epyc_ingress_sni_routes_flag: true };
 
 async function readRepo(path: string): Promise<string> {
   return readFile(join(await findRoot(), path), "utf8");
@@ -124,6 +125,48 @@ test("with the proxy flag off, the render writes no HAProxy config", async () =>
   assert.equal(await renderIngress({}), null);
 });
 
+test("the role's SNI flag is in its defaults and is false, so suffix routes wait for it", async () => {
+  const defaults = await readRepo(
+    "infra/hosts/vps/roles/epyc-ingress/defaults/main.yaml",
+  );
+  assert.match(defaults, /^epyc_ingress_sni_routes_flag: false$/m);
+});
+
+test("the prod overlay's epyc-ingress-sni-routes flag is false, and the flag catalog applies it to prod only", async () => {
+  const { environment } = await loadRepository("prod");
+  assert.equal(environment.features?.["epyc-ingress-sni-routes"], false);
+  const catalog: { flags: { name: string; applies: string[] }[] } = JSON.parse(
+    await readRepo("infra/catalog/flags.yaml"),
+  );
+  const entry = catalog.flags.find(
+    ({ name }) => name === "epyc-ingress-sni-routes",
+  );
+  assert.deepEqual(entry?.applies, ["prod"]);
+});
+
+test("the kore-epyc play reads the epyc-ingress-sni-routes feature into the role's SNI flag", async () => {
+  const [koreEpycPlay] = (await readRepo("infra/hosts/vps/epyc.yaml")).split(
+    "- name: Converge the k3s VMs",
+  );
+  assert.match(
+    koreEpycPlay ?? "",
+    /^ {4}epyc_ingress_sni_routes_flag: >-\n {6}\{\{ \(lookup\('ansible\.builtin\.file', playbook_dir ~ '\/\.\.\/\.\.\/environments\/prod\/environment\.yaml'\)\n {6}\| from_yaml\)\.features\['epyc-ingress-sni-routes'\] \| default\(false\) \}\}$/m,
+  );
+});
+
+test("with the SNI flag off, the exact names route to kore-prod and no suffix rule renders", async () => {
+  const rendered = (await renderIngress(proxyOn)) ?? "";
+  assertRule(
+    rendered,
+    "use_backend kore-prod-https if { req.ssl_sni -i undercurrent.platform.corekraft.ca }",
+  );
+  assertRule(
+    rendered,
+    "use_backend kore-prod-https if { req.ssl_sni -i keycloak.platform.corekraft.ca }",
+  );
+  assert.doesNotMatch(rendered, /-m end/);
+});
+
 test("the prod overlay's epyc-ingress-proxy flag is false, so the SNI routes it holds render no config", async () => {
   const { environment } = await loadRepository("prod");
   const overlayValue = environment.features?.["epyc-ingress-proxy"];
@@ -161,7 +204,7 @@ test("with the proxy flag on, each exact name routes by its SNI to kore-prod", a
 });
 
 test("with the proxy flag on, every name under platform.corekraft.ca routes by suffix to kore-prod", async () => {
-  const rendered = (await renderIngress(proxyOn)) ?? "";
+  const rendered = (await renderIngress(sniOn)) ?? "";
   assertRule(
     rendered,
     "use_backend kore-prod-https if { req.ssl_sni -i -m end .platform.corekraft.ca }",
@@ -169,7 +212,7 @@ test("with the proxy flag on, every name under platform.corekraft.ca routes by s
 });
 
 test("with the proxy flag on, every name under platform.nonprod.corekraft.ca routes by suffix to kore-nonprod", async () => {
-  const rendered = (await renderIngress(proxyOn)) ?? "";
+  const rendered = (await renderIngress(sniOn)) ?? "";
   assertRule(
     rendered,
     "use_backend kore-nonprod-https if { req.ssl_sni -i -m end .platform.nonprod.corekraft.ca }",
@@ -177,7 +220,7 @@ test("with the proxy flag on, every name under platform.nonprod.corekraft.ca rou
 });
 
 test("with the proxy flag on, an exact name is tested before the suffix that contains it, so the first matching rule wins", async () => {
-  const rules = rulesOf((await renderIngress(proxyOn)) ?? "");
+  const rules = rulesOf((await renderIngress(sniOn)) ?? "");
   const exact = rules.indexOf(
     "use_backend kore-prod-https if { req.ssl_sni -i undercurrent.platform.corekraft.ca }",
   );
@@ -190,7 +233,7 @@ test("with the proxy flag on, an exact name is tested before the suffix that con
 });
 
 test("with the proxy flag on, a suffix match starts at a dot, so a name that only ends in the same letters gets no route", async () => {
-  const rendered = (await renderIngress(proxyOn)) ?? "";
+  const rendered = (await renderIngress(sniOn)) ?? "";
   assert.doesNotMatch(rendered, /-m end platform\.corekraft\.ca\b/);
 });
 

@@ -21,6 +21,9 @@ unit.
   `match` is `exact` for one public host name, or `suffix` for every name under a
   domain, matched on a dot boundary. The first entry that matches wins, so the longer
   names come first. A new name is a data change to this list.
+- The `suffix` entries route only while the flag `epyc-ingress-sni-routes` is true, which
+  the play passes as `epyc_ingress_sni_routes_flag`. While it is false, only the `exact`
+  entries route.
 - TCP 443 is read by its SNI name, and each matched name goes to that cluster's HTTPS
   node port.
 - A name matching no entry gets no route, so its connection closes.

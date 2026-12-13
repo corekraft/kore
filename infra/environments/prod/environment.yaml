@@ -70,7 +70,8 @@
       "platform-shared-gateway": false,
       "golden-path-signin": false,
       "keycloak-public-route": false,
-      "epyc-ingress-proxy": false
+      "epyc-ingress-proxy": false,
+      "epyc-ingress-sni-routes": false
     },
   "backup":
     {

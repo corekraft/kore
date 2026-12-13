@@ -1,5 +1,6 @@
 epyc_ingress_proxy: false
 epyc_ingress_package_version: 3.0.11-1+deb13u5
+epyc_ingress_sni_routes_flag: false
 epyc_ingress_sni_routes:
   - match: exact
     name: undercurrent.platform.corekraft.ca
