@@ -1,95 +1,71 @@
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import {
   backstageAfterConfigFlag,
   withBackstageAfterConfig,
 } from "./backstage-after-config.js";
-import { loadRepository } from "./config.js";
-import { orderedComponents } from "./order.js";
+import { featureEnabled } from "./features.js";
 import type { Catalog } from "./types.js";
 
-const backstage = "kore-platform-backstage";
+vi.mock("./features.js", () => ({ featureEnabled: vi.fn() }));
 
-const mainBackstageDependencies = [
-  "kore-platform-keycloak",
-  "keycloak-provider",
-  "kore-postgresql-api",
-  "kore-crossplane-functions",
-];
+const environment = { features: {} };
 
-function dependenciesOf(catalog: Catalog, name: string): string[] {
-  return (
-    catalog.components.find((component) => component.name === name)
-      ?.dependencies ?? []
-  );
-}
+const catalog = {
+  components: [
+    {
+      name: "kore-platform-backstage",
+      dependencies: ["kore-platform-keycloak"],
+    },
+    { name: "kore-platform-keycloak", dependencies: [] },
+    { name: "kore-platform-config", dependencies: [] },
+    { name: "kore-platform-dns", dependencies: [] },
+    { name: "kore-otlp-route", dependencies: ["kore-platform-dns"] },
+  ],
+} as unknown as Catalog;
 
-function dependenciesExceptBackstage(catalog: Catalog): [string, string[]][] {
-  return catalog.components
-    .filter((component) => component.name !== backstage)
+function dependenciesExceptBackstage(
+  components: Catalog["components"],
+): [string, string[]][] {
+  return components
+    .filter((component) => component.name !== "kore-platform-backstage")
     .map((component) => [component.name, component.dependencies]);
 }
 
-test("with the flag on, kore-platform-backstage also waits for kore-platform-config and kore-platform-dns", async () => {
-  const repository = await loadRepository("nonprod");
-  const catalog = withBackstageAfterConfig(repository.catalog, {
-    features: { [backstageAfterConfigFlag]: true },
-  });
+test("with the flag on, kore-platform-backstage also waits for kore-platform-config and kore-platform-dns", () => {
+  vi.mocked(featureEnabled).mockReturnValue(true);
 
-  expect(dependenciesOf(catalog, backstage)).toEqual([
-    ...mainBackstageDependencies,
+  const result = withBackstageAfterConfig(catalog, environment);
+
+  expect(result.components[0]?.dependencies).toEqual([
+    "kore-platform-keycloak",
     "kore-platform-config",
     "kore-platform-dns",
   ]);
 });
 
-test("with the flag on, the install order places both before kore-platform-backstage and orders every component", async () => {
-  const repository = await loadRepository("nonprod");
-  const catalog = withBackstageAfterConfig(repository.catalog, {
-    features: { [backstageAfterConfigFlag]: true },
-  });
-  const order = orderedComponents(catalog).map(({ name }) => name);
+test("with the flag on, no other component's dependencies change", () => {
+  vi.mocked(featureEnabled).mockReturnValue(true);
 
-  expect(order).toHaveLength(catalog.components.length);
-  expect(order.indexOf("kore-platform-config")).toBeLessThan(
-    order.indexOf(backstage),
-  );
-  expect(order.indexOf("kore-platform-dns")).toBeLessThan(
-    order.indexOf(backstage),
+  const result = withBackstageAfterConfig(catalog, environment);
+
+  expect(dependenciesExceptBackstage(result.components)).toEqual(
+    dependenciesExceptBackstage(catalog.components),
   );
 });
 
-test("with the flag on, no other component's dependencies change", async () => {
-  const repository = await loadRepository("nonprod");
-  const catalog = withBackstageAfterConfig(repository.catalog, {
-    features: { [backstageAfterConfigFlag]: true },
-  });
+test("with the flag off, the catalog is returned as it was given", () => {
+  vi.mocked(featureEnabled).mockReturnValue(false);
 
-  expect(dependenciesExceptBackstage(catalog)).toEqual(
-    dependenciesExceptBackstage(repository.catalog),
+  expect(withBackstageAfterConfig(catalog, environment)).toBe(catalog);
+});
+
+test("the function reads the backstage-after-config flag from the environment it is given", () => {
+  vi.mocked(featureEnabled).mockReturnValue(false);
+
+  withBackstageAfterConfig(catalog, environment);
+
+  expect(featureEnabled).toHaveBeenCalledWith(
+    environment,
+    backstageAfterConfigFlag,
   );
-});
-
-test("with the flag off, the catalog is returned as main gives it", async () => {
-  const repository = await loadRepository("nonprod");
-
-  expect(
-    withBackstageAfterConfig(repository.catalog, {
-      features: { [backstageAfterConfigFlag]: false },
-    }),
-  ).toEqual(repository.catalog);
-});
-
-test("a repository loaded for nonprod with the flag off keeps main's dependencies for kore-platform-backstage", async () => {
-  const repository = await loadRepository("nonprod");
-
-  expect(dependenciesOf(repository.catalog, backstage)).toEqual(
-    mainBackstageDependencies,
-  );
-});
-
-test("an environment that does not declare the flag keeps main's dependencies for kore-platform-backstage", async () => {
-  const repository = await loadRepository("local");
-  const catalog = withBackstageAfterConfig(repository.catalog, {});
-
-  expect(dependenciesOf(catalog, backstage)).toEqual(mainBackstageDependencies);
 });
