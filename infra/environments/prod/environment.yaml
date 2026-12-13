@@ -47,6 +47,7 @@
       "argocd-core-sync-waves": false,
       "autoscaling-defaults": false,
       "canary-prober": false,
+      "database-backups": false,
       "event-push-target": false,
       "external-dns": false,
       "gateway-namespace-marks": false,
@@ -69,12 +70,27 @@
       "golden-path-follow-main": false,
       "golden-path-follow-proof": false,
       "epyc-public-ports": false,
+      "sealed-secrets": false,
       "undercurrent-delivery": false,
       "golden-path-databases": false,
       "in-cluster-ca": false,
       "platform-shared-gateway": false,
       "golden-path-signin": false,
       "keycloak-public-route": false
+    },
+  "backup":
+    {
+      "target":
+        {
+          "kind": "off-host",
+          "endpoint": "https://s3.example.com",
+          "bucket": "kore-backups",
+          "region": "auto",
+          "pathStyle": true,
+          "credentials": { "secret": "backup-write" }
+        },
+      "retention": { "daily": 14 },
+      "schedule": "09:00"
     },
   "secrets": { "storeName": "platform-secrets", "sourceNamespace": "external" },
   "telemetry":
@@ -152,6 +168,7 @@
         ["infra/environments/prod/values/mirror/metrics-server.yaml"],
       "external-dns":
         ["infra/environments/prod/values/mirror/external-dns.yaml"],
-      "openbao": ["infra/environments/prod/values/mirror/openbao.yaml"]
+      "openbao": ["infra/environments/prod/values/mirror/openbao.yaml"],
+      "sealed-secrets": ["infra/environments/prod/values/mirror/sealed-secrets.yaml"]
     }
 }

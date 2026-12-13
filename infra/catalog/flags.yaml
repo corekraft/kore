@@ -190,10 +190,15 @@
         "requires": ["platform-shared-gateway"]
       },
       {
-        "name": "external-gateway",
+        "name": "external-gateway-static-listener",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
-        "requires": ["service-listener-sets"]
+        "requires": ["external-gateway", "platform-shared-gateway", "golden-path-signin"]
+      },
+      {
+        "name": "external-gateway",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
       },
       {
         "name": "external-gateway-limits",
@@ -459,7 +464,7 @@
       {
         "name": "database-backups",
         "kind": "feature",
-        "applies": ["local", "vps", "managed-example"],
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
         "notApplicable": ["local", "managed-example"],
         "reason": "The scheduled backup job is a vps job; local backs up with kore data export (ADR 0155)."
       },
@@ -881,6 +886,13 @@
         "name": "image-scan-report",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example"]
+      },
+      {
+        "name": "sealed-secrets",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
+        "notApplicable": ["local", "vps", "managed-example"],
+        "reason": "The controller seals secrets for nonprod and prod only, so the other overlays leave it out ([The Sealed Secrets controller seals the backup write key and the DNS-01 token for nonprod and prod](docs/decisions/0272-the-sealed-secrets-controller-seals-the-backup-write-key-and-the-dns-01-token-for-nonprod-and-prod.md))."
       },
       {
         "name": "app-image-ghcr-pull",

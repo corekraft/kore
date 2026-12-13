@@ -31,6 +31,14 @@ test("gateway-namespace-marks applies to the nonprod and prod overlays in the fl
   assert.ok(entry?.applies.includes("prod"));
 });
 
+test("database-backups applies to the nonprod and prod overlays, and stays off local and managed-example", async () => {
+  const { flags } = await loadRepository("local");
+  const backups = flagEntry(flags, "database-backups");
+  assert.ok(backups?.applies.includes("nonprod"));
+  assert.ok(backups?.applies.includes("prod"));
+  assert.deepEqual(backups?.notApplicable, ["local", "managed-example"]);
+});
+
 test("otlp-route is not applicable to the nonprod and prod overlays, as it is not to vps", async () => {
   const { flags } = await loadRepository("local");
   const otlp = flagEntry(flags, "otlp-route");

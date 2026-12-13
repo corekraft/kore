@@ -47,17 +47,18 @@
       "argocd-core-sync-waves": false,
       "autoscaling-defaults": false,
       "canary-prober": false,
+      "database-backups": false,
       "event-push-target": false,
       "external-dns": false,
       "gateway-namespace-marks": false,
       "ingress-agentgateway": false,
       "openbao": false,
       "otlp-route": false,
-      "platform-argocd-delivery": false,
+      "platform-argocd-delivery": true,
       "platform-dns-fixed-service": false,
       "platform-hostname-ownership": false,
-      "platform-organization-service-apis": false,
-      "platform-portal": false,
+      "platform-organization-service-apis": true,
+      "platform-portal": true,
       "policy-inventory": false,
       "pvc-ownership-admission": false,
       "service-probes": false,
@@ -68,12 +69,27 @@
       "golden-path-follow-main": false,
       "golden-path-follow-proof": false,
       "k3s-kubelet-reserves": false,
-      "undercurrent-delivery": false,
+      "sealed-secrets": false,
+      "undercurrent-delivery": true,
       "golden-path-databases": false,
       "in-cluster-ca": false,
-      "platform-shared-gateway": false,
-      "golden-path-signin": false,
+      "platform-shared-gateway": true,
+      "golden-path-signin": true,
       "keycloak-public-route": false
+    },
+  "backup":
+    {
+      "target":
+        {
+          "kind": "off-host",
+          "endpoint": "https://s3.example.com",
+          "bucket": "kore-backups",
+          "region": "auto",
+          "pathStyle": true,
+          "credentials": { "secret": "backup-write" }
+        },
+      "retention": { "daily": 14 },
+      "schedule": "09:00"
     },
   "secrets": { "storeName": "platform-secrets", "sourceNamespace": "external" },
   "telemetry":
@@ -158,6 +174,7 @@
         ["infra/environments/nonprod/values/mirror/metrics-server.yaml"],
       "external-dns":
         ["infra/environments/nonprod/values/mirror/external-dns.yaml"],
-      "openbao": ["infra/environments/nonprod/values/mirror/openbao.yaml"]
+      "openbao": ["infra/environments/nonprod/values/mirror/openbao.yaml"],
+      "sealed-secrets": ["infra/environments/nonprod/values/mirror/sealed-secrets.yaml"]
     }
 }

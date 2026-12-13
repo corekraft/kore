@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { flagEntry, loadRepository } from "../../src/config/index.js";
+import {
+  flagsOn,
+  flagsOnByEnvironment,
+  overlaysWithFlagsOn,
+} from "./flags-on-by-environment-support.js";
 
 const everyOverlay = ["local", "vps", "managed-example", "nonprod", "prod"];
 
@@ -36,27 +41,33 @@ test("the prod overlay is the kore-prod VM with one node, 12 vCPU, 32 GiB and 10
   assert.equal(isProduction(environment), true);
 });
 
-test("the nonprod and prod overlays turn on no feature flag, so in-cluster-ca and gateway-namespace-marks wait for their own activation", async () => {
-  for (const name of ["nonprod", "prod"]) {
+test("every feature flag of the nonprod and prod overlays is on only where flagsOnByEnvironment lists it", async () => {
+  for (const name of overlaysWithFlagsOn) {
     const { environment } = await loadRepository(name);
-    const on = Object.entries(environment.features ?? {})
-      .filter(([, value]) => value !== false)
-      .map(([flag]) => flag);
-    assert.deepEqual(on, [], `${name} turns on ${on.join(", ")}`);
+    const expected = [...flagsOnByEnvironment[name]].sort();
+    assert.deepEqual(
+      flagsOn(environment.features),
+      expected,
+      `${name} must turn on exactly the flags flagsOnByEnvironment lists: ${expected.join(", ")}`,
+    );
   }
 });
 
-test("the nonprod and prod overlays declare the Undercurrent flags and the shared gateway, each one off", async () => {
+test("the nonprod and prod overlays declare the Undercurrent flags and the shared gateway, each one on only where flagsOnByEnvironment lists it", async () => {
   const declared = [
     "undercurrent-delivery",
     "golden-path-databases",
     "in-cluster-ca",
     "platform-shared-gateway",
   ];
-  for (const name of ["nonprod", "prod"]) {
+  for (const name of overlaysWithFlagsOn) {
     const { environment } = await loadRepository(name);
     for (const flag of declared) {
-      assert.equal(environment.features?.[flag], false, `${name} ${flag}`);
+      assert.equal(
+        environment.features?.[flag],
+        flagsOnByEnvironment[name].includes(flag),
+        `${name} ${flag}`,
+      );
     }
   }
 });
@@ -122,7 +133,32 @@ test("the nonprod and prod overlays declare the k3s host flag off, so their k3s 
   }
 });
 
-test("the nonprod and prod overlays read their own image-policy values, a copy of the vps trust", async () => {
+const appSubject =
+  "https://github.com/corekraft/kore/.github/workflows/app-images.yml@5bc4b7124cb2be0ab3e4c500dca089fe8756cd51";
+
+function withoutAppSubjects(
+  values: Record<string, unknown> | undefined,
+): Record<string, unknown> | undefined {
+  const trust = values?.["trust"];
+  if (values === undefined || typeof trust !== "object" || trust === null) {
+    return values;
+  }
+  return {
+    ...values,
+    trust: Object.fromEntries(
+      Object.entries(trust).filter(([key]) => key !== "appSubjects"),
+    ),
+  };
+}
+
+function appSubjectsOf(values: Record<string, unknown> | undefined): unknown {
+  const trust = values?.["trust"];
+  return typeof trust === "object" && trust !== null && "appSubjects" in trust
+    ? trust.appSubjects
+    : undefined;
+}
+
+test("the nonprod and prod overlays read their own image-policy values, a copy of the vps trust plus the app subject", async () => {
   const vps = await loadRepository("vps");
   for (const name of ["nonprod", "prod"]) {
     const repository = await loadRepository(name);
@@ -131,6 +167,15 @@ test("the nonprod and prod overlays read their own image-policy values, a copy o
     assert.deepEqual(paths, [
       `infra/environments/${name}/values/image-policy.yaml`,
     ]);
-    assert.deepEqual(repository.imageTrustValues, vps.imageTrustValues, name);
+    assert.deepEqual(
+      withoutAppSubjects(repository.imageTrustValues),
+      withoutAppSubjects(vps.imageTrustValues),
+      name,
+    );
+    assert.deepEqual(
+      appSubjectsOf(repository.imageTrustValues),
+      [appSubject],
+      name,
+    );
   }
 });
