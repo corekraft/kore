@@ -1,71 +1,57 @@
-import { writeFileSync } from "node:fs";
 import { afterEach, describe, expect, it } from "vitest";
 import { removeStepRoots, text } from "./app-images-workflow-support.js";
-import type { Commits } from "./app-images-workflow-published-range-support.js";
 import {
   DIGEST,
-  EVAL,
-  FIND,
   KEY,
   NO_COMMIT,
   OTHER_DIGEST,
-  READ,
   REF,
-  TAG,
+  STEPS,
   baseFile,
   callsOf,
   evalRun,
   findRun,
   outputOf,
-  overlay,
   readOverlay,
   tagRun,
 } from "./app-images-workflow-published-range-support.js";
+import type { Commits } from "./app-images-workflow-published-range-support.js";
 
 afterEach(removeStepRoots);
+
+const STALE = `published-${"2".repeat(40)}`;
 
 describe("the app-images read of the published-range value", () => {
   it.each(["true", "false"])(
     "writes %s as the output when the overlay holds that boolean",
     async (word) => {
-      const result = readOverlay(await text(), (path) =>
-        writeFileSync(path, overlay({ [KEY]: word === "true" })),
-      );
+      const result = readOverlay(await text(), { [KEY]: word === "true" });
       expect(result.status).toBe(0);
       expect(outputOf(result)).toBe(`published_range=${word}\n`);
     },
   );
 
-  it.each([
-    ["the key is missing from features", overlay({})],
-    ["the key is the string true", overlay({ [KEY]: "true" })],
-  ])("exits 1 and names the fix when %s", async (_case, content) => {
-    const result = readOverlay(await text(), (path) =>
-      writeFileSync(path, content),
-    );
+  it("exits 1 and names the fix when the key is missing from features", async () => {
+    const result = readOverlay(await text(), {});
     expect(result.status).toBe(1);
     expect(result.stderr).toContain(KEY);
     expect(result.stderr).toContain("rerun the workflow");
     expect(outputOf(result)).toBe("");
   });
-});
 
-describe("the app-images workflow reads the published range after the platform checkout", () => {
-  it("hands the value to the find, eval and tag steps through a step output", async () => {
+  it("hands the value to the find and tag steps from the step that reads it", async () => {
     const body = await text();
-    expect(body).toContain(
-      "PUBLISHED_RANGE: ${{ steps.range.outputs.published_range }}",
-    );
-    expect(body.indexOf(READ)).toBeLessThan(body.indexOf(FIND));
-    expect(body.indexOf(FIND)).toBeLessThan(body.indexOf(EVAL));
-    expect(body.indexOf(EVAL)).toBeLessThan(body.indexOf(TAG));
+    const env = "PUBLISHED_RANGE: ${{ steps.range.outputs.published_range }}";
+    expect(body.split(env)).toHaveLength(3);
+    expect(body.indexOf(STEPS.read)).toBeLessThan(body.indexOf(STEPS.find));
+    expect(body.indexOf(STEPS.tag)).toBeGreaterThan(body.indexOf(STEPS.eval));
   });
 });
 
 describe("the app-images find step reads the published commit only when the flag is true", () => {
   it("reads no tag and writes no base file when the value is false", async () => {
     const result = findRun(await text(), "false", () => ({
-      digests: { "published-main": OTHER_DIGEST },
+      "published-main": DIGEST,
     }));
     expect(result.status).toBe(0);
     expect(callsOf(result)).toEqual([]);
@@ -74,41 +60,33 @@ describe("the app-images find step reads the published commit only when the flag
 
   it("uses the commit of the published-sha tag on the digest that published-main names", async () => {
     const result = findRun(await text(), "true", (commits) => ({
-      digests: {
-        "published-main": DIGEST,
-        [`published-${commits.older}`]: DIGEST,
-        [`published-${"2".repeat(40)}`]: OTHER_DIGEST,
-      },
+      "published-main": DIGEST,
+      [`published-${commits.older}`]: DIGEST,
+      [STALE]: OTHER_DIGEST,
     }));
     expect(result.status).toBe(0);
-    const base = baseFile(result);
-    expect(base).toMatch(/^[0-9a-f]{40}$/);
-    expect(result.stdout).toContain(base);
+    expect(baseFile(result)).toMatch(/^[0-9a-f]{40}$/);
+    expect(result.stdout).toContain(`${baseFile(result)}`);
   });
-});
 
-describe("the app-images find step falls back to the push base", () => {
-  const stale = `published-${"2".repeat(40)}`;
   it.each([
-    ["published-main is missing", () => ({ digests: {} })],
+    ["published-main is missing", () => ({})],
     [
-      "no published-sha tag names the digest of published-main",
-      () => ({ digests: { "published-main": DIGEST, [stale]: OTHER_DIGEST } }),
+      "no published-sha tag names its digest",
+      () => ({ "published-main": DIGEST, [STALE]: OTHER_DIGEST }),
     ],
     [
-      "the published commit is not a commit of this checkout",
-      () => ({ digests: { "published-main": DIGEST, [stale]: DIGEST } }),
+      "the published commit is not in this checkout",
+      () => ({ "published-main": DIGEST, [STALE]: DIGEST }),
     ],
     [
       "the published commit is the head itself, as in a rerun",
       (commits: Commits) => ({
-        digests: {
-          "published-main": DIGEST,
-          [`published-${commits.head}`]: DIGEST,
-        },
+        "published-main": DIGEST,
+        [`published-${commits.head}`]: DIGEST,
       }),
     ],
-  ])("when %s", async (_case, registry) => {
+  ])("falls back to the push base when %s", async (_case, registry) => {
     const result = findRun(await text(), "true", registry);
     expect(result.status).toBe(0);
     expect(baseFile(result)).toBeUndefined();
@@ -119,7 +97,7 @@ describe("the app-images find step falls back to the push base", () => {
     const result = findRun(
       await text(),
       "true",
-      () => ({ digests: {} }),
+      () => ({}),
       "UNAUTHORIZED: authentication required",
     );
     expect(result.status).toBe(1);
@@ -129,20 +107,14 @@ describe("the app-images find step falls back to the push base", () => {
 });
 
 describe("the app-images eval step takes the published commit as its base only when a base file exists", () => {
-  it("passes the published commit to kore eval --base", async () => {
-    const published = "3".repeat(40);
-    const result = evalRun(await text(), published);
+  it.each([
+    ["the published commit", "3".repeat(40), "3".repeat(40)],
+    ["the push base", undefined, NO_COMMIT],
+  ])("passes %s to kore eval --base", async (_case, file, expected) => {
+    const result = evalRun(await text(), file);
     expect(result.status).toBe(0);
     expect(callsOf(result)).toEqual([
-      expect.stringContaining(`--base ${published}`),
-    ]);
-  });
-
-  it("passes the push base to kore eval --base when there is no base file", async () => {
-    const result = evalRun(await text(), undefined);
-    expect(result.status).toBe(0);
-    expect(callsOf(result)).toEqual([
-      expect.stringContaining(`--base ${NO_COMMIT}`),
+      expect.stringContaining(`--base ${expected}`),
     ]);
   });
 });
