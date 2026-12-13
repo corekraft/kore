@@ -59,6 +59,7 @@
       "app-image-ghcr-pull": false,
       "external-gateway-suborg-routes": false,
       "gateway-cluster-ip": false,
+      "gateway-namespace-marks": false,
       "k3s-kubelet-reserves": false,
       "golden-path-follow-main": false,
       "golden-path-follow-proof": false,
