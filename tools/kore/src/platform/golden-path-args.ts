@@ -26,6 +26,7 @@ export function goldenPathArgs(
     `ingress.platformDomain=${golden.ingress.platformDomain}`,
     "--set-string",
     `ingress.gatewayClassName=${golden.ingress.gatewayClassName}`,
+    ...recordOrganizationHostArgs(repository, golden),
     ...(golden.sharedGateway ? ["--set", "sharedGateway=true"] : []),
     ...(golden.autoscaling ? ["--set", "autoscaling=true"] : []),
     ...(golden.templateAdmission ? ["--set", "templateAdmission=true"] : []),
@@ -68,6 +69,29 @@ function revisionOf(golden: GoldenPathDeliveryValues): string {
     return `proof/${golden.followProof}`;
   }
   return golden.followMain === true ? "main" : golden.revision;
+}
+
+function recordOrganizationHostArgs(
+  repository: Repository,
+  golden: GoldenPathDeliveryValues,
+): string[] {
+  if (
+    repository.environment.features?.["app-host-platform-organization"] !== true
+  ) {
+    return [];
+  }
+  const { recordOrganizationHost, platformOrganization } = golden.ingress;
+  return [
+    ...(recordOrganizationHost === undefined
+      ? []
+      : ["--set", `ingress.recordOrganizationHost=${recordOrganizationHost}`]),
+    ...(platformOrganization === undefined
+      ? []
+      : [
+          "--set-string",
+          `ingress.platformOrganization=${platformOrganization}`,
+        ]),
+  ];
 }
 
 function bffArgs(golden: GoldenPathDeliveryValues): string[] {

@@ -59,6 +59,7 @@
       "app-image-ghcr-pull": false,
       "app-route-external-parent": false,
       "app-env-record-filter": false,
+      "app-host-platform-organization": false,
       "external-gateway-suborg-routes": false,
       "backstage-after-config": false,
       "gateway-cluster-ip": false,
