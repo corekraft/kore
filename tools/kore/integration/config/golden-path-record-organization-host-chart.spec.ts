@@ -15,14 +15,28 @@ import {
 
 const run = promisify(execFile);
 const service = "undercurrent";
+const flag = "app-host-platform-organization";
 const digest = (character: string) => `sha256:${character.repeat(64)}`;
 
-async function renderedHost(environmentName: string): Promise<{
+async function renderedHost(
+  environmentName: string,
+  flagOn: boolean,
+): Promise<{
   host: string;
   domain: string;
 }> {
   const root = await findRoot();
-  const repository = await loadRepository(environmentName);
+  const loaded = await loadRepository(environmentName);
+  const repository = {
+    ...loaded,
+    environment: {
+      ...loaded.environment,
+      features: {
+        ...loaded.environment.features,
+        [flag]: flagOn,
+      },
+    },
+  };
   const { domain } = platformPlan(repository.environment);
   const component = helmInstalledComponents(repository, false).find(
     (installed) => installed.name === "kore-golden-path-delivery",
@@ -67,12 +81,24 @@ async function renderedHost(environmentName: string): Promise<{
   return { host: match[1].replace("{{ .metadata.name }}", service), domain };
 }
 
-test("with the arguments goldenPathArgs returns for nonprod, the rendered host takes the platform organization", async () => {
-  const { host, domain } = await renderedHost("nonprod");
+test("with app-host-platform-organization on, the nonprod rendered host takes the platform organization", async () => {
+  const { host, domain } = await renderedHost("nonprod", true);
   expect(host).toBe(`${service}.platform.${domain}`);
 });
 
-test("with the arguments goldenPathArgs returns for local, the rendered host keeps the record organization", async () => {
-  const { host, domain } = await renderedHost("local");
+test("with app-host-platform-organization off, the nonprod rendered host keeps the record organization", async () => {
+  const { host, domain } = await renderedHost("nonprod", false);
   expect(host).toBe(`${service}.{{ .spec.organization }}.${domain}`);
+});
+
+test("with app-host-platform-organization off, the local rendered host keeps the record organization", async () => {
+  const { host, domain } = await renderedHost("local", false);
+  expect(host).toBe(`${service}.{{ .spec.organization }}.${domain}`);
+});
+
+test("the nonprod and prod overlays keep app-host-platform-organization off", async () => {
+  for (const name of ["nonprod", "prod"]) {
+    const { environment } = await loadRepository(name);
+    expect(environment.features?.[flag], name).toBe(false);
+  }
 });

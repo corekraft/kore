@@ -26,7 +26,7 @@ export function goldenPathArgs(
     `ingress.platformDomain=${golden.ingress.platformDomain}`,
     "--set-string",
     `ingress.gatewayClassName=${golden.ingress.gatewayClassName}`,
-    ...recordOrganizationHostArgs(golden),
+    ...recordOrganizationHostArgs(repository, golden),
     ...(golden.sharedGateway ? ["--set", "sharedGateway=true"] : []),
     ...(golden.autoscaling ? ["--set", "autoscaling=true"] : []),
     ...(golden.templateAdmission ? ["--set", "templateAdmission=true"] : []),
@@ -71,8 +71,14 @@ function revisionOf(golden: GoldenPathDeliveryValues): string {
 }
 
 function recordOrganizationHostArgs(
+  repository: Repository,
   golden: GoldenPathDeliveryValues,
 ): string[] {
+  if (
+    repository.environment.features?.["app-host-platform-organization"] !== true
+  ) {
+    return [];
+  }
   const { recordOrganizationHost, platformOrganization } = golden.ingress;
   return [
     ...(recordOrganizationHost === undefined

@@ -13,10 +13,16 @@ const golden = {
   },
 };
 
-const argsFor = (ingress: object) =>
+const argsFor = (
+  features: Record<string, boolean>,
+  ingress: object = {
+    recordOrganizationHost: false,
+    platformOrganization: "platform",
+  },
+) =>
   goldenPathArgs(
     {
-      ...fakeRepository(),
+      ...fakeRepository({ features }),
       goldenPathDelivery: {
         ...golden,
         ingress: { ...golden.ingress, ...ingress },
@@ -25,34 +31,36 @@ const argsFor = (ingress: object) =>
     fakeComponent({ name: "kore-golden-path-delivery" }),
   );
 
-test("with the record organization host off, the arguments pass the platform organization and a false boolean, so the host takes the platform organization", () => {
-  const args = argsFor({
-    recordOrganizationHost: false,
-    platformOrganization: "platform",
-  });
-  expect(args).toContain("ingress.recordOrganizationHost=false");
-  expect(args).toContain("ingress.platformOrganization=platform");
-  expect(args[args.indexOf("ingress.recordOrganizationHost=false") - 1]).toBe(
-    "--set",
-  );
-  expect(args[args.indexOf("ingress.platformOrganization=platform") - 1]).toBe(
-    "--set-string",
-  );
+const hostArgs = /recordOrganizationHost|platformOrganization/;
+
+test("with app-host-platform-organization off, the arguments carry neither host value, so the host keeps the record organization", () => {
+  expect(
+    argsFor({ "app-host-platform-organization": false }).join(" "),
+  ).not.toMatch(hostArgs);
 });
 
-test("with the record organization host on, the arguments pass a true boolean, so the host keeps the record organization", () => {
-  const args = argsFor({
-    recordOrganizationHost: true,
-    platformOrganization: "platform",
-  });
+test("with app-host-platform-organization absent, the arguments carry neither host value", () => {
+  expect(argsFor({}).join(" ")).not.toMatch(hostArgs);
+});
+
+test("with app-host-platform-organization on, the arguments pass a false boolean and the platform organization, so the host takes the platform organization", () => {
+  const args = argsFor({ "app-host-platform-organization": true });
+  const flag = args.indexOf("ingress.recordOrganizationHost=false");
+  const organization = args.indexOf("ingress.platformOrganization=platform");
+  expect(args[flag - 1]).toBe("--set");
+  expect(args[organization - 1]).toBe("--set-string");
+});
+
+test("with app-host-platform-organization on and the record organization host on, the arguments pass a true boolean", () => {
+  const args = argsFor(
+    { "app-host-platform-organization": true },
+    { recordOrganizationHost: true, platformOrganization: "platform" },
+  );
   expect(args).toContain("ingress.recordOrganizationHost=true");
-  expect(args[args.indexOf("ingress.recordOrganizationHost=true") - 1]).toBe(
-    "--set",
-  );
 });
 
-test("with no record organization host values, the arguments pass neither, so the chart default stays", () => {
-  expect(argsFor({}).join(" ")).not.toMatch(
-    /recordOrganizationHost|platformOrganization/,
-  );
+test("with app-host-platform-organization on and no host values in the ingress, the arguments carry neither", () => {
+  expect(
+    argsFor({ "app-host-platform-organization": true }, {}).join(" "),
+  ).not.toMatch(hostArgs);
 });
