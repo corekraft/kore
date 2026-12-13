@@ -13,3 +13,5 @@ issue: https://github.com/corekraft/kore/issues/5436
 ## Context
 
 It refines decision 6 of [Spec: the Kore API keeps tenant state as data, and app repositories register their own services](https://github.com/corekraft/kore/issues/5190). That decision has one operation catalog that makes the CLI, the MCP tools and the REST endpoints. This idea makes the MCP tools the main surface, and the console a client of them. Lane: kore-api-lead.
+
+Addition: each operation in the operation catalog declares itself read-only or destructive. Each operation can also limit which agents or models can call it.

@@ -121,6 +121,10 @@ run = "cd tools/kore && npx vitest run --config vitest.integration.config.ts int
 description = "Render the golden-path delivery and workload charts with real helm and check that appMigrations gives a listed service its migrate Job from the ghcr.io digest image of its release file, gives no other service a Job, and leaves every render unchanged while it is absent. An integration spec that needs helm, so it is given to pr evidence as a --test rather than run on a laptop"
 run = "cd tools/kore && npx vitest run --config vitest.integration.config.ts integration/config/golden-path-app-migrations-chart.spec.ts"
 
+[tasks.test-golden-path-excluded-services-chart]
+description = "Render the golden-path delivery chart with real helm and check that excludedServices puts each name in the NotIn list of the ApplicationSet selector for both generators, keeps undercurrent held back only while undercurrentDelivery is off, and leaves every render unchanged while it is absent. An integration spec that needs helm, so it is given to pr evidence as a --test rather than run on a laptop"
+run = "cd tools/kore && npx vitest run --config vitest.integration.config.ts integration/config/golden-path-excluded-services-chart.spec.ts"
+
 [tasks.test-golden-path-route-external-parent-chart]
 description = "Render the golden-path charts with real helm and check that the shared route names https-platform of the external Gateway as a second parent only while app-route-external-parent hands it one, and that the catalog and overlays keep the flag off. An integration spec that needs helm, so it is given to pr evidence as a --test rather than run on a laptop"
 run = "cd tools/kore && npx vitest run --config vitest.integration.config.ts integration/config/golden-path-route-external-parent-chart.spec.ts"

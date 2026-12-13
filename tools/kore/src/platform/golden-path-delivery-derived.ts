@@ -13,6 +13,7 @@ import {
   type GoldenPathDeliveryValuesWithMigrations,
 } from "./golden-path-delivery-app-migrations.js";
 import { refuseUnacceptedDatabases } from "./golden-path-delivery-database-claims.js";
+import { excludedServiceValues } from "./golden-path-delivery-excluded-services.js";
 import { claimedNameValues } from "./golden-path-delivery-claimed-names.js";
 
 type Templates = Record<string, { image: string; digest: string }>;
@@ -62,6 +63,7 @@ export async function derivedValues(
   return {
     ...databases,
     ...(await claimedNameValues(repository, runner, revision)),
+    ...(await excludedServiceValues(repository, runner, revision)),
     ...(await migrationListValues(repository, runner, revision)),
   };
 }
