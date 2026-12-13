@@ -84,7 +84,7 @@
       "backstage-after-config": true,
       "gateway-cluster-ip": true,
       "gateway-namespace-marks": true,
-      "golden-path-follow-main": true,
+      "golden-path-follow-main": false,
       "golden-path-follow-proof": false,
       "k3s-kubelet-reserves": false,
       "sealed-secrets": true,
