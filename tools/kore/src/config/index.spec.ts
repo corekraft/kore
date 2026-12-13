@@ -66,6 +66,7 @@ vi.mock("./features.js", () => ({
   gatewayRollbackOrderFlag: "gateway-rollback-order",
   goldenPathAppImagesFlag: "golden-path-app-images",
   goldenPathDatabasesFlag: "golden-path-databases",
+  imageCopyFlag: "image-copy",
   ingressFlag: "ingress-agentgateway",
   keycloakRealmWaitFlag: "platform-keycloak-realm-wait",
   keycloakWaitFlag: "platform-keycloak-wait",
@@ -294,9 +295,8 @@ const entryPoints = [
   "withBackstageAfterConfig",
 ];
 
-test("the config barrel exposes exactly the entry points other domains use", () => {
-  expect(Object.keys(config).sort()).toEqual(entryPoints);
-});
+test("the config barrel exposes exactly the entry points other domains use", () =>
+  expect(Object.keys(config).sort()).toEqual(entryPoints));
 
 test("the barrel exports the database entry types, which have no runtime value, so a removed type fails the typecheck", () => {
   expectTypeOf<config.DatabaseEntry>().toHaveProperty("retentionPolicy");
