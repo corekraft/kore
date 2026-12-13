@@ -25,10 +25,10 @@ function withFlag(repository: Repository, on: boolean): Repository {
   };
 }
 
-test("postgresql-image-mirror is on only in vps, which has a recorded live outcome, and is off in nonprod and prod, so no other overlay's PostgreSQL chart takes a mirror repository", async () => {
+test("postgresql-image-mirror is on in vps and nonprod, and is off in local, managed-example and prod, so only the overlays the activation turned it on for take a mirror repository", async () => {
   for (const name of overlays) {
     const repository = await loadRepository(name);
-    const on = name === "vps";
+    const on = name === "vps" || name === "nonprod";
     assert.equal(repository.environment.features?.[flag], on, name);
     assert.equal(featureEnabled(repository.environment, flag), on, name);
   }
@@ -80,8 +80,24 @@ test("validate refuses postgresql-image-mirror on in nonprod, which names no pla
   );
 });
 
-test("validate does not refuse nonprod while postgresql-image-mirror is off, so no refusal text is reported", async () => {
-  const warnings = await validateRepository(await loadRepository("nonprod"));
+test("validate accepts nonprod with postgresql-image-mirror on, because the nonprod overlay names a platformMirror, so no refusal text is reported", async () => {
+  const repository = await loadRepository("nonprod");
+  assert.equal(featureEnabled(repository.environment, flag), true);
+  assert.ok(
+    repository.environment.platformMirror,
+    "nonprod names a platformMirror",
+  );
+  const warnings = await validateRepository(repository);
+  assert.deepEqual(
+    warnings.filter((line) => line.startsWith("postgresql-image-mirror is on")),
+    [],
+  );
+});
+
+test("validate does not refuse nonprod while postgresql-image-mirror is off, even with no platformMirror, so no refusal text is reported", async () => {
+  const repository = withFlag(await loadRepository("nonprod"), false);
+  delete repository.environment.platformMirror;
+  const warnings = await validateRepository(repository);
   assert.deepEqual(
     warnings.filter((line) => line.startsWith("postgresql-image-mirror is on")),
     [],
