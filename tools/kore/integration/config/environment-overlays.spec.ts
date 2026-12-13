@@ -75,11 +75,16 @@ test("the nonprod and prod overlays declare the Undercurrent flags and the share
   }
 });
 
-test("the nonprod and prod overlays declare the acme-dns01 and acme-issuers flags, each one off", async () => {
+test("the nonprod overlay turns the acme-dns01 and acme-issuers flags on, and the prod overlay keeps them off", async () => {
+  const states: Record<string, boolean> = { nonprod: true, prod: false };
   for (const name of ["nonprod", "prod"]) {
     const { environment } = await loadRepository(name);
     for (const flag of ["acme-dns01", "acme-issuers"]) {
-      assert.equal(environment.features?.[flag], false, `${name} ${flag}`);
+      assert.equal(
+        environment.features?.[flag],
+        states[name],
+        `${name} ${flag}`,
+      );
     }
   }
 });
@@ -148,16 +153,21 @@ test("every feature the nonprod and prod overlays declare applies to that overla
   }
 });
 
-test("the nonprod and prod overlays declare the external gateway flags, each one off", async () => {
+test("the nonprod overlay turns the external gateway flags and the keycloak public route on, and the prod overlay keeps them off", async () => {
   const declared = [
     "external-gateway-static-listener",
     "external-gateway",
     "keycloak-public-route",
   ];
+  const states: Record<string, boolean> = { nonprod: true, prod: false };
   for (const name of ["nonprod", "prod"]) {
     const { environment } = await loadRepository(name);
     for (const flag of declared) {
-      assert.equal(environment.features?.[flag], false, `${name} ${flag}`);
+      assert.equal(
+        environment.features?.[flag],
+        states[name],
+        `${name} ${flag}`,
+      );
     }
   }
 });
