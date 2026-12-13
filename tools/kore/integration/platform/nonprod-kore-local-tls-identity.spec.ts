@@ -6,6 +6,9 @@ import { helmTemplateArgs } from "../../src/platform/index.js";
 import { withAbsoluteChart } from "../../src/testing/index.js";
 
 const koreLocalTls = "kore-local-tls";
+const koreLocalTlsValues = [
+  "infra/environments/nonprod/values/kore-local-tls.yaml",
+];
 
 function renderKoreLocalTls(repository: Repository): string {
   const component = repository.catalog.components.find(
@@ -23,15 +26,16 @@ function renderKoreLocalTls(repository: Repository): string {
   );
 }
 
-function withoutKoreLocalTlsValues(repository: Repository): Repository {
-  const componentValues = Object.fromEntries(
-    Object.entries(repository.environment.componentValues ?? {}).filter(
-      ([name]) => name !== koreLocalTls,
-    ),
-  );
+function withKoreLocalTlsValues(repository: Repository): Repository {
   return {
     ...repository,
-    environment: { ...repository.environment, componentValues },
+    environment: {
+      ...repository.environment,
+      componentValues: {
+        ...repository.environment.componentValues,
+        [koreLocalTls]: koreLocalTlsValues,
+      },
+    },
   };
 }
 
@@ -39,12 +43,13 @@ test("the nonprod kore-local-tls values file renders the same manifests while ac
   const repository = await loadRepository("nonprod");
   assert.equal(repository.environment.features?.["acme-dns01"], false);
   assert.equal(repository.environment.features?.["acme-issuers"], false);
-  assert.ok(
+  assert.equal(
     repository.environment.componentValues?.[koreLocalTls],
-    "nonprod names the kore-local-tls values file",
+    undefined,
+    "nonprod holds the kore-local-tls values file while overlay-real-domain is off",
   );
   assert.equal(
+    renderKoreLocalTls(withKoreLocalTlsValues(repository)),
     renderKoreLocalTls(repository),
-    renderKoreLocalTls(withoutKoreLocalTlsValues(repository)),
   );
 });

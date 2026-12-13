@@ -200,8 +200,15 @@ test("the prod overlay points kore-local-tls at a values file that sets the prod
   });
 });
 
-test("the nonprod overlay points kore-local-tls at a values file that sets the production ACME issuer", async () => {
-  const { environment, root } = await loadRepository("nonprod");
+test("the nonprod overlay holds the kore-local-tls values file while overlay-real-domain is off, so the release renders with no values file", async () => {
+  const { environment } = await loadRepository("nonprod");
+  assert.equal(environment.componentValues?.["kore-local-tls"], undefined);
+});
+
+test("the nonprod kore-local-tls values file sets the production ACME issuer, and the overlay names it while overlay-real-domain is on", async () => {
+  const { environment, root } = await loadRepository("nonprod", undefined, {
+    features: { "overlay-real-domain": true },
+  });
   assert.deepEqual(environment.componentValues?.["kore-local-tls"], [
     "infra/environments/nonprod/values/kore-local-tls.yaml",
   ]);
