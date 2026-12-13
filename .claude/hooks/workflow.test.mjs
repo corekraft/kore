@@ -251,6 +251,11 @@ const release = () => readFileSync(join(workflows, "release.yaml"), "utf8");
 const subject =
   "https://github.com/corekraft/kore/.github/workflows/release.yaml@refs/tags/";
 
+const mirrorScripts = () =>
+  ["mirror-platform-images.sh", "mirror-platform-image.sh"]
+    .map((file) => readFileSync(join(root, ".github/scripts", file), "utf8"))
+    .join("\n");
+
 const jobText = (name) => {
   const text = release();
   const body = text.slice(text.indexOf("\njobs:\n") + 1);
@@ -422,7 +427,7 @@ test("platform image mirroring is a separate tag-only job with the minimal signi
 });
 
 test("the mirror job reads the full approved list, seeds plus approved images, from the catalog, never a second pin list", () => {
-  const job = jobText("mirror");
+  const job = jobText("mirror") + mirrorScripts();
   assert.match(job, /infra\/catalog\/seeds\.yaml/);
   assert.match(job, /infra\/catalog\/approved-images\.yaml/);
   assert.doesNotMatch(job, /@sha256:[0-9a-f]{64}/);
@@ -437,11 +442,11 @@ test("the mirror job has time to copy and sign every approved image", () => {
 });
 
 test("the mirror job verifies the pulled digest, upstream provenance, and the copy before signing", () => {
-  const job = jobText("mirror");
+  const job = jobText("mirror") + mirrorScripts();
   const order = [
     /crane digest "\$ref"/,
     /cosign verify \\\n\s+--certificate-identity "\$upstream_identity"/,
-    /link-mirror-package\.sh "\$MIRROR\/\$name"/,
+    /link-mirror-package\.sh"? "\$MIRROR\/\$name"/,
     /crane copy "\$ref" "\$MIRROR\/\$name:\$TAG"/,
     /cosign sign --yes "\$MIRROR\/\$name@\$digest"/,
     /cosign verify \\\n\s+--certificate-identity "\$IDENTITY"/,
@@ -477,15 +482,52 @@ test("each mirror package is created linked to this repository before the bit-id
   assert.match(script, /org\.opencontainers\.image\.description=/);
   assert.match(script, /crane\[@\]\}" digest "\$repo:kore-link"/);
   assert.doesNotMatch(script, /cosign/);
-  const job = jobText("mirror");
-  assert.match(job, /\.github\/scripts\/link-mirror-package\.sh/);
+  const job = jobText("mirror") + mirrorScripts();
+  assert.match(job, /link-mirror-package\.sh/);
   assert.doesNotMatch(job, /cosign[^\n]*kore-link|kore-link[^\n]*cosign/);
   assert.doesNotMatch(job, /crane mutate|crane append/);
   assert.match(job, /\$copied" != "\$digest"/);
 });
 
-test("the mirror job emits a versioned platform image lock artifact beside the app lock", () => {
+test("the mirror job runs the parallel scripts only while mirror-parallel is on in the vps overlay, and the sequential loop otherwise", () => {
   const job = jobText("mirror");
+  assert.match(job, /\.features\["mirror-parallel"\]/);
+  assert.match(job, /infra\/environments\/vps\/environment\.yaml/);
+  assert.match(job, /if: steps\.parallel\.outputs\.mirror_parallel == 'true'/);
+  assert.equal(
+    job.match(/if: steps\.parallel\.outputs\.mirror_parallel != 'true'/g)
+      ?.length,
+    2,
+  );
+  assert.match(job, /MIRROR_PARALLEL: "8"/);
+  assert.match(job, /run: \.github\/scripts\/mirror-platform-images\.sh$/m);
+  assert.match(mirrorScripts(), /xargs -n 1 -P "\$parallel"/);
+  assert.match(mirrorScripts(), /GITHUB_STEP_SUMMARY/);
+});
+
+test("the mirror-parallel flag is declared and off in the catalog and every overlay it applies to", () => {
+  const flags = JSON.parse(
+    readFileSync(join(root, "infra/catalog/flags.yaml"), "utf8"),
+  );
+  const entry = JSON.stringify(flags).match(
+    /\{"name":"mirror-parallel"[^}]*\}/,
+  );
+  assert.ok(entry, "catalog entry");
+  const applies = JSON.parse(entry[0]).applies;
+  assert.deepEqual(applies, ["local", "vps", "managed-example"]);
+  for (const environment of applies) {
+    const overlay = JSON.parse(
+      readFileSync(
+        join(root, "infra/environments", environment, "environment.yaml"),
+        "utf8",
+      ),
+    );
+    assert.equal(overlay.features["mirror-parallel"], false, environment);
+  }
+});
+
+test("the mirror job emits a versioned platform image lock artifact beside the app lock", () => {
+  const job = jobText("mirror") + mirrorScripts();
   assert.match(job, /platform-images\.lock\.json/);
   assert.match(job, /version: 1/);
   assert.match(job, /authorizedSigners: \[\$signer\]/);

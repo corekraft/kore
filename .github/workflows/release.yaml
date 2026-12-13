@@ -341,7 +341,19 @@ jobs:
           REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           ACTOR: ${{ github.actor }}
         run: printf '%s' "$REGISTRY_TOKEN" | mise exec -- crane auth login ghcr.io --username "$ACTOR" --password-stdin
+      - name: Read the mirror-parallel value from the vps overlay
+        id: parallel
+        run: |
+          set -euo pipefail
+          overlay="infra/environments/vps/environment.yaml"
+          key="mirror-parallel"
+          if ! value="$(jq -r '.features["mirror-parallel"] | if type == "boolean" then tostring else error("not a boolean") end' "$overlay")"; then
+            echo "the mirror job cannot read $key from $overlay: the file is missing, unreadable, not JSON, or has no boolean there, so no image is mirrored. Fix: set features.$key in $overlay to a JSON boolean, true or false, on main in corekraft/kore, then tag the release again." >&2
+            exit 1
+          fi
+          echo "mirror_parallel=$value" >> "$GITHUB_OUTPUT"
       - name: Mirror, verify, and sign each approved platform image
+        if: steps.parallel.outputs.mirror_parallel != 'true'
         run: |
           set -euo pipefail
           # Both catalog files are JSON-compatible YAML, so jq reads them directly.
@@ -397,11 +409,17 @@ jobs:
               '{key: $name, value: {upstream: $upstream, upstreamDigest: $digest, mirror: $mirror, provenance: $provenance, signer: $signer}}' >> entries.ndjson
           done < approved.ndjson
       - name: Write the platform image lock
+        if: steps.parallel.outputs.mirror_parallel != 'true'
         run: |
           jq -s --arg signer "$IDENTITY" \
             '{version: 1, authorizedSigners: [$signer], entries: from_entries}' entries.ndjson \
             > platform-images.lock.json
           cat platform-images.lock.json
+      - name: Mirror, verify, and sign each approved platform image in parallel, then write the lock
+        if: steps.parallel.outputs.mirror_parallel == 'true'
+        env:
+          MIRROR_PARALLEL: "8"
+        run: .github/scripts/mirror-platform-images.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: platform-images.lock.json

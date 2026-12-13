@@ -40,6 +40,7 @@
     {
       "registry-revert-keep": false,
       "app-repository-plaintext-scan": false,
+      "mirror-parallel": false,
       "image-scan-report": false,
       "sealed-secrets": false,
       "agentgateway-mesh-enrollment": false,
