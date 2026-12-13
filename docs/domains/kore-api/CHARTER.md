@@ -42,11 +42,12 @@ ADR decides it, so none is listed in [CAPABILITIES.md](CAPABILITIES.md)
   and the record of each suborg the platform starts. This changes the
   AGENTS.md rule that desired state lives in the repository, and that change
   waits for its own ADR.
-- **A signed chart per service and environment.** For each accepted change, the
-  Kore API renders one service's objects into a Helm chart, signs it with
-  cosign and pushes it to the Kore registry. Argo CD syncs the chart by its
-  digest. A rollback sets the previous digest, and the Kore API keeps a history
-  of each digest.
+- **One signed release per app version.** For each accepted app version, CI
+  makes one release: the image digest and one Helm chart, both signed one time
+  and used by every environment. Each environment adds only its hostname,
+  replica count, flag state and secret references, which the Kore API keeps as
+  tenant state. Argo CD syncs the chart by its digest. A rollback sets the
+  previous digest, and the Kore API keeps a history of each digest.
 - **A namespace per service.** Each service gets its own namespace, named
   `<service>-<suborg>-<environment>`, with the tenant, organization, product
   and team labels. The service, database claim, hostname claim, grant and secret

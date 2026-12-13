@@ -18,8 +18,8 @@ const ROLE = resolve(
 );
 const read = (path: string): string => readFileSync(join(ROLE, path), "utf8");
 
-const NAME = "kore-agent";
-const EMAIL = "kore-agent@users.noreply.github.com";
+const NAME = "Jun Jose";
+const EMAIL = "junners@users.noreply.github.com";
 
 const READ_IDENTITY = /^Read the agent's git identity/;
 const SET_IDENTITY = /^Set the agent's git identity/;

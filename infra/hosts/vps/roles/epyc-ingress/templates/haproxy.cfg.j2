@@ -12,8 +12,13 @@ frontend public-https
     bind :443 interface {{ public_interface }}
     tcp-request inspect-delay 5s
     tcp-request content accept if { req.ssl_hello_type 1 }
-{% for route in epyc_ingress_routes %}
-    use_backend {{ route.cluster }}-https if { req.ssl_sni -i {{ route.host }} }
+{% set active_routes = epyc_ingress_sni_routes if epyc_ingress_sni_routes_flag | bool else epyc_ingress_sni_routes | selectattr('match', 'equalto', 'exact') | list %}
+{% for route in active_routes %}
+{% if route.match == 'suffix' %}
+    use_backend {{ route.cluster }}-https if { req.ssl_sni -i -m end .{{ route.name }} }
+{% else %}
+    use_backend {{ route.cluster }}-https if { req.ssl_sni -i {{ route.name }} }
+{% endif %}
 {% endfor %}
 {% for cluster in ['kore-prod', 'kore-nonprod'] %}
 {% set vm = epyc_vms | selectattr('name', 'equalto', cluster) | first %}

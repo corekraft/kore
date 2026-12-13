@@ -2,6 +2,7 @@ import { dirname, isAbsolute, join, resolve } from "node:path";
 import { exists } from "./files.js";
 import {
   loadApplicationImages,
+  gateOverlayMirrorValues,
   loadBackupFacts,
   loadFlagManifest,
   loadImageTrustValues,
@@ -10,6 +11,7 @@ import {
   loadRegistryComponentValues,
   loadSopsRecipients,
   loadSuborgNames,
+  withBackstageAfterConfig,
 } from "./overlay-files.js";
 import {
   loadForeignNames,
@@ -74,9 +76,23 @@ export async function findRoot(start = process.cwd()): Promise<string> {
   }
 }
 
+export interface RepositoryOptions {
+  readonly features?: Readonly<Record<string, boolean>>;
+}
+
+function withFeatures(
+  environment: Environment,
+  features: RepositoryOptions["features"],
+): Environment {
+  return features === undefined
+    ? environment
+    : { ...environment, features: { ...environment.features, ...features } };
+}
+
 export async function loadRepository(
   environmentName = "local",
   start?: string,
+  options: RepositoryOptions = {},
 ): Promise<Repository> {
   const root = await findRoot(start);
   const [versions, seeds, readiness, approved, catalog, flags, environment] =
@@ -91,6 +107,8 @@ export async function loadRepository(
       loadFlagManifest(root),
       loadJSON<Environment>(
         join(root, "infra/environments", environmentName, "environment.yaml"),
+      ).then((overlay) =>
+        gateOverlayMirrorValues(withFeatures(overlay, options.features)),
       ),
     ]);
   const imageTrustValues = await loadImageTrustValues(root, environment);
@@ -102,7 +120,7 @@ export async function loadRepository(
     seeds,
     readiness,
     approved,
-    catalog,
+    catalog: withBackstageAfterConfig(catalog, environment),
     flags,
     environment,
     imageTrustValues,

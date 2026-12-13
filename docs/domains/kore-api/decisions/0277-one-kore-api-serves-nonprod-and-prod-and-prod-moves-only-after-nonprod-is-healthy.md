@@ -1,6 +1,6 @@
 ---
 status: proposed
-summary: One Kore API serves kore-nonprod and kore-prod: a change reaches kore-nonprod first, and the prod digest moves only when the nonprod Application is Healthy and its canary has stayed green for the set time.
+summary: One Kore API serves kore-nonprod and kore-prod: a change reaches kore-nonprod first, and the same release digest moves to kore-prod only when the nonprod Application is Healthy and its canary has stayed green for the set time.
 date: 2026-12-12
 last-verified: 2026-12-12
 ---
@@ -19,7 +19,7 @@ Without a rule for the order, a change could reach kore-prod before kore-nonprod
 
 - One Kore API serves kore-nonprod and kore-prod.
 - A change goes to kore-nonprod first.
-- The prod digest moves only when both hold: the nonprod Application is Healthy, and its canary has stayed green for a set time. [Choose how long the canary stays green before the prod digest moves](https://github.com/corekraft/kore/issues/5212) gives that time. This ADR states no value for it.
+- The release digest that nonprod runs moves to kore-prod only when both hold: the nonprod Application is Healthy, and its canary has stayed green for a set time. The same digest serves both environments, so a promotion does not build again ([Each app version has one signed release for all environments, and each environment adds only its values](0280-each-app-version-has-one-signed-release-for-all-environments-and-each-environment-adds-only-its-values.md)). [Choose how long the canary stays green before the prod digest moves](https://github.com/corekraft/kore/issues/5212) gives that time. This ADR states no value for it.
 - A failure stops the promotion and reverts nonprod.
 
 ## Consequences

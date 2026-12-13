@@ -14,9 +14,9 @@ the plans and ADRs record why. Find them through
   verification outcome for that flag and environment, a recorded release-gate
   clearance of local proof (when the clearance path is enabled), or an owner
   waiver ([ADR 0188](docs/domains/evidence-activation/decisions/0188-local-proof-clears-a-flag-for-every-non-local-environment.md)).
-  Decided, not yet applied by the command: in local, `harness flag activate`
-  will also turn a declared harness flag on under the measurement proof, with no
-  recorded outcome, once the change that wires it lands
+  In local, while the `flag-activate-measurement` flag is on in the local overlay,
+  `harness flag activate` also turns a declared harness flag on under the measurement
+  proof, with no recorded outcome
   ([Local turns a harness flag on to measure it](docs/domains/evidence-activation/decisions/0256-local-turns-a-harness-flag-on-to-measure-it.md)).
   Inside the owner's charter, the loop runs it itself after a confirmed
   outcome, in a production environment too once the advisor or a challenged
@@ -147,6 +147,11 @@ the plans and ADRs record why. Find them through
 ## Changes
 
 - **Conventional Commits,** lowercase imperative subjects. Enforced on commit.
+- **Commits carry the owner's identity.** Every lane and agent commits as
+  `Jun Jose <junners@users.noreply.github.com>`, whatever gh account it pushes
+  with, so each commit counts as the owner's contribution. Never set a
+  repository-local or worktree `user.name` or `user.email`; the agents role sets
+  the global one. Name the role in a trailer, never in the author.
 - **Typecheck, lint, format, and related unit tests pass before a commit or in CI `check`.**
   With `related-tests-in-ci` and `type-aware-lint-in-ci` on in the local overlay, the
   commit hook typechecks each package the commit changes (`tools/kore` also for `apps/`

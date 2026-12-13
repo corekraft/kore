@@ -58,6 +58,8 @@
     {
       "registry-revert-keep": false,
       "app-repository-plaintext-scan": false,
+      "app-eval-identity-source": false,
+      "app-eval-published-range": false,
       "image-scan-report": false,
       "sealed-secrets": false,
       "agentgateway-mesh-enrollment": false,

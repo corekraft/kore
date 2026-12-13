@@ -189,6 +189,7 @@ export {
   databaseBackupsDeliveryArgs,
   databaseRoutesDeliveryArgs,
 } from "./chart-delivery.js";
+export { sealedSecretDeliveryArgs } from "./sealed-secret-delivery.js";
 export type { ChartDeliveryValues } from "./chart-delivery.js";
 export type {
   ApplicationImage,
@@ -212,6 +213,7 @@ export {
 export type { NodeBudget } from "./node-capacity.js";
 export type { Amount, PlatformRequests } from "./capacity-fit.js";
 export { findRoot } from "./config.js";
+export { withBackstageAfterConfig } from "./backstage-after-config.js";
 export {
   appliedFlags,
   flagEntry,

@@ -38,7 +38,7 @@ Usage:
   kore ops upgrade-check|crd-check [--from <release-tag>] [--environment local] [--json]
   kore policy record <constraint> --environment <name> --audit <file|-> [--json]
   kore policy promote|rollback <constraint> --environment <name> [--json]
-  kore eval <dir> --base <ref> --version <semver>+<sha> --digest sha256:<hex> [--published <file>] [--today <YYYY-MM-DD>] [--carries-plan --n1-apply <exe> --n1-previous-suite <exe>] [--plaintext-scan]   (runs the deterministic evals on one application repository and prints a JSON report; exits 1 on a failing verdict; see "eval" below)
+  kore eval <dir> --base <ref> --version <semver>+<sha> --digest sha256:<hex> [--published <file>] [--today <YYYY-MM-DD>] [--carries-plan --n1-apply <exe> --n1-previous-suite <exe>] [--plaintext-scan] [--identity-source]   (runs the deterministic evals on one application repository and prints a JSON report; exits 1 on a failing verdict; see "eval" below)
   kore images lock --environment <name> --service <name> --commit <40 hex> --frontend sha256:<hex> --bff sha256:<hex> --source <folder>   (refuses unless golden-path-app-images and app-image-trust are both on for the environment, and names the flag that is off; --source is the git checkout of the app, and the migrations at the commit in it must be expand-only, so a migration that is not expand-only stops the lock and names its file; reads the Service record's source repository, the trusted app subjects and the two app images at those digests, and writes the lock entry only when the verdict is ready; an absent image, a failed check or a bad digest or commit leaves the lock file as it was and fails; it builds, signs and pushes nothing, takes the environment lock, and prints the entry with --json)
   kore images copy-app --environment <name> --service <name>   (refuses unless registry-tailnet-forward and app-image-trust are both on for the environment, and names the flag that is off; copies the locked images, their signatures and their attestations through the registry forward, and checks them; a second run copies nothing; takes the environment lock, and prints the result with --json)
   kore images verify-release <file> --environment <name>   (read-only: for each component of a <service>.release.json, runs cosign verify on ghcr.io/corekraft/<service>/<component>@<digest> against the trust.subjects of the environment overlay, reading the registry anonymously, and prints one line per component; a bad signature, a rejected digest (in the rejected list) or a missing attestation names the component and the cause; exits 1 on any failure; --json prints the verdicts as data)
@@ -196,6 +196,14 @@ TruffleHog 3.99.7, pinned and on PATH, finds literal tokens, and a detector
 finds private-key headers and SOPS documents. Each finding fails the candidate
 with the form <path>:<line>: <rule>, and no value is ever printed. The scan runs only with
 the flag, which is off, so an eval without --plaintext-scan is unchanged.
+
+With --identity-source a no-behaviour-change candidate may change a source file,
+when the head commit carries the trailer Identity-test: <path> and the path names a
+test file that the same change adds or changes. A change under .github/ alone also
+passes. The eval checks only the trailer and the path; the application's own CI job
+must run the test, and the test must pass. A missing or wrong trailer fails and
+names the trailer. The rule runs only with the flag, which is off, so an eval
+without --identity-source is unchanged.
 
 The report is JSON: verdict (pass or fail), failures, warnings, and on a pass
 only attestations, three in-toto v1 statements whose subject is the image digest

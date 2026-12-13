@@ -7,9 +7,7 @@ vi.mock("./alert-email.js", () => ({
   smtpSecretName: "grafana-smtp",
   smtpSecretNamespace: "observability",
 }));
-vi.mock("./alert-forwarding.js", () => ({
-  alertForwardingHelmArgs: vi.fn(),
-}));
+vi.mock("./alert-forwarding.js", () => ({ alertForwardingHelmArgs: vi.fn() }));
 vi.mock("./dashboard-sidecar.js", () => ({
   dashboardSidecarHelmArgs: vi.fn(),
 }));
@@ -274,6 +272,7 @@ const entryPoints = [
   "runTimeFilePath",
   "runTimeNeededBy",
   "runTimeValues",
+  "sealedSecretDeliveryArgs",
   "serviceListenerSetsFlag",
   "serviceNamespace",
   "serviceRegistrationsDirectory",
@@ -292,6 +291,7 @@ const entryPoints = [
   "trustedAppSubjects",
   "trustedSigners",
   "validateRepository",
+  "withBackstageAfterConfig",
 ];
 
 test("the config barrel exposes exactly the entry points other domains use", () => {

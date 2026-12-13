@@ -26,6 +26,8 @@ export const gatewayRollbackOrderFlag = "gateway-rollback-order";
 
 export const agentgatewayMeshEnrollmentFlag = "agentgateway-mesh-enrollment";
 
+export const overlayMirrorValuesFlag = "overlay-mirror-values";
+
 export function gatewayClassName(
   environment: Pick<Environment, "features">,
 ): string {
@@ -215,7 +217,11 @@ export const pvcOwnershipAdmissionFlag = "pvc-ownership-admission";
 
 export const appDeliveryFlag = "app-delivery";
 
+export const sealedSecretDeliveryFlag = "sealed-secret-delivery";
+
 export const appImageGhcrPullFlag = "app-image-ghcr-pull";
+
+export const appRouteExternalParentFlag = "app-route-external-parent";
 
 export const appImageTrustFlag = "app-image-trust";
 

@@ -14,6 +14,7 @@ vi.mock("../config/index.js", () => ({
   prometheusPortalHelmArgs: vi.fn(),
   keycloakOperatorProbeHelmArgs: vi.fn(),
   databaseBackupsDeliveryArgs: vi.fn(() => []),
+  sealedSecretDeliveryArgs: vi.fn(() => []),
   databaseRoutesDeliveryArgs: vi.fn(() => []),
   expandVersions: vi.fn(),
   featureHelmArgs: vi.fn(),

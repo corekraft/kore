@@ -202,6 +202,14 @@
         "pattern": "^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$"
       }
     },
+    "excludedServices": {
+      "description": "The names of the Service records that do not apply to the environment, because spec.environments names other environments only. Set by kore from the records at the revision. The ApplicationSet selector leaves each name out, so it makes no Application for a record with no namespace in the environment. Absent, the selector holds back only undercurrent while undercurrentDelivery is off.",
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$"
+      }
+    },
     "claimedNames": {
       "description": "Maps a Service's name to the foreign names it claims on the external Gateway, sorted. Passed by the delivery only while service-listener-sets is on, and only for a Service that claims a name; each claimed name gets an HTTP-01 Certificate from the external Gateway's issuer, through the Application's externalCertificates.",
       "type": "object",
@@ -283,6 +291,16 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 190
+            },
+            "externalParent": {
+              "description": "Set by kore only while app-route-external-parent is on: the external Gateway that each shared route names as a second parent, on its https-platform listener. Absent, the sync passes no such parameter.",
+              "type": "object",
+              "required": ["name", "namespace"],
+              "additionalProperties": false,
+              "properties": {
+                "name": { "type": "string", "minLength": 1 },
+                "namespace": { "type": "string", "minLength": 1 }
+              }
             }
           }
         }

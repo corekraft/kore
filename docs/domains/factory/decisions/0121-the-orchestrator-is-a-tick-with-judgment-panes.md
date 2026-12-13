@@ -7,7 +7,7 @@ last-verified: 2026-11-17
 
 # ADR 0121: The Orchestrator is a tick with judgment panes
 
-Source: [idea 0007](../../../ideas/0007-orchestrator-tick.md) (#794) and [`infra/plans/11-agent-delivery-loop.md` § Step 6](../../../../infra/plans/11-agent-delivery-loop.md#step-6-orchestrator-and-concierge)
+Source: [idea 0007](https://github.com/corekraft/kore/blob/227178633985a22eed5bcf63b6f27de6fcab7696/docs/ideas/0007-orchestrator-tick.md) (#794) and [`infra/plans/11-agent-delivery-loop.md` § Step 6](../../../../infra/plans/11-agent-delivery-loop.md#step-6-orchestrator-and-concierge)
 
 Refines: [ADR 0117](0117-the-delivery-loop-s-role-set.md).
 

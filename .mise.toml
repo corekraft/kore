@@ -89,6 +89,10 @@ run = 'mise install -q npm:squawk-cli && for m in templates/kotlin-bff/src/main/
 description = "Run the integration spec of the sealed-secrets component alone: its flag, its chart and image pins, and its readiness. No cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/sealed-secrets-flag.spec.ts"
 
+[tasks.test-integration-backstage-after-config]
+description = "Run the integration spec of the backstage-after-config flag alone: the nonprod catalog loaded with the flag off and on, and the install order. No cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/config/backstage-after-config.spec.ts"
+
 [tasks.test-integration-kotlin-bff-template]
 description = "Run the integration spec of the kotlin-bff template alone: its pins, the migrate command, the migration file and the squawk wiring. No cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/kotlin-bff-template.spec.ts"
@@ -100,6 +104,10 @@ run = "npm --prefix tools/kore run test:integration -- integration/platform/gate
 [tasks.test-golden-path-bff-no-tokens-chart]
 description = "Render the golden-path charts with real helm and check that the no-tokens setting reaches the BFF only while sign-in is on. An integration spec that needs helm, so it is given to pr evidence as a --test rather than run on a laptop"
 run = "cd tools/kore && npx vitest run --config vitest.integration.config.ts integration/config/golden-path-bff-no-tokens-chart.spec.ts"
+
+[tasks.test-golden-path-record-organization-host-chart]
+description = "Render the golden-path-delivery chart with real helm and the arguments goldenPathArgs returns, and check that nonprod gets the platform organization host and local keeps the record organization host. An integration spec that needs helm, so it is given to pr evidence as a --test rather than run on a laptop"
+run = "cd tools/kore && npx vitest run --config vitest.integration.config.ts integration/config/golden-path-record-organization-host-chart.spec.ts"
 
 [tasks.test-epyc-ingress]
 description = "Render the kore-epyc ingress proxy config with ansible-playbook, offline: the flag gate, the SNI routes, the port-80 refusal, the node-port and interface refusals and the task gate. No cluster and no host change"
@@ -113,9 +121,21 @@ run = "cd tools/kore && npx vitest run --config vitest.integration.config.ts int
 description = "Render the golden-path delivery and workload charts with real helm and check that appMigrations gives a listed service its migrate Job from the ghcr.io digest image of its release file, gives no other service a Job, and leaves every render unchanged while it is absent. An integration spec that needs helm, so it is given to pr evidence as a --test rather than run on a laptop"
 run = "cd tools/kore && npx vitest run --config vitest.integration.config.ts integration/config/golden-path-app-migrations-chart.spec.ts"
 
+[tasks.test-golden-path-excluded-services-chart]
+description = "Render the golden-path delivery chart with real helm and check that excludedServices puts each name in the NotIn list of the ApplicationSet selector for both generators, keeps undercurrent held back only while undercurrentDelivery is off, and leaves every render unchanged while it is absent. An integration spec that needs helm, so it is given to pr evidence as a --test rather than run on a laptop"
+run = "cd tools/kore && npx vitest run --config vitest.integration.config.ts integration/config/golden-path-excluded-services-chart.spec.ts"
+
+[tasks.test-golden-path-route-external-parent-chart]
+description = "Render the golden-path charts with real helm and check that the shared route names https-platform of the external Gateway as a second parent only while app-route-external-parent hands it one, and that the catalog and overlays keep the flag off. An integration spec that needs helm, so it is given to pr evidence as a --test rather than run on a laptop"
+run = "cd tools/kore && npx vitest run --config vitest.integration.config.ts integration/config/golden-path-route-external-parent-chart.spec.ts"
+
 [tasks.test-golden-path-follow-main-chart]
 description = "Render the golden-path delivery chart with real helm and check that revision accepts a full commit sha or the exact word main, and refuses any other branch or tag. An integration spec that needs helm, so it is given to pr evidence as a --test rather than run on a laptop"
 run = "cd tools/kore && npx vitest run --config vitest.integration.config.ts integration/config/golden-path-follow-main-chart.spec.ts"
+
+[tasks.test-gateway-service-cluster-ip-render]
+description = "Render the kore-platform-config chart for nonprod and prod with real helm and check that the internal Gateway Service is a ClusterIP with no node port, and that no Service asks for a LoadBalancer. An integration spec that needs helm, so it is given to pr evidence as a --test rather than run on a laptop"
+run = "cd tools/kore && npx vitest run --config vitest.integration.config.ts integration/platform/gateway-service-cluster-ip-render.spec.ts"
 
 [tasks.test-golden-path-follow-proof-chart]
 description = "Render the golden-path delivery chart with real helm and check that revision accepts proof/<flag> on nonprod, refuses it on prod, and refuses any other branch or tag. An integration spec that needs helm, so it is given to pr evidence as a --test rather than run on a laptop"

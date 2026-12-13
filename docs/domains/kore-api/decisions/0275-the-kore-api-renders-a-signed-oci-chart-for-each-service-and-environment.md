@@ -1,11 +1,14 @@
 ---
-status: proposed
+status: superseded
+superseded-by: docs/domains/kore-api/decisions/0280-each-app-version-has-one-signed-release-for-all-environments-and-each-environment-adds-only-its-values.md
 summary: The Kore API renders one Helm chart per service and environment, signs it with cosign, pushes it to the Kore registry, and Argo CD syncs it by digest.
 date: 2026-12-12
 last-verified: 2026-12-12
 ---
 
 # ADR 0275: The Kore API renders a signed OCI chart for each service and environment
+
+Superseded by: [Each app version has one signed release for all environments, and each environment adds only its values](0280-each-app-version-has-one-signed-release-for-all-environments-and-each-environment-adds-only-its-values.md)
 
 Source: [`infra/plans/18-product-lanes.md` § Domain products](../../../../infra/plans/18-product-lanes.md#domain-products)
 

@@ -17,7 +17,13 @@
       "diskSize": "100g"
     },
   "registry": { "address": "10.43.0.50:5000" },
+  "platformMirror": "ghcr.io/corekraft/kore/mirror",
   "imageInventory": "enforce",
+  "enrollmentExemptions":
+    {
+      "cosign-system": "Enrolling the verifier's own namespace deadlocks its webhook (Inventory running platform images before the gate opens).",
+      "kore-registry": "The registry serves the signatures the verifier needs, so enrolling it would make a registry restart depend on the registry (Inventory running platform images before the gate opens)."
+    },
   "providerOwnedCRDGroups":
     {
       "k3s.cattle.io": "k3s ships its addon and etcd-snapshot CRDs on the k3s host; the provider owns them (environments declare the CRD groups their provider owns).",
@@ -69,13 +75,19 @@
       "service-probes": false,
       "workload-defaults-admission": false,
       "app-image-ghcr-pull": false,
+      "app-route-external-parent": false,
+      "app-env-record-filter": false,
+      "app-host-platform-organization": false,
       "external-gateway-suborg-routes": false,
+      "backstage-after-config": false,
       "gateway-cluster-ip": false,
+      "gateway-namespace-marks": false,
       "k3s-kubelet-reserves": false,
       "golden-path-follow-main": false,
       "golden-path-follow-proof": false,
       "epyc-public-ports": false,
       "sealed-secrets": false,
+      "sealed-secret-delivery": false,
       "undercurrent-delivery": false,
       "golden-path-databases": false,
       "in-cluster-ca": false,
@@ -84,7 +96,11 @@
       "keycloak-public-route": false,
       "external-gateway": false,
       "external-gateway-static-listener": false,
-      "epyc-ingress-proxy": false
+      "epyc-ingress-proxy": false,
+      "epyc-ingress-sni-routes": false,
+      "epyc-ingress-play-vars": false,
+      "postgresql-image-mirror": false,
+      "overlay-mirror-values": false
     },
   "backup":
     {
@@ -101,14 +117,88 @@
       "schedule": "09:00"
     },
   "secrets": { "storeName": "platform-secrets", "sourceNamespace": "external" },
+  "sealedSecretDelivery":
+    {
+      "repoURL": "https://github.com/corekraft/kore.git",
+      "namespaces": ["cert-manager", "kore-backup"]
+    },
   "telemetry":
     { "otlpEndpoint": "http://otel-collector.observability.svc:4318" },
+  "componentSources":
+    {
+      "kore-crossplane-functions": "infra/environments/vps/manifests/crossplane-functions"
+    },
   "componentValues":
     {
       "kore-image-policy": ["infra/environments/prod/values/image-policy.yaml"],
+      "kore-storage": ["infra/environments/prod/values/platform-storage.yaml"],
+      "loki":
+        [
+          "infra/environments/prod/values/mirror/loki.yaml",
+          "infra/environments/prod/values/loki.yaml"
+        ],
+      "otel-collector":
+        [
+          "infra/environments/prod/values/mirror/otel-collector.yaml",
+          "infra/environments/prod/values/otel-collector.yaml"
+        ],
+      "istio-cni":
+        [
+          "infra/environments/prod/values/mirror/istio-cni.yaml",
+          "infra/environments/prod/values/istio-cni.yaml"
+        ],
+      "policy-controller":
+        [
+          "infra/environments/prod/values/mirror/policy-controller.yaml",
+          "infra/environments/prod/values/policy-controller.yaml"
+        ],
       "kore-platform-config":
         ["infra/environments/prod/values/platform-config.yaml"],
       "kore-local-tls": ["infra/environments/prod/values/kore-local-tls.yaml"],
+      "cert-manager":
+        ["infra/environments/prod/values/mirror/cert-manager.yaml"],
+      "cloudnative-pg":
+        ["infra/environments/prod/values/mirror/cloudnative-pg.yaml"],
+      "crossplane": ["infra/environments/prod/values/mirror/crossplane.yaml"],
+      "external-secrets":
+        ["infra/environments/prod/values/mirror/external-secrets.yaml"],
+      "gatekeeper": ["infra/environments/prod/values/mirror/gatekeeper.yaml"],
+      "grafana": ["infra/environments/prod/values/mirror/grafana.yaml"],
+      "istiod": ["infra/environments/prod/values/mirror/istiod.yaml"],
+      "ztunnel": ["infra/environments/prod/values/mirror/ztunnel.yaml"],
+      "opentelemetry-operator":
+        ["infra/environments/prod/values/mirror/opentelemetry-operator.yaml"],
+      "otel-agent": ["infra/environments/prod/values/mirror/otel-agent.yaml"],
+      "prometheus":
+        [
+          "infra/environments/prod/values/mirror/prometheus.yaml",
+          "infra/environments/prod/values/prometheus.yaml"
+        ],
+      "tempo": ["infra/environments/prod/values/mirror/tempo.yaml"],
+      "opa-authorizer":
+        ["infra/environments/prod/values/mirror/opa-authorizer.yaml"],
+      "kore-platform-dns":
+        ["infra/environments/prod/values/mirror/platform-dns.yaml"],
+      "oci-registry":
+        ["infra/environments/prod/values/mirror/oci-registry.yaml"],
+      "kore-event-push-target":
+        ["infra/environments/prod/values/mirror/event-push-target.yaml"],
+      "kore-service-probes":
+        ["infra/environments/prod/values/mirror/service-probes.yaml"],
+      "kore-platform-backstage":
+        ["infra/environments/prod/values/mirror/platform-backstage.yaml"],
+      "argocd": ["infra/environments/prod/values/mirror/argocd.yaml"],
+      "keycloak-operator":
+        ["infra/environments/prod/values/mirror/keycloak-operator.yaml"],
+      "keycloak-provider":
+        ["infra/environments/prod/values/mirror/keycloak-provider.yaml"],
+      "agentgateway":
+        ["infra/environments/prod/values/mirror/agentgateway.yaml"],
+      "metrics-server":
+        ["infra/environments/prod/values/mirror/metrics-server.yaml"],
+      "external-dns":
+        ["infra/environments/prod/values/mirror/external-dns.yaml"],
+      "openbao": ["infra/environments/prod/values/mirror/openbao.yaml"],
       "sealed-secrets":
         ["infra/environments/prod/values/mirror/sealed-secrets.yaml"]
     }

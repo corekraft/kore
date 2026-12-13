@@ -5,7 +5,7 @@ expected-outcome: The owner waived the live run; the tick is activated on the ow
 measurement: No live run was performed. The owner waived the live-run proof on issue 794 and asked for a confirmed outcome so the flag can be activated; the evidence comment records that waiver.
 safety-pattern: feature-flagged
 date: 2026-11-17
-parent: 0007
+parent: #794
 issue: https://github.com/corekraft/kore/issues/986
 outcome: confirmed
 ---

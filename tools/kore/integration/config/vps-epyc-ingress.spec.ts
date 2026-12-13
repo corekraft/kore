@@ -12,19 +12,13 @@ const playbookPath = "infra/hosts/vps/test/render-epyc-ingress.yaml";
 const publicInterface = "ens3";
 const prodAddress = "10.80.0.10";
 const nonprodAddress = "10.81.0.10";
-const prodHost = "prod.example.test";
-const nonprodHost = "nonprod.example.test";
 const nodePorts = { "kore-prod": 30444, "kore-nonprod": 31444 };
-const routes = [
-  { host: prodHost, cluster: "kore-prod" },
-  { host: nonprodHost, cluster: "kore-nonprod" },
-];
 const proxyOn = {
   epyc_ingress_proxy: true,
   epyc_ingress_public_interface: publicInterface,
-  epyc_ingress_routes: routes,
   epyc_ingress_node_ports: nodePorts,
 };
+const sniOn = { ...proxyOn, epyc_ingress_sni_routes_flag: true };
 
 async function readRepo(path: string): Promise<string> {
   return readFile(join(await findRoot(), path), "utf8");
@@ -92,6 +86,14 @@ test("the proxy flag is in the epyc ingress role and is false, and the public in
   assert.doesNotMatch(defaults, /^epyc_ingress_public_interface:/m);
 });
 
+test("the role's SNI routes are an ordered list of exact names and suffixes, and the old map is gone", async () => {
+  const defaults = await readRepo(
+    "infra/hosts/vps/roles/epyc-ingress/defaults/main.yaml",
+  );
+  assert.match(defaults, /^epyc_ingress_sni_routes:$/m);
+  assert.doesNotMatch(defaults, /epyc_ingress_routes/);
+});
+
 test("the kore-epyc play converges the epyc ingress role after the network role", async () => {
   assert.match(
     await readRepo("infra/hosts/vps/epyc.yaml"),
@@ -109,6 +111,39 @@ test("the kore-epyc play reads the prod overlay's epyc-ingress-proxy feature int
   );
 });
 
+test("the kore-epyc play reads the epyc-ingress-play-vars feature into the play's flag", async () => {
+  const [koreEpycPlay] = (await readRepo("infra/hosts/vps/epyc.yaml")).split(
+    "- name: Converge the k3s VMs",
+  );
+  assert.match(
+    koreEpycPlay ?? "",
+    /^ {4}epyc_ingress_play_vars_flag: >-\n {6}\{\{ \(lookup\('ansible\.builtin\.file', playbook_dir ~ '\/\.\.\/\.\.\/environments\/prod\/environment\.yaml'\)\n {6}\| from_yaml\)\.features\['epyc-ingress-play-vars'\] \| default\(false\) \}\}$/m,
+  );
+});
+
+test("the kore-epyc play sets the ingress and network public interfaces and the ingress node ports only while the play-vars flag is true", async () => {
+  const [koreEpycPlay] = (await readRepo("infra/hosts/vps/epyc.yaml")).split(
+    "- name: Converge the k3s VMs",
+  );
+  assert.match(
+    koreEpycPlay ?? "",
+    /^ {2}pre_tasks:\n {4}- name: .+\n {6}ansible\.builtin\.set_fact:\n {8}epyc_network_public_interface: "\{\{ ansible_facts\['default_ipv4'\]\['interface'\] \}\}"\n {8}epyc_ingress_public_interface: "\{\{ ansible_facts\['default_ipv4'\]\['interface'\] \}\}"\n {8}epyc_ingress_node_ports:\n {10}kore-prod: "\{\{ .*port-table\.yaml.*external-gateway-https.*\}\}"\n {10}kore-nonprod: "\{\{ .*port-table\.yaml.*external-gateway-https.*\}\}"\n {6}when: epyc_ingress_play_vars_flag \| bool$/m,
+  );
+});
+
+test("the epyc-ingress-play-vars feature is false in the prod overlay, and the flag catalog applies it to prod only", async () => {
+  const { environment } = await loadRepository("prod");
+  assert.equal(environment.features?.["epyc-ingress-play-vars"], false);
+  const catalog: {
+    flags: { name: string; kind: string; applies: string[] }[];
+  } = JSON.parse(await readRepo("infra/catalog/flags.yaml"));
+  const entry = catalog.flags.find(
+    ({ name }) => name === "epyc-ingress-play-vars",
+  );
+  assert.equal(entry?.kind, "feature");
+  assert.deepEqual(entry?.applies, ["prod"]);
+});
+
 test("the epyc-ingress-proxy feature is off in the prod overlay, and the flag catalog applies it to prod only", async () => {
   const { environment } = await loadRepository("prod");
   assert.equal(environment.features?.["epyc-ingress-proxy"], false);
@@ -123,6 +158,55 @@ test("with the proxy flag off, the render writes no HAProxy config", async () =>
   assert.equal(await renderIngress({}), null);
 });
 
+test("the role's SNI flag is in its defaults and is false, so suffix routes wait for it", async () => {
+  const defaults = await readRepo(
+    "infra/hosts/vps/roles/epyc-ingress/defaults/main.yaml",
+  );
+  assert.match(defaults, /^epyc_ingress_sni_routes_flag: false$/m);
+});
+
+test("the prod overlay's epyc-ingress-sni-routes flag is false, and the flag catalog applies it to prod only", async () => {
+  const { environment } = await loadRepository("prod");
+  assert.equal(environment.features?.["epyc-ingress-sni-routes"], false);
+  const catalog: { flags: { name: string; applies: string[] }[] } = JSON.parse(
+    await readRepo("infra/catalog/flags.yaml"),
+  );
+  const entry = catalog.flags.find(
+    ({ name }) => name === "epyc-ingress-sni-routes",
+  );
+  assert.deepEqual(entry?.applies, ["prod"]);
+});
+
+test("the kore-epyc play reads the epyc-ingress-sni-routes feature into the role's SNI flag", async () => {
+  const [koreEpycPlay] = (await readRepo("infra/hosts/vps/epyc.yaml")).split(
+    "- name: Converge the k3s VMs",
+  );
+  assert.match(
+    koreEpycPlay ?? "",
+    /^ {4}epyc_ingress_sni_routes_flag: >-\n {6}\{\{ \(lookup\('ansible\.builtin\.file', playbook_dir ~ '\/\.\.\/\.\.\/environments\/prod\/environment\.yaml'\)\n {6}\| from_yaml\)\.features\['epyc-ingress-sni-routes'\] \| default\(false\) \}\}$/m,
+  );
+});
+
+test("with the SNI flag off, the exact names route to kore-prod and no suffix rule renders", async () => {
+  const rendered = (await renderIngress(proxyOn)) ?? "";
+  assertRule(
+    rendered,
+    "use_backend kore-prod-https if { req.ssl_sni -i undercurrent.platform.corekraft.ca }",
+  );
+  assertRule(
+    rendered,
+    "use_backend kore-prod-https if { req.ssl_sni -i keycloak.platform.corekraft.ca }",
+  );
+  assert.doesNotMatch(rendered, /-m end/);
+});
+
+test("the prod overlay's epyc-ingress-proxy flag is false, so the SNI routes it holds render no config", async () => {
+  const { environment } = await loadRepository("prod");
+  const overlayValue = environment.features?.["epyc-ingress-proxy"];
+  assert.equal(overlayValue, false);
+  assert.equal(await renderIngress({ epyc_ingress_proxy: overlayValue }), null);
+});
+
 test("with the proxy flag on, the proxy listens on TCP 443 of the public interface only", async () => {
   const rendered = (await renderIngress(proxyOn)) ?? "";
   assertRule(rendered, `bind :443 interface ${publicInterface}`);
@@ -135,21 +219,59 @@ test("with the proxy flag on, TCP 80 is refused: the render opens no listener on
   assert.doesNotMatch(rendered, /hdr\(host\)/);
 });
 
-test("with the proxy flag on, a host name not in the route map gets no route, so its connection closes", async () => {
+test("with the proxy flag on, a host name in neither suffix gets no route, so its connection closes", async () => {
   const rendered = (await renderIngress(proxyOn)) ?? "";
   assert.doesNotMatch(rendered, /default_backend/);
 });
 
-test("with the proxy flag on, TCP 443 routes each host name by its SNI to that cluster's Gateway HTTPS node port", async () => {
+test("with the proxy flag on, each exact name routes by its SNI to kore-prod", async () => {
   const rendered = (await renderIngress(proxyOn)) ?? "";
   assertRule(
     rendered,
-    `use_backend kore-prod-https if { req.ssl_sni -i ${prodHost} }`,
+    "use_backend kore-prod-https if { req.ssl_sni -i undercurrent.platform.corekraft.ca }",
   );
   assertRule(
     rendered,
-    `use_backend kore-nonprod-https if { req.ssl_sni -i ${nonprodHost} }`,
+    "use_backend kore-prod-https if { req.ssl_sni -i keycloak.platform.corekraft.ca }",
   );
+});
+
+test("with the proxy flag on, every name under platform.corekraft.ca routes by suffix to kore-prod", async () => {
+  const rendered = (await renderIngress(sniOn)) ?? "";
+  assertRule(
+    rendered,
+    "use_backend kore-prod-https if { req.ssl_sni -i -m end .platform.corekraft.ca }",
+  );
+});
+
+test("with the proxy flag on, every name under platform.nonprod.corekraft.ca routes by suffix to kore-nonprod", async () => {
+  const rendered = (await renderIngress(sniOn)) ?? "";
+  assertRule(
+    rendered,
+    "use_backend kore-nonprod-https if { req.ssl_sni -i -m end .platform.nonprod.corekraft.ca }",
+  );
+});
+
+test("with the proxy flag on, an exact name is tested before the suffix that contains it, so the first matching rule wins", async () => {
+  const rules = rulesOf((await renderIngress(sniOn)) ?? "");
+  const exact = rules.indexOf(
+    "use_backend kore-prod-https if { req.ssl_sni -i undercurrent.platform.corekraft.ca }",
+  );
+  const suffix = rules.indexOf(
+    "use_backend kore-prod-https if { req.ssl_sni -i -m end .platform.corekraft.ca }",
+  );
+  assert.ok(exact >= 0, "the exact name has no rule");
+  assert.ok(suffix >= 0, "the suffix has no rule");
+  assert.ok(exact < suffix, "the exact name's rule comes after the suffix's");
+});
+
+test("with the proxy flag on, a suffix match starts at a dot, so a name that only ends in the same letters gets no route", async () => {
+  const rendered = (await renderIngress(sniOn)) ?? "";
+  assert.doesNotMatch(rendered, /-m end platform\.corekraft\.ca\b/);
+});
+
+test("with the proxy flag on, TCP 443 routes to each cluster's Gateway HTTPS node port", async () => {
+  const rendered = (await renderIngress(proxyOn)) ?? "";
   assertRule(rendered, `server kore-prod ${prodAddress}:${nodePorts["kore-prod"]}`);
   assertRule(
     rendered,
@@ -170,7 +292,6 @@ test("with the proxy flag on, a host name never reaches the other cluster's VM",
 test("with the proxy flag on and no public interface, the render refuses and names the variable to set", async () => {
   const message = await refusal({
     epyc_ingress_proxy: true,
-    epyc_ingress_routes: routes,
     epyc_ingress_node_ports: nodePorts,
   });
   assert.match(message, /epyc_ingress_public_interface/);

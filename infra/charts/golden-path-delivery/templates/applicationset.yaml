@@ -36,6 +36,10 @@
 {{- if and .Values.serviceListenerSets (not (and .Values.ingress .Values.ingress.internalDomain .Values.ingress.internalGateway .Values.ingress.internalGateway.name .Values.ingress.internalGateway.namespace)) }}
 {{- fail "serviceListenerSets needs ingress.internalDomain and ingress.internalGateway with a name and a namespace: kore passes them while service-listener-sets is on, and each route and ListenerSet is named from them" }}
 {{- end }}
+{{- $excluded := .Values.excludedServices | default list }}
+{{- if not .Values.undercurrentDelivery }}
+{{- $excluded = append $excluded "undercurrent" }}
+{{- end }}
 {{- $services := printf "infra/environments/%s/services" .Values.environment }}
 apiVersion: argoproj.io/v1alpha1
 kind: ApplicationSet
@@ -54,8 +58,8 @@ spec:
           - path: {{ printf "%s/*.json" $services | quote }}
           - path: {{ printf "%s/*.release.json" $services | quote }}
             exclude: true
-{{- if not .Values.undercurrentDelivery }}
-      selector: {matchExpressions: [{key: metadata.name, operator: NotIn, values: [undercurrent]}]}
+{{- if $excluded }}
+      selector: {matchExpressions: [{key: metadata.name, operator: NotIn, values: [{{ join ", " $excluded }}]}]}
 {{- end }}
 {{- else }}
     - git:
@@ -63,8 +67,8 @@ spec:
         revision: {{ .Values.revision | quote }}
         files:
           - path: {{ .Values.registrationsPath | quote }}
-{{- if not .Values.undercurrentDelivery }}
-      selector: {matchExpressions: [{key: metadata.name, operator: NotIn, values: [undercurrent]}]}
+{{- if $excluded }}
+      selector: {matchExpressions: [{key: metadata.name, operator: NotIn, values: [{{ join ", " $excluded }}]}]}
 {{- end }}
 {{- end }}
   template:
@@ -168,6 +172,12 @@ spec:
               value: {{ .namespace | quote }}
             - name: ingress.sharedGateway.domain
               value: {{ .domain | quote }}
+            {{- with .externalParent }}
+            - name: ingress.sharedGateway.externalParent.name
+              value: {{ .name | quote }}
+            - name: ingress.sharedGateway.externalParent.namespace
+              value: {{ .namespace | quote }}
+            {{- end }}
             {{- end }}
             {{- end }}
             {{- with .Values.signin }}
