@@ -46,6 +46,92 @@ test("drops platformMirror, enrollmentExemptions, componentSources and every com
   );
 });
 
+const nonprodPlatform = {
+  domain: "nonprod.corekraft.ca",
+  internalDomain: "internal.nonprod.corekraft.ca",
+  organizationId: "platform",
+};
+const nonprodGateways = {
+  internal: {
+    namespace: "kore-system",
+    name: "kore-gateway",
+    port: 443,
+    issuer: "kore-local-ca",
+  },
+  external: {
+    namespace: "kore-system",
+    name: "kore-gateway-external",
+    port: 443,
+    issuer: "letsencrypt-production",
+  },
+};
+
+test("holds the nonprod domains and external issuer at their main values while overlay-mirror-values is off, and keeps the internal gateway", () => {
+  vi.mocked(featureEnabled).mockReturnValue(false);
+  expect(
+    gateOverlayMirrorValues(
+      fakeEnvironment({
+        name: "nonprod",
+        features: { "overlay-mirror-values": false },
+        platform: nonprodPlatform,
+        gateways: nonprodGateways,
+      }),
+    ),
+  ).toStrictEqual(
+    fakeEnvironment({
+      name: "nonprod",
+      features: { "overlay-mirror-values": false },
+      platform: {
+        domain: "kore.internal",
+        internalDomain: "internal.kore.internal",
+        organizationId: "platform",
+      },
+      gateways: {
+        internal: nonprodGateways.internal,
+        external: {
+          namespace: "kore-system",
+          name: "kore-gateway-external",
+          port: 443,
+          issuer: "letsencrypt-staging",
+        },
+      },
+    }),
+  );
+});
+
+test("keeps the nonprod domains and external issuer while overlay-mirror-values is on", () => {
+  vi.mocked(featureEnabled).mockReturnValue(true);
+  const environment = fakeEnvironment({
+    name: "nonprod",
+    features: { "overlay-mirror-values": true },
+    platform: nonprodPlatform,
+    gateways: nonprodGateways,
+  });
+  expect(gateOverlayMirrorValues(environment)).toStrictEqual(environment);
+});
+
+test("leaves prod's domains and external issuer unchanged while overlay-mirror-values is off, because prod holds no value", () => {
+  vi.mocked(featureEnabled).mockReturnValue(false);
+  const environment = fakeEnvironment({
+    name: "prod",
+    features: { "overlay-mirror-values": false },
+    platform: {
+      domain: "kore.internal",
+      internalDomain: "internal.kore.internal",
+      organizationId: "platform",
+    },
+    gateways: {
+      external: {
+        namespace: "kore-system",
+        name: "kore-gateway-external",
+        port: 443,
+        issuer: "letsencrypt-production",
+      },
+    },
+  });
+  expect(gateOverlayMirrorValues(environment)).toStrictEqual(environment);
+});
+
 test("leaves an overlay that does not declare overlay-mirror-values unchanged, so local, vps and managed-example keep their keys", () => {
   const environment = fakeEnvironment({
     name: "vps",
