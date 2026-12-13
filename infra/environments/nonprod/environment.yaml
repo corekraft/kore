@@ -90,7 +90,7 @@
       "sealed-secrets": true,
       "sealed-secret-delivery": false,
       "undercurrent-delivery": true,
-      "golden-path-databases": true,
+      "golden-path-databases": false,
       "in-cluster-ca": true,
       "platform-shared-gateway": true,
       "golden-path-signin": true,
