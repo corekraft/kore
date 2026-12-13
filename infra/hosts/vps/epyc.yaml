@@ -10,6 +10,18 @@
     epyc_network_public_ports_flag: >-
       {{ (lookup('ansible.builtin.file', playbook_dir ~ '/../../environments/prod/environment.yaml')
       | from_yaml).features['epyc-public-ports'] | default(false) }}
+    epyc_ingress_play_vars_flag: >-
+      {{ (lookup('ansible.builtin.file', playbook_dir ~ '/../../environments/prod/environment.yaml')
+      | from_yaml).features['epyc-ingress-play-vars'] | default(false) }}
+  pre_tasks:
+    - name: Set the public interfaces and the ingress node ports while the play-vars flag is on
+      ansible.builtin.set_fact:
+        epyc_network_public_interface: "{{ ansible_facts['default_ipv4']['interface'] }}"
+        epyc_ingress_public_interface: "{{ ansible_facts['default_ipv4']['interface'] }}"
+        epyc_ingress_node_ports:
+          kore-prod: "{{ (lookup('ansible.builtin.file', playbook_dir ~ '/port-table.yaml') | from_json).publish | selectattr('name', 'equalto', 'external-gateway-https') | map(attribute='nodePort') | first }}"
+          kore-nonprod: "{{ (lookup('ansible.builtin.file', playbook_dir ~ '/port-table.yaml') | from_json).publish | selectattr('name', 'equalto', 'external-gateway-https') | map(attribute='nodePort') | first }}"
+      when: epyc_ingress_play_vars_flag | bool
   roles:
     - base
     - tailscale

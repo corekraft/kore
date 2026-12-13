@@ -603,6 +603,17 @@ decisions; read one only when planning that area, and expect it to change.
 - [`docs/ideas/0246-tenant-apps-pass-a-check-before-they-publish.md`](ideas/0246-tenant-apps-pass-a-check-before-they-publish.md) — Each app keeps a spec.md of its expected behaviour and has staging slots with their own URL and test data. An agent-run browser test passes before it goes live
 - [`docs/ideas/0247-an-app-graduates-from-quick-publish-to-signed-releases.md`](ideas/0247-an-app-graduates-from-quick-publish-to-signed-releases.md) — Apps start as quick publishes with simple versions and rollback, then graduate to git-based signed releases from main when they matter
 - [`docs/ideas/0248-apps-are-private-by-default.md`](ideas/0248-apps-are-private-by-default.md) — A new app is private; its owner grants access to people, groups, agents or services, through the products, teams and users access model
+- [`docs/ideas/0249-an-unused-app-turns-itself-off-and-can-come-back.md`](ideas/0249-an-unused-app-turns-itself-off-and-can-come-back.md) — An app with no traffic for a set number of days goes dark, then the platform archives it. One call restores it
+- [`docs/ideas/0250-compare-two-publishes-of-an-app.md`](ideas/0250-compare-two-publishes-of-an-app.md) — Each publish records its spec, image digest, flags and config. One call shows the difference between two publishes
+- [`docs/ideas/0251-a-restore-is-a-publish-so-a-reversible-app-change-needs-lighter-review.md`](ideas/0251-a-restore-is-a-publish-so-a-reversible-app-change-needs-lighter-review.md) — If a rollback publishes an older version as a new version, a reversible tenant app change can skip full review
+- [`docs/ideas/0252-a-small-searchable-mcp-tool-surface.md`](ideas/0252-a-small-searchable-mcp-tool-surface.md) — The Kore API MCP server offers a tool search and a script mode, so an agent does not load every tool schema
+- [`docs/ideas/0253-each-app-gets-signals-at-publish.md`](ideas/0253-each-app-gets-signals-at-publish.md) — A publish makes the default dashboard, error alert and owner notice of an app from its spec, and an agent triages the first alert
+- [`docs/ideas/0254-agents-file-papercuts-as-they-work.md`](ideas/0254-agents-file-papercuts-as-they-work.md) — One harness command lets each role log a friction point in one call, and duplicates merge into ideas
+- [`docs/ideas/0255-ablation-evals-for-each-role-and-skill.md`](ideas/0255-ablation-evals-for-each-role-and-skill.md) — Run each role and skill with and without each section to find the sections that change nothing
+- [`docs/ideas/0256-spend-per-app-and-per-lane-with-notices.md`](ideas/0256-spend-per-app-and-per-lane-with-notices.md) — Each app and each lane shows its spend, and the owner gets a notice at 50, 80 and 100 percent of the expected amount
+- [`docs/ideas/0257-an-app-declares-a-scheduled-job.md`](ideas/0257-an-app-declares-a-scheduled-job.md) — An app declares a scheduled job in its spec, and the golden path runs it
+- [`docs/ideas/0258-one-platform-change-rewrites-every-app.md`](ideas/0258-one-platform-change-rewrites-every-app.md) — One platform change rewrites each app in one run, with proof and a revert for each app
+- [`docs/ideas/0259-share-an-app-with-people-outside-the-organization.md`](ideas/0259-share-an-app-with-people-outside-the-organization.md) — An app owner can give access to a person outside the organization, under a separate access model
 
 ## Operations and Guides
 
