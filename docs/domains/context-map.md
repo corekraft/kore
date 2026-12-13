@@ -1,7 +1,7 @@
 ---
 status: active
-summary: The domains and cross-domain products of plan 18, each with its slug and open items, the dormant domains, who files capability requests against whom, shared terms, homonym pairs, and the files the platform owner holds.
-last-verified: 2026-11-30
+summary: The domains and cross-domain products of the Product Lanes Plan and the kore-api domain, each with its slug and open items, the dormant domains, who files capability requests against whom, shared terms, homonym pairs, and the files the platform owner holds.
+last-verified: 2026-12-12
 owner: platform
 owns:
   [
@@ -72,8 +72,9 @@ product label check (#2284). Its layout is fixed:
 - `Items` is `none`, or open issue numbers written `#<number>` and separated by
   `, `. An issue number appears in one row only. Pull requests are never listed;
   a pull request's product comes from the label on its linked issue.
-- Rows run in this order: the 16 domain products in the order of plan 18's map,
-  the dormant domains, the cross-domain products, then `none`.
+- Rows run in this order: the 17 domain products, the 16 in the order of the
+  map in [Product Lanes Plan](../../infra/plans/18-product-lanes.md), and then
+  kore-api, the dormant domains, the cross-domain products, then `none`.
 
 A change to the layout is a change to this contract and to both scripts at once.
 
@@ -97,6 +98,7 @@ A change to the layout is a change to this contract and to both scripts at once.
 | signals-alerts      | domain       | Signals and alerts               | #1516                                                                                                                 |
 | factory             | domain       | Factory delivery loop            | #1988, #2019, #2020, #2021, #2023, #1978, #2100, #2101, #2102, #2103, #2104, #2105, #2106, #2107, #2108               |
 | mesh-security       | domain       | Mesh and network security        | none                                                                                                                  |
+| kore-api            | domain       | Kore API: tenant state as data   | none                                                                                                                  |
 | telemetry           | dormant      | Telemetry                        | #1134, #1135, #1136, #1137, #1179, #1180, #1181, #1182                                                                |
 | identity            | dormant      | Identity and access              | #1138, #1139, #1140, #1141, #1142, #1143                                                                              |
 | policy              | dormant      | Admission policy                 | #2004                                                                                                                 |
@@ -177,8 +179,10 @@ lacks its label).
 
 ## Domain products
 
-The 16 domains the owner settled. Each has one lane. Capabilities in short come
-from the map; each charter states them in full.
+The 17 domains: the 16 the owner settled, and kore-api, which
+[Spec: the Kore API keeps tenant state as data, and app repositories register their own services](https://github.com/corekraft/kore/issues/5190)
+adds. Each has one lane. Capabilities in short come from the map, and for
+kore-api from its charter, which states them in full.
 
 | Slug                | Capabilities, in short                                                                                             |
 | ------------------- | ------------------------------------------------------------------------------------------------------------------ |
@@ -198,6 +202,7 @@ from the map; each charter states them in full.
 | signals-alerts      | Disk and volume alerts; the single notify-only alert path and its contract                                         |
 | factory             | Spawn with guards; fixed advisor handoff; merge on the principles verdict; writer token limit                      |
 | mesh-security       | Ambient enrollment; inbound capture and its bypass trade-offs                                                      |
+| kore-api            | None decided yet; the spec offers tenant state as data, a resource and task API, and self-service registration     |
 
 ## Dormant domains
 
@@ -215,7 +220,7 @@ connection Secret; later tiers add document, key-value, Kafka and object
 stores.
 
 - Evidence: ADRs 0008, 0020, 0024, 0048, 0049, 0137, 0139.
-- Next to the 16: Database change safety owns migrations against the database
+- Next to the 17: Database change safety owns migrations against the database
   (ADR 0171); Data protection and recovery owns its backups and restores (ADRs
   0029, 0155); Suborg tenancy owns the Organization and Service APIs (ADRs
   0115, 0165); Name serving owns the Gateway listener database routes attach to
@@ -234,7 +239,7 @@ A developer brings the whole platform up on one machine with `kore local up`,
 resumes it, shares one cluster across worktrees and tears it down.
 
 - Evidence: ADRs 0060 (superseded), 0076, 0085, 0094, 0131.
-- Next to the 16: Images owns the registry, the local one included, and local
+- Next to the 17: Images owns the registry, the local one included, and local
   signing and publishing into k3d (ADRs 0015, 0083, 0084, 0087, and 0145 for
   reaching the local registry by name); Names and certificates owns
   `kore.internal`, the platform DNS and the local CA (ADRs 0013, 0132, 0135,
@@ -256,7 +261,7 @@ before any mutation and actionable errors.
 
 - Evidence: ADRs 0001, 0002, 0012, 0021 (the portability check, which refines
   0012), 0036.
-- Next to the 16: each domain owns its own commands; the CLI owns the command
+- Next to the 17: each domain owns its own commands; the CLI owns the command
   table, output, contexts, the injectable runner, journals and locks. What the
   commands converge is the catalog engine's.
 - Code: the `cli*`, `context*`, `output*`, `mutation*`, `flags*`, `commands.ts`
@@ -277,12 +282,12 @@ partial run.
 
 - Evidence: ADRs 0011, 0016, 0021 (redacting rendered output), 0023, 0027,
   0035, 0057, 0063, 0065, 0067 (the readiness manifest), 0086, 0088, 0089.
-- Next to the 16: Platform releases owns sizing and the one rollback owner per
+- Next to the 17: Platform releases owns sizing and the one rollback owner per
   release (ADRs 0150, 0153; #1541, #2122), and the engine applies what it
   decides. Admission policy owns the gate the readiness manifest opens. The
-  engine is its own dormant domain, so no capability moves into one of the 16.
+  engine is its own dormant domain, so no capability moves into one of the 17.
   If Platform releases later wants to absorb it, it files a capability
-  request. That would move a capability into one of the 16, so it goes to the
+  request. That would move a capability into one of the 17, so it goes to the
   owner as a brief.
 - Code: `infra/catalog/components.yaml`, `infra/catalog/readiness.yaml`,
   `infra/helm-plugins/kore-patch/**`, the `bootstrap*`, `readiness*`,
@@ -375,6 +380,7 @@ and each charter corrects them.
 | portal              | identity (ADR 0180)                                                                                                                                |
 | data-services       | name-serving (ADR 0139)                                                                                                                            |
 | local-environment   | images (ADR 0015), names-certificates (ADR 0132), cli, catalog-engine (ADR 0065)                                                                   |
+| kore-api            | suborgs, name-serving, secrets, identity, images, policy, app-release, golden-path, data-services, data-protection                                 |
 
 Host and node, Factory delivery loop, Mesh and network security, Admission
 policy, the Kore CLI and the catalog engine file no requests yet.
@@ -640,11 +646,11 @@ A word with two meanings in different domains is listed in [Terms with two meani
 
 ## What reaches the owner from this map
 
-Nothing blocks. No dormant domain claims code or a capability one of the 16
+Nothing blocks. No dormant domain claims code or a capability one of the 17
 owns. The Environment lock and Cluster lock pair named one lock file; the shared
 term Environment lock now defines it and Cluster lock is avoided, so no term
 merge goes to the owner from this map. If a challenger or
 a charter finds such a claim, or recommends merging two definitions, that
 question goes to the owner as an ADR 0191 brief. The same holds if Platform
 releases later asks to absorb the catalog engine: that moves a capability into
-one of the 16, so it reaches the owner as a brief.
+one of the 17, so it reaches the owner as a brief.

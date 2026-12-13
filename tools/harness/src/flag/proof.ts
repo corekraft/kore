@@ -15,7 +15,7 @@ import { readProofLock } from "./recorded-lock.js";
 import { chartDifferences, type ReleaseLock } from "./release-lock.js";
 
 export type ProofSource =
-  "live-run" | "owner-waiver" | "release-gate-clearance";
+  "live-run" | "owner-waiver" | "release-gate-clearance" | "nonprod-clearance";
 
 export interface Proof {
   idea: string;
@@ -70,6 +70,19 @@ export function isWaiverRefusal(reason: string): boolean {
   return reason.includes(`: ${WAIVER_REFUSED} `);
 }
 
+export function confirmedVerification(
+  fields: Map<string, string>,
+  flag: string,
+  names: readonly string[],
+): boolean {
+  return (
+    fields.get("Result") === "confirmed" &&
+    fields.get("Kind") === "verification" &&
+    fields.get("Flag") === flag &&
+    namedBy(fields.get("Environment"), names)
+  );
+}
+
 export async function scan(
   repo: OutcomeRecords,
   flag: string,
@@ -87,12 +100,7 @@ export async function scan(
     }
     const fields = lines(section);
     const source = fields.get("Source");
-    if (
-      fields.get("Result") !== "confirmed" ||
-      fields.get("Kind") !== "verification" ||
-      fields.get("Flag") !== flag ||
-      !namedBy(fields.get("Environment"), names)
-    ) {
+    if (!confirmedVerification(fields, flag, names)) {
       continue;
     }
     if (source === "live-run") {
