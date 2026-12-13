@@ -1,6 +1,9 @@
 import { acmeDns01Flag, featureEnabled } from "./features.js";
-import { platformDomainVariable, runTimeDomain } from "./run-time-domain.js";
-import { placeholderPlatformDomain } from "./service-names.js";
+import {
+  overlayDeclaresRealDomain,
+  platformDomainVariable,
+  runTimeDomain,
+} from "./run-time-domain.js";
 import type { Environment } from "./types.js";
 
 export const certManagerComponent = "cert-manager";
@@ -13,15 +16,6 @@ export const acmeResolverArgs: readonly string[] = [
   `--dns01-recursive-nameservers=${pinnedResolvers.join(",")}`,
   "--dns01-recursive-nameservers-only",
 ];
-
-function overlayDeclaresRealDomain(environment: Environment): boolean {
-  const domain = environment.platform?.domain;
-  return (
-    domain !== undefined &&
-    domain !== "" &&
-    domain !== placeholderPlatformDomain
-  );
-}
 
 function overlayDomainProblem(environment: Environment): string {
   const domain = environment.platform?.domain;

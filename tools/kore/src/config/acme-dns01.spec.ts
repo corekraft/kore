@@ -6,7 +6,7 @@ import {
   acmeResolverArgs,
 } from "./acme-dns01.js";
 import { featureEnabled } from "./features.js";
-import { runTimeDomain } from "./run-time-domain.js";
+import { overlayDeclaresRealDomain, runTimeDomain } from "./run-time-domain.js";
 import type { Environment } from "./types.js";
 
 vi.mock("./features.js", () => ({
@@ -15,6 +15,7 @@ vi.mock("./features.js", () => ({
 }));
 vi.mock("./run-time-domain.js", () => ({
   runTimeDomain: vi.fn(),
+  overlayDeclaresRealDomain: vi.fn(),
   platformDomainVariable: "KORE_PLATFORM_DOMAIN",
 }));
 
@@ -106,10 +107,12 @@ const declared: Environment = {
 };
 
 test("with the flag on and the overlay declaring a real platform domain, no run-time variable is needed, so the flag has no error", () => {
+  vi.mocked(overlayDeclaresRealDomain).mockReturnValue(true);
   expect(acmeDns01Errors(declared, {})).toEqual([]);
 });
 
 test("with the flag on and the overlay declaring a real platform domain, the platform certificate takes that domain as its zone without the variable", () => {
+  vi.mocked(overlayDeclaresRealDomain).mockReturnValue(true);
   expect(acmeDns01Values(declared, "kore-local-tls", {}, [], [])).toEqual({
     zone: exampleDomain,
     solverZone: exampleDomain,
