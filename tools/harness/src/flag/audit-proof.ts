@@ -1,16 +1,11 @@
 import type { IdeaRepository } from "../idea/index.js";
 import type { FileSystem } from "../runtime/index.js";
 import type { ProofSources } from "./app-windows.js";
+import { activationProofWithRunGate } from "./activation-gate.js";
 import { clearanceAccepted, nonprodClearanceAccepted } from "./clearance.js";
 import type { OutcomeEnvironment } from "./environment-names.js";
-import { nonprodProof } from "./nonprod-proof.js";
 import type { Overlay } from "./overlay.js";
-import {
-  clearanceProof,
-  findProof,
-  type FoundProof,
-  type Judge,
-} from "./proof.js";
+import { clearanceProof, findProof, type FoundProof } from "./proof.js";
 
 export interface AuditTarget {
   fs: FileSystem;
@@ -20,8 +15,6 @@ export interface AuditTarget {
   names: OutcomeEnvironment;
   sources: ProofSources;
 }
-
-const NO_JUDGE: Judge = () => undefined;
 
 export async function auditProof(
   target: AuditTarget,
@@ -38,7 +31,7 @@ export async function auditProof(
 }
 
 async function nonprodRun(
-  { fs, repo, base, overlay }: AuditTarget,
+  { fs, repo, base, overlay, names }: AuditTarget,
   flag: string,
 ): Promise<FoundProof | undefined> {
   if (
@@ -47,5 +40,10 @@ async function nonprodRun(
   ) {
     return undefined;
   }
-  return (await nonprodProof(repo, flag, NO_JUDGE)).proof;
+  const found = await activationProofWithRunGate(repo, flag, names, {
+    release: undefined,
+    production: true,
+    nonprodAccepted: () => Promise.resolve(true),
+  });
+  return found.proof;
 }
