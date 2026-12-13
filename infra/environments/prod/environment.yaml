@@ -80,7 +80,7 @@
       "migration-waits-for-release": false,
       "app-host-platform-organization": false,
       "external-gateway-suborg-routes": false,
-      "backstage-after-config": true,
+      "backstage-after-config": false,
       "gateway-cluster-ip": false,
       "gateway-namespace-marks": false,
       "k3s-kubelet-reserves": false,
