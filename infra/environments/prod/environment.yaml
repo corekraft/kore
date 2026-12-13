@@ -64,6 +64,9 @@
       "service-probes": false,
       "workload-defaults-admission": false,
       "app-image-ghcr-pull": false,
+      "app-route-external-parent": false,
+      "app-env-record-filter": false,
+      "app-host-platform-organization": false,
       "external-gateway-suborg-routes": false,
       "backstage-after-config": false,
       "gateway-cluster-ip": false,
@@ -81,6 +84,7 @@
       "keycloak-public-route": false,
       "epyc-ingress-proxy": false,
       "epyc-ingress-sni-routes": false,
+      "epyc-ingress-play-vars": false,
       "postgresql-image-mirror": false
     },
   "backup":

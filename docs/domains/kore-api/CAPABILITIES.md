@@ -20,8 +20,8 @@ decision by its title, and no entry is a capability yet.
 
 - **Tenant state is kept in PostgreSQL** and not in the Kore repository. It
   waits for its ADR, which also changes the AGENTS.md rule on desired state.
-- **The Kore API renders a signed chart for each service and environment**,
-  synced by digest, with a digest history for rollback.
+- **One signed release for each app version, with each environment adding only
+  its values**, synced by digest, with a digest history for rollback.
 - **Each service gets its own namespace**, which replaces the suborg namespace
   for services. It waits for its ADR, which refines the suborg layout ADR.
 - **The Kore API is the only writer of tenant objects**, and admission refuses

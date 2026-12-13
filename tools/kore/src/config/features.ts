@@ -219,6 +219,8 @@ export const sealedSecretDeliveryFlag = "sealed-secret-delivery";
 
 export const appImageGhcrPullFlag = "app-image-ghcr-pull";
 
+export const appRouteExternalParentFlag = "app-route-external-parent";
+
 export const appImageTrustFlag = "app-image-trust";
 
 export const goldenPathSigninFlag = "golden-path-signin";

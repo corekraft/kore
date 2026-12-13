@@ -601,6 +601,7 @@
       { "name": "host-update-shadow", "kind": "feature", "applies": ["vps"] },
       { "name": "epyc-ingress-proxy", "kind": "feature", "applies": ["prod"] },
       { "name": "epyc-ingress-sni-routes", "kind": "feature", "applies": ["prod"] },
+      { "name": "epyc-ingress-play-vars", "kind": "feature", "applies": ["prod"] },
       { "name": "epyc-public-ports", "kind": "feature", "applies": ["prod"] },
       { "name": "automatic-retro", "kind": "harness", "applies": ["local"] },
       { "name": "automatic-approval", "kind": "harness", "applies": ["local"] },
@@ -923,6 +924,22 @@
         "kind": "feature",
         "applies": ["nonprod", "prod"],
         "requires": ["app-delivery"]
+      },
+      {
+        "name": "app-route-external-parent",
+        "kind": "feature",
+        "applies": ["nonprod", "prod"],
+        "requires": ["external-gateway-static-listener", "app-delivery"]
+      },
+      {
+        "name": "app-env-record-filter",
+        "kind": "feature",
+        "applies": ["nonprod", "prod"]
+      },
+      {
+        "name": "app-host-platform-organization",
+        "kind": "feature",
+        "applies": ["nonprod", "prod"]
       }
     ]
 }

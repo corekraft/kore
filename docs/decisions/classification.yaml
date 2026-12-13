@@ -1252,4 +1252,9 @@
       "home": "kore-api",
       "why": "The Kore API's decision on how tenant state moves from the git records one suborg at a time, behind a flag.",
     },
+  "0280":
+    {
+      "home": "kore-api",
+      "why": "The Kore API's decision that each app version has one signed release for all environments, and each environment adds only its values.",
+    },
 }
