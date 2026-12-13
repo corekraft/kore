@@ -2,13 +2,20 @@ export const flagsOnByEnvironment: Readonly<
   Record<"nonprod" | "prod", readonly string[]>
 > = {
   nonprod: [
+    "acme-dns01",
+    "acme-issuers",
+    "app-delivery",
     "app-env-record-filter",
     "app-host-platform-organization",
+    "app-route-external-parent",
     "backstage-after-config",
+    "external-gateway",
+    "external-gateway-static-listener",
     "gateway-cluster-ip",
     "gateway-namespace-marks",
     "golden-path-signin",
     "in-cluster-ca",
+    "keycloak-public-route",
     "platform-argocd-delivery",
     "platform-dns-fixed-service",
     "platform-organization-service-apis",
@@ -17,7 +24,14 @@ export const flagsOnByEnvironment: Readonly<
     "sealed-secrets",
     "undercurrent-delivery",
   ],
-  prod: ["platform-argocd-delivery", "platform-organization-service-apis"],
+  prod: [
+    "epyc-ingress-play-vars",
+    "epyc-ingress-proxy",
+    "epyc-ingress-sni-routes",
+    "epyc-public-ports",
+    "platform-argocd-delivery",
+    "platform-organization-service-apis",
+  ],
 };
 
 export const overlaysWithFlagsOn = ["nonprod", "prod"] as const;
