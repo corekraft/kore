@@ -31,8 +31,8 @@
     },
   "platform":
     {
-      "domain": "kore.internal",
-      "internalDomain": "internal.kore.internal",
+      "domain": "nonprod.corekraft.ca",
+      "internalDomain": "internal.nonprod.corekraft.ca",
       "organizationId": "platform"
     },
   "gateways":
@@ -49,13 +49,13 @@
           "namespace": "kore-system",
           "name": "kore-gateway-external",
           "port": 443,
-          "issuer": "letsencrypt-staging"
+          "issuer": "letsencrypt-production"
         }
     },
   "features":
     {
-      "acme-dns01": false,
-      "acme-issuers": false,
+      "acme-dns01": true,
+      "acme-issuers": true,
       "argocd-core-sync-waves": false,
       "autoscaling-defaults": false,
       "canary-prober": false,
@@ -75,7 +75,7 @@
       "service-probes": false,
       "workload-defaults-admission": false,
       "app-image-ghcr-pull": false,
-      "app-route-external-parent": false,
+      "app-route-external-parent": true,
       "app-env-record-filter": true,
       "migration-waits-for-release": false,
       "app-host-platform-organization": true,
@@ -90,12 +90,13 @@
       "sealed-secret-delivery": false,
       "undercurrent-delivery": true,
       "golden-path-databases": false,
+      "app-delivery": true,
       "in-cluster-ca": true,
       "platform-shared-gateway": true,
       "golden-path-signin": true,
-      "keycloak-public-route": false,
-      "external-gateway": false,
-      "external-gateway-static-listener": false,
+      "keycloak-public-route": true,
+      "external-gateway": true,
+      "external-gateway-static-listener": true,
       "postgresql-image-mirror": false,
       "overlay-mirror-values": false
     },
