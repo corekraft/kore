@@ -82,7 +82,7 @@
       "platform-shared-gateway": true,
       "golden-path-signin": true,
       "keycloak-public-route": false,
-      "postgresql-image-mirror": true,
+      "postgresql-image-mirror": false,
       "overlay-mirror-values": false
     },
   "backup":
