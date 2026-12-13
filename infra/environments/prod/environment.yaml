@@ -23,7 +23,12 @@
       "k3s.cattle.io": "k3s ships its addon and etcd-snapshot CRDs on the k3s host; the provider owns them (environments declare the CRD groups their provider owns).",
       "helm.cattle.io": "k3s's bundled Helm controller ships these CRDs on the k3s host; the provider owns them (environments declare the CRD groups their provider owns)."
     },
-  "platform": { "domain": "kore.internal", "organizationId": "platform" },
+  "platform":
+    {
+      "domain": "kore.internal",
+      "internalDomain": "internal.kore.internal",
+      "organizationId": "platform"
+    },
   "gateways":
     {
       "internal":
@@ -32,6 +37,13 @@
           "name": "kore-gateway",
           "port": 443,
           "issuer": "kore-local-ca"
+        },
+      "external":
+        {
+          "namespace": "kore-system",
+          "name": "kore-gateway-external",
+          "port": 443,
+          "issuer": "letsencrypt-production"
         }
     },
   "features":
