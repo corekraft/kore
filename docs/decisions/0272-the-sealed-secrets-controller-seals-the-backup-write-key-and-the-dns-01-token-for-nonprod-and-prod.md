@@ -42,6 +42,7 @@ Two delivery methods fail the route:
 - Nonprod and prod take sealed copies of values that the vps sources hold. That widens where those values sit. The advisor decides, or a challenged brief, whether each cluster gets its own sops source.
 - Changing a sops source changes its sealed copies, and owner-relay reseals them.
 - Nothing in this change seals or applies a secret. The sealed copies arrive in a later change.
+- The `sealed-secret-delivery` flag, off in nonprod and prod, has Argo CD deliver each environment's `infra/environments/<env>/sealed` directory. The AppProject admits only the namespaces that the environment lists, and that Application never prunes, so a file removed from git leaves its secret in place.
 
 ## Open questions
 

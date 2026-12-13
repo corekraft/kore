@@ -203,3 +203,53 @@ test("the AppProject admits the CA's ClusterIssuer kind and the cert-manager nam
     assert.equal(destinations.includes("cert-manager"), on);
   }
 }, 120_000);
+
+async function withSealedSecretDelivery(on: boolean): Promise<Repository> {
+  const repository = await withFlags(true);
+  return {
+    ...repository,
+    environment: {
+      ...repository.environment,
+      features: {
+        ...repository.environment.features,
+        "sealed-secret-delivery": on,
+      },
+    },
+  };
+}
+
+test("with sealed-secret-delivery on, the AppProject's destinations gain exactly the listed namespaces by name, and no wildcard", async () => {
+  const off = admitted(
+    appProject(
+      (await renderDelivery(await withSealedSecretDelivery(false))).docs,
+    ),
+  ).destinations;
+  const on = admitted(
+    appProject(
+      (await renderDelivery(await withSealedSecretDelivery(true))).docs,
+    ),
+  ).destinations;
+  assert.deepEqual(
+    [...on].sort(),
+    [...new Set([...off, "cert-manager", "kore-backup"])].sort(),
+  );
+  assert.deepEqual(
+    on.filter((space) => space.includes("*")),
+    [],
+  );
+}, 120_000);
+
+test("with sealed-secret-delivery on, the AppProject whitelists no cluster-scoped kind, so SealedSecret is admitted only as a namespaced kind in the listed namespaces", async () => {
+  const off = admitted(
+    appProject(
+      (await renderDelivery(await withSealedSecretDelivery(false))).docs,
+    ),
+  ).clusterKinds;
+  const on = admitted(
+    appProject(
+      (await renderDelivery(await withSealedSecretDelivery(true))).docs,
+    ),
+  ).clusterKinds;
+  assert.deepEqual(on, off);
+  assert.ok(!on.includes("bitnami.com/SealedSecret"));
+}, 120_000);

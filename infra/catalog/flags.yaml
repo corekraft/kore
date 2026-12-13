@@ -18,6 +18,11 @@
         "applies": ["local", "vps", "managed-example"]
       },
       {
+        "name": "backstage-after-config",
+        "kind": "feature",
+        "applies": ["nonprod", "prod"]
+      },
+      {
         "name": "gateway-cluster-ip",
         "kind": "feature",
         "applies": ["nonprod", "prod"]
@@ -493,7 +498,7 @@
       {
         "name": "postgresql-image-mirror",
         "kind": "feature",
-        "applies": ["local", "vps", "managed-example"],
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
         "notApplicable": ["local"],
         "reason": "The local overlay names no platformMirror, so there is no mirror repository to hand the PostgreSQL chart."
       },
@@ -594,6 +599,8 @@
       },
       { "name": "judge-host", "kind": "feature", "applies": ["vps"] },
       { "name": "host-update-shadow", "kind": "feature", "applies": ["vps"] },
+      { "name": "epyc-ingress-proxy", "kind": "feature", "applies": ["prod"] },
+      { "name": "epyc-ingress-sni-routes", "kind": "feature", "applies": ["prod"] },
       { "name": "epyc-public-ports", "kind": "feature", "applies": ["prod"] },
       { "name": "automatic-retro", "kind": "harness", "applies": ["local"] },
       { "name": "automatic-approval", "kind": "harness", "applies": ["local"] },
@@ -808,6 +815,11 @@
       },
       { "name": "loop-scorecard", "kind": "harness", "applies": ["local"] },
       { "name": "loop-owner-stop", "kind": "harness", "applies": ["local"] },
+      {
+        "name": "flag-activate-measurement",
+        "kind": "harness",
+        "applies": ["local"]
+      },
       { "name": "loop-self-change", "kind": "harness", "applies": ["local"] },
       {
         "name": "lane-factory-budget",
@@ -899,6 +911,12 @@
         "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
         "notApplicable": ["local", "vps", "managed-example"],
         "reason": "The controller seals secrets for nonprod and prod only, so the other overlays leave it out ([The Sealed Secrets controller seals the backup write key and the DNS-01 token for nonprod and prod](docs/decisions/0272-the-sealed-secrets-controller-seals-the-backup-write-key-and-the-dns-01-token-for-nonprod-and-prod.md))."
+      },
+      {
+        "name": "sealed-secret-delivery",
+        "kind": "feature",
+        "applies": ["nonprod", "prod"],
+        "requires": ["platform-argocd-delivery", "sealed-secrets"]
       },
       {
         "name": "app-image-ghcr-pull",

@@ -7,7 +7,7 @@ last-verified: 2026-12-11
 
 # ADR 0220: A marker counts only from a known account
 
-Source: [`docs/ideas/0130-read-markers-from-known-accounts.md`](../../../ideas/0130-read-markers-from-known-accounts.md)
+Source: [`docs/ideas/0130-read-markers-from-known-accounts.md`](https://github.com/corekraft/kore/blob/227178633985a22eed5bcf63b6f27de6fcab7696/docs/ideas/0130-read-markers-from-known-accounts.md)
 
 Parent: [`#3268`](https://github.com/corekraft/kore/issues/3268)
 

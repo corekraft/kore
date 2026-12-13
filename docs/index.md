@@ -419,13 +419,8 @@ decisions; read one only when planning that area, and expect it to change.
 - [`docs/ideas/0004-gateway-rollback-order.md`](ideas/0004-gateway-rollback-order.md) — Roll back the gateway in order
 - [`docs/ideas/0005-agentgateway-mesh-enrollment.md`](ideas/0005-agentgateway-mesh-enrollment.md) — Enrol agentgateway in the mesh
 - [`docs/ideas/0006-reuse-the-signed-local-image-on-a-rerun-of-kore-local-up.md`](ideas/0006-reuse-the-signed-local-image-on-a-rerun-of-kore-local-up.md) — Reuse the signed local image on a rerun of kore local up
-- [`docs/ideas/0007-orchestrator-tick.md`](ideas/0007-orchestrator-tick.md) — Run the orchestrator as a tick over the ledger and queue
 - [`docs/ideas/0008-decision-advisor.md`](ideas/0008-decision-advisor.md) — Send recommended decisions to an advisor role, not the owner
-- [`docs/ideas/0009-pane-completion-from-ledger.md`](ideas/0009-pane-completion-from-ledger.md) — Take pane completion from session wait and a watchdog timer
-- [`docs/ideas/0010-writer-precheck-before-done.md`](ideas/0010-writer-precheck-before-done.md) — Writers run the judge precheck before they report done
 - [`docs/ideas/0011-guard-blocks-on-legitimate-work.md`](ideas/0011-guard-blocks-on-legitimate-work.md) — Stop guard blocks that hit legitimate work
-- [`docs/ideas/0012-idea-stamping-and-retro-threshold.md`](ideas/0012-idea-stamping-and-retro-threshold.md) — Stamp every loop event with its idea and stage
-- [`docs/ideas/0013-judge-read-only-allowlist.md`](ideas/0013-judge-read-only-allowlist.md) — Let read-only roles run the git and gh reads they need
 - [`docs/ideas/0014-role-pane-context.md`](ideas/0014-role-pane-context.md) — Give role panes only the context their role needs
 - [`docs/ideas/0015-writer-follow-up-rules.md`](ideas/0015-writer-follow-up-rules.md) — Put the writer's standing follow-up rules in writer.md
 - [`docs/ideas/0016-principles-review-in-the-loop.md`](ideas/0016-principles-review-in-the-loop.md) — Run principles-review in the delivery loop or archive it
@@ -433,23 +428,12 @@ decisions; read one only when planning that area, and expect it to change.
 - [`docs/ideas/0018-writer-prs-are-authored-by-the-owner-so-main-credits-the-own.md`](ideas/0018-writer-prs-are-authored-by-the-owner-so-main-credits-the-own.md) — Writer panes act as the owner and the judge approves through its own kore-judge App, so squash commits on main count toward the owner's contributions
 - [`docs/ideas/0019-keep-the-main-session-s-waits-off-its-own-turn.md`](ideas/0019-keep-the-main-session-s-waits-off-its-own-turn.md) — Keep the main session's waits off its own turn
 - [`docs/ideas/0020-carry-a-pane-s-result-summary-in-its-session-state-file.md`](ideas/0020-carry-a-pane-s-result-summary-in-its-session-state-file.md) — Carry a pane's result summary in its session state file
-- [`docs/ideas/0021-route-the-main-session-s-pane-messages-through-session-send.md`](ideas/0021-route-the-main-session-s-pane-messages-through-session-send.md) — Route the main session's pane messages through session send
-- [`docs/ideas/0022-guards-read-command-words-not-script-or-body-text.md`](ideas/0022-guards-read-command-words-not-script-or-body-text.md) — Guards read command words, not script or body text
-- [`docs/ideas/0023-bring-a-writer-s-pull-request-up-to-date-with-main-without-a.md`](ideas/0023-bring-a-writer-s-pull-request-up-to-date-with-main-without-a.md) — Bring a writer's pull request up to date with main without a main-session message
 - [`docs/ideas/0024-shell-aware-zsh-rules-live-verification.md`](ideas/0024-shell-aware-zsh-rules-live-verification.md) — shell-aware-zsh-rules works live in local
 - [`docs/ideas/0025-orchestrator-tick-live-verification.md`](ideas/0025-orchestrator-tick-live-verification.md) — orchestrator-tick works live in local
-- [`docs/ideas/0026-mechanical-review-checks-audit.md`](ideas/0026-mechanical-review-checks-audit.md) — pr check and the judge precheck report three mechanical review findings to the writer in audit mode, measured by send-backs per merged change
 - [`docs/ideas/0027-main-session-figures-live-verification.md`](ideas/0027-main-session-figures-live-verification.md) — main-session-figures works live in local
 - [`docs/ideas/0028-main-session-wait-live-verification.md`](ideas/0028-main-session-wait-live-verification.md) — main-session-wait works live in local
 - [`docs/ideas/0029-pane-result-summary-live-verification.md`](ideas/0029-pane-result-summary-live-verification.md) — pane-result-summary works live in local
 - [`docs/ideas/0030-signed-main-sends-live-verification.md`](ideas/0030-signed-main-sends-live-verification.md) — signed-main-sends works live in local
-- [`docs/ideas/0031-cut-role-read-only-blocks-on-read-only-reader-panes.md`](ideas/0031-cut-role-read-only-blocks-on-read-only-reader-panes.md) — Cut role-read-only blocks on read-only reader panes
-- [`docs/ideas/0032-stop-unquoted-glob-and-equals-word-zsh-blocks-before-they-re.md`](ideas/0032-stop-unquoted-glob-and-equals-word-zsh-blocks-before-they-re.md) — Stop unquoted-glob and equals-word zsh blocks before they reach the guard
-- [`docs/ideas/0033-review-role-worktree-blocks-for-false-positives-on-cd-and-no.md`](ideas/0033-review-role-worktree-blocks-for-false-positives-on-cd-and-no.md) — Review role-worktree blocks for false positives on cd and node -e
-- [`docs/ideas/0034-narrow-bare-glob-and-idea-issue-close-warnings-that-agents-o.md`](ideas/0034-narrow-bare-glob-and-idea-issue-close-warnings-that-agents-o.md) — Narrow bare-glob and idea-issue-close warnings that agents override
-- [`docs/ideas/0035-cut-main-session-pane-polling-and-raw-sends.md`](ideas/0035-cut-main-session-pane-polling-and-raw-sends.md) — Cut main-session pane polling and raw sends
-- [`docs/ideas/0036-add-a-bare-gh-and-rule-promotion-follow-up-promote-idea-issu.md`](ideas/0036-add-a-bare-gh-and-rule-promotion-follow-up-promote-idea-issu.md) — Add a bare gh and rule-promotion follow-up: promote idea-issue-body to enforce
-- [`docs/ideas/0037-remove-unused-skills-add-command-add-policy-pin-upgrade-and.md`](ideas/0037-remove-unused-skills-add-command-add-policy-pin-upgrade-and.md) — Remove unused skills add-command, add-policy, pin-upgrade and unused agent judgment
 - [`docs/ideas/0038-e3-no-polling-session.md`](ideas/0038-e3-no-polling-session.md) — Main-session cost per merged change falls when no session polls: the wait and notify tools replace it
 - [`docs/ideas/0039-gated-help-exempt-live-verification.md`](ideas/0039-gated-help-exempt-live-verification.md) — gated-help-exempt works live in local
 - [`docs/ideas/0040-writer-tier-window.md`](ideas/0040-writer-tier-window.md) — A randomized window compares Haiku and Sonnet writers on all-in cost per merged change by first-launch tier, guarded by blocked share, send-backs and owner minutes
@@ -468,16 +452,6 @@ decisions; read one only when planning that area, and expect it to change.
 - [`docs/ideas/0053-tick-ticket-queue-verification.md`](ideas/0053-tick-ticket-queue-verification.md) — Verification that the tick-ticket-queue flag turns on the frontier queue, its steering view and the harness label in local, so it can be activated.
 - [`docs/ideas/0054-tick-live-proofs-verification.md`](ideas/0054-tick-live-proofs-verification.md) — Verification that the tick-live-proofs flag hands live-proof tickets to one live-proof pane at a time on the delivery host, so it can be activated.
 - [`docs/ideas/0055-tick-self-update-verification.md`](ideas/0055-tick-self-update-verification.md) — Verification that the tick-self-update flag pulls a clean main and rebuilds the harness bundle between tick passes in local, so it can be activated. Turning it on needs this idea's recorded verification outcome and the owner's one-line approval.
-- [`docs/ideas/0058-follow-up-0010-writer-precheck-before-done.md`](ideas/0058-follow-up-0010-writer-precheck-before-done.md) — Follow up on idea 0010 after a refuted outcome
-- [`docs/ideas/0059-follow-up-0008-decision-advisor.md`](ideas/0059-follow-up-0008-decision-advisor.md) — Follow up on idea 0008 after a inconclusive outcome
-- [`docs/ideas/0060-follow-up-0009-pane-completion-from-ledger.md`](ideas/0060-follow-up-0009-pane-completion-from-ledger.md) — Follow up on idea 0009 after a refuted outcome
-- [`docs/ideas/0061-follow-up-0012-idea-stamping-and-retro-threshold.md`](ideas/0061-follow-up-0012-idea-stamping-and-retro-threshold.md) — Follow up on idea 0012 after a refuted outcome
-- [`docs/ideas/0063-follow-up-0014-role-pane-context.md`](ideas/0063-follow-up-0014-role-pane-context.md) — Follow up on idea 0014 after a inconclusive outcome
-- [`docs/ideas/0064-follow-up-0019-keep-the-main-session-s-waits-off-its-own-tur.md`](ideas/0064-follow-up-0019-keep-the-main-session-s-waits-off-its-own-tur.md) — Follow up on idea 0019 after a inconclusive outcome
-- [`docs/ideas/0065-follow-up-0020-carry-a-pane-s-result-summary-in-its-session.md`](ideas/0065-follow-up-0020-carry-a-pane-s-result-summary-in-its-session.md) — Follow up on idea 0020 after a inconclusive outcome
-- [`docs/ideas/0066-follow-up-0021-route-the-main-session-s-pane-messages-throug.md`](ideas/0066-follow-up-0021-route-the-main-session-s-pane-messages-throug.md) — Follow up on idea 0021 after a refuted outcome
-- [`docs/ideas/0067-follow-up-0022-guards-read-command-words-not-script-or-body.md`](ideas/0067-follow-up-0022-guards-read-command-words-not-script-or-body.md) — Follow up on idea 0022 after a inconclusive outcome
-- [`docs/ideas/0068-follow-up-0023-bring-a-writer-s-pull-request-up-to-date-with.md`](ideas/0068-follow-up-0023-bring-a-writer-s-pull-request-up-to-date-with.md) — Follow up on idea 0023 after a inconclusive outcome
 - [`docs/ideas/0069-registry-by-name-works-live-in-local.md`](ideas/0069-registry-by-name-works-live-in-local.md) — registry-by-name works live in local
 - [`docs/ideas/0070-database-routes-works-live-in-local.md`](ideas/0070-database-routes-works-live-in-local.md) — database-routes works live in local
 - [`docs/ideas/0071-otlp-route-works-live-in-local.md`](ideas/0071-otlp-route-works-live-in-local.md) — otlp-route works live in local
@@ -497,11 +471,8 @@ decisions; read one only when planning that area, and expect it to change.
 - [`docs/ideas/0085-golden-path-signin-after-portal-works-live-on-release-locks.md`](ideas/0085-golden-path-signin-after-portal-works-live-on-release-locks.md) — golden-path-signin-after-portal works live in local on the v0.26.0 locks
 - [`docs/ideas/0086-vps-flag-proof-audit.md`](ideas/0086-vps-flag-proof-audit.md) — A vps-limited flag audit warns on each true vps flag with no live-run outcome; its guardrail decides whether it fails
 - [`docs/ideas/0087-registry-revert-keep.md`](ideas/0087-registry-revert-keep.md) — registry-revert-keep spares each service's recent release-lock digests and their signature tags from the tag prune
-- [`docs/ideas/0088-writer-token-budget.md`](ideas/0088-writer-token-budget.md) — Each writer's lifetime stays strictly under 100,000 cumulative active tokens and hands back its work before the limit.
 - [`docs/ideas/0089-release-proof-provenance.md`](ideas/0089-release-proof-provenance.md) — A clearance's proof records its build, flag wiring and exercised path, so evidence freshness can reuse it or name the smallest refresh.
 - [`docs/ideas/0090-factory-roles-spawn.md`](ideas/0090-factory-roles-spawn.md) — Moves the factory role definitions from .claude/factory into .claude/agents behind the factory-roles flag, each with a guard group, keeping the live roles' harness commands.
-- [`docs/ideas/0091-tick-hands-stall-to-advisor.md`](ideas/0091-tick-hands-stall-to-advisor.md) — Implements ADR 0186 behind factory-orchestrator: a step no rule decides goes from the orchestrator role to the advisor with a fixed handoff, in place of a judgment pane.
-- [`docs/ideas/0092-merge-on-principles-verdict.md`](ideas/0092-merge-on-principles-verdict.md) — Implements ADR 0187 behind factory-merge: a head the principles review permits merges once required checks are green and the head is unchanged, with no judge pane.
 - [`docs/ideas/0093-flag-activate-accepts-clearance.md`](ideas/0093-flag-activate-accepts-clearance.md) — Implements ADR 0188: flag activate turns a flag on in any non-local environment from a recorded release gate clearance of local proof, and AGENTS.md's It just works rule is rewritten with it.
 - [`docs/ideas/0094-goal-check-records-outcome.md`](ideas/0094-goal-check-records-outcome.md) — Implements ADR 0189: goal check compares an idea's stated goal with evidence observed in its environment and records the result through outcome record.
 - [`docs/ideas/0095-agentgateway-data-plane-metrics-scrape.md`](ideas/0095-agentgateway-data-plane-metrics-scrape.md) — Scrape the agentgateway data plane into Prometheus, behind agentgateway-data-plane-metrics
@@ -519,9 +490,6 @@ decisions; read one only when planning that area, and expect it to change.
 - [`docs/ideas/0107-suborg-mesh-default-deny.md`](ideas/0107-suborg-mesh-default-deny.md) — A per-suborg-namespace Istio default-deny with explicit allows, behind its own off flag, as ADR 0037's second isolation layer (#2944)
 - [`docs/ideas/0108-review-delta-works-in-local-owner-waiver.md`](ideas/0108-review-delta-works-in-local-owner-waiver.md) — review-delta works in local (owner waiver)
 - [`docs/ideas/0109-judge-checks-evidence-is-valid.md`](ideas/0109-judge-checks-evidence-is-valid.md) — The judge reads the Evidence section's run, diagram, tests and proof and sends back a PR whose evidence does not prove the change
-- [`docs/ideas/0110-adr-invokes-domain-modeling.md`](ideas/0110-adr-invokes-domain-modeling.md) — The write-adr skill tells the writer to invoke the domain-modeling skill, so each ADR also updates its domain's glossary and context
-- [`docs/ideas/0111-agent-roles-use-mattpocock-skills.md`](ideas/0111-agent-roles-use-mattpocock-skills.md) — Roles beyond the griller invoke the mattpocock skills that fit them, such as grill-with-docs and domain-modeling, as a complement to their own definitions
-- [`docs/ideas/0112-proof-order-decisions-reach-the-advisor.md`](ideas/0112-proof-order-decisions-reach-the-advisor.md) — Give the decision brief form a non-reserved category so proof-order questions reach the advisor
 - [`docs/ideas/0113-decision-default-on-silence-works-in-local-owner-waiver.md`](ideas/0113-decision-default-on-silence-works-in-local-owner-waiver.md) — decision-default-on-silence works in local (owner waiver)
 - [`docs/ideas/0114-decision-inbox-recheck-works-in-local-owner-waiver.md`](ideas/0114-decision-inbox-recheck-works-in-local-owner-waiver.md) — decision-inbox-recheck works in local (owner waiver)
 - [`docs/ideas/0115-decision-inbox-counter-works-in-local-owner-waiver.md`](ideas/0115-decision-inbox-counter-works-in-local-owner-waiver.md) — decision-inbox-counter works in local (owner waiver)
@@ -539,7 +507,6 @@ decisions; read one only when planning that area, and expect it to change.
 - [`docs/ideas/0127-loop-self-change-works-in-local-owner-waiver.md`](ideas/0127-loop-self-change-works-in-local-owner-waiver.md) — loop-self-change works in local (owner waiver)
 - [`docs/ideas/0128-an-unreadable-challenger-verdict-comment-counts-as-doubt-beh.md`](ideas/0128-an-unreadable-challenger-verdict-comment-counts-as-doubt-beh.md) — an unreadable challenger verdict comment counts as doubt behind decision-unreadable-verdict
 - [`docs/ideas/0129-measure-the-audit-window-of-the-three-loop-rules-from-the-le.md`](ideas/0129-measure-the-audit-window-of-the-three-loop-rules-from-the-le.md) — Measure the audit window of judge-charter-review, judge-loop-challenge and factory-budget from the ledger and GitHub, and record the ticket on each writer launch
-- [`docs/ideas/0130-read-markers-from-known-accounts.md`](ideas/0130-read-markers-from-known-accounts.md) — read markers from known accounts behind marker-known-authors
 - [`docs/ideas/0131-declare-none-for-a-fix-no-safety-pattern-fits-judged-by-its.md`](ideas/0131-declare-none-for-a-fix-no-safety-pattern-fits-judged-by-its.md) — Declare none for a fix no safety pattern fits, judged by its test
 - [`docs/ideas/0132-ledger-archive-works-in-local-owner-waiver.md`](ideas/0132-ledger-archive-works-in-local-owner-waiver.md) — ledger-archive works in local (owner waiver)
 - [`docs/ideas/0133-no-default-brief-to-advisor.md`](ideas/0133-no-default-brief-to-advisor.md) — A decision brief that names no default goes to the advisor, not an owner wait, unless the owner keeps it by a hard limit or reserved matcher
@@ -560,31 +527,16 @@ decisions; read one only when planning that area, and expect it to change.
 - [`docs/ideas/0149-judge-evidence-valid-works-in-local-owner-waiver.md`](ideas/0149-judge-evidence-valid-works-in-local-owner-waiver.md) — judge-evidence-valid works in local (owner waiver)
 - [`docs/ideas/0150-judge-pattern-none-works-in-local.md`](ideas/0150-judge-pattern-none-works-in-local.md) — judge-pattern-none works in local
 - [`docs/ideas/0151-move-judge-evidence-to-enforce-after-the-evidence-unproven-a.md`](ideas/0151-move-judge-evidence-to-enforce-after-the-evidence-unproven-a.md) — Move judge-evidence to enforce after the evidence-unproven audit window
-- [`docs/ideas/0152-send-back-friction-cause.md`](ideas/0152-send-back-friction-cause.md) — A send-back is friction: the judge names whether a deterministic check or clearer instructions could have prevented it, and the retro files each one as an idea
 - [`docs/ideas/0153-unit-spec-mock-lint.md`](ideas/0153-unit-spec-mock-lint.md) — An ESLint rule flags a unit spec that leaves a behaving dependency real, so the writer fixes it before the judge sees it
 - [`docs/ideas/0154-writer-done-gate.md`](ideas/0154-writer-done-gate.md) — The session report refuses a writer's done outcome while harness pr check fails for the head, so no judge starts on a failing change.
 - [`docs/ideas/0155-pr-declaration-blocks.md`](ideas/0155-pr-declaration-blocks.md) — The pr-declaration workflow turns red on a missing or invalid safety pattern line, and skips release pull requests
 - [`docs/ideas/0156-judge-starts-on-current-branch.md`](ideas/0156-judge-starts-on-current-branch.md) — The judge spawn and the queue refuse a pull request that conflicts with main before a judge starts, so no judge time goes to a branch that cannot merge.
 - [`docs/ideas/0157-outcome-record-refuses-false-live-run.md`](ideas/0157-outcome-record-refuses-false-live-run.md) — An outcome claims a live run but says that no live run happened. harness outcome record refuses it. The two merged records with that fault need correction.
-- [`docs/ideas/0158-bba-needs-a-caller.md`](ideas/0158-bba-needs-a-caller.md) — An audit item names a branch-by-abstraction change whose new modules no existing file imports
-- [`docs/ideas/0159-nbc-unwired-module-policy.md`](ideas/0159-nbc-unwired-module-policy.md) — The judge sent back the same shape of change both ways, so the rule for unwired modules under no-behaviour-change needs one decision
 - [`docs/ideas/0160-judge-no-repeat-send-back.md`](ideas/0160-judge-no-repeat-send-back.md) — Judge send-back refuses a second send-back at an unchanged head. A stale bundle, a red main or a flaky budget is a hold, not a send-back.
 - [`docs/ideas/0161-pattern-match-tooling-false-positives.md`](ideas/0161-pattern-match-tooling-false-positives.md) — The precheck path classifier stops reading harmless edits as behaviour
-- [`docs/ideas/0162-judge-rule-audit-of-merged.md`](ideas/0162-judge-rule-audit-of-merged.md) — A scheduled read-only audit names merged pull requests with no principles-review verdict for the head, no safety pattern line or an invalid one
-- [`docs/ideas/0163-writer-checks-docs-against-code.md`](ideas/0163-writer-checks-docs-against-code.md) — Clearer writer instructions for the largest send-back family: docs, help or ADR text that contradicts the code
-- [`docs/ideas/0164-writer-actionable-errors.md`](ideas/0164-writer-actionable-errors.md) — Clearer writer instructions for errors that drop the cause, name no fix or advise a command that does not exist
-- [`docs/ideas/0165-writer-declares-behaviour-change.md`](ideas/0165-writer-declares-behaviour-change.md) — Clearer writer instructions: a passing pattern-match is not proof of no behaviour change
-- [`docs/ideas/0166-writer-records-decisions-and-scope.md`](ideas/0166-writer-records-decisions-and-scope.md) — Clearer writer instructions: list each choice and each acceptance line before opening, record new choices, add and drop no scope
-- [`docs/ideas/0167-writer-body-matches-diff.md`](ideas/0167-writer-body-matches-diff.md) — Clearer writer instructions: after the last push, check the pull request body against git diff and rewrite it
-- [`docs/ideas/0168-writer-self-review-list.md`](ideas/0168-writer-self-review-list.md) — A self-review list in writer.md for the faults a reviewer finds most: reruns, validation order, capped reads, time windows, one owner
-- [`docs/ideas/0169-tdd-break-the-line.md`](ideas/0169-tdd-break-the-line.md) — Clearer test instructions: break the guarded line, see the assertion fail, and name only what the test asserts
-- [`docs/ideas/0170-writer-tests-flag-off.md`](ideas/0170-writer-tests-flag-off.md) — Clearer writer instructions for flagged and guard changes: a flag-off equality test and a test for each input the old guard refused
-- [`docs/ideas/0171-charter-edits-checked-against-context-map.md`](ideas/0171-charter-edits-checked-against-context-map.md) — Clearer domain instructions: one owner, only this domain's rules, an accepted ADR cited, shared terms placed as the map says
 - [`docs/ideas/0172-lint-catch-narrows-error.md`](ideas/0172-lint-catch-narrows-error.md) — An added catch must narrow on the error or rethrow on some path, so unexpected errors are not swallowed
 - [`docs/ideas/0173-render-invariant-policy-tests.md`](ideas/0173-render-invariant-policy-tests.md) — Policy tests over rendered output: RBAC for composed kinds, no name collisions, pinned workflow images, CronJob deadlines, satisfiable flag requirements
-- [`docs/ideas/0174-new-surface-reaches-the-guides.md`](ideas/0174-new-surface-reaches-the-guides.md) — Each command or option newly registered in the harness or kore registry must appear in its guide
 - [`docs/ideas/0175-changed-line-coverage.md`](ideas/0175-changed-line-coverage.md) — Changed-line coverage in CI check, so new code arrives with its own test
-- [`docs/ideas/0176-type-cast-enforce.md`](ideas/0176-type-cast-enforce.md) — The existing type-cast audit reports added casts but does not block; 5 send-backs were for added casts
 - [`docs/ideas/0177-pr-declaration-blocks-works-in-local-live-run.md`](ideas/0177-pr-declaration-blocks-works-in-local-live-run.md) — pr-declaration-blocks works in local (live run)
 - [`docs/ideas/0178-k3s-packaged-addons-off.md`](ideas/0178-k3s-packaged-addons-off.md) — Kore owns metrics-server and the Gateway API CRDs on kore-vps, so k3s packaged add-ons turn off behind k3s-packaged-addons-off
 - [`docs/ideas/0179-prove-k3s-registry-trust-on-kore-vps.md`](ideas/0179-prove-k3s-registry-trust-on-kore-vps.md) — k3s on kore-vps trusts the in-cluster registry CA through the k3s role, so a pull from the registry needs no by-hand CA copy
@@ -619,7 +571,6 @@ decisions; read one only when planning that area, and expect it to change.
 - [`docs/ideas/0207-related-tests-in-ci-works-in-local-live-run.md`](ideas/0207-related-tests-in-ci-works-in-local-live-run.md) — related-tests-in-ci works in local (live run)
 - [`docs/ideas/0208-evidence-in-ci-works-in-local-live-run.md`](ideas/0208-evidence-in-ci-works-in-local-live-run.md) — pr open runs its evidence in the workflow while evidence-in-ci is on in local
 - [`docs/ideas/0209-overlay-layers-behind-an-off-flag.md`](ideas/0209-overlay-layers-behind-an-off-flag.md) — With judge-overlay-layers on, the judge precheck matches feature-flagged for an overlay edit that only adds componentValues layers an off flag gates.
-- [`docs/ideas/0211-count-each-model-that-wrote-a-branch-when-a-challenger-judge.md`](ideas/0211-count-each-model-that-wrote-a-branch-when-a-challenger-judge.md) — Count each model that wrote a branch when a challenger judges a loop change
 - [`docs/ideas/0212-flag-retire-local-works-in-local.md`](ideas/0212-flag-retire-local-works-in-local.md) — flag-retire-local works in local
 - [`docs/ideas/0213-prove-host-update-shadow-on-kore-vps.md`](ideas/0213-prove-host-update-shadow-on-kore-vps.md) — With host-update-shadow on, the shadow timer on kore-vps records what the host updater would do
 - [`docs/ideas/0214-mirror-the-platform-postgresql-image-on-kore-vps.md`](ideas/0214-mirror-the-platform-postgresql-image-on-kore-vps.md) — On kore-vps, the platform database instances take their PostgreSQL image from the kore mirror.
@@ -643,6 +594,9 @@ decisions; read one only when planning that area, and expect it to change.
 - [`docs/ideas/0237-release-gate-clearance-of-golden-path-signin-from-local-proo.md`](ideas/0237-release-gate-clearance-of-golden-path-signin-from-local-proo.md) — Release-gate clearance of golden-path-signin from local proof
 - [`docs/ideas/0238-release-gate-clearance-of-undercurrent-delivery-from-local-p.md`](ideas/0238-release-gate-clearance-of-undercurrent-delivery-from-local-p.md) — Release-gate clearance of undercurrent-delivery from local proof
 - [`docs/ideas/0239-release-gate-clearance-of-golden-path-databases-from-local-p.md`](ideas/0239-release-gate-clearance-of-golden-path-databases-from-local-p.md) — Release-gate clearance of golden-path-databases from local proof
+- [`docs/ideas/0240-prove-in-cluster-ca-on-kore-nonprod-with-rehearsal-9.md`](ideas/0240-prove-in-cluster-ca-on-kore-nonprod-with-rehearsal-9.md) — Rehearsal 9 on kore-nonprod ran with in-cluster-ca on and passed twice
+- [`docs/ideas/0241-prove-gateway-cluster-ip-on-kore-nonprod-with-rehearsal-9.md`](ideas/0241-prove-gateway-cluster-ip-on-kore-nonprod-with-rehearsal-9.md) — Rehearsal 9 on kore-nonprod ran with gateway-cluster-ip on and passed twice
+- [`docs/ideas/0242-prove-platform-dns-fixed-service-on-kore-nonprod-with-rehear.md`](ideas/0242-prove-platform-dns-fixed-service-on-kore-nonprod-with-rehear.md) — Rehearsal 9 on kore-nonprod ran with platform-dns-fixed-service on and passed twice
 
 ## Operations and Guides
 

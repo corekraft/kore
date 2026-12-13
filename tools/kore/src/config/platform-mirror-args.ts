@@ -1,7 +1,7 @@
 import { featureEnabled } from "./features.js";
 import type { Environment } from "./types.js";
 
-const postgresqlImageMirrorFlag = "postgresql-image-mirror";
+export const postgresqlImageMirrorFlag = "postgresql-image-mirror";
 
 export function platformMirrorArgs(
   environment: Environment,

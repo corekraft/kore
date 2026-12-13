@@ -270,13 +270,13 @@ describe("the app-images workflow skips the visibility check for an image that d
   });
 });
 
-describe("the app-images workflow refuses a public image unless the plaintext scan passed in this run", () => {
+describe("the app-images workflow lets a public image through and leaves its plaintext scan to kore eval", () => {
   it.each([
     ["the scan is false, in a public repository", PUBLIC, "false"],
     ["the scan is false, in a private repository", PRIVATE, "false"],
     ["the scan value is empty", PUBLIC, ""],
   ])(
-    "stops, names the image and the scan, and makes no registry or GitHub request when %s",
+    "names the image and the scan, stops nothing, and makes no registry request when %s",
     async (_case, visibility, scan) => {
       const result = checkRun(
         await text(),
@@ -285,16 +285,16 @@ describe("the app-images workflow refuses a public image unless the plaintext sc
         CALLER,
         scan,
       );
-      expect(result.status).not.toBe(0);
-      expect(result.stderr).toContain("frontend");
-      expect(result.stderr).toContain("plaintext scan");
-      expect(result.stderr).toContain("app-repository-plaintext-scan");
-      expect(result.stderr).toContain(
+      expect(result.status).toBe(0);
+      expect(result.stdout).toContain("frontend");
+      expect(result.stdout).toContain("plaintext scan");
+      expect(result.stdout).toContain("app-repository-plaintext-scan");
+      expect(result.stdout).toContain(
         "infra/environments/vps/environment.yaml",
       );
-      expect(result.stderr).toContain("rerun the workflow");
+      expect(result.stdout).toContain("kore eval");
       expect(linesOf(result, "calls")).toEqual([]);
-      expect(linesOf(result, "gh-calls")).toEqual([]);
+      expect(linesOf(result, "gh-calls").join("\n")).not.toContain("packages");
     },
   );
 

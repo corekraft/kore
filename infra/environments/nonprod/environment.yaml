@@ -65,17 +65,20 @@
       "workload-defaults-admission": false,
       "app-image-ghcr-pull": false,
       "external-gateway-suborg-routes": false,
+      "backstage-after-config": false,
       "gateway-cluster-ip": false,
       "golden-path-follow-main": false,
       "golden-path-follow-proof": false,
       "k3s-kubelet-reserves": false,
       "sealed-secrets": false,
+      "sealed-secret-delivery": false,
       "undercurrent-delivery": true,
       "golden-path-databases": false,
       "in-cluster-ca": false,
       "platform-shared-gateway": true,
       "golden-path-signin": true,
-      "keycloak-public-route": false
+      "keycloak-public-route": false,
+      "postgresql-image-mirror": false
     },
   "backup":
     {
@@ -92,6 +95,11 @@
       "schedule": "09:00"
     },
   "secrets": { "storeName": "platform-secrets", "sourceNamespace": "external" },
+  "sealedSecretDelivery":
+    {
+      "repoURL": "https://github.com/corekraft/kore.git",
+      "namespaces": ["cert-manager", "kore-backup"]
+    },
   "telemetry":
     { "otlpEndpoint": "http://otel-collector.observability.svc:4318" },
   "componentSources":
