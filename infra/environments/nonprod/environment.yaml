@@ -21,8 +21,8 @@
   "imageInventory": "enforce",
   "enrollmentExemptions":
     {
-      "cosign-system": "Enrolling the verifier's own namespace deadlocks its webhook (ADR 0056).",
-      "kore-registry": "The registry serves the signatures the verifier needs, so enrolling it would make a registry restart depend on the registry (ADR 0056)."
+      "cosign-system": "Enrolling the verifier's own namespace deadlocks its webhook (Inventory running platform images before the gate opens).",
+      "kore-registry": "The registry serves the signatures the verifier needs, so enrolling it would make a registry restart depend on the registry (Inventory running platform images before the gate opens)."
     },
   "providerOwnedCRDGroups":
     {

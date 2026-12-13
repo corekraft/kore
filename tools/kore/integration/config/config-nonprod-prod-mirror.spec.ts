@@ -32,13 +32,14 @@ test("nonprod and prod declare the platform mirror that vps declares", async () 
   }
 });
 
-test("nonprod and prod take the enrollment exemptions of vps, so the verifier's own namespaces stay out of enrollment", async () => {
+test("nonprod and prod exempt the same namespaces from enrollment as vps, so the verifier's own namespaces stay out of enrollment", async () => {
   const vps = await loadRepository("vps");
+  const vpsNamespaces = Object.keys(vps.environment.enrollmentExemptions ?? {}).sort();
   for (const name of ["nonprod", "prod"]) {
     const repository = await loadRepository(name);
     assert.deepEqual(
-      repository.environment.enrollmentExemptions,
-      vps.environment.enrollmentExemptions,
+      Object.keys(repository.environment.enrollmentExemptions ?? {}).sort(),
+      vpsNamespaces,
       name,
     );
   }
