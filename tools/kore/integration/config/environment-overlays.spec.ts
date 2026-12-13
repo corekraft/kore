@@ -250,8 +250,10 @@ test("the nonprod and prod overlays declare the k3s host flag off, so their k3s 
 
 const previousAppSubject =
   "https://github.com/corekraft/kore/.github/workflows/app-images.yml@5bc4b7124cb2be0ab3e4c500dca089fe8756cd51";
-const currentAppSubject =
+const middleAppSubject =
   "https://github.com/corekraft/kore/.github/workflows/app-images.yml@dd2330f6291334ae196c47bc44d06eaca5ce8bb8";
+const currentAppSubject =
+  "https://github.com/corekraft/kore/.github/workflows/app-images.yml@230ed42ce8b417f70d8d05d2c4c294bf8e070ffd";
 
 function withoutAppSubjects(
   values: Record<string, unknown> | undefined,
@@ -275,7 +277,7 @@ function appSubjectsOf(values: Record<string, unknown> | undefined): unknown {
     : undefined;
 }
 
-test("the nonprod and prod overlays read their own image-policy values, a copy of the vps trust plus both app subjects", async () => {
+test("the nonprod and prod overlays read their own image-policy values, a copy of the vps trust plus the three app subjects", async () => {
   const vps = await loadRepository("vps");
   for (const name of ["nonprod", "prod"]) {
     const repository = await loadRepository(name);
@@ -291,7 +293,7 @@ test("the nonprod and prod overlays read their own image-policy values, a copy o
     );
     assert.deepEqual(
       appSubjectsOf(repository.imageTrustValues),
-      [previousAppSubject, currentAppSubject],
+      [previousAppSubject, middleAppSubject, currentAppSubject],
       name,
     );
   }

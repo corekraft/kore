@@ -7,8 +7,10 @@ import {
 
 const previousAppSubject =
   "https://github.com/corekraft/kore/.github/workflows/app-images.yml@5bc4b7124cb2be0ab3e4c500dca089fe8756cd51";
-const currentAppSubject =
+const middleAppSubject =
   "https://github.com/corekraft/kore/.github/workflows/app-images.yml@dd2330f6291334ae196c47bc44d06eaca5ce8bb8";
+const currentAppSubject =
+  "https://github.com/corekraft/kore/.github/workflows/app-images.yml@230ed42ce8b417f70d8d05d2c4c294bf8e070ffd";
 const releaseSubjects = [
   "https://github.com/corekraft/kore/.github/workflows/release.yaml@refs/tags/v0.1.1",
   "https://github.com/corekraft/kore/.github/workflows/release.yaml@refs/tags/v0.2.0",
@@ -26,13 +28,14 @@ test("the real local overlay trusts a key, so verify-release refuses it by name 
 });
 
 for (const environment of ["nonprod", "prod"]) {
-  test(`verify-release of ${environment} checks the five release subjects and both app subjects of its overlay, once, while app-image-trust is off`, async () => {
+  test(`verify-release of ${environment} checks the five release subjects and the three app subjects of its overlay, once, while app-image-trust is off`, async () => {
     const repository = await loadRepository(environment);
 
     expect(trustedAppSubjects(repository)).toEqual([]);
     expect(releaseVerifySubjects(repository)).toEqual([
       ...releaseSubjects,
       previousAppSubject,
+      middleAppSubject,
       currentAppSubject,
     ]);
   });
