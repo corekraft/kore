@@ -67,7 +67,7 @@
       "k3s-kubelet-reserves": false,
       "golden-path-follow-main": false,
       "golden-path-follow-proof": false,
-      "epyc-public-ports": false,
+      "epyc-public-ports": true,
       "sealed-secrets": false,
       "sealed-secret-delivery": false,
       "undercurrent-delivery": false,
@@ -76,9 +76,9 @@
       "platform-shared-gateway": false,
       "golden-path-signin": false,
       "keycloak-public-route": false,
-      "epyc-ingress-proxy": false,
-      "epyc-ingress-sni-routes": false,
-      "epyc-ingress-play-vars": false,
+      "epyc-ingress-proxy": true,
+      "epyc-ingress-sni-routes": true,
+      "epyc-ingress-play-vars": true,
       "postgresql-image-mirror": false
     },
   "backup":
