@@ -111,6 +111,36 @@ test("the kore-epyc play reads the prod overlay's epyc-ingress-proxy feature int
   );
 });
 
+test("the kore-epyc play gives the ingress role the host's public interface from its facts, so the flag-on render does not refuse", async () => {
+  const [koreEpycPlay] = (await readRepo("infra/hosts/vps/epyc.yaml")).split(
+    "- name: Converge the k3s VMs",
+  );
+  assert.match(
+    koreEpycPlay ?? "",
+    /^ {4}epyc_ingress_public_interface: "\{\{ ansible_facts\['default_ipv4'\]\['interface'\] \}\}"$/m,
+  );
+});
+
+test("the kore-epyc play gives the ingress role the HTTPS node port of each cluster, so the flag-on render does not refuse", async () => {
+  const [koreEpycPlay] = (await readRepo("infra/hosts/vps/epyc.yaml")).split(
+    "- name: Converge the k3s VMs",
+  );
+  assert.match(
+    koreEpycPlay ?? "",
+    /^ {4}epyc_ingress_node_ports:\n {6}kore-prod: 30444\n {6}kore-nonprod: 30444$/m,
+  );
+});
+
+test("the kore-epyc play gives the network role the host's public interface from its facts, so the public-ports render does not refuse", async () => {
+  const [koreEpycPlay] = (await readRepo("infra/hosts/vps/epyc.yaml")).split(
+    "- name: Converge the k3s VMs",
+  );
+  assert.match(
+    koreEpycPlay ?? "",
+    /^ {4}epyc_network_public_interface: "\{\{ ansible_facts\['default_ipv4'\]\['interface'\] \}\}"$/m,
+  );
+});
+
 test("the epyc-ingress-proxy feature is off in the prod overlay, and the flag catalog applies it to prod only", async () => {
   const { environment } = await loadRepository("prod");
   assert.equal(environment.features?.["epyc-ingress-proxy"], false);
