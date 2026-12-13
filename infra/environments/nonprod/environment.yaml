@@ -31,8 +31,8 @@
     },
   "platform":
     {
-      "domain": "kore.internal",
-      "internalDomain": "internal.kore.internal",
+      "domain": "nonprod.corekraft.ca",
+      "internalDomain": "internal.nonprod.corekraft.ca",
       "organizationId": "platform"
     },
   "gateways":
@@ -49,7 +49,7 @@
           "namespace": "kore-system",
           "name": "kore-gateway-external",
           "port": 443,
-          "issuer": "letsencrypt-staging"
+          "issuer": "letsencrypt-production"
         }
     },
   "features":
@@ -97,7 +97,8 @@
       "external-gateway": false,
       "external-gateway-static-listener": false,
       "postgresql-image-mirror": false,
-      "overlay-mirror-values": false
+      "overlay-mirror-values": false,
+      "overlay-real-domain": false
     },
   "backup":
     {
