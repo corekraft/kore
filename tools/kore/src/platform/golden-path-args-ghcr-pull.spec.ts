@@ -10,10 +10,10 @@ const golden = {
   ingress: { platformDomain: "kore.internal", gatewayClassName: "istio" },
 };
 
-const argsFor = (values: object) =>
+const argsFor = (values: object, flagOn = true) =>
   goldenPathArgs(
     {
-      ...fakeRepository(),
+      ...fakeRepository({ features: { "app-image-ghcr-pull": flagOn } }),
       goldenPathDelivery: { ...golden, ...values },
     },
     fakeComponent({ name: "kore-golden-path-delivery" }),
@@ -36,6 +36,14 @@ test("without appImageGhcrPull in the values, the arguments carry no appImageGhc
 test("with appImageGhcrPull false in the values, the arguments carry no appImageGhcrPull argument", () => {
   expect(
     argsFor({ appDelivery: true, appImageGhcrPull: false }).some((arg) =>
+      arg.includes("appImageGhcrPull"),
+    ),
+  ).toBe(false);
+});
+
+test("with app-image-ghcr-pull off in the environment, the arguments carry no appImageGhcrPull argument even if the values carry it", () => {
+  expect(
+    argsFor({ appDelivery: true, appImageGhcrPull: true }, false).some((arg) =>
       arg.includes("appImageGhcrPull"),
     ),
   ).toBe(false);

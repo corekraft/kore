@@ -77,13 +77,16 @@ const withoutArgument: ReadonlySet<keyof GoldenPathDeliveryValues> = new Set([
 const argsFor = (values: Partial<GoldenPathDeliveryValues>) =>
   goldenPathArgs(
     {
-      ...fakeRepository(),
+      ...fakeRepository({ features: { "app-image-ghcr-pull": true } }),
       goldenPathDelivery: { ...base, ...values },
     },
     fakeComponent({ name: "kore-golden-path-delivery" }),
   );
 
-const keys = Object.keys(settings) as (keyof GoldenPathDeliveryValues)[];
+const isValueKey = (key: string): key is keyof GoldenPathDeliveryValues =>
+  key in settings;
+
+const keys = Object.keys(settings).filter(isValueKey);
 
 test.each(keys.filter((key) => !withoutArgument.has(key)))(
   "setting %s in the golden-path values changes the helm arguments, so the chart receives it",

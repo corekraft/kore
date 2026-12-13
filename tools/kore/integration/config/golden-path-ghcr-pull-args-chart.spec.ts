@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { promisify } from "node:util";
 import { expect, test } from "vitest";
 import {
+  appImageGhcrPullFlag,
   findRoot,
   helmInstalledComponents,
   loadRepository,
@@ -16,7 +17,17 @@ const digest = (character: string) => `sha256:${character.repeat(64)}`;
 
 async function releaseRepository(ghcrPull: boolean): Promise<string> {
   const root = await findRoot();
-  const repository = await loadRepository("nonprod");
+  const loaded = await loadRepository("nonprod");
+  const repository = {
+    ...loaded,
+    environment: {
+      ...loaded.environment,
+      features: {
+        ...loaded.environment.features,
+        [appImageGhcrPullFlag]: ghcrPull,
+      },
+    },
+  };
   const component = helmInstalledComponents(repository, false).find(
     (installed) => installed.name === "kore-golden-path-delivery",
   );

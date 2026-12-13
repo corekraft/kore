@@ -1,4 +1,5 @@
 import {
+  appImageGhcrPullFlag,
   goldenPathDatabasesFlag,
   type Component,
   type GoldenPathDeliveryValues,
@@ -37,7 +38,7 @@ export function goldenPathArgs(
       : []),
     ...(golden.safetyDefaults ? ["--set", "safetyDefaults=true"] : []),
     ...(golden.imageDigestEnv ? ["--set", "imageDigestEnv=true"] : []),
-    ...appDeliveryArgs(golden),
+    ...appDeliveryArgs(repository, golden),
     ...registryAddressArgs(golden),
     ...(golden.serviceIdentity ? ["--set", "serviceIdentity=true"] : []),
     ...bffArgs(golden),
@@ -107,10 +108,16 @@ function claimedNamesArgs(golden: GoldenPathDeliveryValues): string[] {
     : [];
 }
 
-function appDeliveryArgs(golden: GoldenPathDeliveryValues): string[] {
+function appDeliveryArgs(
+  repository: Repository,
+  golden: GoldenPathDeliveryValues,
+): string[] {
+  const ghcrPull =
+    repository.environment.features?.[appImageGhcrPullFlag] === true &&
+    golden.appImageGhcrPull === true;
   return [
     ...(golden.appDelivery ? ["--set", "appDelivery=true"] : []),
-    ...(golden.appImageGhcrPull ? ["--set", "appImageGhcrPull=true"] : []),
+    ...(ghcrPull ? ["--set", "appImageGhcrPull=true"] : []),
   ];
 }
 
