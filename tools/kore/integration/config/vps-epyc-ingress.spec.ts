@@ -121,13 +121,13 @@ test("the kore-epyc play gives the ingress role the host's public interface from
   );
 });
 
-test("the kore-epyc play gives the ingress role the HTTPS node port of each cluster, so the flag-on render does not refuse", async () => {
+test("the kore-epyc play reads the HTTPS node port of each cluster from the port table, so the play and the table cannot drift", async () => {
   const [koreEpycPlay] = (await readRepo("infra/hosts/vps/epyc.yaml")).split(
     "- name: Converge the k3s VMs",
   );
   assert.match(
     koreEpycPlay ?? "",
-    /^ {4}epyc_ingress_node_ports:\n {6}kore-prod: 30444\n {6}kore-nonprod: 30444$/m,
+    /^ {4}epyc_ingress_node_ports:\n {6}kore-prod: "\{\{ .*port-table\.yaml.*external-gateway-https.*\}\}"\n {6}kore-nonprod: "\{\{ .*port-table\.yaml.*external-gateway-https.*\}\}"$/m,
   );
 });
 

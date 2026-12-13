@@ -13,8 +13,8 @@
     epyc_network_public_interface: "{{ ansible_facts['default_ipv4']['interface'] }}"
     epyc_ingress_public_interface: "{{ ansible_facts['default_ipv4']['interface'] }}"
     epyc_ingress_node_ports:
-      kore-prod: 30444
-      kore-nonprod: 30444
+      kore-prod: "{{ (lookup('ansible.builtin.file', playbook_dir ~ '/port-table.yaml') | from_json).publish | selectattr('name', 'equalto', 'external-gateway-https') | map(attribute='nodePort') | first }}"
+      kore-nonprod: "{{ (lookup('ansible.builtin.file', playbook_dir ~ '/port-table.yaml') | from_json).publish | selectattr('name', 'equalto', 'external-gateway-https') | map(attribute='nodePort') | first }}"
   roles:
     - base
     - tailscale
