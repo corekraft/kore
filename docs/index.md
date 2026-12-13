@@ -656,6 +656,13 @@ decisions; read one only when planning that area, and expect it to change.
 - [`docs/ideas/0298-prove-epyc-ingress-play-vars-on-kore-epyc.md`](ideas/0298-prove-epyc-ingress-play-vars-on-kore-epyc.md) — The ingress run on kore-epyc ran with epyc-ingress-play-vars on and applied
 - [`docs/ideas/0299-prove-app-eval-identity-source-on-the-fixture-run.md`](ideas/0299-prove-app-eval-identity-source-on-the-fixture-run.md) — The fixture run of app-images ran with app-eval-identity-source on and passed
 - [`docs/ideas/0300-prove-app-eval-published-range-on-the-fixture-run.md`](ideas/0300-prove-app-eval-published-range-on-the-fixture-run.md) — The fixture run of app-images ran with app-eval-published-range on and passed
+- [`docs/ideas/0301-prove-keycloak-public-route-on-kore-nonprod-attempt-6.md`](ideas/0301-prove-keycloak-public-route-on-kore-nonprod-attempt-6.md) — Attempt 6 on kore-nonprod ran with keycloak-public-route on and passed
+- [`docs/ideas/0302-prove-external-gateway-on-kore-nonprod-attempt-6.md`](ideas/0302-prove-external-gateway-on-kore-nonprod-attempt-6.md) — Attempt 6 on kore-nonprod ran with external-gateway on and passed
+- [`docs/ideas/0303-prove-external-gateway-static-listener-on-kore-nonprod-attempt-6.md`](ideas/0303-prove-external-gateway-static-listener-on-kore-nonprod-attempt-6.md) — Attempt 6 on kore-nonprod ran with external-gateway-static-listener on and passed
+- [`docs/ideas/0304-prove-acme-dns01-on-kore-nonprod-attempt-6.md`](ideas/0304-prove-acme-dns01-on-kore-nonprod-attempt-6.md) — Attempt 6 on kore-nonprod ran with acme-dns01 on and passed
+- [`docs/ideas/0305-prove-acme-issuers-on-kore-nonprod-attempt-6.md`](ideas/0305-prove-acme-issuers-on-kore-nonprod-attempt-6.md) — Attempt 6 on kore-nonprod ran with acme-issuers on and passed
+- [`docs/ideas/0306-prove-app-route-external-parent-on-kore-nonprod-attempt-6.md`](ideas/0306-prove-app-route-external-parent-on-kore-nonprod-attempt-6.md) — Attempt 6 on kore-nonprod ran with app-route-external-parent on and passed
+- [`docs/ideas/0307-prove-app-delivery-on-kore-nonprod-attempt-6.md`](ideas/0307-prove-app-delivery-on-kore-nonprod-attempt-6.md) — Attempt 6 on kore-nonprod ran with app-delivery on and passed
 
 ## Operations and Guides
 
