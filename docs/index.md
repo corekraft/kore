@@ -654,6 +654,8 @@ decisions; read one only when planning that area, and expect it to change.
 - [`docs/ideas/0296-prove-epyc-public-ports-on-kore-epyc.md`](ideas/0296-prove-epyc-public-ports-on-kore-epyc.md) — The ingress run on kore-epyc ran with epyc-public-ports on and applied
 - [`docs/ideas/0297-prove-epyc-ingress-proxy-on-kore-epyc.md`](ideas/0297-prove-epyc-ingress-proxy-on-kore-epyc.md) — The ingress run on kore-epyc ran with epyc-ingress-proxy on and applied
 - [`docs/ideas/0298-prove-epyc-ingress-play-vars-on-kore-epyc.md`](ideas/0298-prove-epyc-ingress-play-vars-on-kore-epyc.md) — The ingress run on kore-epyc ran with epyc-ingress-play-vars on and applied
+- [`docs/ideas/0299-prove-app-eval-identity-source-on-the-fixture-run.md`](ideas/0299-prove-app-eval-identity-source-on-the-fixture-run.md) — The fixture run of app-images ran with app-eval-identity-source on and passed
+- [`docs/ideas/0300-prove-app-eval-published-range-on-the-fixture-run.md`](ideas/0300-prove-app-eval-published-range-on-the-fixture-run.md) — The fixture run of app-images ran with app-eval-published-range on and passed
 
 ## Operations and Guides
 
