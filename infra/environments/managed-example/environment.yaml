@@ -14,7 +14,7 @@
       "diskSize": "40g"
     },
   "registry": { "address": "registry.example.internal" },
-  "componentsOff": ["kore-platform-dns"],
+  "componentsOff": ["kore-platform-dns", "kore-platform-backstage"],
   "platformMirror": "ghcr.io/corekraft/kore/mirror",
   "imageInventory": "enforce",
   "enrollmentExemptions":

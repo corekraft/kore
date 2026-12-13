@@ -43,13 +43,18 @@ test("Crossplane database permissions are installed before the PostgreSQL API", 
   );
 });
 
-test("kore-platform-backstage installs after kore-platform-config, which adds the shared gateway listener its OIDC discovery reaches", async () => {
+test("kore-platform-backstage installs after kore-platform-config and kore-platform-dns, which add the shared gateway listener and the Keycloak host record its OIDC discovery needs", async () => {
   const repository = await loadRepository("local");
   const order = orderedComponents(repository.catalog).map(({ name }) => name);
 
   assert.ok(order.indexOf("kore-platform-config") >= 0);
+  assert.ok(order.indexOf("kore-platform-dns") >= 0);
   assert.ok(
     order.indexOf("kore-platform-config") <
+      order.indexOf("kore-platform-backstage"),
+  );
+  assert.ok(
+    order.indexOf("kore-platform-dns") <
       order.indexOf("kore-platform-backstage"),
   );
 });

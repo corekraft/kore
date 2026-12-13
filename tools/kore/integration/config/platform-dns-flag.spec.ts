@@ -28,7 +28,10 @@ test("local runs the platform DNS server, so the component is enabled", async ()
 test("managed-example leaves the platform DNS server out, so no server is ever installed there", async () => {
   const repository = await loadRepository("managed-example");
   await validateRepository(repository);
-  assert.deepEqual(repository.environment.componentsOff, ["kore-platform-dns"]);
+  assert.deepEqual(repository.environment.componentsOff, [
+    "kore-platform-dns",
+    "kore-platform-backstage",
+  ]);
   assert.equal(platformDnsOn(repository.environment), false);
   assert.equal(
     enabledComponents(repository).some((c) => c.name === "kore-platform-dns"),
