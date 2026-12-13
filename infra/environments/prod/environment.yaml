@@ -60,6 +60,7 @@
       "gateway-cluster-ip": false,
       "k3s-kubelet-reserves": false,
       "golden-path-follow-main": false,
+      "golden-path-follow-proof": false,
       "epyc-public-ports": false,
       "undercurrent-delivery": false,
       "golden-path-databases": false,
