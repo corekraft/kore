@@ -49,7 +49,7 @@
           "namespace": "kore-system",
           "name": "kore-gateway-external",
           "port": 443,
-          "issuer": "letsencrypt-staging"
+          "issuer": "letsencrypt-production"
         }
     },
   "features":
@@ -128,6 +128,8 @@
     },
   "componentValues":
     {
+      "kore-local-tls":
+        ["infra/environments/nonprod/values/kore-local-tls.yaml"],
       "kore-image-policy":
         ["infra/environments/nonprod/values/image-policy.yaml"],
       "kore-storage":
