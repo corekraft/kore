@@ -131,9 +131,9 @@ test("the kore-epyc play sets the ingress and network public interfaces and the 
   );
 });
 
-test("the epyc-ingress-play-vars feature is false in the prod overlay, and the flag catalog applies it to prod only", async () => {
+test("the epyc-ingress-play-vars feature is true in the prod overlay, and the flag catalog applies it to prod only", async () => {
   const { environment } = await loadRepository("prod");
-  assert.equal(environment.features?.["epyc-ingress-play-vars"], false);
+  assert.equal(environment.features?.["epyc-ingress-play-vars"], true);
   const catalog: {
     flags: { name: string; kind: string; applies: string[] }[];
   } = JSON.parse(await readRepo("infra/catalog/flags.yaml"));
@@ -144,9 +144,9 @@ test("the epyc-ingress-play-vars feature is false in the prod overlay, and the f
   assert.deepEqual(entry?.applies, ["prod"]);
 });
 
-test("the epyc-ingress-proxy feature is off in the prod overlay, and the flag catalog applies it to prod only", async () => {
+test("the epyc-ingress-proxy feature is on in the prod overlay, and the flag catalog applies it to prod only", async () => {
   const { environment } = await loadRepository("prod");
-  assert.equal(environment.features?.["epyc-ingress-proxy"], false);
+  assert.equal(environment.features?.["epyc-ingress-proxy"], true);
   const catalog: { flags: { name: string; applies: string[] }[] } = JSON.parse(
     await readRepo("infra/catalog/flags.yaml"),
   );
@@ -165,9 +165,9 @@ test("the role's SNI flag is in its defaults and is false, so suffix routes wait
   assert.match(defaults, /^epyc_ingress_sni_routes_flag: false$/m);
 });
 
-test("the prod overlay's epyc-ingress-sni-routes flag is false, and the flag catalog applies it to prod only", async () => {
+test("the prod overlay's epyc-ingress-sni-routes flag is true, and the flag catalog applies it to prod only", async () => {
   const { environment } = await loadRepository("prod");
-  assert.equal(environment.features?.["epyc-ingress-sni-routes"], false);
+  assert.equal(environment.features?.["epyc-ingress-sni-routes"], true);
   const catalog: { flags: { name: string; applies: string[] }[] } = JSON.parse(
     await readRepo("infra/catalog/flags.yaml"),
   );
@@ -200,11 +200,14 @@ test("with the SNI flag off, the exact names route to kore-prod and no suffix ru
   assert.doesNotMatch(rendered, /-m end/);
 });
 
-test("the prod overlay's epyc-ingress-proxy flag is false, so the SNI routes it holds render no config", async () => {
+test("the prod overlay's epyc-ingress-proxy flag is true, so the proxy renders its HAProxy config", async () => {
   const { environment } = await loadRepository("prod");
   const overlayValue = environment.features?.["epyc-ingress-proxy"];
-  assert.equal(overlayValue, false);
-  assert.equal(await renderIngress({ epyc_ingress_proxy: overlayValue }), null);
+  assert.equal(overlayValue, true);
+  assert.notEqual(
+    await renderIngress({ ...proxyOn, epyc_ingress_proxy: overlayValue }),
+    null,
+  );
 });
 
 test("with the proxy flag on, the proxy listens on TCP 443 of the public interface only", async () => {
@@ -272,7 +275,10 @@ test("with the proxy flag on, a suffix match starts at a dot, so a name that onl
 
 test("with the proxy flag on, TCP 443 routes to each cluster's Gateway HTTPS node port", async () => {
   const rendered = (await renderIngress(proxyOn)) ?? "";
-  assertRule(rendered, `server kore-prod ${prodAddress}:${nodePorts["kore-prod"]}`);
+  assertRule(
+    rendered,
+    `server kore-prod ${prodAddress}:${nodePorts["kore-prod"]}`,
+  );
   assertRule(
     rendered,
     `server kore-nonprod ${nonprodAddress}:${nodePorts["kore-nonprod"]}`,
