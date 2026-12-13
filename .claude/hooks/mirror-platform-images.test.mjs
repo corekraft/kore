@@ -54,6 +54,11 @@ case "$tool $sub" in
 esac
 `;
 
+const withoutGit = (env) =>
+  Object.fromEntries(
+    Object.entries(env).filter(([name]) => !name.startsWith("GIT_")),
+  );
+
 const digestOf = (n) => `sha256:${String(n).padStart(64, "0")}`;
 
 const setup = (names) => {
@@ -91,7 +96,7 @@ const run = (ctx, extra = {}) => {
   const lock = join(ctx.dir, "lock.json");
   const result = spawnSync("bash", [script], {
     encoding: "utf8",
-    env: {
+    env: withoutGit({
       PATH: `${ctx.bin}:${process.env.PATH}`,
       HOME: ctx.dir,
       MIRROR: "ghcr.io/corekraft/kore/mirror",
@@ -104,7 +109,7 @@ const run = (ctx, extra = {}) => {
       GITHUB_STEP_SUMMARY: summary,
       FAKE_STORE: ctx.store,
       ...extra,
-    },
+    }),
   });
   return {
     ...result,
