@@ -69,7 +69,9 @@
       "in-cluster-ca": false,
       "platform-shared-gateway": false,
       "golden-path-signin": false,
-      "keycloak-public-route": false
+      "keycloak-public-route": false,
+      "external-gateway": false,
+      "external-gateway-static-listener": false
     },
   "backup":
     {
@@ -91,6 +93,9 @@
   "componentValues":
     {
       "kore-image-policy": ["infra/environments/prod/values/image-policy.yaml"],
-      "sealed-secrets": ["infra/environments/prod/values/mirror/sealed-secrets.yaml"]
+      "kore-platform-config":
+        ["infra/environments/prod/values/platform-config.yaml"],
+      "sealed-secrets":
+        ["infra/environments/prod/values/mirror/sealed-secrets.yaml"]
     }
 }

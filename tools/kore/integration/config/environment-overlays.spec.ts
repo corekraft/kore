@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 import { test } from "vitest";
 import { flagEntry, loadRepository } from "../../src/config/index.js";
 
@@ -111,6 +113,65 @@ test("every feature the nonprod and prod overlays declare applies to that overla
         `${flag} does not apply to ${name}`,
       );
     }
+  }
+});
+
+test("the nonprod and prod overlays declare the external gateway flags, each one off", async () => {
+  const declared = [
+    "external-gateway-static-listener",
+    "external-gateway",
+    "keycloak-public-route",
+  ];
+  for (const name of ["nonprod", "prod"]) {
+    const { environment } = await loadRepository(name);
+    for (const flag of declared) {
+      assert.equal(environment.features?.[flag], false, `${name} ${flag}`);
+    }
+  }
+});
+
+test("the nonprod and prod overlays declare the sign-in, shared gateway, cluster IP and DNS flags, each with a value", async () => {
+  const declared = [
+    "golden-path-signin",
+    "platform-shared-gateway",
+    "gateway-cluster-ip",
+    "platform-dns-fixed-service",
+  ];
+  for (const name of ["nonprod", "prod"]) {
+    const { environment } = await loadRepository(name);
+    for (const flag of declared) {
+      assert.equal(
+        typeof environment.features?.[flag],
+        "boolean",
+        `${name} ${flag}`,
+      );
+    }
+  }
+});
+
+test("the nonprod and prod overlays point kore-platform-config at their own platform-config values file", async () => {
+  for (const name of ["nonprod", "prod"]) {
+    const { environment } = await loadRepository(name);
+    assert.deepEqual(environment.componentValues?.["kore-platform-config"], [
+      `infra/environments/${name}/values/platform-config.yaml`,
+    ]);
+  }
+});
+
+test("the nonprod and prod platform-config values carry the external gateway issuer and HTTPS node port", async () => {
+  for (const name of ["nonprod", "prod"]) {
+    const repository = await loadRepository(name);
+    const path = join(
+      repository.root,
+      `infra/environments/${name}/values/platform-config.yaml`,
+    );
+    const values = JSON.parse(await readFile(path, "utf8")) as {
+      externalGateway?: unknown;
+    };
+    assert.deepEqual(values.externalGateway, {
+      issuer: "letsencrypt-staging",
+      service: { httpsNodePort: 30444 },
+    });
   }
 });
 
