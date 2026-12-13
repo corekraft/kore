@@ -1,7 +1,12 @@
-import { featureEnabled, overlayRealDomainFlag } from "./features.js";
+import {
+  featureEnabled,
+  overlayRealDomainFlag,
+  overlayRealDomainProdFlag,
+} from "./features.js";
 import type { Environment } from "./types.js";
 
 type HeldValues = {
+  flag: string;
   domain: string;
   internalDomain: string;
   externalIssuer?: string;
@@ -11,6 +16,7 @@ const heldValuesByEnvironment: ReadonlyMap<string, HeldValues> = new Map([
   [
     "nonprod",
     {
+      flag: overlayRealDomainFlag,
       domain: "kore.internal",
       internalDomain: "internal.kore.internal",
       externalIssuer: "letsencrypt-staging",
@@ -19,6 +25,7 @@ const heldValuesByEnvironment: ReadonlyMap<string, HeldValues> = new Map([
   [
     "prod",
     {
+      flag: overlayRealDomainProdFlag,
       domain: "kore.internal",
       internalDomain: "internal.kore.internal",
     },
@@ -30,8 +37,8 @@ export function gateOverlayRealDomain(environment: Environment): Environment {
   if (
     held === undefined ||
     environment.platform === undefined ||
-    environment.features?.[overlayRealDomainFlag] === undefined ||
-    featureEnabled(environment, overlayRealDomainFlag)
+    environment.features?.[held.flag] === undefined ||
+    featureEnabled(environment, held.flag)
   ) {
     return environment;
   }

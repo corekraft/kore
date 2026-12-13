@@ -113,9 +113,9 @@ test("the nonprod and prod overlays hold a placeholder platform name, its intern
   }
 });
 
-test("the prod overlay keeps its real platform domains while overlay-real-domain is on", async () => {
+test("the prod overlay keeps its real platform domains while overlay-real-domain-prod is on", async () => {
   const { environment } = await loadRepository("prod", undefined, {
-    features: { "overlay-real-domain": true },
+    features: { "overlay-real-domain-prod": true },
   });
   assert.deepEqual(environment.platform, {
     domain: "corekraft.ca",

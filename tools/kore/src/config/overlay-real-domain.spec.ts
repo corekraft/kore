@@ -92,13 +92,13 @@ const prodGateways = {
   },
 };
 
-test("holds the prod domains at their placeholders while overlay-real-domain is off, and keeps the prod external issuer", () => {
+test("holds the prod domains at their placeholders while overlay-real-domain-prod is off, and keeps the prod external issuer", () => {
   vi.mocked(featureEnabled).mockReturnValue(false);
   expect(
     gateOverlayRealDomain(
       fakeEnvironment({
         name: "prod",
-        features: { "overlay-real-domain": false },
+        features: { "overlay-real-domain-prod": false },
         platform: prodPlatform,
         gateways: prodGateways,
       }),
@@ -106,7 +106,7 @@ test("holds the prod domains at their placeholders while overlay-real-domain is 
   ).toStrictEqual(
     fakeEnvironment({
       name: "prod",
-      features: { "overlay-real-domain": false },
+      features: { "overlay-real-domain-prod": false },
       platform: {
         domain: "kore.internal",
         internalDomain: "internal.kore.internal",
@@ -117,15 +117,48 @@ test("holds the prod domains at their placeholders while overlay-real-domain is 
   );
 });
 
-test("keeps the prod domains and external issuer while overlay-real-domain is on", () => {
+test("keeps the prod domains and external issuer while overlay-real-domain-prod is on", () => {
   vi.mocked(featureEnabled).mockReturnValue(true);
   const environment = fakeEnvironment({
     name: "prod",
-    features: { "overlay-real-domain": true },
+    features: { "overlay-real-domain-prod": true },
     platform: prodPlatform,
     gateways: prodGateways,
   });
   expect(gateOverlayRealDomain(environment)).toStrictEqual(environment);
+});
+
+test("holds the prod domains while only the nonprod overlay-real-domain flag is on, because prod keys on its own flag", () => {
+  vi.mocked(featureEnabled).mockImplementation(
+    (_environment, flag) => flag === "overlay-real-domain",
+  );
+  expect(
+    gateOverlayRealDomain(
+      fakeEnvironment({
+        name: "prod",
+        features: {
+          "overlay-real-domain": true,
+          "overlay-real-domain-prod": false,
+        },
+        platform: prodPlatform,
+        gateways: prodGateways,
+      }),
+    ),
+  ).toStrictEqual(
+    fakeEnvironment({
+      name: "prod",
+      features: {
+        "overlay-real-domain": true,
+        "overlay-real-domain-prod": false,
+      },
+      platform: {
+        domain: "kore.internal",
+        internalDomain: "internal.kore.internal",
+        organizationId: "platform",
+      },
+      gateways: prodGateways,
+    }),
+  );
 });
 
 test("leaves an overlay that does not declare overlay-real-domain unchanged, so local, vps and managed-example keep their domains", () => {

@@ -34,6 +34,7 @@ export const flagsOnByEnvironment: Readonly<
     "epyc-public-ports",
     "overlay-mirror-values",
     "overlay-real-domain",
+    "overlay-real-domain-prod",
     "platform-argocd-delivery",
     "platform-organization-service-apis",
     "postgresql-image-mirror",
