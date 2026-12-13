@@ -17,7 +17,14 @@ export const flagsOnByEnvironment: Readonly<
     "sealed-secrets",
     "undercurrent-delivery",
   ],
-  prod: ["platform-argocd-delivery", "platform-organization-service-apis"],
+  prod: [
+    "epyc-ingress-play-vars",
+    "epyc-ingress-proxy",
+    "epyc-ingress-sni-routes",
+    "epyc-public-ports",
+    "platform-argocd-delivery",
+    "platform-organization-service-apis",
+  ],
 };
 
 export const overlaysWithFlagsOn = ["nonprod", "prod"] as const;

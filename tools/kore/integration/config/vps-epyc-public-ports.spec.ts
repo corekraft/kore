@@ -88,9 +88,9 @@ test("the kore-epyc play reads the prod overlay's epyc-public-ports feature into
   );
 });
 
-test("the epyc-public-ports feature is off in the prod overlay, and the flag catalog applies it to prod only", async () => {
+test("the epyc-public-ports feature is on in the prod overlay, and the flag catalog applies it to prod only", async () => {
   const { environment } = await loadRepository("prod");
-  assert.equal(environment.features?.["epyc-public-ports"], false);
+  assert.equal(environment.features?.["epyc-public-ports"], true);
   const catalog: { flags: { name: string; applies: string[] }[] } = JSON.parse(
     await readRepo("infra/catalog/flags.yaml"),
   );
