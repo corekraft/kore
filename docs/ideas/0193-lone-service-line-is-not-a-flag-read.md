@@ -11,7 +11,7 @@ hypothesis-direction: down
 hypothesis-window: 14d
 guard-metric: outcomes.reverts.rate
 issue: https://github.com/corekraft/kore/issues/3914
-parent: 0152
+parent: #3956
 ---
 
 # Idea 0193: The feature-flagged check does not read a lone service name line as a flag

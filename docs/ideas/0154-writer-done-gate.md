@@ -10,7 +10,7 @@ hypothesis-metric: sendBacksPerMergedChange.current
 hypothesis-direction: down
 hypothesis-window: 28d
 guard-metric: leadTimePerMergedChange.current
-parent: 0152
+parent: #3956
 issue: https://github.com/corekraft/kore/issues/3984
 ---
 
