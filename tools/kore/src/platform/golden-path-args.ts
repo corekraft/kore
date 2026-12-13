@@ -50,6 +50,7 @@ export function goldenPathArgs(
       : []),
     ...appImagesArgs(golden),
     ...appMigrationsArgs(repository, golden),
+    ...excludedServicesArgs(golden),
     ...claimedNamesArgs(golden),
     ...listenerArgs(golden),
     ...(golden.goldenPathExternalFrontend
@@ -104,6 +105,17 @@ function appMigrationsArgs(
   return golden.appMigrations === undefined
     ? []
     : ["--set-json", `appMigrations=${JSON.stringify(golden.appMigrations)}`];
+}
+
+function excludedServicesArgs(
+  golden: GoldenPathDeliveryValuesWithMigrations,
+): string[] {
+  return golden.excludedServices === undefined
+    ? []
+    : [
+        "--set-json",
+        `excludedServices=${JSON.stringify(golden.excludedServices)}`,
+      ];
 }
 
 function listenerArgs(golden: GoldenPathDeliveryValues): string[] {
