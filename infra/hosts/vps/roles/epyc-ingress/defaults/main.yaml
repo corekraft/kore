@@ -1,4 +1,17 @@
 epyc_ingress_proxy: false
 epyc_ingress_package_version: 3.0.11-1+deb13u5
-epyc_ingress_routes: []
+epyc_ingress_sni_routes_flag: false
+epyc_ingress_sni_routes:
+  - match: exact
+    name: undercurrent.platform.corekraft.ca
+    cluster: kore-prod
+  - match: exact
+    name: keycloak.platform.corekraft.ca
+    cluster: kore-prod
+  - match: suffix
+    name: platform.nonprod.corekraft.ca
+    cluster: kore-nonprod
+  - match: suffix
+    name: platform.corekraft.ca
+    cluster: kore-prod
 epyc_ingress_node_ports: {}
