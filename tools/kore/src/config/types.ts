@@ -1,4 +1,4 @@
-import type { ChartDeliveryValues } from "./chart-delivery.js";
+import type { ChartDeliveryValues, SealedSecrets } from "./chart-delivery.js";
 export type Phase =
   "bootstrap" | "core" | "observability" | "configuration" | "enforcement";
 export type Owner = "kore" | "argocd";
@@ -134,7 +134,7 @@ export interface BackupDeclaration {
   schedule: string;
 }
 
-export interface Environment {
+export interface Environment extends SealedSecrets {
   $schema?: string;
   name: string;
   provider: "k3d" | "managed";

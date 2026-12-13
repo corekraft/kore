@@ -5,6 +5,7 @@ import {
   databaseBackupsDeliveryArgs,
   databaseRoutesDeliveryArgs,
   expandVersions,
+  sealedSecretDeliveryArgs,
   featureHelmArgs,
   gatewayClassName,
   noMatchPolicy,
@@ -99,6 +100,7 @@ function chartDeliveryArgs(
       ? ["--set", "databaseRoleSplit=true"]
       : []),
     ...databaseBackupsDeliveryArgs(delivery),
+    ...sealedSecretDeliveryArgs(delivery),
     ...(delivery.dynamicDdlCredential === true
       ? ["--set", "dynamicDdlCredential=true"]
       : []),
