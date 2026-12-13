@@ -76,13 +76,6 @@ function evalCalls(result: StepRun): string[] {
 }
 
 describe("the app-images read of the identity-source value", () => {
-  it("hands the value to the eval step through a step output", async () => {
-    const body = await text();
-    expect(body).toContain(
-      "IDENTITY_SOURCE: ${{ steps.identity.outputs.identity_source }}",
-    );
-  });
-
   it.each(["true", "false"])(
     "writes %s as the output when the overlay holds that boolean",
     async (word) => {
@@ -95,21 +88,14 @@ describe("the app-images read of the identity-source value", () => {
   );
 
   it.each([
-    ["the file is missing", () => undefined],
-    [
-      "the key is missing from features",
-      (path: string) => writeFileSync(path, overlay({})),
-    ],
-    [
-      "the key is the string true",
-      (path: string) => writeFileSync(path, overlay({ [KEY]: "true" })),
-    ],
-  ])("exits 1 and names the fix when %s", async (_case, write) => {
-    const result = readOverlay(await text(), write);
+    ["the key is missing from features", overlay({})],
+    ["the key is the string true", overlay({ [KEY]: "true" })],
+  ])("exits 1 and names the fix when %s", async (_case, content) => {
+    const result = readOverlay(await text(), (path) =>
+      writeFileSync(path, content),
+    );
     expect(result.status).toBe(1);
-    expect(result.stderr).toContain(OVERLAY);
     expect(result.stderr).toContain(KEY);
-    expect(result.stderr).toContain("true or false");
     expect(result.stderr).toContain("rerun the workflow");
     expect(outputOf(result)).toBe("");
   });

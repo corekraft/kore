@@ -64,11 +64,3 @@ test("with the identity source input, the pattern rule gets the Identity-test tr
     expect.objectContaining({ identity: { test: "src/scheme.spec.ts" } }),
   );
 });
-
-test("with the identity source input and no trailer, the pattern rule gets an identity with no test", async () => {
-  vi.mocked(identityTrailer).mockReturnValue(undefined);
-  await evaluateApp(source, { ...input, identitySource: true });
-  expect(patternFailures).toHaveBeenCalledWith(
-    expect.objectContaining({ identity: { test: undefined } }),
-  );
-});

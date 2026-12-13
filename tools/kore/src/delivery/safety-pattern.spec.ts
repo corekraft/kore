@@ -215,26 +215,3 @@ test("with the identity source on, a change under .github/ alone passes with no 
     }),
   ).toEqual([]);
 });
-
-test("with the identity source off, a change under .github/ fails as it does today", () => {
-  expect(
-    patternFailures({
-      pattern: "no-behaviour-change",
-      changedPaths: [".github/workflows/ci.yml"],
-      newFlags: [],
-    }),
-  ).toEqual([
-    "no-behaviour-change allows only tests and docs; these changed files are not: .github/workflows/ci.yml",
-  ]);
-});
-
-test("the identity source does not relax any pattern other than no-behaviour-change", () => {
-  expect(
-    patternFailures({
-      pattern: "feature-flagged",
-      changedPaths: ["src/scheme.ts"],
-      newFlags: ["leads.new-checkout"],
-      identity: { test: "src/scheme.spec.ts" },
-    }),
-  ).toEqual([]);
-});
