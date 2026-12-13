@@ -172,6 +172,12 @@ spec:
               value: {{ .namespace | quote }}
             - name: ingress.sharedGateway.domain
               value: {{ .domain | quote }}
+            {{- with .externalParent }}
+            - name: ingress.sharedGateway.externalParent.name
+              value: {{ .name | quote }}
+            - name: ingress.sharedGateway.externalParent.namespace
+              value: {{ .namespace | quote }}
+            {{- end }}
             {{- end }}
             {{- end }}
             {{- with .Values.signin }}

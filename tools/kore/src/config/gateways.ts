@@ -5,6 +5,7 @@ import {
   serviceListenerSetsFlag,
   suborgGatewayListenersFlag,
 } from "./features.js";
+import * as routeParent from "./gateways-route-external-parent.js";
 import { externalGatewaySuborgRoutesErrors } from "./gateways-suborg-routes.js";
 import type { Environment, GatewayEntry, GatewayRef } from "./types.js";
 
@@ -95,6 +96,7 @@ export function sharedGatewayArgs(
     ...(component === "kore-platform-backstage"
       ? []
       : [["domain", servesSuborgs ? domain : `${organizationId}.${domain}`]]),
+    ...routeParent.fields(environment, component),
   ].flatMap(([field, value]) => ["--set-string", `${key}.${field}=${value}`]);
 }
 
@@ -293,5 +295,6 @@ export function gatewayErrors(environment: Environment): string[] {
     ...domainErrors(environment),
     ...listenerSetIssuerErrors(environment),
     ...externalGatewaySuborgRoutesErrors(environment),
+    ...routeParent.errors(environment),
   ];
 }
