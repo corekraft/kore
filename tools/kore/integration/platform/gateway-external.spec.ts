@@ -233,17 +233,32 @@ test("with service-listener-sets off neither Gateway carries an allowedListeners
   assert.doesNotMatch(output, /allowedListeners/);
 });
 
-test("external-gateway on with service-listener-sets off is refused, naming both flags", async () => {
+test("external-gateway on with service-listener-sets off is not refused for service-listener-sets, since the catalog names it no prerequisite", async () => {
+  const base = await loadRepository("vps");
+  const features = {
+    "platform-shared-gateway": true,
+    "external-gateway": true,
+    "service-listener-sets": false,
+  };
+  const refusal = await validateRepository(withFeatures(base, features)).then(
+    () => "",
+    String,
+  );
+  assert.doesNotMatch(refusal, /service-listener-sets/);
+});
+
+test("external-gateway-suborg-routes on with service-listener-sets off is refused, naming both flags, so the suborg routes still need service-listener-sets", async () => {
   const base = await loadRepository("vps");
   await assert.rejects(
     validateRepository(
       withFeatures(base, {
         "platform-shared-gateway": true,
         "external-gateway": true,
+        "external-gateway-suborg-routes": true,
         "service-listener-sets": false,
       }),
     ),
-    /external-gateway.*service-listener-sets|service-listener-sets.*external-gateway/s,
+    /external-gateway-suborg-routes.*service-listener-sets|service-listener-sets.*external-gateway-suborg-routes/s,
   );
 });
 
