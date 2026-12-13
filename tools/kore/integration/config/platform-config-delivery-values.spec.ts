@@ -94,3 +94,28 @@ test("a values file that is not valid YAML fails the render, naming the release,
   const message = await failure(platformConfig(["gateway: [unclosed"]));
   assert.match(message, /kore-platform-config/);
 });
+
+async function platformConfigApplication(...set: string[]): Promise<string> {
+  const docs = (await render(...set)).filter((d) =>
+    /^kind: Application$/m.test(d),
+  );
+  const found = docs.find((d) => /^ {2}name: kore-platform-config$/m.test(d));
+  assert.ok(found, "the kore-platform-config Application renders");
+  return found;
+}
+
+test("with an external issuer given, the kore-platform-config Application takes the externalGateway.issuer parameter, so Argo CD issues the external wildcard Certificate on that issuer", async () => {
+  const application = await platformConfigApplication(
+    "--set-string",
+    "externalGatewayIssuer=letsencrypt-staging",
+  );
+  assert.match(
+    application,
+    /name: "externalGateway\.issuer"\n\s+value: "letsencrypt-staging"/,
+  );
+});
+
+test("with no external issuer given, the kore-platform-config Application carries no externalGateway.issuer parameter, so its parameters are unchanged", async () => {
+  const application = await platformConfigApplication();
+  assert.doesNotMatch(application, /externalGateway\.issuer/);
+});
