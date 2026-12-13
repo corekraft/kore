@@ -16,11 +16,12 @@ import { git } from "./kore-repository.js";
 export type GoldenPathDeliveryValuesWithMigrations =
   GoldenPathDeliveryValues & {
     appMigrations?: string[];
+    excludedServices?: string[];
   };
 
 const releaseSuffix = ".release.json";
 
-async function listing(
+export async function listing(
   repository: Repository,
   runner: Runner,
   revision: string,
@@ -42,7 +43,7 @@ function hasCommand(spec: Record<string, unknown>): boolean {
   return Array.isArray(command) ? command.length > 0 : Boolean(command);
 }
 
-async function recordSpec(
+export async function recordSpec(
   repository: Repository,
   runner: Runner,
   revision: string,
@@ -59,11 +60,11 @@ async function recordSpec(
   }
 }
 
-function serviceName(file: string): string {
+export function serviceName(file: string): string {
   return posix.basename(file, posix.extname(file));
 }
 
-function appliesTo(spec: Record<string, unknown>, environment: string) {
+export function appliesTo(spec: Record<string, unknown>, environment: string) {
   const environments = spec["environments"];
   return !Array.isArray(environments) || environments.includes(environment);
 }
