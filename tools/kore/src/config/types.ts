@@ -1,4 +1,5 @@
 import type { ChartDeliveryValues, SealedSecrets } from "./chart-delivery.js";
+import type { GoldenPathIngressValues } from "./golden-path-ingress.js";
 export type Phase =
   "bootstrap" | "core" | "observability" | "configuration" | "enforcement";
 export type Owner = "kore" | "argocd";
@@ -255,13 +256,7 @@ export interface GoldenPathDeliveryValues {
   templateImages: Record<string, { image: string; digest: string }>;
   appImages?: Record<string, { frontend: string; bff: string }>;
   claimedNames?: Record<string, string[]>;
-  ingress: {
-    platformDomain: string;
-    gatewayClassName: string;
-    internalDomain?: string;
-    internalGateway?: { name: string; namespace: string };
-    externalGateway?: { name: string; namespace: string; issuer?: string };
-  };
+  ingress: GoldenPathIngressValues;
   serviceListenerSets?: boolean;
   goldenPathExternalFrontend?: boolean;
   goldenPathSessionClaimPruneGuard?: boolean;
