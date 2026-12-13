@@ -84,6 +84,17 @@ test("the nonprod and prod overlays declare the acme-dns01 and acme-issuers flag
   }
 });
 
+test("the nonprod and prod overlays keep the external-gateway-static-listener flag off", async () => {
+  for (const name of ["nonprod", "prod"]) {
+    const { environment } = await loadRepository(name);
+    assert.equal(
+      environment.features?.["external-gateway-static-listener"],
+      false,
+      `${name} external-gateway-static-listener`,
+    );
+  }
+});
+
 test("the nonprod and prod overlays hold a placeholder platform name, its internal domain, and the external gateway", async () => {
   const issuers: Record<string, string> = {
     nonprod: "letsencrypt-production",
