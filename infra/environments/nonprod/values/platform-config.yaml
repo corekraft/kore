@@ -1,5 +1,16 @@
 {
   "environment": "nonprod",
-  "gateway": { "service": { "type": "ClusterIP" } },
-  "issuer": { "name": "kore-local-ca" }
+  "gateway": {
+    "service": {
+      "type": "ClusterIP"
+    }
+  },
+  "issuer": {
+    "name": "kore-local-ca"
+  },
+  "externalGateway": {
+    "service": {
+      "httpsNodePort": 30444
+    }
+  }
 }
