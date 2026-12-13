@@ -5,7 +5,7 @@ expected-outcome: The main session's pane sends are signed; the flow report's si
 measurement: No live run was performed. The owner waived the live-run proof for signed-main-sends in their own comment on issue 939 and asked for the outcome to be recorded as owner-directed and unverified so the flag can be activated. Evidence comment on issue 939.
 safety-pattern: dark-launched
 date: 2026-11-18
-parent: 0021
+parent: #938
 issue: https://github.com/corekraft/kore/issues/1099
 outcome: confirmed
 ---
