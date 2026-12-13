@@ -124,6 +124,13 @@ test("with the proxy flag off, the render writes no HAProxy config", async () =>
   assert.equal(await renderIngress({}), null);
 });
 
+test("the prod overlay's epyc-ingress-proxy flag is false, so the SNI routes it holds render no config", async () => {
+  const { environment } = await loadRepository("prod");
+  const overlayValue = environment.features?.["epyc-ingress-proxy"];
+  assert.equal(overlayValue, false);
+  assert.equal(await renderIngress({ epyc_ingress_proxy: overlayValue }), null);
+});
+
 test("with the proxy flag on, the proxy listens on TCP 443 of the public interface only", async () => {
   const rendered = (await renderIngress(proxyOn)) ?? "";
   assertRule(rendered, `bind :443 interface ${publicInterface}`);
