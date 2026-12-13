@@ -1,0 +1,14 @@
+---
+- name: Render the kore-epyc ingress proxy config for the render check
+  hosts: localhost
+  gather_facts: false
+  vars_files:
+    - ../roles/epyc-vms/defaults/main.yaml
+    - ../roles/epyc-ingress/defaults/main.yaml
+  tasks:
+    - name: Render the HAProxy config
+      ansible.builtin.template:
+        src: ../roles/epyc-ingress/templates/haproxy.cfg.j2
+        dest: "{{ out }}"
+        mode: "0600"
+      when: epyc_ingress_proxy | bool
