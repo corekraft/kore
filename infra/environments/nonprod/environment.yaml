@@ -75,7 +75,7 @@
       "pvc-ownership-admission": false,
       "service-probes": false,
       "workload-defaults-admission": false,
-      "app-image-ghcr-pull": true,
+      "app-image-ghcr-pull": false,
       "app-route-external-parent": true,
       "app-env-record-filter": true,
       "migration-waits-for-release": true,
