@@ -88,9 +88,20 @@ const isValueKey = (key: string): key is keyof GoldenPathDeliveryValues =>
 
 const keys = Object.keys(settings).filter(isValueKey);
 
-test.each(keys)(
+const withoutArgument: ReadonlySet<keyof GoldenPathDeliveryValues> = new Set([
+  "preview",
+]);
+
+test.each(keys.filter((key) => !withoutArgument.has(key)))(
   "setting %s in the golden-path values changes the helm arguments, so the chart receives it",
   (key) => {
     expect(argsFor(settings[key])).not.toEqual(argsFor({}));
+  },
+);
+
+test.each([...withoutArgument])(
+  "%s is a known value with no helm argument; when it gains one, remove it from the list",
+  (key) => {
+    expect(argsFor(settings[key])).toEqual(argsFor({}));
   },
 );

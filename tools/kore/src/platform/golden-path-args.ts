@@ -62,7 +62,6 @@ export function goldenPathArgs(
       ? ["--set", "goldenPathExternalFrontend=true"]
       : []),
     ...sessionClaimPruneGuardArgs(repository, golden),
-    ...previewArgs(golden),
   ];
 }
 
@@ -75,12 +74,6 @@ function sessionClaimPruneGuardArgs(
   ] === true && golden.goldenPathSessionClaimPruneGuard === true
     ? ["--set", "goldenPathSessionClaimPruneGuard=true"]
     : [];
-}
-
-function previewArgs(golden: GoldenPathDeliveryValues): string[] {
-  return golden.preview === undefined
-    ? []
-    : ["--set-json", `preview=${JSON.stringify(golden.preview)}`];
 }
 
 function revisionArgs(golden: GoldenPathDeliveryValues): string[] {
