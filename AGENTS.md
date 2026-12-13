@@ -147,6 +147,11 @@ the plans and ADRs record why. Find them through
 ## Changes
 
 - **Conventional Commits,** lowercase imperative subjects. Enforced on commit.
+- **Commits carry the owner's identity.** Every lane and agent commits as
+  `Jun Jose <junners@users.noreply.github.com>`, whatever gh account it pushes
+  with, so each commit counts as the owner's contribution. Never set a
+  repository-local or worktree `user.name` or `user.email`; the agents role sets
+  the global one. Name the role in a trailer, never in the author.
 - **Typecheck, lint, format, and related unit tests pass before a commit or in CI `check`.**
   With `related-tests-in-ci` and `type-aware-lint-in-ci` on in the local overlay, the
   commit hook typechecks each package the commit changes (`tools/kore` also for `apps/`
