@@ -92,6 +92,12 @@ function chartDeliveryArgs(
     ...(delivery.externalGatewayAdmission === true
       ? ["--set", "externalGatewayAdmission=true"]
       : []),
+    ...(delivery.externalGatewayIssuer === undefined
+      ? []
+      : [
+          "--set-string",
+          `externalGatewayIssuer=${delivery.externalGatewayIssuer}`,
+        ]),
     ...(delivery.syncWindow === true ? ["--set", "syncWindow=true"] : []),
     ...(delivery.serviceClassInstances === true
       ? ["--set", "serviceClassInstances=true"]
