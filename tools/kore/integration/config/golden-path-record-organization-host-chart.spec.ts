@@ -96,9 +96,10 @@ test("with app-host-platform-organization off, the local rendered host keeps the
   expect(host).toBe(`${service}.{{ .spec.organization }}.${domain}`);
 });
 
-test("the nonprod and prod overlays keep app-host-platform-organization off", async () => {
-  for (const name of ["nonprod", "prod"]) {
+test("the nonprod overlay turns app-host-platform-organization on, and the prod overlay keeps it off", async () => {
+  const expected = { nonprod: true, prod: false };
+  for (const [name, value] of Object.entries(expected)) {
     const { environment } = await loadRepository(name);
-    expect(environment.features?.[flag], name).toBe(false);
+    expect(environment.features?.[flag], name).toBe(value);
   }
 });

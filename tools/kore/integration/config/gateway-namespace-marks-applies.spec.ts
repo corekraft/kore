@@ -24,12 +24,13 @@ test("a nonprod overlay that sets gateway-namespace-marks false passes validatio
   assert.equal(message, "");
 });
 
-test("the real nonprod and prod overlays set gateway-namespace-marks false, and each passes validation", async () => {
-  for (const name of ["nonprod", "prod"]) {
+test("the nonprod overlay sets gateway-namespace-marks on and the prod overlay sets it off, and each passes validation", async () => {
+  const expected = { nonprod: true, prod: false };
+  for (const [name, value] of Object.entries(expected)) {
     const repository = await loadRepository(name);
     assert.equal(
       repository.environment.features?.["gateway-namespace-marks"],
-      false,
+      value,
       name,
     );
     assert.equal(await rejectionOf(repository), "", name);

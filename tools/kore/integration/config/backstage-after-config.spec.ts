@@ -12,13 +12,17 @@ const mainBackstageDependencies = [
   "kore-crossplane-functions",
 ];
 
-test("a repository loaded for nonprod with the flag off keeps main's dependencies for kore-platform-backstage", async () => {
+test("a repository loaded for nonprod, where backstage-after-config is on, lists kore-platform-config and kore-platform-dns after main's dependencies for kore-platform-backstage", async () => {
   const repository = await loadRepository("nonprod");
   const backstage = repository.catalog.components.find(
     (component) => component.name === "kore-platform-backstage",
   );
 
-  expect(backstage?.dependencies).toEqual(mainBackstageDependencies);
+  expect(backstage?.dependencies).toEqual([
+    ...mainBackstageDependencies,
+    "kore-platform-config",
+    "kore-platform-dns",
+  ]);
 });
 
 test("with the flag on for nonprod, kore-platform-backstage installs after kore-platform-config and kore-platform-dns, and no cycle stops the order", async () => {
