@@ -55,7 +55,9 @@ repository.
 _Avoid_: Onboarding, auto-registration
 
 **Rendered chart**:
-The Helm chart the Kore API renders from one service's tenant objects for one
-environment. It is signed with cosign, pushed to the Kore registry, and synced
-by Argo CD by its digest.
+The Helm chart of one app version, the same for every environment. Each
+environment adds only its hostname, replica count, flag state and secret
+references, which Argo CD combines with the chart through an inline values
+object. The chart is signed with cosign, pushed to the Kore registry, and
+synced by Argo CD by its digest.
 _Avoid_: Manifest bundle, release
