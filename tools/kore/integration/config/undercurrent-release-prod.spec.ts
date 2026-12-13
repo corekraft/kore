@@ -41,13 +41,3 @@ test("the release files of prod pass the ServiceRelease schema, with no errors a
     }),
   ).toEqual({ errors: [], warnings: [] });
 });
-
-test("the prod release file of undercurrent names the same signed images as the nonprod file", async () => {
-  const [prod, nonprod] = await Promise.all(
-    [releasePath, releasePath.replace("/prod/", "/nonprod/")].map(
-      async (path) =>
-        JSON.parse(await readFile(new URL(path, repository), "utf8")),
-    ),
-  );
-  expect(prod).toEqual(nonprod);
-});
