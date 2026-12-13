@@ -17,6 +17,20 @@ test("openbao applies to the nonprod and prod overlays, and stays off local and 
   assert.deepEqual(openbao?.notApplicable, ["local", "managed-example"]);
 });
 
+test("in-cluster-ca applies to the nonprod and prod overlays in the flag catalog", async () => {
+  const { flags } = await loadRepository("local");
+  const entry = flagEntry(flags, "in-cluster-ca");
+  assert.ok(entry?.applies.includes("nonprod"));
+  assert.ok(entry?.applies.includes("prod"));
+});
+
+test("gateway-namespace-marks applies to the nonprod and prod overlays in the flag catalog, so a managed run marks the Gateway namespace for Helm", async () => {
+  const { flags } = await loadRepository("local");
+  const entry = flagEntry(flags, "gateway-namespace-marks");
+  assert.ok(entry?.applies.includes("nonprod"));
+  assert.ok(entry?.applies.includes("prod"));
+});
+
 test("database-backups applies to the nonprod and prod overlays, and stays off local and managed-example", async () => {
   const { flags } = await loadRepository("local");
   const backups = flagEntry(flags, "database-backups");
