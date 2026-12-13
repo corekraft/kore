@@ -90,7 +90,7 @@ test("the claimed names are passed alongside the database values", async () => {
   });
 });
 
-test("the migration list is passed alongside the other derived values, read at the revision", async () => {
+test("with the databases flag on, the migration list is passed alongside the other derived values, read at the revision", async () => {
   vi.mocked(appMigrationValues).mockResolvedValue({
     appMigrations: ["undercurrent"],
   });
@@ -101,6 +101,23 @@ test("the migration list is passed alongside the other derived values, read at t
 
   expect(values).toMatchObject({ appMigrations: ["undercurrent"] });
   expect(appMigrationValues).toHaveBeenCalledWith(repository, runner, revision);
+});
+
+test("with the databases flag off, no migration list is read and nothing is refused, even for a Service with a migration command", async () => {
+  vi.mocked(appMigrationValues).mockRejectedValue(
+    new Error("refused: a Service has spec.migration.command"),
+  );
+  const { runner } = fakeRunner();
+
+  const values = await derivedValues(
+    repositoryWith(false),
+    runner,
+    revision,
+    templates,
+  );
+
+  expect(values).not.toHaveProperty("appMigrations");
+  expect(appMigrationValues).not.toHaveBeenCalled();
 });
 
 test("while the record-organization-host flag is on, each host takes the Service record's organization", () => {

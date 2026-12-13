@@ -21,15 +21,20 @@ const golden = {
 
 const goldenComponent = fakeComponent({ name: "kore-golden-path-delivery" });
 
-function argsWith(extra: Record<string, unknown>) {
+function argsWith(extra: Record<string, unknown>, databases: boolean) {
   return goldenPathArgs(
-    { ...fakeRepository(), goldenPathDelivery: { ...golden, ...extra } },
+    {
+      ...fakeRepository({
+        features: { "golden-path-databases": databases },
+      }),
+      goldenPathDelivery: { ...golden, ...extra },
+    },
     goldenComponent,
   );
 }
 
-test("with appMigrations, the arguments pass the names as a JSON array, so the chart reads the list", () => {
-  const args = argsWith({ appMigrations: ["ledger", "undercurrent"] });
+test("with the databases flag on and appMigrations, the arguments pass the names as a JSON array, so the chart reads the list", () => {
+  const args = argsWith({ appMigrations: ["ledger", "undercurrent"] }, true);
 
   expect(args).toContain('appMigrations=["ledger","undercurrent"]');
   expect(
@@ -37,6 +42,14 @@ test("with appMigrations, the arguments pass the names as a JSON array, so the c
   ).toBe("--set-json");
 });
 
+test("with the databases flag off, no appMigrations argument is passed, even when the list exists", () => {
+  const args = argsWith({ appMigrations: ["ledger"] }, false);
+
+  expect(args.some((arg) => arg.includes("appMigrations"))).toBe(false);
+});
+
 test("without appMigrations, the arguments carry no appMigrations argument, so the render is unchanged", () => {
-  expect(argsWith({}).some((arg) => arg.includes("appMigrations"))).toBe(false);
+  expect(argsWith({}, true).some((arg) => arg.includes("appMigrations"))).toBe(
+    false,
+  );
 });

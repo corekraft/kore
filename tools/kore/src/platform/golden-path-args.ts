@@ -1,7 +1,8 @@
-import type {
-  Component,
-  GoldenPathDeliveryValues,
-  Repository,
+import {
+  goldenPathDatabasesFlag,
+  type Component,
+  type GoldenPathDeliveryValues,
+  type Repository,
 } from "../config/index.js";
 import type { GoldenPathDeliveryValuesWithMigrations } from "./golden-path-delivery-app-migrations.js";
 
@@ -48,7 +49,7 @@ export function goldenPathArgs(
       ? ["--set", "undercurrentDelivery=true"]
       : []),
     ...appImagesArgs(golden),
-    ...appMigrationsArgs(golden),
+    ...appMigrationsArgs(repository, golden),
     ...claimedNamesArgs(golden),
     ...listenerArgs(golden),
     ...(golden.goldenPathExternalFrontend
@@ -94,8 +95,12 @@ function appImagesArgs(golden: GoldenPathDeliveryValues): string[] {
 }
 
 function appMigrationsArgs(
+  repository: Repository,
   golden: GoldenPathDeliveryValuesWithMigrations,
 ): string[] {
+  if (repository.environment.features?.[goldenPathDatabasesFlag] !== true) {
+    return [];
+  }
   return golden.appMigrations === undefined
     ? []
     : ["--set-json", `appMigrations=${JSON.stringify(golden.appMigrations)}`];

@@ -62,8 +62,19 @@ export async function derivedValues(
   return {
     ...databases,
     ...(await claimedNameValues(repository, runner, revision)),
-    ...(await appMigrationValues(repository, runner, revision)),
+    ...(await migrationListValues(repository, runner, revision)),
   };
+}
+
+async function migrationListValues(
+  repository: Repository,
+  runner: Runner,
+  revision: string,
+): Promise<Partial<GoldenPathDeliveryValuesWithMigrations>> {
+  if (repository.environment.features?.[goldenPathDatabasesFlag] !== true) {
+    return {};
+  }
+  return appMigrationValues(repository, runner, revision);
 }
 
 export function recordOrganizationHostValues(environment: Environment): {
