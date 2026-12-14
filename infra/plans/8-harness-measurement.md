@@ -8,7 +8,7 @@ last-verified: 2026-11-12
 
 ## Purpose
 
-Plans 10 to 12 change how Kore is built: tools in place of hand-run steps,
+The [Tools-First Skills Plan](10-tools-first-skills.md), the [Agent Delivery Loop Plan](11-agent-delivery-loop.md) and the [Self-Improving Loop Plan](12-self-improving-loop.md) change how Kore is built: tools in place of hand-run steps,
 agent roles in Herdr panes, and a loop that improves itself. None of them can
 show it helped without a baseline from today's way of working. This plan
 builds the harness package
@@ -50,7 +50,7 @@ and uses it first to measure the delivery loop. Terms follow
 
 - [x] Add a `skill` domain whose `audit` command reports every skill whose
       description exceeds 200 characters or whose body exceeds 25 lines.
-- [x] Run it from kb-check in warn mode (plan 10 step 5 made `--strict` fail on it).
+- [x] Run it from kb-check in warn mode ([Remaining Skills and Enforcement, in the Tools-First Skills Plan](10-tools-first-skills.md#step-5-remaining-skills-and-enforcement) made `--strict` fail on it).
 
 ### Exit Criteria
 
@@ -103,7 +103,7 @@ and uses it first to measure the delivery loop. Terms follow
 
 ### Exit Criteria
 
-- [x] Plans 10 to 12 can each compare their effect against this baseline
+- [x] The [Tools-First Skills Plan](10-tools-first-skills.md), the [Agent Delivery Loop Plan](11-agent-delivery-loop.md) and the [Self-Improving Loop Plan](12-self-improving-loop.md) can each compare their effect against this baseline
       (fields named under Results).
 
 ## Results
@@ -147,7 +147,7 @@ Toil is 0 in every stage.
   orchestrate, write, judge and verify show no active time. The "merge" stage
   is PR opened to PR merged, so it includes the orchestrator's review and fix
   rounds. The `await approval` reading cannot yet separate blocked from
-  ready-and-unclaimed; the next step is to separate them. Plans 10 to 12
+  ready-and-unclaimed; the next step is to separate them. The [Tools-First Skills Plan](10-tools-first-skills.md), the [Agent Delivery Loop Plan](11-agent-delivery-loop.md) and the [Self-Improving Loop Plan](12-self-improving-loop.md)
   compare only the stages that carry data; closing the pane-to-idea join is for
   a later step.
 - **Joins added for this baseline** (design choice, flagged in the PR):
@@ -155,7 +155,7 @@ Toil is 0 in every stage.
   `pr.opened` and `pr.merged` the `idea` of the first issue the PR closes
   (`closingIssuesReferences`), so the merge stage attributes to its idea.
 
-### Fields plans 10 to 12 compare against
+### Fields the Tools-First Skills Plan, the Agent Delivery Loop Plan and the Self-Improving Loop Plan compare against
 
 All from `flow report --json` (version 4), same `--idea` or period scope:
 

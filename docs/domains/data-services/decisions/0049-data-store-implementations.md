@@ -12,7 +12,7 @@ Source: [kore-vision `docs/vision.md` § Data Services, Scoped to the Organizati
 ## Context
 
 Applications see protocols (S3, Kafka, MongoDB, Redis); each environment picks
-the implementation. Plan 1 prefers open-source tools and records exceptions.
+the implementation. The [Local Kubernetes Platform Initialization Plan](../../../../infra/plans/1-initialize.md) prefers open-source tools and records exceptions.
 The MongoDB server is licensed under the SSPL and Redis under RSALv2, SSPL, or
 AGPLv3. Local implementations must run on Minikube and be operated from the
 repository.

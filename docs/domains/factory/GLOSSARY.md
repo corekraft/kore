@@ -580,7 +580,7 @@ _Avoid_: Regression, rollback
 
 **Flow baseline**:
 The waits, work in progress and shares measured over the 14 days to
-2026-11-28, frozen in plan 18, against which each later step's effect is an
+2026-11-28, frozen in the [Product Lanes Plan](../../../infra/plans/18-product-lanes.md), against which each later step's effect is an
 outcome.
 _Avoid_: Benchmark, before-state
 

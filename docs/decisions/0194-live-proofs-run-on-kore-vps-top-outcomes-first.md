@@ -61,11 +61,11 @@ place where proof is gathered.
 
 Until kore can deploy onto kore-vps (#1404), live runs go to one live runner
 on kore-agents, the owner's choice of 2026-12-01 under
-[plan 19](../../infra/plans/19-capability-tiers.md). The tailnet blocks agents
+the [Capability Tiers Plan](../../infra/plans/19-capability-tiers.md). The tailnet blocks agents
 from kore-vps, so no agent can run a proof there today, and every tier 1 and
 tier 2 live run would otherwise have no place to run. The load that made this
 ADR move proofs off kore-agents came from many agent sessions running beside
-them; plan 19 runs one building agent and one runner, and the runner takes one
+them; the [Capability Tiers Plan](../../infra/plans/19-capability-tiers.md) runs one building agent and one runner, and the runner takes one
 live run at a time. The rest of this decision holds: a passing local rehearsal
 at the same head comes first, and each run records its own outcome. Once #1404
 lands, live runs move to kore-vps as decided above.

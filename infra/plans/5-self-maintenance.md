@@ -28,7 +28,7 @@ cluster.
 - The scripts report and propose; a human accepts. Nothing here edits hooks,
   settings, skills, or `AGENTS.md` on its own.
 - New checks start in warn mode and are promoted once the tree is clean, as in
-  plans 3 and 4.
+  the [Agent Harness Plan](3-agent-harness.md) and the [Knowledge Base Plan](4-knowledge.md).
 - Remove before adding. A finding that a skill or rule is unused is as valuable
   as one that a new one is needed.
 - Test first, without a cluster or a live session: fixtures stand in for
@@ -157,7 +157,7 @@ outward-facing, so it is proposed to the user and not done by an agent.
 
 - A remote worker on a VPS, or scheduled cloud agents. Live cluster steps in
   [`2-implementation.md`](./2-implementation.md) are still open, and
-  transcripts are local, as noted in plan 3.
+  transcripts are local, as noted in the [Agent Harness Plan](3-agent-harness.md).
 - Connectors to email, calendars, or payment services. Nothing here needs them,
   and each one makes prompt injection more dangerous.
 - An eval framework dependency such as Promptfoo. `eval.mjs` does the job with
@@ -199,8 +199,8 @@ helm promtool` after the Gatekeeper and Prometheus rule tests joined the
 - Step 4: `eval.mjs` appends one line per run to `.claude/evals/history.jsonl`
   (`--no-history` skips it) and `--trend` prints each case's rate over its last
   five runs against the five before, with no model calls. Tests use a temporary
-  history file and a fake `claude`. The three runs from plan 3 are backfilled
-  with `"source": "backfill"`. Plan 3 recorded per-case results only for the
+  history file and a fake `claude`. The three runs from the [Agent Harness Plan](3-agent-harness.md) are backfilled
+  with `"source": "backfill"`. The [Agent Harness Plan](3-agent-harness.md) recorded per-case results only for the
   third run (13 skill cases, 3/3 each); the first two are aggregates (9/11 skill
   and 5/6 review; 22/24 overall), so they enter the trend as one pseudo-case
   each and only the third contributes per-case rates. No live eval was run.

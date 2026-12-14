@@ -41,7 +41,7 @@ one owns, and says who asks whom for capabilities. Then read your domain's
 `docs/domains/<slug>/CHARTER.md`, its glossary, and only the ADRs your task
 touches ([Each domain keeps its own charter, capabilities, glossary and ADRs](../decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md)).
 
-The domains come from plan 18's
+The domains come from the [Product Lanes Plan](../../infra/plans/18-product-lanes.md)'s
 [Draft Product Map](../../infra/plans/18-product-lanes.md#draft-product-map), as
 amended by the owner's
 [domain map decisions](../../infra/plans/18-product-lanes.md#domain-map-decisions-owner-2026-11-28-on-recommendation)
@@ -118,7 +118,7 @@ A change to the layout is a change to this contract and to both scripts at once.
 
 ### How the items were placed
 
-- Each item sits in the row plan 18's map gives it. Domain 11's range
+- Each item sits in the row the [Product Lanes Plan](../../infra/plans/18-product-lanes.md)'s map gives it. Domain 11's range
   "1644–1665" is resolved to the open issues in it that no other row claims:
   #1645 is Names and certificates', #1653 Name serving's, #1646, #1648 and
   #1651 Names serve on vps', #1661 Images' and #1662 Rebuild the box's.

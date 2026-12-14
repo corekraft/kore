@@ -17,7 +17,7 @@ Refines: [Give each tenant its own Keycloak with groups mirroring organizations]
 tenant root needs the tenancy model, so it arrives in Then. The platform
 organization's own Keycloak needs none: in Next only the platform organization
 exists, and the portal needs a sign-in before any tenant does
-([plan 15](../../../../infra/plans/15-next-horizon.md)). The split lets Next accept
+(the [Next Horizon: Services as First-Class Objects Plan](../../../../infra/plans/15-next-horizon.md)). The split lets Next accept
 its part without accepting tenant tooling that has no tenant to serve, as was
 done for [Run a Backstage and an Argo CD for the platform organization's operators](../../portal/decisions/0111-run-a-backstage-and-an-argo-cd-for-the-platform-organization-s-operators.md)
 and [Give the platform organization default dashboards, notify-only alerts and default retention](../../signals-alerts/decisions/0114-give-the-platform-organization-default-dashboards-notify-only-alerts-and-default-retention.md).

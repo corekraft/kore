@@ -1,6 +1,6 @@
 ---
 status: done
-summary: Give every harness command a layered --help guide (root, domain, command), enforced by specs, and shrink summaries and hints to point at it. Split from plan 16, which no longer depends on it.
+summary: Give every harness command a layered --help guide (root, domain, command), enforced by specs, and shrink summaries and hints to point at it. Split from the hc-Native Sessions Plan, which no longer depends on it.
 last-verified: 2026-11-22
 ---
 
@@ -11,7 +11,7 @@ last-verified: 2026-11-22
 The harness has about 77 commands, and a person or an agent learns them from
 paragraph-long summaries, skills and session-start hints that restate usage.
 This plan makes every command explain itself in three layers. It was Step 3
-of [plan 16](16-hc-native-sessions.md) and is independent of the Terminals
+of the [hc-Native Sessions Plan](16-hc-native-sessions.md) and is independent of the Terminals
 port: it touches `Command`, `cli.ts` and kb-check, not `terminal/`, `session/`
 or `ledger/`.
 

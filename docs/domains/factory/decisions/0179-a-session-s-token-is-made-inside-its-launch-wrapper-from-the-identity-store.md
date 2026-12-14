@@ -13,7 +13,7 @@ Supersedes: [Role tokens reach panes through a FIFO handoff](0096-role-tokens-re
 
 ## Status
 
-Accepted on 2026-11-22 by the owner's decisions in plan 16 (Decisions, 2026-11-22), under spec #1765.
+Accepted on 2026-11-22 by the owner's decisions in the [hc-Native Sessions Plan](../../../../infra/plans/16-hc-native-sessions.md) (Decisions, 2026-11-22), under spec #1765.
 
 ## Context
 
@@ -45,4 +45,4 @@ The FIFO, its 0700 handoff directory and its ten-second read go with the pane th
 
 ## How this was decided
 
-Owner decision 6 in plan 16, settled on 2026-11-22. The plan's Findings record the dummy-token test of each delivery method.
+Owner decision 6 in the [hc-Native Sessions Plan](../../../../infra/plans/16-hc-native-sessions.md), settled on 2026-11-22. The plan's Findings record the dummy-token test of each delivery method.

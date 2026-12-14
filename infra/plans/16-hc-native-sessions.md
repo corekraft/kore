@@ -1,6 +1,6 @@
 ---
 status: done
-summary: Rebuild the harness's session tools on hc's model (terminals with parents and children, labels, reported status, hc wait, tagged reports, events) behind one Terminals port. hc is the adapter and an in-memory fake the second implementation. The token is minted inside each session's launch wrapper. A child's report is a file the parent's wait reads, announced by a one-line notice. The switch is the hc-sessions flag. What hc makes unnecessary is deleted, and the rest is pruned from usage evidence. The layered --help guide moved to plan 17.
+summary: Rebuild the harness's session tools on hc's model (terminals with parents and children, labels, reported status, hc wait, tagged reports, events) behind one Terminals port. hc is the adapter and an in-memory fake the second implementation. The token is minted inside each session's launch wrapper. A child's report is a file the parent's wait reads, announced by a one-line notice. The switch is the hc-sessions flag. What hc makes unnecessary is deleted, and the rest is pruned from usage evidence. The layered --help guide moved to the Harness Help Guide Plan.
 last-verified: 2026-11-23
 ---
 
@@ -22,7 +22,7 @@ adopts hc's principles and deletes the workarounds those principles make
 unnecessary. One port, shaped after hc's model, keeps the next switch to a
 single adapter. Terms follow [`GLOSSARY.md`](../../GLOSSARY.md).
 The layered `--help` guide, once Step 3 of this plan, is
-[plan 17](17-harness-help-guide.md).
+the [Harness Help Guide Plan](17-harness-help-guide.md).
 
 ## hc Principles This Plan Adopts
 
@@ -449,7 +449,7 @@ read it; none is an owner-reserved decision.
 3. **Pairs talk through a group label.** `session spawn` sets `group=<name>`;
    `session send` reaches the parent, children and siblings with the same
    group, nothing else.
-4. **The help guide is plan 17,** not part of this plan.
+4. **The help guide is the [Harness Help Guide Plan](17-harness-help-guide.md),** not part of this plan.
 5. **The session record** (main checkout, written before the terminal starts)
    holds worktree and branch, creation and close times, the terminal id, the
    `backend` (`herdr` when absent, so every old record routes to herdr), a
@@ -649,7 +649,7 @@ finished children from the listing; `hcFailure` reads stdout.
 
 ## Next
 
-Nothing. Plan 16 is done (2026-11-23): hc is the only session path (#1893), the glossary and AGENTS.md follow (#1900), and the owner-approved removals landed in #1906 to #1914 (`session prompt-size`, `review resample`, `decision route`, `decision digest`, `hook statusline`, `queue send-backs`, `plan clear-next`, `orchestrate run`, `outcome close`). Full state: #1765.
+Nothing. This plan is done (2026-11-23): hc is the only session path (#1893), the glossary and AGENTS.md follow (#1900), and the owner-approved removals landed in #1906 to #1914 (`session prompt-size`, `review resample`, `decision route`, `decision digest`, `hook statusline`, `queue send-backs`, `plan clear-next`, `orchestrate run`, `outcome close`). Full state: #1765.
 
 ## Done When
 

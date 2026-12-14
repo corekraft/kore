@@ -12,7 +12,7 @@ Software delivery should run on autopilot so Kore itself can just work for its
 user. The loop runs from an idea to an outcome, not to a merge. Merging is
 trivial because trunk-based development makes every change declare why it is
 safe. Terms follow [`GLOSSARY.md`](../../GLOSSARY.md). Each step reports its
-effect against the plan 8 baseline.
+effect against the [Harness Package and Delivery Measurement Plan](8-harness-measurement.md) baseline.
 
 ## Current Limits
 
@@ -120,7 +120,7 @@ do not yet bound anything
 
 ## Step 6: Orchestrator and Concierge
 
-Next: Merged: queue and escalation counting ([#707](https://github.com/corekraft/kore/pull/707)), orchestrator tracer ([#710](https://github.com/corekraft/kore/pull/710)), loop health in the flow report ([#711](https://github.com/corekraft/kore/pull/711)). Still open: the item that `orchestrate tick --idea <n> --loop` fills the Orchestrator role, whose ledger criterion needs a live or integration run (#197); the item that the person's main session answers status from plans, issues and the ledger and files requests as ideas, which its evals do not yet cover; Step 7 (plan 7 as first workload; plan 7 has no open items, #199 closed). The orchestrator tick was turned off on 2026-11-23 (#1921) and long-running lane sessions replaced it (plan 18); #197 closed on 2026-11-16, after the owner deferred its work on 2026-11-12 until the judge has its own GitHub identity (#336) and metrics agents cannot set (#338). #366, the old handoff, closed on 2026-11-16 as not planned; lane state is kept by the lane coordinator, kore-lanes (plan 18).
+Next: Merged: queue and escalation counting ([#707](https://github.com/corekraft/kore/pull/707)), orchestrator tracer ([#710](https://github.com/corekraft/kore/pull/710)), loop health in the flow report ([#711](https://github.com/corekraft/kore/pull/711)). Still open: the item that `orchestrate tick --idea <n> --loop` fills the Orchestrator role, whose ledger criterion needs a live or integration run (#197); the item that the person's main session answers status from plans, issues and the ledger and files requests as ideas, which its evals do not yet cover; Step 7 (the [Cohesive Domain Classes Plan](7-cohesive-domain-classes.md) as first workload; the [Cohesive Domain Classes Plan](7-cohesive-domain-classes.md) has no open items, #199 closed). The orchestrator tick was turned off on 2026-11-23 (#1921) and long-running lane sessions replaced it (the [Product Lanes Plan](18-product-lanes.md)); #197 closed on 2026-11-16, after the owner deferred its work on 2026-11-12 until the judge has its own GitHub identity (#336) and metrics agents cannot set (#338). #366, the old handoff, closed on 2026-11-16 as not planned; lane state is kept by the lane coordinator, kore-lanes (the [Product Lanes Plan](18-product-lanes.md)).
 
 ### Work
 
@@ -142,12 +142,12 @@ Next: Merged: queue and escalation counting ([#707](https://github.com/corekraft
 
 ### Work
 
-- [ ] Run plan 7 (cohesive domain classes) through the loop as its first real
+- [ ] Run the [Cohesive Domain Classes Plan](7-cohesive-domain-classes.md) through the loop as its first real
       workload.
 
 ### Exit Criteria
 
-- The plan 7 conversions merge through the judge, and the flow report shows
+- The [Cohesive Domain Classes Plan](7-cohesive-domain-classes.md) conversions merge through the judge, and the flow report shows
   where the loop waited.
 
 ## Results

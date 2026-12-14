@@ -21,7 +21,7 @@ never declare a pattern truthfully, and the judge could not pass it.
 
 This refines the first version of the list, because every conversion ticket
 under [Unit tests mock everything outside the unit and integration tests gate only a release](../../../decisions/0098-unit-tests-mock-everything-outside-the-unit-and-integration-tests-gate-only-a-release.md)
-and [plan 14](../../../../infra/plans/14-test-tiers.md) edits a list: each domain's
+and the [Test Tiers Plan](../../../../infra/plans/14-test-tiers.md) edits a list: each domain's
 `unconverted.txt` loses a line, and a scripts-only change to
 `tools/kore/package.json` was reported behavioural. A hunk shows three lines of
 context, so its `"scripts"` header is often out of view, and the precheck could

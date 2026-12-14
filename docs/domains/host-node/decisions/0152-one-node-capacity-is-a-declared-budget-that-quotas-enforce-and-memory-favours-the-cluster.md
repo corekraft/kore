@@ -19,7 +19,7 @@ kore-vps is one node of eight threads and about 64 GiB, shared with a 6-CPU, 40 
 
 - The overlay declares `cpus` 4 and `memoryMB` 20480 as the planning share, and the workload chart renders a CPU request only while autoscaling is on and no memory request or limit at all.
 - No ResourceQuota or LimitRange exists in any chart, and k3s's config sets no kubelet reserved or eviction value.
-- Plan 15 notes that many platform components declare no requests, so the platform's own footprint is unmeasured. The PostgreSQL pods are BestEffort.
+- The [Next Horizon: Services as First-Class Objects Plan](../../../../infra/plans/15-next-horizon.md) notes that many platform components declare no requests, so the platform's own footprint is unmeasured. The PostgreSQL pods are BestEffort.
 - The 300 GiB k3s volume holds images, the in-cluster registry, local volumes and logs, with no disk eviction value set. Images live only there.
 - Memory is the real contention with the VM; [The VPS host is converged by an Ansible playbook in the repository](0141-the-vps-host-is-converged-by-an-ansible-playbook-in-the-repository.md) weights only CPU and IO, and it is unverified that pods sit under `k3s.service`'s cgroup, where the weights would apply.
 

@@ -17,7 +17,7 @@ Refines: [Set telemetry retention per tenant and route alerts through each tenan
 alert routing and per-tenant retention overrides need the tenancy model, so
 they arrive in Then. Default dashboards, notify-only alerts, default retention
 and platform alerts need none, and services in the platform organization need
-them in Next ([plan 15](../../../../infra/plans/15-next-horizon.md)). The split lets
+them in Next (the [Next Horizon: Services as First-Class Objects Plan](../../../../infra/plans/15-next-horizon.md)). The split lets
 Next accept its part without accepting tenant tooling that has no tenant to
 serve, as was done for
 [Run a Backstage and an Argo CD for the platform organization's operators](../../portal/decisions/0111-run-a-backstage-and-an-argo-cd-for-the-platform-organization-s-operators.md)
@@ -39,7 +39,7 @@ and [Run a Keycloak for the platform organization's operators](../../identity/de
 ## Consequences
 
 - Services get dashboards and alerts that notify nowhere until an alert
-  destination is named (plan 15's parked owner question).
+  destination is named (the [Next Horizon: Services as First-Class Objects Plan](../../../../infra/plans/15-next-horizon.md)'s parked owner question).
 - Alert rules for services and for the platform live in two places by design;
   the platform rules stay in the observability configuration chart.
 - [Set telemetry retention per tenant and route alerts through each tenant's Grafana](../../telemetry/decisions/0051-telemetry-retention-and-alerting.md)'s per-tenant design builds on this one rather than replacing it.

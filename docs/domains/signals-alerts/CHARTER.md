@@ -227,7 +227,7 @@ nothing else from this domain:
   endpoint is decided.
 - **Mesh and network security** owns the scrape bypass (#2118). This domain
   files a request there only when an alert needs a signal past the mesh
-  that Telemetry cannot provide (plan 18's domain map decisions).
+  that Telemetry cannot provide (the [Product Lanes Plan](../../../infra/plans/18-product-lanes.md)'s domain map decisions).
 - **Operator portal and GitOps** owns Grafana's release and the
   `platform-portal` flag that the path rides on. This domain owns the Helm
   arguments that add the contact point, the root policy and the alerting

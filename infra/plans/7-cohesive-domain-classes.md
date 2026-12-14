@@ -170,7 +170,7 @@ one worktree each.
 ## Results
 
 Paused: this plan resumes as the first workload of
-[plan 11 § Step 7](11-agent-delivery-loop.md#step-7-first-workload). Its
+[First Workload, in the Agent Delivery Loop Plan](11-agent-delivery-loop.md#step-7-first-workload). Its
 conventions also apply to `tools/harness`
 ([Harness tools are a TypeScript package bundled for skills](../../docs/domains/factory/decisions/0082-harness-package-bundled-for-skills.md)).
 

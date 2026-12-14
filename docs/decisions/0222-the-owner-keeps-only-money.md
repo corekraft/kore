@@ -20,7 +20,7 @@ stay with them, answered "just money".
 ## Context
 
 [The delivery loop improves itself inside an owner charter](0215-the-delivery-loop-improves-itself-inside-an-owner-charter.md) kept seven hard limits with the owner. On 2026-12-05, 35 decisions
-waited on the owner, the plan 19 lead had both of its pull request slots on
+waited on the owner, the [Capability Tiers Plan](../../infra/plans/19-capability-tiers.md) lead had both of its pull request slots on
 owner waits, and the loop-charter lead had looped for a day on two owner
 items. Delivery ran at about 1.5 merged pull requests an hour. The owner
 wants to leave the loop and let the factory decide.

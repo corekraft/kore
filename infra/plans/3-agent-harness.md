@@ -471,7 +471,7 @@ The fourth retrospective covered 196 sessions (2026-11-08 to 2026-11-12). It
 was run with both the repository's `retro` skill (the `retro-scan` counts) and
 the `mattpocock-skills:retro` categories (navigation, automated checks, coding
 standards, tool economy, information access). It looked most closely at
-2026-11-12, when parallel writers delivered about 50 tickets of plans 8 to 13.
+2026-11-12, when parallel writers delivered about 50 tickets of the [Harness Package and Delivery Measurement Plan](8-harness-measurement.md), the [k3d Local Cluster Plan](9-k3d-local-cluster.md), the [Tools-First Skills Plan](10-tools-first-skills.md), the [Agent Delivery Loop Plan](11-agent-delivery-loop.md), the [Self-Improving Loop Plan](12-self-improving-loop.md) and the [agentgateway Ingress Plan](13-agentgateway-ingress.md).
 Two reversible fixes landed with it:
 
 - **`session spawn` presses enter once when a pasted brief does not submit.**
@@ -576,7 +576,7 @@ implemented here, and the orchestrator files the issues.
    again. This also settles the UTC and local-date follow-up in
    `infra/plans/5-self-maintenance.md`.
 
-Checked against the #366 handoff: the plan 11 `Next:` line still says "Land
+Checked against the #366 handoff: the [Agent Delivery Loop Plan](11-agent-delivery-loop.md) `Next:` line still says "Land
 #364", which merged at 04:48Z; #356 is closed with no passing nightly run; and
 the hold on new spawns during a live run (#347) does not cover writers started
 by the handoff's own `spawn.sh`.

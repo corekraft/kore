@@ -12,7 +12,7 @@ Minikube makes the development machine lag badly. This plan moves the local
 environment to k3d
 ([Run the local environment on k3d, not Minikube](../../docs/domains/local-environment/decisions/0076-k3d-replaces-minikube.md)) and removes
 the parts that existed only because of Minikube. It can run in parallel with
-plan 8.
+the [Harness Package and Delivery Measurement Plan](8-harness-measurement.md).
 
 ## Step 1: Decide the Mapping
 
@@ -281,7 +281,7 @@ variable, the clean-machine status check judges platform components only).
 
 ### Plan outcome
 
-Plan 9 is done (2026-11-12). All 20 tickets under #129 are merged, and every
+This plan is done (2026-11-12). All 20 tickets under #129 are merged, and every
 step's exit criteria hold on main:
 
 - **Pins and validation:** k3d and the k3s image are pinned, and Minikube is

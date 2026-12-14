@@ -17,7 +17,7 @@ Refines: [Run one Backstage and one Argo CD per tenant](0041-backstage-and-argo-
 per-tenant Backstage and Argo CD need the tenancy model, so they arrive in Then.
 Its platform-organization set needs none: in Next only the platform
 organization exists, and operators still need a portal and git delivery
-([plan 15](../../../../infra/plans/15-next-horizon.md)). The split lets Next accept
+(the [Next Horizon: Services as First-Class Objects Plan](../../../../infra/plans/15-next-horizon.md)). The split lets Next accept
 its part without accepting tenant tooling that has no tenant to serve, as was
 done for [Run a Keycloak for the platform organization's operators](../../identity/decisions/0113-run-a-keycloak-for-the-platform-organization-s-operators.md) and
 [Give the platform organization default dashboards, notify-only alerts and default retention](../../signals-alerts/decisions/0114-give-the-platform-organization-default-dashboards-notify-only-alerts-and-default-retention.md).

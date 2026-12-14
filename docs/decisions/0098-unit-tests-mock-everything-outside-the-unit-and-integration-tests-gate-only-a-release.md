@@ -87,8 +87,8 @@ Rejected:
   list of unconverted source files in each domain keeps main green while the
   rewrite lands in small pull requests.
 - Every existing unit spec is rewritten, about 400 files across both
-  packages. Plans 2, 11, 12 and 13 are paused until it is done.
-- Plan 7 keeps its direction: a function module is tested as a class with one
+  packages. The [Local Kubernetes Platform Implementation Plan](../../infra/plans/2-implementation.md), the [Agent Delivery Loop Plan](../../infra/plans/11-agent-delivery-loop.md), the [Self-Improving Loop Plan](../../infra/plans/12-self-improving-loop.md) and the [agentgateway Ingress Plan](../../infra/plans/13-agentgateway-ingress.md) are paused until it is done.
+- The [Cohesive Domain Classes Plan](../../infra/plans/7-cohesive-domain-classes.md) keeps its direction: a function module is tested as a class with one
   method, so converting it to a class later does not change the rule.
 
 ## Refinement, 2026-12-10: the integration jobs run by path

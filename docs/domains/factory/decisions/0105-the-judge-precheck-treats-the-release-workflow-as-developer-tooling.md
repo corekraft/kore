@@ -20,7 +20,7 @@ image with keyless Cosign. The owner decided that it is what ships the code, not
 what a user or cluster runs, so it belongs with the other workflows [The judge precheck treats developer tooling as no behaviour change](0099-the-judge-precheck-treats-developer-tooling-as-no-behaviour-change.md)
 already lists. Without this ADR the precheck reads any change to it as product,
 so a tooling-only change could never pass with its truthful declaration. The
-release gate of [plan 14](../../../../infra/plans/14-test-tiers.md) (#404) is the work
+release gate of the [Test Tiers Plan](../../../../infra/plans/14-test-tiers.md) (#404) is the work
 that surfaced it.
 
 ## Decision

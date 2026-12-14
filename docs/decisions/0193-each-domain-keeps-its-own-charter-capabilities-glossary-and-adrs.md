@@ -45,7 +45,7 @@ progressive disclosure over tagging ADRs in place.
 
 ## Refinements (2026-11-28, domains grilling)
 
-Settled while turning Steps 4 and 5 of plan 18 into specs:
+Settled while turning [Product Map and Domain Charters](../../infra/plans/18-product-lanes.md#step-4-product-map-and-domain-charters) and [Domain Documents Move](../../infra/plans/18-product-lanes.md#step-5-domain-documents-move), in the [Product Lanes Plan](../../infra/plans/18-product-lanes.md), into specs:
 
 - **Dormant domains.** Areas with accepted ADRs but no open work (telemetry,
   identity, policy and others) are domains too, with a charter and no lane
@@ -57,7 +57,7 @@ Settled while turning Steps 4 and 5 of plan 18 into specs:
 - **Code points at ADRs by number.** Code headers change once, during expand,
   from `// Docs: docs/decisions/NNNN-….md` to `// ADR: NNNN`, resolved by
   number in either folder, so a move never rewrites code another domain owns.
-  This refines plan 4's path-only upward links for ADRs.
+  This refines the [Knowledge Base Plan](../../infra/plans/4-knowledge.md)'s path-only upward links for ADRs.
 - **Owned code is declared** as `owns:` globs in each charter's front matter.
   Two charters claiming one file is an error; unowned files and a pull request
   outside its product's paths are audit findings first.

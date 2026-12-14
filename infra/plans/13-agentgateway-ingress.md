@@ -11,7 +11,7 @@ last-verified: 2026-11-12
 agentgateway replaces Istio as Kore's Gateway API ingress
 ([agentgateway replaces Istio ingress](../../docs/domains/name-serving/decisions/0081-agentgateway-replaces-istio-ingress.md)),
 adding first-class routes for agent and LLM traffic. Istio ambient ztunnel
-stays for workload identity and mTLS. This plan starts after plan 9, because
+stays for workload identity and mTLS. This plan starts after the [k3d Local Cluster Plan](9-k3d-local-cluster.md), because
 the outcome is measured on k3d.
 
 > **Resumed behind the flag (2026-11-12).** The #261 live proof paused this
@@ -256,7 +256,7 @@ at a time on an idle host (stop writer and challenger panes first).
 ### Golden-path route set baseline
 
 Not recorded yet: it needs one live run of `npm run test:live:golden-path-load`, to be
-recorded as one JSON comment on #1114 with a plan 15 line.
+recorded as one JSON comment on #1114 with a [Next Horizon: Services as First-Class Objects Plan](15-next-horizon.md) line.
 
 The first attempt (`live-1114-a`, 2026-11-19, on main after #1313, with
 `platform-argocd-delivery` on and portal off) failed on both tests with a curl

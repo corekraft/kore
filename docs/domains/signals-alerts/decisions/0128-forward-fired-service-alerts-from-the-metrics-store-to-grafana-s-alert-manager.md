@@ -57,7 +57,7 @@ sent every alert to the contact point.
 ## Consequences
 
 - A fired Service alert reaches the contact point when the flag and an address
-  are set. A live delivery proof is still owed (plan 15, Step 6 item 4).
+  are set. A live delivery proof is still owed ([Platform Keycloak and Backstage, in the Next Horizon: Services as First-Class Objects Plan](../../../../infra/plans/15-next-horizon.md#step-6-platform-keycloak-and-backstage) item 4).
 - The Grafana admin password is mounted into the metrics store pod. Replacing
   it with a narrower service account token is a later refinement.
 - Platform alerts take the same path, with no `service` label, so each one
