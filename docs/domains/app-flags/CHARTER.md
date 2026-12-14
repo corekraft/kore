@@ -90,8 +90,9 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
   ([Platform principles](../../principles/platform/README.md), One owner per resource).
 - **Desired state lives in git.** The state is in this repository and Argo CD
   syncs it; Kore never reconciles it itself
-  ([Platform principles](../../principles/platform/README.md), Desired state lives in the
-  repository).
+  ([Platform principles](../../principles/platform/README.md), Each app requests its desired state from its own
+  repository, Coordinate upstream tools, never reimplement
+  them).
 - **A flag turns on only from recorded proof.** An app flag's proof is an
   outcome whose source is `platform-window`, `live-run` or `owner-waiver`
   ([ADR 0077](../../decisions/0077-live-proof-gates-activation-not-merge.md#refinement-2026-11-23-an-app-flag-is-proven-by-platform-evidence),

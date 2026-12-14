@@ -143,8 +143,9 @@ request, unless it restates a rule cited beside it.
 - **A release is a change in git.** A deploy is a merged change to this
   repository and Argo CD applies it; Kore never reconciles a delivered workload
   itself
-  ([Platform principles](../../principles/platform/README.md), Desired state lives in the
-  repository; [ADR 0043](../portal/decisions/0043-platform-configuration-through-argo-cd.md)).
+  ([Platform principles](../../principles/platform/README.md), Each app requests its desired state from its own
+  repository, Coordinate upstream tools, never reimplement
+  them; [ADR 0043](../portal/decisions/0043-platform-configuration-through-argo-cd.md)).
 - **One owner of a delivered workload.** Argo CD owns it, so nothing installs,
   upgrades or rolls it back through Helm
   ([Platform principles](../../principles/platform/README.md), One owner per resource).

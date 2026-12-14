@@ -142,8 +142,8 @@ built and grounded in AGENTS.md rules, but it is not a capability yet.
 - **Its own reconciliation.** The CLI does not reconcile what Helm, OpenTofu,
   k3d or a controller owns; it calls them and waits on their readiness
   ([ADR 0002](../../decisions/0002-tool-responsibility-boundaries.md#decision);
-  [AGENTS.md](../../principles/platform/README.md), Desired state lives in the
-  repository).
+  [AGENTS.md](../../principles/platform/README.md), Coordinate upstream tools, never reimplement
+  them).
 - **Acting on the current kube context.** A mutation never falls back to the
   current context ([Safety principles](../../principles/safety/README.md), Read-only by
   default, explicit to mutate).
@@ -210,8 +210,8 @@ built and grounded in AGENTS.md rules, but it is not a capability yet.
   takes over their reconciliation
   ([ADR 0001](decisions/0001-kore-typescript-cli.md#decision),
   [ADR 0002](../../decisions/0002-tool-responsibility-boundaries.md#decision);
-  [AGENTS.md](../../principles/platform/README.md), Desired state lives in the
-  repository).
+  [AGENTS.md](../../principles/platform/README.md), Coordinate upstream tools, never reimplement
+  them).
 - **The Node standard library only.** No runtime dependency
   ([Code principles](../../principles/code/README.md), Minimal dependencies;
   [ADR 0001](decisions/0001-kore-typescript-cli.md#decision)).

@@ -252,8 +252,9 @@ items.
 - **The host's desired state lives in the repository.** The playbook is the
   source of truth, and kore coordinates Ansible rather than reimplementing its
   reconciliation
-  ([Platform principles](../../principles/platform/README.md), Desired state lives in the
-  repository; ADR 0141).
+  ([Platform principles](../../principles/platform/README.md), Each app requests its desired state from its own
+  repository, Coordinate upstream tools, never reimplement
+  them; ADR 0141).
 - **Pinned.** `ansible-core`, `ansible-lint`, the Tailscale package and its apt
   key checksum, and k3s are exact versions
   ([Platform principles](../../principles/platform/README.md), Pin everything; ADR 0141).

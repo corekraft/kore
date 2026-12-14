@@ -150,8 +150,8 @@ accepted ADR, so not yet a capability
 - **Its own reconciliation.** The engine calls Helm, kubectl and the
   controllers and waits on what they report; it does not take over their
   reconciliation ([ADR 0002](../../decisions/0002-tool-responsibility-boundaries.md#decision);
-  [AGENTS.md](../../principles/platform/README.md), Desired state lives in the
-  repository).
+  [AGENTS.md](../../principles/platform/README.md), Coordinate upstream tools, never reimplement
+  them).
 - **A release with no readiness check.** The schema and the validation both
   reject an empty list ([ADR 0016](decisions/0016-release-readiness-checks-drive-wait-and-status.md#decision)).
 - **An admission gate opened before the readiness manifest passes.** Admission stays closed
@@ -206,7 +206,7 @@ accepted ADR, so not yet a capability
 - **The catalog is the desired state, and its order is derived.** Releases
   install in the order `components.yaml` declares
   ([ADR 0011](decisions/0011-catalog-owned-releases-and-versions.md#decision);
-  [AGENTS.md](../../principles/platform/README.md), Desired state lives in the
+  [AGENTS.md](../../principles/platform/README.md), Each app requests its desired state from its own
   repository).
 - **One set of readiness checks waits and reports.** Every component declares
   at least one check, and the wait and status read the same set
