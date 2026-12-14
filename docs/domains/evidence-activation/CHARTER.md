@@ -78,6 +78,63 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
   `harness flag retire`) are built. Both ADRs were accepted on #2559 and are
   capabilities (`flag-manifest`, `flag-retirement`).
 
+## Activation routes and exceptions
+
+The platform principle
+[A flag activates only on live proof](../../principles/platform/flag-activates-only-on-live-proof.md)
+keeps the short rule. This section keeps each route and each
+exception.
+
+- **What needs a flag.** A change to what runs in a cluster needs a flag and a
+  declared safety pattern. Images, chart values, ports, probes, scheduling and
+  readiness are changes of this kind. The change can merge before its live run.
+  The live run is the gate for activation.
+- **Proof routes.** `harness flag activate` accepts one of these proofs for a
+  platform flag and an environment:
+  - a recorded live-run verification outcome.
+  - a recorded release-gate clearance of local proof, while the clearance path
+    is on. Decided by
+    [Local proof clears a flag for every non-local environment](decisions/0188-local-proof-clears-a-flag-for-every-non-local-environment.md).
+  - an owner waiver. Decided by
+    [An owner waiver recorded in an outcome counts as proof for a flag](decisions/0127-an-owner-waiver-recorded-in-an-outcome-counts-as-proof-for-a-flag.md).
+- **Local measurement.** This route applies in local, while
+  `flag-activate-measurement` is on in the local overlay. There,
+  `harness flag activate` also activates a declared harness flag under the
+  measurement proof, with no recorded outcome. Decided by
+  [Local turns a harness flag on to measure it](decisions/0256-local-turns-a-harness-flag-on-to-measure-it.md).
+- **The loop activates a flag itself.** Inside the owner's charter, the loop
+  runs `harness flag activate` after a confirmed outcome. In a production
+  environment, the advisor or a challenged brief must decide it first. Decided
+  by
+  [The delivery loop improves itself inside an owner charter](../../decisions/0215-the-delivery-loop-improves-itself-inside-an-owner-charter.md)
+  and [The owner keeps only money](../../decisions/0222-the-owner-keeps-only-money.md).
+- **A platform-owned app flag.** The platform activates it under a controlled
+  rollout, as a feature flag or a dark launch. It does so after its manifest
+  criteria hold and the platform records an outcome. Decided by
+  [The platform turns an app flag on under a controlled rollout](decisions/0173-the-platform-turns-an-app-flag-on-under-a-controlled-rollout.md).
+  Revised by
+  [App delivery answers revise the bump judge, app flag activation and the copy transport](../../decisions/0211-app-delivery-answers-revise-the-bump-judge-app-flag-activation-and-the-copy-transport.md).
+- **A cluster-facing `no-behaviour-change`.** It has no flag, so it needs a
+  live run before merge. A green identity check that proves its output
+  identical replaces the live run. Decided by
+  [Code and config carry no comments](../../decisions/0204-code-and-config-carry-no-comments.md#decision).
+- **A first-install change.** Some changes act only on a first install, and no
+  flag can hold them. Before merge, such a change needs a live run on an empty
+  target. It needs one for each environment that it changes. Decided by
+  [A first-install change that no flag can hold proves itself on an empty target](../../decisions/0248-a-first-install-change-that-no-flag-can-hold-proves-itself-on-an-empty-target.md).
+- **Retirement.** A feature or harness flag that applies to `local` retires
+  when it is on, proven and activated in `local`. It needs no soak and no read
+  of another environment. This is an exception to the live-proof gate. The
+  behaviour goes to other environments at their next rollout, with no live
+  run. Decided by
+  [A feature or harness flag retires once it is proven and activated in local](decisions/0252-a-feature-or-harness-flag-retires-once-it-is-proven-and-activated-in-local.md).
+  - A retired harness flag keeps its catalog entry, marked `retired: true`,
+    and its local overlay entry as `true`. A later change removes them when it
+    shows that no older harness bundle reads them.
+  - This rule applies while `flag-retire-local` is on in the local overlay.
+    When it is off, the soak rule applies. Decided by
+    [A feature flag retires after it soaks on in every environment it applies to](decisions/0149-a-feature-flag-retires-after-it-soaks-on-in-every-environment-it-applies-to.md).
+
 ## Activation, by environment
 
 Activation is reported for each environment apart, since a proof in one never
@@ -155,7 +212,7 @@ activates a flag in another (ADR 0194, Consequences).
 
 - **Only `harness flag activate` turns a platform flag on,** after a recorded
   verification outcome for that flag and environment
-  ([Platform principles](../../principles/platform/README.md), It just works;
+  ([Platform principles](../../principles/platform/README.md), A flag activates only on live proof;
   [ADR 0077](../../decisions/0077-live-proof-gates-activation-not-merge.md#decision)).
 - **A waiver is a source, not a result.** An owner waiver is recorded with the
   URL of the owner's comment and never claims a live run. A live run found for
@@ -164,7 +221,7 @@ activates a flag in another (ADR 0194, Consequences).
   ([ADR 0127](decisions/0127-an-owner-waiver-recorded-in-an-outcome-counts-as-proof-for-a-flag.md#decision)).
 - **A cluster-facing `no-behaviour-change` is never activated.** It has no flag,
   so it needs a live run before merge, and a waiver never reaches it
-  ([Platform principles](../../principles/platform/README.md), It just works;
+  ([Platform principles](../../principles/platform/README.md), A flag activates only on live proof;
   [ADR 0127](decisions/0127-an-owner-waiver-recorded-in-an-outcome-counts-as-proof-for-a-flag.md#decision)).
 - **Proof is runtime evidence.** A clearance needs evidence that the flag was
   active and its flagged behaviour worked at run time. A design, a plan or CI

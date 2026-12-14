@@ -234,7 +234,7 @@ refused here: they stay filed.
   off wherever no recorded outcome turns it on, and only `harness flag activate`
   turns it on, after a recorded live outcome for that flag and environment
   ([ADR 0077](../../decisions/0077-live-proof-gates-activation-not-merge.md#decision);
-  [AGENTS.md](../../principles/platform/README.md), It just works).
+  [AGENTS.md](../../principles/platform/README.md), A flag activates only on live proof).
 - **Pinned versions.** The Collector, the node agent, the charts and the
   dashboards use exact versions
   ([Platform principles](../../principles/platform/README.md), Pin everything).
