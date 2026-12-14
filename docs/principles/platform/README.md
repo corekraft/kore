@@ -10,7 +10,7 @@ guidance ([Enforcement](../README.md#enforcement)).
 - **[Coordinate upstream tools, never reimplement them](coordinate-upstream-tools.md).** Kore calls k3d, Helm, kubectl, OpenTofu and controllers and leaves their reconciliation to them.
 - **[One owner per resource](one-owner-per-resource.md).** Each resource in Kore has one owner: a domain, a cross-domain product for its integration, or the platform owner. One tool or component in the owner writes the resource, and others use its capabilities through Kore APIs.
 - **[Each domain decides with its own experts](each-domain-decides-with-its-own-experts.md).** A researcher, a challenger and a judge from the domain bring its knowledge to each change. A challenger from outside the product tests each reserved question.
-- **[Pin everything](pin-everything.md).** Tools, dependencies, charts, images, providers and policy bundles use exact versions; upgrades are deliberate and recorded.
+- **[Pin everything](pin-everything.md).** Each input that Kore builds or runs has an exact version and a record that traces it, configuration included. An upgrade changes the record and carries its compatibility evidence. One recorded exception.
 - **[Applications stay provider-neutral](provider-neutral-applications.md).** Apps know nothing about k3d or any cloud; provider specifics belong to environments.
 - **[Deploy what was verified](deploy-what-was-verified.md).** Images deploy by signed digest, never by tag. _Audited: `image-digest`._
 - **[Secrets never touch disk or git in plaintext](no-plaintext-secrets.md).** Encrypt at rest, stream plaintext through stdin only; two recorded exceptions. _Enforced: `secret-path`, `sops-plaintext`._
