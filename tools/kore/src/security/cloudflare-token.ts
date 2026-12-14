@@ -2,7 +2,6 @@ import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import {
-  acmeDns01TokenDocument,
   featureEnabled,
   isLocalProvider,
   type Environment,
@@ -34,7 +33,7 @@ export const tokenConsumers: readonly TokenConsumer[] = [
     name: "acme-dns01",
     flag: "acme-dns01",
     namespace: "cert-manager",
-    document: acmeDns01TokenDocument,
+    document: "cloudflare-acme-dns01.enc.yaml",
   },
 ];
 
