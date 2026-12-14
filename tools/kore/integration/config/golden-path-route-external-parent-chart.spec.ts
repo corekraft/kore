@@ -121,7 +121,7 @@ test("the catalog declares app-route-external-parent for nonprod and prod, needi
   });
 });
 
-test.each(["local", "vps", "managed-example", "nonprod"])(
+test.each(["local", "vps", "managed-example"])(
   "the %s overlay keeps app-route-external-parent off",
   async (environment) => {
     const overlay = await json(
@@ -131,7 +131,10 @@ test.each(["local", "vps", "managed-example", "nonprod"])(
   },
 );
 
-test("the prod overlay turns app-route-external-parent on", async () => {
-  const overlay = await json("infra/environments/prod/environment.yaml");
-  expect(overlay.features[flag]).toBe(true);
-});
+test.each(["nonprod", "prod"])(
+  "the %s overlay turns app-route-external-parent on",
+  async (environment) => {
+    const overlay = await json(`infra/environments/${environment}/environment.yaml`);
+    expect(overlay.features[flag]).toBe(true);
+  },
+);

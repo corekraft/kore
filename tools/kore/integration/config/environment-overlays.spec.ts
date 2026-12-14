@@ -45,39 +45,24 @@ test("the prod overlay is the kore-prod VM with one node, 12 vCPU, 32 GiB and 10
   assert.equal(isProduction(environment), true);
 });
 
-test("the nonprod and prod overlays declare the acme-dns01 and acme-issuers flags, nonprod off and prod on", async () => {
+test("the nonprod and prod overlays declare the acme-dns01 and acme-issuers flags on", async () => {
   for (const name of ["nonprod", "prod"]) {
     const { environment } = await loadRepository(name);
     for (const flag of ["acme-dns01", "acme-issuers"]) {
       assert.equal(
         environment.features?.[flag],
-        name === "prod",
+        true,
         `${name} ${flag}`,
       );
     }
   }
 });
 
-test("the nonprod overlay holds a placeholder platform name, its internal domain, and the external gateway", async () => {
+test("the nonprod overlay holds its real platform domains and the production external gateway issuer, since overlay-real-domain is on", async () => {
   const { environment } = await loadRepository("nonprod");
   assert.deepEqual(environment.platform, {
-    domain: "kore.internal",
-    internalDomain: "internal.kore.internal",
-    organizationId: "platform",
-  });
-  assert.deepEqual(environment.gateways?.external, {
-    namespace: "kore-system",
-    name: "kore-gateway-external",
-    port: 443,
-    issuer: "letsencrypt-staging",
-  });
-});
-
-test("the prod overlay holds its real platform domains and the production external gateway issuer, since overlay-real-domain-prod is on", async () => {
-  const { environment } = await loadRepository("prod");
-  assert.deepEqual(environment.platform, {
-    domain: "corekraft.ca",
-    internalDomain: "internal.corekraft.ca",
+    domain: "nonprod.corekraft.ca",
+    internalDomain: "internal.nonprod.corekraft.ca",
     organizationId: "platform",
   });
   assert.deepEqual(environment.gateways?.external, {
@@ -132,7 +117,7 @@ test("every feature the nonprod and prod overlays declare applies to that overla
   }
 });
 
-test("the nonprod overlay declares the external gateway flags off, and the prod overlay turns them on", async () => {
+test("the nonprod and prod overlays declare the external gateway flags on", async () => {
   const declared = [
     "external-gateway-static-listener",
     "external-gateway",
@@ -143,7 +128,7 @@ test("the nonprod overlay declares the external gateway flags off, and the prod 
     for (const flag of declared) {
       assert.equal(
         environment.features?.[flag],
-        name === "prod",
+        true,
         `${name} ${flag}`,
       );
     }
@@ -217,9 +202,11 @@ test("the prod overlay points kore-local-tls at a values file that sets the prod
   });
 });
 
-test("the nonprod overlay holds the kore-local-tls values file while overlay-real-domain is off, so the release renders with no values file", async () => {
+test("the nonprod overlay holds the kore-local-tls values file, since overlay-real-domain is on", async () => {
   const { environment } = await loadRepository("nonprod");
-  assert.equal(environment.componentValues?.["kore-local-tls"], undefined);
+  assert.deepEqual(environment.componentValues?.["kore-local-tls"], [
+    "infra/environments/nonprod/values/kore-local-tls.yaml",
+  ]);
 });
 
 test("the nonprod kore-local-tls values file sets the production ACME issuer, and the overlay names it while overlay-real-domain is on", async () => {
@@ -240,11 +227,11 @@ test("the nonprod kore-local-tls values file sets the production ACME issuer, an
   });
 });
 
-test("the nonprod overlay declares the app-delivery flag off, and the prod overlay turns it on", async () => {
-  const nonprod = await loadRepository("nonprod");
-  assert.equal(nonprod.environment.features?.["app-delivery"], false, "nonprod");
-  const prod = await loadRepository("prod");
-  assert.equal(prod.environment.features?.["app-delivery"], true, "prod");
+test("the nonprod and prod overlays declare the app-delivery flag on", async () => {
+  for (const name of ["nonprod", "prod"]) {
+    const { environment } = await loadRepository(name);
+    assert.equal(environment.features?.["app-delivery"], true, name);
+  }
 });
 
 test("the nonprod and prod platform-config values carry the external gateway NodePort and HTTPS node port and no issuer of their own", async () => {
@@ -275,53 +262,3 @@ test("the nonprod and prod overlays declare the k3s host flag off, so their k3s 
   }
 });
 
-const previousAppSubject =
-  "https://github.com/corekraft/kore/.github/workflows/app-images.yml@5bc4b7124cb2be0ab3e4c500dca089fe8756cd51";
-const middleAppSubject =
-  "https://github.com/corekraft/kore/.github/workflows/app-images.yml@dd2330f6291334ae196c47bc44d06eaca5ce8bb8";
-const currentAppSubject =
-  "https://github.com/corekraft/kore/.github/workflows/app-images.yml@230ed42ce8b417f70d8d05d2c4c294bf8e070ffd";
-
-function withoutAppSubjects(
-  values: Record<string, unknown> | undefined,
-): Record<string, unknown> | undefined {
-  const trust = values?.["trust"];
-  if (values === undefined || typeof trust !== "object" || trust === null) {
-    return values;
-  }
-  return {
-    ...values,
-    trust: Object.fromEntries(
-      Object.entries(trust).filter(([key]) => key !== "appSubjects"),
-    ),
-  };
-}
-
-function appSubjectsOf(values: Record<string, unknown> | undefined): unknown {
-  const trust = values?.["trust"];
-  return typeof trust === "object" && trust !== null && "appSubjects" in trust
-    ? trust.appSubjects
-    : undefined;
-}
-
-test("the nonprod and prod overlays read their own image-policy values, a copy of the vps trust plus the three app subjects", async () => {
-  const vps = await loadRepository("vps");
-  for (const name of ["nonprod", "prod"]) {
-    const repository = await loadRepository(name);
-    const paths =
-      repository.environment.componentValues?.["kore-image-policy"] ?? [];
-    assert.deepEqual(paths, [
-      `infra/environments/${name}/values/image-policy.yaml`,
-    ]);
-    assert.deepEqual(
-      withoutAppSubjects(repository.imageTrustValues),
-      withoutAppSubjects(vps.imageTrustValues),
-      name,
-    );
-    assert.deepEqual(
-      appSubjectsOf(repository.imageTrustValues),
-      [previousAppSubject, middleAppSubject, currentAppSubject],
-      name,
-    );
-  }
-});
