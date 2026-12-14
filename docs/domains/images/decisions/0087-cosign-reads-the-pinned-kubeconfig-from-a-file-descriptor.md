@@ -9,11 +9,11 @@ last-verified: 2026-11-12
 
 Source: [`infra/plans/9-k3d-local-cluster.md` § Step 3](../../../../infra/plans/9-k3d-local-cluster.md#step-3-images-and-registry-trust)
 
-Refines: ADR 0015
+Refines: [Deliver locally signed images by digest into the local cluster](0015-local-signed-image-delivery.md)
 
 ## Context
 
-ADR 0015 pins cosign to the configured context with a temporary kubeconfig and
+[Deliver locally signed images by digest into the local cluster](0015-local-signed-image-delivery.md) pins cosign to the configured context with a temporary kubeconfig and
 refuses any kubeconfig that embeds credentials, so they are never copied to
 disk. `kubectl config view` redacts embedded data, and k3d writes client
 certificate data inline, so on k3d the check refused the context and the

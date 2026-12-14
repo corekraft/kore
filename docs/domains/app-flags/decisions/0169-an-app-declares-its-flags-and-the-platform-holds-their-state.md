@@ -9,7 +9,7 @@ last-verified: 2026-12-02
 
 Source: [#1485](https://github.com/corekraft/kore/issues/1485), decisions 6 and 15 of the owner interview record [#1478](https://github.com/corekraft/kore/issues/1478), and the owner's answers on #1485 (2026-11-20)
 
-Refines: [ADR 0077](../../../decisions/0077-live-proof-gates-activation-not-merge.md) (flags are an overlay `features:` map; no runtime flag service)
+Refines: [Live proof gates activation, not merge](../../../decisions/0077-live-proof-gates-activation-not-merge.md) (flags are an overlay `features:` map; no runtime flag service)
 
 ## Status
 
@@ -17,7 +17,7 @@ Accepted on 2026-12-02 by the owner on [issue #2493](https://github.com/corekraf
 
 ## Context
 
-ADR 0077 makes a flag a `features:` entry in an environment overlay, validated
+[Live proof gates activation, not merge](../../../decisions/0077-live-proof-gates-activation-not-merge.md) makes a flag a `features:` entry in an environment overlay, validated
 by schema, off by default, with no runtime flag service. That serves the
 platform's own flags, which change what charts render. An application's flag
 changes what its code does at run time, so its state must reach a running pod.
@@ -47,7 +47,7 @@ platform activates, from live evidence and a recorded outcome.
   as on or as an error. The kotlin-bff and static-frontend templates ship the
   reader; a static frontend reads flags through its BFF.
 - **Boolean and per application only.** There is no percentage rollout, cohort or
-  per-user targeting in v1: those need a runtime flag service, which ADR 0077
+  per-user targeting in v1: those need a runtime flag service, which [Live proof gates activation, not merge](../../../decisions/0077-live-proof-gates-activation-not-merge.md)
   rules out. A canary that splits traffic is a rollout kind the manifest may
   name, which the platform refuses until a later decision builds it.
 - **Dark by construction.** Every release arrives with its new flags off. Safety
@@ -61,11 +61,11 @@ platform activates, from live evidence and a recorded outcome.
   produces a warning in the eval result and a line in the owner digest, repeated
   until it is retired or extended; it never fails a release. Retiring a flag is a
   code contract (see the migrations ADR): the release that deletes the flag and
-  its off path (ADR 0077).
+  its off path ([Live proof gates activation, not merge](../../../decisions/0077-live-proof-gates-activation-not-merge.md)).
 
 ## Consequences
 
-- ADR 0077 stands: no flag service, and the overlay map keeps the platform's
+- [Live proof gates activation, not merge](../../../decisions/0077-live-proof-gates-activation-not-merge.md) stands: no flag service, and the overlay map keeps the platform's
   flags. This ADR adds a second kind of flag beside it, with its own state file.
 - A flag flip is a sync, so the workload's migration hook runs again; the hook
   must be idempotent (see the migrations ADR).

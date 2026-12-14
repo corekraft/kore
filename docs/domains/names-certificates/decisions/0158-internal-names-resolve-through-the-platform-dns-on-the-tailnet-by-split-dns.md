@@ -9,7 +9,7 @@ last-verified: 2026-11-30
 
 Source: [issue #1482](https://github.com/corekraft/kore/issues/1482), under the platform v1 interview record [#1478](https://github.com/corekraft/kore/issues/1478) (decision 5 and the naming section).
 
-Refines: [ADR 0132](0132-local-names-resolve-through-platform-dns-and-one-loopback-entry-point.md) (the platform DNS is local-only and answers the loopback address) and [ADR 0135](0135-pods-resolve-platform-names-through-the-bundled-dns-and-trust-the-local-ca-from-a-configmap.md) (its chart's answer).
+Refines: [Local names resolve through platform DNS and one loopback entry point](0132-local-names-resolve-through-platform-dns-and-one-loopback-entry-point.md) (the platform DNS is local-only and answers the loopback address) and [Pods resolve platform names through the bundled DNS and trust the local CA from a ConfigMap](0135-pods-resolve-platform-names-through-the-bundled-dns-and-trust-the-local-ca-from-a-configmap.md) (its chart's answer).
 
 ## Status
 
@@ -21,7 +21,7 @@ The record names `<service>.<suborg>.internal.<domain>` for the tailnet and says
 
 ## Decision
 
-- **Published on the tailnet address only.** The platform DNS answers UDP and TCP 53 on the tailnet address, through a node port plus the same Ansible mapping as the Gateways ([ADR 0160](../../name-serving/decisions/0160-vps-has-an-internal-gateway-on-the-tailnet-and-an-external-gateway-on-public-443.md)). It is never reachable on another interface.
+- **Published on the tailnet address only.** The platform DNS answers UDP and TCP 53 on the tailnet address, through a node port plus the same Ansible mapping as the Gateways ([vps has an internal Gateway on the tailnet and an external Gateway on public 443](../../name-serving/decisions/0160-vps-has-an-internal-gateway-on-the-tailnet-and-an-external-gateway-on-public-443.md)). It is never reachable on another interface.
 - **The answer address comes from the host.** The chart reads it from the `kore-host-addresses` ConfigMap that Ansible writes as a k3s auto-deploy manifest, so the host that knows its own tailnet address is its only owner. `platform-dns` for vps validates that the ConfigMap exists before any mutation.
 - **One owner step in the Tailscale console,** written in `infra/hosts/vps/README.md`: a restricted nameserver for the internal zone, pointed at the node. It is a one-time step, not automated in v1, because it is tailnet-wide.
 - **A preflight checks it.** `kore platform up` resolves one internal name from the controller over the tailnet and, on failure, fails naming the console step.
@@ -30,7 +30,7 @@ The record names `<service>.<suborg>.internal.<domain>` for the tailnet and says
 
 ## Consequences
 
-- `platform-dns` applies to vps; ADR 0132's "Platform DNS is local-only" no longer holds.
+- `platform-dns` applies to vps; [Local names resolve through platform DNS and one loopback entry point](0132-local-names-resolve-through-platform-dns-and-one-loopback-entry-point.md)'s "Platform DNS is local-only" no longer holds.
 - Pre-domain, the zone is `kore.internal`; after the domain exists it is `internal.<domain>` and the console entry changes once, before any app exists.
 - A device off the tailnet resolves nothing under the internal zone, because public DNS has no such record.
 - The controller and the agents VM resolve internal names only while Tailscale's DNS settings are accepted on them.

@@ -12,7 +12,7 @@ Part of the [Context map](context-map.md).
 Operators see services in Backstage, and Argo CD syncs the configuration phase
 and service workloads from git.
 
-- Evidence: ADRs 0041, 0043, 0111, 0180.
+- Evidence: [Run one Backstage and one Argo CD per tenant](portal/decisions/0041-backstage-and-argo-cd-per-tenant.md), [Deliver platform configuration through the platform Argo CD](portal/decisions/0043-platform-configuration-through-argo-cd.md), [Run a Backstage and an Argo CD for the platform organization's operators](portal/decisions/0111-run-a-backstage-and-an-argo-cd-for-the-platform-organization-s-operators.md), [Backstage reads the Argo CD view as its own service account, gated by the operators policy](portal/decisions/0180-backstage-reads-the-argo-cd-view-as-its-own-service-account-gated-by-the-operators-policy.md).
 - Next to the 16: App release pipeline drives app delivery through the Argo CD
   Applications it watches (#1577); Platform releases owns the rule that an
   Argo CD-owned release never rolls back through Helm (#1541, #2122). Portal

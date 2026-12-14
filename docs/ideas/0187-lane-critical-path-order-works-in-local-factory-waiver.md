@@ -21,4 +21,4 @@ outcome: confirmed
 - Evidence: https://github.com/corekraft/kore/issues/3357#issuecomment-7540551358
 - Recorded: 2026-12-09
 
-The factory waived the live run under ADR 0222 rule 3; the spec queue-factory-budget passed 15 of 15; no live case exists; the live-order comparison stays unmeasured
+The factory waived the live run under [The owner keeps only money](../decisions/0222-the-owner-keeps-only-money.md) rule 3; the spec queue-factory-budget passed 15 of 15; no live case exists; the live-order comparison stays unmeasured

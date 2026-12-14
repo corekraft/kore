@@ -9,7 +9,7 @@ last-verified: 2026-11-16
 
 Source: [`infra/plans/2-implementation.md` § Step 7](../../../../infra/plans/2-implementation.md)
 
-Refines: [ADR 0015](0015-local-signed-image-delivery.md) (names who may sign), [ADR 0026](0026-seed-manifest.md) (seeds stay outside the policy).
+Refines: [Deliver locally signed images by digest into the local cluster](0015-local-signed-image-delivery.md) (names who may sign), [The seed manifest](0026-seed-manifest.md) (seeds stay outside the policy).
 
 ## Context
 
@@ -31,7 +31,7 @@ workflow (keyless Cosign); local keeps its cluster-lifetime key.
 - **Key** (local) names the public-key Secret by `keyRef`; it cannot be combined
   with keyless fields. A missing authority fails validation.
 - **Scope:** `images` globs name the internal registry host literally. A glob
-  that is too broad or covers a seed image (ADR 0026) is rejected, so seeds are
+  that is too broad or covers a seed image ([The seed manifest](0026-seed-manifest.md)) is rejected, so seeds are
   never matched; once enforced, a seed in an opted-in namespace is rejected as
   unmatched until it is rolled to a signed internal digest.
 - **Fail closed:** the policy matches `pods`, so containers, init containers,
@@ -84,7 +84,7 @@ delete service oci-registry`), logs the rewiring to stderr, and reconciles the
   read the live address. An absent or already-matching Service changes nothing.
 - Nothing is enrolled; enforcement is still off.
 
-> Refined by [ADR 0031](0031-registry-address-platform-variable.md): the registry address is now the environment's `registry.address`, derived into the Service pin and the `images` glob; overlays no longer repeat it.
+> Refined by [The registry address is a per-environment platform variable](0031-registry-address-platform-variable.md): the registry address is now the environment's `registry.address`, derived into the Service pin and the `images` glob; overlays no longer repeat it.
 
 ## Refinement (2026-11-08): release workflow and exact identities
 
@@ -141,7 +141,7 @@ The trust model is unchanged: the signing identity stays the exact
 
 ## Refinement (2026-11-08): enrollment and mode
 
-[ADR 0032](0032-application-namespace-image-admission.md) supersedes "nothing labels a namespace": `kore app up` enrolls application namespaces, every policy carries the environment `trust.mode` (starting at `warn`), and Kore-placed upstream images have a separate policy.
+[Application namespace image admission](0032-application-namespace-image-admission.md) supersedes "nothing labels a namespace": `kore app up` enrolls application namespaces, every policy carries the environment `trust.mode` (starting at `warn`), and Kore-placed upstream images have a separate policy.
 
 ## Refinement (2026-11-08): denial is proven, and only `release.yaml` signs
 

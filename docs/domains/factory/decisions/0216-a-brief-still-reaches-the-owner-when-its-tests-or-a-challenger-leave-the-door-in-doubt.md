@@ -1,6 +1,6 @@
 ---
 status: accepted
-summary: With decision-charter-matcher on, a question that names no hard limit still goes to the owner when its brief leaves the external-effect or destroys-nothing test unticked, or a challenger escalates it or calls it one-way; this refines ADR 0215's routing rule and fails closed.
+summary: With decision-charter-matcher on, a question that names no hard limit still goes to the owner when its brief leaves the external-effect or destroys-nothing test unticked, or a challenger escalates it or calls it one-way; this refines "The delivery loop improves itself inside an owner charter"'s routing rule and fails closed.
 date: 2026-12-04
 last-verified: 2026-12-06
 ---
@@ -9,11 +9,11 @@ last-verified: 2026-12-06
 
 Source: [`infra/plans/12-self-improving-loop.md` § Purpose](../../../../infra/plans/12-self-improving-loop.md#purpose)
 
-Refines: [ADR 0215](../../../decisions/0215-the-delivery-loop-improves-itself-inside-an-owner-charter.md), rule 1 of Inside the charter
+Refines: [The delivery loop improves itself inside an owner charter](../../../decisions/0215-the-delivery-loop-improves-itself-inside-an-owner-charter.md), rule 1 of Inside the charter
 
 ## Context
 
-Rule 1 of Inside the charter in ADR 0215 sends a question that touches a hard
+Rule 1 of Inside the charter in [The delivery loop improves itself inside an owner charter](../../../decisions/0215-the-delivery-loop-improves-itself-inside-an-owner-charter.md) sends a question that touches a hard
 limit to the owner, and every other question to the advisor or, as a brief, to
 its default on silence. The matcher that finds a hard limit is a set of text
 patterns (`tools/harness/src/decision/hard-limits.ts`). A question can touch a
@@ -33,7 +33,7 @@ goes to the owner as a one-way door when one of these is true:
 3. A challenger who is not its author says one-way.
 
 The other two tests of a brief, and the need for two two-way verdicts, no longer
-keep it with the owner. ADR 0215 itself is not changed.
+keep it with the owner. [The delivery loop improves itself inside an owner charter](../../../decisions/0215-the-delivery-loop-improves-itself-inside-an-owner-charter.md) itself is not changed.
 
 The reason is that the first two tests and the two challenger signals each say
 that the brief may destroy data or act outside the repository, which are hard
@@ -43,7 +43,7 @@ revert cannot undo.
 
 ## Consequences
 
-- Some questions that touch no hard limit still reach the owner. ADR 0215 counts
+- Some questions that touch no hard limit still reach the owner. [The delivery loop improves itself inside an owner charter](../../../decisions/0215-the-delivery-loop-improves-itself-inside-an-owner-charter.md) counts
   each one as a defect of the loop.
 - Only verdicts on the current brief digest count in inbox, answer and default
   routing, so an edit to a brief drops an earlier escalation.
@@ -53,4 +53,4 @@ revert cannot undo.
 
 ## Dated note, 2026-12-06
 
-While `decision-doubt-to-advisor` is on, the three conditions above, and the unreadable verdict of ADR 0219, send a brief that the owner does not keep to the advisor and a second challenger on a different model, not to the owner. The owner keeps the brief under the keep rule of [ADR 0227](../../../decisions/0227-a-doubted-brief-the-owner-does-not-keep-goes-to-the-advisor-and-a-second-challenger.md). The flag is off until the loop activates it after a recorded outcome.
+While `decision-doubt-to-advisor` is on, the three conditions above, and the unreadable verdict of [A challenger verdict comment that cannot be read counts as doubt](0219-a-challenger-verdict-comment-that-cannot-be-read-counts-as-doubt.md), send a brief that the owner does not keep to the advisor and a second challenger on a different model, not to the owner. The owner keeps the brief under the keep rule of [A doubted brief the owner does not keep goes to the advisor and a second challenger](../../../decisions/0227-a-doubted-brief-the-owner-does-not-keep-goes-to-the-advisor-and-a-second-challenger.md). The flag is off until the loop activates it after a recorded outcome.

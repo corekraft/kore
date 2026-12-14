@@ -9,11 +9,11 @@ last-verified: 2026-11-12
 
 Source: [`infra/plans/8-harness-measurement.md` § Step 1](../../../../infra/plans/8-harness-measurement.md#step-1-scaffold-the-harness-package)
 
-Refines: [ADR 0082](0082-harness-package-bundled-for-skills.md)
+Refines: [Harness tools are a TypeScript package bundled for skills](0082-harness-package-bundled-for-skills.md)
 
 ## Context
 
-[ADR 0082](0082-harness-package-bundled-for-skills.md) commits the bundle
+[Harness tools are a TypeScript package bundled for skills](0082-harness-package-bundled-for-skills.md) commits the bundle
 `skills/bin/harness.mjs` so any clone runs the hooks without `npm ci`. Parallel
 harness PRs each rewrite that one generated file, so every merge of a sibling
 forces a rebase. The retro of 2026-11-12 counted 98 force-pushes across 55 of
@@ -84,7 +84,7 @@ where the committed file was visible. A pane that can write the bundle can
 weaken the guard that runs from it. This is a real risk. It is covered by
 #335, which blocks writer writes to the guard bundle, and by #337, which loads
 the guard from a read-only path outside the worktree through
-`KORE_HARNESS_BUNDLE`. No new path rule is added here, because ADR 0091 treats
+`KORE_HARNESS_BUNDLE`. No new path rule is added here, because [Containment comes from identities and a sandbox, not role guards](0091-containment-comes-from-identities-and-a-sandbox-not-role-guards.md) treats
 regex role guards as hints.
 
 ## Consequences

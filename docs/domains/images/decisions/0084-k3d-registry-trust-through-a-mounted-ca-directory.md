@@ -9,14 +9,14 @@ last-verified: 2026-11-11
 
 Source: [`infra/plans/9-k3d-local-cluster.md` § Step 3](../../../../infra/plans/9-k3d-local-cluster.md#step-3-images-and-registry-trust)
 
-Refines: [ADR 0058](0058-registry-transport-tls.md),
-[ADR 0076](../../local-environment/decisions/0076-k3d-replaces-minikube.md).
+Refines: [Serve the internal registry over TLS and verify it everywhere](0058-registry-transport-tls.md),
+[Run the local environment on k3d, not Minikube](../../local-environment/decisions/0076-k3d-replaces-minikube.md).
 
 ## Context
 
-ADR 0058 has every registry client verify the registry's TLS against a CA that
+[Serve the internal registry over TLS and verify it everywhere](0058-registry-transport-tls.md) has every registry client verify the registry's TLS against a CA that
 cert-manager issues inside the cluster. On Minikube the node's containerd got
-that CA over `minikube ssh`. ADR 0076 drops node shells on k3d and says node
+that CA over `minikube ssh`. [Run the local environment on k3d, not Minikube](../../local-environment/decisions/0076-k3d-replaces-minikube.md) drops node shells on k3d and says node
 trust comes from k3s `registries.yaml` at cluster create. The CA does not exist
 yet at create: it is issued later, once the registry's certificate is ready.
 

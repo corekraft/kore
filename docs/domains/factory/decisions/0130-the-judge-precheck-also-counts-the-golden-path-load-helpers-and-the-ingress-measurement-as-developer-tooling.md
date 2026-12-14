@@ -9,11 +9,11 @@ last-verified: 2026-11-18
 
 Source: [`infra/plans/13-agentgateway-ingress.md` § Golden-Path Route Set](../../../../infra/plans/13-agentgateway-ingress.md#golden-path-route-set)
 
-Refines: [ADR 0129](0129-the-judge-precheck-treats-the-opt-in-footprint-and-ingress-measurement-helpers-as-developer-tooling.md)
+Refines: [The judge precheck treats the opt-in footprint and ingress measurement helpers as developer tooling](0129-the-judge-precheck-treats-the-opt-in-footprint-and-ingress-measurement-helpers-as-developer-tooling.md)
 
 ## Context
 
-[ADR 0129](0129-the-judge-precheck-treats-the-opt-in-footprint-and-ingress-measurement-helpers-as-developer-tooling.md)
+[The judge precheck treats the opt-in footprint and ingress measurement helpers as developer tooling](0129-the-judge-precheck-treats-the-opt-in-footprint-and-ingress-measurement-helpers-as-developer-tooling.md)
 closed a list of six measurement helpers that count as developer tooling and
 left `ingress-measurement.ts` product. #1114 extends that harness with a
 golden-path route set and a scale check. The change has to edit
@@ -46,7 +46,7 @@ The import check, a `git grep` of the tree for each file's specifier:
 - `golden-path-scale-check.ts`: its spec and `golden-path-load.live.spec.ts`.
 
 No production file imports any of them; `src/testing/` is test support under
-ADR 0099. The new script is `test:live:golden-path-load`, which `nightly.sh` excludes
+[The judge precheck treats developer tooling as no behaviour change](0099-the-judge-precheck-treats-developer-tooling-as-no-behaviour-change.md). The new script is `test:live:golden-path-load`, which `nightly.sh` excludes
 like `test:live:footprint`, so the night never runs it. The list stays closed, no generic
 suffix matches, and the judge keeps reading the diff as the backstop.
 

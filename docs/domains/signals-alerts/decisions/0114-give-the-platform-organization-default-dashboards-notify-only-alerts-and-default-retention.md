@@ -9,32 +9,32 @@ last-verified: 2026-11-24
 
 Source: [`infra/plans/15-next-horizon.md` § Step 1](../../../../infra/plans/15-next-horizon.md#step-1-accept-the-next-adrs)
 
-Refines: ADR 0051
+Refines: [Set telemetry retention per tenant and route alerts through each tenant's Grafana](../../telemetry/decisions/0051-telemetry-retention-and-alerting.md)
 
 ## Context
 
-[ADR 0051](../../telemetry/decisions/0051-telemetry-retention-and-alerting.md) mixes two horizons. Tenant
+[Set telemetry retention per tenant and route alerts through each tenant's Grafana](../../telemetry/decisions/0051-telemetry-retention-and-alerting.md) mixes two horizons. Tenant
 alert routing and per-tenant retention overrides need the tenancy model, so
 they arrive in Then. Default dashboards, notify-only alerts, default retention
 and platform alerts need none, and services in the platform organization need
 them in Next ([plan 15](../../../../infra/plans/15-next-horizon.md)). The split lets
 Next accept its part without accepting tenant tooling that has no tenant to
 serve, as was done for
-[ADR 0111](../../portal/decisions/0111-run-a-backstage-and-an-argo-cd-for-the-platform-organization-s-operators.md)
-and [ADR 0113](../../identity/decisions/0113-run-a-keycloak-for-the-platform-organization-s-operators.md).
+[Run a Backstage and an Argo CD for the platform organization's operators](../../portal/decisions/0111-run-a-backstage-and-an-argo-cd-for-the-platform-organization-s-operators.md)
+and [Run a Keycloak for the platform organization's operators](../../identity/decisions/0113-run-a-keycloak-for-the-platform-organization-s-operators.md).
 
 ## Decision
 
 - **Per-service dashboards and default alerts** are provisioned in the
   platform Grafana. Default alerts start notify-only until their thresholds are
   measured (audit before enforce,
-  [ADR 0017](../../policy/decisions/0017-gatekeeper-policy-families-audit-first.md)).
+  [Gatekeeper policy families ship in audit mode, tested with gator](../../policy/decisions/0017-gatekeeper-policy-families-audit-first.md)).
 - **Default retention:** logs 14 days and traces 7 days.
 - **Metrics keep one platform retention** until Mimir arrives.
 - **Alertmanager serves the platform organization only,** for operator alerts
   from the platform rule files.
 
-ADR 0051 keeps the per-tenant clauses, which stay in Then.
+[Set telemetry retention per tenant and route alerts through each tenant's Grafana](../../telemetry/decisions/0051-telemetry-retention-and-alerting.md) keeps the per-tenant clauses, which stay in Then.
 
 ## Consequences
 
@@ -42,11 +42,11 @@ ADR 0051 keeps the per-tenant clauses, which stay in Then.
   destination is named (plan 15's parked owner question).
 - Alert rules for services and for the platform live in two places by design;
   the platform rules stay in the observability configuration chart.
-- ADR 0051's per-tenant design builds on this one rather than replacing it.
+- [Set telemetry retention per tenant and route alerts through each tenant's Grafana](../../telemetry/decisions/0051-telemetry-retention-and-alerting.md)'s per-tenant design builds on this one rather than replacing it.
 
 ## Refinement 2026-11-23: vps sets each store's retention
 
-Source: [GitHub issue #1532](https://github.com/corekraft/kore/issues/1532), under [#1513](https://github.com/corekraft/kore/issues/1513), whose [PR #1927](https://github.com/corekraft/kore/pull/1927) sets the vps values; [ADR 0174](../../evidence-activation/decisions/0174-the-platform-turns-an-app-flag-on-from-evidence-it-collected-itself.md) needs them to be explicit.
+Source: [GitHub issue #1532](https://github.com/corekraft/kore/issues/1532), under [#1513](https://github.com/corekraft/kore/issues/1513), whose [PR #1927](https://github.com/corekraft/kore/pull/1927) sets the vps values; [The platform turns an app flag on from evidence it collected itself](../../evidence-activation/decisions/0174-the-platform-turns-an-app-flag-on-from-evidence-it-collected-itself.md) needs them to be explicit.
 
 On vps, the Next defaults above take these values, one per store, as set by #1513:
 

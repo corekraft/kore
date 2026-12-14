@@ -1,6 +1,6 @@
 ---
 status: accepted
-summary: Refines ADR 0079: goal check compares the idea's stated goal with evidence observed in the intended environment, never a merge, a closed ticket or a flag flip, and an inconclusive result ends pursuit.
+summary: Refines "Ideas and outcomes are markdown records mirrored to issues": goal check compares the idea's stated goal with evidence observed in the intended environment, never a merge, a closed ticket or a flag flip, and an inconclusive result ends pursuit.
 date: 2026-11-23
 last-verified: 2026-11-23
 ---
@@ -9,11 +9,11 @@ last-verified: 2026-11-23
 
 Source: [`infra/plans/11-agent-delivery-loop.md` § Step 1](../../../../infra/plans/11-agent-delivery-loop.md#step-1-idea-and-outcome-records)
 
-Refines: [ADR 0079](0079-idea-and-outcome-records.md)
+Refines: [Ideas and outcomes are markdown records mirrored to issues](0079-idea-and-outcome-records.md)
 
 ## Context
 
-ADR 0079 records an idea's outcome, and ADR 0097 closes an outcome issue on
+[Ideas and outcomes are markdown records mirrored to issues](0079-idea-and-outcome-records.md) records an idea's outcome, and [An outcome issue closes on recorded proof, not on merge](../../../decisions/0097-an-outcome-issue-closes-on-recorded-proof-not-on-merge.md) closes an outcome issue on
 recorded proof rather than on merge. `harness evaluate` judges a harness idea
 by its metric; an idea whose goal is a behaviour or an activation has no
 judge for whether its goal was met.

@@ -9,12 +9,12 @@ last-verified: 2026-11-16
 
 Source: [`infra/plans/2-implementation.md` § Step 7](../../../../infra/plans/2-implementation.md)
 
-Refines: [ADR 0034](0034-registry-authentication-and-authorization.md) (its
+Refines: [Authenticate and authorize the internal registry with a proxy sidecar](0034-registry-authentication-and-authorization.md) (its
 "reused, never rotated" credentials now have a rotation path).
 
 ## Context
 
-ADR 0034 reuses credentials and leaves rotation to deleting both Secrets and
+[Authenticate and authorize the internal registry with a proxy sidecar](0034-registry-authentication-and-authorization.md) reuses credentials and leaves rotation to deleting both Secrets and
 rerunning `kore platform up`. After a suspected leak that was the only option,
 and it left a window in which every enrolled namespace's `kore-registry-read`
 Secret was wrong, so Policy Controller could not read signatures and admission

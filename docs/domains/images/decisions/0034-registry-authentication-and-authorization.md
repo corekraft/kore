@@ -9,8 +9,8 @@ last-verified: 2026-11-16
 
 Source: [`infra/plans/2-implementation.md` § Step 7](../../../../infra/plans/2-implementation.md)
 
-Refines: [ADR 0015](0015-local-signed-image-delivery.md) (the push and verify
-path now authenticates) and [ADR 0031](0031-registry-address-platform-variable.md)
+Refines: [Deliver locally signed images by digest into the local cluster](0015-local-signed-image-delivery.md) (the push and verify
+path now authenticates) and [The registry address is a per-environment platform variable](0031-registry-address-platform-variable.md)
 (the Service is no longer a NodePort).
 
 ## Context
@@ -95,7 +95,7 @@ service, a second stateful component.
   through `kore local up`, which is unchanged for them.
 - A registry credential is as long-lived as its Secret. Rotate it with
   `kore registry rotate-credentials --yes`
-  ([ADR 0055](0055-registry-credential-rotation.md)).
+  ([Rotate the registry credentials with an ordered, resumable command](0055-registry-credential-rotation.md)).
 - The credential Secret is cluster-readable to anyone who can read Secrets in
   `kore-registry`; RBAC for that namespace is a Step 8 and 9 concern.
 - Kubelet pulls need no credential locally (`imagePullPolicy: Never`). A

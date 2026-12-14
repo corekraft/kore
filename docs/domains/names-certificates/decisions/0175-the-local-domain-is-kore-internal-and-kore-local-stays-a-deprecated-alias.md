@@ -13,7 +13,7 @@ Refines: 0132
 
 ## Context
 
-ADR 0132 names the local services `<service>.platform.kore.internal`, with
+[Local names resolve through platform DNS and one loopback entry point](0132-local-names-resolve-through-platform-dns-and-one-loopback-entry-point.md) names the local services `<service>.platform.kore.internal`, with
 `kore.internal` as the local default of the environment's platform domain and
 `kore.local` kept as a deprecated alias until a contract step. The environment
 still declared `kore.local`, so the flip the decision describes never ran: the
@@ -53,9 +53,9 @@ separately from the domain.
   follow `platform.domain`; only a release moves it, so the flip changes no lock
   entry and local builds never alter the release lock. Two names then coexist:
   - the **registry by name**, `registry.platform.kore.internal`, derived from the
-    domain by the one registry-name derivation (ADR 0132's registry section), and
+    domain by the one registry-name derivation ([Local names resolve through platform DNS and one loopback entry point](0132-local-names-resolve-through-platform-dns-and-one-loopback-entry-point.md)'s registry section), and
   - the **lock reference**, `registry.kore.local:30500`, which the release lock names.
-    A local build is pushed to `registry.address` (ADR 0031), and its lock entry is
+    A local build is pushed to `registry.address` ([The registry address is a per-environment platform variable](../../images/decisions/0031-registry-address-platform-variable.md)), and its lock entry is
     the lock reference. Neither name is rewritten by the flip.
 - **The Argo CD path carries the alias.** While `platform-argocd-delivery` is on,
   the Applications for `kore-platform-config` and `kore-local-tls` are the ones
@@ -77,4 +77,4 @@ separately from the domain.
   (listeners, certificates, route hosts, the platform wildcard, the resolver file).
   The golden renders under `tools/kore/src/platform/fixtures` now carry the new name,
   and `platform-config-alias.local.yaml` is the render with the alias listener.
-- ADRs 0132 and the earlier ADRs stay as history and are not edited.
+- [Local names resolve through platform DNS and one loopback entry point](0132-local-names-resolve-through-platform-dns-and-one-loopback-entry-point.md) and the earlier ADRs stay as history and are not edited.

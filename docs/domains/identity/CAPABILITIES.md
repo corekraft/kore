@@ -43,7 +43,7 @@ capabilities:
 
 Each capability's `status` is written by `harness capability status --write`
 from its evidence, never by hand
-([ADR 0193](../../decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md),
+([Each domain keeps its own charter, capabilities, glossary and ADRs](../../decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md),
 Refinements of 2026-11-29). What each one offers and refuses is in the
 [charter](CHARTER.md).
 
@@ -53,13 +53,13 @@ Each workload runs under a dedicated ServiceAccount. Istio turns that account
 into a SPIFFE principal, `spiffe://<trust-domain>/ns/<namespace>/sa/<service-account>`,
 and enforces mutual TLS. Native Istio ALLOW and DENY policies check the calling
 workload's principal before the OPA check runs, with default deny
-([ADR 0007](decisions/0007-workload-identity-and-layered-authorization.md#decision),
-[ADR 0014](decisions/0014-native-identity-before-opa.md#decision)).
+([Derive identity from ServiceAccounts and layer authorization](decisions/0007-workload-identity-and-layered-authorization.md#decision),
+[Enforce workload identity natively before OPA](decisions/0014-native-identity-before-opa.md#decision)).
 
 - **Decided by**
-  [ADR 0007](decisions/0007-workload-identity-and-layered-authorization.md#decision)
+  [Derive identity from ServiceAccounts and layer authorization](decisions/0007-workload-identity-and-layered-authorization.md#decision)
   (accepted): "Derive identity from ServiceAccounts and layer authorization";
-  [ADR 0014](decisions/0014-native-identity-before-opa.md#decision)
+  [Enforce workload identity natively before OPA](decisions/0014-native-identity-before-opa.md#decision)
   (accepted): "Enforce workload identity natively before OPA".
 - **Flag:** none. Istio derives the principal from the ServiceAccount, and the
   platform has no flag for that derivation. The per-service ServiceAccount that
@@ -76,28 +76,28 @@ not an injected sidecar. It decides on request context through an Istio CUSTOM
 policy and reads the authenticated principal from the `x-forwarded-client-cert`
 header. It loads the tested bundle that its chart carries, and a missing
 decision denies
-([ADR 0007](decisions/0007-workload-identity-and-layered-authorization.md#decision),
-[ADR 0014](decisions/0014-native-identity-before-opa.md#decision),
-[ADR 0018](decisions/0018-opa-bundle-chart-single-source.md#decision),
-[ADR 0059](../policy/decisions/0059-identity-policy-evidence.md#decision),
-[ADR 0066](decisions/0066-opa-receives-peer-identity-via-xfcc.md#decision)).
+([Derive identity from ServiceAccounts and layer authorization](decisions/0007-workload-identity-and-layered-authorization.md#decision),
+[Enforce workload identity natively before OPA](decisions/0014-native-identity-before-opa.md#decision),
+[Deploy the tested OPA bundle from the chart](decisions/0018-opa-bundle-chart-single-source.md#decision),
+[Evidence for identity and policy enforcement](../policy/decisions/0059-identity-policy-evidence.md#decision),
+[Peer identity reaches OPA through XFCC; platform namespaces are exempt from container security](decisions/0066-opa-receives-peer-identity-via-xfcc.md#decision)).
 
 - **Decided by**
-  [ADR 0007](decisions/0007-workload-identity-and-layered-authorization.md#decision)
+  [Derive identity from ServiceAccounts and layer authorization](decisions/0007-workload-identity-and-layered-authorization.md#decision)
   (accepted): the layered decision, with the OPA-Envoy service and fail closed;
-  [ADR 0014](decisions/0014-native-identity-before-opa.md#decision)
+  [Enforce workload identity natively before OPA](decisions/0014-native-identity-before-opa.md#decision)
   (accepted): OPA decides only on request context;
-  [ADR 0018](decisions/0018-opa-bundle-chart-single-source.md#decision)
+  [Deploy the tested OPA bundle from the chart](decisions/0018-opa-bundle-chart-single-source.md#decision)
   (accepted): the chart carries the tested bundle;
-  [ADR 0059](../policy/decisions/0059-identity-policy-evidence.md#decision)
+  [Evidence for identity and policy enforcement](../policy/decisions/0059-identity-policy-evidence.md#decision)
   (accepted): the OPA bundle failure and staleness semantics, which are this
   domain's part of that ADR;
-  [ADR 0066](decisions/0066-opa-receives-peer-identity-via-xfcc.md#decision)
+  [Peer identity reaches OPA through XFCC; platform namespaces are exempt from container security](decisions/0066-opa-receives-peer-identity-via-xfcc.md#decision)
   (accepted): the authenticated principal reaches OPA through XFCC.
 - **Flag:** none. The `opa-authorizer` release is in the configuration phase
   with no feature flag in the catalog, and its fail-closed behaviour is proven
   offline and live
-  ([ADR 0059](../policy/decisions/0059-identity-policy-evidence.md#decision)).
+  ([Evidence for identity and policy enforcement](../policy/decisions/0059-identity-policy-evidence.md#decision)).
 - **Products:** Identity and access.
 - **Items:** none.
 - **Environments:** none recorded.
@@ -109,10 +109,10 @@ realm, `platform`. Each sub-organization is a nested realm group, and tokens
 carry the user's groups. The Organization API and a Crossplane Keycloak provider
 own the realm's organizations and groups, and Backstage, Argo CD and Grafana
 trust only this one issuer
-([ADR 0113](decisions/0113-run-a-keycloak-for-the-platform-organization-s-operators.md#decision)).
+([Run a Keycloak for the platform organization's operators](decisions/0113-run-a-keycloak-for-the-platform-organization-s-operators.md#decision)).
 
 - **Decided by**
-  [ADR 0113](decisions/0113-run-a-keycloak-for-the-platform-organization-s-operators.md#decision)
+  [Run a Keycloak for the platform organization's operators](decisions/0113-run-a-keycloak-for-the-platform-organization-s-operators.md#decision)
   (accepted): "Run a Keycloak for the platform organization's operators", with
   its refinements of 2026-11-20, 2026-11-22 and 2026-11-23.
 - **Flag:** `platform-portal`. The `keycloak-operator`, `keycloak-provider` and
@@ -121,16 +121,16 @@ trust only this one issuer
   [operator-backstage](../portal/CAPABILITIES.md) in Operator portal and GitOps.
 - **Products:** Identity and access; Operator portal and GitOps, which files its
   sign-in request against this domain
-  ([ADR 0180](../portal/decisions/0180-backstage-reads-the-argo-cd-view-as-its-own-service-account-gated-by-the-operators-policy.md));
+  ([Backstage reads the Argo CD view as its own service account, gated by the operators policy](../portal/decisions/0180-backstage-reads-the-argo-cd-view-as-its-own-service-account-gated-by-the-operators-policy.md));
   Golden-path app kit, whose signed-in BFF files its request here (#1841).
-- **Items:** none. The live proof ADR 0113 names, issue 1111, is closed.
+- **Items:** none. The live proof [Run a Keycloak for the platform organization's operators](decisions/0113-run-a-keycloak-for-the-platform-organization-s-operators.md) names, issue 1111, is closed.
 - **Environments:** none recorded for this capability. The flag's own local
   activation is the one Operator portal and GitOps records.
 
 ## Not yet a capability
 
 Each one takes its record once an accepted ADR or a closed decision item decides
-it ([ADR 0193](../../decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md),
+it ([Each domain keeps its own charter, capabilities, glossary and ADRs](../../decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md),
 Refinements of 2026-11-29).
 
 - **Relationship-based authorization for Backstage and the organization tree
@@ -141,6 +141,6 @@ Refinements of 2026-11-29).
   sees only their own tree, live, once. No accepted ADR decides it, so none is
   listed as a capability.
 - **Per-tenant Keycloak and tenants' brokered logins**
-  (ADR 0040, `proposed`): each tenant root would get its own Keycloak, realm and
-  issuer. ADR 0113 keeps those clauses in the Then horizon. It takes its record
-  when ADR 0040 is accepted.
+  ([Give each tenant its own Keycloak with groups mirroring organizations](decisions/0040-keycloak-human-identity.md), `proposed`): each tenant root would get its own Keycloak, realm and
+  issuer. [Run a Keycloak for the platform organization's operators](decisions/0113-run-a-keycloak-for-the-platform-organization-s-operators.md) keeps those clauses in the Then horizon. It takes its record
+  when [Give each tenant its own Keycloak with groups mirroring organizations](decisions/0040-keycloak-human-identity.md) is accepted.

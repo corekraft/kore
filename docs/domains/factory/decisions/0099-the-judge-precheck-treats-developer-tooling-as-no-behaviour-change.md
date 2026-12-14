@@ -1,6 +1,6 @@
 ---
 status: accepted
-summary: A diff of docs, tests and developer tooling matches no-behaviour-change; the boundary fails closed, and a guard rule that starts enforcing declares no-behaviour-change, gated by ADR 0080.
+summary: A diff of docs, tests and developer tooling matches no-behaviour-change; the boundary fails closed, and a guard rule that starts enforcing declares no-behaviour-change, gated by "Guardrails change automatically and activate with approval".
 date: 2026-11-12
 last-verified: 2026-11-14
 ---
@@ -9,7 +9,7 @@ last-verified: 2026-11-14
 
 Source: [`infra/plans/11-agent-delivery-loop.md` § Step 5](../../../../infra/plans/11-agent-delivery-loop.md#step-5-judge-and-merge)
 
-Refines: [ADR 0077](../../../decisions/0077-live-proof-gates-activation-not-merge.md); the gate for guard rules comes from [ADR 0080](0080-guardrails-change-freely-activate-with-approval.md).
+Refines: [Live proof gates activation, not merge](../../../decisions/0077-live-proof-gates-activation-not-merge.md); the gate for guard rules comes from [Guardrails change automatically and activate with approval](0080-guardrails-change-freely-activate-with-approval.md).
 
 ## Context
 
@@ -20,20 +20,20 @@ tooling: no user of `kore` and no cluster observes it. Such a change could
 never declare a pattern truthfully, and the judge could not pass it.
 
 This refines the first version of the list, because every conversion ticket
-under [ADR 0098](../../../decisions/0098-unit-tests-mock-everything-outside-the-unit-and-integration-tests-gate-only-a-release.md)
+under [Unit tests mock everything outside the unit and integration tests gate only a release](../../../decisions/0098-unit-tests-mock-everything-outside-the-unit-and-integration-tests-gate-only-a-release.md)
 and [plan 14](../../../../infra/plans/14-test-tiers.md) edits a list: each domain's
 `unconverted.txt` loses a line, and a scripts-only change to
 `tools/kore/package.json` was reported behavioural. A hunk shows three lines of
 context, so its `"scripts"` header is often out of view, and the precheck could
 not place the change.
 
-The integration tier of [ADR 0098](../../../decisions/0098-unit-tests-mock-everything-outside-the-unit-and-integration-tests-gate-only-a-release.md)
+The integration tier of [Unit tests mock everything outside the unit and integration tests gate only a release](../../../decisions/0098-unit-tests-mock-everything-outside-the-unit-and-integration-tests-gate-only-a-release.md)
 adds a read-only merge-check workflow, `.github/workflows/integration.yml`, and
 its setup, `tools/kore/integration-setup.ts`. Both only build and run tests, so
 no user or cluster observes them, but the list named neither, and the precheck
 reported such a PR as behavioural. The owner decided on 2026-11-14 to add
 exactly these two paths. `tools/kore/tsconfig.json` stays product: a compiler
-setting can change what runs. `.mise.toml` was product here too; [ADR 0102](0102-the-judge-precheck-treats-mise-toml-as-developer-tooling.md)
+setting can change what runs. `.mise.toml` was product here too; [The judge precheck treats .mise.toml as developer tooling](0102-the-judge-precheck-treats-mise-toml-as-developer-tooling.md)
 refines that and makes it tooling.
 
 ## Decision
@@ -52,7 +52,7 @@ Tooling is:
   of the integration tier, and `tools/kore/integration/`, its specs and support
   files.
 - `.mise.toml` at the repository root, the task wiring and tool pins of the
-  repository ([ADR 0102](0102-the-judge-precheck-treats-mise-toml-as-developer-tooling.md)).
+  repository ([The judge precheck treats .mise.toml as developer tooling](0102-the-judge-precheck-treats-mise-toml-as-developer-tooling.md)).
 - Test support inside `tools/kore/src`, by name: `*.fixtures.ts`,
   `*-fixtures.ts`, `*-support.ts`, `*.live.ts` (a live helper, not a live spec)
   and the `src/testing/` domain. A production file with such a name slips past;
@@ -90,7 +90,7 @@ Everything else is product, including `release.yaml`, `apps`, `infra`,
 `catalog`, charts and kore production code. The boundary fails closed.
 
 A guard rule that starts enforcing changes what a session can run, but nothing
-a user or a cluster observes. Its gate is [ADR 0080](0080-guardrails-change-freely-activate-with-approval.md),
+a user or a cluster observes. Its gate is [Guardrails change automatically and activate with approval](0080-guardrails-change-freely-activate-with-approval.md),
 audit first or a person's recorded approval to enforce, not a delivery safety
 pattern. Such a change declares `no-behaviour-change`.
 

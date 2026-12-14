@@ -58,7 +58,7 @@ below.
 - 11. Pre-commit restore, owner-only.
 
 Items 1 and 4 loosen an enforced guard; the #417 comment is the owner's recorded
-approval (ADR 0080, as ADR 0100 did).
+approval ([Guardrails change automatically and activate with approval](../domains/factory/decisions/0080-guardrails-change-freely-activate-with-approval.md), as [Writers may edit hook test files, while the hooks stay protected](../domains/factory/decisions/0100-writers-may-edit-hook-test-files-while-the-hooks-stay-protected.md) did).
 
 ## The six findings
 

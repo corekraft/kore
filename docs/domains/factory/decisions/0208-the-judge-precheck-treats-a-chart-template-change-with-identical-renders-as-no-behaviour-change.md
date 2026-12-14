@@ -1,6 +1,6 @@
 ---
 status: accepted
-summary: A diff confined to one chart's templates/ matches no-behaviour-change while helm renders every fixture of that chart to the same bytes at both commits; this refines ADR 0099 and ADR 0203 and names the fixtures and their limits.
+summary: A diff confined to one chart's templates/ matches no-behaviour-change while helm renders every fixture of that chart to the same bytes at both commits; this refines "The judge precheck treats developer tooling as no behaviour change" and "The judge precheck treats an image's manifest and lockfile as no behaviour change while nothing is cluster-facing" and names the fixtures and their limits.
 date: 2026-12-02
 last-verified: 2026-12-02
 ---
@@ -9,7 +9,7 @@ last-verified: 2026-12-02
 
 Source: [`infra/plans/11-agent-delivery-loop.md` § Step 5](../../../../infra/plans/11-agent-delivery-loop.md#step-5-judge-and-merge)
 
-Refines: [ADR 0099](0099-the-judge-precheck-treats-developer-tooling-as-no-behaviour-change.md) and [ADR 0203](0203-the-judge-precheck-treats-an-image-s-manifest-and-lockfile-as-no-behaviour-change-while-nothing-is-cluster-facing.md); the proof is the helm identity that [ADR 0204](../../../decisions/0204-code-and-config-carry-no-comments.md) accepts in place of a live run for a change whose rendered output is identical to its base.
+Refines: [The judge precheck treats developer tooling as no behaviour change](0099-the-judge-precheck-treats-developer-tooling-as-no-behaviour-change.md) and [The judge precheck treats an image's manifest and lockfile as no behaviour change while nothing is cluster-facing](0203-the-judge-precheck-treats-an-image-s-manifest-and-lockfile-as-no-behaviour-change-while-nothing-is-cluster-facing.md); the proof is the helm identity that [Code and config carry no comments](../../../decisions/0204-code-and-config-carry-no-comments.md) accepts in place of a live run for a change whose rendered output is identical to its base.
 
 ## Context
 
@@ -39,7 +39,7 @@ of the following hold.
    difference, a missing chart on one side, or a helm error is behavioural.
 5. **Fail closed.** A values file, `Chart.yaml`, or any other non-template path in
    the same diff makes the whole diff behavioural. Only a proven identity lifts the
-   live run, as ADR 0204 already does for a change whose rendered output is identical to its base.
+   live run, as [Code and config carry no comments](../../../decisions/0204-code-and-config-carry-no-comments.md) already does for a change whose rendered output is identical to its base.
 
 The fixture table is a list in the harness, not a set of files in the chart: a
 chart has no values fixtures directory, and a fixture is a render the judge

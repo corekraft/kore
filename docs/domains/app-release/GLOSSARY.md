@@ -52,7 +52,7 @@ _Avoid_: Pipeline run, CD job
 The platform's pull request that points one app record at a candidate's digest.
 It changes only the digests and attestation references of that record, and
 never a flag state. A newer candidate supersedes a queued one
-([ADR 0172](decisions/0172-the-platform-bumps-the-app-record-and-the-judge-merges-it-dark.md)).
+([The platform bumps the app record and the judge merges it dark](decisions/0172-the-platform-bumps-the-app-record-and-the-judge-merges-it-dark.md)).
 _Avoid_: Deploy, promotion
 
 **Bump checklist**:

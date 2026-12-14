@@ -38,4 +38,4 @@ the ambient data-plane model.
 ## Consequences
 
 Identity, authorization, and admission each have one owner. The OPA input
-contract is refined by [ADR 0014](0014-native-identity-before-opa.md).
+contract is refined by [Enforce workload identity natively before OPA](0014-native-identity-before-opa.md).

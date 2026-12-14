@@ -17,11 +17,11 @@ effect against the plan 8 baseline.
 ## Current Limits
 
 Merges are by the owner's hand until the judge identity exists (`session spawn`
-now hands writer and judge panes their tokens, [ADR 0096](../../docs/domains/factory/decisions/0096-role-tokens-reach-panes-through-a-fifo-handoff.md);
+now hands writer and judge panes their tokens, [Role tokens reach panes through a FIFO handoff](../../docs/domains/factory/decisions/0096-role-tokens-reach-panes-through-a-fifo-handoff.md);
 the owner still runs `tools/harness/wizards/identities.sh` and the ruleset sync). The judge and
 merge tool are built, but they run under the owner's GitHub identity, so they
 do not yet bound anything
-([ADR 0091](../../docs/domains/factory/decisions/0091-containment-comes-from-identities-and-a-sandbox-not-role-guards.md)).
+([Containment comes from identities and a sandbox, not role guards](../../docs/domains/factory/decisions/0091-containment-comes-from-identities-and-a-sandbox-not-role-guards.md)).
 
 ## Principles
 
@@ -37,7 +37,7 @@ do not yet bound anything
 
 - [x] Add `idea` and `outcome` domains: create `docs/ideas/NNNN-slug.md`, list
       it in `docs/index.md`, and sync it one way to a GitHub issue
-      ([ADR 0079](../../docs/domains/factory/decisions/0079-idea-and-outcome-records.md)).
+      ([Ideas and outcomes are markdown records mirrored to issues](../../docs/domains/factory/decisions/0079-idea-and-outcome-records.md)).
 - [x] Record an outcome from its source (live run, journal, eval history,
       experiment comparison) into the markdown and post it to the issue with
       its `outcome:*` label.
@@ -53,7 +53,7 @@ do not yet bound anything
 
 - [x] Add agent definitions for concierge, orchestrator, reader, writer and
       judge, each with its default tier in frontmatter
-      ([ADR 0078](../../docs/domains/factory/decisions/0078-agent-roles-run-as-herdr-panes.md)).
+      ([Agent roles run as Herdr panes from agent definitions](../../docs/domains/factory/decisions/0078-agent-roles-run-as-herdr-panes.md)).
 - [x] Add guard cases for every capability a role gains, before it gains it.
 
 ### Exit Criteria
@@ -63,7 +63,7 @@ do not yet bound anything
 
 ## Step 3: Refiner and Challenger
 
-> **Superseded ([ADR 0117](../../docs/domains/factory/decisions/0117-the-delivery-loop-s-role-set.md)).**
+> **Superseded ([The delivery loop's role set](../../docs/domains/factory/decisions/0117-the-delivery-loop-s-role-set.md)).**
 > The Refiner and Challenger were built and then retired: neither was ever
 > launched. For harness ideas the auto-approve qualifier stands in for the
 > Challenger; for other ideas the `ready-for-agent` label is the only gate. The
@@ -92,7 +92,7 @@ do not yet bound anything
 
 - [x] Add a schema-validated `features:` map to environment overlays, off by
       default, read by `kore` and chart values
-      ([ADR 0077](../../docs/decisions/0077-live-proof-gates-activation-not-merge.md)).
+      ([Live proof gates activation, not merge](../../docs/decisions/0077-live-proof-gates-activation-not-merge.md)).
 - [x] Require recorded live proof before a flag turns on in an environment.
 - [x] Rewrite the "It just works" rule in AGENTS.md: live proof gates
       activation, except for cluster-facing `no-behaviour-change` changes.

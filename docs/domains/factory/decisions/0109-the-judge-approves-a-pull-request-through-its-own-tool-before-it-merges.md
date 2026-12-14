@@ -9,11 +9,11 @@ last-verified: 2026-12-03
 
 Source: [`infra/plans/11-agent-delivery-loop.md` § Step 6](../../../../infra/plans/11-agent-delivery-loop.md#step-6-orchestrator-and-concierge)
 
-Refines: ADR 0096, [ADR 0091](0091-containment-comes-from-identities-and-a-sandbox-not-role-guards.md)
+Refines: [Role tokens reach panes through a FIFO handoff](0096-role-tokens-reach-panes-through-a-fifo-handoff.md), [Containment comes from identities and a sandbox, not role guards](0091-containment-comes-from-identities-and-a-sandbox-not-role-guards.md)
 
 ## Context
 
-ADR 0091 moves containment to identities and the `main` ruleset, and ADR 0096
+[Containment comes from identities and a sandbox, not role guards](0091-containment-comes-from-identities-and-a-sandbox-not-role-guards.md) moves containment to identities and the `main` ruleset, and [Role tokens reach panes through a FIFO handoff](0096-role-tokens-reach-panes-through-a-fifo-handoff.md)
 gives the judge its own token. The ruleset then requires one approval, but the
 judge had no way to give one: `harness judge merge` only merges, and the role
 guards refuse a raw review command for every role. Once the ruleset syncs, every
@@ -42,17 +42,17 @@ The judge approves, then runs `judge merge`, which stays the only merge.
 ## Refinement, 2026-11-28
 
 A bump or revert pull request of an application record
-([ADR 0172](../../app-release/decisions/0172-the-platform-bumps-the-app-record-and-the-judge-merges-it-dark.md))
-has no judge pane. The deterministic checklist of ADR 0172 is its approval: the
-checklist is the verdict that the [ADR 0187](0187-a-deterministic-merge-tool-merges-on-the-principles-review-verdict.md)
+([The platform bumps the app record and the judge merges it dark](../../app-release/decisions/0172-the-platform-bumps-the-app-record-and-the-judge-merges-it-dark.md))
+has no judge pane. The deterministic checklist of [The platform bumps the app record and the judge merges it dark](../../app-release/decisions/0172-the-platform-bumps-the-app-record-and-the-judge-merges-it-dark.md) is its approval: the
+checklist is the verdict that the [A deterministic merge tool merges on the principles review verdict](0187-a-deterministic-merge-tool-merges-on-the-principles-review-verdict.md)
 merge tool reads, and that merge still runs through the merge tool, as the
 `kore-judge` identity, when every item holds. A failed item leaves the pull
 request open, with that item as a comment and in the owner digest. No agent
 pane and no person is in that path. The owner decided this on 2026-11-20,
 in the answers to the parked questions on
 [#1485](https://github.com/corekraft/kore/issues/1485#issuecomment-7054603903).
-Every other pull request keeps the judge path above, as ADR 0187 changes it.
-The rule is in [ADR 0211](../../../decisions/0211-app-delivery-answers-revise-the-bump-judge-app-flag-activation-and-the-copy-transport.md).
+Every other pull request keeps the judge path above, as [A deterministic merge tool merges on the principles review verdict](0187-a-deterministic-merge-tool-merges-on-the-principles-review-verdict.md) changes it.
+The rule is in [App delivery answers revise the bump judge, app flag activation and the copy transport](../../../decisions/0211-app-delivery-answers-revise-the-bump-judge-app-flag-activation-and-the-copy-transport.md).
 
 ## Refinement, 2026-12-10: an approval may carry across a clean merge of main
 

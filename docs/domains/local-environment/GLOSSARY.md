@@ -36,18 +36,18 @@ _Avoid_: Local start, boot
 The shared term, [defined in Shared domain terms: Operator portal to Kore CLI](../shared-domain-terms-operator-portal-to-kore-cli.md#from-kore-cli).
 In a local environment it is the host file `~/.kore/locks/<cluster>.lock`, one
 per local cluster, shared by every worktree that points at that cluster
-([ADR 0094](decisions/0094-worktrees-sharing-a-cluster-share-its-locks-tags-and-forward.md#decision)).
+([Worktrees sharing a cluster share its locks, tags and forward](decisions/0094-worktrees-sharing-a-cluster-share-its-locks-tags-and-forward.md#decision)).
 _Avoid_: Cluster lock, lease, cluster mutex
 
 **Shared cluster**:
 A local cluster that more than one worktree points at. The worktrees share its
 environment lock and host lease, so they share its mutations
-([ADR 0094](decisions/0094-worktrees-sharing-a-cluster-share-its-locks-tags-and-forward.md#decision)).
+([Worktrees sharing a cluster share its locks, tags and forward](decisions/0094-worktrees-sharing-a-cluster-share-its-locks-tags-and-forward.md#decision)).
 _Avoid_: Shared environment, multi-worktree cluster
 
 **Host port mapping**:
 One entry of the overlay's `k3d.ports`: a host port, the load balancer port it
 maps to, and the feature flag that gates it
-([ADR 0085](decisions/0085-k3d-gateway-answers-through-a-node-port.md#decision)).
+([The k3d Gateway answers through a node port behind the load balancer](decisions/0085-k3d-gateway-answers-through-a-node-port.md#decision)).
 _Avoid_: Port forward (the registry's port-forward is retired by
-[ADR 0145](../images/decisions/0145-the-local-registry-is-reached-by-name-and-its-port-forward-is-retired.md#decision))
+[The local registry is reached by name, and its port-forward is retired](../images/decisions/0145-the-local-registry-is-reached-by-name-and-its-port-forward-is-retired.md#decision))

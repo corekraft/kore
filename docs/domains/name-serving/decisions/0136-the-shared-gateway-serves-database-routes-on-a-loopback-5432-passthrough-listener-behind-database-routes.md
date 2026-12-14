@@ -9,7 +9,7 @@ last-verified: 2026-12-02
 
 Source: [GitHub issue #1220](https://github.com/corekraft/kore/issues/1220), under #1195 (databases by name); the plan is [`infra/plans/15-next-horizon.md` § Step 5](../../../../infra/plans/15-next-horizon.md#step-5-platform-argo-cd-delivery-from-git).
 
-Refines: [ADR 0132](../../names-certificates/decisions/0132-local-names-resolve-through-platform-dns-and-one-loopback-entry-point.md), which names port 5432 as the database entry point and leaves how its mapping and listener are declared to this step.
+Refines: [Local names resolve through platform DNS and one loopback entry point](../../names-certificates/decisions/0132-local-names-resolve-through-platform-dns-and-one-loopback-entry-point.md), which names port 5432 as the database entry point and leaves how its mapping and listener are declared to this step.
 
 ## Status
 
@@ -44,7 +44,7 @@ so the mapping cannot follow a flag at runtime.
   overlay's `k3d.ports` lists `127.0.0.1:5432` to load balancer port 30432 with
   `featureFlag: database-routes`, the node port the overlay's chart values set.
   While the flag is off the mapping is not created, compared by the drift check
-  or probed (ADR 0132), so an existing cluster and a host using 5432 behave as
+  or probed ([Local names resolve through platform DNS and one loopback entry point](../../names-certificates/decisions/0132-local-names-resolve-through-platform-dns-and-one-loopback-entry-point.md)), so an existing cluster and a host using 5432 behave as
   before. The first activation on a cluster created without the mapping needs
   one recreate (`kore local down --prune`, then `kore local up`), and the drift
   check then names the unmapped port.
@@ -59,7 +59,7 @@ so the mapping cannot follow a flag at runtime.
 
 ## Consequences
 
-- Namespaces holding a database route need the shared-gateway label (ADR 0134)
+- Namespaces holding a database route need the shared-gateway label ([The shared Gateway admits routes only from platform-labelled namespaces](0134-the-shared-gateway-admits-routes-only-from-platform-labelled-namespaces.md))
   before their TLSRoute attaches to the `postgres` listener; the route and its
   certificate come with the PostgreSQL composition, a later step.
 - A developer who opts out gives up reaching databases by name from the host

@@ -7,7 +7,7 @@ last-verified: 2026-11-28
 
 # ADR 0197: A pull request's secret scan reads only the commits it adds
 
-Refines: [ADR 0030](../../../decisions/0030-security-and-quality-scans.md), which made the TruffleHog
+Refines: [Security and quality scans](../../../decisions/0030-security-and-quality-scans.md), which made the TruffleHog
 history pass read full git history.
 
 ## Context

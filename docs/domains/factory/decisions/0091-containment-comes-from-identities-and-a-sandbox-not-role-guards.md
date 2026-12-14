@@ -1,6 +1,6 @@
 ---
 status: accepted
-summary: Refines ADR 0078 and 0080: agent containment comes from separate GitHub identities, no owner bypass and an OS sandbox; regex role guards are hints, frozen apart from quick fixes.
+summary: Refines "Agent roles run as Herdr panes from agent definitions" and "Guardrails change automatically and activate with approval": agent containment comes from separate GitHub identities, no owner bypass and an OS sandbox; regex role guards are hints, frozen apart from quick fixes.
 date: 2026-11-12
 last-verified: 2026-11-14
 ---
@@ -9,12 +9,12 @@ last-verified: 2026-11-14
 
 Source: [`infra/plans/11-agent-delivery-loop.md`](../../../../infra/plans/11-agent-delivery-loop.md)
 
-Refines: [ADR 0078](0078-agent-roles-run-as-herdr-panes.md) and [ADR 0080](0080-guardrails-change-freely-activate-with-approval.md).
+Refines: [Agent roles run as Herdr panes from agent definitions](0078-agent-roles-run-as-herdr-panes.md) and [Guardrails change automatically and activate with approval](0080-guardrails-change-freely-activate-with-approval.md).
 
 ## Context
 
-ADR 0078 runs each role as a Herdr pane and limits it with hooks and deny
-rules. ADR 0080 lets those guardrails change automatically. The 2026-11-12
+[Agent roles run as Herdr panes from agent definitions](0078-agent-roles-run-as-herdr-panes.md) runs each role as a Herdr pane and limits it with hooks and deny
+rules. [Guardrails change automatically and activate with approval](0080-guardrails-change-freely-activate-with-approval.md) lets those guardrails change automatically. The 2026-11-12
 adversarial retro showed that regex guards over shell commands can be
 sidestepped by a writer that wants to, and that every new guard adds surface
 without adding a boundary. All roles also share the owner's GitHub identity,
@@ -37,5 +37,5 @@ Until the judge identity exists, merges are by the owner's hand.
 - Containment no longer depends on guessing every dangerous command shape.
 - Harness work is limited to containment and metrics until the base is
   proven; new guards are not added.
-- ADR 0080 still governs activation; its free change of guardrails is limited to quick fixes.
-- Refined by [ADR 0101](0101-harness-developer-tools-may-make-deterministic-steps-tools-the-freeze-covers-guards.md): non-guard harness tools that make a deterministic step a tool are allowed.
+- [Guardrails change automatically and activate with approval](0080-guardrails-change-freely-activate-with-approval.md) still governs activation; its free change of guardrails is limited to quick fixes.
+- Refined by [Harness developer tools may make deterministic steps tools; the freeze covers guards](0101-harness-developer-tools-may-make-deterministic-steps-tools-the-freeze-covers-guards.md): non-guard harness tools that make a deterministic step a tool are allowed.

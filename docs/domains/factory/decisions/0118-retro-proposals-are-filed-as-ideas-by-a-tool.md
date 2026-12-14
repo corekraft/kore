@@ -1,6 +1,6 @@
 ---
 status: accepted
-summary: Refines ADR 0080 and plan 12 Step 2: the automatic retro pane ends with its proposals as JSON in a fixed schema, and orchestrate run files them as harness ideas behind the automatic-retro flag, checking the whole batch first, capping one retro at 5 ideas, keying each on the trigger id plus a content hash, and leaving approval to the qualifier.
+summary: Refines "Guardrails change automatically and activate with approval" and plan 12 Step 2: the automatic retro pane ends with its proposals as JSON in a fixed schema, and orchestrate run files them as harness ideas behind the automatic-retro flag, checking the whole batch first, capping one retro at 5 ideas, keying each on the trigger id plus a content hash, and leaving approval to the qualifier.
 date: 2026-11-15
 last-verified: 2026-11-15
 ---
@@ -9,11 +9,11 @@ last-verified: 2026-11-15
 
 Source: [`infra/plans/12-self-improving-loop.md` § Step 2](../../../../infra/plans/12-self-improving-loop.md#step-2-automatic-retro)
 
-Refines: [ADR 0080](0080-guardrails-change-freely-activate-with-approval.md) and [ADR 0117](0117-the-delivery-loop-s-role-set.md).
+Refines: [Guardrails change automatically and activate with approval](0080-guardrails-change-freely-activate-with-approval.md) and [The delivery loop's role set](0117-the-delivery-loop-s-role-set.md).
 
 ## Context
 
-The automatic retro pane is briefed to propose only. ADR 0117 removes the
+The automatic retro pane is briefed to propose only. [The delivery loop's role set](0117-the-delivery-loop-s-role-set.md) removes the
 roles that could run `idea new`, so after it no spawned role can turn a retro
 finding into a harness idea, and auto-approval would have nothing to approve.
 The pane's output is model text, so a tool that acts on it must treat it as
@@ -43,20 +43,20 @@ untrusted input.
   short content hash. `idea new` returns an existing slug untouched, so a rerun
   after a crash files nothing new and records no second event.
 - **Approval stays with the qualifier.** Filing never labels or approves an
-  idea. Auto-approval goes only through the qualifier (ADR 0117), and a
+  idea. Auto-approval goes only through the qualifier ([The delivery loop's role set](0117-the-delivery-loop-s-role-set.md)), and a
   guardrail still goes through a guardrail request and a person.
 - **The ledger gains two additive kinds.** `idea.filed` (the idea and its key)
   maps to the refine stage in the flow report, and `retro.dropped` carries the
   dropped count.
 - **A flag guards it.** The change is feature-flagged behind `automatic-retro`
   (off). Turning it on needs its recorded live outcome and an owner activation
-  (ADR 0077).
+  ([Live proof gates activation, not merge](../../../decisions/0077-live-proof-gates-activation-not-merge.md)).
 
 ## Consequences
 
 - A retro that prints malformed or no proposals files nothing, and the run
   reports why on stderr without failing.
 - Retro ideas cost one Sonnet pane; if ideas from Sonnet retros are refuted at
-  a clearly higher rate, the tier returns to a larger model (ADR 0117).
+  a clearly higher rate, the tier returns to a larger model ([The delivery loop's role set](0117-the-delivery-loop-s-role-set.md)).
 - The cap of 5 is a placeholder, re-checked with the other placeholders after
   about two weeks of ledger.

@@ -1,6 +1,6 @@
 ---
 status: accepted
-summary: An image's package.json, package-lock.json and its src test files match no-behaviour-change while the diff touches no cluster-facing file; this refines ADR 0099 and names the quiet set and its limits.
+summary: An image's package.json, package-lock.json and its src test files match no-behaviour-change while the diff touches no cluster-facing file; this refines "The judge precheck treats developer tooling as no behaviour change" and names the quiet set and its limits.
 date: 2026-12-02
 last-verified: 2026-12-02
 ---
@@ -9,11 +9,11 @@ last-verified: 2026-12-02
 
 Source: [`infra/plans/11-agent-delivery-loop.md` § Step 5](../../../../infra/plans/11-agent-delivery-loop.md#step-5-judge-and-merge)
 
-Refines: [ADR 0099](0099-the-judge-precheck-treats-developer-tooling-as-no-behaviour-change.md); the decision advisor's ruling on [issue #2938](https://github.com/corekraft/kore/issues/2938) set its limits.
+Refines: [The judge precheck treats developer tooling as no behaviour change](0099-the-judge-precheck-treats-developer-tooling-as-no-behaviour-change.md); the decision advisor's ruling on [issue #2938](https://github.com/corekraft/kore/issues/2938) set its limits.
 
 ## Context
 
-ADR 0099 lists the developer tooling the precheck leaves out of the behavioural
+[The judge precheck treats developer tooling as no behaviour change](0099-the-judge-precheck-treats-developer-tooling-as-no-behaviour-change.md) lists the developer tooling the precheck leaves out of the behavioural
 paths. An image under `images/<name>` is not tooling: its Dockerfile and source
 run in a cluster. Its package manifest and lockfile, though, change only
 dependency records, and a diff that changes nothing else cannot be cluster-facing.
@@ -33,7 +33,7 @@ segment that starts with a letter or digit and holds only letters, digits, `.`,
 
 - `images/<name>/package.json`
 - `images/<name>/package-lock.json`
-- `images/<name>/src/*.test.js`. ADR 0099 already counts a `.test.js` file as
+- `images/<name>/src/*.test.js`. [The judge precheck treats developer tooling as no behaviour change](0099-the-judge-precheck-treats-developer-tooling-as-no-behaviour-change.md) already counts a `.test.js` file as
   quiet wherever it sits, so this line names the set without adding to it.
 
 The limits are these.
@@ -55,8 +55,8 @@ The limits are these.
 5. **Fail closed.** A path the precheck cannot place is behavioural.
 6. **No other pattern moves.** `expand-contract`, `feature-flagged`,
    `dark-launched` and `branch-by-abstraction` are unchanged, as is the tooling
-   rule for `tools/kore/package.json` and the lockfile in ADR 0099.
-7. **The path alone decides.** Unlike the tooling manifest rule of ADR 0099, this
+   rule for `tools/kore/package.json` and the lockfile in [The judge precheck treats developer tooling as no behaviour change](0099-the-judge-precheck-treats-developer-tooling-as-no-behaviour-change.md).
+7. **The path alone decides.** Unlike the tooling manifest rule of [The judge precheck treats developer tooling as no behaviour change](0099-the-judge-precheck-treats-developer-tooling-as-no-behaviour-change.md), this
    exemption reads no content, so a dependency added to an image's manifest is
    quiet by path. The judge reads the diff; the precheck's answer is a hint.
 8. **No merge permission and no live-run waiver.** This decision grants no merge.

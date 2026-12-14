@@ -66,7 +66,7 @@ unchanged document applies nothing new. The command then names
 annotation from the live external-dns Secret, never its value, and passes the
 first 16 hex characters as the `platform.kore.dev/secret-version` pod-template
 annotation through the chart's `podAnnotations`, so Helm rolls the external-dns
-pod (ADR 0075). A document that did not change gives the same marker, so the
+pod ([One owner for the token source; rotation rolls consumers](../../../../docs/domains/secrets/decisions/0075-token-source-has-one-owner-and-rotation-rolls-consumers.md)). A document that did not change gives the same marker, so the
 release is not upgraded. A first apply, before the Secret exists, adds no marker,
 and the flag off reads nothing. cert-manager reads its token at challenge time,
 so the acme-dns01 document needs no roll.

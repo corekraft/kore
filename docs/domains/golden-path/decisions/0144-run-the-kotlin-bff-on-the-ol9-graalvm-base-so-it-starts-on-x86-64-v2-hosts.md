@@ -9,17 +9,17 @@ last-verified: 2026-11-20
 
 Source: [`infra/plans/15-next-horizon.md` § Step 4](../../../../infra/plans/15-next-horizon.md#step-4-golden-path-templates), delivered by issue #1441.
 
-Refines: [ADR 0046](0046-bff-jvm-with-agent-and-aot-cache.md) and [ADR 0116](../../images/decisions/0116-application-runtime-images-are-distroless-builder-stages-can-be-anything.md).
+Refines: [Run the BFF on the JVM with the Java agent and a build-time AOT cache](0046-bff-jvm-with-agent-and-aot-cache.md) and [Application runtime images are distroless; builder stages can be anything](../../images/decisions/0116-application-runtime-images-are-distroless-builder-stages-can-be-anything.md).
 
 ## Context
 
 The delivery host `kore-agents` has a Xeon E5-1620 v2: x86-64-v2, with no AVX2.
-The Jib base that [ADR 0046](0046-bff-jvm-with-agent-and-aot-cache.md) names is
+The Jib base that [Run the BFF on the JVM with the Java agent and a build-time AOT cache](0046-bff-jvm-with-agent-and-aot-cache.md) names is
 `ghcr.io/graalvm/jdk-community:25.0.2`, pinned by digest. That image is built for
 x86-64-v3. On the host, `docker run --rm` of it runs `java -version` and stops
 with `Fatal glibc error: CPU does not support x86-64-v3` (reproduced on 2026-11-20,
 exit 127). The golden-path Application stays Degraded and `kore local up` exits 1,
-so the live proofs in #1114 and #1210 both ended blocked. ADR 0046 pinned the base
+so the live proofs in #1114 and #1210 both ended blocked. [Run the BFF on the JVM with the Java agent and a build-time AOT cache](0046-bff-jvm-with-agent-and-aot-cache.md) pinned the base
 for its JDK and its digest, but not for the CPU level the base must start on.
 
 The same GraalVM CE 25.0.2+10.1 JDK is published on three bases: the unsuffixed
@@ -48,9 +48,9 @@ the older OS lines.
   cluster-facing PR with its own safety pattern and a live run before merge (the
   #1114 and #1210 rerun). No flag is turned on by this decision, and no live-run
   outcome is recorded here.
-- **This refines ADR 0046 and ADR 0116.** From ADR 0046 only the base digest changes;
-  the JVM, the agent and the cache design stand. From ADR 0116 the BFF runtime stays
-  on a base that is not distroless, as it was before. The Kotlin BFF row in ADR 0116's
+- **This refines [Run the BFF on the JVM with the Java agent and a build-time AOT cache](0046-bff-jvm-with-agent-and-aot-cache.md) and [Application runtime images are distroless; builder stages can be anything](../../images/decisions/0116-application-runtime-images-are-distroless-builder-stages-can-be-anything.md).** From [Run the BFF on the JVM with the Java agent and a build-time AOT cache](0046-bff-jvm-with-agent-and-aot-cache.md) only the base digest changes;
+  the JVM, the agent and the cache design stand. From [Application runtime images are distroless; builder stages can be anything](../../images/decisions/0116-application-runtime-images-are-distroless-builder-stages-can-be-anything.md) the BFF runtime stays
+  on a base that is not distroless, as it was before. The Kotlin BFF row in [Application runtime images are distroless; builder stages can be anything](../../images/decisions/0116-application-runtime-images-are-distroless-builder-stages-can-be-anything.md)'s
   follow-up table is still open and remains its own expand-contract PR, so this is an
   interim state and not a new exception.
 
@@ -59,7 +59,7 @@ the older OS lines.
 - The BFF's OS changes from OL10 to OL9 for every build of the template, on every host.
   The OL9 base is built for the RHEL 9 CPU baseline, x86-64-v2, which is the basis for
   the choice. The one host checked is `kore-agents`.
-- Startup to readiness on the new base is not measured here. ADR 0046's budget still
+- Startup to readiness on the new base is not measured here. [Run the BFF on the JVM with the Java agent and a build-time AOT cache](0046-bff-jvm-with-agent-and-aot-cache.md)'s budget still
   decides whether autoscaling starts earlier, and the live run measures it.
 - Rollback is a revert of the base digest. The cache is retrained on the next build,
   so no cache needs to be undone.

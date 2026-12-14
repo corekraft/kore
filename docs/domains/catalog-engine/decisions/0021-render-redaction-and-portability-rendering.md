@@ -10,7 +10,7 @@ last-verified: 2026-11-16
 Source: [`infra/plans/2-implementation.md` § Progress Record](../../../../infra/plans/2-implementation.md#progress-record)
 (Steps 8 and 14)
 
-Refines: [ADR 0012](../../../decisions/0012-environment-overlays-hold-provider-specifics.md)
+Refines: [Keep provider specifics in environment overlays](../../../decisions/0012-environment-overlays-hold-provider-specifics.md)
 
 ## Context
 

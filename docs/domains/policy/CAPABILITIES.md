@@ -1,6 +1,6 @@
 ---
 status: active
-summary: The capabilities Admission policy offers, each with its status written by harness capability status from its evidence, its flag, the products it serves and its items; the shared workload defaults wait on #2004, since ADR 0154 is accepted.
+summary: The capabilities Admission policy offers, each with its status written by harness capability status from its evidence, its flag, the products it serves and its items; the shared workload defaults wait on #2004, since "Workloads run two replicas, roll out one surge pod at a time and keep a disruption budget" is accepted.
 last-verified: 2026-11-30
 capabilities:
   [
@@ -44,7 +44,7 @@ capabilities:
 
 Each capability's `status` is written by `harness capability status --write`
 from its evidence, never by hand
-([ADR 0193](../../decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md),
+([Each domain keeps its own charter, capabilities, glossary and ADRs](../../decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md),
 Refinements of 2026-11-29). What each one offers and refuses is in the
 [charter](CHARTER.md).
 
@@ -60,17 +60,17 @@ gate-check` can only close it. The `kore app up` check reads it before anything
 is verified, staged or applied.
 
 - **Decided by**
-  [ADR 0004](decisions/0004-fail-closed-application-admission-gate.md#decision)
+  [Gate application admission on complete, fail-closed bootstrap](decisions/0004-fail-closed-application-admission-gate.md#decision)
   (accepted): "The application admission gate is platform-owned, generation-specific
   readiness state. Only bootstrap automation opens it";
-  [ADR 0054](decisions/0054-application-admission-gate-closed-at-foundation.md#decision)
+  [The application admission gate, closed at the end of the foundation](decisions/0054-application-admission-gate-closed-at-foundation.md#decision)
   (accepted): "Closed first, opened only when ready"; and
-  [ADR 0067](../catalog-engine/decisions/0067-platform-readiness-manifest-and-evidence.md#decision)
+  [Platform readiness manifest, evidence, and the closing gate](../catalog-engine/decisions/0067-platform-readiness-manifest-and-evidence.md#decision)
   (accepted, the catalog engine's by classification): "Closing, never opening".
 - **Flag:** none. It is older than flags, and the `kore-admission-gate` chart has
   no feature flag. The constraint ships in dryrun, so the cluster refuses nothing
   from it until promotion to deny; that promotion waits for a live run that
-  admits an application ([ADR 0054](decisions/0054-application-admission-gate-closed-at-foundation.md#decision)).
+  admits an application ([The application admission gate, closed at the end of the foundation](decisions/0054-application-admission-gate-closed-at-foundation.md#decision)).
 - **Products:** Admission policy itself; the catalog engine, whose readiness
   opens it; the golden-path app kit and App release pipeline, whose workloads
   and namespaces it admits or refuses.
@@ -86,7 +86,7 @@ each family's suite runs offline in `mise run test-gatekeeper` with the pinned
 `gator`.
 
 - **Decided by**
-  [ADR 0017](decisions/0017-gatekeeper-policy-families-audit-first.md#decision)
+  [Gatekeeper policy families ship in audit mode, tested with gator](decisions/0017-gatekeeper-policy-families-audit-first.md#decision)
   (accepted): "Every constraint is `dryrun` with the same minimal system-namespace
   exemptions", and "Suites run offline with `gator verify`".
 - **Flag:** none. It is older than flags, and the two catalog components carry no
@@ -109,15 +109,15 @@ dryrun and keeps its evidence. `kore validate` applies the same checks
 (`tools/kore/src/config/policy-promotion.ts`). The commands call no cluster.
 
 - **Decided by**
-  [ADR 0059](decisions/0059-identity-policy-evidence.md#decision)
+  [Evidence for identity and policy enforcement](decisions/0059-identity-policy-evidence.md#decision)
   (accepted): "A constraint leaves dryrun only through its own promotion record";
-  [ADR 0072](decisions/0072-constraint-promotion-procedure.md#decision)
+  [A repeatable constraint promotion and rollback procedure](decisions/0072-constraint-promotion-procedure.md#decision)
   (accepted): "One constraint is promoted from dryrun to deny, or rolled back, by
   `kore policy record|promote|rollback`".
 - **Flag:** none. It is older than flags. The commands edit repository files, and
   `kore platform up` applies the change. No committed constraint is promoted yet,
   and the opt-in live round trip (`test:live:policy`) has not run
-  ([ADR 0072](decisions/0072-constraint-promotion-procedure.md#consequences)).
+  ([A repeatable constraint promotion and rollback procedure](decisions/0072-constraint-promotion-procedure.md#consequences)).
 - **Products:** Admission policy itself; Evidence and activation, whose evidence a
   promotion reads; Images, Mesh and network security and Secrets, whose constraints
   the procedure moves.
@@ -128,12 +128,12 @@ dryrun and keeps its evidence. `kore validate` applies the same checks
 
 These are built or planned but rest on an ADR that is not yet decided. A
 capability enters this list only once an accepted ADR or a closed `shape:decision`
-item decides it ([ADR 0193](../../decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md),
+item decides it ([Each domain keeps its own charter, capabilities, glossary and ADRs](../../decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md),
 Refinements of 2026-11-29).
 
 - **The shared workload defaults** (`kore-workload-defaults`, flag
   `workload-defaults-admission`, in dryrun). It rests on
-  [ADR 0154](../../decisions/0154-workloads-run-two-replicas-roll-out-one-surge-pod-at-a-time-and-keep-a-disruption-budget.md),
+  [Workloads run two replicas, roll out one surge pod at a time and keep a disruption budget](../../decisions/0154-workloads-run-two-replicas-roll-out-one-surge-pod-at-a-time-and-keep-a-disruption-budget.md),
   which was accepted on 2026-12-02. The constraint checks two replicas, a one-surge rolling
   update, a memory request equal to its limit and no priority class. Items: #2004
   (the PodDisruptionBudget and the autoscaled replica count, `shape:impl`), which

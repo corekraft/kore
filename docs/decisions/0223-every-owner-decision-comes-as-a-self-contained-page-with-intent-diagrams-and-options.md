@@ -1,7 +1,7 @@
 ---
 status: accepted
 scope: platform
-summary: Refines ADRs 0191 and 0222. An item that waits on the owner carries a published, self-contained HTML page that states its intent, draws the change, lays out each option with its consequences and gives the exact reply; an item without one does not reach the owner.
+summary: Refines "Product scope and architecture reach the owner as researched, challenged briefs" and "The owner keeps only money". An item that waits on the owner carries a published, self-contained HTML page that states its intent, draws the change, lays out each option with its consequences and gives the exact reply; an item without one does not reach the owner.
 date: 2026-12-06
 last-verified: 2026-12-06
 ---
@@ -10,7 +10,7 @@ last-verified: 2026-12-06
 
 Source: [`infra/plans/12-self-improving-loop.md` § Purpose](../../infra/plans/12-self-improving-loop.md#purpose)
 
-Refines: [ADR 0191](0191-product-scope-and-architecture-reach-the-owner-as-researched-challenged-briefs.md) and [ADR 0222](0222-the-owner-keeps-only-money.md)
+Refines: [Product scope and architecture reach the owner as researched, challenged briefs](0191-product-scope-and-architecture-reach-the-owner-as-researched-challenged-briefs.md) and [The owner keeps only money](0222-the-owner-keeps-only-money.md)
 
 ## Status
 
@@ -21,7 +21,7 @@ open existing issues and moving forward. needs to be part of the factory".
 
 ## Context
 
-ADR 0191 sends the owner researched, challenged briefs, and ADR 0222 narrows
+[Product scope and architecture reach the owner as researched, challenged briefs](0191-product-scope-and-architecture-reach-the-owner-as-researched-challenged-briefs.md) sends the owner researched, challenged briefs, and [The owner keeps only money](0222-the-owner-keeps-only-money.md) narrows
 what reaches the owner to money and the charter. The briefs that do reach the
 owner are long markdown on an issue. Brief #3280 ran to about 2,000 words with
 no picture, and the owner's one-line answer to it was read as no answer. A
@@ -54,7 +54,7 @@ from at a glance.
    item's current question. When the question changes, the page changes with
    it. The weekly scorecard lists open owner items that have no page.
 6. **Existing items are backfilled.** Every open item that still waits on the
-   owner after ADR 0222's rerouting gets its page.
+   owner after [The owner keeps only money](0222-the-owner-keeps-only-money.md)'s rerouting gets its page.
 
 ## Consequences
 

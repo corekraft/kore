@@ -9,7 +9,7 @@ last-verified: 2026-11-16
 
 Source: [`infra/plans/2-implementation.md` § Step 9](../../../../infra/plans/2-implementation.md)
 
-Refines: [ADR 0028](0028-image-trust-authority.md) (replaces "no namespace is opted in yet"), [ADR 0025](../../mesh-security/decisions/0025-application-namespace-ambient-enrollment.md) (same owner, second label).
+Refines: [The image trust authority](0028-image-trust-authority.md) (replaces "no namespace is opted in yet"), [Application namespaces are created and enrolled by `kore app up`](../../mesh-security/decisions/0025-application-namespace-ambient-enrollment.md) (same owner, second label).
 
 ## Context
 
@@ -75,7 +75,7 @@ and ruled out:
   then HTTP, so the `10.x` ClusterIP registry needs no insecure option. This holds
   only for such addresses: an external registry reached by a public hostname must
   serve TLS, and there is no Policy Controller setting that relaxes that (do not
-  add one cluster-wide). Since [ADR 0058](0058-registry-transport-tls.md) the
+  add one cluster-wide). Since [Serve the internal registry over TLS and verify it everywhere](0058-registry-transport-tls.md) the
   internal registry serves TLS only and Policy Controller trusts its CA, so the
   HTTP half of that ping no longer finds anything to talk to.
 

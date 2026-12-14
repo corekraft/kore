@@ -9,13 +9,13 @@ last-verified: 2026-12-02
 
 Source: [#1485](https://github.com/corekraft/kore/issues/1485), decisions 6, 7, 12 and 14 of the owner interview record [#1478](https://github.com/corekraft/kore/issues/1478)
 
-Refines: [ADR 0043](../../portal/decisions/0043-platform-configuration-through-argo-cd.md) (the golden-path ApplicationSet), [ADR 0107](../../factory/decisions/0107-the-judge-precheck-accepts-a-contract-once-its-expand-step-is-proven.md)
+Refines: [Deliver platform configuration through the platform Argo CD](../../portal/decisions/0043-platform-configuration-through-argo-cd.md) (the golden-path ApplicationSet), [The judge precheck accepts a contract once its expand step is proven](../../factory/decisions/0107-the-judge-precheck-accepts-a-contract-once-its-expand-step-is-proven.md)
 
-Builds on: the trust ADR for the platform workflow ([ADR 0170](../../images/decisions/0170-app-images-are-trusted-by-the-platform-workflow-identity-and-three-attestations.md))
+Builds on: the trust ADR for the platform workflow ([App images are trusted by the platform workflow's identity and three attestations](../../images/decisions/0170-app-images-are-trusted-by-the-platform-workflow-identity-and-three-attestations.md))
 
 ## Status
 
-Accepted on 2026-12-02 by the owner on [issue #2498](https://github.com/corekraft/kore/issues/2498), as written, with the dated refinement recorded on that issue: for bump and revert pull requests the deterministic checklist is the verdict that [ADR 0187](../../factory/decisions/0187-a-deterministic-merge-tool-merges-on-the-principles-review-verdict.md)'s merge tool reads, and the merge still runs through that tool and the kore-judge identity. Proposed 2026-11-20.
+Accepted on 2026-12-02 by the owner on [issue #2498](https://github.com/corekraft/kore/issues/2498), as written, with the dated refinement recorded on that issue: for bump and revert pull requests the deterministic checklist is the verdict that [A deterministic merge tool merges on the principles review verdict](../../factory/decisions/0187-a-deterministic-merge-tool-merges-on-the-principles-review-verdict.md)'s merge tool reads, and the merge still runs through that tool and the kore-judge identity. Proposed 2026-11-20.
 
 ## Context
 
@@ -46,18 +46,18 @@ record holds no digest, repository or rejected list.
 - **Copy, then bump.** The step copies a candidate by digest with its
   signatures into the vps registry and verifies the copied digest with cosign.
   Only then does it open the bump pull request, so a merged bump is always
-  deployable. The transport is a pinned `crane copy` through the ADR 0143
+  deployable. The transport is a pinned `crane copy` through the [The controller reaches a managed registry through a forward over the tailnet](../../images/decisions/0143-the-controller-reaches-a-managed-registry-through-a-forward-over-the-tailnet.md)
   tailnet forward, run from `kore-agents` (the owner decided this, closing the
-  push transport ADR 0143 left open for app images). The image's origin is a
+  push transport [The controller reaches a managed registry through a forward over the tailnet](../../images/decisions/0143-the-controller-reaches-a-managed-registry-through-a-forward-over-the-tailnet.md) left open for app images). The image's origin is a
   private GHCR package, or the in-cluster registry alone if the owner prefers it;
   with the in-cluster registry alone, a signed digest is lost with the box.
 - **The bump is a pull request from its own identity.** A new `kore-platform`
   GitHub App opens bump and revert pull requests with contents and
   pull_requests write on this repository only. It is not the judge App, whose
-  approval must come from another identity (ADR 0122), and not the owner.
+  approval must come from another identity ([Writer panes act as the owner and the judge is an App](../../factory/decisions/0122-writer-panes-act-as-the-owner-and-the-judge-is-an-app.md)), and not the owner.
   The owner creates the App and its keys later; until then the vps run waits.
 - **The judge's checklist is deterministic, with no agent pane and no person.**
-  The owner decided this on 2026-11-20; it revises ADR 0109, which defines the
+  The owner decided this on 2026-11-20; it revises [The judge approves a pull request through its own tool before it merges](../../factory/decisions/0109-the-judge-approves-a-pull-request-through-its-own-tool-before-it-merges.md), which defines the
   judge as an agent role that reviews and then merges, for bump and revert pull
   requests only. A bump merges, with no ask of the owner, only when all hold: the
   diff touches only
@@ -93,7 +93,7 @@ record holds no digest, repository or rejected list.
   tools (record 7).
 - **Expand-contract, behind a flag.** A new `app-delivery` platform flag, off in
   every overlay, gates the path and turns on for vps only after a live run of
-  one real application repository through every stage (ADR 0077). The expand
+  one real application repository through every stage ([Live proof gates activation, not merge](../../../decisions/0077-live-proof-gates-activation-not-merge.md)). The expand
   step adds an optional per-service digest, attestation references and a rejected
   list to the record and lets the ApplicationSet use the record digest when it is
   present and the release lock's `templateImages` otherwise. The contract step
@@ -112,8 +112,8 @@ record holds no digest, repository or rejected list.
   negative case: an unlisted workflow identity and an image the application built
   and signed itself are refused. The repository is deleted afterwards, and the
   outcome is recorded before any overlay trusts a SHA subject.
-- **Local first, as a dark launch.** `app-delivery` is on only in local (ADR 0077),
-  with the local key authority standing in for the keyless one (ADR 0028), the k3d
+- **Local first, as a dark launch.** `app-delivery` is on only in local ([Live proof gates activation, not merge](../../../decisions/0077-live-proof-gates-activation-not-merge.md)),
+  with the local key authority standing in for the keyless one ([The image trust authority](../../images/decisions/0028-image-trust-authority.md)), the k3d
   push transport that exists, and a fixture application repository. That proves
   poll, verify, copy, bump, Argo deploy dark, the flag ConfigMap, the failed-deploy
   revert, and expand then contract. It does not exercise keyless admission: only

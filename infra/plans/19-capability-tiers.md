@@ -615,7 +615,7 @@ An item other than #3269 in the output means: take that item first.
 
 1. #3232: Signer guard: refuse an on: value the workflow-permissions guard cannot read whole
 2. #3257: Signals and alerts: a notify-only rule reads a verdict ConfigMap's age, behind a new flag (for #1530)
-3. #3259: Signals and alerts: the one shared push target and its event-age rule, behind a new flag (ADR 0214)
+3. #3259: Signals and alerts: the one shared push target and its event-age rule, behind a new flag ([One shared push target takes pushed events for notify-only alerts, with no second contact point](../../docs/domains/signals-alerts/decisions/0214-one-shared-push-target-takes-pushed-events-for-notify-only-alerts-with-no-second-contact-point.md))
 4. #3295: Capability request (Telemetry): stop loading the collector health alerts in Prometheus once their Grafana rules are on (for #3236)
 5. #3315: Tests leave temp folders and processes behind until /tmp runs out of inodes
 6. #3317: The judge's hostname claim check runs whatever kore build is on disk, however old
@@ -748,7 +748,7 @@ An item other than #3269 in the output means: take that item first.
 
 ### Tier 3 queue
 
-1. #1623 (wave 0): Refine ADR 0042 and ADR 0142 for the run-time domain, one zone and ACME
+1. #1623 (wave 0): Refine [Bring organization domains by delegation, with one platform default zone each](../../docs/domains/names-certificates/decisions/0042-organization-domains-by-delegation.md) and [The vps environment targets the persistent k3s node as a managed cluster](../../docs/domains/host-node/decisions/0142-the-vps-environment-targets-the-persistent-k3s-node-as-a-managed-cluster.md) for the run-time domain, one zone and ACME
 2. #2703 (wave 0): Name serving: vps Gateway node ports match the port table, and external-gateway refuses without host addresses (for #1632)
 3. #2704 (wave 0): Names and certificates: platform-dns on vps refuses before any change without host addresses (for #1632)
 
@@ -786,7 +786,7 @@ An item other than #3269 in the output means: take that item first.
 
 ### Tier 4 queue
 
-1. #3217: Host and node: record ADRs 0151 and 0152 as accepted with the weekly Sunday 03:00 UTC reboot window
+1. #3217: Host and node: record [Host and k3s changes follow the same safety patterns and run in a maintenance window](../../docs/domains/host-node/decisions/0151-host-and-k3s-changes-follow-the-same-safety-patterns-and-run-in-a-maintenance-window.md) and [One-node capacity is a declared budget that quotas enforce, and memory favours the cluster](../../docs/domains/host-node/decisions/0152-one-node-capacity-is-a-declared-budget-that-quotas-enforce-and-memory-favours-the-cluster.md) as accepted with the weekly Sunday 03:00 UTC reboot window
 2. #3223: Host and node: install kore-agent-panes where the kernel reboot playbook calls it
 3. #3224: Factory: record how to restart an ordinary agent pane, whose brief is passed inline
 
@@ -853,7 +853,7 @@ A blocked item joins its queue at the recompute after its blocker closes.
 #### Tier 6 queue: ship-an-app extensions (score 26)
 
 1. #2004: PodDisruptionBudget and replica audit
-2. #1158: SLO rules ADR (ADR 0177 decides where the rules live)
+2. #1158: SLO rules ADR ([Service alert rules are Grafana-managed rules over the Prometheus datasource](../../docs/domains/signals-alerts/decisions/0177-service-alert-rules-are-grafana-managed-rules-over-the-prometheus-datasource.md) decides where the rules live)
 3. #1159: promtool-test the existing service alert rules
 4. #1237: add the service-probes chart
 5. #2621: static frontend outside the cluster
@@ -1115,7 +1115,7 @@ every later tier.
       flaky spec budget breaks unrelated PRs (#2896); no safety pattern fits a
       local flag activation (#2929). The judge token cannot merge (#2771): a
       permission only the owner can grant, so it goes the owner-item route.
-- [x] Record answers the owner already gave: ADR 0165 (#2595), the Names and
+- [x] Record answers the owner already gave: [A suborg is the namespace, quota and trust boundary of its services](../../docs/domains/suborgs/decisions/0165-a-suborg-is-the-namespace-quota-and-trust-boundary-of-its-services.md) (#2595), the Names and
       certificates ADRs (#2633), restorable from freshness and drill (#2611;
       #2610, #1652 and #2220 close as its duplicates), the reserved matcher
       (#2756). The unquoted-tag guardrail (#2913) waits on the owner's

@@ -1,6 +1,6 @@
 ---
 status: accepted
-summary: Refines ADR 0123: the retro scan records its main-session event behind main-session-figures, off in every overlay, and only for the repository's own transcripts, so an unflagged scan writes no figure and a fixture folder never reaches the flow window.
+summary: Refines "The main session waits and sends through harness tools, not guards": the retro scan records its main-session event behind main-session-figures, off in every overlay, and only for the repository's own transcripts, so an unflagged scan writes no figure and a fixture folder never reaches the flow window.
 date: 2026-11-16
 last-verified: 2026-11-18
 ---
@@ -9,11 +9,11 @@ last-verified: 2026-11-18
 
 Source: [`infra/plans/11-agent-delivery-loop.md` § Step 6](../../../../infra/plans/11-agent-delivery-loop.md#step-6-orchestrator-and-concierge)
 
-Refines: ADR 0123
+Refines: [The main session waits and sends through harness tools, not guards](0123-the-main-session-waits-and-sends-through-harness-tools-not-guards.md)
 
 ## Context
 
-ADR 0123 has the retro scan record one `retro.main-session` event per scan,
+[The main session waits and sends through harness tools, not guards](0123-the-main-session-waits-and-sends-through-harness-tools-not-guards.md) has the retro scan record one `retro.main-session` event per scan,
 which the flow report reads as the three main-session figures. It does not say
 whether that recording is flagged. The implementation needs an answer: a
 recording that is always on would put figures in the ledger that nothing

@@ -1,6 +1,6 @@
 ---
 status: accepted
-summary: Refines ADR 0091: non-guard harness developer tools that make a deterministic step a tool, such as posting the review verdict and removing a merged writer's worktree, are allowed; the freeze still holds for new guards, deny rules and rule families.
+summary: Refines "Containment comes from identities and a sandbox, not role guards": non-guard harness developer tools that make a deterministic step a tool, such as posting the review verdict and removing a merged writer's worktree, are allowed; the freeze still holds for new guards, deny rules and rule families.
 date: 2026-11-14
 last-verified: 2026-11-14
 ---
@@ -9,11 +9,11 @@ last-verified: 2026-11-14
 
 Source: [`infra/plans/11-agent-delivery-loop.md` § Current Limits](../../../../infra/plans/11-agent-delivery-loop.md#current-limits)
 
-Refines: [ADR 0091](0091-containment-comes-from-identities-and-a-sandbox-not-role-guards.md).
+Refines: [Containment comes from identities and a sandbox, not role guards](0091-containment-comes-from-identities-and-a-sandbox-not-role-guards.md).
 
 ## Context
 
-ADR 0091 limits harness work to containment and metrics and freezes new
+[Containment comes from identities and a sandbox, not role guards](0091-containment-comes-from-identities-and-a-sandbox-not-role-guards.md) limits harness work to containment and metrics and freezes new
 guards. Read literally, it also blocks tools that make a deterministic step a
 tool, such as posting the principles-review verdict in the precheck's format
 and removing a merged writer's worktree. Those steps add no guard and no
@@ -26,9 +26,9 @@ back.
 - Non-guard developer tools in `tools/harness` that make a deterministic step a
   tool are allowed. Examples: posting the principles-review verdict in the
   precheck's format, and removing a merged writer's worktree.
-- The freeze in ADR 0091 still applies to new guards, new deny rules and new
+- The freeze in [Containment comes from identities and a sandbox, not role guards](0091-containment-comes-from-identities-and-a-sandbox-not-role-guards.md) still applies to new guards, new deny rules and new
   rule families.
-- These tools do not widen what the role guards enforce, and ADR 0080 still
+- These tools do not widen what the role guards enforce, and [Guardrails change automatically and activate with approval](0080-guardrails-change-freely-activate-with-approval.md) still
   governs activation.
 
 ## Consequences

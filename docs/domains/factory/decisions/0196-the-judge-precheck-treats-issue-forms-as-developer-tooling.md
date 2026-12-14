@@ -1,6 +1,6 @@
 ---
 status: accepted
-summary: A GitHub issue form under .github/ISSUE_TEMPLATE runs nothing in a cluster or for a user, it only shapes the tracker, so the judge precheck counts a form at the issue-template root as developer tooling; this refines ADR 0099.
+summary: A GitHub issue form under .github/ISSUE_TEMPLATE runs nothing in a cluster or for a user, it only shapes the tracker, so the judge precheck counts a form at the issue-template root as developer tooling; this refines "The judge precheck treats developer tooling as no behaviour change".
 date: 2026-11-29
 last-verified: 2026-11-29
 ---
@@ -9,11 +9,11 @@ last-verified: 2026-11-29
 
 Source: [`infra/plans/11-agent-delivery-loop.md` § Step 5](../../../../infra/plans/11-agent-delivery-loop.md#step-5-judge-and-merge)
 
-Refines: [ADR 0099](0099-the-judge-precheck-treats-developer-tooling-as-no-behaviour-change.md)
+Refines: [The judge precheck treats developer tooling as no behaviour change](0099-the-judge-precheck-treats-developer-tooling-as-no-behaviour-change.md)
 
 ## Context
 
-[ADR 0099](0099-the-judge-precheck-treats-developer-tooling-as-no-behaviour-change.md)
+[The judge precheck treats developer tooling as no behaviour change](0099-the-judge-precheck-treats-developer-tooling-as-no-behaviour-change.md)
 lists developer tooling path by path, and each later addition has its own
 ADR ([0102](0102-the-judge-precheck-treats-mise-toml-as-developer-tooling.md),
 [0103](0103-the-judge-precheck-treats-the-kore-lint-config-as-developer-tooling.md),

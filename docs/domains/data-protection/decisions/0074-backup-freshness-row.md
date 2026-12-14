@@ -9,13 +9,13 @@ last-verified: 2026-11-16
 
 Source: [`infra/plans/2-implementation.md` § Step 15](../../../../infra/plans/2-implementation.md#step-15-operational-hardening-and-release)
 
-Refines: [ADR 0070](0070-recovery-objectives-and-offline-ops-checks.md) (the
+Refines: [Declare recovery objectives and check upgrades offline](0070-recovery-objectives-and-offline-ops-checks.md) (the
 declared objective now has a runtime check) and
-[ADR 0029](0029-local-export-and-restore.md) (the export is the local backup).
+[Local export and restore of retained data](0029-local-export-and-restore.md) (the export is the local backup).
 
 ## Context
 
-ADR 0070 declared a one-day RPO for retained PostgreSQL data and left the
+[Declare recovery objectives and check upgrades offline](0070-recovery-objectives-and-offline-ops-checks.md) declared a one-day RPO for retained PostgreSQL data and left the
 local schedule "on demand". Nothing told an operator that the objective was
 being missed. A host cron would be a second, unowned scheduler that the
 repository cannot prove; an in-cluster backup would not survive `cluster destroy`.
@@ -42,11 +42,11 @@ repository cannot prove; an in-cluster backup would not survive `cluster destroy
 - **Audit-only.** The row does not close the admission gate and does not
   affect `platform up`: it is built only in `platformStatusReport`, which
   bootstrap and `app up` never call. `kore platform status` also leaves its
-  exit code unchanged by this row. ADR 0067 makes status exit non-zero while a
+  exit code unchanged by this row. [Platform readiness manifest, evidence, and the closing gate](../../catalog-engine/decisions/0067-platform-readiness-manifest-and-evidence.md) makes status exit non-zero while a
   _prerequisite_ is unready; a stale backup is not a prerequisite of admitting
   applications, and a developer machine routinely goes a day without an export,
   so failing status would train operators to ignore it. This follows the
-  precedent of `crd-ownership` and does not contradict ADR 0067.
+  precedent of `crd-ownership` and does not contradict [Platform readiness manifest, evidence, and the closing gate](../../catalog-engine/decisions/0067-platform-readiness-manifest-and-evidence.md).
 
 ## Consequences
 

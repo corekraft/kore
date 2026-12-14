@@ -9,7 +9,7 @@ last-verified: 2026-11-16
 
 Source: [`infra/plans/2-implementation.md` § Step 7](../../../../infra/plans/2-implementation.md)
 
-Refines: [ADR 0015](0015-local-signed-image-delivery.md) (signed delivery cannot cover the images that start the registry and verifier).
+Refines: [Deliver locally signed images by digest into the local cluster](0015-local-signed-image-delivery.md) (signed delivery cannot cover the images that start the registry and verifier).
 
 ## Context
 

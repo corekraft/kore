@@ -54,7 +54,7 @@ attention).
 The owner decided these on 2026-11-20 in the main session. They are recorded
 here as decided, not open:
 
-- **The guard freeze stays** (ADRs 0091, 0101, 0123). There is no new guard
+- **The guard freeze stays** ([Containment comes from identities and a sandbox, not role guards](../domains/factory/decisions/0091-containment-comes-from-identities-and-a-sandbox-not-role-guards.md), [Harness developer tools may make deterministic steps tools; the freeze covers guards](../domains/factory/decisions/0101-harness-developer-tools-may-make-deterministic-steps-tools-the-freeze-covers-guards.md), [The main session waits and sends through harness tools, not guards](../domains/factory/decisions/0123-the-main-session-waits-and-sends-through-harness-tools-not-guards.md)). There is no new guard
   rule, audit mode included. Finding 3 proposes none.
 - **The orchestrator tick should run.** Anything this retro tied to the tick,
   such as the `judgment` agent in finding 7, waits on the tick starting, not on
@@ -70,11 +70,11 @@ here as decided, not open:
 - **Tickets:** (T1) the prerequisite flow metrics, (T2) the streaming bug in
   the retro scan, (T3) the `await approval` reading.
 - **New ideas:** finding 1 (after T1), finding 2, finding 4, and the idea
-  half of finding 7. That is four, within ADR 0118's cap of five, which binds
+  half of finding 7. That is four, within [Retro proposals are filed as ideas by a tool](../domains/factory/decisions/0118-retro-proposals-are-filed-as-ideas-by-a-tool.md)'s cap of five, which binds
   only the automatic retro.
 - **Folds into existing ideas:** finding 3 into 0035, finding 5 into 0031,
   finding 6 into 0033.
-- **Prerequisite ticket T1** (`no-behaviour-change`; ADR 0101 allows it): add
+- **Prerequisite ticket T1** (`no-behaviour-change`; [Harness developer tools may make deterministic steps tools; the freeze covers guards](../domains/factory/decisions/0101-harness-developer-tools-may-make-deterministic-steps-tools-the-freeze-covers-guards.md) allows it): add
   flow metrics for
   - (a) the share of `pr.checked` events naming `pattern-mismatch`, written by
     `cli/pr-check-command.ts` and so independent of `judge/verdict.ts`
@@ -84,7 +84,7 @@ here as decided, not open:
   - (d) a scan-health reading
 
   They stay guard metrics until one idea owns them. Findings 1, 2 and 7 are
-  filed after T1 lands (ADR 0119, Consequences).
+  filed after T1 lands ([Each harness idea is measured on a primary metric only it moves](../domains/factory/decisions/0119-each-harness-idea-is-measured-on-a-primary-metric-only-it-moves.md), Consequences).
 
 ## Findings
 
@@ -120,7 +120,7 @@ here as decided, not open:
   `judge/verdict.ts` builds the verdict. Accept `feature-flagged` and
   `dark-launched` when the diff's code reads a flag that already exists in an
   environment overlay in the required state. As a loosened guardrail it lands
-  in audit mode (ADR 0080), and enforcing it goes through `guardrail request`
+  in audit mode ([Guardrails change automatically and activate with approval](../domains/factory/decisions/0080-guardrails-change-freely-activate-with-approval.md)), and enforcing it goes through `guardrail request`
   and `guardrail activate`. A cheaper step comes first, as guidance in
   `.claude/agents/writer.md`: re-run `pr check` after the last body edit, so a
   redeclared pattern is not reported on a stale check.
@@ -149,7 +149,7 @@ here as decided, not open:
     where 0033 expected under 4; `mainSession.signedSendShare` is 0.047 (window
     report; 0.049 in the grill) where 0035 expected over 0.5.
   - Neither filing path syncs. `skills/retro/SKILL.md` ends at `idea new`, and
-    the automatic filer `orchestrator/retro-filing-cli.ts` (ADR 0118) records
+    the automatic filer `orchestrator/retro-filing-cli.ts` ([Retro proposals are filed as ideas by a tool](../domains/factory/decisions/0118-retro-proposals-are-filed-as-ideas-by-a-tool.md)) records
     `idea.filed` without running `idea sync`.
   - In the author's reading, a forked `/retro` in this window (agent a78dba81)
     stopped before its first step because the default scan writes a ledger
@@ -157,17 +157,17 @@ here as decided, not open:
     proposal does not depend on it.
 - **Proposed change:** make filing include `idea sync` in both places:
   - in the automatic filer, behind `automatic-retro`, which stays off; turning
-    it on stays under ADR 0077
+    it on stays under [Live proof gates activation, not merge](../decisions/0077-live-proof-gates-activation-not-merge.md)
   - for the manual skill, as a separate step the main session runs, with the
     manual retro run in the main session rather than the fork
 
-  The retro agent stays read-only (ADRs 0117 and 0118).
+  The retro agent stays read-only ([The delivery loop's role set](../domains/factory/decisions/0117-the-delivery-loop-s-role-set.md) and [Retro proposals are filed as ideas by a tool](../domains/factory/decisions/0118-retro-proposals-are-filed-as-ideas-by-a-tool.md)).
 
 - **Hypothesis:** if every retro idea gets an issue when it is filed, retro
   findings enter triage and the ready queue instead of carrying over to the
   next retro.
 - **Metric:** the T1 share of filed ideas that have an issue, up, 14 days. It
-  must not be written by the filer itself (ADR 0119). Ideas from the manual
+  must not be written by the filer itself ([Each harness idea is measured on a primary metric only it moves](../domains/factory/decisions/0119-each-harness-idea-is-measured-on-a-primary-metric-only-it-moves.md)). Ideas from the manual
   path may carry no `idea.filed` event, so read each idea file's `issue:` line,
   or have the manual path record the event. `ideas.completed` is rejected: it
   covers the whole ledger and many ideas move it.
@@ -191,7 +191,7 @@ here as decided, not open:
     `session send` (transcripts).
   - This is long-standing: idea 0035 counted 747 raw sends against 4 signed in
     the window before.
-- **Proposed change:** none new. ADR 0123 settles that the main session waits
+- **Proposed change:** none new. [The main session waits and sends through harness tools, not guards](../domains/factory/decisions/0123-the-main-session-waits-and-sends-through-harness-tools-not-guards.md) settles that the main session waits
   and sends through harness tools with no guard rule, and the owner kept the
   guard freeze. `harness wait` already settles on the first of any mix of
   `--pr` and `--session`, so no new tool is needed. Add this evidence to idea
@@ -254,12 +254,12 @@ here as decided, not open:
     and 20 `git fetch`.
   - Citations: 752b3efe:76 (a `judge diff` redirect), 1239f264:143 (a
     substitution), 0d9daa61:61 (a loop).
-- **Proposed change:** only the quick fix to the existing rule (ADR 0091):
+- **Proposed change:** only the quick fix to the existing rule ([Containment comes from identities and a sandbox, not role guards](../domains/factory/decisions/0091-containment-comes-from-identities-and-a-sandbox-not-role-guards.md)):
   allow a redirect whose target is under the session's own scratchpad. The
   owner decided against teaching the guard to evaluate loops and
   substitutions. The 20 `git fetch` blocks stand (owner rejected, #417 item
   4d). The fix loosens an enforced guardrail, so it needs:
-  - the ADR 0119 corpus, built from known-bad cases in the block rows
+  - the [Each harness idea is measured on a primary metric only it moves](../domains/factory/decisions/0119-each-harness-idea-is-measured-on-a-primary-metric-only-it-moves.md) corpus, built from known-bad cases in the block rows
   - a transcript replay (`guardrail replay`) checked by a reader pane
   - `guardrail request`, then `guardrail activate` by a person
 - **Hypothesis:** if redirects of allowed reads into the session's scratchpad
@@ -267,7 +267,7 @@ here as decided, not open:
 - **Metric:** 0031's primary, `guardBlocksByRule.role-read-only`, down, 14
   days.
 - **Safety pattern:** `feature-flagged` (a loosened guardrail lands in audit,
-  ADR 0080).
+  [Guardrails change automatically and activate with approval](../domains/factory/decisions/0080-guardrails-change-freely-activate-with-approval.md)).
 - **Already filed:** 0031 (no issue yet); 0013 (#801, shipped, waits on its
   outcome).
 
@@ -290,7 +290,7 @@ here as decided, not open:
   resolve only redirection targets and the file operands of known writing
   commands, never the script text. Treat the session's scratchpad as inside
   the worktree. This narrows an existing rule, so it is a quick fix under
-  ADR 0091. `role-worktree` is enforced in the inventory, so it still needs the
+  [Containment comes from identities and a sandbox, not role guards](../domains/factory/decisions/0091-containment-comes-from-identities-and-a-sandbox-not-role-guards.md). `role-worktree` is enforced in the inventory, so it still needs the
   corpus, the replay and the guardrail path, as in finding 5. It overlaps idea
   0022, which has shipped and waits on its outcome.
 - **Hypothesis:** if the guard reads only the paths a command writes, in-place
@@ -298,7 +298,7 @@ here as decided, not open:
   still are.
 - **Metric:** 0033's primary, `guardBlocksByRule.role-worktree`, down, 14 days.
 - **Safety pattern:** `feature-flagged` (a loosened guardrail lands in audit,
-  ADR 0080).
+  [Guardrails change automatically and activate with approval](../domains/factory/decisions/0080-guardrails-change-freely-activate-with-approval.md)).
 - **Already filed:** 0033 (no issue yet); 0022 (#964, shipped, waits on its
   outcome).
 
@@ -316,7 +316,7 @@ here as decided, not open:
   - **Unused skill and agent:** the scan proposes removing the skill
     `add-policy` and the agent `judgment` (scan). The owner decided to keep
     `add-policy` (#470, 2026-11-14), yet idea 0037 proposed removing it again.
-    `judgment` is kept by the accepted ADR 0121; it is unused because the tick
+    `judgment` is kept by the accepted [The Orchestrator is a tick with judgment panes](../domains/factory/decisions/0121-the-orchestrator-is-a-tick-with-judgment-panes.md); it is unused because the tick
     is not running yet (9 `orchestrate` events, window report), and the owner
     has decided the tick should run.
   - **Promotable audit rules:** none (scan). `bare-glob` was overridden 9
@@ -335,7 +335,7 @@ here as decided, not open:
   each retro spends its reading on real findings and stops re-proposing
   settled items.
 - **Metric:** the T1 scan-health reading, direction set by T1, 14 days.
-  `retroProposalsDropped` is rejected: it is a cap counter (ADR 0118), it is 0
+  `retroProposalsDropped` is rejected: it is a cap counter ([Retro proposals are filed as ideas by a tool](../domains/factory/decisions/0118-retro-proposals-are-filed-as-ideas-by-a-tool.md)), it is 0
   in the window, and it cannot go down. Whether events the scan writes itself
   can feed the reading is for T1 to settle.
 - **Safety pattern:** `no-behaviour-change` (the ticket and the idea).
@@ -367,7 +367,7 @@ judge's own work is quick. Throughput is limited in three places. The
 precheck's pattern match refuses legitimate later slices, and writers stop on
 it, although the gain from fixing it is smaller than the first draft claimed.
 One main session notices, reads and relays every pane by polling one context
-that compacts many times a day; the fix for that is already decided (ADR 0123)
+that compacts many times a day; the fix for that is already decided ([The main session waits and sends through harness tools, not guards](../domains/factory/decisions/0123-the-main-session-waits-and-sends-through-harness-tools-not-guards.md))
 and waits on the outcomes of 0019 and 0021, not on a new rule. Retro ideas never
 get an issue, so the guard costs they measure carry from one retro to the next,
 unchanged or worse.

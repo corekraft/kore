@@ -9,12 +9,12 @@ last-verified: 2026-11-16
 
 Source: [`infra/plans/2-implementation.md` § Step 9](../../../../infra/plans/2-implementation.md#step-9-workload-identity-application-image-trust-and-policy)
 
-Refines: [ADR 0014](0014-native-identity-before-opa.md),
-[ADR 0059](../../policy/decisions/0059-identity-policy-evidence.md)
+Refines: [Enforce workload identity natively before OPA](0014-native-identity-before-opa.md),
+[Evidence for identity and policy enforcement](../../policy/decisions/0059-identity-policy-evidence.md)
 
 ## Context
 
-ADR 0014 recorded that ambient waypoint ExtAuthz requests carry no
+[Enforce workload identity natively before OPA](0014-native-identity-before-opa.md) recorded that ambient waypoint ExtAuthz requests carry no
 `attributes.source.principal` or `attributes.destination.principal`. That is
 structural, not a version gap: mTLS ends on the waypoint's HBONE listener, so
 Envoy's ext_authz filter sees no peer certificate. The first live run of the
@@ -43,7 +43,7 @@ waypoint Deployments already default to a CPU request and a readiness probe.
   `x-forwarded-client-cert` (a `spiffe://cluster.local/ns/*/sa/*` identity)
   and `allow` requires it. A request without an authenticated principal is
   denied, so a missing annotation fails closed. The native Istio `ALLOW` policy
-  from ADR 0014 stays; OPA's decision now also sees the identity.
+  from [Enforce workload identity natively before OPA](0014-native-identity-before-opa.md) stays; OPA's decision now also sees the identity.
 - OPA still receives no `attributes.source.principal`. The destination side
   is the waypoint's own identity (`By=`), not the backend workload's.
 - `kore-container-security` takes `exemptNamespaces`: `kube-system`,

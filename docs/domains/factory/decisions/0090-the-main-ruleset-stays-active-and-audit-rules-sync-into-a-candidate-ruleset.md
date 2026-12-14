@@ -9,11 +9,11 @@ last-verified: 2026-11-12
 
 Source: [`infra/plans/12-self-improving-loop.md`](../../../../infra/plans/12-self-improving-loop.md)
 
-Refines: [ADR 0080](0080-guardrails-change-freely-activate-with-approval.md) (a changed guardrail lands in audit mode; for the `main` ruleset, audit is a separate candidate ruleset, not a flipped `main`).
+Refines: [Guardrails change automatically and activate with approval](0080-guardrails-change-freely-activate-with-approval.md) (a changed guardrail lands in audit mode; for the `main` ruleset, audit is a separate candidate ruleset, not a flipped `main`).
 
 ## Context
 
-ADR 0080 says a changed guardrail lands in audit mode, and the `main` ruleset is
+[Guardrails change automatically and activate with approval](0080-guardrails-change-freely-activate-with-approval.md) says a changed guardrail lands in audit mode, and the `main` ruleset is
 one. GitHub has a native audit mode: a ruleset's `evaluate` enforcement records
 what it would have blocked and blocks nothing. Flipping `main` itself to
 `evaluate` would drop every protection it holds today (the required `check` and

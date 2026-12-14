@@ -4,7 +4,7 @@ Status: proposed, the first slice of [#3200](https://github.com/corekraft/kore/i
 
 The provider is Secrets: the store and the copy of each backup role's password. The requester is Data protection and recovery: the backup job in `kore-backup` reads the copy. The source Secret is written by the PostgreSQL composition, which Data services owns (#2715). Secrets does not build that composition; this page is its stand-in.
 
-Read it with [ADR 0155](../../data-protection/decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md), which says the password is "copied into one backup-job namespace per environment through a store that reads only the `<database>-backup` Secrets".
+Read it with [Retained databases are backed up by a scheduled age-encrypted dump and restored only from the controller](../../data-protection/decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md), which says the password is "copied into one backup-job namespace per environment through a store that reads only the `<database>-backup` Secrets".
 
 ## The source
 
@@ -29,7 +29,7 @@ With `database-backups` on, the stub renders one ServiceAccount and then, per ba
 
 ## Names
 
-`<database>` is the default name, as ADR 0155 writes `<database>-backup`. The copy's target and the store share the name `<database>-backup`, so a database name must be unique across the list. Two databases with one name are refused, as is a claim namespace of `kore-backup`.
+`<database>` is the default name, as [Retained databases are backed up by a scheduled age-encrypted dump and restored only from the controller](../../data-protection/decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md) writes `<database>-backup`. The copy's target and the store share the name `<database>-backup`, so a database name must be unique across the list. Two databases with one name are refused, as is a claim namespace of `kore-backup`.
 
 ## Off
 

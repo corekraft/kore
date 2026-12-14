@@ -1,8 +1,8 @@
 # Rebuilding the box
 
 How to rebuild `kore-vps` and its agents VM from nothing, in order, and what
-each step needs. The design is [ADR 0156](../decisions/0156-the-box-is-rebuilt-from-git-ghcr-and-backups-under-a-recovery-hold.md);
-the backups it restores from are [ADR 0155](../domains/data-protection/decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md)
+each step needs. The design is [The box is rebuilt from git, GHCR and backups under a recovery hold](../decisions/0156-the-box-is-rebuilt-from-git-ghcr-and-backups-under-a-recovery-hold.md);
+the backups it restores from are [Retained databases are backed up by a scheduled age-encrypted dump and restored only from the controller](../domains/data-protection/decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md)
 and the operations page [backups](backups.md). The items you must hold before you
 start are in the [recovery kit](recovery-kit.md).
 
@@ -33,8 +33,8 @@ treat a rebuild as a recovery of real data before the off-host target is in plac
 - **By hand**: a person does the work in a provider or Tailscale console, in a
   shell, or with a secret. No `kore` or Ansible command does it.
 - **Automated**: a command does the work. A person only starts it or checks it.
-- **Planned**: the command or step is not built yet. It is named in ADR 0155 or
-  ADR 0156. It is marked built here when it lands.
+- **Planned**: the command or step is not built yet. It is named in [Retained databases are backed up by a scheduled age-encrypted dump and restored only from the controller](../domains/data-protection/decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md) or
+  [The box is rebuilt from git, GHCR and backups under a recovery hold](../decisions/0156-the-box-is-rebuilt-from-git-ghcr-and-backups-under-a-recovery-hold.md). It is marked built here when it lands.
 
 ## What comes back, and from where
 
@@ -54,7 +54,7 @@ from a backup.
 
 ## The steps, in order
 
-The order is ADR 0156's restore order: the seal key is placed, OpenBao starts
+The order is [The box is rebuilt from git, GHCR and backups under a recovery hold](../decisions/0156-the-box-is-rebuilt-from-git-ghcr-and-backups-under-a-recovery-hold.md)'s restore order: the seal key is placed, OpenBao starts
 fresh, the snapshot and the databases are restored, the images are copied, and
 only then is the hold lifted and apps sync. Run every step from the controller
 unless the step says otherwise. The controller is the machine you run `kore`

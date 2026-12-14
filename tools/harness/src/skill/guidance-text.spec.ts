@@ -33,9 +33,11 @@ describe("the pull request template", () => {
     }
   });
 
-  it("asks for Refs by default and cites ADR 0097 for when Closes applies", () => {
+  it("asks for Refs by default and names the outcome-issue ADR for when Closes applies", () => {
     expect(template).toContain("Refs #<number>");
-    expect(template).toContain("ADR 0097");
+    expect(template).toContain(
+      "An outcome issue closes on recorded proof, not on merge",
+    );
   });
 
   it("keeps the Safety pattern and Idea lines the precheck parses", () => {
@@ -191,9 +193,11 @@ describe("the judge definition", () => {
     "]",
   );
 
-  it("points to judge merge and ADR 0099 instead of listing the safety patterns", () => {
+  it("points to judge merge and the developer tooling ADR instead of listing the safety patterns", () => {
     expect(merges).toContain("judge merge");
-    expect(merges).toContain("ADR 0099");
+    expect(merges).toContain(
+      "The judge precheck treats developer tooling as no behaviour change",
+    );
     for (const pattern of [
       "dark launch",
       "branch-by-abstraction",

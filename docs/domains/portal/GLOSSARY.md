@@ -18,13 +18,13 @@ _application_ (an Argo CD Application here, not an app record) and _operator_
 
 **Platform operator**:
 A person in the `platform-operators` Keycloak group. They may ask the operator
-portal for the Argo CD view and may change the platform Argo CD (ADRs 0043 and
-0180). The word means this here, not a Kubernetes operator.
+portal for the Argo CD view and may change the platform Argo CD ([Deliver platform configuration through the platform Argo CD](decisions/0043-platform-configuration-through-argo-cd.md) and [Backstage reads the Argo CD view as its own service account, gated by the operators policy](decisions/0180-backstage-reads-the-argo-cd-view-as-its-own-service-account-gated-by-the-operators-policy.md)).
+The word means this here, not a Kubernetes operator.
 _Avoid_: Admin, tenant admin, operator (alone)
 
 **Catalog entity**:
 A Backstage component for one delivered **Service**, found by its label
-`app.kubernetes.io/part-of=<service>` (ADR 0180). It is Backstage's record, not
+`app.kubernetes.io/part-of=<service>` ([Backstage reads the Argo CD view as its own service account, gated by the operators policy](decisions/0180-backstage-reads-the-argo-cd-view-as-its-own-service-account-gated-by-the-operators-policy.md)). It is Backstage's record, not
 the **App record**.
 _Avoid_: Service record, catalog item
 
@@ -36,18 +36,18 @@ _Avoid_: App, deployment, release
 
 **Argo CD-owned release**:
 A catalog release whose `owner` is `argocd`, so `kore` creates its Application
-and never runs Helm on it (ADR 0043).
+and never runs Helm on it ([Deliver platform configuration through the platform Argo CD](decisions/0043-platform-configuration-through-argo-cd.md)).
 _Avoid_: GitOps release, Helm-free release
 
 **Early phase**:
 The bootstrap, core and observability releases, which `kore` installs through
-Helm and keeps (ADR 0043).
+Helm and keeps ([Deliver platform configuration through the platform Argo CD](decisions/0043-platform-configuration-through-argo-cd.md)).
 _Avoid_: Bootstrap step, core step
 
 **Configuration phase**:
 The releases that follow the early phases and that Argo CD owns: `opa-authorizer`,
 `kore-postgresql-api`, `kore-policy-templates`, `kore-policy-constraints`,
-`kore-local-tls` and `kore-platform-config` (ADR 0043). The image policy is not
+`kore-local-tls` and `kore-platform-config` ([Deliver platform configuration through the platform Argo CD](decisions/0043-platform-configuration-through-argo-cd.md)). The image policy is not
 in it.
 _Avoid_: Config step, second phase
 
@@ -58,7 +58,7 @@ _Avoid_: Values file, manifest
 
 **Chart digest**:
 The `sha256:` digest of a configuration chart in the platform registry. Argo CD
-syncs the digest, never a tag or a version (ADR 0043).
+syncs the digest, never a tag or a version ([Deliver platform configuration through the platform Argo CD](decisions/0043-platform-configuration-through-argo-cd.md)).
 _Avoid_: Chart tag, chart version, pinned version
 
 **Sync**:
@@ -68,19 +68,19 @@ _Avoid_: Deploy, apply
 
 **Configuration handover**:
 The one-time move of a configuration release from Helm to Argo CD, behind
-`platform-argocd-delivery`. The amendment to ADR 0043 describes it and is not yet
+`platform-argocd-delivery`. The amendment to [Deliver platform configuration through the platform Argo CD](decisions/0043-platform-configuration-through-argo-cd.md) describes it and is not yet
 accepted (see the charter's open questions). This is a different thing from the
 Factory delivery loop's **Handover**, which passes a case between sessions.
 _Avoid_: Migration, cutover, takeover
 
 **Argo CD view**:
 The read-only list of Applications and Deployments that the operator portal shows
-for a delivered service, read through its read-only account (ADR 0180).
+for a delivered service, read through its read-only account ([Backstage reads the Argo CD view as its own service account, gated by the operators policy](decisions/0180-backstage-reads-the-argo-cd-view-as-its-own-service-account-gated-by-the-operators-policy.md)).
 _Avoid_: Argo UI, Argo dashboard
 
 **Read-only account**:
 The service account the operator portal reads the Argo CD view with. Its
-ClusterRole gets and lists Applications and Deployments and nothing else (ADR 0180).
+ClusterRole gets and lists Applications and Deployments and nothing else ([Backstage reads the Argo CD view as its own service account, gated by the operators policy](decisions/0180-backstage-reads-the-argo-cd-view-as-its-own-service-account-gated-by-the-operators-policy.md)).
 _Avoid_: Service token, admin account
 
 **Platform configuration chart**:

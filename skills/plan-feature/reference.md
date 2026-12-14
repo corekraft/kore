@@ -1,6 +1,6 @@
 # Reference
 
-The rules `graph-check` enforces (ADR 0192), and the draft it reads.
+The rules `graph-check` enforces ([Work is shaped as decision, contract, flagged implementation, live proof and activation](../../docs/decisions/0192-work-is-shaped-as-decision-contract-flagged-implementation-live-proof-and-activation.md)), and the draft it reads.
 
 ## The chain
 
@@ -27,7 +27,7 @@ Every capability is a chain of shaped tickets: `shape:decision`, then `shape:con
 
 ## Decisions
 
-- A `shape:decision` body carries the decision brief (ADR 0191): the headings `### Question`, `### Declared category` (one of the four categories the form offers), `### Options`, `### Evidence links`, `### Recommendation`, `### Two-way-door tests` (four checkboxes), `### What was tried to make it reversible`, `### Unblocks` and `### Recommended default and its date, or none`. The check reads them with decide's parser and names each missing field.
+- A `shape:decision` body carries the decision brief ([Product scope and architecture reach the owner as researched, challenged briefs](../../docs/decisions/0191-product-scope-and-architecture-reach-the-owner-as-researched-challenged-briefs.md)): the headings `### Question`, `### Declared category` (one of the four categories the form offers), `### Options`, `### Evidence links`, `### Recommendation`, `### Two-way-door tests` (four checkboxes), `### What was tried to make it reversible`, `### Unblocks` and `### Recommended default and its date, or none`. The check reads them with decide's parser and names each missing field.
 - An owner action that other tickets wait on is a decision instead, with its brief, so its answer unblocks them.
 
 ## The draft

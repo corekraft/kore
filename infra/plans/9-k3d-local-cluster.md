@@ -10,7 +10,7 @@ last-verified: 2026-11-12
 
 Minikube makes the development machine lag badly. This plan moves the local
 environment to k3d
-([ADR 0076](../../docs/domains/local-environment/decisions/0076-k3d-replaces-minikube.md)) and removes
+([Run the local environment on k3d, not Minikube](../../docs/domains/local-environment/decisions/0076-k3d-replaces-minikube.md)) and removes
 the parts that existed only because of Minikube. It can run in parallel with
 plan 8.
 
@@ -18,7 +18,7 @@ plan 8.
 
 ### Work
 
-- [x] Record the decision and the Minikube-to-k3d mapping in ADR 0076.
+- [x] Record the decision and the Minikube-to-k3d mapping in [Run the local environment on k3d, not Minikube](../../docs/domains/local-environment/decisions/0076-k3d-replaces-minikube.md).
 - [x] Pin k3d in `.mise.toml` and the k3s image in `versions.yaml`, with
       compatibility evidence.
 
@@ -34,12 +34,12 @@ plan 8.
       `infra/environments/local/environment.yaml`.
       Progress: types, schema and validator accept `k3d` (with an
       `environment.k3d` block), `managed` and `minikube` (#136); the overlay
-      flipped in #146 (ADR 0085) and was proven live in #149; `kore doctor` checks the pinned `k3d` and `docker` and the
+      flipped in #146 ([The k3d Gateway answers through a node port behind the load balancer](../../docs/domains/local-environment/decisions/0085-k3d-gateway-answers-through-a-node-port.md)) and was proven live in #149; `kore doctor` checks the pinned `k3d` and `docker` and the
       cluster before anything mutates.
 - [x] Rewrite `cluster/` for `k3d cluster create`, `start`, `stop` and
       `delete`, with Traefik and ServiceLB disabled and ports mapped through
       the k3d load balancer.
-- [x] Keep the readiness wait from ADR 0065 against the k3s API server.
+- [x] Keep the readiness wait from [Restart readiness and transient kubectl retry](../../docs/domains/catalog-engine/decisions/0065-restart-readiness-and-transient-kubectl-retry.md) against the k3s API server.
       Progress: `clusterUp` creates or starts the k3d cluster, then runs the
       wait against the configured context; `clusterStatus` and
       `assertExpectedCluster` handle k3d (#138). `clusterStop` and
@@ -60,11 +60,11 @@ plan 8.
 - [x] Replace `minikube ssh` CA installation with `registries.yaml` set at
       cluster create. Progress: create mounts the trust directory and
       `registries.yaml`, and the CA is written there after issuance
-      ([ADR 0084](../../docs/domains/images/decisions/0084-k3d-registry-trust-through-a-mounted-ca-directory.md));
+      ([Trust the registry CA on k3d through a mounted CA directory](../../docs/domains/images/decisions/0084-k3d-registry-trust-through-a-mounted-ca-directory.md));
       #149 proved it live (`registry` 4/4, `admission` 6/6, `reference` 8/8).
 - [x] Keep Kore's in-cluster TLS registry as the only registry. Progress:
-      publishing without a node shell is done ([ADR 0083](../../docs/domains/images/decisions/0083-k3d-publishes-through-the-node-containerd-client.md)),
-      and create adds no k3d registry (ADR 0084); #149 proved it live
+      publishing without a node shell is done ([Publish to the registry on k3d through the node's containerd client](../../docs/domains/images/decisions/0083-k3d-publishes-through-the-node-containerd-client.md)),
+      and create adds no k3d registry ([Trust the registry CA on k3d through a mounted CA directory](../../docs/domains/images/decisions/0084-k3d-registry-trust-through-a-mounted-ca-directory.md)); #149 proved it live
       (`registry` 4/4, `signer` 1/1).
 
 ### Exit Criteria
@@ -80,10 +80,10 @@ plan 8.
 - [x] Route Gateway traffic through the k3d load balancer.
       Progress: the overlay publishes the Gateway Service as a NodePort the
       load balancer maps from host 8443, and `platform up` starts no tunnel on
-      k3d (#146, [ADR 0085](../../docs/domains/local-environment/decisions/0085-k3d-gateway-answers-through-a-node-port.md));
+      k3d (#146, [The k3d Gateway answers through a node port behind the load balancer](../../docs/domains/local-environment/decisions/0085-k3d-gateway-answers-through-a-node-port.md));
       #149 proved it live: the Gateway answered after a stop/start with no
       tunnel process.
-- [x] Mark ADR 0060 superseded by ADR 0076.
+- [x] Mark [Recover the local tunnel on demand, not with a supervisor](../../docs/domains/local-environment/decisions/0060-tunnel-recovery-on-demand.md) superseded by [Run the local environment on k3d, not Minikube](../../docs/domains/local-environment/decisions/0076-k3d-replaces-minikube.md).
 
 ### Exit Criteria
 
@@ -94,7 +94,7 @@ plan 8.
 ### Work
 
 - [x] Point `platform-storage` at the k3s `local-path` provisioner.
-- [x] Re-prove retained-volume discovery (ADR 0061). Progress: the `storage`
+- [x] Re-prove retained-volume discovery ([Discover retained volumes by storage class](../../docs/domains/data-protection/decisions/0061-retained-volumes-are-discovered-by-storage-class.md)). Progress: the `storage`
       suite (`storage-lifecycle.integration.spec`, which checks the
       retained-data discovery that gates destroy) passed 1/1 on k3d in #149.
 
@@ -127,10 +127,10 @@ and the clean-machine script (#157).
       references that describe current behaviour.
       Progress: done in #157, with the version catalog and compatibility
       matrix. The README states that existing Minikube data is abandoned and
-      how to delete the old profile by hand. ADRs 0012, 0015, 0058 and 0065
-      now describe k3d; ADR 0076 stays accepted. ADR 0061 needed no wording
-      change (it names no Minikube behaviour); it gained a "Refined by ADR
-      0076" note. Retained-volume discovery on k3d is still the unticked
+      how to delete the old profile by hand. [Keep provider specifics in environment overlays](../../docs/decisions/0012-environment-overlays-hold-provider-specifics.md), [Deliver locally signed images by digest into the local cluster](../../docs/domains/images/decisions/0015-local-signed-image-delivery.md), [Serve the internal registry over TLS and verify it everywhere](../../docs/domains/images/decisions/0058-registry-transport-tls.md) and [Restart readiness and transient kubectl retry](../../docs/domains/catalog-engine/decisions/0065-restart-readiness-and-transient-kubectl-retry.md)
+      now describe k3d; [Run the local environment on k3d, not Minikube](../../docs/domains/local-environment/decisions/0076-k3d-replaces-minikube.md) stays accepted. [Discover retained volumes by storage class](../../docs/domains/data-protection/decisions/0061-retained-volumes-are-discovered-by-storage-class.md) needed no wording
+      change (it names no Minikube behaviour); it gained a "Refined by [Run the local environment on k3d, not Minikube](../../docs/domains/local-environment/decisions/0076-k3d-replaces-minikube.md)
+      " note. Retained-volume discovery on k3d is still the unticked
       Step 5 proof.
 
 ### Exit Criteria
@@ -222,13 +222,13 @@ a fresh `up` after it.
 
 - Safety pattern: expand and contract. The k3d environment was added beside
   Minikube (provider `k3d`), proven live, and Minikube is retired in Step 6.
-- ADR 0084 restart fallback: not needed. The CA is written after the node
+- [Trust the registry CA on k3d through a mounted CA directory](../../docs/domains/images/decisions/0084-k3d-registry-trust-through-a-mounted-ca-directory.md) restart fallback: not needed. The CA is written after the node
   starts, and a `crictl pull` without credentials reached the registry over TLS
   and failed with `authorization failed`, not an x509 error.
-- ADR 0085 (Gateway NodePort): worked; the Gateway answers through the load
+- [The k3d Gateway answers through a node port behind the load balancer](../../docs/domains/local-environment/decisions/0085-k3d-gateway-answers-through-a-node-port.md) (Gateway NodePort): worked; the Gateway answers through the load
   balancer with no tunnel.
-- ADR 0086 (resources-only releases do not wait on claims that bind later) and
-  ADR 0087 (cosign reads the pinned kubeconfig from a file descriptor) were
+- [Resources-only releases do not wait on claims that bind later](../../docs/domains/catalog-engine/decisions/0086-resources-only-releases-do-not-wait-on-claims-that-bind-later.md) (resources-only releases do not wait on claims that bind later) and
+  [Cosign reads the pinned kubeconfig from a file descriptor](../../docs/domains/images/decisions/0087-cosign-reads-the-pinned-kubeconfig-from-a-file-descriptor.md) (cosign reads the pinned kubeconfig from a file descriptor) were
   added during the proof.
 
 ### Found live and fixed on this branch or #269
@@ -266,7 +266,7 @@ variable, the clean-machine status check judges platform components only).
 - **policy-controller probes:** the upstream chart (0.10.8) exposes no probe
   settings and its webhook probes use a 1s timeout, so under load the
   controller can be restarted and admission briefly has no endpoint. #292 patches
-  the probes to a 5s timeout through a Helm post-renderer (ADR 0089); the live
+  the probes to a 5s timeout through a Helm post-renderer ([Declarative probe patches through a Helm post-renderer](../../docs/domains/catalog-engine/decisions/0089-declarative-probe-patches-through-a-helm-post-renderer.md)); the live
   proof passed: `resilience` ran 10/10 on the first attempt with the patched
   5s probes and 0 webhook restarts (#303).
 - **crd-ownership on k3d:** `addons.k3s.cattle.io`,
@@ -274,7 +274,7 @@ variable, the clean-machine status check judges platform components only).
   `helmcharts.helm.cattle.io` ship with k3s and no catalog component owns them.
   The local overlay declares `k3s.cattle.io` and `helm.cattle.io` in
   `providerOwnedCRDGroups`, so the row counts them as provider-owned (#291,
-  ADR 0088). A live `kore platform status` on k3d showed the row ready: 124
+  [Environments declare the CRD groups their provider owns](../../docs/domains/catalog-engine/decisions/0088-provider-owned-crd-groups.md)). A live `kore platform status` on k3d showed the row ready: 124
   CRDs, 120 catalog-owned and 4 provider-owned (#305).
 - **backups row** reports degraded on a fresh install with retained data and no
   export, by design; `kore data export` clears it.
@@ -289,8 +289,8 @@ step's exit criteria hold on main:
 - **Lifecycle:** `kore local up` converges on a k3d cluster from nothing and
   from an existing profile.
 - **Images:** signed local images are imported and admitted by digest.
-- **Gateway:** it answers on host 8443 with no tunnel process. ADR 0060 is
-  superseded by 0076.
+- **Gateway:** it answers on host 8443 with no tunnel process. [Recover the local tunnel on demand, not with a supervisor](../../docs/domains/local-environment/decisions/0060-tunnel-recovery-on-demand.md) is
+  superseded by [Run the local environment on k3d, not Minikube](../../docs/domains/local-environment/decisions/0076-k3d-replaces-minikube.md).
 - **Storage:** the storage lifecycle suite passes on k3d.
 - **Minikube removed:** Minikube is no longer an accepted provider, and the
   Minikube grep finds only the exceptions recorded on #157.

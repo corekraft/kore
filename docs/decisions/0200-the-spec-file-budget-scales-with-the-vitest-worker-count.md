@@ -1,7 +1,7 @@
 ---
 status: accepted
 scope: platform
-summary: The per-file spec budget is one second at two workers and grows in proportion above that, so four workers get two seconds; the package budget stays as ADR 0106 sets it.
+summary: The per-file spec budget is one second at two workers and grows in proportion above that, so four workers get two seconds; the package budget stays as "The package unit-run budget is 2 minutes" sets it.
 date: 2026-11-30
 last-verified: 2026-11-30
 ---
@@ -10,11 +10,11 @@ last-verified: 2026-11-30
 
 Source: [`infra/plans/14-test-tiers.md` § Step 1](../../infra/plans/14-test-tiers.md#step-1-foundations)
 
-Refines: ADR 0098, ADR 0106
+Refines: [Unit tests mock everything outside the unit and integration tests gate only a release](0098-unit-tests-mock-everything-outside-the-unit-and-integration-tests-gate-only-a-release.md), [The package unit-run budget is 2 minutes](0106-the-package-unit-run-budget-is-2-minutes.md)
 
 ## Context
 
-ADR 0098 set a unit spec file's budget at one second and ADR 0106 set the
+[Unit tests mock everything outside the unit and integration tests gate only a release](0098-unit-tests-mock-everything-outside-the-unit-and-integration-tests-gate-only-a-release.md) set a unit spec file's budget at one second and [The package unit-run budget is 2 minutes](0106-the-package-unit-run-budget-is-2-minutes.md) set the
 package run's at two minutes, both stated for two vitest workers. CI runs four
 workers on four-core runners (#2584). With more workers, each spec file's
 import and collection takes longer, so a file that passes at two workers
@@ -28,7 +28,7 @@ divided by two, floored at the base. Four workers give two seconds. The hook
 reads the worker count from the run's report and names the budget it applied,
 with this ADR.
 
-The 100 ms per-test budget and the package's two-minute run budget (ADR 0106)
+The 100 ms per-test budget and the package's two-minute run budget ([The package unit-run budget is 2 minutes](0106-the-package-unit-run-budget-is-2-minutes.md))
 do not scale with the worker count.
 
 ## Consequences

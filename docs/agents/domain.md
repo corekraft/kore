@@ -3,7 +3,7 @@
 How the engineering skills should consume this repo's domain documentation when
 exploring the codebase. The layout is multi-context: each domain keeps its own
 charter, capabilities, glossary and decisions
-([ADR 0193](../decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md)).
+([Each domain keeps its own charter, capabilities, glossary and ADRs](../decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md)).
 The root holds the context map, the platform-wide decisions and the term index.
 
 ## Before exploring, read these, in this order

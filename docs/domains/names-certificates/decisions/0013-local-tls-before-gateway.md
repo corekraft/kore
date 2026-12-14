@@ -9,10 +9,10 @@ last-verified: 2026-11-16
 
 Source: [`infra/plans/2-implementation.md` § Gateway Bootstrap Repair](../../../../infra/plans/2-implementation.md#gateway-bootstrap-repair)
 
-Refines: [ADR 0006](../../../decisions/0006-istio-ambient-gateway-api.md) and
-[ADR 0011](../../catalog-engine/decisions/0011-catalog-owned-releases-and-versions.md)
+Refines: [Use Istio ambient as the Gateway API implementation](../../../decisions/0006-istio-ambient-gateway-api.md) and
+[Declare releases, ownership, and versions in the catalog](../../catalog-engine/decisions/0011-catalog-owned-releases-and-versions.md)
 
-> Accepted refinement by [ADR 0132](0132-local-names-resolve-through-platform-dns-and-one-loopback-entry-point.md): `kore local up` also installs the resolver file for the platform DNS, a second host change beside `kore trust install`.
+> Accepted refinement by [Local names resolve through platform DNS and one loopback entry point](0132-local-names-resolve-through-platform-dns-and-one-loopback-entry-point.md): `kore local up` also installs the resolver file for the platform DNS, a second host change beside `kore trust install`.
 
 ## Context
 

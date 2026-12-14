@@ -1,6 +1,6 @@
 ---
 status: active
-summary: The capabilities Database change safety offers, each with its status written by harness capability status from its evidence; the six that ADR 0171 decides are accepted with it (#2505, 2026-12-02), and the status command writes each rung.
+summary: The capabilities Database change safety offers, each with its status written by harness capability status from its evidence; the six that "App migrations run before the rollout, expand first and contract after the soak" decides are accepted with it (#2505, 2026-12-02), and the status command writes each rung.
 last-verified: 2026-12-02
 capabilities:
   [
@@ -71,18 +71,18 @@ capabilities:
 
 Each capability's `status` is written by `harness capability status --write`
 from its evidence, never by hand
-([ADR 0193](../../decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md),
+([Each domain keeps its own charter, capabilities, glossary and ADRs](../../decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md),
 Refinements of 2026-11-29). What each one offers and refuses is in the
 [charter](CHARTER.md).
 
 The six below are decided by
-[ADR 0171](decisions/0171-app-migrations-run-before-the-rollout-expand-first-and-contract-after-the-soak.md),
+[App migrations run before the rollout, expand first and contract after the soak](decisions/0171-app-migrations-run-before-the-rollout-expand-first-and-contract-after-the-soak.md),
 accepted on #2505 on 2026-12-02. `contract-release` and `shadow-migration`
 also rest on
-[ADR 0155](../data-protection/decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md)
+[Retained databases are backed up by a scheduled age-encrypted dump and restored only from the controller](../data-protection/decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md)
 for the restorable backup and the scratch clone that they name. The built work
 carries no `shape:impl` label, so the status command counts it toward no rung
-yet (ADR 0193, Refinements of 2026-11-29); each entry reads `decided` until a
+yet ([Each domain keeps its own charter, capabilities, glossary and ADRs](../../decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md), Refinements of 2026-11-29); each entry reads `decided` until a
 `shape:impl` item merges.
 
 - **`migration-before-rollout`**: #1570 (built).

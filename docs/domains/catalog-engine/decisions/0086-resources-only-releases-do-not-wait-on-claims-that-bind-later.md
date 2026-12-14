@@ -9,7 +9,7 @@ last-verified: 2026-12-03
 
 Source: [`infra/plans/9-k3d-local-cluster.md` § Step 5](../../../../infra/plans/9-k3d-local-cluster.md#step-5-storage)
 
-Refines: [ADR 0061](../../data-protection/decisions/0061-retained-volumes-are-discovered-by-storage-class.md), [ADR 0035](0035-fail-fast-readiness-diagnosis.md) (the volume is proven by the consumer's readiness check, not by Helm's wait).
+Refines: [Discover retained volumes by storage class](../../data-protection/decisions/0061-retained-volumes-are-discovered-by-storage-class.md), [Fail-fast readiness diagnosis](0035-fail-fast-readiness-diagnosis.md) (the volume is proven by the consumer's readiness check, not by Helm's wait).
 
 ## Context
 
@@ -17,7 +17,7 @@ The k3s local-path provisioner cannot bind a claim without a node, so the
 storage classes use `WaitForFirstConsumer` (live run 1). A claim then stays
 Pending until a pod uses it. The Tempo claim lives in `kore-observability-config`,
 apart from the Tempo workload, so that retained data survives a Tempo uninstall
-(ADR 0061). Helm's `--wait` treats a Pending claim as not ready, so the config
+([Discover retained volumes by storage class](../../data-protection/decisions/0061-retained-volumes-are-discovered-by-storage-class.md)). Helm's `--wait` treats a Pending claim as not ready, so the config
 release timed out on every first run.
 
 ## Decision

@@ -15,10 +15,10 @@ outcome: inconclusive
 
 # Idea 0019: Keep the main session's waits off its own turn
 
-Decided in [ADR 0123](../domains/factory/decisions/0123-the-main-session-waits-and-sends-through-harness-tools-not-guards.md).
+Decided in [The main session waits and sends through harness tools, not guards](../domains/factory/decisions/0123-the-main-session-waits-and-sends-through-harness-tools-not-guards.md).
 
-- **No guard.** The idea as filed had the guard flag foreground polls; ADR
-  0091 freezes new guards, so this ships as a tool and an instruction line.
+- **No guard.** The idea as filed had the guard flag foreground polls; [Containment comes from identities and a sandbox, not role guards](../domains/factory/decisions/0091-containment-comes-from-identities-and-a-sandbox-not-role-guards.md)
+  freezes new guards, so this ships as a tool and an instruction line.
 - **The tool.** `harness wait` takes any mix of `--pr <n>` and
   `--session <name>` targets and returns when the first settles or its bound
   passes, naming the target and its state.

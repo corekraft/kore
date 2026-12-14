@@ -1,6 +1,6 @@
 ---
 status: accepted
-summary: Refines ADR 0117 and plan 12 Step 3: each harness idea names a primary metric only it moves, read from events the changed code does not write; metrics several ideas move are guard metrics that must not worsen; two ideas with one primary open their windows in sequence; no outcome is read until idea attribution holds among role sessions.
+summary: Refines "The delivery loop's role set" and plan 12 Step 3: each harness idea names a primary metric only it moves, read from events the changed code does not write; metrics several ideas move are guard metrics that must not worsen; two ideas with one primary open their windows in sequence; no outcome is read until idea attribution holds among role sessions.
 date: 2026-11-16
 last-verified: 2026-11-17
 ---
@@ -9,12 +9,12 @@ last-verified: 2026-11-17
 
 Source: [`infra/plans/12-self-improving-loop.md` § Step 3](../../../../infra/plans/12-self-improving-loop.md#step-3-auto-approve-and-auto-revert)
 
-Refines: [ADR 0117](0117-the-delivery-loop-s-role-set.md) (the qualifier) and plan 12 Step 3 (auto-revert).
+Refines: [The delivery loop's role set](0117-the-delivery-loop-s-role-set.md) (the qualifier) and plan 12 Step 3 (auto-revert).
 
 ## Context
 
 Plan 12 Step 3 reverts a harness idea automatically when its outcome refutes
-it, and ADR 0117's qualifier only checks that an idea's metric is in the flow
+it, and [The delivery loop's role set](0117-the-delivery-loop-s-role-set.md)'s qualifier only checks that an idea's metric is in the flow
 report with a trailing average. Ideas 0007 to 0016 showed what that leaves
 open:
 
@@ -80,14 +80,14 @@ open:
   primary against the guard metrics and against other open ideas is filed as a
   separate harness idea. It starts by warning and recording a ledger event;
   moving it to refuse changes the gate in front of auto-approval and goes to the
-  owner, in the spirit of [ADR 0080](0080-guardrails-change-freely-activate-with-approval.md).
+  owner, in the spirit of [Guardrails change automatically and activate with approval](0080-guardrails-change-freely-activate-with-approval.md).
 
 ## How this was decided
 
 By recommendation in a grilling session on ideas 0007 to 0016 on 2026-11-16,
 answered on the owner's behalf by another session, not from data. The owner
 may overrule it. The attribution target, the 3 days and the minimum merged changes per window are placeholders, re-checked
-with ADR 0117's other placeholders after about two weeks of ledger.
+with [The delivery loop's role set](0117-the-delivery-loop-s-role-set.md)'s other placeholders after about two weeks of ledger.
 
 ## Consequences
 

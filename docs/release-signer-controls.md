@@ -1,8 +1,8 @@
 # Release Signer Controls
 
 What binds the accepted Cosign authority to one protected automation identity
-([ADR 0028](domains/images/decisions/0028-image-trust-authority.md),
-[ADR 0044](domains/images/decisions/0044-managed-platform-images-from-the-mirror.md)), what the repository checks
+([The image trust authority](domains/images/decisions/0028-image-trust-authority.md),
+[Managed platform images from the mirror](domains/images/decisions/0044-managed-platform-images-from-the-mirror.md)), what the repository checks
 itself, and what only GitHub settings can enforce. No decision changes here; this
 is the checklist for the part the repository cannot configure.
 
@@ -31,7 +31,7 @@ is the checklist for the part the repository cannot configure.
   - `release.yaml` can run on `pull_request` or `pull_request_target`, or a
     signing job lacks its exact gate: `if: github.ref_type == 'tag'` for
     `release`, `mirror` and `charts`, and `if: github.ref == 'refs/heads/main'`
-    for `charts-main` (ADR 0138). A condition that ORs in another ref, such as
+    for `charts-main` ([Publish signed configuration charts from main for local proofs](domains/platform-releases/decisions/0138-publish-signed-configuration-charts-from-main-for-local-proofs.md)). A condition that ORs in another ref, such as
     `tag || main` or `tag || true`, is refused;
   - a workflow lacks read-only top-level `permissions`, or a job lacks explicit
     `permissions`.

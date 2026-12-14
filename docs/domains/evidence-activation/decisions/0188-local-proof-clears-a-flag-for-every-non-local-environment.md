@@ -1,6 +1,6 @@
 ---
 status: accepted
-summary: Refines ADR 0077: the release gate clears a flag from local proof of activation and flagged runtime behaviour, for every non-local environment including production; evidence freshness decides when that proof is stale.
+summary: Refines "Live proof gates activation, not merge": the release gate clears a flag from local proof of activation and flagged runtime behaviour, for every non-local environment including production; evidence freshness decides when that proof is stale.
 date: 2026-11-23
 last-verified: 2026-11-23
 ---
@@ -9,13 +9,13 @@ last-verified: 2026-11-23
 
 Source: [`infra/plans/11-agent-delivery-loop.md` § Step 4](../../../../infra/plans/11-agent-delivery-loop.md#step-4-feature-flags-and-activation-proof)
 
-Refines: [ADR 0077](../../../decisions/0077-live-proof-gates-activation-not-merge.md)
+Refines: [Live proof gates activation, not merge](../../../decisions/0077-live-proof-gates-activation-not-merge.md)
 
 ## Context
 
-ADR 0077 and the "It just works" rule turn a flag on in an environment only
+[Live proof gates activation, not merge](../../../decisions/0077-live-proof-gates-activation-not-merge.md) and the "It just works" rule turn a flag on in an environment only
 after a recorded live run in that environment, or an owner waiver
-(ADR 0127). Each environment therefore repeats proof of the same unchanged
+([An owner waiver recorded in an outcome counts as proof for a flag](0127-an-owner-waiver-recorded-in-an-outcome-counts-as-proof-for-a-flag.md)). Each environment therefore repeats proof of the same unchanged
 feature. The factory rule, decided by the owner, replaces that.
 
 ## Decision
@@ -40,7 +40,7 @@ feature. The factory rule, decided by the owner, replaces that.
 
 - The "It just works" rule in AGENTS.md is rewritten in the change that makes
   `flag activate` accept a clearance, not before, so no flag turns on under a
-  rule its tool does not enforce. Until then ADR 0077 holds.
+  rule its tool does not enforce. Until then [Live proof gates activation, not merge](../../../decisions/0077-live-proof-gates-activation-not-merge.md) holds.
 - A clearance needs provenance: the build, flag wiring and exercised path its
   proof ran on. That record is tracked as its own idea.
 - Lab cases: `.claude/factory/release-gate/expectations.md`,

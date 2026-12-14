@@ -12,11 +12,11 @@ The skills speak in terms of five canonical triage roles. This file maps those r
 
 ## Scheduled triage
 
-While the `loop-triage` flag is on in `local`, an hourly timer on kore-agents runs `harness triage run` over the open `needs-triage` issues (ADR 0215). An issue that lacks a shape or product label gets one read-only reader session that proposes them, which a later run applies. `harness triage run --help` states the rules.
+While the `loop-triage` flag is on in `local`, an hourly timer on kore-agents runs `harness triage run` over the open `needs-triage` issues ([The delivery loop improves itself inside an owner charter](../decisions/0215-the-delivery-loop-improves-itself-inside-an-owner-charter.md)). An issue that lacks a shape or product label gets one read-only reader session that proposes them, which a later run applies. `harness triage run --help` states the rules.
 
 ## Outcome labels
 
-`harness outcome record` marks the issue of a closed idea with exactly one of these labels (ADR 0079). They are not triage roles and no skill applies them by hand; each must exist in the repository, or the tool fails naming the `gh label create` command.
+`harness outcome record` marks the issue of a closed idea with exactly one of these labels ([Ideas and outcomes are markdown records mirrored to issues](../domains/factory/decisions/0079-idea-and-outcome-records.md)). They are not triage roles and no skill applies them by hand; each must exist in the repository, or the tool fails naming the `gh label create` command.
 
 | Label                  | Meaning                                         |
 | ---------------------- | ----------------------------------------------- |
@@ -30,7 +30,7 @@ Edit the "Label in our tracker" column to match whatever vocabulary you actually
 
 ## Shape labels
 
-Every ticket carries exactly one shape label, the step of its capability's chain that it is (ADR 0192). Its body states the same shape on its `**Shape:**` line. How the `## Files` section and the edges follow from the shape is set out in [the issue tracker guide](issue-tracker.md#shape-labels-and-the-files-section).
+Every ticket carries exactly one shape label, the step of its capability's chain that it is ([Work is shaped as decision, contract, flagged implementation, live proof and activation](../decisions/0192-work-is-shaped-as-decision-contract-flagged-implementation-live-proof-and-activation.md)). Its body states the same shape on its `**Shape:**` line. How the `## Files` section and the edges follow from the shape is set out in [the issue tracker guide](issue-tracker.md#shape-labels-and-the-files-section).
 
 | Label               | Meaning                                                                                     |
 | ------------------- | ------------------------------------------------------------------------------------------- |

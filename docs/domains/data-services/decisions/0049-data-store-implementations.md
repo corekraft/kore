@@ -27,11 +27,11 @@ repository.
   local use, and Garage covers less of the S3 API.
 - **Kafka: Strimzi.** Topics and users are Kubernetes resources, which fits
   organization-prefixed topics and per-service ACLs
-  ([ADR 0048](0048-data-service-tenancy-tiers.md)).
+  ([Tier data services between per-claim instances, shared stores, and dedicated tenant stores](0048-data-service-tenancy-tiers.md)).
 - **Document store: FerretDB on CloudNativePG.** FerretDB serves the MongoDB
   wire protocol on PostgreSQL with the DocumentDB extension, so the document
   store reuses the PostgreSQL platform
-  ([ADR 0008](0008-crossplane-postgresql-platform-api.md)).
+  ([Expose PostgreSQL as a namespaced Crossplane platform API](0008-crossplane-postgresql-platform-api.md)).
 - **Key-value store: Valkey,** BSD licensed, speaking the Redis protocol.
 - **No Bitnami images.** Charts and images come from each project or another
   pinned source, not Bitnami's catalog, whose free images Broadcom moved in 2025.

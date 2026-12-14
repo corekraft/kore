@@ -47,7 +47,7 @@ Used by `/wayfinder`. The **map** is a single issue with **child** issues as tic
 
 ## Shape labels and the Files section
 
-Every ticket carries exactly one shape label and a `## Files` section (ADR 0192). The shape labels are `shape:decision`, `shape:contract`, `shape:impl`, `shape:live-proof`, `shape:activation` and `shape:dev-tooling`; the triage label guide defines each one. The shape is the step of the capability's chain that the ticket is, and the ticket body states it on its `**Shape:**` line.
+Every ticket carries exactly one shape label and a `## Files` section ([Work is shaped as decision, contract, flagged implementation, live proof and activation](../decisions/0192-work-is-shaped-as-decision-contract-flagged-implementation-live-proof-and-activation.md)). The shape labels are `shape:decision`, `shape:contract`, `shape:impl`, `shape:live-proof`, `shape:activation` and `shape:dev-tooling`; the triage label guide defines each one. The shape is the step of the capability's chain that the ticket is, and the ticket body states it on its `**Shape:**` line.
 
 The `## Files` section lists the files or directories the ticket changes. Tools read it to see which tickets touch the same file.
 
