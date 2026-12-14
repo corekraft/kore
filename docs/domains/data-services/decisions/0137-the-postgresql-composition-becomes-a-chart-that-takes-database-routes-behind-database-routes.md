@@ -7,9 +7,9 @@ last-verified: 2026-11-19
 
 # ADR 0137: The PostgreSQL composition becomes a chart that takes database routes behind database-routes
 
-Source: [GitHub issue #1222](https://github.com/corekraft/kore/issues/1222), under #1195 (databases by name) and #1191; refines [ADR 0043](../../portal/decisions/0043-platform-configuration-through-argo-cd.md), which hands `kore-postgresql-api` to Argo CD as a manifest release.
+Source: [GitHub issue #1222](https://github.com/corekraft/kore/issues/1222), under #1195 (databases by name) and #1191; refines [Deliver platform configuration through the platform Argo CD](../../portal/decisions/0043-platform-configuration-through-argo-cd.md), which hands `kore-postgresql-api` to Argo CD as a manifest release.
 
-Defers to this step: [ADR 0136](../../name-serving/decisions/0136-the-shared-gateway-serves-database-routes-on-a-loopback-5432-passthrough-listener-behind-database-routes.md) names the composition's certificate and route as later work. The TLSRoute that attaches a database to the `postgres` listener is not part of this decision.
+Defers to this step: [The shared Gateway serves database routes on a loopback 5432 passthrough listener behind database-routes](../../name-serving/decisions/0136-the-shared-gateway-serves-database-routes-on-a-loopback-5432-passthrough-listener-behind-database-routes.md) names the composition's certificate and route as later work. The TLSRoute that attaches a database to the `postgres` listener is not part of this decision.
 
 ## Context
 
@@ -23,7 +23,7 @@ cannot create a certificate. Its connection Secret always reports `sslmode:
 require`.
 
 The name each database gets follows the platform's one derivation,
-`<service>.<organizationId>.<domain>` (`platformPlan`, ADR 0042). The composition
+`<service>.<organizationId>.<domain>` (`platformPlan`, [Bring organization domains by delegation, with one platform default zone each](../../names-certificates/decisions/0042-organization-domains-by-delegation.md)). The composition
 has no way to take that derivation from the environment today, so a copy in the
 manifest would be a second source.
 
@@ -46,7 +46,7 @@ manifest would be a second source.
   Clusters, and no Secret rule. The rule renders only with `databaseRoutes` on,
   which kore sets only while `database-routes` is on, so the flag-off role is
   unchanged. Cert-manager writes the certificate's Secret; CloudNativePG reads it
-  in the database's own namespace (ADR 0061 keeps Crossplane out of Secrets).
+  in the database's own namespace ([Discover retained volumes by storage class](../../data-protection/decisions/0061-retained-volumes-are-discovered-by-storage-class.md) keeps Crossplane out of Secrets).
 - **The certificate is issued by the local CA.** The composition emits a
   cert-manager `Certificate` from the `kore-local-ca` ClusterIssuer (the
   `issuer.name` of the platform configuration). Its DNS names are the `-rw`,
@@ -78,7 +78,7 @@ manifest would be a second source.
   path.
 - A `database` name shared by two namespaces collides on its host. This is
   recorded here so a later step refuses it rather than discovering it live.
-- The flag stays off in every overlay (ADR 0136). Turning it on needs a recorded
+- The flag stays off in every overlay ([The shared Gateway serves database routes on a loopback 5432 passthrough listener behind database-routes](../../name-serving/decisions/0136-the-shared-gateway-serves-database-routes-on-a-loopback-5432-passthrough-listener-behind-database-routes.md)). Turning it on needs a recorded
   live-run outcome for `database-routes`, as before.
 - **Activation needs a release that publishes the chart.** A release lock older
   than the chart names the manifest-wrapped `kore-postgresql-api` and has no

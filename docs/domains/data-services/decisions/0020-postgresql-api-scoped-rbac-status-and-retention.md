@@ -9,11 +9,11 @@ last-verified: 2026-11-16
 
 Source: [`infra/plans/2-implementation.md` § Step 10](../../../../infra/plans/2-implementation.md)
 
-Refines: [ADR 0008](0008-crossplane-postgresql-platform-api.md), [ADR 0003](../../../decisions/0003-separate-claims-and-retain-data.md)
+Refines: [Expose PostgreSQL as a namespaced Crossplane platform API](0008-crossplane-postgresql-platform-api.md), [Separate claims from workloads and retain data by default](../../../decisions/0003-separate-claims-and-retain-data.md)
 
 ## Context
 
-ADR 0008 left Crossplane with broad Secret permissions, readiness driven only by
+[Expose PostgreSQL as a namespaced Crossplane platform API](0008-crossplane-postgresql-platform-api.md) left Crossplane with broad Secret permissions, readiness driven only by
 `function-auto-ready`, and a retained-data query keyed on a label the
 composition never put on PVCs.
 

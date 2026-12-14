@@ -9,7 +9,7 @@ last-verified: 2026-11-30
 
 Source: [#1483](https://github.com/corekraft/kore/issues/1483), decision 10 of the owner interview record [#1478](https://github.com/corekraft/kore/issues/1478), and the answerer's reasoning on #1483 (2026-11-20)
 
-Refines: [ADR 0042](0042-organization-domains-by-delegation.md) (the platform domain is one per-environment field), [ADR 0142](../../host-node/decisions/0142-the-vps-environment-targets-the-persistent-k3s-node-as-a-managed-cluster.md) (the vps overlay's `kore.internal`)
+Refines: [Bring organization domains by delegation, with one platform default zone each](0042-organization-domains-by-delegation.md) (the platform domain is one per-environment field), [The vps environment targets the persistent k3s node as a managed cluster](../../host-node/decisions/0142-the-vps-environment-targets-the-persistent-k3s-node-as-a-managed-cluster.md) (the vps overlay's `kore.internal`)
 
 ## Status
 
@@ -19,10 +19,10 @@ Accepted on 2026-11-30 by the owner on [issue #2633](https://github.com/corekraf
 
 Record 10 makes DNS and the registrar Cloudflare, and the repository is public.
 The repository rule is that no tracked file names the bought domain: it is
-written `example.com`, here and everywhere on GitHub. ADR 0042 and ADR 0132 hold
+written `example.com`, here and everywhere on GitHub. [Bring organization domains by delegation, with one platform default zone each](0042-organization-domains-by-delegation.md) and [Local names resolve through platform DNS and one loopback entry point](0132-local-names-resolve-through-platform-dns-and-one-loopback-entry-point.md) hold
 the platform domain as one environment field, `platform.domain`, which
 `platformPlan()` reads and which kore hands to every chart as a Helm parameter.
-ADR 0142 fills that field in the vps overlay with `kore.internal` because no
+[The vps environment targets the persistent k3s node as a managed cluster](../../host-node/decisions/0142-the-vps-environment-targets-the-persistent-k3s-node-as-a-managed-cluster.md) fills that field in the vps overlay with `kore.internal` because no
 domain was bought.
 
 The domain is not a secret: public DNS, certificate transparency and the public
@@ -41,7 +41,7 @@ variable override the overlay field and names both in its error.
   `kore validate`, CI and every spec run without a real domain.
 - **Other public facts are run-time values the same way.** The host's public
   IPv4 address, the Cloudflare zone id (an OpenTofu output after the zone is
-  imported) and the host's tailnet address (which ADR 0142 already keeps out of
+  imported) and the host's tailnet address (which [The vps environment targets the persistent k3s node as a managed cluster](../../host-node/decisions/0142-the-vps-environment-targets-the-persistent-k3s-node-as-a-managed-cluster.md) already keeps out of
   the repository) are environment variables, in one owner-only, untracked file on
   each machine that runs kore: the Mac that records outcomes and kore-agents
   that runs proofs. OpenTofu reads them as `TF_VAR_*`. They are public facts, so
@@ -60,7 +60,7 @@ variable override the overlay field and names both in its error.
   A full hostname is allowed only for a foreign domain. Concept 4 owns the claim
   field; this is the rule it follows.
 - **A leak guard, audit first.** A new harness guardrail, in audit mode
-  ([ADR 0080](../../factory/decisions/0080-guardrails-change-freely-activate-with-approval.md)), warns
+  ([Guardrails change automatically and activate with approval](../../factory/decisions/0080-guardrails-change-freely-activate-with-approval.md)), warns
   when a Write, an Edit, a commit message or a `gh` body contains the value of
   `KORE_PLATFORM_DOMAIN`, and only on a machine where it is set. Outcomes and
   ledger events are written with `example.com`. The guard is a work item and a
@@ -68,7 +68,7 @@ variable override the overlay field and names both in its error.
 
 ## Consequences
 
-- ADR 0142's statement that no real domain belongs in the overlay stays true;
+- [The vps environment targets the persistent k3s node as a managed cluster](../../host-node/decisions/0142-the-vps-environment-targets-the-persistent-k3s-node-as-a-managed-cluster.md)'s statement that no real domain belongs in the overlay stays true;
   its description of `kore.internal` as the vps domain is revised to
   "the repository default".
 - A domain bought later replaces nothing in git. A rebuilt controller needs the

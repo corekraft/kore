@@ -9,7 +9,7 @@ last-verified: 2026-11-16
 
 Source: [`infra/plans/2-implementation.md` § Step 7](../../../../infra/plans/2-implementation.md#step-7-bootstrap-registry-image-trust-controllers-and-crd-ownership)
 
-Refines: [ADR 0011](0011-catalog-owned-releases-and-versions.md) (CRD
+Refines: [Declare releases, ownership, and versions in the catalog](0011-catalog-owned-releases-and-versions.md) (CRD
 ownership by `ownsCRDs`, which only covers names a chart renders or kore
 waits for).
 

@@ -1,6 +1,6 @@
 ---
 status: active
-summary: The capabilities Secrets offers, each with its status written by harness capability status from its evidence; encrypted delivery through External Secrets, the local SOPS source, the plaintext audit, the one-owner token source and rotation that rolls its consumers are decided, and so are the vps OpenBao capabilities that accepted ADRs 0167, 0168 and 0183 decide (#2588, 2026-11-30); snapshot-reader-role rests on ADR 0155, accepted on 2026-12-02.
+summary: The capabilities Secrets offers, each with its status written by harness capability status from its evidence; encrypted delivery through External Secrets, the local SOPS source, the plaintext audit, the one-owner token source and rotation that rolls its consumers are decided, and so are the vps OpenBao capabilities that accepted "Application secrets come from OpenBao behind the platform-secrets contract, one path per suborg", "The OpenBao static seal key is a recorded exception to no plaintext on disk" and "a suborg's secret store reads its own kore-suborg source namespace, and suborg names are capped at 51 characters while it is on" decide (#2588, 2026-11-30); snapshot-reader-role rests on "Retained databases are backed up by a scheduled age-encrypted dump and restored only from the controller", accepted on 2026-12-02.
 last-verified: 2026-11-30
 capabilities:
   [
@@ -156,13 +156,13 @@ capabilities:
 
 Each capability's `status` is written by `harness capability status --write`
 from its evidence, never by hand
-([ADR 0193](../../decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md),
+([Each domain keeps its own charter, capabilities, glossary and ADRs](../../decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md),
 Refinements of 2026-11-29). What each one offers and refuses is in the
 [charter](CHARTER.md).
 
 The first six below, and the eight vps OpenBao and secret-store capabilities
-after them, are decided by accepted ADRs. The eight rest on ADRs 0167, 0168 and
-0183, which the owner accepted on #2588 on 2026-11-30. Their built work is
+after them, are decided by accepted ADRs. The eight rest on [Application secrets come from OpenBao behind the platform-secrets contract, one path per suborg](decisions/0167-application-secrets-come-from-openbao-behind-the-platform-secrets-contract-one-path-per-suborg.md), [The OpenBao static seal key is a recorded exception to no plaintext on disk](decisions/0168-the-openbao-static-seal-key-is-a-recorded-exception-to-no-plaintext-on-disk.md) and [a suborg's secret store reads its own kore-suborg source namespace, and suborg names are capped at 51 characters while it is on](decisions/0183-a-suborg-s-secret-store-reads-its-own-kore-suborg-source-namespace-and-suborg-names-are-capped-at-51-characters-while-it-is-on.md),
+which the owner accepted on #2588 on 2026-11-30. Their built work is
 recorded in each entry, but the status command counts only `shape:impl` items
 toward `built`, so each reads `decided` until such an item merges.
 
@@ -177,7 +177,7 @@ backend does. No value passes through a Helm value, a rendered manifest, an
 error or the output.
 
 - **Decided by**
-  [ADR 0009](decisions/0009-encrypted-secrets-through-external-secrets.md#decision)
+  [Deliver secrets through External Secrets from encrypted sources](decisions/0009-encrypted-secrets-through-external-secrets.md#decision)
   (accepted).
 - **Flag:** none. It is older than flags, and every environment renders the
   same store name.
@@ -198,7 +198,7 @@ no plaintext is written to disk. It refuses an environment that is not a local
 k3d environment, and runs against the environment's configured context.
 
 - **Decided by**
-  [ADR 0009](decisions/0009-encrypted-secrets-through-external-secrets.md#decision)
+  [Deliver secrets through External Secrets from encrypted sources](decisions/0009-encrypted-secrets-through-external-secrets.md#decision)
   (accepted).
 - **Flag:** none. It is older than flags, and it runs only in local.
 - **Products:** Secrets itself; Local environment, whose `kore local up` runs
@@ -216,15 +216,15 @@ certificates and the registry's credentials. It is `dryrun`, so it reports
 violations and admits everything. Its suite runs offline with `gator verify`.
 
 - **Decided by**
-  [ADR 0017](../policy/decisions/0017-gatekeeper-policy-families-audit-first.md#decision)
+  [Gatekeeper policy families ship in audit mode, tested with gator](../policy/decisions/0017-gatekeeper-policy-families-audit-first.md#decision)
   (accepted, Admission policy's), which adds `KoreSecrets`, and
-  [ADR 0009](decisions/0009-encrypted-secrets-through-external-secrets.md#decision),
+  [Deliver secrets through External Secrets from encrypted sources](decisions/0009-encrypted-secrets-through-external-secrets.md#decision),
   the rule it audits.
 - **Flag:** none. It is older than flags, and it only reports.
 - **Products:** Secrets itself; Admission policy, whose engine and promotion
   procedure run it; Suborg tenancy, whose namespaces it covers.
 - **Items:** none open. Moving it to `deny` follows Admission policy's
-  promotion procedure (ADR 0017).
+  promotion procedure ([Gatekeeper policy families ship in audit mode, tested with gator](../policy/decisions/0017-gatekeeper-policy-families-audit-first.md)).
 - **Environments:** none activated; it has no flag.
 
 ## token-source-one-owner
@@ -236,7 +236,7 @@ state holds, and a checkout with no local token does not generate one.
 without `--yes` fails before running anything.
 
 - **Decided by**
-  [ADR 0075](decisions/0075-token-source-has-one-owner-and-rotation-rolls-consumers.md#decision)
+  [One owner for the token source; rotation rolls consumers](decisions/0075-token-source-has-one-owner-and-rotation-rolls-consumers.md#decision)
   (accepted).
 - **Flag:** none. It is older than flags, and it only stops an overwrite.
 - **Products:** Secrets itself; Local environment, where two checkouts share
@@ -256,14 +256,14 @@ On timeout it fails, naming the condition. The wait reads annotations and
 status, never Secret data.
 
 - **Decided by**
-  [ADR 0075](decisions/0075-token-source-has-one-owner-and-rotation-rolls-consumers.md#decision)
+  [One owner for the token source; rotation rolls consumers](decisions/0075-token-source-has-one-owner-and-rotation-rolls-consumers.md#decision)
   (accepted).
 - **Flag:** none. It is older than flags, and a source with no marker adds
   nothing to a release.
 - **Products:** Secrets itself; the Golden-path app kit, whose workload chart
   carries the marker.
 - **Items:** none open. Its live run, two checkouts that each bring the
-  platform up, is named in ADR 0075's Consequences.
+  platform up, is named in [One owner for the token source; rotation rolls consumers](decisions/0075-token-source-has-one-owner-and-rotation-rolls-consumers.md)'s Consequences.
 - **Environments:** none activated; it has no flag.
 
 ## dns-token-rotation-rolls-external-dns
@@ -278,7 +278,7 @@ Secret adds no marker. cert-manager's acme-dns01 reads its Secret at challenge
 time, so it needs no roll.
 
 - **Decided by**
-  [ADR 0075](decisions/0075-token-source-has-one-owner-and-rotation-rolls-consumers.md#decision)
+  [One owner for the token source; rotation rolls consumers](decisions/0075-token-source-has-one-owner-and-rotation-rolls-consumers.md#decision)
   (accepted), applied to external-dns by the owner's decision on #1998
   (2026-11-28).
 - **Flag:** `external-dns`. With it off nothing is applied or read.
@@ -295,7 +295,7 @@ storage, the injector and CSI sub-charts off, and an audit device enabled in
 self-initialization. The audit device starts audit-only.
 
 - **Decided by**
-  [ADR 0167](decisions/0167-application-secrets-come-from-openbao-behind-the-platform-secrets-contract-one-path-per-suborg.md#decision)
+  [Application secrets come from OpenBao behind the platform-secrets contract, one path per suborg](decisions/0167-application-secrets-come-from-openbao-behind-the-platform-secrets-contract-one-path-per-suborg.md#decision)
   (accepted on #2588, 2026-11-30).
 - **Flag:** `openbao`. It is not applicable to local and managed-example, which
   keep sops with age.
@@ -314,7 +314,7 @@ every apply checks its mode, owner and location. The recovery shares and the
 key's off-box copy are the owner's.
 
 - **Decided by**
-  [ADR 0168](decisions/0168-the-openbao-static-seal-key-is-a-recorded-exception-to-no-plaintext-on-disk.md#decision)
+  [The OpenBao static seal key is a recorded exception to no plaintext on disk](decisions/0168-the-openbao-static-seal-key-is-a-recorded-exception-to-no-plaintext-on-disk.md#decision)
   (accepted on #2588, 2026-11-30).
 - **Flag:** `openbao`.
 - **Products:** Secrets itself; Host node, which places the key; Rebuild the box.
@@ -330,7 +330,7 @@ name is capped at 51 characters while the flag is on. Until the OpenBao
 provider of #1595 lands, the store reads through the `kubernetes` provider.
 
 - **Decided by**
-  [ADR 0183](decisions/0183-a-suborg-s-secret-store-reads-its-own-kore-suborg-source-namespace-and-suborg-names-are-capped-at-51-characters-while-it-is-on.md#decision)
+  [a suborg's secret store reads its own kore-suborg source namespace, and suborg names are capped at 51 characters while it is on](decisions/0183-a-suborg-s-secret-store-reads-its-own-kore-suborg-source-namespace-and-suborg-names-are-capped-at-51-characters-while-it-is-on.md#decision)
   (accepted on #2588, 2026-11-30).
 - **Flag:** `suborg-secret-store` (it requires `suborg-tenancy`).
 - **Products:** Secrets itself; Suborg tenancy, whose namespaces it reads;
@@ -344,16 +344,16 @@ provider of #1595 lands, the store reads through the `kubernetes` provider.
 A `provider` value on the store switches each suborg's store from `kubernetes`
 to OpenBao behind the same name. The pinned OpenTofu `vault` config owns the
 `kore-suborgs` role, its templated policy, the `secret/` mount and the auth
-method they sit on, as [ADR 0207](decisions/0207-the-pinned-opentofu-vault-config-owns-openbao-s-secret-kv-v2-mount-and-kubernetes-auth-method-beside-the-kore-suborgs-role-and-templated-policy.md#decision)
+method they sit on, as [The pinned OpenTofu vault config owns OpenBao's secret/ KV v2 mount and Kubernetes auth method, beside the kore-suborgs role and templated policy](decisions/0207-the-pinned-opentofu-vault-config-owns-openbao-s-secret-kv-v2-mount-and-kubernetes-auth-method-beside-the-kore-suborgs-role-and-templated-policy.md#decision)
 decides. The flag named here, `openbao-secret-provider`, is a new
 dark flag that #1595 declares in `infra/catalog/flags.yaml`; it is not in the
 catalog yet.
 
 - **Decided by**
-  [ADR 0167](decisions/0167-application-secrets-come-from-openbao-behind-the-platform-secrets-contract-one-path-per-suborg.md#decision)
+  [Application secrets come from OpenBao behind the platform-secrets contract, one path per suborg](decisions/0167-application-secrets-come-from-openbao-behind-the-platform-secrets-contract-one-path-per-suborg.md#decision)
   (accepted on #2588, 2026-11-30; its "Open for the owner" section is not
   included), and
-  [ADR 0207](decisions/0207-the-pinned-opentofu-vault-config-owns-openbao-s-secret-kv-v2-mount-and-kubernetes-auth-method-beside-the-kore-suborgs-role-and-templated-policy.md#decision)
+  [The pinned OpenTofu vault config owns OpenBao's secret/ KV v2 mount and Kubernetes auth method, beside the kore-suborgs role and templated policy](decisions/0207-the-pinned-opentofu-vault-config-owns-openbao-s-secret-kv-v2-mount-and-kubernetes-auth-method-beside-the-kore-suborgs-role-and-templated-policy.md#decision)
   (accepted on #2624, 2026-12-02), which answers that section for the role,
   the policy, the mount and the auth method.
 - **Flag:** `openbao-secret-provider` (new, not yet declared).
@@ -371,7 +371,7 @@ service. A service's siblings share its namespace, so the suborg remains the
 trust boundary.
 
 - **Decided by**
-  [ADR 0167](decisions/0167-application-secrets-come-from-openbao-behind-the-platform-secrets-contract-one-path-per-suborg.md#decision)
+  [Application secrets come from OpenBao behind the platform-secrets contract, one path per suborg](decisions/0167-application-secrets-come-from-openbao-behind-the-platform-secrets-contract-one-path-per-suborg.md#decision)
   (accepted on #2588, 2026-11-30).
 - **Flag:** `suborg-tenancy`.
 - **Products:** Secrets itself; Suborgs; Golden-path app kit; Ship an app.
@@ -385,7 +385,7 @@ environment and context, printing nothing, and never reading a value back.
 No value passes through a file, an argument or a log.
 
 - **Decided by**
-  [ADR 0167](decisions/0167-application-secrets-come-from-openbao-behind-the-platform-secrets-contract-one-path-per-suborg.md#decision)
+  [Application secrets come from OpenBao behind the platform-secrets contract, one path per suborg](decisions/0167-application-secrets-come-from-openbao-behind-the-platform-secrets-contract-one-path-per-suborg.md#decision)
   (accepted on #2588, 2026-11-30).
 - **Flag:** `openbao-secret-provider`, the provider flag of #1595 (new, not yet
   declared).
@@ -397,11 +397,11 @@ No value passes through a file, an argument or a log.
 
 OpenBao's database engine issues the migration credential on demand, for
 minutes, so no long-lived DDL password sits in an application namespace. It
-comes after the DDL and DML role split has soaked, and ADR 0167 says its own
+comes after the DDL and DML role split has soaked, and [Application secrets come from OpenBao behind the platform-secrets contract, one path per suborg](decisions/0167-application-secrets-come-from-openbao-behind-the-platform-secrets-contract-one-path-per-suborg.md) says its own
 ADR comes first; that ADR is 0218, proposed on 2026-12-05.
 
 - **Decided by**
-  [ADR 0167](decisions/0167-application-secrets-come-from-openbao-behind-the-platform-secrets-contract-one-path-per-suborg.md#decision)
+  [Application secrets come from OpenBao behind the platform-secrets contract, one path per suborg](decisions/0167-application-secrets-come-from-openbao-behind-the-platform-secrets-contract-one-path-per-suborg.md#decision)
   (accepted on #2588, 2026-11-30).
 - **Flag:** `dynamic-ddl-credential`, declared false in every overlay by #2725.
 - **Products:** Secrets itself; Database change safety, which owns the role
@@ -417,7 +417,7 @@ A deterministic eval of the platform workflow that fails a candidate whose
 application repository holds a secret value, plaintext or encrypted.
 
 - **Decided by**
-  [ADR 0167](decisions/0167-application-secrets-come-from-openbao-behind-the-platform-secrets-contract-one-path-per-suborg.md#decision)
+  [Application secrets come from OpenBao behind the platform-secrets contract, one path per suborg](decisions/0167-application-secrets-come-from-openbao-behind-the-platform-secrets-contract-one-path-per-suborg.md#decision)
   (accepted on #2588, 2026-11-30).
 - **Flag:** `app-repository-plaintext-scan`, off. A failing check can fail an
   existing candidate, so the scan runs only with `kore eval --plaintext-scan`;
@@ -430,13 +430,13 @@ application repository holds a secret value, plaintext or encrypted.
 
 ## Not yet a capability
 
-`snapshot-reader-role` rests on [ADR 0167](decisions/0167-application-secrets-come-from-openbao-behind-the-platform-secrets-contract-one-path-per-suborg.md)
-and on [ADR 0155](../data-protection/decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md),
+`snapshot-reader-role` rests on [Application secrets come from OpenBao behind the platform-secrets contract, one path per suborg](decisions/0167-application-secrets-come-from-openbao-behind-the-platform-secrets-contract-one-path-per-suborg.md)
+and on [Retained databases are backed up by a scheduled age-encrypted dump and restored only from the controller](../data-protection/decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md),
 accepted on 2026-12-02. A capability enters the list above only once an
 accepted ADR or a closed `shape:decision` item decides all of what it rests on;
 both ADRs are accepted now, so the status command writes its rung.
 
 - **`snapshot-reader-role`**: an OpenBao role bound to the snapshot job's
-  ServiceAccount that only reads the Raft snapshot. ADRs 0167 and 0155. Flag
+  ServiceAccount that only reads the Raft snapshot. [Application secrets come from OpenBao behind the platform-secrets contract, one path per suborg](decisions/0167-application-secrets-come-from-openbao-behind-the-platform-secrets-contract-one-path-per-suborg.md) and [Retained databases are backed up by a scheduled age-encrypted dump and restored only from the controller](../data-protection/decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md). Flag
   `openbao-snapshots`. Products: secrets, data-protection, rebuild-the-box.
   Items: #2569.

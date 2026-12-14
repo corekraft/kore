@@ -55,7 +55,7 @@ or one of its items ([Dormant domains](../dormant-domains.md)).
 Read [`AGENTS.md`](../../../AGENTS.md), then the
 [context map](../context-map.md), then this charter, then this domain's
 [glossary](GLOSSARY.md) and [capabilities](CAPABILITIES.md)
-([ADR 0193](../../decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md)).
+([Each domain keeps its own charter, capabilities, glossary and ADRs](../../decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md)).
 
 ## What it offers
 
@@ -65,7 +65,7 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
   reads the clusters as the operator, so Kubernetes RBAC applies to what it
   shows. It runs behind `platform-portal`, on in local and off on vps and in
   managed-example. Decided by
-  [ADR 0111](decisions/0111-run-a-backstage-and-an-argo-cd-for-the-platform-organization-s-operators.md#decision)
+  [Run a Backstage and an Argo CD for the platform organization's operators](decisions/0111-run-a-backstage-and-an-argo-cd-for-the-platform-organization-s-operators.md#decision)
   (accepted).
 - **The Argo CD view of each delivered service** (capability
   `argocd-operator-view`). Backstage shows each delivered service's Argo CD
@@ -73,15 +73,15 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
   operators' permission policy decides who may ask. The delivered Services'
   Applications and workloads carry `app.kubernetes.io/part-of=<service>`, the
   label the entity's selector uses. Decided by
-  [ADR 0180](decisions/0180-backstage-reads-the-argo-cd-view-as-its-own-service-account-gated-by-the-operators-policy.md#decision)
-  (accepted), which refines ADR 0111. It rides `platform-portal`.
+  [Backstage reads the Argo CD view as its own service account, gated by the operators policy](decisions/0180-backstage-reads-the-argo-cd-view-as-its-own-service-account-gated-by-the-operators-policy.md#decision)
+  (accepted), which refines [Run a Backstage and an Argo CD for the platform organization's operators](decisions/0111-run-a-backstage-and-an-argo-cd-for-the-platform-organization-s-operators.md). It rides `platform-portal`.
 - **The platform organization's Argo CD** (capability
   `argocd-installed-in-core`). `kore` installs it in the core phase, cluster
   scoped and in its own AppProject, behind `platform-argocd-delivery`, and only
   the platform operators' Keycloak group may change it. Decided by
-  [ADR 0043](decisions/0043-platform-configuration-through-argo-cd.md#decision)
+  [Deliver platform configuration through the platform Argo CD](decisions/0043-platform-configuration-through-argo-cd.md#decision)
   (accepted) and by
-  [ADR 0111](decisions/0111-run-a-backstage-and-an-argo-cd-for-the-platform-organization-s-operators.md#decision)
+  [Run a Backstage and an Argo CD for the platform organization's operators](decisions/0111-run-a-backstage-and-an-argo-cd-for-the-platform-organization-s-operators.md#decision)
   (accepted), which gives the platform organization its own Argo CD.
 - **The configuration phase, synced from git by digest** (capability
   `config-phase-delivered-by-argocd`). Argo CD owns each release in the
@@ -90,28 +90,28 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
   `kore-platform-config`. Each one is synced from its published chart by that
   chart's digest, and kore creates its Application and never runs Helm on it.
   Decided by
-  [ADR 0043](decisions/0043-platform-configuration-through-argo-cd.md#decision)
+  [Deliver platform configuration through the platform Argo CD](decisions/0043-platform-configuration-through-argo-cd.md#decision)
   (accepted). It rides `platform-argocd-delivery`.
 
-### Waiting on ADR 0041 and the ADR 0043 handover amendment
+### Waiting on "Run one Backstage and one Argo CD per tenant" and the "Deliver platform configuration through the platform Argo CD" handover amendment
 
 Two pieces of this domain rest on decisions that are not yet accepted, so they
 are not capabilities. A capability enters `CAPABILITIES.md` only once an
-accepted ADR or a closed decision item decides it (ADR 0193, Refinements of
+accepted ADR or a closed decision item decides it ([Each domain keeps its own charter, capabilities, glossary and ADRs](../../decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md), Refinements of
 2026-11-29).
 
 - **Per-tenant Backstage and Argo CD**
-  ([ADR 0041](decisions/0041-backstage-and-argo-cd-per-tenant.md),
+  ([Run one Backstage and one Argo CD per tenant](decisions/0041-backstage-and-argo-cd-per-tenant.md),
   `proposed`). Each tenant root would get its own Backstage and namespace-scoped
-  Argo CD. ADR 0041 keeps those clauses in Then, so they are not offered here.
+  Argo CD. [Run one Backstage and one Argo CD per tenant](decisions/0041-backstage-and-argo-cd-per-tenant.md) keeps those clauses in Then, so they are not offered here.
 - **The configuration handover's mechanics**
-  ([ADR 0043](decisions/0043-platform-configuration-through-argo-cd.md#amendment-the-handover-from-helm-to-argo-cd),
+  ([Deliver platform configuration through the platform Argo CD](decisions/0043-platform-configuration-through-argo-cd.md#amendment-the-handover-from-helm-to-argo-cd),
   its amendment). The amendment's digest-pinned `oci://` Applications, the
   handover that deletes nothing (`prune: false`, no finalizer) and the registry
   credential as an Argo CD repo-creds template are written as proposed. The
   amendment says it is not accepted until the #1110 live run passes; #1110 and
   its fixes #1289, #1291 and #1295 are closed. Whether the amendment is now
-  accepted is an open question below. This charter counts only ADR 0043's
+  accepted is an open question below. This charter counts only [Deliver platform configuration through the platform Argo CD](decisions/0043-platform-configuration-through-argo-cd.md)'s
   decision bullets.
 
 ## What it does not offer
@@ -119,11 +119,11 @@ accepted ADR or a closed decision item decides it (ADR 0193, Refinements of
 Each line below is "not today". Each would come as a filed capability request,
 unless it restates a rule cited beside it.
 
-- **Per-tenant Backstage or Argo CD.** Not offered: ADR 0041's per-tenant
-  clauses stay in Then, and ADR 0041 is `proposed`. A tenant's own portal would
+- **Per-tenant Backstage or Argo CD.** Not offered: [Run one Backstage and one Argo CD per tenant](decisions/0041-backstage-and-argo-cd-per-tenant.md)'s per-tenant
+  clauses stay in Then, and [Run one Backstage and one Argo CD per tenant](decisions/0041-backstage-and-argo-cd-per-tenant.md) is `proposed`. A tenant's own portal would
   come as a filed capability request once the owner ranks it
-  ([ADR 0041](decisions/0041-backstage-and-argo-cd-per-tenant.md#decision)).
-- **Backstage writing to a cluster.** Not offered today: ADR 0111 decides that
+  ([Run one Backstage and one Argo CD per tenant](decisions/0041-backstage-and-argo-cd-per-tenant.md#decision)).
+- **Backstage writing to a cluster.** Not offered today: [Run a Backstage and an Argo CD for the platform organization's operators](decisions/0111-run-a-backstage-and-an-argo-cd-for-the-platform-organization-s-operators.md) decides that
   Backstage reads clusters as the user. A write path would come as a filed
   request; the paused spec for an actions backend, #1176, is one place it would
   start.
@@ -131,17 +131,17 @@ unless it restates a rule cited beside it.
   rule: bootstrap, core and observability stay Helm releases under `kore`, and
   `kore-image-policy` stays with `kore`, so the tool that deploys cannot change
   which signatures are trusted
-  ([ADR 0043](decisions/0043-platform-configuration-through-argo-cd.md#decision);
-  [ADR 0028](../images/decisions/0028-image-trust-authority.md#decision)).
+  ([Deliver platform configuration through the platform Argo CD](decisions/0043-platform-configuration-through-argo-cd.md#decision);
+  [The image trust authority](../images/decisions/0028-image-trust-authority.md#decision)).
 - **Argo CD syncing a configuration chart by tag or version.** Restates a
   decided rule: a published chart is immutable, and Argo CD deploys only the
   digest `kore` recorded and signed
-  ([ADR 0043](decisions/0043-platform-configuration-through-argo-cd.md#decision);
+  ([Deliver platform configuration through the platform Argo CD](decisions/0043-platform-configuration-through-argo-cd.md#decision);
   [AGENTS.md](../../principles/platform/README.md), Deploy often from one trusted release).
 - **Operators outside the platform operators' group.** Restates a decided rule:
   Backstage's permission policy allows only members of `platform-operators` and
   denies a request with no identity
-  ([ADR 0180](decisions/0180-backstage-reads-the-argo-cd-view-as-its-own-service-account-gated-by-the-operators-policy.md#decision)).
+  ([Backstage reads the Argo CD view as its own service account, gated by the operators policy](decisions/0180-backstage-reads-the-argo-cd-view-as-its-own-service-account-gated-by-the-operators-policy.md#decision)).
 - **Argo CD or Backstage holding a plaintext secret.** Restates a rule:
   every secret value lives only in the secrets store
   ([Platform principles](../../principles/platform/README.md), Secrets live only in the secrets store).
@@ -160,8 +160,8 @@ unless it restates a rule cited beside it.
   ([App release pipeline charter](../app-release/CHARTER.md), "Deploy by signed
   digest"). This domain runs the Argo CD those Applications live in, which syncs
   them from git by digest, and image admission still decides what runs
-  ([ADR 0111](decisions/0111-run-a-backstage-and-an-argo-cd-for-the-platform-organization-s-operators.md#decision);
-  [ADR 0004](../policy/decisions/0004-fail-closed-application-admission-gate.md#decision)).
+  ([Run a Backstage and an Argo CD for the platform organization's operators](decisions/0111-run-a-backstage-and-an-argo-cd-for-the-platform-organization-s-operators.md#decision);
+  [Gate application admission on complete, fail-closed bootstrap](../policy/decisions/0004-fail-closed-application-admission-gate.md#decision)).
   Its watch on an Application's health (#1577) reads this domain's Argo CD.
 - **Platform releases** owns the rule that an Argo CD-owned release never rolls
   back through Helm (#1541, #2122), the chart-lock modules `chart-lock-fetch*`
@@ -175,8 +175,8 @@ unless it restates a rule cited beside it.
   CD health: `kore platform up` waits for each Argo CD-owned Application to be
   synced and healthy before the admission gate opens, so admission stays closed
   until every prerequisite is ready
-  ([ADR 0043](decisions/0043-platform-configuration-through-argo-cd.md#decision);
-  [ADR 0004](../policy/decisions/0004-fail-closed-application-admission-gate.md#decision)).
+  ([Deliver platform configuration through the platform Argo CD](decisions/0043-platform-configuration-through-argo-cd.md#decision);
+  [Gate application admission on complete, fail-closed bootstrap](../policy/decisions/0004-fail-closed-application-admission-gate.md#decision)).
   `readiness-argocd*` judges that health.
 - **Name serving** owns the gateway templates in `kore-platform-config`
   (`gateway*.yaml`), the shared Gateway, and every route. Backstage's route
@@ -184,7 +184,7 @@ unless it restates a rule cited beside it.
   serving's shared Gateway.
 - **Names and certificates** owns the platform wildcard certificate in
   `kore-platform-config` (`wildcard-certificate.yaml`), and the `kore-local-ca`
-  ConfigMap Backstage mounts (ADR 0135).
+  ConfigMap Backstage mounts ([Pods resolve platform names through the bundled DNS and trust the local CA from a ConfigMap](../names-certificates/decisions/0135-pods-resolve-platform-names-through-the-bundled-dns-and-trust-the-local-ca-from-a-configmap.md)).
 - **Secrets** owns the store's contract and its token source. This domain owns
   the `secret-store.yaml` template that renders the platform's secret store, and
   `portal-secrets*`.
@@ -192,7 +192,7 @@ unless it restates a rule cited beside it.
   (`config/backup-facts*`). This domain owns the template.
 - **Mesh and network security** owns `mesh-policy.yaml` in the same chart.
 - **Identity and access** provides the operators' sign-in and the
-  `platform-operators` group Backstage and Argo CD read (ADRs 0113 and 0180).
+  `platform-operators` group Backstage and Argo CD read ([Run a Keycloak for the platform organization's operators](../identity/decisions/0113-run-a-keycloak-for-the-platform-organization-s-operators.md) and [Backstage reads the Argo CD view as its own service account, gated by the operators policy](decisions/0180-backstage-reads-the-argo-cd-view-as-its-own-service-account-gated-by-the-operators-policy.md)).
   Its OpenFGA backing of the Backstage permission policy is #1142, paused.
 - **Data services** provides the PostgreSQL claim Backstage's database rides
   (`platform-backstage` `database.yaml`).
@@ -209,28 +209,28 @@ unless it restates a rule cited beside it.
   bootstrap, core and observability releases stay Helm releases under `kore`.
   For an Argo CD-owned release, `kore` creates the Application from the catalog
   and never runs Helm on it
-  ([ADR 0043](decisions/0043-platform-configuration-through-argo-cd.md#decision);
+  ([Deliver platform configuration through the platform Argo CD](decisions/0043-platform-configuration-through-argo-cd.md#decision);
   [AGENTS.md](../../principles/platform/README.md), One owner per resource).
 - **The image policy stays with `kore`.** The tool that deploys does not change
   which signatures are trusted
-  ([ADR 0043](decisions/0043-platform-configuration-through-argo-cd.md#decision);
-  [ADR 0028](../images/decisions/0028-image-trust-authority.md#decision)).
+  ([Deliver platform configuration through the platform Argo CD](decisions/0043-platform-configuration-through-argo-cd.md#decision);
+  [The image trust authority](../images/decisions/0028-image-trust-authority.md#decision)).
 - **A configuration chart is synced by its recorded digest.** Published charts
   are immutable, `kore` records and signs each chart's digest, and Argo CD
   deploys only what was built from the repository
-  ([ADR 0043](decisions/0043-platform-configuration-through-argo-cd.md#decision);
+  ([Deliver platform configuration through the platform Argo CD](decisions/0043-platform-configuration-through-argo-cd.md#decision);
   [AGENTS.md](../../principles/platform/README.md), Deploy often from one trusted release).
 - **Backstage reads clusters as the user.** Its Kubernetes plugin uses the
   operator's OIDC token, so Kubernetes RBAC applies
-  ([ADR 0111](decisions/0111-run-a-backstage-and-an-argo-cd-for-the-platform-organization-s-operators.md#decision)).
+  ([Run a Backstage and an Argo CD for the platform organization's operators](decisions/0111-run-a-backstage-and-an-argo-cd-for-the-platform-organization-s-operators.md#decision)).
 - **The Argo CD view is read-only and gated by the operators' policy.** The
   service account's ClusterRole gets and lists Argo CD Applications and
   Deployments, with no wildcard. Only platform operators may ask, and a request
   with no identity is denied
-  ([ADR 0180](decisions/0180-backstage-reads-the-argo-cd-view-as-its-own-service-account-gated-by-the-operators-policy.md#decision)).
+  ([Backstage reads the Argo CD view as its own service account, gated by the operators policy](decisions/0180-backstage-reads-the-argo-cd-view-as-its-own-service-account-gated-by-the-operators-policy.md#decision)).
 - **Only the platform operators' group may change Argo CD.** Its Keycloak group
   is the one that may change the platform Argo CD
-  ([ADR 0043](decisions/0043-platform-configuration-through-argo-cd.md#decision)).
+  ([Deliver platform configuration through the platform Argo CD](decisions/0043-platform-configuration-through-argo-cd.md#decision)).
 - **Secrets live only in the secrets store.** Credentials reach Argo CD and
   Backstage through the cluster, and nothing here writes a credential to a file
   or to git
@@ -239,7 +239,7 @@ unless it restates a rule cited beside it.
   reads, `platform-portal` and `platform-argocd-delivery`, are off wherever no
   recorded outcome turns them on, and only `harness flag activate` turns one on,
   after a recorded live outcome for that flag and environment
-  ([ADR 0077](../../decisions/0077-live-proof-gates-activation-not-merge.md#decision)).
+  ([Live proof gates activation, not merge](../../decisions/0077-live-proof-gates-activation-not-merge.md#decision)).
 - **Every mutation names its environment and context.** `kore` applies the Argo
   CD install and each Application to the configured context of the named
   environment, never the current one
@@ -276,7 +276,7 @@ holds part of a tree, this charter lists its own files one by one.
   charts, the portal flag and the portal's chart values, and
   `tools/*/integration/contracts/portal/**`, the contract tests this domain
   writes as a requester
-  ([ADR 0192](../../decisions/0192-work-is-shaped-as-decision-contract-flagged-implementation-live-proof-and-activation.md)).
+  ([Work is shaped as decision, contract, flagged implementation, live proof and activation](../../decisions/0192-work-is-shaped-as-decision-contract-flagged-implementation-live-proof-and-activation.md)).
 - Not claimed:
   - `tools/kore/integration/config/platform-argocd-delivery-flag.spec.ts` and
     `tools/kore/integration/platform/argocd-release-render.spec.ts`: they wait on
@@ -311,7 +311,7 @@ holds part of a tree, this charter lists its own files one by one.
 Operator portal and GitOps files requests against:
 
 - **Identity and access:** the operators' sign-in and the `platform-operators`
-  group (ADRs 0113 and 0180). The map's row is `portal | identity (ADR 0180)`.
+  group ([Run a Keycloak for the platform organization's operators](../identity/decisions/0113-run-a-keycloak-for-the-platform-organization-s-operators.md) and [Backstage reads the Argo CD view as its own service account, gated by the operators policy](decisions/0180-backstage-reads-the-argo-cd-view-as-its-own-service-account-gated-by-the-operators-policy.md)). The map's row is `portal | identity (ADR 0180)`.
   The OpenFGA backing of the Backstage permission policy is #1142, paused.
 
 Requests filed against Operator portal and GitOps, per the context map and the
@@ -327,7 +327,7 @@ map's, and each is already a filed issue or a map row.
 
 ## Open questions
 
-- **Is ADR 0043's handover amendment accepted now?** The amendment is written as
+- **Is [Deliver platform configuration through the platform Argo CD](decisions/0043-platform-configuration-through-argo-cd.md)'s handover amendment accepted now?** The amendment is written as
   `proposed` until the #1110 live run passes. #1110 and its fixes are closed. An
   owner or an ADR record decides whether the amendment's `oci://` Applications,
   the handover that prunes nothing and the repo-creds template are accepted. This
@@ -359,24 +359,24 @@ map's, and each is already a filed issue or a map row.
   composes the values of every delivered release, the handover among them.
   `infra/catalog/flags.yaml` is no charter's. Each is unclaimed, so the ownership
   check warns about it. The owner decides whether any of them moves here.
-- **Does ADR 0041 stay proposed?** Its per-tenant clauses are Then. This charter
+- **Does [Run one Backstage and one Argo CD per tenant](decisions/0041-backstage-and-argo-cd-per-tenant.md) stay proposed?** Its per-tenant clauses are Then. This charter
   names it as evidence and offers nothing from it.
 
 ## Decisions
 
 This domain's ADRs, from
 [`docs/decisions/classification.yaml`](../../decisions/classification.yaml):
-[ADR 0043](decisions/0043-platform-configuration-through-argo-cd.md),
-[ADR 0111](decisions/0111-run-a-backstage-and-an-argo-cd-for-the-platform-organization-s-operators.md)
+[Deliver platform configuration through the platform Argo CD](decisions/0043-platform-configuration-through-argo-cd.md),
+[Run a Backstage and an Argo CD for the platform organization's operators](decisions/0111-run-a-backstage-and-an-argo-cd-for-the-platform-organization-s-operators.md)
 and
-[ADR 0180](decisions/0180-backstage-reads-the-argo-cd-view-as-its-own-service-account-gated-by-the-operators-policy.md)
+[Backstage reads the Argo CD view as its own service account, gated by the operators policy](decisions/0180-backstage-reads-the-argo-cd-view-as-its-own-service-account-gated-by-the-operators-policy.md)
 (`accepted`), and
-[ADR 0041](decisions/0041-backstage-and-argo-cd-per-tenant.md) (`proposed`).
+[Run one Backstage and one Argo CD per tenant](decisions/0041-backstage-and-argo-cd-per-tenant.md) (`proposed`).
 They stay where they are until
 [#2436](https://github.com/corekraft/kore/issues/2436) moves them into
 `decisions/` here, so the links above name their current paths.
 
-ADR 0043's amendment on the handover is not a separate decision here: it is
+[Deliver platform configuration through the platform Argo CD](decisions/0043-platform-configuration-through-argo-cd.md)'s amendment on the handover is not a separate decision here: it is
 written as `proposed` in that ADR, and its acceptance is the open question above.
 
 ## Challenger sign-off

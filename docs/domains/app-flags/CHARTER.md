@@ -23,7 +23,7 @@ change or a flag service.
 Read [`AGENTS.md`](../../../AGENTS.md), then the
 [context map](../context-map.md), then this charter, then this domain's
 [glossary](GLOSSARY.md) and [capabilities](CAPABILITIES.md)
-([ADR 0193](../../decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md)).
+([Each domain keeps its own charter, capabilities, glossary and ADRs](../../decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md)).
 
 ## What it offers
 
@@ -32,23 +32,23 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
   the directory `/etc/kore/flags`, holding `flags.json` shaped
   `{flag: boolean}`. A flag that is unknown or malformed, or a state file that is
   missing, reads as off. Decided by
-  [ADR 0077](../../decisions/0077-live-proof-gates-activation-not-merge.md#refinement-2026-11-23-an-app-flag-is-proven-by-platform-evidence)'s
+  [Live proof gates activation, not merge](../../decisions/0077-live-proof-gates-activation-not-merge.md#refinement-2026-11-23-an-app-flag-is-proven-by-platform-evidence)'s
   refinement of 2026-11-23; the details (the path, the 30-second re-read, no
   `subPath`) are in
-  [ADR 0169](decisions/0169-an-app-declares-its-flags-and-the-platform-holds-their-state.md),
+  [An app declares its flags and the platform holds their state](decisions/0169-an-app-declares-its-flags-and-the-platform-holds-their-state.md),
   which the owner accepted as written on #2493 (2026-12-02). It is built by #1571 with the two requests below,
   behind the `app-delivery` flag.
 - **The flags manifest an app declares.** The parser for an app's `flags.yaml`
   (each flag's name prefixed by its service, default off, owner, safety pattern,
   expiry and rollout) and the expiry warnings that never fail a release are
-  built (`flags-manifest.ts`, `flag-expiry.ts`). They rest on ADR 0169, accepted
+  built (`flags-manifest.ts`, `flag-expiry.ts`). They rest on [An app declares its flags and the platform holds their state](decisions/0169-an-app-declares-its-flags-and-the-platform-holds-their-state.md), accepted
   on #2493, and are the capability `app-flag-declaration` in `CAPABILITIES.md`.
 
 ## What it does not offer
 
 - **Per-user, cohort or percentage targeting.** App flags does not offer it
   today. It would need a runtime flag service, which
-  [ADR 0077](../../decisions/0077-live-proof-gates-activation-not-merge.md#decision)
+  [Live proof gates activation, not merge](../../decisions/0077-live-proof-gates-activation-not-merge.md#decision)
   rules out, so it would come as a filed capability request whose decision
   revisits that ADR.
 - **A canary that splits traffic.** App flags does not offer it today; it would
@@ -63,9 +63,9 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
 ## Next to other domains
 
 - **Evidence and activation** decides when an app flag turns on, from an
-  activation window, and writes the state change (#1524; ADRs 0173 and 0174).
+  activation window, and writes the state change (#1524; [The platform turns an app flag on under a controlled rollout](../evidence-activation/decisions/0173-the-platform-turns-an-app-flag-on-under-a-controlled-rollout.md) and [The platform turns an app flag on from evidence it collected itself](../evidence-activation/decisions/0174-the-platform-turns-an-app-flag-on-from-evidence-it-collected-itself.md)).
   It also governs the platform's own flags: the flag manifest
-  `infra/catalog/flags.yaml`, proof and retirement (ADRs 0148, 0149). App flags
+  `infra/catalog/flags.yaml`, proof and retirement ([A flag manifest declares each flag's kind, environments and prerequisites](../evidence-activation/decisions/0148-a-flag-manifest-declares-each-flags-kind-environments-and-prerequisites.md), [A feature flag retires after it soaks on in every environment it applies to](../evidence-activation/decisions/0149-a-feature-flag-retires-after-it-soaks-on-in-every-environment-it-applies-to.md)). App flags
   holds the state it writes and never changes a state by itself.
 - **App release pipeline** orders flag state pull requests in each app's queue,
   with a flag turned off going first (#1578), and owns the delivery
@@ -76,14 +76,14 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
 - **Ship an app from push to flag-on** proves the whole path end to end (#1580
   in local, #1534 on vps).
 - **A flag in an environment overlay is not an app flag.** A `features:` entry
-  is a platform flag, and App flags holds none (ADR 0077, refinement of
+  is a platform flag, and App flags holds none ([Live proof gates activation, not merge](../../decisions/0077-live-proof-gates-activation-not-merge.md), refinement of
   2026-11-23).
 
 ## Invariants
 
 - **No runtime flag service.** An app flag's state is a file in git rendered
   into the pod, so a git revert rolls the flag back
-  ([ADR 0077](../../decisions/0077-live-proof-gates-activation-not-merge.md#decision),
+  ([Live proof gates activation, not merge](../../decisions/0077-live-proof-gates-activation-not-merge.md#decision),
   Decision and refinement of 2026-11-23).
 - **One writer.** The platform alone writes an app's flag state; the app
   declares its flags and reads them, and never sets one
@@ -95,13 +95,13 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
   them).
 - **A flag turns on only from recorded proof.** An app flag's proof is an
   outcome whose source is `platform-window`, `live-run` or `owner-waiver`
-  ([ADR 0077](../../decisions/0077-live-proof-gates-activation-not-merge.md#refinement-2026-11-23-an-app-flag-is-proven-by-platform-evidence),
+  ([Live proof gates activation, not merge](../../decisions/0077-live-proof-gates-activation-not-merge.md#refinement-2026-11-23-an-app-flag-is-proven-by-platform-evidence),
   refinement of 2026-11-23).
 - **The delivery is dark until proven.** What renders and mounts the state
   ships behind the `app-delivery` flag, which turns on only through
   `harness flag activate` after a recorded live-run outcome
   ([Platform principles](../../principles/platform/README.md), A change activates in stages, each on proof;
-  [ADR 0077](../../decisions/0077-live-proof-gates-activation-not-merge.md#decision)).
+  [Live proof gates activation, not merge](../../decisions/0077-live-proof-gates-activation-not-merge.md#decision)).
 - **Provider-neutral.** The file and its path are the same in every
   environment, and the app learns nothing of k3d or a cloud from it
   ([Platform principles](../../principles/platform/README.md), Applications use
@@ -124,7 +124,7 @@ The `owns:` globs above are the claim; the ownership check reads them.
   the code domain as a straddle for the charters to settle.
 - `tools/*/integration/contracts/app-flags/**`: the contract tests this domain
   writes as a requester
-  ([ADR 0192](../../decisions/0192-work-is-shaped-as-decision-contract-flagged-implementation-live-proof-and-activation.md)).
+  ([Work is shaped as decision, contract, flagged implementation, live proof and activation](../../decisions/0192-work-is-shaped-as-decision-contract-flagged-implementation-live-proof-and-activation.md)).
 - Not claimed: the app eval fixture `tools/kore/integration/delivery/fixtures/`,
   which App release pipeline's eval tests read; the workload and delivery
   charts, owned by the domains next door. The state files have no path until
@@ -146,9 +146,9 @@ and Ship an app from push to flag-on.
 
 ## Open questions
 
-- **Where the state file lives.** Settled by ADR 0169, accepted on #2493 as
+- **Where the state file lives.** Settled by [An app declares its flags and the platform holds their state](decisions/0169-an-app-declares-its-flags-and-the-platform-holds-their-state.md), accepted on #2493 as
   written: the state is a separate per-app file in git, beside the app record.
-  ADR 0077's refinement and ADR 0166 had put flag state in the app record, and
+  [Live proof gates activation, not merge](../../decisions/0077-live-proof-gates-activation-not-merge.md)'s refinement and [An app is a service with a two-file record in Kore and its source in its own repository](../../decisions/0166-an-app-is-a-service-with-a-two-file-record-in-kore-and-its-source-in-its-own-repository.md) had put flag state in the app record, and
   the built release schema
   (`infra/catalog/schemas/service-release.schema.json`) already keeps it in the
   per-app file (#1571).
@@ -157,7 +157,7 @@ and Ship an app from push to flag-on.
 
 This domain's ADRs, from
 [`docs/decisions/classification.yaml`](../../decisions/classification.yaml):
-[ADR 0169](decisions/0169-an-app-declares-its-flags-and-the-platform-holds-their-state.md)
+[An app declares its flags and the platform holds their state](decisions/0169-an-app-declares-its-flags-and-the-platform-holds-their-state.md)
 (`accepted`) and
-[ADR 0213](decisions/0213-an-app-reads-its-own-flag-outcomes-from-the-git-record.md)
+[An app reads its own flag outcomes from the git record](decisions/0213-an-app-reads-its-own-flag-outcomes-from-the-git-record.md)
 (`accepted`). Both sit in `decisions/` here.

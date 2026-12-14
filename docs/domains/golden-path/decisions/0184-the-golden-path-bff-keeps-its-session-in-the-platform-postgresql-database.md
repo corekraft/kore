@@ -9,7 +9,7 @@ last-verified: 2026-11-23
 
 Source: [issue 1841](https://github.com/corekraft/kore/issues/1841), for [`infra/plans/15-next-horizon.md` § Step 7](../../../../infra/plans/15-next-horizon.md)
 
-Refines: [ADR 0046](0046-bff-jvm-with-agent-and-aot-cache.md) (the BFF template's image and training run are unchanged, and `application.yaml` still holds no private value), and [ADR 0049](../../data-services/decisions/0049-data-store-implementations.md) (it names Valkey for the key-value store, which this decision does not need).
+Refines: [Run the BFF on the JVM with the Java agent and a build-time AOT cache](0046-bff-jvm-with-agent-and-aot-cache.md) (the BFF template's image and training run are unchanged, and `application.yaml` still holds no private value), and [Implement local data services with SeaweedFS, Strimzi, FerretDB, and Valkey](../../data-services/decisions/0049-data-store-implementations.md) (it names Valkey for the key-value store, which this decision does not need).
 
 ## Context
 
@@ -31,11 +31,11 @@ Redis (Valkey).
   in-memory sessions and no claim. The flag turns on only once the locked
   kotlin-bff image contains the session store, and a live outcome is recorded.
 - **Spring Session JDBC on a database the platform PostgreSQL API claims.** The
-  PostgreSQL API ([ADR 0008](../../data-services/decisions/0008-crossplane-postgresql-platform-api.md),
-  [ADR 0020](../../data-services/decisions/0020-postgresql-api-scoped-rbac-status-and-retention.md)) is built
+  PostgreSQL API ([Expose PostgreSQL as a namespaced Crossplane platform API](../../data-services/decisions/0008-crossplane-postgresql-platform-api.md),
+  [Scope PostgreSQL API permissions, status, and retained-data discovery](../../data-services/decisions/0020-postgresql-api-scoped-rbac-status-and-retention.md)) is built
   and installed, and Keycloak and Backstage already claim a database through it;
   Backstage keeps its sessions' server state in its claim the same way.
-- **Not Redis or Valkey.** Valkey ([ADR 0049](../../data-services/decisions/0049-data-store-implementations.md))
+- **Not Redis or Valkey.** Valkey ([Implement local data services with SeaweedFS, Strimzi, FerretDB, and Valkey](../../data-services/decisions/0049-data-store-implementations.md))
   is only named: no chart, image, catalog entry, readiness check or platform API
   exists, and its operator or chart is unchosen. It would add a second kind of
   stateful service for one template. Upstream Redis would need its own exception
@@ -83,7 +83,7 @@ Redis (Valkey).
   `minReplicas >= 2` guard applies to it again, and the label
   `platform.kore.dev/single-replica: sign-in-bff` is not written. With the flag
   off, the label, the one-replica render and the workload-defaults exemption that
-  reads the label stay as main has them ([ADR 0154](../../../decisions/0154-workloads-run-two-replicas-roll-out-one-surge-pod-at-a-time-and-keep-a-disruption-budget.md) refinement).
+  reads the label stay as main has them ([Workloads run two replicas, roll out one surge pod at a time and keep a disruption budget](../../../decisions/0154-workloads-run-two-replicas-roll-out-one-surge-pod-at-a-time-and-keep-a-disruption-budget.md) refinement).
 
 ## Consequences
 

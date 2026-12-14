@@ -1,6 +1,6 @@
 ---
 status: accepted
-summary: Refines ADR 0119 and the #825 spec: writer cost is read per merged change by the first writer launch's tier, priced per request from a dated table with the 100K step; the randomized window, flag activation and default writer tier stay the owner's.
+summary: Refines "Each harness idea is measured on a primary metric only it moves" and the #825 spec: writer cost is read per merged change by the first writer launch's tier, priced per request from a dated table with the 100K step; the randomized window, flag activation and default writer tier stay the owner's.
 date: 2026-11-17
 last-verified: 2026-11-18
 ---
@@ -9,7 +9,7 @@ last-verified: 2026-11-18
 
 Source: [`infra/plans/12-self-improving-loop.md`](../../../../infra/plans/12-self-improving-loop.md), and spec [#997](https://github.com/corekraft/kore/issues/997), which specifies [#994](https://github.com/corekraft/kore/issues/994).
 
-Refines: [ADR 0119](0119-each-harness-idea-is-measured-on-a-primary-metric-only-it-moves.md) (the per-merged-change rule) and the #825 writer-tier spec (closed). Builds on [ADR 0117](0117-the-delivery-loop-s-role-set.md), which set the Haiku-or-Sonnet role tiers this measures.
+Refines: [Each harness idea is measured on a primary metric only it moves](0119-each-harness-idea-is-measured-on-a-primary-metric-only-it-moves.md) (the per-merged-change rule) and the #825 writer-tier spec (closed). Builds on [The delivery loop's role set](0117-the-delivery-loop-s-role-set.md), which set the Haiku-or-Sonnet role tiers this measures.
 
 ## Context
 
@@ -43,7 +43,7 @@ This record does not decide, and does not change, the following. They stay the o
 
 - **Per token.** The issue's 25 to 30 percent. Rejected: the price ratio depends on the 100,000-token step and on the cache-read mix, so a token ratio is not a cost ratio.
 - **Per attempt.** The issue's 1.2x against 1.5x. Rejected: the attempt count includes interrupts, answers and nudges. Rework is defined by a send after a send-back instead.
-- **An offline script over transcripts.** Not chosen as the default: the flow report reads only the ledger, and ADR 0119 wants the primary read from events the changed code does not write. Still open for the owner (#994, question 1).
+- **An offline script over transcripts.** Not chosen as the default: the flow report reads only the ledger, and [Each harness idea is measured on a primary metric only it moves](0119-each-harness-idea-is-measured-on-a-primary-metric-only-it-moves.md) wants the primary read from events the changed code does not write. Still open for the owner (#994, question 1).
 - **A branch join.** A pull request joined to its writer by branch name. Rejected: the branch equals the session name only by default, and the launch does not record it. The link is written by `pr open` instead (spec #997).
 
 ## How this was decided

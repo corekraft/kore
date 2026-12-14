@@ -539,7 +539,7 @@ implemented here, and the orchestrator files the issues.
    `session spawn`.** The `spawn.sh` in #366 started writers with
    `herdr agent start` and no `--agent writer`. Role guards key on
    `agent_type`, which only `--agent <role>` sets, and the writer host-lease
-   refusal and the role tokens of ADR 0096 live only in `session spawn`. All 97
+   refusal and the role tokens of [Role tokens reach panes through a FIFO handoff](../../docs/domains/factory/decisions/0096-role-tokens-reach-panes-through-a-fifo-handoff.md) live only in `session spawn`. All 97
    transcripts ran in `bypassPermissions` and none records a role agent
    setting, so writers most likely ran without their role guards. The morning
    retrospective flagged the same bypass, and it continued.
@@ -570,7 +570,7 @@ implemented here, and the orchestrator files the issues.
    referenced with "Refs" until a green run is recorded.** #358's "Closes
    #356" closed #356 before any nightly run passed; two then failed and one was
    cancelled. See
-   [ADR 0097](../../docs/decisions/0097-an-outcome-issue-closes-on-recorded-proof-not-on-merge.md).
+   [An outcome issue closes on recorded proof, not on merge](../../docs/decisions/0097-an-outcome-issue-closes-on-recorded-proof-not-on-merge.md).
 9. **(hook) The `Last retrospective:` marker becomes a timestamp.** A date
    makes a second retrospective on the same day count the first one's sessions
    again. This also settles the UTC and local-date follow-up in

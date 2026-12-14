@@ -1,8 +1,8 @@
 # Role identities on a Linux delivery host
 
 Where the role identities live on each host, and how to fill a Linux host's store
-([ADR 0096](../domains/factory/decisions/0096-role-tokens-reach-panes-through-a-fifo-handoff.md),
-[ADR 0122](../domains/factory/decisions/0122-writer-panes-act-as-the-owner-and-the-judge-is-an-app.md)).
+([Role tokens reach panes through a FIFO handoff](../domains/factory/decisions/0096-role-tokens-reach-panes-through-a-fifo-handoff.md),
+[Writer panes act as the owner and the judge is an App](../domains/factory/decisions/0122-writer-panes-act-as-the-owner-and-the-judge-is-an-app.md)).
 
 ## Where each host keeps them
 

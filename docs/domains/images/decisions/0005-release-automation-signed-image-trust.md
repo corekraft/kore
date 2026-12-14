@@ -38,7 +38,7 @@ signature verifier are themselves images, which creates a bootstrap loop.
 - Signing credentials never live in the registry, cluster, repository, Helm
   values, or developer workstations. The one exception is the local
   development key, a cluster Secret that managed environments never trust (see
-  [ADR 0015](0015-local-signed-image-delivery.md)).
+  [Deliver locally signed images by digest into the local cluster](0015-local-signed-image-delivery.md)).
 - Local development runs the same flow with a distinct local identity that
   managed environments never trust.
 
@@ -47,4 +47,4 @@ signature verifier are themselves images, which creates a bootstrap loop.
 A managed environment can substitute a provider registry without changing
 charts. Local proves workflow behavior but not the developer/signing boundary,
 which only managed KMS/IAM and protected CI provide. The local flow is refined
-by [ADR 0015](0015-local-signed-image-delivery.md).
+by [Deliver locally signed images by digest into the local cluster](0015-local-signed-image-delivery.md).

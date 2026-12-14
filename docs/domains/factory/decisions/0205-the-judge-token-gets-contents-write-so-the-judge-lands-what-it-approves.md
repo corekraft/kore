@@ -1,6 +1,6 @@
 ---
 status: accepted
-summary: Refines ADR 0122. The kore-judge App token is minted with contents:write as well as pull_requests:write, so `harness judge merge` run from a judge pane can land the PR it approved. The squash commit stays authored by the PR author, the owner.
+summary: Refines "Writer panes act as the owner and the judge is an App". The kore-judge App token is minted with contents:write as well as pull_requests:write, so `harness judge merge` run from a judge pane can land the PR it approved. The squash commit stays authored by the PR author, the owner.
 date: 2026-12-01
 last-verified: 2026-12-01
 ---
@@ -9,11 +9,11 @@ last-verified: 2026-12-01
 
 Source: corekraft/kore#2771, decision brief corekraft/kore#3004
 
-Refines: [ADR 0122](0122-writer-panes-act-as-the-owner-and-the-judge-is-an-app.md)
+Refines: [Writer panes act as the owner and the judge is an App](0122-writer-panes-act-as-the-owner-and-the-judge-is-an-app.md)
 
 ## Context
 
-ADR 0122 gives the judge pane a `kore-judge` App token with
+[Writer panes act as the owner and the judge is an App](0122-writer-panes-act-as-the-owner-and-the-judge-is-an-app.md) gives the judge pane a `kore-judge` App token with
 pull_requests:write, contents:read and metadata:read. GitHub's
 `mergePullRequest` writes the squash commit to `main`, so it needs
 contents:write. Every `harness judge merge` from a judge pane therefore failed
@@ -22,7 +22,7 @@ The lead or the main session ran the merge under the owner's login instead, and
 `docs/agents/lanes.md` told each judge not to merge. That is a second actor on
 every landing and a step that failed on every pull request.
 
-ADR 0202 notes that whether an App with contents:read can merge was never
+[Read-only roles are bounded by their role definitions, not the role-read-only guard](0202-read-only-roles-are-bounded-by-their-role-definitions-not-the-role-read-only-guard.md) notes that whether an App with contents:read can merge was never
 verified. It cannot.
 
 The researcher's brief (#3004) listed four options; both challengers called the
@@ -45,7 +45,7 @@ permission and prove it on one pull request.
 ## Consequences
 
 - The squash commit on `main` is still authored by the PR's author, the owner
-  under `owner-writer` (ADR 0122), so the contribution still counts for the
+  under `owner-writer` ([Writer panes act as the owner and the judge is an App](0122-writer-panes-act-as-the-owner-and-the-judge-is-an-app.md)), so the contribution still counts for the
   owner. The merge is shown as made by `kore-judge[bot]`.
 - The judge token can now write repository contents. The judge's own definition
   (`.claude/agents/judge.md`) and its guards keep it from editing files or

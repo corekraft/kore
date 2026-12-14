@@ -1,6 +1,6 @@
 ---
 status: proposed
-summary: In Then, each tenant root gets its own Keycloak, composed by the Organization API, with one realm and nested groups per sub-organization, so that tenant's tools read membership from tokens its Keycloak issues. The platform organization's own Keycloak is ADR 0113, in Next.
+summary: In Then, each tenant root gets its own Keycloak, composed by the Organization API, with one realm and nested groups per sub-organization, so that tenant's tools read membership from tokens its Keycloak issues. The platform organization's own Keycloak is "Run a Keycloak for the platform organization's operators", in Next.
 date: 2026-11-08
 last-verified: 2026-11-14
 ---
@@ -13,15 +13,15 @@ Source: [kore-vision `docs/vision.md` § The Portal: Backstage and Argo CD Out o
 
 This ADR covers the Then part only: per-tenant Keycloaks need the tenancy
 model. The platform organization's own Keycloak, in Next, is
-[ADR 0113](0113-run-a-keycloak-for-the-platform-organization-s-operators.md).
+[Run a Keycloak for the platform organization's operators](0113-run-a-keycloak-for-the-platform-organization-s-operators.md).
 
 The vision needs an identity provider for people across Backstage, Argo CD,
 Grafana, and the business view, and every tool must agree on which
 organizations a person belongs to. The candidates were Keycloak and Zitadel.
 Neither nests organizations, so Kore's `Organization` model holds the tree
-either way ([ADR 0038](../../suborgs/decisions/0038-organization-hierarchy-depth-and-labels.md)), and
+either way ([Cap organization depth at four and label namespaces by tenant and organization](../../suborgs/decisions/0038-organization-hierarchy-depth-and-labels.md)), and
 the identity provider only has to carry membership. Backstage and Argo CD run
-per tenant ([ADR 0041](../../portal/decisions/0041-backstage-and-argo-cd-per-tenant.md)), and identity
+per tenant ([Run one Backstage and one Argo CD per tenant](../../portal/decisions/0041-backstage-and-argo-cd-per-tenant.md)), and identity
 follows the same boundary.
 
 ## Decision

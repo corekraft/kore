@@ -15,13 +15,13 @@ toil for people and agents, so the owner paused all feature work until the
 tests are fast.
 
 The decision is
-[ADR 0098](../../docs/decisions/0098-unit-tests-mock-everything-outside-the-unit-and-integration-tests-gate-only-a-release.md);
+[Unit tests mock everything outside the unit and integration tests gate only a release](../../docs/decisions/0098-unit-tests-mock-everything-outside-the-unit-and-integration-tests-gate-only-a-release.md);
 the terms are in [`GLOSSARY.md`](../../GLOSSARY.md) (Testing). Tracking issue:
 #371.
 
 ## Step 1: Foundations
 
-Next: #372's green nightly is recorded and ticked (run [43683521139](https://github.com/corekraft/kore/actions/runs/43683521139), recorded on #372 on 2026-11-15); #419 is closed without its red-run proof, so its item stays open. #373 is ticked: integration is a required check on main (#595 and the ruleset sync) and green main run [43652291997](https://github.com/corekraft/kore/actions/runs/43652291997) is recorded. Unit-run budget is 2 min (ADR 0106). No agent work is owed.
+Next: #372's green nightly is recorded and ticked (run [43683521139](https://github.com/corekraft/kore/actions/runs/43683521139), recorded on #372 on 2026-11-15); #419 is closed without its red-run proof, so its item stays open. #373 is ticked: integration is a required check on main (#595 and the ruleset sync) and green main run [43652291997](https://github.com/corekraft/kore/actions/runs/43652291997) is recorded. Unit-run budget is 2 min ([The package unit-run budget is 2 minutes](../../docs/decisions/0106-the-package-unit-run-budget-is-2-minutes.md)). No agent work is owed.
 
 ### Work
 
@@ -72,7 +72,7 @@ split into batches of about 15 source files.
 ### Exit Criteria
 
 - Every unconverted list is empty and deleted: done (PRs #570, #571 and #574).
-- Each package's full unit run takes under 2 min (ADR 0106): tools/kore
+- Each package's full unit run takes under 2 min ([The package unit-run budget is 2 minutes](../../docs/decisions/0106-the-package-unit-run-budget-is-2-minutes.md)): tools/kore
   measured 18.8 s in CI. Its unit coverage meets its thresholds.
 
 ## Step 4: Gate the Release and Lift the Pause
@@ -80,7 +80,7 @@ split into batches of about 15 source files.
 ### Work
 
 - [x] Run integration tests after every merge and gate the release tag on
-      them (#404). Merged in #572 (ADR 0105); the proof is recorded on #404
+      them (#404). Merged in #572 ([The judge precheck treats the release workflow as developer tooling](../../docs/domains/factory/decisions/0105-the-judge-precheck-treats-the-release-workflow-as-developer-tooling.md)); the proof is recorded on #404
       (closed 2026-11-14 on real main release runs, not a dispatch).
 - [x] Measure and raise the unit test worker cap (#405). Measurements are
       recorded on #405; the default of two shipped in #598, and the live

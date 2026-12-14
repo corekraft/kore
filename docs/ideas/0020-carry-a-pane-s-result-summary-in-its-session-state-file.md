@@ -15,10 +15,10 @@ outcome: inconclusive
 
 # Idea 0020: Carry a pane's result summary in its session state file
 
-Decided in [ADR 0123](../domains/factory/decisions/0123-the-main-session-waits-and-sends-through-harness-tools-not-guards.md).
+Decided in [The main session waits and sends through harness tools, not guards](../domains/factory/decisions/0123-the-main-session-waits-and-sends-through-harness-tools-not-guards.md).
 
 - **session wait, not notify.** The idea as filed had `session notify` write
-  the summary; a writer pane's sandbox (ADR 0095) cannot write the main
+  the summary; a writer pane's sandbox ([Writer panes run under macOS sandbox-exec with a writer token over HTTPS](../domains/factory/decisions/0095-writer-panes-run-under-macos-sandbox-exec-with-a-writer-token-over-https.md)) cannot write the main
   checkout's state file, and notify stays outcome-only. `session wait`, run by
   the caller, already reads the pane and records the outcome, so it stores the
   text printed before the RESULT line as `result.summary`, ANSI stripped and

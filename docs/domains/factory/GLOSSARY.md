@@ -22,7 +22,7 @@ The writer, orchestrator and precheck are defined in this file's
 
 **Role**:
 An agent in the delivery loop's fixed role set, each with a default tier
-([ADR 0117](decisions/0117-the-delivery-loop-s-role-set.md#decision)).
+([The delivery loop's role set](decisions/0117-the-delivery-loop-s-role-set.md#decision)).
 Each role's definition is one file in `.claude/agents/`.
 _Avoid_: Persona, bot
 
@@ -30,7 +30,7 @@ _Avoid_: Persona, bot
 The file in `.claude/agents/` that declares a role's tier and instructions. A
 role starts from it as an hc session, and the `factory-roles` flag that once chose
 between two copies was retired by #2669
-([ADR 0198](decisions/0198-factory-roles-start-from-their-own-definitions-behind-a-flag.md)).
+([Factory roles start from their own definitions behind a flag](decisions/0198-factory-roles-start-from-their-own-definitions-behind-a-flag.md)).
 _Avoid_: Prompt, config
 
 **Tier**:
@@ -48,13 +48,13 @@ _Avoid_: Team, channel
 **Launch wrapper**:
 The wrapper a session starts in. It makes the session's token inside the wrapper,
 from the identity store, and then starts the session
-([ADR 0179](decisions/0179-a-session-s-token-is-made-inside-its-launch-wrapper-from-the-identity-store.md#decision)).
+([A session's token is made inside its launch wrapper from the identity store](decisions/0179-a-session-s-token-is-made-inside-its-launch-wrapper-from-the-identity-store.md#decision)).
 _Avoid_: Launcher, shim
 
 **Terminals port**:
 The boundary through which agent sessions reach hc's model of terminals, so
 hc's model is reached through one port
-([ADR 0178](decisions/0178-agent-sessions-follow-hc-s-model-behind-a-terminals-port.md#decision)).
+([Agent sessions follow hc's model behind a Terminals port](decisions/0178-agent-sessions-follow-hc-s-model-behind-a-terminals-port.md#decision)).
 _Avoid_: Adapter (alone), driver
 
 ## Writers and the advisor
@@ -62,39 +62,39 @@ _Avoid_: Adapter (alone), driver
 **Writer sandbox**:
 The OS sandbox a writer session runs under. It confines the session's writes to
 its worktree
-([ADR 0095](decisions/0095-writer-panes-run-under-macos-sandbox-exec-with-a-writer-token-over-https.md#decision)).
+([Writer panes run under macOS sandbox-exec with a writer token over HTTPS](decisions/0095-writer-panes-run-under-macos-sandbox-exec-with-a-writer-token-over-https.md#decision)).
 _Avoid_: Container, jail
 
 **Writer token**:
 The token a writer session uses over HTTPS, made in its launch wrapper. It is not
 the judge's identity, and no other role holds it
-([ADR 0095](decisions/0095-writer-panes-run-under-macos-sandbox-exec-with-a-writer-token-over-https.md#decision);
-[ADR 0091](decisions/0091-containment-comes-from-identities-and-a-sandbox-not-role-guards.md#decision)).
+([Writer panes run under macOS sandbox-exec with a writer token over HTTPS](decisions/0095-writer-panes-run-under-macos-sandbox-exec-with-a-writer-token-over-https.md#decision);
+[Containment comes from identities and a sandbox, not role guards](decisions/0091-containment-comes-from-identities-and-a-sandbox-not-role-guards.md#decision)).
 _Avoid_: Password, personal access token
 
 **Advisor**:
 The read-only role that takes a recommended decision
-([ADR 0120](decisions/0120-recommended-decisions-go-to-an-advisor-reserved-decisions-to-the-owner.md#decision)).
+([Recommended decisions go to an advisor, reserved decisions to the owner](decisions/0120-recommended-decisions-go-to-an-advisor-reserved-decisions-to-the-owner.md#decision)).
 Its decision grants no permission, and the asking session's guards and consent gates
 still apply.
 _Avoid_: Reviewer, approver
 
 **Reserved decision**:
 A decision the advisor does not take. It goes to the owner
-([ADR 0120](decisions/0120-recommended-decisions-go-to-an-advisor-reserved-decisions-to-the-owner.md#decision)).
+([Recommended decisions go to an advisor, reserved decisions to the owner](decisions/0120-recommended-decisions-go-to-an-advisor-reserved-decisions-to-the-owner.md#decision)).
 _Avoid_: Owner decision (alone), escalation
 
 **Tick**:
 One run of the orchestrator. It calls no model for a step a rule decides, and it
 asks the advisor when no rule picks the next step
-([ADR 0121](decisions/0121-the-orchestrator-is-a-tick-with-judgment-panes.md#decision);
-[ADR 0186](decisions/0186-the-orchestrator-asks-the-advisor-when-no-rule-picks-the-next-step.md#decision)).
+([The Orchestrator is a tick with judgment panes](decisions/0121-the-orchestrator-is-a-tick-with-judgment-panes.md#decision);
+[The orchestrator asks the advisor when no rule picks the next step](decisions/0186-the-orchestrator-asks-the-advisor-when-no-rule-picks-the-next-step.md#decision)).
 _Avoid_: Loop, cron job
 
 **Writer cost**:
 The cost of a merged change's writer, read per merged change by the first
 launch's tier
-([ADR 0125](decisions/0125-writer-cost-is-read-per-merged-change-by-the-first-launch-s-tier.md#decision)).
+([Writer cost is read per merged change by the first launch's tier](decisions/0125-writer-cost-is-read-per-merged-change-by-the-first-launch-s-tier.md#decision)).
 A writer token budget is not decided, so _budget_ has no meaning here yet
 (see open questions).
 _Avoid_: Spend, budget
@@ -104,27 +104,27 @@ _Avoid_: Spend, budget
 **Principles verdict**:
 The verdict of the principles review on one pull request at its exact head. The
 merge tool acts on no other verdict
-([ADR 0187](decisions/0187-a-deterministic-merge-tool-merges-on-the-principles-review-verdict.md#decision)).
+([A deterministic merge tool merges on the principles review verdict](decisions/0187-a-deterministic-merge-tool-merges-on-the-principles-review-verdict.md#decision)).
 _Avoid_: Approval, LGTM
 
 **Merge tool**:
 The deterministic tool that merges a pull request, through the judge's identity,
 only on the principles verdict at its exact head. The judge approves through its
 own tool before it merges
-([ADR 0187](decisions/0187-a-deterministic-merge-tool-merges-on-the-principles-review-verdict.md#decision);
-[ADR 0109](decisions/0109-the-judge-approves-a-pull-request-through-its-own-tool-before-it-merges.md#decision)).
+([A deterministic merge tool merges on the principles review verdict](decisions/0187-a-deterministic-merge-tool-merges-on-the-principles-review-verdict.md#decision);
+[The judge approves a pull request through its own tool before it merges](decisions/0109-the-judge-approves-a-pull-request-through-its-own-tool-before-it-merges.md#decision)).
 _Avoid_: Auto-merge, bypass
 
 **Developer tooling**:
 A path the judge precheck classes as no behaviour change, each named by the ADR
 that classes it
-([ADR 0099](decisions/0099-the-judge-precheck-treats-developer-tooling-as-no-behaviour-change.md#decision)).
+([The judge precheck treats developer tooling as no behaviour change](decisions/0099-the-judge-precheck-treats-developer-tooling-as-no-behaviour-change.md#decision)).
 _Avoid_: Infrastructure, harness code
 
 **Added commits**:
 The commits a pull request adds to its base. The pull request's secret scan reads
 only these
-([ADR 0197](decisions/0197-a-pull-request-secret-scan-reads-only-the-commits-it-adds.md#decision)).
+([A pull request's secret scan reads only the commits it adds](decisions/0197-a-pull-request-secret-scan-reads-only-the-commits-it-adds.md#decision)).
 _Avoid_: Branch history, diff
 
 ## Ideas and outcomes
@@ -139,17 +139,17 @@ _Avoid_: Done, shipped
 **Idea record**:
 The markdown file in `docs/ideas/` that states an idea and its expected outcome,
 mirrored to an issue
-([ADR 0079](decisions/0079-idea-and-outcome-records.md#decision)).
+([Ideas and outcomes are markdown records mirrored to issues](decisions/0079-idea-and-outcome-records.md#decision)).
 _Avoid_: Ticket, task
 
 **Goal check**:
 The check that decides an idea's outcome from observed evidence
-([ADR 0189](decisions/0189-goal-check-decides-an-idea-s-outcome-from-observed-evidence.md#decision)).
+([Goal check decides an idea's outcome from observed evidence](decisions/0189-goal-check-decides-an-idea-s-outcome-from-observed-evidence.md#decision)).
 _Avoid_: Acceptance check, verification
 
 **Retro proposal**:
 A proposal a retro writes, which a tool files as an idea
-([ADR 0118](decisions/0118-retro-proposals-are-filed-as-ideas-by-a-tool.md#decision)).
+([Retro proposals are filed as ideas by a tool](decisions/0118-retro-proposals-are-filed-as-ideas-by-a-tool.md#decision)).
 _Avoid_: Finding, action item
 
 ## The harness
@@ -157,14 +157,14 @@ _Avoid_: Finding, action item
 **Harness bundle**:
 The built package of the harness that skills run. `mise run harness-build` builds
 it, and it is never committed
-([ADR 0082](decisions/0082-harness-package-bundled-for-skills.md#decision);
-[ADR 0092](decisions/0092-the-harness-bundle-is-a-build-output-not-a-committed-file.md#decision)).
+([Harness tools are a TypeScript package bundled for skills](decisions/0082-harness-package-bundled-for-skills.md#decision);
+[The harness bundle is a build output, not a committed file](decisions/0092-the-harness-bundle-is-a-build-output-not-a-committed-file.md#decision)).
 _Avoid_: Committed bundle, dist
 
 **Candidate ruleset**:
 The ruleset that audit rules sync into before promotion. Audit mode comes first,
 and the main ruleset stays active
-([ADR 0090](decisions/0090-the-main-ruleset-stays-active-and-audit-rules-sync-into-a-candidate-ruleset.md#decision)).
+([The main ruleset stays active and audit rules sync into a candidate ruleset](decisions/0090-the-main-ruleset-stays-active-and-audit-rules-sync-into-a-candidate-ruleset.md#decision)).
 _Avoid_: Candidate (alone), staging ruleset
 
 ## Code text
@@ -173,14 +173,14 @@ _Avoid_: Candidate (alone), staging ruleset
 Any text in a code or config file that the language ignores and that a writer
 could use to record a justification, including doc comments and lint or type
 suppressions. Code carries no comments; the why lives in domain docs and ADRs.
-([ADR 0204](../../decisions/0204-code-and-config-carry-no-comments.md#decision))
+([Code and config carry no comments](../../decisions/0204-code-and-config-carry-no-comments.md#decision))
 _Avoid_: Note, annotation, doc comment, suppression
 
 **Directive**:
 Ignored text that a tool needs for the file to run at all: a shebang, or a
 Dockerfile `# syntax=` line. It is the only ignored text a file may carry, and it
 holds no free text.
-([ADR 0204](../../decisions/0204-code-and-config-carry-no-comments.md#decision))
+([Code and config carry no comments](../../decisions/0204-code-and-config-carry-no-comments.md#decision))
 _Avoid_: Pragma, comment
 
 ## Sessions, reviews and send-backs
@@ -544,7 +544,7 @@ when it audits, since a settings deny cannot warn. The `main` ruleset is a
 guardrail too, one inventory entry per rule (`main-ruleset-<rule>`): `main`
 stays active, an audit rule syncs into the `main-candidate` ruleset in GitHub's
 `evaluate` enforcement, and promoting it moves it into `main`
-(`harness ruleset sync`, ADR 0090). `harness ruleset insights` summarizes what
+(`harness ruleset sync`, [The main ruleset stays active and audit rules sync into a candidate ruleset](decisions/0090-the-main-ruleset-stays-active-and-audit-rules-sync-into-a-candidate-ruleset.md)). `harness ruleset insights` summarizes what
 the candidate would have blocked.
 _Avoid_: Check, policy
 
@@ -611,7 +611,7 @@ These words mean something else elsewhere. The context map's
 pair, and each domain keeps its own sense.
 
 - **Contract** (shape): the render-only step of a capability's chain, under
-  [ADR 0192](../../decisions/0192-work-is-shaped-as-decision-contract-flagged-implementation-live-proof-and-activation.md).
+  [Work is shaped as decision, contract, flagged implementation, live proof and activation](../../decisions/0192-work-is-shaped-as-decision-contract-flagged-implementation-live-proof-and-activation.md).
   Database change uses it for a contract migration.
 - **Outcome**: the observed result that closes an idea, as above. Evidence and
   activation uses it for one activation window's verdict on an app flag.
@@ -629,9 +629,9 @@ are not defined here. They stay open for [#2573](https://github.com/corekraft/ko
 
 - **Judge**: this file defines the Judge role under [Agent roles](#agent-roles).
   The homonym question is only about other domains' senses: an identity
-  (`kore-judge`), an app (ADR 0122), and the precheck's package.
+  (`kore-judge`), an app ([Writer panes act as the owner and the judge is an App](decisions/0122-writer-panes-act-as-the-owner-and-the-judge-is-an-app.md)), and the precheck's package.
 - **Guard**: a hook that enforces an AGENTS.md rule. The read-only role guard
-  (role-read-only) was removed by [ADR 0202](decisions/0202-read-only-roles-are-bounded-by-their-role-definitions-not-the-role-read-only-guard.md),
+  (role-read-only) was removed by [Read-only roles are bounded by their role definitions, not the role-read-only guard](decisions/0202-read-only-roles-are-bounded-by-their-role-definitions-not-the-role-read-only-guard.md),
   and the writer's guard-file refusal went with it (#2770 (e)). Read-only roles
   are bounded by their definitions' `disallowedTools` (#2763 (b), #2847 (R0)).
   The role rules still in `.claude/guardrails.yaml` are role-worktree and
@@ -643,10 +643,10 @@ are not defined here. They stay open for [#2573](https://github.com/corekraft/ko
   decision-page role is in the audit set (`AUDIT_ROLES` in `guard-roles.ts`):
   its bound blocks, secret reads, merges, pushes to main, flag activations and
   outside writes, warn and the call runs, unless a common enforced rule blocks
-  it. ADR 0091 does not count a role guard as containment.
+  it. [Containment comes from identities and a sandbox, not role guards](decisions/0091-containment-comes-from-identities-and-a-sandbox-not-role-guards.md) does not count a role guard as containment.
 - **Session**: an hc session and `session spawn`.
 - **Ledger**: the stage ledger here, and the rollout schema ledger in Platform
   releases.
 
-**Lane** is not listed here: ADR 0190's product lane is one of the context map's
+**Lane** is not listed here: [Lanes are products built from capabilities](../../decisions/0190-lanes-are-products-built-from-capabilities.md)'s product lane is one of the context map's
 [shared terms](../context-map.md#shared-terms), so it is linked there.

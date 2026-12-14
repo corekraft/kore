@@ -10,15 +10,15 @@ last-verified: 2026-11-16
 Source: [`infra/plans/2-implementation.md` § Step 9](../../../../infra/plans/2-implementation.md#step-9-workload-identity-application-image-trust-and-policy)
 and [§ Progress Record](../../../../infra/plans/2-implementation.md#progress-record)
 
-Refines: [ADR 0007](0007-workload-identity-and-layered-authorization.md)
+Refines: [Derive identity from ServiceAccounts and layer authorization](0007-workload-identity-and-layered-authorization.md)
 
-See also: [ADR 0066](0066-opa-receives-peer-identity-via-xfcc.md), which gives OPA the
+See also: [Peer identity reaches OPA through XFCC; platform namespaces are exempt from container security](0066-opa-receives-peer-identity-via-xfcc.md), which gives OPA the
 authenticated source principal through a waypoint-synthesized
 `x-forwarded-client-cert`; the native Istio policy decision here stays.
 
 ## Context
 
-ADR 0007 expected OPA to receive authenticated source and destination
+[Derive identity from ServiceAccounts and layer authorization](0007-workload-identity-and-layered-authorization.md) expected OPA to receive authenticated source and destination
 principals. Captured Istio 1.30 ambient waypoint ExtAuthz requests omit them,
 so OPA cannot make identity decisions on its own.
 

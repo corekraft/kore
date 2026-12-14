@@ -9,8 +9,8 @@ last-verified: 2026-11-16
 
 Source: [`infra/plans/2-implementation.md` § Step 9](../../../../infra/plans/2-implementation.md)
 
-Refines: [ADR 0003](../../../decisions/0003-separate-claims-and-retain-data.md) (retention
-labels and StorageClasses) and [ADR 0007](../../identity/decisions/0007-workload-identity-and-layered-authorization.md).
+Refines: [Separate claims from workloads and retain data by default](../../../decisions/0003-separate-claims-and-retain-data.md) (retention
+labels and StorageClasses) and [Derive identity from ServiceAccounts and layer authorization](../../identity/decisions/0007-workload-identity-and-layered-authorization.md).
 
 ## Context
 
@@ -46,6 +46,6 @@ When this was written the audit flagged the `oci-registry` PVC (on
 `kore-retained` without the retention label) and application namespaces not yet
 enrolled in ambient mesh. Both were fixed on 2026-11-08: the registry claim moved
 to `kore-standard` with `retention=Delete`, because its contents are rebuildable
-cache, and `kore app up` labels application namespaces (ADR 0025).
+cache, and `kore app up` labels application namespaces ([Application namespaces are created and enrolled by `kore app up`](../../mesh-security/decisions/0025-application-namespace-ambient-enrollment.md)).
 Only the ExternalSecret ownership of Secrets is a heuristic, since admission
 cannot see the ExternalSecret that will fill a `secretKeyRef`.

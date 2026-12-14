@@ -9,13 +9,13 @@ last-verified: 2026-11-16
 
 Source: [`infra/plans/2-implementation.md` § Step 13](../../../../infra/plans/2-implementation.md#step-13-complete-lifecycle-orchestration)
 
-Refines: [ADR 0005](../../images/decisions/0005-release-automation-signed-image-trust.md), [ADR 0015](../../images/decisions/0015-local-signed-image-delivery.md), [ADR 0059](../../policy/decisions/0059-identity-policy-evidence.md), [ADR 0054](../../policy/decisions/0054-application-admission-gate-closed-at-foundation.md)
+Refines: [Trust images by release-automation signature, not by registry](../../images/decisions/0005-release-automation-signed-image-trust.md), [Deliver locally signed images by digest into the local cluster](../../images/decisions/0015-local-signed-image-delivery.md), [Evidence for identity and policy enforcement](../../policy/decisions/0059-identity-policy-evidence.md), [The application admission gate, closed at the end of the foundation](../../policy/decisions/0054-application-admission-gate-closed-at-foundation.md)
 
 ## Context
 
 `kore app up` read the committed lock, whose entry carries the local developer
-key, and accepted any signer the lock listed. ADR 0005 allows only protected
-release automation to produce deployable images; ADR 0015 keeps the local key
+key, and accepted any signer the lock listed. [Trust images by release-automation signature, not by registry](../../images/decisions/0005-release-automation-signed-image-trust.md) allows only protected
+release automation to produce deployable images; [Deliver locally signed images by digest into the local cluster](../../images/decisions/0015-local-signed-image-delivery.md) keeps the local key
 as a distinct identity. Separately, an interrupted run left Helm releases that
 `helm upgrade --install` refuses ("no deployed releases", "another operation is
 in progress"). Only platform components had a recovery, and it did not verify
@@ -30,7 +30,7 @@ itself.
   cosign then verifies that exact identity and issuer before Helm runs.
 - The override is the source build `kore local up` hands over. It is accepted
   only on Minikube, signed by `local-kore-key`, with its public key; anywhere
-  else it is refused. Local builds never alter the release lock (ADR 0015).
+  else it is refused. Local builds never alter the release lock ([Deliver locally signed images by digest into the local cluster](../../images/decisions/0015-local-signed-image-delivery.md)).
 - Before installing, `app up` runs one recovery per release (`recoverRelease`,
   shared with platform components): a release that never deployed is uninstalled
   and must then be absent; a canceled `pending-upgrade` or `pending-rollback`
@@ -47,10 +47,10 @@ itself.
   mode. It reads only user-supplied Helm values and one namespace label, never
   a Secret.
 
-## Interaction with ADR 0059
+## Interaction with "Evidence for identity and policy enforcement"
 
 The two checks are layered, and both must pass. This ADR decides what kind of
-signer `app up` accepts (release automation, never the local key). ADR 0059
+signer `app up` accepts (release automation, never the local key). [Evidence for identity and policy enforcement](../../policy/decisions/0059-identity-policy-evidence.md)
 decides which identities an environment trusts: `verifyImage` refuses a signer
 outside the environment's trusted subjects. A release-signed lock entry is
 therefore deployable only where the environment trusts that exact subject; on

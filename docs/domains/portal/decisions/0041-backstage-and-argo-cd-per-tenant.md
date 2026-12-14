@@ -1,6 +1,6 @@
 ---
 status: proposed
-summary: In Then, each tenant root gets its own Backstage and its own namespace-scoped Argo CD, composed by the Organization API, scoped inside by sub-organization groups; Argo CD owns that tenant's service workload releases. The platform organization's own set is ADR 0111, in Next.
+summary: In Then, each tenant root gets its own Backstage and its own namespace-scoped Argo CD, composed by the Organization API, scoped inside by sub-organization groups; Argo CD owns that tenant's service workload releases. The platform organization's own set is "Run a Backstage and an Argo CD for the platform organization's operators", in Next.
 date: 2026-11-08
 last-verified: 2026-11-14
 ---
@@ -9,21 +9,21 @@ last-verified: 2026-11-14
 
 Source: [kore-vision `docs/vision.md` § The Portal: Backstage and Argo CD Out of the Box](https://github.com/corekraft/kore-vision/blob/main/docs/vision.md#the-portal-backstage-and-argo-cd-out-of-the-box)
 
-Refines: [ADR 0002](../../../decisions/0002-tool-responsibility-boundaries.md) and
-[ADR 0011](../../catalog-engine/decisions/0011-catalog-owned-releases-and-versions.md), for tenant service
+Refines: [Give each upstream tool one responsibility](../../../decisions/0002-tool-responsibility-boundaries.md) and
+[Declare releases, ownership, and versions in the catalog](../../catalog-engine/decisions/0011-catalog-owned-releases-and-versions.md), for tenant service
 workloads only.
 
 ## Context
 
 This ADR covers the Then part only: per-tenant instances need the tenancy
 model. The platform organization's own Backstage and Argo CD for operators, in
-Next, are [ADR 0111](0111-run-a-backstage-and-an-argo-cd-for-the-platform-organization-s-operators.md).
+Next, are [Run a Backstage and an Argo CD for the platform organization's operators](0111-run-a-backstage-and-an-argo-cd-for-the-platform-organization-s-operators.md).
 
 The vision ships Backstage and Argo CD out of the box. A single shared
 Backstage relies on each plugin to enforce access, and plugins that call other
 systems with platform credentials can leak data between tenants. A single
 shared Argo CD would hold deploy rights to every tenant's namespaces. Today Helm
-and the catalog own every release (ADR 0002, ADR 0011), and Plan 1 deferred
+and the catalog own every release ([Give each upstream tool one responsibility](../../../decisions/0002-tool-responsibility-boundaries.md), [Declare releases, ownership, and versions in the catalog](../../catalog-engine/decisions/0011-catalog-owned-releases-and-versions.md)), and Plan 1 deferred
 GitOps.
 
 ## Decision
@@ -31,15 +31,15 @@ GitOps.
 - **One Backstage and one Argo CD per tenant root.** The `Organization` API
   composes both when it creates a tenant root, in a platform namespace for that
   tenant, alongside the tenant's own Keycloak
-  ([ADR 0040](../../identity/decisions/0040-keycloak-human-identity.md)).
+  ([Give each tenant its own Keycloak with groups mirroring organizations](../../identity/decisions/0040-keycloak-human-identity.md)).
 - **Scoped inside by organization.** Backstage permission policies and Argo CD
   RBAC key on the sub-organization groups in the token
-  ([ADR 0040](../../identity/decisions/0040-keycloak-human-identity.md)). Argo CD has an AppProject per
+  ([Give each tenant its own Keycloak with groups mirroring organizations](../../identity/decisions/0040-keycloak-human-identity.md)). Argo CD has an AppProject per
   organization that limits source repositories, destination namespaces, and
   resource kinds.
 - **Argo CD is namespace-scoped.** Each instance can deploy only into its
   tenant's service namespaces and cannot touch another tenant or cluster-scoped
-  resources ([ADR 0037](../../suborgs/decisions/0037-tenant-isolation-by-namespace.md)).
+  resources ([Isolate tenants by namespace in one shared cluster](../../suborgs/decisions/0037-tenant-isolation-by-namespace.md)).
 - **Argo CD owns tenant service workloads.** It syncs each service
   environment's workload from git, by digest; image admission still decides
   what runs. Platform components stay with bootstrap, Helm, and the catalog.

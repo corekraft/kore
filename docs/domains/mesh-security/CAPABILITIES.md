@@ -1,6 +1,6 @@
 ---
 status: active
-summary: The capabilities Mesh and network security offers, each with its status written by harness capability status from its evidence, its flag, the products it serves and its items; the data-plane scrape bypass is decided by ADR 0081's refinement of 2026-12-02 (#2509).
+summary: The capabilities Mesh and network security offers, each with its status written by harness capability status from its evidence, its flag, the products it serves and its items; the data-plane scrape bypass is decided by "agentgateway replaces Istio ingress"'s refinement of 2026-12-02 (#2509).
 last-verified: 2026-12-02
 capabilities:
   [
@@ -53,7 +53,7 @@ capabilities:
 
 Each capability's `status` is written by `harness capability status --write`
 from its evidence, never by hand
-([ADR 0193](../../decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md),
+([Each domain keeps its own charter, capabilities, glossary and ADRs](../../decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md),
 Refinements of 2026-11-29). What each one offers and refuses is in the
 [charter](CHARTER.md).
 
@@ -67,20 +67,20 @@ with a default-deny policy, and only the gateway's listener port is let in
 listener's port behind `database-routes` is undecided; see the charter's Open
 questions.
 
-- **Decided by** [ADR 0006](../../decisions/0006-istio-ambient-gateway-api.md)
+- **Decided by** [Use Istio ambient as the Gateway API implementation](../../decisions/0006-istio-ambient-gateway-api.md)
   (accepted), which chose Istio ambient for the mesh, mutual TLS and workload
-  identity, and [ADR 0081](../name-serving/decisions/0081-agentgateway-replaces-istio-ingress.md#decision)
+  identity, and [agentgateway replaces Istio ingress](../name-serving/decisions/0081-agentgateway-replaces-istio-ingress.md#decision)
   (accepted), which kept ztunnel "for workload identity, mTLS, tenant isolation,
   and the peer identity OPA receives" when agentgateway took over ingress.
-- **Flag:** none. The mesh is older than flags: it has run since ADR 0006,
-  before ADR 0077 put changes behind flags.
+- **Flag:** none. The mesh is older than flags: it has run since [Use Istio ambient as the Gateway API implementation](../../decisions/0006-istio-ambient-gateway-api.md),
+  before [Live proof gates activation, not merge](../../decisions/0077-live-proof-gates-activation-not-merge.md) put changes behind flags.
 - **Products:** Mesh and network security itself; Identity and access, which
-  reads the peer identity (ADRs 0007, 0066); Telemetry, which proves mesh
-  identity in metrics (ADR 0062); Suborg tenancy, which isolates tenants partly
-  by the mesh (ADR 0037); and A suborg is a safe sandbox, which proves that
+  reads the peer identity ([Derive identity from ServiceAccounts and layer authorization](../identity/decisions/0007-workload-identity-and-layered-authorization.md), [Peer identity reaches OPA through XFCC; platform namespaces are exempt from container security](../identity/decisions/0066-opa-receives-peer-identity-via-xfcc.md)); Telemetry, which proves mesh
+  identity in metrics ([Prove telemetry offline where possible, scrape ztunnel for mesh identity](../telemetry/decisions/0062-telemetry-proofs-and-mesh-identity.md)); Suborg tenancy, which isolates tenants partly
+  by the mesh ([Isolate tenants by namespace in one shared cluster](../suborgs/decisions/0037-tenant-isolation-by-namespace.md)); and A suborg is a safe sandbox, which proves that
   isolation end to end.
 - **Items:** #1238 (paused): a live test of whether NetworkPolicy is enforced
-  for an enrolled and an unenrolled pair, answering ADR 0037's mesh-versus-NetworkPolicy
+  for an enrolled and an unenrolled pair, answering [Isolate tenants by namespace in one shared cluster](../suborgs/decisions/0037-tenant-isolation-by-namespace.md)'s mesh-versus-NetworkPolicy
   question.
 - **Environments:** none activated; it has no flag.
 
@@ -91,11 +91,11 @@ idempotently by its one owner, and the `KoreMeshEnrollment` Gatekeeper rule
 audits every Namespace for it in `dryrun`. Database pods opt out with
 `istio.io/dataplane-mode: none`, which a pod label sets over the namespace's.
 
-- **Decided by** [ADR 0025](decisions/0025-application-namespace-ambient-enrollment.md)
-  (accepted). ADR 0165 (accepted) moves a suborg's namespace and its label to
+- **Decided by** [Application namespaces are created and enrolled by `kore app up`](decisions/0025-application-namespace-ambient-enrollment.md)
+  (accepted). [A suborg is the namespace, quota and trust boundary of its services](../suborgs/decisions/0165-a-suborg-is-the-namespace-quota-and-trust-boundary-of-its-services.md) (accepted) moves a suborg's namespace and its label to
   the Organization composition, which Suborg tenancy owns; the label's meaning
   and its audit stay here.
-- **Flag:** none. It was built with ADR 0025, before ADR 0077 put changes
+- **Flag:** none. It was built with [Application namespaces are created and enrolled by `kore app up`](decisions/0025-application-namespace-ambient-enrollment.md), before [Live proof gates activation, not merge](../../decisions/0077-live-proof-gates-activation-not-merge.md) put changes
   behind flags.
 - **Products:** Mesh and network security itself; Suborg tenancy, whose
   namespaces carry the label; Golden-path app kit, whose workloads run in them.
@@ -110,14 +110,14 @@ gateway reaches STRICT workloads over mutual TLS as
 PeerAuthentication, `kore-gateway-listener`, keeps the pod STRICT except on its
 listener port, which is PERMISSIVE for the load balancer's plaintext connection.
 
-- **Decided by** [ADR 0081](../name-serving/decisions/0081-agentgateway-replaces-istio-ingress.md)'s
+- **Decided by** [agentgateway replaces Istio ingress](../name-serving/decisions/0081-agentgateway-replaces-istio-ingress.md)'s
   addendum of 2026-11-15 (accepted).
 - **Flag:** `agentgateway-mesh-enrollment`, declared in
   `infra/catalog/flags.yaml`. It is on in local and off on vps and in
   managed-example.
 - **Products:** Mesh and network security itself; Name serving, whose gateway
   it enrols; Identity and access, whose identity chain runs through it
-  (ADR 0066); Names serve on vps, which serves names through it end to end.
+  ([Peer identity reaches OPA through XFCC; platform namespaces are exempt from container security](../identity/decisions/0066-opa-receives-peer-identity-via-xfcc.md)); Names serve on vps, which serves names through it end to end.
 - **Items:** #208 (the identity chain re-proven behind agentgateway, closed with
   a confirmed outcome).
 - **Environments:** local, from idea 0005's confirmed live run of 2026-11-15
@@ -133,7 +133,7 @@ port 15020, and `kore-system`'s STRICT default, its default-deny and the
 listener-only PERMISSIVE rule no longer gate their inbound. Outbound stays
 captured.
 
-- **Decided by** [ADR 0081](../name-serving/decisions/0081-agentgateway-replaces-istio-ingress.md)'s
+- **Decided by** [agentgateway replaces Istio ingress](../name-serving/decisions/0081-agentgateway-replaces-istio-ingress.md)'s
   refinement of 2026-12-02 (accepted), which limits the bypass to the
   data-plane pods, states that it renders only with both flags on, and records
   the trade-off and the in-mesh caller check before it turns on outside `local`.

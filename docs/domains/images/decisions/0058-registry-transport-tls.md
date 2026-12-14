@@ -9,13 +9,13 @@ last-verified: 2026-11-16
 
 Source: [`infra/plans/2-implementation.md` § Step 7](../../../../infra/plans/2-implementation.md)
 
-Refines: [ADR 0034](0034-registry-authentication-and-authorization.md) (the
+Refines: [Authenticate and authorize the internal registry with a proxy sidecar](0034-registry-authentication-and-authorization.md) (the
 proxy authenticated but carried basic-auth credentials over plain HTTP) and
-[ADR 0031](0031-registry-address-platform-variable.md) (the pinned address is
+[The registry address is a per-environment platform variable](0031-registry-address-platform-variable.md) (the pinned address is
 now also a certificate SAN).
 
-> Refined by [ADR 0084](0084-k3d-registry-trust-through-a-mounted-ca-directory.md): on k3d, nodes trust the CA through a mounted directory
-> (`registries.yaml` and `ca_file`), and [ADR 0083](0083-k3d-publishes-through-the-node-containerd-client.md)
+> Refined by [Trust the registry CA on k3d through a mounted CA directory](0084-k3d-registry-trust-through-a-mounted-ca-directory.md): on k3d, nodes trust the CA through a mounted directory
+> (`registries.yaml` and `ca_file`), and [Publish to the registry on k3d through the node's containerd client](0083-k3d-publishes-through-the-node-containerd-client.md)
 > publishes with `ctr`. Together they replace the Clients bullet's node containerd and
 > nerdctl `certs.d` path on k3d.
 
@@ -44,7 +44,7 @@ and no setting turns that off. The server therefore has to be the closed door.
 - **Distribution.** After the registry release, `kore platform up` reads the CA
   and applies it (stdin, server-side) as ConfigMap `cosign-system/kore-registry-ca`,
   and on k3d writes it into the host directory mounted into every node
-  at cluster create (ADR 0084). That path is provider-specific, so it lives in the
+  at cluster create ([Trust the registry CA on k3d through a mounted CA directory](0084-k3d-registry-trust-through-a-mounted-ca-directory.md)). That path is provider-specific, so it lives in the
   environment path, not the chart. External (hostname) registries are the
   provider's to trust; kore distributes nothing.
 - **Clients.** Node containerd and nerdctl use `certs.d` (no

@@ -37,7 +37,7 @@ the one Gateway port the platform reaches through.
 Read [`AGENTS.md`](../../../AGENTS.md), then the
 [context map](../context-map.md), then this charter, then this domain's
 [glossary](GLOSSARY.md) and [capabilities](CAPABILITIES.md)
-([ADR 0193](../../decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md)).
+([Each domain keeps its own charter, capabilities, glossary and ADRs](../../decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md)).
 
 This domain is dormant. It has accepted ADRs but no lane: the owner has not
 ranked it or one of its items, so its one open item, #2052, waits like any
@@ -53,44 +53,44 @@ Each line below is decided by an accepted ADR and names its capability id in
   context `k3d-kore-local`. Kore owns the Gateway, not k3s's bundled Traefik
   or ServiceLB. The cluster hosts the local registry that Images owns, and
   does not offer one of its own
-  ([ADR 0076](decisions/0076-k3d-replaces-minikube.md#decision); the
+  ([Run the local environment on k3d, not Minikube](decisions/0076-k3d-replaces-minikube.md#decision); the
   registry is Images', see Next to other domains).
 - **Worktrees that share a cluster share its locks**
   (`local-shared-cluster-locks`). The [environment lock](../shared-domain-terms-operator-portal-to-kore-cli.md#from-kore-cli) is a host file, not a Lease
   in the cluster; the exclusive host lease is taken before it, and `session
 spawn` refuses a writer while it is held
-  ([ADR 0094](decisions/0094-worktrees-sharing-a-cluster-share-its-locks-tags-and-forward.md#decision)).
+  ([Worktrees sharing a cluster share its locks, tags and forward](decisions/0094-worktrees-sharing-a-cluster-share-its-locks-tags-and-forward.md#decision)).
 - **The Gateway answers on the host's 443 through a node port**
   (`local-gateway-node-port`). The overlay maps host 443 to the load balancer's
   port, which reaches the Gateway's node port; the mapping rides `platform-dns`
-  ([ADR 0085](decisions/0085-k3d-gateway-answers-through-a-node-port.md#decision)).
+  ([The k3d Gateway answers through a node port behind the load balancer](decisions/0085-k3d-gateway-answers-through-a-node-port.md#decision)).
 
 Not yet a capability, so not offered as one: the nightly proof of a clean local
 up, which is proposed in
-[ADR 0093](decisions/0093-the-nightly-live-proof-runs-on-a-hosted-linux-runner-under-bounded-timeouts.md),
+[The nightly live proof runs on a hosted Linux runner under bounded timeouts](decisions/0093-the-nightly-live-proof-runs-on-a-hosted-linux-runner-under-bounded-timeouts.md),
 and the loopback address for each host port, which is proposed in
-[ADR 0131](decisions/0131-k3d-publishes-host-ports-on-the-loopback-address.md).
+[k3d publishes host ports on the loopback address](decisions/0131-k3d-publishes-host-ports-on-the-loopback-address.md).
 Two more are not decided by any accepted ADR: the `stop` and `down` commands,
-and the image tag reuse and registry tag pruning that ADR 0094 also decides
+and the image tag reuse and registry tag pruning that [Worktrees sharing a cluster share its locks, tags and forward](decisions/0094-worktrees-sharing-a-cluster-share-its-locks-tags-and-forward.md) also decides
 (see Open questions).
 
 ## What it does not offer
 
 - **Minikube as a local provider.** The local environment does not run on
-  Minikube: [ADR 0076](decisions/0076-k3d-replaces-minikube.md#decision)
+  Minikube: [Run the local environment on k3d, not Minikube](decisions/0076-k3d-replaces-minikube.md#decision)
   replaces it with k3d.
-- **Migrating existing Minikube data.** ADR 0076 has no migration path for
+- **Migrating existing Minikube data.** [Run the local environment on k3d, not Minikube](decisions/0076-k3d-replaces-minikube.md) has no migration path for
   existing local data; the operator deletes the old Minikube profile once, by
   hand.
 - **An environment lock held in the cluster.** A Lease was rejected: it cannot guard
   `up` on a missing or stopped cluster, and it needs a working API server
-  ([ADR 0094](decisions/0094-worktrees-sharing-a-cluster-share-its-locks-tags-and-forward.md#decision)).
+  ([Worktrees sharing a cluster share its locks, tags and forward](decisions/0094-worktrees-sharing-a-cluster-share-its-locks-tags-and-forward.md#decision)).
 - **The `kore.local` listener and the 8443 mapping.** They are removed
-  ([ADR 0176](../names-certificates/decisions/0176-the-kore-local-listener-and-the-8443-mapping-are-removed.md#decision));
+  ([The kore.local listener and the 8443 mapping are removed](../names-certificates/decisions/0176-the-kore-local-listener-and-the-8443-mapping-are-removed.md#decision));
   the platform's one host entry point is 443.
 - **A local run counting above `built`.** A capability's rung never rises above
   `built` from local evidence
-  ([ADR 0188](../evidence-activation/decisions/0188-local-proof-clears-a-flag-for-every-non-local-environment.md#decision),
+  ([Local proof clears a flag for every non-local environment](../evidence-activation/decisions/0188-local-proof-clears-a-flag-for-every-non-local-environment.md#decision),
   as the capability status command reads it). A local run may clear a flag for
   another environment only through the release gate.
 - **A local build altering the release lock.** Local builds never alter the
@@ -103,12 +103,12 @@ and the image tag reuse and registry tag pruning that ADR 0094 also decides
 ## Next to other domains
 
 - **Images** owns the registry, the local one included; local signing and
-  publishing into k3d, by digest (ADRs 0015, 0083, 0084, 0087, and 0145 for
+  publishing into k3d, by digest ([Deliver locally signed images by digest into the local cluster](../images/decisions/0015-local-signed-image-delivery.md), [Publish to the registry on k3d through the node's containerd client](../images/decisions/0083-k3d-publishes-through-the-node-containerd-client.md), [Trust the registry CA on k3d through a mounted CA directory](../images/decisions/0084-k3d-registry-trust-through-a-mounted-ca-directory.md), [Cosign reads the pinned kubeconfig from a file descriptor](../images/decisions/0087-cosign-reads-the-pinned-kubeconfig-from-a-file-descriptor.md), and [The local registry is reached by name, and its port-forward is retired](../images/decisions/0145-the-local-registry-is-reached-by-name-and-its-port-forward-is-retired.md) for
   reaching the local registry by name); the local image modules in
   `tools/kore/src/images/`; and the image-policy values. This domain calls them
   and owns none.
 - **Names and certificates** owns `kore.internal`, the platform DNS, the local
-  CA, `kore trust install` and `kore dns install` (ADRs 0013, 0132, 0135, 0175).
+  CA, `kore trust install` and `kore dns install` ([Issue the local TLS certificate before installing the Gateway](../names-certificates/decisions/0013-local-tls-before-gateway.md), [Local names resolve through platform DNS and one loopback entry point](../names-certificates/decisions/0132-local-names-resolve-through-platform-dns-and-one-loopback-entry-point.md), [Pods resolve platform names through the bundled DNS and trust the local CA from a ConfigMap](../names-certificates/decisions/0135-pods-resolve-platform-names-through-the-bundled-dns-and-trust-the-local-ca-from-a-configmap.md), [The local domain is kore.internal and kore.local stays a deprecated alias](../names-certificates/decisions/0175-the-local-domain-is-kore-internal-and-kore-local-stays-a-deprecated-alias.md)).
   This domain's `host-resolver.ts` calls that domain's resolver; the 443 mapping
   rides its `platform-dns` flag.
 - **Name serving** owns the Gateways, their listeners and the Gateway Service
@@ -122,32 +122,32 @@ and the image tag reuse and registry tag pruning that ADR 0094 also decides
   Secrets' charters. The rules behind doctor's k3d checks are this domain's;
   doctor reports them read-only.
 - **Catalog engine** owns the readiness engine and the wait for the API server
-  after k3d starts (ADR 0065). It is dormant too.
+  after k3d starts ([Restart readiness and transient kubectl retry](../catalog-engine/decisions/0065-restart-readiness-and-transient-kubectl-retry.md)). It is dormant too.
 - **Factory delivery loop** owns `session spawn`, which refuses a new writer
-  while the host lease is held (ADR 0094).
+  while the host lease is held ([Worktrees sharing a cluster share its locks, tags and forward](decisions/0094-worktrees-sharing-a-cluster-share-its-locks-tags-and-forward.md)).
 - **Evidence and activation** owns what a local run clears for another
-  environment (ADR 0188) and the flag records.
+  environment ([Local proof clears a flag for every non-local environment](../evidence-activation/decisions/0188-local-proof-clears-a-flag-for-every-non-local-environment.md)) and the flag records.
 - **Secrets** owns what `kore secrets sync` does. This domain holds the local
   SOPS documents in `infra/environments/local/secrets/`, which Secrets' charter
   leaves to the lanes.
 - **Mesh and network security** owns the local `istio-cni` values.
 - **Platform releases** owns the main chart lock that feeds a local proof
-  (ADR 0138), not its counting toward activation.
+  ([Publish signed configuration charts from main for local proofs](../platform-releases/decisions/0138-publish-signed-configuration-charts-from-main-for-local-proofs.md)), not its counting toward activation.
 - **The platform owner** holds the root files, `.sops.yaml` and the context map.
 
 ## Invariants
 
 - **The local environment is one k3d cluster.** Minikube is not its provider
-  ([ADR 0076](decisions/0076-k3d-replaces-minikube.md#decision)).
+  ([Run the local environment on k3d, not Minikube](decisions/0076-k3d-replaces-minikube.md#decision)).
 - **One environment lock per cluster, a host file.** Mutations wait for a live
   holder, then are refused naming it; the lock is never a Lease in the cluster
-  ([ADR 0094](decisions/0094-worktrees-sharing-a-cluster-share-its-locks-tags-and-forward.md#decision);
+  ([Worktrees sharing a cluster share its locks, tags and forward](decisions/0094-worktrees-sharing-a-cluster-share-its-locks-tags-and-forward.md#decision);
   [AGENTS.md](../../principles/safety/README.md), Idempotent and resumable: mutations
   are serialized per environment).
 - **The host lease comes before the environment lock.** `kore local up` and the
   live integration specs take it first, and `session spawn` refuses a new
   writer while it is held
-  ([ADR 0094](decisions/0094-worktrees-sharing-a-cluster-share-its-locks-tags-and-forward.md#decision)).
+  ([Worktrees sharing a cluster share its locks, tags and forward](decisions/0094-worktrees-sharing-a-cluster-share-its-locks-tags-and-forward.md#decision)).
 - **Every mutation names its environment and its context.** The local context
   is `k3d-kore-local`, named in the overlay, never the current one
   ([Safety principles](../../principles/safety/README.md), Read-only by default, explicit to
@@ -164,13 +164,13 @@ and the image tag reuse and registry tag pruning that ADR 0094 also decides
   ([Platform principles](../../principles/platform/README.md), Deploy often from one trusted release).
 - **Local evidence never counts above `built`.** A capability's rung reads only
   vps evidence above built
-  ([ADR 0188](../evidence-activation/decisions/0188-local-proof-clears-a-flag-for-every-non-local-environment.md#decision);
-  [ADR 0193](../../decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md),
+  ([Local proof clears a flag for every non-local environment](../evidence-activation/decisions/0188-local-proof-clears-a-flag-for-every-non-local-environment.md#decision);
+  [Each domain keeps its own charter, capabilities, glossary and ADRs](../../decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md),
   Refinements of 2026-11-29).
 - **The Gateway's host entry point is 443, through the overlay's declared
   mapping.** The mapping names the node port
-  ([ADR 0085](decisions/0085-k3d-gateway-answers-through-a-node-port.md#decision);
-  [ADR 0176](../names-certificates/decisions/0176-the-kore-local-listener-and-the-8443-mapping-are-removed.md#decision)).
+  ([The k3d Gateway answers through a node port behind the load balancer](decisions/0085-k3d-gateway-answers-through-a-node-port.md#decision);
+  [The kore.local listener and the 8443 mapping are removed](../names-certificates/decisions/0176-the-kore-local-listener-and-the-8443-mapping-are-removed.md#decision)).
 - **Local secrets are never plaintext on disk or in git.** The local SOPS
   documents are encrypted at rest
   ([Platform principles](../../principles/platform/README.md), Secrets live only in the secrets store).
@@ -188,7 +188,7 @@ overlap.
   and probe (`k3d-*`), and the `cluster*` modules the context map gives this
   domain. The backup, export, restore and retained modules stay with Data
   protection; `readiness.ts` stays with the catalog engine.
-- `tools/kore/src/runtime/host-*`: the host lease and the host locks (ADR 0094).
+- `tools/kore/src/runtime/host-*`: the host lease and the host locks ([Worktrees sharing a cluster share its locks, tags and forward](decisions/0094-worktrees-sharing-a-cluster-share-its-locks-tags-and-forward.md)).
 - `tools/kore/src/config/k3d-errors*`: the k3d errors the local lifecycle names.
 - `tools/kore/src/cli/commands-local*`: the `kore local` command module, which
   also holds the trust and secrets commands' module, as their charters record.
@@ -201,7 +201,7 @@ overlap.
 - Not claimed:
   - `tools/kore/src/images/`: the local image modules and the k3d registry
     trust, as the context map's Code line says (Images).
-  - `tools/kore/src/cli/local-chart-lock*`: the local chart lock, which ADR 0138
+  - `tools/kore/src/cli/local-chart-lock*`: the local chart lock, which [Publish signed configuration charts from main for local proofs](../platform-releases/decisions/0138-publish-signed-configuration-charts-from-main-for-local-proofs.md)
     classifies to Platform releases.
   - `tools/kore/src/security/local-ca-trust*`, `platform-cluster-resolution*`
     and `tools/kore/integration/local-platform-names.spec.ts`: Names and
@@ -223,20 +223,20 @@ Local environment files no capability request today.
 
 It uses four domains' decided capabilities, and the context map's Who asks
 whom row names them: Images for local signing and the local registry
-(ADR 0015), Names and certificates for platform DNS and the local CA (ADR 0132),
+([Deliver locally signed images by digest into the local cluster](../images/decisions/0015-local-signed-image-delivery.md)), Names and certificates for platform DNS and the local CA ([Local names resolve through platform DNS and one loopback entry point](../names-certificates/decisions/0132-local-names-resolve-through-platform-dns-and-one-loopback-entry-point.md)),
 the Kore CLI for the command table `kore local` runs in, and the catalog engine
-for the wait after k3d starts (ADR 0065). Each is decided by an accepted ADR,
+for the wait after k3d starts ([Restart readiness and transient kubectl retry](../catalog-engine/decisions/0065-restart-readiness-and-transient-kubectl-retry.md)). Each is decided by an accepted ADR,
 and each use is listed above. None needs a request now.
 
 ## Open questions
 
-- **Who owns the image tag reuse and the registry tag pruning.** ADR 0094
+- **Who owns the image tag reuse and the registry tag pruning.** [Worktrees sharing a cluster share its locks, tags and forward](decisions/0094-worktrees-sharing-a-cluster-share-its-locks-tags-and-forward.md)
   decides both and is classified here. Their flags, `local-image-reuse` and
   `registry-tag-pruning`, apply to local. Their code is Images': the local image
   modules in `tools/kore/src/images/` and the registry chart's delete flag. This
   charter neither claims that code nor lists the two as capabilities. Moving
   either one changes a resource owner, so it goes to the owner as a brief under
-  [ADR 0191](../../decisions/0191-product-scope-and-architecture-reach-the-owner-as-researched-challenged-briefs.md).
+  [Product scope and architecture reach the owner as researched, challenged briefs](../../decisions/0191-product-scope-and-architecture-reach-the-owner-as-researched-challenged-briefs.md).
 - **Values with no merged owner.** The grafana, loki, otel-agent, otel-collector,
   prometheus and tempo values are observability values that the dormant
   Telemetry domain would own by component; platform-config values belong to
@@ -249,24 +249,24 @@ and each use is listed above. None needs a request now.
   behind the load balancer; there it is a port the vps host publishes on the
   tailnet. The pair belongs in the context map's list of terms with two
   meanings, which the platform owns. This charter does not edit it.
-- **The context map's evidence line** for this domain omits ADR 0093, which
+- **The context map's evidence line** for this domain omits [The nightly live proof runs on a hosted Linux runner under bounded timeouts](decisions/0093-the-nightly-live-proof-runs-on-a-hosted-linux-runner-under-bounded-timeouts.md), which
   `classification.yaml` homes here. The platform corrects the map.
 
 ## Decisions
 
 This domain's ADRs, from
 [`docs/decisions/classification.yaml`](../../decisions/classification.yaml):
-[ADR 0060](decisions/0060-tunnel-recovery-on-demand.md), superseded by
-ADR 0076 and decides nothing now;
-[ADR 0076](decisions/0076-k3d-replaces-minikube.md),
-[ADR 0085](decisions/0085-k3d-gateway-answers-through-a-node-port.md)
+[Recover the local tunnel on demand, not with a supervisor](decisions/0060-tunnel-recovery-on-demand.md), superseded by
+[Run the local environment on k3d, not Minikube](decisions/0076-k3d-replaces-minikube.md) and decides nothing now;
+[Run the local environment on k3d, not Minikube](decisions/0076-k3d-replaces-minikube.md),
+[The k3d Gateway answers through a node port behind the load balancer](decisions/0085-k3d-gateway-answers-through-a-node-port.md)
 and
-[ADR 0094](decisions/0094-worktrees-sharing-a-cluster-share-its-locks-tags-and-forward.md)
+[Worktrees sharing a cluster share its locks, tags and forward](decisions/0094-worktrees-sharing-a-cluster-share-its-locks-tags-and-forward.md)
 (`accepted`); and
-[ADR 0093](decisions/0093-the-nightly-live-proof-runs-on-a-hosted-linux-runner-under-bounded-timeouts.md)
+[The nightly live proof runs on a hosted Linux runner under bounded timeouts](decisions/0093-the-nightly-live-proof-runs-on-a-hosted-linux-runner-under-bounded-timeouts.md)
 and
-[ADR 0131](decisions/0131-k3d-publishes-host-ports-on-the-loopback-address.md)
+[k3d publishes host ports on the loopback address](decisions/0131-k3d-publishes-host-ports-on-the-loopback-address.md)
 (`proposed`). They move into `decisions/` here with #2437. It also leans on
-ADRs that other domains decide: ADR 0013, ADR 0015, ADR 0065, ADR 0132,
-ADR 0135, ADR 0175, ADR 0176, ADR 0188, and the platform-wide ADR 0077 on live
+ADRs that other domains decide: [Issue the local TLS certificate before installing the Gateway](../names-certificates/decisions/0013-local-tls-before-gateway.md), [Deliver locally signed images by digest into the local cluster](../images/decisions/0015-local-signed-image-delivery.md), [Restart readiness and transient kubectl retry](../catalog-engine/decisions/0065-restart-readiness-and-transient-kubectl-retry.md), [Local names resolve through platform DNS and one loopback entry point](../names-certificates/decisions/0132-local-names-resolve-through-platform-dns-and-one-loopback-entry-point.md),
+[Pods resolve platform names through the bundled DNS and trust the local CA from a ConfigMap](../names-certificates/decisions/0135-pods-resolve-platform-names-through-the-bundled-dns-and-trust-the-local-ca-from-a-configmap.md), [The local domain is kore.internal and kore.local stays a deprecated alias](../names-certificates/decisions/0175-the-local-domain-is-kore-internal-and-kore-local-stays-a-deprecated-alias.md), [The kore.local listener and the 8443 mapping are removed](../names-certificates/decisions/0176-the-kore-local-listener-and-the-8443-mapping-are-removed.md), [Local proof clears a flag for every non-local environment](../evidence-activation/decisions/0188-local-proof-clears-a-flag-for-every-non-local-environment.md), and the platform-wide [Live proof gates activation, not merge](../../decisions/0077-live-proof-gates-activation-not-merge.md) on live
 proof gating activation.

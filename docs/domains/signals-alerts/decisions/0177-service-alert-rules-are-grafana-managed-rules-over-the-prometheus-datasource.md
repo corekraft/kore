@@ -9,11 +9,11 @@ last-verified: 2026-12-04
 
 Source: [`infra/plans/15-next-horizon.md` § Parked Owner Questions](../../../../infra/plans/15-next-horizon.md#parked-owner-questions)
 
-Refines: [ADR 0128](0128-forward-fired-service-alerts-from-the-metrics-store-to-grafana-s-alert-manager.md)
+Refines: [Forward fired Service alerts from the metrics store to Grafana's alert manager](0128-forward-fired-service-alerts-from-the-metrics-store-to-grafana-s-alert-manager.md)
 
 ## Context
 
-ADR 0128 sent fired Service alerts from the metrics store to Grafana's own
+[Forward fired Service alerts from the metrics store to Grafana's alert manager](0128-forward-fired-service-alerts-from-the-metrics-store-to-grafana-s-alert-manager.md) sent fired Service alerts from the metrics store to Grafana's own
 alert manager, at `/api/alertmanager/grafana` with the Grafana admin password
 read from a mounted file, and kept the Service rules in the metrics store's
 rule file. Grafana 12.3.1 cannot accept pushed alerts: the alert POST answers
@@ -21,7 +21,7 @@ rule file. Grafana 12.3.1 cannot accept pushed alerts: the alert POST answers
 and the live delivery proof (#1118, 2026-11-22) failed at `alert not forwarded`
 with Prometheus sending every alert to a 400 (#1118). The source of Grafana 9.5
 through 13.3 shows that the only alert POST route proxies to an Alertmanager
-data source, so no version in that range receives pushed alerts. ADR 0128 had
+data source, so no version in that range receives pushed alerts. [Forward fired Service alerts from the metrics store to Grafana's alert manager](0128-forward-fired-service-alerts-from-the-metrics-store-to-grafana-s-alert-manager.md) had
 rejected Grafana-managed rules because the Service rules would then live in two
 places; the owner decided on 2026-11-22 to take that option, with a single owner
 for the Service rules.
@@ -43,7 +43,7 @@ for the Service rules.
 - **The gate is unchanged.** Under `platform-portal` and an address only; every
   other environment renders as before.
 
-This refines ADR 0128: its forwarding target, its Service rule owner, its mounts
+This refines [Forward fired Service alerts from the metrics store to Grafana's alert manager](0128-forward-fired-service-alerts-from-the-metrics-store-to-grafana-s-alert-manager.md): its forwarding target, its Service rule owner, its mounts
 and its admin password are replaced. Its notify-only label and its gate stay.
 
 ## Consequences
@@ -61,7 +61,7 @@ and its admin password are replaced. Its notify-only label and its gate stay.
 
 Recorded from the owner's decision on
 [#3074](https://github.com/corekraft/kore/issues/3074), option (a), approved
-on 2026-12-03. [ADR 0182](0182-platform-alerts-for-external-dns-and-certificates-are-grafana-managed-rules.md)
+on 2026-12-03. [Platform alerts for external-dns and certificates are Grafana-managed rules](0182-platform-alerts-for-external-dns-and-certificates-are-grafana-managed-rules.md)
 names #3074 as the separate brief that its Consequences wait for, and this
 refinement is that decision. It refines the Prometheus bullet of the Decision
 above and leaves the rest of this ADR standing.
@@ -84,10 +84,10 @@ above and leaves the rest of this ADR standing.
   them, with a rendered-output test that fails if a rule is dropped. Each flag
   turns on only after a recorded live run.
 - **Why.** Every platform alert then has one owner and one route, Grafana
-  (ADRs 0128 and 0177), and no second destination. The cost is that, once the
+  ([Forward fired Service alerts from the metrics store to Grafana's alert manager](0128-forward-fired-service-alerts-from-the-metrics-store-to-grafana-s-alert-manager.md) and [Service alert rules are Grafana-managed rules over the Prometheus datasource](0177-service-alert-rules-are-grafana-managed-rules-over-the-prometheus-datasource.md)), and no second destination. The cost is that, once the
   flags are on, collector and disk alerts send email to the operator that
   notify nobody today.
-- **ADR 0114 is not changed here.** Its sentence that Alertmanager serves
+- **[Give the platform organization default dashboards, notify-only alerts and default retention](0114-give-the-platform-organization-default-dashboards-notify-only-alerts-and-default-retention.md) is not changed here.** Its sentence that Alertmanager serves
   operator alerts from the platform rule files describes the route this
   refinement leaves. After the move the platform rule file holds recording
   rules only, so that sentence would need its own refinement; this one does
@@ -116,17 +116,17 @@ ADR standing.
   the verdict, and the owner is not assured of hearing.
 - **Scope.** This serves #1530's refuted and inconclusive verdicts. It does not
   serve #1622 or #2067, or any event that is not a verdict. Those are decided in
-  [ADR 0214](0214-one-shared-push-target-takes-pushed-events-for-notify-only-alerts-with-no-second-contact-point.md).
+  [One shared push target takes pushed events for notify-only alerts, with no second contact point](0214-one-shared-push-target-takes-pushed-events-for-notify-only-alerts-with-no-second-contact-point.md).
 - **Decided, not built.** The build adds the route behind a new flag that is
   off in every overlay, so the chart renders byte-identical to main until a
   recorded live proof turns it on
-  ([ADR 0077](../../../decisions/0077-live-proof-gates-activation-not-merge.md#decision)).
+  ([Live proof gates activation, not merge](../../../decisions/0077-live-proof-gates-activation-not-merge.md#decision)).
   How long verdict ConfigMaps are kept is not decided. They stay until a later
   destruction decision.
 
 ## Refinements (2026-12-06, the window token, #3485)
 
-Recorded from the advisor's decision on #3258 under ADR 0222 rule 2. It changes
+Recorded from the advisor's decision on #3258 under [The owner keeps only money](../../../decisions/0222-the-owner-keeps-only-money.md) rule 2. It changes
 the name of a verdict ConfigMap that the 2026-12-04 refinement fixed, and leaves
 the rest of this ADR standing.
 
@@ -145,7 +145,7 @@ the rest of this ADR standing.
 - **The rule keeps its regex.** Its name pattern already admits the token, and
   it still selects a ConfigMap named without one, so a verdict written before
   this refinement still notifies.
-- **Who writes the name.** ADR 0226 decides the writer's name function. The
+- **Who writes the name.** [A no-default brief the owner does not keep goes to the advisor](../../../decisions/0226-a-no-default-brief-the-owner-does-not-keep-goes-to-the-advisor.md) decides the writer's name function. The
   writer takes the window's start stamp as its input. PR #3477 builds it and is
   not merged yet. The two changes do not wait on each other.
 - **Decided, not built.** The flag `window-verdict-alerts` stays off in every

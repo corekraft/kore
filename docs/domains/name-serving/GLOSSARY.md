@@ -41,7 +41,7 @@ _Avoid_: Ingress controller, load balancer
 
 **Gateway class**:
 The implementation that serves a Gateway: agentgateway with
-`ingress-agentgateway` on, Istio's otherwise (ADR 0081). A **Class change**
+`ingress-agentgateway` on, Istio's otherwise ([agentgateway replaces Istio ingress](decisions/0081-agentgateway-replaces-istio-ingress.md)). A **Class change**
 moves a Gateway from one to the other.
 _Avoid_: Ingress class, gateway provider
 
@@ -66,7 +66,7 @@ _Avoid_: Virtual host, server block
 **ListenerSet**:
 A Gateway API object in a suborg namespace that adds **Listeners** to a
 platform Gateway, which admits it only from a namespace carrying the
-**Shared-gateway label** (ADR 0159, accepted).
+**Shared-gateway label** ([Services attach to the platform Gateways through ListenerSets and hostname claims](decisions/0159-services-attach-to-the-platform-gateways-through-listener-sets-and-hostname-claims.md), accepted).
 _Avoid_: Per-service Gateway, listener patch
 
 **Route**:
@@ -78,38 +78,38 @@ _Avoid_: Ingress rule, virtual service
 **Default host**:
 `<service>.<organization>.<platform domain>`: the host every delivered service
 is served at before it claims any other, inside its organization's default
-zone. The _platform domain_ is Names and certificates' term (ADR 0042).
+zone. The _platform domain_ is Names and certificates' term ([Bring organization domains by delegation, with one platform default zone each](../names-certificates/decisions/0042-organization-domains-by-delegation.md)).
 _Avoid_: Service URL, default domain
 
 **Shared Gateway**:
 The **Platform Gateway** with the platform organization's wildcard listener,
 to which a service's route attaches in place of its own Gateway, behind
-`platform-shared-gateway` (ADR 0133, accepted).
+`platform-shared-gateway` ([The platform owns the Gateway, its listeners and its certificate; charts own routes only](decisions/0133-the-platform-owns-the-gateway-its-listeners-and-its-certificate-charts-own-routes-only.md), accepted).
 _Avoid_: Common gateway, platform ingress
 
 **Shared-gateway label**:
 `platform.kore.dev/shared-gateway: "true"` on a namespace the platform owns.
 With `platform-shared-gateway` on, the **Shared Gateway** admits routes only
-from namespaces that carry it (ADR 0134, accepted). A preventive layer, not
+from namespaces that carry it ([The shared Gateway admits routes only from platform-labelled namespaces](decisions/0134-the-shared-gateway-admits-routes-only-from-platform-labelled-namespaces.md), accepted). A preventive layer, not
 a boundary on its own.
 _Avoid_: Tenant label, gateway selector
 
 **Database listener**:
 The `postgres` listener on the **Shared Gateway**: port 5432, TLS passthrough,
 so each database keeps its own certificate, behind `database-routes`
-(ADR 0136, accepted).
+([The shared Gateway serves database routes on a loopback 5432 passthrough listener behind database-routes](decisions/0136-the-shared-gateway-serves-database-routes-on-a-loopback-5432-passthrough-listener-behind-database-routes.md), accepted).
 _Avoid_: Postgres ingress, database port forward
 
 **Internal Gateway**:
 The Gateway that answers only on the tailnet. Every service is reachable
 through it by default, and every platform name lives behind it. It keeps the
-name `kore-gateway` (ADR 0160, accepted).
+name `kore-gateway` ([vps has an internal Gateway on the tailnet and an external Gateway on public 443](decisions/0160-vps-has-an-internal-gateway-on-the-tailnet-and-an-external-gateway-on-public-443.md), accepted).
 _Avoid_: Private gateway, tailnet gateway
 
 **External Gateway**:
 The Gateway that answers on the public internet, `kore-gateway-external`. A
 service reaches it only when its record says so, and only for the hostnames it
-claims; it carries HTTPS routes only (ADR 0160, accepted).
+claims; it carries HTTPS routes only ([vps has an internal Gateway on the tailnet and an external Gateway on public 443](decisions/0160-vps-has-an-internal-gateway-on-the-tailnet-and-an-external-gateway-on-public-443.md), accepted).
 _Avoid_: Public gateway, edge gateway
 
 **Platform name**:
@@ -121,13 +121,13 @@ _Avoid_: System hostname, infrastructure name
 **Internal name**:
 The name every service has under the _internal zone_ of its suborg, which
 is Names and certificates' term: `<service>.<suborg>.<internal domain>`. It
-never reaches public DNS (ADR 0159, accepted).
+never reaches public DNS ([Services attach to the platform Gateways through ListenerSets and hostname claims](decisions/0159-services-attach-to-the-platform-gateways-through-listener-sets-and-hostname-claims.md), accepted).
 _Avoid_: Private name, tailnet name
 
 **Hostname claim**:
 A hostname a service lists in its record so the platform serves it. The first
 claim merged wins and holds the name exclusively until the record or its
-suborg is removed (ADR 0159, accepted).
+suborg is removed ([Services attach to the platform Gateways through ListenerSets and hostname claims](decisions/0159-services-attach-to-the-platform-gateways-through-listener-sets-and-hostname-claims.md), accepted).
 _Avoid_: Hostname request, domain registration
 
 **Reserved name**:
@@ -136,7 +136,7 @@ A label no service may claim and no suborg may take, kept in
 _Avoid_: Blocked name, protected name
 
 **Hostname owner**:
-The one organization, and under ADR 0159 the one suborg, that holds a host.
+The one organization, and under [Services attach to the platform Gateways through ListenerSets and hostname claims](decisions/0159-services-attach-to-the-platform-gateways-through-listener-sets-and-hostname-claims.md) the one suborg, that holds a host.
 The hostname-ownership constraint reports a route whose host is outside its
-owner's zones or held by another (ADR 0042).
+owner's zones or held by another ([Bring organization domains by delegation, with one platform default zone each](../names-certificates/decisions/0042-organization-domains-by-delegation.md)).
 _Avoid_: Host tenant, route owner

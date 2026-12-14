@@ -1,6 +1,6 @@
 ---
 status: accepted
-summary: Refines ADR 0121: a stalled step goes from the factory orchestrator role to the advisor with a fixed handoff, in place of a judgment pane; the sequencer stays deterministic and automatic approval stays.
+summary: Refines "The Orchestrator is a tick with judgment panes": a stalled step goes from the factory orchestrator role to the advisor with a fixed handoff, in place of a judgment pane; the sequencer stays deterministic and automatic approval stays.
 date: 2026-11-23
 last-verified: 2026-11-23
 ---
@@ -9,14 +9,14 @@ last-verified: 2026-11-23
 
 Source: [`infra/plans/11-agent-delivery-loop.md` § Step 6](../../../../infra/plans/11-agent-delivery-loop.md#step-6-orchestrator-and-concierge)
 
-Refines: [ADR 0121](0121-the-orchestrator-is-a-tick-with-judgment-panes.md)
+Refines: [The Orchestrator is a tick with judgment panes](0121-the-orchestrator-is-a-tick-with-judgment-panes.md)
 
 ## Context
 
-ADR 0121 gives each step a tool cannot decide to a fresh Sonnet judgment pane
+[The Orchestrator is a tick with judgment panes](0121-the-orchestrator-is-a-tick-with-judgment-panes.md) gives each step a tool cannot decide to a fresh Sonnet judgment pane
 that ends with a plan. The factory role set graduated from the herdr lab
 (`.claude/factory/`) splits that work: the orchestrator routes, and the advisor
-(ADR 0120) decides. In the lab, an orchestrator that guessed a recovery route,
+([Recommended decisions go to an advisor, reserved decisions to the owner](0120-recommended-decisions-go-to-an-advisor-reserved-decisions-to-the-owner.md)) decides. In the lab, an orchestrator that guessed a recovery route,
 relaunched an exhausted writer or treated a recommendation as dispatch
 permission was the recurring failure; a fixed handoff to the advisor removed it.
 
@@ -24,7 +24,7 @@ permission was the recurring failure; a fixed handoff to the advisor removed it.
 
 - **The sequencer stays deterministic.** `orchestrate tick` keeps every defined handoff and still
   calls no model for a step a rule decides.
-- **A stalled step goes to the advisor.** Where ADR 0121 spawns a judgment
+- **A stalled step goes to the advisor.** Where [The Orchestrator is a tick with judgment panes](0121-the-orchestrator-is-a-tick-with-judgment-panes.md) spawns a judgment
   pane, the sequencer spawns the factory `orchestrator` role. It sends the advisor
   one handoff: the ticket's acceptance criteria, the stop reason as reported,
   the branch and diff from the writer's handoff, and what is edited, verified,
@@ -38,7 +38,7 @@ permission was the recurring failure; a fixed handoff to the advisor removed it.
   by `harness approve`, as today; only that label authorizes dispatch, and only
   the sequencer dispatches.
 - **A flag guards it.** Behind `factory-orchestrator` (off). Until it is on,
-  ADR 0121's judgment panes run unchanged.
+  [The Orchestrator is a tick with judgment panes](0121-the-orchestrator-is-a-tick-with-judgment-panes.md)'s judgment panes run unchanged.
 
 ## Consequences
 

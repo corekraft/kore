@@ -76,7 +76,7 @@ the environment's `features:` map.
 
 ## Refinement 2026-11-23: an app flag is proven by platform evidence
 
-Source: [GitHub issue #1532](https://github.com/corekraft/kore/issues/1532), under [#1510](https://github.com/corekraft/kore/issues/1510) and [#1486](https://github.com/corekraft/kore/issues/1486); [ADR 0174](../domains/evidence-activation/decisions/0174-the-platform-turns-an-app-flag-on-from-evidence-it-collected-itself.md) sets the evidence.
+Source: [GitHub issue #1532](https://github.com/corekraft/kore/issues/1532), under [#1510](https://github.com/corekraft/kore/issues/1510) and [#1486](https://github.com/corekraft/kore/issues/1486); [The platform turns an app flag on from evidence it collected itself](../domains/evidence-activation/decisions/0174-the-platform-turns-an-app-flag-on-from-evidence-it-collected-itself.md) sets the evidence.
 
 An app flag is not a `features:` entry in an overlay. Its state is a map in the
 app's record in git, which Argo renders into a file the app mounts. Reading the
@@ -91,4 +91,4 @@ no service, only a file.
   proven by a live run or an owner waiver.
 - Why this changed: a harness outcome closes a numbered idea once, and an app
   flag is activated far more often, so the idea shape cannot carry it. The
-  evidence rules sit in ADR 0174.
+  evidence rules sit in [The platform turns an app flag on from evidence it collected itself](../domains/evidence-activation/decisions/0174-the-platform-turns-an-app-flag-on-from-evidence-it-collected-itself.md).

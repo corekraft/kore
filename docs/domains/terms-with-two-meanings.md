@@ -20,7 +20,7 @@ these is a recommended merge.
   release, as in Database change safety's _contract release_ and _last-used
   release_.
 - **Resume:** the engine's resume of a partial run (Catalog engine, _resume_,
-  ADR 0063); an interrupted operation the Kore CLI keeps in its journal (Kore
+  [Release-only `app up` and verified cleanup before resume](catalog-engine/decisions/0063-lifecycle-resume-and-release-only-app-up.md)); an interrupted operation the Kore CLI keeps in its journal (Kore
   CLI).
 - **Rollout:** how an app flag is exposed, with its criteria (App flags,
   _rollout_); a run that brings an environment to a release (Platform releases,
@@ -31,21 +31,21 @@ these is a recommended merge.
   loop, _shape_); a schema change that removes what an earlier release stopped
   using (Database change safety, _contract migration_ and _contract release_).
 - **Outcome:** the observed result that closes an idea. Outcomes are Factory
-  delivery loop's (ADR 0079); what a verification outcome proves is Evidence
+  delivery loop's ([Ideas and outcomes are markdown records mirrored to issues](factory/decisions/0079-idea-and-outcome-records.md)); what a verification outcome proves is Evidence
   and activation's, such as one activation window's verdict for an app flag
   (_app flag outcome_).
 - **Window:** the time a host may take its one outage (Host and node,
   _maintenance window_); the period the platform reads an app flag's evidence
   (Evidence and activation, _activation window_).
 - **Tier:** the model and effort a role runs at (Factory delivery loop); a data
-  service's tenancy level (Data services, ADR 0048).
+  service's tenancy level (Data services, [Tier data services between per-claim instances, shared stores, and dedicated tenant stores](data-services/decisions/0048-data-service-tenancy-tiers.md)).
 - **Gateway:** the internal or external ingress Gateway (Name serving); the
-  central OpenTelemetry Collector that receives OTLP (Telemetry, ADR 0019).
+  central OpenTelemetry Collector that receives OTLP (Telemetry, [Wire telemetry as separate pipelines with bounded cardinality](telemetry/decisions/0019-telemetry-pipeline-wiring.md)).
 - **Candidate:** an image digest built and signed but not yet deployed
   (Images and App release pipeline); the ruleset that audit rules sync into
-  before promotion (Factory delivery loop, ADR 0090).
+  before promotion (Factory delivery loop, [The main ruleset stays active and audit rules sync into a candidate ruleset](factory/decisions/0090-the-main-ruleset-stays-active-and-audit-rules-sync-into-a-candidate-ruleset.md)).
 - **Claim:** a component's claim on CRD groups, and the claims that bind later
-  (Catalog engine, _claim_, ADRs 0057 and 0086); an app's request for one
+  (Catalog engine, _claim_, [Own runtime-installed CRDs by API group, and audit them in status](catalog-engine/decisions/0057-runtime-crd-ownership.md) and [Resources-only releases do not wait on claims that bind later](catalog-engine/decisions/0086-resources-only-releases-do-not-wait-on-claims-that-bind-later.md)); an app's request for one
   PostgreSQL database (Data services, _database claim_, the
   [shared term](shared-domain-terms-operator-portal-to-kore-cli.md#from-data-services)).
 - **Flag:** a command-line option such as `--json` (Kore CLI, _command-line
@@ -64,7 +64,7 @@ these is a recommended merge.
   _app repository_).
 - **Enrollment:** putting a namespace or pod in the ambient mesh with its label
   (Mesh and network security, _mesh enrollment_); Images' inclusion label for
-  Policy Controller image admission (ADR 0056), which is not mesh enrollment.
+  Policy Controller image admission ([Inventory running platform images before the gate opens](images/decisions/0056-platform-image-inventory.md)), which is not mesh enrollment.
 - **Freshness:** whether old proof still fits a candidate (Evidence and
   activation, _evidence freshness_); a backup's last-success record (Data
   protection and recovery, _freshness record_).

@@ -9,11 +9,11 @@ last-verified: 2026-11-14
 
 Source: [`infra/plans/11-agent-delivery-loop.md` § Step 5](../../../../infra/plans/11-agent-delivery-loop.md#step-5-judge-and-merge)
 
-Refines: ADR 0099
+Refines: [The judge precheck treats developer tooling as no behaviour change](0099-the-judge-precheck-treats-developer-tooling-as-no-behaviour-change.md)
 
 ## Context
 
-ADR 0099 and the rules that followed it made the precheck judge a diff against
+[The judge precheck treats developer tooling as no behaviour change](0099-the-judge-precheck-treats-developer-tooling-as-no-behaviour-change.md) and the rules that followed it made the precheck judge a diff against
 its declared pattern. For `expand-contract`, only an additive diff passed. A
 contract step removes lines, so no contract could pass, even when its expand
 step had shipped and been proven. The owner decided on 2026-11-14, on PR #584,

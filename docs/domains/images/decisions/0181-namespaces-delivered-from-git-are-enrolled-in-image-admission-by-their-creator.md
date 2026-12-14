@@ -9,11 +9,11 @@ last-verified: 2026-11-23
 
 Source: [`infra/plans/15-next-horizon.md` § Step 4](../../../../infra/plans/15-next-horizon.md#step-4-golden-path-templates)
 
-Refines: [ADR 0032](0032-application-namespace-image-admission.md) (its "`kore app up` enrolls every application namespace" holds for the namespaces `kore app up` creates; this ADR covers the namespaces git delivers), and [ADR 0028](0028-image-trust-authority.md) (no namespace is opted in there).
+Refines: [Application namespace image admission](0032-application-namespace-image-admission.md) (its "`kore app up` enrolls every application namespace" holds for the namespaces `kore app up` creates; this ADR covers the namespaces git delivers), and [The image trust authority](0028-image-trust-authority.md) (no namespace is opted in there).
 
 ## Context
 
-ADR 0032 enrols an application namespace in Sigstore admission in one place:
+[Application namespace image admission](0032-application-namespace-image-admission.md) enrols an application namespace in Sigstore admission in one place:
 `kore app up` labels the namespace it applies, and reads the label back. The
 golden-path namespaces (`<service>--<environment>`) are created by something
 else. The golden-path ApplicationSet creates them through Argo CD's
@@ -35,7 +35,7 @@ at all, which blocked the live proof of admission by digest.
   label only while that flag is on. With the flag off, the rendered output carries
   no enrolment label, so the flag off changes nothing.
 - **`kore app up` still enrols application namespaces.** Its mandatory enrolment
-  (ADR 0032) is unchanged. It creates the application namespace from the CLI, not
+  ([Application namespace image admission](0032-application-namespace-image-admission.md)) is unchanged. It creates the application namespace from the CLI, not
   from git, so it stays the enroller of those namespaces.
 - **The label is confined to the two creators.** The repository carries the
   enrolment label in those two creator templates and nowhere else in the charts

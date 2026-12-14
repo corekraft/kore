@@ -9,13 +9,13 @@ last-verified: 2026-11-16
 
 Source: [`infra/plans/2-implementation.md` § Step 10](../../../../infra/plans/2-implementation.md#step-10-storage-and-postgresql-platform-api)
 
-Refines: [ADR 0020](../../data-services/decisions/0020-postgresql-api-scoped-rbac-status-and-retention.md), [ADR 0003](../../../decisions/0003-separate-claims-and-retain-data.md)
+Refines: [Scope PostgreSQL API permissions, status, and retained-data discovery](../../data-services/decisions/0020-postgresql-api-scoped-rbac-status-and-retention.md), [Separate claims from workloads and retain data by default](../../../decisions/0003-separate-claims-and-retain-data.md)
 
-> Refined by [ADR 0076](../../local-environment/decisions/0076-k3d-replaces-minikube.md): the local environment runs on k3d, not Minikube.
+> Refined by [Run the local environment on k3d, not Minikube](../../local-environment/decisions/0076-k3d-replaces-minikube.md): the local environment runs on k3d, not Minikube.
 
 ## Context
 
-ADR 0020 found retained data through labeled `PostgreSQLInstance` claims and
+[Scope PostgreSQL API permissions, status, and retained-data discovery](../../data-services/decisions/0020-postgresql-api-scoped-rbac-status-and-retention.md) found retained data through labeled `PostgreSQLInstance` claims and
 labeled PVCs. A `Retain` volume outlives its claim: once the claim and PVCs are
 deleted, the PersistentVolume stays as `Released`, carries no retention label,
 and has no claim to find it by. Discovery then reported nothing, so

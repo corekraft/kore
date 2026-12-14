@@ -1,7 +1,7 @@
 # Workload Defaults at Admission
 
 The Gatekeeper constraint `kore-workload-defaults` audits application workloads
-against the runtime defaults of [ADR 0154](../decisions/0154-workloads-run-two-replicas-roll-out-one-surge-pod-at-a-time-and-keep-a-disruption-budget.md),
+against the runtime defaults of [Workloads run two replicas, roll out one surge pod at a time and keep a disruption budget](../decisions/0154-workloads-run-two-replicas-roll-out-one-surge-pod-at-a-time-and-keep-a-disruption-budget.md),
 so the guarantee holds whatever rendered the workload. Decided on issue
 [#1526](https://github.com/corekraft/kore/issues/1526) (comment 7126300541).
 
@@ -12,13 +12,13 @@ PodDisruptionBudget and HorizontalPodAutoscaler inventory from the one Gatekeepe
 every overlay too, and `workload-defaults-admission` and `platform-hostname-ownership`
 both require it. It ships in **dryrun**:
 it reports violations and refuses nothing. Promotion to enforce follows
-[ADR 0072](../domains/policy/decisions/0072-constraint-promotion-procedure.md) and
+[A repeatable constraint promotion and rollback procedure](../domains/policy/decisions/0072-constraint-promotion-procedure.md) and
 [policy-changes.md](policy-changes.md).
 
 ## Where it applies
 
 App namespaces only: the constraint matches namespaces that carry the activation
-label `platform.kore.dev/activation-generation` (ADR 0054), with the platform's
+label `platform.kore.dev/activation-generation` ([The application admission gate, closed at the end of the foundation](../domains/policy/decisions/0054-application-admission-gate-closed-at-foundation.md)), with the platform's
 system namespaces listed as a second line of defence. Platform charts are not
 application workloads, so an observability or kube-system workload is never
 checked.
@@ -30,8 +30,8 @@ checked.
 | Replicas          | `spec.replicas` present and below 2, except the sign-in BFF (below); or `spec.replicas` absent with no HorizontalPodAutoscaler whose `minReplicas` is 2 or more targeting the workload | two replicas ([runtime defaults](../decisions/0154-workloads-run-two-replicas-roll-out-one-surge-pod-at-a-time-and-keep-a-disruption-budget.md))                               | Deployment, StatefulSet                          |
 | Disruption budget | no PodDisruptionBudget whose `selector.matchLabels` match the pod template labels, or a matching one whose `maxUnavailable` is not 1 (`minAvailable` is refused)                       | a budget per workload, `maxUnavailable: 1` ([runtime defaults](../decisions/0154-workloads-run-two-replicas-roll-out-one-surge-pod-at-a-time-and-keep-a-disruption-budget.md)) | Deployment, StatefulSet                          |
 | Rolling update    | `strategy.rollingUpdate.maxUnavailable` that is not `0` or `"0%"`; an absent field means 25 percent and is refused                                                                     | `maxUnavailable: 0` ([runtime defaults](../decisions/0154-workloads-run-two-replicas-roll-out-one-surge-pod-at-a-time-and-keep-a-disruption-budget.md))                        | Deployment                                       |
-| Memory            | a container whose memory request is absent or differs from its memory limit                                                                                                            | request equals limit (ADR 0152)                                                                                                                                                | Deployment, StatefulSet, DaemonSet, Job, CronJob |
-| Priority          | any `priorityClassName`, the kore-owned class included                                                                                                                                 | the default class (ADR 0152)                                                                                                                                                   | Deployment, StatefulSet, DaemonSet, Job, CronJob |
+| Memory            | a container whose memory request is absent or differs from its memory limit                                                                                                            | request equals limit ([One-node capacity is a declared budget that quotas enforce, and memory favours the cluster](../domains/host-node/decisions/0152-one-node-capacity-is-a-declared-budget-that-quotas-enforce-and-memory-favours-the-cluster.md))                                                                                                                                                | Deployment, StatefulSet, DaemonSet, Job, CronJob |
+| Priority          | any `priorityClassName`, the kore-owned class included                                                                                                                                 | the default class ([One-node capacity is a declared budget that quotas enforce, and memory favours the cluster](../domains/host-node/decisions/0152-one-node-capacity-is-a-declared-budget-that-quotas-enforce-and-memory-favours-the-cluster.md))                                                                                                                                                   | Deployment, StatefulSet, DaemonSet, Job, CronJob |
 
 A budget selects pods only through `selector.matchLabels`; a budget with no
 `matchLabels` selects nothing, so it does not satisfy the rule. `matchExpressions`
@@ -57,7 +57,7 @@ rendered it. The exemption is narrow and visible in the manifest, and the
 follow-up below may count the labelled workloads.
 
 While `golden-path-bff-shared-session` is on, the chart writes no label and the
-signed-in BFF is held to the replica rule like every other workload (ADR 0184).
+signed-in BFF is held to the replica rule like every other workload ([The golden-path BFF keeps its session in the platform PostgreSQL database](../domains/golden-path/decisions/0184-the-golden-path-bff-keeps-its-session-in-the-platform-postgresql-database.md)).
 The exemption then matches nothing. It stays for the flag-off render, which
 still carries the label.
 
@@ -81,7 +81,7 @@ Do not promote until these hold:
 2. The golden-path chart renders memory requests equal to limits. Today it sets
    none, so the memory rule refuses every golden-path workload on the current
    tree. That is a finding, not a regression: the constraint is in audit mode.
-3. A recorded audit shows zero violations for the environment, as ADR 0072
+3. A recorded audit shows zero violations for the environment, as [A repeatable constraint promotion and rollback procedure](../domains/policy/decisions/0072-constraint-promotion-procedure.md)
    requires, and the flag's live outcome is recorded before `workload-defaults-admission`
    turns on ([A change activates in stages, each on proof](../principles/platform/change-activates-in-stages.md)).
 

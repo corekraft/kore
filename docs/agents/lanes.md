@@ -37,7 +37,7 @@ cutover, `harness lanes sync` (merged in #2340) replaces `bd-sync.py`.
   capacity, appmodel, delivery, backup, dns, ingress, local.
 - **Feature check:** `harness plan graph-check <parent>` reads a feature's
   issues and every issue they are blocked by, prints the critical path, and
-  fails on a cycle or a finding (ADR 0192). `plan graph-check --from <file>`
+  fails on a cycle or a finding ([Work is shaped as decision, contract, flagged implementation, live proof and activation](../decisions/0192-work-is-shaped-as-decision-contract-flagged-implementation-live-proof-and-activation.md)). `plan graph-check --from <file>`
   checks a draft graph before any issue is filed. `plan graph-check --all`
   checks every open issue as one graph. Its guardrail `graph-check-whole` is
   not in the inventory yet, so the check is audit: it reports and exits 0, and
@@ -47,7 +47,7 @@ cutover, `harness lanes sync` (merged in #2340) replaces `bd-sync.py`.
   way. `--measure` adds the trial's three numbers (chain depth, parallel items
   and live gates) for a feature or a label, and `--json` writes them as a
   record; `--baseline <file>` reads that record back and evaluates the trial
-  gate (two of three targets, ADR 0192 and plan 18 Step 3).
+  gate (two of three targets, [Work is shaped as decision, contract, flagged implementation, live proof and activation](../decisions/0192-work-is-shaped-as-decision-contract-flagged-implementation-live-proof-and-activation.md) and plan 18 Step 3).
 
 ## Lane lead: never edit code yourself
 
@@ -83,10 +83,10 @@ graph's hot-file edges already enforce this; re-check before claiming).
 N --json body,comments`).
    - **Advisor decisions** in the comments override the body.
    - **Stale or obviously done** (criteria already met in main): comment the
-     proof and close it (ADR 0097 permitting), or move on.
+     proof and close it ([An outcome issue closes on recorded proof, not on merge](../decisions/0097-an-outcome-issue-closes-on-recorded-proof-not-on-merge.md) permitting), or move on.
    - **Open decision:** send it to the advisor (`H decision make`, see
      `--help`).
-   - **Reserved decision** (ADR 0120: destruction, credentials, external
+   - **Reserved decision** ([Recommended decisions go to an advisor, reserved decisions to the owner](../domains/factory/decisions/0120-recommended-decisions-go-to-an-advisor-reserved-decisions-to-the-owner.md): destruction, credentials, external
      actions, flag activation, reversing an accepted ADR): use `H decision
 ask --idea <n>`, or `H decision ask --issue <n>` for a plain ticket with no
      idea record. That labels the issue, and you skip it.
@@ -171,7 +171,7 @@ wait <pr>`). If no PR exists yet, run `hc wait kore-lanes --timeout 1800` and
 - Reach `kore-vps` (only the main session on the Mac does, one slot at a time), or dispatch
   `live.yml`, the nightly or a release.
 - Touch another lane's tickets.
-- Edit `AGENTS.md` or ADR 0120 outside a ticket that says so.
+- Edit `AGENTS.md` or [Recommended decisions go to an advisor, reserved decisions to the owner](../domains/factory/decisions/0120-recommended-decisions-go-to-an-advisor-reserved-decisions-to-the-owner.md) outside a ticket that says so.
 - Stop or restart the hc core, or close a terminal you did not start.
 
 ### Reporting and the end
@@ -193,7 +193,7 @@ coordinator stops. The proposal starts and stops nothing.
 A researcher, challenger or judge spawned for an item with a `product-<slug>`
 label gets that product's domain documents in its brief: the charter, the
 capabilities and the glossary under `docs/domains/<slug>/`, read through the kb
-records ([ADR 0193](../decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md)).
+records ([Each domain keeps its own charter, capabilities, glossary and ADRs](../decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md)).
 The spawn finds the item's product from its `--idea`. An item with no product
 label, or a product with no folder such as a cross-domain product, names no
 document. So no standing pane holds a product's expertise; its documents do.

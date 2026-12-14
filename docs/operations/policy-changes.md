@@ -1,12 +1,12 @@
 # Policy Change Review, Promotion, Rollback, and Exemptions
 
 Two policy systems act on a cluster: Gatekeeper constraints
-([ADR 0017](../domains/policy/decisions/0017-gatekeeper-policy-families-audit-first.md)) and the
+([Gatekeeper policy families ship in audit mode, tested with gator](../domains/policy/decisions/0017-gatekeeper-policy-families-audit-first.md)) and the
 OPA authorizer bundle behind Istio
-([ADR 0014](../domains/identity/decisions/0014-native-identity-before-opa.md),
-[ADR 0018](../domains/identity/decisions/0018-opa-bundle-chart-single-source.md)); image
+([Enforce workload identity natively before OPA](../domains/identity/decisions/0014-native-identity-before-opa.md),
+[Deploy the tested OPA bundle from the chart](../domains/identity/decisions/0018-opa-bundle-chart-single-source.md)); image
 admission is a third, owned by Sigstore Policy Controller
-([ADR 0032](../domains/images/decisions/0032-application-namespace-image-admission.md)).
+([Application namespace image admission](../domains/images/decisions/0032-application-namespace-image-admission.md)).
 Commands are written as `kore ...` (see the [operator guide](../guides/operator.md)).
 
 ## Review
@@ -37,7 +37,7 @@ describes the workflow.
 Every Gatekeeper constraint ships with `enforcementAction: dryrun`. Promote one
 constraint at a time (a pull request per constraint). The commands edit the
 repository only; they never touch a cluster
-([ADR 0072](../domains/policy/decisions/0072-constraint-promotion-procedure.md)).
+([A repeatable constraint promotion and rollback procedure](../domains/policy/decisions/0072-constraint-promotion-procedure.md)).
 
 1. **Audit.** Read the constraint's audit on the live cluster and record it:
 
@@ -63,7 +63,7 @@ repository only; they never touch a cluster
 
 Image admission follows the same order with a different lever: `trust.mode:
 warn` admits with a warning, `enforce` denies
-([ADR 0032](../domains/images/decisions/0032-application-namespace-image-admission.md)).
+([Application namespace image admission](../domains/images/decisions/0032-application-namespace-image-admission.md)).
 Local is on `enforce`; a new policy starts on `warn`.
 
 The offline tests prove refusal with violations, with stale or missing

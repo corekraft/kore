@@ -99,13 +99,13 @@ capabilities:
 
 Each capability's `status` is written by `harness capability status --write`
 from its evidence, never by hand
-([ADR 0193](../../decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md),
+([Each domain keeps its own charter, capabilities, glossary and ADRs](../../decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md),
 Refinements of 2026-11-29). What each one offers and refuses is in the
 [charter](CHARTER.md). Activation is reported for each environment apart:
 `local` is the k3d overlay, and kore-vps is the `vps` overlay
-([ADR 0194](../../decisions/0194-live-proofs-run-on-kore-vps-top-outcomes-first.md)).
+([Live proofs run on kore-vps, top cross-domain products first](../../decisions/0194-live-proofs-run-on-kore-vps-top-outcomes-first.md)).
 Local evidence never counts above `built`
-([ADR 0188](decisions/0188-local-proof-clears-a-flag-for-every-non-local-environment.md)).
+([Local proof clears a flag for every non-local environment](decisions/0188-local-proof-clears-a-flag-for-every-non-local-environment.md)).
 
 ## flag-activation-gate
 
@@ -114,9 +114,9 @@ when a confirmed verification outcome for that flag and environment is
 recorded, and records a `flag.activated` event labelled `<flag>@<environment>`.
 The proof is a live run, or an owner waiver backed by the owner's comment.
 
-- **Decided by** [ADR 0077](../../decisions/0077-live-proof-gates-activation-not-merge.md)
+- **Decided by** [Live proof gates activation, not merge](../../decisions/0077-live-proof-gates-activation-not-merge.md)
   (live proof gates activation) and
-  [ADR 0127](decisions/0127-an-owner-waiver-recorded-in-an-outcome-counts-as-proof-for-a-flag.md)
+  [An owner waiver recorded in an outcome counts as proof for a flag](decisions/0127-an-owner-waiver-recorded-in-an-outcome-counts-as-proof-for-a-flag.md)
   (an owner waiver counts as proof), both accepted.
 - **Flag:** none. It is the gate itself.
 - **Products:** this domain, and each cross-domain product, which owns its own
@@ -133,11 +133,11 @@ The proof is a live run, or an owner waiver backed by the owner's comment.
 for that environment, and lists apart each flag that rests on an owner waiver.
 kb-check reports it (AGENTS.md, A change activates in stages, each on proof: _Audited: `flag-activation`_).
 
-- **Decided by** ADR 0077 and ADR 0127, both accepted.
+- **Decided by** [Live proof gates activation, not merge](../../decisions/0077-live-proof-gates-activation-not-merge.md) and [An owner waiver recorded in an outcome counts as proof for a flag](decisions/0127-an-owner-waiver-recorded-in-an-outcome-counts-as-proof-for-a-flag.md), both accepted.
 - **Flag:** none, a read-only audit.
 - **Items:** #1493, the vps-limited audit and the guardrail request to enforce
   it. Its mode stays audit until the owner approves that request
-  ([ADR 0080](../factory/decisions/0080-guardrails-change-freely-activate-with-approval.md)).
+  ([Guardrails change automatically and activate with approval](../factory/decisions/0080-guardrails-change-freely-activate-with-approval.md)).
 - **Environments:** local: the audit passes, with three harness flags on under
   an owner waiver. kore-vps: the audit passes, with no flag on.
 
@@ -147,12 +147,12 @@ A release gate clears a flag from proof that the flag was active and its
 flagged behaviour worked at run time, and `flag activate` accepts that recorded
 clearance in every non-local environment, so an unchanged feature is not proven
 again in each one. Evidence freshness says whether old proof still fits a
-candidate. With ADR 0194, the proof that clears is a kore-vps proof, and
+candidate. With [Live proofs run on kore-vps, top cross-domain products first](../../decisions/0194-live-proofs-run-on-kore-vps-top-outcomes-first.md), the proof that clears is a kore-vps proof, and
 `local` keeps its own recorded local run.
 
 - **Decided by**
-  [ADR 0188](decisions/0188-local-proof-clears-a-flag-for-every-non-local-environment.md)
-  and [ADR 0194](../../decisions/0194-live-proofs-run-on-kore-vps-top-outcomes-first.md),
+  [Local proof clears a flag for every non-local environment](decisions/0188-local-proof-clears-a-flag-for-every-non-local-environment.md)
+  and [Live proofs run on kore-vps, top cross-domain products first](../../decisions/0194-live-proofs-run-on-kore-vps-top-outcomes-first.md),
   both accepted.
 - **Flag:** none today. The two ideas behind it (0089 and 0093) are
   `feature-flagged`; the change that builds them declares its flag in the
@@ -162,7 +162,7 @@ candidate. With ADR 0194, the proof that clears is a kore-vps proof, and
 - **Items:** #1989 (a clearance's proof records its provenance), #2022 (`flag
 activate` accepts a clearance) and #2233 (the first proof through the
   kore-vps path, with the AGENTS.md wording change).
-- **Environments:** none activated. Until #2022 lands, ADR 0077 holds and each
+- **Environments:** none activated. Until #2022 lands, [Live proof gates activation, not merge](../../decisions/0077-live-proof-gates-activation-not-merge.md) holds and each
   environment needs its own proof.
 
 ## vps-proof-slots
@@ -174,7 +174,7 @@ flag-on render completes, and writes the rehearsal record. `harness proof slots`
 orders the rehearsed flags for kore-vps bring-ups, two or three independent
 flags per bring-up.
 
-- **Decided by** ADR 0194, accepted.
+- **Decided by** [Live proofs run on kore-vps, top cross-domain products first](../../decisions/0194-live-proofs-run-on-kore-vps-top-outcomes-first.md), accepted.
 - **Flag:** none, a read-only check and ordering that runs nothing live.
 - **Products:** this domain, and the cross-domain products whose live proofs
   run on vps.
@@ -188,15 +188,15 @@ evidence set the platform produces, decides the window's verdict, writes the
 app flag outcome bound to the signed image digest, and only on `confirmed`
 changes the flag's state as a git change the judge merges.
 
-- **Decided by** ADR 0077's refinement of 2026-11-23 (accepted): an app flag's
+- **Decided by** [Live proof gates activation, not merge](../../decisions/0077-live-proof-gates-activation-not-merge.md)'s refinement of 2026-11-23 (accepted): an app flag's
   proof is a `platform-window` outcome over series the platform produces. The
   window's own rules are in
-  [ADR 0174](decisions/0174-the-platform-turns-an-app-flag-on-from-evidence-it-collected-itself.md)
+  [The platform turns an app flag on from evidence it collected itself](decisions/0174-the-platform-turns-an-app-flag-on-from-evidence-it-collected-itself.md)
   and who acts in
-  [ADR 0173](decisions/0173-the-platform-turns-an-app-flag-on-under-a-controlled-rollout.md),
+  [The platform turns an app flag on under a controlled rollout](decisions/0173-the-platform-turns-an-app-flag-on-under-a-controlled-rollout.md),
   both accepted by the owner on 2026-11-30 (#2560 and #2270).
 - **Flag:** `app-delivery`, the flag that holds the app delivery machinery
-  (ADR 0173), declared in `infra/catalog/flags.yaml`.
+  ([The platform turns an app flag on under a controlled rollout](decisions/0173-the-platform-turns-an-app-flag-on-under-a-controlled-rollout.md)), declared in `infra/catalog/flags.yaml`.
 - **Products:** this domain; Ship an app from push to flag-on, which proves it
   end to end on vps (#1534); and App flags, whose state it changes.
 - **Items:** #1524 (the activation command), #1530 (the owner hears of a failed
@@ -215,7 +215,7 @@ environment or harness), the environments it applies to, the flags it requires
 and where it does not apply. Validation refuses a flag it does not declare.
 
 - **Decided by**
-  [ADR 0148](decisions/0148-a-flag-manifest-declares-each-flags-kind-environments-and-prerequisites.md)
+  [A flag manifest declares each flag's kind, environments and prerequisites](decisions/0148-a-flag-manifest-declares-each-flags-kind-environments-and-prerequisites.md)
   (accepted on #2559, 2026-11-30, with its refinements of #1676 and #2055).
 - **Flag:** none. It is a read and validation over the manifest.
 - **Products:** this domain.
@@ -229,7 +229,7 @@ applies to, after its soak, and prints each remaining reference for the writer
 to delete in one contract-step pull request. With `flag-retire-local` on, a flag proven in `local` retires with no soak ([A feature or harness flag retires once it is proven and activated in local](decisions/0252-a-feature-or-harness-flag-retires-once-it-is-proven-and-activated-in-local.md)).
 
 - **Decided by**
-  [ADR 0149](decisions/0149-a-feature-flag-retires-after-it-soaks-on-in-every-environment-it-applies-to.md)
+  [A feature flag retires after it soaks on in every environment it applies to](decisions/0149-a-feature-flag-retires-after-it-soaks-on-in-every-environment-it-applies-to.md)
   (accepted on #2559, 2026-11-30, with its refinement of 2026-11-28).
 - **Flag:** none. It is developer tooling, and the pull request it prints is
   the change that deletes a flag already on everywhere, or one proven in local.

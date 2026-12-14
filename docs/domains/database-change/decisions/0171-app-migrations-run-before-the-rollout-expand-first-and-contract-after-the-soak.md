@@ -9,19 +9,19 @@ last-verified: 2026-12-08
 
 Source: [#1485](https://github.com/corekraft/kore/issues/1485), decisions 3, 4, 7 and 8 of the owner interview record [#1478](https://github.com/corekraft/kore/issues/1478), its migrations gap, and the owner's answers on #1485 (2026-11-20)
 
-Refines: [ADR 0024](../../data-services/decisions/0024-reference-app-database-access.md) (the migration hook and the shared credential), [ADR 0107](../../factory/decisions/0107-the-judge-precheck-accepts-a-contract-once-its-expand-step-is-proven.md) (a contract names its expand step)
+Refines: [Reference app database access and schema migration](../../data-services/decisions/0024-reference-app-database-access.md) (the migration hook and the shared credential), [The judge precheck accepts a contract once its expand step is proven](../../factory/decisions/0107-the-judge-precheck-accepts-a-contract-once-its-expand-step-is-proven.md) (a contract names its expand step)
 
 ## Status
 
 Accepted on 2026-12-02 by the owner on issue #2505 (answered 2026-11-30: approve), with the dated refinement below. Proposed 2026-11-20.
 
-Refined 2026-12-02 (#2505): the shadow run runs the release's migrations on a copy of the data cloned from the live primary (ADR 0155, the scratch clone of #1657), not on a restored backup, so no hook in the cluster decrypts a backup. An application without a backup still has no contract release: the restorable-backup precondition is unchanged.
+Refined 2026-12-02 (#2505): the shadow run runs the release's migrations on a copy of the data cloned from the live primary ([Retained databases are backed up by a scheduled age-encrypted dump and restored only from the controller](../../data-protection/decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md), the scratch clone of #1657), not on a restored backup, so no hook in the cluster decrypts a backup. An application without a backup still has no contract release: the restorable-backup precondition is unchanged.
 
 Refined 2026-12-08 ([feat(golden-path): run the migration hooks after the database claim](https://github.com/corekraft/kore/issues/3787)): the migration, shadow and backup hooks run in the Argo CD Sync phase, not PreSync, in negative sync waves after the database claim `<service>-db`. A PreSync hook runs before Argo CD applies the claim, so a first sync could never finish. Workloads stay in wave 0, so a failed hook still stops the rollout and the old pods keep serving. The chart refuses `migration.enabled` while the `app-delivery` feature is off. Where this decision, [Retained databases are backed up by a scheduled age-encrypted dump and restored only from the controller](../../data-protection/decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md), [The platform bumps the app record and the judge merges it dark](../../app-release/decisions/0172-the-platform-bumps-the-app-record-and-the-judge-merges-it-dark.md) or [The migration DDL credential is issued on demand by OpenBao's database engine, behind dynamic-ddl-credential](../../secrets/decisions/0218-the-migration-ddl-credential-is-issued-on-demand-by-openbao-s-database-engine-behind-dynamic-ddl-credential.md) says PreSync for these hooks, read Sync-phase hook.
 
 ## Context
 
-ADR 0024 runs the reference application's migration as a Helm `pre-install,pre-upgrade`
+[Reference app database access and schema migration](../../data-services/decisions/0024-reference-app-database-access.md) runs the reference application's migration as a Helm `pre-install,pre-upgrade`
 hook Job, so the schema changes before new pods roll out and a failed migration fails
 the release. That hook lives in `apps/reference/charts/workload`, which `kore app up`
 installs with Helm. The Argo-delivered `golden-path-workload` chart has no migration
@@ -33,16 +33,16 @@ soak (record 7).
 ## Decision
 
 - **A PreSync hook Job in the platform chart.** (refined 2026-12-08, see Status) The Argo-delivered workload chart
-  gains the hook, with ADR 0024's shape: its own ServiceAccount, a deadline, the
+  gains the hook, with [Reference app database access and schema migration](../../data-services/decisions/0024-reference-app-database-access.md)'s shape: its own ServiceAccount, a deadline, the
   hardened security context, and the hook delete policies `before-hook-creation` and
   `hook-succeeded`. It runs from the new image before pods roll. A failure fails the
   sync, and the old pods keep serving (`maxUnavailable: 0`). Argo CD runs a PreSync
   hook on every sync, including a flag-state change, so migrations are idempotent
-  (an advisory lock and a `schema_migrations` table, as ADR 0024 has).
+  (an advisory lock and a `schema_migrations` table, as [Reference app database access and schema migration](../../data-services/decisions/0024-reference-app-database-access.md) has).
 - **Two credentials.** The hook uses a migration credential with DDL rights; the
   running application gets a DML-only credential, so a buggy release cannot drop a
   table at run time. The PostgreSQL composition emits both (the owner decided this,
-  refining ADR 0024's single owner credential).
+  refining [Reference app database access and schema migration](../../data-services/decisions/0024-reference-app-database-access.md)'s single owner credential).
 - **A normal release carries only expand migrations.** Each migration is classified
   `expand` or `contract` in the `migration-plan` attestation. A static allowlist of
   expand DDL (CREATE TABLE, ADD COLUMN nullable or with a default, CREATE INDEX
@@ -68,7 +68,7 @@ soak (record 7).
   precondition; extending it to those is a separate decision.
 - **A contract ships alone, in one of two kinds.** Both are their own release, with
   no other behaviour change, and both name the release in which the thing was
-  last used, as ADR 0107 has a contract name its expand step. A _data contract_
+  last used, as [The judge precheck accepts a contract once its expand step is proven](../../factory/decisions/0107-the-judge-precheck-accepts-a-contract-once-its-expand-step-is-proven.md) has a contract name its expand step. A _data contract_
   carries contract migrations only: the eval compares the commit with the named
   release and fails unless the diff touches only the application's declared
   migrations path and tests, and the flags manifest is unchanged. A _code

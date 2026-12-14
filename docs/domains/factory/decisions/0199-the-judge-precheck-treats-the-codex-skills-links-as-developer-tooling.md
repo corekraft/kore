@@ -1,6 +1,6 @@
 ---
 status: accepted
-summary: A .codex/skills/<name> link, which points into skills/, is developer tooling, while the rest of .codex/ stays product; this refines ADR 0099 and cites the owner's option A on #2450.
+summary: A .codex/skills/<name> link, which points into skills/, is developer tooling, while the rest of .codex/ stays product; this refines "The judge precheck treats developer tooling as no behaviour change" and cites the owner's option A on #2450.
 date: 2026-11-30
 last-verified: 2026-11-30
 ---
@@ -9,11 +9,11 @@ last-verified: 2026-11-30
 
 Source: [`infra/plans/11-agent-delivery-loop.md` § Step 5](../../../../infra/plans/11-agent-delivery-loop.md#step-5-judge-and-merge)
 
-Refines: [ADR 0099](0099-the-judge-precheck-treats-developer-tooling-as-no-behaviour-change.md)
+Refines: [The judge precheck treats developer tooling as no behaviour change](0099-the-judge-precheck-treats-developer-tooling-as-no-behaviour-change.md)
 
 ## Context
 
-[ADR 0099](0099-the-judge-precheck-treats-developer-tooling-as-no-behaviour-change.md)
+[The judge precheck treats developer tooling as no behaviour change](0099-the-judge-precheck-treats-developer-tooling-as-no-behaviour-change.md)
 lists developer tooling path by path. A skill is a link under `.codex/skills/`
 whose target is the skill in `skills/`, so a PR that adds a skill, or edits one,
 also changes the link. The precheck had no entry for that link: a PR that
@@ -41,7 +41,7 @@ the prefix must not catch: `.codex/config.toml`, `.codex/agents/`,
   truthfully declares.
 - The precheck matches the path, not the link's target. A product file placed
   under `.codex/skills/` would pass too; the judge reads the diff, the backstop
-  that [ADR 0099](0099-the-judge-precheck-treats-developer-tooling-as-no-behaviour-change.md)
+  that [The judge precheck treats developer tooling as no behaviour change](0099-the-judge-precheck-treats-developer-tooling-as-no-behaviour-change.md)
   already names for test support.
 - A mixed diff of `.codex/` product files and skill links still names the
   product paths.

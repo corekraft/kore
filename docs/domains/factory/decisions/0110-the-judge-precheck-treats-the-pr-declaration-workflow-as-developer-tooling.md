@@ -1,6 +1,6 @@
 ---
 status: accepted
-summary: The pr-declaration workflow takes only the PR body as input and builds the harness from the checkout with contents: read, no secrets and no required status, so a diff that edits it alone matches no-behaviour-change; this refines ADR 0105 and ADR 0099.
+summary: The pr-declaration workflow takes only the PR body as input and builds the harness from the checkout with contents: read, no secrets and no required status, so a diff that edits it alone matches no-behaviour-change; this refines "The judge precheck treats the release workflow as developer tooling" and "The judge precheck treats developer tooling as no behaviour change".
 date: 2026-11-14
 last-verified: 2026-11-14
 ---
@@ -9,12 +9,12 @@ last-verified: 2026-11-14
 
 Source: [`infra/plans/11-agent-delivery-loop.md` § Step 5](../../../../infra/plans/11-agent-delivery-loop.md#step-5-judge-and-merge)
 
-Refines: [ADR 0105](0105-the-judge-precheck-treats-the-release-workflow-as-developer-tooling.md), [ADR 0099](0099-the-judge-precheck-treats-developer-tooling-as-no-behaviour-change.md)
+Refines: [The judge precheck treats the release workflow as developer tooling](0105-the-judge-precheck-treats-the-release-workflow-as-developer-tooling.md), [The judge precheck treats developer tooling as no behaviour change](0099-the-judge-precheck-treats-developer-tooling-as-no-behaviour-change.md)
 
 ## Context
 
-ADR 0099 lists the developer tooling the precheck leaves out of the behavioural
-paths, and ADR 0105 added the release workflow. The workflow
+[The judge precheck treats developer tooling as no behaviour change](0099-the-judge-precheck-treats-developer-tooling-as-no-behaviour-change.md) lists the developer tooling the precheck leaves out of the behavioural
+paths, and [The judge precheck treats the release workflow as developer tooling](0105-the-judge-precheck-treats-the-release-workflow-as-developer-tooling.md) added the release workflow. The workflow
 `.github/workflows/pr-declaration.yml` is an audit job that checks a pull
 request body has exactly one valid `Safety pattern` line. Its only input is the
 PR body. It checks out the repository, builds the harness from that checkout

@@ -16,7 +16,7 @@ Services in sibling organizations sometimes need each other, such as a shared
 the owning service, or policy set by a parent organization on its children's
 behalf. Parent-driven sharing is convenient but takes control from the owner,
 and the tenant root is the isolation boundary
-([ADR 0037](0037-tenant-isolation-by-namespace.md)).
+([Isolate tenants by namespace in one shared cluster](0037-tenant-isolation-by-namespace.md)).
 
 ## Decision
 
@@ -29,7 +29,7 @@ and the tenant root is the isolation boundary
   service or data in another tenant.
 - **Grants compose into native policy.** A grant becomes an Istio authorization
   rule admitting the grantee's workload identity
-  ([ADR 0007](../../identity/decisions/0007-workload-identity-and-layered-authorization.md)), plus access
+  ([Derive identity from ServiceAccounts and layer authorization](../../identity/decisions/0007-workload-identity-and-layered-authorization.md)), plus access
   in the data store when the shared resource is a topic, bucket, or database.
 
 ## Consequences

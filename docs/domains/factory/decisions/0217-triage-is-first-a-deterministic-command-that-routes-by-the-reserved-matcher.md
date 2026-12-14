@@ -1,6 +1,6 @@
 ---
 status: accepted
-summary: The first triage step behind loop-triage is a deterministic command that infers no shape or product label and sends an issue to the owner on any reserved category of the decision matcher, which is wider than a hard limit; this refines ADR 0215's triage rule until a session proposes labels and the charter matcher is wired in.
+summary: The first triage step behind loop-triage is a deterministic command that infers no shape or product label and sends an issue to the owner on any reserved category of the decision matcher, which is wider than a hard limit; this refines "The delivery loop improves itself inside an owner charter"'s triage rule until a session proposes labels and the charter matcher is wired in.
 date: 2026-12-04
 last-verified: 2026-12-05
 ---
@@ -9,16 +9,16 @@ last-verified: 2026-12-05
 
 Source: [`infra/plans/12-self-improving-loop.md` § Purpose](../../../../infra/plans/12-self-improving-loop.md#purpose)
 
-Refines: [ADR 0215](../../../decisions/0215-the-delivery-loop-improves-itself-inside-an-owner-charter.md), rule 8 of Inside the charter
+Refines: [The delivery loop improves itself inside an owner charter](../../../decisions/0215-the-delivery-loop-improves-itself-inside-an-owner-charter.md), rule 8 of Inside the charter
 
 ## Context
 
-Rule 8 of Inside the charter in ADR 0215 says that a scheduled triage session
+Rule 8 of Inside the charter in [The delivery loop improves itself inside an owner charter](../../../decisions/0215-the-delivery-loop-improves-itself-inside-an-owner-charter.md) says that a scheduled triage session
 labels each `needs-triage` issue with its shape and product, and sends an
 issue to the owner only when it touches a hard limit.
 
 The first step (#3276) must triage without a new agent role. When it was
-built, the decision matcher knew only the reserved list of ADR 0120. The
+built, the decision matcher knew only the reserved list of [Recommended decisions go to an advisor, reserved decisions to the owner](0120-recommended-decisions-go-to-an-advisor-reserved-decisions-to-the-owner.md). The
 charter matcher that knows the hard limits is separate work (#3303).
 
 ## Decision
@@ -30,13 +30,13 @@ Dated note, 2026-12-04, for the step behind `loop-triage`:
    that lacks a shape or product label keeps `needs-triage` with a comment
    that says why.
 2. It sends an issue to the owner when the title or body matches a reserved
-   category of the decision matcher (ADR 0120). That list is wider than the
-   hard limits of ADR 0215 in some places and narrower in others. The help
+   category of the decision matcher ([Recommended decisions go to an advisor, reserved decisions to the owner](0120-recommended-decisions-go-to-an-advisor-reserved-decisions-to-the-owner.md)). That list is wider than the
+   hard limits of [The delivery loop improves itself inside an owner charter](../../../decisions/0215-the-delivery-loop-improves-itself-inside-an-owner-charter.md) in some places and narrower in others. The help
    and the issue comment say "reserved category".
 3. A session that proposes the missing labels is added by #3307 (PR #3313).
 4. The command moves to the charter matcher when #3303 lands.
 
-Rule 8 of ADR 0215 stays the target.
+Rule 8 of [The delivery loop improves itself inside an owner charter](../../../decisions/0215-the-delivery-loop-improves-itself-inside-an-owner-charter.md) stays the target.
 
 ## Consequences
 

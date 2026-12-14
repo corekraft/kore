@@ -1,6 +1,6 @@
 ---
 status: active
-summary: The capabilities Data protection and recovery offers, each with its status written by harness capability status from its evidence; the local encrypted export and restore, retained-data discovery, recovery objectives and the backup freshness row are decided, and so are the vps backup capabilities that accepted ADR 0155 decides (#2568, 2026-12-02); three vps capabilities without recorded products and one with two flags wait under Not yet a capability.
+summary: The capabilities Data protection and recovery offers, each with its status written by harness capability status from its evidence; the local encrypted export and restore, retained-data discovery, recovery objectives and the backup freshness row are decided, and so are the vps backup capabilities that accepted "Retained databases are backed up by a scheduled age-encrypted dump and restored only from the controller" decides (#2568, 2026-12-02); three vps capabilities without recorded products and one with two flags wait under Not yet a capability.
 last-verified: 2026-12-02
 capabilities:
   [
@@ -196,13 +196,13 @@ capabilities:
 
 Each capability's `status` is written by `harness capability status --write`
 from its evidence, never by hand
-([ADR 0193](../../decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md),
+([Each domain keeps its own charter, capabilities, glossary and ADRs](../../decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md),
 Refinements of 2026-11-29). What each one offers and refuses is in the
 [charter](CHARTER.md).
 
 The five local capabilities are decided by accepted ADRs and work in local.
 The vps backup capabilities are decided by
-[ADR 0155](decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md),
+[Retained databases are backed up by a scheduled age-encrypted dump and restored only from the controller](decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md),
 accepted on #2568 on 2026-12-02 with its "What restorable means" bullet as
 answered on #2611. Three of them, and `backup-before-migration`, are listed
 under [Not yet a capability](#not-yet-a-capability).
@@ -221,7 +221,7 @@ malformed recipient before it contacts the cluster. It also refuses while a
 retained volume exists that the dump does not cover.
 
 - **Decided by**
-  [ADR 0029](decisions/0029-local-export-and-restore.md#decision)
+  [Local export and restore of retained data](decisions/0029-local-export-and-restore.md#decision)
   (accepted), with its note of 2026-11-20 on one recipient per machine.
 - **Flag:** none. It is older than flags, and it is a controller command an
   operator runs by name.
@@ -242,7 +242,7 @@ refused unless `--overwrite-data --yes` is given, which drops and recreates
 schema `public` in the same transaction as the load.
 
 - **Decided by**
-  [ADR 0029](decisions/0029-local-export-and-restore.md#decision)
+  [Local export and restore of retained data](decisions/0029-local-export-and-restore.md#decision)
   (accepted).
 - **Flag:** none. It is older than flags, and its overwrite stays behind the
   data-destruction second opt-in.
@@ -263,8 +263,8 @@ destroy` is refused, and `app down` reports the data, while anything retained
 survives.
 
 - **Decided by**
-  [ADR 0061](decisions/0061-retained-volumes-are-discovered-by-storage-class.md#decision)
-  (accepted), which refines Data services' ADR 0020 and the platform's ADR 0003.
+  [Discover retained volumes by storage class](decisions/0061-retained-volumes-are-discovered-by-storage-class.md#decision)
+  (accepted), which refines Data services' [Scope PostgreSQL API permissions, status, and retained-data discovery](../data-services/decisions/0020-postgresql-api-scoped-rbac-status-and-retention.md) and the platform's [Separate claims from workloads and retain data by default](../../decisions/0003-separate-claims-and-retain-data.md).
 - **Flag:** none. It is older than flags, and it only adds refusals.
 - **Products:** Data protection and recovery itself; Local environment, whose
   destroy it guards; Suborg tenancy, whose services keep their data when they
@@ -284,8 +284,8 @@ and a local export objective whose restore test is not a `*.live.spec.ts`.
 objective stays `planned` until a live restore proves it.
 
 - **Decided by**
-  [ADR 0070](decisions/0070-recovery-objectives-and-offline-ops-checks.md#decision)
-  (accepted), refined by ADR 0098 on the live spec suffix.
+  [Declare recovery objectives and check upgrades offline](decisions/0070-recovery-objectives-and-offline-ops-checks.md#decision)
+  (accepted), refined by [Unit tests mock everything outside the unit and integration tests gate only a release](../../decisions/0098-unit-tests-mock-everything-outside-the-unit-and-integration-tests-gate-only-a-release.md) on the live spec suffix.
 - **Flag:** none. It is catalog data and a read-only check.
 - **Products:** Data protection and recovery itself; Rebuild the box, whose
   per-class vps objectives (#1667, closed) live in the same file.
@@ -304,7 +304,7 @@ reads manifest metadata and `kubectl get` only, never decrypts, and neither
 the status exit code nor the admission gate reads it.
 
 - **Decided by**
-  [ADR 0074](decisions/0074-backup-freshness-row.md#decision)
+  [Report backup freshness against the recovery point objective](decisions/0074-backup-freshness-row.md#decision)
   (accepted).
 - **Flag:** none. It is a read-only, audit-only row.
 - **Products:** Data protection and recovery itself; Local environment, where
@@ -322,7 +322,7 @@ environment, and that namespace alone holds the write-only target credential
 (#2533, option A).
 
 - **Decided by**
-  [ADR 0155](decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md#decision)
+  [Retained databases are backed up by a scheduled age-encrypted dump and restored only from the controller](decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md#decision)
   (accepted on #2568, 2026-12-02).
 - **Flag:** `database-backups`, off in every overlay and not applicable to
   local and managed-example.
@@ -339,7 +339,7 @@ is the pinned SeaweedFS and is labelled "mechanics proven, not off-host" in
 status and drill records.
 
 - **Decided by**
-  [ADR 0155](decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md#decision)
+  [Retained databases are backed up by a scheduled age-encrypted dump and restored only from the controller](decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md#decision)
   (accepted on #2568, 2026-12-02).
 - **Flag:** `database-backups`.
 - **Products:** Data protection and recovery itself; Host and node.
@@ -355,7 +355,7 @@ target. Platform databases are always backed up, and the rest are reported
 unprotected.
 
 - **Decided by**
-  [ADR 0155](decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md#decision)
+  [Retained databases are backed up by a scheduled age-encrypted dump and restored only from the controller](decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md#decision)
   (accepted on #2568, 2026-12-02).
 - **Flag:** `database-backups`.
 - **Products:** Data protection and recovery itself; Golden-path app kit; Ship
@@ -369,7 +369,7 @@ The target kind and whether each service has data, published for the external
 Gateway check.
 
 - **Decided by**
-  [ADR 0155](decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md#decision)
+  [Retained databases are backed up by a scheduled age-encrypted dump and restored only from the controller](decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md#decision)
   (accepted on #2568, 2026-12-02).
 - **Flag:** `database-backups`.
 - **Products:** Data protection and recovery itself; Name serving; Names on vps.
@@ -386,7 +386,7 @@ The rule reads no target object and no credential, as the owner answered on
 backup asks, defined in the [glossary](GLOSSARY.md).
 
 - **Decided by**
-  [ADR 0155](decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md#decision)
+  [Retained databases are backed up by a scheduled age-encrypted dump and restored only from the controller](decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md#decision)
   (accepted on #2568, 2026-12-02, with the bullet as amended), and #1652, the
   closed decision on the rule.
 - **Flag:** `database-backups`.
@@ -402,7 +402,7 @@ target, decrypts it on the controller and loads it, refusing a non-empty
 database without `--overwrite-data --yes`.
 
 - **Decided by**
-  [ADR 0155](decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md#decision)
+  [Retained databases are backed up by a scheduled age-encrypted dump and restored only from the controller](decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md#decision)
   (accepted on #2568, 2026-12-02).
 - **Flag:** `database-backups`.
 - **Products:** Data protection and recovery itself; Rebuild the box.
@@ -415,7 +415,7 @@ database without `--overwrite-data --yes`.
 has no restorable backup, and a final backup is taken before any data removal.
 
 - **Decided by**
-  [ADR 0155](decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md#decision)
+  [Retained databases are backed up by a scheduled age-encrypted dump and restored only from the controller](decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md#decision)
   (accepted on #2568, 2026-12-02).
 - **Flag:** `database-backups`.
 - **Products:** Data protection and recovery itself; Suborgs.
@@ -429,7 +429,7 @@ k3s is refused unless each backed-up database and the OpenBao snapshot have a
 restorable backup. #2304 splits the integration ticket.
 
 - **Decided by**
-  [ADR 0155](decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md#decision)
+  [Retained databases are backed up by a scheduled age-encrypted dump and restored only from the controller](decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md#decision)
   (accepted on #2568, 2026-12-02).
 - **Flag:** `database-backups`.
 - **Products:** Data protection and recovery itself; Platform releases.
@@ -439,12 +439,12 @@ restorable backup. #2304 splits the integration ticket.
 ## scratch-clone
 
 A database cloned from the live primary into a scratch database, never stored.
-Database change safety's shadow run uses it, as ADR 0171 says after #2505.
+Database change safety's shadow run uses it, as [App migrations run before the rollout, expand first and contract after the soak](../database-change/decisions/0171-app-migrations-run-before-the-rollout-expand-first-and-contract-after-the-soak.md) says after #2505.
 
 - **Decided by**
-  [ADR 0155](decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md#decision)
+  [Retained databases are backed up by a scheduled age-encrypted dump and restored only from the controller](decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md#decision)
   (accepted on #2568) and
-  [ADR 0171](../database-change/decisions/0171-app-migrations-run-before-the-rollout-expand-first-and-contract-after-the-soak.md#status)
+  [App migrations run before the rollout, expand first and contract after the soak](../database-change/decisions/0171-app-migrations-run-before-the-rollout-expand-first-and-contract-after-the-soak.md#status)
   (accepted on #2505), both on 2026-12-02.
 - **Flag:** `database-backups`.
 - **Products:** Data protection and recovery itself; Database change safety.
@@ -457,9 +457,9 @@ A daily encrypted Raft snapshot of OpenBao, encrypted to the same recipients and
 written to the same target under the same retention and write-only credential.
 
 - **Decided by**
-  [ADR 0155](decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md#decision)
+  [Retained databases are backed up by a scheduled age-encrypted dump and restored only from the controller](decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md#decision)
   (accepted on #2568, 2026-12-02) and
-  [ADR 0167](../secrets/decisions/0167-application-secrets-come-from-openbao-behind-the-platform-secrets-contract-one-path-per-suborg.md#decision)
+  [Application secrets come from OpenBao behind the platform-secrets contract, one path per suborg](../secrets/decisions/0167-application-secrets-come-from-openbao-behind-the-platform-secrets-contract-one-path-per-suborg.md#decision)
   (accepted on #2588, 2026-11-30).
 - **Flag:** `openbao-snapshots`, which requires the OpenBao provider flag and
   `database-backups`.
@@ -472,9 +472,9 @@ written to the same target under the same retention and write-only credential.
 An OpenBao snapshot restored into a fresh instance from the controller.
 
 - **Decided by**
-  [ADR 0155](decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md#decision)
+  [Retained databases are backed up by a scheduled age-encrypted dump and restored only from the controller](decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md#decision)
   (accepted on #2568, 2026-12-02) and
-  [ADR 0167](../secrets/decisions/0167-application-secrets-come-from-openbao-behind-the-platform-secrets-contract-one-path-per-suborg.md#decision)
+  [Application secrets come from OpenBao behind the platform-secrets contract, one path per suborg](../secrets/decisions/0167-application-secrets-come-from-openbao-behind-the-platform-secrets-contract-one-path-per-suborg.md#decision)
   (accepted on #2588, 2026-11-30).
 - **Flag:** `openbao-snapshots`.
 - **Products:** Data protection and recovery itself; Secrets; Rebuild the box.
@@ -487,7 +487,7 @@ The stage ledger copied daily, encrypted, to the target. #2304 splits the
 ticket.
 
 - **Decided by**
-  [ADR 0155](decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md#decision)
+  [Retained databases are backed up by a scheduled age-encrypted dump and restored only from the controller](decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md#decision)
   (accepted on #2568, 2026-12-02).
 - **Flag:** `database-backups`.
 - **Products:** Data protection and recovery itself; Factory.
@@ -500,7 +500,7 @@ Notify-only alerts for a failed or missed backup and an unreadable target, on
 Signals and alerts' one path. They never gate admission.
 
 - **Decided by**
-  [ADR 0155](decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md#decision)
+  [Retained databases are backed up by a scheduled age-encrypted dump and restored only from the controller](decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md#decision)
   (accepted on #2568, 2026-12-02).
 - **Flag:** `database-backups`.
 - **Products:** Data protection and recovery itself; Signals and alerts.
@@ -514,7 +514,7 @@ takes once it is decided, and the status command counts only `shape:impl` items
 toward `built`.
 
 - **`backup-before-migration`**: a backup as the first hook of a release
-  that carries a migration. ADR 0171 and ADR 0155 decide it, but its work needs
+  that carries a migration. [App migrations run before the rollout, expand first and contract after the soak](../database-change/decisions/0171-app-migrations-run-before-the-rollout-expand-first-and-contract-after-the-soak.md) and [Retained databases are backed up by a scheduled age-encrypted dump and restored only from the controller](decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md) decide it, but its work needs
   two flags, `database-backups` and `app-delivery`, and a capability entry names
   one flag. Products: data-protection, database-change, golden-path,
   ship-an-app. Items: #1658 (split by #2304). The owner or the planner names the

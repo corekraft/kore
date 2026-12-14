@@ -13,13 +13,13 @@ This constraint makes that gap visible before any such claim is admitted.
 It is behind the feature flag `pvc-ownership-admission`, which is `false` in
 every overlay. With the flag off nothing is installed. It ships in **dryrun**:
 it reports violations and refuses nothing. Promotion to enforce follows
-[ADR 0072](../domains/policy/decisions/0072-constraint-promotion-procedure.md) and the
+[A repeatable constraint promotion and rollback procedure](../domains/policy/decisions/0072-constraint-promotion-procedure.md) and the
 promotion steps below.
 
 ## Where it applies
 
 Application namespaces only: the constraint matches namespaces that carry the
-activation label `platform.kore.dev/activation-generation` (ADR 0054). The
+activation label `platform.kore.dev/activation-generation` ([The application admission gate, closed at the end of the foundation](../domains/policy/decisions/0054-application-admission-gate-closed-at-foundation.md)). The
 platform's system namespaces are also listed as a second line of defence. A
 platform namespace is never checked, so an observability or kube-system claim
 is not reported.
@@ -69,7 +69,7 @@ record` and `kore policy promote` cannot find it, since they read that
 ## Promotion
 
 Do not promote until every condition holds, and promote one environment at a
-time, in its own pull request, as ADR 0072 requires.
+time, in its own pull request, as [A repeatable constraint promotion and rollback procedure](../domains/policy/decisions/0072-constraint-promotion-procedure.md) requires.
 
 1. **The ownership assumption is verified.** A live audit of `kore-pvc-ownership`
    on the environment shows CloudNativePG's own claims admitted, and the

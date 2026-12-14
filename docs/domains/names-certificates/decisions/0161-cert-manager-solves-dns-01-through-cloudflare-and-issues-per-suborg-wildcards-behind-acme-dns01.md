@@ -9,7 +9,7 @@ last-verified: 2026-12-10
 
 Source: [#1483](https://github.com/corekraft/kore/issues/1483), decisions 5, 9 and 10 and the naming section of the owner interview record [#1478](https://github.com/corekraft/kore/issues/1478), and the answerer's reasoning on #1483 (2026-11-20)
 
-Refines: [ADR 0142](../../host-node/decisions/0142-the-vps-environment-targets-the-persistent-k3s-node-as-a-managed-cluster.md) (no ACME issuer is used), [ADR 0135](0135-pods-resolve-platform-names-through-the-bundled-dns-and-trust-the-local-ca-from-a-configmap.md) (the zone rewrite), [ADR 0077](../../../decisions/0077-live-proof-gates-activation-not-merge.md) (a new dark flag)
+Refines: [The vps environment targets the persistent k3s node as a managed cluster](../../host-node/decisions/0142-the-vps-environment-targets-the-persistent-k3s-node-as-a-managed-cluster.md) (no ACME issuer is used), [Pods resolve platform names through the bundled DNS and trust the local CA from a ConfigMap](0135-pods-resolve-platform-names-through-the-bundled-dns-and-trust-the-local-ca-from-a-configmap.md) (the zone rewrite), [Live proof gates activation, not merge](../../../decisions/0077-live-proof-gates-activation-not-merge.md) (a new dark flag)
 
 ## Status
 
@@ -17,13 +17,13 @@ Accepted on 2026-11-30 by the owner on [issue #2633](https://github.com/corekraf
 
 ## Context
 
-ADR 0142 gives vps an in-cluster CA and no ACME issuer, because the cluster had no
+[The vps environment targets the persistent k3s node as a managed cluster](../../host-node/decisions/0142-the-vps-environment-targets-the-persistent-k3s-node-as-a-managed-cluster.md) gives vps an in-cluster CA and no ACME issuer, because the cluster had no
 public ingress. Record 5 revises that: the external Gateway has public 443, a real
 domain and ACME. Record 9 and the naming section choose DNS-01 certificates, a
 wildcard per suborg for internal names, and an ACME proof for a name under another
 domain.
 
-Two facts bear on the design. First, ADR 0135's `coredns-custom` rewrite sends
+Two facts bear on the design. First, [Pods resolve platform names through the bundled DNS and trust the local CA from a ConfigMap](0135-pods-resolve-platform-names-through-the-bundled-dns-and-trust-the-local-ca-from-a-configmap.md)'s `coredns-custom` rewrite sends
 every name under the platform zone, in any query type, to the Gateway Service, so
 cert-manager's DNS-01 self-check for `_acme-challenge.<name>` would be rewritten
 and never see the TXT record: the order would hang. Second, Let's Encrypt allows 50
@@ -83,7 +83,7 @@ without approval (#1484).
   Organization record has no name, so it costs nothing. A sandbox suborg (`spec.sandbox`
   true) is left out of this list too while acme-dns01 is on, so it gets neither Certificate and spends none of
   the budget; its internal certificate comes from the in-cluster CA, as
-  [ADR 0157](0157-a-name-under-another-domain-is-served-after-an-http-01-proof-and-certificates-come-from-acme.md)
+  [A name under another domain is served after an HTTP-01 proof, and certificates come from ACME](0157-a-name-under-another-domain-is-served-after-an-http-01-proof-and-certificates-come-from-acme.md)
   says ([#3162](https://github.com/corekraft/kore/issues/3162)).
 - **Failure is an infrastructure event.** A revoked token or an unreachable
   Cloudflare stops new issuance and renewals; running certificates keep serving, and

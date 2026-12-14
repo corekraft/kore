@@ -21,28 +21,27 @@ the charter) and _host_ (the machine a host sender runs on, a homonym the
 
 **OTLP**:
 The OpenTelemetry protocol in which an app or a host sends its logs, metrics and
-traces. Applications send it only to the Collector (ADR 0010).
+traces. Applications send it only to the Collector ([Make the OpenTelemetry Collector the only telemetry ingress](decisions/0010-opentelemetry-collector-ingestion.md)).
 _Avoid_: OTel (alone), telemetry protocol
 
 **Collector**:
 The OpenTelemetry Collector release, the one OTLP receiver an app reaches. It
-enriches each signal and exports it to its store (ADR 0010).
+enriches each signal and exports it to its store ([Make the OpenTelemetry Collector the only telemetry ingress](decisions/0010-opentelemetry-collector-ingestion.md)).
 _Avoid_: Backend, exporter, agent (alone)
 
 **Gateway collector**:
 The `otel-collector` deployment that keeps OTLP ingestion and the cluster metrics
-and receives the node agent's forward (ADR 0019).
+and receives the node agent's forward ([Wire telemetry as separate pipelines with bounded cardinality](decisions/0019-telemetry-pipeline-wiring.md)).
 _Avoid_: Gateway (alone; the Name serving Gateway is a different term)
 
 **Node agent**:
 The `otel-agent` DaemonSet that runs the file and kubelet collection and forwards
-over OTLP to the gateway collector (ADR 0019).
+over OTLP to the gateway collector ([Wire telemetry as separate pipelines with bounded cardinality](decisions/0019-telemetry-pipeline-wiring.md)).
 _Avoid_: Collector (alone), sidecar
 
 **Attribute allowlist**:
 The explicit list of resource and datapoint attributes a metric may keep. It
-excludes the pod name and UID, and logs and traces are not filtered by it (ADR
-0019).
+excludes the pod name and UID, and logs and traces are not filtered by it ([Wire telemetry as separate pipelines with bounded cardinality](decisions/0019-telemetry-pipeline-wiring.md)).
 _Avoid_: Label filter, drop list
 
 **Recording rule**:
@@ -53,28 +52,28 @@ _Avoid_: Alert rule, PrometheusRule
 
 **Dashboard**:
 A Grafana dashboard that the local chart `kore-observability-config` provisions
-from its ConfigMap (ADR 0019). The mesh identity dashboard is one.
+from its ConfigMap ([Wire telemetry as separate pipelines with bounded cardinality](decisions/0019-telemetry-pipeline-wiring.md)). The mesh identity dashboard is one.
 _Avoid_: Panel, report
 
 **Mesh identity series**:
 The mesh connection metric `istio_tcp_connections_opened_total` with its
 `source_principal` and `destination_principal`, scraped from ztunnel. It is the one
-metric source that is not OTLP (ADR 0062).
+metric source that is not OTLP ([Prove telemetry offline where possible, scrape ztunnel for mesh identity](decisions/0062-telemetry-proofs-and-mesh-identity.md)).
 _Avoid_: Peer identity (that is the mesh's own term, see Mesh and network security)
 
 **Trace-to-log correlation**:
 Tempo's link from a trace to its Loki logs filtered by trace id, and Loki's link
-back from the `trace_id` structured metadata (ADR 0062).
+back from the `trace_id` structured metadata ([Prove telemetry offline where possible, scrape ztunnel for mesh identity](decisions/0062-telemetry-proofs-and-mesh-identity.md)).
 _Avoid_: Correlation id, trace link
 
 **Host sender**:
 A process on a [host](../terms-with-two-meanings.md), such as the synthetic telemetry send, that posts its signals
-to the organization's OTLP name through the route (ADR 0146). It is not a pod.
+to the organization's OTLP name through the route ([The OTLP port-forward is retired: host telemetry is sent by name](decisions/0146-the-otlp-port-forward-is-retired-host-telemetry-is-sent-by-name.md)). It is not a pod.
 _Avoid_: Port-forward caller, host client
 
 **Telemetry proof**:
 An offline spec that pins the pipeline's wiring, or the one opt-in spec that posts
-synthetic OTLP and reads each backend back (ADR 0062). It proves the pipeline; it
+synthetic OTLP and reads each backend back ([Prove telemetry offline where possible, scrape ztunnel for mesh identity](decisions/0062-telemetry-proofs-and-mesh-identity.md)). It proves the pipeline; it
 clears nothing, so it is not an activation proof.
 _Avoid_: [proof run](../flags.md), proof slot (those are Evidence and activation's)
 

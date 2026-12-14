@@ -9,14 +9,14 @@ last-verified: 2026-11-30
 
 Source: [kore-vision `docs/vision.md` § Domains and Hosts](https://github.com/corekraft/kore-vision/blob/main/docs/vision.md#domains-and-hosts)
 
-Refines: [ADR 0013](0013-local-tls-before-gateway.md),
-[ADR 0042](0042-organization-domains-by-delegation.md),
-[ADR 0083](../../images/decisions/0083-k3d-publishes-through-the-node-containerd-client.md)
-and [ADR 0085](../../local-environment/decisions/0085-k3d-gateway-answers-through-a-node-port.md).
+Refines: [Issue the local TLS certificate before installing the Gateway](0013-local-tls-before-gateway.md),
+[Bring organization domains by delegation, with one platform default zone each](0042-organization-domains-by-delegation.md),
+[Publish to the registry on k3d through the node's containerd client](../../images/decisions/0083-k3d-publishes-through-the-node-containerd-client.md)
+and [The k3d Gateway answers through a node port behind the load balancer](../../local-environment/decisions/0085-k3d-gateway-answers-through-a-node-port.md).
 
-> Refined by [ADR 0136](../../name-serving/decisions/0136-the-shared-gateway-serves-database-routes-on-a-loopback-5432-passthrough-listener-behind-database-routes.md): the 5432 passthrough listener, its Service port and its loopback mapping are rendered behind `database-routes`, with a per-environment opt-out.
+> Refined by [The shared Gateway serves database routes on a loopback 5432 passthrough listener behind database-routes](../../name-serving/decisions/0136-the-shared-gateway-serves-database-routes-on-a-loopback-5432-passthrough-listener-behind-database-routes.md): the 5432 passthrough listener, its Service port and its loopback mapping are rendered behind `database-routes`, with a per-environment opt-out.
 >
-> Refined by [ADR 0140](../../telemetry/decisions/0140-otlp-is-routed-by-name-to-the-standard-collector-receiver-behind-otlp-route.md): the OTLP name is an HTTPS route to the standard receiver on 4318 behind `otlp-route`, and its exposure is recorded there.
+> Refined by [OTLP is routed by name to the standard collector receiver behind otlp-route](../../telemetry/decisions/0140-otlp-is-routed-by-name-to-the-standard-collector-receiver-behind-otlp-route.md): the OTLP name is an HTTPS route to the standard receiver on 4318 behind `otlp-route`, and its exposure is recorded there.
 
 ## Status
 
@@ -34,10 +34,10 @@ platform name, such as a Backstage sign-in against Keycloak, cannot work. The
 registry, the databases and the telemetry receiver are reached through three
 separate port forwards.
 
-ADR 0042 names the local platform domain `kore.local`, requires the platform
+[Bring organization domains by delegation, with one platform default zone each](0042-organization-domains-by-delegation.md) names the local platform domain `kore.local`, requires the platform
 domain to be a separate registrable domain from any organization's, and leaves
-the choice open. ADR 0013 puts the one host trust change, `kore trust install`,
-in an explicit command. ADR 0085 fixes the Gateway on host port 8443.
+the choice open. [Issue the local TLS certificate before installing the Gateway](0013-local-tls-before-gateway.md) puts the one host trust change, `kore trust install`,
+in an explicit command. [The k3d Gateway answers through a node port behind the load balancer](../../local-environment/decisions/0085-k3d-gateway-answers-through-a-node-port.md) fixes the Gateway on host port 8443.
 
 ## Decision
 
@@ -61,7 +61,7 @@ in an explicit command. ADR 0085 fixes the Gateway on host port 8443.
   report it, when there is no terminal. This is a second trust-changing host
   operation beside `kore trust install`, and `kore doctor` reports both.
 - **One entry point.** The k3d load balancer publishes host port 443 on the
-  loopback address, ADR 0131's binding, beside 8443. One shared platform
+  loopback address, [k3d publishes host ports on the loopback address](../../local-environment/decisions/0131-k3d-publishes-host-ports-on-the-loopback-address.md)'s binding, beside 8443. One shared platform
   Gateway carries a wildcard HTTPS listener whose certificate comes from the
   local CA that `kore trust install` already trusts. The platform owns the
   Gateway, its listeners and its certificate; service charts own routes only.
@@ -72,10 +72,10 @@ in an explicit command. ADR 0085 fixes the Gateway on host port 8443.
   receiver are reached by name through the same entry point
   (`registry.`, `otlp.` and `<database>.platform.kore.internal`), each behind
   its own flag, replacing their port forwards. The registry keeps its own
-  certificate, authentication and ADR 0058's end-to-end verification through a
+  certificate, authentication and [Serve the internal registry over TLS and verify it everywhere](../../images/decisions/0058-registry-transport-tls.md)'s end-to-end verification through a
   passthrough route.
 - **OTLP trade-off.** The OTLP route reaches the standard receiver, not the
-  loopback-only receiver [ADR 0062](../../telemetry/decisions/0062-telemetry-proofs-and-mesh-identity.md)
+  loopback-only receiver [Prove telemetry offline where possible, scrape ztunnel for mesh identity](../../telemetry/decisions/0062-telemetry-proofs-and-mesh-identity.md)
   added, whose "unreachable from the network"
   guarantee therefore holds. The receiver has no authentication, so once the
   route exists any process on the host can send telemetry through the entry
@@ -107,8 +107,8 @@ digest lookup, cosign verification and pruning dial
   as its HTTPS listeners, and the registry chart owns one `TLSRoute` to its own
   proxy Service. The Gateway never terminates the registry's TLS, so the client
   verifies the registry's own certificate against its own CA, the proxy's basic
-  authentication still decides who may read and who may write, and ADR 0058's
-  end-to-end verification and ADR 0034's two accounts hold unchanged. A
+  authentication still decides who may read and who may write, and [Serve the internal registry over TLS and verify it everywhere](../../images/decisions/0058-registry-transport-tls.md)'s
+  end-to-end verification and [Authenticate and authorize the internal registry with a proxy sidecar](../../images/decisions/0034-registry-authentication-and-authorization.md)'s two accounts hold unchanged. A
   terminating route would add a re-encrypt hop and give up that verification, so
   it is not used.
 - **One port.** The probe of issue 1218 (agentgateway v1.7.0, Gateway API 1.7.0)
@@ -121,16 +121,16 @@ digest lookup, cosign verification and pruning dial
   proxy reads it at start, so an existing registry pod is restarted once; the
   host check names that command when it sees a certificate without the name.
 - **Nodes are unchanged.** Nodes keep pulling from the registry's fixed
-  in-cluster address (ADR 0031), which does not depend on DNS.
+  in-cluster address ([The registry address is a per-environment platform variable](../../images/decisions/0031-registry-address-platform-variable.md)), which does not depend on DNS.
 - **Admission and ownership.** The route attaches only to the shared Gateway and
   lives in the registry's namespace, which carries the shared-Gateway label
-  (ADR 0134) only while this flag is on as well, through the catalog's
+  ([The shared Gateway admits routes only from platform-labelled namespaces](../../name-serving/decisions/0134-the-shared-gateway-admits-routes-only-from-platform-labelled-namespaces.md)) only while this flag is on as well, through the catalog's
   `sharedGatewayRouteFlag`. The Gateway chart derives the registry's name from
   the platform wildcard it already takes, so the Helm path and the Argo CD
   Application agree.
   The flag needs `platform-shared-gateway`: overlay validation refuses it on
   without the shared Gateway, naming both flags. The hostname-ownership
-  constraint (ADR 0042, `platform-hostname-ownership`) does not cover TLSRoute
+  constraint ([Bring organization domains by delegation, with one platform default zone each](0042-organization-domains-by-delegation.md), `platform-hostname-ownership`) does not cover TLSRoute
   hostnames, so the registry's name is owned by this chart alone, not checked
   by that constraint.
 - **Clear failures.** With the flag on, a name that does not resolve, a Gateway
@@ -143,24 +143,24 @@ digest lookup, cosign verification and pruning dial
 
 ### Why the earlier decisions change
 
-- **ADR 0042: the separateness rule holds for the domain chosen.**
+- **[Bring organization domains by delegation, with one platform default zone each](0042-organization-domains-by-delegation.md): the separateness rule holds for the domain chosen.**
   `kore.internal` is a private-use name that no organization owns and no
   public registrant can answer, so the platform domain is still separate from
   every organization's. `kore.local` was never a registrable domain; the
   decision to move off it is the need for a wildcard and an unreserved suffix.
   The rule that the platform owns `<org-id>.kore.internal` only is unchanged.
-- **ADR 0013: a second host change.** Names cannot work without the resolver
+- **[Issue the local TLS certificate before installing the Gateway](0013-local-tls-before-gateway.md): a second host change.** Names cannot work without the resolver
   file, and a developer who must remember a second command will not. Running
   the install from `kore local up` keeps the change explicit by showing the
   one file and prompting before elevated rights, and the standalone commands
   remain.
-- **ADR 0083: the registry by name.** A name through the entry point replaces
+- **[Publish to the registry on k3d through the node's containerd client](../../images/decisions/0083-k3d-publishes-through-the-node-containerd-client.md): the registry by name.** A name through the entry point replaces
   the registry forward for host callers; the node's containerd push path is
   unchanged. This ADR records the direction; the registry ticket (#1195) owns
   the change.
-- **ADR 0085: ports.** The node port and the load balancer mapping are
+- **[The k3d Gateway answers through a node port behind the load balancer](../../local-environment/decisions/0085-k3d-gateway-answers-through-a-node-port.md): ports.** The node port and the load balancer mapping are
   unchanged; 443 and the DNS port are added, and the drift check compares them
-  like the existing ones. This does not contradict ADR 0131: every published
+  like the existing ones. This does not contradict [k3d publishes host ports on the loopback address](../../local-environment/decisions/0131-k3d-publishes-host-ports-on-the-loopback-address.md): every published
   port, new ones included, binds a loopback address the overlay declares.
 
 ### The cutover record (issue #1215)
@@ -213,7 +213,7 @@ kore.local` and declares no alias, so with the flag off the Gateway, the
 - Hosts, `/etc/hosts` edits and the port in a URL disappear from the README and
   the troubleshooting guide. Specs, scripts and charts that hard-code
   `kore.local` migrate in batches behind the one environment field.
-- Platform DNS is local-only; managed environments keep ExternalDNS (ADR 0042).
+- Platform DNS is local-only; managed environments keep ExternalDNS ([Bring organization domains by delegation, with one platform default zone each](0042-organization-domains-by-delegation.md)).
 - Any process on the host can send unauthenticated telemetry to the local
   receiver through the entry point.
 - A name-constrained local CA, per-organization listener sets and managed DNS

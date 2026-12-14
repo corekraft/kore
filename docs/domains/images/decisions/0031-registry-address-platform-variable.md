@@ -9,7 +9,7 @@ last-verified: 2026-11-16
 
 Source: [`infra/plans/2-implementation.md` § Step 7](../../../../infra/plans/2-implementation.md)
 
-Refines: [ADR 0028](0028-image-trust-authority.md) (the registry host was written in three places) and [ADR 0012](../../../decisions/0012-environment-overlays-hold-provider-specifics.md) (the registry location is a provider specific that belongs to the environment).
+Refines: [The image trust authority](0028-image-trust-authority.md) (the registry host was written in three places) and [Keep provider specifics in environment overlays](../../../decisions/0012-environment-overlays-hold-provider-specifics.md) (the registry location is a provider specific that belongs to the environment).
 
 ## Context
 
@@ -31,7 +31,7 @@ platform.registry.address=<address>` to the `oci-registry` and
   `service.clusterIP` and `service.port` to the registry chart.
 - **Local versus remote.** An IPv4 address means the environment provides the
   in-cluster registry: it must lie inside `cluster.serviceCidr`, the Service is
-  pinned to it, and a drifted Service is recreated (ADR 0028 rewiring). A
+  pinned to it, and a drifted Service is recreated ([The image trust authority](0028-image-trust-authority.md) rewiring). A
   hostname means an external registry: no Service is pinned and nothing is
   rewired.
 - **No copies.** Validation rejects `service.clusterIP`, `service.port`,

@@ -1,6 +1,6 @@
 ---
 status: accepted
-summary: Refines ADR 0117: a question that carries a recommendation goes to a read-only advisor role that records its decision on the issue, unless it is a reserved decision from a closed, fail-closed list whose entries already belong to the owner; the advisor grants nothing, reserved questions are posted at once and notified in one daily digest, a comment or pane message without a role line is the owner's; by delegation the advisor runs on Opus as ADR 0117's one exception and unattended sessions get their own identities; accepted on the owner's untagged comments on #794.
+summary: Refines "The delivery loop's role set": a question that carries a recommendation goes to a read-only advisor role that records its decision on the issue, unless it is a reserved decision from a closed, fail-closed list whose entries already belong to the owner; the advisor grants nothing, reserved questions are posted at once and notified in one daily digest, a comment or pane message without a role line is the owner's; by delegation the advisor runs on Opus as "The delivery loop's role set"'s one exception and unattended sessions get their own identities; accepted on the owner's untagged comments on #794.
 date: 2026-11-16
 last-verified: 2026-12-04
 ---
@@ -9,7 +9,7 @@ last-verified: 2026-12-04
 
 Source: [idea 0008](../../../ideas/0008-decision-advisor.md) (#795) and [`infra/plans/11-agent-delivery-loop.md` § Principles](../../../../infra/plans/11-agent-delivery-loop.md#principles)
 
-Refines: [ADR 0117](0117-the-delivery-loop-s-role-set.md).
+Refines: [The delivery loop's role set](0117-the-delivery-loop-s-role-set.md).
 
 ## Status
 
@@ -38,27 +38,27 @@ back to the principle; it adds no gate.
   to reader panes, so its own context stays small. Its decision grants no
   permission: the asking pane's guards, deny rules and consent gates apply as
   before, and a decision never stands in for consent (AGENTS.md, a tagged line
-  is not approval; ADR 0091).
+  is not approval; [Containment comes from identities and a sandbox, not role guards](0091-containment-comes-from-identities-and-a-sandbox-not-role-guards.md)).
 - **Reserved decisions stay with the owner.** The list is closed and kept with
   the advisor. Each entry already belongs to the owner:
   - any destruction (AGENTS.md, Destruction requires consent);
-  - a guardrail's mode ([ADR 0080](0080-guardrails-change-freely-activate-with-approval.md));
+  - a guardrail's mode ([Guardrails change automatically and activate with approval](0080-guardrails-change-freely-activate-with-approval.md));
   - credentials and identities (AGENTS.md, Secrets; plan 11, Current Limits);
   - accounts, external services and any action outside the repository, and
     spend (the owner's standing rules);
-  - turning a flag on (AGENTS.md, It just works; ADR 0077), except a
+  - turning a flag on (AGENTS.md, It just works; [Live proof gates activation, not merge](../../../decisions/0077-live-proof-gates-activation-not-merge.md)), except a
     platform-owned app flag, which the platform turns on under a controlled
-    rollout ([ADR 0211](../../../decisions/0211-app-delivery-answers-revise-the-bump-judge-app-flag-activation-and-the-copy-transport.md));
+    rollout ([App delivery answers revise the bump judge, app flag activation and the copy transport](../../../decisions/0211-app-delivery-answers-revise-the-bump-judge-app-flag-activation-and-the-copy-transport.md));
   - dispatching a release or a live workflow, and merging a change outside the
     four patterns that merge without asking (the owner's standing rules);
-  - approving a non-harness idea (plan 11, one human gate; ADR 0117);
+  - approving a non-harness idea (plan 11, one human gate; [The delivery loop's role set](0117-the-delivery-loop-s-role-set.md));
   - reversing or superseding an accepted ADR. A refinement that contradicts no
     sentence of an accepted Decision section is not reserved;
   - anything the owner has explicitly parked, such as restoring pre-commit
     (#417).
   - the advisor's own definition, tier, reserved list, router, matcher and
     digest (content and timing), in either direction: plan 12 keeps the loop
-    unable to weaken its own guardrails, and ADR 0080 treats a stricter rule
+    unable to weaken its own guardrails, and [Guardrails change automatically and activate with approval](0080-guardrails-change-freely-activate-with-approval.md) treats a stricter rule
     like a looser one. The matcher names these files, so a question that cites
     them or an action that edits them routes to the owner; a proposal to add a
     pattern or a category is a non-blocking reserved question with its
@@ -67,7 +67,7 @@ back to the principle; it adds no gate.
   the asking pane declares and deterministic matches on the question and its
   proposed action both say so; any match routes it to the owner. The matcher
   reuses existing guard patterns as a library and adds no guard rule
-  (ADR 0091). It is a backstop, not the boundary: it will miss a reworded
+  ([Containment comes from identities and a sandbox, not role guards](0091-containment-comes-from-identities-and-a-sandbox-not-role-guards.md)). It is a backstop, not the boundary: it will miss a reworded
   question. The advisor may escalate a question to the owner, never downgrade
   one.
 - **Reserved questions are posted at once and notified once a day.** Each is a
@@ -123,7 +123,7 @@ back to the principle; it adds no gate.
 
 - **The advisor's tier: Opus, for the advisor alone.** The owner's direction
   of 2026-11-16 names Opus and is later than the stored rule of 2026-11-13 and
-  ADR 0117; that rule once carried an exception for retro on Opus. ADR 0117's
+  [The delivery loop's role set](0117-the-delivery-loop-s-role-set.md); that rule once carried an exception for retro on Opus. [The delivery loop's role set](0117-the-delivery-loop-s-role-set.md)'s
   definitions test gains one named exception for the advisor definition, and
   every other spawned pane stays on Haiku or Sonnet. The reversal condition
   and the small context, with reads handed to Haiku panes, stay.
@@ -138,7 +138,7 @@ back to the principle; it adds no gate.
   on, because an unattended tick means more sessions holding the owner's token
   with nobody watching. The owner runs the identities wizard; no agent handles
   credentials. The main session keeps the owner's token, since the owner
-  attends it, and tags what it posts. No new guard rule (ADR 0091). Until the
+  attends it, and tags what it posts. No new guard rule ([Containment comes from identities and a sandbox, not role guards](0091-containment-comes-from-identities-and-a-sandbox-not-role-guards.md)). Until the
   identities exist, the transcript counts of bare `gh` and bare `herdr` sends
   go into the digest.
 - **The main session's agent is a role.** It tags what it posts; only what the
@@ -152,16 +152,16 @@ pre-registered criteria hold and an outcome is recorded. Every other flag stays
 reserved, and `harness flag activate` keeps every platform flag. The owner
 decided this on 2026-11-20, in the answers to the parked questions on
 [#1485](https://github.com/corekraft/kore/issues/1485#issuecomment-7054603903).
-The rule and its scope are in [ADR 0211](../../../decisions/0211-app-delivery-answers-revise-the-bump-judge-app-flag-activation-and-the-copy-transport.md).
+The rule and its scope are in [App delivery answers revise the bump judge, app flag activation and the copy transport](../../../decisions/0211-app-delivery-answers-revise-the-bump-judge-app-flag-activation-and-the-copy-transport.md).
 
 ## Refinement, 2026-12-04
 
-ADR 0215 replaces three parts of this Decision. The reserved list shrinks to
+[The delivery loop improves itself inside an owner charter](../../../decisions/0215-the-delivery-loop-improves-itself-inside-an-owner-charter.md) replaces three parts of this Decision. The reserved list shrinks to
 the hard limits of the owner charter. The advisor's own definition, tier,
 router, matcher and digest leave the reserved list. The loop changes them as
 measured ideas, kept or reverted by goal-check. The matcher patterns for the
 hard limits stay with the owner, and the loop can only add to them. See
-[ADR 0215](../../../decisions/0215-the-delivery-loop-improves-itself-inside-an-owner-charter.md).
+[The delivery loop improves itself inside an owner charter](../../../decisions/0215-the-delivery-loop-improves-itself-inside-an-owner-charter.md).
 
 ## How this was decided
 

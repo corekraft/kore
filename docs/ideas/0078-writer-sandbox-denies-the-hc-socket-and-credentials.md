@@ -13,10 +13,10 @@ date: 2026-11-22
 
 - No writer sandbox is in force, on macOS or on Linux. The only profile is
   `tools/harness/tests/writer-sandbox-support.ts`, and
-  [ADR 0095](../domains/factory/decisions/0095-writer-panes-run-under-macos-sandbox-exec-with-a-writer-token-over-https.md)
+  [Writer panes run under macOS sandbox-exec with a writer token over HTTPS](../domains/factory/decisions/0095-writer-panes-run-under-macos-sandbox-exec-with-a-writer-token-over-https.md)
   says wiring it into spawn is pending.
 - [#337](https://github.com/corekraft/kore/issues/337) is the issue that
-  tracked the sandbox. It is closed, while ADR 0095 still lists the wiring as
+  tracked the sandbox. It is closed, while [Writer panes run under macOS sandbox-exec with a writer token over HTTPS](../domains/factory/decisions/0095-writer-panes-run-under-macos-sandbox-exec-with-a-writer-token-over-https.md) still lists the wiring as
   pending, so this idea cites it and does not reopen it.
 - Until the sandbox lands, the AGENTS.md line "hands them their token and sandbox" is not true.
   Role panes start without a sandbox.
@@ -46,4 +46,4 @@ inside the worktree still succeeds.
 
 Filing this idea changes no behaviour, turns no flag on and wires nothing into
 spawn. Building the sandbox, and wiring it into spawn, are separate work under
-plan 16 step 1 and ADR 0095.
+plan 16 step 1 and [Writer panes run under macOS sandbox-exec with a writer token over HTTPS](../domains/factory/decisions/0095-writer-panes-run-under-macos-sandbox-exec-with-a-writer-token-over-https.md).

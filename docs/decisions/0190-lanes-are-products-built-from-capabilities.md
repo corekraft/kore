@@ -55,7 +55,7 @@ split between `config/` and `delivery/`.
   capacity goes.
 - About 20 products replace 10 lanes. A product holds a standing lead only
   while it has ready work; its other roles are spawned on demand and load the
-  domain's documents ([ADR 0193](0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md)).
+  domain's documents ([Each domain keeps its own charter, capabilities, glossary and ADRs](0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md)).
 - A domain judge and the existing principles review both pass a change, so a
   domain's shared assumptions are checked from outside it.
 

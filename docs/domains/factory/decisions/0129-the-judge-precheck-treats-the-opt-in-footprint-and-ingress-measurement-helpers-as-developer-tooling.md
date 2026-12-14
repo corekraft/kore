@@ -9,11 +9,11 @@ last-verified: 2026-11-18
 
 Source: [`infra/plans/11-agent-delivery-loop.md` § Step 5](../../../../infra/plans/11-agent-delivery-loop.md#step-5-judge-and-merge)
 
-Refines: [ADR 0099](0099-the-judge-precheck-treats-developer-tooling-as-no-behaviour-change.md)
+Refines: [The judge precheck treats developer tooling as no behaviour change](0099-the-judge-precheck-treats-developer-tooling-as-no-behaviour-change.md)
 
 ## Context
 
-[ADR 0099](0099-the-judge-precheck-treats-developer-tooling-as-no-behaviour-change.md)
+[The judge precheck treats developer tooling as no behaviour change](0099-the-judge-precheck-treats-developer-tooling-as-no-behaviour-change.md)
 accepts a file under `tools/kore/src` as tooling only by name: `src/testing/`,
 `*.fixtures.ts`, `*-fixtures.ts`, `*-support.ts` and `*.live.ts`. The opt-in
 footprint and ingress measurement helpers sit beside production code in

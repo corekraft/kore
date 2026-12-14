@@ -1,7 +1,7 @@
 ---
 status: accepted
 scope: platform
-summary: Refines ADR 0077: a pull request references, and does not close, an issue whose outcome needs a live or nightly run; the issue closes once a green run is recorded on it.
+summary: Refines "Live proof gates activation, not merge": a pull request references, and does not close, an issue whose outcome needs a live or nightly run; the issue closes once a green run is recorded on it.
 date: 2026-11-12
 last-verified: 2026-11-12
 ---
@@ -10,11 +10,11 @@ last-verified: 2026-11-12
 
 Source: [`infra/plans/3-agent-harness.md` § Retrospective 2026-11-12 (evening)](../../infra/plans/3-agent-harness.md#retrospective-2026-11-12-evening)
 
-Refines: [ADR 0077](0077-live-proof-gates-activation-not-merge.md)
+Refines: [Live proof gates activation, not merge](0077-live-proof-gates-activation-not-merge.md)
 
 ## Context
 
-ADR 0077 lets a cluster-facing change merge before its live run: the live proof
+[Live proof gates activation, not merge](0077-live-proof-gates-activation-not-merge.md) lets a cluster-facing change merge before its live run: the live proof
 gates turning the flag on, not the merge. GitHub closes an issue as soon as a
 pull request that says "Closes #N" merges. For an issue whose outcome is a
 passing live or nightly run, those two facts disagree: the issue reads as done

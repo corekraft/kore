@@ -3,7 +3,7 @@
 Kore is a platform repository and the agent-driven delivery loop that builds
 it. This glossary is the context map's term index: each line names a term and
 links its definition, in the [context map](docs/domains/context-map.md) or in a
-domain's glossary ([ADR 0193](docs/decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md)).
+domain's glossary ([Each domain keeps its own charter, capabilities, glossary and ADRs](docs/decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md)).
 
 ## Delivery loop
 
@@ -12,7 +12,7 @@ domain's glossary ([ADR 0193](docs/decisions/0193-each-domain-keeps-its-own-char
 - [Outcome](docs/domains/terms-with-two-meanings.md): two meanings (context map)
 - [Safe delivery](docs/domains/factory/GLOSSARY.md#delivery-loop): Factory delivery loop
 - [Safety pattern](docs/domains/context-map.md#delivery-loop): shared (context map)
-- [Safety pattern none](docs/domains/context-map.md#delivery-loop): shared (context map), ADR 0224
+- [Safety pattern none](docs/domains/context-map.md#delivery-loop): shared (context map), [A change no pattern fits declares none, with one reason](docs/decisions/0224-a-change-no-pattern-fits-declares-none-with-one-reason.md)
 - [Two-way door](docs/domains/context-map.md#delivery-loop): shared (context map)
 - [One-way door](docs/domains/context-map.md#delivery-loop): shared (context map)
 - [Decision brief](docs/domains/context-map.md#delivery-loop): shared (context map)

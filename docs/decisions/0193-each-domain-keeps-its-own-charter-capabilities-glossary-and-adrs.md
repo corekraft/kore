@@ -137,7 +137,7 @@ decisions on the issue and from the repository:
   overlay of the kubectl context `kore-vps` (`infra/environments/vps`).
   `proven` is a confirmed live run in `vps` that `findProof` returns as
   `live-run`, and never an owner waiver. `live` is a `flag.activated` record
-  labelled `<flag>@vps`. Local evidence never counts above `built` (ADR 0188).
+  labelled `<flag>@vps`. Local evidence never counts above `built` ([Local proof clears a flag for every non-local environment](../domains/evidence-activation/decisions/0188-local-proof-clears-a-flag-for-every-non-local-environment.md)).
 - **The command** is `harness capability status`. Read-only by default;
   `--write` rewrites only each differing status token; `--check` exits 1 on any
   difference; `--json` prints the report as one object. Any problem in a
@@ -148,7 +148,7 @@ decisions on the issue and from the repository:
 
 Settled while the ladder was built from the status command's decided-by link.
 This refines the rule for `decided` in #2281 and adds no field, since
-`decided-by` already names the ADRs that decide a capability; ADR 0193 is not
+`decided-by` already names the ADRs that decide a capability; [Each domain keeps its own charter, capabilities, glossary and ADRs](0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md) is not
 superseded.
 
 - **The ladder reads the path to decided.** A capability's `decided` rung holds

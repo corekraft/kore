@@ -1,6 +1,6 @@
 ---
 status: accepted
-summary: An application image deploys only when the platform workflow, pinned by commit SHA in the application's repository, signed it and its three attestations (eval result, flags, migration plan); admission trusts an exact list of those workflow identities, which revises ADR 0028's tag-only subjects, and the image is built to a private GHCR package and copied by digest into the cluster registry.
+summary: An application image deploys only when the platform workflow, pinned by commit SHA in the application's repository, signed it and its three attestations (eval result, flags, migration plan); admission trusts an exact list of those workflow identities, which revises "The image trust authority"'s tag-only subjects, and the image is built to a private GHCR package and copied by digest into the cluster registry.
 date: 2026-12-02
 last-verified: 2026-12-02
 ---
@@ -9,17 +9,17 @@ last-verified: 2026-12-02
 
 Source: [#1485](https://github.com/corekraft/kore/issues/1485), decisions 12 and 14 of the owner interview record [#1478](https://github.com/corekraft/kore/issues/1478)
 
-Refines: [ADR 0028](0028-image-trust-authority.md) (who may sign), [ADR 0044](0044-managed-platform-images-from-the-mirror.md) (the mirror mechanism)
+Refines: [The image trust authority](0028-image-trust-authority.md) (who may sign), [Managed platform images from the mirror](0044-managed-platform-images-from-the-mirror.md) (the mirror mechanism)
 
 ## Status
 
-Accepted on 2026-12-02 by the owner on [issue #2618](https://github.com/corekraft/kore/issues/2618), as written. The owner chose option A on 2026-11-30, conditional on [issue #2560](https://github.com/corekraft/kore/issues/2560), and #2560 accepted [ADR 0174](../../evidence-activation/decisions/0174-the-platform-turns-an-app-flag-on-from-evidence-it-collected-itself.md) on 2026-11-30, so the condition holds. Proposed 2026-11-20.
+Accepted on 2026-12-02 by the owner on [issue #2618](https://github.com/corekraft/kore/issues/2618), as written. The owner chose option A on 2026-11-30, conditional on [issue #2560](https://github.com/corekraft/kore/issues/2560), and #2560 accepted [The platform turns an app flag on from evidence it collected itself](../../evidence-activation/decisions/0174-the-platform-turns-an-app-flag-on-from-evidence-it-collected-itself.md) on 2026-11-30, so the condition holds. Proposed 2026-11-20.
 
 ## Context
 
 Applications live in their own repositories and commit freely (record 11, 14).
 The platform judges what reaches the cluster (record 12), so the signature
-admission trusts cannot be one an application can produce on its own. ADR 0028
+admission trusts cannot be one an application can produce on its own. [The image trust authority](0028-image-trust-authority.md)
 trusts one signer per environment: the `release.yaml` workflow of this
 repository at an exact `refs/tags/vX.Y.Z` subject, and rejects a regular
 expression, a wildcard, a branch ref and any other repository. Today the
@@ -38,8 +38,8 @@ Isolating a hostile tenant's build is parked as a later decision.
   workflow accepts no input that skips an eval.
 - **Admission trusts an exact list of workflow identities.** The trust list holds
   one exact subject per accepted platform workflow release. Accepting a new one is
-  a reviewed edit to the list, as ADR 0028 already says of a new tag; a wildcard,
-  a regular expression and a branch ref stay refused. ADR 0028's subject form,
+  a reviewed edit to the list, as [The image trust authority](0028-image-trust-authority.md) already says of a new tag; a wildcard,
+  a regular expression and a branch ref stay refused. [The image trust authority](0028-image-trust-authority.md)'s subject form,
   `release.yaml@refs/tags/vX.Y.Z`, widens to also allow a reusable workflow
   subject whose ref is a 40-character commit SHA, and its refusal of other
   repositories no longer applies to the caller, only to the workflow's own
@@ -57,7 +57,7 @@ Isolating a hostile tenant's build is parked as a later decision.
 - **Origin and copy.** The workflow pushes to a private GHCR package under the
   existing organization, so a signed digest outlives the box. The platform copies
   the image by digest, signatures included, into the in-cluster registry (the
-  ADR 0044 mirror mechanism) before a candidate is deployable on vps. Needing a
+  [Managed platform images from the mirror](0044-managed-platform-images-from-the-mirror.md) mirror mechanism) before a candidate is deployable on vps. Needing a
   paid plan or a new account for the package would be an owner decision; the owner
   accepted a private package with no paid plan for now (2026-11-20), and
   accepts the in-cluster registry alone as well, at the cost of losing signed
@@ -73,10 +73,10 @@ Isolating a hostile tenant's build is parked as a later decision.
   workflow, or a missing attestation, and admission refuses the pod.
 - A hostile tenant could still alter its own test fixtures; v1 does not defend
   against that.
-- ADR 0028's validator and `kore-image-policy` chart need the subject widening and
-  attestation support, each behind a flag and a live run (ADR 0077).
+- [The image trust authority](0028-image-trust-authority.md)'s validator and `kore-image-policy` chart need the subject widening and
+  attestation support, each behind a flag and a live run ([Live proof gates activation, not merge](../../../decisions/0077-live-proof-gates-activation-not-merge.md)).
 - GHCR's copy answers the loss of signed digests with the box that the
   in-cluster registry alone would have.
-- The copy is a pinned `crane copy` through the ADR 0143 tailnet forward, run
-  from `kore-agents` (the owner decided this); ADR 0143's open push transport is
+- The copy is a pinned `crane copy` through the [The controller reaches a managed registry through a forward over the tailnet](0143-the-controller-reaches-a-managed-registry-through-a-forward-over-the-tailnet.md) tailnet forward, run
+  from `kore-agents` (the owner decided this); [The controller reaches a managed registry through a forward over the tailnet](0143-the-controller-reaches-a-managed-registry-through-a-forward-over-the-tailnet.md)'s open push transport is
   closed for app images by it.

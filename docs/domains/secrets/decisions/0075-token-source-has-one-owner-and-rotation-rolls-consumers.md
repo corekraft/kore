@@ -7,7 +7,7 @@ last-verified: 2026-11-09
 
 # ADR 0075: One owner for the token source; rotation rolls consumers
 
-Refines: [ADR 0009](0009-encrypted-secrets-through-external-secrets.md) (secrets
+Refines: [Deliver secrets through External Secrets from encrypted sources](0009-encrypted-secrets-through-external-secrets.md) (secrets
 reach applications through External Secrets).
 
 ## Context

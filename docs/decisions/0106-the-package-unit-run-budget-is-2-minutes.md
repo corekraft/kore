@@ -10,15 +10,15 @@ last-verified: 2026-11-14
 
 Source: [`infra/plans/14-test-tiers.md` § Step 3](../../infra/plans/14-test-tiers.md#step-3-convert-everything-else)
 
-Refines: ADR 0098
+Refines: [Unit tests mock everything outside the unit and integration tests gate only a release](0098-unit-tests-mock-everything-outside-the-unit-and-integration-tests-gate-only-a-release.md)
 
-> Refined by [ADR 0200](0200-the-spec-file-budget-scales-with-the-vitest-worker-count.md): the spec file budget scales with the worker count; this package budget does not.
+> Refined by [The spec file budget scales with the vitest worker count](0200-the-spec-file-budget-scales-with-the-vitest-worker-count.md): the spec file budget scales with the worker count; this package budget does not.
 
 > Refined for tools/harness (issue #2238, owner approval 2026-12-01): the harness package's whole unit run has 200 s, not 120 s. Every other package keeps 120 s. The reason: on kore-agents (6 cores) the harness unit run takes 144 to 167 s when `tools/harness/vitest.config.ts` changes, because that change runs the whole suite, so the 120 s limit fails it on that change alone.
 
 ## Context
 
-ADR 0098 set a package's whole unit run under 20 s. With every unconverted
+[Unit tests mock everything outside the unit and integration tests gate only a release](0098-unit-tests-mock-everything-outside-the-unit-and-integration-tests-gate-only-a-release.md) set a package's whole unit run under 20 s. With every unconverted
 list empty, CI measured 20.5 s for tools/kore on main and 26 s on a pull
 request, startup and global setup included. The limit failed main and PRs on
 runner noise, not on a regression.

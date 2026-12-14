@@ -39,7 +39,7 @@ Read this file right after [`AGENTS.md`](../../AGENTS.md). It names every
 domain and cross-domain product, gives each a slug, lists the open items each
 one owns, and says who asks whom for capabilities. Then read your domain's
 `docs/domains/<slug>/CHARTER.md`, its glossary, and only the ADRs your task
-touches ([ADR 0193](../decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md)).
+touches ([Each domain keeps its own charter, capabilities, glossary and ADRs](../decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md)).
 
 The domains come from plan 18's
 [Draft Product Map](../../infra/plans/18-product-lanes.md#draft-product-map), as
@@ -219,12 +219,12 @@ An app claims a PostgreSQL database through a platform API and gets a fixed
 connection Secret; later tiers add document, key-value, Kafka and object
 stores.
 
-- Evidence: ADRs 0008, 0020, 0024, 0048, 0049, 0137, 0139.
+- Evidence: [Expose PostgreSQL as a namespaced Crossplane platform API](data-services/decisions/0008-crossplane-postgresql-platform-api.md), [Scope PostgreSQL API permissions, status, and retained-data discovery](data-services/decisions/0020-postgresql-api-scoped-rbac-status-and-retention.md), [Reference app database access and schema migration](data-services/decisions/0024-reference-app-database-access.md), [Tier data services between per-claim instances, shared stores, and dedicated tenant stores](data-services/decisions/0048-data-service-tenancy-tiers.md), [Implement local data services with SeaweedFS, Strimzi, FerretDB, and Valkey](data-services/decisions/0049-data-store-implementations.md), [The PostgreSQL composition becomes a chart that takes database routes behind database-routes](data-services/decisions/0137-the-postgresql-composition-becomes-a-chart-that-takes-database-routes-behind-database-routes.md), [Each database gets a TLS route in its own namespace for Postgres 17 and 18 behind database-routes](data-services/decisions/0139-each-database-gets-a-tls-route-in-its-own-namespace-for-postgres-17-and-18-behind-database-routes.md).
 - Next to the 17: Database change safety owns migrations against the database
-  (ADR 0171); Data protection and recovery owns its backups and restores (ADRs
-  0029, 0155); Suborg tenancy owns the Organization and Service APIs (ADRs
-  0115, 0165); Name serving owns the Gateway listener database routes attach to
-  (ADR 0136). The Crossplane Functions release (ADR 0023) is the catalog
+  ([App migrations run before the rollout, expand first and contract after the soak](database-change/decisions/0171-app-migrations-run-before-the-rollout-expand-first-and-contract-after-the-soak.md)); Data protection and recovery owns its backups and restores ([Local export and restore of retained data](data-protection/decisions/0029-local-export-and-restore.md), [Retained databases are backed up by a scheduled age-encrypted dump and restored only from the controller](data-protection/decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md));
+  Suborg tenancy owns the Organization and Service APIs ([Scope the Organization and Service platform APIs to the cluster](suborgs/decisions/0115-scope-the-organization-and-service-platform-apis-to-the-cluster.md), [A suborg is the namespace, quota and trust boundary of its services](suborgs/decisions/0165-a-suborg-is-the-namespace-quota-and-trust-boundary-of-its-services.md));
+  Name serving owns the Gateway listener database routes attach to
+  ([The shared Gateway serves database routes on a loopback 5432 passthrough listener behind database-routes](name-serving/decisions/0136-the-shared-gateway-serves-database-routes-on-a-loopback-5432-passthrough-listener-behind-database-routes.md)). The Crossplane Functions release ([Crossplane Functions are their own release with readiness checks](catalog-engine/decisions/0023-crossplane-functions-own-release-and-readiness.md)) is the catalog
   engine's.
 - Code: `infra/apis/postgresql/**`, `infra/charts/crossplane-postgresql-rbac/**`,
   `tools/kore/src/config/service-data.ts` and
@@ -238,13 +238,13 @@ stores.
 A developer brings the whole platform up on one machine with `kore local up`,
 resumes it, shares one cluster across worktrees and tears it down.
 
-- Evidence: ADRs 0060 (superseded), 0076, 0085, 0094, 0131.
+- Evidence: [Recover the local tunnel on demand, not with a supervisor](local-environment/decisions/0060-tunnel-recovery-on-demand.md) (superseded), 0076, 0085, 0094, 0131.
 - Next to the 17: Images owns the registry, the local one included, and local
-  signing and publishing into k3d (ADRs 0015, 0083, 0084, 0087, and 0145 for
+  signing and publishing into k3d ([Deliver locally signed images by digest into the local cluster](images/decisions/0015-local-signed-image-delivery.md), [Publish to the registry on k3d through the node's containerd client](images/decisions/0083-k3d-publishes-through-the-node-containerd-client.md), [Trust the registry CA on k3d through a mounted CA directory](images/decisions/0084-k3d-registry-trust-through-a-mounted-ca-directory.md), [Cosign reads the pinned kubeconfig from a file descriptor](images/decisions/0087-cosign-reads-the-pinned-kubeconfig-from-a-file-descriptor.md), and [The local registry is reached by name, and its port-forward is retired](images/decisions/0145-the-local-registry-is-reached-by-name-and-its-port-forward-is-retired.md) for
   reaching the local registry by name); Names and certificates owns
-  `kore.internal`, the platform DNS and the local CA (ADRs 0013, 0132, 0135,
-  0175, 0176); Evidence and activation owns what a local proof clears (ADR
-  0188). Waiting for the API server after k3d starts (ADR 0065) is the catalog
+  `kore.internal`, the platform DNS and the local CA ([Issue the local TLS certificate before installing the Gateway](names-certificates/decisions/0013-local-tls-before-gateway.md), [Local names resolve through platform DNS and one loopback entry point](names-certificates/decisions/0132-local-names-resolve-through-platform-dns-and-one-loopback-entry-point.md), [Pods resolve platform names through the bundled DNS and trust the local CA from a ConfigMap](names-certificates/decisions/0135-pods-resolve-platform-names-through-the-bundled-dns-and-trust-the-local-ca-from-a-configmap.md), [The local domain is kore.internal and kore.local stays a deprecated alias](names-certificates/decisions/0175-the-local-domain-is-kore-internal-and-kore-local-stays-a-deprecated-alias.md), [The kore.local listener and the 8443 mapping are removed](names-certificates/decisions/0176-the-kore-local-listener-and-the-8443-mapping-are-removed.md));
+  Evidence and activation owns what a local proof clears ([Local proof clears a flag for every non-local environment](evidence-activation/decisions/0188-local-proof-clears-a-flag-for-every-non-local-environment.md)).
+  Waiting for the API server after k3d starts ([Restart readiness and transient kubectl retry](catalog-engine/decisions/0065-restart-readiness-and-transient-kubectl-retry.md)) is the catalog
   engine's.
 - Code: `tools/kore/src/local/**`, the `k3d-*` and `cluster*` modules in
   `tools/kore/src/cluster/`, `infra/environments/local/**`,
@@ -259,7 +259,7 @@ An operator runs one `kore` command that coordinates upstream tools, with
 structured output, pinned contexts, consent before destruction, validation
 before any mutation and actionable errors.
 
-- Evidence: ADRs 0001, 0002, 0012, 0021 (the portability check, which refines
+- Evidence: [Implement `kore` as a Node.js TypeScript executable](cli/decisions/0001-kore-typescript-cli.md), [Give each upstream tool one responsibility](../decisions/0002-tool-responsibility-boundaries.md), [Keep provider specifics in environment overlays](../decisions/0012-environment-overlays-hold-provider-specifics.md), [Render for portability and redact rendered output](catalog-engine/decisions/0021-render-redaction-and-portability-rendering.md) (the portability check, which refines
   0012), 0036.
 - Next to the 17: each domain owns its own commands; the CLI owns the command
   table, output, contexts, the injectable runner, journals and locks. What the
@@ -280,10 +280,10 @@ the catalog's order and phase, waits on readiness checks that also drive
 status, diagnoses a failure fast and names its cause, and resumes from a
 partial run.
 
-- Evidence: ADRs 0011, 0016, 0021 (redacting rendered output), 0023, 0027,
+- Evidence: [Declare releases, ownership, and versions in the catalog](catalog-engine/decisions/0011-catalog-owned-releases-and-versions.md), [One set of readiness checks for waits and status](catalog-engine/decisions/0016-release-readiness-checks-drive-wait-and-status.md), [Render for portability and redact rendered output](catalog-engine/decisions/0021-render-redaction-and-portability-rendering.md) (redacting rendered output), 0023, 0027,
   0035, 0057, 0063, 0065, 0067 (the readiness manifest), 0086, 0088, 0089.
 - Next to the 17: Platform releases owns sizing and the one rollback owner per
-  release (ADRs 0150, 0153; #1541, #2122), and the engine applies what it
+  release ([Platform releases reach vps by a recorded rollout and roll back by revert](platform-releases/decisions/0150-platform-releases-reach-vps-by-a-recorded-rollout-and-roll-back-by-revert.md), [Rollback goes through the release owner and host maintenance never drains](platform-releases/decisions/0153-rollback-goes-through-the-release-owner-and-host-maintenance-never-drains.md); #1541, #2122), and the engine applies what it
   decides. Admission policy owns the gate the readiness manifest opens. The
   engine is its own dormant domain, so no capability moves into one of the 17.
   If Platform releases later wants to absorb it, it files a capability
@@ -307,11 +307,11 @@ A cross-domain product owns only the integration: the end-to-end contract, the
 glue, the end-to-end live proof and the activation. It never changes a
 domain's code; it files a capability request into the domain's backlog and is
 blocked by it
-([ADR 0190](../decisions/0190-lanes-are-products-built-from-capabilities.md)).
+([Lanes are products built from capabilities](../decisions/0190-lanes-are-products-built-from-capabilities.md)).
 
 A product, domain or cross-domain, owns the contract tests it writes as a
 requester: `tools/<package>/integration/contracts/<slug>/**`
-([ADR 0192](../decisions/0192-work-is-shaped-as-decision-contract-flagged-implementation-live-proof-and-activation.md),
+([Work is shaped as decision, contract, flagged implementation, live proof and activation](../decisions/0192-work-is-shaped-as-decision-contract-flagged-implementation-live-proof-and-activation.md),
 #2172). A domain lists its own folder in its charter's `owns:`; a cross-domain
 product's is listed in the table below.
 
@@ -330,7 +330,7 @@ one adds its path to `Owns`.
 | ship-an-app      | A real app goes from signed candidate to a platform-activated flag on vps | images, app-release, app-flags, golden-path, database-change, evidence-activation, data-protection | `tools/*/integration/contracts/ship-an-app/**`      |
 | suborg-sandbox   | Two suborgs isolated in network, secrets and images; clean teardown       | images, suborgs, secrets, name-serving                                                             | `tools/*/integration/contracts/suborg-sandbox/**`   |
 | host-maintenance | A reboot in the window brings every release back to Ready                 | host-node, platform-releases                                                                       | `tools/*/integration/contracts/host-maintenance/**` |
-| rebuild-the-box  | The box is rebuilt from git, GHCR and backups (ADR 0156)                  | images, host-node, data-protection                                                                 | `tools/*/integration/contracts/rebuild-the-box/**`  |
+| rebuild-the-box  | The box is rebuilt from git, GHCR and backups ([The box is rebuilt from git, GHCR and backups under a recovery hold](../decisions/0156-the-box-is-rebuilt-from-git-ghcr-and-backups-under-a-recovery-hold.md))                  | images, host-node, data-protection                                                                 | `tools/*/integration/contracts/rebuild-the-box/**`  |
 | names-on-vps     | Internal and public names served end to end                               | host-node, name-serving, names-certificates, signals-alerts (#2709)                                | `tools/*/integration/contracts/names-on-vps/**`     |
 
 <!-- cross-domain:end -->
@@ -363,23 +363,23 @@ and each charter corrects them.
 | host-maintenance    | host-node, platform-releases                                                                                                                       |
 | rebuild-the-box     | images, host-node, data-protection                                                                                                                 |
 | names-on-vps        | host-node, name-serving, names-certificates, signals-alerts (#2709)                                                                                |
-| app-release         | images (#1565, #1568, #2502), app-flags (#1578), database-change (ADR 0171), portal (#1577), factory (ADR 0187)                                    |
+| app-release         | images (#1565, #1568, #2502), app-flags (#1578), database-change ([App migrations run before the rollout, expand first and contract after the soak](database-change/decisions/0171-app-migrations-run-before-the-rollout-expand-first-and-contract-after-the-soak.md)), portal (#1577), factory ([A deterministic merge tool merges on the principles review verdict](factory/decisions/0187-a-deterministic-merge-tool-merges-on-the-principles-review-verdict.md))                                    |
 | app-flags           | golden-path (#2494), app-release (#2495)                                                                                                           |
-| golden-path         | app-flags (#1572, #1573), identity (#1841), telemetry (ADR 0046), data-services (ADR 0024)                                                         |
+| golden-path         | app-flags (#1572, #1573), identity (#1841), telemetry ([Run the BFF on the JVM with the Java agent and a build-time AOT cache](golden-path/decisions/0046-bff-jvm-with-agent-and-aot-cache.md)), data-services ([Reference app database access and schema migration](data-services/decisions/0024-reference-app-database-access.md))                                                         |
 | database-change     | data-protection (#1579, #1652, #1657, #1658), secrets (#1605), golden-path (#2506), app-release (#1577)                                            |
-| suborgs             | secrets (ADR 0167), name-serving (#1634), images (ADR 0181), mesh-security (#1583)                                                                 |
-| secrets             | host-node (ADR 0168)                                                                                                                               |
-| platform-releases   | host-node (ADR 0152), portal (#1541, #2122), catalog-engine (ADR 0150), images (the release image lock), factory (the signer guard's per-job gate) |
+| suborgs             | secrets ([Application secrets come from OpenBao behind the platform-secrets contract, one path per suborg](secrets/decisions/0167-application-secrets-come-from-openbao-behind-the-platform-secrets-contract-one-path-per-suborg.md)), name-serving (#1634), images ([Namespaces delivered from git are enrolled in image admission by their creator](images/decisions/0181-namespaces-delivered-from-git-are-enrolled-in-image-admission-by-their-creator.md)), mesh-security (#1583)                                                                 |
+| secrets             | host-node ([The OpenBao static seal key is a recorded exception to no plaintext on disk](secrets/decisions/0168-the-openbao-static-seal-key-is-a-recorded-exception-to-no-plaintext-on-disk.md))                                                                                                                               |
+| platform-releases   | host-node ([One-node capacity is a declared budget that quotas enforce, and memory favours the cluster](host-node/decisions/0152-one-node-capacity-is-a-declared-budget-that-quotas-enforce-and-memory-favours-the-cluster.md)), portal (#1541, #2122), catalog-engine ([Platform releases reach vps by a recorded rollout and roll back by revert](platform-releases/decisions/0150-platform-releases-reach-vps-by-a-recorded-rollout-and-roll-back-by-revert.md)), images (the release image lock), factory (the signer guard's per-job gate) |
 | evidence-activation | app-flags (#1571), signals-alerts (#1530), telemetry (the evidence set)                                                                            |
-| data-protection     | host-node (#1668), secrets (#1659), signals-alerts (#1665), data-services (ADR 0155)                                                               |
+| data-protection     | host-node (#1668), secrets (#1659), signals-alerts (#1665), data-services ([Retained databases are backed up by a scheduled age-encrypted dump and restored only from the controller](data-protection/decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md))                                                               |
 | name-serving        | names-certificates (#1634, #1636), host-node (#1628)                                                                                               |
 | names-certificates  | secrets (#1998), signals-alerts (#1622)                                                                                                            |
 | signals-alerts      | mesh-security (owner decision; only for a signal past the mesh that Telemetry cannot provide), telemetry (the signals alerts read)                 |
-| telemetry           | mesh-security (ADR 0062)                                                                                                                           |
-| identity            | mesh-security (ADR 0066)                                                                                                                           |
-| portal              | identity (ADR 0180)                                                                                                                                |
-| data-services       | name-serving (ADR 0139)                                                                                                                            |
-| local-environment   | images (ADR 0015), names-certificates (ADR 0132), cli, catalog-engine (ADR 0065)                                                                   |
+| telemetry           | mesh-security ([Prove telemetry offline where possible, scrape ztunnel for mesh identity](telemetry/decisions/0062-telemetry-proofs-and-mesh-identity.md))                                                                                                                           |
+| identity            | mesh-security ([Peer identity reaches OPA through XFCC; platform namespaces are exempt from container security](identity/decisions/0066-opa-receives-peer-identity-via-xfcc.md))                                                                                                                           |
+| portal              | identity ([Backstage reads the Argo CD view as its own service account, gated by the operators policy](portal/decisions/0180-backstage-reads-the-argo-cd-view-as-its-own-service-account-gated-by-the-operators-policy.md))                                                                                                                                |
+| data-services       | name-serving ([Each database gets a TLS route in its own namespace for Postgres 17 and 18 behind database-routes](data-services/decisions/0139-each-database-gets-a-tls-route-in-its-own-namespace-for-postgres-17-and-18-behind-database-routes.md))                                                                                                                            |
+| local-environment   | images ([Deliver locally signed images by digest into the local cluster](images/decisions/0015-local-signed-image-delivery.md)), names-certificates ([Local names resolve through platform DNS and one loopback entry point](names-certificates/decisions/0132-local-names-resolve-through-platform-dns-and-one-loopback-entry-point.md)), cli, catalog-engine ([Restart readiness and transient kubectl retry](catalog-engine/decisions/0065-restart-readiness-and-transient-kubectl-retry.md))                                                                   |
 | kore-api            | suborgs, name-serving, secrets, identity, images, policy, app-release, golden-path, data-services, data-protection                                 |
 
 Host and node, Factory delivery loop, Mesh and network security, Admission
@@ -406,7 +406,7 @@ charter's; the front-matter parser (#2278) reads it.
   `infra/catalog/images.lock.json` is not a dependency lockfile; Images'
   charter places it.
 - **How its files change:** only with the principles review, and
-  [ADR 0120](factory/decisions/0120-recommended-decisions-go-to-an-advisor-reserved-decisions-to-the-owner.md)'s
+  [Recommended decisions go to an advisor, reserved decisions to the owner](factory/decisions/0120-recommended-decisions-go-to-an-advisor-reserved-decisions-to-the-owner.md)'s
   reserved list still routes to the owner.
 - **Handing a file to a domain:** a charter that needs one of these files (for
   example `.sops.yaml` for Secrets) asks for it before its charter merges; once
@@ -455,7 +455,7 @@ The line of work the factory runs for one product: its own backlog, researcher,
 challenger, judge and workers. A domain product's lane builds one domain, and a
 cross-domain product's lane owns the integration of the domains it needs
 ([Product lanes](product-lanes.md)). The factory runs one lane per
-product ([ADR 0190](../decisions/0190-lanes-are-products-built-from-capabilities.md)).
+product ([Lanes are products built from capabilities](../decisions/0190-lanes-are-products-built-from-capabilities.md)).
 
 ### Change safety
 
@@ -546,7 +546,7 @@ feature flagged, dark launched, branch by abstraction, or expand and contract.
 A change that none of these fits declares `Safety pattern: none` with one
 `Reason:` line instead; none is the lack of a pattern, not a sixth one, and
 the judge matches it only for a revertable fix its own test proves
-([ADR 0224](../decisions/0224-a-change-no-pattern-fits-declares-none-with-one-reason.md)).
+([A change no pattern fits declares none, with one reason](../decisions/0224-a-change-no-pattern-fits-declares-none-with-one-reason.md)).
 _Avoid_: Merge strategy
 
 **Two-way door**:
@@ -651,6 +651,6 @@ owns. The Environment lock and Cluster lock pair named one lock file; the shared
 term Environment lock now defines it and Cluster lock is avoided, so no term
 merge goes to the owner from this map. If a challenger or
 a charter finds such a claim, or recommends merging two definitions, that
-question goes to the owner as an ADR 0191 brief. The same holds if Platform
+question goes to the owner as an [Product scope and architecture reach the owner as researched, challenged briefs](../decisions/0191-product-scope-and-architecture-reach-the-owner-as-researched-challenged-briefs.md) brief. The same holds if Platform
 releases later asks to absorb the catalog engine: that moves a capability into
 one of the 17, so it reaches the owner as a brief.

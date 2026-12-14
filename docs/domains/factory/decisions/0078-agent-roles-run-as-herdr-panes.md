@@ -13,7 +13,7 @@ Refines: the model table in `skills/spawn-session/SKILL.md` and the Herdr
 session pattern recorded in
 [`infra/plans/6-agent-primitives.md` § Results](../../../../infra/plans/6-agent-primitives.md#results).
 
-> Refined by [ADR 0178](0178-agent-sessions-follow-hc-s-model-behind-a-terminals-port.md): the herdr pane mechanics in this decision are replaced by hc terminals behind one Terminals port. The role table, the one-command launch and the guards stand. The herdr pane mechanics stay in force until the hc-sessions flip, as in ADR 0123.
+> Refined by [Agent sessions follow hc's model behind a Terminals port](0178-agent-sessions-follow-hc-s-model-behind-a-terminals-port.md): the herdr pane mechanics in this decision are replaced by hc terminals behind one Terminals port. The role table, the one-command launch and the guards stand. The herdr pane mechanics stay in force until the hc-sessions flip, as in [The main session waits and sends through harness tools, not guards](0123-the-main-session-waits-and-sends-through-harness-tools-not-guards.md).
 
 ## Context
 
@@ -73,7 +73,7 @@ keeps this effort and changes only its model.
 ## Refinement: the challenger is the decision-brief challenger, on Sonnet
 
 The table's challenger, which attacked ideas, ADRs and plans on Opus, was
-retired by #776. [ADR 0191](../../../decisions/0191-product-scope-and-architecture-reach-the-owner-as-researched-challenged-briefs.md)
+retired by #776. [Product scope and architecture reach the owner as researched, challenged briefs](../../../decisions/0191-product-scope-and-architecture-reach-the-owner-as-researched-challenged-briefs.md)
 brings the role back for decision briefs only: it tests a researcher's brief
 on a different model, so it is never the researcher's model. Its definition
 pins Sonnet and high, and the row below overrides the table's tier. Opus is

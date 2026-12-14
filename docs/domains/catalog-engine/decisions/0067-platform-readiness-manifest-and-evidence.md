@@ -9,11 +9,11 @@ last-verified: 2026-11-16
 
 Source: [`infra/plans/2-implementation.md` § Platform Bootstrap Completion Gate](../../../../infra/plans/2-implementation.md#platform-bootstrap-completion-gate)
 
-Refines: [ADR 0054](../../policy/decisions/0054-application-admission-gate-closed-at-foundation.md) (the gate), [ADR 0056](../../images/decisions/0056-platform-image-inventory.md) (inventory as a prerequisite).
+Refines: [The application admission gate, closed at the end of the foundation](../../policy/decisions/0054-application-admission-gate-closed-at-foundation.md) (the gate), [Inventory running platform images before the gate opens](../../images/decisions/0056-platform-image-inventory.md) (inventory as a prerequisite).
 
 ## Context
 
-ADR 0054 opens the gate when every catalog component is ready, but "every
+[The application admission gate, closed at the end of the foundation](../../policy/decisions/0054-application-admission-gate-closed-at-foundation.md) opens the gate when every catalog component is ready, but "every
 prerequisite" was implicit in the catalog, nothing recorded why the gate was
 open, nothing closed it when a capability later degraded, and a closed gate
 refused every new Pod, including the replacements the cluster's controllers

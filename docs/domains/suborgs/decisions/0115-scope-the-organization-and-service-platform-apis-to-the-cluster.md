@@ -9,15 +9,15 @@ last-verified: 2026-11-14
 
 Source: [`infra/plans/15-next-horizon.md` § Step 2](../../../../infra/plans/15-next-horizon.md#step-2-organization-and-service-platform-apis)
 
-Refines: ADR 0008
+Refines: [Expose PostgreSQL as a namespaced Crossplane platform API](../../data-services/decisions/0008-crossplane-postgresql-platform-api.md)
 
 ## Context
 
-[ADR 0008](../../data-services/decisions/0008-crossplane-postgresql-platform-api.md) defines the PostgreSQL
+[Expose PostgreSQL as a namespaced Crossplane platform API](../../data-services/decisions/0008-crossplane-postgresql-platform-api.md) defines the PostgreSQL
 platform API as namespaced, and plan 15 Step 2 says to follow its layout. The
 `Organization` and `Service` APIs cannot. Each `Service` environment gets a
 namespace with tenant and organization labels
-([ADR 0037](0037-tenant-isolation-by-namespace.md)), and `Namespace` is a
+([Isolate tenants by namespace in one shared cluster](0037-tenant-isolation-by-namespace.md)), and `Namespace` is a
 cluster-scoped Kubernetes kind. In Crossplane v2 (pinned at 2.4.3) a
 `Namespaced` composite resource can only compose resources in its own
 namespace; only a `Cluster` one can compose at cluster scope.
@@ -25,7 +25,7 @@ namespace; only a `Cluster` one can compose at cluster scope.
 ## Decision
 
 - `Organization` and `Service` XRDs use `scope: Cluster`, not `Namespaced`.
-- Everything else follows ADR 0008's layout: `platform.kore.dev` group, portable
+- Everything else follows [Expose PostgreSQL as a namespaced Crossplane platform API](../../data-services/decisions/0008-crossplane-postgresql-platform-api.md)'s layout: `platform.kore.dev` group, portable
   inputs, one composition per environment.
 - `PostgreSQLInstance` stays namespaced; it composes only namespaced resources.
 

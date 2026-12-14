@@ -37,4 +37,4 @@ responsibilities.
 One control plane covers ingress, mesh, identity, and authorization. Envoy
 Gateway is reconsidered only if edge ownership, release isolation, or advanced
 API-gateway needs justify operating both. Local bootstrap ordering is refined
-by [ADR 0013](../domains/names-certificates/decisions/0013-local-tls-before-gateway.md).
+by [Issue the local TLS certificate before installing the Gateway](../domains/names-certificates/decisions/0013-local-tls-before-gateway.md).

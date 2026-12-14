@@ -9,11 +9,11 @@ last-verified: 2026-11-23
 
 Source: [`infra/plans/15-next-horizon.md` § Step 6](../../../../infra/plans/15-next-horizon.md#step-6-platform-keycloak-and-backstage)
 
-Refines: ADR 0111
+Refines: [Run a Backstage and an Argo CD for the platform organization's operators](0111-run-a-backstage-and-an-argo-cd-for-the-platform-organization-s-operators.md)
 
 ## Context
 
-[ADR 0111](0111-run-a-backstage-and-an-argo-cd-for-the-platform-organization-s-operators.md)
+[Run a Backstage and an Argo CD for the platform organization's operators](0111-run-a-backstage-and-an-argo-cd-for-the-platform-organization-s-operators.md)
 had Backstage's Kubernetes plugin read clusters as the signed-in user, with
 their Keycloak token, so Kubernetes RBAC applied. A live check of plan 15 Step 6
 item 3 found that the local k3d apiserver sets no OIDC argument, so it cannot

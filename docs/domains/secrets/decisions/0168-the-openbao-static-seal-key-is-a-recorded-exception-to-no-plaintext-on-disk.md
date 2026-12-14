@@ -9,7 +9,7 @@ last-verified: 2026-11-30
 
 Source: [issue #1484](https://github.com/corekraft/kore/issues/1484), the owner's decision of 2026-11-20 on the secret backend, under the platform v1 interview record [#1478](https://github.com/corekraft/kore/issues/1478).
 
-Refines: [ADR 0009](0009-encrypted-secrets-through-external-secrets.md) and the rule "secrets never touch disk or git in plaintext" in `AGENTS.md`. Builds on [ADR 0141](../../host-node/decisions/0141-the-vps-host-is-converged-by-an-ansible-playbook-in-the-repository.md) (Ansible owns the host).
+Refines: [Deliver secrets through External Secrets from encrypted sources](0009-encrypted-secrets-through-external-secrets.md) and the rule "secrets never touch disk or git in plaintext" in `AGENTS.md`. Builds on [The VPS host is converged by an Ansible playbook in the repository](../../host-node/decisions/0141-the-vps-host-is-converged-by-an-ansible-playbook-in-the-repository.md) (Ansible owns the host).
 
 ## Status
 
@@ -17,7 +17,7 @@ Accepted on 2026-11-30 by the owner on [issue #2588](https://github.com/corekraf
 
 ## Context
 
-Application secrets on vps are held by OpenBao behind the existing External Secrets contract ([ADR 0167](0167-application-secrets-come-from-openbao-behind-the-platform-secrets-contract-one-path-per-suborg.md)). OpenBao starts sealed after every restart. The host reboots weekly inside a maintenance window and must recover without a hand. Unsealing by hand (Shamir shares) keeps the plaintext rule but breaks that recovery. Unsealing by a cloud KMS or a second always-on OpenBao is impossible: the box is one node with no off-box service. A TPM seal needs hardware that is not known to exist on the rented machine.
+Application secrets on vps are held by OpenBao behind the existing External Secrets contract ([Application secrets come from OpenBao behind the platform-secrets contract, one path per suborg](0167-application-secrets-come-from-openbao-behind-the-platform-secrets-contract-one-path-per-suborg.md)). OpenBao starts sealed after every restart. The host reboots weekly inside a maintenance window and must recover without a hand. Unsealing by hand (Shamir shares) keeps the plaintext rule but breaks that recovery. Unsealing by a cloud KMS or a second always-on OpenBao is impossible: the box is one node with no off-box service. A TPM seal needs hardware that is not known to exist on the rented machine.
 
 The node already keeps one key beside the data it protects: k3s writes its AES key for Secret encryption to the k3s data directory on the same disks.
 

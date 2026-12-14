@@ -7,6 +7,12 @@ const TEXT = readFileSync(
   new URL(`../../../../${PATH}`, import.meta.url),
   "utf8",
 );
+const LINKED = Object.fromEntries(
+  [...TEXT.matchAll(/\]\(\.\.\/(domains\/[^)#\s]+\.md)/g)].map(([, p = ""]) => [
+    `docs/${p}`,
+    readFileSync(new URL(`../../../../docs/${p}`, import.meta.url), "utf8"),
+  ]),
+);
 const [, front = "", rawBody = ""] = TEXT.split(/^---\n/m);
 const body = rawBody.replace(/\s+/g, " ");
 const fields = new Map(
@@ -30,7 +36,7 @@ describe("the E3 idea record", () => {
 
   it("passes kb-check as an idea record", () => {
     const problems = messages(
-      cleanTree({ [PATH]: TEXT, "docs/ideas/0001-a.md": null }),
+      cleanTree({ [PATH]: TEXT, "docs/ideas/0001-a.md": null, ...LINKED }),
     ).filter((message) => message.startsWith("docs/ideas/"));
     expect(problems).toEqual([]);
   });

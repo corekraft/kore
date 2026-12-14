@@ -9,7 +9,7 @@ last-verified: 2026-11-11
 
 Source: [`infra/plans/8-harness-measurement.md` § Step 1](../../../../infra/plans/8-harness-measurement.md#step-1-scaffold-the-harness-package)
 
-Refines: [ADR 0001](../../cli/decisions/0001-kore-typescript-cli.md) and the hook layout from
+Refines: [Implement `kore` as a Node.js TypeScript executable](../../cli/decisions/0001-kore-typescript-cli.md) and the hook layout from
 [`infra/plans/3-agent-harness.md`](../../../../infra/plans/3-agent-harness.md).
 
 ## Context
@@ -46,9 +46,9 @@ pane can run the tools without `npm ci`. The repository carries a generated
 file, kept honest by the CI check. A second package means a second set of
 toolchain pins to upgrade together.
 
-## Note: superseded in part by ADR 0092
+## Note: superseded in part by "The harness bundle is a build output, not a committed file"
 
-[ADR 0092](0092-the-harness-bundle-is-a-build-output-not-a-committed-file.md)
+[The harness bundle is a build output, not a committed file](0092-the-harness-bundle-is-a-build-output-not-a-committed-file.md)
 stops committing the bundle, so the committed-file, CI-freshness and
 merge-driver parts below no longer hold.
 

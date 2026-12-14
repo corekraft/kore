@@ -1,6 +1,6 @@
 ---
 status: accepted
-summary: A diff that adds no overlay flag matches feature-flagged when its non-test source reads a flag that every base overlay declares false wherever it is declared; the overlay-line rule it extends is existing precheck behaviour, the patterns are ADR 0077's, and this names the fail-closed cases and what the match does not prove.
+summary: A diff that adds no overlay flag matches feature-flagged when its non-test source reads a flag that every base overlay declares false wherever it is declared; the overlay-line rule it extends is existing precheck behaviour, the patterns are "Live proof gates activation, not merge"'s, and this names the fail-closed cases and what the match does not prove.
 date: 2026-12-02
 last-verified: 2026-12-03
 ---
@@ -9,7 +9,7 @@ last-verified: 2026-12-03
 
 Source: [`infra/plans/11-agent-delivery-loop.md` § Step 5](../../../../infra/plans/11-agent-delivery-loop.md#step-5-judge-and-merge)
 
-Refines: the `feature-flagged` reading of the precheck. The patterns are declared by [ADR 0077](../../../decisions/0077-live-proof-gates-activation-not-merge.md); the overlay-line rule this extends is existing precheck behaviour with no ADR of its own, and [ADR 0099](0099-the-judge-precheck-treats-developer-tooling-as-no-behaviour-change.md) decides only no-behaviour-change. The flag it names is declared by [ADR 0143](../../images/decisions/0143-the-controller-reaches-a-managed-registry-through-a-forward-over-the-tailnet.md).
+Refines: the `feature-flagged` reading of the precheck. The patterns are declared by [Live proof gates activation, not merge](../../../decisions/0077-live-proof-gates-activation-not-merge.md); the overlay-line rule this extends is existing precheck behaviour with no ADR of its own, and [The judge precheck treats developer tooling as no behaviour change](0099-the-judge-precheck-treats-developer-tooling-as-no-behaviour-change.md) decides only no-behaviour-change. The flag it names is declared by [The controller reaches a managed registry through a forward over the tailnet](../../images/decisions/0143-the-controller-reaches-a-managed-registry-through-a-forward-over-the-tailnet.md).
 
 ## Context
 
@@ -18,7 +18,7 @@ an environment overlay. A change that gates new code behind a flag already
 declared and off everywhere adds no overlay line, so no safety pattern matched it:
 `feature-flagged` read the diff as adding no flag, and `dark-launched` needs a flag
 on in local. The flag `registry-tailnet-forward` is the case: declared false in the
-managed and vps overlays, absent from local, read by the code of ADR 0143. A PR
+managed and vps overlays, absent from local, read by the code of [The controller reaches a managed registry through a forward over the tailnet](../../images/decisions/0143-the-controller-reaches-a-managed-registry-through-a-forward-over-the-tailnet.md). A PR
 that builds dark behind it could not truthfully declare any pattern.
 
 ## Decision
@@ -68,8 +68,8 @@ diff adds an overlay flag line, the existing overlay-line rule decides alone, as
   the declared flags only; the judge reads the rest.
 - **No merge permission and no flag turned on.** The match grants no merge. Only
   `harness flag activate` turns a platform flag on, after a recorded live-run
-  outcome (ADR 0077) or the other proofs AGENTS.md names. The one exception is a
-  platform-owned app flag, which the platform turns on under ADR 0211.
+  outcome ([Live proof gates activation, not merge](../../../decisions/0077-live-proof-gates-activation-not-merge.md)) or the other proofs AGENTS.md names. The one exception is a
+  platform-owned app flag, which the platform turns on under [App delivery answers revise the bump judge, app flag activation and the copy transport](../../../decisions/0211-app-delivery-answers-revise-the-bump-judge-app-flag-activation-and-the-copy-transport.md).
 
 ## Consequences
 

@@ -22,7 +22,7 @@ factory glossary.
 
 ## Decisions
 
-Recorded in [ADR 0204](../../docs/decisions/0204-code-and-config-carry-no-comments.md).
+Recorded in [Code and config carry no comments](../../docs/decisions/0204-code-and-config-carry-no-comments.md).
 
 The owner settled these in the grilling of 2026-12-01; an adversarial review the
 same day added the scope table and decisions 9 and 10, which follow from them.
@@ -71,7 +71,7 @@ same day added the scope table and decisions 9 and 10, which follow from them.
     accepts a green identity check in its place.
 11. **The rule's text lives in `CONTRIBUTING.md`;** AGENTS.md carries one pointer
     line to it.
-12. **ADR 0104's header-comment clause is dropped,** not moved: the `vi.mock`
+12. **[Integration specs may stub a domain's own cluster-facing modules](../../docs/decisions/0104-integration-specs-may-stub-a-domain-s-own-cluster-facing-modules.md)'s header-comment clause is dropped,** not moved: the `vi.mock`
     call already declares the stub.
 
 ## Steps
@@ -81,7 +81,7 @@ The spec is #2947; each item names its ticket.
 
 ### Step 1: Decision
 
-- [x] The ADR records decisions 1 to 12, supersedes ADR 0104's header-comment
+- [x] The ADR records decisions 1 to 12, supersedes [Integration specs may stub a domain's own cluster-facing modules](../../docs/decisions/0104-integration-specs-may-stub-a-domain-s-own-cluster-facing-modules.md)'s header-comment
       clause, and refines AGENTS.md's live-run rule by decision 10. Written by
       the owner's session. Done: the ADR is merged and both glossary terms link
       it. Merged in #2973 (2026-12-02).

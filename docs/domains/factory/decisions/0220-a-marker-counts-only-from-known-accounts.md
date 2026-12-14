@@ -22,7 +22,7 @@ While `marker-known-authors` is on in the local overlay (off by default), a comm
 - the configured `ownerLogin` in `.claude/harness.json`, as type `User`; or
 - one of `kore-writer[bot]`, `kore-reviewer[bot]`, `kore-judge[bot]` or `kore-orchestrator[bot]`, as type `Bot`.
 
-The author is read from REST `user.login` and `user.type`, never from GraphQL, which reports a bot without its `[bot]` suffix, and never from `author_association`. `github-actions[bot]` is not trusted. A comment with a null author is ignored. A fetch that carries no author field, or no type field on any author, refuses the command. A run with no configured `ownerLogin` refuses. The filter runs before a marker is parsed, so carried and superseded verdicts and the unreadable verdict count of ADR 0219 see only trusted comments.
+The author is read from REST `user.login` and `user.type`, never from GraphQL, which reports a bot without its `[bot]` suffix, and never from `author_association`. `github-actions[bot]` is not trusted. A comment with a null author is ignored. A fetch that carries no author field, or no type field on any author, refuses the command. A run with no configured `ownerLogin` refuses. The filter runs before a marker is parsed, so carried and superseded verdicts and the unreadable verdict count of [A challenger verdict comment that cannot be read counts as doubt](0219-a-challenger-verdict-comment-that-cannot-be-read-counts-as-doubt.md) see only trusted comments.
 
 With the flag off every reader is unchanged.
 
@@ -30,7 +30,7 @@ With the flag off every reader is unchanged.
 
 - A judge that posts through a personal access token, rather than a kore app, is not a trusted account while the flag is on; its comments are ignored by the readers above until the owner adds it to the trusted set by a new decision.
 - Owner-only checks, such as the owner's reply on a decision, keep their own login test and are not changed by this decision.
-- Activating the flag is a separate decision, made from a recorded outcome, as ADR 0215 requires.
+- Activating the flag is a separate decision, made from a recorded outcome, as [The delivery loop improves itself inside an owner charter](../../../decisions/0215-the-delivery-loop-improves-itself-inside-an-owner-charter.md) requires.
 
 ## Advisor's note, 2026-12-06
 

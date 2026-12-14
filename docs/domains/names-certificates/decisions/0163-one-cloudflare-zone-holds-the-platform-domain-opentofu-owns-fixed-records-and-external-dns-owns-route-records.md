@@ -1,6 +1,6 @@
 ---
 status: accepted
-summary: The platform domain is one Cloudflare zone imported into a person-applied OpenTofu stack with no backend and no token creation; OpenTofu owns DNSSEC and the fixed records (apex, CAA, an anti-spoofing mail set), external-dns owns route records by a TXT ownership record, every record is IPv4 with a 300-second TTL, the owner makes the tokens by hand, ADR 0042's delegation model is retired for vps, and any other domain is a foreign domain Kore never writes.
+summary: The platform domain is one Cloudflare zone imported into a person-applied OpenTofu stack with no backend and no token creation; OpenTofu owns DNSSEC and the fixed records (apex, CAA, an anti-spoofing mail set), external-dns owns route records by a TXT ownership record, every record is IPv4 with a 300-second TTL, the owner makes the tokens by hand, "Bring organization domains by delegation, with one platform default zone each"'s delegation model is retired for vps, and any other domain is a foreign domain Kore never writes.
 date: 2026-11-30
 last-verified: 2026-11-30
 ---
@@ -9,7 +9,7 @@ last-verified: 2026-11-30
 
 Source: [#1483](https://github.com/corekraft/kore/issues/1483), decisions 9 and 10 of the owner interview record [#1478](https://github.com/corekraft/kore/issues/1478), and the answerer's reasoning on #1483 (2026-11-20)
 
-Refines: [ADR 0042](0042-organization-domains-by-delegation.md) (delegated zones are retired for vps), [ADR 0141](../../host-node/decisions/0141-the-vps-host-is-converged-by-an-ansible-playbook-in-the-repository.md) (OpenTofu owns account-level state: this adds DNS beside the tailnet stack)
+Refines: [Bring organization domains by delegation, with one platform default zone each](0042-organization-domains-by-delegation.md) (delegated zones are retired for vps), [The VPS host is converged by an Ansible playbook in the repository](../../host-node/decisions/0141-the-vps-host-is-converged-by-an-ansible-playbook-in-the-repository.md) (OpenTofu owns account-level state: this adds DNS beside the tailnet stack)
 
 ## Status
 
@@ -23,7 +23,7 @@ external-dns owning app records through a TXT registry with a domain filter. The
 owner has not bought the domain, so this decision builds what can be proven
 before it exists.
 
-ADR 0042 assumed an organization delegates a zone to the platform's DNS with NS
+[Bring organization domains by delegation, with one platform default zone each](0042-organization-domains-by-delegation.md) assumed an organization delegates a zone to the platform's DNS with NS
 records, the `Organization` API checks the delegation through a Crossplane
 function, a lapsed delegation has a seven-day grace period, and a host outside a
 delegated zone is unsupported. Record 9 instead serves a foreign domain after an
@@ -42,7 +42,7 @@ state, credentials from the environment.
   credential for it.
 - **Delegation is retired for vps.** A suborg's default zone is
   `<suborg>.<domain>` inside the one zone: no NS delegation, no delegation check,
-  no lapsed-delegation grace. The `Organization` zone field stays. ADR 0042 gets
+  no lapsed-delegation grace. The `Organization` zone field stays. [Bring organization domains by delegation, with one platform default zone each](0042-organization-domains-by-delegation.md) gets
   a pointer to this decision.
 - **A new stack, `infra/tofu/stacks/cloudflare`.** Applied by a person from
   their own machine, never by CI or an agent; CI runs only the offline
@@ -85,14 +85,14 @@ state, credentials from the environment.
   every app down. The runbook records an owner checklist (registrar lock,
   auto-renew, two-factor on the Cloudflare account) and an expiry alert is a work
   item: notify-only, read from RDAP on kore-agents once proven (unverified).
-- **Public suffix.** ADR 0042's clause to submit the platform domain to the Public
+- **Public suffix.** [Bring organization domains by delegation, with one platform default zone each](0042-organization-domains-by-delegation.md)'s clause to submit the platform domain to the Public
   Suffix List before outside tenants are admitted stays and is not a v1 task: v1
   hosts the owner's own apps, so cookie isolation between suborg subdomains is not
   a v1 property.
 
 ## Consequences
 
-- ADR 0141's "OpenTofu owns account-level state (later DNS and a tunnel)" is now
+- [The VPS host is converged by an Ansible playbook in the repository](../../host-node/decisions/0141-the-vps-host-is-converged-by-an-ansible-playbook-in-the-repository.md)'s "OpenTofu owns account-level state (later DNS and a tunnel)" is now
   met by two stacks, tailnet and cloudflare.
 - Foreign domains cost the owner a DNS record at their own provider; the platform
   never repairs one.

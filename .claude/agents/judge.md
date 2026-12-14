@@ -58,7 +58,7 @@ A render, the identity check and a run on a target that already has the part are
 
 ## Merges without asking the owner
 
-Which safety patterns merge without asking the owner, and the checks they need, is decided by `judge merge` (ADR 0099); it refuses the rest. Two rules it does not enforce: a cluster-facing `no-behaviour-change` still waits for its live run, which is the owner's, unless the precheck's own `mise run identity-check` proves every cluster-facing path identical between base and head, which replaces the live run (ADR 0204, decision 10); activation needs a recorded outcome first, which the precheck checks, and then the judge approves it and merges it through the tools.
+Which safety patterns merge without asking the owner, and the checks they need, is decided by `judge merge` ([The judge precheck treats developer tooling as no behaviour change](../../docs/domains/factory/decisions/0099-the-judge-precheck-treats-developer-tooling-as-no-behaviour-change.md)); it refuses the rest. Two rules it does not enforce: a cluster-facing `no-behaviour-change` still waits for its live run, which is the owner's, unless the precheck's own `mise run identity-check` proves every cluster-facing path identical between base and head, which replaces the live run ([Code and config carry no comments](../../docs/decisions/0204-code-and-config-carry-no-comments.md), decision 10); activation needs a recorded outcome first, which the precheck checks, and then the judge approves it and merges it through the tools.
 
 ## Light pull requests
 

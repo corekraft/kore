@@ -12,7 +12,7 @@ The delivery loop should get cheaper and faster on its own evidence, without a
 person remembering to run a retrospective. This plan closes that loop on top of
 the plan 8 ledger and the plan 11 idea records, while keeping the loop unable to
 weaken its own guardrails
-([ADR 0080](../../docs/domains/factory/decisions/0080-guardrails-change-freely-activate-with-approval.md)).
+([Guardrails change automatically and activate with approval](../../docs/domains/factory/decisions/0080-guardrails-change-freely-activate-with-approval.md)).
 
 ## Step 1: Harness Metrics
 
@@ -61,7 +61,7 @@ Next: #225, the closed-loop live proof, is paused by the owner: the orchestrator
 - [ ] `orchestrate tick --idea <n> --loop` starts retro on Sonnet at high effort after every five
       closed ideas, or as soon as a metric worsens past its threshold against
       its trailing average. The retro pane proposes, and `orchestrate tick --idea <n> --loop` files
-      the proposals as ideas ([ADR 0117](../../docs/domains/factory/decisions/0117-the-delivery-loop-s-role-set.md)). Paused with #225 while the tick is off (#1921).
+      the proposals as ideas ([The delivery loop's role set](../../docs/domains/factory/decisions/0117-the-delivery-loop-s-role-set.md)). Paused with #225 while the tick is off (#1921).
 - [x] Retro findings become harness ideas, each with a hypothesis tied to a
       metric.
 
@@ -77,7 +77,7 @@ Next: #225, the closed-loop live proof, is paused by the owner: the orchestrator
 > it reads. Each harness idea names a primary metric that only it moves, read
 > from events the changed code does not write; metrics several ideas move are
 > guard metrics that must not worsen, and no outcome is read until idea attribution
-> holds ([ADR 0119](../../docs/domains/factory/decisions/0119-each-harness-idea-is-measured-on-a-primary-metric-only-it-moves.md)).
+> holds ([Each harness idea is measured on a primary metric only it moves](../../docs/domains/factory/decisions/0119-each-harness-idea-is-measured-on-a-primary-metric-only-it-moves.md)).
 
 ### Work
 
@@ -98,7 +98,7 @@ Next: #225, the closed-loop live proof, is paused by the owner: the orchestrator
 - [x] Give every guardrail an audit mode: guard hooks, deny rules, the judge's
       checklist, the merge tool and the `main` ruleset. (Done for the `main`
       ruleset: `main` stays active and an audit rule syncs into a `main-candidate`
-      ruleset in `evaluate`, ADR 0090; deny rules, ADR 0080 and #299.)
+      ruleset in `evaluate`, [The main ruleset stays active and audit rules sync into a candidate ruleset](../../docs/domains/factory/decisions/0090-the-main-ruleset-stays-active-and-audit-rules-sync-into-a-candidate-ruleset.md); deny rules, [Guardrails change automatically and activate with approval](../../docs/domains/factory/decisions/0080-guardrails-change-freely-activate-with-approval.md) and #299.)
 - [ ] Land changed guardrails in audit mode.
 - [x] Ask a person to approve enforcing each one, presenting the idea and its
       outcome summarized.

@@ -9,9 +9,9 @@ last-verified: 2026-11-14
 
 Source: [kore-vision `docs/vision.md` § Observability Out of the Box](https://github.com/corekraft/kore-vision/blob/main/docs/vision.md#observability-out-of-the-box)
 
-Refines: [ADR 0019](0019-telemetry-pipeline-wiring.md),
-[ADR 0050](0050-tenant-telemetry-isolation.md), and
-[ADR 0051](0051-telemetry-retention-and-alerting.md).
+Refines: [Wire telemetry as separate pipelines with bounded cardinality](0019-telemetry-pipeline-wiring.md),
+[Isolate telemetry per tenant with a Grafana each and tenant-scoped queries](0050-tenant-telemetry-isolation.md), and
+[Set telemetry retention per tenant and route alerts through each tenant's Grafana](0051-telemetry-retention-and-alerting.md).
 
 ## Context
 
@@ -30,7 +30,7 @@ Apache 2.0, with no commercial-use restriction.
   record and every span with its full body and attributes.
 - **Nothing is sampled away from the archive.** The components that emit
   spans sample every request: agentgateway at the edge
-  ([ADR 0081](../../name-serving/decisions/0081-agentgateway-replaces-istio-ingress.md)), each service's
+  ([agentgateway replaces Istio ingress](../../name-serving/decisions/0081-agentgateway-replaces-istio-ingress.md)), each service's
   own agent, and waypoints only where a service already needs L7 policy. The
   Collector sends every span they emit to the archive even where the hot tier
   samples. The archive cannot hold spans no component emits.
@@ -41,20 +41,20 @@ Apache 2.0, with no commercial-use restriction.
 - **Quickwit indexes the archive on the object store.** Quickwit, pinned to an
   exact version, reads the Kafka topics and writes one index per tenant root
   into the object store
-  ([ADR 0049](../../data-services/decisions/0049-data-store-implementations.md)), shared or the tenant's
-  dedicated store ([ADR 0048](../../data-services/decisions/0048-data-service-tenancy-tiers.md)). Every
+  ([Implement local data services with SeaweedFS, Strimzi, FerretDB, and Valkey](../../data-services/decisions/0049-data-store-implementations.md)), shared or the tenant's
+  dedicated store ([Tier data services between per-claim instances, shared stores, and dedicated tenant stores](../../data-services/decisions/0048-data-service-tenancy-tiers.md)). Every
   message and attribute is searchable.
 - **Tamper-evident.** Archive buckets are created with S3 Object Lock and
   versioning enabled and a default retention in COMPLIANCE mode, which
   SeaweedFS documents as refusing deletion or change by any user, root
   included, until retention ends. Each indexed batch has a digest that is
   signed and recorded, as
-  data exports are ([ADR 0029](../../data-protection/decisions/0029-local-export-and-restore.md)). Gaps in the
+  data exports are ([Local export and restore of retained data](../../data-protection/decisions/0029-local-export-and-restore.md)). Gaps in the
   sequence are detected and reported.
 - **Secrets never enter.** The Collector strips secrets and tokens before
   either tier, and tenants can add their own masking rules for personal data.
 - **Tenant-scoped and audited.** A tenant searches only its own index, through
-  its own Grafana ([ADR 0050](0050-tenant-telemetry-isolation.md)). Every
+  its own Grafana ([Isolate telemetry per tenant with a Grafana each and tenant-scoped queries](0050-tenant-telemetry-isolation.md)). Every
   archive search is logged, and operator access goes through a logged
   break-glass path.
 - **Retention per tenant, with legal hold.** Each tenant sets its archive
@@ -66,7 +66,7 @@ Apache 2.0, with no commercial-use restriction.
 
 - Keeping every span multiplies telemetry volume; archive storage and ingest
   count toward each tenant's usage
-  ([ADR 0052](0052-usage-metering-with-opencost.md)).
+  ([Meter usage per organization with OpenCost, for visibility](0052-usage-metering-with-opencost.md)).
 - Kafka, the object store, and Quickwit become prerequisites of the telemetry
   pipeline, so they must be installed before the observability phase.
 - Object Lock can be enabled only when a bucket is created, so the

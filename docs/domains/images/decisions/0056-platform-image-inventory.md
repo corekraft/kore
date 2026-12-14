@@ -9,9 +9,9 @@ last-verified: 2026-11-16
 
 Source: [`infra/plans/2-implementation.md` § Step 7](../../../../infra/plans/2-implementation.md#step-7-bootstrap-registry-image-trust-controllers-and-crd-ownership)
 
-Refines: [ADR 0033](0033-platform-image-mirror.md) (seed
+Refines: [Platform image mirror](0033-platform-image-mirror.md) (seed
 exceptions must be empty before success) and
-[ADR 0054](../../policy/decisions/0054-application-admission-gate-closed-at-foundation.md) (what must
+[The application admission gate, closed at the end of the foundation](../../policy/decisions/0054-application-admission-gate-closed-at-foundation.md) (what must
 hold before the gate opens).
 
 ## Context
@@ -20,7 +20,7 @@ The image policy only judges pods admitted after it exists, so the seeds and
 anything started earlier keep running unchecked. The plan requires that no
 seed, external, tag-only, unsigned, or unauthorized image remains before
 bootstrap succeeds. Local has no mirror and deliberately runs approved upstream
-digests (ADR 0044), so a blanket failure would make `kore local up` never
+digests ([Managed platform images from the mirror](0044-managed-platform-images-from-the-mirror.md)), so a blanket failure would make `kore local up` never
 converge, while managed environments must not accept them (audit before
 enforce).
 

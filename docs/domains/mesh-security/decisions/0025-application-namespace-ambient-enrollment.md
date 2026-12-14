@@ -9,10 +9,10 @@ last-verified: 2026-11-23
 
 Source: [`infra/plans/2-implementation.md` § Step 9](../../../../infra/plans/2-implementation.md)
 
-Refines: [ADR 0017](../../policy/decisions/0017-gatekeeper-policy-families-audit-first.md) (the
-`KoreMeshEnrollment` rule) and [ADR 0007](../../identity/decisions/0007-workload-identity-and-layered-authorization.md).
+Refines: [Gatekeeper policy families ship in audit mode, tested with gator](../../policy/decisions/0017-gatekeeper-policy-families-audit-first.md) (the
+`KoreMeshEnrollment` rule) and [Derive identity from ServiceAccounts and layer authorization](../../identity/decisions/0007-workload-identity-and-layered-authorization.md).
 
-> Refined by [ADR 0165](../../suborgs/decisions/0165-a-suborg-is-the-namespace-quota-and-trust-boundary-of-its-services.md): a suborg's namespace is created and labelled by the Organization composition, so `kore app up` keeps only the reference app's namespace.
+> Refined by [A suborg is the namespace, quota and trust boundary of its services](../../suborgs/decisions/0165-a-suborg-is-the-namespace-quota-and-trust-boundary-of-its-services.md): a suborg's namespace is created and labelled by the Organization composition, so `kore app up` keeps only the reference app's namespace.
 
 ## Context
 
@@ -36,7 +36,7 @@ controller installs.
   without that label. Its exemptions are the minimal system namespaces plus the
   platform-owned namespaces (`kore-system`, `kore-registry`, `observability`,
   `opa-system`), which stay exempt until each is enrolled deliberately with live
-  evidence. Promotion to `deny` follows ADR 0017.
+  evidence. Promotion to `deny` follows [Gatekeeper policy families ship in audit mode, tested with gator](../../policy/decisions/0017-gatekeeper-policy-families-audit-first.md).
 - **Database pods stay out of the mesh.** Namespace-level enrollment would also
   enroll the CloudNativePG instance pods, whose operator (in `cnpg-system`) is
   not meshed and calls the instance manager in plaintext, which the workload

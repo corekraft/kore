@@ -60,8 +60,8 @@ local` reconciles in catalog order: CRD-owning controllers first
    skipped; a changed one is upgraded with `helm upgrade --install`. Helm does
    not upgrade CRDs shipped in a chart's `crds/` directory; the catalog's
    `ownsCRDs` and `ownsCRDGroups` name who owns each, and `kore platform
-status` reports CRDs with no owner or several (ADR 0057); CRDs in an
-   environment's `providerOwnedCRDGroups` count as the provider's (ADR 0088).
+status` reports CRDs with no owner or several ([Own runtime-installed CRDs by API group, and audit them in status](../domains/catalog-engine/decisions/0057-runtime-crd-ownership.md)); CRDs in an
+   environment's `providerOwnedCRDGroups` count as the provider's ([Environments declare the CRD groups their provider owns](../domains/catalog-engine/decisions/0088-provider-owned-crd-groups.md)).
    **Gap:** CRD conversion and rollback before a controller upgrade is not
    validated (plan Step 15); read the controller's own upgrade notes first.
 7. **Policy bundles.** Gatekeeper templates and constraints and the OPA bundle
@@ -91,7 +91,7 @@ upgrades nothing.
   interrupted.
 - **A release Argo CD owns:** with `release-recovery-argocd-refusal` on and
   `kore-config-delivery` installed, Kore never rolls it back through Helm
-  (ADR 0153). Roll it back with a `git revert` of its record in
+  ([Rollback goes through the release owner and host maintenance never drains](../domains/platform-releases/decisions/0153-rollback-goes-through-the-release-owner-and-host-maintenance-never-drains.md)). Roll it back with a `git revert` of its record in
   `infra/catalog/components.yaml`, or turn `platform-argocd-delivery` off to hand
   it back to Helm. Until `kore-config-delivery` is installed, Helm still owns
   these releases and rolls them back. The flag stays off in every overlay until

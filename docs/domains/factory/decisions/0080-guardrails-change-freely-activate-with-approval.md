@@ -39,7 +39,7 @@ for each rule it enforces.
 
 ## Refinement, 2026-12-04
 
-[ADR 0215](../../../decisions/0215-the-delivery-loop-improves-itself-inside-an-owner-charter.md)
+[The delivery loop improves itself inside an owner charter](../../../decisions/0215-the-delivery-loop-improves-itself-inside-an-owner-charter.md)
 replaces one sentence of this Decision: "Turning it to enforce needs a
 person's approval." The loop may now move a guardrail from audit to enforce
 when its audit window shows no false positive. Only the owner moves a

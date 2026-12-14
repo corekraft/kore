@@ -45,7 +45,7 @@ only tells; none blocks, rolls back, scales or turns a flag off.
 Read [`AGENTS.md`](../../../AGENTS.md), then the
 [context map](../context-map.md), then this charter, then this domain's
 [glossary](GLOSSARY.md) and [capabilities](CAPABILITIES.md)
-([ADR 0193](../../decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md)).
+([Each domain keeps its own charter, capabilities, glossary and ADRs](../../decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md)).
 
 ## What it offers
 
@@ -60,17 +60,17 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
   alerting sidecar loads every ConfigMap labelled `grafana_alert: "1"` in
   `observability` and reloads Grafana. Any domain's alert reaches the
   operator by following the contract below. Decided by
-  [ADR 0114](decisions/0114-give-the-platform-organization-default-dashboards-notify-only-alerts-and-default-retention.md),
-  [ADR 0128](decisions/0128-forward-fired-service-alerts-from-the-metrics-store-to-grafana-s-alert-manager.md)
+  [Give the platform organization default dashboards, notify-only alerts and default retention](decisions/0114-give-the-platform-organization-default-dashboards-notify-only-alerts-and-default-retention.md),
+  [Forward fired Service alerts from the metrics store to Grafana's alert manager](decisions/0128-forward-fired-service-alerts-from-the-metrics-store-to-grafana-s-alert-manager.md)
   and
-  [ADR 0177](decisions/0177-service-alert-rules-are-grafana-managed-rules-over-the-prometheus-datasource.md),
+  [Service alert rules are Grafana-managed rules over the Prometheus datasource](decisions/0177-service-alert-rules-are-grafana-managed-rules-over-the-prometheus-datasource.md),
   behind `platform-portal`.
 - **Default alerts for every registered Service**
   (capability `service-default-alerts`). The service-observability chart
   renders `ServiceUnavailable`, `ServiceHighErrorRatio` and
   `ServiceRestartLoop` for each Service as Grafana-managed rules in
   `kore-service-rules`. Each reads a recorded evidence series, never a raw
-  query. Decided by ADRs 0114 and 0177, behind `platform-portal`.
+  query. Decided by [Give the platform organization default dashboards, notify-only alerts and default retention](decisions/0114-give-the-platform-organization-default-dashboards-notify-only-alerts-and-default-retention.md) and [Service alert rules are Grafana-managed rules over the Prometheus datasource](decisions/0177-service-alert-rules-are-grafana-managed-rules-over-the-prometheus-datasource.md), behind `platform-portal`.
 - **Probe-failure alert for a registered Service**
   (capability `service-probe-failure-alert`). Under `service-probes`, the
   service-observability chart adds `ServiceProbeFailed` to each Service's group
@@ -86,9 +86,9 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
   and `kore:volume_fill_ratio`; the activation verdict's disk floor is meant to
   read the first, and no code reads it yet. The same flag makes Grafana-managed
   rules `KoreVolumeFillHigh` (85 percent) and `KoreNodeFilesystemCritical`
-  (90 percent), with the thresholds as chart values. Decided by ADR 0114's
+  (90 percent), with the thresholds as chart values. Decided by [Give the platform organization default dashboards, notify-only alerts and default retention](decisions/0114-give-the-platform-organization-default-dashboards-notify-only-alerts-and-default-retention.md)'s
   operator alerts from the platform rule files; the owner set the thresholds on
-  #1486. #1516 owes the vps live run. Their route is decided (the ADR 0177
+  #1486. #1516 owes the vps live run. Their route is decided (the [Service alert rules are Grafana-managed rules over the Prometheus datasource](decisions/0177-service-alert-rules-are-grafana-managed-rules-over-the-prometheus-datasource.md)
   refinement of 2026-12-03, from #3074): they move to Grafana-managed rules.
   #3236 built that move: they are Grafana-managed rules behind
   `prometheus-disk-alerts`. Grafana loads them only under `platform-portal` with
@@ -100,8 +100,8 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
   platform rule file holds five rules on the OpenTelemetry Collector's own
   metrics: down, queue near capacity, dropped data, refused data and exporter
   failure. Decided by
-  [ADR 0019](../telemetry/decisions/0019-telemetry-pipeline-wiring.md), which put them
-  in a plain rule file, by ADR 0114, and by the ADR 0177 refinement of
+  [Wire telemetry as separate pipelines with bounded cardinality](../telemetry/decisions/0019-telemetry-pipeline-wiring.md), which put them
+  in a plain rule file, by [Give the platform organization default dashboards, notify-only alerts and default retention](decisions/0114-give-the-platform-organization-default-dashboards-notify-only-alerts-and-default-retention.md), and by the [Service alert rules are Grafana-managed rules over the Prometheus datasource](decisions/0177-service-alert-rules-are-grafana-managed-rules-over-the-prometheus-datasource.md) refinement of
   2026-12-03 (#3074, option (a)), which moves them to Grafana-managed rules.
   #3236 built that move: they are Grafana-managed rules behind
   `collector-health-alerts`, a flag declared in `infra/catalog/flags.yaml` and
@@ -115,7 +115,7 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
   renders under `external-dns`, and `CertificateNotReady` and
   `CertificateNearExpiry` under `acme-dns01`, as Grafana-managed rules in
   `kore-platform-alert-rules` on the one path (PR #2026). Decided by
-  [ADR 0182](decisions/0182-platform-alerts-for-external-dns-and-certificates-are-grafana-managed-rules.md)
+  [Platform alerts for external-dns and certificates are Grafana-managed rules](decisions/0182-platform-alerts-for-external-dns-and-certificates-are-grafana-managed-rules.md)
   (accepted 2026-12-02, #3079). They are built, with no live proof recorded, so
   they are neither proven nor live. They have two rows, since each names one flag.
 - **Notify-only alerts from events that are not series** (capability
@@ -129,9 +129,9 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
   `KoreEventPushedNotice` notifies while a pushed event is younger than fifteen
   minutes. Prometheus reads the target only once Telemetry adds the scrape job,
   a capability request that waits on Telemetry; until then the rule has no
-  series and stays silent. Decided by [ADR 0177](decisions/0177-service-alert-rules-are-grafana-managed-rules-over-the-prometheus-datasource.md)
+  series and stays silent. Decided by [Service alert rules are Grafana-managed rules over the Prometheus datasource](decisions/0177-service-alert-rules-are-grafana-managed-rules-over-the-prometheus-datasource.md)
   (its 2026-12-04 refinement, option F of #3078) and
-  [ADR 0214](decisions/0214-one-shared-push-target-takes-pushed-events-for-notify-only-alerts-with-no-second-contact-point.md)
+  [One shared push target takes pushed events for notify-only alerts, with no second contact point](decisions/0214-one-shared-push-target-takes-pushed-events-for-notify-only-alerts-with-no-second-contact-point.md)
   (option A of #3075). Neither route adds a contact point, an alert manager or a
   route.
 
@@ -143,19 +143,19 @@ nothing else from this domain:
 - It renders a Grafana-managed rule (Grafana's alerting provisioning format)
   in a ConfigMap labelled `grafana_alert: "1"` in the `observability`
   namespace, in the folder `Kore`, over the Prometheus datasource (uid
-  `prometheus`) (ADR 0177).
+  `prometheus`) ([Service alert rules are Grafana-managed rules over the Prometheus datasource](decisions/0177-service-alert-rules-are-grafana-managed-rules-over-the-prometheus-datasource.md)).
 - Each rule carries the labels `enforcement: notify-only` and a `severity`
-  (ADR 0128), and names no address, no contact point and no domain value.
+  ([Forward fired Service alerts from the metrics store to Grafana's alert manager](decisions/0128-forward-fired-service-alerts-from-the-metrics-store-to-grafana-s-alert-manager.md)), and names no address, no contact point and no domain value.
   Grafana's one root policy routes it; no rule adds a route.
 - It reads a series that already exists. A recorded series defined once is
-  preferred, as the Service rules read the evidence series (ADR 0177). A signal
+  preferred, as the Service rules read the evidence series ([Service alert rules are Grafana-managed rules over the Prometheus datasource](decisions/0177-service-alert-rules-are-grafana-managed-rules-over-the-prometheus-datasource.md)). A signal
   that does not exist yet is Telemetry's, or the requesting domain's own
   exporter's.
 - An event that is not a series reaches the path by one of two routes, and no
   other (capability `event-alert-path`). A verdict is written as a named
-  ConfigMap, and the rule reads its age (ADR 0177, refined 2026-12-04). Any
+  ConfigMap, and the rule reads its age ([Service alert rules are Grafana-managed rules over the Prometheus datasource](decisions/0177-service-alert-rules-are-grafana-managed-rules-over-the-prometheus-datasource.md), refined 2026-12-04). Any
   other event is pushed as its timestamp to the one shared push target, and the
-  rule reads its age (ADR 0214). A requester pushes the gauge
+  rule reads its age ([One shared push target takes pushed events for notify-only alerts, with no second contact point](decisions/0214-one-shared-push-target-takes-pushed-events-for-notify-only-alerts-with-no-second-contact-point.md)). A requester pushes the gauge
   `kore_event_pushed_timestamp_seconds` with an `event` label, whose value is the
   Unix time of the event; the rule reads that gauge's age. The endpoint of that
   target is not exposed to a harness outside the cluster until the owner decides
@@ -177,19 +177,19 @@ nothing else from this domain:
   the cluster (the domain expiry check, #1622) reaches it by one of them.
 - **A second contact point, alert manager or route.** Signals and alerts does
   not offer it today. Each would be a second owner of where alerts go, which
-  ADR 0128 rejected and ADR 0177 kept
+  [Forward fired Service alerts from the metrics store to Grafana's alert manager](decisions/0128-forward-fired-service-alerts-from-the-metrics-store-to-grafana-s-alert-manager.md) rejected and [Service alert rules are Grafana-managed rules over the Prometheus datasource](decisions/0177-service-alert-rules-are-grafana-managed-rules-over-the-prometheus-datasource.md) kept
   ([Platform principles](../../principles/platform/README.md), One owner per resource). A
   domain that needs a different destination files a capability request.
 - **An alert that acts.** Signals and alerts does not offer an alert that
   blocks admission, rolls back, scales or turns a flag off. Every alert is
-  notify-only (ADR 0128), and turning a guardrail into an enforcing one needs a
+  notify-only ([Forward fired Service alerts from the metrics store to Grafana's alert manager](decisions/0128-forward-fired-service-alerts-from-the-metrics-store-to-grafana-s-alert-manager.md)), and turning a guardrail into an enforcing one needs a
   person's approval
-  ([ADR 0080](../factory/decisions/0080-guardrails-change-freely-activate-with-approval.md)).
+  ([Guardrails change automatically and activate with approval](../factory/decisions/0080-guardrails-change-freely-activate-with-approval.md)).
   An enforcing alert would come as a filed capability request with that
   approval.
 - **Tenant alerts in each tenant's Grafana.** Signals and alerts does not offer
   them today. They are the Then half of telemetry's
-  [ADR 0051](../telemetry/decisions/0051-telemetry-retention-and-alerting.md)
+  [Set telemetry retention per tenant and route alerts through each tenant's Grafana](../telemetry/decisions/0051-telemetry-retention-and-alerting.md)
   (`proposed`), with contact points from each `Organization`, and would come
   as a filed capability request once a tenant exists.
 - **SLO burn-rate alerts.** Signals and alerts does not offer them today. They
@@ -200,7 +200,7 @@ nothing else from this domain:
   retain telemetry, and does not define the evidence series; Telemetry and
   Evidence and activation do. A missing signal comes as a capability request
   against Telemetry. The one state this domain keeps is the timestamps a
-  requester pushes to the shared push target (ADR 0214). The target holds them
+  requester pushes to the shared push target ([One shared push target takes pushed events for notify-only alerts, with no second contact point](decisions/0214-one-shared-push-target-takes-pushed-events-for-notify-only-alerts-with-no-second-contact-point.md)). The target holds them
   in memory, keeps no history and no series of its own, and a restart forgets
   them. A pushed timestamp is an event's time, not a signal, so the push target
   stores no telemetry: its only input is that one timestamp per event.
@@ -208,13 +208,13 @@ nothing else from this domain:
 ## Next to other domains
 
 - **Telemetry** owns the pipeline, the stores and their retention, the
-  dashboards and the signals the alert rules read (ADRs 0019, 0114 for
+  dashboards and the signals the alert rules read ([Wire telemetry as separate pipelines with bounded cardinality](../telemetry/decisions/0019-telemetry-pipeline-wiring.md), [Give the platform organization default dashboards, notify-only alerts and default retention](decisions/0114-give-the-platform-organization-default-dashboards-notify-only-alerts-and-default-retention.md) for
   retention). This domain owns the rules that read them and the path that
   carries what fires. The context map starts Telemetry's `owns:` from
   `infra/observability/**`; the alert files under it are claimed here (see
   Owned code), and the two lanes settle that line when Telemetry drafts its
   charter.
-- **Evidence and activation** owns the evidence series (ADR 0174, accepted),
+- **Evidence and activation** owns the evidence series ([The platform turns an app flag on from evidence it collected itself](../evidence-activation/decisions/0174-the-platform-turns-an-app-flag-on-from-evidence-it-collected-itself.md), accepted),
   the activation window and its disk floor. It reads the free-space series this
   domain's disk template records, and it asks this domain for a way to tell the
   owner when a window fails (#1530, through #2544, which decides the verdict
@@ -223,7 +223,7 @@ nothing else from this domain:
   following the contract (#1665), from recording rules it owns.
 - **Names and certificates** owns the domain expiry check (#1622) and its
   route to the contact point (#2067). Its exporter design follows the
-  contract; #2544's push route (ADR 0214) offers it a way without one, once the
+  contract; #2544's push route ([One shared push target takes pushed events for notify-only alerts, with no second contact point](decisions/0214-one-shared-push-target-takes-pushed-events-for-notify-only-alerts-with-no-second-contact-point.md)) offers it a way without one, once the
   endpoint is decided.
 - **Mesh and network security** owns the scrape bypass (#2118). This domain
   files a request there only when an alert needs a signal past the mesh
@@ -244,37 +244,37 @@ nothing else from this domain:
 - **Every alert is notify-only.** Each rule carries
   `enforcement: notify-only`: it tells an operator and never blocks, rolls
   back, scales or turns a flag off
-  ([ADR 0128](decisions/0128-forward-fired-service-alerts-from-the-metrics-store-to-grafana-s-alert-manager.md#decision);
-  [ADR 0114](decisions/0114-give-the-platform-organization-default-dashboards-notify-only-alerts-and-default-retention.md#decision);
+  ([Forward fired Service alerts from the metrics store to Grafana's alert manager](decisions/0128-forward-fired-service-alerts-from-the-metrics-store-to-grafana-s-alert-manager.md#decision);
+  [Give the platform organization default dashboards, notify-only alerts and default retention](decisions/0114-give-the-platform-organization-default-dashboards-notify-only-alerts-and-default-retention.md#decision);
   [AGENTS.md](../../principles/platform/README.md), A change activates in stages, each on proof). Making one
   enforce needs a person's approval
-  ([ADR 0080](../factory/decisions/0080-guardrails-change-freely-activate-with-approval.md)).
+  ([Guardrails change automatically and activate with approval](../factory/decisions/0080-guardrails-change-freely-activate-with-approval.md)).
 - **One contact point, one alert manager, one owner.** Grafana holds the one
   contact point and the one root policy, and evaluates every rule that is
   routed; no second contact point or alert manager exists
-  ([ADR 0128](decisions/0128-forward-fired-service-alerts-from-the-metrics-store-to-grafana-s-alert-manager.md#decision),
-  [ADR 0177](decisions/0177-service-alert-rules-are-grafana-managed-rules-over-the-prometheus-datasource.md#decision);
+  ([Forward fired Service alerts from the metrics store to Grafana's alert manager](decisions/0128-forward-fired-service-alerts-from-the-metrics-store-to-grafana-s-alert-manager.md#decision),
+  [Service alert rules are Grafana-managed rules over the Prometheus datasource](decisions/0177-service-alert-rules-are-grafana-managed-rules-over-the-prometheus-datasource.md#decision);
   [AGENTS.md](../../principles/platform/README.md), One owner per resource).
 - **The metrics store holds no Grafana credential.** Prometheus loads no
   routed rule, lists no alert manager and mounts no Grafana Secret
-  ([ADR 0177](decisions/0177-service-alert-rules-are-grafana-managed-rules-over-the-prometheus-datasource.md#decision)).
+  ([Service alert rules are Grafana-managed rules over the Prometheus datasource](decisions/0177-service-alert-rules-are-grafana-managed-rules-over-the-prometheus-datasource.md#decision)).
 - **The address is set at run time, the login is streamed.** No committed file
   names an alert address; it is read from the operator's environment
-  ([ADR 0128](decisions/0128-forward-fired-service-alerts-from-the-metrics-store-to-grafana-s-alert-manager.md#decision):
+  ([Forward fired Service alerts from the metrics store to Grafana's alert manager](decisions/0128-forward-fired-service-alerts-from-the-metrics-store-to-grafana-s-alert-manager.md#decision):
   "an alert address is set at run time"), and the SMTP login reaches its
   Secret through stdin only
   ([Platform principles](../../principles/platform/README.md), Secrets live only in the secrets store).
 - **The path ships dark.** The contact point, the policy and the sidecar exist
   only under `platform-portal` with an address set, and every other
   environment renders as before
-  ([ADR 0128](decisions/0128-forward-fired-service-alerts-from-the-metrics-store-to-grafana-s-alert-manager.md#decision),
-  kept by ADR 0177). A new alert renders behind its own flag, which turns on
+  ([Forward fired Service alerts from the metrics store to Grafana's alert manager](decisions/0128-forward-fired-service-alerts-from-the-metrics-store-to-grafana-s-alert-manager.md#decision),
+  kept by [Service alert rules are Grafana-managed rules over the Prometheus datasource](decisions/0177-service-alert-rules-are-grafana-managed-rules-over-the-prometheus-datasource.md)). A new alert renders behind its own flag, which turns on
   only through `harness flag activate` after a recorded live-run outcome
   ([Platform principles](../../principles/platform/README.md), A change activates in stages, each on proof;
-  [ADR 0077](../../decisions/0077-live-proof-gates-activation-not-merge.md#decision)).
+  [Live proof gates activation, not merge](../../decisions/0077-live-proof-gates-activation-not-merge.md#decision)).
 - **Thresholds start provisional.** A default alert's thresholds are
   unmeasured until a soak tunes them, which is why it starts notify-only
-  ([ADR 0114](decisions/0114-give-the-platform-organization-default-dashboards-notify-only-alerts-and-default-retention.md#decision)).
+  ([Give the platform organization default dashboards, notify-only alerts and default retention](decisions/0114-give-the-platform-organization-default-dashboards-notify-only-alerts-and-default-retention.md#decision)).
 - **Pinned.** Grafana's alerting sidecar runs the same digest-pinned image as
   its dashboard sidecar
   ([Platform principles](../../principles/platform/README.md), Pin everything).
@@ -313,9 +313,9 @@ The `owns:` globs above are the claim; the ownership check reads them.
   `tools/kore/integration/config/`.
 - `tools/*/integration/contracts/signals-alerts/**`: the contract tests this
   domain writes as a requester
-  ([ADR 0192](../../decisions/0192-work-is-shaped-as-decision-contract-flagged-implementation-live-proof-and-activation.md)).
+  ([Work is shaped as decision, contract, flagged implementation, live proof and activation](../../decisions/0192-work-is-shaped-as-decision-contract-flagged-implementation-live-proof-and-activation.md)).
 - Not claimed: the evidence recording rules
-  (`infra/observability/config/files/rules/services.yaml`, ADR 0174) and the
+  (`infra/observability/config/files/rules/services.yaml`, [The platform turns an app flag on from evidence it collected itself](../evidence-activation/decisions/0174-the-platform-turns-an-app-flag-on-from-evidence-it-collected-itself.md)) and the
   ConfigMap template that mounts both rule files (`prometheus-rules.yaml`),
   which serve Telemetry and Evidence and activation too; the
   `tools/kore/src/config/` code domain's shared modules (`index.ts`,
@@ -334,9 +334,9 @@ Names and certificates (#1622, #2067). Capabilities found while drafting this
 charter are filed as requests against this domain:
 
 - #3236: the move of the platform rule file's five collector rules and two disk
-  rules to Grafana-managed rules, built behind their flags. ADR 0182's live proof
+  rules to Grafana-managed rules, built behind their flags. [Platform alerts for external-dns and certificates are Grafana-managed rules](decisions/0182-platform-alerts-for-external-dns-and-certificates-are-grafana-managed-rules.md)'s live proof
   is still owed.
-- #2544: decided by ADR 0177 (refined 2026-12-04) and ADR 0214, as the
+- #2544: decided by [Service alert rules are Grafana-managed rules over the Prometheus datasource](decisions/0177-service-alert-rules-are-grafana-managed-rules-over-the-prometheus-datasource.md) (refined 2026-12-04) and [One shared push target takes pushed events for notify-only alerts, with no second contact point](decisions/0214-one-shared-push-target-takes-pushed-events-for-notify-only-alerts-with-no-second-contact-point.md), as the
   `event-alert-path` capability. Its in-repository builds are filed as
   follow-ups after the merge.
 - #3260, filed against Telemetry: the Prometheus scrape job that reads the
@@ -347,8 +347,8 @@ charter are filed as requests against this domain:
 ## Open questions
 
 One question is open: how a harness outside the cluster reaches the shared push
-target (ADR 0214). That step is one-way, and the owner decides it when a
-requester needs it. The route of Prometheus's alerting rules is decided: the ADR 0177
+target ([One shared push target takes pushed events for notify-only alerts, with no second contact point](decisions/0214-one-shared-push-target-takes-pushed-events-for-notify-only-alerts-with-no-second-contact-point.md)). That step is one-way, and the owner decides it when a
+requester needs it. The route of Prometheus's alerting rules is decided: the [Service alert rules are Grafana-managed rules over the Prometheus datasource](decisions/0177-service-alert-rules-are-grafana-managed-rules-over-the-prometheus-datasource.md)
 refinement of 2026-12-03 (#3074, option (a)) moves the five collector rules and
 the two disk rules to Grafana-managed rules, and Prometheus keeps only recording
 rules. #3236 built the Grafana side of that move. The disk alerts and the
@@ -362,15 +362,15 @@ one there.
 
 This domain's ADRs, from
 [`docs/decisions/classification.yaml`](../../decisions/classification.yaml):
-[ADR 0114](decisions/0114-give-the-platform-organization-default-dashboards-notify-only-alerts-and-default-retention.md)
+[Give the platform organization default dashboards, notify-only alerts and default retention](decisions/0114-give-the-platform-organization-default-dashboards-notify-only-alerts-and-default-retention.md)
 (`accepted`),
-[ADR 0128](decisions/0128-forward-fired-service-alerts-from-the-metrics-store-to-grafana-s-alert-manager.md)
+[Forward fired Service alerts from the metrics store to Grafana's alert manager](decisions/0128-forward-fired-service-alerts-from-the-metrics-store-to-grafana-s-alert-manager.md)
 (`accepted`),
-[ADR 0177](decisions/0177-service-alert-rules-are-grafana-managed-rules-over-the-prometheus-datasource.md)
+[Service alert rules are Grafana-managed rules over the Prometheus datasource](decisions/0177-service-alert-rules-are-grafana-managed-rules-over-the-prometheus-datasource.md)
 (`accepted`, refined 2026-12-03 and 2026-12-04),
-[ADR 0182](decisions/0182-platform-alerts-for-external-dns-and-certificates-are-grafana-managed-rules.md)
+[Platform alerts for external-dns and certificates are Grafana-managed rules](decisions/0182-platform-alerts-for-external-dns-and-certificates-are-grafana-managed-rules.md)
 (`accepted`) and
-[ADR 0214](decisions/0214-one-shared-push-target-takes-pushed-events-for-notify-only-alerts-with-no-second-contact-point.md)
-(`accepted`). They move into `decisions/` here with #2428. ADR 0051, whose
-tenant alerting half this domain would build, is Telemetry's; ADR 0019 is
+[One shared push target takes pushed events for notify-only alerts, with no second contact point](decisions/0214-one-shared-push-target-takes-pushed-events-for-notify-only-alerts-with-no-second-contact-point.md)
+(`accepted`). They move into `decisions/` here with #2428. [Set telemetry retention per tenant and route alerts through each tenant's Grafana](../telemetry/decisions/0051-telemetry-retention-and-alerting.md), whose
+tenant alerting half this domain would build, is Telemetry's; [Wire telemetry as separate pipelines with bounded cardinality](../telemetry/decisions/0019-telemetry-pipeline-wiring.md) is
 Telemetry's too.
