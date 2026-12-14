@@ -204,7 +204,7 @@ unless it restates a rule cited beside it.
   credentials or an unreachable server make the reference app's `/readyz` return
   503 ([ADR 0024](decisions/0024-reference-app-database-access.md#decision)).
 - **Pinned versions.** The API's chart and the composition's operator use exact
-  versions (../../principles/platform/README.md), Pin everything).
+  versions ([Platform principles](../../principles/platform/README.md), Pin everything).
 
 ## Owned code
 

@@ -128,7 +128,7 @@ name each one. Modules with neither are under _Built, not yet decided_.
   secret-looking values redacted before it is printed
   ([ADR 0021](decisions/0021-render-redaction-and-portability-rendering.md#decision)).
 - **Resume from a partial run.** A rerun converges what is left
-  (../../principles/safety/README.md), Idempotent and resumable). The
+  ([Safety principles](../../principles/safety/README.md), Idempotent and resumable). The
   recovery decision behind a resume is linked under Decisions, not claimed here.
 
 ### Built, not yet decided
@@ -160,7 +160,7 @@ accepted ADR, so not yet a capability
   [AGENTS.md](../../principles/platform/README.md), Fail closed).
 - **Acting on the current kube context.** Every kubectl and Helm call names the
   overlay's configured context
-  (../../principles/safety/README.md), Read-only by default, explicit to
+  ([Safety principles](../../principles/safety/README.md), Read-only by default, explicit to
   mutate).
 - **The rollback decision.** Which release rolls back, and who owns that
   rollback, are Platform releases'
@@ -232,11 +232,11 @@ accepted ADR, so not yet a capability
   [AGENTS.md](../../principles/platform/README.md), One owner per resource).
 - **Every mutation names its environment and configured context.** No kubectl or
   Helm call falls back to the current context
-  (../../principles/safety/README.md), Read-only by default, explicit to
+  ([Safety principles](../../principles/safety/README.md), Read-only by default, explicit to
   mutate; enforced by `kubectl-context` and `helm-context`).
 - **The catalog is validated before any release is installed.** A failure is
   deterministic and comes before any mutation
-  (../../principles/safety/README.md), Validate before touching a cluster).
+  ([Safety principles](../../principles/safety/README.md), Validate before touching a cluster).
 - **Rendered output is redacted.** Secret-looking values are removed before the
   engine prints a rendered manifest
   ([ADR 0021](decisions/0021-render-redaction-and-portability-rendering.md#decision);
@@ -252,9 +252,9 @@ accepted ADR, so not yet a capability
   ([ADR 0088](decisions/0088-provider-owned-crd-groups.md#decision)).
 - **A rerun is safe and resumes what is left.** Mutations are serialized per
   environment by the CLI's lock
-  (../../principles/safety/README.md), Idempotent and resumable).
+  ([Safety principles](../../principles/safety/README.md), Idempotent and resumable).
 - **Side effects run through one injectable runner.** The engine is testable
-  without a cluster (../../principles/code/README.md), Side effects behind an
+  without a cluster ([Code principles](../../principles/code/README.md), Side effects behind an
   interface).
 
 ## Owned code

@@ -201,13 +201,13 @@ unless it restates a rule cited beside it.
 - **Running a Gateway, a listener or a route, or checking who owns a
   hostname.** Names and certificates does not offer it today; it would come as
   a filed capability request against Name serving, which owns them
-  (../../principles/platform/README.md), One owner per resource). A
+  ([Platform principles](../../principles/platform/README.md), One owner per resource). A
   listener names the Secret this domain's certificate fills.
 - **Publishing the DNS or Gateway port on the vps host, or the host's tailnet
   DNS link.** Names and certificates does not offer it today; it would come as
   a filed capability request against Host and node, which owns the host, its
   port table and the agents VM's `kore-platform-dns` link
-  (../../principles/platform/README.md), One owner per resource).
+  ([Platform principles](../../principles/platform/README.md), One owner per resource).
 - **The registry's serving CA, or reaching the registry by name.** Names and
   certificates does not offer them today; both are Images' (ADRs 0058 and
   0145). The registry's name derives from this domain's platform domain.
@@ -328,20 +328,20 @@ unless it restates a rule cited beside it.
 - **Validate before touching a cluster.** The platform domain, the zones and
   each DNS and certificate flag's prerequisites are checked by `kore validate`
   before any mutation
-  (../../principles/safety/README.md), Validate before touching a cluster).
+  ([Safety principles](../../principles/safety/README.md), Validate before touching a cluster).
 - **Live proof before it counts.** A change to what this domain issues or
   answers declares a safety pattern; a flagged change ships with its flag off,
   and only `harness flag activate` turns it on, after a recorded live-run
   outcome for that flag and environment
-  (../../principles/platform/README.md), It just works;
+  ([Platform principles](../../principles/platform/README.md), It just works;
   [ADR 0077](../../decisions/0077-live-proof-gates-activation-not-merge.md#decision)).
 - **Pinned versions.** cert-manager, external-dns and the platform DNS image
   run at exact versions from `infra/catalog/versions.yaml`
-  (../../principles/platform/README.md), Pin everything).
+  ([Platform principles](../../principles/platform/README.md), Pin everything).
 - **Side effects through the runner.** The resolver install, its elevated
   rights and every `kubectl` call reach the host only through the injectable
   runner
-  (../../principles/code/README.md), Side effects behind an interface).
+  ([Code principles](../../principles/code/README.md), Side effects behind an interface).
 
 ## Owned code
 

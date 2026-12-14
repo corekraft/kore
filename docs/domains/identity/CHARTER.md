@@ -181,7 +181,7 @@ it, or it would come as a filed capability request.
   flag. This domain's charts declare what those releases need, and the engine
   reads it.
 - **Images** owns the digests these charts run, by signed digest, never by tag
-  (../../principles/platform/README.md), Deploy what was verified).
+  ([Platform principles](../../principles/platform/README.md), Deploy what was verified).
 
 ## Invariants
 
@@ -210,7 +210,7 @@ it, or it would come as a filed capability request.
   headers and bodies before any log is exported
   ([ADR 0018](decisions/0018-opa-bundle-chart-single-source.md#decision)).
 - **The authorizer and the Keycloak charts are pinned.** Bundles, charts and
-  providers use exact versions (../../principles/platform/README.md), Pin
+  providers use exact versions ([Platform principles](../../principles/platform/README.md), Pin
   everything).
 - **Only the Organization API writes realm membership.** Each sub-organization is
   one realm group, and tokens carry the user's groups

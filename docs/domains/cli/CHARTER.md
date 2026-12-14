@@ -133,7 +133,7 @@ built and grounded in AGENTS.md rules, but it is not a capability yet.
 
 - **A runtime dependency.** The CLI does not take one today: a parser, a
   framework or a client library would be an architectural decision, recorded as
-  an ADR (../../principles/code/README.md), Minimal dependencies;
+  an ADR ([Code principles](../../principles/code/README.md), Minimal dependencies;
   [ADR 0001](decisions/0001-kore-typescript-cli.md#consequences)).
 - **YAML outside the JSON-compatible subset.** Not offered today; it needs a
   parser dependency and a change to the schema contract
@@ -145,7 +145,7 @@ built and grounded in AGENTS.md rules, but it is not a capability yet.
   [AGENTS.md](../../principles/platform/README.md), Desired state lives in the
   repository).
 - **Acting on the current kube context.** A mutation never falls back to the
-  current context (../../principles/safety/README.md), Read-only by
+  current context ([Safety principles](../../principles/safety/README.md), Read-only by
   default, explicit to mutate).
 - **A daemon, a server or an interactive shell.** The CLI runs one command and
   exits. A long-running mode, an interactive prompt beyond a consent gate, or
@@ -213,7 +213,7 @@ built and grounded in AGENTS.md rules, but it is not a capability yet.
   [AGENTS.md](../../principles/platform/README.md), Desired state lives in the
   repository).
 - **The Node standard library only.** No runtime dependency
-  (../../principles/code/README.md), Minimal dependencies;
+  ([Code principles](../../principles/code/README.md), Minimal dependencies;
   [ADR 0001](decisions/0001-kore-typescript-cli.md#decision)).
 - **Config parses as JSON.** Catalogs, overlays and records are JSON-compatible
   YAML, read with the built-in parser
@@ -221,42 +221,42 @@ built and grounded in AGENTS.md rules, but it is not a capability yet.
   [AGENTS.md](../../principles/safety/README.md), Validate before touching a cluster).
 - **Validate before touching a cluster.** Every command validates the
   repository's configuration before it runs, so a failure is deterministic and
-  comes before any mutation (../../principles/safety/README.md), Validate before touching a
+  comes before any mutation ([Safety principles](../../principles/safety/README.md), Validate before touching a
   cluster).
 - **Read-only by default, explicit to mutate.** `doctor`, `validate`, `status`
   and `journal` never mutate; every mutation names its environment and its
   configured context, never the current one
-  (../../principles/safety/README.md), Read-only by default, explicit to
+  ([Safety principles](../../principles/safety/README.md), Read-only by default, explicit to
   mutate; enforced by `kubectl-context` and `helm-context`).
 - **Consent before destruction.** A destructive action asks for consent, and
   one that destroys retained data asks a second time; the CLI keeps these gates
-  (../../principles/safety/README.md), Destruction requires consent, data
+  ([Safety principles](../../principles/safety/README.md), Destruction requires consent, data
   destruction requires more).
 - **One mutation at a time per cluster, and safe to rerun.** A mutation
   holds the environment's lock, and a lock is broken only when its owner is
-  provably dead (../../principles/safety/README.md), Idempotent and
+  provably dead ([Safety principles](../../principles/safety/README.md), Idempotent and
   resumable).
 - **The journal is append-only.** Operations are written only through the
   journal module, never edited by hand
-  (../../principles/safety/README.md), Destruction requires consent, data
+  ([Safety principles](../../principles/safety/README.md), Destruction requires consent, data
   destruction requires more: operation journals are append-only).
 - **Secrets stay off disk.** The journal never records a runner call's input
   or environment and redacts secret-looking values; secrets stream through
-  stdin only (../../principles/platform/README.md), Secrets never touch
+  stdin only ([Platform principles](../../principles/platform/README.md), Secrets never touch
   disk or git in plaintext).
 - **Side effects behind one runner.** Every external process runs through the
   injectable runner, so every command is testable without a cluster
-  (../../principles/code/README.md), Side effects behind an interface).
+  ([Code principles](../../principles/code/README.md), Side effects behind an interface).
 - **Fail fast and name the cause.** A hung child is ended by the watchdog and a
   kubectl read carries a request timeout, so a failure names its cause and is
-  never just a timeout (../../principles/platform/README.md), It just
+  never just a timeout ([Platform principles](../../principles/platform/README.md), It just
   works).
 - **Errors are actionable.** An error says what is wrong and how to fix it, and
-  only expected errors are handled (../../principles/code/README.md),
+  only expected errors are handled ([Code principles](../../principles/code/README.md),
   Errors are actionable).
 - **Machine-readable output, usage in step.** A command that reports state
   offers JSON, and the usage text and docs change with the command
-  (../../principles/code/README.md), Structured output).
+  ([Code principles](../../principles/code/README.md), Structured output).
 - **Opt-in checks stay opt-in.** The rollout-feasibility and container smoke
   specs need helm, yq or docker and run only when asked, never in ordinary test
   runs ([ADR 0036](decisions/0036-rollout-feasibility-and-container-smoke.md#decision)).

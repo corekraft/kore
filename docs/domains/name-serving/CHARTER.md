@@ -181,7 +181,7 @@ unless it restates a rule cited beside it.
   network security.
 - **Enforcing hostname ownership at admission.** Not offered today: the
   constraint stays in `dryrun` until its audit is clean
-  (../../principles/platform/README.md), Audit before enforce;
+  ([Platform principles](../../principles/platform/README.md), Audit before enforce;
   [ADR 0042](../names-certificates/decisions/0042-organization-domains-by-delegation.md#decision)).
 - **Admission that fails closed for hostnames while Gatekeeper is down.** Name
   serving does not offer it today; it would come as a filed capability
@@ -209,7 +209,7 @@ unless it restates a rule cited beside it.
   serving does not offer it today; it would come as a filed capability request
   against Names and certificates, which owns the local CA, the issuers, every
   certificate request, the platform DNS and ExternalDNS
-  (../../principles/platform/README.md), One owner per resource). A
+  ([Platform principles](../../principles/platform/README.md), One owner per resource). A
   listener names the Secret it serves. The workload chart's `certificate.yaml`
   renders a service's certificate request beside its Gateway and route; that
   object is Names and certificates', and #2553 moved it into a template that
@@ -217,14 +217,14 @@ unless it restates a rule cited beside it.
 - **Publishing a Gateway on a host port, or the port table.** Name serving
   does not offer it today; it would come as a filed capability request against
   Host and node, which owns the host's network role (#1628, #1632)
-  (../../principles/platform/README.md), One owner per resource). On k3d,
+  ([Platform principles](../../principles/platform/README.md), One owner per resource). On k3d,
   Local environment owns the node-port mapping
   ([ADR 0085](../local-environment/decisions/0085-k3d-gateway-answers-through-a-node-port.md)).
 - **Enrolling the gateway data plane in the mesh, or its scrape bypass.** Name
   serving does not offer it today; it would come as a filed capability request
   against Mesh and network security, which owns `agentgateway-mesh-enrollment`
   and the bypass (#2509)
-  (../../principles/platform/README.md), One owner per resource;
+  ([Platform principles](../../principles/platform/README.md), One owner per resource;
   [ADR 0081](decisions/0081-agentgateway-replaces-istio-ingress.md#consequences)'s
   addendum).
 
@@ -281,7 +281,7 @@ unless it restates a rule cited beside it.
 - **One owner per Gateway.** The platform chart in `kore-system` owns each
   Gateway object and its Service, and a class change releases the old proxy in
   the same run, so no two tools manage one Gateway
-  (../../principles/platform/README.md), One owner per resource;
+  ([Platform principles](../../principles/platform/README.md), One owner per resource;
   [ADR 0081](decisions/0081-agentgateway-replaces-istio-ingress.md#consequences)).
 - **One owner per hostname.** A route's host lies inside its organization's
   zones and is held by one owner; the constraint that checks it starts in audit
@@ -295,31 +295,31 @@ unless it restates a rule cited beside it.
 - **A step is done when the Gateway is Programmed and the routes it waits on
   are Accepted.** A failed check names the Gateway or route and its condition,
   never only a timeout
-  (../../principles/platform/README.md), Fail closed and It just works).
+  ([Platform principles](../../principles/platform/README.md), Fail closed and It just works).
 - **Validate before touching a cluster.** The environment's Gateway fields and
   every hostname claim are checked by `kore validate` and the preflight before
   any mutation
-  (../../principles/safety/README.md), Validate before touching a cluster).
+  ([Safety principles](../../principles/safety/README.md), Validate before touching a cluster).
 - **Live proof before it counts.** A change to what a Gateway serves declares a
   safety pattern. A flagged change ships with its flag off in every overlay,
   and only `harness flag activate` turns it on, after a recorded live-run
   outcome for that flag and environment. A cluster-facing
   `no-behaviour-change` has no flag, so it needs a live run before merge
-  (../../principles/platform/README.md), It just works;
+  ([Platform principles](../../principles/platform/README.md), It just works;
   [ADR 0077](../../decisions/0077-live-proof-gates-activation-not-merge.md#decision)).
 - **Pinned versions.** The Gateway API and agentgateway run at exact versions
   from `infra/catalog/versions.yaml`
-  (../../principles/platform/README.md), Pin everything).
+  ([Platform principles](../../principles/platform/README.md), Pin everything).
 - **Apps name no Gateway implementation.** An app's record and chart name a
   host, never a class or a provider; the environment declares its Gateways
-  (../../principles/platform/README.md), Applications stay
+  ([Platform principles](../../principles/platform/README.md), Applications stay
   provider-neutral).
 - **Status, validation and the claim check never mutate.**
   `hostname-check.ts` reads the working tree and contacts no cluster
-  (../../principles/safety/README.md), Read-only by default).
+  ([Safety principles](../../principles/safety/README.md), Read-only by default).
 - **Side effects through the runner.** The gateway code reaches `helm` and
   `kubectl` only through the injectable runner
-  (../../principles/code/README.md), Side effects behind an interface).
+  ([Code principles](../../principles/code/README.md), Side effects behind an interface).
 
 ## Owned code
 

@@ -162,7 +162,7 @@ nothing else from this domain:
   it.
 - It renders only behind the requesting domain's own flag, so with the flag off
   every render is byte-identical
-  (../../principles/platform/README.md), It just works).
+  ([Platform principles](../../principles/platform/README.md), It just works).
 - It reaches the operator only where the path itself is on: under
   `platform-portal` with an address set. Elsewhere it is inert.
 
@@ -178,7 +178,7 @@ nothing else from this domain:
 - **A second contact point, alert manager or route.** Signals and alerts does
   not offer it today. Each would be a second owner of where alerts go, which
   ADR 0128 rejected and ADR 0177 kept
-  (../../principles/platform/README.md), One owner per resource). A
+  ([Platform principles](../../principles/platform/README.md), One owner per resource). A
   domain that needs a different destination files a capability request.
 - **An alert that acts.** Signals and alerts does not offer an alert that
   blocks admission, rolls back, scales or turns a flag off. Every alert is
@@ -263,7 +263,7 @@ nothing else from this domain:
   ([ADR 0128](decisions/0128-forward-fired-service-alerts-from-the-metrics-store-to-grafana-s-alert-manager.md#decision):
   "an alert address is set at run time"), and the SMTP login reaches its
   Secret through stdin only
-  (../../principles/platform/README.md), Secrets never touch disk or git
+  ([Platform principles](../../principles/platform/README.md), Secrets never touch disk or git
   in plaintext).
 - **The path ships dark.** The contact point, the policy and the sidecar exist
   only under `platform-portal` with an address set, and every other
@@ -271,14 +271,14 @@ nothing else from this domain:
   ([ADR 0128](decisions/0128-forward-fired-service-alerts-from-the-metrics-store-to-grafana-s-alert-manager.md#decision),
   kept by ADR 0177). A new alert renders behind its own flag, which turns on
   only through `harness flag activate` after a recorded live-run outcome
-  (../../principles/platform/README.md), It just works;
+  ([Platform principles](../../principles/platform/README.md), It just works;
   [ADR 0077](../../decisions/0077-live-proof-gates-activation-not-merge.md#decision)).
 - **Thresholds start provisional.** A default alert's thresholds are
   unmeasured until a soak tunes them, which is why it starts notify-only
   ([ADR 0114](decisions/0114-give-the-platform-organization-default-dashboards-notify-only-alerts-and-default-retention.md#decision)).
 - **Pinned.** Grafana's alerting sidecar runs the same digest-pinned image as
   its dashboard sidecar
-  (../../principles/platform/README.md), Pin everything).
+  ([Platform principles](../../principles/platform/README.md), Pin everything).
 
 ## Owned code
 

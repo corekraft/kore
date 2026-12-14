@@ -145,7 +145,7 @@ unless it restates a rule cited beside it.
 - **Argo CD or Backstage holding a plaintext secret.** Restates a rule:
   secrets never touch disk or git in plaintext, and a credential is streamed
   through stdin
-  (../../principles/platform/README.md), Secrets never touch disk or git in
+  ([Platform principles](../../principles/platform/README.md), Secrets never touch disk or git in
   plaintext).
 - **Rolling back an Argo CD-owned release through Helm.** Not offered: the
   refusal of that rollback belongs to Platform releases (#1541, #2122), which
@@ -236,7 +236,7 @@ unless it restates a rule cited beside it.
 - **Secrets never touch disk or git in plaintext.** Credentials reach Argo CD and
   Backstage through the cluster, and nothing here writes a credential to a file
   or to git
-  (../../principles/platform/README.md), Secrets never touch disk or git in
+  ([Platform principles](../../principles/platform/README.md), Secrets never touch disk or git in
   plaintext).
 - **Changes behind a flag go live only by activation.** Both flags this domain
   reads, `platform-portal` and `platform-argocd-delivery`, are off wherever no
@@ -246,11 +246,11 @@ unless it restates a rule cited beside it.
 - **Every mutation names its environment and context.** `kore` applies the Argo
   CD install and each Application to the configured context of the named
   environment, never the current one
-  (../../principles/safety/README.md), Read-only by default, explicit to
+  ([Safety principles](../../principles/safety/README.md), Read-only by default, explicit to
   mutate).
 - **Pinned versions.** Argo CD, Backstage and the charts they run use exact
   versions from `infra/catalog/versions.yaml` and the catalog's pins
-  (../../principles/platform/README.md), Pin everything).
+  ([Platform principles](../../principles/platform/README.md), Pin everything).
 
 ## Owned code
 

@@ -157,11 +157,11 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
   what the mesh captures or enrols declares a safety pattern, and its flag
   turns on only through `harness flag activate` after a recorded live-run
   outcome for that flag and environment
-  (../../principles/platform/README.md), It just works;
+  ([Platform principles](../../principles/platform/README.md), It just works;
   [ADR 0077](../../decisions/0077-live-proof-gates-activation-not-merge.md#decision)).
 - **Pinned.** istiod, istio-cni and ztunnel run at exact chart versions and
   digest-pinned images
-  (../../principles/platform/README.md), Pin everything).
+  ([Platform principles](../../principles/platform/README.md), Pin everything).
 
 ## Owned code
 

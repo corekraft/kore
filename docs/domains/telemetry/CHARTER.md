@@ -237,10 +237,10 @@ refused here: they stay filed.
   [AGENTS.md](../../principles/platform/README.md), It just works).
 - **Pinned versions.** The Collector, the node agent, the charts and the
   dashboards use exact versions
-  (../../principles/platform/README.md), Pin everything).
+  ([Platform principles](../../principles/platform/README.md), Pin everything).
 - **Every mutation names its environment and context.** `kore` applies a
   telemetry release to the configured context of the named environment, never the
-  current one (../../principles/safety/README.md), Read-only by default,
+  current one ([Safety principles](../../principles/safety/README.md), Read-only by default,
   explicit to mutate).
 
 ## Owned code

@@ -218,7 +218,7 @@ what is still not a capability.
 - **One owner per tenant namespace.** The platform APIs alone create a tenant
   namespace and its labels, quota and policies. No second operator, Argo CD or
   service creates them
-  (../../principles/platform/README.md), One owner per resource;
+  ([Platform principles](../../principles/platform/README.md), One owner per resource;
   [ADR 0037](decisions/0037-tenant-isolation-by-namespace.md#decision)).
 - **Default deny between tenants.** Once `suborg-network-policy` is on, a
   tenant namespace admits no traffic from another unless a grant opens it, and
@@ -250,20 +250,20 @@ what is still not a capability.
 - **Records are validated before any apply.** `kore validate` refuses a bad
   record, a grant to no service or a quota that does not fit, before anything
   touches a cluster
-  (../../principles/safety/README.md), Validate before touching a
+  ([Safety principles](../../principles/safety/README.md), Validate before touching a
   cluster).
 - **Desired state is in git.** Organization and Service records live in the
   repository and are applied from it
-  (../../principles/platform/README.md), Desired state lives in the
+  ([Platform principles](../../principles/platform/README.md), Desired state lives in the
   repository).
 - **Applications stay provider-neutral.** A tenant namespace, its quota and its
   grants say nothing about k3d or a cloud
-  (../../principles/platform/README.md), Applications stay
+  ([Platform principles](../../principles/platform/README.md), Applications stay
   provider-neutral).
 - **Dark until proven.** The tenancy layout and each guardrail ship behind
   flags off in every overlay, and each turns on only through
   `harness flag activate` after a recorded live-run outcome
-  (../../principles/platform/README.md), It just works;
+  ([Platform principles](../../principles/platform/README.md), It just works;
   [ADR 0077](../../decisions/0077-live-proof-gates-activation-not-merge.md#decision)).
 
 ## Owned code

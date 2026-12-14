@@ -121,7 +121,7 @@ unless it restates a rule cited beside it.
   offered once `release-recovery-argocd-refusal` is activated (#1541; ADR 0153,
   `accepted`): a release has one desired-state owner, and Argo CD's self-heal
   would undo the rollback
-  (../../principles/platform/README.md), One owner per resource;
+  ([Platform principles](../../principles/platform/README.md), One owner per resource;
   [ADR 0043](../portal/decisions/0043-platform-configuration-through-argo-cd.md#decision)).
   Until then the flag is off in every overlay, and kore's recovery still rolls
   a canceled upgrade of such a release back with Helm.
@@ -227,19 +227,19 @@ unless it restates a rule cited beside it.
 - **Dark until proven.** A change to how a release recovers or is sized ships
   behind a flag that is off in every overlay. Only `harness flag activate` turns
   it on, after a recorded live-run outcome for that flag and environment
-  (../../principles/platform/README.md), It just works;
+  ([Platform principles](../../principles/platform/README.md), It just works;
   [ADR 0077](../../decisions/0077-live-proof-gates-activation-not-merge.md#decision)).
 - **Status and drift never mutate.** `kore platform status`, the chart version
   rows and `harness platform rollout-drift` only read
-  (../../principles/safety/README.md), Read-only by default).
+  ([Safety principles](../../principles/safety/README.md), Read-only by default).
 - **Removing what a flag installed needs consent.** Turning a flag off leaves
   its release in place. Only an explicit uninstall that names the environment
   and the release removes it, under the destructive-consent gate
-  (../../principles/safety/README.md), Destruction requires consent).
+  ([Safety principles](../../principles/safety/README.md), Destruction requires consent).
 - **Side effects through the runner.** The release code reaches `helm`, `gh`
   and `kubectl` only through the injectable runner, so each rule is testable
   without a cluster
-  (../../principles/code/README.md), Side effects behind an interface).
+  ([Code principles](../../principles/code/README.md), Side effects behind an interface).
 
 ## Owned code
 

@@ -151,37 +151,37 @@ enters `CAPABILITIES.md` only once it is decided (ADR 0193, Refinements of
   [AGENTS.md](../../principles/safety/README.md), Idempotent and resumable).
 - **What runs the migration is what was verified.** The hook runs the
   release's image by signed digest, never by tag
-  (../../principles/platform/README.md), Deploy what was verified).
+  ([Platform principles](../../principles/platform/README.md), Deploy what was verified).
 - **Unknown is refused.** A statement or file the checks cannot classify is
   treated as the unsafe kind, never assumed safe
-  (../../principles/platform/README.md), Fail closed).
+  ([Platform principles](../../principles/platform/README.md), Fail closed).
 - **Removing data takes more than a release.** A change that drops retained
   data is data destruction, so it never rides in a normal release and needs its
-  own gate (../../principles/safety/README.md), Destruction requires
+  own gate ([Safety principles](../../principles/safety/README.md), Destruction requires
   consent, data destruction requires more;
   [ADR 0003](../../decisions/0003-separate-claims-and-retain-data.md#decision)).
 - **The checks are read-only.** Classifying migrations, the N-1 check and the
   contract checks read the diff and are handed a scratch database; they create
   and destroy nothing themselves
-  (../../principles/safety/README.md), Read-only by default, explicit to
+  ([Safety principles](../../principles/safety/README.md), Read-only by default, explicit to
   mutate).
 - **Checked before any sync.** A release's migrations are classified and its
   contract declaration checked in the eval, before anything reaches a cluster
-  (../../principles/safety/README.md), Validate before touching a cluster).
+  ([Safety principles](../../principles/safety/README.md), Validate before touching a cluster).
 - **Credentials stay off disk and out of git.** The DDL and DML passwords are
   generated in the cluster and read through Secret references, never written to
   git or to a file in plaintext
-  (../../principles/platform/README.md), Secrets never touch disk or git in
+  ([Platform principles](../../principles/platform/README.md), Secrets never touch disk or git in
   plaintext).
 - **One owner per credential.** Each generated role Secret has exactly one
-  owner (../../principles/platform/README.md), One owner per resource).
+  owner ([Platform principles](../../principles/platform/README.md), One owner per resource).
 - **Dark until proven.** The role split and the delivery that runs the hook ship
   behind `database-role-split` and `app-delivery`, off in every overlay; each
   turns on only through `harness flag activate` after a recorded live-run
-  outcome (../../principles/platform/README.md), It just works;
+  outcome ([Platform principles](../../principles/platform/README.md), It just works;
   [ADR 0077](../../decisions/0077-live-proof-gates-activation-not-merge.md#decision)).
 - **No SQL parser dependency.** The statement splitter and the allowlist use
-  the Node standard library (../../principles/code/README.md), Minimal
+  the Node standard library ([Code principles](../../principles/code/README.md), Minimal
   dependencies).
 
 ## Owned code

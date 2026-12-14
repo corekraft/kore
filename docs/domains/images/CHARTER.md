@@ -122,12 +122,12 @@ per record. Neither is cited as an invariant here. See the open questions.
 - **A local signature admitted outside the local cluster.** The local key signs
   for the local cluster only ([ADR 0015](decisions/0015-local-signed-image-delivery.md#decision)).
 - **A deploy by tag.** Images are deployed by signed digest, never by tag, and a
-  local build never alters the release lock (../../principles/platform/README.md),
+  local build never alters the release lock ([Platform principles](../../principles/platform/README.md),
   Deploy what was verified; audited by `image-digest`).
 - **A skip of image-admission enrollment.** Mandatory enrollment has no flag to
   skip it ([ADR 0032](decisions/0032-application-namespace-image-admission.md#decision)).
 - **A runtime pull of an unpinned upstream image.** Every image is pinned to an
-  exact version and digest (../../principles/platform/README.md), Pin
+  exact version and digest ([Platform principles](../../principles/platform/README.md), Pin
   everything).
 - **The Gatekeeper engine, the constraint promotion procedure and the admission
   gate.** These are Admission policy's ([Admission policy](../policy/CHARTER.md#next-to-other-domains)).
@@ -201,7 +201,7 @@ none goes to the batched refusal brief #2306.
   identities** ([ADR 0058](decisions/0058-registry-transport-tls.md#decision);
   [ADR 0034](decisions/0034-registry-authentication-and-authorization.md#decision)).
 - **Registry credentials stream, never sit on disk or in git in plaintext**
-  (../../principles/platform/README.md), Secrets never touch disk or git in
+  ([Platform principles](../../principles/platform/README.md), Secrets never touch disk or git in
   plaintext; [ADR 0034](decisions/0034-registry-authentication-and-authorization.md#decision)).
   The cosign kubeconfig reads from a file descriptor
   ([ADR 0087](decisions/0087-cosign-reads-the-pinned-kubeconfig-from-a-file-descriptor.md#decision)).

@@ -254,7 +254,7 @@ questions).
   [ADR 0187](decisions/0187-a-deterministic-merge-tool-merges-on-the-principles-review-verdict.md#decision)).
 - **Writing an outcome or a ledger record by hand.** Eval history and the stage
   ledger are append-only and are written only through their owning script
-  (../../principles/safety/README.md), Destruction requires consent, data
+  ([Safety principles](../../principles/safety/README.md), Destruction requires consent, data
   destruction requires more). An outcome is recorded from observed evidence
   ([ADR 0079](decisions/0079-idea-and-outcome-records.md#decision);
   [ADR 0189](decisions/0189-goal-check-decides-an-idea-s-outcome-from-observed-evidence.md#decision)).
@@ -275,7 +275,7 @@ questions).
   ([ADR 0195](../../decisions/0195-every-pull-request-carries-evidence-tied-to-its-head-commit.md#decision)).
   It is neither this domain's nor Evidence and activation's.
 - **Secrets** owns the rule that no secret value touches disk or git in
-  plaintext (../../principles/platform/README.md), Secrets never touch disk or
+  plaintext ([Platform principles](../../principles/platform/README.md), Secrets never touch disk or
   git in plaintext). This domain owns the CI scan that checks commits
   ([ADR 0197](decisions/0197-a-pull-request-secret-scan-reads-only-the-commits-it-adds.md#decision))
   and the guards that block a secret path, which [Secrets](../secrets/CHARTER.md)
@@ -305,7 +305,7 @@ questions).
   ([Data protection](../data-protection/CHARTER.md), #1664).
 - **Kore CLI** owns the `kore` command table and its output, and the operation
   journals, which are append-only and written only through their owning script
-  (../../principles/safety/README.md), Destruction requires consent, data
+  ([Safety principles](../../principles/safety/README.md), Destruction requires consent, data
   destruction requires more). The harness is a separate tool; this domain claims
   its source except the paths the charters above name (see Owned code).
 
@@ -313,7 +313,7 @@ questions).
 
 - **A role starts as an agent session from its definition.** A role terminal
   starts as hc from its definition, with the environment that names its sender
-  (../../principles/safety/README.md), Role terminals start as hc terminals;
+  ([Safety principles](../../principles/safety/README.md), Role terminals start as hc terminals;
   [ADR 0178](decisions/0178-agent-sessions-follow-hc-s-model-behind-a-terminals-port.md#decision)).
 - **Only the judge's identity merges.** Writers and the judge have separate
   identities, each with only what its role needs
@@ -339,7 +339,7 @@ questions).
   ([ADR 0092](decisions/0092-the-harness-bundle-is-a-build-output-not-a-committed-file.md#decision)).
 - **Every agent message names its sender.** A GitHub comment that a harness
   command writes starts with a sender line
-  (../../principles/safety/README.md), Every agent message names its sender).
+  ([Safety principles](../../principles/safety/README.md), Every agent message names its sender).
 - **Developer tooling is no behaviour change for the judge.**
   ([ADR 0099](decisions/0099-the-judge-precheck-treats-developer-tooling-as-no-behaviour-change.md#decision)).
 - **The secret scan reads only the commits a pull request adds.**

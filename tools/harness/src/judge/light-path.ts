@@ -11,6 +11,7 @@ export const PROTECTED_PATHS: readonly string[] = [
   ".claude/**",
   ".github/**",
   "AGENTS.md",
+  "docs/principles/**",
   ".mise.toml",
   "skills/**",
   "tools/harness/src/judge/**",
