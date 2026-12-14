@@ -254,7 +254,7 @@ what is still not a capability.
   cluster).
 - **Desired state is in git.** Organization and Service records live in the
   repository and are applied from it
-  ([Platform principles](../../principles/platform/README.md), Desired state lives in the
+  ([Platform principles](../../principles/platform/README.md), Each app requests its desired state from its own
   repository).
 - **Applications stay provider-neutral.** A tenant namespace, its quota and its
   grants say nothing about k3d or a cloud

@@ -6,7 +6,8 @@ guidance ([Enforcement](../README.md#enforcement)).
 
 - **[It just works](it-just-works.md).** One `kore platform up` converges an empty or an existing target to a ready platform. Every change keeps the platform and each app available, except the kernel reboot window. A failed run stops fast and names the cause.
 - **[A flag activates only on live proof](flag-activates-only-on-live-proof.md).** A cluster-facing change merges behind a flag, and only `harness flag activate` activates it, after recorded proof. _Audited: `flag-activation`._
-- **[Desired state lives in the repository, except tenant state](desired-state-in-repository.md).** Platform state is in git; tenant state goes to the Kore API's PostgreSQL. Kore coordinates upstream tools and never reimplements their reconciliation.
+- **[Each app requests its desired state from its own repository](app-requests-its-desired-state.md).** An app commits the shape of its target state as data in its own repository and requests it through a Kore API, with no change in the Kore repository. Kore APIs and controllers hold the state and keep the runtime durable.
+- **[Coordinate upstream tools, never reimplement them](coordinate-upstream-tools.md).** Kore calls k3d, Helm, kubectl, OpenTofu and controllers and leaves their reconciliation to them.
 - **[One owner per resource](one-owner-per-resource.md).** Every resource has exactly one desired-state owner.
 - **[Pin everything](pin-everything.md).** Tools, dependencies, charts, images, providers and policy bundles use exact versions; upgrades are deliberate and recorded.
 - **[Applications stay provider-neutral](provider-neutral-applications.md).** Apps know nothing about k3d or any cloud; provider specifics belong to environments.

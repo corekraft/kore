@@ -1,5 +1,9 @@
 # Principles
 
+Kore is a durable and safe way to run your ideas, also an app that you vibe
+code. The platform makes sure that each change reaches your users safely. Each
+principle serves this purpose.
+
 The full text of each rule in [`AGENTS.md`](../../AGENTS.md), one file per
 rule, grouped by section: [Platform](platform/README.md),
 [Safety](safety/README.md), [Code](code/README.md),

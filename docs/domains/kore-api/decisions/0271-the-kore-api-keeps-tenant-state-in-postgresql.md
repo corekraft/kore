@@ -1,8 +1,8 @@
 ---
-status: proposed
+status: accepted
 summary: The Kore API is the only source of truth for tenant objects, which it keeps in PostgreSQL; the Kore repository keeps platform state and the record of each suborg the platform starts.
 date: 2026-12-12
-last-verified: 2026-12-12
+last-verified: 2026-12-13
 ---
 
 # ADR 0271: The Kore API keeps tenant state in PostgreSQL
@@ -24,7 +24,7 @@ Tenant state would leave git. A rebuild of the box restores git, GHCR and backup
 - The Kore API keeps tenant state in PostgreSQL. It is the only source of truth for tenant objects: services, databases, names, grants and secret references.
 - The Kore repository keeps the platform state and the record of each suborg that the platform starts.
 - A rebuild restores the Kore API database before any tenant syncs.
-- The AGENTS.md rule "Desired state lives in the repository" states this limit. Platform state stays in the repository. Tenant state is data in the Kore API.
+- The AGENTS.md rule "Desired state lives in the repository" states this limit. Platform state stays in the repository. Tenant state is data in the Kore API. That rule is now [Each app requests its desired state from its own repository](../../../principles/platform/app-requests-its-desired-state.md).
 
 ## Consequences
 
