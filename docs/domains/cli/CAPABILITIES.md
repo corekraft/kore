@@ -178,7 +178,7 @@ application manifest, with the fix: move it into the environment overlay.
   (accepted, the catalog engine's), which renders charts for the check.
 - **Flag:** none. A read-only check over rendered manifests.
 - **Products:** the Kore CLI itself; Golden-path app kit, whose charts must
-  stay provider-neutral ([AGENTS.md](../../../AGENTS.md#platform), Applications
+  stay provider-neutral (../../principles/platform/README.md), Applications
   stay provider-neutral).
 - **Items:** #313, which made the check match k3d, k3s and local-path names. It
   carries no shape label.

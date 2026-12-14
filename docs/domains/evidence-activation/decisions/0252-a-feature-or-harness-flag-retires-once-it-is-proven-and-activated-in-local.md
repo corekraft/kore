@@ -11,7 +11,7 @@ Source: [Retire a feature or harness flag as soon as it is proven in local](http
 
 Replaces, for a flag that applies to `local`, the eligibility rule of [A feature flag retires after it soaks on in every environment it applies to](0149-a-feature-flag-retires-after-it-soaks-on-in-every-environment-it-applies-to.md). It keeps that rule for a flag that does not apply to `local`.
 
-Refines the live-proof gate of [It just works](../../../../AGENTS.md#platform) and of [A local proof clears a flag for every non-local environment](0188-local-proof-clears-a-flag-for-every-non-local-environment.md). Under this record, retiring a flag starts its behaviour in every other environment with no live run there and no release-gate clearance. Why: the owner decided on 2026-12-08 that a flag proven in local is permanent, so the flag and its off path go, and the gate that would keep the flag off elsewhere no longer applies to a flag that is removed. The gate stays for every flag that is not retired.
+Refines the live-proof gate of [It just works](../../../principles/platform/README.md) and of [A local proof clears a flag for every non-local environment](0188-local-proof-clears-a-flag-for-every-non-local-environment.md). Under this record, retiring a flag starts its behaviour in every other environment with no live run there and no release-gate clearance. Why: the owner decided on 2026-12-08 that a flag proven in local is permanent, so the flag and its off path go, and the gate that would keep the flag off elsewhere no longer applies to a flag that is removed. The gate stays for every flag that is not retired.
 
 ## Status
 

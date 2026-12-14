@@ -148,40 +148,40 @@ enters `CAPABILITIES.md` only once it is decided (ADR 0193, Refinements of
 - **A migration reruns safely.** A run takes one transaction under an advisory
   lock and applies only unrecorded ids, so a rerun or a concurrent run is safe
   ([ADR 0024](../data-services/decisions/0024-reference-app-database-access.md#decision);
-  [AGENTS.md](../../../AGENTS.md#safety), Idempotent and resumable).
+  [AGENTS.md](../../principles/safety/README.md), Idempotent and resumable).
 - **What runs the migration is what was verified.** The hook runs the
   release's image by signed digest, never by tag
-  ([AGENTS.md](../../../AGENTS.md#platform), Deploy what was verified).
+  (../../principles/platform/README.md), Deploy what was verified).
 - **Unknown is refused.** A statement or file the checks cannot classify is
   treated as the unsafe kind, never assumed safe
-  ([AGENTS.md](../../../AGENTS.md#platform), Fail closed).
+  (../../principles/platform/README.md), Fail closed).
 - **Removing data takes more than a release.** A change that drops retained
   data is data destruction, so it never rides in a normal release and needs its
-  own gate ([AGENTS.md](../../../AGENTS.md#safety), Destruction requires
+  own gate (../../principles/safety/README.md), Destruction requires
   consent, data destruction requires more;
   [ADR 0003](../../decisions/0003-separate-claims-and-retain-data.md#decision)).
 - **The checks are read-only.** Classifying migrations, the N-1 check and the
   contract checks read the diff and are handed a scratch database; they create
   and destroy nothing themselves
-  ([AGENTS.md](../../../AGENTS.md#safety), Read-only by default, explicit to
+  (../../principles/safety/README.md), Read-only by default, explicit to
   mutate).
 - **Checked before any sync.** A release's migrations are classified and its
   contract declaration checked in the eval, before anything reaches a cluster
-  ([AGENTS.md](../../../AGENTS.md#safety), Validate before touching a cluster).
+  (../../principles/safety/README.md), Validate before touching a cluster).
 - **Credentials stay off disk and out of git.** The DDL and DML passwords are
   generated in the cluster and read through Secret references, never written to
   git or to a file in plaintext
-  ([AGENTS.md](../../../AGENTS.md#platform), Secrets never touch disk or git in
+  (../../principles/platform/README.md), Secrets never touch disk or git in
   plaintext).
 - **One owner per credential.** Each generated role Secret has exactly one
-  owner ([AGENTS.md](../../../AGENTS.md#platform), One owner per resource).
+  owner (../../principles/platform/README.md), One owner per resource).
 - **Dark until proven.** The role split and the delivery that runs the hook ship
   behind `database-role-split` and `app-delivery`, off in every overlay; each
   turns on only through `harness flag activate` after a recorded live-run
-  outcome ([AGENTS.md](../../../AGENTS.md#platform), It just works;
+  outcome (../../principles/platform/README.md), It just works;
   [ADR 0077](../../decisions/0077-live-proof-gates-activation-not-merge.md#decision)).
 - **No SQL parser dependency.** The statement splitter and the allowlist use
-  the Node standard library ([AGENTS.md](../../../AGENTS.md#code), Minimal
+  the Node standard library (../../principles/code/README.md), Minimal
   dependencies).
 
 ## Owned code

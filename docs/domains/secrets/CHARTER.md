@@ -117,7 +117,7 @@ items.
   returns a plaintext value
   ([ADR 0009](decisions/0009-encrypted-secrets-through-external-secrets.md#decision),
   plaintext values are never printed;
-  [AGENTS.md](../../../AGENTS.md#platform), Secrets never touch disk or git in
+  [AGENTS.md](../../principles/platform/README.md), Secrets never touch disk or git in
   plaintext).
 - **A cloud provider's secret manager.** Not offered today; it would come as a
   filed capability request. ADR 0009 says managed environments replace the
@@ -201,7 +201,7 @@ items.
 - **No plaintext on disk or in git.** Secrets are encrypted at rest, and
   plaintext moves only through stdin, from `sops` into `kubectl`. The one
   recorded exception is the vps OpenBao static seal key
-  ([AGENTS.md](../../../AGENTS.md#platform), Secrets never touch disk or git
+  (../../principles/platform/README.md), Secrets never touch disk or git
   in plaintext;
   [ADR 0009](decisions/0009-encrypted-secrets-through-external-secrets.md#decision)).
 - **No value in Helm values, output or errors.** A plaintext value is never
@@ -210,15 +210,15 @@ items.
   ([ADR 0009](decisions/0009-encrypted-secrets-through-external-secrets.md#consequences)).
 - **Applications know only the store's name.** A workload sees a Secret
   reference, so a change of backend changes no application
-  ([AGENTS.md](../../../AGENTS.md#platform), Applications stay
+  (../../principles/platform/README.md), Applications stay
   provider-neutral;
   [ADR 0009](decisions/0009-encrypted-secrets-through-external-secrets.md#consequences)).
 - **One owner for the token source.** The cluster's source is the truth; a
   checkout never overwrites it
-  ([AGENTS.md](../../../AGENTS.md#platform), One owner per resource;
+  (../../principles/platform/README.md), One owner per resource;
   [ADR 0075](decisions/0075-token-source-has-one-owner-and-rotation-rolls-consumers.md#decision)).
 - **Rotation is explicit.** `--rotate` without `--yes` fails before running
-  anything ([AGENTS.md](../../../AGENTS.md#safety), Read-only by default,
+  anything (../../principles/safety/README.md), Read-only by default,
   explicit to mutate; ADR 0075).
 - **Rotation reads metadata, never values.** The rotation marker and the
   refresh wait read annotations and status only
@@ -226,26 +226,26 @@ items.
 - **Pods roll onto a current Secret, or the run fails and names why.** A
   Secret that does not refresh within the bound fails the run with its
   `ExternalSecret`'s condition, never a bare timeout
-  ([AGENTS.md](../../../AGENTS.md#platform), It just works; ADR 0075).
+  (../../principles/platform/README.md), It just works; ADR 0075).
 - **Every mutation names its environment.** `kore secrets` runs against the
   environment's configured context, never the current one
-  ([AGENTS.md](../../../AGENTS.md#safety), Read-only by default, explicit to
+  (../../principles/safety/README.md), Read-only by default, explicit to
   mutate).
 - **The guard starts in audit.** `KoreSecrets` ships `dryrun` and reaches
   `deny` only through the promotion procedure
-  ([AGENTS.md](../../../AGENTS.md#platform), Audit before enforce;
+  (../../principles/platform/README.md), Audit before enforce;
   [ADR 0017](../policy/decisions/0017-gatekeeper-policy-families-audit-first.md#decision)).
 - **Upstream tools do the work.** `sops`, `kubectl` and External Secrets
   Operator decrypt, apply and materialise, through the one injectable runner;
   kore streams between them
-  ([AGENTS.md](../../../AGENTS.md#code), Side effects behind an interface).
+  (../../principles/code/README.md), Side effects behind an interface).
 - **Pinned.** External Secrets and OpenBao run at exact chart versions and
-  images by digest ([AGENTS.md](../../../AGENTS.md#platform), Pin everything;
+  images by digest (../../principles/platform/README.md), Pin everything;
   Deploy what was verified).
 - **Dark until proven.** OpenBao, its seal and the per-suborg store ship behind
   `openbao` and `suborg-secret-store`, off in every overlay; each turns on only
   through `harness flag activate` after a recorded live-run outcome
-  ([AGENTS.md](../../../AGENTS.md#platform), It just works;
+  (../../principles/platform/README.md), It just works;
   [ADR 0077](../../decisions/0077-live-proof-gates-activation-not-merge.md#decision)).
 
 ## Owned code

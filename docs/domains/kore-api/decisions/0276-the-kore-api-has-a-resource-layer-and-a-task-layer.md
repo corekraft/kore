@@ -49,10 +49,10 @@ Each task:
   resource apply of one object cannot disagree.
 - Change an operation once, in the catalog. The catalog sends the change to the
   CLI, the MCP tools and the REST endpoints together.
-- Each task is safe to rerun, as [Idempotent and resumable](../../../../AGENTS.md#safety)
+- Each task is safe to rerun, as [Idempotent and resumable](../../../principles/safety/README.md)
   requires.
 - The Kore API gives structured results and actionable errors, as
-  [Structured output](../../../../AGENTS.md#code) and
-  [Errors are actionable](../../../../AGENTS.md#code) require.
+  [Structured output](../../../principles/code/README.md) and
+  [Errors are actionable](../../../principles/code/README.md) require.
 - No surface can ship before the catalog exists. The contract step must fix its
   format first.

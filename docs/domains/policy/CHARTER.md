@@ -149,7 +149,7 @@ or it would come as a filed capability request.
 - **A `kore policy` command that changes the cluster.** Not offered: the
   commands run no `kubectl`, `helm` or cluster call
   ([ADR 0072](decisions/0072-constraint-promotion-procedure.md#decision);
-  [AGENTS.md](../../../AGENTS.md#safety), Read-only by default, explicit to
+  [AGENTS.md](../../principles/safety/README.md), Read-only by default, explicit to
   mutate).
 - **An exemption that is not reviewed.** Not offered: each exemption from a
   constraint with violations is recorded as a reviewed exception
@@ -182,7 +182,7 @@ or it would come as a filed capability request.
   `infra/catalog/components.yaml`. The rerun rule is the catalog engine's: a
   rerun of bootstrap changes nothing, and a first run from an existing profile
   converges ([ADR 0067](../catalog-engine/decisions/0067-platform-readiness-manifest-and-evidence.md#decision);
-  [AGENTS.md](../../../AGENTS.md#safety), Idempotent and resumable). ADR 0067 is
+  [AGENTS.md](../../principles/safety/README.md), Idempotent and resumable). ADR 0067 is
   the catalog engine's by classification; this charter cites it only for the
   gate's closing, the controller exemption and the evidence the gate writes.
 - **Identity and access** (dormant) owns OPA, `infra/policies/opa/**`, and the
@@ -199,12 +199,12 @@ or it would come as a filed capability request.
   it covers; the cluster refuses them too once the constraint is promoted to
   deny ([ADR 0054](decisions/0054-application-admission-gate-closed-at-foundation.md#decision);
   [ADR 0004](decisions/0004-fail-closed-application-admission-gate.md#decision);
-  [AGENTS.md](../../../AGENTS.md#platform), Fail closed).
+  [AGENTS.md](../../principles/platform/README.md), Fail closed).
 - **Only the bootstrap group writes the gate.** The gate and the namespace
   activation label have one writer, the bootstrap group, and a non-bootstrap
   identity can set neither
   ([ADR 0054](decisions/0054-application-admission-gate-closed-at-foundation.md#decision);
-  [AGENTS.md](../../../AGENTS.md#platform), One owner per resource).
+  [AGENTS.md](../../principles/platform/README.md), One owner per resource).
 - **Gate-check only closes.** Re-evaluating the readiness manifest can close the
   gate and record closed evidence; it never opens the gate
   ([ADR 0067](../catalog-engine/decisions/0067-platform-readiness-manifest-and-evidence.md#decision)).
@@ -214,7 +214,7 @@ or it would come as a filed capability request.
   dryrun only through its own promotion record
   ([ADR 0017](decisions/0017-gatekeeper-policy-families-audit-first.md#decision);
   [ADR 0059](decisions/0059-identity-policy-evidence.md#decision);
-  [AGENTS.md](../../../AGENTS.md#platform), Audit before enforce).
+  [AGENTS.md](../../principles/platform/README.md), Audit before enforce).
 - **A promotion needs clean, recent evidence.** Zero violations and evidence no
   older than 14 days, for the environment it is validated in
   ([ADR 0059](decisions/0059-identity-policy-evidence.md#decision);
@@ -222,7 +222,7 @@ or it would come as a filed capability request.
 - **Promotion and rollback change files, never a cluster.** They name their
   environment, and they change exactly one constraint
   ([ADR 0072](decisions/0072-constraint-promotion-procedure.md#decision);
-  [AGENTS.md](../../../AGENTS.md#safety), Every mutation names its environment).
+  [AGENTS.md](../../principles/safety/README.md), Every mutation names its environment).
 - **A promotion record holds no violation message.** It keeps the audit
   timestamp and the violation count only
   ([ADR 0072](decisions/0072-constraint-promotion-procedure.md#decision)).
@@ -237,8 +237,8 @@ or it would come as a filed capability request.
 - **Policies have tests beside them, and the pinned tools run them.** Each
   family's suite runs offline with the pinned `gator`; live round trips are
   opt-in ([ADR 0017](decisions/0017-gatekeeper-policy-families-audit-first.md#decision);
-  [AGENTS.md](../../../AGENTS.md#testing), Policies have tests too; Live tests are
-  opt-in; [AGENTS.md](../../../AGENTS.md#platform), Pin everything).
+  [AGENTS.md](../../principles/testing/README.md), Policies have tests too; Live tests are
+  opt-in; [AGENTS.md](../../principles/platform/README.md), Pin everything).
 
 ## Owned code
 

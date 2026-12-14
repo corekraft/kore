@@ -3,19 +3,21 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 const ROOT = join(import.meta.dirname, "../../../..");
-const agents = readFileSync(join(ROOT, "AGENTS.md"), "utf8");
+const changes = readFileSync(
+  join(ROOT, "docs/principles/changes/README.md"),
+  "utf8",
+);
 const RULE_PATH = "docs/principles/changes/checks-before-commit.md";
 const rule = readFileSync(join(ROOT, RULE_PATH), "utf8").replace(/\s+/g, " ");
 
-const start = agents.indexOf("- **[Typecheck, lint, format");
+const start = changes.indexOf("- **[Typecheck, lint, format");
 
 describe("the typecheck, lint and format rule", () => {
-  it("is a bullet of Changes in AGENTS.md that links its full text", () => {
-    expect(agents.slice(start, agents.indexOf("\n", start))).toContain(
-      `(${RULE_PATH})`,
+  it("is a bullet of the Changes principles that links its full text", () => {
+    expect(start).toBeGreaterThan(-1);
+    expect(changes.slice(start, changes.indexOf("\n", start))).toContain(
+      "(checks-before-commit.md)",
     );
-    expect(start).toBeGreaterThan(agents.indexOf("## Changes"));
-    expect(start).toBeLessThan(agents.indexOf("## Agent skills"));
   });
 
   it("names the flags that move its checks to CI check", () => {

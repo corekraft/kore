@@ -6,4 +6,4 @@ still needs a live run before merge, unless a green identity check proves its
 output identical (the identity-check decision of [Code and config carry no comments](../../decisions/0204-code-and-config-carry-no-comments.md#decision)); any other needs one before its flag turns
 on (see _It just works_).
 
-Part of the [Testing principles in `AGENTS.md`](../../../AGENTS.md).
+Part of the [Testing principles](README.md).

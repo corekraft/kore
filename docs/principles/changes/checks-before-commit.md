@@ -24,4 +24,4 @@ and `tools/harness/tests`), stop hook (typecheck), CI `check` (typecheck,
 lint, related tests, scans), CI `full` (full suites), judge precheck (full run for the
 head)._
 
-Part of the [Changes principles in `AGENTS.md`](../../../AGENTS.md).
+Part of the [Changes principles](README.md).

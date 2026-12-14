@@ -9,7 +9,7 @@ last-verified: 2026-12-05
 
 Source: [issue #3375](https://github.com/corekraft/kore/issues/3375)
 
-Refines: the append-only rule of [AGENTS.md](../../../../AGENTS.md#safety), for `.kore/state/ledger.jsonl` only.
+Refines: the append-only rule of [AGENTS.md](../../../principles/safety/README.md), for `.kore/state/ledger.jsonl` only.
 
 ## Context
 

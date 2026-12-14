@@ -128,7 +128,7 @@ name each one. Modules with neither are under _Built, not yet decided_.
   secret-looking values redacted before it is printed
   ([ADR 0021](decisions/0021-render-redaction-and-portability-rendering.md#decision)).
 - **Resume from a partial run.** A rerun converges what is left
-  ([AGENTS.md](../../../AGENTS.md#safety), Idempotent and resumable). The
+  (../../principles/safety/README.md), Idempotent and resumable). The
   recovery decision behind a resume is linked under Decisions, not claimed here.
 
 ### Built, not yet decided
@@ -150,17 +150,17 @@ accepted ADR, so not yet a capability
 - **Its own reconciliation.** The engine calls Helm, kubectl and the
   controllers and waits on what they report; it does not take over their
   reconciliation ([ADR 0002](../../decisions/0002-tool-responsibility-boundaries.md#decision);
-  [AGENTS.md](../../../AGENTS.md#platform), Desired state lives in the
+  [AGENTS.md](../../principles/platform/README.md), Desired state lives in the
   repository).
 - **A release with no readiness check.** The schema and the validation both
   reject an empty list ([ADR 0016](decisions/0016-release-readiness-checks-drive-wait-and-status.md#decision)).
 - **An admission gate opened before the readiness manifest passes.** Admission stays closed
   until every prerequisite proves ready
   ([ADR 0067](decisions/0067-platform-readiness-manifest-and-evidence.md#decision);
-  [AGENTS.md](../../../AGENTS.md#platform), Fail closed).
+  [AGENTS.md](../../principles/platform/README.md), Fail closed).
 - **Acting on the current kube context.** Every kubectl and Helm call names the
   overlay's configured context
-  ([AGENTS.md](../../../AGENTS.md#safety), Read-only by default, explicit to
+  (../../principles/safety/README.md), Read-only by default, explicit to
   mutate).
 - **The rollback decision.** Which release rolls back, and who owns that
   rollback, are Platform releases'
@@ -206,7 +206,7 @@ accepted ADR, so not yet a capability
 - **The catalog is the desired state, and its order is derived.** Releases
   install in the order `components.yaml` declares
   ([ADR 0011](decisions/0011-catalog-owned-releases-and-versions.md#decision);
-  [AGENTS.md](../../../AGENTS.md#platform), Desired state lives in the
+  [AGENTS.md](../../principles/platform/README.md), Desired state lives in the
   repository).
 - **One set of readiness checks waits and reports.** Every component declares
   at least one check, and the wait and status read the same set
@@ -216,11 +216,11 @@ accepted ADR, so not yet a capability
   manifest's evidence, and the admission gate that Admission policy owns stays
   closed without that record
   ([ADR 0067](decisions/0067-platform-readiness-manifest-and-evidence.md#decision);
-  [AGENTS.md](../../../AGENTS.md#platform), Fail closed).
+  [AGENTS.md](../../principles/platform/README.md), Fail closed).
 - **A failure fails fast and names its cause.** The watcher fails the wait with
   the cause it finds, never with a bare timeout
   ([ADR 0035](decisions/0035-fail-fast-readiness-diagnosis.md#decision);
-  [AGENTS.md](../../../AGENTS.md#platform), It just works).
+  [AGENTS.md](../../principles/platform/README.md), It just works).
 - **The engine coordinates and never reimplements.** It calls the upstream
   tools and waits on their readiness
   ([ADR 0002](../../decisions/0002-tool-responsibility-boundaries.md#decision)).
@@ -229,18 +229,18 @@ accepted ADR, so not yet a capability
 - **A runtime CRD group has one owner.** The component that claims a group is
   the one status audits for it
   ([ADR 0057](decisions/0057-runtime-crd-ownership.md#decision);
-  [AGENTS.md](../../../AGENTS.md#platform), One owner per resource).
+  [AGENTS.md](../../principles/platform/README.md), One owner per resource).
 - **Every mutation names its environment and configured context.** No kubectl or
   Helm call falls back to the current context
-  ([AGENTS.md](../../../AGENTS.md#safety), Read-only by default, explicit to
+  (../../principles/safety/README.md), Read-only by default, explicit to
   mutate; enforced by `kubectl-context` and `helm-context`).
 - **The catalog is validated before any release is installed.** A failure is
   deterministic and comes before any mutation
-  ([AGENTS.md](../../../AGENTS.md#safety), Validate before touching a cluster).
+  (../../principles/safety/README.md), Validate before touching a cluster).
 - **Rendered output is redacted.** Secret-looking values are removed before the
   engine prints a rendered manifest
   ([ADR 0021](decisions/0021-render-redaction-and-portability-rendering.md#decision);
-  [AGENTS.md](../../../AGENTS.md#platform), Secrets never touch disk or git in
+  [AGENTS.md](../../principles/platform/README.md), Secrets never touch disk or git in
   plaintext).
 - **Restart readiness precedes every apply**
   ([ADR 0065](decisions/0065-restart-readiness-and-transient-kubectl-retry.md#decision)).
@@ -252,9 +252,9 @@ accepted ADR, so not yet a capability
   ([ADR 0088](decisions/0088-provider-owned-crd-groups.md#decision)).
 - **A rerun is safe and resumes what is left.** Mutations are serialized per
   environment by the CLI's lock
-  ([AGENTS.md](../../../AGENTS.md#safety), Idempotent and resumable).
+  (../../principles/safety/README.md), Idempotent and resumable).
 - **Side effects run through one injectable runner.** The engine is testable
-  without a cluster ([AGENTS.md](../../../AGENTS.md#code), Side effects behind an
+  without a cluster (../../principles/code/README.md), Side effects behind an
   interface).
 
 ## Owned code

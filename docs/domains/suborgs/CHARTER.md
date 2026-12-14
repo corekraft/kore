@@ -131,7 +131,7 @@ what is still not a capability.
 - **A second tenancy operator.** Not offered: the platform APIs own tenant
   namespaces, RBAC and quotas, and a second operator would give them two
   owners ([ADR 0037](decisions/0037-tenant-isolation-by-namespace.md#decision);
-  [AGENTS.md](../../../AGENTS.md#platform), One owner per resource).
+  [AGENTS.md](../../principles/platform/README.md), One owner per resource).
 - **A grant across tenants made by a tenant.** Not offered: only an operator
   grants access to a service or data in another tenant
   ([ADR 0039](decisions/0039-service-sharing-by-owner-grant.md#decision)).
@@ -160,7 +160,7 @@ what is still not a capability.
 - **Data removal.** Not offered: removing a database or retained volume stays
   the existing data-removal command, with its consent and second opt-in
   ([ADR 0003](../../decisions/0003-separate-claims-and-retain-data.md#decision);
-  [AGENTS.md](../../../AGENTS.md#safety), Destruction requires consent, data
+  [AGENTS.md](../../principles/safety/README.md), Destruction requires consent, data
   destruction requires more).
 
 ## Next to other domains
@@ -218,7 +218,7 @@ what is still not a capability.
 - **One owner per tenant namespace.** The platform APIs alone create a tenant
   namespace and its labels, quota and policies. No second operator, Argo CD or
   service creates them
-  ([AGENTS.md](../../../AGENTS.md#platform), One owner per resource;
+  (../../principles/platform/README.md), One owner per resource;
   [ADR 0037](decisions/0037-tenant-isolation-by-namespace.md#decision)).
 - **Default deny between tenants.** Once `suborg-network-policy` is on, a
   tenant namespace admits no traffic from another unless a grant opens it, and
@@ -245,25 +245,25 @@ what is still not a capability.
 - **Data outlives its workloads.** Removing a service or a tenant never removes
   retained data; that takes the explicit command and its second opt-in
   ([ADR 0003](../../decisions/0003-separate-claims-and-retain-data.md#decision);
-  [AGENTS.md](../../../AGENTS.md#safety), Destruction requires consent, data
+  [AGENTS.md](../../principles/safety/README.md), Destruction requires consent, data
   destruction requires more).
 - **Records are validated before any apply.** `kore validate` refuses a bad
   record, a grant to no service or a quota that does not fit, before anything
   touches a cluster
-  ([AGENTS.md](../../../AGENTS.md#safety), Validate before touching a
+  (../../principles/safety/README.md), Validate before touching a
   cluster).
 - **Desired state is in git.** Organization and Service records live in the
   repository and are applied from it
-  ([AGENTS.md](../../../AGENTS.md#platform), Desired state lives in the
+  (../../principles/platform/README.md), Desired state lives in the
   repository).
 - **Applications stay provider-neutral.** A tenant namespace, its quota and its
   grants say nothing about k3d or a cloud
-  ([AGENTS.md](../../../AGENTS.md#platform), Applications stay
+  (../../principles/platform/README.md), Applications stay
   provider-neutral).
 - **Dark until proven.** The tenancy layout and each guardrail ship behind
   flags off in every overlay, and each turns on only through
   `harness flag activate` after a recorded live-run outcome
-  ([AGENTS.md](../../../AGENTS.md#platform), It just works;
+  (../../principles/platform/README.md), It just works;
   [ADR 0077](../../decisions/0077-live-proof-gates-activation-not-merge.md#decision)).
 
 ## Owned code

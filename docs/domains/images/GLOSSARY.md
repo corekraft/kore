@@ -110,7 +110,7 @@ _Avoid_: Registry cache, pull-through cache
 **Release image lock**:
 The file `infra/catalog/images.lock.json`, which the release attaches and which
 pins each platform image by digest. A local build never alters it
-([AGENTS.md](../../../AGENTS.md#platform), Deploy what was verified;
+(../../principles/platform/README.md), Deploy what was verified;
 [ADR 0044](decisions/0044-managed-platform-images-from-the-mirror.md#decision)).
 Not the chart lock, which the Platform releases domain owns. The map's Lock entry
 calls this file the release lock; the name stays Release image lock until the
@@ -128,7 +128,7 @@ The environment's image admission mode, warn or enforce. The schema validates it
 and it is rendered into every image policy. A new application namespace starts in
 warn, under the audit-before-enforce rule
 ([ADR 0032](decisions/0032-application-namespace-image-admission.md#decision);
-[AGENTS.md](../../../AGENTS.md#platform), Audit before enforce). Its enforcement
+[AGENTS.md](../../principles/platform/README.md), Audit before enforce). Its enforcement
 words are open for the naming pass.
 _Avoid_: Enforcement mode (alone)
 

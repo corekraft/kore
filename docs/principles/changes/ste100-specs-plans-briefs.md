@@ -7,4 +7,4 @@ each finding and run it again until it passes
 ([ADR 0225](../../decisions/0225-specs-plans-and-briefs-are-checked-against-asd-ste100.md)).
 _Audited: `decision post brief` runs the same check._
 
-Part of the [Changes principles in `AGENTS.md`](../../../AGENTS.md).
+Part of the [Changes principles](README.md).

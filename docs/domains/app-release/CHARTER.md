@@ -77,10 +77,10 @@ request, unless it restates a rule cited beside it.
   request. Images offers it through the platform workflow (#1565), and this
   domain consumes its signed candidates.
 - **Deploying by tag.** Never offered: images deploy by signed digest
-  ([AGENTS.md](../../../AGENTS.md#platform), Deploy what was verified).
+  (../../principles/platform/README.md), Deploy what was verified).
 - **Rolling an app back through Helm.** Not offered: Argo CD is the one owner
   of a delivered workload, so a rollback is a git revert
-  ([AGENTS.md](../../../AGENTS.md#platform), One owner per resource). Platform
+  (../../principles/platform/README.md), One owner per resource). Platform
   releases owns the refusal of a Helm rollback of an Argo CD-owned release
   (#1541, #2122).
 - **Rolling a migration back.** App release pipeline does not offer it today;
@@ -138,20 +138,20 @@ request, unless it restates a rule cited beside it.
 
 - **Deploy by signed digest.** Every delivered workload runs a signed digest,
   never a tag, and image admission still decides what runs
-  ([AGENTS.md](../../../AGENTS.md#platform), Deploy what was verified;
+  (../../principles/platform/README.md), Deploy what was verified;
   [ADR 0111](../portal/decisions/0111-run-a-backstage-and-an-argo-cd-for-the-platform-organization-s-operators.md#decision)).
 - **A release is a change in git.** A deploy is a merged change to this
   repository and Argo CD applies it; Kore never reconciles a delivered workload
   itself
-  ([AGENTS.md](../../../AGENTS.md#platform), Desired state lives in the
+  (../../principles/platform/README.md), Desired state lives in the
   repository; [ADR 0043](../portal/decisions/0043-platform-configuration-through-argo-cd.md)).
 - **One owner of a delivered workload.** Argo CD owns it, so nothing installs,
   upgrades or rolls it back through Helm
-  ([AGENTS.md](../../../AGENTS.md#platform), One owner per resource).
+  (../../principles/platform/README.md), One owner per resource).
 - **Dark until proven.** A new delivery path ships behind a flag that is off in
   every overlay, and only `harness flag activate` turns it on after a recorded
   live-run outcome for that flag and environment
-  ([AGENTS.md](../../../AGENTS.md#platform), It just works;
+  (../../principles/platform/README.md), It just works;
   [ADR 0077](../../decisions/0077-live-proof-gates-activation-not-merge.md#decision)).
 - **A merge goes through the judge's path.** A delivery pull request merges only
   through the judge
@@ -162,18 +162,18 @@ request, unless it restates a rule cited beside it.
 - **Validated before any render.** A release file is schema-checked before
   anything renders or reaches a cluster, and a bad digest is refused, naming the
   file and the fix
-  ([AGENTS.md](../../../AGENTS.md#safety), Validate before touching a cluster;
-  [AGENTS.md](../../../AGENTS.md#code), Errors are actionable).
+  (../../principles/safety/README.md), Validate before touching a cluster;
+  [AGENTS.md](../../principles/code/README.md), Errors are actionable).
 - **A deploy is done only when Healthy.** A delivered Application counts only
   once it is Synced and Healthy
-  ([AGENTS.md](../../../AGENTS.md#platform), Fail closed).
+  (../../principles/platform/README.md), Fail closed).
 - **Side effects through the runner.** The delivery code reaches `gh`, cosign,
   crane and `kubectl` only through the injectable runner, so every rule is
   testable without a cluster
-  ([AGENTS.md](../../../AGENTS.md#code), Side effects behind an interface).
+  (../../principles/code/README.md), Side effects behind an interface).
 - **Provider-neutral.** The ApplicationSet and the release file name no provider;
   provider specifics live in the environment overlay
-  ([AGENTS.md](../../../AGENTS.md#platform), Applications stay
+  (../../principles/platform/README.md), Applications stay
   provider-neutral).
 
 ## Owned code

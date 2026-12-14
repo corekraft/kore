@@ -29,4 +29,4 @@ A feature or harness flag that applies to `local` retires once it is on, proven 
 Some changes act only on a first install, and no flag can hold them. Such a change needs a live run on an empty target of each environment that the change alters, before merge ([A first-install change that no flag can hold proves itself on an empty target](../../decisions/0248-a-first-install-change-that-no-flag-can-hold-proves-itself-on-an-empty-target.md)).
 _Audited: `flag-activation`; kb-check reports `harness flag audit`._
 
-Part of the [Platform principles in `AGENTS.md`](../../../AGENTS.md).
+Part of the [Platform principles](README.md).

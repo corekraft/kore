@@ -2,4 +2,4 @@
 
 **Policies have tests too,** kept beside the policies they verify.
 
-Part of the [Testing principles in `AGENTS.md`](../../../AGENTS.md).
+Part of the [Testing principles](README.md).

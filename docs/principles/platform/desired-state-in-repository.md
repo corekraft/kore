@@ -10,4 +10,4 @@ tenant syncs ([The Kore API keeps tenant state in PostgreSQL](../../domains/kore
 Kore coordinates upstream tools (k3d, Helm, kubectl, OpenTofu, controllers) and
 never reimplements their reconciliation.
 
-Part of the [Platform principles in `AGENTS.md`](../../../AGENTS.md).
+Part of the [Platform principles](README.md).

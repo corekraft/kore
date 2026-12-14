@@ -5,4 +5,4 @@ An issue whose outcome needs a live or nightly run gets
 recorded on it ([ADR 0097](../../decisions/0097-an-outcome-issue-closes-on-recorded-proof-not-on-merge.md)).
 When unsure, use `Refs`.
 
-Part of the [Changes principles in `AGENTS.md`](../../../AGENTS.md).
+Part of the [Changes principles](README.md).

@@ -121,7 +121,7 @@ unless it restates a rule cited beside it.
   offered once `release-recovery-argocd-refusal` is activated (#1541; ADR 0153,
   `accepted`): a release has one desired-state owner, and Argo CD's self-heal
   would undo the rollback
-  ([AGENTS.md](../../../AGENTS.md#platform), One owner per resource;
+  (../../principles/platform/README.md), One owner per resource;
   [ADR 0043](../portal/decisions/0043-platform-configuration-through-argo-cd.md#decision)).
   Until then the flag is off in every overlay, and kore's recovery still rolls
   a canceled upgrade of such a release back with Helm.
@@ -200,14 +200,14 @@ unless it restates a rule cited beside it.
   feeds a local proof only. A proof on it counts for activation only when its
   chart digests equal the release lock's; any difference means a new proof
   ([ADR 0138](decisions/0138-publish-signed-configuration-charts-from-main-for-local-proofs.md#decision);
-  [AGENTS.md](../../../AGENTS.md#platform), Deploy what was verified).
+  [AGENTS.md](../../principles/platform/README.md), Deploy what was verified).
 - **A chart version names its content.** A version is
   `0.0.0-<12 hex of the staged chart tree's sha256>`. A version that already
   exists is never pushed again, and a push whose digest differs from the
   registry's fails
   ([ADR 0044](../images/decisions/0044-managed-platform-images-from-the-mirror.md)'s
   amendment, Versions are content-addressed;
-  [AGENTS.md](../../../AGENTS.md#platform), Pin everything).
+  [AGENTS.md](../../principles/platform/README.md), Pin everything).
 - **Every published chart is signed and verified before its lock is kept.**
   The tag job signs as release automation at the tag, `charts-main` as `main`,
   and each verifies every lock entry before it uploads the lock
@@ -223,23 +223,23 @@ unless it restates a rule cited beside it.
   release missing from the lock or the packaging fails closed, naming it
   ([ADR 0043](../portal/decisions/0043-platform-configuration-through-argo-cd.md)'s
   lock-drift amendment;
-  [AGENTS.md](../../../AGENTS.md#safety), Validate before touching a cluster).
+  [AGENTS.md](../../principles/safety/README.md), Validate before touching a cluster).
 - **Dark until proven.** A change to how a release recovers or is sized ships
   behind a flag that is off in every overlay. Only `harness flag activate` turns
   it on, after a recorded live-run outcome for that flag and environment
-  ([AGENTS.md](../../../AGENTS.md#platform), It just works;
+  (../../principles/platform/README.md), It just works;
   [ADR 0077](../../decisions/0077-live-proof-gates-activation-not-merge.md#decision)).
 - **Status and drift never mutate.** `kore platform status`, the chart version
   rows and `harness platform rollout-drift` only read
-  ([AGENTS.md](../../../AGENTS.md#safety), Read-only by default).
+  (../../principles/safety/README.md), Read-only by default).
 - **Removing what a flag installed needs consent.** Turning a flag off leaves
   its release in place. Only an explicit uninstall that names the environment
   and the release removes it, under the destructive-consent gate
-  ([AGENTS.md](../../../AGENTS.md#safety), Destruction requires consent).
+  (../../principles/safety/README.md), Destruction requires consent).
 - **Side effects through the runner.** The release code reaches `helm`, `gh`
   and `kubectl` only through the injectable runner, so each rule is testable
   without a cluster
-  ([AGENTS.md](../../../AGENTS.md#code), Side effects behind an interface).
+  (../../principles/code/README.md), Side effects behind an interface).
 
 ## Owned code
 

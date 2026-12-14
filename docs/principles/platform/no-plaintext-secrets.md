@@ -10,4 +10,4 @@ plaintext through stdin only. The rule has two exceptions:
 
 _Enforced: `secret-path`, `sops-plaintext`._
 
-Part of the [Platform principles in `AGENTS.md`](../../../AGENTS.md).
+Part of the [Platform principles](README.md).

@@ -246,20 +246,20 @@ items.
 - **Ansible owns the host; nothing else does.** OpenTofu owns account-level
   state such as the tailnet policy, and kore and Argo CD own what runs in the
   cluster
-  ([AGENTS.md](../../../AGENTS.md#platform), One owner per resource;
+  (../../principles/platform/README.md), One owner per resource;
   [ADR 0141](decisions/0141-the-vps-host-is-converged-by-an-ansible-playbook-in-the-repository.md#decision),
   Ownership boundaries).
 - **The host's desired state lives in the repository.** The playbook is the
   source of truth, and kore coordinates Ansible rather than reimplementing its
   reconciliation
-  ([AGENTS.md](../../../AGENTS.md#platform), Desired state lives in the
+  (../../principles/platform/README.md), Desired state lives in the
   repository; ADR 0141).
 - **Pinned.** `ansible-core`, `ansible-lint`, the Tailscale package and its apt
   key checksum, and k3s are exact versions
-  ([AGENTS.md](../../../AGENTS.md#platform), Pin everything; ADR 0141).
+  (../../principles/platform/README.md), Pin everything; ADR 0141).
 - **Look before converging.** `mise run vps-check` shows the diff and changes
   nothing; only `mise run vps-apply` converges
-  ([AGENTS.md](../../../AGENTS.md#safety), Read-only by default, explicit to
+  (../../principles/safety/README.md), Read-only by default, explicit to
   mutate; ADR 0141).
 - **The tailnet is the only way in.** The firewall drops other inbound
   traffic, never flushes the tables Tailscale, Incus and k3s own, and removes
@@ -271,23 +271,23 @@ items.
   [ADR 0142](decisions/0142-the-vps-environment-targets-the-persistent-k3s-node-as-a-managed-cluster.md#context)).
 - **The registry CA's key never leaves the cluster.** The node reads only the
   public `ca.crt` and refuses a value holding a private key
-  ([AGENTS.md](../../../AGENTS.md#platform), Secrets never touch disk or git in
+  (../../principles/platform/README.md), Secrets never touch disk or git in
   plaintext;
   [ADR 0142](decisions/0142-the-vps-environment-targets-the-persistent-k3s-node-as-a-managed-cluster.md#consequences)).
 - **Provider specifics stay in the vps overlay, and it validates before any
   mutation.** The overlay is checked in CI beside `local` and
   `managed-example`
-  ([AGENTS.md](../../../AGENTS.md#platform), Applications stay
-  provider-neutral; [AGENTS.md](../../../AGENTS.md#safety), Validate before
+  (../../principles/platform/README.md), Applications stay
+  provider-neutral; [AGENTS.md](../../principles/safety/README.md), Validate before
   touching a cluster;
   [ADR 0142](decisions/0142-the-vps-environment-targets-the-persistent-k3s-node-as-a-managed-cluster.md#consequences)).
 - **Every mutation names its context.** Kore reaches the node only through
   the context `kore-vps`, never the current one
-  ([AGENTS.md](../../../AGENTS.md#safety), Read-only by default, explicit to
+  (../../principles/safety/README.md), Read-only by default, explicit to
   mutate; ADR 0142).
 - **Dark until proven.** Every host flag in the vps overlay is off, and turns
   on only through `harness flag activate` after a recorded live-run outcome
-  ([AGENTS.md](../../../AGENTS.md#platform), It just works;
+  (../../principles/platform/README.md), It just works;
   [ADR 0077](../../decisions/0077-live-proof-gates-activation-not-merge.md#decision);
   ADR 0142, Every flag off).
 

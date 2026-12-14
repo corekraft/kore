@@ -10,7 +10,7 @@ last-verified: 2026-12-03
 
 Source: [`infra/plans/20-no-code-comments.md` § Decisions](../../infra/plans/20-no-code-comments.md#decisions)
 
-Refines: the "It just works" rule in [`AGENTS.md`](../../AGENTS.md#platform),
+Refines: the "It just works" rule in [`AGENTS.md`](../principles/platform/README.md),
 and [ADR 0104](0104-integration-specs-may-stub-a-domain-s-own-cluster-facing-modules.md).
 
 ## Context

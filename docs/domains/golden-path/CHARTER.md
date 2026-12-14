@@ -164,7 +164,7 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
   chart leaves the replica count out and the HorizontalPodAutoscaler alone
   sets it, so Helm and Argo CD never fight it
   ([ADR 0047](decisions/0047-autoscaling-metrics-server-then-keda.md#decision);
-  [AGENTS.md](../../../AGENTS.md#platform), One owner per resource).
+  [AGENTS.md](../../principles/platform/README.md), One owner per resource).
 - **One metrics-server.** An environment whose provider already runs one
   disables the catalog release in its overlay
   ([ADR 0047](decisions/0047-autoscaling-metrics-server-then-keda.md#decision)).
@@ -176,22 +176,22 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
 - **No secret reaches the AOT cache.** The training run has no secret, so the
   cache holds none
   ([ADR 0046](decisions/0046-bff-jvm-with-agent-and-aot-cache.md#consequences);
-  [AGENTS.md](../../../AGENTS.md#platform), Secrets never touch disk or git in
+  [AGENTS.md](../../principles/platform/README.md), Secrets never touch disk or git in
   plaintext).
 - **Frontends and BFFs deploy by signed digest,** never by tag
   ([ADR 0045](decisions/0045-static-frontends-as-signed-images.md#decision);
-  [AGENTS.md](../../../AGENTS.md#platform), Deploy what was verified).
+  [AGENTS.md](../../principles/platform/README.md), Deploy what was verified).
 - **Pinned bases.** The static-server and the OL9 GraalVM JDK bases are pinned
   by digest
   ([ADR 0144](decisions/0144-run-the-kotlin-bff-on-the-ol9-graalvm-base-so-it-starts-on-x86-64-v2-hosts.md#decision);
-  [AGENTS.md](../../../AGENTS.md#platform), Pin everything).
+  [AGENTS.md](../../principles/platform/README.md), Pin everything).
 - **Provider-neutral.** The templates and the workload know nothing of k3d or
   a cloud; environments carry provider specifics
-  ([AGENTS.md](../../../AGENTS.md#platform), Applications stay
+  (../../principles/platform/README.md), Applications stay
   provider-neutral).
 - **Dark until proven.** A change to what the chart renders ships behind a
   flag that turns on only through `harness flag activate` after a recorded
-  live run ([AGENTS.md](../../../AGENTS.md#platform), It just works;
+  live run (../../principles/platform/README.md), It just works;
   [ADR 0077](../../decisions/0077-live-proof-gates-activation-not-merge.md#decision)).
 
 ## Owned code

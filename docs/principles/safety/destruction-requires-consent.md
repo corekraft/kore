@@ -6,4 +6,4 @@ gates. Eval history, operation journals and the stage ledger are append-only: wr
 them through their owning script, never by hand. The stage ledger's `ledger archive` and `ledger restore` commands are the one exception, moving archived tool events; a real archive run needs the `ledger-archive` flag on ([ADR 0221](../../domains/factory/decisions/0221-the-stage-ledger-archives-tool-events-reversibly-behind-an-owner-command.md)). _Enforced: `destructive`, deny
 rules. Audited: `append-only`._
 
-Part of the [Safety principles in `AGENTS.md`](../../../AGENTS.md).
+Part of the [Safety principles](README.md).

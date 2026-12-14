@@ -9,4 +9,4 @@ not exempt. New text follows this now; older text keeps its numbers until
 the [Canonical References Plan](../../../infra/plans/22-canonical-references.md)
 changes it.
 
-Part of the [References principles in `AGENTS.md`](../../../AGENTS.md).
+Part of the [References principles](README.md).

@@ -6,4 +6,4 @@ challenged brief decides it
 ([ADR 0215](../../decisions/0215-the-delivery-loop-improves-itself-inside-an-owner-charter.md),
 [ADR 0222](../../decisions/0222-the-owner-keeps-only-money.md)).
 
-Part of the [Platform principles in `AGENTS.md`](../../../AGENTS.md).
+Part of the [Platform principles](README.md).

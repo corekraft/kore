@@ -6,4 +6,4 @@ the owner's consent for anything else, the factory's decision through the
 advisor or a challenged brief gives it, and every gate still runs
 ([ADR 0222](../../decisions/0222-the-owner-keeps-only-money.md)).
 
-Part of the [Safety principles in `AGENTS.md`](../../../AGENTS.md).
+Part of the [Safety principles](README.md).

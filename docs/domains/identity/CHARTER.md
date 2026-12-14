@@ -113,7 +113,7 @@ it, or it would come as a filed capability request.
 - **Editing a realm's organizations or groups in the Keycloak console.** Not
   offered: the Organization API and the Keycloak provider own them, so membership
   has one owner ([ADR 0113](decisions/0113-run-a-keycloak-for-the-platform-organization-s-operators.md#decision);
-  [AGENTS.md](../../../AGENTS.md#platform), One owner per resource).
+  [AGENTS.md](../../principles/platform/README.md), One owner per resource).
 - **Trust in any identity issuer but the platform's.** Not offered: the
   platform's tools trust only this one issuer
   ([ADR 0113](decisions/0113-run-a-keycloak-for-the-platform-organization-s-operators.md#decision)).
@@ -181,7 +181,7 @@ it, or it would come as a filed capability request.
   flag. This domain's charts declare what those releases need, and the engine
   reads it.
 - **Images** owns the digests these charts run, by signed digest, never by tag
-  ([AGENTS.md](../../../AGENTS.md#platform), Deploy what was verified).
+  (../../principles/platform/README.md), Deploy what was verified).
 
 ## Invariants
 
@@ -197,12 +197,12 @@ it, or it would come as a filed capability request.
   ([ADR 0007](decisions/0007-workload-identity-and-layered-authorization.md#decision)).
 - **A request with no authenticated principal is denied.** A missing annotation
   fails closed ([ADR 0066](decisions/0066-opa-receives-peer-identity-via-xfcc.md#decision);
-  [AGENTS.md](../../../AGENTS.md#platform), Fail closed).
+  [AGENTS.md](../../principles/platform/README.md), Fail closed).
 - **An invalid bundle never serves.** An invalid bundle, or one outside its
   manifest roots, fails to load, so the authorizer never becomes ready and the
   provider stays `failOpen: false`
   ([ADR 0018](decisions/0018-opa-bundle-chart-single-source.md#decision);
-  [AGENTS.md](../../../AGENTS.md#platform), Fail closed).
+  [AGENTS.md](../../principles/platform/README.md), Fail closed).
 - **The chart's bundle is the tested bundle.** A spec compares the chart's copy
   with `infra/policies/opa/bundles/v1` byte for byte and fails on drift; a changed
   bundle rolls the pods ([ADR 0018](decisions/0018-opa-bundle-chart-single-source.md#decision)).
@@ -210,12 +210,12 @@ it, or it would come as a filed capability request.
   headers and bodies before any log is exported
   ([ADR 0018](decisions/0018-opa-bundle-chart-single-source.md#decision)).
 - **The authorizer and the Keycloak charts are pinned.** Bundles, charts and
-  providers use exact versions ([AGENTS.md](../../../AGENTS.md#platform), Pin
+  providers use exact versions (../../principles/platform/README.md), Pin
   everything).
 - **Only the Organization API writes realm membership.** Each sub-organization is
   one realm group, and tokens carry the user's groups
   ([ADR 0113](decisions/0113-run-a-keycloak-for-the-platform-organization-s-operators.md#decision);
-  [AGENTS.md](../../../AGENTS.md#platform), One owner per resource).
+  [AGENTS.md](../../principles/platform/README.md), One owner per resource).
 - **The platform's tools trust one issuer and scope access by groups.** Backstage,
   Argo CD and Grafana sign users in against the platform realm, and access is
   scoped by the groups claim ([ADR 0113](decisions/0113-run-a-keycloak-for-the-platform-organization-s-operators.md#decision)).
@@ -226,7 +226,7 @@ it, or it would come as a filed capability request.
 - **The Backstage client's secret never touches git.** The client reads its
   secret by reference from a Secret that kore streams
   ([ADR 0113](decisions/0113-run-a-keycloak-for-the-platform-organization-s-operators.md),
-  Refinement 2026-11-22; [AGENTS.md](../../../AGENTS.md#platform), Secrets never touch
+  Refinement 2026-11-22; [AGENTS.md](../../principles/platform/README.md), Secrets never touch
   disk or git in plaintext).
 
 ## Owned code

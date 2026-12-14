@@ -2,4 +2,4 @@
 
 **Conventional Commits,** lowercase imperative subjects. Enforced on commit.
 
-Part of the [Changes principles in `AGENTS.md`](../../../AGENTS.md).
+Part of the [Changes principles](README.md).

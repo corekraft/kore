@@ -226,7 +226,7 @@ it. The local export is not a restorable backup; it counts for no gate (ADR
 
 - **Never plaintext on disk.** An export or a backup is encrypted in memory
   before anything is written; only ciphertext and its manifest reach a disk
-  ([AGENTS.md](../../../AGENTS.md#platform), Secrets never touch disk or git in
+  (../../principles/platform/README.md), Secrets never touch disk or git in
   plaintext;
   [ADR 0029](decisions/0029-local-export-and-restore.md#decision)).
 - **Kore never reads a key.** A restore hands `age` the identity file, and
@@ -238,46 +238,46 @@ it. The local export is not a restorable backup; it counts for no gate (ADR
   ([ADR 0029](decisions/0029-local-export-and-restore.md#decision)).
 - **Overwriting data takes a second opt-in.** A restore over a database that
   holds tables needs `--overwrite-data --yes`
-  ([AGENTS.md](../../../AGENTS.md#safety), Destruction requires consent, data
+  (../../principles/safety/README.md), Destruction requires consent, data
   destruction requires more;
   [ADR 0003](../../decisions/0003-separate-claims-and-retain-data.md#decision)).
 - **Unknown is never "no data".** A retained list that cannot be read refuses,
   and an export refuses while a retained volume exists that it cannot cover
-  ([AGENTS.md](../../../AGENTS.md#platform), Fail closed;
+  (../../principles/platform/README.md), Fail closed;
   [ADR 0061](decisions/0061-retained-volumes-are-discovered-by-storage-class.md#decision)).
 - **Checked before any cluster.** A missing or placeholder recipient and a
   stateful component with no recovery objective are refused before any
   cluster contact
-  ([AGENTS.md](../../../AGENTS.md#safety), Validate before touching a cluster;
+  (../../principles/safety/README.md), Validate before touching a cluster;
   [ADR 0070](decisions/0070-recovery-objectives-and-offline-ops-checks.md#decision)).
 - **Reporting is read-only and gates nothing.** The freshness row reads
   manifest metadata and `kubectl get` only, never decrypts, and changes neither
   the exit code nor the admission gate
-  ([AGENTS.md](../../../AGENTS.md#safety), Read-only by default, explicit to
+  (../../principles/safety/README.md), Read-only by default, explicit to
   mutate;
   [ADR 0074](decisions/0074-backup-freshness-row.md#decision)).
 - **Every mutation names its environment.** Export and restore take
   `--environment` and run against its configured context, never the current
-  one ([AGENTS.md](../../../AGENTS.md#safety), Read-only by default, explicit
+  one (../../principles/safety/README.md), Read-only by default, explicit
   to mutate).
 - **Upstream tools do the work.** `pg_dump`, `psql` and `age` run through the
   one injectable runner; kore streams between them
-  ([AGENTS.md](../../../AGENTS.md#code), Side effects behind an interface;
+  (../../principles/code/README.md), Side effects behind an interface;
   [ADR 0029](decisions/0029-local-export-and-restore.md#decision)).
 - **One owner for the recipients.** The recipients come from `.sops.yaml`
-  alone ([AGENTS.md](../../../AGENTS.md#platform), One owner per resource;
+  alone (../../principles/platform/README.md), One owner per resource;
   [ADR 0029](decisions/0029-local-export-and-restore.md#decision)).
 - **What runs a backup is what was verified.** The backup image runs by signed
   digest, never by tag
-  ([AGENTS.md](../../../AGENTS.md#platform), Deploy what was verified).
+  (../../principles/platform/README.md), Deploy what was verified).
 - **A restore is proven live, when asked.** The restore spec is a
   `*.live.spec.ts` that touches a cluster only when requested
-  ([AGENTS.md](../../../AGENTS.md#testing), Live tests are opt-in;
+  (../../principles/testing/README.md), Live tests are opt-in;
   [ADR 0070](decisions/0070-recovery-objectives-and-offline-ops-checks.md#decision)).
 - **Dark until proven.** The vps backup jobs ship behind `database-backups`
   and `openbao-snapshots`, off in every overlay; each turns on only through
   `harness flag activate` after a recorded live-run outcome
-  ([AGENTS.md](../../../AGENTS.md#platform), It just works;
+  (../../principles/platform/README.md), It just works;
   [ADR 0077](../../decisions/0077-live-proof-gates-activation-not-merge.md#decision)).
 
 ## Owned code

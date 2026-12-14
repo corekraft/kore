@@ -137,7 +137,7 @@ unless it restates a rule cited beside it.
   decided rule: a published chart is immutable, and Argo CD deploys only the
   digest `kore` recorded and signed
   ([ADR 0043](decisions/0043-platform-configuration-through-argo-cd.md#decision);
-  [AGENTS.md](../../../AGENTS.md#platform), Deploy what was verified).
+  [AGENTS.md](../../principles/platform/README.md), Deploy what was verified).
 - **Operators outside the platform operators' group.** Restates a decided rule:
   Backstage's permission policy allows only members of `platform-operators` and
   denies a request with no identity
@@ -145,7 +145,7 @@ unless it restates a rule cited beside it.
 - **Argo CD or Backstage holding a plaintext secret.** Restates a rule:
   secrets never touch disk or git in plaintext, and a credential is streamed
   through stdin
-  ([AGENTS.md](../../../AGENTS.md#platform), Secrets never touch disk or git in
+  (../../principles/platform/README.md), Secrets never touch disk or git in
   plaintext).
 - **Rolling back an Argo CD-owned release through Helm.** Not offered: the
   refusal of that rollback belongs to Platform releases (#1541, #2122), which
@@ -212,7 +212,7 @@ unless it restates a rule cited beside it.
   For an Argo CD-owned release, `kore` creates the Application from the catalog
   and never runs Helm on it
   ([ADR 0043](decisions/0043-platform-configuration-through-argo-cd.md#decision);
-  [AGENTS.md](../../../AGENTS.md#platform), One owner per resource).
+  [AGENTS.md](../../principles/platform/README.md), One owner per resource).
 - **The image policy stays with `kore`.** The tool that deploys does not change
   which signatures are trusted
   ([ADR 0043](decisions/0043-platform-configuration-through-argo-cd.md#decision);
@@ -221,7 +221,7 @@ unless it restates a rule cited beside it.
   are immutable, `kore` records and signs each chart's digest, and Argo CD
   deploys only what was built from the repository
   ([ADR 0043](decisions/0043-platform-configuration-through-argo-cd.md#decision);
-  [AGENTS.md](../../../AGENTS.md#platform), Deploy what was verified).
+  [AGENTS.md](../../principles/platform/README.md), Deploy what was verified).
 - **Backstage reads clusters as the user.** Its Kubernetes plugin uses the
   operator's OIDC token, so Kubernetes RBAC applies
   ([ADR 0111](decisions/0111-run-a-backstage-and-an-argo-cd-for-the-platform-organization-s-operators.md#decision)).
@@ -236,7 +236,7 @@ unless it restates a rule cited beside it.
 - **Secrets never touch disk or git in plaintext.** Credentials reach Argo CD and
   Backstage through the cluster, and nothing here writes a credential to a file
   or to git
-  ([AGENTS.md](../../../AGENTS.md#platform), Secrets never touch disk or git in
+  (../../principles/platform/README.md), Secrets never touch disk or git in
   plaintext).
 - **Changes behind a flag go live only by activation.** Both flags this domain
   reads, `platform-portal` and `platform-argocd-delivery`, are off wherever no
@@ -246,11 +246,11 @@ unless it restates a rule cited beside it.
 - **Every mutation names its environment and context.** `kore` applies the Argo
   CD install and each Application to the configured context of the named
   environment, never the current one
-  ([AGENTS.md](../../../AGENTS.md#safety), Read-only by default, explicit to
+  (../../principles/safety/README.md), Read-only by default, explicit to
   mutate).
 - **Pinned versions.** Argo CD, Backstage and the charts they run use exact
   versions from `infra/catalog/versions.yaml` and the catalog's pins
-  ([AGENTS.md](../../../AGENTS.md#platform), Pin everything).
+  (../../principles/platform/README.md), Pin everything).
 
 ## Owned code
 
@@ -355,7 +355,7 @@ map's, and each is already a filed issue or a map row.
   - _configuration handover_: the move of a configuration release to Argo CD
     ([GLOSSARY.md](GLOSSARY.md)), not the Factory glossary's **Handover**, which
     passes a case between sessions.
-  Nothing is merged or filed here. #2573 decides which pairs the context map lists.
+    Nothing is merged or filed here. #2573 decides which pairs the context map lists.
 - **Who owns the shared files no charter claims?** `infra/charts/platform-config/templates/_helpers.tpl`
   holds the gateway helpers (Name serving's) beside the namespace and secret
   helpers this domain renders. `tools/kore/src/platform/chart-delivery.ts`

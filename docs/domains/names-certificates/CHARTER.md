@@ -170,13 +170,13 @@ unless it restates a rule cited beside it.
   `kore trust install` refuses a non-k3d provider, and vps makes its own CA
   inside the cluster instead
   ([ADR 0142](../host-node/decisions/0142-the-vps-environment-targets-the-persistent-k3s-node-as-a-managed-cluster.md#decision);
-  [AGENTS.md](../../../AGENTS.md#platform), Secrets never touch disk or git in
+  [AGENTS.md](../../principles/platform/README.md), Secrets never touch disk or git in
   plaintext).
 - **Two owners of one ClusterIssuer.** Not offered: `kore validate` refuses
   `in-cluster-ca` on a k3d environment, where `kore trust install` already owns
   the issuer
   ([ADR 0142](../host-node/decisions/0142-the-vps-environment-targets-the-persistent-k3s-node-as-a-managed-cluster.md#decision);
-  [AGENTS.md](../../../AGENTS.md#platform), One owner per resource).
+  [AGENTS.md](../../principles/platform/README.md), One owner per resource).
 - **A host outside an organization's zones, or a domain proved by a TXT
   record.** Not offered: ADR 0042 makes a working delegation the only proof of
   control, and adding another needs a new ADR
@@ -201,13 +201,13 @@ unless it restates a rule cited beside it.
 - **Running a Gateway, a listener or a route, or checking who owns a
   hostname.** Names and certificates does not offer it today; it would come as
   a filed capability request against Name serving, which owns them
-  ([AGENTS.md](../../../AGENTS.md#platform), One owner per resource). A
+  (../../principles/platform/README.md), One owner per resource). A
   listener names the Secret this domain's certificate fills.
 - **Publishing the DNS or Gateway port on the vps host, or the host's tailnet
   DNS link.** Names and certificates does not offer it today; it would come as
   a filed capability request against Host and node, which owns the host, its
   port table and the agents VM's `kore-platform-dns` link
-  ([AGENTS.md](../../../AGENTS.md#platform), One owner per resource).
+  (../../principles/platform/README.md), One owner per resource).
 - **The registry's serving CA, or reaching the registry by name.** Names and
   certificates does not offer them today; both are Images' (ADRs 0058 and
   0145). The registry's name derives from this domain's platform domain.
@@ -294,20 +294,20 @@ unless it restates a rule cited beside it.
   are named, confirmed host changes, each with its environment; nothing else
   edits the host's trust store or resolver
   ([ADR 0013](decisions/0013-local-tls-before-gateway.md#decision);
-  [AGENTS.md](../../../AGENTS.md#safety), Read-only by default, explicit to
+  [AGENTS.md](../../principles/safety/README.md), Read-only by default, explicit to
   mutate).
 - **One owner per CA.** Locally `kore trust install` owns `kore-local-ca`; on
   vps the `platform-certificate` chart does, and validation refuses both at
   once
   ([ADR 0142](../host-node/decisions/0142-the-vps-environment-targets-the-persistent-k3s-node-as-a-managed-cluster.md#decision);
-  [AGENTS.md](../../../AGENTS.md#platform), One owner per resource).
+  [AGENTS.md](../../principles/platform/README.md), One owner per resource).
 - **Keys are never printed, and a CA key goes no further than its owner
   needs.** Readiness checks a certificate Secret holds `tls.crt` and `tls.key`
   without printing them. The local mkcert root's key goes only into the local
   k3d cluster, and vps's CA key never leaves the cluster that made it
   ([ADR 0013](decisions/0013-local-tls-before-gateway.md#decision);
   [ADR 0142](../host-node/decisions/0142-the-vps-environment-targets-the-persistent-k3s-node-as-a-managed-cluster.md#decision);
-  [AGENTS.md](../../../AGENTS.md#platform), Secrets never touch disk or git in
+  [AGENTS.md](../../principles/platform/README.md), Secrets never touch disk or git in
   plaintext).
 - **One default zone per organization, under its environment's platform
   domain.** Organization identifiers are unique, and the platform domain is a
@@ -316,7 +316,7 @@ unless it restates a rule cited beside it.
 - **The overlay names the platform domain; apps name none.** An app's chart
   and record name a host, never an issuer, a CA or a DNS provider
   ([ADR 0042](decisions/0042-organization-domains-by-delegation.md#consequences);
-  [AGENTS.md](../../../AGENTS.md#platform), Applications stay
+  [AGENTS.md](../../principles/platform/README.md), Applications stay
   provider-neutral).
 - **A stale alias is refused, not ignored.** An overlay that still declares
   `platform.deprecatedAlias` fails validation, naming the field and the fix
@@ -324,24 +324,24 @@ unless it restates a rule cited beside it.
 - **A domain change leaves the release lock alone.** The lock's registry
   reference moves only through a release
   ([ADR 0175](decisions/0175-the-local-domain-is-kore-internal-and-kore-local-stays-a-deprecated-alias.md#decision);
-  [AGENTS.md](../../../AGENTS.md#platform), Deploy what was verified).
+  [AGENTS.md](../../principles/platform/README.md), Deploy what was verified).
 - **Validate before touching a cluster.** The platform domain, the zones and
   each DNS and certificate flag's prerequisites are checked by `kore validate`
   before any mutation
-  ([AGENTS.md](../../../AGENTS.md#safety), Validate before touching a cluster).
+  (../../principles/safety/README.md), Validate before touching a cluster).
 - **Live proof before it counts.** A change to what this domain issues or
   answers declares a safety pattern; a flagged change ships with its flag off,
   and only `harness flag activate` turns it on, after a recorded live-run
   outcome for that flag and environment
-  ([AGENTS.md](../../../AGENTS.md#platform), It just works;
+  (../../principles/platform/README.md), It just works;
   [ADR 0077](../../decisions/0077-live-proof-gates-activation-not-merge.md#decision)).
 - **Pinned versions.** cert-manager, external-dns and the platform DNS image
   run at exact versions from `infra/catalog/versions.yaml`
-  ([AGENTS.md](../../../AGENTS.md#platform), Pin everything).
+  (../../principles/platform/README.md), Pin everything).
 - **Side effects through the runner.** The resolver install, its elevated
   rights and every `kubectl` call reach the host only through the injectable
   runner
-  ([AGENTS.md](../../../AGENTS.md#code), Side effects behind an interface).
+  (../../principles/code/README.md), Side effects behind an interface).
 
 ## Owned code
 

@@ -87,10 +87,10 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
   Decision and refinement of 2026-11-23).
 - **One writer.** The platform alone writes an app's flag state; the app
   declares its flags and reads them, and never sets one
-  ([AGENTS.md](../../../AGENTS.md#platform), One owner per resource).
+  (../../principles/platform/README.md), One owner per resource).
 - **Desired state lives in git.** The state is in this repository and Argo CD
   syncs it; Kore never reconciles it itself
-  ([AGENTS.md](../../../AGENTS.md#platform), Desired state lives in the
+  (../../principles/platform/README.md), Desired state lives in the
   repository).
 - **A flag turns on only from recorded proof.** An app flag's proof is an
   outcome whose source is `platform-window`, `live-run` or `owner-waiver`
@@ -99,18 +99,18 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
 - **The delivery is dark until proven.** What renders and mounts the state
   ships behind the `app-delivery` flag, which turns on only through
   `harness flag activate` after a recorded live-run outcome
-  ([AGENTS.md](../../../AGENTS.md#platform), It just works;
+  (../../principles/platform/README.md), It just works;
   [ADR 0077](../../decisions/0077-live-proof-gates-activation-not-merge.md#decision)).
 - **Provider-neutral.** The file and its path are the same in every
   environment, and the app learns nothing of k3d or a cloud from it
-  ([AGENTS.md](../../../AGENTS.md#platform), Applications stay
+  (../../principles/platform/README.md), Applications stay
   provider-neutral).
 - **Validated first, with no new dependency.** The state and the manifest are
   JSON-compatible YAML, schema-checked before anything renders, and parsed
   with the Node standard library
-  ([AGENTS.md](../../../AGENTS.md#safety), Validate before touching a cluster:
+  (../../principles/safety/README.md), Validate before touching a cluster:
   "Config files stay JSON-compatible YAML, parsing without extra
-  dependencies"; [AGENTS.md](../../../AGENTS.md#code), Minimal dependencies).
+  dependencies"; [AGENTS.md](../../principles/code/README.md), Minimal dependencies).
 
 ## Owned code
 

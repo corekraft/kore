@@ -105,21 +105,21 @@ unless it restates a rule cited beside it.
 - **A provider setting in a claim.** Restates a decided rule: the claim takes
   portable inputs only, and provider settings stay in environment compositions
   ([ADR 0008](decisions/0008-crossplane-postgresql-platform-api.md#decision);
-  [AGENTS.md](../../../AGENTS.md#platform), Applications stay provider-neutral).
+  [AGENTS.md](../../principles/platform/README.md), Applications stay provider-neutral).
 - **Helm or an application's release owning the composed database.** Restates a
   decided rule: Crossplane owns the composed database, and the claim lives in
   the application's release
   ([ADR 0008](decisions/0008-crossplane-postgresql-platform-api.md#decision);
-  [AGENTS.md](../../../AGENTS.md#platform), One owner per resource).
+  [AGENTS.md](../../principles/platform/README.md), One owner per resource).
 - **Removing a workload's data with its workload.** Restates a decided rule:
   `kore app down` removes only the workload release and lists what is retained,
   and destruction needs consent, with a second opt-in for retained data
   ([ADR 0020](decisions/0020-postgresql-api-scoped-rbac-status-and-retention.md#decision);
-  [AGENTS.md](../../../AGENTS.md#safety), Destruction requires consent).
+  [AGENTS.md](../../principles/safety/README.md), Destruction requires consent).
 - **A password in a file, in git or as a value.** Restates a decided rule: the
   password reaches the reference app only through a `secretKeyRef`
   ([ADR 0024](decisions/0024-reference-app-database-access.md#decision);
-  [AGENTS.md](../../../AGENTS.md#platform), Secrets never touch disk or git in
+  [AGENTS.md](../../principles/platform/README.md), Secrets never touch disk or git in
   plaintext).
 - **Authentication other than SCRAM-SHA-256, or `verify-full`, in the reference
   app.** Restates a decided rule: the client fails closed, accepts only
@@ -175,12 +175,12 @@ unless it restates a rule cited beside it.
 - **Crossplane owns the composed database, not Helm.** The claim lives in the
   application's release, and the database it composes does not
   ([ADR 0008](decisions/0008-crossplane-postgresql-platform-api.md#decision);
-  [AGENTS.md](../../../AGENTS.md#platform), One owner per resource).
+  [AGENTS.md](../../principles/platform/README.md), One owner per resource).
 - **Provider settings stay in environment compositions.** The application names
   no provider, and each environment's composition publishes the same connection
   Secret schema and readiness contract
   ([ADR 0008](decisions/0008-crossplane-postgresql-platform-api.md#decision);
-  [AGENTS.md](../../../AGENTS.md#platform), Applications stay provider-neutral).
+  [AGENTS.md](../../principles/platform/README.md), Applications stay provider-neutral).
 - **The API's Secret rule has no `update` verb, and binds per namespace.** Each
   namespace the chart lists gets the role, and an empty list binds the whole
   cluster ([ADR 0020](decisions/0020-postgresql-api-scoped-rbac-status-and-retention.md#decision)).
@@ -194,7 +194,7 @@ unless it restates a rule cited beside it.
 - **The password reaches the app by reference only.** `PGPASSWORD` comes from a
   `secretKeyRef`, and the connection Secret carries the password Secret's name,
   never its value ([ADR 0024](decisions/0024-reference-app-database-access.md#decision);
-  [AGENTS.md](../../../AGENTS.md#platform), Secrets never touch disk or git in
+  [AGENTS.md](../../principles/platform/README.md), Secrets never touch disk or git in
   plaintext).
 - **The reference app fails closed.** It accepts only SCRAM-SHA-256, rejects any
   `sslmode` other than `require` or `disable`, and under `require` sends no
@@ -204,7 +204,7 @@ unless it restates a rule cited beside it.
   credentials or an unreachable server make the reference app's `/readyz` return
   503 ([ADR 0024](decisions/0024-reference-app-database-access.md#decision)).
 - **Pinned versions.** The API's chart and the composition's operator use exact
-  versions ([AGENTS.md](../../../AGENTS.md#platform), Pin everything).
+  versions (../../principles/platform/README.md), Pin everything).
 
 ## Owned code
 
