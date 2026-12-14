@@ -3,7 +3,7 @@
 A deployment is mechanical. Kore deploys each change as often as it can, for
 example every 30 seconds. A deployment changes no behaviour that users see. A
 new behaviour stays off until it activates
-([A feature activates in stages, each on proof](feature-activates-in-stages.md)).
+([A change activates in stages, each on proof](change-activates-in-stages.md)).
 This applies to each Kore platform component and to each app that Kore hosts.
 
 ## One release

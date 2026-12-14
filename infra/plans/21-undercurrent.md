@@ -179,7 +179,7 @@ toward the primary metric without a change to `docs/domains/ranking.yaml`.
    opt-in and a backup that restored.
 6. **Canary gates start in audit.** The first canary gate only reports a down
    minute on the activation it overlapped. The gate moves to enforce only after
-   its audit window shows no false positive (AGENTS.md, Audit before enforce).
+   its audit window shows no false positive (AGENTS.md, A change activates in stages, each on proof).
    It then holds kore-vps activations after a down minute.
 7. **Factory work stays inside its budget.** The canary report, the canary
    gate and any harness change in this plan are `product-factory`. They count

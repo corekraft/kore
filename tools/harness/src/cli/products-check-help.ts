@@ -5,7 +5,7 @@ export const checkHelp: CommandHelp = {
     "Audits the open issues of one repository against the product table of docs/domains/context-map.md: each open issue must carry exactly one product-<slug> label the table lists, and product-none only where the table's none row gives its reason. Specs (the spec label), concept rollups (the concept label) and the issues the exempt list in the same file names are not reported. The exempt list sits between its exempt:begin and exempt:end markers.",
   when: "To see which open issues lack a product label, carry two, or name a product the table does not list, before a labelling pass (products apply) or after a label changes by hand.",
   whenNot:
-    "Not to change a label; products apply does that, and a label written by hand is what this audit exists to catch. Not a gate yet: it reports and exits 0 (audit before enforce, AGENTS.md).",
+    "Not to change a label; products apply does that, and a label written by hand is what this audit exists to catch. Not a gate yet: it reports and exits 0 (a change activates in stages, each on proof, AGENTS.md).",
   flags: {
     repo: "The repository to audit, as owner/name, such as corekraft/kore: the one whose open issues are read. Required; never defaulted.",
   },

@@ -74,7 +74,7 @@ describe("qualify", () => {
     expect(qualify(idea(over), { known, trailing })).toEqual({
       approve: false,
       reason:
-        "Left for a person: it moves a guardrail to enforce, and enforcement needs a person's decision (audit before enforce).",
+        "Left for a person: it moves a guardrail to enforce, and enforcement needs a person's decision (a change activates in stages, each on proof).",
     });
   });
 });

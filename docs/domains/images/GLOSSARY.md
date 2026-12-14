@@ -126,9 +126,9 @@ The naming of this record is open; see Open for the naming pass.
 **Trust mode**:
 The environment's image admission mode, warn or enforce. The schema validates it,
 and it is rendered into every image policy. A new application namespace starts in
-warn, under the audit-before-enforce rule
+warn, as its observe stage
 ([ADR 0032](decisions/0032-application-namespace-image-admission.md#decision);
-[AGENTS.md](../../principles/platform/README.md), Audit before enforce). Its enforcement
+[AGENTS.md](../../principles/platform/README.md), A change activates in stages, each on proof). Its enforcement
 words are open for the naming pass.
 _Avoid_: Enforcement mode (alone)
 

@@ -152,7 +152,7 @@ request, unless it restates a rule cited beside it.
 - **Dark until proven.** A new delivery path ships behind a flag that is off in
   every overlay, and only `harness flag activate` turns it on after a recorded
   live-run outcome for that flag and environment
-  ([Platform principles](../../principles/platform/README.md), A feature activates in stages, each on proof;
+  ([Platform principles](../../principles/platform/README.md), A change activates in stages, each on proof;
   [ADR 0077](../../decisions/0077-live-proof-gates-activation-not-merge.md#decision)).
 - **A merge goes through the judge's path.** A delivery pull request merges only
   through the judge

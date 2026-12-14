@@ -231,7 +231,7 @@ items.
   mutate).
 - **The guard starts in audit.** `KoreSecrets` ships `dryrun` and reaches
   `deny` only through the promotion procedure
-  ([Platform principles](../../principles/platform/README.md), Audit before enforce;
+  ([Platform principles](../../principles/platform/README.md), A change activates in stages, each on proof;
   [ADR 0017](../policy/decisions/0017-gatekeeper-policy-families-audit-first.md#decision)).
 - **Upstream tools do the work.** `sops`, `kubectl` and External Secrets
   Operator decrypt, apply and materialise, through the one injectable runner;
@@ -243,7 +243,7 @@ items.
 - **Dark until proven.** OpenBao, its seal and the per-suborg store ship behind
   `openbao` and `suborg-secret-store`, off in every overlay; each turns on only
   through `harness flag activate` after a recorded live-run outcome
-  ([Platform principles](../../principles/platform/README.md), A feature activates in stages, each on proof;
+  ([Platform principles](../../principles/platform/README.md), A change activates in stages, each on proof;
   [ADR 0077](../../decisions/0077-live-proof-gates-activation-not-merge.md#decision)).
 
 ## Owned code

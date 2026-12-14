@@ -247,7 +247,7 @@ function trustValueErrors(repository: Repository): string[] {
     ...(trust.mode === "warn" || trust.mode === "enforce"
       ? []
       : [
-          "image trust: mode must be warn or enforce (new environments start at warn; audit before enforce)",
+          "image trust: mode must be warn or enforce (new environments start at warn, the observe stage)",
         ]),
     ...(trust.type === "keyless"
       ? keylessErrors(trust)

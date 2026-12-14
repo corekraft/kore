@@ -117,7 +117,7 @@ Sigstore Policy Controller (chart 0.10.8, app 0.13.1; the newest chart on
 https://sigstore.github.io/helm-charts, which lags the 0.15.1 application
 release) is installed with no `ClusterImagePolicy` and no namespace labelled
 `policy.sigstore.dev/include=true`. Its webhooks only select labelled
-namespaces, so nothing is enforced yet (audit before enforce). Enforcement and
+namespaces, so nothing is enforced yet (a change activates in stages, each on proof). Enforcement and
 namespace enrollment are later work.
 
 Image digests (resolved 2026-11-08 with `docker buildx imagetools inspect`,

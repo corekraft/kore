@@ -181,7 +181,7 @@ unless it restates a rule cited beside it.
   network security.
 - **Enforcing hostname ownership at admission.** Not offered today: the
   constraint stays in `dryrun` until its audit is clean
-  ([Platform principles](../../principles/platform/README.md), Audit before enforce;
+  ([Platform principles](../../principles/platform/README.md), A change activates in stages, each on proof;
   [ADR 0042](../names-certificates/decisions/0042-organization-domains-by-delegation.md#decision)).
 - **Admission that fails closed for hostnames while Gatekeeper is down.** Name
   serving does not offer it today; it would come as a filed capability
@@ -287,7 +287,7 @@ unless it restates a rule cited beside it.
   zones and is held by one owner; the constraint that checks it starts in audit
   mode
   ([ADR 0042](../names-certificates/decisions/0042-organization-domains-by-delegation.md#decision);
-  [AGENTS.md](../../principles/platform/README.md), Audit before enforce).
+  [AGENTS.md](../../principles/platform/README.md), A change activates in stages, each on proof).
 - **Kore never uninstalls the gateway CRDs.** A rollback that needs them gone
   refuses, names the operator's `helm uninstall` steps and exits non-zero
   ([ADR 0081](decisions/0081-agentgateway-replaces-istio-ingress.md#consequences);
@@ -305,7 +305,7 @@ unless it restates a rule cited beside it.
   and only `harness flag activate` turns it on, after a recorded live-run
   outcome for that flag and environment. A cluster-facing
   `no-behaviour-change` has no flag, so it needs a live run before merge
-  ([Platform principles](../../principles/platform/README.md), A feature activates in stages, each on proof;
+  ([Platform principles](../../principles/platform/README.md), A change activates in stages, each on proof;
   [ADR 0077](../../decisions/0077-live-proof-gates-activation-not-merge.md#decision)).
 - **Pinned versions.** The Gateway API and agentgateway run at exact versions
   from `infra/catalog/versions.yaml`

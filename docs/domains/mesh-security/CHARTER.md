@@ -152,12 +152,12 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
   in `dryrun` until promotion follows recorded zero-violation evidence
   ([ADR 0025](decisions/0025-application-namespace-ambient-enrollment.md#decision),
   [ADR 0017](../policy/decisions/0017-gatekeeper-policy-families-audit-first.md);
-  [AGENTS.md](../../principles/platform/README.md), Audit before enforce).
+  [AGENTS.md](../../principles/platform/README.md), A change activates in stages, each on proof).
 - **A change to the mesh ships dark and turns on from proof.** A change to
   what the mesh captures or enrols declares a safety pattern, and its flag
   turns on only through `harness flag activate` after a recorded live-run
   outcome for that flag and environment
-  ([Platform principles](../../principles/platform/README.md), A feature activates in stages, each on proof;
+  ([Platform principles](../../principles/platform/README.md), A change activates in stages, each on proof;
   [ADR 0077](../../decisions/0077-live-proof-gates-activation-not-merge.md#decision)).
 - **Pinned.** istiod, istio-cni and ztunnel run at exact chart versions and
   digest-pinned images

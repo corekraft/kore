@@ -5,7 +5,7 @@ description: Use when adding or changing an OPA/Rego or Gatekeeper policy under 
 
 # Add a policy
 
-New policies start in audit mode (`AGENTS.md`: audit before enforce).
+A new policy starts in its observe stage, in audit mode (`AGENTS.md`: A change activates in stages, each on proof).
 
 ## Checklist
 
