@@ -78,8 +78,15 @@ describe("the session terms in the glossary", () => {
   });
 });
 
-describe("the session rules in AGENTS.md", () => {
-  const agents = read("AGENTS.md");
+describe("the session rules in AGENTS.md and their full text", () => {
+  const agents = [
+    "AGENTS.md",
+    "docs/principles/safety/role-terminals-start-as-hc-terminals.md",
+    "docs/principles/safety/every-agent-message-names-its-sender.md",
+    "docs/principles/safety/close-only-your-own-terminals.md",
+  ]
+    .map(read)
+    .join("\n");
 
   it("names no pane or tab for a session", () => {
     expect(agents).not.toMatch(PANE_OR_TAB);

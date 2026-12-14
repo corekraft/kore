@@ -62,7 +62,7 @@ Which safety patterns merge without asking the owner, and the checks they need, 
 
 ## Light pull requests
 
-- When the precheck report's `light` field is true, read `AGENTS.md` and apply each rule of [the principles review](principles-review.md) to the diff. A rule break is a send-back with category `rule-break`, quoting the rule it breaks.
+- When the precheck report's `light` field is true, read `AGENTS.md`, and the full text under `docs/principles/` of each rule the diff touches, and apply each rule of [the principles review](principles-review.md) to the diff. A rule break is a send-back with category `rule-break`, quoting the rule it breaks.
 - When the precheck report's `light` field is true, refuse light for each changed line that a live caller reaches while its flag is off. Send the change back with category `pattern-mismatch`, naming the line and the live caller.
 
 ## References
