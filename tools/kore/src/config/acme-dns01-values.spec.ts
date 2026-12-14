@@ -27,6 +27,14 @@ const managed: Environment = {
   features: { "acme-dns01": true },
 };
 
+const staticListenerOn: Environment = {
+  ...managed,
+  features: {
+    "acme-dns01": true,
+    "external-gateway-static-listener": true,
+  },
+};
+
 beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(featureEnabled).mockReturnValue(true);
@@ -67,6 +75,55 @@ test("the values leave out the foreign names when there are none, as the Helm ar
     zone: exampleDomain,
     solverZone: exampleDomain,
     suborgs: ["platform"],
+  });
+});
+
+test("with the static listener flag on, the values list no platform suborg, so the platform wildcard is issued once by kore-platform-config", () => {
+  expect(
+    acmeDns01Values(
+      staticListenerOn,
+      "kore-local-tls",
+      { KORE_PLATFORM_DOMAIN: exampleDomain },
+      ["reference"],
+      ["shop.example.org"],
+    ),
+  ).toEqual({
+    zone: exampleDomain,
+    solverZone: exampleDomain,
+    suborgs: ["reference"],
+    foreignNames: ["shop.example.org"],
+  });
+});
+
+test("with the static listener flag on, a platform suborg a caller passes is dropped, and the list can be empty", () => {
+  expect(
+    acmeDns01Values(
+      staticListenerOn,
+      "kore-local-tls",
+      { KORE_PLATFORM_DOMAIN: exampleDomain },
+      ["platform"],
+      [],
+    ),
+  ).toEqual({
+    zone: exampleDomain,
+    solverZone: exampleDomain,
+    suborgs: [],
+  });
+});
+
+test("with the static listener flag off, the values start the suborg list with the platform organization, even when a caller passes it later", () => {
+  expect(
+    acmeDns01Values(
+      managed,
+      "kore-local-tls",
+      { KORE_PLATFORM_DOMAIN: exampleDomain },
+      ["reference", "platform"],
+      [],
+    ),
+  ).toEqual({
+    zone: exampleDomain,
+    solverZone: exampleDomain,
+    suborgs: ["platform", "reference"],
   });
 });
 

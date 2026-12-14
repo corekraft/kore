@@ -56,6 +56,18 @@ export interface AcmeDns01Values {
   foreignNames?: string[];
 }
 
+function acmeSuborgs(
+  environment: Environment,
+  suborgs: readonly string[],
+): string[] {
+  if (environment.features?.["external-gateway-static-listener"] === true) {
+    return [...new Set(suborgs)].filter(
+      (suborg) => suborg !== platformOrganization,
+    );
+  }
+  return [...new Set([platformOrganization, ...suborgs])];
+}
+
 export function acmeDns01Values(
   environment: Environment,
   component: string,
@@ -83,7 +95,7 @@ export function acmeDns01Values(
   return {
     zone: domain,
     solverZone: cloudflareZone(domain),
-    suborgs: [...new Set([platformOrganization, ...suborgs])],
+    suborgs: acmeSuborgs(environment, suborgs),
     ...(foreignNames.length > 0 ? { foreignNames: [...foreignNames] } : {}),
   };
 }

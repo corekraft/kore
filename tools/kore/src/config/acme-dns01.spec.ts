@@ -32,6 +32,14 @@ const managed: Environment = {
   features: { "acme-dns01": true },
 };
 
+const staticListenerOn: Environment = {
+  ...managed,
+  features: {
+    "acme-dns01": true,
+    "external-gateway-static-listener": true,
+  },
+};
+
 beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(featureEnabled).mockReturnValue(true);
@@ -231,6 +239,42 @@ test("with no foreign name, the argument list gains nothing, so a render with no
       { KORE_PLATFORM_DOMAIN: exampleDomain },
       ["reference"],
       [],
+    ),
+  ).toEqual([
+    "--set-string",
+    `acmeDns01.zone=${exampleDomain}`,
+    "--set-string",
+    `acmeDns01.solverZone=${exampleDomain}`,
+    "--set-json",
+    `acmeDns01.suborgs=["platform","reference"]`,
+  ]);
+});
+
+test("with the static listener flag on, the platform certificate lists no platform suborg even when a caller passes platform, so kore-platform-config issues the platform wildcard alone", () => {
+  expect(
+    acmeDns01HelmArgs(
+      staticListenerOn,
+      "kore-local-tls",
+      { KORE_PLATFORM_DOMAIN: exampleDomain },
+      ["platform", "reference"],
+    ),
+  ).toEqual([
+    "--set-string",
+    `acmeDns01.zone=${exampleDomain}`,
+    "--set-string",
+    `acmeDns01.solverZone=${exampleDomain}`,
+    "--set-json",
+    `acmeDns01.suborgs=["reference"]`,
+  ]);
+});
+
+test("with the static listener flag off, the platform certificate still lists the platform organization first, even when a caller passes it after another suborg", () => {
+  expect(
+    acmeDns01HelmArgs(
+      managed,
+      "kore-local-tls",
+      { KORE_PLATFORM_DOMAIN: exampleDomain },
+      ["reference", "platform"],
     ),
   ).toEqual([
     "--set-string",
