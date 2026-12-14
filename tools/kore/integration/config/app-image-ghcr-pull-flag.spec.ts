@@ -21,12 +21,15 @@ test("the catalog declares app-image-ghcr-pull for nonprod and prod only, needin
   });
 });
 
-test.each(["nonprod", "prod"])(
-  "the %s overlay names app-image-ghcr-pull and keeps it off",
-  async (environment) => {
+test.each([
+  ["nonprod", false],
+  ["prod", true],
+])(
+  "the %s overlay names app-image-ghcr-pull and sets it to %s",
+  async (environment, on) => {
     const overlay = await json(
       `infra/environments/${environment}/environment.yaml`,
     );
-    expect(overlay.features[flag]).toBe(false);
+    expect(overlay.features[flag]).toBe(on);
   },
 );
