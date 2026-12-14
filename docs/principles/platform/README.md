@@ -8,8 +8,8 @@ guidance ([Enforcement](../README.md#enforcement)).
 - **[A flag activates only on live proof](flag-activates-only-on-live-proof.md).** A cluster-facing change merges behind a flag, and only `harness flag activate` activates it, after recorded proof. _Audited: `flag-activation`._
 - **[Each app requests its desired state from its own repository](app-requests-its-desired-state.md).** An app commits the shape of its target state as data in its own repository and requests it through a Kore API, with no change in the Kore repository. Kore APIs and controllers hold the state and keep the runtime durable.
 - **[Coordinate upstream tools, never reimplement them](coordinate-upstream-tools.md).** Kore calls k3d, Helm, kubectl, OpenTofu and controllers and leaves their reconciliation to them.
-- **[One owner per resource](one-owner-per-resource.md).** Each resource in Kore has one owner domain. Other domains, products and apps use its capabilities through Kore APIs.
-- **[Each domain decides with its own experts](each-domain-decides-with-its-own-experts.md).** A researcher, a challenger and a judge from the domain decide its changes. A challenger from outside the domain tests each decision that is hard to undo.
+- **[One owner per resource](one-owner-per-resource.md).** Each resource in Kore has one owner domain, and one tool or component in it writes the resource. Other domains, products and apps use its capabilities through Kore APIs.
+- **[Each domain decides with its own experts](each-domain-decides-with-its-own-experts.md).** A researcher, a challenger and a judge from the domain bring its knowledge to each change. A challenger from outside the product tests each reserved question.
 - **[Pin everything](pin-everything.md).** Tools, dependencies, charts, images, providers and policy bundles use exact versions; upgrades are deliberate and recorded.
 - **[Applications stay provider-neutral](provider-neutral-applications.md).** Apps know nothing about k3d or any cloud; provider specifics belong to environments.
 - **[Deploy what was verified](deploy-what-was-verified.md).** Images deploy by signed digest, never by tag. _Audited: `image-digest`._
