@@ -1,9 +1,10 @@
 # Secrets live only in the secrets store
 
 A secret is part of the application, like its image and its configuration.
-Each secret has a version, and the application release names each secret by
-its reference and version
-([Pin everything](pin-everything.md)).
+The application release names each secret that it needs. Each secret has a
+version ([Pin everything](pin-everything.md)). Each environment adds the
+reference and version of each secret
+([Deploy often from one trusted release](deploy-often-from-one-trusted-release.md)).
 
 The secrets store holds every secret value in one place. The store encrypts
 each value at rest. A secret value does not exist outside the store, in
@@ -16,8 +17,8 @@ implementation of the store. Kore runs OpenBao as a platform application, as
 it runs Keycloak. Applications and Kore components use only the store, never
 the implementation.
 
-The platform operator injects the secret versions that a release names into
-the runtime of that application. Only that application receives the value.
+The platform injects each secret version that the environment names into the
+runtime of that application. Only that application receives the value.
 
 An application puts a new secret version into the store through a Kore API.
 The value goes directly to the store. It does not go through the Kore
