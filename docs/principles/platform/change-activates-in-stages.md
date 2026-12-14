@@ -37,6 +37,12 @@ refused no action that it must let through. The next stage comes only after
 that proof. A stage can hold, or it can return to an earlier stage. If a proof
 fails, the change returns to the stage before it. A return needs no proof.
 
+For a rule, the loop moves it to enforce when its observe proof is clean. The
+advisor or a challenged brief decides when a rule returns to observe. Both
+decisions name these moves
+([The delivery loop improves itself inside an owner charter](../../decisions/0215-the-delivery-loop-improves-itself-inside-an-owner-charter.md),
+[The owner keeps only money](../../decisions/0222-the-owner-keeps-only-money.md)).
+
 A change that no flag can hold proves itself in a live run before it merges.
 Each domain names the proof and the command for its own kind of change. Only
 `harness flag activate` activates a platform flag. The
