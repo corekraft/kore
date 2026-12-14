@@ -200,9 +200,34 @@ test("the prod overlay points kore-local-tls at a values file that sets the prod
   });
 });
 
-test("the nonprod overlay keeps the chart default ACME issuer for kore-local-tls, with no values file of its own", async () => {
+test("the nonprod overlay holds the kore-local-tls values file while overlay-real-domain is off, so the release renders with no values file", async () => {
   const { environment } = await loadRepository("nonprod");
   assert.equal(environment.componentValues?.["kore-local-tls"], undefined);
+});
+
+test("the nonprod kore-local-tls values file sets the production ACME issuer, and the overlay names it while overlay-real-domain is on", async () => {
+  const { environment, root } = await loadRepository("nonprod", undefined, {
+    features: { "overlay-real-domain": true },
+  });
+  assert.deepEqual(environment.componentValues?.["kore-local-tls"], [
+    "infra/environments/nonprod/values/kore-local-tls.yaml",
+  ]);
+  const values: unknown = JSON.parse(
+    await readFile(
+      join(root, "infra/environments/nonprod/values/kore-local-tls.yaml"),
+      "utf8",
+    ),
+  );
+  assert.deepEqual(values, {
+    acmeDns01: { certificateIssuer: "letsencrypt-production" },
+  });
+});
+
+test("the nonprod and prod overlays declare the app-delivery flag off, so no record is delivered until a recorded live outcome turns it on", async () => {
+  for (const name of ["nonprod", "prod"]) {
+    const { environment } = await loadRepository(name);
+    assert.equal(environment.features?.["app-delivery"], false, name);
+  }
 });
 
 test("the nonprod and prod platform-config values carry the external gateway NodePort and HTTPS node port and no issuer of their own", async () => {

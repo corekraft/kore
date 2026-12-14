@@ -54,6 +54,7 @@
     },
   "features":
     {
+      "app-delivery": false,
       "acme-dns01": false,
       "acme-dns01-token-check": false,
       "acme-issuers": false,

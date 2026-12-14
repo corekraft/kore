@@ -93,6 +93,14 @@ run = "npm --prefix tools/kore run test:integration -- integration/config/sealed
 description = "Run the integration spec of the backstage-after-config flag alone: the nonprod catalog loaded with the flag off and on, and the install order. No cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/backstage-after-config.spec.ts"
 
+[tasks.test-integration-environment-overlays]
+description = "Run the integration spec of the nonprod and prod overlays alone: the kore-local-tls values file of nonprod, and app-delivery off in both overlays. No cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/config/environment-overlays.spec.ts"
+
+[tasks.test-nonprod-kore-local-tls-identity]
+description = "Render the platform-certificate chart for the kore-local-tls release of nonprod with helm, with and without the nonprod values file, and check the two renders are identical while acme-dns01 and acme-issuers are off. No cluster"
+run = "npm --prefix tools/kore run test:integration -- integration/platform/nonprod-kore-local-tls-identity.spec.ts"
+
 [tasks.test-integration-kotlin-bff-template]
 description = "Run the integration spec of the kotlin-bff template alone: its pins, the migrate command, the migration file and the squawk wiring. No cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/kotlin-bff-template.spec.ts"
