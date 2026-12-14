@@ -21,18 +21,10 @@ test.each(["portal-staged-install", "golden-path-signin-after-portal"])(
 );
 
 test.each(["portal-staged-install", "golden-path-signin-after-portal"])(
-  "the nonprod overlay declares %s on",
-  async (name) => {
-    const { environment } = await loadRepository("nonprod");
-    expect(environment.features?.[name]).toBe(true);
-  },
-);
-
-test.each(["portal-staged-install", "golden-path-signin-after-portal"])(
-  "the nonprod overlay declares %s off, and the prod overlay turns it on",
+  "the nonprod and prod overlays declare %s on",
   async (name) => {
     const nonprod = await loadRepository("nonprod");
-    expect(nonprod.environment.features?.[name]).toBe(false);
+    expect(nonprod.environment.features?.[name]).toBe(true);
     const prod = await loadRepository("prod");
     expect(prod.environment.features?.[name]).toBe(true);
   },
