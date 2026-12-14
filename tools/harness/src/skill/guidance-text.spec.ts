@@ -326,10 +326,10 @@ describe("the principles-review agent", () => {
     expect(agent).toContain("would the container start");
   });
 
-  it("names k3d, never Minikube, in the provider-neutrality question", () => {
+  it("names k3d, never Minikube, in the open-standards question", () => {
     expect(agent).not.toMatch(/minikube/i);
     expect(agent).toContain(
-      "no k3d, no cloud and no provider resource under `apps/`",
+      "no k3d, no cloud and no vendor resource, only standard APIs",
     );
   });
 
