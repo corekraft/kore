@@ -191,7 +191,7 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
   provider-neutral).
 - **Dark until proven.** A change to what the chart renders ships behind a
   flag that turns on only through `harness flag activate` after a recorded
-  live run ([Platform principles](../../principles/platform/README.md), It just works;
+  live run ([Platform principles](../../principles/platform/README.md), A flag activates only on live proof;
   [ADR 0077](../../decisions/0077-live-proof-gates-activation-not-merge.md#decision)).
 
 ## Owned code

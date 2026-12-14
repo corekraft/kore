@@ -178,7 +178,7 @@ enters `CAPABILITIES.md` only once it is decided (ADR 0193, Refinements of
 - **Dark until proven.** The role split and the delivery that runs the hook ship
   behind `database-role-split` and `app-delivery`, off in every overlay; each
   turns on only through `harness flag activate` after a recorded live-run
-  outcome ([Platform principles](../../principles/platform/README.md), It just works;
+  outcome ([Platform principles](../../principles/platform/README.md), A flag activates only on live proof;
   [ADR 0077](../../decisions/0077-live-proof-gates-activation-not-merge.md#decision)).
 - **No SQL parser dependency.** The statement splitter and the allowlist use
   the Node standard library ([Code principles](../../principles/code/README.md), Minimal

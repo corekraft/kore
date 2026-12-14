@@ -277,7 +277,7 @@ it. The local export is not a restorable backup; it counts for no gate (ADR
 - **Dark until proven.** The vps backup jobs ship behind `database-backups`
   and `openbao-snapshots`, off in every overlay; each turns on only through
   `harness flag activate` after a recorded live-run outcome
-  ([Platform principles](../../principles/platform/README.md), It just works;
+  ([Platform principles](../../principles/platform/README.md), A flag activates only on live proof;
   [ADR 0077](../../decisions/0077-live-proof-gates-activation-not-merge.md#decision)).
 
 ## Owned code
