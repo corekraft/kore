@@ -18,7 +18,7 @@ it has no effect on users:
   judge rule.
 - An agent or skill definition runs its evals. A passing eval run is the proof
   that the agent obeys its expectations
-  ([Agent expectations only expand](../agents/agent-expectations-only-expand.md)).
+  ([Agent expectations only expand](../platform-agents/agent-expectations-only-expand.md)).
 
 After the observe stage, a change activates in each environment on its own:
 local, nonprod and prod. In each environment, the change activates for its

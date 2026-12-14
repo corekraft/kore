@@ -13,4 +13,4 @@ agents of Kore and to the agents of each app that Kore hosts.
 - An agent acts with its own identity and its own role. Its permissions are
   never more than its role needs.
 
-Part of the [Agent principles](README.md).
+Part of the [Platform agent principles](README.md).

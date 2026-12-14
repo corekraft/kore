@@ -6,7 +6,7 @@ principle serves this purpose.
 
 The full text of each rule in [`AGENTS.md`](../../AGENTS.md), one file per
 rule, grouped by section: [Platform](platform/README.md),
-[Agents](agents/README.md), [Safety](safety/README.md), [Code](code/README.md),
+[Platform agents](platform-agents/README.md), [Safety](safety/README.md), [Code](code/README.md),
 [Testing](testing/README.md), [Changes](changes/README.md) and
 [References](references/README.md).
 

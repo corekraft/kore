@@ -1,4 +1,4 @@
-# Agent principles
+# Platform agent principles
 
 How Kore serves agents, and how it delivers agent definitions. Each line gives
 the rule in short, and its link holds the full rule.

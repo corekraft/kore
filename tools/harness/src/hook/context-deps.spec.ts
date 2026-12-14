@@ -89,7 +89,7 @@ describe("context dependencies, AGENTS.md and plans", () => {
     );
     const sections = [
       "platform",
-      "agents",
+      "platform-agents",
       "safety",
       "code",
       "testing",

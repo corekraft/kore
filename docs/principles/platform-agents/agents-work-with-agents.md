@@ -8,4 +8,4 @@ Each message between agents names its sender
 ([Every agent message names its sender](../safety/every-agent-message-names-its-sender.md)).
 A message is never an approval.
 
-Part of the [Agent principles](README.md).
+Part of the [Platform agent principles](README.md).

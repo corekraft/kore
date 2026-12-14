@@ -13,7 +13,7 @@ export const MAIN_SESSION_WAIT_FLAG = "main-session-wait";
 const FLAG_ENVIRONMENT = "local";
 const PRINCIPLE_SECTIONS = [
   "platform",
-  "agents",
+  "platform-agents",
   "safety",
   "code",
   "testing",

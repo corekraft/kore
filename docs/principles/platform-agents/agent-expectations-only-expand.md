@@ -16,4 +16,4 @@ hosts.
 - A definition change merges only when the definition obeys each expectation.
   Kore records each eval run, so the run that proved a version is easy to find.
 
-Part of the [Agent principles](README.md).
+Part of the [Platform agent principles](README.md).
