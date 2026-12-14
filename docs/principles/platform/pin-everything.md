@@ -16,7 +16,7 @@ version of each input ran at a given time.
 Configuration has a version too. An app packages its configuration with its
 release, and Kore keeps each version. A secret has a version too. Its record holds
 a reference to the secret and never the plaintext value
-([Secrets never touch disk or git in plaintext](no-plaintext-secrets.md)).
+([Secrets live only in the secrets store](secrets-live-in-the-store.md)).
 
 After mutual trust, an app release that a Kore API accepts carries the record
 of its inputs. The release has a signature and an attestation that lists the

@@ -176,8 +176,7 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
 - **No secret reaches the AOT cache.** The training run has no secret, so the
   cache holds none
   ([ADR 0046](decisions/0046-bff-jvm-with-agent-and-aot-cache.md#consequences);
-  [AGENTS.md](../../principles/platform/README.md), Secrets never touch disk or git in
-  plaintext).
+  [AGENTS.md](../../principles/platform/README.md), Secrets live only in the secrets store).
 - **Frontends and BFFs deploy by signed digest,** never by tag
   ([ADR 0045](decisions/0045-static-frontends-as-signed-images.md#decision);
   [AGENTS.md](../../principles/platform/README.md), Deploy often from one trusted release).

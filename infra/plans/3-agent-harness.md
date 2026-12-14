@@ -69,8 +69,8 @@ harness.
 | -------------------------------------------------- | ------------------------------------------------------------------------------------------------- | ------------ |
 | Every mutation targets its configured context      | `kubectl` without `--context`, `helm` without `--kube-context`                                    | Enforce      |
 | Destruction requires consent                       | `minikube delete`, `tofu destroy`, `kubectl delete namespace`, `helm uninstall`, `kore * destroy` | Enforce      |
-| Secrets never touch disk or git in plaintext       | Read or write of `.kore/keys/**` and `.kore/state/*token*`; `cat`/`echo` of those paths in shell  | Enforce      |
-| Secrets never touch disk or git in plaintext       | Write to a path matching a `.sops.yaml` `path_regex` whose content lacks a `sops:` block          | Enforce      |
+| Secrets live only in the secrets store             | Read or write of `.kore/keys/**` and `.kore/state/*token*`; `cat`/`echo` of those paths in shell  | Enforce      |
+| Secrets live only in the secrets store             | Write to a path matching a `.sops.yaml` `path_regex` whose content lacks a `sops:` block          | Enforce      |
 | Formatting and lint run on commit                  | `git commit --no-verify` or `-n`                                                                  | Enforce      |
 | Coverage only goes up                              | Edit to `tools/kore/vitest.config.ts` that lowers any `thresholds` value                          | Enforce      |
 | Images are deployed by signed digest, never by tag | Image reference in `apps/**` or `infra/environments/**` without `@sha256:`                        | Audit        |

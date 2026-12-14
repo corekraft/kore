@@ -170,8 +170,7 @@ unless it restates a rule cited beside it.
   `kore trust install` refuses a non-k3d provider, and vps makes its own CA
   inside the cluster instead
   ([ADR 0142](../host-node/decisions/0142-the-vps-environment-targets-the-persistent-k3s-node-as-a-managed-cluster.md#decision);
-  [AGENTS.md](../../principles/platform/README.md), Secrets never touch disk or git in
-  plaintext).
+  [AGENTS.md](../../principles/platform/README.md), Secrets live only in the secrets store).
 - **Two owners of one ClusterIssuer.** Not offered: `kore validate` refuses
   `in-cluster-ca` on a k3d environment, where `kore trust install` already owns
   the issuer
@@ -307,8 +306,7 @@ unless it restates a rule cited beside it.
   k3d cluster, and vps's CA key never leaves the cluster that made it
   ([ADR 0013](decisions/0013-local-tls-before-gateway.md#decision);
   [ADR 0142](../host-node/decisions/0142-the-vps-environment-targets-the-persistent-k3s-node-as-a-managed-cluster.md#decision);
-  [AGENTS.md](../../principles/platform/README.md), Secrets never touch disk or git in
-  plaintext).
+  [AGENTS.md](../../principles/platform/README.md), Secrets live only in the secrets store).
 - **One default zone per organization, under its environment's platform
   domain.** Organization identifiers are unique, and the platform domain is a
   registrable domain separate from any organization's

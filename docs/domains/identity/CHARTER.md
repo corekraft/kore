@@ -226,8 +226,7 @@ it, or it would come as a filed capability request.
 - **The Backstage client's secret never touches git.** The client reads its
   secret by reference from a Secret that kore streams
   ([ADR 0113](decisions/0113-run-a-keycloak-for-the-platform-organization-s-operators.md),
-  Refinement 2026-11-22; [AGENTS.md](../../principles/platform/README.md), Secrets never touch
-  disk or git in plaintext).
+  Refinement 2026-11-22; [AGENTS.md](../../principles/platform/README.md), Secrets live only in the secrets store).
 
 ## Owned code
 

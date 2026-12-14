@@ -240,8 +240,7 @@ accepted ADR, so not yet a capability
 - **Rendered output is redacted.** Secret-looking values are removed before the
   engine prints a rendered manifest
   ([ADR 0021](decisions/0021-render-redaction-and-portability-rendering.md#decision);
-  [AGENTS.md](../../principles/platform/README.md), Secrets never touch disk or git in
-  plaintext).
+  [AGENTS.md](../../principles/platform/README.md), Secrets live only in the secrets store).
 - **Restart readiness precedes every apply**
   ([ADR 0065](decisions/0065-restart-readiness-and-transient-kubectl-retry.md#decision)).
 - **A resources-only release waits for hooks only, and records why**

@@ -242,8 +242,7 @@ built and grounded in AGENTS.md rules, but it is not a capability yet.
   destruction requires more: operation journals are append-only).
 - **Secrets stay off disk.** The journal never records a runner call's input
   or environment and redacts secret-looking values; secrets stream through
-  stdin only ([Platform principles](../../principles/platform/README.md), Secrets never touch
-  disk or git in plaintext).
+  stdin only ([Platform principles](../../principles/platform/README.md), Secrets live only in the secrets store).
 - **Side effects behind one runner.** Every external process runs through the
   injectable runner, so every command is testable without a cluster
   ([Code principles](../../principles/code/README.md), Side effects behind an interface).

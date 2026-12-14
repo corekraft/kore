@@ -171,8 +171,7 @@ enters `CAPABILITIES.md` only once it is decided (ADR 0193, Refinements of
 - **Credentials stay off disk and out of git.** The DDL and DML passwords are
   generated in the cluster and read through Secret references, never written to
   git or to a file in plaintext
-  ([Platform principles](../../principles/platform/README.md), Secrets never touch disk or git in
-  plaintext).
+  ([Platform principles](../../principles/platform/README.md), Secrets live only in the secrets store).
 - **One owner per credential.** Each generated role Secret has exactly one
   owner ([Platform principles](../../principles/platform/README.md), One owner per resource).
 - **Dark until proven.** The role split and the delivery that runs the hook ship

@@ -1803,7 +1803,7 @@ No bounded role may run it.
 
 - External processes run only through the injected runner; mutations name their
   environment and context.
-- Secrets never touch disk or git in plaintext.
+- Secrets live only in the secrets store.
 - Every command change updates the usage text and the README in the same change.
 - New policies start in audit mode; versions are pinned exactly.
 - Documents must be in [`docs/index.md`](../index.md) (ADRs, plans, and skills

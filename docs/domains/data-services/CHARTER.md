@@ -119,8 +119,7 @@ unless it restates a rule cited beside it.
 - **A password in a file, in git or as a value.** Restates a decided rule: the
   password reaches the reference app only through a `secretKeyRef`
   ([ADR 0024](decisions/0024-reference-app-database-access.md#decision);
-  [AGENTS.md](../../principles/platform/README.md), Secrets never touch disk or git in
-  plaintext).
+  [AGENTS.md](../../principles/platform/README.md), Secrets live only in the secrets store).
 - **Authentication other than SCRAM-SHA-256, or `verify-full`, in the reference
   app.** Restates a decided rule: the client fails closed, accepts only
   SCRAM-SHA-256 and rejects any `sslmode` other than `require` or `disable`
@@ -194,8 +193,7 @@ unless it restates a rule cited beside it.
 - **The password reaches the app by reference only.** `PGPASSWORD` comes from a
   `secretKeyRef`, and the connection Secret carries the password Secret's name,
   never its value ([ADR 0024](decisions/0024-reference-app-database-access.md#decision);
-  [AGENTS.md](../../principles/platform/README.md), Secrets never touch disk or git in
-  plaintext).
+  [AGENTS.md](../../principles/platform/README.md), Secrets live only in the secrets store).
 - **The reference app fails closed.** It accepts only SCRAM-SHA-256, rejects any
   `sslmode` other than `require` or `disable`, and under `require` sends no
   credential when the server offers no TLS
