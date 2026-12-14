@@ -54,7 +54,9 @@
     },
   "features":
     {
+      "app-delivery": false,
       "acme-dns01": false,
+      "acme-dns01-token-check": false,
       "acme-issuers": false,
       "argocd-core-sync-waves": false,
       "autoscaling-defaults": false,
@@ -130,6 +132,8 @@
     },
   "componentValues":
     {
+      "kore-local-tls":
+        ["infra/environments/nonprod/values/kore-local-tls.yaml"],
       "kore-image-policy":
         ["infra/environments/nonprod/values/image-policy.yaml"],
       "kore-storage":

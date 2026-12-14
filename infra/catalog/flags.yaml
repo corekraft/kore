@@ -239,6 +239,12 @@
         "kind": "feature",
         "applies": ["vps", "nonprod", "prod"]
       },
+      {
+        "name": "acme-dns01-token-check",
+        "kind": "feature",
+        "applies": ["vps", "nonprod", "prod"],
+        "requires": ["acme-dns01"]
+      },
       { "name": "domain-expiry-alert", "kind": "feature", "applies": ["vps"] },
       {
         "name": "acme-issuers",
@@ -628,8 +634,16 @@
       { "name": "judge-host", "kind": "feature", "applies": ["vps"] },
       { "name": "host-update-shadow", "kind": "feature", "applies": ["vps"] },
       { "name": "epyc-ingress-proxy", "kind": "feature", "applies": ["prod"] },
-      { "name": "epyc-ingress-sni-routes", "kind": "feature", "applies": ["prod"] },
-      { "name": "epyc-ingress-play-vars", "kind": "feature", "applies": ["prod"] },
+      {
+        "name": "epyc-ingress-sni-routes",
+        "kind": "feature",
+        "applies": ["prod"]
+      },
+      {
+        "name": "epyc-ingress-play-vars",
+        "kind": "feature",
+        "applies": ["prod"]
+      },
       { "name": "epyc-public-ports", "kind": "feature", "applies": ["prod"] },
       { "name": "automatic-retro", "kind": "harness", "applies": ["local"] },
       { "name": "automatic-approval", "kind": "harness", "applies": ["local"] },

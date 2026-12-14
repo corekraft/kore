@@ -10,6 +10,7 @@ type HeldValues = {
   domain: string;
   internalDomain: string;
   externalIssuer?: string;
+  heldComponentValues?: readonly string[];
 };
 
 const heldValuesByEnvironment: ReadonlyMap<string, HeldValues> = new Map([
@@ -20,6 +21,7 @@ const heldValuesByEnvironment: ReadonlyMap<string, HeldValues> = new Map([
       domain: "kore.internal",
       internalDomain: "internal.kore.internal",
       externalIssuer: "letsencrypt-staging",
+      heldComponentValues: ["kore-local-tls"],
     },
   ],
   [
@@ -50,20 +52,36 @@ export function gateOverlayRealDomain(environment: Environment): Environment {
       internalDomain: held.internalDomain,
     },
   };
-  if (
+  const withGateways =
     held.externalIssuer === undefined ||
     environment.gateways?.external === undefined
-  ) {
-    return withPlatform;
+      ? withPlatform
+      : {
+          ...withPlatform,
+          gateways: {
+            ...environment.gateways,
+            external: {
+              ...environment.gateways.external,
+              issuer: held.externalIssuer,
+            },
+          },
+        };
+  return withoutHeldComponentValues(withGateways, held.heldComponentValues);
+}
+
+function withoutHeldComponentValues(
+  environment: Environment,
+  held: readonly string[] | undefined,
+): Environment {
+  if (held === undefined || environment.componentValues === undefined) {
+    return environment;
   }
   return {
-    ...withPlatform,
-    gateways: {
-      ...environment.gateways,
-      external: {
-        ...environment.gateways.external,
-        issuer: held.externalIssuer,
-      },
-    },
+    ...environment,
+    componentValues: Object.fromEntries(
+      Object.entries(environment.componentValues).filter(
+        ([component]) => !held.includes(component),
+      ),
+    ),
   };
 }

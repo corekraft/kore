@@ -28,6 +28,14 @@ test.each(["portal-staged-install", "golden-path-signin-after-portal"])(
   },
 );
 
+test.each(["portal-staged-install", "golden-path-signin-after-portal"])(
+  "the prod overlay declares %s off, so the flag applies there and stays off until a later change turns it on",
+  async (name) => {
+    const { environment } = await loadRepository("prod");
+    expect(environment.features?.[name]).toBe(false);
+  },
+);
+
 test.each([
   ["portal-staged-install", "nonprod"],
   ["portal-staged-install", "prod"],

@@ -54,7 +54,9 @@
     },
   "features":
     {
+      "app-delivery": false,
       "acme-dns01": false,
+      "acme-dns01-token-check": false,
       "acme-issuers": false,
       "argocd-core-sync-waves": false,
       "autoscaling-defaults": false,
@@ -70,6 +72,7 @@
       "platform-hostname-ownership": false,
       "platform-organization-service-apis": true,
       "platform-portal": true,
+      "portal-staged-install": false,
       "policy-inventory": false,
       "pvc-ownership-admission": false,
       "service-probes": false,
@@ -94,6 +97,7 @@
       "in-cluster-ca": true,
       "platform-shared-gateway": true,
       "golden-path-signin": true,
+      "golden-path-signin-after-portal": false,
       "keycloak-public-route": false,
       "external-gateway": false,
       "external-gateway-static-listener": false,

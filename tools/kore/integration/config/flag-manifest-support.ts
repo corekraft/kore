@@ -40,6 +40,7 @@ export const vpsAppliedFlags = [
   "external-dns",
   "external-gateway-suborg-routes",
   "acme-dns01",
+  "acme-dns01-token-check",
   "domain-expiry-alert",
   "acme-issuers",
   "platform-hostname-ownership",
