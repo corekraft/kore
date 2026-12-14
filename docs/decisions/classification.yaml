@@ -57,7 +57,7 @@
   "0012":
     {
       "home": "platform",
-      "why": "Provider specifics live only in environment overlays, for every domain (AGENTS.md: applications stay provider-neutral).",
+      "why": "Provider specifics live only in environment overlays, for every domain (AGENTS.md: applications use open standards).",
     },
   "0013":
     {

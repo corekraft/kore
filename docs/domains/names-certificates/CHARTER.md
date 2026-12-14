@@ -316,8 +316,8 @@ unless it restates a rule cited beside it.
 - **The overlay names the platform domain; apps name none.** An app's chart
   and record name a host, never an issuer, a CA or a DNS provider
   ([ADR 0042](decisions/0042-organization-domains-by-delegation.md#consequences);
-  [AGENTS.md](../../principles/platform/README.md), Applications stay
-  provider-neutral).
+  [AGENTS.md](../../principles/platform/README.md), Applications use
+  open standards).
 - **A stale alias is refused, not ignored.** An overlay that still declares
   `platform.deprecatedAlias` fails validation, naming the field and the fix
   ([ADR 0176](decisions/0176-the-kore-local-listener-and-the-8443-mapping-are-removed.md#decision)).

@@ -8,9 +8,11 @@ database can be reached from the host by name once `database-routes` is on; see
 
 ## The contract
 
-An application is provider-neutral: it knows nothing about k3d or a cloud.
+An application uses open standards and names no vendor, such as k3d or a cloud
+([Platform principles](../principles/platform/README.md), Applications use open standards).
 It ships two Helm charts, kept separate so data outlives the workload
-([ADR 0003](../decisions/0003-separate-claims-and-retain-data.md)):
+([ADR 0003](../decisions/0003-separate-claims-and-retain-data.md);
+[Safety principles](../principles/safety/README.md), Data outlives its workload):
 
 - `resources` chart: its claims (for example a PostgreSQL claim) and other
   long-lived resources.

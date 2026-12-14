@@ -11,7 +11,7 @@ guidance ([Enforcement](../README.md#enforcement)).
 - **[One owner per resource](one-owner-per-resource.md).** Each resource in Kore has one owner: a domain, a cross-domain product for its integration, or the platform owner. One tool or component in the owner writes the resource, and others use its capabilities through Kore APIs.
 - **[Each domain decides with its own experts](each-domain-decides-with-its-own-experts.md).** A researcher, a challenger and a judge from the domain bring its knowledge to each change. A challenger from outside the product tests each reserved question.
 - **[Pin everything](pin-everything.md).** Each input that Kore builds or runs has an exact version and a record that traces it, configuration included. An upgrade changes the record and carries its compatibility evidence. One recorded exception.
-- **[Applications stay provider-neutral](provider-neutral-applications.md).** Apps know nothing about k3d or any cloud; provider specifics belong to environments.
+- **[Applications use open standards](open-standards.md).** Each Kore platform component and each hosted app uses open standards, such as OpenTelemetry, the Kubernetes API, the Gateway API and OCI. Kore makes each vendor concept a domain capability, and each environment selects the vendor.
 - **[Deploy what was verified](deploy-what-was-verified.md).** Images deploy by signed digest, never by tag. _Audited: `image-digest`._
 - **[Secrets never touch disk or git in plaintext](no-plaintext-secrets.md).** Encrypt at rest, stream plaintext through stdin only; two recorded exceptions. _Enforced: `secret-path`, `sops-plaintext`._
 - **[Audit before enforce](audit-before-enforce.md).** New policies start in audit mode; the loop may move a guardrail to enforce.

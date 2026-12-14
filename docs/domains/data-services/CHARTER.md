@@ -105,7 +105,7 @@ unless it restates a rule cited beside it.
 - **A provider setting in a claim.** Restates a decided rule: the claim takes
   portable inputs only, and provider settings stay in environment compositions
   ([ADR 0008](decisions/0008-crossplane-postgresql-platform-api.md#decision);
-  [AGENTS.md](../../principles/platform/README.md), Applications stay provider-neutral).
+  [AGENTS.md](../../principles/platform/README.md), Applications use open standards).
 - **Helm or an application's release owning the composed database.** Restates a
   decided rule: Crossplane owns the composed database, and the claim lives in
   the application's release
@@ -180,7 +180,7 @@ unless it restates a rule cited beside it.
   no provider, and each environment's composition publishes the same connection
   Secret schema and readiness contract
   ([ADR 0008](decisions/0008-crossplane-postgresql-platform-api.md#decision);
-  [AGENTS.md](../../principles/platform/README.md), Applications stay provider-neutral).
+  [AGENTS.md](../../principles/platform/README.md), Applications use open standards).
 - **The API's Secret rule has no `update` verb, and binds per namespace.** Each
   namespace the chart lists gets the role, and an empty list binds the whole
   cluster ([ADR 0020](decisions/0020-postgresql-api-scoped-rbac-status-and-retention.md#decision)).

@@ -210,8 +210,8 @@ items.
   ([ADR 0009](decisions/0009-encrypted-secrets-through-external-secrets.md#consequences)).
 - **Applications know only the store's name.** A workload sees a Secret
   reference, so a change of backend changes no application
-  ([Platform principles](../../principles/platform/README.md), Applications stay
-  provider-neutral;
+  ([Platform principles](../../principles/platform/README.md), Applications use
+  open standards;
   [ADR 0009](decisions/0009-encrypted-secrets-through-external-secrets.md#consequences)).
 - **One owner for the token source.** The cluster's source is the truth; a
   checkout never overwrites it

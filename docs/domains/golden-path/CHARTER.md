@@ -187,8 +187,8 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
   [AGENTS.md](../../principles/platform/README.md), Pin everything).
 - **Provider-neutral.** The templates and the workload know nothing of k3d or
   a cloud; environments carry provider specifics
-  ([Platform principles](../../principles/platform/README.md), Applications stay
-  provider-neutral).
+  ([Platform principles](../../principles/platform/README.md), Applications use
+  open standards).
 - **Dark until proven.** A change to what the chart renders ships behind a
   flag that turns on only through `harness flag activate` after a recorded
   live run ([Platform principles](../../principles/platform/README.md), A flag activates only on live proof;

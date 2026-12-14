@@ -256,10 +256,10 @@ what is still not a capability.
   repository and are applied from it
   ([Platform principles](../../principles/platform/README.md), Each app requests its desired state from its own
   repository).
-- **Applications stay provider-neutral.** A tenant namespace, its quota and its
+- **Applications use open standards.** A tenant namespace, its quota and its
   grants say nothing about k3d or a cloud
-  ([Platform principles](../../principles/platform/README.md), Applications stay
-  provider-neutral).
+  ([Platform principles](../../principles/platform/README.md), Applications use
+  open standards).
 - **Dark until proven.** The tenancy layout and each guardrail ship behind
   flags off in every overlay, and each turns on only through
   `harness flag activate` after a recorded live-run outcome
