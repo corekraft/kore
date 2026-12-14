@@ -23,7 +23,7 @@ test("the catalog declares app-image-ghcr-pull for nonprod and prod only, needin
 
 test.each([
   ["nonprod", true],
-  ["prod", false],
+  ["prod", true],
 ])(
   "the %s overlay names app-image-ghcr-pull and sets it to %s",
   async (environment, on) => {

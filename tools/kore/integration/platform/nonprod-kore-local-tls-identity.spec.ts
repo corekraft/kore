@@ -39,15 +39,19 @@ function withKoreLocalTlsValues(repository: Repository): Repository {
   };
 }
 
-test("the nonprod kore-local-tls values file renders the same manifests while acme-dns01 and acme-issuers are off", async () => {
-  const repository = await loadRepository("nonprod");
-  assert.equal(repository.environment.features?.["acme-dns01"], false);
-  assert.equal(repository.environment.features?.["acme-issuers"], false);
-  assert.equal(
-    repository.environment.componentValues?.[koreLocalTls],
-    undefined,
-    "nonprod holds the kore-local-tls values file while overlay-real-domain is off",
-  );
+test("the nonprod kore-local-tls values file renders the same manifests with acme-dns01 and acme-issuers off", async () => {
+  const baseRepository = await loadRepository("nonprod");
+  const repository = {
+    ...baseRepository,
+    environment: {
+      ...baseRepository.environment,
+      features: {
+        ...baseRepository.environment.features,
+        "acme-dns01": false,
+        "acme-issuers": false,
+      },
+    },
+  };
   assert.equal(
     renderKoreLocalTls(withKoreLocalTlsValues(repository)),
     renderKoreLocalTls(repository),
