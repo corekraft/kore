@@ -15,8 +15,8 @@ each environment, a feature activates for its users in this order:
 4. all users
 
 Each stage records proof that the feature was active and running for that set
-of users in that environment. The next stage starts only after that proof. The app owner starts
-each stage, holds it or returns to an earlier stage. If a proof fails, the
+of users in that environment. The next stage starts only after that proof. A stage can hold, or it can
+return to an earlier stage. If a proof fails, the
 feature returns to the stage before it.
 
 A change that no flag can hold proves itself in a live run before it merges.
