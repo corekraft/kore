@@ -94,8 +94,8 @@ and the image tag reuse and registry tag pruning that ADR 0094 also decides
   as the capability status command reads it). A local run may clear a flag for
   another environment only through the release gate.
 - **A local build altering the release lock.** Local builds never alter the
-  release lock ([Platform principles](../../principles/platform/README.md), Deploy what was
-  verified).
+  release lock ([Platform principles](../../principles/platform/README.md), Deploy often from one trusted
+  release).
 - **A cluster reachable from other machines.** The local environment does not
   offer one today; it would come as a filed capability request against the
   domain that owns the host it runs on.
@@ -161,7 +161,7 @@ and the image tag reuse and registry tag pruning that ADR 0094 also decides
   [AGENTS.md](../../principles/platform/README.md), It just works).
 - **Local builds never alter the release lock.** The local environment uses
   what Images publishes by signed digest, never by tag
-  ([Platform principles](../../principles/platform/README.md), Deploy what was verified).
+  ([Platform principles](../../principles/platform/README.md), Deploy often from one trusted release).
 - **Local evidence never counts above `built`.** A capability's rung reads only
   vps evidence above built
   ([ADR 0188](../evidence-activation/decisions/0188-local-proof-clears-a-flag-for-every-non-local-environment.md#decision);

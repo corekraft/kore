@@ -263,7 +263,7 @@ what is still not a capability.
 - **Dark until proven.** The tenancy layout and each guardrail ship behind
   flags off in every overlay, and each turns on only through
   `harness flag activate` after a recorded live-run outcome
-  ([Platform principles](../../principles/platform/README.md), A flag activates only on live proof;
+  ([Platform principles](../../principles/platform/README.md), A feature activates in stages, each on proof;
   [ADR 0077](../../decisions/0077-live-proof-gates-activation-not-merge.md#decision)).
 
 ## Owned code

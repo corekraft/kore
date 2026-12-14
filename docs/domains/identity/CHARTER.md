@@ -181,7 +181,7 @@ it, or it would come as a filed capability request.
   flag. This domain's charts declare what those releases need, and the engine
   reads it.
 - **Images** owns the digests these charts run, by signed digest, never by tag
-  ([Platform principles](../../principles/platform/README.md), Deploy what was verified).
+  ([Platform principles](../../principles/platform/README.md), Deploy often from one trusted release).
 
 ## Invariants
 

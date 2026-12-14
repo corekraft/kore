@@ -4,7 +4,7 @@ Rules for working in this repository. Before a change, read the section index ea
 
 ## Principles
 
-- [Platform](docs/principles/platform/README.md): it just works, a flag activates only on live proof, each app requests its desired state from its own repository, coordinate upstream tools, one owner per resource, each domain decides with its own experts, pin everything, apps use open standards, deploy what was verified, no plaintext secrets, audit before enforce, fail closed.
+- [Platform](docs/principles/platform/README.md): it just works, features activate in stages on proof, each app requests its desired state from its own repository, coordinate upstream tools, one owner per resource, each domain decides with its own experts, pin everything, apps use open standards, deploy often from one trusted release, no plaintext secrets, audit before enforce, fail closed.
 - [Safety](docs/principles/safety/README.md): the owner keeps only money, read-only by default, consent before destruction, data outlives its workload, idempotent and resumable, validate before touching a cluster, roles start as hc terminals, every message names its sender, close only your own terminals.
 - [Code](docs/principles/code/README.md): minimal dependencies, strict types, domains own their boundaries, side effects behind an interface, actionable errors, structured output, no comments, formatting and lint are automatic.
 - [Testing](docs/principles/testing/README.md): test first, tests describe behavior, a unit test tests one unit alone, integration tests and their jobs, live tests are opt-in, coverage only goes up, policies have tests.

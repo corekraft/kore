@@ -324,7 +324,7 @@ unless it restates a rule cited beside it.
 - **A domain change leaves the release lock alone.** The lock's registry
   reference moves only through a release
   ([ADR 0175](decisions/0175-the-local-domain-is-kore-internal-and-kore-local-stays-a-deprecated-alias.md#decision);
-  [AGENTS.md](../../principles/platform/README.md), Deploy what was verified).
+  [AGENTS.md](../../principles/platform/README.md), Deploy often from one trusted release).
 - **Validate before touching a cluster.** The platform domain, the zones and
   each DNS and certificate flag's prerequisites are checked by `kore validate`
   before any mutation
@@ -333,7 +333,7 @@ unless it restates a rule cited beside it.
   answers declares a safety pattern; a flagged change ships with its flag off,
   and only `harness flag activate` turns it on, after a recorded live-run
   outcome for that flag and environment
-  ([Platform principles](../../principles/platform/README.md), A flag activates only on live proof;
+  ([Platform principles](../../principles/platform/README.md), A feature activates in stages, each on proof;
   [ADR 0077](../../decisions/0077-live-proof-gates-activation-not-merge.md#decision)).
 - **Pinned versions.** cert-manager, external-dns and the platform DNS image
   run at exact versions from `infra/catalog/versions.yaml`

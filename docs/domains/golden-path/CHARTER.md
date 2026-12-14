@@ -180,7 +180,7 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
   plaintext).
 - **Frontends and BFFs deploy by signed digest,** never by tag
   ([ADR 0045](decisions/0045-static-frontends-as-signed-images.md#decision);
-  [AGENTS.md](../../principles/platform/README.md), Deploy what was verified).
+  [AGENTS.md](../../principles/platform/README.md), Deploy often from one trusted release).
 - **Pinned bases.** The static-server and the OL9 GraalVM JDK bases are pinned
   by digest
   ([ADR 0144](decisions/0144-run-the-kotlin-bff-on-the-ol9-graalvm-base-so-it-starts-on-x86-64-v2-hosts.md#decision);
@@ -191,7 +191,7 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
   open standards).
 - **Dark until proven.** A change to what the chart renders ships behind a
   flag that turns on only through `harness flag activate` after a recorded
-  live run ([Platform principles](../../principles/platform/README.md), A flag activates only on live proof;
+  live run ([Platform principles](../../principles/platform/README.md), A feature activates in stages, each on proof;
   [ADR 0077](../../decisions/0077-live-proof-gates-activation-not-merge.md#decision)).
 
 ## Owned code

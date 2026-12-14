@@ -123,7 +123,7 @@ per record. Neither is cited as an invariant here. See the open questions.
   for the local cluster only ([ADR 0015](decisions/0015-local-signed-image-delivery.md#decision)).
 - **A deploy by tag.** Images are deployed by signed digest, never by tag, and a
   local build never alters the release lock ([Platform principles](../../principles/platform/README.md),
-  Deploy what was verified; audited by `image-digest`).
+  Deploy often from one trusted release; audited by `image-digest`).
 - **A skip of image-admission enrollment.** Mandatory enrollment has no flag to
   skip it ([ADR 0032](decisions/0032-application-namespace-image-admission.md#decision)).
 - **A runtime pull of an unpinned upstream image.** Every image is pinned to an
@@ -187,14 +187,14 @@ none goes to the batched refusal brief #2306.
 - **Digest, never tag.** A workload runs only from a digest-qualified image that
   the trusted signer signed ([ADR 0005](decisions/0005-release-automation-signed-image-trust.md#decision);
   [ADR 0073](decisions/0073-digest-required-admission.md#decision);
-  [AGENTS.md](../../principles/platform/README.md), Deploy what was verified).
+  [AGENTS.md](../../principles/platform/README.md), Deploy often from one trusted release).
 - **Only protected release automation may sign.** Verification is bound to an
   exact workload identity, not to a registry or a developer
   ([ADR 0005](decisions/0005-release-automation-signed-image-trust.md#decision)).
 - **A local build never alters the release lock.** The local signature and the
   local digest stay in the local cluster
   ([ADR 0015](decisions/0015-local-signed-image-delivery.md#decision);
-  [AGENTS.md](../../principles/platform/README.md), Deploy what was verified).
+  [AGENTS.md](../../principles/platform/README.md), Deploy often from one trusted release).
 - **One registry address per environment.** Every reference derives from it and
   nothing duplicates it ([ADR 0031](decisions/0031-registry-address-platform-variable.md#decision)).
 - **The registry is served over verified TLS, with separate push and read-only

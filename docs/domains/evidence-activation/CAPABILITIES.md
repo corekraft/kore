@@ -131,7 +131,7 @@ The proof is a live run, or an owner waiver backed by the owner's comment.
 
 `harness flag audit` reports every flag that is on in an overlay with no proof
 for that environment, and lists apart each flag that rests on an owner waiver.
-kb-check reports it (AGENTS.md, A flag activates only on live proof: _Audited: `flag-activation`_).
+kb-check reports it (AGENTS.md, A feature activates in stages, each on proof: _Audited: `flag-activation`_).
 
 - **Decided by** ADR 0077 and ADR 0127, both accepted.
 - **Flag:** none, a read-only audit.

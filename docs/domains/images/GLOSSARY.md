@@ -110,7 +110,7 @@ _Avoid_: Registry cache, pull-through cache
 **Release image lock**:
 The file `infra/catalog/images.lock.json`, which the release attaches and which
 pins each platform image by digest. A local build never alters it
-([Platform principles](../../principles/platform/README.md), Deploy what was verified;
+([Platform principles](../../principles/platform/README.md), Deploy often from one trusted release;
 [ADR 0044](decisions/0044-managed-platform-images-from-the-mirror.md#decision)).
 Not the chart lock, which the Platform releases domain owns. The map's Lock entry
 calls this file the release lock; the name stays Release image lock until the

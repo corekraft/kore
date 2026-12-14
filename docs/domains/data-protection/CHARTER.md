@@ -269,7 +269,7 @@ it. The local export is not a restorable backup; it counts for no gate (ADR
   [ADR 0029](decisions/0029-local-export-and-restore.md#decision)).
 - **What runs a backup is what was verified.** The backup image runs by signed
   digest, never by tag
-  ([Platform principles](../../principles/platform/README.md), Deploy what was verified).
+  ([Platform principles](../../principles/platform/README.md), Deploy often from one trusted release).
 - **A restore is proven live, when asked.** The restore spec is a
   `*.live.spec.ts` that touches a cluster only when requested
   ([Testing principles](../../principles/testing/README.md), Live tests are opt-in;
@@ -277,7 +277,7 @@ it. The local export is not a restorable backup; it counts for no gate (ADR
 - **Dark until proven.** The vps backup jobs ship behind `database-backups`
   and `openbao-snapshots`, off in every overlay; each turns on only through
   `harness flag activate` after a recorded live-run outcome
-  ([Platform principles](../../principles/platform/README.md), A flag activates only on live proof;
+  ([Platform principles](../../principles/platform/README.md), A feature activates in stages, each on proof;
   [ADR 0077](../../decisions/0077-live-proof-gates-activation-not-merge.md#decision)).
 
 ## Owned code

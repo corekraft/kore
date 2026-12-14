@@ -83,7 +83,7 @@ Do not promote until these hold:
    tree. That is a finding, not a regression: the constraint is in audit mode.
 3. A recorded audit shows zero violations for the environment, as ADR 0072
    requires, and the flag's live outcome is recorded before `workload-defaults-admission`
-   turns on ([A flag activates only on live proof](../principles/platform/flag-activates-only-on-live-proof.md)).
+   turns on ([A feature activates in stages, each on proof](../principles/platform/feature-activates-in-stages.md)).
 
 This change ran no live audit: the cluster was not reachable from the writer's
 environment. Its evidence is the gator suite (`mise run test-gatekeeper`) and the

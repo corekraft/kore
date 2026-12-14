@@ -241,11 +241,11 @@ items.
   ([Code principles](../../principles/code/README.md), Side effects behind an interface).
 - **Pinned.** External Secrets and OpenBao run at exact chart versions and
   images by digest ([Platform principles](../../principles/platform/README.md), Pin everything;
-  Deploy what was verified).
+  Deploy often from one trusted release).
 - **Dark until proven.** OpenBao, its seal and the per-suborg store ship behind
   `openbao` and `suborg-secret-store`, off in every overlay; each turns on only
   through `harness flag activate` after a recorded live-run outcome
-  ([Platform principles](../../principles/platform/README.md), A flag activates only on live proof;
+  ([Platform principles](../../principles/platform/README.md), A feature activates in stages, each on proof;
   [ADR 0077](../../decisions/0077-live-proof-gates-activation-not-merge.md#decision)).
 
 ## Owned code
