@@ -137,7 +137,7 @@ unless it restates a rule cited beside it.
   decided rule: a published chart is immutable, and Argo CD deploys only the
   digest `kore` recorded and signed
   ([ADR 0043](decisions/0043-platform-configuration-through-argo-cd.md#decision);
-  [AGENTS.md](../../principles/platform/README.md), Deploy what was verified).
+  [AGENTS.md](../../principles/platform/README.md), Deploy often from one trusted release).
 - **Operators outside the platform operators' group.** Restates a decided rule:
   Backstage's permission policy allows only members of `platform-operators` and
   denies a request with no identity
@@ -221,7 +221,7 @@ unless it restates a rule cited beside it.
   are immutable, `kore` records and signs each chart's digest, and Argo CD
   deploys only what was built from the repository
   ([ADR 0043](decisions/0043-platform-configuration-through-argo-cd.md#decision);
-  [AGENTS.md](../../principles/platform/README.md), Deploy what was verified).
+  [AGENTS.md](../../principles/platform/README.md), Deploy often from one trusted release).
 - **Backstage reads clusters as the user.** Its Kubernetes plugin uses the
   operator's OIDC token, so Kubernetes RBAC applies
   ([ADR 0111](decisions/0111-run-a-backstage-and-an-argo-cd-for-the-platform-organization-s-operators.md#decision)).

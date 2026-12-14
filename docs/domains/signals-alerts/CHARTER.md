@@ -95,7 +95,7 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
   an alert address set; without either, it does not load them, so they are not
   shown and no component evaluates them. The free-space series are still
   recorded. Turning the flag on waits for the vps live run to be recorded
-  (AGENTS.md, A flag activates only on live proof).
+  (AGENTS.md, A feature activates in stages, each on proof).
 - **Collector health alerts** (capability `collector-health-alerts`). The
   platform rule file holds five rules on the OpenTelemetry Collector's own
   metrics: down, queue near capacity, dropped data, refused data and exporter
@@ -162,7 +162,7 @@ nothing else from this domain:
   it.
 - It renders only behind the requesting domain's own flag, so with the flag off
   every render is byte-identical
-  ([Platform principles](../../principles/platform/README.md), A flag activates only on live proof).
+  ([Platform principles](../../principles/platform/README.md), A feature activates in stages, each on proof).
 - It reaches the operator only where the path itself is on: under
   `platform-portal` with an address set. Elsewhere it is inert.
 
@@ -271,7 +271,7 @@ nothing else from this domain:
   ([ADR 0128](decisions/0128-forward-fired-service-alerts-from-the-metrics-store-to-grafana-s-alert-manager.md#decision),
   kept by ADR 0177). A new alert renders behind its own flag, which turns on
   only through `harness flag activate` after a recorded live-run outcome
-  ([Platform principles](../../principles/platform/README.md), A flag activates only on live proof;
+  ([Platform principles](../../principles/platform/README.md), A feature activates in stages, each on proof;
   [ADR 0077](../../decisions/0077-live-proof-gates-activation-not-merge.md#decision)).
 - **Thresholds start provisional.** A default alert's thresholds are
   unmeasured until a soak tunes them, which is why it starts notify-only

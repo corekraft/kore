@@ -77,7 +77,7 @@ request, unless it restates a rule cited beside it.
   request. Images offers it through the platform workflow (#1565), and this
   domain consumes its signed candidates.
 - **Deploying by tag.** Never offered: images deploy by signed digest
-  ([Platform principles](../../principles/platform/README.md), Deploy what was verified).
+  ([Platform principles](../../principles/platform/README.md), Deploy often from one trusted release).
 - **Rolling an app back through Helm.** Not offered: Argo CD is the one owner
   of a delivered workload, so a rollback is a git revert
   ([Platform principles](../../principles/platform/README.md), One owner per resource). Platform
@@ -138,7 +138,7 @@ request, unless it restates a rule cited beside it.
 
 - **Deploy by signed digest.** Every delivered workload runs a signed digest,
   never a tag, and image admission still decides what runs
-  ([Platform principles](../../principles/platform/README.md), Deploy what was verified;
+  ([Platform principles](../../principles/platform/README.md), Deploy often from one trusted release;
   [ADR 0111](../portal/decisions/0111-run-a-backstage-and-an-argo-cd-for-the-platform-organization-s-operators.md#decision)).
 - **A release is a change in git.** A deploy is a merged change to this
   repository and Argo CD applies it; Kore never reconciles a delivered workload
@@ -152,7 +152,7 @@ request, unless it restates a rule cited beside it.
 - **Dark until proven.** A new delivery path ships behind a flag that is off in
   every overlay, and only `harness flag activate` turns it on after a recorded
   live-run outcome for that flag and environment
-  ([Platform principles](../../principles/platform/README.md), A flag activates only on live proof;
+  ([Platform principles](../../principles/platform/README.md), A feature activates in stages, each on proof;
   [ADR 0077](../../decisions/0077-live-proof-gates-activation-not-merge.md#decision)).
 - **A merge goes through the judge's path.** A delivery pull request merges only
   through the judge

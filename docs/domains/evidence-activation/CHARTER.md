@@ -81,7 +81,7 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
 ## Activation routes and exceptions
 
 The platform principle
-[A flag activates only on live proof](../../principles/platform/flag-activates-only-on-live-proof.md)
+[A feature activates in stages, each on proof](../../principles/platform/feature-activates-in-stages.md)
 keeps the short rule. This section keeps each route and each
 exception.
 
@@ -212,7 +212,7 @@ activates a flag in another (ADR 0194, Consequences).
 
 - **Only `harness flag activate` turns a platform flag on,** after a recorded
   verification outcome for that flag and environment
-  ([Platform principles](../../principles/platform/README.md), A flag activates only on live proof;
+  ([Platform principles](../../principles/platform/README.md), A feature activates in stages, each on proof;
   [ADR 0077](../../decisions/0077-live-proof-gates-activation-not-merge.md#decision)).
 - **A waiver is a source, not a result.** An owner waiver is recorded with the
   URL of the owner's comment and never claims a live run. A live run found for
@@ -221,7 +221,7 @@ activates a flag in another (ADR 0194, Consequences).
   ([ADR 0127](decisions/0127-an-owner-waiver-recorded-in-an-outcome-counts-as-proof-for-a-flag.md#decision)).
 - **A cluster-facing `no-behaviour-change` is never activated.** It has no flag,
   so it needs a live run before merge, and a waiver never reaches it
-  ([Platform principles](../../principles/platform/README.md), A flag activates only on live proof;
+  ([Platform principles](../../principles/platform/README.md), A feature activates in stages, each on proof;
   [ADR 0127](decisions/0127-an-owner-waiver-recorded-in-an-outcome-counts-as-proof-for-a-flag.md#decision)).
 - **Proof is runtime evidence.** A clearance needs evidence that the flag was
   active and its flagged behaviour worked at run time. A design, a plan or CI

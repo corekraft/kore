@@ -305,7 +305,7 @@ unless it restates a rule cited beside it.
   and only `harness flag activate` turns it on, after a recorded live-run
   outcome for that flag and environment. A cluster-facing
   `no-behaviour-change` has no flag, so it needs a live run before merge
-  ([Platform principles](../../principles/platform/README.md), A flag activates only on live proof;
+  ([Platform principles](../../principles/platform/README.md), A feature activates in stages, each on proof;
   [ADR 0077](../../decisions/0077-live-proof-gates-activation-not-merge.md#decision)).
 - **Pinned versions.** The Gateway API and agentgateway run at exact versions
   from `infra/catalog/versions.yaml`

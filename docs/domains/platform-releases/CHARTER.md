@@ -200,7 +200,7 @@ unless it restates a rule cited beside it.
   feeds a local proof only. A proof on it counts for activation only when its
   chart digests equal the release lock's; any difference means a new proof
   ([ADR 0138](decisions/0138-publish-signed-configuration-charts-from-main-for-local-proofs.md#decision);
-  [AGENTS.md](../../principles/platform/README.md), Deploy what was verified).
+  [AGENTS.md](../../principles/platform/README.md), Deploy often from one trusted release).
 - **A chart version names its content.** A version is
   `0.0.0-<12 hex of the staged chart tree's sha256>`. A version that already
   exists is never pushed again, and a push whose digest differs from the
@@ -227,7 +227,7 @@ unless it restates a rule cited beside it.
 - **Dark until proven.** A change to how a release recovers or is sized ships
   behind a flag that is off in every overlay. Only `harness flag activate` turns
   it on, after a recorded live-run outcome for that flag and environment
-  ([Platform principles](../../principles/platform/README.md), A flag activates only on live proof;
+  ([Platform principles](../../principles/platform/README.md), A feature activates in stages, each on proof;
   [ADR 0077](../../decisions/0077-live-proof-gates-activation-not-merge.md#decision)).
 - **Status and drift never mutate.** `kore platform status`, the chart version
   rows and `harness platform rollout-drift` only read
