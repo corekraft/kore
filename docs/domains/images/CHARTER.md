@@ -201,8 +201,7 @@ none goes to the batched refusal brief #2306.
   identities** ([ADR 0058](decisions/0058-registry-transport-tls.md#decision);
   [ADR 0034](decisions/0034-registry-authentication-and-authorization.md#decision)).
 - **Registry credentials stream, never sit on disk or in git in plaintext**
-  ([Platform principles](../../principles/platform/README.md), Secrets never touch disk or git in
-  plaintext; [ADR 0034](decisions/0034-registry-authentication-and-authorization.md#decision)).
+  ([Platform principles](../../principles/platform/README.md), Secrets live only in the secrets store; [ADR 0034](decisions/0034-registry-authentication-and-authorization.md#decision)).
   The cosign kubeconfig reads from a file descriptor
   ([ADR 0087](decisions/0087-cosign-reads-the-pinned-kubeconfig-from-a-file-descriptor.md#decision)).
 - **Every chart image is digest-pinned and approved.** The mirror copies each

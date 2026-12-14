@@ -13,7 +13,7 @@ guidance ([Enforcement](../README.md#enforcement)).
 - **[Pin everything](pin-everything.md).** Each input that Kore builds or runs has an exact version and a record that traces it, configuration included. An upgrade changes the record and carries its compatibility evidence. One recorded exception.
 - **[Applications use open standards](open-standards.md).** Each Kore platform component and each hosted app uses open standards, such as OpenTelemetry, the Kubernetes API, the Gateway API and OCI. Kore makes each vendor concept a domain capability, and each environment selects the vendor.
 - **[Deploy often from one trusted release](deploy-often-from-one-trusted-release.md).** A deployment is mechanical and changes no behaviour that users see. Each commit builds once, and the Kore API generates the chart from its data. Each environment runs the same release after a healthy run in the one before. _Audited: `image-digest`._
-- **[Secrets never touch disk or git in plaintext](no-plaintext-secrets.md).** Encrypt at rest, stream plaintext through stdin only; two recorded exceptions. _Enforced: `secret-path`, `sops-plaintext`._
+- **[Secrets live only in the secrets store](secrets-live-in-the-store.md).** The secrets store holds each secret value, encrypted and versioned. The platform injects each value into the app runtime, and no value appears in output. Recorded exceptions only. _Enforced: `secret-path`, `sops-plaintext`._
 - **[Audit before enforce](audit-before-enforce.md).** New policies start in audit mode; the loop may move a guardrail to enforce.
 - **[Fail closed](fail-closed.md).** Admission stays closed until every prerequisite proves ready.
 

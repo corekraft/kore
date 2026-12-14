@@ -1,0 +1,42 @@
+# Secrets live only in the secrets store
+
+A secret is part of the application, like its image and its configuration.
+Each secret has a version, and the application release names each secret by
+its reference and version
+([Pin everything](pin-everything.md)).
+
+The secrets store holds every secret value in one place. The store encrypts
+each value at rest. A secret value does not exist outside the store, in
+plaintext or encrypted. This includes git, workstations, agent hosts, node
+disks and CI runners. An encrypted backup of the store is part of the store.
+
+The secrets store is an abstraction on an open standard
+([Applications use open standards](open-standards.md)). OpenBao is one
+implementation of the store. Kore runs OpenBao as a platform application, as
+it runs Keycloak. Applications and Kore components use only the store, never
+the implementation.
+
+The platform operator injects the secret versions that a release names into
+the runtime of that application. Only that application receives the value.
+
+An application puts a new secret version into the store through a Kore API.
+The value goes directly to the store. It does not go through the Kore
+repository or through the repository of the application.
+
+A secret value never appears in output. This includes agent transcripts, pull
+request evidence, logs, telemetry, errors and ledger files.
+
+These rules apply to the platform components of Kore and to each application
+that Kore hosts.
+
+Only a key that the platform needs before the store can serve can exist
+outside the store. An example is the key that unlocks the store. Each such key
+is a recorded exception. Its decision names where the key is, who can read it
+and how it rotates. The recorded exceptions are:
+
+- [The OpenBao static seal key is a recorded exception to no plaintext on disk](../../domains/secrets/decisions/0168-the-openbao-static-seal-key-is-a-recorded-exception-to-no-plaintext-on-disk.md)
+- [The k3s on-disk Secrets key is a second recorded exception to no plaintext on disk](../../domains/secrets/decisions/0261-the-k3s-on-disk-secrets-key-is-a-second-recorded-exception-to-no-plaintext-on-disk.md)
+
+_Enforced: `secret-path`, `sops-plaintext`._
+
+Part of the [Platform principles](README.md).

@@ -274,9 +274,8 @@ questions).
 - **Change evidence** is platform-wide
   ([ADR 0195](../../decisions/0195-every-pull-request-carries-evidence-tied-to-its-head-commit.md#decision)).
   It is neither this domain's nor Evidence and activation's.
-- **Secrets** owns the rule that no secret value touches disk or git in
-  plaintext ([Platform principles](../../principles/platform/README.md), Secrets never touch disk or
-  git in plaintext). This domain owns the CI scan that checks commits
+- **Secrets** owns the rule that each secret value lives only in the secrets
+  store ([Platform principles](../../principles/platform/README.md), Secrets live only in the secrets store). This domain owns the CI scan that checks commits
   ([ADR 0197](decisions/0197-a-pull-request-secret-scan-reads-only-the-commits-it-adds.md#decision))
   and the guards that block a secret path, which [Secrets](../secrets/CHARTER.md)
   names as this domain's and which enforce its rule for agents.

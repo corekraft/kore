@@ -117,8 +117,7 @@ items.
   returns a plaintext value
   ([ADR 0009](decisions/0009-encrypted-secrets-through-external-secrets.md#decision),
   plaintext values are never printed;
-  [AGENTS.md](../../principles/platform/README.md), Secrets never touch disk or git in
-  plaintext).
+  [AGENTS.md](../../principles/platform/README.md), Secrets live only in the secrets store).
 - **A cloud provider's secret manager.** Not offered today; it would come as a
   filed capability request. ADR 0009 says managed environments replace the
   store's implementation with a provider secret manager, and none is wired:
@@ -201,8 +200,7 @@ items.
 - **No plaintext on disk or in git.** Secrets are encrypted at rest, and
   plaintext moves only through stdin, from `sops` into `kubectl`. The one
   recorded exception is the vps OpenBao static seal key
-  ([Platform principles](../../principles/platform/README.md), Secrets never touch disk or git
-  in plaintext;
+  ([Platform principles](../../principles/platform/README.md), Secrets live only in the secrets store;
   [ADR 0009](decisions/0009-encrypted-secrets-through-external-secrets.md#decision)).
 - **No value in Helm values, output or errors.** A plaintext value is never
   passed as a Helm value or printed, and rendered output, dry runs and errors

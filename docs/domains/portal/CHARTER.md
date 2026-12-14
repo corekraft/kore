@@ -143,10 +143,8 @@ unless it restates a rule cited beside it.
   denies a request with no identity
   ([ADR 0180](decisions/0180-backstage-reads-the-argo-cd-view-as-its-own-service-account-gated-by-the-operators-policy.md#decision)).
 - **Argo CD or Backstage holding a plaintext secret.** Restates a rule:
-  secrets never touch disk or git in plaintext, and a credential is streamed
-  through stdin
-  ([Platform principles](../../principles/platform/README.md), Secrets never touch disk or git in
-  plaintext).
+  every secret value lives only in the secrets store
+  ([Platform principles](../../principles/platform/README.md), Secrets live only in the secrets store).
 - **Rolling back an Argo CD-owned release through Helm.** Not offered: the
   refusal of that rollback belongs to Platform releases (#1541, #2122), which
   owns the rule. This domain runs the Argo CD that owns the release, and it
@@ -233,11 +231,10 @@ unless it restates a rule cited beside it.
 - **Only the platform operators' group may change Argo CD.** Its Keycloak group
   is the one that may change the platform Argo CD
   ([ADR 0043](decisions/0043-platform-configuration-through-argo-cd.md#decision)).
-- **Secrets never touch disk or git in plaintext.** Credentials reach Argo CD and
+- **Secrets live only in the secrets store.** Credentials reach Argo CD and
   Backstage through the cluster, and nothing here writes a credential to a file
   or to git
-  ([Platform principles](../../principles/platform/README.md), Secrets never touch disk or git in
-  plaintext).
+  ([Platform principles](../../principles/platform/README.md), Secrets live only in the secrets store).
 - **Changes behind a flag go live only by activation.** Both flags this domain
   reads, `platform-portal` and `platform-argocd-delivery`, are off wherever no
   recorded outcome turns them on, and only `harness flag activate` turns one on,

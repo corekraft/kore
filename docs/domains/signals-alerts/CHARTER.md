@@ -263,8 +263,7 @@ nothing else from this domain:
   ([ADR 0128](decisions/0128-forward-fired-service-alerts-from-the-metrics-store-to-grafana-s-alert-manager.md#decision):
   "an alert address is set at run time"), and the SMTP login reaches its
   Secret through stdin only
-  ([Platform principles](../../principles/platform/README.md), Secrets never touch disk or git
-  in plaintext).
+  ([Platform principles](../../principles/platform/README.md), Secrets live only in the secrets store).
 - **The path ships dark.** The contact point, the policy and the sidecar exist
   only under `platform-portal` with an address set, and every other
   environment renders as before

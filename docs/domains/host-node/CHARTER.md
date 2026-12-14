@@ -272,8 +272,7 @@ items.
   [ADR 0142](decisions/0142-the-vps-environment-targets-the-persistent-k3s-node-as-a-managed-cluster.md#context)).
 - **The registry CA's key never leaves the cluster.** The node reads only the
   public `ca.crt` and refuses a value holding a private key
-  ([Platform principles](../../principles/platform/README.md), Secrets never touch disk or git in
-  plaintext;
+  ([Platform principles](../../principles/platform/README.md), Secrets live only in the secrets store;
   [ADR 0142](decisions/0142-the-vps-environment-targets-the-persistent-k3s-node-as-a-managed-cluster.md#consequences)).
 - **Provider specifics stay in the vps overlay, and it validates before any
   mutation.** The overlay is checked in CI beside `local` and

@@ -173,8 +173,7 @@ and the image tag reuse and registry tag pruning that ADR 0094 also decides
   [ADR 0176](../names-certificates/decisions/0176-the-kore-local-listener-and-the-8443-mapping-are-removed.md#decision)).
 - **Local secrets are never plaintext on disk or in git.** The local SOPS
   documents are encrypted at rest
-  ([Platform principles](../../principles/platform/README.md), Secrets never touch disk or git in
-  plaintext).
+  ([Platform principles](../../principles/platform/README.md), Secrets live only in the secrets store).
 
 ## Owned code
 

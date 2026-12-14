@@ -226,8 +226,7 @@ it. The local export is not a restorable backup; it counts for no gate (ADR
 
 - **Never plaintext on disk.** An export or a backup is encrypted in memory
   before anything is written; only ciphertext and its manifest reach a disk
-  ([Platform principles](../../principles/platform/README.md), Secrets never touch disk or git in
-  plaintext;
+  ([Platform principles](../../principles/platform/README.md), Secrets live only in the secrets store;
   [ADR 0029](decisions/0029-local-export-and-restore.md#decision)).
 - **Kore never reads a key.** A restore hands `age` the identity file, and
   `age` reads it
