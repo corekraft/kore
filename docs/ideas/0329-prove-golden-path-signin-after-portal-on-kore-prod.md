@@ -24,4 +24,4 @@ outcome: confirmed
 - Evidence: https://github.com/corekraft/kore/issues/4955#issuecomment-7686093914
 - Recorded: 2026-12-14
 
-Prod install head 8d1c542f8155cb3c40dcb3601776abfc395a1ed4, never merged. The run platform up exited 0 from 02:38:25Z to 02:54:39Z. A fresh browser profile ends on the Keycloak login form. The first operator user signs in and lands on the board. The call /api/whoami answers 200, and POST /api/tiles answers 201. Limit: the board header shows Digest no digest, which is expected today.
+Prod install head 8d1c542f8155cb3c40dcb3601776abfc395a1ed4, never merged. The run platform up exited 0 from 02:38:25Z to 02:54:39Z. A fresh browser profile ends on the Keycloak login form. The first operator user signs in and lands on the board. The call /api/whoami answers 200, and POST /api/tiles answers 201. A script typed the password, and no person typed it. Limit: the board header shows Digest no digest, which is expected today.
