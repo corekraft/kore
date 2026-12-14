@@ -9,7 +9,7 @@ capabilities:
       title: A flag turns on only from recorded proof for its environment,
       status: decided,
       flag: none,
-      flag-reason: "The gate every platform flag passes through: developer tooling outside any cluster, which the judge precheck treats as no-behaviour-change (ADR 0099), built with ADR 0077; no flag can guard the tool that turns flags on",
+      flag-reason: "The gate every platform flag passes through: developer tooling outside any cluster, which the judge precheck treats as no-behaviour-change (“The judge precheck treats developer tooling as no behaviour change”), built with “Live proof gates activation, not merge”; no flag can guard the tool that turns flags on",
       products:
         [
           evidence-activation,
@@ -42,7 +42,7 @@ capabilities:
       title: One recorded clearance turns a flag on in every non-local environment,
       status: decided,
       flag: none,
-      flag-reason: "Developer tooling outside any cluster (ADR 0099): flag activate reads the clearance on the agents' host, and each flag it clears still turns on only through its own activation",
+      flag-reason: "Developer tooling outside any cluster (“The judge precheck treats developer tooling as no behaviour change”): flag activate reads the clearance on the agents' host, and each flag it clears still turns on only through its own activation",
       products: [evidence-activation, ship-an-app],
       items: [1989, 2022, 2233],
       decided-by: [188, 194],
