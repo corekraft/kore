@@ -22,7 +22,7 @@ test("the catalog declares app-image-ghcr-pull for nonprod and prod only, needin
 });
 
 test.each([
-  ["nonprod", false],
+  ["nonprod", true],
   ["prod", true],
 ])(
   "the %s overlay names app-image-ghcr-pull and sets it to %s",

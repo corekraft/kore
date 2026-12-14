@@ -21,10 +21,10 @@ test.each(["portal-staged-install", "golden-path-signin-after-portal"])(
 );
 
 test.each(["portal-staged-install", "golden-path-signin-after-portal"])(
-  "the nonprod overlay declares %s off, so the flag applies there and stays off until a later change turns it on",
+  "the nonprod overlay declares %s on",
   async (name) => {
     const { environment } = await loadRepository("nonprod");
-    expect(environment.features?.[name]).toBe(false);
+    expect(environment.features?.[name]).toBe(true);
   },
 );
 

@@ -76,12 +76,12 @@ test("the environment's feature value reaches the chart as features.keycloak-pub
   assert.ok(publicRouteDocument(await render(args)));
 });
 
-test("the flag is off in every environment overlay but prod, which turns it on, so only prod renders the public route", async () => {
+test("the flag is on in nonprod and prod overlays, and off in other overlays", async () => {
   for (const name of environments) {
     const repository = await loadRepository(name);
     assert.equal(
       repository.environment.features?.[publicRouteFlag] === true,
-      name === "prod",
+      name === "nonprod" || name === "prod",
       `the ${name} overlay turns ${publicRouteFlag} on`,
     );
   }
