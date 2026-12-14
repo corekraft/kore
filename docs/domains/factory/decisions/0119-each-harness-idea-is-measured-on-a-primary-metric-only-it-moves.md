@@ -1,6 +1,6 @@
 ---
 status: accepted
-summary: Refines "The delivery loop's role set" and plan 12 Step 3: each harness idea names a primary metric only it moves, read from events the changed code does not write; metrics several ideas move are guard metrics that must not worsen; two ideas with one primary open their windows in sequence; no outcome is read until idea attribution holds among role sessions.
+summary: Refines "The delivery loop's role set" and the Self-Improving Loop Plan step "Auto-Approve and Auto-Revert": each harness idea names a primary metric only it moves, read from events the changed code does not write; metrics several ideas move are guard metrics that must not worsen; two ideas with one primary open their windows in sequence; no outcome is read until idea attribution holds among role sessions.
 date: 2026-11-16
 last-verified: 2026-11-17
 ---
@@ -9,11 +9,11 @@ last-verified: 2026-11-17
 
 Source: [`infra/plans/12-self-improving-loop.md` § Step 3](../../../../infra/plans/12-self-improving-loop.md#step-3-auto-approve-and-auto-revert)
 
-Refines: [The delivery loop's role set](0117-the-delivery-loop-s-role-set.md) (the qualifier) and plan 12 Step 3 (auto-revert).
+Refines: [The delivery loop's role set](0117-the-delivery-loop-s-role-set.md) (the qualifier) and [Auto-Approve and Auto-Revert, in the Self-Improving Loop Plan](../../../../infra/plans/12-self-improving-loop.md#step-3-auto-approve-and-auto-revert) (auto-revert).
 
 ## Context
 
-Plan 12 Step 3 reverts a harness idea automatically when its outcome refutes
+[Auto-Approve and Auto-Revert, in the Self-Improving Loop Plan](../../../../infra/plans/12-self-improving-loop.md#step-3-auto-approve-and-auto-revert) reverts a harness idea automatically when its outcome refutes
 it, and [The delivery loop's role set](0117-the-delivery-loop-s-role-set.md)'s qualifier only checks that an idea's metric is in the flow
 report with a trailing average. Ideas 0007 to 0016 showed what that leaves
 open:

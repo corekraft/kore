@@ -23,7 +23,7 @@ The vision ships Backstage and Argo CD out of the box. A single shared
 Backstage relies on each plugin to enforce access, and plugins that call other
 systems with platform credentials can leak data between tenants. A single
 shared Argo CD would hold deploy rights to every tenant's namespaces. Today Helm
-and the catalog own every release ([Give each upstream tool one responsibility](../../../decisions/0002-tool-responsibility-boundaries.md), [Declare releases, ownership, and versions in the catalog](../../catalog-engine/decisions/0011-catalog-owned-releases-and-versions.md)), and Plan 1 deferred
+and the catalog own every release ([Give each upstream tool one responsibility](../../../decisions/0002-tool-responsibility-boundaries.md), [Declare releases, ownership, and versions in the catalog](../../catalog-engine/decisions/0011-catalog-owned-releases-and-versions.md)), and the [Local Kubernetes Platform Initialization Plan](../../../../infra/plans/1-initialize.md) deferred
 GitOps.
 
 ## Decision

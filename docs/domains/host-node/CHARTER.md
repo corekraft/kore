@@ -359,7 +359,7 @@ Filed while drafting this charter:
 ## Open questions
 
 - **Two windows in the data.** The owner settled one maintenance window owned
-  by this domain (plan 18, Domain map decisions, closing #1501). The k3s
+  by this domain (the [Product Lanes Plan](../../../infra/plans/18-product-lanes.md), Domain map decisions, closing #1501). The k3s
   window in `infra/hosts/vps/inventory.yaml` is every Sunday at 03:00 UTC,
   `confirmed: true`, as the owner answered on #2594 (#1500). The kernel reboot
   ticket #1539 proposed Sunday 04:00 in the owner's time; the inventory's

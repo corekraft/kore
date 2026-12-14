@@ -15,7 +15,7 @@ CI `check` never starts a cluster, so `kore local up` from clean and the
 opt-in integration suites ran only by hand (retro finding 6). A hung `helm`,
 `kubectl` or suite also held its caller until an outer limit, with no named
 cause. The nightly purges the `kore-local` profile, and a k3d cluster with the
-platform stack needs real memory: plan 9 measured k3s peaking at 6.7 GiB.
+platform stack needs real memory: the [k3d Local Cluster Plan](../../../../infra/plans/9-k3d-local-cluster.md) measured k3s peaking at 6.7 GiB.
 
 ## Decision
 

@@ -15,7 +15,7 @@ Refines: [Run a Backstage and an Argo CD for the platform organization's operato
 
 [Run a Backstage and an Argo CD for the platform organization's operators](0111-run-a-backstage-and-an-argo-cd-for-the-platform-organization-s-operators.md)
 had Backstage's Kubernetes plugin read clusters as the signed-in user, with
-their Keycloak token, so Kubernetes RBAC applied. A live check of plan 15 Step 6
+their Keycloak token, so Kubernetes RBAC applied. A live check of [Platform Keycloak and Backstage, in the Next Horizon: Services as First-Class Objects Plan](../../../../infra/plans/15-next-horizon.md#step-6-platform-keycloak-and-backstage)
 item 3 found that the local k3d apiserver sets no OIDC argument, so it cannot
 accept that token, and the platform's only cluster is created before its Keycloak
 and local CA exist. Making the apiserver accept the realm would need a cluster

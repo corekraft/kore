@@ -27,7 +27,7 @@ domain was bought.
 
 The domain is not a secret: public DNS, certificate transparency and the public
 hostnames reveal it. The rule is hygiene, so the repository stays
-domain-agnostic. The alert address already works this way: plan 15 supplies
+domain-agnostic. The alert address already works this way: the [Next Horizon: Services as First-Class Objects Plan](../../../../infra/plans/15-next-horizon.md) supplies
 `KORE_ALERT_EMAIL_ADDRESSES` only at run time, and `alert-email.ts` lets the
 variable override the overlay field and names both in its error.
 

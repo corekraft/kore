@@ -1,6 +1,6 @@
 ---
 status: done
-summary: Superseded 2026-12-09 by the Undercurrent on corekraft.ca Plan (infra/plans/23-undercurrent-on-corekraft.md). Accepted 2026-12-01. Work the open backlog in tiers ranked from docs/domains/ranking.yaml (value times two when urgent), labelled tier:0 to tier:4 on GitHub, then the backlog tiers tier:5 to tier:10 added 2026-12-02; every other open ticket is paused, and plan 18's lanes are on hold until the tiers clear.
+summary: Superseded 2026-12-09 by the Undercurrent on corekraft.ca Plan (infra/plans/23-undercurrent-on-corekraft.md). Accepted 2026-12-01. Work the open backlog in tiers ranked from docs/domains/ranking.yaml (value times two when urgent), labelled tier:0 to tier:4 on GitHub, then the backlog tiers tier:5 to tier:10 added 2026-12-02; every other open ticket is paused, and the Product Lanes Plan's lanes are on hold until the tiers clear.
 last-verified: 2026-12-04
 ---
 
@@ -14,10 +14,10 @@ last-verified: 2026-12-04
 
 On 2026-12-01 the backlog held 320 open issues across 16 domains, five dormant
 domains and the factory. About 120 were paused or held behind `horizon:then`,
-and the plan 18 lanes worked whatever their product's queue offered, so the
+and the [Product Lanes Plan](18-product-lanes.md) lanes worked whatever their product's queue offered, so the
 capabilities the owner ranked highest were not the ones moving.
 
-This plan puts the plan 18 lanes on hold and works the backlog by tier. A tier
+This plan puts the [Product Lanes Plan](18-product-lanes.md) lanes on hold and works the backlog by tier. A tier
 is a set of capabilities with the same computed priority: each capability's
 value in [`docs/domains/ranking.yaml`](../../docs/domains/ranking.yaml),
 doubled when its time criticality is urgent (`tools/harness/src/plan/ranking.ts`).
@@ -84,10 +84,10 @@ is an absolute token count. This value overrides `/autocompact`, `--autocompact`
 
 ### Plan and labels
 
-- Plan 19 is the lead's plan.
+- This plan is the lead's plan.
 - Pass `--plan 19` to each `plan` command.
-- Plan 20 is closed (owner, 2026-12-03). The open plan 20 tickets #2947 and
-  #3076 are not plan 19 work unless the owner gives them a tier.
+- The [No Code Comments Plan](20-no-code-comments.md) is closed (owner, 2026-12-03). Its open tickets #2947 and
+  #3076 are not work of this plan unless the owner gives them a tier.
 - A tier ticket is a ticket with a label from `tier:0` to `tier:10`. Each tier
   ticket carries exactly one such label.
 - Each other open ticket carries `paused`. The exception is #1923, the owner's
@@ -216,16 +216,16 @@ after the main session on the Mac records the outcome. A cluster-facing
   comment.
 - Close a concept that a spec replaced. Name the spec in the closing comment.
 
-### Plan 18 and AGENTS.md
+### Product Lanes Plan and AGENTS.md
 
-- Plan 18 is on hold. The frontmatter of plan 18 stays `status: active`,
+- The [Product Lanes Plan](18-product-lanes.md) is on hold. Its frontmatter stays `status: active`,
   because the status of a plan is only `active` or `done`.
-- Plan 18 rules apply where this plan says nothing. The tiers set the order of
-  the work, not the plan 18 lanes.
-- An open plan 18 pull request for a tier ticket becomes the pull request of
+- The [Product Lanes Plan](18-product-lanes.md) rules apply where this plan says nothing. The tiers set the order of
+  the work, not the lanes of the [Product Lanes Plan](18-product-lanes.md).
+- An open pull request of the [Product Lanes Plan](18-product-lanes.md) for a tier ticket becomes the pull request of
   that ticket.
-- Make an open plan 18 pull request for a `paused` ticket a draft. Comment
-  `held by plan 19` on that pull request. Close no open plan 18 pull request.
+- Make an open pull request of the [Product Lanes Plan](18-product-lanes.md) for a `paused` ticket a draft. Comment
+  `held by plan 19` on that pull request. Close no open pull request of the [Product Lanes Plan](18-product-lanes.md).
 - AGENTS.md applies unchanged.
 
 ## How to Run One Item
@@ -1096,7 +1096,7 @@ Next line.
 
 ### Step 0: Hold and Relabel
 
-- [x] Hold the plan 18 lanes: deliver-2676 finishes its in-flight writer and
+- [x] Hold the [Product Lanes Plan](18-product-lanes.md) lanes: deliver-2676 finishes its in-flight writer and
       stops (2026-12-01).
 - [x] Create `tier:0` to `tier:4` and label 176 open tickets; remove `paused`
       and `horizon:then` from them (2026-12-01).
@@ -1165,7 +1165,7 @@ workload-autoscaling also score 26 but are already decided in their domains'
       #2703 and #2704), #2714, #1998, #1632, #1634, #1628, #1645, #1648, #1651,
       #1640, #1678, #1622, #1611, #1612, #1623 to #1626, #1653, #1675, #2706 to
       #2707, #2554, #1194, #1195, #2509, #2067, #1404.
-- [ ] The plan 13 gateway flags (ingress-agentgateway,
+- [ ] The [agentgateway Ingress Plan](13-agentgateway-ingress.md) gateway flags (ingress-agentgateway,
       gateway-class-change-release, gateway-rollback-order,
       agentgateway-mesh-enrollment) have recorded outcomes. Only the owner
       activates a flag (product-lead rule 7). Run no `harness flag activate`.

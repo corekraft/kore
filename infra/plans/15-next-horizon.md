@@ -1,6 +1,6 @@
 ---
 status: done
-summary: Deliver the vision's Next horizon, services as first-class objects delivered from git that scale, in seven steps from accepting the Next ADRs to an outcome against every Next "Done when" clause; it starts now: the owner waived both start gates (plan 14 Step 4 merging, the Now footprint baseline) on 2026-11-14 and took them as debt #659.
+summary: Deliver the vision's Next horizon, services as first-class objects delivered from git that scale, in seven steps from accepting the Next ADRs to an outcome against every Next "Done when" clause; it starts now: the owner waived both start gates (the Test Tiers Plan step "Gate the Release and Lift the Pause" merging, the Now footprint baseline) on 2026-11-14 and took them as debt #659.
 last-verified: 2026-11-23
 ---
 
@@ -11,21 +11,21 @@ last-verified: 2026-11-23
 The vision's Next horizon is "A service is a first-class object, delivered from
 git, and it scales"
 ([`docs/vision.md` § Horizons](https://github.com/corekraft/kore-vision/blob/main/docs/vision.md#horizons)). No other plan
-delivers it: plan 2 covers Now, and plans 3–14 are harness, k3d, agentgateway
+delivers it: the [Local Kubernetes Platform Implementation Plan](2-implementation.md) covers Now, and the plans after it, from the [Agent Harness Plan](3-agent-harness.md) to the [Test Tiers Plan](14-test-tiers.md), are harness, k3d, agentgateway
 and test work. This plan gives Next ordered steps, exit criteria and an
 outcome. Terms follow [`GLOSSARY.md`](../../GLOSSARY.md). Tracking issue: #616.
 
-**Start gates waived.** Two start gates were set: plan 14 Step 4 merged, and
+**Start gates waived.** Two start gates were set: [Gate the Release and Lift the Pause, in the Test Tiers Plan](14-test-tiers.md#step-4-gate-the-release-and-lift-the-pause) merged, and
 the Now footprint baseline recorded (#614). On 2026-11-14 the owner waived both
 and took them as debt, filed as #659; no step is blocked on either.
 
-1. **Plan 14 Step 4.** Its #405 live responsiveness run is owed as debt (#659).
+1. **[Gate the Release and Lift the Pause, in the Test Tiers Plan](14-test-tiers.md#step-4-gate-the-release-and-lift-the-pause).** Its #405 live responsiveness run is owed as debt (#659).
    The default of two workers shipped in #598.
 2. **The Now footprint baseline** (#614). Vision-grill Q1 wanted it first, so
    the components Next adds are weighed against a measured budget, the way
-   [plan 9](9-k3d-local-cluster.md)'s Machine load section measured the
+   the [k3d Local Cluster Plan](9-k3d-local-cluster.md)'s Machine load section measured the
    machine. The baseline is recorded in
-   [plan 2](2-implementation.md) (2026-11-15, #623). The headroom threshold is
+   the [Local Kubernetes Platform Implementation Plan](2-implementation.md) (2026-11-15, #623). The headroom threshold is
    still the owner's call.
 
 The Next ADRs stay `proposed` until Step 1 accepts them (vision-grill Q2).
@@ -86,7 +86,7 @@ and is not part of Next.
      [Run a Keycloak for the platform organization's operators](../../docs/domains/identity/decisions/0113-run-a-keycloak-for-the-platform-organization-s-operators.md) and
      [Deliver platform configuration through the platform Argo CD](../../docs/domains/portal/decisions/0043-platform-configuration-through-argo-cd.md),
      which stay `proposed` meanwhile. A cloud runner is a separate decision.
-     This replaces the 2026-11-14 threshold, which was set from the plan 2
+     This replaces the 2026-11-14 threshold, which was set from the [Local Kubernetes Platform Implementation Plan](2-implementation.md)
      baseline; the revisit list is the three Next ADRs above.
 - **Before every live proof (#1349, #1354, #1355).** Two checks, both offline
   and with no cluster, so a run tests the change and not a stale published chart:
@@ -112,9 +112,9 @@ and is not part of Next.
   and `backstage-image.lock.json`. Only a tag-ref `release.yaml` run publishes
   them. The owner approved dispatching the release; the proofs follow once the
   locks exist. Nothing is ticked until then.
-- **Plan 14 Step 4 responsiveness run (debt #659).** The #405 run is recorded
+- **[Gate the Release and Lift the Pause, in the Test Tiers Plan](14-test-tiers.md#step-4-gate-the-release-and-lift-the-pause) responsiveness run (debt #659).** The #405 run is recorded
   on #405: zero failed probes, p95 864 ms under heavy load. The footprint
-  baseline is recorded in [plan 2](2-implementation.md) (2026-11-15, #623).
+  baseline is recorded in the [Local Kubernetes Platform Implementation Plan](2-implementation.md) (2026-11-15, #623).
 
 ## Step 1: Accept the Next ADRs
 
@@ -131,7 +131,7 @@ changes no cluster resource.
       [Run a Backstage and an Argo CD for the platform organization's operators](../../docs/domains/portal/decisions/0111-run-a-backstage-and-an-argo-cd-for-the-platform-organization-s-operators.md);
       0041 keeps the Then part.
 - [x] **Check the footprint** (estimate recorded, measured baseline recorded
-      in [plan 2](2-implementation.md)). Weigh each component-adding ADR against the
+      in the [Local Kubernetes Platform Implementation Plan](2-implementation.md)). Weigh each component-adding ADR against the
       recorded Now baseline (#614): the platform Keycloak of
       [Run a Keycloak for the platform organization's operators](../../docs/domains/identity/decisions/0113-run-a-keycloak-for-the-platform-organization-s-operators.md), the
       platform Backstage of [Run a Backstage and an Argo CD for the platform organization's operators](../../docs/domains/portal/decisions/0111-run-a-backstage-and-an-argo-cd-for-the-platform-organization-s-operators.md), and the platform Argo CD of
@@ -155,12 +155,12 @@ changes no cluster resource.
         request total is a floor, because Istio, Crossplane, Gatekeeper,
         external-secrets, CloudNativePG, agentgateway and the OpenTelemetry
         components declare no requests.
-      - **Headroom is already thin.** [Plan 9](9-k3d-local-cluster.md) measured
+      - **Headroom is already thin.** the [k3d Local Cluster Plan](9-k3d-local-cluster.md) measured
         the k3s server at 3.7 GiB on average and 6.7 GiB at peak of an
         11.68 GiB Docker VM, with swap in use, so the three additions could
         breach it.
       - **The measured baseline is recorded** in
-        [plan 2](2-implementation.md) (2026-11-15, #614, #623). A breach is
+        the [Local Kubernetes Platform Implementation Plan](2-implementation.md) (2026-11-15, #614, #623). A breach is
         revisited while the ADRs are still `proposed`; [Run a Backstage and an Argo CD for the platform organization's operators](../../docs/domains/portal/decisions/0111-run-a-backstage-and-an-argo-cd-for-the-platform-organization-s-operators.md), [Run a Keycloak for the platform organization's operators](../../docs/domains/identity/decisions/0113-run-a-keycloak-for-the-platform-organization-s-operators.md) and
         [Deliver platform configuration through the platform Argo CD](../../docs/domains/portal/decisions/0043-platform-configuration-through-argo-cd.md) were accepted without it by the owner's waiver (#659).
 
@@ -220,7 +220,7 @@ Safety pattern: `feature-flagged` (`autoscaling-defaults`, off in `local`).
       because a pod started cold.
 
       - 2026-11-15 not provable: no project command exists (owner decision 2026-11-15, no command scales a BFF 1 to N under load and back while counting failed requests; tracked on [#616](https://github.com/corekraft/kore/issues/616)). Not ticked.
-      - 2026-11-18 command added ([#1114](https://github.com/corekraft/kore/issues/1114)): `npm run test:live:golden-path-load` in `tools/kore` scales the BFF out and back under the golden-path load and fails on any failed request ([plan 13](13-agentgateway-ingress.md#golden-path-route-set)). One live run is owed, on an idle host with `autoscaling-defaults` on and the BFF delivered through Argo CD, recorded on #1114 with its host record. Not ticked.
+      - 2026-11-18 command added ([#1114](https://github.com/corekraft/kore/issues/1114)): `npm run test:live:golden-path-load` in `tools/kore` scales the BFF out and back under the golden-path load and fails on any failed request (the [agentgateway Ingress Plan](13-agentgateway-ingress.md#golden-path-route-set)). One live run is owed, on an idle host with `autoscaling-defaults` on and the BFF delivered through Argo CD, recorded on #1114 with its host record. Not ticked.
 
 ### Exit Criteria
 
@@ -346,10 +346,10 @@ Safety pattern: `no-behaviour-change` (records only).
       - 2026-11-20 built, live proof owed: the delivery-stage timer is merged as a live test task (#1299, `npm run test:live:delivery-stage`, not a `kore` subcommand). Its recorded run is [#1113](https://github.com/corekraft/kore/issues/1113), held until the next Service change merges to main; that run's one-line summary goes here. Not ticked.
 
 - [x] Record the golden-path frontend's p95 at the Gateway with
-      [plan 13](13-agentgateway-ingress.md)'s load harness, which already
+      the [agentgateway Ingress Plan](13-agentgateway-ingress.md)'s load harness, which already
       computes p95.
 
-      - 2026-11-18 route set added ([#1114](https://github.com/corekraft/kore/issues/1114)): the same `npm run test:live:golden-path-load` run reports the golden-path p95, p50 and max under its own route set, apart from the reference routes ([plan 13](13-agentgateway-ingress.md#golden-path-route-set)). The baseline is owed from one live run. Not ticked.
+      - 2026-11-18 route set added ([#1114](https://github.com/corekraft/kore/issues/1114)): the same `npm run test:live:golden-path-load` run reports the golden-path p95, p50 and max under its own route set, apart from the reference routes (the [agentgateway Ingress Plan](13-agentgateway-ingress.md#golden-path-route-set)). The baseline is owed from one live run. Not ticked.
 
 - [x] Run the end-user token test: a browser finds no access or refresh token
       readable by script, and every session cookie is host-only, `HttpOnly`,
@@ -359,7 +359,7 @@ Safety pattern: `no-behaviour-change` (records only).
 
 - [x] Record Next's footprint against the Now baseline.
 
-      - 2026-11-22 on kore-agents (Linux, 6 CPU, 40099 MiB), code SHA `8bca961d`, [#1756](https://github.com/corekraft/kore/issues/1756) and [#1748](https://github.com/corekraft/kore/issues/1748): the Now baseline is in [plan 2](2-implementation.md#kore-agents-linux-baseline-recorded-2026-11-22-on-1756) (two clean runs, memory 5684.75 MiB, headroom 85.85%). Next, two runs on the same host: memory 13932 and 13911 MiB, CPU 1565 and 1257 mCPU, headroom 65.3%. Neither profile breached the #1107 rule. Owner approved the tick on 2026-11-22.
+      - 2026-11-22 on kore-agents (Linux, 6 CPU, 40099 MiB), code SHA `8bca961d`, [#1756](https://github.com/corekraft/kore/issues/1756) and [#1748](https://github.com/corekraft/kore/issues/1748): the Now baseline is in the [Local Kubernetes Platform Implementation Plan](2-implementation.md#kore-agents-linux-baseline-recorded-2026-11-22-on-1756) (two clean runs, memory 5684.75 MiB, headroom 85.85%). Next, two runs on the same host: memory 13932 and 13911 MiB, CPU 1565 and 1257 mCPU, headroom 65.3%. Neither profile breached the #1107 rule. Owner approved the tick on 2026-11-22.
 
 - [x] Check every Next "Done when" clause in the vision against a recorded run,
       and record the outcome as confirmed, refuted or inconclusive.
@@ -395,9 +395,9 @@ No clause is refuted.
 | Each service shows its default dashboard and alerts with no setup                   | confirmed | Dashboards: Kore Mesh Identity, Kore Reference and Service golden-path-example in Grafana, idea 0072. Alerts: idea 0075 on [#1118](https://github.com/corekraft/kore/issues/1118)                                                                                                                                                                                                                                                                                                                                                                                                          |
 | Alerts notify-only until thresholds are measured                                    | confirmed | idea 0075, run `a` on main `c5d1d2ae`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | Delivery time recorded per stage over several runs, cold and redeploy apart         | confirmed | idea 0077 on #1113 (six stages, cold and redeploy runs)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| The golden-path frontend's p95 at the Gateway, recorded with plan 13's load harness | confirmed | idea 0076 on #1114                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| The golden-path frontend's p95 at the Gateway, recorded with the [agentgateway Ingress Plan](13-agentgateway-ingress.md)'s load harness | confirmed | idea 0076 on #1114                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | The end-user token test                                                             | confirmed | idea 0079 on [#1116](https://github.com/corekraft/kore/issues/1116): no token reaches the page, every session cookie host-only, `HttpOnly`, `Secure` and `SameSite` (names and attributes only)                                                                                                                                                                                                                                                                                                                                                                                            |
-| Next's footprint against the Now baseline                                           | confirmed | [#1756](https://github.com/corekraft/kore/issues/1756) runs 1 and 3 (clean) and [#1748](https://github.com/corekraft/kore/issues/1748), baseline in [plan 2](2-implementation.md); neither profile breached the #1107 rule                                                                                                                                                                                                                                                                                                                                                                 |
+| Next's footprint against the Now baseline                                           | confirmed | [#1756](https://github.com/corekraft/kore/issues/1756) runs 1 and 3 (clean) and [#1748](https://github.com/corekraft/kore/issues/1748), baseline in the [Local Kubernetes Platform Implementation Plan](2-implementation.md); neither profile breached the #1107 rule                                                                                                                                                                                                                                                                                                                                                                 |
 
 Follow-ups, not blocking: turning `golden-path-template-admission` on in `local` (warn
-mode first, then enforce), each after its own recorded outcome. Every plan 15 item is ticked.
+mode first, then enforce), each after its own recorded outcome. Every item of this plan is ticked.

@@ -1581,7 +1581,7 @@ Docker VM's total memory is read once. A run names its platform, `linux` or
 `darwin`, and any other platform is refused before anything is read. A run reports the median and peak per metric, the VM
 headroom at the median and peak memory, and any load at or above the ceiling
 during the run. `footprintBaseline` is the mean of the run medians with the
-spread (gap between run medians as a percentage of the baseline, as in plan 13).
+spread (gap between run medians as a percentage of the baseline, as in the [agentgateway Ingress Plan](13-agentgateway-ingress.md)).
 
 Run it several times with `KORE_RUN_LIVE=1 npm --prefix tools/kore run
 test:live:footprint`, then record the date, host, VM size, method values,
@@ -1606,7 +1606,7 @@ The baseline is about 5.9 GiB of the 11.9 GiB Docker VM, with half the VM free.
 Baseline and spread are computed from the two recorded run medians. The spec
 reports totals for the k3d server container, not a per-component breakdown, and
 swap sits near 4.8 GiB during the runs. No headroom threshold is set here: that
-is the owner's call (plan 15, Parked Owner Questions). The Next footprint (plan
+is the owner's call (the [Next Horizon: Services as First-Class Objects Plan](15-next-horizon.md), Parked Owner Questions). The Next footprint (plan
 15 Step 7) is measured against this baseline.
 
 #### kore-agents (Linux) baseline, recorded 2026-11-22 on #1756

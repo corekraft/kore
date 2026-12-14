@@ -82,7 +82,7 @@ Apache 2.0, with no commercial-use restriction.
   behaviour against a locked bucket is tested before implementation.
 - Per-tenant SSE-KMS keys need a key service. SeaweedFS supports AWS KMS,
   Google Cloud KMS, and OpenBao or Vault; locally that means OpenBao, which
-  Plan 1 deferred, so adding it needs its own ADR.
+  The [Local Kubernetes Platform Initialization Plan](../../../../infra/plans/1-initialize.md) deferred, so adding it needs its own ADR.
 - Metrics are not archived here; long-term metrics come with Mimir.
 - Quickwit enters the catalog with its own readiness checks and compatibility
   evidence, and its release activity is reviewed at each upgrade.

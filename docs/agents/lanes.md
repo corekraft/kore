@@ -47,7 +47,7 @@ cutover, `harness lanes sync` (merged in #2340) replaces `bd-sync.py`.
   way. `--measure` adds the trial's three numbers (chain depth, parallel items
   and live gates) for a feature or a label, and `--json` writes them as a
   record; `--baseline <file>` reads that record back and evaluates the trial
-  gate (two of three targets, [Work is shaped as decision, contract, flagged implementation, live proof and activation](../decisions/0192-work-is-shaped-as-decision-contract-flagged-implementation-live-proof-and-activation.md) and plan 18 Step 3).
+  gate (two of three targets, [Work is shaped as decision, contract, flagged implementation, live proof and activation](../decisions/0192-work-is-shaped-as-decision-contract-flagged-implementation-live-proof-and-activation.md) and [Dependency-Shaped Work, in the Product Lanes Plan](../../infra/plans/18-product-lanes.md#step-3-dependency-shaped-work)).
 
 ## Lane lead: never edit code yourself
 
@@ -58,7 +58,7 @@ repository. Only the coordinator runs `git pull` in the main checkout.
 
 Keep up to 3 tickets in flight: claim the next ready one while earlier ones wait
 on a writer, a judge or CI. Priority 0 first: it is the chain to #2276 that sets
-plan 18's finish date. Two tickets in flight never share a `## Files` entry (the
+the [Product Lanes Plan](../../infra/plans/18-product-lanes.md)'s finish date. Two tickets in flight never share a `## Files` entry (the
 graph's hot-file edges already enforce this; re-check before claiming).
 
 0. **On start, resume first.** `bd list -l lane-<lane> --status in_progress
@@ -182,7 +182,7 @@ wait <pr>`). If no PR exists yet, run `hc wait kore-lanes --timeout 1800` and
   closed, blocked (owner-action or live-proof), or waits on another lane's item,
   send `hc send kore-lanes "<lane>: DONE <summary>"`. The goal is then met.
 
-## Product leads stand only while they have ready work (plan 18 Step 6, #2352)
+## Product leads stand only while they have ready work (the Product Lanes Plan step "Product Lanes Run", #2352)
 
 A product's lead stands only while the product has ready work. `harness lanes
 sync` reads GitHub's open graph once and proposes, read-only, the one product

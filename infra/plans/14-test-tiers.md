@@ -86,7 +86,7 @@ split into batches of about 15 source files.
       recorded on #405; the default of two shipped in #598, and the live
       responsiveness run is waived by the owner on 2026-11-14 as debt #659.
 - [x] Remove the `paused` label from the frozen issues and pull requests, and
-      the pause from the `Next:` lines of plans 2, 11, 12 and 13. The `Next:`
+      the pause from the `Next:` lines of the [Local Kubernetes Platform Implementation Plan](2-implementation.md), the [Agent Delivery Loop Plan](11-agent-delivery-loop.md), the [Self-Improving Loop Plan](12-self-improving-loop.md) and the [agentgateway Ingress Plan](13-agentgateway-ingress.md). The `Next:`
       lines are done in this PR; the label removal is done by the orchestrator
       right after this PR merges.
 

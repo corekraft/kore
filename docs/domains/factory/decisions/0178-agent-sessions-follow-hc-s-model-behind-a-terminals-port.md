@@ -13,7 +13,7 @@ Refines: [Agent roles run as Herdr panes from agent definitions](0078-agent-role
 
 ## Status
 
-Accepted on 2026-11-22 by the owner's decisions in plan 16 (Decisions, 2026-11-22), under spec #1765.
+Accepted on 2026-11-22 by the owner's decisions in the [hc-Native Sessions Plan](../../../../infra/plans/16-hc-native-sessions.md) (Decisions, 2026-11-22), under spec #1765.
 
 ## Context
 
@@ -32,7 +32,7 @@ The harness drives agent panes by calling `herdr` directly, about twenty calls i
 7. **Labels carry identity.** `kore-session`, `role`, `model`, `group` and the delivery and attended markers are labels, set at spawn or with `hc label`, not names or titles. The harness adds no typed sender line: hc's tag `<hc from="t7 name">` is the provenance. The AGENTS.md rule is rewritten to name that tag when the switch lands.
 8. **No layout.** The harness neither splits, places nor resizes terminals. hc reads a terminal from its own buffer whatever the view, and the owner sees every terminal in herdr-app or with `hc attach`.
 9. **Role terminals start only through `session spawn`.** The guard refuses a bare `hc run` of a role agent, as it refuses `herdr agent start` today. A role's `session send` reaches only its parent, its own children and its group siblings. A raw `hc send`, `hc label`, `hc run` and `hc exec` stay refused for role agents.
-10. **The switch is one flag.** The `hc-sessions` flag is declared off in every overlay. The herdr path runs unchanged until the live proof on hc, and the flip deletes the herdr call sites and the workarounds listed in plan 16.
+10. **The switch is one flag.** The `hc-sessions` flag is declared off in every overlay. The herdr path runs unchanged until the live proof on hc, and the flip deletes the herdr call sites and the workarounds listed in the [hc-Native Sessions Plan](../../../../infra/plans/16-hc-native-sessions.md).
 11. **Pin and fail closed.** hc is pinned by its exact `--version`, because mise cannot pin it. Both hosts run the same hc, since the core protocol differs by version, and a mismatch or a missing binary stops the adapter and names the install command.
 
 ## Consequences
@@ -45,4 +45,4 @@ The harness drives agent panes by calling `herdr` directly, about twenty calls i
 
 ## How this was decided
 
-The owner's decisions 1 to 5 in plan 16 and the grilled decisions of the same plan, settled on 2026-11-22. Decision 6 of the plan, the token, is recorded in [A session's token is made inside its launch wrapper from the identity store](0179-a-session-s-token-is-made-inside-its-launch-wrapper-from-the-identity-store.md).
+The owner's decisions 1 to 5 in the [hc-Native Sessions Plan](../../../../infra/plans/16-hc-native-sessions.md) and the grilled decisions of the same plan, settled on 2026-11-22. Decision 6 of the plan, the token, is recorded in [A session's token is made inside its launch wrapper from the identity store](0179-a-session-s-token-is-made-inside-its-launch-wrapper-from-the-identity-store.md).

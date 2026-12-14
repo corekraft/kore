@@ -1,6 +1,6 @@
 ---
 status: accepted
-summary: Refines "Guardrails change automatically and activate with approval" and plan 12 Step 2: the automatic retro pane ends with its proposals as JSON in a fixed schema, and orchestrate run files them as harness ideas behind the automatic-retro flag, checking the whole batch first, capping one retro at 5 ideas, keying each on the trigger id plus a content hash, and leaving approval to the qualifier.
+summary: Refines "Guardrails change automatically and activate with approval" and the Self-Improving Loop Plan step "Automatic Retro": the automatic retro pane ends with its proposals as JSON in a fixed schema, and orchestrate run files them as harness ideas behind the automatic-retro flag, checking the whole batch first, capping one retro at 5 ideas, keying each on the trigger id plus a content hash, and leaving approval to the qualifier.
 date: 2026-11-15
 last-verified: 2026-11-15
 ---

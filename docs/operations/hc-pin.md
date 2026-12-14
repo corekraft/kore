@@ -1,7 +1,7 @@
 # hc Pin: herdr-core 0.1.23
 
 Operational facts about the pinned `hc` binary, the terminal core that the
-harness's session tools run on ([plan 16](../../infra/plans/16-hc-native-sessions.md)).
+harness's session tools run on (the [hc-Native Sessions Plan](../../infra/plans/16-hc-native-sessions.md)).
 The herdr pin is gone from `.mise.toml`, and hc is the only session path.
 
 ## The pin
@@ -9,7 +9,7 @@ The herdr pin is gone from `.mise.toml`, and hc is the only session path.
 | Pin                  | Value                                                                                                                                              |
 | -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `hc` version         | `0.1.23` (exact)                                                                                                                                   |
-| Where it is checked  | `hc --version` prints `hc 0.1.23`. `HcTerminals` compares it once per process (plan 16, Step 2) and fails closed on a mismatch or a missing binary |
+| Where it is checked  | `hc --version` prints `hc 0.1.23`. `HcTerminals` compares it once per process ([Port, fake, contract, in the hc-Native Sessions Plan](../../infra/plans/16-hc-native-sessions.md#step-2-port-fake-contract)) and fails closed on a mismatch or a missing binary |
 | Hosts                | Both: the Linux agents VM (kore-agents) and the developer's macOS machine                                                                          |
 | Same version on both | Required. The core protocol differs between versions                                                                                               |
 
@@ -38,10 +38,10 @@ pin the macOS app bundle, so the macOS install is checked by version only.
 Recorded per the [pin-upgrade skill](../../skills/pin-upgrade/SKILL.md):
 
 - The contract this plan depends on is the hc principles that `hc --skill`
-  documents at 0.1.21. Plan 16 lists them: terminals with parents,
+  documents at 0.1.21. The [hc-Native Sessions Plan](../../infra/plans/16-hc-native-sessions.md) lists them: terminals with parents,
   `hc wait`, reported status, labels, `hc send` to a parent, and structured
   errors. Those are the 0.1.21 facts the plan relies on.
-- Step 2 settled against the real core under a scratch `HC_SESSION` (`tools/harness/integration/terminal/`): a parent's exit ends its child (confirmed); a holder crash ends a live terminal as `finished` with reason `holder_lost` and no exit code (confirmed); `hc server stop` ends a live terminal with reason `server_stop`. **Not settled:** a core restart keeps the terminals (the brief barred `hc server restart`, so it was not run), a reboot, and the notes and agent status that need a real claude parent. Plan 16's Step 2 findings list each.
+- Step 2 settled against the real core under a scratch `HC_SESSION` (`tools/harness/integration/terminal/`): a parent's exit ends its child (confirmed); a holder crash ends a live terminal as `finished` with reason `holder_lost` and no exit code (confirmed); `hc server stop` ends a live terminal with reason `server_stop`. **Not settled:** a core restart keeps the terminals (the brief barred `hc server restart`, so it was not run), a reboot, and the notes and agent status that need a real claude parent. [Port, fake, contract, in the hc-Native Sessions Plan](../../infra/plans/16-hc-native-sessions.md#step-2-port-fake-contract) findings list each.
 - The recorded replies to each method, named with `hc 0.1.21`, are `tools/harness/src/terminal/hc-0.1.21.fixtures.ts`.
 - The recorded replies were captured at 0.1.21 and are kept for 0.1.23: the
   0.1.22 and 0.1.23 changelogs (`CHANGELOG.md` in `herdrdev/herdr-core`) add

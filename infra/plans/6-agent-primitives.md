@@ -32,7 +32,7 @@ last turn. Everything uses the Node standard library and needs no cluster.
   failure warns and lets the mutation finish.
 - Context hooks fail open, print nothing when nothing changed, and stay short,
   so the prompt cache stays warm.
-- New guard rules start in audit mode, as in plan 3.
+- New guard rules start in audit mode, as in the [Agent Harness Plan](3-agent-harness.md).
 - Test first, with the fake runner, fixture files, and temporary directories.
 
 ## Journal Format

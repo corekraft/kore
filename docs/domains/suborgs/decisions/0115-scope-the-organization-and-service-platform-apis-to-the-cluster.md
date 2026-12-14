@@ -14,7 +14,7 @@ Refines: [Expose PostgreSQL as a namespaced Crossplane platform API](../../data-
 ## Context
 
 [Expose PostgreSQL as a namespaced Crossplane platform API](../../data-services/decisions/0008-crossplane-postgresql-platform-api.md) defines the PostgreSQL
-platform API as namespaced, and plan 15 Step 2 says to follow its layout. The
+platform API as namespaced, and [Organization and Service Platform APIs, in the Next Horizon: Services as First-Class Objects Plan](../../../../infra/plans/15-next-horizon.md#step-2-organization-and-service-platform-apis) says to follow its layout. The
 `Organization` and `Service` APIs cannot. Each `Service` environment gets a
 namespace with tenant and organization labels
 ([Isolate tenants by namespace in one shared cluster](0037-tenant-isolation-by-namespace.md)), and `Namespace` is a

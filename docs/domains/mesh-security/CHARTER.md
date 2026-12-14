@@ -120,7 +120,7 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
   against this domain when a scrape needs to reach a meshed pod.
 - **Signals and alerts** owns the alert rules, which read Telemetry's signals.
   It files a request here only when an alert needs a signal past the mesh that
-  Telemetry cannot provide (plan 18's domain map decisions).
+  Telemetry cannot provide (the [Product Lanes Plan](../../../infra/plans/18-product-lanes.md)'s domain map decisions).
 - **Admission policy** owns the Gatekeeper engine and the audit-first
   promotion procedure ([Gatekeeper policy families ship in audit mode, tested with gator](../policy/decisions/0017-gatekeeper-policy-families-audit-first.md), [Evidence for identity and policy enforcement](../policy/decisions/0059-identity-policy-evidence.md)). This domain owns the
   `KoreMeshEnrollment` rule itself, as each domain owns its own constraints

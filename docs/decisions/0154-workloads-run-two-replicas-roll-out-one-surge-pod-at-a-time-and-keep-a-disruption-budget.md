@@ -21,7 +21,7 @@ The owner's promise for kore-vps is that a change never takes an app down (recor
 The code does not deliver them:
 
 - The `golden-path-workload` chart renders `replicas: 1` while autoscaling is off, which is its default, and sets no rollout strategy. The Kubernetes default of 25 percent allows one unavailable pod once the autoscaler reaches four to seven replicas, exactly when load is high.
-- It renders no PodDisruptionBudget. [Autoscale on metrics-server first, then KEDA](../domains/golden-path/decisions/0047-autoscaling-metrics-server-then-keda.md) and the ticked plan 15 step say it does; only the reference app's own chart has one.
+- It renders no PodDisruptionBudget. [Autoscale on metrics-server first, then KEDA](../domains/golden-path/decisions/0047-autoscaling-metrics-server-then-keda.md) and the ticked step of the [Next Horizon: Services as First-Class Objects Plan](../../infra/plans/15-next-horizon.md) say it does; only the reference app's own chart has one.
 - Readiness, liveness and startup probes share one path, so a pod that is alive but not ready cannot be told apart.
 - The shared gateway proxy is on every app's data path and has the defaults of its upstream chart.
 - Apps live in their own repositories (decision 11), so a default in our chart binds only apps that use it.
@@ -41,7 +41,7 @@ The code does not deliver them:
 ## Consequences
 
 - The chart, the gateway values and the PostgreSQL composition change behind flags, off until a live run on kore-vps and `harness flag activate`.
-- [Autoscale on metrics-server first, then KEDA](../domains/golden-path/decisions/0047-autoscaling-metrics-server-then-keda.md) and the plan 15 step stay as they are until the PodDisruptionBudget lands; the plan's tick is corrected as missing work.
+- [Autoscale on metrics-server first, then KEDA](../domains/golden-path/decisions/0047-autoscaling-metrics-server-then-keda.md) and the [Next Horizon: Services as First-Class Objects Plan](../../infra/plans/15-next-horizon.md) step stay as they are until the PodDisruptionBudget lands; the plan's tick is corrected as missing work.
 - A workload that cannot fit two replicas and a surge pod is refused by the capacity ADR, not silently run at one.
 - Two replicas on one node protect against a crashing pod and a rollout, not against the node; a kernel reboot or a disk fault still takes both, by design.
 - A rollout that misses its progress deadline is a failed release; the rollback ADR says what the platform does then.

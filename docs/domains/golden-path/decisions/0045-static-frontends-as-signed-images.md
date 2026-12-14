@@ -47,4 +47,4 @@ or on a static host are not.
   reference's own. The release job re-verifies every lock entry with `cosign
 verify` against the pinned identity before upload, so a deploy that reads the
   lock refers only to a signed digest. Deploying by digest on a live run is
-  Step 5 of plan 15.
+  [Platform Argo CD Delivery from Git, in the Next Horizon: Services as First-Class Objects Plan](../../../../infra/plans/15-next-horizon.md#step-5-platform-argo-cd-delivery-from-git).

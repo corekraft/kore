@@ -316,7 +316,7 @@ while drafting this charter are filed as requests against this domain:
 - #2526: the owner accepted [Platform releases reach vps by a recorded rollout and roll back by revert](decisions/0150-platform-releases-reach-vps-by-a-recorded-rollout-and-roll-back-by-revert.md) and [Rollback goes through the release owner and host maintenance never drains](decisions/0153-rollback-goes-through-the-release-owner-and-host-maintenance-never-drains.md) and [One-node capacity is a declared budget that quotas enforce, and memory favours the cluster](../host-node/decisions/0152-one-node-capacity-is-a-declared-budget-that-quotas-enforce-and-memory-favours-the-cluster.md)'s platform-pod
   memory line on 2026-11-30, including the vps lag notice threshold.
   Delivery, capability evidence and activation remain separate.
-- #2527: prove and activate the platform sizing flags on vps, which plan 18's
+- #2527: prove and activate the platform sizing flags on vps, which the [Product Lanes Plan](../../../infra/plans/18-product-lanes.md)'s
   map lists as unfiled activation steps.
 
 ## Open questions

@@ -73,14 +73,14 @@ glossary terms, plan items and a flow stage that someone must maintain.
   shrinks or extends existing rules and adds no rule. No item here adds a guard
   rule or a rule family, in line with [Harness developer tools may make deterministic steps tools; the freeze covers guards](0101-harness-developer-tools-may-make-deterministic-steps-tools-the-freeze-covers-guards.md).
 - **Plans are reworded.**
-  - Plan 11 Step 3 is marked superseded, not unticked: the refiner and
+  - [Refiner and Challenger, in the Agent Delivery Loop Plan](../../../../infra/plans/11-agent-delivery-loop.md#step-3-refiner-and-challenger) is marked superseded, not unticked: the refiner and
     challenger were built and then retired.
-  - Plan 11's channel principle reads that the queue is the only channel into
+  - The [Agent Delivery Loop Plan](../../../../infra/plans/11-agent-delivery-loop.md)'s channel principle reads that the queue is the only channel into
     `orchestrate run`. Step 6's orchestrator item is reworded for
     `orchestrate run` with its exit criterion unchanged. The concierge item is
     rewritten for the person's main session and stays unticked until its proof
     is settled.
-  - Plan 12 Step 2 reads that retro runs on Sonnet and proposes, and that
+  - [Automatic Retro, in the Self-Improving Loop Plan](../../../../infra/plans/12-self-improving-loop.md#step-2-automatic-retro) reads that retro runs on Sonnet and proposes, and that
     `orchestrate run` files the proposals as ideas.
 - **`spawn-session` is deleted** in favour of herdr's own skill
   (`herdr --skill`) plus the usage text of `session spawn`. The skill goes only
@@ -91,7 +91,7 @@ glossary terms, plan items and a flow stage that someone must maintain.
   request #763 merged that day). `orchestrate run` runs the precheck before any
   judge pane and records a failing change as the existing judge send-back
   event, once per pull request head. Judge send-back counts from that date
-  include precheck failures, so plan 12's baseline comparison shifts there and
+  include precheck failures, so the [Self-Improving Loop Plan](../../../../infra/plans/12-self-improving-loop.md)'s baseline comparison shifts there and
   readers must not compare across it.
 - **Placeholders are re-checked.** The retro cap of 5 ideas, the Reviewer's
   tier, and the retro scan's thresholds (14 days and 100 sessions) were decided

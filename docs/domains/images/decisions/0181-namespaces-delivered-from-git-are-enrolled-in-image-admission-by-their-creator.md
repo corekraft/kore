@@ -19,7 +19,7 @@ golden-path namespaces (`<service>--<environment>`) are created by something
 else. The golden-path ApplicationSet creates them through Argo CD's
 `CreateNamespace`, and once the Service records are on the Service composition
 creates them. Neither goes through `kore app up`, so the template images that
-run in them are never admitted under `kore-template-images` (plan 15 step 4).
+run in them are never admitted under `kore-template-images` ([Golden-Path Templates, in the Next Horizon: Services as First-Class Objects Plan](../../../../infra/plans/15-next-horizon.md#step-4-golden-path-templates)).
 The image-trust guard that held the line until now allowed no namespace opt-in
 at all, which blocked the live proof of admission by digest.
 

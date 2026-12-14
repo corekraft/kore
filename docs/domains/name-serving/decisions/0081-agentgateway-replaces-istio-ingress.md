@@ -45,7 +45,7 @@ median ingress CPU or memory.
 Rollback stays operator-run (2026-11-15, #207): Kore refuses to reconcile a
 gated-off release that is still installed, and uninstalling `agentgateway-crds`
 deletes the CRDs and their custom resources, so the operator runs the two
-`helm uninstall` steps after `kore local up` (plan 13, Step 2).
+`helm uninstall` steps after `kore local up` ([Replace the Gateway, in the agentgateway Ingress Plan](../../../../infra/plans/13-agentgateway-ingress.md#step-2-replace-the-gateway)).
 The refusal moves later under the class-change flag (2026-11-15, #207 live
 run 5, #126): up front, the refusal stopped the run before
 `kore-platform-config` could be re-rendered with the flag off, while removing

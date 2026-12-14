@@ -30,7 +30,7 @@ owns:
 An app or platform image reaches a cluster in one way: release automation builds
 it, signs its digest, records it, and the cluster admits it by that digest and
 that signer. Images is the domain that makes this path and holds the registry
-it runs through. It is one of the 16 domains of plan 18's map, so it has a lane;
+it runs through. It is one of the 16 domains of the [Product Lanes Plan](../../../infra/plans/18-product-lanes.md)'s map, so it has a lane;
 the [context map](../context-map.md#domain-products) gives it the items
 #1565, #1567, #1568 and #1661.
 

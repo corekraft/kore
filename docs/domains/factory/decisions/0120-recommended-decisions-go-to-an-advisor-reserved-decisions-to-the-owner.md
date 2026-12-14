@@ -25,7 +25,7 @@ stays off until the identities below exist and a person activates it.
 
 ## Context
 
-Plan 11's one human gate says a person approves an idea and everything after
+The [Agent Delivery Loop Plan](../../../../infra/plans/11-agent-delivery-loop.md)'s one human gate says a person approves an idea and everything after
 is autonomous. In four days 101 questions reached the owner after approval,
 and the owner took the first, recommended option 94 times. Those questions,
 not the gate, were the departure from the plan. The advisor brings practice
@@ -43,7 +43,7 @@ back to the principle; it adds no gate.
   the advisor. Each entry already belongs to the owner:
   - any destruction (AGENTS.md, Destruction requires consent);
   - a guardrail's mode ([Guardrails change automatically and activate with approval](0080-guardrails-change-freely-activate-with-approval.md));
-  - credentials and identities (AGENTS.md, Secrets; plan 11, Current Limits);
+  - credentials and identities (AGENTS.md, Secrets; the [Agent Delivery Loop Plan](../../../../infra/plans/11-agent-delivery-loop.md), Current Limits);
   - accounts, external services and any action outside the repository, and
     spend (the owner's standing rules);
   - turning a flag on (AGENTS.md, It just works; [Live proof gates activation, not merge](../../../decisions/0077-live-proof-gates-activation-not-merge.md)), except a
@@ -51,13 +51,13 @@ back to the principle; it adds no gate.
     rollout ([App delivery answers revise the bump judge, app flag activation and the copy transport](../../../decisions/0211-app-delivery-answers-revise-the-bump-judge-app-flag-activation-and-the-copy-transport.md));
   - dispatching a release or a live workflow, and merging a change outside the
     four patterns that merge without asking (the owner's standing rules);
-  - approving a non-harness idea (plan 11, one human gate; [The delivery loop's role set](0117-the-delivery-loop-s-role-set.md));
+  - approving a non-harness idea (the [Agent Delivery Loop Plan](../../../../infra/plans/11-agent-delivery-loop.md), one human gate; [The delivery loop's role set](0117-the-delivery-loop-s-role-set.md));
   - reversing or superseding an accepted ADR. A refinement that contradicts no
     sentence of an accepted Decision section is not reserved;
   - anything the owner has explicitly parked, such as restoring pre-commit
     (#417).
   - the advisor's own definition, tier, reserved list, router, matcher and
-    digest (content and timing), in either direction: plan 12 keeps the loop
+    digest (content and timing), in either direction: the [Self-Improving Loop Plan](../../../../infra/plans/12-self-improving-loop.md) keeps the loop
     unable to weaken its own guardrails, and [Guardrails change automatically and activate with approval](0080-guardrails-change-freely-activate-with-approval.md) treats a stricter rule
     like a looser one. The matcher names these files, so a question that cites
     them or an action that edits them routes to the owner; a proposal to add a

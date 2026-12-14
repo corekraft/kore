@@ -46,4 +46,4 @@ inside the worktree still succeeds.
 
 Filing this idea changes no behaviour, turns no flag on and wires nothing into
 spawn. Building the sandbox, and wiring it into spawn, are separate work under
-plan 16 step 1 and [Writer panes run under macOS sandbox-exec with a writer token over HTTPS](../domains/factory/decisions/0095-writer-panes-run-under-macos-sandbox-exec-with-a-writer-token-over-https.md).
+[Pin and decide, in the hc-Native Sessions Plan](../../infra/plans/16-hc-native-sessions.md#step-1-pin-and-decide) and [Writer panes run under macOS sandbox-exec with a writer token over HTTPS](../domains/factory/decisions/0095-writer-panes-run-under-macos-sandbox-exec-with-a-writer-token-over-https.md).

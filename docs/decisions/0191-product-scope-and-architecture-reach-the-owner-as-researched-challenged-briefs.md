@@ -89,7 +89,7 @@ fails closed, at the cost of a challenger run per two-way decision.
 ### Challenger term aligned with the shipped flag (2026-11-30)
 
 - **The outside challenger is outside the product,** not outside the domain.
-  `decision post verdict --outside-product` records it, and plan 18 Step 2
+  `decision post verdict --outside-product` records it, and [Decision Pipeline, in the Product Lanes Plan](../../infra/plans/18-product-lanes.md#step-2-decision-pipeline)
   states it. A domain product is its domain, so for a domain brief the two
   match. A cross-domain product owns a result across several domains
   ([Lanes are products built from capabilities](0190-lanes-are-products-built-from-capabilities.md)), so "outside
@@ -104,7 +104,7 @@ fails closed, at the cost of a challenger run per two-way decision.
 - The owner chose default on silence for two-way doors on 2026-11-28,
   reversing an earlier draft of this ADR, so that agents' time, not the
   owner's attention, is what delivery spends.
-- The owner's decision wait is measured before and after (plan 18 Step 1),
+- The owner's decision wait is measured before and after ([Flow Baseline, in the Product Lanes Plan](../../infra/plans/18-product-lanes.md#step-1-flow-baseline)),
   so the effect is an outcome, not an impression.
 
 ## Refinement, 2026-12-04
