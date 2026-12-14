@@ -24,4 +24,4 @@ outcome: confirmed
 - Evidence: https://github.com/corekraft/kore/issues/4955#issuecomment-7686093914
 - Recorded: 2026-12-14
 
-Prod install head 8d1c542f8155cb3c40dcb3601776abfc395a1ed4, never merged. The run platform up exited 0 from 02:38:25Z to 02:54:39Z. A browser with no option to ignore certificate errors loads the login form and the board, so the external gateway serves a certificate that the browser trusts.
+Prod install head 8d1c542f8155cb3c40dcb3601776abfc395a1ed4, never merged. The run platform up exited 0 from 02:38:25Z to 02:54:39Z. A browser with no option to ignore certificate errors loads the login form and the board. The report shows the HTTPRoute parents kore-gateway and kore-gateway-external. Limit: no read names the gateway that served the browser request.

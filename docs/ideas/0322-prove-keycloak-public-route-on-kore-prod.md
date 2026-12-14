@@ -24,4 +24,4 @@ outcome: confirmed
 - Evidence: https://github.com/corekraft/kore/issues/4955#issuecomment-7686093914
 - Recorded: 2026-12-14
 
-Prod install head 8d1c542f8155cb3c40dcb3601776abfc395a1ed4, never merged. The run platform up exited 0 from 02:38:25Z to 02:54:39Z. The platform realm discovery answers 200 with the issuer https://keycloak.platform.corekraft.ca/realms/platform. The Keycloak root answers 404 as designed. Limit: the 404 reads of /admin and /realms/master are not in the report.
+Prod install head 8d1c542f8155cb3c40dcb3601776abfc395a1ed4, never merged. The run platform up exited 0 from 02:38:25Z to 02:54:39Z. The platform realm discovery answers 200 with the issuer https://keycloak.platform.corekraft.ca/realms/platform. The Keycloak root answers 404. Limit: the 404 reads of /admin and /realms/master are not in the report.
