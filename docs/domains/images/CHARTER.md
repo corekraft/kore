@@ -208,10 +208,10 @@ none goes to the batched refusal brief #2306.
   approved platform image by digest and verifies its provenance
   ([ADR 0033](decisions/0033-platform-image-mirror.md#decision);
   [ADR 0044](decisions/0044-managed-platform-images-from-the-mirror.md#decision)).
-- **Audit before enforce.** An application namespace starts in warn; the
+- **Warn before enforce.** An application namespace starts in warn; the
   environment's trust mode, warn or enforce, is schema-validated and rendered into
   every policy ([ADR 0032](decisions/0032-application-namespace-image-admission.md#decision);
-  [AGENTS.md](../../principles/platform/README.md), Audit before enforce).
+  [AGENTS.md](../../principles/platform/README.md), A change activates in stages, each on proof).
 - **Runtime images are distroless.** Every runtime image Kore builds or templates
   has no shell and no package manager
   ([ADR 0116](decisions/0116-application-runtime-images-are-distroless-builder-stages-can-be-anything.md#decision)).

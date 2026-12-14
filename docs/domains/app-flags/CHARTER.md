@@ -100,7 +100,7 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
 - **The delivery is dark until proven.** What renders and mounts the state
   ships behind the `app-delivery` flag, which turns on only through
   `harness flag activate` after a recorded live-run outcome
-  ([Platform principles](../../principles/platform/README.md), A feature activates in stages, each on proof;
+  ([Platform principles](../../principles/platform/README.md), A change activates in stages, each on proof;
   [ADR 0077](../../decisions/0077-live-proof-gates-activation-not-merge.md#decision)).
 - **Provider-neutral.** The file and its path are the same in every
   environment, and the app learns nothing of k3d or a cloud from it

@@ -214,7 +214,7 @@ or it would come as a filed capability request.
   dryrun only through its own promotion record
   ([ADR 0017](decisions/0017-gatekeeper-policy-families-audit-first.md#decision);
   [ADR 0059](decisions/0059-identity-policy-evidence.md#decision);
-  [AGENTS.md](../../principles/platform/README.md), Audit before enforce).
+  [AGENTS.md](../../principles/platform/README.md), A change activates in stages, each on proof).
 - **A promotion needs clean, recent evidence.** Zero violations and evidence no
   older than 14 days, for the environment it is validated in
   ([ADR 0059](decisions/0059-identity-policy-evidence.md#decision);

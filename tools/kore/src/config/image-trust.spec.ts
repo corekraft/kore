@@ -135,7 +135,7 @@ test("the trust errors start with the enrollment exemption errors, then the trus
   });
   expect(imageTrustErrors(repository)).toEqual([
     "enrollment problem",
-    "image trust: mode must be warn or enforce (new environments start at warn; audit before enforce)",
+    "image trust: mode must be warn or enforce (new environments start at warn, the observe stage)",
   ]);
   expect(vi.mocked(enrollmentExemptionErrors).mock.calls).toEqual([
     [repository],

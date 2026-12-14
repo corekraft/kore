@@ -50,7 +50,7 @@ test("the image trust errors end with the suborg-image-policy refusals, read fro
     },
   });
   expect(imageTrustErrors(repository)).toEqual([
-    "image trust: mode must be warn or enforce (new environments start at warn; audit before enforce)",
+    "image trust: mode must be warn or enforce (new environments start at warn, the observe stage)",
     "application problem",
   ]);
   expect(vi.mocked(applicationImageErrors).mock.calls).toEqual([[repository]]);

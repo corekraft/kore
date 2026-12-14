@@ -190,7 +190,7 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
   open standards).
 - **Dark until proven.** A change to what the chart renders ships behind a
   flag that turns on only through `harness flag activate` after a recorded
-  live run ([Platform principles](../../principles/platform/README.md), A feature activates in stages, each on proof;
+  live run ([Platform principles](../../principles/platform/README.md), A change activates in stages, each on proof;
   [ADR 0077](../../decisions/0077-live-proof-gates-activation-not-merge.md#decision)).
 
 ## Owned code

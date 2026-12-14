@@ -53,7 +53,7 @@ data-plane pods. Nothing changes in the Prometheus values.
   **off in all of them** (`infra/environments/*/environment.yaml`, the manifest
   `infra/catalog/flags.yaml`). The bypass flag requires the metrics flag in the
   manifest, so it turns on only after it. Each turns on only through
-  `harness flag activate`, after a recorded live outcome ([A feature activates in stages, each on proof](../principles/platform/feature-activates-in-stages.md)).
+  `harness flag activate`, after a recorded live outcome ([A change activates in stages, each on proof](../principles/platform/change-activates-in-stages.md)).
 - With the metrics flag on and the GatewayClass `agentgateway`, the Gateway's
   `spec.infrastructure.annotations` carry `prometheus.io/scrape: "true"` and
   `prometheus.io/port: "15020"`, and agentgateway copies them onto the

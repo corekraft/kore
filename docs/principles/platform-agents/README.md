@@ -1,0 +1,12 @@
+# Platform agent principles
+
+How Kore serves agents, and how it delivers agent definitions. Each line gives
+the rule in short, and its link holds the full rule.
+A hook checks each rule marked _Enforced_ or _Audited_. The other rules are
+guidance ([Enforcement](../README.md#enforcement)).
+
+- **[An agent is a first-class user](an-agent-is-a-first-class-user.md).** Each Kore API serves an agent and a person with the same operations, through the CLI, the HTTP API and the MCP tools. An agent acts with its own identity and role.
+- **[Agents work with agents through recorded requests](agents-work-with-agents.md).** An agent gives work to another agent through a recorded request and reads the recorded result. A message is never an approval.
+- **[Agent expectations only expand](agent-expectations-only-expand.md).** Each agent and skill definition has a version, a pin and evals. A change adds expectations and never removes or weakens one. The definition changes to obey them.
+
+Back to [`AGENTS.md`](../../../AGENTS.md).

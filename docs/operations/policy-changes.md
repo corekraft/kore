@@ -32,7 +32,7 @@ mise run validate
 identities only). The `add-policy` skill in `skills/add-policy/SKILL.md`
 describes the workflow.
 
-## Audit before enforce
+## Observe, then enforce
 
 Every Gatekeeper constraint ships with `enforcementAction: dryrun`. Promote one
 constraint at a time (a pull request per constraint). The commands edit the

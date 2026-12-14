@@ -5,7 +5,7 @@ export const prPathsHelp: CommandHelp = {
     "Audits one pull request: reads the issue its body links with a Refs, Closes or Fixes line at the start of a line, takes that issue's product-<slug> label, and reports each changed path outside the product's owns, with the domains that own it. A domain product's owns come from its charter; a cross-domain product's come from the cross-domain table of docs/domains/context-map.md. A pull request is reported as not audited, with the fix, not as an error, when its body links no issue or several, its issue has no product label or several, the label is product-none, its product-<slug> label names no product in the products table, or its product has no owns to check against.",
   when: "Before the judge reads a pull request, to see whether its changes reach past the product its issue names, or after a label or an owns list changes.",
   whenNot:
-    "Not to change a label or an owns list; products apply and the charters do that. Not a gate yet: it reports and exits 0 (audit before enforce, AGENTS.md).",
+    "Not to change a label or an owns list; products apply and the charters do that. Not a gate yet: it reports and exits 0 (a change activates in stages, each on proof, AGENTS.md).",
   flags: {
     repo: "The repository the pull request is in, as owner/name, such as corekraft/kore: the one whose pull request is read. Required; never defaulted.",
   },

@@ -86,7 +86,7 @@ time, in its own pull request, as ADR 0072 requires.
    constraint yet.
 3. **The flag's live outcome is recorded.** `pvc-ownership-admission` turns on
    for an environment only after a recorded live-run outcome, through
-   `harness flag activate` ([A feature activates in stages, each on proof](../principles/platform/feature-activates-in-stages.md)).
+   `harness flag activate` ([A change activates in stages, each on proof](../principles/platform/change-activates-in-stages.md)).
 4. **The constraint is promoted by a reviewed edit.** In a pull request, change
    `enforcementAction: dryrun` to `enforcementAction: deny` in
    `infra/charts/kore-pvc-ownership/templates/korepvcownership.yaml`. Run
