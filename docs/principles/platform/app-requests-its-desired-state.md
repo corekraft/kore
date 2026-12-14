@@ -16,6 +16,7 @@ The request goes through a Kore API. A Kore API is any interface that an app
 calls:
 
 - a Helm chart that the app imports
+- an Argo CD Application
 - an HTTP service API
 - an MCP tool
 - a CLI action in the pipeline of the app
