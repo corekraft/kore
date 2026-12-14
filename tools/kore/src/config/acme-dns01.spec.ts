@@ -5,17 +5,13 @@ import {
   acmeDns01Values,
   acmeResolverArgs,
 } from "./acme-dns01.js";
-import {
-  externalGatewayStaticListenerFlag,
-  featureEnabled,
-} from "./features.js";
+import { featureEnabled } from "./features.js";
 import { overlayDeclaresRealDomain, runTimeDomain } from "./run-time-domain.js";
 import type { Environment } from "./types.js";
 
 vi.mock("./features.js", () => ({
   featureEnabled: vi.fn(),
   acmeDns01Flag: "acme-dns01",
-  externalGatewayStaticListenerFlag: "external-gateway-static-listener",
 }));
 vi.mock("./run-time-domain.js", () => ({
   runTimeDomain: vi.fn(),
@@ -36,11 +32,17 @@ const managed: Environment = {
   features: { "acme-dns01": true },
 };
 
+const staticListenerOn: Environment = {
+  ...managed,
+  features: {
+    "acme-dns01": true,
+    "external-gateway-static-listener": true,
+  },
+};
+
 beforeEach(() => {
   vi.resetAllMocks();
-  vi.mocked(featureEnabled).mockImplementation(
-    (_environment, flag) => flag !== externalGatewayStaticListenerFlag,
-  );
+  vi.mocked(featureEnabled).mockReturnValue(true);
   vi.mocked(runTimeDomain).mockImplementation((environment, env) =>
     environment.provider === "managed"
       ? env.KORE_PLATFORM_DOMAIN || undefined
@@ -249,10 +251,9 @@ test("with no foreign name, the argument list gains nothing, so a render with no
 });
 
 test("with the static listener flag on, the platform certificate lists no platform suborg even when a caller passes platform, so kore-platform-config issues the platform wildcard alone", () => {
-  vi.mocked(featureEnabled).mockReturnValue(true);
   expect(
     acmeDns01HelmArgs(
-      managed,
+      staticListenerOn,
       "kore-local-tls",
       { KORE_PLATFORM_DOMAIN: exampleDomain },
       ["platform", "reference"],

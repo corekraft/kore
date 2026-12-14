@@ -1,8 +1,4 @@
-import {
-  acmeDns01Flag,
-  externalGatewayStaticListenerFlag,
-  featureEnabled,
-} from "./features.js";
+import { acmeDns01Flag, featureEnabled } from "./features.js";
 import {
   overlayDeclaresRealDomain,
   platformDomainVariable,
@@ -64,7 +60,7 @@ function acmeSuborgs(
   environment: Environment,
   suborgs: readonly string[],
 ): string[] {
-  if (featureEnabled(environment, externalGatewayStaticListenerFlag)) {
+  if (environment.features?.["external-gateway-static-listener"] === true) {
     return [...new Set(suborgs)].filter(
       (suborg) => suborg !== platformOrganization,
     );

@@ -1,16 +1,12 @@
 import { beforeEach, expect, test, vi } from "vitest";
 import { acmeDns01Values } from "./acme-dns01.js";
-import {
-  externalGatewayStaticListenerFlag,
-  featureEnabled,
-} from "./features.js";
+import { featureEnabled } from "./features.js";
 import { runTimeDomain } from "./run-time-domain.js";
 import type { Environment } from "./types.js";
 
 vi.mock("./features.js", () => ({
   featureEnabled: vi.fn(),
   acmeDns01Flag: "acme-dns01",
-  externalGatewayStaticListenerFlag: "external-gateway-static-listener",
 }));
 vi.mock("./run-time-domain.js", () => ({
   runTimeDomain: vi.fn(),
@@ -31,11 +27,17 @@ const managed: Environment = {
   features: { "acme-dns01": true },
 };
 
+const staticListenerOn: Environment = {
+  ...managed,
+  features: {
+    "acme-dns01": true,
+    "external-gateway-static-listener": true,
+  },
+};
+
 beforeEach(() => {
   vi.resetAllMocks();
-  vi.mocked(featureEnabled).mockImplementation(
-    (_environment, flag) => flag !== externalGatewayStaticListenerFlag,
-  );
+  vi.mocked(featureEnabled).mockReturnValue(true);
   vi.mocked(runTimeDomain).mockImplementation((environment, env) =>
     environment.provider === "managed"
       ? env.KORE_PLATFORM_DOMAIN || undefined
@@ -77,10 +79,9 @@ test("the values leave out the foreign names when there are none, as the Helm ar
 });
 
 test("with the static listener flag on, the values list no platform suborg, so the platform wildcard is issued once by kore-platform-config", () => {
-  vi.mocked(featureEnabled).mockReturnValue(true);
   expect(
     acmeDns01Values(
-      managed,
+      staticListenerOn,
       "kore-local-tls",
       { KORE_PLATFORM_DOMAIN: exampleDomain },
       ["reference"],
@@ -95,10 +96,9 @@ test("with the static listener flag on, the values list no platform suborg, so t
 });
 
 test("with the static listener flag on, a platform suborg a caller passes is dropped, and the list can be empty", () => {
-  vi.mocked(featureEnabled).mockReturnValue(true);
   expect(
     acmeDns01Values(
-      managed,
+      staticListenerOn,
       "kore-local-tls",
       { KORE_PLATFORM_DOMAIN: exampleDomain },
       ["platform"],
