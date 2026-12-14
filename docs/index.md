@@ -670,6 +670,8 @@ decisions; read one only when planning that area, and expect it to change.
 - [`docs/ideas/0312-prove-app-image-ghcr-pull-on-kore-nonprod-run-15.md`](ideas/0312-prove-app-image-ghcr-pull-on-kore-nonprod-run-15.md) — Run 15 on kore-nonprod ran with app-image-ghcr-pull on and was confirmed
 - [`docs/ideas/0313-prove-golden-path-follow-main-on-kore-nonprod-run-15.md`](ideas/0313-prove-golden-path-follow-main-on-kore-nonprod-run-15.md) — Run 15 on kore-nonprod ran with golden-path-follow-main on and was confirmed
 - [`docs/ideas/0314-prove-golden-path-databases-on-kore-nonprod-run-15.md`](ideas/0314-prove-golden-path-databases-on-kore-nonprod-run-15.md) — Run 15 on kore-nonprod ran with golden-path-databases on and was confirmed
+- [`docs/ideas/0315-prove-portal-staged-install-on-kore-nonprod-with-run-f.md`](ideas/0315-prove-portal-staged-install-on-kore-nonprod-with-run-f.md) — Run F on kore-nonprod ran with portal-staged-install on
+- [`docs/ideas/0316-prove-golden-path-signin-after-portal-on-kore-nonprod-with-r.md`](ideas/0316-prove-golden-path-signin-after-portal-on-kore-nonprod-with-r.md) — Run F on kore-nonprod ran with golden-path-signin-after-portal on
 
 ## Operations and Guides
 
