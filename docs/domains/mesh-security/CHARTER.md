@@ -146,8 +146,8 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
   resource or `GatewayClass`; Istio-specific resources stay
   infrastructure-owned
   ([ADR 0006](../../decisions/0006-istio-ambient-gateway-api.md#decision);
-  [AGENTS.md](../../principles/platform/README.md), Applications stay
-  provider-neutral).
+  [AGENTS.md](../../principles/platform/README.md), Applications use
+  open standards).
 - **Enrollment is audited before it is enforced.** `KoreMeshEnrollment` stays
   in `dryrun` until promotion follows recorded zero-violation evidence
   ([ADR 0025](decisions/0025-application-namespace-ambient-enrollment.md#decision),

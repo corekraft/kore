@@ -174,8 +174,8 @@ request, unless it restates a rule cited beside it.
   ([Code principles](../../principles/code/README.md), Side effects behind an interface).
 - **Provider-neutral.** The ApplicationSet and the release file name no provider;
   provider specifics live in the environment overlay
-  ([Platform principles](../../principles/platform/README.md), Applications stay
-  provider-neutral).
+  ([Platform principles](../../principles/platform/README.md), Applications use
+  open standards).
 
 ## Owned code
 

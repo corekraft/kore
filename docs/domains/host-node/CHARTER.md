@@ -278,8 +278,8 @@ items.
 - **Provider specifics stay in the vps overlay, and it validates before any
   mutation.** The overlay is checked in CI beside `local` and
   `managed-example`
-  ([Platform principles](../../principles/platform/README.md), Applications stay
-  provider-neutral; [AGENTS.md](../../principles/safety/README.md), Validate before
+  ([Platform principles](../../principles/platform/README.md), Applications use
+  open standards; [AGENTS.md](../../principles/safety/README.md), Validate before
   touching a cluster;
   [ADR 0142](decisions/0142-the-vps-environment-targets-the-persistent-k3s-node-as-a-managed-cluster.md#consequences)).
 - **Every mutation names its context.** Kore reaches the node only through

@@ -104,8 +104,8 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
   [ADR 0077](../../decisions/0077-live-proof-gates-activation-not-merge.md#decision)).
 - **Provider-neutral.** The file and its path are the same in every
   environment, and the app learns nothing of k3d or a cloud from it
-  ([Platform principles](../../principles/platform/README.md), Applications stay
-  provider-neutral).
+  ([Platform principles](../../principles/platform/README.md), Applications use
+  open standards).
 - **Validated first, with no new dependency.** The state and the manifest are
   JSON-compatible YAML, schema-checked before anything renders, and parsed
   with the Node standard library

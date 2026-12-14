@@ -179,7 +179,7 @@ application manifest, with the fix: move it into the environment overlay.
 - **Flag:** none. A read-only check over rendered manifests.
 - **Products:** the Kore CLI itself; Golden-path app kit, whose charts must
   stay provider-neutral ([Platform principles](../../principles/platform/README.md), Applications
-  stay provider-neutral).
+  use open standards).
 - **Items:** #313, which made the check match k3d, k3s and local-path names. It
   carries no shape label.
 - **Environments:** none.

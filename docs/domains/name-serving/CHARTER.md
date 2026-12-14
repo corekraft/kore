@@ -312,8 +312,8 @@ unless it restates a rule cited beside it.
   ([Platform principles](../../principles/platform/README.md), Pin everything).
 - **Apps name no Gateway implementation.** An app's record and chart name a
   host, never a class or a provider; the environment declares its Gateways
-  ([Platform principles](../../principles/platform/README.md), Applications stay
-  provider-neutral).
+  ([Platform principles](../../principles/platform/README.md), Applications use
+  open standards).
 - **Status, validation and the claim check never mutate.**
   `hostname-check.ts` reads the working tree and contacts no cluster
   ([Safety principles](../../principles/safety/README.md), Read-only by default).

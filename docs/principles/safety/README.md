@@ -7,6 +7,7 @@ guidance ([Enforcement](../README.md#enforcement)).
 - **[The owner keeps only money](owner-keeps-money-decisions.md).** Spend, purchases, sign-ups, accounts and `hold all` are the owner's; the factory decides the rest through the advisor or a challenged brief.
 - **[Read-only by default, explicit to mutate](read-only-by-default.md).** Status, validation and rendering never mutate; every mutation names its environment and context. _Enforced: `kubectl-context`, `helm-context`._
 - **[Destruction requires consent, data destruction requires more](destruction-requires-consent.md).** Confirm destructive operations; retained data needs a second opt-in. Append-only records are written only through their owning script. _Enforced: `destructive`, deny rules. Audited: `append-only`._
+- **[Data outlives its workload](data-outlives-its-workload.md).** An app's claims live in a resources release apart from its workload release. Data is kept by default, and only an explicit purge deletes it.
 - **[Idempotent and resumable](idempotent-and-resumable.md).** Reconciliation reruns safely; mutations are serialized per environment.
 - **[Validate before touching a cluster](validate-before-touching-a-cluster.md).** Schema-check config before any mutation; config stays JSON-compatible YAML.
 - **[Role terminals start as hc terminals](role-terminals-start-as-hc-terminals.md).** A role starts as `hc run claude --agent <role>`; a judge starts through `session spawn`.
