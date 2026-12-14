@@ -670,6 +670,21 @@ decisions; read one only when planning that area, and expect it to change.
 - [`docs/ideas/0312-prove-app-image-ghcr-pull-on-kore-nonprod-run-15.md`](ideas/0312-prove-app-image-ghcr-pull-on-kore-nonprod-run-15.md) — Run 15 on kore-nonprod ran with app-image-ghcr-pull on and was confirmed
 - [`docs/ideas/0313-prove-golden-path-follow-main-on-kore-nonprod-run-15.md`](ideas/0313-prove-golden-path-follow-main-on-kore-nonprod-run-15.md) — Run 15 on kore-nonprod ran with golden-path-follow-main on and was confirmed
 - [`docs/ideas/0314-prove-golden-path-databases-on-kore-nonprod-run-15.md`](ideas/0314-prove-golden-path-databases-on-kore-nonprod-run-15.md) — Run 15 on kore-nonprod ran with golden-path-databases on and was confirmed
+- [`docs/ideas/0315-prove-portal-staged-install-on-kore-nonprod-with-run-f.md`](ideas/0315-prove-portal-staged-install-on-kore-nonprod-with-run-f.md) — Run F on kore-nonprod ran with portal-staged-install on
+- [`docs/ideas/0316-prove-golden-path-signin-after-portal-on-kore-nonprod-with-r.md`](ideas/0316-prove-golden-path-signin-after-portal-on-kore-nonprod-with-r.md) — Run F on kore-nonprod ran with golden-path-signin-after-portal on
+- [`docs/ideas/0317-prove-overlay-real-domain-prod-on-kore-prod.md`](ideas/0317-prove-overlay-real-domain-prod-on-kore-prod.md) — The prod install ran with overlay-real-domain-prod on
+- [`docs/ideas/0318-prove-acme-dns01-on-kore-prod.md`](ideas/0318-prove-acme-dns01-on-kore-prod.md) — The prod install ran with acme-dns01 on
+- [`docs/ideas/0319-prove-acme-issuers-on-kore-prod.md`](ideas/0319-prove-acme-issuers-on-kore-prod.md) — The prod install ran with acme-issuers on
+- [`docs/ideas/0320-prove-external-gateway-on-kore-prod.md`](ideas/0320-prove-external-gateway-on-kore-prod.md) — The prod install ran with external-gateway on
+- [`docs/ideas/0321-prove-external-gateway-static-listener-on-kore-prod.md`](ideas/0321-prove-external-gateway-static-listener-on-kore-prod.md) — The prod install ran with external-gateway-static-listener on
+- [`docs/ideas/0322-prove-keycloak-public-route-on-kore-prod.md`](ideas/0322-prove-keycloak-public-route-on-kore-prod.md) — The prod install ran with keycloak-public-route on
+- [`docs/ideas/0323-prove-app-route-external-parent-on-kore-prod.md`](ideas/0323-prove-app-route-external-parent-on-kore-prod.md) — The prod install ran with app-route-external-parent on
+- [`docs/ideas/0324-prove-app-delivery-on-kore-prod.md`](ideas/0324-prove-app-delivery-on-kore-prod.md) — The prod install ran with app-delivery on
+- [`docs/ideas/0325-prove-app-image-ghcr-pull-on-kore-prod.md`](ideas/0325-prove-app-image-ghcr-pull-on-kore-prod.md) — The prod install ran with app-image-ghcr-pull on
+- [`docs/ideas/0326-prove-golden-path-databases-on-kore-prod.md`](ideas/0326-prove-golden-path-databases-on-kore-prod.md) — The prod install ran with golden-path-databases on
+- [`docs/ideas/0327-prove-golden-path-follow-main-on-kore-prod.md`](ideas/0327-prove-golden-path-follow-main-on-kore-prod.md) — The prod install ran with golden-path-follow-main on
+- [`docs/ideas/0328-prove-portal-staged-install-on-kore-prod.md`](ideas/0328-prove-portal-staged-install-on-kore-prod.md) — The prod install ran with portal-staged-install on
+- [`docs/ideas/0329-prove-golden-path-signin-after-portal-on-kore-prod.md`](ideas/0329-prove-golden-path-signin-after-portal-on-kore-prod.md) — The prod install ran with golden-path-signin-after-portal on
 
 ## Operations and Guides
 
