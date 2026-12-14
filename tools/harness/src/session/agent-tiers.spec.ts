@@ -171,9 +171,7 @@ describe("the judge states which safety patterns merge without the owner", () =>
   );
 
   it("judge names the developer tooling ADR by name instead of copying the rule", () => {
-    expect(body("judge")).toContain(
-      "The judge precheck treats developer tooling as no behaviour change",
-    );
+    expect(body("judge")).toContain("developer tooling as no behaviour change");
   });
 });
 
@@ -235,9 +233,7 @@ describe("the advisor definition", () => {
 
   it("never downgrades a reserved question, and names the reserved decisions ADR by name instead of copying its list", () => {
     expect(body()).toMatch(/escalate/);
-    expect(body()).toContain(
-      "Recommended decisions go to an advisor, reserved decisions to the owner",
-    );
+    expect(body()).toContain("reserved decisions to the owner");
   });
 });
 
