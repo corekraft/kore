@@ -1,6 +1,6 @@
 ---
 summary: decision-schedule works in local (owner waiver)
-hypothesis: With decision-schedule on in local, the behaviour built in #3269 runs as ADR 0215 describes; with it off nothing changes.
+hypothesis: With decision-schedule on in local, the behaviour built in #3269 runs as “The delivery loop improves itself inside an owner charter” describes; with it off nothing changes.
 expected-outcome: The behaviour of #3269 runs in local with decision-schedule on.
 measurement: The owner waived the live run for decision-schedule in local in https://github.com/corekraft/kore/issues/3268#issuecomment-7430869635; no live run was performed.
 safety-pattern: feature-flagged

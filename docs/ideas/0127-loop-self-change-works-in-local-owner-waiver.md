@@ -1,6 +1,6 @@
 ---
 summary: loop-self-change works in local (owner waiver)
-hypothesis: With loop-self-change on in local, the behaviour built in #3278 runs as ADR 0215 describes; with it off nothing changes.
+hypothesis: With loop-self-change on in local, the behaviour built in #3278 runs as “The delivery loop improves itself inside an owner charter” describes; with it off nothing changes.
 expected-outcome: The behaviour of #3278 runs in local with loop-self-change on.
 measurement: The owner waived the live run for loop-self-change in local in https://github.com/corekraft/kore/issues/3268#issuecomment-7430869635; no live run was performed.
 safety-pattern: feature-flagged

@@ -1,6 +1,6 @@
 ---
 summary: lane-factory-budget works in local (owner waiver)
-hypothesis: With lane-factory-budget on in local, the behaviour built in #3274 runs as ADR 0215 describes; with it off nothing changes.
+hypothesis: With lane-factory-budget on in local, the behaviour built in #3274 runs as “The delivery loop improves itself inside an owner charter” describes; with it off nothing changes.
 expected-outcome: The behaviour of #3274 runs in local with lane-factory-budget on.
 measurement: The owner waived the live run for lane-factory-budget in local in https://github.com/corekraft/kore/issues/3268#issuecomment-7430869635; no live run was performed.
 safety-pattern: feature-flagged

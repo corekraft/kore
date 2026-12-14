@@ -1,6 +1,6 @@
 ---
 summary: loop-live-proofs works in local (owner waiver)
-hypothesis: With loop-live-proofs on in local, the behaviour built in #3277 runs as ADR 0215 describes; with it off nothing changes.
+hypothesis: With loop-live-proofs on in local, the behaviour built in #3277 runs as “The delivery loop improves itself inside an owner charter” describes; with it off nothing changes.
 expected-outcome: The behaviour of #3277 runs in local with loop-live-proofs on.
 measurement: The owner waived the live run for loop-live-proofs in local in https://github.com/corekraft/kore/issues/3268#issuecomment-7430869635; no live run was performed.
 safety-pattern: feature-flagged

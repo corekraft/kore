@@ -1,6 +1,6 @@
 ---
 name: decision-page
-description: "Writes one owner decision page (ADR 0223) for an item that waits on the owner: a JSON file of plain words that harness decision page check, render and publish turn into a fixed, self-contained HTML page. Never writes HTML, never merges, never answers a decision, never edits a file outside its page."
+description: "Writes one owner decision page (“Every owner decision comes as a self-contained page with intent, diagrams and options”) for an item that waits on the owner: a JSON file of plain words that harness decision page check, render and publish turn into a fixed, self-contained HTML page. Never writes HTML, never merges, never answers a decision, never edits a file outside its page."
 model: claude-haiku-5-5
 effort: high
 tools: Bash, Glob, Grep, Read, Write

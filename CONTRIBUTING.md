@@ -105,13 +105,15 @@ pull request by its title, with a link.
   number.
 - An ADR name is its title without the `ADR nnnn:` prefix. A plan step name is
   the plan title and the step heading.
-- In a heading, a front matter summary, a commit subject, or an issue or pull
-  request title, write the name in words, with no link.
+- In a heading, a front matter text field such as a summary or a flag-reason, a
+  commit subject, or an issue or pull request title, write the name in words,
+  with no link.
 - In a code or config string, remove the reference unless the reader needs that
   document to act. A kept reference gives the title and the repository path.
 - Numbers stay in data: lines that tools read, such as `Refs #n` and
-  `Closes #n`, commit trailers, front matter fields, file names and URLs. They
-  also stay in code, in quotes and in append-only records.
+  `Closes #n`, commit trailers, front matter lists of numbers such as
+  `decided-by`, file names and URLs. They also stay in code, in quotes and in
+  append-only records.
 
 New text follows this rule now. Old text keeps its numbers until the
 [Canonical References Plan](infra/plans/22-canonical-references.md) changes it.

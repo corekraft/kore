@@ -9,7 +9,7 @@ capabilities:
       title: One platform Gateway in kore-system with a readiness check,
       status: decided,
       flag: none,
-      flag-reason: "Older than flags: the platform Gateway has run since ADR 0006 (2026-09-12), before ADR 0077 put changes behind flags; what implements it is ingress-agentgateway's",
+      flag-reason: "Older than flags: the platform Gateway has run since “Use Istio ambient as the Gateway API implementation” (2026-09-12), before “Live proof gates activation, not merge” put changes behind flags; what implements it is ingress-agentgateway's",
       products: [name-serving, golden-path, portal, names-on-vps],
       items: [],
       decided-by: [6, 81],

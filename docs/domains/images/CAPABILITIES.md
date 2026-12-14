@@ -9,7 +9,7 @@ capabilities:
       title: "A workload runs only from a digest that protected release automation signed",
       status: decided,
       flag: none,
-      flag-reason: "No feature flag guards it; how strictly an environment enforces it is the trust mode its overlay declares today (ADR 0032). Whether warn to enforce should be a flag is the open question at the end of this file",
+      flag-reason: "No feature flag guards it; how strictly an environment enforces it is the trust mode its overlay declares today (“Application namespace image admission”). Whether warn to enforce should be a flag is the open question at the end of this file",
       products: [images],
       items: [],
       decided-by: [5, 73],
