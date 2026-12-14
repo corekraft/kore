@@ -18,10 +18,9 @@ outcome: confirmed
 - Source: live-run
 - Flag: acme-issuers
 - Environment: prod
-- Build: 3f186daa4ce989488783a3be4be28674e740cf43
-- Wiring: acme-issuers on; features sha256:54233f52aa79e89e40ca5e7a708c3f8829b86f35f9750953161cea681216fdf1
+- Build: 8d1c542f8155cb3c40dcb3601776abfc395a1ed4
 - Path: tools/kore/src/config/features.ts
 - Evidence: https://github.com/corekraft/kore/issues/4955#issuecomment-7686093914
 - Recorded: 2026-12-14
 
-Prod install head 8d1c542f8155cb3c40dcb3601776abfc395a1ed4, never merged. The run platform up exited 0 from 02:38:25Z to 02:54:39Z. All certificates are Ready. The run ordered no new certificate. The five Let's Encrypt orders all come from 2026-12-13, and no order failed and no order waits. The reports do not read the ClusterIssuers by name. Limit: no read shows the issuer name of the served chain.
+Prod install head 8d1c542f8155cb3c40dcb3601776abfc395a1ed4, never merged. The run platform up exited 0 from 02:38:25Z to 02:54:39Z. All certificates are Ready. The run ordered no new certificate. The five Let's Encrypt orders all come from 2026-12-13, and no order failed and no order waits. A later read of the same install shows the ClusterIssuers letsencrypt-production, letsencrypt-staging, kore-local-ca and kore-local-selfsigned, all Ready. No order uses letsencrypt-staging. The read is in [the prod reads of owner-relay](https://github.com/corekraft/kore/issues/4955#issuecomment-7687304989). Limit: no read shows the issuer name of the served chain.

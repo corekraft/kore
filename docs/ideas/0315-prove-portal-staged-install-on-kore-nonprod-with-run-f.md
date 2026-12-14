@@ -2,7 +2,7 @@
 summary: Run F on kore-nonprod ran with portal-staged-install on
 hypothesis: With portal-staged-install on, the portal components install in the correct stage after golden-path-delivery and before the sign-in platform.
 expected-outcome: The portal components install with their dependencies satisfied, all Argo CD Applications show Synced and Healthy, and the first operator user can sign in.
-measurement: Read the run F reads of owner-relay on [Run kore platform up on the empty kore-prod with every flag off](https://github.com/corekraft/kore/issues/4955), head 1d6687b9e.
+measurement: Read [the run F report of owner-relay](https://github.com/corekraft/kore/issues/4955#issuecomment-7685744687), head 1d6687b9e.
 safety-pattern: feature-flagged
 date: 2026-12-14
 issue: https://github.com/corekraft/kore/issues/5665
@@ -18,8 +18,7 @@ outcome: confirmed
 - Source: live-run
 - Flag: portal-staged-install
 - Environment: nonprod
-- Build: fe00db76477a4fea9e521396b21018620c2bf215
-- Wiring: portal-staged-install on; features sha256:1efc80eea5bb84611008e5571e66e7f87291aa8edb322fc8f53c8b45c16975fe
+- Build: 1d6687b9e1ac384ae0e54886572b5545e99f3338
 - Path: tools/kore/src/config/features.ts
 - Evidence: https://github.com/corekraft/kore/issues/4955#issuecomment-7685744687
 - Recorded: 2026-12-14

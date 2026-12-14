@@ -18,10 +18,9 @@ outcome: confirmed
 - Source: live-run
 - Flag: external-gateway
 - Environment: prod
-- Build: c4675bae9f9e19ac6033655d6ec7c3167196e050
-- Wiring: external-gateway on; features sha256:54233f52aa79e89e40ca5e7a708c3f8829b86f35f9750953161cea681216fdf1
+- Build: 8d1c542f8155cb3c40dcb3601776abfc395a1ed4
 - Path: tools/kore/src/config/features.ts
 - Evidence: https://github.com/corekraft/kore/issues/4955#issuecomment-7686093914
 - Recorded: 2026-12-14
 
-Prod install head 8d1c542f8155cb3c40dcb3601776abfc395a1ed4, never merged. The run platform up exited 0 from 02:38:25Z to 02:54:39Z. A browser with no option to ignore certificate errors loads the login form and the board. The report shows the HTTPRoute parents kore-gateway and kore-gateway-external. Limit: no read names the gateway that served the browser request.
+Prod install head 8d1c542f8155cb3c40dcb3601776abfc395a1ed4, never merged. The run platform up exited 0 from 02:38:25Z to 02:54:39Z. A browser with no option to ignore certificate errors loads the login form and the board. The report shows the HTTPRoute parents kore-gateway and kore-gateway-external. A later read of the same install shows that Gateway kore-gateway-external answered the public request. The read rests on the configuration and on the serial of the certificate, not on a gateway access log. The read is in [the prod reads of owner-relay](https://github.com/corekraft/kore/issues/4955#issuecomment-7687304989).

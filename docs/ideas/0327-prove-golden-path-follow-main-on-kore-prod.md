@@ -18,8 +18,7 @@ outcome: confirmed
 - Source: live-run
 - Flag: golden-path-follow-main
 - Environment: prod
-- Build: 0cee01fd273441bb1c251a9b39365a7009cb411b
-- Wiring: golden-path-follow-main on; features sha256:54233f52aa79e89e40ca5e7a708c3f8829b86f35f9750953161cea681216fdf1
+- Build: 8d1c542f8155cb3c40dcb3601776abfc395a1ed4
 - Path: tools/kore/src/config/features.ts
 - Evidence: https://github.com/corekraft/kore/issues/4955#issuecomment-7686093914
 - Recorded: 2026-12-14

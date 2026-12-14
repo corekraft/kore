@@ -2,7 +2,7 @@
 summary: Run F on kore-nonprod ran with golden-path-signin-after-portal on
 hypothesis: With golden-path-signin-after-portal on, the sign-in platform (keycloak and backstage) can install after the portal stage and before the app delivery stage.
 expected-outcome: The sign-in platform components install successfully, and the first operator user can sign in and call the tile API.
-measurement: Read the run F reads of owner-relay on [Run kore platform up on the empty kore-prod with every flag off](https://github.com/corekraft/kore/issues/4955), head 1d6687b9e.
+measurement: Read [the run F report of owner-relay](https://github.com/corekraft/kore/issues/4955#issuecomment-7685744687), head 1d6687b9e.
 safety-pattern: feature-flagged
 date: 2026-12-14
 issue: https://github.com/corekraft/kore/issues/5666
@@ -18,8 +18,7 @@ outcome: confirmed
 - Source: live-run
 - Flag: golden-path-signin-after-portal
 - Environment: nonprod
-- Build: ade73fd721cee8e75d41f751e24ce266d960adbd
-- Wiring: golden-path-signin-after-portal on; features sha256:1efc80eea5bb84611008e5571e66e7f87291aa8edb322fc8f53c8b45c16975fe
+- Build: 1d6687b9e1ac384ae0e54886572b5545e99f3338
 - Path: tools/kore/src/config/features.ts
 - Evidence: https://github.com/corekraft/kore/issues/4955#issuecomment-7685744687
 - Recorded: 2026-12-14
