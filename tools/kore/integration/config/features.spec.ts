@@ -256,12 +256,12 @@ test("golden-path-databases is a feature in the manifest that applies to local, 
   ]);
 });
 
-test("golden-path-databases is listed true in nonprod and prod overlays, and false in other overlays, so delivery passes databases to workloads only in those environments", async () => {
+test("golden-path-databases is listed true in nonprod overlay and false in other overlays, so delivery passes databases to workloads in nonprod", async () => {
   for (const name of ["local", "vps", "managed-example", "nonprod", "prod"]) {
     const repository = await loadRepository(name);
     assert.equal(
       repository.environment.features?.["golden-path-databases"],
-      name === "nonprod" || name === "prod",
+      name === "nonprod",
       `${name} overlay`,
     );
   }

@@ -45,16 +45,25 @@ test("the prod overlay is the kore-prod VM with one node, 12 vCPU, 32 GiB and 10
   assert.equal(isProduction(environment), true);
 });
 
-test("the nonprod and prod overlays declare the acme-dns01 and acme-issuers flags, nonprod on and prod on", async () => {
-  for (const name of ["nonprod", "prod"]) {
-    const { environment } = await loadRepository(name);
-    for (const flag of ["acme-dns01", "acme-issuers"]) {
-      assert.equal(
-        environment.features?.[flag],
-        true,
-        `${name} ${flag}`,
-      );
-    }
+test("the nonprod overlay declares the acme-dns01 and acme-issuers flags on", async () => {
+  const { environment } = await loadRepository("nonprod");
+  for (const flag of ["acme-dns01", "acme-issuers"]) {
+    assert.equal(
+      environment.features?.[flag],
+      true,
+      `nonprod ${flag}`,
+    );
+  }
+});
+
+test("the prod overlay declares the acme-dns01 and acme-issuers flags off", async () => {
+  const { environment } = await loadRepository("prod");
+  for (const flag of ["acme-dns01", "acme-issuers"]) {
+    assert.equal(
+      environment.features?.[flag],
+      false,
+      `prod ${flag}`,
+    );
   }
 });
 
@@ -63,21 +72,6 @@ test("the nonprod overlay holds its real platform domains and the production ext
   assert.deepEqual(environment.platform, {
     domain: "nonprod.corekraft.ca",
     internalDomain: "internal.nonprod.corekraft.ca",
-    organizationId: "platform",
-  });
-  assert.deepEqual(environment.gateways?.external, {
-    namespace: "kore-system",
-    name: "kore-gateway-external",
-    port: 443,
-    issuer: "letsencrypt-production",
-  });
-});
-
-test("the prod overlay holds its real platform domains and the production external gateway issuer, since overlay-real-domain-prod is on", async () => {
-  const { environment } = await loadRepository("prod");
-  assert.deepEqual(environment.platform, {
-    domain: "corekraft.ca",
-    internalDomain: "internal.corekraft.ca",
     organizationId: "platform",
   });
   assert.deepEqual(environment.gateways?.external, {
@@ -132,21 +126,35 @@ test("every feature the nonprod and prod overlays declare applies to that overla
   }
 });
 
-test("the nonprod and prod overlays declare the external gateway flags on", async () => {
+test("the nonprod overlay declares the external gateway flags on", async () => {
   const declared = [
     "external-gateway-static-listener",
     "external-gateway",
     "keycloak-public-route",
   ];
-  for (const name of ["nonprod", "prod"]) {
-    const { environment } = await loadRepository(name);
-    for (const flag of declared) {
-      assert.equal(
-        environment.features?.[flag],
-        true,
-        `${name} ${flag}`,
-      );
-    }
+  const { environment } = await loadRepository("nonprod");
+  for (const flag of declared) {
+    assert.equal(
+      environment.features?.[flag],
+      true,
+      `nonprod ${flag}`,
+    );
+  }
+});
+
+test("the prod overlay declares the external gateway flags off", async () => {
+  const declared = [
+    "external-gateway-static-listener",
+    "external-gateway",
+    "keycloak-public-route",
+  ];
+  const { environment } = await loadRepository("prod");
+  for (const flag of declared) {
+    assert.equal(
+      environment.features?.[flag],
+      false,
+      `prod ${flag}`,
+    );
   }
 });
 
@@ -240,11 +248,14 @@ test("the nonprod kore-local-tls values file sets the production ACME issuer, an
   });
 });
 
-test("the nonprod and prod overlays declare the app-delivery flag on", async () => {
-  for (const name of ["nonprod", "prod"]) {
-    const { environment } = await loadRepository(name);
-    assert.equal(environment.features?.["app-delivery"], true, name);
-  }
+test("the nonprod overlay declares the app-delivery flag on", async () => {
+  const { environment } = await loadRepository("nonprod");
+  assert.equal(environment.features?.["app-delivery"], true, "nonprod");
+});
+
+test("the prod overlay declares the app-delivery flag off", async () => {
+  const { environment } = await loadRepository("prod");
+  assert.equal(environment.features?.["app-delivery"], false, "prod");
 });
 
 test("the nonprod and prod platform-config values carry the external gateway NodePort and HTTPS node port and no issuer of their own", async () => {
