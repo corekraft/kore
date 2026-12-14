@@ -1,7 +1,9 @@
 # Each app requests its desired state from its own repository
 
 An app keeps the shape of its target state in its own repository. This applies
-to an app that is part of Kore and to an app that Kore hosts. The shape is data.
+to an app that is part of Kore and to an app that Kore hosts. Kore is an app
+too: the Kore repository keeps the platform state and the record of each suborg
+that the platform starts. The shape is data.
 Kore keeps each version of the shape and can return to an earlier version. A
 change to the shape needs no new build and no new commit pin.
 
