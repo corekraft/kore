@@ -188,6 +188,8 @@ export const externalDnsFlag = "external-dns";
 
 export const acmeDns01Flag = "acme-dns01";
 
+export const acmeDns01TokenCheckFlag = "acme-dns01-token-check";
+
 export const acmeIssuersFlag = "acme-issuers";
 
 export const goldenPathTemplateAdmissionFlag = "golden-path-template-admission";
