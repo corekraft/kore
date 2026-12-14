@@ -164,3 +164,7 @@ The [replay passed](https://github.com/corekraft/kore/issues/3650#issuecomment-7
 
 - **A flaky test can count as a proof.** One match is [name the hostname claims by label in the judge spec](https://github.com/corekraft/kore/pull/3316). At its merge base, only an unrelated timing test fails. The judge sends back such a `none` declaration.
 - **The words "does not close" count as a closing link.** One match is [group stalled-pane checks by session and pane once](https://github.com/corekraft/kore/pull/2775). Its body has those words before an issue number, and GitHub closed that issue. The judge sends back a `none` declaration whose body does not mean to close the issue.
+
+## Note 2026-12-13: the principle files are a prompt path
+
+The full text of each rule in `AGENTS.md` moved to `docs/principles/`, one file per rule, with an index per section; `AGENTS.md` keeps only an index of those sections. A change to a rule file changes the rules as a change to `AGENTS.md` does. So `docs/principles/` joins the prompt paths: `.claude/`, `skills/`, `docs/agents/`, `docs/principles/`, and any `CLAUDE.md` or `AGENTS.md`. The none rule names a changed file under it as unreadable, and the light path's protected list holds `docs/principles/**`.

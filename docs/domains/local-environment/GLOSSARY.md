@@ -23,13 +23,13 @@ glossary's terms link there rather than repeat them.
 **Local context**:
 The kube context a local mutation names, `k3d-kore-local`. A mutation names it
 rather than taking the current context
-([AGENTS.md](../../../AGENTS.md#safety), Read-only by default, explicit to mutate).
+([Safety principles](../../principles/safety/README.md), Read-only by default, explicit to mutate).
 _Avoid_: Current context, default context
 
 **Local up**:
 `kore local up`. It converges the local environment from a fresh or an existing
 profile and resumes a partial run, so a rerun is safe
-([AGENTS.md](../../../AGENTS.md#platform), It just works).
+([Platform principles](../../principles/platform/README.md), It just works).
 _Avoid_: Local start, boot
 
 **Environment lock**:

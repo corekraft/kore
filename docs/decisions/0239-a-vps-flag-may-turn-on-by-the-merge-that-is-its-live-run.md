@@ -28,9 +28,9 @@ Until now, a flag turned on in vps only after its own live run and its recorded 
   - a public name or certificate is served from kore-vps;
   - a real app's flag is activated on kore-vps;
   - data on kore-vps that git, GHCR or a backup cannot recreate exists.
-  After the window closes, a flag proves first on the rehearsal k3s or in a sandbox suborg, and the merge then reaches vps with that outcome as its proof. The window rule is the one in [Live proofs run on kore-vps, top cross-domain products first](0194-live-proofs-run-on-kore-vps-top-outcomes-first.md).
+    After the window closes, a flag proves first on the rehearsal k3s or in a sandbox suborg, and the merge then reaches vps with that outcome as its proof. The window rule is the one in [Live proofs run on kore-vps, top cross-domain products first](0194-live-proofs-run-on-kore-vps-top-outcomes-first.md).
 - **One new flag per merge** replaces one new flag per proof run in [vps v1 is every applicable flag proven live, one per run, from release locks](0147-vps-v1-is-every-applicable-flag-proven-live-one-per-run-from-release-locks.md).
-- **The second opt-in for retained data stays.** A change that can delete retained data keeps its second opt-in, and no merge turns it on without that opt-in. The rule is in [Destruction requires consent, data destruction requires more](../../AGENTS.md#safety).
+- **The second opt-in for retained data stays.** A change that can delete retained data keeps its second opt-in, and no merge turns it on without that opt-in. The rule is in [Destruction requires consent, data destruction requires more](../principles/safety/README.md).
 
 ## Consequences
 

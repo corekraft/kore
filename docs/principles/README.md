@@ -1,0 +1,16 @@
+# Principles
+
+The full text of each rule in [`AGENTS.md`](../../AGENTS.md), one file per
+rule, grouped by section: [Platform](platform/README.md),
+[Safety](safety/README.md), [Code](code/README.md),
+[Testing](testing/README.md), [Changes](changes/README.md) and
+[References](references/README.md).
+
+## Enforcement
+
+_Enforced_ and _Audited_ rules are checked by `.claude/hooks/`, by the harness
+hooks in `tools/harness/src/hook/` (run as
+`.claude/hooks/harness.sh hook <name>`, for example `hook guard`; the bundle is
+built, never committed, [ADR 0092](../domains/factory/decisions/0092-the-harness-bundle-is-a-build-output-not-a-committed-file.md)), and by
+`.claude/settings.json`; workflows live in `skills/`. All other rules are
+guidance.

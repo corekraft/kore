@@ -94,7 +94,7 @@ and the image tag reuse and registry tag pruning that ADR 0094 also decides
   as the capability status command reads it). A local run may clear a flag for
   another environment only through the release gate.
 - **A local build altering the release lock.** Local builds never alter the
-  release lock ([AGENTS.md](../../../AGENTS.md#platform), Deploy what was
+  release lock ([Platform principles](../../principles/platform/README.md), Deploy what was
   verified).
 - **A cluster reachable from other machines.** The local environment does not
   offer one today; it would come as a filed capability request against the
@@ -142,7 +142,7 @@ and the image tag reuse and registry tag pruning that ADR 0094 also decides
 - **One environment lock per cluster, a host file.** Mutations wait for a live
   holder, then are refused naming it; the lock is never a Lease in the cluster
   ([ADR 0094](decisions/0094-worktrees-sharing-a-cluster-share-its-locks-tags-and-forward.md#decision);
-  [AGENTS.md](../../../AGENTS.md#safety), Idempotent and resumable: mutations
+  [AGENTS.md](../../principles/safety/README.md), Idempotent and resumable: mutations
   are serialized per environment).
 - **The host lease comes before the environment lock.** `kore local up` and the
   live integration specs take it first, and `session spawn` refuses a new
@@ -150,18 +150,18 @@ and the image tag reuse and registry tag pruning that ADR 0094 also decides
   ([ADR 0094](decisions/0094-worktrees-sharing-a-cluster-share-its-locks-tags-and-forward.md#decision)).
 - **Every mutation names its environment and its context.** The local context
   is `k3d-kore-local`, named in the overlay, never the current one
-  ([AGENTS.md](../../../AGENTS.md#safety), Read-only by default, explicit to
+  ([Safety principles](../../principles/safety/README.md), Read-only by default, explicit to
   mutate).
 - **The overlay is checked before a cluster is touched.** Schema-check the
   overlay before any cluster command
-  ([AGENTS.md](../../../AGENTS.md#safety), Validate before touching a cluster).
+  ([Safety principles](../../principles/safety/README.md), Validate before touching a cluster).
 - **`kore local up` reruns safely from a fresh or an existing profile.** A
   partial run resumes; a rerun converges again
-  ([AGENTS.md](../../../AGENTS.md#safety), Idempotent and resumable;
-  [AGENTS.md](../../../AGENTS.md#platform), It just works).
+  ([Safety principles](../../principles/safety/README.md), Idempotent and resumable;
+  [AGENTS.md](../../principles/platform/README.md), It just works).
 - **Local builds never alter the release lock.** The local environment uses
   what Images publishes by signed digest, never by tag
-  ([AGENTS.md](../../../AGENTS.md#platform), Deploy what was verified).
+  ([Platform principles](../../principles/platform/README.md), Deploy what was verified).
 - **Local evidence never counts above `built`.** A capability's rung reads only
   vps evidence above built
   ([ADR 0188](../evidence-activation/decisions/0188-local-proof-clears-a-flag-for-every-non-local-environment.md#decision);
@@ -173,7 +173,7 @@ and the image tag reuse and registry tag pruning that ADR 0094 also decides
   [ADR 0176](../names-certificates/decisions/0176-the-kore-local-listener-and-the-8443-mapping-are-removed.md#decision)).
 - **Local secrets are never plaintext on disk or in git.** The local SOPS
   documents are encrypted at rest
-  ([AGENTS.md](../../../AGENTS.md#platform), Secrets never touch disk or git in
+  ([Platform principles](../../principles/platform/README.md), Secrets never touch disk or git in
   plaintext).
 
 ## Owned code

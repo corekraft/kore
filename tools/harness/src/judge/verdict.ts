@@ -146,7 +146,7 @@ function uncheckedFailures(hints: Hints): string[] {
   return unchecked.length === 0
     ? []
     : [
-        `the diff changes a file that the none rule cannot read: ${unchecked.join(", ")}. None reads only TypeScript, JavaScript and markdown outside the prompt paths (.claude/, skills/, docs/agents/, CLAUDE.md, AGENTS.md). Declare a safety pattern that fits the file, or take it out of the change`,
+        `the diff changes a file that the none rule cannot read: ${unchecked.join(", ")}. None reads only TypeScript, JavaScript and markdown outside the prompt paths (.claude/, skills/, docs/agents/, docs/principles/, CLAUDE.md, AGENTS.md). Declare a safety pattern that fits the file, or take it out of the change`,
       ];
 }
 

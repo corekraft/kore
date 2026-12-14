@@ -11,6 +11,7 @@ const DIRECTORIES = [
   "docs/guides",
   "docs/operations",
   "docs/agents",
+  "docs/principles",
 ];
 const FILES = [
   "AGENTS.md",

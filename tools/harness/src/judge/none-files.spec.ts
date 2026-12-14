@@ -117,6 +117,15 @@ describe("unreadable: a file the rule cannot read is named, whatever its status"
     expect(unreadable(as(file("skills/bin/notes.md"), "modified"))).toBe(true);
   });
 
+  it("names a principle file, since the rules live there", () => {
+    expect(
+      unreadable(as(file("docs/principles/safety/fail-closed.md"), "modified")),
+    ).toBe(true);
+    expect(
+      addsSource(as(file("docs/principles/code/new-rule.md"), "added")),
+    ).toBe(true);
+  });
+
   it("names a CLAUDE.md or AGENTS.md in any folder", () => {
     expect(unreadable(as(file("tools/kore/CLAUDE.md"), "modified"))).toBe(true);
     expect(unreadable(as(file("AGENTS.md"), "modified"))).toBe(true);

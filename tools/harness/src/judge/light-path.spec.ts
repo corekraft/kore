@@ -32,6 +32,7 @@ const protectedSamples: readonly [entry: string, path: string][] = [
   [".claude/**", ".claude/agents/judge.md"],
   [".github/**", ".github/workflows/full.yml"],
   ["AGENTS.md", "AGENTS.md"],
+  ["docs/principles/**", "docs/principles/safety/fail-closed.md"],
   [".mise.toml", ".mise.toml"],
   ["skills/**", "skills/bin/harness.mjs"],
   ["tools/harness/src/judge/**", "tools/harness/src/judge/precheck.ts"],

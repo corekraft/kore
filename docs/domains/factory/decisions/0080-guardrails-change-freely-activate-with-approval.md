@@ -9,7 +9,7 @@ last-verified: 2026-12-04
 
 Source: [`infra/plans/12-self-improving-loop.md` § Step 4](../../../../infra/plans/12-self-improving-loop.md#step-4-guardrail-activation-gate)
 
-Refines: "Audit before enforce" in [`AGENTS.md`](../../../../AGENTS.md#platform).
+Refines: "Audit before enforce" in [`AGENTS.md`](../../../principles/platform/README.md).
 
 ## Context
 

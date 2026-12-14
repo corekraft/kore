@@ -155,7 +155,7 @@ activates a flag in another (ADR 0194, Consequences).
 
 - **Only `harness flag activate` turns a platform flag on,** after a recorded
   verification outcome for that flag and environment
-  ([AGENTS.md](../../../AGENTS.md#platform), It just works;
+  ([Platform principles](../../principles/platform/README.md), It just works;
   [ADR 0077](../../decisions/0077-live-proof-gates-activation-not-merge.md#decision)).
 - **A waiver is a source, not a result.** An owner waiver is recorded with the
   URL of the owner's comment and never claims a live run. A live run found for
@@ -164,7 +164,7 @@ activates a flag in another (ADR 0194, Consequences).
   ([ADR 0127](decisions/0127-an-owner-waiver-recorded-in-an-outcome-counts-as-proof-for-a-flag.md#decision)).
 - **A cluster-facing `no-behaviour-change` is never activated.** It has no flag,
   so it needs a live run before merge, and a waiver never reaches it
-  ([AGENTS.md](../../../AGENTS.md#platform), It just works;
+  ([Platform principles](../../principles/platform/README.md), It just works;
   [ADR 0127](decisions/0127-an-owner-waiver-recorded-in-an-outcome-counts-as-proof-for-a-flag.md#decision)).
 - **Proof is runtime evidence.** A clearance needs evidence that the flag was
   active and its flagged behaviour worked at run time. A design, a plan or CI
@@ -191,20 +191,20 @@ activates a flag in another (ADR 0194, Consequences).
   refinement of 2026-11-23).
 - **Records are append-only.** Recorded outcomes and the stage ledger are
   written only through their owning tool, never by hand
-  ([AGENTS.md](../../../AGENTS.md#safety), Destruction requires consent;
+  ([Safety principles](../../principles/safety/README.md), Destruction requires consent;
   [ADR 0127](decisions/0127-an-owner-waiver-recorded-in-an-outcome-counts-as-proof-for-a-flag.md#decision),
   Expand-contract).
 - **An audit starts in audit mode.** The flag audit warns, and enforcing it
   waits for an approved guardrail request
-  ([AGENTS.md](../../../AGENTS.md#platform), Audit before enforce;
+  ([Platform principles](../../principles/platform/README.md), Audit before enforce;
   [ADR 0080](../factory/decisions/0080-guardrails-change-freely-activate-with-approval.md)).
 - **Reading never mutates.** `flag audit`, `flag progress`, `proof rehearse` and
   `proof slots` change nothing. `flag activate` names the environment it
-  mutates ([AGENTS.md](../../../AGENTS.md#safety), Read-only by default,
+  mutates ([Safety principles](../../principles/safety/README.md), Read-only by default,
   explicit to mutate).
 - **An outcome issue closes on recorded proof.** Activation work uses `Refs`
   until its green run is recorded
-  ([AGENTS.md](../../../AGENTS.md#changes), Refs until green;
+  ([Changes principles](../../principles/changes/README.md), Refs until green;
   [ADR 0097](../../decisions/0097-an-outcome-issue-closes-on-recorded-proof-not-on-merge.md)).
 
 ## Owned code

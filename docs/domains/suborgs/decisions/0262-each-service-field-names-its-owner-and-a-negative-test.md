@@ -24,7 +24,7 @@ The owners of the Service API's resources are already recorded in accepted ADRs:
 
 This ADR links those records and copies none of their rules. Four points remain open, and they govern every new Service field, the Service host, the sign-in client and the delivery path.
 
-[Isolate tenants by namespace in one shared cluster](0037-tenant-isolation-by-namespace.md) and [One owner per resource](../../../../AGENTS.md#platform) hold for every point below.
+[Isolate tenants by namespace in one shared cluster](0037-tenant-isolation-by-namespace.md) and [One owner per resource](../../../principles/platform/README.md) hold for every point below.
 
 [Derive identity from ServiceAccounts and layer authorization](../../identity/decisions/0007-workload-identity-and-layered-authorization.md) does not decide how end users sign in. [Run a Keycloak for the platform organization's operators](../../identity/decisions/0113-run-a-keycloak-for-the-platform-organization-s-operators.md) runs the Keycloak that the platform's operators use. The golden-path BFF keeps its session and tokens on the server, as [The golden-path BFF keeps its session and tokens on the server](../../golden-path/decisions/0241-the-golden-path-bff-keeps-its-session-and-tokens-on-the-server.md) records.
 

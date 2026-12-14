@@ -31,19 +31,21 @@ Three paths land a pull request, and each one runs `runMerge` in [judge-merge-co
    - D. An owner clear, which posts a signed comment. This change does not build it. The owner clear command and its trailer come in a later change.
 
    A later green push run clears nothing.
-3. **No deadlock.** While main has a red run, only a repair merges. A repair names every failed run with a `Repairs:` line. Its current head also has a passed full run. A run that is still running blocks every merge. The repair lands, and its merge clears the runs it names.
-4. **Where the gate sits.** `runMerge` checks the red state before the squash or the release merge, on every path. 
 
-   The gate sits behind the `main-red-gate` harness flag. Its guardrail rule `main-red` sets the mode. The gate starts in audit, as [Audit before enforce](../../../../AGENTS.md#platform) requires.
+3. **No deadlock.** While main has a red run, only a repair merges. A repair names every failed run with a `Repairs:` line. Its current head also has a passed full run. A run that is still running blocks every merge. The repair lands, and its merge clears the runs it names.
+4. **Where the gate sits.** `runMerge` checks the red state before the squash or the release merge, on every path.
+
+   The gate sits behind the `main-red-gate` harness flag. Its guardrail rule `main-red` sets the mode. The gate starts in audit, as [Audit before enforce](../../../principles/platform/README.md) requires.
 
    In audit mode, the gate records the refusal in the merge output and in the JSON result. It does not refuse. In enforce mode, the gate refuses. The refusal names the failed commit, the run link, the run id and the fixes.
+
 5. **The read.** The read keeps no stored file. Each call reads one page of the newest 100 push runs of check.yml on main through gh. A failed run older than that page is not read. Each call reads the merged pull requests of main, and it reads the full run of each repair head. It also reads the newest 100 full runs dispatched on main, and it compares each passed one with each failed commit.
 6. **Owner relay rule.** Before each `gh pr merge --admin`, the owner relay runs `harness main-red status`. When that command reports red, the relay merges only a pull request that passes item 3. The relay never admin-merges past red. Text alone states this rule. No code enforces it.
 7. **The status command.** `harness main-red status` prints the red state, with the fixes for each red run. It exits non-zero while main stays red, and it takes `--json`. It changes nothing.
 
 ## Consequences
 
-- The gate starts in audit. The owner turns it on with `harness flag activate` after a recorded outcome, as [Platform](../../../../AGENTS.md#platform) states.
+- The gate starts in audit. The owner turns it on with `harness flag activate` after a recorded outcome, as [Platform](../../../principles/platform/README.md) states.
 - An author types a repair marker. The gate checks that the marker names the red run. It also checks that the current head has a passed full run. A wrong marker therefore does not clear.
 - The full run of a repair head tests the head, not the merged result. [The full workflow tests the merged result of the branch and main](https://github.com/corekraft/kore/issues/5098) makes that run test the merged result. Until it lands, the repair rule checks only the head.
 - For a merge into another repository, the gate reads the red state of that repository's main, and its refusal names that repository.

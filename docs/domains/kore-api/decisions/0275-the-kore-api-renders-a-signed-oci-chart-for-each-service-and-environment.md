@@ -18,7 +18,7 @@ Refines: [Deliver platform configuration through the platform Argo CD](../../por
 
 [Spec: the Kore API keeps tenant state as data, and app repositories register their own services](https://github.com/corekraft/kore/issues/5190) sets the direction. For each accepted change, the Kore API renders the objects of one service into a Helm chart. It signs the chart with cosign, pushes it to the Kore registry, and Argo CD syncs it by its digest.
 
-The [platform rules of AGENTS.md](../../../../AGENTS.md#platform) already require images by signed digest, never by tag. This decision applies the same rule to charts.
+The [platform rules of AGENTS.md](../../../principles/platform/README.md) already require images by signed digest, never by tag. This decision applies the same rule to charts.
 
 [Deliver platform configuration through the platform Argo CD](../../portal/decisions/0043-platform-configuration-through-argo-cd.md) already hands platform charts to Argo CD from the platform OCI registry. [Publish signed configuration charts from main for local proofs](../../platform-releases/decisions/0138-publish-signed-configuration-charts-from-main-for-local-proofs.md) records that no kore code verifies a chart signature at run time.
 

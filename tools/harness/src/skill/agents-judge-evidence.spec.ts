@@ -3,21 +3,18 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 const ROOT = join(import.meta.dirname, "../../../..");
-const agents = readFileSync(join(ROOT, "AGENTS.md"), "utf8");
-
-const changes = agents.slice(
-  agents.indexOf("## Changes"),
-  agents.indexOf("## Agent skills"),
+const changes = readFileSync(
+  join(ROOT, "docs/principles/changes/README.md"),
+  "utf8",
 );
 
-describe("the judge-evidence line in AGENTS.md (Changes)", () => {
-  const lines = agents
+describe("the judge-evidence line in the Changes principles", () => {
+  const lines = changes
     .split("\n")
     .filter((line) => line.includes("judge-evidence"));
 
-  it("is exactly one line, and it sits in Changes", () => {
+  it("is exactly one line", () => {
     expect(lines).toHaveLength(1);
-    expect(changes).toContain(lines[0]);
   });
 
   it("is marked Audited, never Enforced", () => {

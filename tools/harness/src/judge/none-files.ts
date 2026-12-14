@@ -5,7 +5,7 @@ export const TEST_FILE = /\.(spec|test)\.[cm]?[jt]sx?$/;
 export const CODE = /\.[cm]?[jt]sx?$/;
 const MARKDOWN = /\.md$/;
 const PROMPT =
-  /^(\.claude\/|skills\/|docs\/agents\/)|(^|\/)(CLAUDE|AGENTS)\.md$/;
+  /^(\.claude\/|skills\/|docs\/agents\/|docs\/principles\/)|(^|\/)(CLAUDE|AGENTS)\.md$/;
 
 const exemptPath = (path: string): boolean =>
   TEST_FILE.test(path) || (MARKDOWN.test(path) && !PROMPT.test(path));

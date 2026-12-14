@@ -11,6 +11,14 @@ export const PANE_RESULT_SUMMARY_FLAG = "pane-result-summary";
 export const SIGNED_MAIN_SENDS_FLAG = "signed-main-sends";
 export const MAIN_SESSION_WAIT_FLAG = "main-session-wait";
 const FLAG_ENVIRONMENT = "local";
+const PRINCIPLE_SECTIONS = [
+  "platform",
+  "safety",
+  "code",
+  "testing",
+  "changes",
+  "references",
+] as const;
 
 async function localFlagOn(
   fs: FileSystem,
@@ -98,10 +106,38 @@ async function sessionsSince(
   return count;
 }
 
+async function readOptional(
+  fs: FileSystem,
+  path: string,
+): Promise<string | null> {
+  try {
+    return await fs.readFile(path);
+  } catch (error) {
+    if (isMissing(error)) {
+      return null;
+    }
+    throw error;
+  }
+}
+
+async function readRules(fs: FileSystem, root: string): Promise<string> {
+  const texts = [await fs.readFile(join(root, "AGENTS.md"))];
+  for (const section of PRINCIPLE_SECTIONS) {
+    const text = await readOptional(
+      fs,
+      join(root, "docs/principles", section, "README.md"),
+    );
+    if (text !== null) {
+      texts.push(text);
+    }
+  }
+  return texts.join("\n\n");
+}
+
 export function realContextDeps(deps: CliDeps, root: string): ContextDeps {
   return {
     readJournals: () => readJournals(deps.fs, root),
-    readAgents: () => deps.fs.readFile(join(root, "AGENTS.md")),
+    readAgents: () => readRules(deps.fs, root),
     readPlans: () => readPlans(deps),
     sessionsSince: (date, current) => sessionsSince(deps, root, date, current),
     paneResultSummaryOn: () =>

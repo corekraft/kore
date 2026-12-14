@@ -10,7 +10,7 @@ last-verified: 2026-12-03
 
 Source: [`infra/plans/11-agent-delivery-loop.md` § Step 4](../../infra/plans/11-agent-delivery-loop.md#step-4-feature-flags-and-activation-proof)
 
-Refines: the "It just works" rule in [`AGENTS.md`](../../AGENTS.md#platform).
+Refines: the "It just works" rule in [`AGENTS.md`](../principles/platform/README.md).
 
 ## Context
 

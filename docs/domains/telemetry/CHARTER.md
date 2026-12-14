@@ -203,7 +203,7 @@ refused here: they stay filed.
 - **Apps send OTLP only to the Collector.** Applications never send a log,
   metric or trace directly to a backend
   ([ADR 0010](decisions/0010-opentelemetry-collector-ingestion.md#decision);
-  [AGENTS.md](../../../AGENTS.md#platform), One owner per resource).
+  [AGENTS.md](../../principles/platform/README.md), One owner per resource).
 - **The Collector exports each signal to its store.** Metrics go to Prometheus,
   logs to Loki and traces to Tempo, and Grafana is the correlated query interface
   ([ADR 0010](decisions/0010-opentelemetry-collector-ingestion.md#decision)).
@@ -211,7 +211,7 @@ refused here: they stay filed.
   `kore-observability-config` owns the rule file, the dashboards and the mesh
   `Telemetry` resource, and each file has one owner
   ([ADR 0019](decisions/0019-telemetry-pipeline-wiring.md#decision);
-  [AGENTS.md](../../../AGENTS.md#platform), One owner per resource). The alert
+  [AGENTS.md](../../principles/platform/README.md), One owner per resource). The alert
   rules inside that file are Signals' (see Next to other domains).
 - **Metrics pass an allowlist, and logs and traces keep pod identity.** Metric
   attributes pass the allowlist, which excludes the pod name and UID, and only
@@ -234,13 +234,13 @@ refused here: they stay filed.
   off wherever no recorded outcome turns it on, and only `harness flag activate`
   turns it on, after a recorded live outcome for that flag and environment
   ([ADR 0077](../../decisions/0077-live-proof-gates-activation-not-merge.md#decision);
-  [AGENTS.md](../../../AGENTS.md#platform), It just works).
+  [AGENTS.md](../../principles/platform/README.md), It just works).
 - **Pinned versions.** The Collector, the node agent, the charts and the
   dashboards use exact versions
-  ([AGENTS.md](../../../AGENTS.md#platform), Pin everything).
+  ([Platform principles](../../principles/platform/README.md), Pin everything).
 - **Every mutation names its environment and context.** `kore` applies a
   telemetry release to the configured context of the named environment, never the
-  current one ([AGENTS.md](../../../AGENTS.md#safety), Read-only by default,
+  current one ([Safety principles](../../principles/safety/README.md), Read-only by default,
   explicit to mutate).
 
 ## Owned code
