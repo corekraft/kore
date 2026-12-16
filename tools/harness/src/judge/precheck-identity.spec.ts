@@ -14,7 +14,7 @@ import { parseDeclaration, type Declaration } from "./declaration.js";
 import { hintsFor, type Hints } from "./hints.js";
 import { gatheredOf } from "./precheck-checks.js";
 import { precheck } from "./precheck.js";
-import { fakeDeps } from "./precheck-support.js";
+import { fakeDeps, ghAnswering } from "./precheck-support.js";
 import { assess } from "./verdict.js";
 
 vi.mock("./precheck-checks.js");
@@ -46,7 +46,7 @@ const context = (): CommandContext => ({
 const run = () => precheck(context(), "/repo", REPO, 42, ["reviewer-bot"]);
 
 function ready(): void {
-  runner.run.mockResolvedValue({ stdout: "", stderr: "", code: 0 });
+  runner.run.mockImplementation(ghAnswering(""));
   vi.mocked(parsePrView).mockReturnValue({
     baseSha: BASE,
     body: "Safety pattern: no-behaviour-change",

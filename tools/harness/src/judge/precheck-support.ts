@@ -28,6 +28,14 @@ const fileSystem: FileSystem = {
   hasGlobMatch: untouched("hasGlobMatch"),
 };
 
+export function ghAnswering(stdout: string): Runner["run"] {
+  return async (_command, args) => ({
+    stdout: args[0] === "api" && args.includes("--slurp") ? "[[]]" : stdout,
+    stderr: "",
+    code: 0,
+  });
+}
+
 export function fakeDeps(runner: Runner): CliDeps {
   return {
     runner,
