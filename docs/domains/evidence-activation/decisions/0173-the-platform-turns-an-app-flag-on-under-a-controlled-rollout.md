@@ -71,4 +71,4 @@ bottleneck again.
 
 ## Refinement 2026-12-16: a recorded retry
 
-[A refuted staged flag restarts only by a recorded retry from its flag owner role or the platform agent](0287-a-refuted-staged-flag-restarts-only-by-a-recorded-retry-from-its-flag-owner-role-or-the-platform-agent.md) replaces the retry line for a staged flag.
+[ADR 0287](0287-a-refuted-staged-flag-restarts-only-by-a-recorded-retry-from-its-flag-owner-role-or-the-platform-agent.md) replaces the retry line for a staged flag.

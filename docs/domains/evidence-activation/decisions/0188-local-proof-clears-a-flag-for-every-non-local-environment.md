@@ -53,4 +53,4 @@ passed every case for the factory roles in three consecutive runs.
 
 ## Refinement 2026-12-16: a staged flag is not cleared by one proof
 
-For a staged flag, [A live proof or an owner waiver clears a staged flag for stage 1 only and never skips a stage or an environment](0290-a-live-proof-or-an-owner-waiver-clears-a-staged-flag-for-stage-1-only-and-never-skips-a-stage-or-an-environment.md) limits this clearance. It does not change this ADR for other flags.
+For a staged flag, [ADR 0290](0290-a-live-proof-or-an-owner-waiver-clears-a-staged-flag-for-stage-1-only-and-never-skips-a-stage-or-an-environment.md) limits this clearance. It does not change this ADR for other flags.
