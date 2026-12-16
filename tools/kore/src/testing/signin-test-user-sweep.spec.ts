@@ -73,7 +73,7 @@ describe("sweepExpiredTestUsers", () => {
         remove,
       ),
     ).rejects.toThrow(
-      "test user u-2 is past its end time but was not removed: Keycloak refused: HTTP 500. Removed before it: u-1",
+      "test user u-2 is past its end time but was not removed: Keycloak refused: HTTP 500. Removed before it: u-1. Fix the cause, then run the sweep again; it skips the users already removed.",
     );
   });
 });

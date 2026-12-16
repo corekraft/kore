@@ -37,7 +37,7 @@ export async function sweepExpiredTestUsers(
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error);
       throw new Error(
-        `test user ${id} is past its end time but was not removed: ${reason}. Removed before it: ${removed.join(", ") || "none"}`,
+        `test user ${id} is past its end time but was not removed: ${reason}. Removed before it: ${removed.join(", ") || "none"}. Fix the cause, then run the sweep again; it skips the users already removed.`,
       );
     }
     removed.push(id);
