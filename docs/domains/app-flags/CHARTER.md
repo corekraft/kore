@@ -106,10 +106,8 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
   environment, and the app learns nothing of k3d or a cloud from it
   ([Platform principles](../../principles/platform/README.md), Applications use
   open standards).
-- **Validated first, with no new dependency.** The state and the manifest are
-  JSON-compatible YAML, schema-checked before anything renders, and parsed
-  with the Node standard library
-  ([AGENTS.md](../../principles/code/README.md), Minimal dependencies).
+- **Validated first.** The state and the manifest are JSON-compatible YAML. Kore
+  checks each one against its schema before anything renders.
 
 ## Owned code
 

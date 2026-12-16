@@ -126,7 +126,7 @@ repository root; `mise run kb-check` keeps this list complete.
 
 - [`infra/plans/24-undercurrent-cockpit.md`](../infra/plans/24-undercurrent-cockpit.md) —
   active: six slices build the Undercurrent cockpit (snapshot contract and verdict, ingest route, idea and activation publisher, uptime publisher, deploy proof, lanes view); activation state sits behind one interface and no slice builds a feature flagging system.
-- [`docs/domains/cli/decisions/0001-kore-typescript-cli.md`](domains/cli/decisions/0001-kore-typescript-cli.md) — `kore` is a Node.js TypeScript executable using the standard library. Read before adding a dependency or another language.
+- [`docs/domains/cli/decisions/0001-kore-typescript-cli.md`](domains/cli/decisions/0001-kore-typescript-cli.md) — `kore` is a Node.js TypeScript executable that reads JSON-compatible YAML. Read before adding a YAML parser or another language.
 - [`docs/decisions/0002-tool-responsibility-boundaries.md`](decisions/0002-tool-responsibility-boundaries.md) — OpenTofu owns the substrate, Helm in-cluster software, controllers claims; `kore` only coordinates. Read before making `kore` manage a resource.
 - [`docs/decisions/0003-separate-claims-and-retain-data.md`](decisions/0003-separate-claims-and-retain-data.md) — apps keep resources and workload as separate releases; data is retained unless purged. Read when changing app charts or teardown.
 - [`docs/domains/policy/decisions/0004-fail-closed-application-admission-gate.md`](domains/policy/decisions/0004-fail-closed-application-admission-gate.md) — phased bootstrap opens app admission only after every prerequisite is ready. Read when changing bootstrap order or readiness.

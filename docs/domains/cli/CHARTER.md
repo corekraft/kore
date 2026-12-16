@@ -131,10 +131,6 @@ built and grounded in AGENTS.md rules, but it is not a capability yet.
 
 ## What it does not offer
 
-- **A runtime dependency.** The CLI does not take one today: a parser, a
-  framework or a client library would be an architectural decision, recorded as
-  an ADR ([Code principles](../../principles/code/README.md), Minimal dependencies;
-  [Implement `kore` as a Node.js TypeScript executable](decisions/0001-kore-typescript-cli.md#consequences)).
 - **YAML outside the JSON-compatible subset.** Not offered today; it needs a
   parser dependency and a change to the schema contract
   ([Implement `kore` as a Node.js TypeScript executable](decisions/0001-kore-typescript-cli.md#consequences)).
@@ -210,9 +206,6 @@ built and grounded in AGENTS.md rules, but it is not a capability yet.
   [Give each upstream tool one responsibility](../../decisions/0002-tool-responsibility-boundaries.md#decision);
   [AGENTS.md](../../principles/platform/README.md), Coordinate upstream tools, never reimplement
   them).
-- **The Node standard library only.** No runtime dependency
-  ([Code principles](../../principles/code/README.md), Minimal dependencies;
-  [Implement `kore` as a Node.js TypeScript executable](decisions/0001-kore-typescript-cli.md#decision)).
 - **Config parses as JSON.** Catalogs, overlays and records are JSON-compatible
   YAML, read with the built-in parser
   ([Implement `kore` as a Node.js TypeScript executable](decisions/0001-kore-typescript-cli.md#decision)).
