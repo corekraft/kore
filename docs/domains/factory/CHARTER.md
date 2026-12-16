@@ -253,7 +253,11 @@ questions).
   ([Containment comes from identities and a sandbox, not role guards](decisions/0091-containment-comes-from-identities-and-a-sandbox-not-role-guards.md#decision);
   [A deterministic merge tool merges on the principles review verdict](decisions/0187-a-deterministic-merge-tool-merges-on-the-principles-review-verdict.md#decision)).
 - **Writing an outcome or a ledger record by hand.** Eval history and the stage
-  ledger are append-only and are written only through their owning script. An outcome is recorded from observed evidence
+  ledger are append-only and are written only through their owning script. The
+  one exception is `ledger archive` and `ledger restore`, which move archived
+  tool events
+  ([The stage ledger archives tool events reversibly, behind an owner command](decisions/0221-the-stage-ledger-archives-tool-events-reversibly-behind-an-owner-command.md)).
+  _Audited: `append-only`._ An outcome is recorded from observed evidence
   ([Ideas and outcomes are markdown records mirrored to issues](decisions/0079-idea-and-outcome-records.md#decision);
   [Goal check decides an idea's outcome from observed evidence](decisions/0189-goal-check-decides-an-idea-s-outcome-from-observed-evidence.md#decision)).
 - **Committing the harness bundle.** It is a build output
