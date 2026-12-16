@@ -1,7 +1,6 @@
 import { beforeEach, expect, test, vi } from "vitest";
 import type { Runner } from "../runtime/index.js";
 import { safetyPatternFailures } from "./app-eval.js";
-import { gitAppSource } from "./app-source.js";
 import {
   checkPullRequestPattern,
   identitySourceFlag,
@@ -38,7 +37,6 @@ function fakeRunner() {
 
 beforeEach(() => {
   vi.resetAllMocks();
-  vi.mocked(gitAppSource).mockReturnValue({} as never);
   vi.mocked(safetyPatternFailures).mockResolvedValue([]);
 });
 
@@ -106,7 +104,7 @@ test("checkPullRequestPattern commits the head tree on top of the base and check
         `-C /app worktree add --detach ${worktree} ${squash}`,
     ),
   ).toBe(true);
-  expect(safetyPatternFailures).toHaveBeenCalledWith(expect.anything(), {
+  expect(vi.mocked(safetyPatternFailures).mock.calls[0]?.[1]).toEqual({
     identitySource: true,
   });
 });
