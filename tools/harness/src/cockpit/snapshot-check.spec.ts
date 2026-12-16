@@ -14,7 +14,7 @@ const SNAPSHOT = {
       steps: [
         {
           alias: "step-0",
-          title: "Step 0: Add the probe",
+          title: "Add the probe",
           state: "done",
           blockedCause: null,
           replaces: null,

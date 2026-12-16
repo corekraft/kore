@@ -18,6 +18,8 @@ Refines: [Unit tests mock everything outside the unit and integration tests gate
 
 > Refined for tools/harness, 2026-12-16, until the unit run has two shards: the limit is 240 s, not 200 s. The reason: [run 49801337619](https://github.com/corekraft/kore/actions/runs/49801337619) passed all 19692 tests and failed at 203.8 s on a slow runner. The [shard ticket](https://github.com/corekraft/kore/issues/5872) splits the run, and [its follow-up](https://github.com/corekraft/kore/issues/5873) sets the final limit for each shard.
 
+> Refined 2026-12-16 for tools/harness, by [Run the tools/harness unit specs as two shards with a budget report per shard and one merged coverage check](https://github.com/corekraft/kore/issues/5872): when the tools/harness unit run is sharded in CI, the harness budget applies to each shard's own run, not to the sum of the shards. The shard count is two, and the CI workflow sets it. No other package is sharded. The limit is the one the refinement above sets.
+
 ## Context
 
 [Unit tests mock everything outside the unit and integration tests gate only a release](0098-unit-tests-mock-everything-outside-the-unit-and-integration-tests-gate-only-a-release.md) set a package's whole unit run under 20 s. With every unconverted
