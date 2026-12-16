@@ -29,6 +29,22 @@ interface VerdictRecord {
 const ruleField = (rules?: readonly string[]) =>
   rules === undefined || rules.length === 0 ? {} : { rules: rules.join(",") };
 
+async function fetchOrigin(
+  context: CommandContext,
+  cwd: string,
+): Promise<void> {
+  const fetched = await context.deps.runner.run(
+    "git",
+    ["fetch", "--quiet", "origin", "main"],
+    { cwd },
+  );
+  if (fetched.code !== 0) {
+    throw new JudgeError(
+      `git fetch origin main failed: ${fetched.stderr.trim()}. Restore access to origin, then rerun \`harness review run\`.`,
+    );
+  }
+}
+
 export async function branchReviewPorts(
   context: CommandContext,
   ref: string,
@@ -53,13 +69,14 @@ export async function branchReviewPorts(
   };
   return {
     snapshot: async () => {
+      await fetchOrigin(context, cwd);
       const head = await git(
         "rev-parse",
         "--verify",
         "--end-of-options",
         `${ref}^{commit}`,
       );
-      return { head, diff: await git("diff", `main...${head}`, "--") };
+      return { head, diff: await git("diff", `origin/main...${head}`, "--") };
     },
     spawn: (name, brief) => ports.spawn(name, brief),
     wait: (name) => ports.wait(name),
