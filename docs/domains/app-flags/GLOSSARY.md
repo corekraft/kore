@@ -129,6 +129,11 @@ The entry on the rollout ticket that asks for a **Return** after a refuted
 verdict. It is not the command that starts a stage.
 _Avoid_: Return request
 
+**Return entry**:
+The line in a **Stage record** that names a **Return record** and its reason. It
+never changes the verdict.
+_Avoid_: Rollback entry
+
 **Return record**:
 The entry on the rollout ticket that records one **Return** and its reason. A
 **Return** needs one.

@@ -41,6 +41,7 @@ These terms have one meaning each in this rule.
 
 - A return notice is an entry on the rollout ticket. It asks for a return.
 - A return record is an entry on the rollout ticket. It records one return and its reason.
+- A return entry is a line in the stage record. It names the return record and its reason.
 - An enforcing return is a return that the delivery-loop command writes with no agent and no person.
 
 The rule has these parts:
@@ -51,16 +52,20 @@ The rule has these parts:
 - The delivery-loop command never writes a return record. In version 1 it writes no enforcing return.
 - The platform agent runs `return` on each return notice within 1 hour. The flag owner role may run it sooner. The advisor chose the 1 hour as a starting value. The owner did not. The measurement of Step 2 does not change it.
 - A return notice that stays open after 1 hour raises a notify-only alert.
-- After a return record exists, the delivery-loop command opens the state pull request for the earlier stage. It adds a return entry with the reason to the stage record. A return entry never changes a verdict and never deletes an earlier record.
+- After a return record exists, the delivery-loop command opens the state pull request for the earlier stage. It adds a return entry to the stage record. A return entry never changes a verdict and never deletes an earlier record.
 - The option `--to 0` turns the flag off. Stage 0 is the state where every user and every anonymous caller reads off.
 - While `hold all` stands, `return` refuses and the notice stays open. The owner returns by hand, because `hold all` Part B is not confirmed.
 - A failed platform series for the treated stage writes a "would return" line on the rollout ticket. An absent series means wait.
 - A later brief may add an enforcing return. It needs the owner's approval. It starts after at least 14 days and 5 stage runs in which the flag owner role marks no "would return" line as false. The advisor chose these numbers. The owner did not.
 - The statistical test gives no verdict in version 1, so it opens no return notice. The owner decides that path later.
 
+## The lines that this ADR replaces
+
 This ADR replaces two lines of [The platform turns an app flag on from evidence it collected itself](0174-the-platform-turns-an-app-flag-on-from-evidence-it-collected-itself.md) for staged flags. The first says a regression after activation only alerts. The second sets the rule about app series.
 
 It also replaces one line of [The platform turns an app flag on under a controlled rollout](0173-the-platform-turns-an-app-flag-on-under-a-controlled-rollout.md) for staged flags. That line says an inconclusive result calls the decider. For a staged flag an inconclusive result waits. A refuted result keeps its record and does not call the decider. It waits for a recorded retry, as the retry ADR says.
+
+## Production
 
 Production runs the same four stages. Each production stage needs a confirmed nonprod stage record for the same digest, and its own confirmed record in production.
 

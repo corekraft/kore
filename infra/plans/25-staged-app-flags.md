@@ -22,7 +22,7 @@ The plan delivers less than the target in three places. The owner sees them here
 
 ## Words
 
-The terms are in the [App flags glossary](../../docs/domains/app-flags/GLOSSARY.md) and the [Evidence and activation glossary](../../docs/domains/evidence-activation/GLOSSARY.md). Staged flag, activation stage, audience, named user, named group, percentage bucket, targeting key and flag state version are App flags terms. Hold, return, return notice and return record are App flags terms too. Stage record, treated users and control group are Evidence and activation terms.
+The terms are in the [App flags glossary](../../docs/domains/app-flags/GLOSSARY.md) and the [Evidence and activation glossary](../../docs/domains/evidence-activation/GLOSSARY.md). Staged flag, activation stage, audience, named user, named group, percentage bucket, targeting key and flag state version are App flags terms. Hold, return, return notice, return entry and return record are App flags terms too. Stage record, treated users and control group are Evidence and activation terms.
 
 "Flag owner role" means the lane or role that the `owner` field of `flags.yaml` names. "The owner" means the human who keeps money and the charter. "The owner-items issue" means the GitHub issue [Lane run: owner items](https://github.com/corekraft/kore/issues/1923). "Platform evidence" means the series, logs and traces that the platform collects. An app never reports them.
 
@@ -92,7 +92,14 @@ The proof of concept code stays in a scratch folder that git ignores. This repos
 - [ ] Check whether the delivery-loop command can read the Argo CD application status and the ConfigMap hash without a kubeconfig on the agent host.
 - [ ] Vendor the flagd JSON schema at the version that matches flagd-core 3.0.0, and pin it.
 
-Done when: the decision package is on `main`. Each open check has a comment with its answer. The comments go on this issue: [Decide how a feature activates for one user, a group, a percentage and all users, each stage on proof](https://github.com/corekraft/kore/issues/5698). The plan has no item that waits for the owner. The exceptions are the items that Rules For Every Step lists as off and the decision in Step 12. Step 1 names the flag that Step 0 chose.
+Done when:
+
+- The decision package is on `main`.
+- Each open check has a comment with its answer. The comments go on this issue:
+  - [Decide how a feature activates for one user, a group, a percentage and all users, each stage on proof](https://github.com/corekraft/kore/issues/5698)
+- The plan has no item that waits for the owner. The exceptions are the items that Rules For Every Step lists as off and the decision in Step 12.
+- The open questions in What Stays Open block no step.
+- Step 1 names the flag that Step 0 chose.
 
 ### Step 1: One Flag On For One Named User, In Local
 
@@ -239,7 +246,7 @@ Done when:
 
 - A test runs `status` as an app owner and as a platform agent. Both get the same state.
 - A test shows that `request` for stage 2 or later refuses any caller but the platform agent.
-- A test shows that `request` refuses while the stage record before is not confirmed or a hold stands.
+- A test shows that `request` refuses while the stage record before is not confirmed or a hold or `hold all` stands.
 
 ### Step 7: The Cockpit Shows The State
 
@@ -287,11 +294,11 @@ Done when: the owner confirms Part B and the pass exists. If the owner refuses P
 
 ### Step 11: Kore's Own Flags
 
-This step is off until the owner decides whether the deferral in Purpose stands. After this step a brief on `main` says how a platform flag gets a user stage. No platform flag uses a user stage yet. The platform flags keep their overlay booleans and `harness flag activate` in version 1.
+This step is off until the owner decides whether the deferral in Purpose stands. After this step the owner has an answer about that deferral. If the deferral does not stand, a brief on `main` says how a platform flag gets a user stage. No platform flag uses a user stage yet. The platform flags keep their overlay booleans and `harness flag activate` in version 1.
 
 - [ ] Write the brief. It names how the operator realm account becomes the named user, and who owns each part.
 
-Done when: the owner has decided and, if the deferral does not stand, the brief is on `main`.
+Done when: the owner decides. If the deferral does not stand, the brief is on `main`.
 
 ### Step 12: The Control Plane App, Later
 
@@ -304,13 +311,19 @@ Done when: the brief passes a challenger on a different model, and the plan reco
 
 ## What Stays Open
 
+Each question below names its version 1 default. No question blocks a step, except an item that Rules For Every Step lists as off.
+
 - **The standing account on kore-nonprod.** A user that exists for one local run is not a standing account (see the owner statements). A user on kore-nonprod that outlives one run is still open. Step 2 has no live user check until then, and Step 9 has no production named user. Until then no flag leaves stage 1 on kore-nonprod, because a stage with no treated user has no data. The advisor also proposed a realm import entry with a fixed user `id` as a standing account, and that stays open.
 - **`hold all` Part B.** The owner decides it. Step 10 stays off and unstarted.
 - **Kore itself.** Does the deferral of Step 11 satisfy the target for Kore's own flags? The owner decides. Step 11 stays off.
-- **The return limit.** What follows when the platform agent does not return a refuted stage within the limit of the return rule? Version 1 raises a notify-only alert. The owner decides whether a stronger action follows.
+- **The return time.** What follows when the platform agent does not return a refuted stage within the time that the return rule sets? Version 1 raises a notify-only alert. The owner decides whether a stronger action follows.
 - **The comparison anomaly.** Does an anomaly of the statistical test open a return notice? Version 1 gives it no path. The owner decides.
 - **The ticket for the answers.** Which ticket holds the answers to the questions of the second issue: that issue or the rollout ticket of the flag? Version 1 comments each verdict on the rollout ticket. The owner decides.
-- **The per-user platform source.** No step builds it, and no domain owns it yet. Without it a signal carries no flag state for a user. Stages 1 and 2 have no comparison with the control group. The statistical test does not run. No flag advances from stage 3 to stage 4.
+- **The per-user platform source.** Which domain builds it, and when? The owner decides. No step builds it, and no domain owns it yet. Without it:
+  - A signal carries no flag state for a user.
+  - Stages 1 and 2 have no comparison with the control group.
+  - The statistical test does not run.
+  - No flag advances from stage 3 to stage 4.
 - **The delivery budget.** It is the time from the state pull request to the pod re-read. Step 2 sets it from the measurement.
 - **The Argo CD status read.** Step 0 checks that the loop command can read it. If it cannot, a platform agent reads it and the stage records it.
 - **The JVM schema library.** The build picks one and pins it.

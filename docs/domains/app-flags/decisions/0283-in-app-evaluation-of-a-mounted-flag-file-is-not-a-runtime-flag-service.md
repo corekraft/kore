@@ -31,7 +31,7 @@ The back end of an app may answer the flags of the signed-in user to the front e
 
 ### Where the line is quoted
 
-Three places quote the line word for word:
+These three places quote the line word for word:
 
 - The invariant in the charter of App flags.
 - The new dated refinement of [Live proof gates activation, not merge](../../../decisions/0077-live-proof-gates-activation-not-merge.md).
