@@ -1,6 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
 import { readPlan } from "./plan-reader.js";
-import { facts, planText, ticked, unticked } from "./plan-reader-support.js";
+import {
+  facts,
+  planText,
+  ticked,
+  unticked,
+  url,
+} from "./plan-reader-support.js";
 
 vi.mock("../plan/index.js", () => ({
   listItemSpans: (text: string) =>
@@ -23,7 +29,13 @@ describe("readPlan gives each step one state word", () => {
     );
 
     expect(reading.steps).toEqual([
-      { title: "Step 1: Ship", state: "done", reason: null },
+      {
+        title: "Step 1: Ship",
+        state: "done",
+        link: null,
+        proofLink: url(101),
+        reason: null,
+      },
     ]);
   });
 
@@ -130,8 +142,20 @@ describe("readPlan reads a step whose tickets are closed but whose items are not
     );
 
     expect(reading.steps).toEqual([
-      { title: "Step 1: Ship", state: "now", reason: "unticked" },
-      { title: "Step 2: Show", state: "next", reason: null },
+      {
+        title: "Step 1: Ship",
+        state: "now",
+        link: url(502),
+        proofLink: url(501),
+        reason: "unticked",
+      },
+      {
+        title: "Step 2: Show",
+        state: "next",
+        link: url(503),
+        proofLink: null,
+        reason: null,
+      },
     ]);
   });
 
@@ -142,7 +166,13 @@ describe("readPlan reads a step whose tickets are closed but whose items are not
     );
 
     expect(reading.steps).toEqual([
-      { title: "Step 1: Ship", state: "later", reason: null },
+      {
+        title: "Step 1: Ship",
+        state: "later",
+        link: url(602),
+        proofLink: url(601),
+        reason: null,
+      },
     ]);
   });
 });
