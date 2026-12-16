@@ -45,7 +45,7 @@ export function parseActivationRecords(
   }
   const list =
     typeof value === "object" && value !== null
-      ? ((value as Partial<RecordFile>).activations ?? [])
+      ? (value as Partial<RecordFile>).activations
       : undefined;
   if (!Array.isArray(list)) {
     throw new FlagError(

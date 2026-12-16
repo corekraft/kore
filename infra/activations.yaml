@@ -1,0 +1,82 @@
+{
+  "activations": [
+    {
+      "flag": "k3s-packaged-addons-off",
+      "environment": "vps",
+      "activatedAt": "2026-12-09T02:00:32.308Z",
+      "proof": "0178"
+    },
+    {
+      "flag": "in-cluster-ca",
+      "environment": "vps",
+      "activatedAt": "2026-12-09T16:13:16.618Z",
+      "proof": "0185"
+    },
+    {
+      "flag": "gateway-namespace-marks",
+      "environment": "vps",
+      "activatedAt": "2026-12-10T01:37:59.185Z",
+      "proof": "0191"
+    },
+    {
+      "flag": "host-published-ports",
+      "environment": "vps",
+      "activatedAt": "2026-12-10T07:38:42.513Z",
+      "proof": "0195"
+    },
+    {
+      "flag": "k3s-registry-trust",
+      "environment": "vps",
+      "activatedAt": "2026-12-10T13:31:34.710Z",
+      "proof": "0179"
+    },
+    {
+      "flag": "platform-shared-gateway",
+      "environment": "vps",
+      "activatedAt": "2026-12-10T18:16:58.262Z",
+      "proof": "0206"
+    },
+    {
+      "flag": "platform-argocd-delivery",
+      "environment": "vps",
+      "activatedAt": "2026-12-10T18:57:32.008Z",
+      "proof": "0181"
+    },
+    {
+      "flag": "host-update-shadow",
+      "environment": "vps",
+      "activatedAt": "2026-12-11T02:13:54.961Z",
+      "proof": "0213"
+    },
+    {
+      "flag": "postgresql-image-mirror",
+      "environment": "vps",
+      "activatedAt": "2026-12-11T05:58:37.498Z",
+      "proof": "0214"
+    },
+    {
+      "flag": "portal-staged-install",
+      "environment": "vps",
+      "activatedAt": "2026-12-11T06:15:20.717Z",
+      "proof": "0215"
+    },
+    {
+      "flag": "platform-portal",
+      "environment": "vps",
+      "activatedAt": "2026-12-11T06:32:54.491Z",
+      "proof": "0183"
+    },
+    {
+      "flag": "platform-organization-service-apis",
+      "environment": "vps",
+      "activatedAt": "2026-12-10T14:32:54.977Z",
+      "proof": "0182"
+    },
+    {
+      "flag": "acme-dns01",
+      "environment": "vps",
+      "activatedAt": "2026-12-11T18:45:58.620Z",
+      "proof": "0217"
+    }
+  ]
+}
