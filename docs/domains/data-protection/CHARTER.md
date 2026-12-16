@@ -255,8 +255,7 @@ Commands).
   one.
 - **Upstream tools do the work.** `pg_dump`, `psql` and `age` run through the
   one injectable runner; kore streams between them
-  ([Code principles](../../principles/code/README.md), Side effects behind an interface;
-  [Local export and restore of retained data](decisions/0029-local-export-and-restore.md#decision)).
+  ([Local export and restore of retained data](decisions/0029-local-export-and-restore.md#decision)).
 - **One owner for the recipients.** The recipients come from `.sops.yaml`
   alone ([Platform principles](../../principles/platform/README.md), One owner per resource;
   [Local export and restore of retained data](decisions/0029-local-export-and-restore.md#decision)).

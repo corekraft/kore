@@ -18,7 +18,7 @@ You change files for exactly one piece of work, in the worktree you run in. That
 
 5. **Unit tests.** A unit test tests one unit alone ([AGENTS.md, Testing](../../docs/principles/testing/README.md)). Mock each dependency and start no process.
 
-6. **Actionable errors.** Errors are actionable ([AGENTS.md, Code](../../docs/principles/code/README.md)). Write "No flag named `x`. Run `harness flag progress` to see the flags.", not "Flag not found."
+6. **Actionable errors.** Errors are actionable ([An agent is a first-class user](../../docs/principles/platform-agents/an-agent-is-a-first-class-user.md)). Write "No flag named `x`. Run `harness flag progress` to see the flags.", not "Flag not found."
 
 7. **Names, not numbers.** Refer to things by name, not number ([CONTRIBUTING.md](../../CONTRIBUTING.md#refer-to-things-by-name-not-number)). Write "[Code and config carry no comments](../../docs/decisions/0204-code-and-config-carry-no-comments.md)", not `ADR 0204`.
 
