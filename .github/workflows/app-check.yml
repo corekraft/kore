@@ -1,0 +1,116 @@
+on:
+  workflow_call:
+
+permissions: {}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      MISE_TASK_RUN_AUTO_INSTALL: "false"
+      APP: ${{ github.workspace }}/app
+      KORE: ${{ github.workspace }}/platform/tools/kore/dist/src/cli/cli.js
+      BASE_SHA: ${{ github.event.pull_request.base.sha }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+    steps:
+      - name: Refuse a caller that is not a pull request
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+          if [[ "$EVENT" != "pull_request" || ! "$BASE_SHA" =~ ^[0-9a-f]{40}$ || ! "$HEAD_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "app-check runs only for a pull_request event, but its caller ran on the event \"$EVENT\" with the base \"$BASE_SHA\" and the head \"$HEAD_SHA\", so nothing is checked. Call the workflow from a pull_request event, then rerun it." >&2
+            exit 1
+          fi
+      - name: Resolve the platform commit from this workflow's own identity
+        id: platform
+        run: |
+          set -euo pipefail
+          workflow="corekraft/kore/.github/workflows/app-check.yml"
+          if [[ -z "${ACTIONS_ID_TOKEN_REQUEST_URL:-}" || -z "${ACTIONS_ID_TOKEN_REQUEST_TOKEN:-}" ]]; then
+            echo "app-check cannot read its own platform commit: this job has no OIDC token. Grant id-token: write to the job that calls $workflow, then rerun the workflow." >&2
+            exit 1
+          fi
+          token="$(curl -fsS -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL" | jq -r .value)"
+          claims="${token#*.}"
+          claims="$(tr '_-' '/+' <<< "${claims%%.*}")"
+          while (( ${#claims} % 4 )); do claims+="="; done
+          claims="$(base64 -d <<< "$claims")"
+          ref="$(jq -r '.job_workflow_ref // ""' <<< "$claims")"
+          sha="$(jq -r '.job_workflow_sha // ""' <<< "$claims")"
+          if [[ "$ref" != "$workflow@"* || ! "$sha" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "app-check cannot check out the platform: its OIDC token names workflow '$ref' at '$sha', not a 40-character commit of $workflow. Call it as $workflow@<full commit SHA>, then rerun the workflow." >&2
+            exit 1
+          fi
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+      - name: Check out the platform at the commit the caller pinned
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: corekraft/kore
+          ref: ${{ steps.platform.outputs.sha }}
+          path: platform
+          persist-credentials: false
+      - name: Check out the application at the head commit of the pull request
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: app
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install the platform's pinned tools
+        uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b
+        with:
+          working_directory: platform
+          install: true
+          install_args: node trufflehog
+          cache: false
+      - name: Build the kore executable
+        working-directory: platform
+        run: |
+          set -euo pipefail
+          mise exec -- npm ci --prefix tools/kore
+          mise exec -- npm --prefix tools/kore run build
+      - name: Read the plaintext-scan and identity-source values from the vps overlay at the platform commit the caller pinned
+        id: flags
+        working-directory: platform
+        run: |
+          set -euo pipefail
+          overlay="infra/environments/vps/environment.yaml"
+          for key in app-repository-plaintext-scan app-eval-identity-source; do
+            fix="set features.$key in $overlay to a JSON boolean, true or false, on main in corekraft/kore, move the caller's app-check.yml pin to that commit, then rerun the workflow"
+            if ! value="$(jq -r --arg key "$key" '.features[$key] | if type == "boolean" then tostring else error("not a boolean") end' "$overlay")"; then
+              echo "app-check cannot read $key from $overlay: the file is missing, unreadable, not JSON, or has no boolean there, so nothing is checked. Fix: $fix." >&2
+              exit 1
+            fi
+            echo "${key//-/_}=$value" >> "$GITHUB_OUTPUT"
+          done
+      - name: Check the pull request with the plaintext scan and the safety-pattern check of the images job
+        working-directory: platform
+        env:
+          PLAINTEXT_SCAN: ${{ steps.flags.outputs.app_repository_plaintext_scan }}
+          IDENTITY_SOURCE: ${{ steps.flags.outputs.app_eval_identity_source }}
+        run: |
+          set -euo pipefail
+          base="$(git -C "$APP" merge-base "$BASE_SHA" "$HEAD_SHA")"
+          args=()
+          public=false
+          if jq -e 'type == "array" and any(.[]; type == "object" and .visibility == "public")' "$APP/images.json" > /dev/null 2>&1; then
+            public=true
+          fi
+          if [[ "$PLAINTEXT_SCAN" == "true" || "$public" == "true" ]]; then
+            args+=(--plaintext-scan)
+          fi
+          if [[ "$IDENTITY_SOURCE" == "true" ]]; then
+            args+=(--identity-source)
+          fi
+          report="$RUNNER_TEMP/app-check.json"
+          if ! mise exec -- node "$KORE" app-check "$APP" --base "$base" "${args[@]}" > "$report"; then
+            cat "$report" >&2
+            echo "app-check failed: fix each finding above, which names a file and line or a commit, then push; the same check stops the release if it passes here." >&2
+            exit 1
+          fi
+          cat "$report"
