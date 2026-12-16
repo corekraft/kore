@@ -30,6 +30,7 @@ vi.mock("../queue/index.js", () => ({
 }));
 vi.mock("../judge/index.js", () => ({
   localFlagOn: vi.fn(),
+  authoredOf: vi.fn(async () => ({ reviews: [], comments: [] })),
   UPSTREAM_RULE: "judge-upstream-gate",
   RELEASE_BRANCH: "release-please--branches--main",
   releaseProofOn: vi.fn(),
@@ -43,8 +44,7 @@ vi.mock("./judge-owner.js", () => ({
 }));
 
 const HEAD = "a".repeat(40);
-const FIELDS =
-  "number,baseRefName,headRefOid,mergeStateStatus,body,reviews,comments";
+const FIELDS = "number,baseRefName,headRefOid,mergeStateStatus,body";
 
 const releaseRow = (overrides: Record<string, unknown> = {}) => ({
   number: 7,

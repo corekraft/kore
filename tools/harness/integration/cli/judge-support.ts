@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { judgeApproval, restReviews } from "./judge-approval-support.js";
+import { restReviewsResponse } from "./judge-approval-support.js";
 import { run } from "../../src/cli/index.js";
 import { fullRunView } from "./judge-full-jobs-support.js";
 import { restCommentsResponse } from "./judge-comments-support.js";
@@ -229,7 +229,6 @@ export function scenario(s: Scenario = {}) {
             { committedDate: "2025-12-31T00:00:00Z" },
             { committedDate: s.committedAt ?? "2026-01-01T00:00:00Z" },
           ],
-          reviews: [judgeApproval(s.headSha ?? HEAD_SHA)],
           comments: (s.comments ?? [REVIEW_OK]).map((c) => ({
             body: c.body,
             author: { login: c.author ?? REVIEWER },
@@ -239,7 +238,7 @@ export function scenario(s: Scenario = {}) {
       },
     },
     restCommentsResponse(s.comments ?? [REVIEW_OK], REVIEWER),
-    restReviews(s.headSha ?? HEAD_SHA),
+    restReviewsResponse(s.headSha ?? HEAD_SHA),
     {
       match: (c, a) => c === "gh" && a[0] === "pr" && a[1] === "diff",
       result: { stdout: s.diff ?? docsDiff },

@@ -3,6 +3,7 @@ import { evidenceAt, fullRunsOf } from "./queue-judge-reads.js";
 import type { ReadyItem } from "../queue/index.js";
 import {
   approvedHead,
+  authoredOf,
   carriedTrailOf,
   JudgeError,
   gatherChecks,
@@ -49,6 +50,7 @@ vi.mock("../queue/index.js", () => ({
 }));
 vi.mock("../judge/index.js", async (importOriginal) => ({
   localFlagOn: vi.fn(),
+  authoredOf: vi.fn(async () => ({ reviews: [], comments: [] })),
   JudgeError: (await importOriginal<typeof import("../judge/index.js")>())
     .JudgeError,
   FULL_WORKFLOW: "full.yml",
@@ -145,6 +147,26 @@ describe("readMergeQueue: the verdict a row is read with", () => {
       7,
       "junners",
     );
+  });
+
+  it("reads each open pull request's reviews and comments through REST, for that pull request", async () => {
+    vi.mocked(listRows).mockResolvedValue([row()]);
+    await read();
+    expect(authoredOf).toHaveBeenCalledWith(
+      repoRead.context,
+      repoRead.root,
+      repoRead.repo,
+      7,
+      expect.stringContaining("harness queue merge"),
+    );
+  });
+
+  it("refuses the queue read when a head's reviews cannot be read through REST, instead of counting no approval", async () => {
+    vi.mocked(listRows).mockResolvedValue([row()]);
+    vi.mocked(authoredOf).mockRejectedValueOnce(
+      new JudgeError("gh returned unreadable reviews or comments for PR #7."),
+    );
+    await expect(read()).rejects.toThrow("wrapped by judgeRead");
   });
 
   it("takes approved from the verdict rule on the row's trail and head", async () => {
