@@ -9,6 +9,7 @@ import {
   gatherAppChecks,
   gatherChecks,
   approvedHead,
+  authoredOf,
   carriedTrailOf,
   INTEGRATION_JOB,
   isLightPullRequest,
@@ -48,8 +49,9 @@ import {
 
 const INTEGRATION_FLAG = "judge-integration-check";
 const REFERENCE = /Refs #(\d+)/;
-const PULL_FIELDS =
-  "number,baseRefName,headRefOid,mergeStateStatus,body,reviews,comments";
+const PULL_FIELDS = "number,baseRefName,headRefOid,mergeStateStatus,body";
+const AUTHORS_FIX =
+  "Check `gh auth status` and the PR number, then rerun `harness queue merge`.";
 const RELEASE_FIELDS = `${PULL_FIELDS},headRefName,isCrossRepository`;
 
 export type ReadMode =
@@ -205,11 +207,19 @@ async function queuedOf(
   pull: Pull,
 ): Promise<QueuedPr> {
   const { pr: number, head } = pull;
-  const trail = await judgeRead(async () =>
-    scope.carryOn
-      ? await carriedTrailOf(scope.context, scope, row, number, scope.owner)
-      : trailFromRecord(row, number, scope.owner),
-  );
+  const trail = await judgeRead(async () => {
+    const authored = await authoredOf(
+      scope.context,
+      scope.root,
+      scope.repo,
+      number,
+      AUTHORS_FIX,
+    );
+    const record = { ...row, ...authored };
+    return scope.carryOn
+      ? await carriedTrailOf(scope.context, scope, record, number, scope.owner)
+      : trailFromRecord(record, number, scope.owner);
+  });
   const approved = approvedHead(trail, head);
   const held = sendBackStanding(trail, head) !== undefined;
   const behindMain = row["mergeStateStatus"] === "BEHIND";

@@ -1,4 +1,5 @@
 import {
+  authoredOf,
   carriedTrailOf,
   hasJudgeApproval,
   JudgeError,
@@ -86,10 +87,18 @@ async function parseStanding(
       `gh returned unreadable output for PR #${pr}. ${APPROVE_USAGE}`,
     );
   }
+  const fix = `Check \`gh auth status\` and the PR number, then rerun \`${rerunOf(context, pr)}\`.`;
+  const authored = await authoredOf(context, scope.root, scope.repo, pr, fix);
   return {
     author: loginOf(record_(view["author"])["login"]),
     head: text(view["headRefOid"]),
-    trail: await carriedTrailOf(context, scope, view, pr, owner),
+    trail: await carriedTrailOf(
+      context,
+      scope,
+      { ...view, ...authored },
+      pr,
+      owner,
+    ),
   };
 }
 
@@ -110,7 +119,7 @@ async function standingOf(
       "--repo",
       repo,
       "--json",
-      "author,baseRefName,headRefOid,reviews,comments",
+      "author,baseRefName,headRefOid",
     ],
     "gh pr view",
     pr,
