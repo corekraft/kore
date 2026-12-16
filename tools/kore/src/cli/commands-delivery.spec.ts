@@ -40,6 +40,7 @@ beforeEach(() => {
     changes: async () => [],
     headText: async () => "",
     headMessage: async () => "",
+    commits: async () => [],
   });
 });
 
