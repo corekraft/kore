@@ -282,6 +282,7 @@ The first design of this pull request proposed ADR 0283 and ADR 0286. This ADR w
 
 - A flag change is an API call that a person or an agent makes. It is no longer a git commit. A git revert no longer rolls a staged flag back. An undo or a `return` does.
 - The history of a staged flag sits in tables. The tables are the only proof of past stages. So no real flag lives on kore-nonprod or kore-prod before the database has a restorable backup. It also needs one restore proof with equal row counts and an equal last row hash. The backups of the off-host target expire after 14 days, so the tables must be restorable before any real flag exists. `database-backups` is off today, and the nonprod target is a placeholder.
+- The owner decides money only if the dump passes the free 10 GB or the 1 US dollar ceiling of [the off-host backup target decision](../../data-protection/decisions/0237-the-off-host-backup-target-is-a-cloudflare-r2-bucket-locked-for-13-days-and-expired-at-14.md).
 - One more service runs in each cluster. It adds a JVM and a Postgres to a single node.
 - Apps depend on the service for a change, and never for a read. An app that cannot reach the service keeps its answers for 15 minutes. Then the feature reads off.
 - The judge no longer reads flag state files for staged flags. The judge still reads the declaration and the safety pattern.
