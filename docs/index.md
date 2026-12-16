@@ -693,6 +693,7 @@ decisions; read one only when planning that area, and expect it to change.
 - [`docs/ideas/0335-retire-no-op-audit-rules-and-agents.md`](ideas/0335-retire-no-op-audit-rules-and-agents.md) — Retire audit rules and agents that never act
 - [`docs/ideas/0336-prune-main-session-memory.md`](ideas/0336-prune-main-session-memory.md) — Prune the main session memory index
 - [`docs/ideas/0337-retro-before-transcripts-expire.md`](ideas/0337-retro-before-transcripts-expire.md) — Retros run before transcripts expire
+- [`docs/ideas/0338-flag-activation-warning-on-proof-backed-prs.md`](ideas/0338-flag-activation-warning-on-proof-backed-prs.md) — Quiet the flag-activation warning on proof-backed activation pull requests
 
 ## Operations and Guides
 
