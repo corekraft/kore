@@ -2,6 +2,8 @@ import { describe, expect, it, vi } from "vitest";
 import { testHarness } from "../testing/index.js";
 import { run } from "./cli.js";
 
+vi.mock("../cli/index.js", () => ({ run: vi.fn() }));
+
 vi.mock("./domains.js", async () => ({
   domains: {
     products: (await import("./products-commands.js")).productCommands,

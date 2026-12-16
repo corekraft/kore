@@ -13,6 +13,8 @@ import { testHarness } from "../testing/index.js";
 import { checkCommand } from "./products-check-command.js";
 import { guardRefusals, repoOf } from "./products-support.js";
 
+vi.mock("../cli/index.js", () => ({ run: vi.fn() }));
+
 vi.mock("../products/index.js", () => ({
   auditProductLabels: vi.fn(),
   parseExemptTable: vi.fn(),

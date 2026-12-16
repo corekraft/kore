@@ -1,8 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { MemoryFileSystem } from "../testing/index.js";
 import { ArchiveError } from "./archive-error.js";
 import { generationPath, stableRead } from "./archive-store.js";
 import { fakeClock } from "./ledger-support.js";
+
+vi.mock("../cli/index.js", () => ({ run: vi.fn() }));
 
 const LEDGER = "/repo/.kore/state/ledger.jsonl";
 

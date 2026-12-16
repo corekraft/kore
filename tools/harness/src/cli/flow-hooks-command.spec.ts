@@ -9,18 +9,17 @@ import {
 import { testHarness } from "../testing/index.js";
 import { hooks } from "./flow-hooks-command.js";
 
+vi.mock("../cli/index.js", () => ({ run: vi.fn() }));
+
 vi.mock("../runtime/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../runtime/index.js")>()),
   mainRoot: vi.fn(),
 }));
-vi.mock("../hook/index.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../hook/index.js")>()),
+vi.mock("../hook/index.js", () => ({
+  HOOK_TIMES_FILE: ".kore/state/hook-times.jsonl",
   parseHookTimes: vi.fn(),
 }));
-vi.mock("../flow/index.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../flow/index.js")>()),
-  hookCpu: vi.fn(),
-}));
+vi.mock("../flow/index.js", () => ({ hookCpu: vi.fn() }));
 
 const FILE = "/main/.kore/state/hook-times.jsonl";
 const NOW = new Date("2026-11-29T11:00:00.000Z");
