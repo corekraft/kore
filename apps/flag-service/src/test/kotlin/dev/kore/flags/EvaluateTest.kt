@@ -39,6 +39,16 @@ class EvaluateTest : ApiTest() {
     }
 
     @Test
+    fun `a named user in the audience reads off at stage 0, before any advance`() {
+        declareFlag(flag, app = EVALUATED_APP)
+        check(nameUser(flag, "user-a", 1, app = EVALUATED_APP).status() == 200)
+
+        val result = evaluate(flag, "user-a")
+
+        assertEquals("""{"key":"$flag","value":false,"reason":"DEFAULT","variant":"off"}""", result.text())
+    }
+
+    @Test
     fun `at stage 1 the named user reads on, a second user and an anonymous caller read off`() {
         onForUser()
 
