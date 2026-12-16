@@ -7,6 +7,7 @@ export {
 } from "./activation.js";
 export { createFakeActivationSource } from "./activation.fake.js";
 export { dryRunOf, publishOf, type Outcome } from "./publish.js";
+export { gitLogAt, sinceDate, type GitLog } from "./since.js";
 export { findSecrets } from "./redaction.js";
 export {
   readPlan,

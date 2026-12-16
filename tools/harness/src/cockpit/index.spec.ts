@@ -2,14 +2,16 @@ import { describe, expect, it } from "vitest";
 import * as cockpit from "./index.js";
 
 describe("cockpit barrel", () => {
-  it("lets other domains reach the cell words, the fake, the secret check, the plan reader and the publish commands, and nothing else", () => {
+  it("lets other domains reach the cell words, the fake, the secret check, the plan reader, the since-date reader and the publish commands, and nothing else", () => {
     expect(Object.keys(cockpit).sort()).toEqual([
       "CELL_WORDS",
       "createFakeActivationSource",
       "dryRunOf",
       "findSecrets",
+      "gitLogAt",
       "publishOf",
       "readPlan",
+      "sinceDate",
     ]);
   });
 
