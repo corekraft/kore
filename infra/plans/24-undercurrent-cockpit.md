@@ -50,7 +50,7 @@ Done when: each item has a comment with its answer and evidence, and no owner st
 - [ ] [feat(undercurrent): turn a snapshot into a verdict and three look-first items](https://github.com/corekraft/kore/issues/5740)
 - [ ] [feat(undercurrent): define the activation interface with a fake](https://github.com/corekraft/kore/issues/5741)
 
-Done when: the tests pass, and each later step builds against the fixtures. The schema holds the plans, the five glance stages and the record fields. A test holds this: prod down plus a stale idea source gives Needs attention with the outage first.
+Done when: the tests pass, and each later step builds against the fixtures. The schema holds the plans, the five glance stages and the record fields. A test holds this: prod down plus a stale idea source gives Needs attention with the outage first. A second test holds this: a blocked plan step gives Needs attention and shows in the look-first list.
 
 ### Step 2: The Plan View, From A File
 
@@ -60,11 +60,12 @@ The plan view is the top of each card. It shows the purpose line, the steps in o
 - [ ] [feat(kore): add the optional plan field to the service record and load the plan of each service](https://github.com/corekraft/kore/issues/5785)
 - [ ] [feat(undercurrent): show the card shell with the as-of stamps and the grey rules](https://github.com/corekraft/kore/issues/5742)
 - [ ] [feat(undercurrent): show the plan view at the top of each card](https://github.com/corekraft/kore/issues/5786)
+- [ ] [feat(undercurrent): show the summary bar with the verdict](https://github.com/corekraft/kore/issues/5743)
 - [ ] [feat(undercurrent): render the cockpit from a snapshot file when the ingest route is not live](https://github.com/corekraft/kore/issues/5787)
 - [ ] [test(undercurrent): read the plan of a second service with no new code](https://github.com/corekraft/kore/issues/5788)
 - [ ] [test(undercurrent): show the own plan of Undercurrent on the screen from a real snapshot](https://github.com/corekraft/kore/issues/5789)
 
-Done when: the screen shows the real plan of Undercurrent from a snapshot file made by a hand run. A second plan needs no new code.
+Done when: the first real screen answers whether all is well, with the summary bar above the plan view. The screen shows the real plan of Undercurrent from a snapshot file made by a hand run. A second plan needs no new code.
 
 ### Step 3: Use It
 
@@ -97,7 +98,6 @@ Done when: a changed idea shows a short mark for seven days, with the old and th
 
 ### Step 6: The Other Views And The Publishers
 
-- [ ] [feat(undercurrent): show the summary bar with the verdict](https://github.com/corekraft/kore/issues/5743)
 - [ ] [feat(undercurrent): show the five glance stages and the state words for each idea](https://github.com/corekraft/kore/issues/5744)
 - [ ] [feat(undercurrent): show the activation grid for each feature and environment](https://github.com/corekraft/kore/issues/5745)
 - [ ] [feat(undercurrent): read ideas into the five glance stages from the issue labels and pull requests](https://github.com/corekraft/kore/issues/5754)
@@ -125,6 +125,7 @@ Done when: a restore into a scratch database gives equal row counts and an equal
 ### Step 8: Uptime, In The Cluster
 
 - [ ] [feat(undercurrent): classify the uptime state from the canary logs](https://github.com/corekraft/kore/issues/5759)
+- [ ] [feat(undercurrent): show the uptime state now and the 14-day strip](https://github.com/corekraft/kore/issues/5746)
 - [ ] [feat(undercurrent): add the 14-day strip and the worst day to the uptime field](https://github.com/corekraft/kore/issues/5773)
 - [ ] [feat(undercurrent): build the uptime publisher program](https://github.com/corekraft/kore/issues/5760)
 - [ ] [feat(undercurrent): add the uptime publisher Dockerfile and its release step](https://github.com/corekraft/kore/issues/5774)
@@ -145,7 +146,6 @@ The evidence for the Argo CD route: `platform-argocd-delivery` is on in the nonp
 
 - [ ] [feat(canary-prober): give the uptime publisher the deploy times of the measured service](https://github.com/corekraft/kore/issues/5781)
 - [ ] [feat(undercurrent): join deploy times to down minutes](https://github.com/corekraft/kore/issues/5766)
-- [ ] [feat(undercurrent): show the uptime state now and the 14-day strip](https://github.com/corekraft/kore/issues/5746)
 - [ ] [feat(undercurrent): show deploys against down minutes](https://github.com/corekraft/kore/issues/5747)
 - [ ] [feat(undercurrent): add the deploy proof to the uptime snapshot](https://github.com/corekraft/kore/issues/5767)
 
