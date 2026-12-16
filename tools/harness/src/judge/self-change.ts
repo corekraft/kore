@@ -3,6 +3,7 @@ import { changeWriters, type ChangeCommit } from "./change-authors.js";
 import { carriedHeads, type CarryOption } from "./checks-review.js";
 import { ACTIVATION, type Pattern } from "./declaration.js";
 import { LIGHT_PATH_FLAG } from "./light-path.js";
+import { isListedReviewer } from "./reviewers.js";
 import { localFlagOn } from "./self-change-flag.js";
 
 const JUDGE_PATH = "tools/harness/src/judge/";
@@ -126,7 +127,7 @@ function earlierMarkerHeads(
   reviewers: readonly string[],
 ): string[] {
   const named = view.comments
-    .filter((comment) => reviewers.includes(comment.author))
+    .filter((comment) => isListedReviewer(comment, reviewers))
     .flatMap((comment) =>
       [...comment.body.matchAll(MARKER)].map((marker) => marker[2] ?? ""),
     );
@@ -142,7 +143,7 @@ function verdictsOn(
   heads: readonly string[],
 ) {
   return view.comments
-    .filter((comment) => reviewers.includes(comment.author))
+    .filter((comment) => isListedReviewer(comment, reviewers))
     .flatMap((comment) => {
       const markers = [...comment.body.matchAll(MARKER)];
       const [, verdict, head] = markers[0] ?? [];

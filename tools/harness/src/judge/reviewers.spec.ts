@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { JudgeError } from "./errors.js";
-import { reviewersFor } from "./reviewers.js";
+import { isListedReviewer, reviewersFor } from "./reviewers.js";
 
 describe("judge reviewers with no flag", () => {
   it("trusts the configured owner login when no list is configured", () => {
@@ -17,6 +17,61 @@ describe("judge reviewers with no flag", () => {
     expect(reviewersFor({ owner: "junners", configured: [] })).toEqual([
       "junners",
     ]);
+  });
+});
+
+describe("a listed reviewer matches a comment's account", () => {
+  const APP_BOT = {
+    author: "kore-reviewer[bot]",
+    type: "Bot",
+    appSlug: "kore-reviewer",
+  };
+
+  it("matches a plain login to the account of that name", () => {
+    expect(
+      isListedReviewer({ author: "junners", type: "User" }, ["junners"]),
+    ).toBe(true);
+  });
+
+  it("matches an app/<slug> reviewer to that App's bot account", () => {
+    expect(isListedReviewer(APP_BOT, ["app/kore-reviewer"])).toBe(true);
+  });
+
+  it("refuses a User account with the App's name for an app/<slug> reviewer", () => {
+    expect(
+      isListedReviewer({ author: "kore-reviewer", type: "User" }, [
+        "app/kore-reviewer",
+      ]),
+    ).toBe(false);
+  });
+
+  it("refuses the bot account of another App", () => {
+    expect(
+      isListedReviewer(
+        { author: "kore-judge[bot]", type: "Bot", appSlug: "kore-judge" },
+        ["app/kore-reviewer"],
+      ),
+    ).toBe(false);
+  });
+
+  it("refuses a bot account whose App slug is not the slug the reviewer names", () => {
+    expect(
+      isListedReviewer({ ...APP_BOT, appSlug: "other-app" }, [
+        "app/kore-reviewer",
+      ]),
+    ).toBe(false);
+  });
+
+  it("refuses an account whose type is not Bot", () => {
+    expect(
+      isListedReviewer({ ...APP_BOT, type: "User" }, ["app/kore-reviewer"]),
+    ).toBe(false);
+  });
+
+  it("matches when any listed reviewer names the account", () => {
+    expect(isListedReviewer(APP_BOT, ["junners", "app/kore-reviewer"])).toBe(
+      true,
+    );
   });
 });
 

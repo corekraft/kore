@@ -6,6 +6,30 @@ export interface ReviewerSources {
   owner: string;
 }
 
+export interface ReviewAccount {
+  readonly author: string;
+  readonly type?: string | undefined;
+  readonly appSlug?: string | undefined;
+}
+
+const APP_REVIEWER = /^app\/(.+)$/;
+
+function isAccount(account: ReviewAccount, reviewer: string): boolean {
+  const slug = APP_REVIEWER.exec(reviewer)?.[1];
+  return slug === undefined
+    ? account.author === reviewer
+    : account.author === `${slug}[bot]` &&
+        account.type === "Bot" &&
+        account.appSlug === slug;
+}
+
+export function isListedReviewer(
+  account: ReviewAccount,
+  reviewers: readonly string[],
+): boolean {
+  return reviewers.some((reviewer) => isAccount(account, reviewer));
+}
+
 export function reviewersFor(sources: ReviewerSources): string[] {
   if (sources.flag !== undefined) {
     const named = sources.flag
