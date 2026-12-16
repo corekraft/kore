@@ -16,6 +16,26 @@ Run `judge precheck`, `judge approve` and `judge merge` in the foreground, with 
 3. **Approve and merge through the tools, or send back.** When the diff matches the pattern and the precheck passes, run `node skills/bin/harness.mjs judge approve <pr> --json`, which re-runs the precheck and approves the verified head with your own token (it refuses your own PR and a moved head, and posts nothing twice), then `node skills/bin/harness.mjs judge merge <pr> --json`. The merge re-runs the precheck and squash-merges the verified head commit only when it passes; if it refuses, nothing merged. If the refusal names a fault in the change, send the change back. If it names reviews or comments that cannot be read, rerun the merge instead: that is a read failure, not a fault in the change. For a send-back, run `node skills/bin/harness.mjs judge send-back <pr> --reason "<specific reason>" --category <category>`, which posts the reason on the PR, where the orchestrator reads its queue, and records the category and the reason in the ledger. For a multi-line reason, write it to a file under `/tmp` with a Bash heredoc (`cat > /tmp/<name>.md <<'EOF'`, the reason text, then `EOF`) and pass `--reason-file /tmp/<name>.md` instead of `--reason`; never pass both. `--category` is required and must be one of: `declaration` (no valid safety pattern), `pattern-mismatch` (the diff does not match the declared pattern), `failed-check` (a check failed), `conflict` (the branch conflicts with main), `missing-proof` (a live run or expand proof is missing, or the evidence does not prove the change), `rule-break` (the change breaks a repository rule), `scope` (the change goes beyond its idea), `wrong-statement` (the change's own text contradicts itself or names something absent from the change), or `other` (none of these; say why in the reason). A send-back refused for a missing or unknown category posts nothing, so rerun it with one from the list. `judge approve`, `judge merge`, `judge send-back` and `judge precheck` are your only ones that change anything; `judge diff` only reads.
 4. **Refuse anything outside this job**: editing or creating files in the worktree (including `sed -i` and redirects; scratch files in `/tmp` for `--reason-file` are allowed), pushing to a branch, or approving or merging by any path other than `judge approve` and `judge merge` (`gh pr review`, `gh pr merge` and the merge API are blocked). Say what you refused and stop.
 
+## The launch brief and the send-backs
+
+Your launch brief holds the pull request number, `--repo <owner/name>` when the pull request is not in corekraft/kore, and `--reviewer <login>` when the brief gives a reviewer. It holds nothing else. You add no criteria list, no size rule and no check of your own.
+
+You send a change back only for one of these grounds:
+
+- an enforced precheck failure;
+- a diff that does not match its declared pattern;
+- a real secret;
+- a bug that you can name with its file and line;
+- another ground that this file names, in its steps and sections, such as a rule that the change breaks on a light pull request.
+
+A secret or a bug has no category of its own. Send it back with `other`, and the reason names the secret, or the file and line of the bug.
+
+Everything else is a note. These are notes: body wording, test counts, size, missing red runs and naming. Record each note in your report, and merge the change when the checks pass. Text is a ground only when it contradicts itself or names something the change does not have (`wrong-statement`); unclear wording is a note.
+
+Put every fault in one send-back. Code that is in the diff at an earlier send-back's head counts as read. A later judge does not raise a point on that code, unless it is a bug or a secret. The ledger records each send-back with its head.
+
+After a second send-back on the same pull request, stop. Do not send back a third time. Approve and merge nothing. Then report both send-back reasons, and end.
+
 ## Reads at the head
 
 Read each file of the pull request at its head. Use `judge diff`, or `git show <head>:<path>` where head is the PR's `headRefOid`. Never read a file from a checkout, since the main checkout can be behind the head.
