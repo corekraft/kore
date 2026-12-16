@@ -64,6 +64,7 @@ jobs:
       contents: read
     env:
       MISE_TASK_RUN_AUTO_INSTALL: "false"
+      KORE_CHART_CACHE: ${{ github.workspace }}/.kore/chart-cache
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -77,6 +78,20 @@ jobs:
         run: npm ci --prefix tools/kore
       - name: Install harness dependencies
         run: npm ci --prefix tools/harness
+      - name: Restore the pinned charts
+        id: charts
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: .kore/chart-cache
+          key: charts-${{ runner.os }}-${{ hashFiles('infra/catalog/versions.yaml', 'infra/catalog/components.yaml') }}
+      - name: Pull the pinned charts that the cache lacks
+        run: npm --prefix tools/kore run charts:pull -- "$KORE_CHART_CACHE"
+      - name: Save the pinned charts
+        if: steps.charts.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: .kore/chart-cache
+          key: charts-${{ runner.os }}-${{ hashFiles('infra/catalog/versions.yaml', 'infra/catalog/components.yaml') }}
       - name: Run the kore integration tier
         run: mise run test-integration-kore
 
