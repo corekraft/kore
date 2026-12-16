@@ -6,6 +6,7 @@ export {
   type Cell,
 } from "./activation.js";
 export { createFakeActivationSource } from "./activation.fake.js";
+export { dryRunOf } from "./publish.js";
 export { findSecrets } from "./redaction.js";
 export {
   readPlan,

@@ -6,6 +6,7 @@ describe("cockpit barrel", () => {
     expect(Object.keys(cockpit).sort()).toEqual([
       "CELL_WORDS",
       "createFakeActivationSource",
+      "dryRunOf",
       "findSecrets",
       "readPlan",
     ]);
