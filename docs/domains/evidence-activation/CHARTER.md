@@ -248,8 +248,7 @@ activates a flag in another ([Live proofs run on kore-vps, top cross-domain prod
   refinement of 2026-11-23).
 - **Records are append-only.** Recorded outcomes and the stage ledger are
   written only through their owning tool, never by hand
-  ([Safety principles](../../principles/safety/README.md), Destruction requires consent;
-  [An owner waiver recorded in an outcome counts as proof for a flag](decisions/0127-an-owner-waiver-recorded-in-an-outcome-counts-as-proof-for-a-flag.md#decision),
+  ([An owner waiver recorded in an outcome counts as proof for a flag](decisions/0127-an-owner-waiver-recorded-in-an-outcome-counts-as-proof-for-a-flag.md#decision),
   Expand-contract).
 - **An audit starts in audit mode.** The flag audit warns, and enforcing it
   waits for an approved guardrail request

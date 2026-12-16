@@ -253,9 +253,7 @@ questions).
   ([Containment comes from identities and a sandbox, not role guards](decisions/0091-containment-comes-from-identities-and-a-sandbox-not-role-guards.md#decision);
   [A deterministic merge tool merges on the principles review verdict](decisions/0187-a-deterministic-merge-tool-merges-on-the-principles-review-verdict.md#decision)).
 - **Writing an outcome or a ledger record by hand.** Eval history and the stage
-  ledger are append-only and are written only through their owning script
-  ([Safety principles](../../principles/safety/README.md), Destruction requires consent, data
-  destruction requires more). An outcome is recorded from observed evidence
+  ledger are append-only and are written only through their owning script. An outcome is recorded from observed evidence
   ([Ideas and outcomes are markdown records mirrored to issues](decisions/0079-idea-and-outcome-records.md#decision);
   [Goal check decides an idea's outcome from observed evidence](decisions/0189-goal-check-decides-an-idea-s-outcome-from-observed-evidence.md#decision)).
 - **Committing the harness bundle.** It is a build output
@@ -303,9 +301,7 @@ questions).
   stage ledger runs on kore-agents as this domain's
   ([Data protection](../data-protection/CHARTER.md), #1664).
 - **Kore CLI** owns the `kore` command table and its output, and the operation
-  journals, which are append-only and written only through their owning script
-  ([Safety principles](../../principles/safety/README.md), Destruction requires consent, data
-  destruction requires more). The harness is a separate tool; this domain claims
+  journals, which are append-only and written only through their owning script. The harness is a separate tool; this domain claims
   its source except the paths the charters above name (see Owned code).
 
 ## Invariants

@@ -226,17 +226,13 @@ built and grounded in AGENTS.md rules, but it is not a capability yet.
   and `journal` never mutate; every mutation names its environment and its
   configured context, never the current one.
 - **Consent before destruction.** A destructive action asks for consent, and
-  one that destroys retained data asks a second time; the CLI keeps these gates
-  ([Safety principles](../../principles/safety/README.md), Destruction requires consent, data
-  destruction requires more).
+  one that destroys retained data asks a second time; the CLI keeps these gates.
 - **One mutation at a time per cluster, and safe to rerun.** A mutation
   holds the environment's lock, and a lock is broken only when its owner is
   provably dead ([Safety principles](../../principles/safety/README.md), Idempotent and
   resumable).
 - **The journal is append-only.** Operations are written only through the
-  journal module, never edited by hand
-  ([Safety principles](../../principles/safety/README.md), Destruction requires consent, data
-  destruction requires more: operation journals are append-only).
+  journal module, never edited by hand.
 - **Secrets stay off disk.** The journal never records a runner call's input
   or environment and redacts secret-looking values; secrets stream through
   stdin only ([Platform principles](../../principles/platform/README.md), Secrets live only in the secrets store).

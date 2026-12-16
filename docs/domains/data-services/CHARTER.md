@@ -114,8 +114,7 @@ unless it restates a rule cited beside it.
 - **Removing a workload's data with its workload.** Restates a decided rule:
   `kore app down` removes only the workload release and lists what is retained,
   and destruction needs consent, with a second opt-in for retained data
-  ([Scope PostgreSQL API permissions, status, and retained-data discovery](decisions/0020-postgresql-api-scoped-rbac-status-and-retention.md#decision);
-  [AGENTS.md](../../principles/safety/README.md), Destruction requires consent).
+  ([Scope PostgreSQL API permissions, status, and retained-data discovery](decisions/0020-postgresql-api-scoped-rbac-status-and-retention.md#decision)).
 - **A password in a file, in git or as a value.** Restates a decided rule: the
   password reaches the reference app only through a `secretKeyRef`
   ([Reference app database access and schema migration](decisions/0024-reference-app-database-access.md#decision);
