@@ -1,5 +1,27 @@
 import { describe, expect, it } from "vitest";
-import { dryRunSnapshot } from "./publish.js";
+import type { FileSystem } from "../runtime/index.js";
+import { dryRunOf, dryRunSnapshot } from "./publish.js";
+
+describe("dryRunOf refuses a catalog line whose plan file is missing", () => {
+  it("names the missing plan file and the catalog line to fix", async () => {
+    const fs = {
+      readdir: async () => ["demo.yaml"],
+      readFile: async (path: string) => {
+        if (path.endsWith("service-plans.txt")) {
+          return "demo demo.md\n";
+        }
+        throw Object.assign(new Error(`ENOENT: ${path}`), { code: "ENOENT" });
+      },
+    } as unknown as FileSystem;
+
+    expect(await dryRunOf(fs, "/repo", "2026-12-16T09:00:00Z")).toEqual({
+      ok: false,
+      stderr: [
+        "infra/plans/demo.md is named for the service demo in tools/kore/src/config/service-plans.txt, but no such file exists. Add the plan file, or remove its line from the catalog.\n",
+      ],
+    });
+  });
+});
 
 const DEMO = {
   service: "demo",

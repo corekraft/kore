@@ -56,12 +56,29 @@ export async function dryRunOf(
   const plans: PlanInput[] = [];
   for (const service of services) {
     const planFile = catalog.get(service);
-    if (planFile !== undefined) {
+    if (planFile === undefined) {
+      continue;
+    }
+    try {
       plans.push({
         service,
         planFile,
         text: await fs.readFile(`${root}/infra/plans/${planFile}`),
       });
+    } catch (error) {
+      if (
+        error instanceof Error &&
+        "code" in error &&
+        error.code === "ENOENT"
+      ) {
+        return {
+          ok: false,
+          stderr: [
+            `infra/plans/${planFile} is named for the service ${service} in tools/kore/src/config/service-plans.txt, but no such file exists. Add the plan file, or remove its line from the catalog.\n`,
+          ],
+        };
+      }
+      throw error;
     }
   }
   let snapshot: Snapshot;
