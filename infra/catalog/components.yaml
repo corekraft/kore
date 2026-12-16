@@ -1221,6 +1221,10 @@
         "repository": "oci://registry-1.docker.io/bitnamicharts/sealed-secrets",
         "chart": "sealed-secrets",
         "version": "sealed-secrets",
+        "archive": {
+          "path": "infra/catalog/charts/sealed-secrets-2.22.0.tgz",
+          "sha256": "500d28a71d372a1a91ca3d4d66336f702129807bb377c39f67335579411fb5c8"
+        },
         "featureFlag": "sealed-secrets",
         "ownsCRDs": [],
         "dependencies": [],
