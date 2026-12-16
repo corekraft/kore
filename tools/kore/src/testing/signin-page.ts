@@ -32,7 +32,7 @@ export function visitedPageOf(reply: unknown): VisitedPage {
   const page = (reply as { page?: Partial<VisitedPage> }).page;
   if (typeof page?.text !== "string" || typeof page.screenshot !== "string") {
     throw new Error(
-      "the sign-in check printed no page text and screenshot for the page it was asked to open",
+      "the sign-in check printed no page text and screenshot for the page it was asked to open; run the check again, and if it keeps failing, read the browser output for the page path",
     );
   }
   return { text: page.text, screenshot: page.screenshot };

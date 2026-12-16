@@ -85,7 +85,7 @@ describe("savePage", () => {
 describe("visitedPageOf", () => {
   it("refuses a browser reply with no page text and screenshot, naming the page check", () => {
     expect(() => visitedPageOf({ assertions: [] })).toThrow(
-      "no page text and screenshot for the page it was asked to open",
+      "no page text and screenshot for the page it was asked to open; run the check again, and if it keeps failing, read the browser output for the page path",
     );
   });
 
