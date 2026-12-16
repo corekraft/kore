@@ -295,7 +295,7 @@ unless it restates a rule cited beside it.
 - **A step is done when the Gateway is Programmed and the routes it waits on
   are Accepted.** A failed check names the Gateway or route and its condition,
   never only a timeout
-  ([Platform principles](../../principles/platform/README.md), Fail closed and It just works).
+  ([Platform principles](../../principles/platform/README.md), It just works).
 - **Validate before touching a cluster.** The environment's Gateway fields and
   every hostname claim are checked by `kore validate` and the preflight before
   any mutation

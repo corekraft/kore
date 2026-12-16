@@ -167,7 +167,7 @@ request, unless it restates a rule cited beside it.
   [AGENTS.md](../../principles/code/README.md), Errors are actionable).
 - **A deploy is done only when Healthy.** A delivered Application counts only
   once it is Synced and Healthy
-  ([Platform principles](../../principles/platform/README.md), Fail closed).
+  ([Platform principles](../../principles/platform/README.md), It just works).
 - **Side effects through the runner.** The delivery code reaches `gh`, cosign,
   crane and `kubectl` only through the injectable runner, so every rule is
   testable without a cluster

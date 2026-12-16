@@ -37,6 +37,10 @@ refused no action that it must let through. The next stage comes only after
 that proof. A stage can hold, or it can return to an earlier stage. If a proof
 fails, the change returns to the stage before it. A return needs no proof.
 
+The stages limit the blast radius, which is the set of users that a failure
+can reach. Before the last stage, a failure reaches only the users in the
+current stage. All other users keep the behaviour that they had.
+
 For a rule, the loop moves it to enforce when its observe proof is clean. The
 advisor or a challenged brief decides when a rule returns to observe. Both
 decisions name these moves
@@ -44,6 +48,10 @@ decisions name these moves
 [The owner keeps only money](../../decisions/0222-the-owner-keeps-only-money.md)).
 
 A change that no flag can hold proves itself in a live run before it merges.
+Where possible, it runs beside the version that it replaces and takes its users
+in stages. A decision record names each change that must reach all users at the
+same time.
+
 Each domain names the proof and the command for its own kind of change. Only
 `harness flag activate` activates a platform flag. The
 [evidence-activation charter](../../domains/evidence-activation/CHARTER.md#activation-routes-and-exceptions)
