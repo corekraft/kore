@@ -1,48 +1,9 @@
 import type { FileSystem } from "../runtime/index.js";
-import {
-  PlanBlockError,
-  planBlockOf,
-  type PlanBlock,
-  type PlanBlockInput,
-} from "./plan-block.js";
+import { PlanBlockError, type PlanBlockInput } from "./plan-block.js";
 import { readPlanCatalog, serviceNamesOf } from "./plan-catalog.js";
-import { findSecrets } from "./redaction.js";
-import { checkSnapshot } from "./snapshot-check.js";
+import { buildSnapshot, SnapshotRefusal } from "./snapshot-builder.js";
 
 export type PlanInput = PlanBlockInput;
-
-export interface Snapshot {
-  schemaVersion: 1;
-  observedAt: string;
-  generatedAt: string;
-  services: Array<{
-    name: string;
-    ideas: [];
-    features: [];
-    uptime: Record<string, never>;
-  }>;
-  plans: PlanBlock[];
-  changes: [];
-}
-
-export function dryRunSnapshot(
-  observedAt: string,
-  plans: PlanInput[],
-): Snapshot {
-  return {
-    schemaVersion: 1,
-    observedAt,
-    generatedAt: observedAt,
-    services: plans.map(({ service }) => ({
-      name: service,
-      ideas: [],
-      features: [],
-      uptime: {},
-    })),
-    plans: plans.map((plan) => planBlockOf(plan)),
-    changes: [],
-  };
-}
 
 export type DryRun =
   { ok: true; stdout: string } | { ok: false; stderr: string[] };
@@ -93,29 +54,27 @@ export async function dryRunOf(
   if (!read.ok) {
     return read;
   }
-  const plans = read.plans;
-  let snapshot: Snapshot;
+  let snapshot;
   try {
-    snapshot = dryRunSnapshot(observedAt, plans);
+    snapshot = buildSnapshot({ observedAt, plans: read.plans });
   } catch (error) {
     if (error instanceof PlanBlockError) {
       return { ok: false, stderr: [`${error.message}\n`] };
     }
+    if (error instanceof SnapshotRefusal) {
+      return { ok: false, stderr: refusalLines(error) };
+    }
     throw error;
   }
-  const secrets = findSecrets(snapshot);
-  if (secrets.length > 0) {
-    return {
-      ok: false,
-      stderr: secrets.map(
-        (path) =>
-          `refused: ${path} holds a token, a key or a private path. No snapshot is printed; remove it from the plan and run the command again.\n`,
-      ),
-    };
-  }
-  const problems = checkSnapshot(JSON.stringify(snapshot));
-  if (problems.length > 0) {
-    return { ok: false, stderr: problems.map((problem) => `${problem}\n`) };
-  }
   return { ok: true, stdout: `${JSON.stringify(snapshot, null, 2)}\n` };
+}
+
+function refusalLines(refusal: SnapshotRefusal): string[] {
+  if (refusal.secretPaths.length === 0) {
+    return refusal.schemaProblems.map((problem) => `${problem}\n`);
+  }
+  return refusal.secretPaths.map(
+    (path) =>
+      `refused: ${path} holds a token, a key or a private path. No snapshot is printed; remove it from the plan and run the command again.\n`,
+  );
 }
