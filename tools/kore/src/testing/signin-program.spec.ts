@@ -234,3 +234,36 @@ describe("signInProgram for a page visit", () => {
     ).not.toThrow();
   });
 });
+
+describe("signInProgram takes the screenshot of the page only", () => {
+  const visit = { ...options, pageVisit: { path: "/catalog" } };
+  const screenshotAt = (flow: string): number =>
+    flow.indexOf("await chromium.screenshot(signedIn);");
+
+  it("takes the screenshot after the page visit has loaded, so it shows the page and not the sign-in form", () => {
+    const flow = signInProgram(visit);
+    expect(screenshotAt(flow)).toBeGreaterThan(
+      flow.indexOf("await chromium.go(signedIn, pageUrl);"),
+    );
+    expect(screenshotAt(flow)).toBeGreaterThan(
+      flow.indexOf("'the page to finish loading'"),
+    );
+  });
+
+  it("takes the screenshot only after the sign-in form has been submitted, so the form is gone from it", () => {
+    const flow = signInProgram(visit);
+    expect(screenshotAt(flow)).toBeGreaterThan(
+      flow.indexOf('document.querySelector(\\"#kc-login\\").click()'),
+    );
+  });
+
+  it("passes the browser no password to the screenshot step, only the page it reads", () => {
+    const screenshotLine = signInProgram(visit)
+      .split("\n")
+      .find((text) => text.includes("chromium.screenshot("));
+    expect(screenshotLine).toBe(
+      "const pageScreenshot = await chromium.screenshot(signedIn);",
+    );
+    expect(screenshotLine).not.toContain(password);
+  });
+});

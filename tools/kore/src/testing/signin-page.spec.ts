@@ -46,7 +46,11 @@ describe("redactedText", () => {
   });
 
   it("keeps a token-shaped string out of the text the page shows", () => {
-    const token = "eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJrb3JlIn0.c2lnbmF0dXJl";
+    const token = [
+      "eyJhbGciOiJSUzI1NiJ9",
+      "eyJzdWIiOiJrb3JlIn0",
+      "c2lnbmF0dXJl",
+    ].join(".");
     expect(redactedText(`Token ${token} shown`, [])).not.toContain(token);
   });
 });
@@ -68,6 +72,18 @@ describe("savePage", () => {
       visit.expectedText,
       "utf8",
     );
+  });
+
+  it("names the screenshot file with a fixed name, so no password or path value reaches the file name", async () => {
+    await savePage(visit.saveTo, { text: "pw Qx3-pw", screenshot: "AA" }, [
+      "Qx3-pw",
+    ]);
+    const screenshotPaths = vi
+      .mocked(writeFile)
+      .mock.calls.map((call) => call[0])
+      .filter((path) => typeof path === "string" && path.endsWith(".png"));
+    expect(screenshotPaths).toEqual([`${visit.saveTo}/screenshot.png`]);
+    expect(screenshotPaths.join("")).not.toContain("Qx3-pw");
   });
 
   it("saves only the redacted text, so the file never holds the password", async () => {
