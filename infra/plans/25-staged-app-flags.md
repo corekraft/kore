@@ -281,7 +281,7 @@ The owner made these statements:
 - The rule not to create an account.
 - The request for the two proof options of Step 2.
 
-On 2026-12-16 the owner held `hold all` Part B and did not confirm it. On the same day the owner confirmed that a throwaway local user is not a standing account. The owner answered no other question. The advisor decisions are not decisions of the owner.
+On 2026-12-16 the owner kept the decision on `hold all` Part B open and did not confirm it. On the same day the owner confirmed that a throwaway local user is not a standing account. The owner answered no other question. The advisor decisions are not decisions of the owner.
 
 | Question                                                 | Settled                                                                                                                                                  |
 | -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
