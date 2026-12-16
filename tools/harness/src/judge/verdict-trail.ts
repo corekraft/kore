@@ -2,6 +2,7 @@ import type { CommandContext } from "../runtime/index.js";
 import { readSender, withoutSender } from "../sender/index.js";
 import { KNOWN_APP_LOGINS } from "../marker-author/index.js";
 import { JudgeError } from "./errors.js";
+import { authoredOf } from "./pr-authors.js";
 import { run } from "./pr-read.js";
 import { sendBackHead, sendBackReason } from "./send-back.js";
 import { carriedTrail, type Carry } from "./verdict-trail-carry.js";
@@ -164,6 +165,7 @@ export async function trailOf(
   context: CommandContext,
   scope: TrailScope,
 ): Promise<Trail> {
+  const fix = `Check \`gh auth status\` and the PR number, then rerun \`${scope.rerun}\`.`;
   const out = await run(
     context,
     scope.root,
@@ -172,17 +174,24 @@ export async function trailOf(
       "view",
       String(scope.pr),
       "--json",
-      "baseRefName,headRefOid,reviews,comments",
+      "baseRefName,headRefOid",
       "--repo",
       scope.repo,
     ],
     scope.pr,
-    `Check \`gh auth status\` and the PR number, then rerun \`${scope.rerun}\`.`,
+    fix,
+  );
+  const authored = await authoredOf(
+    context,
+    scope.root,
+    scope.repo,
+    scope.pr,
+    fix,
   );
   return await carriedTrailOf(
     context,
     scope,
-    recordOf(out, scope.pr),
+    { ...recordOf(out, scope.pr), ...authored },
     scope.pr,
     scope.owner,
   );

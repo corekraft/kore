@@ -11,7 +11,7 @@ export const judgeApproval = (commit: string) => ({
 export const reviewsPath = (repo: string, pr = 42) =>
   `repos/${repo}/pulls/${pr}/reviews`;
 
-export const restReviewsResponse = (commit: string): FakeResponse => ({
+export const restReviews = (commit: string): FakeResponse => ({
   match: (c, a) =>
     c === "gh" && a[0] === "api" && a.some((x) => x.endsWith("/reviews")),
   result: {

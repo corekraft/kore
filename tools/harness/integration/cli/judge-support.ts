@@ -1,8 +1,5 @@
 import { createHash } from "node:crypto";
-import {
-  judgeApproval,
-  restReviewsResponse,
-} from "./judge-approval-support.js";
+import { judgeApproval, restReviews } from "./judge-approval-support.js";
 import { run } from "../../src/cli/index.js";
 import { fullRunView } from "./judge-full-jobs-support.js";
 import { restCommentsResponse } from "./judge-comments-support.js";
@@ -242,7 +239,7 @@ export function scenario(s: Scenario = {}) {
       },
     },
     restCommentsResponse(s.comments ?? [REVIEW_OK], REVIEWER),
-    restReviewsResponse(s.headSha ?? HEAD_SHA),
+    restReviews(s.headSha ?? HEAD_SHA),
     {
       match: (c, a) => c === "gh" && a[0] === "pr" && a[1] === "diff",
       result: { stdout: s.diff ?? docsDiff },
