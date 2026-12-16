@@ -16,6 +16,11 @@ function overlay(flags: Record<string, boolean>): string {
 }
 
 function git(root: string, args: string[], date?: string): void {
+  const env = cleanGitEnv();
+  if (date !== undefined) {
+    env.GIT_AUTHOR_DATE = date;
+    env.GIT_COMMITTER_DATE = date;
+  }
   execFileSync(
     "git",
     [
@@ -27,14 +32,7 @@ function git(root: string, args: string[], date?: string): void {
       "user.email=fixture@example.invalid",
       ...args,
     ],
-    {
-      env: {
-        ...cleanGitEnv(),
-        ...(date === undefined
-          ? {}
-          : { GIT_AUTHOR_DATE: date, GIT_COMMITTER_DATE: date }),
-      },
-    },
+    { env },
   );
 }
 
