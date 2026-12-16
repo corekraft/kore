@@ -15,7 +15,7 @@ import {
   type Repository,
 } from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
-import { cachedChart } from "./chart-cache.js";
+import { chartArchiveTarget } from "./chart-archive.js";
 import { featureFreeCharts } from "./feature-free-charts.js";
 import { applyProbePatches } from "./patches.js";
 import { trailingArgs } from "./helm-trailing-args.js";
@@ -233,8 +233,11 @@ export function helmTemplateArgs(
   return [
     "template",
     component.name,
-    cachedChart(component, componentVersion(repository, component)) ??
-      helmTarget(component),
+    chartArchiveTarget(
+      repository,
+      component,
+      componentVersion(repository, component),
+    ) ?? helmTarget(component),
     "--namespace",
     component.namespace,
     "--include-crds",

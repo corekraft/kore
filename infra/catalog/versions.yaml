@@ -32,8 +32,6 @@
     },
   "actions":
     {
-      "actions/cache/restore": "v6.1.0",
-      "actions/cache/save": "v6.1.0",
       "actions/checkout": "v7.0.1",
       "actions/download-artifact": "v7.0.0",
       "actions/setup-java": "v6.3.0",

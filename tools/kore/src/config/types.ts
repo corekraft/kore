@@ -39,6 +39,12 @@ export interface Component {
   layersFilteredByValuesFlags?: boolean;
   helm?: HelmOptions;
   patches?: ProbePatch[];
+  archive?: ChartArchive;
+}
+
+export interface ChartArchive {
+  path: string;
+  sha256: string;
 }
 
 export interface ProbePatch {
