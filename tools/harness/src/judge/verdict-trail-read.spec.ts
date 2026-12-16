@@ -20,7 +20,7 @@ vi.mock("./send-back.js", () => ({
 }));
 
 const APPROVED = {
-  author: { login: "kore-judge" },
+  author: { login: "kore-judge[bot]", type: "Bot" },
   state: "APPROVED",
   body: "SIGNED judge approve",
   commit: { oid: "abc1234" },
@@ -93,16 +93,29 @@ describe("carriedTrailOf parses a PR record and hands the trail to the carry", (
   });
 });
 
+const VIEW = { baseRefName: "main", headRefOid: "def5678" };
+const REST_REVIEW = {
+  state: "APPROVED",
+  body: "SIGNED judge approve",
+  commit_id: "abc1234",
+  submitted_at: "2026-01-02T03:00:00Z",
+  user: { login: "kore-judge[bot]", type: "Bot" },
+};
+
+function answerGh(): void {
+  vi.mocked(run).mockImplementation(async (_context, _root, args) => {
+    if (args[0] === "pr") {
+      return JSON.stringify(VIEW);
+    }
+    return args[1]?.includes("/reviews")
+      ? JSON.stringify([[REST_REVIEW]])
+      : "[[]]";
+  });
+}
+
 describe("trailOf reads the PR once and hands its trail to the carry", () => {
-  it("reads the reviews, comments, base and head through one gh pr view, then parses them", async () => {
-    vi.mocked(run).mockResolvedValue(
-      JSON.stringify({
-        baseRefName: "main",
-        headRefOid: "def5678",
-        reviews: [APPROVED],
-        comments: [],
-      }),
-    );
+  it("reads the base and head through gh pr view, and the reviews and comments through REST, then parses them", async () => {
+    answerGh();
     const context = {} as CommandContext;
 
     const trail = await trailOf(context, scope);
@@ -115,10 +128,17 @@ describe("trailOf reads the PR once and hands its trail to the carry", () => {
         "view",
         "42",
         "--json",
-        "baseRefName,headRefOid,reviews,comments",
+        "baseRefName,headRefOid",
         "--repo",
         "corekraft/kore",
       ],
+      42,
+      "Check `gh auth status` and the PR number, then rerun `harness judge merge 42`.",
+    );
+    expect(run).toHaveBeenCalledWith(
+      context,
+      "/root",
+      ["api", "repos/corekraft/kore/pulls/42/reviews", "--paginate", "--slurp"],
       42,
       "Check `gh auth status` and the PR number, then rerun `harness judge merge 42`.",
     );
@@ -128,14 +148,7 @@ describe("trailOf reads the PR once and hands its trail to the carry", () => {
   it("returns what the carry gives back for the parsed trail and the PR record", async () => {
     const carried = { approvals: [], sendBacks: [], carries: [] };
     vi.mocked(carriedTrail).mockResolvedValue(carried);
-    vi.mocked(run).mockResolvedValue(
-      JSON.stringify({
-        baseRefName: "main",
-        headRefOid: "def5678",
-        reviews: [APPROVED],
-        comments: [],
-      }),
-    );
+    answerGh();
     const context = {} as CommandContext;
 
     expect(await trailOf(context, scope)).toBe(carried);

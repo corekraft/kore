@@ -111,6 +111,7 @@ const EXPORTED: readonly string[] = [
   "auditDeclaration",
   "authorCheck",
   "authorMarker",
+  "authoredOf",
   "bundledRuleSources",
   "carriedTrailOf",
   "carryOf",
