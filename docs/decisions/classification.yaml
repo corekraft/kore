@@ -1257,4 +1257,9 @@
       "home": "kore-api",
       "why": "The Kore API's decision that each app version has one signed release for all environments, and each environment adds only its values.",
     },
+  "0281":
+    {
+      "home": "platform",
+      "why": "The cockpit of Undercurrent spans the ship-an-app product and every domain whose data it shows, so no single domain owns it.",
+    },
 }
