@@ -3,11 +3,17 @@ package dev.kore.flags
 import org.junit.jupiter.api.Assertions.assertArrayEquals
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotEquals
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
+import org.springframework.boot.test.system.CapturedOutput
+import org.springframework.boot.test.system.OutputCaptureExtension
+import java.security.MessageDigest
 import java.time.Duration
 import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
 
+@ExtendWith(OutputCaptureExtension::class)
 class AudienceTest : ApiTest() {
     @Test
     fun `naming the user of stage 1 stores a keyed hash and no raw subject`() {
@@ -78,5 +84,47 @@ class AudienceTest : ApiTest() {
 
         assertEquals(422, result.status())
         assertEquals("SOURCE_IS_FILE", result.code())
+    }
+
+    private fun sha256(text: String) = MessageDigest.getInstance("SHA-256").digest(text.toByteArray()).joinToString("") { "%02x".format(it) }
+
+    @Test
+    fun `the request hash of an audience call holds the keyed reference of the user and not an unkeyed hash of the raw user`() {
+        declareFlag("screen")
+        val body = """{"base_revision":1,"reason":"name the user of the first proof","user":"user-guess-1","ends_at":"${clock.instant().plusSeconds(3600)}"}"""
+        request("PUT", "/api/v1/apps/$app/flags/screen/audience", PLATFORM, body, "audience-1")
+
+        val stored = jdbc.sql("SELECT request_hash FROM changes WHERE app = :app AND kind = 'audience'").param("app", app).query(String::class.java).single()
+        val ref = Mac.getInstance("HmacSHA256").apply { init(SecretKeySpec(USER_KEY.toByteArray(), "HmacSHA256")) }.doFinal("user-guess-1".toByteArray()).joinToString("") { "%02x".format(it) }
+        val route = "PUT /apps/$app/flags/screen/audience\n"
+        assertNotEquals(sha256(route + body), stored)
+        assertEquals(sha256(route + body.replace("user-guess-1", ref)), stored.also { assertEquals(64, it.length) })
+    }
+
+    @Test
+    fun `the same key with another user is an IDEMPOTENCY_CONFLICT, and the same key and user replay`() {
+        declareFlag("screen")
+        val endsAt = clock.instant().plusSeconds(3600).toString()
+        fun call(user: String) =
+            request("PUT", "/api/v1/apps/$app/flags/screen/audience", PLATFORM, """{"base_revision":1,"reason":"r","user":"$user","ends_at":"$endsAt"}""", "same-key")
+
+        val first = call("user-a")
+        val replay = call("user-a")
+        val other = call("user-b")
+
+        assertEquals(200, first.status())
+        assertEquals("true", replay.response.getHeader("Idempotent-Replayed"))
+        assertEquals(409, other.status())
+        assertEquals("IDEMPOTENCY_CONFLICT", other.code())
+    }
+
+    @Test
+    fun `no log line holds the raw user of an audience call`(output: CapturedOutput) {
+        declareFlag("screen")
+        nameUser("screen", "user-log-needle-5", 1)
+        nameUser("screen", "user-log-needle-5", 99)
+        nameUser("screen", "user-log-needle-5", 2, endsAt = clock.instant().minusSeconds(60).toString())
+
+        assertFalse(output.all.contains("user-log-needle"))
     }
 }

@@ -79,6 +79,7 @@ class FlagService(
             val state = existing(app, flag, forUpdate = true)
             requireServing(state)
             requireRevision(state, baseRevision)
+            holds.requireKnown()
             val limit = now.plusDays(MAX_AUDIENCE_DAYS)
             if (!endsAt.isAfter(now) || endsAt.isAfter(limit)) {
                 throw ApiException(
@@ -113,31 +114,31 @@ class FlagService(
             }
             if (state.stage >= MAX_STAGE || (toStage != null && toStage != state.stage + 1)) {
                 throw ApiException(
-                    HttpStatus.UNPROCESSABLE_ENTITY, "NOT_NEXT_STAGE",
+                    HttpStatus.UNPROCESSABLE_ENTITY, "STAGE_NOT_NEXT",
                     "The flag is at stage ${state.stage}. This service version advances from stage 0 to stage 1 only.",
                     detail = mapOf("stage" to state.stage, "to_stage" to toStage),
                 )
             }
             holds.requireKnown()
             val proof = proofOf(body.path("proof"))
-            if (proof.source != "live-run" && proof.source != "owner-waiver") {
-                throw ApiException(
-                    HttpStatus.UNPROCESSABLE_ENTITY, "PROOF_SOURCE_NOT_ALLOWED",
-                    "The proof for stage 1 has the source \"${proof.source}\". Stage 1 accepts live-run or owner-waiver.",
-                    detail = mapOf("source" to proof.source),
-                )
-            }
             if (proof.digest != state.digest) {
                 throw ApiException(
-                    HttpStatus.UNPROCESSABLE_ENTITY, "PROOF_DIGEST_MISMATCH",
+                    HttpStatus.UNPROCESSABLE_ENTITY, "NO_CONFIRMED_RECORD",
                     "The proof digest ${proof.digest} is not the digest ${state.digest} of the flag. Post proof of the declared digest.",
-                    detail = mapOf("proof_digest" to proof.digest, "flag_digest" to state.digest),
+                    detail = mapOf("problem" to "digest_mismatch", "proof_digest" to proof.digest, "flag_digest" to state.digest),
+                )
+            }
+            if (proof.source != "live-run" && proof.source != "owner-waiver") {
+                throw ApiException(
+                    HttpStatus.UNPROCESSABLE_ENTITY, "SOURCE_REFUSED",
+                    "The proof for stage 1 has the source \"${proof.source}\". Stage 1 accepts live-run or owner-waiver.",
+                    detail = mapOf("source" to proof.source),
                 )
             }
             val audience = store.liveAudienceCount(app, flag, now)
             if (audience == 0) {
                 throw ApiException(
-                    HttpStatus.UNPROCESSABLE_ENTITY, "AUDIENCE_MISSING",
+                    HttpStatus.UNPROCESSABLE_ENTITY, "AUDIENCE_INCOMPLETE",
                     "Stage 1 needs one named user whose end time has not passed. Name the user with PUT /api/v1/apps/$app/flags/$flag/audience, then send the call again.",
                 )
             }
@@ -192,9 +193,9 @@ class FlagService(
         val digest = field("digest")
         if (source == null || reference == null || digest == null) {
             throw ApiException(
-                HttpStatus.UNPROCESSABLE_ENTITY, "PROOF_MISSING",
+                HttpStatus.UNPROCESSABLE_ENTITY, "NO_CONFIRMED_RECORD",
                 "An advance to stage 1 needs the field \"proof\" with source, reference and digest. Post the live-run or owner-waiver proof and send the call again.",
-                detail = mapOf("stage" to 1),
+                detail = mapOf("stage" to 1, "problem" to "proof_incomplete"),
             )
         }
         return Proof(source, reference, digest)

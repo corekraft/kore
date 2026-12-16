@@ -52,6 +52,27 @@ class ChangesTableTest : ApiTest() {
     }
 
     @Test
+    fun `the chain covers the stored response and its status`() {
+        declareFlag("screen")
+        val id = jdbc.sql("SELECT id FROM changes WHERE app = :app").param("app", app).query(Long::class.java).single()
+        val original = jdbc.sql("SELECT response, response_status FROM changes WHERE id = :id").param("id", id).query { rs, _ -> rs.getString(1) to rs.getInt(2) }.single()
+        fun tamper(response: String, status: Int) {
+            jdbc.sql("ALTER TABLE changes DISABLE TRIGGER USER").update()
+            jdbc.sql("UPDATE changes SET response = :r, response_status = :s WHERE id = :id").param("r", response).param("s", status).param("id", id).update()
+            jdbc.sql("ALTER TABLE changes ENABLE TRIGGER USER").update()
+        }
+        try {
+            tamper("{}", original.second)
+            assertEquals(id, log.firstBrokenRow())
+            tamper(original.first, 500)
+            assertEquals(id, log.firstBrokenRow())
+        } finally {
+            tamper(original.first, original.second)
+        }
+        assertNull(log.firstBrokenRow())
+    }
+
+    @Test
     fun `two writers in parallel keep one chain`() {
         val pool = Executors.newFixedThreadPool(8)
         val barrier = CyclicBarrier(8)

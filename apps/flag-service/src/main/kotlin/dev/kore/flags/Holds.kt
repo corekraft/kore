@@ -16,7 +16,7 @@ class HoldGate(@Value("\${flag-service.hold-gate}") private val mode: String) {
         if (mode == "closed") {
             throw ApiException(
                 HttpStatus.SERVICE_UNAVAILABLE, "HOLD_UNKNOWN",
-                "The service cannot tell whether hold all stands, because the hold mirror is not built. It refuses every change that raises a stage. A return still works.",
+                "The service cannot tell whether hold all stands, because the hold mirror is not built (#5990). It refuses every change that raises a stage. A return still works.",
                 retry = true,
             )
         }

@@ -10,6 +10,8 @@ import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestHeader
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
+import tools.jackson.databind.json.JsonMapper
+import tools.jackson.databind.node.ObjectNode
 import java.security.MessageDigest
 
 @RestController
@@ -17,6 +19,8 @@ import java.security.MessageDigest
 class FlagsController(
     private val callers: Callers,
     private val service: FlagService,
+    private val subjects: Subjects,
+    private val json: JsonMapper,
 ) {
     @PutMapping("/apps/{app}/flags/{flag}")
     fun declare(
@@ -47,7 +51,7 @@ class FlagsController(
         @PathVariable flag: String,
         @RequestBody(required = false) body: String?,
     ): ResponseEntity<String> =
-        answer(service.nameUser(callers.resolve(authorization), app, flag, body, idempotencyKey, hash("PUT /apps/$app/flags/$flag/audience", body)))
+        answer(service.nameUser(callers.resolve(authorization), app, flag, body, idempotencyKey, hash("PUT /apps/$app/flags/$flag/audience", withKeyedUser(body))))
 
     @PostMapping("/apps/{app}/flags/{flag}/advance")
     fun advance(
@@ -73,6 +77,19 @@ class FlagsController(
         ResponseEntity.status(outcome.status).contentType(MediaType.APPLICATION_JSON)
             .apply { if (outcome.replayed) header("Idempotent-Replayed", "true") }
             .body(outcome.body)
+
+    private fun withKeyedUser(body: String?): String? =
+        try {
+            val node = json.readTree(body ?: "")
+            if (node is ObjectNode && node.path("user").isString) {
+                node.put("user", subjects.ref(node.path("user").stringValue()).joinToString("") { "%02x".format(it) })
+                json.writeValueAsString(node)
+            } else {
+                body
+            }
+        } catch (error: Exception) {
+            body
+        }
 
     private fun hash(route: String, body: String?): String =
         MessageDigest.getInstance("SHA-256").digest("$route\n${body.orEmpty()}".toByteArray()).joinToString("") { "%02x".format(it) }

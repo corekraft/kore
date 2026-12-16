@@ -69,7 +69,7 @@ class AdvanceTest : ApiTest() {
 
         assertEquals(422, result.status())
         assertEquals(
-            """{"code":"PROOF_MISSING","message":"An advance to stage 1 needs the field \"proof\" with source, reference and digest. Post the live-run or owner-waiver proof and send the call again.","retry":false,"detail":{"stage":1}}""",
+            """{"code":"NO_CONFIRMED_RECORD","message":"An advance to stage 1 needs the field \"proof\" with source, reference and digest. Post the live-run or owner-waiver proof and send the call again.","retry":false,"detail":{"stage":1,"problem":"proof_incomplete"}}""",
             result.text(),
         )
         assertEquals(0, stage())
@@ -80,7 +80,7 @@ class AdvanceTest : ApiTest() {
     fun `proof that is not complete is refused as missing`() {
         ready()
 
-        assertEquals("PROOF_MISSING", advance("screen", 2, proof = """{"source":"live-run","digest":"sha256:aaa"}""").code())
+        assertEquals("NO_CONFIRMED_RECORD", advance("screen", 2, proof = """{"source":"live-run","digest":"sha256:aaa"}""").code())
     }
 
     @Test
@@ -90,15 +90,15 @@ class AdvanceTest : ApiTest() {
         declareFlag("noaudience")
         val cases =
             listOf(
-                Triple("role", advance("screen", 2, key = LANE), "ROLE_FORBIDDEN" to 403),
-                Triple("operator", advance("screen", 2, key = OPERATOR), "ROLE_FORBIDDEN" to 403),
+                Triple("role", advance("screen", 2, key = LANE), "ROLE_REFUSED" to 403),
+                Triple("operator", advance("screen", 2, key = OPERATOR), "ROLE_REFUSED" to 403),
                 Triple("unknown flag", advance("missing", 1), "FLAG_NOT_FOUND" to 404),
                 Triple("copy", advance("copy", 1), "SOURCE_IS_FILE" to 422),
                 Triple("revision", advance("screen", 9), "REVISION_MISMATCH" to 409),
-                Triple("not next", advance("screen", 2, extra = ""","to_stage":2"""), "NOT_NEXT_STAGE" to 422),
-                Triple("source", advance("screen", 2, proof = """{"source":"unit-test","reference":"r","digest":"sha256:aaa"}"""), "PROOF_SOURCE_NOT_ALLOWED" to 422),
-                Triple("digest", advance("screen", 2, proof = """{"source":"live-run","reference":"r","digest":"sha256:other"}"""), "PROOF_DIGEST_MISMATCH" to 422),
-                Triple("audience", advance("noaudience", 1), "AUDIENCE_MISSING" to 422),
+                Triple("not next", advance("screen", 2, extra = ""","to_stage":2"""), "STAGE_NOT_NEXT" to 422),
+                Triple("source", advance("screen", 2, proof = """{"source":"unit-test","reference":"r","digest":"sha256:aaa"}"""), "SOURCE_REFUSED" to 422),
+                Triple("digest", advance("screen", 2, proof = """{"source":"live-run","reference":"r","digest":"sha256:other"}"""), "NO_CONFIRMED_RECORD" to 422),
+                Triple("audience", advance("noaudience", 1), "AUDIENCE_INCOMPLETE" to 422),
             )
         cases.forEach { (name, result, expected) ->
             assertEquals(expected, result.code() to result.status(), name)
@@ -112,10 +112,10 @@ class AdvanceTest : ApiTest() {
         declareFlag("noaudience")
 
         assertEquals("REVISION_MISMATCH", advance("noaudience", 9, proof = "").code())
-        assertEquals("PROOF_MISSING", advance("noaudience", 1, proof = "").code())
-        assertEquals("PROOF_SOURCE_NOT_ALLOWED", advance("noaudience", 1, proof = """{"source":"unit-test","reference":"r","digest":"sha256:aaa"}""").code())
-        assertEquals("PROOF_DIGEST_MISMATCH", advance("noaudience", 1, proof = """{"source":"live-run","reference":"r","digest":"x"}""").code())
-        assertEquals("AUDIENCE_MISSING", advance("noaudience", 1).code())
+        assertEquals("NO_CONFIRMED_RECORD", advance("noaudience", 1, proof = "").code())
+        assertEquals("NO_CONFIRMED_RECORD", advance("noaudience", 1, proof = """{"source":"unit-test","reference":"r","digest":"x"}""").code())
+        assertEquals("SOURCE_REFUSED", advance("noaudience", 1, proof = """{"source":"unit-test","reference":"r","digest":"sha256:aaa"}""").code())
+        assertEquals("AUDIENCE_INCOMPLETE", advance("noaudience", 1).code())
     }
 
     @Test
@@ -131,7 +131,7 @@ class AdvanceTest : ApiTest() {
         ready()
         clock.advance(Duration.ofHours(2))
 
-        assertEquals("AUDIENCE_MISSING", advance("screen", 2).code())
+        assertEquals("AUDIENCE_INCOMPLETE", advance("screen", 2).code())
     }
 
     @Test
@@ -142,6 +142,6 @@ class AdvanceTest : ApiTest() {
         val result = advance("screen", 3)
 
         assertEquals(422, result.status())
-        assertEquals("NOT_NEXT_STAGE", result.code())
+        assertEquals("STAGE_NOT_NEXT", result.code())
     }
 }

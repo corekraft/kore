@@ -70,7 +70,7 @@ fun Caller.require(vararg allowed: Role) {
     if (role !in allowed) {
         throw ApiException(
             HttpStatus.FORBIDDEN,
-            "ROLE_FORBIDDEN",
+            "ROLE_REFUSED",
             "The role ${role.label} may not make this call. Allowed roles: ${allowed.joinToString { it.label }}.",
             detail = mapOf("role" to role.label, "allowed" to allowed.map { it.label }),
         )

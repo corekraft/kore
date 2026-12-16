@@ -1,4 +1,1 @@
-# One row per caller key. key_sha256 is the SHA-256 of the key in lower-case hex,
-# never the key. A caller with no row is refused. A header never grants a role.
-# roles: platform-agent, lane-agent, operator, app. A row with role app also names its app.
 rows: []

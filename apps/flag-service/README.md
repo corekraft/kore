@@ -28,6 +28,17 @@ The ADR makes `advance` refuse a flag with no audience, and the audience has its
 
 Every refusal has the shape `{code, message, retry, detail}`.
 
+## Roles file
+
+`src/main/resources/roles.yaml` holds one row for each caller key. A row has `actor`,
+`role` and `key_sha256`. The role is `platform-agent`, `lane-agent`, `operator` or
+`app`. A row with the role `app` also names its `app`.
+
+`key_sha256` is the SHA-256 of the key in lower-case hex, and never the key. The service
+refuses a caller that has no row. A header never grants a role. The file in the
+repository has no row. On a local machine, set `FLAG_SERVICE_ROLES_FILE` to a file URL
+to use another file.
+
 ## Tables
 
 Flyway makes three tables: `flags`, `audiences` and `changes`. Run `gradle migrate`
@@ -40,15 +51,49 @@ they need Docker.
 
 ## Skeleton limits
 
-- A flag has stage 0 or stage 1. `advance` refuses stage 2 with `NOT_NEXT_STAGE`.
+Each limit has a ticket.
+
+- A flag has stage 0 or stage 1. `advance` refuses stage 2 with `STAGE_NOT_NEXT`.
+  [#5994](https://github.com/corekraft/kore/issues/5994) tracks the other stages and calls.
 - Only the kind `staged` exists. `KIND_NOT_BUILT` refuses `boolean`.
-- A proof sits inside the `advance` call. The `stage_records` table is a later step.
-- The hold mirror is not built. The setting `flag-service.hold-gate` is `closed` by
-  default, so `advance` refuses with `HOLD_UNKNOWN`. A return still works. Set
-  `none-built` only in a test or on a local machine.
+  [#5994](https://github.com/corekraft/kore/issues/5994) tracks it.
+- A proof sits inside the `advance` call. The `stage_records` table and its call are
+  [#5989](https://github.com/corekraft/kore/issues/5989).
+- The hold mirror is not built ([#5990](https://github.com/corekraft/kore/issues/5990)).
+  The setting `flag-service.hold-gate` defaults to `closed`. Then `advance` and
+  `audience` refuse with `HOLD_UNKNOWN`, because both raise exposure. A return still
+  works. Set `none-built` only in a test or on a local machine.
 - A flag with `source: file` is a copy that does not serve. OFREP gives no answer for it.
 - The service keeps the last good answer of a flag for 15 minutes when the read fails.
   After that, OFREP answers `GENERAL` with status 500, and the app reads the flag off.
 - The key of a caller comes from `roles.yaml`, as the SHA-256 of the key. The Keycloak
-  grant is a later step. The setting `FLAG_SERVICE_SUBJECT_KEY` holds the key of the
-  subject hash and must have 32 characters at least.
+  grant is [#5991](https://github.com/corekraft/kore/issues/5991). A bad or duplicate key
+  digest does not yet stop the start. [#5992](https://github.com/corekraft/kore/issues/5992)
+  fixes this. It blocks the deploy on kore-nonprod (Step 10 of the plan).
+- The `history` call and the list read are [#5993](https://github.com/corekraft/kore/issues/5993).
+  Until then, read the rows of `changes` with SQL.
+- The service record, the chart, the image and the platform flag are
+  [#5995](https://github.com/corekraft/kore/issues/5995).
+- The setting `FLAG_SERVICE_SUBJECT_KEY` holds the key of the subject hash and must have
+  32 characters at least. The request hash of an audience call holds the keyed reference
+  of the user and never the raw user.
+
+## Codes
+
+The refusal codes of ADR 0291 keep their names: `ROLE_REFUSED`, `REVISION_MISMATCH`,
+`FLAG_EXPIRED`, `STAGE_NOT_NEXT`, `HOLD_UNKNOWN`, `NO_CONFIRMED_RECORD`,
+`SOURCE_REFUSED`, `AUDIENCE_INCOMPLETE` and `RETURN_NOT_BACK`.
+
+The skeleton adds these codes. The ADR has no name for them:
+
+- `KEY_MISSING`, `KEY_UNKNOWN`, `IDEMPOTENCY_KEY_REQUIRED`, `IDEMPOTENCY_CONFLICT`,
+  `BODY_INVALID`, `FIELD_MISSING`, `FIELD_INVALID` and `REASON_REQUIRED` describe a
+  bad call.
+- `FLAG_NOT_FOUND` and `FLAG_EXISTS` describe the flag.
+- `SOURCE_IS_FILE` refuses a change to a copy that does not serve.
+- `AUDIENCE_END_INVALID` refuses an end time that is past or more than 30 days away.
+- `KIND_NOT_BUILT` refuses `boolean`.
+
+`NO_CONFIRMED_RECORD` covers an incomplete proof and a proof of another digest. The
+field `detail.problem` tells them apart. The inline proof goes away with
+[#5989](https://github.com/corekraft/kore/issues/5989).

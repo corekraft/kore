@@ -113,7 +113,7 @@ class ChangeLog(private val jdbc: JdbcClient) {
                 listOf(
                     row.app, row.flag, row.kind, row.at.toInstant().toEpochMilli().toString(), row.caller.actor,
                     row.caller.role.label, row.reason, row.proofJson, row.audienceCount, row.fromStage, row.toStage,
-                    row.revisionAfter, row.idempotencyKey, row.requestHash,
+                    row.revisionAfter, row.idempotencyKey, row.requestHash, row.responseStatus, row.responseJson,
                 )
             fields.forEach {
                 digest.update((it?.toString() ?: "\u0000null").toByteArray())
