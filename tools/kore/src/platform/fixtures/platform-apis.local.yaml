@@ -156,6 +156,12 @@ spec:
                     type: string,
                     description: "the application's source repository, for example example.org/leads/checkout"
                   }
+                plan:
+                  {
+                    type: string,
+                    pattern: '^(?!.*\.\.)[^/\\]+$',
+                    description: "the name of one plan file directly in infra/plans/, with no slash and no dot-dot"
+                  }
                 path:
                   {
                     type: string,

@@ -36,31 +36,22 @@ export interface ServiceRecord {
   plan?: string;
 }
 
-const planFileName = /^[^/\\]+$/;
-
-function planErrors(plan: unknown): string | undefined {
-  if (
-    typeof plan !== "string" ||
-    !planFileName.test(plan) ||
-    plan.includes("..")
-  ) {
-    return `the plan field must name a file directly in infra/plans/, with no slash and no "..": ${JSON.stringify(plan)} is not such a file name`;
-  }
-  return undefined;
-}
+const planFileName = /^(?!.*\.\.)[^/\\]+$/;
 
 function planOf(
   spec: { plan?: unknown } | undefined,
   relative: string,
 ): { plan?: string } {
-  if (spec?.plan === undefined) {
+  const plan = spec?.plan;
+  if (plan === undefined) {
     return {};
   }
-  const error = planErrors(spec.plan);
-  if (error !== undefined) {
-    throw new Error(`${relative}: ${error}`);
+  if (typeof plan === "string" && planFileName.test(plan)) {
+    return { plan };
   }
-  return { plan: spec.plan as string };
+  throw new Error(
+    `${relative}: the plan field must name a file directly in infra/plans/, with no slash and no "..": ${JSON.stringify(plan)} is not such a file name`,
+  );
 }
 
 interface Registration {

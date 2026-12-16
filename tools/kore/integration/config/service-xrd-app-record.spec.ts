@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
-import { readFile } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
+import { join } from "node:path";
 import { expect, test } from "vitest";
 
 const repository = new URL("../../../../", import.meta.url);
@@ -8,6 +9,7 @@ const releaseSchemaPath = "infra/catalog/schemas/service-release.schema.json";
 
 type Schema = {
   type?: string;
+  pattern?: string;
   required?: string[];
   properties?: Record<string, Schema>;
   additionalProperties?: boolean;
@@ -82,6 +84,36 @@ test("organization is a label-safe name of at most 54 characters, not an enum, a
     minItems: 1,
     maxItems: 16,
   });
+});
+
+test("plan is an optional string that names one file in infra/plans, with no slash and no dot-dot", () => {
+  const plan = serviceSpec().properties?.plan;
+  expect(serviceSpec().required).not.toContain("plan");
+  expect(plan?.type).toBe("string");
+  const pattern = new RegExp(plan?.pattern ?? "");
+  expect(pattern.test("24-undercurrent-cockpit.md")).toBe(true);
+  expect(pattern.test("../secret.md")).toBe(false);
+  expect(pattern.test("nested/plan.md")).toBe(false);
+});
+
+test("every spec field of each registered Service record is a property of the Service XRD, so the cluster keeps it", async () => {
+  const directory = new URL("infra/services/", repository).pathname;
+  const properties = Object.keys(serviceSpec().properties ?? {});
+  const unknown: string[] = [];
+  for (const entry of await readdir(directory)) {
+    if (!entry.endsWith(".yaml")) {
+      continue;
+    }
+    const record = JSON.parse(
+      await readFile(join(directory, entry), "utf8"),
+    ) as { spec?: Record<string, unknown> };
+    unknown.push(
+      ...Object.keys(record.spec ?? {})
+        .filter((field) => !properties.includes(field))
+        .map((field) => `${entry} sets spec.${field}`),
+    );
+  }
+  expect(unknown).toEqual([]);
 });
 
 test("components declares frontend and bff, each optional, and at least one of them", () => {
