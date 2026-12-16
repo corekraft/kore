@@ -631,6 +631,13 @@
         "kind": "feature",
         "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
       },
+      {
+        "name": "signin-test-user-sweep",
+        "kind": "feature",
+        "applies": ["nonprod"],
+        "pending": true,
+        "reason": "The leftover sweep has no caller until the nonprod job and the end-time attribute are decided and built."
+      },
       { "name": "judge-host", "kind": "feature", "applies": ["vps"] },
       { "name": "host-update-shadow", "kind": "feature", "applies": ["vps"] },
       { "name": "epyc-ingress-proxy", "kind": "feature", "applies": ["prod"] },
