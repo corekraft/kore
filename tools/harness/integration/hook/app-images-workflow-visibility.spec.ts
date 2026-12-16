@@ -308,8 +308,8 @@ describe("the app-images workflow lets a public image through and leaves its pla
 });
 
 describe("the app-images workflow runs the visibility check before any registry write", () => {
-  it("puts the check before the log-in step and every registry write", async () => {
-    const body = await text();
+  it("puts the check before the log-in step of the sign job and every registry write", async () => {
+    const body = (await text()).split("\n  sign:\n")[1] ?? "";
     const check = body.indexOf(CHECK);
     expect(check).toBeGreaterThan(0);
     expect(check).toBeLessThan(body.indexOf(LOGIN));

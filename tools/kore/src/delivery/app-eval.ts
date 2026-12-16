@@ -12,12 +12,7 @@ import {
   type CarrierInput,
   type CarrierResult,
 } from "./migration-carrier.js";
-import {
-  identityTrailer,
-  patternFailures,
-  safetyTrailer,
-  type PatternInput,
-} from "./safety-pattern.js";
+import { checkPattern, parsedManifest } from "./pattern-check.js";
 import {
   plaintextFailures,
   type PlaintextScanInput,
@@ -68,14 +63,14 @@ export async function evaluateApp(
   });
   const flags = await readManifest(source);
   const base = await baseManifest(source);
-  const reads = await patternReads(source, flags.manifest, base);
-  const { message, pattern, changedPaths, newFlags } = reads;
+  const checked = await checkPattern(source, input, flags.manifest, base);
+  const { message, changedPaths, newFlags } = checked.reads;
   const migrations = await migrationCarrier({
     carries: input.carriesPlan === true,
     source,
     message,
     version: input.version,
-    pattern,
+    pattern: checked.reads.pattern,
     changedPaths,
     newFlags,
     retiredFlags: retiredFlagNames(base, flags.manifest),
@@ -85,12 +80,7 @@ export async function evaluateApp(
   const failures = [
     ...candidate.failures,
     ...flags.failures,
-    ...patternFailures({
-      pattern,
-      changedPaths,
-      newFlags,
-      ...identityInput(input, message),
-    }),
+    ...checked.failures,
     ...migrations.failures,
     ...plaintext,
   ];
@@ -107,6 +97,7 @@ export async function evaluateApp(
     warnings,
   };
   const { manifest } = flags;
+  const { pattern } = checked;
   if (failures.length > 0 || manifest === undefined || pattern === undefined) {
     return { verdict: "fail", ...shared };
   }
@@ -140,47 +131,13 @@ export async function safetyPatternFailures(
   input: Pick<EvalInput, "identitySource">,
 ): Promise<string[]> {
   const flags = await readManifest(source);
-  const reads = await patternReads(
+  const checked = await checkPattern(
     source,
+    input,
     flags.manifest,
     await baseManifest(source),
   );
-  return patternFailures({
-    pattern: reads.pattern,
-    changedPaths: reads.changedPaths,
-    newFlags: reads.newFlags,
-    ...identityInput(input, reads.message),
-  });
-}
-
-interface PatternReads {
-  message: string;
-  pattern: string | undefined;
-  changedPaths: string[];
-  newFlags: string[];
-}
-
-async function patternReads(
-  source: AppSource,
-  manifest: FlagsManifest | undefined,
-  base: FlagsManifest | undefined,
-): Promise<PatternReads> {
-  const message = await source.headMessage();
-  return {
-    message,
-    pattern: safetyTrailer(message),
-    changedPaths: await source.changedPaths(),
-    newFlags: newFlagNames(manifest, base),
-  };
-}
-
-function identityInput(
-  input: Pick<EvalInput, "identitySource">,
-  message: string,
-): Pick<PatternInput, "identity"> {
-  return input.identitySource === true
-    ? { identity: { test: identityTrailer(message) } }
-    : {};
+  return checked.failures;
 }
 
 async function readManifest(source: AppSource): Promise<ParsedManifest> {
@@ -198,21 +155,7 @@ async function readManifest(source: AppSource): Promise<ParsedManifest> {
 async function baseManifest(
   source: AppSource,
 ): Promise<FlagsManifest | undefined> {
-  const text = await source.baseFlagsText();
-  return text === undefined ? undefined : parseFlagsManifest(text).manifest;
-}
-
-function newFlagNames(
-  manifest: FlagsManifest | undefined,
-  base: FlagsManifest | undefined,
-): string[] {
-  if (manifest === undefined) {
-    return [];
-  }
-  const known = new Set((base?.flags ?? []).map((flag) => flag.name));
-  return manifest.flags
-    .map((flag) => flag.name)
-    .filter((name) => !known.has(name));
+  return parsedManifest(await source.baseFlagsText());
 }
 
 function retiredFlagNames(

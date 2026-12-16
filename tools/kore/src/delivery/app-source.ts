@@ -6,6 +6,14 @@ export interface AppChange {
   path: string;
 }
 
+export interface AppCommit {
+  sha: string;
+  message: string;
+  changedPaths: string[];
+  flagsText: string | undefined;
+  parentFlagsText: string | undefined;
+}
+
 export interface AppSource {
   flagsText(): Promise<string | undefined>;
   baseFlagsText(): Promise<string | undefined>;
@@ -14,6 +22,7 @@ export interface AppSource {
   changes(): Promise<AppChange[]>;
   headText(path: string): Promise<string>;
   headMessage(): Promise<string>;
+  commits(): Promise<AppCommit[]>;
 }
 
 export interface GitAppSourceOptions {
@@ -54,7 +63,43 @@ export function gitAppSource(options: GitAppSourceOptions): AppSource {
     headText: (path) => headText(runner, dir, path),
     headMessage: () =>
       git(runner, dir, base, ["log", "-1", "--format=%B", "HEAD"]),
+    commits: async () => {
+      const shas = lines(
+        await git(runner, dir, base, [
+          "rev-list",
+          "--reverse",
+          "--first-parent",
+          `${base}..HEAD`,
+        ]),
+      );
+      return Promise.all(shas.map((sha) => commitRead(runner, dir, base, sha)));
+    },
   };
+}
+
+async function commitRead(
+  runner: Runner,
+  dir: string,
+  base: string,
+  sha: string,
+): Promise<AppCommit> {
+  const [message, changed, flagsText, parentFlagsText] = await Promise.all([
+    git(runner, dir, base, ["log", "-1", "--format=%B", sha]),
+    git(runner, dir, base, ["diff", "--name-only", "-z", `${sha}^`, sha]),
+    showOrUndefined(runner, dir, `${sha}:flags.yaml`),
+    showOrUndefined(runner, dir, `${sha}^:flags.yaml`),
+  ]);
+  return {
+    sha,
+    message,
+    changedPaths: nulFields(changed),
+    flagsText,
+    parentFlagsText,
+  };
+}
+
+function lines(text: string): string[] {
+  return text.split("\n").filter((line) => line !== "");
 }
 
 async function git(

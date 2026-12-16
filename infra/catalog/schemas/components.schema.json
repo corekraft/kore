@@ -153,6 +153,16 @@
               }
             }
           },
+          "archive": {
+            "type": "object",
+            "description": "A chart archive committed to the repository. kore renders the component from it and fails before the render when its sha256 differs; the install still reads the registry.",
+            "required": ["path", "sha256"],
+            "additionalProperties": false,
+            "properties": {
+              "path": { "type": "string", "minLength": 1 },
+              "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+            }
+          },
           "helm": {
             "type": "object",
             "additionalProperties": false,
