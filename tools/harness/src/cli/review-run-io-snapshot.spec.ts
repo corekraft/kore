@@ -45,16 +45,27 @@ beforeEach(() => {
 });
 
 const ok = (stdout: string) => ({ stdout, stderr: "", code: 0 });
+const ORIGIN_MAIN = [
+  "git",
+  [
+    "rev-parse",
+    "--verify",
+    "--quiet",
+    "--end-of-options",
+    "origin/main^{commit}",
+  ],
+  { cwd: WORKTREE },
+] as const;
 
-it("fetches origin main read-only, then reads the head's diff against origin/main in the requested worktree", async () => {
+it("reads the head's diff against origin/main in the requested worktree, without fetching", async () => {
   run
-    .mockResolvedValueOnce(ok(""))
+    .mockResolvedValueOnce(ok(`${HEAD}\n`))
     .mockResolvedValueOnce(ok(`${HEAD}\n`))
     .mockResolvedValueOnce(ok("DIFF\n"));
   const ports = await branchReviewPorts(context, "HEAD", WORKTREE);
   expect(await ports.snapshot()).toEqual({ head: HEAD, diff: "DIFF" });
   expect(run.mock.calls).toEqual([
-    ["git", ["fetch", "--quiet", "origin", "main"], { cwd: WORKTREE }],
+    ORIGIN_MAIN,
     [
       "git",
       ["rev-parse", "--verify", "--end-of-options", "HEAD^{commit}"],
@@ -75,7 +86,7 @@ it("fetches origin main read-only, then reads the head's diff against origin/mai
 
 it("leaves files merged only on origin/main out of the reviewed diff when the local main is behind", async () => {
   run
-    .mockResolvedValueOnce(ok(""))
+    .mockResolvedValueOnce(ok(`${HEAD}\n`))
     .mockResolvedValueOnce(ok(`${HEAD}\n`))
     .mockResolvedValueOnce(ok("HEAD ONLY\n"));
   const ports = await branchReviewPorts(context, "HEAD", WORKTREE);
@@ -86,15 +97,15 @@ it("leaves files merged only on origin/main out of the reviewed diff when the lo
   ]);
 });
 
-it("refuses a stale origin/main it cannot fetch, names the fetch and reads no diff", async () => {
+it("refuses when origin/main is missing, names git fetch origin main, and reads no diff", async () => {
   run.mockResolvedValueOnce({
     stdout: "",
-    stderr: "fatal: unable to access 'https://github.com/corekraft/kore/'",
-    code: 128,
+    stderr: "",
+    code: 1,
   });
   const ports = await branchReviewPorts(context, "HEAD", WORKTREE);
   await expect(ports.snapshot()).rejects.toThrow(
-    "git fetch origin main failed: fatal: unable to access 'https://github.com/corekraft/kore/'. Restore access to origin, then rerun `harness review run`.",
+    "origin/main is not in this checkout. Run `git fetch origin main`, then rerun `harness review run`.",
   );
   expect(run).toHaveBeenCalledTimes(1);
 });
