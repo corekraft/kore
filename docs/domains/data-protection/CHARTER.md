@@ -264,8 +264,7 @@ Commands).
   ([Platform principles](../../principles/platform/README.md), Deploy often from one trusted release).
 - **A restore is proven live, when asked.** The restore spec is a
   `*.live.spec.ts` that touches a cluster only when requested
-  ([Testing principles](../../principles/testing/README.md), Live tests are opt-in;
-  [Declare recovery objectives and check upgrades offline](decisions/0070-recovery-objectives-and-offline-ops-checks.md#decision)).
+  ([Declare recovery objectives and check upgrades offline](decisions/0070-recovery-objectives-and-offline-ops-checks.md#decision)).
 - **Dark until proven.** The vps backup jobs ship behind `database-backups`
   and `openbao-snapshots`, off in every overlay; each turns on only through
   `harness flag activate` after a recorded live-run outcome

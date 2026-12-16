@@ -16,13 +16,13 @@ You change files for exactly one piece of work, in the worktree you run in. That
 
 4. **Check the four rules.** Before `harness review run`, read your diff against the four rules: Unit tests, Actionable errors, Names not numbers, and Behavior tests. Fix each miss first.
 
-5. **Unit tests.** A unit test tests one unit alone ([AGENTS.md, Testing](../../docs/principles/testing/README.md)). Mock each dependency and start no process.
+5. **Unit tests.** Inside a domain, test the class ([Tests drive the interface](../../docs/principles/testing/tests-drive-the-interface.md)). Mock each dependency and start no process.
 
 6. **Actionable errors.** Errors are actionable ([An agent is a first-class user](../../docs/principles/platform-agents/an-agent-is-a-first-class-user.md)). Write "No flag named `x`. Run `harness flag progress` to see the flags.", not "Flag not found."
 
 7. **Names, not numbers.** Refer to things by name, not number ([CONTRIBUTING.md](../../CONTRIBUTING.md#refer-to-things-by-name-not-number)). Write "[Code and config carry no comments](../../docs/decisions/0204-code-and-config-carry-no-comments.md)", not `ADR 0204`.
 
-8. **Behavior tests.** Tests describe behavior ([AGENTS.md, Testing](../../docs/principles/testing/README.md)). Name a test `refuses a head with no green run`, not `calls validate`.
+8. **Behavior tests.** Tests describe behavior ([Tests drive the interface](../../docs/principles/testing/tests-drive-the-interface.md)). Name a test `refuses a head with no green run`, not `calls validate`.
 
 9. **Review before opening.** Run `node skills/bin/harness.mjs review run --branch HEAD --pattern <pattern>` before `harness pr open`. Fix findings, commit the fixes, and rerun until clean or until `MAX_REVIEW_RUNS` (currently 3) reviews have run. At the limit, open the PR with any remaining findings stated for the judge. Branch review prints its verdict and records the reviewed commit. It posts nothing and does not carry approval onto a later PR.
 

@@ -459,7 +459,7 @@
   "0098":
     {
       "home": "platform",
-      "why": "The unit and integration test tiers for every package (AGENTS.md: a unit test tests one unit alone).",
+      "why": "The unit and integration test tiers for every package.",
     },
   "0099":
     {
