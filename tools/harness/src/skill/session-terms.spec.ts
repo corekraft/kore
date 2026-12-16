@@ -1,5 +1,5 @@
 import { existsSync, readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   MAIN_SESSION_WAIT_LINE,
@@ -19,7 +19,9 @@ const LINK_TARGET = /\]\([^)]*\)/g;
 const LINK = /\[([^\]]+)\]\(([^)\s]*)\)/g;
 
 const decisionTitle = (file: string): string | undefined => {
-  if (!file.endsWith(".md") || !existsSync(file)) return undefined;
+  if (!file.endsWith(".md") || !existsSync(file)) {
+    return undefined;
+  }
   const heading = readFileSync(file, "utf8")
     .split("\n")
     .find((line) => line.startsWith("# "));
@@ -58,26 +60,6 @@ describe("the session terms in the glossary", () => {
     expect(stripped.replace(LINK_TARGET, "]")).not.toMatch(PANE_OR_TAB);
   });
 
-  it("ignores a link label only where it is the exact title of the linked decision", () => {
-    const from = join(ROOT, "docs/domains/factory");
-    const target =
-      "decisions/0095-writer-panes-run-under-macos-sandbox-exec-with-a-writer-token-over-https.md#decision";
-    const title =
-      "Writer panes run under macOS sandbox-exec with a writer token over HTTPS";
-    expect(stripTitledLinks(`([${title}](${target}))`, from)).not.toMatch(
-      PANE_OR_TAB,
-    );
-    expect(stripTitledLinks(`([The writer pane](${target}))`, from)).toMatch(
-      PANE_OR_TAB,
-    );
-    expect(
-      stripTitledLinks(`([${title}](decisions/missing.md))`, from),
-    ).toMatch(PANE_OR_TAB);
-    expect(stripTitledLinks(`The writer pane, [${title}]`, from)).toMatch(
-      PANE_OR_TAB,
-    );
-  });
-
   it("still flags a pane word in prose once link targets are stripped", () => {
     const prose =
       "The writer pane runs under [ADR 0095](decisions/0095-writer-panes.md).";
@@ -109,6 +91,28 @@ describe("the session terms in the glossary", () => {
       .split("\n\n")
       .find((block) => block.startsWith("**Finish detection**:"));
     expect(finish).toContain("per ledger source");
+  });
+});
+
+describe("a link label in the glossary", () => {
+  it("ignores a link label only where it is the exact title of the linked decision", () => {
+    const from = join(ROOT, "docs/domains/factory");
+    const target =
+      "decisions/0095-writer-panes-run-under-macos-sandbox-exec-with-a-writer-token-over-https.md#decision";
+    const title =
+      "Writer panes run under macOS sandbox-exec with a writer token over HTTPS";
+    expect(stripTitledLinks(`([${title}](${target}))`, from)).not.toMatch(
+      PANE_OR_TAB,
+    );
+    expect(stripTitledLinks(`([The writer pane](${target}))`, from)).toMatch(
+      PANE_OR_TAB,
+    );
+    expect(
+      stripTitledLinks(`([${title}](decisions/missing.md))`, from),
+    ).toMatch(PANE_OR_TAB);
+    expect(stripTitledLinks(`The writer pane, [${title}]`, from)).toMatch(
+      PANE_OR_TAB,
+    );
   });
 });
 
