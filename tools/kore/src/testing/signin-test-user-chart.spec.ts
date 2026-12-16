@@ -78,20 +78,11 @@ describe("the signin-test-user chart", () => {
     }
   });
 
-  it("refuses a User that names no realm, or that sets a realm id instead of a realm reference", () => {
-    const guard = read("templates/guard.yaml");
-    expect(guard).toMatch(
-      /not input\.review\.object\.spec\.forProvider\.realmIdRef\.name/,
+  it("ships the policy that its Rego tests check, so the guard cannot drift from them", () => {
+    expect(read("templates/guard.yaml")).toMatch(
+      /\{\{- \.Files\.Get "files\/guard\.rego" \| nindent 8 \}\}/,
     );
-    expect(guard).toMatch(
-      /input\.review\.object\.spec\.forProvider\.realmId\b/,
-    );
-  });
-
-  it("refuses a Memberships that names no group, so an admin group cannot hide behind a missing reference", () => {
-    const guard = read("templates/guard.yaml");
-    expect(guard).toMatch(
-      /not input\.review\.object\.spec\.forProvider\.groupIdRef\.name/,
-    );
+    expect(read("files/guard.rego")).toMatch(/^package koresigninuserguard$/m);
+    expect(read("files/guard_test.rego")).toMatch(/^test_refuses_/m);
   });
 });
