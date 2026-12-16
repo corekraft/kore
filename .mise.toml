@@ -178,14 +178,16 @@ description = "Bundle the harness CLI into skills/bin/harness.mjs (a build outpu
 run = "npm --prefix tools/harness run build"
 
 [tasks.harness-test]
-description = "Run the harness unit tests with the coverage threshold. Builds the harness bundle first, since the budget check runs it"
+description = "Run the harness unit tests with the coverage threshold. Builds the harness bundle first, since the budget check runs it. Four workers, as the CI unit-harness job sets"
+env = { KORE_TEST_WORKERS = "4" }
 run = [
   "npm --prefix tools/harness run build",
   "npm --prefix tools/harness test",
 ]
 
 [tasks.harness-test-sharded]
-description = "Run the harness unit tests as two shards, each with its own budget check, then merge the shards' coverage and check the same thresholds as harness-test. The merged coverage equals one unsharded harness-test run on the same commit"
+description = "Run the harness unit tests as two shards, each with its own budget check, then merge the shards' coverage and check the same thresholds as harness-test. The merged coverage equals one unsharded harness-test run on the same commit. Four workers, as the CI unit-harness job sets"
+env = { KORE_TEST_WORKERS = "4" }
 run = [
   "npm --prefix tools/harness run build",
   "rm -rf tools/harness/test-results/blob",
