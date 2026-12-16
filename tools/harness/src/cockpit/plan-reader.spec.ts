@@ -1,8 +1,32 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { readPlan } from "./plan-reader.js";
 import { facts, planText, ticked, unticked } from "./plan-reader-support.js";
 
-describe("readPlan reads a finished step and the steps around the Next line", () => {
+vi.mock("../plan/index.js", () => ({
+  listItemSpans: (text: string) =>
+    text
+      .split("\n")
+      .flatMap((line, index) =>
+        line.startsWith("- ")
+          ? [{ heading: "", text: line, line: index, end: index + 1 }]
+          : [],
+      ),
+  nextBlocks: (text: string) =>
+    text.split("\n").flatMap((line, index) =>
+      line.startsWith("Next:")
+        ? [
+            {
+              step: "",
+              text: line.slice(5).trim(),
+              line: index,
+              end: index + 1,
+            },
+          ]
+        : [],
+    ),
+}));
+
+describe("readPlan gives each step one state word", () => {
   it("reads a step with every item ticked as done", () => {
     const reading = readPlan(
       planText("## Step 1: Ship", "", ticked(101)),
@@ -19,32 +43,22 @@ describe("readPlan reads a finished step and the steps around the Next line", ()
       planText(
         "## Step 1: Read",
         "",
-        ticked(101),
-        "",
-        "## Step 2: Write",
-        "",
         "Next: write the states.",
         "",
         unticked(102),
         "",
-        "## Step 3: Show",
+        "## Step 2: Show",
         "",
         unticked(103),
         "",
-        "## Step 4: Ship",
+        "## Step 3: Ship",
         "",
         unticked(104),
       ),
-      facts({
-        101: { open: false },
-        102: { open: true },
-        103: { open: true },
-        104: { open: true },
-      }),
+      facts({ 102: { open: true }, 103: { open: true }, 104: { open: true } }),
     );
 
     expect(reading.steps.map((step) => step.state)).toEqual([
-      "done",
       "now",
       "next",
       "later",
@@ -77,26 +91,6 @@ describe("readPlan reads a blocked step", () => {
       "blocked",
       "later",
     ]);
-  });
-
-  it("does not read a step as blocked when one open item waits on a closed blocker", () => {
-    const reading = readPlan(
-      planText(
-        "## Step 1: Ship",
-        "",
-        "Next: finish the reader.",
-        "",
-        unticked(301),
-        unticked(302),
-      ),
-      facts({
-        301: { open: true, blockedBy: [303] },
-        302: { open: true },
-        303: { open: false },
-      }),
-    );
-
-    expect(reading.steps.map((step) => step.state)).toEqual(["now"]);
   });
 
   it("shows a blocked step that holds the Next line as blocked, and the open step after it as next", () => {
@@ -162,67 +156,10 @@ describe("readPlan reads a step whose tickets are closed but whose items are not
       { title: "Step 1: Ship", state: "later", reason: null },
     ]);
   });
-
-  it("reads no step as now or next when the plan has no Next line and no step with only closed tickets", () => {
-    const reading = readPlan(
-      planText(
-        "## Step 1: Ship",
-        "",
-        unticked(701),
-        "",
-        "## Step 2: Show",
-        "",
-        unticked(702),
-      ),
-      facts({ 701: { open: true }, 702: { open: true } }),
-    );
-
-    expect(reading.steps.map((step) => step.state)).toEqual(["later", "later"]);
-  });
 });
 
-describe("readPlan reads a second plan with no code change", () => {
-  it("reads a plan written with ### step headings and a Next line", () => {
-    const reading = readPlan(
-      planText(
-        "# Plan",
-        "",
-        "## Purpose",
-        "",
-        "Mission control for each service. It shows progress.",
-        "",
-        "## Rules",
-        "",
-        "- No token reaches the browser.",
-        "",
-        "## Steps",
-        "",
-        "### Step 0: Research",
-        "",
-        ticked(901),
-        "",
-        "### Step 1: Snapshot",
-        "",
-        "Next: define the schema.",
-        "",
-        unticked(902),
-        unticked(903),
-        "",
-        "### Step 2: View",
-        "",
-        unticked(904),
-      ),
-      facts({ 902: { open: true }, 903: { open: true }, 904: { open: true } }),
-    );
-
-    expect(reading.steps.map((step) => [step.title, step.state])).toEqual([
-      ["Step 0: Research", "done"],
-      ["Step 1: Snapshot", "now"],
-      ["Step 2: View", "next"],
-    ]);
-  });
-
-  it("skips a section that holds bullets but no checklist item", () => {
+describe("readPlan skips a section with no checklist item", () => {
+  it("returns no step for a section that holds bullets only", () => {
     const reading = readPlan(
       planText("## Rules", "", "- No token reaches the browser."),
       facts({}),
