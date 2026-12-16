@@ -25,7 +25,7 @@ A user is bad on a 5xx answer in the gateway logs. A flag evaluation error that 
 
 The comparison uses rules by size. The hard rules apply at any size. There are three hard rules.
 
-- An evaluation error of the kind `provider_fatal`, `parse_error` or `flag_not_found` on a treated user fails the stage. A hard rule that fails gives the stage the verdict refuted.
+- An evaluation error of the kind `provider_fatal`, `parse_error` or `flag_not_found` on a treated user fails the stage. A failed first or third hard rule gives the stage the verdict refuted. The second hard rule never gives refuted.
 - No data for a stage waits. At 7 days with no data the stage does not advance.
 - A sample ratio mismatch fails the stage from the percentage stage on. The check is an exact binomial test at alpha 0.001 on the share of treated users against the named percentage. It needs at least 8 expected users in each group. With fewer users the check does not apply. The stage record names the check as "not testable", and the other rules decide the verdict.
 
@@ -45,7 +45,7 @@ It also replaces one line of [The platform turns an app flag on under a controll
 
 Production runs the same four stages. Each production stage needs a confirmed nonprod stage record for the same digest, and its own confirmed record in production.
 
-Before the first production stage, a platform agent session records one start decision on the rollout ticket. The decision names the digest and names the nonprod stage records for that digest. It covers all stages of the flag in production. The decision has a line `Confirmed by:` with a login or a session that differs from the session that records the decision. The judge reads the four nonprod stage records for that digest itself.
+Before the first production stage, a platform agent session records one start decision on the rollout ticket. The decision names the digest. It covers all stages of the flag in production. The decision has a line `Confirmed by:` with a login or a session that differs from the session that records the decision. For each production stage, the judge reads the confirmed nonprod record of the same stage and the same digest itself.
 
 ## Consequences
 

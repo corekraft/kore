@@ -19,7 +19,7 @@ Refines: [Live proof gates activation, not merge](../../../decisions/0077-live-p
 
 The line stands. A flag service is a network service that an app calls to learn a flag. An app that evaluates a mounted file in its own process is not such a service. Its state is still a file in git, rendered into the pod. A network flag service stays refused.
 
-The 2026-11-23 refinement of [Live proof gates activation, not merge](../../../decisions/0077-live-proof-gates-activation-not-merge.md) keeps its words. A new dated refinement of that ADR adds one sentence on in-app evaluation of the mounted file, which is not a service. It adds one note that points to the stage 1 limit. The charter invariant gains the words "There is still no service, only a file" and the same sentence.
+The 2026-11-23 refinement of [Live proof gates activation, not merge](../../../decisions/0077-live-proof-gates-activation-not-merge.md) keeps its words. A new dated refinement of that ADR adds one sentence on in-app evaluation of the mounted file, which is not a service. It adds two notes. One note says that a live run and an owner waiver stay valid for a flag that is not staged. The other note points to the stage 1 limit. The charter invariant gains the words "There is still no service, only a file" and the same sentence.
 
 The lane files the capability requests that the charter asks for. Two decisions answer those requests:
 
