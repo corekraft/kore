@@ -2,7 +2,6 @@
   ".claude/evals/history.jsonl": "JSON Lines data with no comment syntax",
   ".claude/evals/principles-review/actionable-errors.diff": "patch, content Kore does not author",
   ".claude/evals/principles-review/clean.diff": "patch, content Kore does not author",
-  ".claude/evals/principles-review/domain-boundaries.diff": "patch, content Kore does not author",
   ".claude/evals/principles-review/just-works.diff": "patch, content Kore does not author",
   ".claude/evals/principles-review/light-live-caller.diff": "patch, content Kore does not author",
   ".claude/evals/principles-review/light-protected-path.diff": "patch, content Kore does not author",

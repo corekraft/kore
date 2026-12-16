@@ -26,6 +26,7 @@ import {
   measurementAccepted,
   measuringRule,
   parseManifest,
+  writeActivationRecord,
   readManifestText,
   readOverlay,
   withFlagOn,
@@ -206,6 +207,12 @@ async function activateFlag(context: CommandContext): Promise<number> {
       withFlagOn(overlay, flag),
     );
   }
+  await writeActivationRecord(deps.fs, base, {
+    flag,
+    environment,
+    activatedAt: deps.clock.now().toISOString(),
+    proof: proof === undefined ? MEASUREMENT_PROOF : proof.idea,
+  });
   if (turningOn || !recorded) {
     await recordActivation(
       opened.ledger,
@@ -270,7 +277,7 @@ const activateHelp: CommandHelp = {
   effects: {
     kind: "mutates",
     detail:
-      "when the flag is off, rewrites its false entry to true in infra/environments/<environment>/environment.yaml and appends one flag.activated event to the ledger; with --source merge-run it rewrites the entry and appends one flag.activation-pending event, and restores the entry if that append fails; a refused run writes nothing",
+      "when the flag is off, rewrites its false entry to true in infra/environments/<environment>/environment.yaml and appends one flag.activated event to the ledger; it also adds one record of the activation to infra/activations.yaml, which the capability status reads from git, once per flag and environment; with --source merge-run it rewrites the entry and appends one flag.activation-pending event, and restores the entry if that append fails; a refused run writes nothing",
   },
   seeAlso: ["flag audit", "outcome record", "judge replay-none"],
 };

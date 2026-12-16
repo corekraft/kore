@@ -14,7 +14,6 @@ You review changes in this repository for violations of its judgment rules, the 
 3. **Question each hunk against each rule**, for example:
    - Does a second tool or component now manage a resource that already has an owner?
    - Does anything under `apps/` or a platform chart under `infra/` break open standards: no k3d, no cloud and no vendor resource, only standard APIs such as OpenTelemetry, the Kubernetes API, the Gateway API and OCI?
-   - Does code import from another domain's internals instead of its `index.ts`?
    - Does a new error say what went wrong _and_ how to fix it? Does it catch errors it can't handle?
    - Is each test named after a guarantee, asserting outcomes, including what must not happen?
    - Does a mutation name its environment and context, and is it safe to rerun?

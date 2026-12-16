@@ -64,3 +64,27 @@ describe("chromiumProgram", () => {
     );
   });
 });
+
+describe("chromiumProgram screenshots", () => {
+  it("adds only a screenshot(page) method to the browser api when asked, capturing the page as PNG", () => {
+    const plain = chromiumProgram(["a.kore.internal"], "return 1;");
+    const withScreenshot = chromiumProgram(["a.kore.internal"], "return 1;", {
+      screenshot: true,
+    });
+    const method = [
+      "    async screenshot(page) {",
+      "      const reply = await send('Page.captureScreenshot', { format: 'png' }, page.sessionId);",
+      "      return reply.data;",
+      "    },",
+      "",
+    ].join("\n");
+    expect(withScreenshot).toContain(method);
+    expect(withScreenshot.replace(method, "")).toBe(plain);
+  });
+
+  it("leaves the screenshot method out of the browser api by default", () => {
+    expect(chromiumProgram(["a.kore.internal"], "return 1;")).not.toContain(
+      "captureScreenshot",
+    );
+  });
+});

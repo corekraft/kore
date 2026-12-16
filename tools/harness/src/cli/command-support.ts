@@ -13,7 +13,11 @@ export function fakeContext(overrides: Partial<CommandContext> = {}) {
       run: () => Promise.reject(new Error("the flag command runs no process")),
     },
     clock: { now: () => new Date(NOW), sleep: () => Promise.resolve() },
-    fs: { writeFile } as unknown as FileSystem,
+    fs: {
+      writeFile,
+      exists: vi.fn(() => Promise.resolve(false)),
+      readFile: vi.fn(() => Promise.resolve("")),
+    } as unknown as FileSystem,
     root: () => Promise.resolve("/repo"),
     ids: { next: () => "id-1" },
     env: {},
