@@ -1,12 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { readPlan } from "./plan-reader.js";
-import {
-  facts,
-  planText,
-  ticked,
-  unticked,
-  url,
-} from "./plan-reader-support.js";
+import { facts, planText, ticked, unticked } from "./plan-reader-support.js";
 
 describe("readPlan reads a finished step and the steps around the Next line", () => {
   it("reads a step with every item ticked as done", () => {
@@ -16,13 +10,7 @@ describe("readPlan reads a finished step and the steps around the Next line", ()
     );
 
     expect(reading.steps).toEqual([
-      {
-        title: "Step 1: Ship",
-        state: "done",
-        link: null,
-        proofLink: url(101),
-        reason: null,
-      },
+      { title: "Step 1: Ship", state: "done", reason: null },
     ]);
   });
 
@@ -159,20 +147,8 @@ describe("readPlan reads a step whose tickets are closed but whose items are not
     );
 
     expect(reading.steps).toEqual([
-      {
-        title: "Step 1: Ship",
-        state: "now",
-        link: url(502),
-        proofLink: url(501),
-        reason: "unticked",
-      },
-      {
-        title: "Step 2: Show",
-        state: "next",
-        link: url(503),
-        proofLink: null,
-        reason: null,
-      },
+      { title: "Step 1: Ship", state: "now", reason: "unticked" },
+      { title: "Step 2: Show", state: "next", reason: null },
     ]);
   });
 
@@ -183,13 +159,7 @@ describe("readPlan reads a step whose tickets are closed but whose items are not
     );
 
     expect(reading.steps).toEqual([
-      {
-        title: "Step 1: Ship",
-        state: "later",
-        link: url(602),
-        proofLink: url(601),
-        reason: null,
-      },
+      { title: "Step 1: Ship", state: "later", reason: null },
     ]);
   });
 
@@ -208,5 +178,56 @@ describe("readPlan reads a step whose tickets are closed but whose items are not
     );
 
     expect(reading.steps.map((step) => step.state)).toEqual(["later", "later"]);
+  });
+});
+
+describe("readPlan reads a second plan with no code change", () => {
+  it("reads a plan written with ### step headings and a Next line", () => {
+    const reading = readPlan(
+      planText(
+        "# Plan",
+        "",
+        "## Purpose",
+        "",
+        "Mission control for each service. It shows progress.",
+        "",
+        "## Rules",
+        "",
+        "- No token reaches the browser.",
+        "",
+        "## Steps",
+        "",
+        "### Step 0: Research",
+        "",
+        ticked(901),
+        "",
+        "### Step 1: Snapshot",
+        "",
+        "Next: define the schema.",
+        "",
+        unticked(902),
+        unticked(903),
+        "",
+        "### Step 2: View",
+        "",
+        unticked(904),
+      ),
+      facts({ 902: { open: true }, 903: { open: true }, 904: { open: true } }),
+    );
+
+    expect(reading.steps.map((step) => [step.title, step.state])).toEqual([
+      ["Step 0: Research", "done"],
+      ["Step 1: Snapshot", "now"],
+      ["Step 2: View", "next"],
+    ]);
+  });
+
+  it("skips a section that holds bullets but no checklist item", () => {
+    const reading = readPlan(
+      planText("## Rules", "", "- No token reaches the browser."),
+      facts({}),
+    );
+
+    expect(reading.steps).toEqual([]);
   });
 });
