@@ -1,5 +1,77 @@
 # Changelog
 
+## [0.71.0](https://github.com/corekraft/kore/compare/v0.70.0...v0.71.0) (2026-12-16)
+
+
+### Features
+
+* **app-release:** commit the first release file of undercurrent on nonprod ([#5611](https://github.com/corekraft/kore/issues/5611)) ([f73f28b](https://github.com/corekraft/kore/commit/f73f28b35b4c3aa8cd0b6aa32241bf3f7d3c97ba))
+* **app-release:** commit the first release file of undercurrent on prod ([#5653](https://github.com/corekraft/kore/issues/5653)) ([e85a67a](https://github.com/corekraft/kore/commit/e85a67ad798b6672630a40c1a1050c06fc1dcc25))
+* **catalog:** let portal-staged-install and golden-path-signin-after-portal apply to nonprod and prod ([#5659](https://github.com/corekraft/kore/issues/5659)) ([0a4c346](https://github.com/corekraft/kore/commit/0a4c346f0bc24c718a1a76f372699ccab98c9414))
+* **config:** add the external gateway flags to the nonprod and prod overlays ([#5381](https://github.com/corekraft/kore/issues/5381)) ([60afa1e](https://github.com/corekraft/kore/commit/60afa1e1f59ee25005a511eaea37b68e9d82d735))
+* **config:** declare app-delivery off in nonprod and prod and hold the nonprod kore-local-tls values file ([#5656](https://github.com/corekraft/kore/issues/5656)) ([1228bc2](https://github.com/corekraft/kore/commit/1228bc2d372293c1f8be33dc06e1cf9a6e238b89))
+* **config:** hold the nonprod domains behind overlay-real-domain ([#5628](https://github.com/corekraft/kore/issues/5628)) ([3dafe36](https://github.com/corekraft/kore/commit/3dafe365867f4d6fb9e7b5d8a976a0b05d057562))
+* **config:** hold the prod domains behind overlay-real-domain-prod ([#5632](https://github.com/corekraft/kore/issues/5632)) ([488766a](https://github.com/corekraft/kore/commit/488766a20c0711b15841aa23e50fcae96eb22e94))
+* **config:** mirror the platform images and the k3s values in nonprod and prod ([#5392](https://github.com/corekraft/kore/issues/5392)) ([f3b4b58](https://github.com/corekraft/kore/commit/f3b4b5828f6f06fae7171ed151b321a301209c77))
+* **config:** turn the two mirror flags on in nonprod ([#5631](https://github.com/corekraft/kore/issues/5631)) ([7f20e85](https://github.com/corekraft/kore/commit/7f20e85fd7f5fedaab4b0f0442e6275aacd55400))
+* **evidence:** turn eight run 12 flags on in nonprod ([#5581](https://github.com/corekraft/kore/issues/5581)) ([26e6bf9](https://github.com/corekraft/kore/commit/26e6bf9758143abc033f25da6a555028835dc5d4))
+* **evidence:** turn four epyc ingress flags on in prod ([#5622](https://github.com/corekraft/kore/issues/5622)) ([1e6494a](https://github.com/corekraft/kore/commit/1e6494a6eda6e6366c4bb4c204a3ea177a17e8ea))
+* **evidence:** turn nonprod-clears-prod on in local ([#5576](https://github.com/corekraft/kore/issues/5576)) ([20319ba](https://github.com/corekraft/kore/commit/20319baca12e330e5fb9253ef62177e8b4e8bb86))
+* **evidence:** turn the five base flags on in prod ([#5635](https://github.com/corekraft/kore/issues/5635)) ([244e098](https://github.com/corekraft/kore/commit/244e098f2c7a8d3fd3da75fe0ecbe51dfeef849f))
+* **evidence:** turn the mirror and in-cluster-ca flags on in prod ([#5640](https://github.com/corekraft/kore/issues/5640)) ([92cbfdf](https://github.com/corekraft/kore/commit/92cbfdfd5c43677a3c00c5092e6b5b737c726d63))
+* **evidence:** turn the six platform flags on in prod ([#5641](https://github.com/corekraft/kore/issues/5641)) ([2bd1684](https://github.com/corekraft/kore/commit/2bd1684daad5e6b6ca6563191e75c09026dab7cb))
+* **evidence:** turn two app eval flags on in vps ([#5603](https://github.com/corekraft/kore/issues/5603)) ([230ed42](https://github.com/corekraft/kore/commit/230ed42ce8b417f70d8d05d2c4c294bf8e070ffd))
+* **evidence:** turn two nonprod-cleared flags on in prod ([#5600](https://github.com/corekraft/kore/issues/5600)) ([0cd460f](https://github.com/corekraft/kore/commit/0cd460fe8c4ce19352c2b63c2960b8b21f2359ad))
+* **golden-path:** omit a migration until its release file exists, behind a flag ([#5573](https://github.com/corekraft/kore/issues/5573)) ([8f39850](https://github.com/corekraft/kore/commit/8f39850e48d8971f396295cce35aa8b1b1b17072))
+* **images:** pass the last published commit to kore eval, behind a flag ([#5563](https://github.com/corekraft/kore/issues/5563)) ([43658ae](https://github.com/corekraft/kore/commit/43658aebf1df96902ec4c5e45be1a987353f63a3))
+* **images:** render the image scan report with its database date ([#5037](https://github.com/corekraft/kore/issues/5037)) ([571e409](https://github.com/corekraft/kore/commit/571e409c66194afc1773a5e3424ff1fd4d1b9a67))
+* **images:** trust the app workflow commit of the second pin on nonprod and prod ([#5606](https://github.com/corekraft/kore/issues/5606)) ([6c0d800](https://github.com/corekraft/kore/commit/6c0d80048e4774c3db18c4274bc30fc648c17dab))
+* **prod:** declare portal-staged-install and golden-path-signin-after-portal flags off ([#5681](https://github.com/corekraft/kore/issues/5681)) ([48c9524](https://github.com/corekraft/kore/commit/48c9524b25bc496ff1a205207fc743eaddca4ec9))
+* **secrets:** add the cloudflare dns token files for nonprod and prod ([#5655](https://github.com/corekraft/kore/issues/5655)) ([a4d6b91](https://github.com/corekraft/kore/commit/a4d6b91b376db45cc4eca13b88c00b0236129b14))
+
+
+### Bug fixes
+
+* **config:** accept a real overlay domain when acme-issuers is on ([#5612](https://github.com/corekraft/kore/issues/5612)) ([1b4db53](https://github.com/corekraft/kore/commit/1b4db5309695f4448eb6fbe5eb0ca4b72157ef13))
+* **config:** pass the external gateway issuer to the config delivery chart behind external-gateway-static-listener ([#5582](https://github.com/corekraft/kore/issues/5582)) ([49a2d4c](https://github.com/corekraft/kore/commit/49a2d4c6b3405c1468b49f1cf039e8653a0b3b88))
+* **config:** read the static listener flag by name in the platform wildcard fix ([#5682](https://github.com/corekraft/kore/issues/5682)) ([034cd07](https://github.com/corekraft/kore/commit/034cd07c29ea1b334ea52d85a5784fc192558039))
+* **deps:** update semver to 7.8.6 in tools/kore ([#5721](https://github.com/corekraft/kore/issues/5721)) ([a359233](https://github.com/corekraft/kore/commit/a35923332fc17511e68644d73b433ee527dd9e55))
+* **evidence:** name the decision by title in the skipped-outcome line ([#5629](https://github.com/corekraft/kore/issues/5629)) ([9448e43](https://github.com/corekraft/kore/commit/9448e434cddd9e0191c1d13552c079f4209da236))
+* **evidence:** update the flag lists of the integration specs to the nonprod and prod overlays ([#5608](https://github.com/corekraft/kore/issues/5608)) ([d0c9be4](https://github.com/corekraft/kore/commit/d0c9be4f808f3b2aced5a4c1d4997d0b7bca6b86))
+* **golden-path:** pass appImageGhcrPull to the delivery chart as a helm argument ([#5571](https://github.com/corekraft/kore/issues/5571)) ([99426e3](https://github.com/corekraft/kore/commit/99426e3cfabf5a1eadffca6529e142ab9bea34cd))
+* **golden-path:** pass the prune guard to the delivery chart and guard the platform delivery args ([#5580](https://github.com/corekraft/kore/issues/5580)) ([d8f5be4](https://github.com/corekraft/kore/commit/d8f5be48ab659faa71272062f03f49cbca2a1cc7))
+* **golden-path:** wait only for the namespaces of the services the environment delivers ([#5584](https://github.com/corekraft/kore/issues/5584)) ([ed2fff0](https://github.com/corekraft/kore/commit/ed2fff056ea2131966cb5eca8ed728bc89d86bd1))
+* **harness:** let the flag audit count a nonprod clearance for a prod flag ([#5639](https://github.com/corekraft/kore/issues/5639)) ([fc366ac](https://github.com/corekraft/kore/commit/fc366ac6bb8559c3bc80f11a599c05e1fbe32e7f))
+* **skills:** remove the dangling link inside the test-driven-development skill ([#5719](https://github.com/corekraft/kore/issues/5719)) ([ecba5c4](https://github.com/corekraft/kore/commit/ecba5c45b6bbe5dd12a319e3c3bb06e7610de44f))
+
+
+### Documentation
+
+* **agents:** trim AGENTS.md to a section index with one file per principle ([#5663](https://github.com/corekraft/kore/issues/5663)) ([90b58a8](https://github.com/corekraft/kore/commit/90b58a8f5bed471dffb4818820a22e83554564df))
+* **ideas:** file eight harness ideas from the 2026-12-16 retro ([#5720](https://github.com/corekraft/kore/issues/5720)) ([a097e7b](https://github.com/corekraft/kore/commit/a097e7b9ef9aca3119ed354dc140ebd88c1520fe))
+* **ideas:** quiet the flag-activation warning on proof-backed activations ([#5726](https://github.com/corekraft/kore/issues/5726)) ([394f2d3](https://github.com/corekraft/kore/commit/394f2d3b3d620fe465a2e9a8f559fa04934a29a7))
+* **ideas:** record the attempt 6 outcomes of nine flags on nonprod ([#5607](https://github.com/corekraft/kore/issues/5607)) ([81d5642](https://github.com/corekraft/kore/commit/81d56423c4db391ad558e86186d2317ae6bc7747))
+* **ideas:** record the fixture run outcomes of two app eval flags ([#5588](https://github.com/corekraft/kore/issues/5588)) ([435b331](https://github.com/corekraft/kore/commit/435b331acf90f3762da176b872f637d33de0ced6))
+* **ideas:** record the outcomes of fifteen flags on nonprod and prod ([#5664](https://github.com/corekraft/kore/issues/5664)) ([a6097ee](https://github.com/corekraft/kore/commit/a6097ee08d99a47c30a1d8328279e20e3a682954))
+* **ideas:** record the outcomes of four flags in run 15 on nonprod ([#5647](https://github.com/corekraft/kore/issues/5647)) ([877cb93](https://github.com/corekraft/kore/commit/877cb9345000a14237d04916441772f130964072))
+* **ideas:** record the outcomes of in-cluster-ca on nonprod and of three epyc flags on prod ([#5577](https://github.com/corekraft/kore/issues/5577)) ([a8420a3](https://github.com/corekraft/kore/commit/a8420a3f7f362bc63f81892786dcefafab62b2dd))
+* **ideas:** record the outcomes of two mirror flags after attempt 6 ([#5626](https://github.com/corekraft/kore/issues/5626)) ([863ac35](https://github.com/corekraft/kore/commit/863ac3581db5a39389ec78ef015539001bc96a4e))
+* **ideas:** record the run 12 outcomes of fourteen flags on nonprod ([#5570](https://github.com/corekraft/kore/issues/5570)) ([3b5df4f](https://github.com/corekraft/kore/commit/3b5df4f7bfd75c600cf2672351704027159fe67c))
+* **ideas:** record the SNI outcome of epyc-ingress-sni-routes ([#5614](https://github.com/corekraft/kore/issues/5614)) ([27e0ea5](https://github.com/corekraft/kore/commit/27e0ea5bb57435f43fa36f3ad7eb49935c5205c3))
+* name ADRs in front matter text fields, not by number ([#5717](https://github.com/corekraft/kore/issues/5717)) ([671e18a](https://github.com/corekraft/kore/commit/671e18ab49b4294032669459236fdfb833f08beb))
+* **principles:** a change activates in stages, and platform agents get their own section ([#5715](https://github.com/corekraft/kore/issues/5715)) ([f5ab4a8](https://github.com/corekraft/kore/commit/f5ab4a8daa48d91daa68601b753d9d5d279f197d))
+* **principles:** agents have full autonomy, except for money ([#5732](https://github.com/corekraft/kore/issues/5732)) ([f4af26b](https://github.com/corekraft/kore/commit/f4af26b6c272dad7d2fe6894763359a11407664f))
+* **principles:** applications use open standards, and data outlives its workload ([#5697](https://github.com/corekraft/kore/issues/5697)) ([084bc65](https://github.com/corekraft/kore/commit/084bc65927984287d6c9e72fa2e2d4851019b2bb))
+* **principles:** deploy often from one trusted release, and a feature activates in stages ([#5701](https://github.com/corekraft/kore/issues/5701)) ([b1cefeb](https://github.com/corekraft/kore/commit/b1cefeba036639340ff2aa7dc8a83afc34aa3303))
+* **principles:** each app requests its desired state from its own repository ([#5690](https://github.com/corekraft/kore/issues/5690)) ([bfa97d9](https://github.com/corekraft/kore/commit/bfa97d9b77c8ad315d848bf7453f512590cae71e))
+* **principles:** fail closed refuses without proof, and stages limit the blast radius ([#5725](https://github.com/corekraft/kore/issues/5725)) ([ea39c77](https://github.com/corekraft/kore/commit/ea39c77e7789f9f526fa10ca470a4e2fa066c05b))
+* **principles:** one owner domain per resource, and each domain decides with its own experts ([#5693](https://github.com/corekraft/kore/issues/5693)) ([294cf73](https://github.com/corekraft/kore/commit/294cf73ab25035ba505c6f78bc32cbcd20e6f002))
+* **principles:** pin everything means each input has an exact version and a record that traces it ([#5695](https://github.com/corekraft/kore/issues/5695)) ([e012cca](https://github.com/corekraft/kore/commit/e012ccaccba485a43eaceb6f3546e58089bde004))
+* **principles:** secrets live only in the secrets store ([#5710](https://github.com/corekraft/kore/issues/5710)) ([fe1078f](https://github.com/corekraft/kore/commit/fe1078f3be23f6c1cc55b808b3f9b5bd019357f9))
+* **principles:** split it just works from the flag activation rule ([#5685](https://github.com/corekraft/kore/issues/5685)) ([6af2a72](https://github.com/corekraft/kore/commit/6af2a7224b1b82a805432644a3163e8ddbb6f051))
+* refer to each ADR by its name, not its number ([#5716](https://github.com/corekraft/kore/issues/5716)) ([115ddbd](https://github.com/corekraft/kore/commit/115ddbd0f188c6f6369fe527b8c62c4bdce58101))
+* refer to each plan by its name, not its number ([#5718](https://github.com/corekraft/kore/issues/5718)) ([470a344](https://github.com/corekraft/kore/commit/470a34454cddb38fd5bf0165f8ea017ea9b1ff8b))
+
 ## [0.70.0](https://github.com/corekraft/kore/compare/v0.69.0...v0.70.0) (2026-12-13)
 
 
