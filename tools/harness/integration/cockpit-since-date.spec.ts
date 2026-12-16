@@ -86,6 +86,22 @@ describe("sinceDate on a fixture repository", () => {
     );
   });
 
+  it("gives null for a flag that was turned on and then turned off again", async () => {
+    await commitOverlay(
+      root,
+      { "app-delivery": false },
+      "2026-03-01T09:00:00Z",
+    );
+    await commitOverlay(root, { "app-delivery": true }, "2026-04-10T09:00:00Z");
+    await commitOverlay(
+      root,
+      { "app-delivery": false },
+      "2026-05-02T09:00:00Z",
+    );
+
+    expect(sinceDate("app-delivery", "nonprod", gitLogAt(root))).toBeNull();
+  });
+
   it("gives null for a flag turned on only in an uncommitted edit", async () => {
     await commitOverlay(
       root,
