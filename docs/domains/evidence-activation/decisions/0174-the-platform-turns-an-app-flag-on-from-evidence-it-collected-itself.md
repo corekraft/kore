@@ -167,4 +167,4 @@ activated far more often than that, so the same shape cannot carry it.
 
 ## Refinement 2026-12-16: stage records and the control group
 
-[ADR 0288, the stage record](0288-a-staged-flag-advances-only-on-a-stage-record-that-compares-treated-users-with-a-control-group-on-platform-evidence-and-nothing-returns-a-stage-by-itself-in-version-1.md) replaces two lines for a staged flag. One line says a regression after activation only alerts. The other sets the rule about series that an app pushes.
+[ADR 0288, a staged flag advances only on a stage record](0288-a-staged-flag-advances-only-on-a-stage-record-that-compares-treated-users-with-a-control-group-on-platform-evidence-and-nothing-returns-a-stage-by-itself-in-version-1.md) replaces two lines for a staged flag. One line says a regression after activation only alerts. The other sets the rule about series that an app pushes.

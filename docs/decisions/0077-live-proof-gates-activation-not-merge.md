@@ -95,4 +95,8 @@ no service, only a file.
 
 ## Refinement 2026-12-16: in-app evaluation is not a service
 
-[ADR 0283, in-app evaluation](../domains/app-flags/decisions/0283-in-app-evaluation-of-a-mounted-flag-file-is-not-a-runtime-flag-service.md) keeps the line "There is no runtime flag service". It adds one sentence. A pod that evaluates a mounted file in its own process runs no service. A live run and an owner waiver stay valid for an app flag that is not staged. For a staged flag, [ADR 0290, stage 1 only](../domains/evidence-activation/decisions/0290-a-live-proof-or-an-owner-waiver-clears-a-staged-flag-for-stage-1-only-and-never-skips-a-stage-or-an-environment.md) limits them.
+A new dated refinement adds three notes:
+
+- [In-app evaluation of a mounted flag file is not a runtime flag service](../domains/app-flags/decisions/0283-in-app-evaluation-of-a-mounted-flag-file-is-not-a-runtime-flag-service.md) keeps the line "There is no runtime flag service". It adds one sentence. A pod that evaluates a mounted file in its own process runs no service.
+- A live run and an owner waiver stay valid for an app flag that is not staged.
+- For a staged flag, [A live proof or an owner waiver clears a staged flag for stage 1 only and never skips a stage or an environment](../domains/evidence-activation/decisions/0290-a-live-proof-or-an-owner-waiver-clears-a-staged-flag-for-stage-1-only-and-never-skips-a-stage-or-an-environment.md) limits them.

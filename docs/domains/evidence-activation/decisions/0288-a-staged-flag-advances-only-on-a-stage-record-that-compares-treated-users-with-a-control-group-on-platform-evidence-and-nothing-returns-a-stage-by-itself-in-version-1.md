@@ -29,24 +29,26 @@ The comparison uses rules by size. The hard rules apply at any size. There are t
 - No data for a stage waits. At 7 days with no data the stage does not advance.
 - A sample ratio mismatch fails the stage from the percentage stage on. The check is an exact binomial test at alpha 0.001 on the share of treated users against the named percentage. It needs at least 8 expected users in each group. With fewer users the check does not apply. The stage record names the check as "not testable", and the other rules decide the verdict.
 
-The hard rules and a manual check of "0 bad of n" on platform traces decide stages 1 and 2. The statistical test decides only at the percentage stage. The build writes its code after a per-user platform source exists. Until that source exists, no flag advances from the percentage stage.
+The hard rules and a manual check of "0 bad of n" on platform traces decide stages 1 and 2. The statistical test decides only at the percentage stage. The build writes its code after a per-user platform source exists. Until that source exists, no flag advances from stage 3 to stage 4.
 
 The statistical test has these starting values. They are not final decisions. Alpha is 0.05. From 30 treated and 30 control users, use a one-sided sequential test. From 30 treated users with fewer than 30 control users, and from 5 to 29 treated users, use a Fisher exact test. Below 5 treated users, use the manual check.
 
-A stage lasts at least 24 hours and at most 7 days. An inconclusive result waits. At 7 days with no decision, the stage does not advance and opens a ticket for the flag owner role. A new digest makes the earlier stage records invalid.
+A stage lasts at least 24 hours and at most 7 days. An inconclusive result waits. At 7 days with no decision, the stage does not advance, and the delivery-loop command opens a ticket for the flag owner role. A new digest makes the earlier stage records invalid.
 
 In version 1 nothing returns a stage by itself. A failed platform series for the treated stage writes a "would return" line on the rollout ticket. An absent series means wait. A return needs a return record. The flag owner role or the platform agent writes it with `return`, only on a request that names the reason. The delivery-loop command then opens the state pull request for the earlier stage and writes a refuted stage record.
 
-An enforcing return is a later brief. It needs the owner's approval, because an enforcing return acts without a person. It starts after at least 14 days and 5 stage runs in which the flag owner role marks no line as false. The advisor inferred these numbers.
+An enforcing return is a later brief. It needs the owner's approval, because an enforcing return acts without a person. It starts after at least 14 days and 5 stage runs in which the flag owner role marks no line as false. The advisor chose these numbers. The owner did not.
 
 This ADR replaces two lines of [The platform turns an app flag on from evidence it collected itself](0174-the-platform-turns-an-app-flag-on-from-evidence-it-collected-itself.md) for staged flags. The first says a regression after activation only alerts. The second sets the rule about app series.
 
 It also replaces one line of [The platform turns an app flag on under a controlled rollout](0173-the-platform-turns-an-app-flag-on-under-a-controlled-rollout.md) for staged flags. That line says an inconclusive result calls the decider. For a staged flag an inconclusive result waits. A refuted result keeps its record and does not call the decider. It waits for a recorded retry, as the retry ADR says.
 
-Production runs the same four stages. Each production stage needs a confirmed nonprod stage record for the same digest, and its own confirmed record in production. Before the first production stage, a platform agent session records one start decision on the rollout ticket. The decision names the digest and says that a person or agent has confirmed the nonprod stage records for that digest. It covers all stages of the flag in production.
+Production runs the same four stages. Each production stage needs a confirmed nonprod stage record for the same digest, and its own confirmed record in production.
+
+Before the first production stage, a platform agent session records one start decision on the rollout ticket. The decision names the digest and names the nonprod stage records for that digest. It covers all stages of the flag in production. The decision has a line `Confirmed by:` with a login or a session that differs from the session that records the decision. The judge reads the four nonprod stage records for that digest itself.
 
 ## Consequences
 
-- The cost is four stages of at least 24 hours for each environment, and production repeats them.
+- The least time for one flag is 8 days: four stages of 24 hours on kore-nonprod, then four on kore-prod.
 - A change of the pinned flagd-core version runs the old and the new version on shared vectors. A moved bucket fails the change unless an ADR accepts it.
-- In the first stages the proof is one sign-in check in local, because no per-user platform series exists. The owner sees this in the stage record.
+- In version 1 the hard rules and a manual check of platform traces decide stages 1 and 2. A sign-in check adds to them in local, because no per-user platform series exists. The owner sees this in the stage record.

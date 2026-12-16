@@ -71,4 +71,7 @@ bottleneck again.
 
 ## Refinement 2026-12-16: a recorded retry
 
-[ADR 0287, the retry](0287-a-refuted-staged-flag-restarts-only-by-a-recorded-retry-from-its-flag-owner-role-or-the-platform-agent.md) replaces the retry line for a staged flag.
+Two decisions replace a line of this ADR for a staged flag:
+
+- [A refuted staged flag restarts only by a recorded retry from its flag owner role or the platform agent](0287-a-refuted-staged-flag-restarts-only-by-a-recorded-retry-from-its-flag-owner-role-or-the-platform-agent.md) replaces the retry line.
+- [ADR 0288, a staged flag advances only on a stage record](0288-a-staged-flag-advances-only-on-a-stage-record-that-compares-treated-users-with-a-control-group-on-platform-evidence-and-nothing-returns-a-stage-by-itself-in-version-1.md) replaces the line that says an inconclusive result calls the decider. For a staged flag, an inconclusive result waits.

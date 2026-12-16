@@ -76,4 +76,8 @@ platform activates, from live evidence and a recorded outcome.
 
 ## Refinement 2026-12-16: staged flags and a bad document
 
-Two decisions change this ADR. [ADR 0284, four stages](0284-a-staged-app-flag-reaches-users-in-four-stages-and-a-canary-that-splits-traffic-stays-refused.md) replaces the bullet "Boolean and per application only" and its canary wording. [ADR 0285, a bad document](0285-a-flag-document-that-is-missing-or-invalid-keeps-the-last-good-state-and-a-flag-the-document-does-not-name-reads-off.md) replaces the sentence "A flag that is unknown, malformed or whose state file is missing reads as off".
+Three decisions change this ADR:
+
+- [A staged app flag reaches users in four stages and a canary that splits traffic stays refused](0284-a-staged-app-flag-reaches-users-in-four-stages-and-a-canary-that-splits-traffic-stays-refused.md) replaces the bullet "Boolean and per application only" and its canary wording.
+- [A flag document that is missing or invalid keeps the last good state, and a flag the document does not name reads off](0285-a-flag-document-that-is-missing-or-invalid-keeps-the-last-good-state-and-a-flag-the-document-does-not-name-reads-off.md) replaces the sentence "A flag that is unknown, malformed or whose state file is missing reads as off".
+- [The flag ConfigMap carries a second key for staged flag state and the app outcomes stay in the git record](0286-the-flag-configmap-carries-a-second-key-for-staged-flag-state-and-the-app-outcomes-stay-in-the-git-record.md) replaces the line that says the ConfigMap holds `flags.json`.

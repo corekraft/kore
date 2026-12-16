@@ -100,7 +100,7 @@ _Avoid_: Traffic split, canary, random sample
 **Targeting key**:
 The opaque identifier that an app gives the platform's flag reader for the user
 who makes a request. The reader uses it to find the user's **Audience**. It
-names no personal data. A request with no key is in no **Audience** before the
+holds no name and no email address. A request with no key is in no **Audience** before the
 last stage.
 _Avoid_: User id, session id, email
 
@@ -117,7 +117,7 @@ The owner's `hold all` blocks every stage advance of every flag.
 _Avoid_: Pause, freeze, kill switch
 
 **Return**:
-The move of a **Staged flag** back to an earlier **Activation stage** or to off,
-recorded with its reason. A refuted flag starts again only after a recorded
-retry.
+The move of a **Staged flag** back to an earlier **Activation stage**,
+recorded with its reason. A flag-off is a different action. A refuted flag
+starts again only after a recorded retry.
 _Avoid_: Rollback, revert

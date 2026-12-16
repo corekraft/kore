@@ -23,7 +23,7 @@ The proof of concept shows three more facts. A file that is syntax-broken after 
 
 The app checks the whole document before it uses it. The app rejects a document that is missing, unreadable, syntax-broken or schema-invalid. The app keeps the last good state it loaded. Before its first good load every flag reads off, never an error. A flag that the document does not name reads off.
 
-This ADR replaces one sentence of [ADR 0169, the flags decision](0169-an-app-declares-its-flags-and-the-platform-holds-their-state.md). That sentence says a flag with an unknown or malformed state reads as off.
+This ADR replaces one sentence of [An app declares its flags and the platform holds their state](0169-an-app-declares-its-flags-and-the-platform-holds-their-state.md). That sentence says a flag with an unknown or malformed state reads as off.
 
 The check has three parts. They are the pinned flagd JSON schema, the Kore profile, and a trial resolve of every flag.
 

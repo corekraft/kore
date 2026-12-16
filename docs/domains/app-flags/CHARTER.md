@@ -52,9 +52,7 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
   bad keeps the last good state. Each stage's proof is in Evidence and
   activation.
 
-  The first ADR that proposes it is
-  [A staged app flag reaches users in four stages and a canary that splits traffic stays refused](decisions/0284-a-staged-app-flag-reaches-users-in-four-stages-and-a-canary-that-splits-traffic-stays-refused.md).
-  The ADRs after it complete the proposal.
+  Four ADRs propose it. The last section of this charter lists them.
 
 ## What it does not offer
 
@@ -147,7 +145,7 @@ App flags files requests against:
 - **App release pipeline:** #2495, the delivery ApplicationSet hands each
   service its state.
 
-Requests #2494 and #2495 block #1571. This corrects the context map, which says App flags files no
+Both block #1571. This corrects the context map, which says App flags files no
 requests yet. Requests filed against App flags come from Golden-path app kit
 (#1572, #1573), App release pipeline (#1578), Evidence and activation (#1524)
 and Ship an app from push to flag-on.
@@ -157,6 +155,8 @@ answer them:
 
 - [Decide how a feature activates for one user, a group, a percentage and all users, each stage on proof](https://github.com/corekraft/kore/issues/5698)
 - [Decide how Kore compares the users who have a change with the control group at each rollout stage](https://github.com/corekraft/kore/issues/5910)
+
+The four requests go to these domains:
 
 - **App flags:** the staged state shape, the targeting rules and these charter
   edits.

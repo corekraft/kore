@@ -16,7 +16,7 @@ The grilling used six domain answerers, three researchers, three advisor rounds 
 
 The plan delivers less than the target in three places. The owner sees them here.
 
-- In version 1 the proof of a stage is a manual check on platform traces. A sign-in check adds to it in local, and on kore-nonprod only after the owner answers the standing-account question. The statistical comparison waits for a per-user platform source, which does not exist today. Until that source exists, no flag advances from the percentage stage to the all-users stage.
+- In version 1 the hard rules and a manual check of platform traces decide stages 1 and 2. A sign-in check adds to them in local, and on kore-nonprod only after the owner answers the standing-account question. The statistical comparison waits for a per-user platform source, which does not exist today. Until that source exists, no flag advances from stage 3 to stage 4.
 - Kore's own platform flags keep their overlay booleans. Step 11 writes a brief for their user stage and builds nothing. The target names Kore itself, so the owner decides whether this deferral stands.
 - Step 2 has no live check of a named user on kore-nonprod until the owner answers the standing-account question.
 
@@ -28,10 +28,10 @@ The terms are in the [App flags glossary](../../docs/domains/app-flags/GLOSSARY.
 
 ## Who Uses It
 
-- **An app owner** is the flag owner role of an app. They declare a staged flag in `flags.yaml`, ask for the next stage, and hold or resume the rollout of the own app.
-- **A platform agent** runs the delivery-loop command. It is the only writer of flag state. It reads the stage record, waits for the proof and opens the state pull request.
+- **An app owner** is the flag owner role of an app. They declare a staged flag in `flags.yaml`, ask for the next stage, and hold or resume the rollout of their own app.
+- **A platform agent** runs the delivery-loop command. The delivery-loop command is the harness command that reads a recorded request and opens the state pull request. It is the only writer of flag state. It reads the stage record, waits for the proof and opens the state pull request.
 - **A person who signs in to an app** sees the feature only when the audience of the stage includes them.
-- **The owner** keeps money and the charter. The owner can stop every stage advance with `hold all`.
+- **The owner** keeps money and the charter. The owner stops every stage advance with an untagged `hold all` comment on the owner-items issue. The code `standingHoldOf` already reads that comment.
 
 ## Rules For Every Step
 
@@ -44,7 +44,7 @@ The terms are in the [App flags glossary](../../docs/domains/app-flags/GLOSSARY.
 - An inconclusive comparison means wait. It never means advance.
 - No code that turns an app flag on ships before the decision package of Step 0 merges.
 - Each step ships behind the flag `app-delivery`. The flag stays off until a live run proves the step.
-- No step creates a standing account. The owner named a local run with a throwaway realm as Option 1 of the proof on 2026-12-16. The plan reads that to cover a user that a local run makes and deletes in the same run. The owner confirmed this reading on 2026-12-16 through owner-relay. Step 0 and Step 1 use that user. No step creates an account on kore-nonprod or kore-prod.
+- No step creates a standing account. The owner named a local run with a throwaway realm as Option 1 of the proof on 2026-12-16. The plan reads that to cover a user that a local run makes and deletes in the same run. The owner confirmed this reading on 2026-12-16 through the owner relay, the lane that carries the owner's answers. Step 0 and Step 1 use that user. No step creates an account on kore-nonprod or kore-prod.
 - Three items stay off until the owner answers. They are the live check in Step 2, the production named user in Step 9 and the pass in Step 10.
 
 ## Steps
@@ -53,7 +53,7 @@ The terms are in the [App flags glossary](../../docs/domains/app-flags/GLOSSARY.
 
 After this step the decisions are on `main`. A later writer can build from them. No open choice that only the owner can settle blocks that writer.
 
-The grilling settled these decisions. They land as one documentation pull request, with one ADR for each replaced line. The pull request body carries the verdict of a challenger on a different model for each ADR that is hard to reverse. It names the model and the date. The reviewer reads the whole set as one decision.
+The grilling settled these decisions. They land as one documentation pull request, with one ADR for each decision. The pull request body carries the verdict of a challenger on a different model for each ADR that is hard to reverse. It names the model and the date. The reviewer reads the whole set as one decision.
 
 The proof of concept code stays in a scratch folder that git ignores. This repository holds only its results.
 
@@ -68,7 +68,8 @@ The proof of concept code stays in a scratch folder that git ignores. This repos
   5. The retry line.
   6. The return line, the app-series rule and the per-environment rule.
   7. The judge precheck.
-  8. The scope notes of two ADRs.
+  8. The scope notes of three ADRs.
+     - [Live proof gates activation, not merge](../../docs/decisions/0077-live-proof-gates-activation-not-merge.md)
      - [A live proof on kore-nonprod clears the same flag for kore-prod](../../docs/domains/evidence-activation/decisions/0268-a-live-proof-on-kore-nonprod-clears-the-same-flag-for-kore-prod.md)
      - [Local proof clears a flag for every non-local environment](../../docs/domains/evidence-activation/decisions/0188-local-proof-clears-a-flag-for-every-non-local-environment.md)
   9. The charter, capabilities and context map.
@@ -78,7 +79,7 @@ The proof of concept code stays in a scratch folder that git ignores. This repos
 - [ ] Check whether the delivery-loop command can read the Argo CD application status and the ConfigMap hash without a kubeconfig on the agent host.
 - [ ] Vendor the flagd JSON schema at the version that matches flagd-core 3.0.0, and pin it.
 
-Done when: the decision package is on `main`. Each open check has a comment with its answer. The comments go on this issue: [Decide how a feature activates for one user, a group, a percentage and all users, each stage on proof](https://github.com/corekraft/kore/issues/5698). The plan has no item that waits for the owner, except the three items marked off. Step 1 names the flag that Step 0 chose.
+Done when: the decision package is on `main`. Each open check has a comment with its answer. The comments go on this issue: [Decide how a feature activates for one user, a group, a percentage and all users, each stage on proof](https://github.com/corekraft/kore/issues/5698). The plan has no item that waits for the owner, except the three items marked off and the decisions in Step 11 and Step 12. Step 1 names the flag that Step 0 chose.
 
 ### Step 1: One Flag On For One Named User, In Local
 
@@ -110,10 +111,12 @@ A local proof clears this step for local only. It does not clear kore-nonprod or
 
 After this step an agent turns the flag on for one named user on kore-nonprod through a state pull request. A platform check shows the state that the pods serve. The live check of the named user stays off until the owner answers.
 
-- [ ] Add the command `request` to a new `flag app` group of the harness. It records a request for the next stage. The delivery-loop command reads the request and opens the state pull request. The delivery-loop command is the only writer.
+- [ ] Add the command `request` to a new `flag app` group of the harness. It records a request for the next stage. It has the option `--user`, which takes a subject identifier only. The delivery-loop command reads the request and opens the state pull request. The delivery-loop command is the only writer.
 - [ ] Wait until three facts hold. The Argo CD revision equals the merged commit. The application is healthy. The ConfigMap hash equals the hash of the document in git. Then wait 90 seconds, which is three re-read intervals of 30 seconds. Then the stage starts.
 - [ ] Put the Argo CD revision and the ConfigMap hash in the description of the state pull request. Step 4 moves them into the stage record.
 - [ ] Measure each step of the return budget: the state pull request, the merge, the Argo CD poll, the sync and the re-read. Set the budget from the measurement. A budget of 10 minutes is a placeholder.
+- [ ] Name one fixed opaque UUID as the subject identifier in the state pull request. No account holds it. Say so in the pull request description.
+- [ ] Add a platform check that evaluates the document that the pods serve. It uses the pinned flagd-core, offline. It shows `on` for the placeholder identifier and `off` for another identifier and for no identifier. It needs no account.
 - [ ] Add the live check of the named user. It stays off until the owner confirms that it makes no standing account. It needs its own ticket, because the sign-in check code belongs to Identity and Golden-path app kit. The named user must not be in the group `platform-operators`.
 
 The live check has two options, and each has a limit.
@@ -124,13 +127,14 @@ The live check has two options, and each has a limit.
 Done when:
 
 - A platform check on kore-nonprod shows that the Argo CD revision and the ConfigMap hash match the merged state. The state pull request description holds both.
+- The offline platform check shows `on` for the placeholder identifier and `off` for the rest. This proves the served bytes and the reader logic. It does not prove that a signed-in person sees the feature on kore-nonprod.
 - The return budget measurement is a comment on this issue:
   - [Decide how a feature activates for one user, a group, a percentage and all users, each stage on proof](https://github.com/corekraft/kore/issues/5698)
 - When the owner confirms Option 2, the live check shows the flag on for the named user and off for another user.
 
 ### Step 3: Named Group And Percentage Stages
 
-After this step an app flag turns on for a named group, then for a percentage of users, then for all users. A staged flag has these four stages in this order: one named user, one named group, a percentage of users, all users. The manifest of the flag lists the stages and names the percentage.
+After this step the state and the app support all four stages. The advance from stage 3 to stage 4 waits for the per-user platform source of Step 4. A staged flag has these four stages in this order: one named user, one named group, a percentage of users, all users. The manifest of the flag lists the stages and names the percentage.
 
 - [ ] Render the group stage with the `in` operator on the targeting key. A group is a list of subject identifiers in the state.
 - [ ] Render the percentage stage with the default fractional form and the flag key in the hash. The validator refuses an explicit bucket expression.
@@ -149,17 +153,19 @@ After this step each stage records counts that prove it, and the next stage star
 - [ ] Write the stage record. It holds the stage, the flag state version, the signed image digest, the Argo CD revision, the ConfigMap hash and the verdict. The verdict has one of three values: confirmed, refuted or inconclusive. It also holds the counts of treated and control users and the counts of bad users in each. The record holds counts and no identity. A new digest makes the earlier records of the flag invalid.
 - [ ] Write a stage 0 record before stage 1. It gives the control group a reference. At the all-users stage the control group is the stage 0 record.
 - [ ] Compute the treated users on the platform from the flag key, the targeting key and the pinned document. Add the one-function TypeScript port of the fractional hash.
-- [ ] Count a user as bad on a 5xx answer in the gateway logs. The first stages rest on one sign-in check, because no per-user platform series exists. A flag evaluation error that the app reports is diagnostic and can stop a stage. A front-end error counts later, when the platform collects it.
-- [ ] Apply the hard rules at any size. An evaluation error of the kind `provider_fatal`, `parse_error` or `flag_not_found` on a treated user fails the stage. A hard rule that fails gives the stage the verdict refuted. No data for a stage waits, as a later item says.
+- [ ] Count a user as bad on a 5xx answer in the gateway logs. Stages 1 and 2 rest on the hard rules and the manual check, because no per-user platform series exists. A sign-in check adds to them in local. A flag evaluation error that the app reports is diagnostic and can stop a stage. A front-end error counts later, when the platform collects it.
+- [ ] Apply the three hard rules at any size. The first is an evaluation error of the kind `provider_fatal`, `parse_error` or `flag_not_found` on a treated user. It fails the stage.
+  - A hard rule that fails gives the stage the verdict refuted.
+  - The second hard rule is no data for a stage. It waits, and at 7 days with no data the stage does not advance.
+  - The third hard rule is the sample ratio check in the next item.
 - [ ] From the percentage stage on, check the sample ratio. A sample ratio mismatch fails the stage. The check is an exact binomial test at alpha 0.001 on the share of treated users against the named percentage. It needs at least 8 expected users in each group. With fewer users the sample ratio check does not apply. The stage record names the check as "not testable", and the other rules decide the verdict.
 - [ ] Decide stages 1 and 2 by the hard rules and a manual check. An agent reads the platform traces of every treated user and writes "0 bad of n" in the record. The owner sees this limit in the record.
-- [ ] Decide the percentage stage with a statistical test, after a per-user platform source exists. Until that source exists, no flag advances from the percentage stage to the all-users stage. The starting values are alpha 0.05 and these sizes. They are not final decisions.
+- [ ] Decide the percentage stage with a statistical test, after a per-user platform source exists. Until that source exists, no flag advances from stage 3 to stage 4. The starting values are alpha 0.05 and these sizes. They are not final decisions.
   - From 30 treated and 30 control users, use a one-sided sequential test.
-  - From 30 treated users with fewer than 30 control users, use a Fisher exact test.
-  - From 5 to 29 treated users, use a Fisher exact test.
+  - From 5 treated users, when fewer than 30 treated or fewer than 30 control users exist, use a Fisher exact test.
   - Below 5 treated users, use the manual check.
-- [ ] A stage lasts at least 24 hours and at most 7 days. An inconclusive result waits. At 7 days with no decision, the stage does not advance and opens a ticket for the flag owner role. A platform agent does the manual check and may run `return` on a request.
-- [ ] Treat the merge of the state file as the activation. A return writes a refuted record and does not delete an earlier record.
+- [ ] A stage lasts at least 24 hours and at most 7 days. An inconclusive result waits. At 7 days with no decision, the stage does not advance, and the delivery-loop command opens a ticket for the flag owner role. A platform agent does the manual check and may run `return` on a request.
+- [ ] Treat the merge of the state pull request as the activation. The stage clock starts later, as Step 2 says. A return writes a refuted record and does not delete an earlier record.
 - [ ] Let the judge read the state files. The judge accepts a state advance only with a confirmed stage record for the same digest. This is the judge precheck decision of Step 0.
 - [ ] Name the comparison capability in the Evidence and activation capabilities.
 
@@ -173,21 +179,25 @@ After this step an app owner can hold the rollout of the own app, and the owner 
 - [ ] Add `return <flag>` to the `flag app` group. It writes a return record on the rollout ticket. While `hold all` stands, the command refuses a return.
 - [ ] Let the delivery-loop command read each return record. For each one, it opens the state pull request for the earlier stage and writes a refuted stage record.
 - [ ] Let only the flag owner role or the platform agent run `resume`, `retry` and `return`. The flag owner role must resolve to a lane or a role.
-- [ ] Refuse an advance in the delivery-loop command and in the judge while a hold or `hold all` stands. A test shows that `resume <flag>` never clears `hold all`.
+- [ ] Add no `hold all` command. The owner places `hold all` as an untagged comment on the owner-items issue. The owner removes it with an untagged `resume` comment. The newest comment wins.
+  - Only the login of the owner counts.
+  - The code `standingHoldOf` in `tools/harness/src/decision/owner-stop.ts` reads it.
+  - The command `flag app resume <flag>` is not the bare `resume` of the owner.
+- [ ] Refuse an advance in the delivery-loop command and in the judge while a hold or `hold all` stands. Both call `standingHoldOf` on every advance. Both refuse when they cannot read the owner-items issue.
+- [ ] Make the refusal under `hold all` independent of the flag `loop-owner-stop`, which is off by default. The owner confirmed Part A, so the refusal must not inherit that default.
 - [ ] Write the "would return" line on the rollout ticket when a platform series fails for the treated stage. Nothing returns a stage by itself. An absent series means wait. A return needs a return record. The flag owner role or the platform agent writes it with `return`, only on a request that names the reason.
-- [ ] After at least 14 days and 5 stage runs, review the "would return" lines. If the flag owner role marks none of them as false, write a later brief for the enforcing return. That brief needs the owner's approval, because an enforcing return acts without a person. The advisor inferred these numbers.
+- [ ] After at least 14 days and 5 stage runs, review the "would return" lines. If the flag owner role marks none of them as false, write a later brief for the enforcing return. That brief needs the owner's approval, because an enforcing return acts without a person. The advisor chose these numbers. The owner did not.
 
-Done when: a test shows that a hold stops the advance in the command and in the judge. A test shows that a stage never returns without a return record. A test shows that a state advance and an agent return are both refused under `hold all`. A test shows that the stage moves back after a return record.
+Done when: a test shows that a hold stops the advance in the command and in the judge. A test shows that a stage never returns without a return record. A test shows that a state advance and an agent return are both refused under `hold all`. A test shows that the stage moves back after a return record. A test shows that `flag app resume <flag>` never changes the owner-items issue. A test shows that `hold all` refuses an advance with `loop-owner-stop` off.
 
 ### Step 6: An App Owner And A Platform Agent See State And Ask For A Stage
 
 After this step an app owner and a platform agent each see the stage of a flag. They ask for the next stage with the same commands.
 
 - [ ] Add `status` to the `flag app` group. It shows the stage, the audience size, the flag state version and the last stage record.
-- [ ] Add the `--user` option to `request`. It takes a subject identifier only.
 - [ ] Add no write path that bypasses the delivery-loop command.
 
-Done when: an app owner and a platform agent each read the state of one flag. Each of them asks for the next stage with the same commands.
+Done when: a test runs `status` and `request` as an app owner and as a platform agent. Both get the same state and ask for the next stage with the same commands.
 
 ### Step 7: The Cockpit Shows The State
 
@@ -202,7 +212,7 @@ Done when: the cockpit shows the stage of the first staged flag, and the screen 
 
 After this step an app that uses `flags.json` keeps working with no change, and it can opt in to stages one flag at a time.
 
-- [ ] Keep `flags.json` as flat booleans only. The chart refuses an object in it.
+- [ ] Test that an app that uses only `flags.json` runs with no change.
 - [ ] Move one existing Undercurrent flag, other than the flag of Step 1, to the `staged` kind.
 - [ ] Write the migration note for an app owner.
 
@@ -210,18 +220,18 @@ Done when: Undercurrent reads one boolean flag and one staged flag in the same p
 
 ### Step 9: Production Runs The Same Stages
 
-After this step an app flag reaches production through the same stages. Stage 1 in production waits for the owner's answer on the production account. Stages 3 and 4 wait for the per-user platform source. Each production stage needs a confirmed stage record on kore-nonprod for the same digest, and its own confirmed record in production.
+After this step an app flag reaches production through the same stages. Stage 1 in production waits for the owner's answer on the production account. The advance from stage 3 to stage 4 waits for the per-user platform source. Each production stage needs a confirmed stage record on kore-nonprod for the same digest, and its own confirmed record in production.
 
-- [ ] Add the production rule to the delivery-loop command and to the judge precheck. Before the first production stage, a platform agent session records one start decision on the rollout ticket. The decision names the digest and says that a person or agent has confirmed the nonprod stage records for that digest. It covers all production stages of the flag.
+- [ ] Add the production rule to the delivery-loop command and to the judge precheck. Before the first production stage, a platform agent session records one start decision on the rollout ticket. The decision names the digest. It has a line `Confirmed by:` with a login or a session that differs from the session that records the decision. The judge reads the four nonprod stage records for that digest itself. It covers all production stages of the flag.
 - [ ] Add a test that a live run on kore-nonprod clears stage 1 on kore-nonprod only. It clears no stage in production and no stage after stage 1.
-- [ ] Add a test that the judge refuses the first production stage with no start decision.
+- [ ] Add a test that the judge refuses the first production stage with no start decision. Add a test that the judge refuses a start decision in two cases. In the first case the confirmer equals the recorder. In the second case a nonprod stage record for that digest is missing or unconfirmed.
 - [ ] The named user in production needs a production account. This item stays off until the owner answers.
 
-Done when: a test shows that the judge refuses the first production stage with no start decision. The production stages wait for the owner's answer on the production account, and then run in order with no stage skipped. Stages 3 and 4 wait for the per-user platform source. A live run on kore-nonprod alone does not clear any production stage.
+Done when: a test shows that the judge refuses the first production stage with no start decision. The production stages wait for the owner's answer on the production account, and then run in order with no stage skipped. The advance from stage 3 to stage 4 waits for the per-user platform source. A live run on kore-nonprod alone does not clear any production stage.
 
 ### Step 10: `hold all` Part B, Off And Unstarted
 
-This step is off and unstarted. The owner holds the decision on Part B and did not confirm it on 2026-12-16. Part B would let a return or a flag-off pass while `hold all` stands.
+This step is off and unstarted. The owner keeps the decision on Part B open and did not confirm it on 2026-12-16. Part B would let a return or a flag-off pass while `hold all` stands.
 
 The owner confirmed Part A on 2026-12-16: `hold all` blocks an app-flag stage advance. Step 5 builds that block. It also tests that `hold all` refuses an agent return.
 
@@ -235,7 +245,7 @@ After this step a brief on `main` says how a platform flag gets a user stage. No
 
 - [ ] Write the brief. It names how the operator realm account becomes the named user, and who owns each part.
 
-Done when: the brief is on `main` and the owner has decided whether the deferral stands.
+Done when: the brief is on `main` and the owner decides whether the deferral stands.
 
 ### Step 12: The Control Plane App, Later
 
@@ -254,9 +264,9 @@ Done when: the brief passes a challenger on a different model, and the plan reco
 - **The Argo CD status read.** Step 0 checks that the loop command can read it. If it cannot, a platform agent reads it and the stage records it.
 - **The JVM schema library.** The build picks one and pins it.
 - **The retention of a subject identifier in platform logs.** The log retention applies. The build records the number. A subject identifier never becomes a metric label.
-- **The owner role of a hosted app.** The brief of Step 12 names it.
+- **The flag owner role of a hosted app.** The brief of Step 12 names it.
 - **The rollout ticket and the hold field.** The build names the ticket and the field, and the judge reads them.
-- **Cost.** Four stages of at least 24 hours for each environment is the least time for one flag, and production repeats it.
+- **Cost.** The least time for one flag is 8 days: four stages of 24 hours on kore-nonprod, then four on kore-prod.
 - **Subject identifiers.** Anyone with realm access can map a subject identifier to a person. A subject identifier leaves the state when someone deletes its account.
 
 ## How The Decisions Settled
@@ -277,14 +287,14 @@ On 2026-12-16 the owner held `hold all` Part B and did not confirm it. On the sa
 | -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Who uses the app                                         | The app owner, the platform agent, the signed-in user and the owner. See Who Uses It.                                                                    |
 | New app or part of App flags                             | The data plane and the delivery-loop command come first. The control plane app is Step 12.                                                               |
-| Which upstream tool                                      | OpenFeature with flagd-core, behind a Kore provider. Flipt, Unleash, Flagsmith and GrowthBook were refused for licence, database or fit.                 |
+| Which upstream tool                                      | OpenFeature with flagd-core, behind a Kore provider. The decision refuses Flipt, Unleash, Flagsmith and GrowthBook for licence, database or fit.                 |
 | Where the state lives and who writes it                  | In git, in a second key of the flag ConfigMap. The platform agent is the only writer.                                                                    |
 | How an app knows the user, group and bucket              | The sign-in subject is the targeting key. Nothing personal is in git.                                                                                    |
 | What each stage records and who reads it                 | The stage record holds counts. The judge reads the state files.                                                                                          |
 | How treated users compare with the control group         | By user, on platform evidence, with rules by size. See Step 4.                                                                                           |
 | How an app owner stops a rollout                         | A hold that anyone may place and that the flag owner role or the platform agent releases. See Step 5.                                                    |
 | What a flag answers when the source is down or wrong     | The last good state, and off before the first good load.                                                                                                 |
-| How an app owner and a platform agent turn a flag on, off and see it | The `request`, `hold`, `resume`, `retry` and `status` commands of the `flag app` group. A flag-off by an agent under `hold all` is Part B and stays off. |
+| How an app owner and a platform agent turn a flag on, off and see it | The `request`, `hold`, `resume`, `retry`, `return` and `status` commands of the `flag app` group. A flag-off by an agent under `hold all` is Part B and stays off. |
 | How the cockpit shows state                              | It reads the state files and the stage records. See Step 7.                                                                                              |
 | Migration of `flags.json`                                | It stays as flat booleans. See Step 8.                                                                                                                   |
 | The smallest first version                               | Step 1.                                                                                                                                                  |

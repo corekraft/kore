@@ -101,4 +101,8 @@ The rendered-file row is the option a later decision would take up. v1 does not 
 
 ## Refinement 2026-12-16: a second ConfigMap key
 
-[ADR 0286, the second key](0286-the-flag-configmap-carries-a-second-key-for-staged-flag-state-and-the-app-outcomes-stay-in-the-git-record.md) replaces the lines "v1 has no run-time file" and "the flag ConfigMap keeps only flags.json", for flag state only. Outcomes stay in the git record.
+One decision replaces two lines of this ADR, for flag state only:
+
+- [The flag ConfigMap carries a second key for staged flag state and the app outcomes stay in the git record](0286-the-flag-configmap-carries-a-second-key-for-staged-flag-state-and-the-app-outcomes-stay-in-the-git-record.md)
+
+It replaces the lines "v1 has no run-time file" and "the flag ConfigMap keeps only flags.json". Outcomes stay in the git record.

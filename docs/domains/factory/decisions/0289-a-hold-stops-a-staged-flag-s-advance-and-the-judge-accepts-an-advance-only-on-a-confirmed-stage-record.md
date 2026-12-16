@@ -19,7 +19,9 @@ Refines: [A flag turned on outside local is an activation the judge checks with 
 
 Anyone may place a hold on a staged flag. A hold is an entry with its author on the rollout ticket of the flag. A hold older than 7 days raises a notify-only alert. Only the flag owner role or the platform agent may release a hold. The command `resume <flag>` never clears `hold all`.
 
-The delivery-loop command refuses to open an advance pull request while a hold or `hold all` stands. The judge reads the hold on the rollout ticket and refuses a state-file advance. The judge also accepts a state advance only with a confirmed stage record for the same digest.
+The owner places `hold all` as an untagged comment on the owner-items issue. The code `standingHoldOf` reads it, and only the login of the owner counts.
+
+The delivery-loop command refuses to open an advance pull request while a hold or `hold all` stands. It refuses when it cannot read the owner-items issue. The judge reads the hold on the rollout ticket and refuses a state-file advance. The judge also accepts a state advance only with a confirmed stage record for the same digest.
 
 The owner confirmed on 2026-12-16 that `hold all` blocks every app-flag stage advance. The owner did not decide whether a return or a flag-off may pass under `hold all`. That question stays with the owner. No agent returns a stage or turns a flag off under `hold all`.
 
