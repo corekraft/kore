@@ -195,7 +195,10 @@ describe("signInProgram for Backstage keeps its program text", () => {
 });
 
 describe("signInProgram for a page visit", () => {
-  const visit = { ...options, pageVisit: { path: "/catalog" } };
+  const visit = {
+    ...options,
+    pageVisit: { path: "/catalog", expectedText: "Now: Undercurrent cockpit." },
+  };
 
   it("opens the given page path on the target host after sign-in, and reads its visible text and screenshot", () => {
     const flow = signInProgram(visit);
@@ -235,13 +238,57 @@ describe("signInProgram for a page visit", () => {
   });
 });
 
-describe("signInProgram takes the screenshot of the page only", () => {
-  const visit = { ...options, pageVisit: { path: "/catalog" } };
+describe("signInProgram waits for the expected text of a page", () => {
+  const expectedText = "Now: Undercurrent cockpit.";
+  const visit = { ...options, pageVisit: { path: "/catalog", expectedText } };
 
-  it("takes the screenshot after sign-in is submitted and the page has loaded, so the form is never in it", () => {
+  it("polls the page for the expected text for at most 20 s", () => {
+    const flow = signInProgram(visit);
+    expect(flow).toContain("const pageDeadline = Date.now() + 20000;");
+    expect(flow).toContain(
+      "while (Date.now() < pageDeadline && !(await pageShows()))",
+    );
+  });
+
+  it("matches the page text against the expected text the caller gives, as a literal", () => {
+    expect(signInProgram(visit)).toContain(
+      'const pageExpectedText = "Now: Undercurrent cockpit.";',
+    );
+  });
+
+  it("reads the page text only after the poll, so a page that loads its data late is read whole", () => {
+    const flow = signInProgram(visit);
+    const polled = flow.indexOf("while (Date.now() < pageDeadline");
+    const read = flow.indexOf("const pageText = ");
+    expect(polled).toBeGreaterThan(-1);
+    expect(read).toBeGreaterThan(polled);
+  });
+
+  it("reads and photographs the page once the poll ends, even when the text never shows", () => {
+    const flow = signInProgram(visit);
+    const polled = flow.indexOf("while (Date.now() < pageDeadline");
+    const read = flow.indexOf("const pageText = ");
+    const picture = flow.indexOf("const pageScreenshot = ");
+    expect(picture).toBeGreaterThan(read);
+    expect(flow).not.toContain("'the page to finish loading'");
+    expect(polled).toBeLessThan(read);
+  });
+
+  it("polls for the expected text only when a page is asked for", () => {
+    expect(signInProgram(options)).not.toContain("pageDeadline");
+  });
+});
+
+describe("signInProgram takes the screenshot of the page only", () => {
+  const visit = {
+    ...options,
+    pageVisit: { path: "/catalog", expectedText: "Now: Undercurrent cockpit." },
+  };
+
+  it("takes the screenshot after sign-in is submitted and the wait for the expected text has ended, so the form is never in it", () => {
     const flow = signInProgram(visit);
     const submitted = flow.indexOf(".click(), true");
-    const loaded = flow.indexOf("'the page to finish loading'");
+    const loaded = flow.indexOf("while (Date.now() < pageDeadline");
     const screenshot = flow.indexOf("await chromium.screenshot(signedIn);");
     expect(submitted).toBeGreaterThan(-1);
     expect(loaded).toBeGreaterThan(submitted);

@@ -260,6 +260,30 @@ describe("checkSignIn for a page visit", () => {
     ]);
   });
 
+  it("asks the browser program to wait for the expected text of the page it visits", async () => {
+    browserShows(catalogVisit.expectedText);
+    await checkedPage();
+    expect(vi.mocked(signInProgram).mock.calls[0]?.[0].pageVisit).toEqual({
+      path: catalogVisit.path,
+      expectedText: catalogVisit.expectedText,
+    });
+  });
+
+  it("saves the picture and the visible text, and reports the text as not shown, when the page never shows the expected text", async () => {
+    browserShows("Welcome to the catalog");
+    const result = await checkedPage();
+    const saved = vi
+      .mocked(writeFile)
+      .mock.calls.map((call) => (typeof call[0] === "string" ? call[0] : ""));
+    expect(saved.some((path) => path.endsWith("screenshot.png"))).toBe(true);
+    expect(saved.some((path) => path.endsWith("visible-text.txt"))).toBe(true);
+    expect(result.assertions).toContainEqual({
+      name: "page shows the expected text",
+      ok: false,
+      path: catalogVisit.path,
+    });
+  });
+
   it("passes when the page shows the expected text and both sign-in assertions hold", async () => {
     browserShows(`Header\n${catalogVisit.expectedText}\nFooter`);
     expect((await checkedPage()).passed).toBe(true);

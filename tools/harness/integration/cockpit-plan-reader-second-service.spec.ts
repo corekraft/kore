@@ -31,28 +31,28 @@ describe("readPlan reads the plan of a second service as it reads any plan", () 
       purpose: "Harbor moves cargo between the depot and the ship.",
       steps: [
         {
-          title: "Step 0: Survey",
+          title: "Survey",
           state: "done",
           link: null,
           proofLink: harbor(11),
           reason: null,
         },
         {
-          title: "Step 1: Manifest",
+          title: "Manifest",
           state: "now",
           link: harbor(12),
           proofLink: null,
           reason: null,
         },
         {
-          title: "Step 2: Dock",
+          title: "Dock",
           state: "next",
           link: harbor(14),
           proofLink: null,
           reason: null,
         },
         {
-          title: "Step 3: Ship",
+          title: "Ship",
           state: "later",
           link: harbor(16),
           proofLink: null,

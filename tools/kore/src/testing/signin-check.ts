@@ -74,7 +74,10 @@ export async function checkSignIn(
           username,
           password,
           paths: target.paths,
-          pageVisit: visit === undefined ? undefined : { path: visit.path },
+          pageVisit:
+            visit === undefined
+              ? undefined
+              : { path: visit.path, expectedText: visit.expectedText },
         }),
         secrets: [password],
       });

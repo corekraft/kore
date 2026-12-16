@@ -19,7 +19,7 @@ export interface SignInProgramOptions {
   username: string;
   password: string;
   paths?: SignInPaths | undefined;
-  pageVisit?: { path: string } | undefined;
+  pageVisit?: { path: string; expectedText: string } | undefined;
 }
 
 const line = (...rows: string[]): string => rows.join(String.fromCharCode(10));
@@ -32,7 +32,7 @@ const refusedPageFacts =
   "({ title: document.title, signInPage: !!document.body && /Sign in with Keycloak OIDC/.test(document.body.innerText), appRoot: document.querySelector('#root') !== null, appBundle: document.querySelector('script[src*=\"/static/\"]') !== null })";
 
 function pageVisitLines(
-  visit: { path: string } | undefined,
+  visit: { path: string; expectedText: string } | undefined,
   hostOrigin: string,
 ): string[] {
   if (visit === undefined) {
@@ -40,8 +40,11 @@ function pageVisitLines(
   }
   return [
     `const pageUrl = ${JSON.stringify(hostOrigin + visit.path)};`,
+    `const pageExpectedText = ${JSON.stringify(visit.expectedText)};`,
     "await chromium.go(signedIn, pageUrl);",
-    "await chromium.waitFor(signedIn, hostIs(backstageHost) + ' && document.readyState === \"complete\"', 'the page to finish loading');",
+    "const pageShows = () => chromium.evaluate(signedIn, hostIs(backstageHost) + ' && !!document.body && document.body.innerText.indexOf(' + JSON.stringify(pageExpectedText) + ') !== -1').then((shows) => shows === true, () => false);",
+    "const pageDeadline = Date.now() + 20000;",
+    "while (Date.now() < pageDeadline && !(await pageShows())) { await new Promise((done) => setTimeout(done, 250)); }",
     "const pageText = await chromium.evaluate(signedIn, 'document.body ? document.body.innerText : \"\"');",
     "const pageScreenshot = await chromium.screenshot(signedIn);",
   ];

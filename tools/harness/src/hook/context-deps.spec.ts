@@ -91,10 +91,8 @@ describe("context dependencies, AGENTS.md and plans", () => {
       "platform",
       "platform-agents",
       "safety",
-      "code",
       "testing",
       "changes",
-      "references",
     ];
     expect(await realContextDeps(deps, "/repo").readAgents()).toBe(
       [

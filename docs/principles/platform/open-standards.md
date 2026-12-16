@@ -15,6 +15,8 @@ Each vendor-specific concept becomes a capability:
 3. The app uses the capability through a Kore API.
 4. Each environment selects the vendor that gives the capability.
 
+An app can use any dependency that has no known vulnerability.
+
 An environment holds each vendor choice. Examples are the cluster, the host, the DNS provider, the certificate issuer, the registry, the secret backend, the storage class and the database composition. An app moves to a different environment with no change to its code or its chart.
 
 Part of the [Platform principles](README.md).

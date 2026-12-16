@@ -73,8 +73,11 @@ interface CommentOver {
   createdAt?: string;
 }
 
+const typeOf = (login: string | undefined) =>
+  login === OWNER ? "User" : "Bot";
+
 const review = (over: ReviewOver = {}) => ({
-  author: { login: over.login ?? "kore-judge" },
+  author: { login: over.login ?? "kore-judge", type: typeOf(over.login) },
   state: over.state ?? "APPROVED",
   body: over.body === undefined ? JUDGE_BODY : over.body,
   commit: { oid: over.oid ?? HEAD },
@@ -82,7 +85,7 @@ const review = (over: ReviewOver = {}) => ({
 });
 
 const comment = (over: CommentOver = {}) => ({
-  author: { login: over.login ?? "kore-judge" },
+  author: { login: over.login ?? "kore-judge", type: typeOf(over.login) },
   body: over.body ?? `${SEND_BACK_BODY}${HEAD}`,
   createdAt: over.createdAt ?? AT.sendBack,
 });

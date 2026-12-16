@@ -149,9 +149,7 @@ accepted ADR, so not yet a capability
 
 - **Its own reconciliation.** The engine calls Helm, kubectl and the
   controllers and waits on what they report; it does not take over their
-  reconciliation ([Give each upstream tool one responsibility](../../decisions/0002-tool-responsibility-boundaries.md#decision);
-  [AGENTS.md](../../principles/platform/README.md), Coordinate upstream tools, never reimplement
-  them).
+  reconciliation ([Give each upstream tool one responsibility](../../decisions/0002-tool-responsibility-boundaries.md#decision)).
 - **A release with no readiness check.** The schema and the validation both
   reject an empty list ([One set of readiness checks for waits and status](decisions/0016-release-readiness-checks-drive-wait-and-status.md#decision)).
 - **An admission gate opened before the readiness manifest passes.** Admission stays closed

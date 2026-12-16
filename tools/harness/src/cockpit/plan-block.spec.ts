@@ -71,7 +71,7 @@ describe("planBlockOf gives each step the fields the snapshot schema names", () 
     ).toEqual([
       {
         alias: "step-0",
-        title: "Step 0: Add the probe",
+        title: "Add the probe",
         state: "done",
         blockedCause: null,
         replaces: null,
@@ -82,7 +82,7 @@ describe("planBlockOf gives each step the fields the snapshot schema names", () 
       },
       {
         alias: "step-1",
-        title: "Step 1: Run the probe",
+        title: "Run the probe",
         state: "later",
         blockedCause: null,
         replaces: null,
