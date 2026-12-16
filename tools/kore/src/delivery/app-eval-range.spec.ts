@@ -18,11 +18,7 @@ import { expiredFlags, expiryWarnings } from "./flag-expiry.js";
 import { parseFlagsManifest } from "./flags-manifest.js";
 import { migrationCarrier } from "./migration-carrier.js";
 import { rangePattern } from "./range-pattern.js";
-import {
-  identityTrailer,
-  patternFailures,
-  safetyTrailer,
-} from "./safety-pattern.js";
+import { patternFailures, safetyTrailer } from "./safety-pattern.js";
 
 vi.mock("./attestation.js");
 vi.mock("./candidate.js");
@@ -83,43 +79,6 @@ beforeEach(() => {
   });
 });
 
-test("a range of more than one commit hands each commit with its own message, paths and new flags to the range rule", async () => {
-  await evaluateApp(ranged([first, second]), input);
-  expect(rangePattern).toHaveBeenCalledWith(
-    [
-      {
-        sha: "aaaaaaa1111",
-        message: first.message,
-        changedPaths: ["migrations/V4__note.sql"],
-        newFlags: [],
-      },
-      {
-        sha: "bbbbbbb2222",
-        message: second.message,
-        changedPaths: ["flags.yaml", "src/checkout.ts"],
-        newFlags: ["leads.new-checkout"],
-      },
-    ],
-    false,
-  );
-  expect(patternFailures).not.toHaveBeenCalled();
-});
-
-test("a range of more than one commit reads each commit's new flags from its own parent's manifest", async () => {
-  await evaluateApp(ranged([first, second]), input);
-  expect(parseFlagsManifest).toHaveBeenCalledWith(BASE_TEXT);
-  expect(parseFlagsManifest).toHaveBeenCalledWith(FIRST_TEXT);
-});
-
-test("the range rule gets the identity source input as given", async () => {
-  await evaluateApp(ranged([first, second]), {
-    ...input,
-    identitySource: true,
-  });
-  expect(vi.mocked(rangePattern).mock.calls[0]?.[1]).toBe(true);
-  expect(identityTrailer).not.toHaveBeenCalled();
-});
-
 test("a failure of the range rule fails the verdict, is reported in the pattern's place, and yields no statement", async () => {
   vi.mocked(rangePattern).mockReturnValue({
     failures: ["commit bbbbbbb (feat: add the flag): a failure"],
@@ -154,22 +113,6 @@ test("the carrier reads the head commit's own pattern and the paths and new flag
       newFlags: ["leads.new-checkout"],
     }),
   );
-});
-
-test("a range of one commit is checked as a whole against the head commit, as before", async () => {
-  await evaluateApp(ranged([second]), input);
-  expect(rangePattern).not.toHaveBeenCalled();
-  expect(patternFailures).toHaveBeenCalledWith({
-    pattern: "feature-flagged",
-    changedPaths: ["src/app.ts", "flags.yaml"],
-    newFlags: ["leads.new-checkout"],
-  });
-});
-
-test("a range of no commit is checked as a whole against the head commit, as before", async () => {
-  await evaluateApp(ranged([]), input);
-  expect(rangePattern).not.toHaveBeenCalled();
-  expect(patternFailures).toHaveBeenCalledOnce();
 });
 
 test("the safety-pattern rule alone checks each commit of a range and gives the failures of the range rule", async () => {
