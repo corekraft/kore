@@ -18,7 +18,7 @@ That challenger reads only the brief and the context map. It gives a fresh
 view. The rule comes from
 [Product scope and architecture reach the owner as researched, challenged briefs](../../decisions/0191-product-scope-and-architecture-reach-the-owner-as-researched-challenged-briefs.md).
 
-The owner keeps the hard limits
-([The owner keeps only money](../safety/owner-keeps-money-decisions.md)).
+The owner keeps only the money limit
+([Agents have full autonomy, except for money](../safety/agents-have-autonomy-except-for-money.md)).
 
 Part of the [Platform principles](README.md).
