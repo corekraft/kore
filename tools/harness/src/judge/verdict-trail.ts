@@ -1,10 +1,15 @@
 import type { CommandContext } from "../runtime/index.js";
 import { readSender, withoutSender } from "../sender/index.js";
-import { KNOWN_APP_LOGINS } from "../marker-author/index.js";
 import { JudgeError } from "./errors.js";
 import { authoredOf } from "./pr-authors.js";
 import { run } from "./pr-read.js";
 import { sendBackHead, sendBackReason } from "./send-back.js";
+import {
+  accountOf,
+  isOwnerAuthor,
+  normalizeLogin,
+  trusted,
+} from "./verdict-account.js";
 import { carriedTrail, type Carry } from "./verdict-trail-carry.js";
 
 export const JUDGE_APPROVE = "judge approve";
@@ -40,19 +45,6 @@ export type Gate =
   | { readonly ok: false; readonly reason: string };
 
 type Row = Record<string, unknown>;
-
-export const normalizeLogin = (login: string): string =>
-  login.replace(/^app\//, "").replace(/\[bot\]$/, "");
-
-const JUDGE_ACCOUNTS: readonly string[] = KNOWN_APP_LOGINS.map(
-  normalizeLogin,
-).filter((login) => login === "kore-judge");
-
-export const isJudgeAccount = (login: string): boolean =>
-  JUDGE_ACCOUNTS.includes(normalizeLogin(login));
-
-const trusted = (login: string, owner: string): boolean =>
-  isJudgeAccount(login) || normalizeLogin(login) === owner;
 
 const isRow = (value: unknown): value is Row =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -91,12 +83,6 @@ function rowsOf(value: unknown, pr: number): Row[] {
   return value;
 }
 
-function loginOf(author: unknown): string {
-  return isRow(author) && typeof author["login"] === "string"
-    ? normalizeLogin(author["login"])
-    : "";
-}
-
 function approvalsOf(review: Row, owner: string): Approval[] {
   const commit = isRow(review["commit"]) ? review["commit"]["oid"] : undefined;
   if (
@@ -107,13 +93,17 @@ function approvalsOf(review: Row, owner: string): Approval[] {
     return [];
   }
   const at = review["submittedAt"];
-  const login = loginOf(review["author"]);
+  const author = accountOf(review["author"]);
+  if (author === undefined) {
+    return [];
+  }
+  const login = normalizeLogin(author.login);
   const body = typeof review["body"] === "string" ? review["body"] : "";
   const sender = readSender(body);
-  if (sender?.command === JUDGE_APPROVE && trusted(login, owner)) {
+  if (sender?.command === JUDGE_APPROVE && trusted(author, owner)) {
     return [{ kind: "judge" as const, login, commit, at }];
   }
-  if (login === owner && sender === undefined) {
+  if (isOwnerAuthor(author, owner) && sender === undefined) {
     return [{ kind: "owner" as const, login, commit, at }];
   }
   return [];
@@ -123,14 +113,26 @@ function sendBacksOf(comment: Row, pr: number, owner: string): SendBack[] {
   if (typeof comment["body"] !== "string" || !isTime(comment["createdAt"])) {
     throw unreadable(pr);
   }
-  const login = loginOf(comment["author"]);
+  const author = accountOf(comment["author"]);
   const stripped = withoutSender(comment["body"]);
   const reason = sendBackReason(stripped);
   const head = sendBackHead(stripped);
-  if (reason === undefined || head === undefined || !trusted(login, owner)) {
+  if (
+    author === undefined ||
+    reason === undefined ||
+    head === undefined ||
+    !trusted(author, owner)
+  ) {
     return [];
   }
-  return [{ head, reason, login, at: comment["createdAt"] }];
+  return [
+    {
+      head,
+      reason,
+      login: normalizeLogin(author.login),
+      at: comment["createdAt"],
+    },
+  ];
 }
 
 export function trailFromRecord(

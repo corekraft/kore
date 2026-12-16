@@ -3,7 +3,13 @@ import {
   proofEnvironments,
   readOverlay,
 } from "../flag/index.js";
-import { isJudgeAccount, JudgeError, localFlagOn } from "../judge/index.js";
+import {
+  commentRecordsOf,
+  type CommentRecord,
+  isJudgeAuthor,
+  JudgeError,
+  localFlagOn,
+} from "../judge/index.js";
 import {
   bundleMainRoot,
   type Command,
@@ -34,28 +40,18 @@ function ghIn(context: CommandContext, root: string, pr: number) {
   };
 }
 
-type Json = Record<string, unknown>;
-
-const isRecord = (value: unknown): value is Json =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
-
 function unreadableComments(pr: number): JudgeError {
   return new JudgeError(
     `gh returned unreadable output for the comments of expand PR #${pr}. Check \`gh auth status\`, then rerun \`harness judge expand-proof ${pr}\`.`,
   );
 }
 
-function isProofBy(comment: unknown, pr: number): boolean {
-  if (!isRecord(comment) || !isRecord(comment["author"])) {
-    return false;
-  }
-  const login = comment["author"]["login"];
-  const body = comment["body"];
+function isProofBy(comment: CommentRecord, pr: number): boolean {
   return (
-    typeof login === "string" &&
-    isJudgeAccount(login) &&
-    typeof body === "string" &&
-    body.split("\n").some((line) => line.trim() === `Expand proof: #${pr}`)
+    isJudgeAuthor(comment.author) &&
+    comment.body
+      .split("\n")
+      .some((line) => line.trim() === `Expand proof: #${pr}`)
   );
 }
 
@@ -64,25 +60,18 @@ async function judgePosted(
   repo: string,
   pr: number,
 ): Promise<boolean> {
-  const text = await api([
-    "pr",
-    "view",
-    String(pr),
-    "--repo",
-    repo,
-    "--json",
-    "comments",
-  ]);
-  let view: unknown;
-  try {
-    view = JSON.parse(text);
-  } catch {
+  const comments = commentRecordsOf(
+    await api([
+      "api",
+      `repos/${repo}/issues/${pr}/comments`,
+      "--paginate",
+      "--slurp",
+    ]),
+  );
+  if (comments === undefined) {
     throw unreadableComments(pr);
   }
-  if (!isRecord(view) || !Array.isArray(view["comments"])) {
-    throw unreadableComments(pr);
-  }
-  return view["comments"].some((comment) => isProofBy(comment, pr));
+  return comments.some((comment) => isProofBy(comment, pr));
 }
 
 function refusalText(pr: number, refusals: readonly string[]): string {
