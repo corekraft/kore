@@ -49,10 +49,17 @@ export function evidenceSource(input: SourceInput): EvidenceSource {
         throw new CommandError(error.message);
       }
     },
-    activations() {
-      return Promise.resolve(
-        activationLabels(parseActivationRecords(tree.read(ACTIVATION_RECORDS))),
-      );
+    async activations() {
+      try {
+        return activationLabels(
+          parseActivationRecords(tree.read(ACTIVATION_RECORDS)),
+        );
+      } catch (error) {
+        if (!(error instanceof FlagError)) {
+          throw error;
+        }
+        throw new CommandError(error.message);
+      }
     },
     async liveRun(flag) {
       const repo = new IdeaRepository(fs, clock, root);

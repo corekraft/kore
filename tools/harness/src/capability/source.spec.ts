@@ -7,7 +7,12 @@ import {
 } from "../flag/index.js";
 import { IdeaRepository } from "../idea/index.js";
 import type { TreeDeps } from "../kb/index.js";
-import type { Clock, FileSystem, Runner } from "../runtime/index.js";
+import {
+  CommandError,
+  type Clock,
+  type FileSystem,
+  type Runner,
+} from "../runtime/index.js";
 import { batchedIssues } from "./batched-issues.js";
 import { evidenceSource } from "./source.js";
 
@@ -142,6 +147,14 @@ describe("activations", () => {
     });
     expect(await source.activations()).toEqual(
       new Set(["kb.health@vps", "kb.health@local"]),
+    );
+  });
+
+  it("refuses a malformed records file with a command error naming the file to fix, as a rejection", async () => {
+    const { source } = sourceWith({ activations: "{" });
+    await expect(source.activations()).rejects.toThrow(CommandError);
+    await expect(source.activations()).rejects.toThrow(
+      "infra/activations.yaml is not JSON-compatible YAML. Fix the syntax, then rerun.",
     );
   });
 

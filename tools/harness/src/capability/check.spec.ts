@@ -180,6 +180,24 @@ describe("capabilityCheck: the ledger does not change the result", () => {
   });
 });
 
+describe("capabilityCheck: a records file that cannot be read", () => {
+  it("reports the malformed records file as one problem line naming the file, not an exception", async () => {
+    vi.mocked(capabilityStatus).mockRejectedValue(
+      new CommandError(
+        "infra/activations.yaml is not JSON-compatible YAML. Fix the syntax, then rerun.",
+      ),
+    );
+
+    expect(await capabilityCheck(deps, ROOT, TREE)).toEqual({
+      findings: [],
+      lines: [
+        "capability status could not read its evidence: infra/activations.yaml is not JSON-compatible YAML. Fix the syntax, then rerun.",
+      ],
+      warnings: [],
+    });
+  });
+});
+
 describe("capabilityCheck: a run that cannot read its evidence", () => {
   it("is one line naming the call that failed, not an exception", async () => {
     vi.mocked(capabilityStatus).mockRejectedValue(
