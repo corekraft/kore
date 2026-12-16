@@ -685,6 +685,14 @@ decisions; read one only when planning that area, and expect it to change.
 - [`docs/ideas/0327-prove-golden-path-follow-main-on-kore-prod.md`](ideas/0327-prove-golden-path-follow-main-on-kore-prod.md) — The prod install ran with golden-path-follow-main on
 - [`docs/ideas/0328-prove-portal-staged-install-on-kore-prod.md`](ideas/0328-prove-portal-staged-install-on-kore-prod.md) — The prod install ran with portal-staged-install on
 - [`docs/ideas/0329-prove-golden-path-signin-after-portal-on-kore-prod.md`](ideas/0329-prove-golden-path-signin-after-portal-on-kore-prod.md) — The prod install ran with golden-path-signin-after-portal on
+- [`docs/ideas/0330-role-guards-allow-harmless-reads.md`](ideas/0330-role-guards-allow-harmless-reads.md) — Role guards allow harmless reads and data text
+- [`docs/ideas/0331-guards-for-lead-memory-rules.md`](ideas/0331-guards-for-lead-memory-rules.md) — Guards for lead rules that live only in memory
+- [`docs/ideas/0332-lead-waits-on-events.md`](ideas/0332-lead-waits-on-events.md) — Lead sessions wait on events, not polling loops
+- [`docs/ideas/0333-standing-brief-rules-in-roles.md`](ideas/0333-standing-brief-rules-in-roles.md) — Standing brief rules move into role definitions
+- [`docs/ideas/0334-checks-for-repeated-review-findings.md`](ideas/0334-checks-for-repeated-review-findings.md) — Checks for review findings that repeat
+- [`docs/ideas/0335-retire-no-op-audit-rules-and-agents.md`](ideas/0335-retire-no-op-audit-rules-and-agents.md) — Retire audit rules and agents that never act
+- [`docs/ideas/0336-prune-main-session-memory.md`](ideas/0336-prune-main-session-memory.md) — Prune the main session memory index
+- [`docs/ideas/0337-retro-before-transcripts-expire.md`](ideas/0337-retro-before-transcripts-expire.md) — Retros run before transcripts expire
 
 ## Operations and Guides
 
