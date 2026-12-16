@@ -24,6 +24,7 @@ const SIGNING_JOB_NAMES = [...SIGNING_JOBS.keys()];
 const APP_IMAGES = {
   file: "app-images.yml",
   job: "sign",
+  platformJob: "base",
   trigger: "workflow_call",
 } as const;
 
@@ -176,8 +177,12 @@ function appImagesSigningProblems(
   if (signing.length === 0) {
     return [];
   }
-  if (name !== APP_IMAGES.job) {
-    return signing.map(
+  const refused =
+    name === APP_IMAGES.platformJob
+      ? signing.filter((scope) => scope !== "id-token")
+      : signing;
+  if (name !== APP_IMAGES.job && refused.length > 0) {
+    return refused.map(
       (scope) =>
         `${file}: job ${name} requests ${scope}: write; only the ${APP_IMAGES.job} job of ${file} may sign or push, so drop it`,
     );
