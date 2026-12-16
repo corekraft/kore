@@ -17,6 +17,17 @@ vi.mock("../../src/cli/ledger-commands.js", async (importOriginal) => ({
 }));
 
 const CAPABILITIES = "docs/domains/knowledge/CAPABILITIES.md";
+const RECORDS = "infra/activations.yaml";
+const ACTIVATION = JSON.stringify({
+  activations: [
+    {
+      flag: "kb.health",
+      environment: "vps",
+      activatedAt: "2026-11-29T00:00:00.000Z",
+      proof: "12",
+    },
+  ],
+});
 
 const DOCUMENT = [
   "---",
@@ -211,14 +222,15 @@ describe("evidence through the command table", () => {
     expect(out()).not.toMatch(/proven|live/);
   });
 
-  it("reads live when vps holds an activation and a confirmed live run, so --check fails on the difference", async () => {
-    ledgerWith(["kb.health@vps"]);
+  it("reads live when vps holds an activation in the records file and a confirmed live run, so --check fails on the difference", async () => {
+    ledgerWith([]);
     vi.mocked(findProof).mockResolvedValue({
       idea: "12",
       path: "ideas/12.md",
       source: "live-run",
     });
-    const { deps, err } = depsOf({ ...FILES }, runnerOf());
+    const files = { ...FILES, [RECORDS]: ACTIVATION };
+    const { deps, err } = depsOf(files, runnerOf(files));
     expect(await run(["capability", "status", "--check"], deps)).toBe(1);
     expect(err()).toContain("knowledge/kb-check: built -> live\n");
   });
@@ -292,5 +304,19 @@ describe("decided-by ADRs through the command table", () => {
       );
       expect(writes).toEqual([]);
     }
+  });
+});
+
+describe("the ledger is not evidence of an activation", () => {
+  it("reads only proven when the activation is in the ledger alone, since the records file is what counts", async () => {
+    ledgerWith(["kb.health@vps"]);
+    vi.mocked(findProof).mockResolvedValue({
+      idea: "12",
+      path: "ideas/12.md",
+      source: "live-run",
+    });
+    const { deps, err } = depsOf({ ...FILES }, runnerOf());
+    expect(await run(["capability", "status", "--check"], deps)).toBe(1);
+    expect(err()).toContain("knowledge/kb-check: built -> proven\n");
   });
 });

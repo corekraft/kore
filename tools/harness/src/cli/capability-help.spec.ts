@@ -31,6 +31,12 @@ describe("the capability status help record", () => {
     );
   });
 
+  it("says activations come from infra/activations.yaml, and names no ledger", () => {
+    const text = `${statusHelp.purpose} ${statusHelp.effects.detail}`;
+    expect(text).toContain("infra/activations.yaml");
+    expect(text.toLowerCase()).not.toContain("ledger");
+  });
+
   it("says a plain run and --check write nothing, and that --write is the only change to a file", () => {
     expect(statusHelp.effects.kind).toBe("mutates");
     expect(statusHelp.effects.detail).toContain("with --write");
