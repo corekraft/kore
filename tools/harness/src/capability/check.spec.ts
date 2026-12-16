@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Finding } from "../kb/index.js";
 import { Ledger } from "../ledger/index.js";
 import type { CliDeps } from "../runtime/index.js";
-import { CommandError, mainRoot } from "../runtime/index.js";
+import { CommandError } from "../runtime/index.js";
 import { capabilityStatus, type StatusRow } from "./command.js";
 import { evidenceSource } from "./source.js";
 import { capabilityCheck } from "./check.js";
@@ -13,14 +13,8 @@ vi.mock("../ledger/index.js", () => ({
   DEFAULT_LEDGER: ".kore/state/ledger.jsonl",
   Ledger: vi.fn(),
 }));
-vi.mock("../runtime/index.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../runtime/index.js")>()),
-  mainRoot: vi.fn(),
-}));
 
 const ROOT = "/repo";
-const MAIN = "/main";
-const LEDGER = "/main/.kore/state/ledger.jsonl";
 const FILE = "docs/domains/knowledge/CAPABILITIES.md";
 const TREE = { files: () => [], read: () => null };
 
@@ -54,7 +48,6 @@ function statusRun(rows: StatusRow[], problems: Finding[] = []): void {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  vi.mocked(mainRoot).mockResolvedValue(MAIN);
   exists.mockResolvedValue(true);
   vi.mocked(evidenceSource).mockReturnValue(
     {} as ReturnType<typeof evidenceSource>,
@@ -113,12 +106,8 @@ describe("capabilityCheck: a status that differs from its evidence", () => {
   });
 });
 
-describe("capabilityCheck: with no ledger file (CI)", () => {
-  beforeEach(() => {
-    exists.mockResolvedValue(false);
-  });
-
-  it("is a warning, not a finding, for a live capability that names a flag", async () => {
+describe("capabilityCheck: a live row with no activation record in git", () => {
+  it("is a finding, not a warning, for a live capability that names a flag", async () => {
     statusRun([
       row({
         id: "kb-check",
@@ -131,8 +120,8 @@ describe("capabilityCheck: with no ledger file (CI)", () => {
 
     const result = await capabilityCheck(deps, ROOT, TREE);
 
-    expect(result.findings).toEqual([]);
-    expect(result.warnings).toEqual([
+    expect(result.warnings).toEqual([]);
+    expect(result.findings).toEqual([
       expect.objectContaining({
         file: FILE,
         message:
@@ -159,68 +148,35 @@ describe("capabilityCheck: with no ledger file (CI)", () => {
       expect.objectContaining({ message: expect.stringContaining("kb-docs") }),
     ]);
   });
-
-  it("is still a finding for any other differing status", async () => {
-    statusRun([
-      row({
-        id: "kb-links",
-        current: "proven",
-        computed: "built",
-        changed: true,
-      }),
-    ]);
-
-    const result = await capabilityCheck(deps, ROOT, TREE);
-
-    expect(result.warnings).toEqual([]);
-    expect(result.findings).toHaveLength(1);
-  });
-
-  it("reads no activations, so the evidence source sees an empty ledger", async () => {
-    await capabilityCheck(deps, ROOT, TREE);
-
-    const source = vi.mocked(evidenceSource).mock.calls[0]?.[0];
-    expect(source?.ledger).toBeDefined();
-    expect(await source?.ledger.list({ kind: "flag.activated" })).toEqual({
-      events: [],
-      skipped: 0,
-    });
-    expect(Ledger).not.toHaveBeenCalled();
-  });
-
-  it("treats the ledger as missing when there is no main checkout to read it from", async () => {
-    vi.mocked(mainRoot).mockResolvedValue(undefined);
-
-    await capabilityCheck(deps, ROOT, TREE);
-
-    expect(exists).not.toHaveBeenCalled();
-    expect(Ledger).not.toHaveBeenCalled();
-  });
 });
 
-describe("capabilityCheck: with the ledger file present", () => {
-  it("compares a live capability that names a flag as a finding, since activations are read", async () => {
+describe("capabilityCheck: the ledger does not change the result", () => {
+  it("gives the same findings with a ledger file, with an empty one and with no file", async () => {
     statusRun([
       row({
         id: "kb-check",
         current: "live",
         computed: "proven",
         changed: true,
-        flagNamed: true,
       }),
     ]);
 
-    const result = await capabilityCheck(deps, ROOT, TREE);
+    exists.mockResolvedValue(true);
+    const withLedger = await capabilityCheck(deps, ROOT, TREE);
+    exists.mockResolvedValue(false);
+    const withoutLedger = await capabilityCheck(deps, ROOT, TREE);
 
-    expect(result.warnings).toEqual([]);
-    expect(result.findings).toHaveLength(1);
+    expect(withLedger).toEqual(withoutLedger);
+    expect(withLedger.findings).toHaveLength(1);
   });
 
-  it("reads the ledger at the main checkout's ledger path", async () => {
+  it("never opens the ledger, and hands the evidence source no ledger", async () => {
     await capabilityCheck(deps, ROOT, TREE);
 
-    expect(exists).toHaveBeenCalledWith(LEDGER);
-    expect(Ledger).toHaveBeenCalledWith(deps.fs, deps.clock, deps.ids, LEDGER);
+    expect(Ledger).not.toHaveBeenCalled();
+    const input = vi.mocked(evidenceSource).mock.calls[0]?.[0];
+    expect(input).toBeDefined();
+    expect(input).not.toHaveProperty("ledger");
   });
 });
 
