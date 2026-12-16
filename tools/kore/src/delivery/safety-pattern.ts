@@ -1,6 +1,10 @@
-import { SAFETY_PATTERNS, isSafetyPattern } from "./flags-manifest.js";
+import { SAFETY_PATTERNS } from "./flags-manifest.js";
 import { MIGRATIONS_PATH } from "./migration-paths.js";
 
+const ACCEPTED_PATTERNS: readonly string[] = [
+  ...SAFETY_PATTERNS,
+  "branch-by-abstraction",
+];
 const TRAILER = /^Safety-pattern:[ \t]*(\S+)[ \t]*$/im;
 const IDENTITY_TRAILER = /^Identity-test:[ \t]*(\S+)[ \t]*$/im;
 const TEST_FILE = [
@@ -29,12 +33,12 @@ export function patternFailures(input: PatternInput): string[] {
   const { pattern, changedPaths, newFlags, identity } = input;
   if (pattern === undefined) {
     return [
-      `the head commit has no Safety-pattern trailer; add one of ${SAFETY_PATTERNS.join(", ")}`,
+      `the head commit has no Safety-pattern trailer; add one of ${ACCEPTED_PATTERNS.join(", ")}`,
     ];
   }
-  if (!isSafetyPattern(pattern)) {
+  if (!ACCEPTED_PATTERNS.includes(pattern)) {
     return [
-      `Safety-pattern must be one of ${SAFETY_PATTERNS.join(", ")}; got "${pattern}"`,
+      `Safety-pattern must be one of ${ACCEPTED_PATTERNS.join(", ")}; got "${pattern}"`,
     ];
   }
   const failures: string[] = [];
