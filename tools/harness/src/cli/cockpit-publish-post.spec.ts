@@ -35,12 +35,16 @@ function fetchWithIngest(ingestStatus: number) {
   });
 }
 
-function postWith(env: Record<string, string>, plan: string = PLAN) {
+function postWith(
+  env: Record<string, string>,
+  plan: string = PLAN,
+  catalog = "undercurrent 24-undercurrent-cockpit.md\n",
+) {
   const found = fakeContext({ options: {} });
   found.deps.fs = {
     readFile: vi.fn(async (path: string) => {
       if (path === CATALOG_PATH) {
-        return "undercurrent 24-undercurrent-cockpit.md\n";
+        return catalog;
       }
       if (path === PLAN_PATH) {
         return plan;
@@ -82,6 +86,53 @@ describe("harness cockpit publish posts the snapshot with the runner's OIDC toke
       method: "POST",
       authorization: `Bearer ${OIDC_TOKEN}`,
       plans: ["undercurrent"],
+    });
+    vi.unstubAllGlobals();
+  });
+});
+
+describe("harness cockpit publish refuses to post a plan with no steps, or a catalog with no plan", () => {
+  it("exits 1, posts nothing and names the plan file when a plan has no steps", async () => {
+    const fetch = fetchWithIngest(202);
+    vi.stubGlobal("fetch", fetch);
+    const found = postWith(
+      POST_ENV,
+      "## Purpose\n\nShow the cockpit of Undercurrent.\n",
+    );
+
+    const code = await cockpitCommands["publish"]!.run(found.context);
+
+    expect({
+      code,
+      out: found.out(),
+      err: found.err(),
+      fetchCalls: fetch.mock.calls.length,
+    }).toEqual({
+      code: 1,
+      out: "",
+      err: 'infra/plans/24-undercurrent-cockpit.md has no steps. Add a step under a "### Step" heading, or remove the plan from the catalog. Nothing is posted.\n',
+      fetchCalls: 0,
+    });
+    vi.unstubAllGlobals();
+  });
+
+  it("exits 1, posts nothing and names the catalog when no service has a plan", async () => {
+    const fetch = fetchWithIngest(202);
+    vi.stubGlobal("fetch", fetch);
+    const found = postWith(POST_ENV, PLAN, "");
+
+    const code = await cockpitCommands["publish"]!.run(found.context);
+
+    expect({
+      code,
+      out: found.out(),
+      err: found.err(),
+      fetchCalls: fetch.mock.calls.length,
+    }).toEqual({
+      code: 1,
+      out: "",
+      err: "No service has a plan in tools/kore/src/config/service-plans.txt, so there is nothing to post. Nothing is posted.\n",
+      fetchCalls: 0,
     });
     vi.unstubAllGlobals();
   });

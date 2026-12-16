@@ -118,6 +118,24 @@ export async function publishOf(
     return read;
   }
   const { snapshot } = read;
+  if (snapshot.plans.length === 0) {
+    return {
+      ok: false,
+      stderr: [
+        "No service has a plan in tools/kore/src/config/service-plans.txt, so there is nothing to post. Nothing is posted.\n",
+      ],
+    };
+  }
+  const empty = snapshot.plans.filter((plan) => plan.steps.length === 0);
+  if (empty.length > 0) {
+    return {
+      ok: false,
+      stderr: empty.map(
+        (plan) =>
+          `${plan.source.file} has no steps. Add a step under a "### Step" heading, or remove the plan from the catalog. Nothing is posted.\n`,
+      ),
+    };
+  }
   const url = env.COCKPIT_INGEST_URL;
   if (!url) {
     return {
