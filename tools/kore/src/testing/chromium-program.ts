@@ -13,7 +13,16 @@ const apiEnd = "  };\n  try {\n    const result = await run(api);";
 
 export interface ChromiumProgramOptions {
   cookies?: boolean;
+  screenshot?: boolean;
 }
+
+const screenshotMethod = [
+  "    async screenshot(page) {",
+  "      const reply = await send('Page.captureScreenshot', { format: 'png' }, page.sessionId);",
+  "      return reply.data;",
+  "    },",
+  "",
+].join(String.fromCharCode(10));
 
 export function chromiumProgram(
   hosts: readonly string[],
@@ -25,10 +34,14 @@ export function chromiumProgram(
       "the browser program needs at least one host to map to loopback",
     );
   }
-  const driver =
+  const withCookies =
     options.cookies === true
       ? prelude.replace(apiEnd, () => cookiesMethod + apiEnd)
       : prelude;
+  const driver =
+    options.screenshot === true
+      ? withCookies.replace(apiEnd, () => screenshotMethod + apiEnd)
+      : withCookies;
   return [
     driver,
     "const hosts = " + JSON.stringify(hosts) + ";",

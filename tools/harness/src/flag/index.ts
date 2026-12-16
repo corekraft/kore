@@ -94,3 +94,11 @@ export {
   waivedLine,
 } from "./audit.js";
 export type { ProofAudit, UnprovenFlag, WaivedFlag } from "./audit.js";
+export {
+  ACTIVATION_RECORDS,
+  activationLabels,
+  parseActivationRecords,
+  withActivationRecord,
+  writeActivationRecord,
+} from "./activation-records.js";
+export type { ActivationRecord } from "./activation-records.js";

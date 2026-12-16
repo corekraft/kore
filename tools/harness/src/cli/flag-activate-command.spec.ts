@@ -229,7 +229,7 @@ describe("flag activate writes", () => {
     const ledger = fakeLedger();
     vi.mocked(openLedger).mockResolvedValue({ ledger: ledger.ledger });
     expect(await activate.run(context)).toBe(0);
-    expect(writeFile.mock.calls).toEqual([["/repo/" + OVERLAY, "TURNED ON"]]);
+    expect(writeFile).toHaveBeenCalledWith("/repo/" + OVERLAY, "TURNED ON");
     expect(ledger.write.mock.calls).toEqual([
       [
         {

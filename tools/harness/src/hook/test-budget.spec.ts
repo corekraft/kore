@@ -82,13 +82,13 @@ describe("harness hook test-budget: tests", () => {
 });
 
 describe("harness hook test-budget: spec files", () => {
-  it("fails a converted spec file over one second and its 200 ms margin", async () => {
+  it("fails a converted spec file over one second and its 400 ms margin", async () => {
     const { code, err } = await run(REPO, [
-      one("security/scan.spec.ts", "scans", 5, 1250),
+      one("security/scan.spec.ts", "scans", 5, 1450),
     ]);
     expect(code).toBe(1);
     expect(err).toBe(
-      "test-budget: tools/kore/src/security/scan.spec.ts took 1250 ms, 250 ms over the 1000 ms spec file budget and its 200 ms margin at 2 workers (ADR 0200 scales it from 1000 ms at two), import and collection included; mock what the file imports, or split the spec (ADR 0098)\n",
+      "test-budget: tools/kore/src/security/scan.spec.ts took 1450 ms, 450 ms over the 1000 ms spec file budget and its 400 ms margin at 2 workers (ADR 0200 scales it from 1000 ms at two), import and collection included; mock what the file imports, or split the spec (ADR 0098)\n",
     );
   });
 
@@ -113,23 +113,23 @@ describe("harness hook test-budget: spec files", () => {
   it("fails a spec file over the four-worker budget and its margin, naming that budget", async () => {
     const { code, err } = await run(
       REPO,
-      [one("security/scan.spec.ts", "scans", 5, 2500)],
+      [one("security/scan.spec.ts", "scans", 5, 2850)],
       {},
       { workers: 4 },
     );
     expect(code).toBe(1);
     expect(err).toBe(
-      "test-budget: tools/kore/src/security/scan.spec.ts took 2500 ms, 500 ms over the 2000 ms spec file budget and its 400 ms margin at 4 workers (ADR 0200 scales it from 1000 ms at two), import and collection included; mock what the file imports, or split the spec (ADR 0098)\n",
+      "test-budget: tools/kore/src/security/scan.spec.ts took 2850 ms, 850 ms over the 2000 ms spec file budget and its 800 ms margin at 4 workers (ADR 0200 scales it from 1000 ms at two), import and collection included; mock what the file imports, or split the spec (ADR 0098)\n",
     );
   });
 
   it("keeps the one-second spec file budget for a report with no worker count, as an older run wrote", async () => {
     const { code, err } = await run(REPO, [
-      one("security/scan.spec.ts", "scans", 5, 1250),
+      one("security/scan.spec.ts", "scans", 5, 1450),
     ]);
     expect(code).toBe(1);
     expect(err).toContain(
-      "over the 1000 ms spec file budget and its 200 ms margin at 2 workers",
+      "over the 1000 ms spec file budget and its 400 ms margin at 2 workers",
     );
   });
 

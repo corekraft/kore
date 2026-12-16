@@ -19,6 +19,7 @@ export interface SignInProgramOptions {
   username: string;
   password: string;
   paths?: SignInPaths | undefined;
+  pageVisit?: { path: string } | undefined;
 }
 
 const line = (...rows: string[]): string => rows.join(String.fromCharCode(10));
@@ -30,11 +31,34 @@ function origin(host: string, port: number): string {
 const refusedPageFacts =
   "({ title: document.title, signInPage: !!document.body && /Sign in with Keycloak OIDC/.test(document.body.innerText), appRoot: document.querySelector('#root') !== null, appBundle: document.querySelector('script[src*=\"/static/\"]') !== null })";
 
+function pageVisitLines(
+  visit: { path: string } | undefined,
+  hostOrigin: string,
+): string[] {
+  if (visit === undefined) {
+    return [];
+  }
+  return [
+    `const pageUrl = ${JSON.stringify(hostOrigin + visit.path)};`,
+    "await chromium.go(signedIn, pageUrl);",
+    "await chromium.waitFor(signedIn, hostIs(backstageHost) + ' && document.readyState === \"complete\"', 'the page to finish loading');",
+    "const pageText = await chromium.evaluate(signedIn, 'document.body ? document.body.innerText : \"\"');",
+    "const pageScreenshot = await chromium.screenshot(signedIn);",
+  ];
+}
+
+function pageReturnText(visit: { path: string } | undefined): string {
+  return visit === undefined
+    ? ""
+    : ", page: { text: pageText, screenshot: pageScreenshot }";
+}
+
 export function signInProgram(options: SignInProgramOptions): string {
   const { host, keycloakHost } = options;
   const paths = options.paths;
   const hostOrigin = origin(host, options.port);
   const targetPaths = paths ?? backstageSignInPaths;
+  const visit = options.pageVisit;
   const backstageUrl = `${hostOrigin}${targetPaths.anonymousPath}`;
   const signInStartUrl = `${hostOrigin}${targetPaths.startPath}`;
   const signedInCallUrl = `${hostOrigin}${targetPaths.signedInCallPath}`;
@@ -70,6 +94,7 @@ export function signInProgram(options: SignInProgramOptions): string {
       afterSignIn +
       "');",
     "const call = await chromium.evaluate(signedIn, 'fetch(' + JSON.stringify(signedInCallUrl) + ').then((reply) => ({ status: reply.status, host: new URL(reply.url).hostname }))');",
+    ...pageVisitLines(visit, hostOrigin),
     "const anonymous = await chromium.newPage();",
     "await chromium.go(anonymous, backstageUrl);",
     "const answered = () => anonymous.documents.some((response) => response.url.indexOf(backstageUrl) === 0);",
@@ -88,7 +113,9 @@ export function signInProgram(options: SignInProgramOptions): string {
     "return { assertions: [",
     "  { name: 'signed-in call succeeds', ok: call.status === 200 && call.host === backstageHost, status: call.status, host: call.host },",
     "  { name: 'request with no sign-in is refused', ok: refused, status: first ? first.status : null, location: location || null, title: page ? page.title : null },",
-    "] };",
+    `]${pageReturnText(visit)} };`,
   );
-  return chromiumProgram([host, keycloakHost], flow);
+  return chromiumProgram([host, keycloakHost], flow, {
+    screenshot: visit !== undefined,
+  });
 }
