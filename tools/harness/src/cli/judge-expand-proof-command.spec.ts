@@ -44,19 +44,22 @@ const NAMES = ["local", "k3d-kore-local"];
 const OVERLAY = {} as Awaited<ReturnType<typeof readOverlay>>;
 const command = expandProofCommands["expand-proof"];
 
-function commentsOf(...comments: { login: string; body: string }[]): {
+function commentsOf(
+  ...comments: { login: string; type: string; body: string }[]
+): {
   code: number;
   stdout: string;
   stderr: string;
 } {
   return {
     code: 0,
-    stdout: JSON.stringify({
-      comments: comments.map((c) => ({
-        author: { login: c.login },
+    stdout: JSON.stringify([
+      comments.map((c) => ({
+        user: { login: c.login, type: c.type },
         body: c.body,
+        created_at: "2026-01-02T04:00:00Z",
       })),
-    }),
+    ]),
     stderr: "",
   };
 }
@@ -120,6 +123,7 @@ describe("harness judge expand-proof posts once, not on every rerun", () => {
     run.mockResolvedValueOnce(
       commentsOf({
         login: "kore-judge",
+        type: "Bot",
         body: "sender: judge expand-proof\nExpand proof: #42",
       }),
     );
@@ -127,7 +131,7 @@ describe("harness judge expand-proof posts once, not on every rerun", () => {
     expect(await command?.run(context)).toBe(0);
     expect(run).toHaveBeenCalledExactlyOnceWith(
       "gh",
-      ["pr", "view", "42", "--repo", REPO, "--json", "comments"],
+      ["api", `repos/${REPO}/issues/42/comments`, "--paginate", "--slurp"],
       { cwd: ROOT },
     );
     expect(stdout).toHaveBeenCalledExactlyOnceWith(
@@ -138,7 +142,7 @@ describe("harness judge expand-proof posts once, not on every rerun", () => {
   it("posts when the proof line comes from a login that is not the judge, so a writer's line does not stop the judge", async () => {
     const { context, run, stdout } = contextOf("42");
     run.mockResolvedValueOnce(
-      commentsOf({ login: "junners", body: "Expand proof: #42" }),
+      commentsOf({ login: "junners", type: "User", body: "Expand proof: #42" }),
     );
 
     expect(await command?.run(context)).toBe(0);
@@ -160,6 +164,43 @@ describe("harness judge expand-proof posts once, not on every rerun", () => {
     expect(run).toHaveBeenCalledOnce();
     expect(stderr).toHaveBeenCalledExactlyOnceWith(
       "gh returned unreadable output for the comments of expand PR #42. Check `gh auth status`, then rerun `harness judge expand-proof 42`.\n",
+    );
+  });
+});
+
+describe("harness judge expand-proof counts a proof line only from the judge's Bot account", () => {
+  it("posts when the proof line comes from a User account named kore-judge, since only the judge's Bot account counts", async () => {
+    const { context, run, stdout } = contextOf("42");
+    run.mockResolvedValueOnce(
+      commentsOf({
+        login: "kore-judge",
+        type: "User",
+        body: "Expand proof: #42",
+      }),
+    );
+
+    expect(await command?.run(context)).toBe(0);
+    expect(run).toHaveBeenLastCalledWith(
+      "gh",
+      ["pr", "comment", "42", "--repo", REPO, "--body", "SIGNED"],
+      { cwd: ROOT },
+    );
+    expect(stdout).toHaveBeenCalledExactlyOnceWith(
+      "posted: Expand proof: #42 on expand PR #42\n",
+    );
+  });
+
+  it("posts when the proof line's author carries no account type, since the judge needs a Bot type", async () => {
+    const { context, run } = contextOf("42");
+    run.mockResolvedValueOnce(
+      commentsOf({ login: "kore-judge", type: "", body: "Expand proof: #42" }),
+    );
+
+    expect(await command?.run(context)).toBe(0);
+    expect(run).toHaveBeenLastCalledWith(
+      "gh",
+      ["pr", "comment", "42", "--repo", REPO, "--body", "SIGNED"],
+      { cwd: ROOT },
     );
   });
 });
