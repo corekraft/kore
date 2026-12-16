@@ -144,15 +144,15 @@ describe("buildSnapshot gives each plan step its alias", () => {
   });
 
   it("gives a step with no ticket its title as its alias", () => {
-    const text = `${PLAN_TEXT}\n### Step 2: Prove it\n\n- [ ] Write the proof\n`;
+    const text = `${PLAN_TEXT}\n### Prove it\n\n- [ ] Write the proof\n`;
     const [plan] = buildSnapshot(
       input({ plans: [{ service: "demo", planFile: "demo.md", text }] }),
     ).plans;
-    expect(plan?.steps.at(-1)?.alias).toBe("Step 2: Prove it");
+    expect(plan?.steps.at(-1)?.alias).toBe("Prove it");
   });
 
   it("refuses a step whose alias holds a token, and names the alias field", () => {
-    const text = `${PLAN_TEXT}\n### Step 2: Prove it with ghp_example1234\n\n- [ ] Write the proof\n`;
+    const text = `${PLAN_TEXT}\n### Prove it with ghp_example1234\n\n- [ ] Write the proof\n`;
     expect(() =>
       buildSnapshot(
         input({ plans: [{ service: "demo", planFile: "demo.md", text }] }),
