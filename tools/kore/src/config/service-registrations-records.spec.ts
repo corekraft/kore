@@ -74,3 +74,60 @@ test("a Service in both the legacy registrations and the environment's records t
     { name: "shop", organization: "platform" },
   ]);
 });
+
+function manifestWithPlan(name: string, plan: string): string {
+  return JSON.stringify({
+    apiVersion: "platform.kore.dev/v1alpha1",
+    kind: "Service",
+    metadata: { name },
+    spec: { organization: "platform", plan },
+  });
+}
+
+test("a record that names a plan loads the plan file name with its name and organization", async () => {
+  files = {
+    "/repo/infra/services/undercurrent.yaml": manifestWithPlan(
+      "undercurrent",
+      "24-undercurrent-cockpit.md",
+    ),
+  };
+  expect(await loadServiceRecords("/repo", "local")).toEqual([
+    {
+      name: "undercurrent",
+      organization: "platform",
+      plan: "24-undercurrent-cockpit.md",
+    },
+  ]);
+});
+
+test("a record that names no plan loads as before, with no plan key", async () => {
+  files = {
+    "/repo/infra/services/shop.yaml": manifest("shop"),
+  };
+  const [record] = await loadServiceRecords("/repo", "local");
+  expect(record).toEqual({ name: "shop", organization: "platform" });
+  expect(record).not.toHaveProperty("plan");
+});
+
+test("a plan that points outside infra/plans fails, naming the file and the rule it breaks", async () => {
+  files = {
+    "/repo/infra/services/shop.yaml": manifestWithPlan("shop", "../secret.md"),
+  };
+  await expect(loadServiceRecords("/repo", "local")).rejects.toThrow(
+    'infra/services/shop.yaml: the plan field must name a file directly in infra/plans/, with no slash and no "..": "../secret.md" is not such a file name',
+  );
+});
+
+test("a plan field left out changes nothing in the records of either registration directory", async () => {
+  files = {
+    "/repo/infra/services/shop.yaml": manifest("shop"),
+    "/repo/infra/environments/local/services/blog.json": manifest(
+      "blog",
+      "canary",
+    ),
+  };
+  expect(await loadServiceRecords("/repo", "local")).toEqual([
+    { name: "blog", organization: "canary" },
+    { name: "shop", organization: "platform" },
+  ]);
+});

@@ -33,6 +33,34 @@ function nameErrors(name: string): string | undefined {
 export interface ServiceRecord {
   name: string;
   organization: string;
+  plan?: string;
+}
+
+const planFileName = /^[^/\\]+$/;
+
+function planErrors(plan: unknown): string | undefined {
+  if (
+    typeof plan !== "string" ||
+    !planFileName.test(plan) ||
+    plan.includes("..")
+  ) {
+    return `the plan field must name a file directly in infra/plans/, with no slash and no "..": ${JSON.stringify(plan)} is not such a file name`;
+  }
+  return undefined;
+}
+
+function planOf(
+  spec: { plan?: unknown } | undefined,
+  relative: string,
+): { plan?: string } {
+  if (spec?.plan === undefined) {
+    return {};
+  }
+  const error = planErrors(spec.plan);
+  if (error !== undefined) {
+    throw new Error(`${relative}: ${error}`);
+  }
+  return { plan: spec.plan as string };
 }
 
 interface Registration {
@@ -58,7 +86,7 @@ async function registrationRecord(
     kind?: unknown;
     metadata?: { name?: unknown };
     limits?: unknown;
-    spec?: { limits?: unknown; organization?: unknown };
+    spec?: { limits?: unknown; organization?: unknown; plan?: unknown };
   };
   if (record.kind !== "Service") {
     throw new Error(
@@ -86,7 +114,7 @@ async function registrationRecord(
       `${relative}: the Service manifest needs spec.organization, a DNS label naming the organization the Service belongs to`,
     );
   }
-  return { name, organization };
+  return { name, organization, ...planOf(record.spec, relative) };
 }
 
 async function entriesOf(
