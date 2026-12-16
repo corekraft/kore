@@ -16,5 +16,6 @@ guidance ([Enforcement](../README.md#enforcement)).
 - **[Secrets live only in the secrets store](secrets-live-in-the-store.md).** The secrets store holds each secret value, encrypted and versioned. The platform injects each value into the app runtime, and no value appears in output. Recorded exceptions only. _Enforced: `secret-path`, `sops-plaintext`._
 - **[Fail closed](fail-closed.md).** When Kore cannot prove that an action is safe, it refuses the action and names the cause. Apps that run continue to serve their users. Recorded exceptions only.
 - **[Repeated friction improves the tooling](repeated-friction-improves-the-tooling.md).** Friction that occurs more than once is something to improve in the tooling. A tool holds each bias that it can check, and a principle or a skill holds the others.
+- **[Everything has a canonical name](everything-has-a-canonical-name.md).** Each thing that a person or an agent can refer to has one name in plain words. A person and an agent use the same name. A number or a code is data for a tool.
 
 Back to [`AGENTS.md`](../../../AGENTS.md).

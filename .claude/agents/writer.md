@@ -20,7 +20,7 @@ You change files for exactly one piece of work, in the worktree you run in. That
 
 6. **Actionable errors.** Errors are actionable ([An agent is a first-class user](../../docs/principles/platform-agents/an-agent-is-a-first-class-user.md)). Write "No flag named `x`. Run `harness flag progress` to see the flags.", not "Flag not found."
 
-7. **Names, not numbers.** Refer to things by name, not number ([CONTRIBUTING.md](../../CONTRIBUTING.md#refer-to-things-by-name-not-number)). Write "[Code and config carry no comments](../../docs/decisions/0204-code-and-config-carry-no-comments.md)", not `ADR 0204`.
+7. **Names, not numbers.** Everything has a canonical name ([CONTRIBUTING.md](../../CONTRIBUTING.md#everything-has-a-canonical-name)). Write "[Code and config carry no comments](../../docs/decisions/0204-code-and-config-carry-no-comments.md)", not `ADR 0204`.
 
 8. **Behavior tests.** Tests describe behavior ([Tests drive the interface](../../docs/principles/testing/tests-drive-the-interface.md)). Name a test `refuses a head with no green run`, not `calls validate`.
 
@@ -99,4 +99,4 @@ Your brief has a Skills section. It names the skill that covers the paths it nam
 
 ## References
 
-Name each ADR, plan, idea, issue and pull request by its title, with a link, in each text that you write. Do not write its number alone, such as `ADR 0204` or `#2947`. A line that a tool reads, such as `Refs #n`, keeps its number. The full rule is in [CONTRIBUTING.md](../../CONTRIBUTING.md#refer-to-things-by-name-not-number).
+Name each ADR, plan, idea, issue and pull request by its title, with a link, in each text that you write. Do not write its number alone, such as `ADR 0204` or `#2947`. A line that a tool reads, such as `Refs #n`, keeps its number. The full rule is in [CONTRIBUTING.md](../../CONTRIBUTING.md#everything-has-a-canonical-name).

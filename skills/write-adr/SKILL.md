@@ -24,6 +24,6 @@ would otherwise be lost. Skip routine work the plan already says.
 4. **Point, don't copy.** In the plan, replace prose that restates the decision
    with a one-line link to the ADR. Keep work items, exit criteria and headings.
    Name each ADR by its title and path, never by `ADR NNNN` alone
-   ([rule](../../CONTRIBUTING.md#refer-to-things-by-name-not-number)).
+   ([rule](../../CONTRIBUTING.md#everything-has-a-canonical-name)).
 
 Format details and refusals: [reference.md](reference.md).
