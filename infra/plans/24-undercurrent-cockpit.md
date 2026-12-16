@@ -46,6 +46,7 @@ Done when: each item has a comment with its answer and evidence, and no owner st
 ### Step 1: Snapshot Contract With Plans And Records
 
 - [ ] [feat(undercurrent): define the cockpit snapshot schema and its fixtures](https://github.com/corekraft/kore/issues/5738)
+- [ ] [feat(undercurrent): add the plan, record and change fields to the snapshot schema](https://github.com/corekraft/kore/issues/5808)
 - [ ] [feat(undercurrent): refuse a token, a key or a private path in a snapshot](https://github.com/corekraft/kore/issues/5739)
 - [ ] [feat(undercurrent): turn a snapshot into a verdict and three look-first items](https://github.com/corekraft/kore/issues/5740)
 - [ ] [feat(undercurrent): define the activation interface with a fake](https://github.com/corekraft/kore/issues/5741)
@@ -108,6 +109,7 @@ Done when: a changed idea shows a short mark for seven days, with the old and th
 - [ ] [feat(undercurrent): read ready and not proven from the idea records](https://github.com/corekraft/kore/issues/5777)
 - [ ] [feat(undercurrent): give each active flag a since-date from the git commit date](https://github.com/corekraft/kore/issues/5756)
 - [ ] [feat(undercurrent): build the idea and activation publisher program](https://github.com/corekraft/kore/issues/5757)
+- [ ] [feat(undercurrent): add the plan block and the aliases to the snapshot builder](https://github.com/corekraft/kore/issues/5809)
 - [ ] [feat(undercurrent): add the publisher command with a dry run and a post](https://github.com/corekraft/kore/issues/5778)
 - [ ] [feat(undercurrent): run the idea and activation publisher from a GitHub Action](https://github.com/corekraft/kore/issues/5772)
 - [ ] [test(undercurrent): prove ideas and activation on the cockpit in kore-nonprod](https://github.com/corekraft/kore/issues/5758)
