@@ -1,11 +1,11 @@
 ---
 status: proposed
-summary: Each stage records counts from platform evidence. An inconclusive comparison waits. A failed platform series only writes a would-return line. Production repeats the stages on its own records.
+summary: Each stage records counts from platform evidence. An inconclusive comparison waits. A refuted verdict opens a return notice, and a return needs a return record. Production repeats the stages on its own records.
 date: 2026-12-16
 last-verified: 2026-12-16
 ---
 
-# ADR 0288: A staged flag advances only on a stage record and nothing returns a stage by itself in version 1
+# ADR 0288: A staged flag advances only on a stage record and a return needs a return record
 
 Source: [Staged App Flags Plan § Step 4](../../../../infra/plans/25-staged-app-flags.md#step-4-stage-record-and-the-comparison)
 
@@ -21,7 +21,7 @@ A staged flag needs three things. It needs a proof for each stage. It needs a co
 
 Each stage writes a stage record of counts, never of identity. The delivery-loop command comments the verdict and the path of the record on the rollout ticket. That comment is the proof that the ticket holds. The platform works out the treated users from the flag key, the targeting key and the pinned document. It does not take them from what the app reports. An app event is diagnostic and never evidence.
 
-A user is bad on a 5xx answer in the gateway logs. A flag evaluation error that the app reports can stop a stage and never advances one. A front-end error counts later, when the platform collects it. A stage 0 record gives the control group a reference. At the all-users stage the control group is the stage 0 record.
+A user is bad on a 5xx answer in the gateway logs. That count needs a per-user platform source. A flag evaluation error that the app reports can stop a stage and never advances one. A front-end error counts later, when the platform collects it. The control group entry of the glossary says what the stage 0 record is for.
 
 The comparison uses rules by size. The hard rules apply at any size. There are three hard rules.
 
@@ -35,15 +35,28 @@ The statistical test has these starting values. They are not final decisions. Al
 
 A stage lasts at least 24 hours and at most 7 days. An inconclusive result waits. At 7 days with no decision, the stage does not advance, and the delivery-loop command opens a ticket for the flag owner role. A new digest makes the earlier stage records invalid.
 
-In version 1 nothing returns a stage by itself. A failed platform series for the treated stage writes a "would return" line on the rollout ticket. An absent series means wait.
+## The return rule
 
-A refuted verdict opens a return request on the rollout ticket and notifies the flag owner role. The treated users stay on the stage until a return record exists.
+These terms have one meaning each in this rule.
 
-A return needs a return record. The flag owner role or the platform agent writes it with `return`, only on a request that names the reason. The platform agent runs `return` on a return request within 1 hour. A request that stays open after 1 hour raises a notify-only alert. The delivery-loop command never writes a return record. After a return record exists, the delivery-loop command opens the state pull request for the earlier stage and writes a refuted stage record.
+- A return notice is an entry on the rollout ticket. It asks for a return.
+- A return record is an entry on the rollout ticket. It records one return and its reason.
+- An enforcing return is a return that the delivery-loop command writes with no agent and no person.
 
-While `hold all` stands, the command refuses a return. The owner returns by hand.
+The rule has these parts:
 
-An enforcing return is a later brief. It needs the owner's approval, because an enforcing return acts without a person. It starts after at least 14 days and 5 stage runs in which the flag owner role marks no line as false. The advisor chose these numbers. The owner did not.
+- A refuted verdict makes the delivery-loop command post a return notice and notify the flag owner role. The notice names the stage, the rule and the stage record.
+- The treated users stay on the stage until a return record exists.
+- A return needs a return record. The flag owner role or the platform agent writes it with `return <flag> --reason <text> [--to <stage>]`. The default is one stage back.
+- The delivery-loop command never writes a return record. In version 1 it writes no enforcing return.
+- The platform agent runs `return` on each return notice within 1 hour. The flag owner role may run it sooner. The advisor chose the 1 hour as a starting value. The owner did not. The measurement of Step 2 does not change it.
+- A return notice that stays open after 1 hour raises a notify-only alert.
+- After a return record exists, the delivery-loop command opens the state pull request for the earlier stage. It adds a return entry with the reason to the stage record. A return entry never changes a verdict and never deletes an earlier record.
+- The option `--to 0` turns the flag off. Stage 0 is the state where every user and every anonymous caller reads off.
+- While `hold all` stands, `return` refuses and the notice stays open. The owner returns by hand, because `hold all` Part B is not confirmed.
+- A failed platform series for the treated stage writes a "would return" line on the rollout ticket. An absent series means wait.
+- A later brief may add an enforcing return. It needs the owner's approval. It starts after at least 14 days and 5 stage runs in which the flag owner role marks no "would return" line as false. The advisor chose these numbers. The owner did not.
+- The statistical test gives no verdict in version 1, so it opens no return notice. The owner decides that path later.
 
 This ADR replaces two lines of [The platform turns an app flag on from evidence it collected itself](0174-the-platform-turns-an-app-flag-on-from-evidence-it-collected-itself.md) for staged flags. The first says a regression after activation only alerts. The second sets the rule about app series.
 

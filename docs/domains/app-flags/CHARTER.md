@@ -90,13 +90,10 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
 
 ## Invariants
 
-- **No network flag service.** No network service answers a flag to an app. An
-  app evaluates a flag in its own process from a file that the platform mounts.
-  An app flag's state is a file in git rendered into the pod. A git revert rolls
-  the flag back
+- **No network flag service.** No network service answers a flag to an app. An app evaluates a flag in its own process from a file that the platform mounts, and the state of that file stays in git.
+  A git revert rolls the flag back
   ([Live proof gates activation, not merge](../../decisions/0077-live-proof-gates-activation-not-merge.md#decision),
-  Decision and refinement of 2026-11-23). In-app evaluation of the mounted
-  file is not a service.
+  Decision and refinement of 2026-11-23).
 - **One writer.** The platform alone writes an app's flag state; the app
   declares its flags and reads them, and never sets one
   ([Platform principles](../../principles/platform/README.md), One owner per resource).

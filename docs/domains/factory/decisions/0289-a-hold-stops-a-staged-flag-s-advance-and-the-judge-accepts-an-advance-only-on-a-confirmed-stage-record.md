@@ -25,9 +25,16 @@ The delivery-loop command refuses to open an advance pull request while a hold o
 
 The judge reads the hold on the rollout ticket and calls `standingHoldOf`. It refuses a state-file advance while a hold or `hold all` stands. It refuses when it cannot read the owner-items issue. The refusal does not depend on the flag `loop-owner-stop`. The judge accepts a state advance only with a confirmed stage record for the same digest.
 
-The owner's main session confirmed on 2026-12-16 that `hold all` blocks every app-flag stage advance. [A comment on issue 5698](https://github.com/corekraft/kore/issues/5698#issuecomment-7785090779) records it.
+`hold all` has two parts.
 
-The owner said on 2026-12-15 that `hold all` does not cover the hold of an app owner. So the hold of a flag stays a separate action. The owner did not decide whether a return or a flag-off may pass under `hold all`. That question stays with the owner. No agent returns a stage or turns a flag off under `hold all`.
+- Part A blocks every app-flag stage advance. It has the confirmation of owner-main, a session that speaks for the owner.
+- Part B would let a return or a flag-off pass while `hold all` stands. It has no confirmation and stays with the owner.
+
+No agent returns a stage or turns a flag off under `hold all`.
+
+`hold all` does not cover the hold of an app owner. The hold of a flag stays a separate action.
+
+[The Owner Statements](../../../../infra/plans/25-staged-app-flags.md#the-owner-statements) of the plan record who said each part and when.
 
 ## Consequences
 

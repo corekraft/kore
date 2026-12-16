@@ -74,5 +74,5 @@ bottleneck again.
 Two decisions replace a line of this ADR for a staged flag:
 
 - [A refuted staged flag restarts only by a recorded retry from its flag owner role or the platform agent](0287-a-refuted-staged-flag-restarts-only-by-a-recorded-retry-from-its-flag-owner-role-or-the-platform-agent.md) replaces the retry line.
-- [A staged flag advances only on a stage record and nothing returns a stage by itself in version 1](0288-a-staged-flag-advances-only-on-a-stage-record-and-nothing-returns-a-stage-by-itself-in-version-1.md)
+- [A staged flag advances only on a stage record and a return needs a return record](0288-a-staged-flag-advances-only-on-a-stage-record-and-a-return-needs-a-return-record.md)
   - It replaces the line that says an inconclusive result calls the decider. For a staged flag, an inconclusive result waits.

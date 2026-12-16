@@ -1,6 +1,6 @@
 ---
 status: proposed
-summary: A sharper line replaces the sentence "no runtime flag service": no network service answers a flag to an app, and in-app evaluation of a mounted file is not such a service.
+summary: 'The sharper line replaces "There is no runtime flag service". No network service answers a flag to an app. An app evaluates a flag in its own process from a file that the platform mounts, and the state of that file stays in git.'
 date: 2026-12-16
 last-verified: 2026-12-16
 ---
@@ -17,15 +17,29 @@ Refines: [Live proof gates activation, not merge](../../../decisions/0077-live-p
 
 ## Decision
 
-A sharper line replaces the line "There is no runtime flag service". The new line has three parts:
+### The sharper line
 
-- No network service answers a flag to an app.
-- An app evaluates a mounted file in its own process.
-- The state stays in git.
+This ADR replaces the sentence "There is no runtime flag service" with this line:
 
-A flag service is a network service that an app calls to learn a flag. An app that evaluates a mounted file in its own process is not such a service. Its state is still a file in git, rendered into the pod. A network flag service stays refused.
+> No network service answers a flag to an app. An app evaluates a flag in its own process from a file that the platform mounts, and the state of that file stays in git.
 
-The 2026-11-23 refinement of [Live proof gates activation, not merge](../../../decisions/0077-live-proof-gates-activation-not-merge.md) keeps its words as history. A new dated refinement of that ADR replaces the sentence "There is no runtime flag service" with the sharper line. It adds two notes. One note says that a live run and an owner waiver stay valid for a flag that is not staged. The other note points to the stage 1 limit. The charter invariant gains the words "There is still no service, only a file" and the same sentence.
+A flag service is a network service that an app calls to learn a flag. An app that evaluates a mounted file in its own process is not such a service. A network flag service stays refused.
+
+### What the line allows
+
+The back end of an app may answer the flags of the signed-in user to the front end of the same app. The call `/api/flags` does this. The back end reads the mounted file in its own process. The platform runs no service in that call.
+
+### Where the line is quoted
+
+Three places quote the line word for word:
+
+- The invariant in the charter of App flags.
+- The new dated refinement of [Live proof gates activation, not merge](../../../decisions/0077-live-proof-gates-activation-not-merge.md).
+- The index entry of this ADR.
+
+The 2026-11-23 refinement of that ADR keeps its words as history. The new refinement adds two notes. One note says that a live run and an owner waiver stay valid for a flag that is not staged. The other note points to the stage 1 limit.
+
+### Requests
 
 The lane files the capability requests that the charter asks for. Two decisions answer those requests:
 

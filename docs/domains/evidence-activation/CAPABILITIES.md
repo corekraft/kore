@@ -223,11 +223,11 @@ changes the flag's state as a git change the judge merges.
 A staged app flag moves from one activation stage to the next only on a stage
 record. The record holds the counts of treated users and control group users and
 of the bad users in each. The counts come from platform evidence. The record
-holds a verdict. An inconclusive comparison waits. In version 1 nothing returns
-a stage by itself.
+holds a verdict. An inconclusive comparison waits. A return needs a return
+record, as the return rule of the first ADR below says.
 
 - **Decided by** these ADRs (all proposed 2026-12-16):
-  - [A staged flag advances only on a stage record and nothing returns a stage by itself in version 1](decisions/0288-a-staged-flag-advances-only-on-a-stage-record-and-nothing-returns-a-stage-by-itself-in-version-1.md)
+  - [A staged flag advances only on a stage record and a return needs a return record](decisions/0288-a-staged-flag-advances-only-on-a-stage-record-and-a-return-needs-a-return-record.md)
   - [A refuted staged flag restarts only by a recorded retry from its flag owner role or the platform agent](decisions/0287-a-refuted-staged-flag-restarts-only-by-a-recorded-retry-from-its-flag-owner-role-or-the-platform-agent.md)
   - [A live proof or an owner waiver clears a staged flag for stage 1 only](decisions/0290-a-live-proof-or-an-owner-waiver-clears-a-staged-flag-for-stage-1-only.md)
 - **Flag:** `app-delivery`, the flag that holds the app delivery machinery.

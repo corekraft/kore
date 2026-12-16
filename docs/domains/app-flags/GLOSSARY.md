@@ -69,9 +69,11 @@ One step of a **Staged flag**, named by its **Audience**. The order is one named
 user, one named group, a percentage of users, all users. Stages 1 to 4 are these
 four audiences in order.
 
-Stage 0 is the baseline record before stage 1, and it has no audience. The next
-stage starts after the proof of the stage before it. Not a step of a rollout
-run through environments. Each environment repeats the four stages.
+Stage 0 is the state before stage 1. Every user reads the flag off in it. Its
+stage record is the baseline for the control group.
+
+The next stage starts after the proof of the stage before it. Not a step of a
+rollout run through environments. Each environment repeats the four stages.
 _Avoid_: Phase, ring, wave
 
 **Audience**:
@@ -118,6 +120,16 @@ _Avoid_: Pause, freeze, kill switch
 
 **Return**:
 The move of a **Staged flag** back to an earlier **Activation stage**, or to
-stage 0, where every user reads off. A return carries its reason. A
-refuted flag starts again only after a recorded retry.
+stage 0. A return carries its reason. A refuted flag starts again only after a
+recorded retry.
 _Avoid_: Rollback, revert
+
+**Return notice**:
+The entry on the rollout ticket that asks for a **Return** after a refuted
+verdict. It is not the command that starts a stage.
+_Avoid_: Return request
+
+**Return record**:
+The entry on the rollout ticket that records one **Return** and its reason. A
+**Return** needs one.
+_Avoid_: Rollback log

@@ -169,6 +169,6 @@ activated far more often than that, so the same shape cannot carry it.
 
 One decision replaces two lines for a staged flag:
 
-- [A staged flag advances only on a stage record and nothing returns a stage by itself in version 1](0288-a-staged-flag-advances-only-on-a-stage-record-and-nothing-returns-a-stage-by-itself-in-version-1.md)
+- [A staged flag advances only on a stage record and a return needs a return record](0288-a-staged-flag-advances-only-on-a-stage-record-and-a-return-needs-a-return-record.md)
 
 The first line says a regression after activation only alerts. The second line sets the rule about series that an app pushes.
