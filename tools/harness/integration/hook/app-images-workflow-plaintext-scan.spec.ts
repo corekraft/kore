@@ -72,6 +72,7 @@ function evalRun(
       APP: join(root, "app"),
       KORE: join(root, "kore.js"),
       PLAINTEXT_SCAN: plaintextScan,
+      N1_RESULT: "success",
     }),
     stubs: {
       docker: `echo "docker $*" >> "$(dirname "$0")/../calls"; echo "manifest unknown" >&2; exit 1`,
@@ -208,7 +209,7 @@ describe("the app-images eval step adds --plaintext-scan only when the vps value
     const [mise] = callsOf(result).filter((call) => call.startsWith("mise"));
     expect(mise).not.toContain("--plaintext-scan");
     expect(mise).toMatch(
-      /^mise exec -- node \S+ eval \S+ --base \S+ --version \S+ --digest sha256:[0-9a-f]{64} --published \S+ --today \d{4}-\d{2}-\d{2}$/,
+      /^mise exec -- node \S+ eval \S+ --base \S+ --version \S+ --digest sha256:[0-9a-f]{64} --published \S+ --today \d{4}-\d{2}-\d{2} --n1-result=success$/,
     );
   });
 

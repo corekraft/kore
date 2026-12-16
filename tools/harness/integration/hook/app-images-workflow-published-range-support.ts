@@ -161,6 +161,7 @@ export function evalRun(
       APP: join(root, "app"),
       KORE: join(root, "kore.js"),
       PLAINTEXT_SCAN: "false",
+      N1_RESULT: "success",
     }),
     stubs: {
       docker: `echo "manifest unknown" >&2; exit 1`,

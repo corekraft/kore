@@ -9,9 +9,9 @@ vi.mock("./commands-infra.js", () => ({
   statusCommand: vi.fn(),
 }));
 vi.mock("./commands-dns.js", () => ({ dnsCommand: vi.fn() }));
-vi.mock("./commands-n1.js", () => ({ n1Command: vi.fn() }));
 vi.mock("./commands-delivery.js", () => ({
   evalCommand: vi.fn(),
+  n1Command: vi.fn(),
   appImagesCommand: vi.fn(),
   imagesCommand: vi.fn(),
 }));

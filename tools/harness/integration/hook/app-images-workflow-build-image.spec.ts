@@ -93,7 +93,7 @@ describe("build-image runs on its own, so a failed build fails the caller run", 
   it("makes sign wait for build-jib and build-image, and no other job waits on build-image", async () => {
     const body = await text();
     expect(jobText(body, "sign")).toContain(
-      "    needs: [base, build-jib, build-image]\n",
+      "    needs: [base, n1, build-jib, build-image]\n",
     );
     for (const id of jobIds(body).filter((job) => job !== "sign")) {
       expect(jobText(body, id)).not.toMatch(/needs:.*build-image/);

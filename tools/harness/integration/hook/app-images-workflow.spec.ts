@@ -210,6 +210,7 @@ describe("the app-images workflow says what it could not read from the registry,
           APP: join(root, "app"),
           KORE: join(root, "kore.js"),
           PLAINTEXT_SCAN: "false",
+          N1_RESULT: "success",
         }),
         stubs: {
           docker: `echo "Error: denied: permission_denied: write_package" >&2; exit 1`,
@@ -247,6 +248,7 @@ describe("the app-images workflow signs nothing when an eval fails", () => {
           APP: join(root, "app"),
           KORE: join(root, "kore.js"),
           PLAINTEXT_SCAN: "false",
+          N1_RESULT: "success",
         }),
         stubs: {
           docker: `echo "manifest unknown" >&2; exit 1`,

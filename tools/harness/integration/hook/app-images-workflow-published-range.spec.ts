@@ -113,6 +113,9 @@ describe("the app-images find step reads the published commit only when the flag
     );
     expect(result.status).toBe(1);
     expect(result.stderr).toContain("UNAUTHORIZED");
+    expect(result.stderr).toContain("registry login");
+    expect(result.stderr).toContain("holds packages: read");
+    expect(result.stderr).not.toContain("packages: write");
     expect(result.stderr).toContain("rerun the workflow");
   });
 });

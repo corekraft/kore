@@ -48,6 +48,7 @@ function evalRun(body: string, identitySource: string): StepRun {
       APP: join(root, "app"),
       KORE: join(root, "kore.js"),
       PLAINTEXT_SCAN: "false",
+      N1_RESULT: "success",
       IDENTITY_SOURCE: identitySource,
     }),
     stubs: {

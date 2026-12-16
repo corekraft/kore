@@ -1,4 +1,3 @@
-import { n1Command } from "./commands-n1.js";
 import {
   backupCommand,
   clusterCommand,
@@ -21,6 +20,7 @@ import {
   appImagesCommand,
   evalCommand,
   imagesCommand,
+  n1Command,
 } from "./commands-delivery.js";
 import {
   doctorCommand,

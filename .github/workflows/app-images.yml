@@ -282,7 +282,7 @@ jobs:
           if [[ "${PUBLISHED_RANGE:-}" != "true" ]]; then
             exit 0
           fi
-          fix="Check the registry login for $REGISTRY and that this job holds packages: write, then rerun the workflow"
+          fix="Check the registry login for $REGISTRY and that this job holds packages: read, then rerun the workflow"
           while read -r -u 3 candidate; do
             name="$(jq -r .name <<< "$candidate")"
             ref="$(jq -r .ref <<< "$candidate")"
@@ -342,8 +342,104 @@ jobs:
           done 3< "$OUT/candidates.ndjson"
           echo "bases=$bases" >> "$GITHUB_OUTPUT"
 
+  n1:
+    needs: base
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    env:
+      MISE_TASK_RUN_AUTO_INSTALL: "false"
+      APP: ${{ github.workspace }}/app
+      KORE: ${{ github.workspace }}/platform/tools/kore/dist/src/cli/cli.js
+    steps:
+      - name: Check out the platform at the commit the caller pinned
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: corekraft/kore
+          ref: ${{ needs.base.outputs.platform }}
+          path: platform
+          persist-credentials: false
+      - name: Check out the application at the caller's commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: app
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install the platform's pinned tools
+        uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b
+        with:
+          working_directory: platform
+          install: true
+          install_args: node
+          cache: false
+      - name: Set up Java for the application's N-1 scripts
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
+        with:
+          distribution: temurin
+          java-version: "25.0.2"
+      - name: Build the kore executable
+        working-directory: platform
+        run: |
+          set -euo pipefail
+          mise exec -- npm ci --prefix tools/kore
+          mise exec -- npm --prefix tools/kore run build
+      - name: Start a throwaway PostgreSQL with a password made here
+        run: |
+          set -euo pipefail
+          password="$(openssl rand -hex 24)"
+          echo "::add-mask::$password"
+          container="$(docker run --detach --publish 127.0.0.1::5432 --env POSTGRES_PASSWORD="$password" ghcr.io/cloudnative-pg/postgresql:17.4@sha256:3c0ba08ea353c9705a755c113e4ae395be76553e0ed68076e5410cb09b9d17d9)"
+          ready=false
+          for attempt in $(seq 1 60); do
+            if docker exec "$container" pg_isready --host 127.0.0.1 --port 5432 --username postgres > /dev/null 2>&1; then
+              ready=true
+              break
+            fi
+            sleep 1
+          done
+          if [[ "$ready" != "true" ]]; then
+            docker logs "$container" >&2 || true
+            echo "n1: the throwaway PostgreSQL did not accept a connection within 60 seconds, so the N-1 check cannot run and nothing is signed. Read its log above, then rerun the workflow." >&2
+            exit 1
+          fi
+          hostport="$(docker port "$container" 5432/tcp | head -n 1)"
+          scheme=postgres
+          echo "KORE_EVAL_SCRATCH_DATABASE_URL=$scheme://postgres:$password@$hostport/postgres?sslmode=disable" >> "$GITHUB_ENV"
+      - name: Run the N-1 check on the range
+        working-directory: platform
+        env:
+          BASES: ${{ needs.base.outputs.bases }}
+          TESTCONTAINERS_RYUK_DISABLED: "true"
+        run: |
+          set -euo pipefail
+          if ! jq -e 'type == "array"' "$APP/images.json" > /dev/null 2>&1; then
+            echo "n1 cannot read images.json at the root of the application as a JSON list, so the N-1 check cannot run and nothing is signed. Fix the file so it is a JSON list of images, then rerun the workflow." >&2
+            exit 1
+          fi
+          carrier="$(jq -c '[.[] | select(type == "object" and .carriesPlan == true)] | .[0] // empty' "$APP/images.json")"
+          if [[ -z "$carrier" ]]; then
+            echo "n1: no image carries the plan, so no N-1 check runs"
+            exit 0
+          fi
+          name="$(jq -r '.name // ""' <<< "$carrier")"
+          if ! base="$(jq -er --arg name "$name" '.[$name]' <<< "$BASES")"; then
+            echo "$name: the base job gave no eval base for this image, so the N-1 check cannot run and nothing is signed. Check the bases output of the base job, then rerun the workflow." >&2
+            exit 1
+          fi
+          args=(--base "$base")
+          apply="$(jq -r '.n1.apply // empty' <<< "$carrier")"
+          if [[ -n "$apply" ]]; then
+            args+=(--apply "$apply")
+          fi
+          previous="$(jq -r '.n1.previousSuite // empty' <<< "$carrier")"
+          if [[ -n "$previous" ]]; then
+            args+=(--previous-suite "$previous")
+          fi
+          mise exec -- node "$KORE" n1 "$APP" "${args[@]}"
+
   sign:
-    needs: [base, build-jib, build-image]
+    needs: [base, n1, build-jib, build-image]
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
@@ -596,6 +692,7 @@ jobs:
           PLAINTEXT_SCAN: ${{ steps.scan.outputs.plaintext_scan }}
           IDENTITY_SOURCE: ${{ steps.identity.outputs.identity_source }}
           BASES: ${{ needs.base.outputs.bases }}
+          N1_RESULT: ${{ needs.n1.result }}
         run: |
           set -euo pipefail
           identity=()
@@ -647,7 +744,7 @@ jobs:
             fi
             report="$OUT/$name.eval.json"
             if ! mise exec -- node "$KORE" eval "$APP" --base "$base" --version "$version" \
-              --digest "$digest" --published "$published" --today "$today" "${extra[@]}" "${image_scan[@]}" "${identity[@]}" > "$report"; then
+              --digest "$digest" --published "$published" --today "$today" --n1-result="$N1_RESULT" "${extra[@]}" "${image_scan[@]}" "${identity[@]}" > "$report"; then
               cat "$report" >&2
               echo "$name: kore eval failed, so nothing is signed" >&2
               exit 1
