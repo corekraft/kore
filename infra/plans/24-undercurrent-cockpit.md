@@ -69,17 +69,17 @@ The plan view is the top of each card. It shows the purpose line, the steps in o
 - [x] [feat(undercurrent): show the summary bar with the verdict](https://github.com/corekraft/kore/issues/5743)
 - [x] [feat(undercurrent): render the cockpit from a snapshot file when the ingest route is not live](https://github.com/corekraft/kore/issues/5787)
 - [x] [test(undercurrent): read the plan of a second service with no new code](https://github.com/corekraft/kore/issues/5788)
-- [ ] [test(undercurrent): show the own plan of Undercurrent on the screen from a real snapshot](https://github.com/corekraft/kore/issues/5789)
+- [x] [test(undercurrent): show the own plan of Undercurrent on the screen from a real snapshot](https://github.com/corekraft/kore/issues/5789)
 
 Done when: the first real screen answers whether all is well, with the summary bar above the plan view. The screen shows the real plan of Undercurrent from a snapshot file made by a hand run. A second plan needs no new code.
-
-Next: [show the own plan of Undercurrent on the screen from a real snapshot](https://github.com/corekraft/kore/issues/5789).
 
 ### Step 3: Use It
 
 - [ ] [docs(factory): the lane reports with the cockpit and files a screen fault as a ticket](https://github.com/corekraft/kore/issues/5790)
 
 Done when: the lane reports with the cockpit, and each fault on the screen becomes a ticket.
+
+Next: [docs(factory): the lane reports with the cockpit and files a screen fault as a ticket](https://github.com/corekraft/kore/issues/5790). The live proof of the own plan passed on kore-nonprod.
 
 ### Step 4: Records And Ingest
 
