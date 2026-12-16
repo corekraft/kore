@@ -1,0 +1,83 @@
+package dev.kore.flags
+
+import org.springframework.jdbc.core.simple.JdbcClient
+import org.springframework.stereotype.Component
+import java.security.MessageDigest
+import java.time.OffsetDateTime
+
+data class ChangeRow(
+    val app: String,
+    val flag: String,
+    val kind: String,
+    val at: OffsetDateTime,
+    val caller: Caller,
+    val reason: String,
+    val proofJson: String?,
+    val audienceCount: Int?,
+    val fromStage: Int?,
+    val toStage: Int?,
+    val revisionAfter: Long,
+    val idempotencyKey: String,
+    val requestHash: String,
+    val responseStatus: Int,
+    val responseJson: String,
+)
+
+@Component
+class ChangeLog(private val jdbc: JdbcClient) {
+    fun append(row: ChangeRow) {
+        jdbc.sql("SELECT pg_advisory_xact_lock(:lock)").param("lock", CHAIN_LOCK).query().singleRow()
+        val previous =
+            jdbc.sql("SELECT row_hash FROM changes ORDER BY id DESC LIMIT 1")
+                .query { rs, _ -> rs.getBytes(1) }
+                .optional()
+                .orElse(null)
+        jdbc.sql(
+            """
+            INSERT INTO changes (app, flag, kind, at, actor, role, reason, proof, audience_count, from_stage, to_stage,
+                revision_after, idempotency_key, request_hash, response_status, response, prev_hash, row_hash)
+            VALUES (:app, :flag, :kind, :at, :actor, :role, :reason, CAST(:proof AS jsonb), :audienceCount, :fromStage, :toStage,
+                :revisionAfter, :idempotencyKey, :requestHash, :responseStatus, CAST(:response AS jsonb), :prev, :hash)
+            """.trimIndent(),
+        )
+            .param("app", row.app)
+            .param("flag", row.flag)
+            .param("kind", row.kind)
+            .param("at", row.at)
+            .param("actor", row.caller.actor)
+            .param("role", row.caller.role.label)
+            .param("reason", row.reason)
+            .param("proof", row.proofJson)
+            .param("audienceCount", row.audienceCount)
+            .param("fromStage", row.fromStage)
+            .param("toStage", row.toStage)
+            .param("revisionAfter", row.revisionAfter)
+            .param("idempotencyKey", row.idempotencyKey)
+            .param("requestHash", row.requestHash)
+            .param("responseStatus", row.responseStatus)
+            .param("response", row.responseJson)
+            .param("prev", previous)
+            .param("hash", rowHash(previous, row))
+            .update()
+    }
+
+    companion object {
+        const val CHAIN_LOCK = 2_905_291L
+
+        fun rowHash(previous: ByteArray?, row: ChangeRow): ByteArray {
+            val digest = MessageDigest.getInstance("SHA-256")
+            digest.update(previous ?: ByteArray(0))
+            val fields =
+                listOf(
+                    row.app, row.flag, row.kind, row.at.toInstant().toEpochMilli().toString(), row.caller.actor,
+                    row.caller.role.label, row.reason, row.proofJson, row.audienceCount, row.fromStage, row.toStage,
+                    row.revisionAfter, row.idempotencyKey, row.requestHash,
+                )
+            fields.forEach {
+                digest.update((it?.toString() ?: "\u0000null").toByteArray())
+                digest.update(0x1f)
+            }
+            return digest.digest()
+        }
+    }
+}

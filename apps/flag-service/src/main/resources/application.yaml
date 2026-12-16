@@ -1,0 +1,16 @@
+server:
+  port: 8080
+management:
+  health:
+    db:
+      enabled: false
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      probes:
+        enabled: true
+flag-service:
+  roles-file: classpath:roles.yaml
