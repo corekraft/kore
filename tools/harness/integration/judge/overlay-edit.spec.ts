@@ -92,6 +92,11 @@ function responses(scenario: Scenario): FakeResponse[] {
   };
   return [
     {
+      match: (_command, args) =>
+        args[0] === "api" && args.some((a) => a.endsWith("/comments")),
+      result: { stdout: "[[]]" },
+    },
+    {
       match: (_command, args) => args[1] === "view" && args[2] === "42",
       result: {
         stdout: JSON.stringify({

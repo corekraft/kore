@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
+import { commentsPath } from "./judge-comments-support.js";
 import {
   apiCalls,
   BASE_SHA,
+  REPO,
   HEAD_SHA,
   kore,
   manifestDiff,
@@ -48,7 +50,7 @@ describe("judge precheck", () => {
     expect(await precheck(h)).toBe(1);
     expect(report(h)).toMatchObject({ ok: false, declaration: { ok: false } });
     expect(report(h)).not.toHaveProperty("hints");
-    expect(verbs(h)).toEqual(["gh pr view"]);
+    expect(verbs(h)).toEqual(["gh pr view", `gh api ${commentsPath(REPO)}`]);
   });
 
   it("fails a declared pattern the diff contradicts, even with every check passing", async () => {
@@ -123,6 +125,7 @@ describe("judge precheck reads a manifest diff through the runner", () => {
       hints: { behaviouralPaths: [], noBehaviouralDiff: true },
     });
     expect(apiCalls(h)).toEqual([
+      ["api", commentsPath(REPO), "--paginate", "--slurp"],
       ["api", compare, "--jq", ".merge_base_commit.sha"],
       [...raw, at(manifestSides.mergeBase)],
       [...raw, at(HEAD_SHA)],
@@ -162,7 +165,7 @@ describe("judge precheck reads a manifest diff through the runner", () => {
     expect(await precheck(h)).not.toBe(0);
     expect(h.err()).toContain("failed for PR #42: HTTP 404: Not Found");
     expect(h.out()).toBe("");
-    expect(apiCalls(h)).toHaveLength(1);
+    expect(apiCalls(h).map((c) => c[1])).toEqual([commentsPath(REPO), compare]);
   });
 });
 

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { commentsPath } from "./judge-comments-support.js";
 import { run } from "../../src/cli/index.js";
 import { sendBackBody } from "../../src/judge/index.js";
 import { LEDGER, REPO, scenario, type Harness } from "./judge-support.js";
@@ -79,6 +80,7 @@ describe("judge send-back names its category", () => {
     await sendBack(h, "--reason", "no pattern declared");
     expect(ghCalls(h).map((c) => c.split(" ").slice(0, 2).join(" "))).toEqual([
       "pr view",
+      `api ${commentsPath(REPO)}`,
       "pr view",
       "pr comment",
     ]);

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { commentsPath } from "./judge-comments-support.js";
 import { run } from "../../src/cli/index.js";
 import { testHarness } from "../../src/testing/index.js";
 import {
@@ -13,12 +14,14 @@ import {
   verbs,
   type Harness,
   type Scenario,
+  REPO,
   namesRepo,
   statusesPath,
 } from "./judge-support.js";
 
 const READS = [
   "gh pr view",
+  `gh api ${commentsPath(REPO)}`,
   "gh pr diff",
   "gh run list",
   "gh run view",

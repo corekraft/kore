@@ -10,7 +10,8 @@ const textOf = (value: unknown): string =>
 
 function parsed(stdout: string): unknown {
   try {
-    return JSON.parse(stdout) as unknown;
+    const value: unknown = JSON.parse(stdout);
+    return value;
   } catch {
     return undefined;
   }
