@@ -8,6 +8,8 @@ last-verified: 2026-12-16
 
 # ADR 0281: Undercurrent shows each service as a cockpit of progress, activation and uptime, and a publisher sends it redacted snapshots
 
+Amended by: [A cockpit subject has one opaque key that the BFF mints once, and its records are append-only](0282-a-cockpit-subject-has-one-opaque-key-that-the-bff-mints-once-and-its-records-are-append-only.md). It replaces the change kind list and settles the points on keys, aliases, records and schema versions that this decision left open. The rest of this decision stays in force.
+
 ## Context
 
 The owner wants Undercurrent to be mission control. It turns the hard information about the progress of a service into a view that a person understands at a glance. The owner's words of 2026-12-15 are newer than [feat(undercurrent): show every lane's goal, blockers and open asks in the app as an owner monitor](https://github.com/corekraft/kore/issues/5181). They win on a conflict: no ticket counts and no walls of text. The target in [Undercurrent shows idea progress, feature activation state and uptime through continuous updates](https://github.com/corekraft/kore/issues/5700) names three views: idea progress, feature activation and uptime.

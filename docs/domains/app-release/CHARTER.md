@@ -163,8 +163,7 @@ request, unless it restates a rule cited beside it.
 - **Validated before any render.** A release file is schema-checked before
   anything renders or reaches a cluster, and a bad digest is refused, naming the
   file and the fix
-  ([Safety principles](../../principles/safety/README.md), Validate before touching a cluster;
-  [AGENTS.md](../../principles/code/README.md), Errors are actionable).
+  ([AGENTS.md](../../principles/code/README.md), Errors are actionable).
 - **A deploy is done only when Healthy.** A delivered Application counts only
   once it is Synced and Healthy
   ([Platform principles](../../principles/platform/README.md), It just works).

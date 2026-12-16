@@ -320,10 +320,9 @@ unless it restates a rule cited beside it.
   reference moves only through a release
   ([The local domain is kore.internal and kore.local stays a deprecated alias](decisions/0175-the-local-domain-is-kore-internal-and-kore-local-stays-a-deprecated-alias.md#decision);
   [AGENTS.md](../../principles/platform/README.md), Deploy often from one trusted release).
-- **Validate before touching a cluster.** The platform domain, the zones and
+- **Config is validated before any mutation.** The platform domain, the zones and
   each DNS and certificate flag's prerequisites are checked by `kore validate`
-  before any mutation
-  ([Safety principles](../../principles/safety/README.md), Validate before touching a cluster).
+  before any mutation.
 - **Live proof before it counts.** A change to what this domain issues or
   answers declares a safety pattern; a flagged change ships with its flag off,
   and only `harness flag activate` turns it on, after a recorded live-run
