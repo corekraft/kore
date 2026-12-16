@@ -3,6 +3,7 @@ export type ToolPins = Readonly<Record<string, string>>;
 const MISE_NAME_TO_CATALOG: Readonly<Record<string, string>> = {
   opentofu: "tofu",
   "github:open-telemetry/weaver": "weaver",
+  "github:openfga/cli": "openfga-cli",
 };
 
 const CATALOG_ONLY_TOOLS: Readonly<Record<string, string>> = {

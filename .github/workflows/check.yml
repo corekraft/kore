@@ -24,7 +24,7 @@ jobs:
       - uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b
         with:
           install: true
-          install_args: node npm opa gator helm promtool opentofu ast-grep
+          install_args: node npm opa gator helm promtool opentofu ast-grep github:openfga/cli
           cache: true
       - name: Install CLI dependencies
         run: npm ci --prefix tools/kore
@@ -66,6 +66,8 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: mise run lint:unit-spec-mocks -- --base "$BASE_SHA" --head "$HEAD_SHA"
+      - name: Run the OpenFGA organization model test
+        run: mise run test-openfga-model
       - name: Audit code comments
         run: mise run lint:comments
       - name: Check YAML collection style

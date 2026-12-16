@@ -1,0 +1,96 @@
+name: organization tree
+model_file: ./organization.fga
+tuples:
+  - user: organization:acme
+    relation: parent
+    object: organization:acme-eu
+  - user: organization:acme-eu
+    relation: parent
+    object: organization:acme-eu-fr
+  - user: platform:kore
+    relation: platform
+    object: organization:acme
+  - user: platform:kore
+    relation: platform
+    object: organization:globex
+  - user: user:ops
+    relation: operator
+    object: platform:kore
+  - user: user:alice
+    relation: admin
+    object: organization:acme
+  - user: user:carol
+    relation: admin
+    object: organization:acme-eu
+  - user: user:bob
+    relation: admin
+    object: organization:globex
+tests:
+  - name: an admin of an organization sees that organization
+    check:
+      - user: user:alice
+        object: organization:acme
+        assertions:
+          can_view: true
+  - name: an admin of an organization sees every organization beneath it
+    check:
+      - user: user:alice
+        object: organization:acme-eu
+        assertions:
+          can_view: true
+      - user: user:alice
+        object: organization:acme-eu-fr
+        assertions:
+          can_view: true
+  - name: an admin of an organization cannot see another organization's tree
+    check:
+      - user: user:alice
+        object: organization:globex
+        assertions:
+          can_view: false
+      - user: user:bob
+        object: organization:acme
+        assertions:
+          can_view: false
+      - user: user:bob
+        object: organization:acme-eu-fr
+        assertions:
+          can_view: false
+  - name: an admin of a sub-organization does not see the organization above it
+    check:
+      - user: user:carol
+        object: organization:acme-eu-fr
+        assertions:
+          can_view: true
+      - user: user:carol
+        object: organization:acme-eu
+        assertions:
+          can_view: true
+      - user: user:carol
+        object: organization:acme
+        assertions:
+          can_view: false
+  - name: a platform operator keeps access to every organization of the platform
+    check:
+      - user: user:ops
+        object: organization:acme
+        assertions:
+          can_view: true
+      - user: user:ops
+        object: organization:acme-eu-fr
+        assertions:
+          can_view: true
+      - user: user:ops
+        object: organization:globex
+        assertions:
+          can_view: true
+  - name: a user with no grant sees no organization
+    check:
+      - user: user:dave
+        object: organization:acme
+        assertions:
+          can_view: false
+      - user: user:dave
+        object: organization:globex
+        assertions:
+          can_view: false
