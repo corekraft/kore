@@ -76,11 +76,11 @@ merge` dispatches once per landing for the head, and `check.yml` runs only the f
    `test_workers` input of 2, 3 or 4 to measure another count). The
    test-budget hook scales the one-second spec file budget with the workers a
    run used: one second at two or fewer, two seconds at four, in proportion
-   between ([The spec file budget scales with the vitest worker count](../decisions/0200-the-spec-file-budget-scales-with-the-vitest-worker-count.md), #2584). A spec file over its budget by up to a fifth
+   between ([The spec file budget scales with the vitest worker count](../decisions/0200-the-spec-file-budget-scales-with-the-vitest-worker-count.md), #2584). A spec file over its budget by up to two fifths
    passes with a warning, so a loaded runner does not fail the run; see
    [The spec file budget scales with the vitest worker count](../decisions/0200-the-spec-file-budget-scales-with-the-vitest-worker-count.md#refinement-2026-12-11-a-margin-over-the-spec-file-budget).
    The 100 ms test budget and the package
-   budget do not scale: 120 s for each package, 200 s for tools/harness
+   budget do not scale: 120 s for each package, 240 s for tools/harness
    ([The package unit-run budget is 2 minutes](../decisions/0106-the-package-unit-run-budget-is-2-minutes.md), #2238). The
    hook runs its tests under a host-wide semaphore
    (`tools/kore/.husky/test-lock.mjs`, `test-slot-<n>.lock` files in

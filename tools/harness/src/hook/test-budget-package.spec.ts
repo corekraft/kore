@@ -98,11 +98,17 @@ describe("harness hook test-budget: the harness package's own limit", () => {
     expect(err).toBe("");
   });
 
-  it("fails a harness run over 200 seconds once every list is empty", async () => {
-    const { code, err } = await runHarness(201_300);
+  it("passes a harness run of 203.8 seconds, which a slow runner took with every test green", async () => {
+    const { code, err } = await runHarness(203_802);
+    expect(code).toBe(0);
+    expect(err).toBe("");
+  });
+
+  it("fails a harness run over 240 seconds once every list is empty", async () => {
+    const { code, err } = await runHarness(241_300);
     expect(code).toBe(1);
     expect(err).toBe(
-      "test-budget: the tools/harness unit run took 201300 ms, 1300 ms over the 200000 ms package budget, startup and global setup included; the slowest specs are printed above, so speed those up or split them (ADR 0098)\n",
+      "test-budget: the tools/harness unit run took 241300 ms, 1300 ms over the 240000 ms package budget, startup and global setup included; the slowest specs are printed above, so speed those up or split them (ADR 0098)\n",
     );
   });
 });

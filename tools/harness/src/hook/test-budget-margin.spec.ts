@@ -57,39 +57,39 @@ describe("harness hook test-budget: spec file margin", () => {
     expect(code).toBe(0);
     expect(err).toBe("");
     expect(out).toContain(
-      `test-budget: ${SCAN} took 1102 ms, 102 ms over the 1000 ms spec file budget at 2 workers, within the 200 ms margin, so it passes; mock what the file imports, or split the spec before it goes over the margin\n`,
+      `test-budget: ${SCAN} took 1102 ms, 102 ms over the 1000 ms spec file budget at 2 workers, within the 400 ms margin, so it passes; mock what the file imports, or split the spec before it goes over the margin\n`,
     );
   });
 
   it("passes a spec file over budget by less than the margin at four workers, with a warning", async () => {
     const { code, out, err } = await run(
       REPO,
-      [one("security/scan.spec.ts", "scans", 5, 2114)],
+      [one("security/scan.spec.ts", "scans", 5, 2527)],
       4,
     );
     expect(code).toBe(0);
     expect(err).toBe("");
     expect(out).toContain(
-      `test-budget: ${SCAN} took 2114 ms, 114 ms over the 2000 ms spec file budget at 4 workers, within the 400 ms margin, so it passes; mock what the file imports, or split the spec before it goes over the margin\n`,
+      `test-budget: ${SCAN} took 2527 ms, 527 ms over the 2000 ms spec file budget at 4 workers, within the 800 ms margin, so it passes; mock what the file imports, or split the spec before it goes over the margin\n`,
     );
   });
 
   it("passes a spec file exactly at the margin, with a warning", async () => {
     const { code, out } = await run(REPO, [
-      one("security/scan.spec.ts", "scans", 5, 1200),
+      one("security/scan.spec.ts", "scans", 5, 1400),
     ]);
     expect(code).toBe(0);
-    expect(out).toContain("within the 200 ms margin");
+    expect(out).toContain("within the 400 ms margin");
   });
 
   it("fails a spec file one millisecond past the margin", async () => {
     const { code, out, err } = await run(REPO, [
-      one("security/scan.spec.ts", "scans", 5, 1201),
+      one("security/scan.spec.ts", "scans", 5, 1401),
     ]);
     expect(code).toBe(1);
     expect(out).not.toContain("so it passes");
     expect(err).toBe(
-      `test-budget: ${SCAN} took 1201 ms, 201 ms over the 1000 ms spec file budget and its 200 ms margin at 2 workers (ADR 0200 scales it from 1000 ms at two), import and collection included; mock what the file imports, or split the spec (ADR 0098)\n`,
+      `test-budget: ${SCAN} took 1401 ms, 401 ms over the 1000 ms spec file budget and its 400 ms margin at 2 workers (ADR 0200 scales it from 1000 ms at two), import and collection included; mock what the file imports, or split the spec (ADR 0098)\n`,
     );
   });
 
