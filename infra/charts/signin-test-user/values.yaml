@@ -5,3 +5,4 @@ providerConfig: keycloak
 keycloakService: keycloak-service.keycloak.svc:8080
 ttlSeconds: 1800
 sweepSchedule: "*/5 * * * *"
+image: cgr.dev/chainguard/kubectl@sha256:3562a8854a81a77e39eb34cd87106345d1122432f88d74ea2dd4c9595883c033

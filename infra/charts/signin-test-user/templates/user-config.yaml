@@ -1,0 +1,64 @@
+{{- if .Values.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: signin-check-user
+  namespace: {{ .Values.namespace }}
+  annotations: {"argocd.argoproj.io/sync-wave": "2"}
+data:
+  user.yaml: |
+    apiVersion: user.keycloak.m.crossplane.io/v1alpha1
+    kind: User
+    metadata:
+      name: signin-check-proof
+      namespace: {{ .Values.namespace }}
+      annotations:
+        kore-test-ends-at: "__ENDS_AT__"
+    spec:
+      managementPolicies: ["Observe", "Create", "Update", "Delete", "LateInitialize"]
+      providerConfigRef:
+        kind: ClusterProviderConfig
+        name: {{ .Values.providerConfig }}
+      forProvider:
+        realmIdRef:
+          name: {{ .Values.realm }}
+        username: signin-check-proof
+        enabled: true
+        firstName: Sign-in
+        lastName: Check
+        email: signin-check-proof@example.invalid
+        emailVerified: true
+        requiredActions: []
+        initialPassword:
+          - valueSecretRef:
+              name: signin-test-password
+              key: password
+  check.sh: |
+    #!/bin/sh
+    set -u
+    NS={{ .Values.namespace }}
+    cleanup() {
+      kubectl -n "$NS" delete users.user.keycloak.m.crossplane.io signin-check-proof --ignore-not-found --wait=true --timeout=300s
+    }
+    trap cleanup EXIT
+    kubectl -n "$NS" delete users.user.keycloak.m.crossplane.io signin-check-proof --ignore-not-found --wait=true --timeout=300s
+    i=0
+    until kubectl -n "$NS" get secret signin-test-password >/dev/null 2>&1; do
+      i=$((i + 1))
+      if [ "$i" -gt 60 ]; then
+        echo "the password Secret signin-test-password does not exist; the User is not made"
+        exit 1
+      fi
+      sleep 5
+    done
+    ends=$(date -u -d @$(( $(date +%s) + {{ .Values.ttlSeconds }} )) +%Y-%m-%dT%H:%M:%SZ)
+    sed "s/__ENDS_AT__/$ends/" /manifest/user.yaml | kubectl -n "$NS" create -f - || exit 1
+    kubectl -n "$NS" wait --for=condition=Ready users.user.keycloak.m.crossplane.io/signin-check-proof --timeout=300s || exit 1
+    code=$(wget -S -O /dev/null -T 30 \
+      --header='Content-Type: application/x-www-form-urlencoded' \
+      --post-data="grant_type=password&client_id=admin-cli&username=signin-check-proof&password=${PASSWORD}" \
+      http://{{ .Values.keycloakService }}/realms/{{ .Values.realm }}/protocol/openid-connect/token 2>&1 \
+      | awk '/HTTP\//{code=$2} END{print code}')
+    echo "sign-in HTTP code: ${code}"
+    [ "$code" = "200" ]
+{{- end }}
