@@ -148,7 +148,7 @@ enters `CAPABILITIES.md` only once it is decided ([Each domain keeps its own cha
 - **A migration reruns safely.** A run takes one transaction under an advisory
   lock and applies only unrecorded ids, so a rerun or a concurrent run is safe
   ([Reference app database access and schema migration](../data-services/decisions/0024-reference-app-database-access.md#decision);
-  [AGENTS.md](../../principles/safety/README.md), Idempotent and resumable).
+  [AGENTS.md](../../principles/safety/README.md), Every operation is safe to retry).
 - **What runs the migration is what was verified.** The hook runs the
   release's image by signed digest, never by tag
   ([Platform principles](../../principles/platform/README.md), Deploy often from one trusted release).
