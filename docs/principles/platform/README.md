@@ -15,5 +15,6 @@ guidance ([Enforcement](../README.md#enforcement)).
 - **[Deploy often from one trusted release](deploy-often-from-one-trusted-release.md).** A deployment is mechanical and changes no behaviour that users see. Each commit builds once, and the Kore API generates the chart from its data. Each environment runs the same release after a healthy run in the one before. _Audited: `image-digest`._
 - **[Secrets live only in the secrets store](secrets-live-in-the-store.md).** The secrets store holds each secret value, encrypted and versioned. The platform injects each value into the app runtime, and no value appears in output. Recorded exceptions only. _Enforced: `secret-path`, `sops-plaintext`._
 - **[Fail closed](fail-closed.md).** When Kore cannot prove that an action is safe, it refuses the action and names the cause. Apps that run continue to serve their users. Recorded exceptions only.
+- **[Repeated friction improves the tooling](repeated-friction-improves-the-tooling.md).** Friction that occurs more than once is something to improve in the tooling. A tool holds each bias that it can check, and a principle or a skill holds the others.
 
 Back to [`AGENTS.md`](../../../AGENTS.md).

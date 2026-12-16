@@ -4,7 +4,7 @@ Rules for working in this repository. Before a change, read the section index ea
 
 ## Principles
 
-- [Platform](docs/principles/platform/README.md): it just works, a change activates in stages on proof, each app requests its desired state from its own repository, coordinate upstream tools, one owner per resource, each domain decides with its own experts, pin everything, apps use open standards, deploy often from one trusted release, secrets live only in the secrets store, fail closed.
+- [Platform](docs/principles/platform/README.md): it just works, a change activates in stages on proof, each app requests its desired state from its own repository, coordinate upstream tools, one owner per resource, each domain decides with its own experts, pin everything, apps use open standards, deploy often from one trusted release, secrets live only in the secrets store, fail closed, repeated friction improves the tooling.
 - [Platform agents](docs/principles/platform-agents/README.md): an agent is a first-class user, agents work with agents through recorded requests, agent expectations only expand.
 - [Safety](docs/principles/safety/README.md): agents have full autonomy except for money, data outlives its workload, restore drills prove each backup, every operation is safe to retry.
 - [Code](docs/principles/code/README.md): strict types, domains own their boundaries, side effects behind an interface, actionable errors, structured output, no comments, formatting and lint are automatic.
