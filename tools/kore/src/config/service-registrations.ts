@@ -52,7 +52,7 @@ async function servicePlans(root: string): Promise<Map<string, string>> {
   try {
     text = await readFile(`${root}/${servicePlansPath}`, "utf8");
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+    if (error instanceof Error && "code" in error && error.code === "ENOENT") {
       return new Map();
     }
     throw error;
