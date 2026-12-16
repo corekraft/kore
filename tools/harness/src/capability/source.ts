@@ -1,13 +1,15 @@
 import {
+  ACTIVATION_RECORDS,
+  activationLabels,
   FLAG_MANIFEST,
   FlagError,
   findProof,
+  parseActivationRecords,
   parseManifest,
   VPS_ENVIRONMENT,
 } from "../flag/index.js";
 import { IdeaRepository } from "../idea/index.js";
 import type { TreeDeps } from "../kb/index.js";
-import type { Ledger } from "../ledger/index.js";
 import {
   CommandError,
   type Clock,
@@ -23,11 +25,10 @@ export interface SourceInput {
   clock: Clock;
   root: string;
   tree: TreeDeps;
-  ledger: Pick<Ledger, "list">;
 }
 
 export function evidenceSource(input: SourceInput): EvidenceSource {
-  const { runner, root, tree, ledger, fs, clock } = input;
+  const { runner, root, tree, fs, clock } = input;
   return {
     issues(numbers) {
       return batchedIssues(runner, root, numbers);
@@ -48,12 +49,9 @@ export function evidenceSource(input: SourceInput): EvidenceSource {
         throw new CommandError(error.message);
       }
     },
-    async activations() {
-      const found = await ledger.list({ kind: "flag.activated" });
-      return new Set(
-        found.events.flatMap((event) =>
-          event.label === undefined ? [] : [event.label],
-        ),
+    activations() {
+      return Promise.resolve(
+        activationLabels(parseActivationRecords(tree.read(ACTIVATION_RECORDS))),
       );
     },
     async liveRun(flag) {

@@ -12,7 +12,6 @@ import {
   type CommandContext,
 } from "../runtime/index.js";
 import { statusHelp } from "./capability-help.js";
-import { openLedger } from "./ledger-commands.js";
 
 const RERUN = "run harness capability status --write to rewrite them";
 
@@ -80,10 +79,6 @@ async function run(context: CommandContext): Promise<number> {
   const { deps, json, options } = context;
   const mode = modeOf(options);
   const root = await deps.root();
-  const opened = await openLedger(context);
-  if ("error" in opened) {
-    throw new CommandError(opened.error);
-  }
   const tree = await repositoryTree(deps.runner, deps.fs, root);
   const source = evidenceSource({
     runner: deps.runner,
@@ -91,7 +86,6 @@ async function run(context: CommandContext): Promise<number> {
     clock: deps.clock,
     root,
     tree,
-    ledger: opened.ledger,
   });
   const { code, report } = await capabilityStatus(mode, {
     root,
