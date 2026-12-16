@@ -27,7 +27,7 @@ describe("the cockpit publish workflow runs on a schedule and on main", () => {
 
   it("runs the publish job only on the main branch", () => {
     expect(JOB).toMatch(
-      /^ {4}if: github\.ref == 'refs\/heads\/main' && vars\.COCKPIT_PUBLISH == 'on'$/m,
+      /^ {4}if: github\.ref == 'refs\/heads\/main' && vars\.COCKPIT_PUBLISH == 'true'$/m,
     );
   });
 });
@@ -58,8 +58,8 @@ describe("the cockpit publish workflow grants token scopes on one job", () => {
 });
 
 describe("the cockpit publish workflow gates on its variable and runs the command", () => {
-  it("gates the job on the COCKPIT_PUBLISH repository variable set to on", () => {
-    expect(JOB).toMatch(/vars\.COCKPIT_PUBLISH == 'on'/);
+  it("gates the job on the COCKPIT_PUBLISH repository variable set to true", () => {
+    expect(JOB).toMatch(/vars\.COCKPIT_PUBLISH == 'true'/);
   });
 
   it("sets the command's switch to 1 when the variable is on", () => {
