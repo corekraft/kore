@@ -23,10 +23,23 @@ data class ChangeRow(
     val responseJson: String,
 )
 
+data class StoredResult(val requestHash: String, val status: Int, val body: String)
+
 @Component
 class ChangeLog(private val jdbc: JdbcClient) {
-    fun append(row: ChangeRow) {
+    fun lock() {
         jdbc.sql("SELECT pg_advisory_xact_lock(:lock)").param("lock", CHAIN_LOCK).query().singleRow()
+    }
+
+    fun replayOf(app: String, idempotencyKey: String): StoredResult? =
+        jdbc.sql("SELECT request_hash, response_status, response FROM changes WHERE app = :app AND idempotency_key = :key")
+            .param("app", app)
+            .param("key", idempotencyKey)
+            .query { rs, _ -> StoredResult(rs.getString("request_hash"), rs.getInt("response_status"), rs.getString("response")) }
+            .optional()
+            .orElse(null)
+
+    fun append(row: ChangeRow) {
         val previous =
             jdbc.sql("SELECT row_hash FROM changes ORDER BY id DESC LIMIT 1")
                 .query { rs, _ -> rs.getBytes(1) }
@@ -37,7 +50,7 @@ class ChangeLog(private val jdbc: JdbcClient) {
             INSERT INTO changes (app, flag, kind, at, actor, role, reason, proof, audience_count, from_stage, to_stage,
                 revision_after, idempotency_key, request_hash, response_status, response, prev_hash, row_hash)
             VALUES (:app, :flag, :kind, :at, :actor, :role, :reason, CAST(:proof AS jsonb), :audienceCount, :fromStage, :toStage,
-                :revisionAfter, :idempotencyKey, :requestHash, :responseStatus, CAST(:response AS jsonb), :prev, :hash)
+                :revisionAfter, :idempotencyKey, :requestHash, :responseStatus, :response, :prev, :hash)
             """.trimIndent(),
         )
             .param("app", row.app)

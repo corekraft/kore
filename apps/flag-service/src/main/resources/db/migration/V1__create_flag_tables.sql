@@ -2,6 +2,7 @@ CREATE TABLE flags (
     app text NOT NULL,
     flag text NOT NULL,
     kind text NOT NULL,
+    source text NOT NULL DEFAULT 'file',
     owner text NOT NULL,
     safety_pattern text NOT NULL,
     expires_on date NOT NULL,
@@ -12,6 +13,7 @@ CREATE TABLE flags (
     declared_at timestamptz NOT NULL,
     PRIMARY KEY (app, flag),
     CONSTRAINT flags_stage_range CHECK (stage BETWEEN 0 AND 1),
+    CONSTRAINT flags_source_known CHECK (source IN ('file', 'service')),
     CONSTRAINT flags_kind_known CHECK (kind IN ('staged', 'boolean'))
 );
 
@@ -48,7 +50,7 @@ CREATE TABLE changes (
     idempotency_key text NOT NULL,
     request_hash text NOT NULL,
     response_status integer NOT NULL,
-    response jsonb NOT NULL,
+    response text NOT NULL,
     prev_hash bytea,
     row_hash bytea NOT NULL,
     CONSTRAINT changes_kind_known CHECK (kind IN ('declare', 'audience', 'advance', 'return')),

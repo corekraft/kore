@@ -5,6 +5,7 @@ fun FlagState.view(): Map<String, Any?> =
         "app" to app,
         "flag" to flag,
         "kind" to kind,
+        "source" to source,
         "stage" to stage,
         "revision" to revision,
         "digest" to digest,
