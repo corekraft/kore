@@ -115,7 +115,7 @@ test("a catalog plan that points outside infra/plans fails for a slash, a backsl
 
 test("a repository with no plan catalog loads every service with no plan key", async () => {
   vi.mocked(readFile).mockImplementation(async (path) => {
-    if (String(path) === catalog) {
+    if (path === catalog) {
       throw Object.assign(new Error("no such file"), { code: "ENOENT" });
     }
     return files[path as string] ?? "";
