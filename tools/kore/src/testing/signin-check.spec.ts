@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { writeFile } from "node:fs/promises";
 import { keycloakHostname, type Repository } from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
 import { runHeadlessBrowser } from "./headless-browser.js";
@@ -12,6 +13,10 @@ import { signInProgram } from "./signin-program.js";
 
 const { connect } = vi.hoisted(() => ({ connect: vi.fn() }));
 
+vi.mock("node:fs/promises", () => ({
+  mkdir: vi.fn(async () => undefined),
+  writeFile: vi.fn(async () => undefined),
+}));
 vi.mock("../config/index.js", () => ({
   gatewayEntryPort: 443,
   backstageHostname: vi.fn(() => "backstage.kore.internal"),
@@ -221,5 +226,67 @@ describe("checkSignIn for a golden-path target", () => {
     const result = await checkSignIn(repository, runner, goldenPath);
     expect(passwordGiven()).not.toBe("");
     expect(JSON.stringify(result)).not.toContain(passwordGiven());
+  });
+});
+
+const shownPage = (text: string) => ({ text, screenshot: "iVBORw0KGgo=" });
+
+function browserShows(text: string, assertions = bothHold): void {
+  vi.mocked(runHeadlessBrowser).mockResolvedValue({
+    assertions,
+    page: shownPage(text),
+  });
+}
+
+const catalogVisit = {
+  path: "/catalog",
+  expectedText: "Now: Undercurrent cockpit. Next: the verdict bar.",
+  saveTo: "/work/signin-page",
+};
+
+const checkedPage = (visit: Partial<typeof catalogVisit> = {}) =>
+  checkSignIn(repository, runner, {
+    ...backstageSignInTarget(repository),
+    page: { ...catalogVisit, ...visit },
+  });
+
+describe("checkSignIn for a page visit", () => {
+  it("fails when the page does not show the expected text the caller gives", async () => {
+    browserShows("Welcome to the catalog");
+    const result = await checkedPage();
+    expect(result.passed).toBe(false);
+    expect(result.assertions.filter((a) => !a.ok).map((a) => a.name)).toEqual([
+      "page shows the expected text",
+    ]);
+  });
+
+  it("passes when the page shows the expected text and both sign-in assertions hold", async () => {
+    browserShows(`Header\n${catalogVisit.expectedText}\nFooter`);
+    expect((await checkedPage()).passed).toBe(true);
+  });
+
+  it("removes the test user when the page does not show the expected text", async () => {
+    browserShows("Welcome to the catalog");
+    await checkedPage();
+    expect(users.remove).toHaveBeenCalledWith("u-42");
+  });
+
+  it("keeps the password out of the saved visible text", async () => {
+    vi.mocked(runHeadlessBrowser).mockImplementation(async (_runner, run) => ({
+      assertions: bothHold,
+      page: shownPage(`${catalogVisit.expectedText} ${run.secrets?.[0]}`),
+    }));
+    await checkedPage();
+    const saved = JSON.stringify(vi.mocked(writeFile).mock.calls);
+    expect(passwordGiven()).not.toBe("");
+    expect(saved).toContain(catalogVisit.expectedText);
+    expect(saved).not.toContain(passwordGiven());
+  });
+
+  it("returns only the verdict and the assertions, never the page's text or screenshot", async () => {
+    browserShows(catalogVisit.expectedText);
+    const result = await checkedPage();
+    expect(Object.keys(result).sort()).toEqual(["assertions", "passed"]);
+    expect(JSON.stringify(result)).not.toContain(catalogVisit.expectedText);
   });
 });
