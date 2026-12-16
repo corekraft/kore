@@ -141,7 +141,18 @@ The owner approved Cloudflare R2 only inside its free allowance. The estimate co
 
 Done when: a restore into a scratch database gives equal row counts and an equal chain digest. Then a record may be the only proof of something.
 
-### Step 8: Uptime, In The Cluster
+### Step 8: Availability Now
+
+- [ ] [feat(undercurrent): add the availability route that reads pod health from Prometheus](https://github.com/corekraft/kore/issues/5940)
+- [ ] [feat(undercurrent): show the availability as the big text of the summary, and name only the parts really missing](https://github.com/corekraft/kore/issues/5941)
+- [ ] [feat(suborgs): allow the undercurrent namespace to reach the Prometheus in observability on port 80](https://github.com/corekraft/kore/issues/5942)
+- [ ] [feat(undercurrent): show the heartbeat of the application as a user sees it](https://github.com/corekraft/kore/issues/5943)
+
+Done when: the big text of the summary shows Up, Down or Cannot tell for the application on nonprod.
+
+### Step 9: Uptime, In The Cluster
+
+This step now holds the uptime history. Availability comes first, in Availability Now, and the history comes later.
 
 - [ ] [feat(undercurrent): classify the uptime state from the canary logs](https://github.com/corekraft/kore/issues/5759)
 - [ ] [feat(undercurrent): show the uptime state now and the 14-day strip](https://github.com/corekraft/kore/issues/5746)
@@ -162,7 +173,7 @@ Done when: the screen shows uptime in nonprod and in prod, and a stopped prober 
 
 The evidence for the Argo CD route: `platform-argocd-delivery` is on in the nonprod and prod overlays. The catalog marks `owner: argocd` for 15 releases, and `kore-canary-prober` is not one of them. If the handover cannot carry the image and the URL, the fallback is a ticket for `platform up` on prod. The hold on `platform up` blocks that ticket, and the owner decides it.
 
-### Step 9: Deploy Proof
+### Step 10: Deploy Proof
 
 - [ ] [feat(canary-prober): give the uptime publisher the deploy times of the measured service](https://github.com/corekraft/kore/issues/5781)
 - [ ] [feat(undercurrent): join deploy times to down minutes](https://github.com/corekraft/kore/issues/5766)
@@ -173,7 +184,7 @@ Done when: the chip shows a real count from a live run, and it reads n/a while t
 
 The target of [Undercurrent on corekraft.ca Plan](23-undercurrent-on-corekraft.md) is no down minute across 10 platform activations and 10 app releases. It is a target for the later live record. It is not a done-when of this step. The hold on release 0.71.0 slows the release count.
 
-### Step 10: Lanes View
+### Step 11: Lanes View
 
 - [ ] [feat(undercurrent): define the lane record with idea links](https://github.com/corekraft/kore/issues/5768)
 - [ ] [feat(undercurrent): read and redact the lane files into lane records](https://github.com/corekraft/kore/issues/5769)
