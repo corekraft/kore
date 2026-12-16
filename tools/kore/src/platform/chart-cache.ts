@@ -45,12 +45,12 @@ function refusal(pin: ChartPin, status: string | undefined, tries: number) {
   const chart = `${describe(pin)} (${pin.repository}) could not be pulled`;
   if (status === "401" || status === "429") {
     return new Error(
-      `${chart} after ${tries} tries: HTTP ${status}. The registry refused an anonymous pull. Rerun the job in a few minutes; the charts that were pulled stay in the cache.`,
+      `${chart} after ${tries} tries: HTTP ${status}. The registry refused an anonymous pull. Rerun the job in a few minutes.`,
     );
   }
   if (status !== undefined && status.startsWith("5")) {
     return new Error(
-      `${chart} after ${tries} tries: HTTP ${status}. The registry is unavailable. Rerun the job in a few minutes; the charts that were pulled stay in the cache.`,
+      `${chart} after ${tries} tries: HTTP ${status}. The registry is unavailable. Rerun the job in a few minutes.`,
     );
   }
   return new Error(

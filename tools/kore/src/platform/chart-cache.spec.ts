@@ -86,7 +86,7 @@ test("a chart pull that answers 401 on every try fails after five tries and name
   await expect(
     pullChart(runner, sealedSecrets, "/cache", { wait }),
   ).rejects.toThrow(
-    "Chart sealed-secrets 2.22.0 (oci://registry-1.docker.io/bitnamicharts/sealed-secrets) could not be pulled after 5 tries: HTTP 401. The registry refused an anonymous pull. Rerun the job in a few minutes; the charts that were pulled stay in the cache.",
+    "Chart sealed-secrets 2.22.0 (oci://registry-1.docker.io/bitnamicharts/sealed-secrets) could not be pulled after 5 tries: HTTP 401. The registry refused an anonymous pull. Rerun the job in a few minutes.",
   );
   expect(run).toHaveBeenCalledTimes(5);
   expect(wait).toHaveBeenCalledTimes(4);
