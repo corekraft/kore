@@ -40,5 +40,6 @@ export const source: AppSource = {
   changedPaths: async () => ["src/app.ts", "flags.yaml"],
   changes: async () => [],
   headText: async () => "",
+  commits: async () => [],
   headMessage: async () => "feat: add\n\nSafety-pattern: feature-flagged\n",
 };
