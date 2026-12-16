@@ -36,22 +36,46 @@ export interface ServiceRecord {
   plan?: string;
 }
 
-const planFileName = /^(?!.*\.\.)[^/\\]+$/;
+export const servicePlansPath = "tools/kore/src/config/service-plans.txt";
 
-function planOf(
-  spec: { plan?: unknown } | undefined,
-  relative: string,
-): { plan?: string } {
-  const plan = spec?.plan;
-  if (plan === undefined) {
-    return {};
+const planFileName = /^[^/\\]+$/;
+
+function planError(service: string, plan: string): string | undefined {
+  if (planFileName.test(plan) && !plan.includes("..")) {
+    return undefined;
   }
-  if (typeof plan === "string" && planFileName.test(plan)) {
-    return { plan };
+  return `the plan of ${service} must name a file directly in infra/plans/, with no slash and no "..": ${JSON.stringify(plan)} is not such a file name`;
+}
+
+async function servicePlans(root: string): Promise<Map<string, string>> {
+  let text: string;
+  try {
+    text = await readFile(`${root}/${servicePlansPath}`, "utf8");
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+      return new Map();
+    }
+    throw error;
   }
-  throw new Error(
-    `${relative}: the plan field must name a file directly in infra/plans/, with no slash and no "..": ${JSON.stringify(plan)} is not such a file name`,
-  );
+  const plans = new Map<string, string>();
+  for (const [index, line] of text.split("\n").entries()) {
+    if (line.trim() === "") {
+      continue;
+    }
+    const [name, plan, ...extra] = line.trim().split(/\s+/);
+    const where = `${servicePlansPath}: line ${index + 1}`;
+    if (name === undefined || plan === undefined || extra.length > 0) {
+      throw new Error(
+        `${where}: a line holds one service name and one plan file name, separated by a space, for example "undercurrent 24-undercurrent-cockpit.md"`,
+      );
+    }
+    const error = planError(name, plan);
+    if (error !== undefined) {
+      throw new Error(`${where}: ${error}`);
+    }
+    plans.set(name, plan);
+  }
+  return plans;
 }
 
 interface Registration {
@@ -77,7 +101,7 @@ async function registrationRecord(
     kind?: unknown;
     metadata?: { name?: unknown };
     limits?: unknown;
-    spec?: { limits?: unknown; organization?: unknown; plan?: unknown };
+    spec?: { limits?: unknown; organization?: unknown };
   };
   if (record.kind !== "Service") {
     throw new Error(
@@ -105,7 +129,7 @@ async function registrationRecord(
       `${relative}: the Service manifest needs spec.organization, a DNS label naming the organization the Service belongs to`,
     );
   }
-  return { name, organization, ...planOf(record.spec, relative) };
+  return { name, organization };
 }
 
 async function entriesOf(
@@ -181,9 +205,18 @@ export async function loadServiceRecords(
   )) {
     registrations.set(name, registration);
   }
+  const plans = await servicePlans(root);
   return [...registrations.values()]
-    .map(({ record }) => record)
+    .map(({ record }) => withPlan(record, plans))
     .sort((a, b) => (a.name < b.name ? -1 : 1));
+}
+
+function withPlan(
+  record: ServiceRecord,
+  plans: ReadonlyMap<string, string>,
+): ServiceRecord {
+  const plan = plans.get(record.name);
+  return plan === undefined ? record : { ...record, plan };
 }
 
 export async function loadServiceRegistrations(

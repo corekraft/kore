@@ -41,6 +41,6 @@ test("a spec file with a valid slo passes the real Service schema while service-
 test("a spec file with a valid slo is refused while service-slo-field is off, because the schema has no slo", async () => {
   const f = await repo(files);
   expect((await f.check({ sloFieldOn: false })).errors).toEqual([
-    `${dir}/leads.json: spec.slo is not a field of this record; the fields here are organization, environments, repository, plan, path, components, soak, migration, gateway, databases, hostnames, backup, allowFrom, secrets`,
+    `${dir}/leads.json: spec.slo is not a field of this record; the fields here are organization, environments, repository, path, components, soak, migration, gateway, databases, hostnames, backup, allowFrom, secrets`,
   ]);
 });

@@ -75,21 +75,12 @@ test("a Service in both the legacy registrations and the environment's records t
   ]);
 });
 
-function manifestWithPlan(name: string, plan: string): string {
-  return JSON.stringify({
-    apiVersion: "platform.kore.dev/v1alpha1",
-    kind: "Service",
-    metadata: { name },
-    spec: { organization: "platform", plan },
-  });
-}
+const catalog = "/repo/tools/kore/src/config/service-plans.txt";
 
-test("a record that names a plan loads the plan file name with its name and organization", async () => {
+test("a service named in the plan catalog loads its plan file name with its name and organization", async () => {
   files = {
-    "/repo/infra/services/undercurrent.yaml": manifestWithPlan(
-      "undercurrent",
-      "24-undercurrent-cockpit.md",
-    ),
+    "/repo/infra/services/undercurrent.yaml": manifest("undercurrent"),
+    [catalog]: "undercurrent 24-undercurrent-cockpit.md\n",
   };
   expect(await loadServiceRecords("/repo", "local")).toEqual([
     {
@@ -100,25 +91,29 @@ test("a record that names a plan loads the plan file name with its name and orga
   ]);
 });
 
-test("a record that names no plan loads as before, with no plan key", async () => {
+test("a service with no catalog line loads as before, with no plan key", async () => {
   files = {
     "/repo/infra/services/shop.yaml": manifest("shop"),
+    [catalog]: "undercurrent 24-undercurrent-cockpit.md\n",
   };
   const [record] = await loadServiceRecords("/repo", "local");
   expect(record).toEqual({ name: "shop", organization: "platform" });
   expect(record).not.toHaveProperty("plan");
 });
 
-test("a plan that points outside infra/plans fails, naming the file and the rule it breaks", async () => {
-  files = {
-    "/repo/infra/services/shop.yaml": manifestWithPlan("shop", "../secret.md"),
-  };
-  await expect(loadServiceRecords("/repo", "local")).rejects.toThrow(
-    'infra/services/shop.yaml: the plan field must name a file directly in infra/plans/, with no slash and no "..": "../secret.md" is not such a file name',
-  );
+test("a catalog plan that points outside infra/plans fails for a slash, a backslash or a dot-dot, naming the line", async () => {
+  for (const plan of ["nested/plan.md", "nested\\plan.md", "../secret.md"]) {
+    files = {
+      "/repo/infra/services/shop.yaml": manifest("shop"),
+      [catalog]: `shop ${plan}\n`,
+    };
+    await expect(loadServiceRecords("/repo", "local")).rejects.toThrow(
+      `tools/kore/src/config/service-plans.txt: line 1: the plan of shop must name a file directly in infra/plans/, with no slash and no "..": ${JSON.stringify(plan)} is not such a file name`,
+    );
+  }
 });
 
-test("a plan field left out changes nothing in the records of either registration directory", async () => {
+test("with no catalog line, the records of either registration directory are unchanged", async () => {
   files = {
     "/repo/infra/services/shop.yaml": manifest("shop"),
     "/repo/infra/environments/local/services/blog.json": manifest(
