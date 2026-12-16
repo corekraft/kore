@@ -3,6 +3,7 @@ import {
   identityTrailer,
   patternFailures,
   safetyTrailer,
+  strongestPattern,
 } from "./safety-pattern.js";
 
 test("the safety pattern is read from the Safety-pattern trailer of the head commit", () => {
@@ -251,4 +252,54 @@ test("with the identity source on, a change of only tests, docs and .github/ pat
       identity: { test: undefined },
     }),
   ).toEqual([]);
+});
+
+test("a commit with no trailer is named by the owner the caller gives, not as the head commit", () => {
+  expect(
+    patternFailures({
+      pattern: undefined,
+      changedPaths: ["src/app.ts"],
+      newFlags: [],
+      owner: "this commit",
+    }),
+  ).toEqual([
+    "this commit has no Safety-pattern trailer; add one of no-behaviour-change, feature-flagged, dark-launched, expand-contract, branch-by-abstraction",
+  ]);
+});
+
+test("a missing Identity-test trailer names the owner the caller gives", () => {
+  expect(
+    patternFailures({
+      pattern: "no-behaviour-change",
+      changedPaths: ["src/scheme.ts", "src/scheme.spec.ts"],
+      newFlags: [],
+      identity: { test: undefined },
+      owner: "this commit",
+    }),
+  ).toEqual([
+    "no-behaviour-change changed src/scheme.ts, which is not a test or a doc, and this commit has no Identity-test trailer; add the trailer Identity-test: <path of a test file this change adds or changes>",
+  ]);
+});
+
+test("the strongest pattern of a list puts expand-contract first, then branch-by-abstraction, dark-launched, feature-flagged and no-behaviour-change", () => {
+  expect(strongestPattern(["no-behaviour-change", "feature-flagged"])).toBe(
+    "feature-flagged",
+  );
+  expect(strongestPattern(["feature-flagged", "dark-launched"])).toBe(
+    "dark-launched",
+  );
+  expect(strongestPattern(["dark-launched", "branch-by-abstraction"])).toBe(
+    "branch-by-abstraction",
+  );
+  expect(
+    strongestPattern([
+      "expand-contract",
+      "branch-by-abstraction",
+      "no-behaviour-change",
+    ]),
+  ).toBe("expand-contract");
+});
+
+test("the strongest pattern of no patterns is none", () => {
+  expect(strongestPattern([])).toBeUndefined();
 });

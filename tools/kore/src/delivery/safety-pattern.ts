@@ -5,6 +5,14 @@ const ACCEPTED_PATTERNS: readonly string[] = [
   ...SAFETY_PATTERNS,
   "branch-by-abstraction",
 ];
+const STRENGTH: readonly string[] = [
+  "no-behaviour-change",
+  "feature-flagged",
+  "dark-launched",
+  "branch-by-abstraction",
+  "expand-contract",
+];
+const HEAD_COMMIT = "the head commit";
 const TRAILER = /^Safety-pattern:[ \t]*(\S+)[ \t]*$/im;
 const IDENTITY_TRAILER = /^Identity-test:[ \t]*(\S+)[ \t]*$/im;
 const TEST_FILE = [
@@ -19,6 +27,18 @@ export interface PatternInput {
   changedPaths: string[];
   newFlags: string[];
   identity?: { test: string | undefined } | undefined;
+  owner?: string | undefined;
+}
+
+export function strongestPattern(patterns: string[]): string | undefined {
+  return patterns.reduce<string | undefined>(
+    (strongest, pattern) =>
+      strongest === undefined ||
+      STRENGTH.indexOf(pattern) > STRENGTH.indexOf(strongest)
+        ? pattern
+        : strongest,
+    undefined,
+  );
 }
 
 export function safetyTrailer(message: string): string | undefined {
@@ -31,9 +51,10 @@ export function identityTrailer(message: string): string | undefined {
 
 export function patternFailures(input: PatternInput): string[] {
   const { pattern, changedPaths, newFlags, identity } = input;
+  const owner = input.owner ?? HEAD_COMMIT;
   if (pattern === undefined) {
     return [
-      `the head commit has no Safety-pattern trailer; add one of ${ACCEPTED_PATTERNS.join(", ")}`,
+      `${owner} has no Safety-pattern trailer; add one of ${ACCEPTED_PATTERNS.join(", ")}`,
     ];
   }
   if (!ACCEPTED_PATTERNS.includes(pattern)) {
@@ -56,7 +77,7 @@ export function patternFailures(input: PatternInput): string[] {
     );
   }
   if (pattern === "no-behaviour-change") {
-    failures.push(...noBehaviourChangeFailures(changedPaths, identity));
+    failures.push(...noBehaviourChangeFailures(changedPaths, identity, owner));
   }
   return failures;
 }
@@ -64,6 +85,7 @@ export function patternFailures(input: PatternInput): string[] {
 function noBehaviourChangeFailures(
   changedPaths: string[],
   identity: PatternInput["identity"],
+  owner: string,
 ): string[] {
   const others = changedPaths.filter(
     (path) =>
@@ -81,7 +103,7 @@ function noBehaviourChangeFailures(
   const changed = `no-behaviour-change changed ${others.join(", ")}, which ${others.length === 1 ? "is" : "are"} not a test or a doc, and`;
   if (identity.test === undefined) {
     return [
-      `${changed} the head commit has no Identity-test trailer; add the trailer Identity-test: <path of a test file this change adds or changes>`,
+      `${changed} ${owner} has no Identity-test trailer; add the trailer Identity-test: <path of a test file this change adds or changes>`,
     ];
   }
   if (!TEST_FILE.some((pattern) => pattern.test(identity.test ?? ""))) {
