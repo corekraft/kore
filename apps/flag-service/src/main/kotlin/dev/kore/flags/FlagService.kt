@@ -26,6 +26,7 @@ class FlagService(
         caller.require(Role.PLATFORM_AGENT)
         val key = requireKey(idempotencyKey)
         val body = parse(rawBody)
+        val reason = reason(body)
         val source = body.path("source").let { if (it.isMissingNode) "file" else text(body, "source") }
         if (source != "file" && source != "service") {
             throw ApiException(HttpStatus.BAD_REQUEST, "FIELD_INVALID", "The field \"source\" must be \"file\" or \"service\".", detail = mapOf("source" to source))
@@ -54,7 +55,7 @@ class FlagService(
             Written(
                 Outcome(HttpStatus.CREATED, response),
                 ChangeRow(
-                    app, flag, "declare", now, caller, "declared from the release manifest", null, null, null, 0, 1,
+                    app, flag, "declare", now, caller, reason, null, null, null, 0, 1,
                     key, requestHash, 201, response,
                 ),
             )

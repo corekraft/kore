@@ -67,7 +67,7 @@ abstract class ApiTest {
     protected fun declareFlag(flag: String, source: String = "service", app: String = this.app, digest: String = "sha256:aaa") =
         request(
             "PUT", "/api/v1/apps/$app/flags/$flag", PLATFORM,
-            """{"kind":"staged","source":"$source","owner":"undercurrent-lead","safety_pattern":"dark-launch","expires_on":"2099-01-01","digest":"$digest"}""",
+            """{"kind":"staged","source":"$source","reason":"declare the flag from the release manifest","owner":"undercurrent-lead","safety_pattern":"dark-launch","expires_on":"2099-01-01","digest":"$digest"}""",
             "declare-$app-$flag",
         ).also { check(it.status() == 201) { it.text() } }
 

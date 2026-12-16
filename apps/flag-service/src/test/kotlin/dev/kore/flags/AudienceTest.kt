@@ -127,4 +127,22 @@ class AudienceTest : ApiTest() {
 
         assertFalse(output.all.contains("user-log-needle"))
     }
+
+    @Test
+    fun `an audience call without a reason is refused, and a reason is recorded with who and when`() {
+        declareFlag("screen")
+        val endsAt = clock.instant().plusSeconds(3600)
+        val missing = request("PUT", "/api/v1/apps/$app/flags/screen/audience", PLATFORM, """{"base_revision":1,"user":"user-a","ends_at":"$endsAt"}""", "no-reason")
+        val blank = request("PUT", "/api/v1/apps/$app/flags/screen/audience", PLATFORM, """{"base_revision":1,"reason":"  ","user":"user-a","ends_at":"$endsAt"}""", "blank-reason")
+
+        assertEquals(listOf(422, 422), listOf(missing.status(), blank.status()))
+        assertEquals(listOf("REASON_REQUIRED", "REASON_REQUIRED"), listOf(missing.code(), blank.code()))
+        assertEquals(0, jdbc.sql("SELECT count(*) FROM audiences WHERE app = :app").param("app", app).query(Int::class.java).single())
+
+        nameUser("screen", "user-a", 1)
+        val row =
+            jdbc.sql("SELECT reason, actor, at IS NOT NULL FROM changes WHERE app = :app AND kind = 'audience'").param("app", app)
+                .query { rs, _ -> Triple(rs.getString(1), rs.getString(2), rs.getBoolean(3)) }.single()
+        assertEquals(Triple("name the user of the first proof", "platform-agent-test", true), row)
+    }
 }

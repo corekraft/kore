@@ -12,7 +12,7 @@ holds the decision. The paths and table names come from that ADR.
 ## Calls
 
 All writes need the header `Idempotency-Key`. A stage change needs `base_revision`.
-Each call needs the header `Authorization: Bearer <key>`.
+Each call needs the header `Authorization: Bearer <key>`. Each call that changes state needs a `reason`, which `changes` records.
 
 | Call                                           | Role                                       |
 | ---------------------------------------------- | ------------------------------------------ |

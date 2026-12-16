@@ -5,7 +5,7 @@ import org.junit.jupiter.api.Test
 
 class DeclareFlagTest : ApiTest() {
     private val declaration =
-        """{"kind":"staged","source":"service","owner":"undercurrent-lead","safety_pattern":"dark-launch","expires_on":"2099-01-01","digest":"sha256:aaa"}"""
+        """{"kind":"staged","source":"service","reason":"declare the flag from the release manifest","owner":"undercurrent-lead","safety_pattern":"dark-launch","expires_on":"2099-01-01","digest":"sha256:aaa"}"""
 
     @Test
     fun `declare creates a flag at stage 0 and writes who, when, why and the proof`() {
@@ -22,7 +22,7 @@ class DeclareFlagTest : ApiTest() {
                 .param("app", app)
                 .query { rs, _ -> listOf(rs.getString("kind"), rs.getString("actor"), rs.getString("role"), rs.getString("reason"), rs.getString("proof"), rs.getBoolean("has_time"), rs.getInt("to_stage")) }
                 .single()
-        assertEquals(listOf("declare", "platform-agent-test", "platform-agent", "declared from the release manifest", null, true, 0), change)
+        assertEquals(listOf("declare", "platform-agent-test", "platform-agent", "declare the flag from the release manifest", null, true, 0), change)
     }
 
     private fun changeCount() =
@@ -153,5 +153,19 @@ class DeclareFlagTest : ApiTest() {
         assertEquals(422, result.status())
         assertEquals("KIND_NOT_BUILT", Regex("\"code\":\"([A-Z_]+)\"").find(result.text())!!.groupValues[1])
         assertEquals(0, flagCount())
+    }
+
+    @Test
+    fun `a declare without a reason is refused with REASON_REQUIRED and changes nothing`() {
+        val missing = request("PUT", "/api/v1/apps/$app/flags/a", PLATFORM, declaration.replace("\"reason\":\"declare the flag from the release manifest\",", ""), "k1")
+        val blank = request("PUT", "/api/v1/apps/$app/flags/b", PLATFORM, declaration.replace("declare the flag from the release manifest", " "), "k2")
+
+        assertEquals(listOf(422, 422), listOf(missing.status(), blank.status()))
+        assertEquals(
+            """{"code":"REASON_REQUIRED","message":"Every change needs a reason. Send the text field \"reason\".","retry":false,"detail":{}}""",
+            missing.text(),
+        )
+        assertEquals(0, flagCount())
+        assertEquals(0, changeCount())
     }
 }
