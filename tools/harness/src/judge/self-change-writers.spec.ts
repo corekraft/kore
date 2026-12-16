@@ -10,6 +10,8 @@ import {
 } from "./self-change.js";
 import { MemoryFileSystem } from "../testing/index.js";
 
+vi.mock("../cli/index.js", () => ({ run: vi.fn() }));
+
 vi.mock("./self-change-flag.js");
 vi.mock("./change-authors.js");
 

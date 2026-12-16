@@ -1,8 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { FakeRunner } from "../testing/index.js";
 import { JudgeError } from "../judge/index.js";
 import type { Run } from "./section.js";
 import { postEvidenceStatus, stateOf, type StatusInput } from "./status.js";
+
+vi.mock("../cli/index.js", () => ({ run: vi.fn() }));
 
 const HEAD = "0123456789abcdef0123456789abcdef01234567";
 const DIGEST = `sha256:${"a".repeat(64)}`;

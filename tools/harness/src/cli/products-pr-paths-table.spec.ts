@@ -1,6 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { testHarness } from "../testing/index.js";
 import { run } from "./cli.js";
+
+vi.mock("../cli/index.js", () => ({ run: vi.fn() }));
 
 const REPO = "corekraft/kore";
 

@@ -3,6 +3,8 @@ import { RootedMemoryFileSystem } from "../testing/index.js";
 import { lightPathFlagOn } from "./light-path-flag.js";
 import { localFlagOn } from "./local-flag.js";
 
+vi.mock("../cli/index.js", () => ({ run: vi.fn() }));
+
 vi.mock("./local-flag.js");
 
 const FS = new RootedMemoryFileSystem("/repo");

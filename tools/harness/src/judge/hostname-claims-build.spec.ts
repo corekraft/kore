@@ -8,6 +8,8 @@ import {
 } from "./hostname-claims-build.js";
 import { JudgeError } from "./errors.js";
 
+vi.mock("../cli/index.js", () => ({ run: vi.fn() }));
+
 vi.mock("../testing/index.js", () => ({
   cleanGitEnv: () =>
     Object.fromEntries(
