@@ -30,4 +30,17 @@ class StartupTest {
         assertEquals(false, subjects.ref("a").contentEquals(subjects.ref("b")))
         assertEquals(32, subjects.ref("a").size)
     }
+
+    @Test
+    fun `a roles row with the role app and no app refuses to start`() {
+        val file = java.nio.file.Files.createTempFile("roles", ".yaml")
+        java.nio.file.Files.writeString(file, "rows:\n  - {actor: some-app, role: app, key_sha256: aa}\n")
+
+        val error =
+            assertThrows(IllegalStateException::class.java) {
+                Callers("file:$file", org.springframework.core.io.DefaultResourceLoader())
+            }
+
+        assertEquals("roles.yaml row some-app has the role app and names no app. Add the field app.", error.message)
+    }
 }

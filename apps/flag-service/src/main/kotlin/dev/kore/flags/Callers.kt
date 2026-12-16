@@ -30,11 +30,16 @@ class Callers(
             listed.map { entry ->
                 val row = entry as Map<*, *>
                 val label = row["role"].toString()
+                val actor = row["actor"].toString()
+                val app = row["app"]?.toString()
+                check(label != Role.APP.label || !app.isNullOrBlank()) {
+                    "roles.yaml row $actor has the role app and names no app. Add the field app."
+                }
                 Row(
-                    actor = row["actor"].toString(),
+                    actor = actor,
                     role = Role.entries.firstOrNull { it.label == label }
                         ?: error("roles.yaml names the unknown role \"$label\"; use one of ${Role.entries.map { it.label }}"),
-                    app = row["app"]?.toString(),
+                    app = app,
                     keyDigest = hexToBytes(row["key_sha256"].toString()),
                 )
             }
