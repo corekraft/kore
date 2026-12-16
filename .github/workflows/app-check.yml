@@ -1,5 +1,10 @@
 on:
   workflow_call:
+    inputs:
+      platform_sha:
+        description: The 40-character kore commit the caller pins this workflow at, the same value as in its uses line
+        required: true
+        type: string
 
 permissions: {}
 
@@ -9,13 +14,13 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: read
-      id-token: write
     env:
       MISE_TASK_RUN_AUTO_INSTALL: "false"
       APP: ${{ github.workspace }}/app
       KORE: ${{ github.workspace }}/platform/tools/kore/dist/src/cli/cli.js
       BASE_SHA: ${{ github.event.pull_request.base.sha }}
       HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      PLATFORM_SHA: ${{ inputs.platform_sha }}
     steps:
       - name: Refuse a caller that is not a pull request
         env:
@@ -26,40 +31,37 @@ jobs:
             echo "app-check runs only for a pull_request event, but its caller ran on the event \"$EVENT\" with the base \"$BASE_SHA\" and the head \"$HEAD_SHA\", so nothing is checked. Call the workflow from a pull_request event, then rerun it." >&2
             exit 1
           fi
-      - name: Resolve the platform commit from this workflow's own identity
-        id: platform
-        run: |
-          set -euo pipefail
-          workflow="corekraft/kore/.github/workflows/app-check.yml"
-          if [[ -z "${ACTIONS_ID_TOKEN_REQUEST_URL:-}" || -z "${ACTIONS_ID_TOKEN_REQUEST_TOKEN:-}" ]]; then
-            echo "app-check cannot read its own platform commit: this job has no OIDC token. Grant id-token: write to the job that calls $workflow, then rerun the workflow." >&2
-            exit 1
-          fi
-          token="$(curl -fsS -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL" | jq -r .value)"
-          claims="${token#*.}"
-          claims="$(tr '_-' '/+' <<< "${claims%%.*}")"
-          while (( ${#claims} % 4 )); do claims+="="; done
-          claims="$(base64 -d <<< "$claims")"
-          ref="$(jq -r '.job_workflow_ref // ""' <<< "$claims")"
-          sha="$(jq -r '.job_workflow_sha // ""' <<< "$claims")"
-          if [[ "$ref" != "$workflow@"* || ! "$sha" =~ ^[0-9a-f]{40}$ ]]; then
-            echo "app-check cannot check out the platform: its OIDC token names workflow '$ref' at '$sha', not a 40-character commit of $workflow. Call it as $workflow@<full commit SHA>, then rerun the workflow." >&2
-            exit 1
-          fi
-          echo "sha=$sha" >> "$GITHUB_OUTPUT"
-      - name: Check out the platform at the commit the caller pinned
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          repository: corekraft/kore
-          ref: ${{ steps.platform.outputs.sha }}
-          path: platform
-          persist-credentials: false
       - name: Check out the application at the head commit of the pull request
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           path: app
           fetch-depth: 0
+          persist-credentials: false
+      - name: Check that the pinned platform commit is the one the caller's workflow files pin
+        run: |
+          set -euo pipefail
+          if [[ ! "$PLATFORM_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "app-check needs the input platform_sha to be a 40-character kore commit, but it is \"$PLATFORM_SHA\", so nothing is checked. Pass the same commit that the uses line of the caller names, then rerun the workflow." >&2
+            exit 1
+          fi
+          pins="$(grep -rhoE 'corekraft/kore/\.github/workflows/app-check\.yml@[^[:space:]"'"'"']+' "$APP/.github/workflows" 2> /dev/null || true)"
+          count="$(grep -c . <<< "$pins" || true)"
+          if [[ "$count" != "1" ]]; then
+            echo "app-check found $count pins of corekraft/kore/.github/workflows/app-check.yml in the workflow files of the application, not one, so nothing is checked. Keep exactly one such uses line, then rerun the workflow. Pins found: ${pins:-none}" >&2
+            exit 1
+          fi
+          pinned="${pins##*@}"
+          if [[ "$pinned" != "$PLATFORM_SHA" ]]; then
+            echo "app-check: the caller's uses line pins app-check.yml at $pinned, but its input platform_sha is $PLATFORM_SHA, so nothing is checked. Set platform_sha to the commit of the uses line, then rerun the workflow." >&2
+            exit 1
+          fi
+      - name: Check out the platform at the commit the caller pinned
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: corekraft/kore
+          ref: ${{ inputs.platform_sha }}
+          path: platform
           persist-credentials: false
       - name: Install the platform's pinned tools
         uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b
