@@ -159,9 +159,7 @@ accepted ADR, so not yet a capability
   ([Platform readiness manifest, evidence, and the closing gate](decisions/0067-platform-readiness-manifest-and-evidence.md#decision);
   [AGENTS.md](../../principles/platform/README.md), Fail closed).
 - **Acting on the current kube context.** Every kubectl and Helm call names the
-  overlay's configured context
-  ([Safety principles](../../principles/safety/README.md), Read-only by default, explicit to
-  mutate).
+  overlay's configured context.
 - **The rollback decision.** Which release rolls back, and who owns that
   rollback, are Platform releases'
   ([Platform releases reach vps by a recorded rollout and roll back by revert](../platform-releases/decisions/0150-platform-releases-reach-vps-by-a-recorded-rollout-and-roll-back-by-revert.md),
@@ -231,9 +229,7 @@ accepted ADR, so not yet a capability
   ([Own runtime-installed CRDs by API group, and audit them in status](decisions/0057-runtime-crd-ownership.md#decision);
   [AGENTS.md](../../principles/platform/README.md), One owner per resource).
 - **Every mutation names its environment and configured context.** No kubectl or
-  Helm call falls back to the current context
-  ([Safety principles](../../principles/safety/README.md), Read-only by default, explicit to
-  mutate; enforced by `kubectl-context` and `helm-context`).
+  Helm call falls back to the current context.
 - **The catalog is validated before any release is installed.** A failure is
   deterministic and comes before any mutation
   ([Safety principles](../../principles/safety/README.md), Validate before touching a cluster).

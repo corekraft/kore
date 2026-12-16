@@ -291,9 +291,7 @@ unless it restates a rule cited beside it.
 - **Trust changes are explicit.** `kore trust install` and `kore dns install`
   are named, confirmed host changes, each with its environment; nothing else
   edits the host's trust store or resolver
-  ([Issue the local TLS certificate before installing the Gateway](decisions/0013-local-tls-before-gateway.md#decision);
-  [AGENTS.md](../../principles/safety/README.md), Read-only by default, explicit to
-  mutate).
+  ([Issue the local TLS certificate before installing the Gateway](decisions/0013-local-tls-before-gateway.md#decision)).
 - **One owner per CA.** Locally `kore trust install` owns `kore-local-ca`; on
   vps the `platform-certificate` chart does, and validation refuses both at
   once

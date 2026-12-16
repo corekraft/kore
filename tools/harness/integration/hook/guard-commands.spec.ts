@@ -6,35 +6,12 @@ import {
   blocked,
   type Result,
 } from "../../src/testing/index.js";
-it("kubectl-context: kubectl without --context is blocked", async () => {
-  blocked(await bash("kubectl get pods"), "kubectl-context");
-  blocked(await bash("cd x && kubectl apply -f a.yaml"), "kubectl-context");
-  blocked(await bash("KUBECONFIG=a kubectl get ns"), "kubectl-context");
-});
-
-it("kubectl-context: explicit context passes in both spellings", async () => {
+it("kubectl and helm run with or without a named context", async () => {
+  allowed(await bash("kubectl get pods"));
+  allowed(await bash("cd x && kubectl apply -f a.yaml"));
   allowed(await bash("kubectl get pods --context kore-local"));
-  allowed(await bash("kubectl --context=kore-local get pods"));
-});
-
-it("kubectl-context: commands that never reach a cluster pass", async () => {
-  allowed(await bash("kubectl config get-contexts"));
-  allowed(await bash("kubectl version --client"));
-  allowed(await bash('echo "kubectl get pods"'));
-});
-
-it("helm-context: cluster-touching helm without --kube-context is blocked", async () => {
-  blocked(await bash("helm upgrade --install a ./chart"), "helm-context");
-  blocked(await bash("helm list -A"), "helm-context");
-});
-
-it("helm-context: explicit context and offline subcommands pass", async () => {
-  allowed(
-    await bash("helm upgrade --install a ./chart --kube-context kore-local"),
-  );
-  allowed(await bash("helm template a ./chart"));
-  allowed(await bash("helm lint ./chart"));
-  allowed(await bash("helm dependency update ./chart"));
+  allowed(await bash("helm upgrade --install a ./chart"));
+  allowed(await bash("helm list -A --kube-context kore-local"));
 });
 
 it("destructive: k3d cluster delete is blocked in any argument order and for any cluster", async () => {

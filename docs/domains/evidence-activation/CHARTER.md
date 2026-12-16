@@ -257,8 +257,7 @@ activates a flag in another ([Live proofs run on kore-vps, top cross-domain prod
   [Guardrails change automatically and activate with approval](../factory/decisions/0080-guardrails-change-freely-activate-with-approval.md)).
 - **Reading never mutates.** `flag audit`, `flag progress`, `proof rehearse` and
   `proof slots` change nothing. `flag activate` names the environment it
-  mutates ([Safety principles](../../principles/safety/README.md), Read-only by default,
-  explicit to mutate).
+  mutates.
 - **An outcome issue closes on recorded proof.** Activation work uses `Refs`
   until its green run is recorded
   ([Changes principles](../../principles/changes/README.md), Refs until green;

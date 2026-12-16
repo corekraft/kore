@@ -145,8 +145,7 @@ built and grounded in AGENTS.md rules, but it is not a capability yet.
   [AGENTS.md](../../principles/platform/README.md), Coordinate upstream tools, never reimplement
   them).
 - **Acting on the current kube context.** A mutation never falls back to the
-  current context ([Safety principles](../../principles/safety/README.md), Read-only by
-  default, explicit to mutate).
+  current context.
 - **A daemon, a server or an interactive shell.** The CLI runs one command and
   exits. A long-running mode, an interactive prompt beyond a consent gate, or
   shell completion is not offered today; each would come as a filed capability
@@ -223,11 +222,9 @@ built and grounded in AGENTS.md rules, but it is not a capability yet.
   repository's configuration before it runs, so a failure is deterministic and
   comes before any mutation ([Safety principles](../../principles/safety/README.md), Validate before touching a
   cluster).
-- **Read-only by default, explicit to mutate.** `doctor`, `validate`, `status`
+- **A read never mutates, and a mutation names its target.** `doctor`, `validate`, `status`
   and `journal` never mutate; every mutation names its environment and its
-  configured context, never the current one
-  ([Safety principles](../../principles/safety/README.md), Read-only by default, explicit to
-  mutate; enforced by `kubectl-context` and `helm-context`).
+  configured context, never the current one.
 - **Consent before destruction.** A destructive action asks for consent, and
   one that destroys retained data asks a second time; the CLI keeps these gates
   ([Safety principles](../../principles/safety/README.md), Destruction requires consent, data

@@ -7,7 +7,6 @@ import {
 } from "./guard-guardrails.js";
 import {
   checkAgentStart,
-  checkContext,
   checkDestructive,
   checkEvidenceStatus,
   checkIdeaIssueBody,
@@ -38,7 +37,6 @@ vi.mock("./guard-guardrails.js", () => ({
 vi.mock("./guard-ruleset.js", () => ({ checkRulesetSyncBash: vi.fn() }));
 vi.mock("./guard-commands.js", () => ({
   checkAgentStart: vi.fn(),
-  checkContext: vi.fn(),
   checkHcWrite: vi.fn(),
   checkDestructive: vi.fn(),
   checkEvidenceStatus: vi.fn(),
@@ -89,7 +87,6 @@ beforeEach(() => {
     checkGuardrailBash,
     checkRulesetSyncBash,
     checkAgentStart,
-    checkContext,
     checkDestructive,
     checkEvidenceStatus,
     checkIdeaIssueBody,
@@ -172,10 +169,10 @@ describe("checkBashSegment rules", () => {
   });
 
   it("keeps the rule's null as no finding, and reports only the rules that fire", async () => {
-    vi.mocked(checkContext).mockReturnValue(hit("context"));
-    const findings = await checkBashSegment(["kubectl", "get", "pods"], ctx);
+    vi.mocked(checkDestructive).mockReturnValue(hit("destructive"));
+    const findings = await checkBashSegment(["tofu", "destroy"], ctx);
     expect(findings.filter((finding) => finding !== null)).toEqual([
-      hit("context"),
+      hit("destructive"),
     ]);
   });
 

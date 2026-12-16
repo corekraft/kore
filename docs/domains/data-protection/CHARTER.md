@@ -252,13 +252,10 @@ Commands).
 - **Reporting is read-only and gates nothing.** The freshness row reads
   manifest metadata and `kubectl get` only, never decrypts, and changes neither
   the exit code nor the admission gate
-  ([Safety principles](../../principles/safety/README.md), Read-only by default, explicit to
-  mutate;
-  [Report backup freshness against the recovery point objective](decisions/0074-backup-freshness-row.md#decision)).
+  ([Report backup freshness against the recovery point objective](decisions/0074-backup-freshness-row.md#decision)).
 - **Every mutation names its environment.** Export and restore take
   `--environment` and run against its configured context, never the current
-  one ([Safety principles](../../principles/safety/README.md), Read-only by default, explicit
-  to mutate).
+  one.
 - **Upstream tools do the work.** `pg_dump`, `psql` and `age` run through the
   one injectable runner; kore streams between them
   ([Code principles](../../principles/code/README.md), Side effects behind an interface;
