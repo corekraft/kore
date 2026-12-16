@@ -45,7 +45,7 @@ A mirror that stops therefore stops every advance. The mirror could also clear t
 
 ### Part A
 
-Part A blocks every app-flag stage advance while `hold all` stands. It has the confirmation of owner-main, a session that speaks for the owner. The service refuses `advance`, `retry`, a new audience member and `declare` with the code `HOLD_ALL`.
+Part A blocks every app-flag stage advance while `hold all` stands. It has the confirmation of owner-main, a session that speaks for the owner. The service refuses `advance`, `retry`, `import`, a new audience member and `declare` with the code `HOLD_ALL`.
 
 ### Part B of hold all
 

@@ -10,7 +10,7 @@ last-verified: 2026-12-16
 
 Feature flagging is an actual service. An app flag turns a feature on for one named user, then a named group, then a percentage of users, then all users. The flag service holds the state of each flag, its stages, its holds and its history in database tables. An API creates, reads, changes and stages a flag, for agents and for people. Each stage records its proof, and the service refuses the next stage without that proof.
 
-The owner set this target on the first pull request, which proposed state in a git file. The owner's words are:
+Owner-main read the owner's words as this target on the first pull request, which proposed state in a git file. The owner's words are:
 
 > it should be api driven.. maybe even db tables like an actual service
 
@@ -81,7 +81,7 @@ The build exception is a sentence of [Feature flagging is a service with an API 
 - A caller with no targeting key reads off for stages 1 to 3.
 - An app keeps the last good answer for 15 minutes at most. After that, and before its first good answer, a flag reads off. Every flag defaults to off in code.
 - No app holds a git credential or a cluster credential for flag state. A call to the service changes state.
-- Each write takes an `Idempotency-Key`. A stage change takes a `base_revision`. Each refusal has a code and never gives status 200.
+- Each write takes an `Idempotency-Key` and a `reason`. A write with no reason gives `REASON_REQUIRED`. A stage change takes a `base_revision`. Each refusal has a code and never gives status 200.
 - Proof comes from platform evidence. A series that an app reports about itself is diagnostic. It can stop a stage. It never advances one.
 - An inconclusive comparison means wait. It never means advance.
 - No code that turns an app flag on ships before the decision package of Step 0 merges.
@@ -137,13 +137,12 @@ Done when:
 - Each open check has a comment with its answer on the first issue.
 - The plan has no item that waits for the owner. The exceptions are the items that Rules For Every Step lists as off and the items of What Stays Open.
 - Step 7 names the flag that Step 0 chose.
-- The context-map item may stay open. It blocks no step.
 
 ### Step 1: Local Pre-Checks
 
 After this step the lane has checked two facts. A later step relies on them.
 
-- [ ] Check on a local Keycloak that the `sub` of a user equals the identifier that the test-user code reads. The check output names the user by the first 12 characters of its `subject_ref`, never by the raw `sub`.
+- [ ] Check on a local Keycloak that the `sub` of a user equals the identifier that the test-user code reads. The check prints only equal or different. It prints no `sub` and no name of the user.
 - [ ] Check that the pinned Java OFREP provider reaches `/ofrep/v1` of a local service stub with a static key header. It must handle a 404, a 401 and a 503.
 - [ ] Check that the BFF can send the `sub` as the targeting key and no other field.
 
@@ -253,8 +252,14 @@ The interim route of the comment of owner-main of 2026-12-16 stays as it is. Thi
 
 - [ ] Add the `staged` rollout kind to the flags manifest, and the field `source`. The kind `canary` stays refused.
 - [ ] Make the Undercurrent feature that Step 0 names read the flag through the BFF wrapper. Undercurrent is another repository, so the feature needs a template change and a lock bump.
-- [ ] Post the stage 0 record before the advance to stage 1.
-- [ ] Run the live proof in local with a user that the run makes in a throwaway realm and deletes in the same run.
+- [ ] Follow this order:
+  1. Post the stage 0 record.
+  2. Put the named user in the audience.
+  3. Run the live proof in local.
+  4. Post the live-run record.
+  5. Call `advance` to stage 1.
+- [ ] The live run happens at stage 0. The audience names the user, so the flag is on for that user only.
+- [ ] Run the live proof in local with two users that the run makes in a throwaway realm. The run deletes both in the same run.
 
 Done when:
 
@@ -327,6 +332,7 @@ Done when:
 After this step the service runs on kore-nonprod and its tables survive a loss.
 
 - [ ] Declare the Keycloak clients and the API key of the service for kore-nonprod through Identity in git. Argo CD applies them. No agent creates them by hand.
+- [ ] Point the loop of `flag app hold-sync` at the service on kore-nonprod. The loop runs on the host `kore-agent-runner`.
 - [ ] Turn on the platform flag `flag-service` on kore-nonprod only through `harness flag activate`, after a recorded live-run outcome.
 - [ ] Turn on `database-backups` for the flag database and point it at a real target. The present target is the placeholder `https://s3.example.com`.
 - [ ] Run one restore proof. The row counts and the last `row_hash` must be equal before and after.
@@ -409,6 +415,7 @@ Each item below says what version 1 does until someone answers it, or which step
 - **The fail-closed sentence.** If the principles review refuses the named exception, the sentence of [Fail closed](../../docs/principles/platform/fail-closed.md) changes through that review.
 - **A Keycloak client.** A client in our own realm is not an account in the sense of [The owner keeps only money](../../docs/decisions/0222-the-owner-keeps-only-money.md). This is the reading of an advisor, and the lead and the owner can still correct it.
 - **Backup money.** Step 10 asks only if the dump passes the free 10 GB or the ceiling.
+- **The live check on kore-nonprod.** Step 11 stays off until the owner answers, as Rules For Every Step says.
 - **The production named user.** A production sign-in account is money or an account. The owner decides. This item holds back Step 11 for production and nothing else.
 - **Kore itself.** Does the deferral of Kore's own flags satisfy the target? The owner decides.
 - **The return time.** What follows when the platform agent does not return a refuted stage within the time that the return rule sets? Version 1 raises a notify-only alert. The owner decides whether a stronger action follows. This item holds back no step.
@@ -420,7 +427,7 @@ Each item below says what version 1 does until someone answers it, or which step
   - Version 1 default: no step builds the source. Stages 1 and 2 rest on the hard rules and the manual check. No flag advances from stage 3 to stage 4.
 - **The hold mirror limit.** The mirror could clear the `hold all` row. Version 1 accepts the limit and the service answers `HOLD_UNKNOWN` when the mirror is silent.
 - **The trigger until the role split.** Until `database-role-split` is on, the owner role can drop the trigger on `changes`. The hash chain shows it.
-- **The lane proof.** The service proves the client and not the lane. It stores the lane as asserted.
+- **The lane proof.** The service proves the client and its role, from the token. The caller only states the lane or session name, and the service stores it as stated.
 - **The flag owner role of a hosted app.** The brief of the app names it.
 - **Cost.** The least time for one flag is 8 days: four stages of 24 hours on kore-nonprod, then four on kore-prod.
 - **Subject identifiers.** Anyone with realm access can map a subject identifier to a person. A named user leaves the service at the end time or at once by an explicit purge.
@@ -463,7 +470,7 @@ No session answered another question for the owner. The advisor decisions are no
 | How an app reads a flag                                   | OpenFeature with OFREP and a wrapper that keeps the last good answer for 15 minutes.                                                                                                        |
 | What each stage records and who reads it                  | The stage record holds counts and sits in a table. The service reads it and refuses an advance without it.                                                                                  |
 | How treated users compare with the control group          | By user, on platform evidence, once a per-user source exists. Until then the hard rules and a manual check decide stages 1 and 2, and no flag advances from stage 3 to stage 4.           |
-| How an app owner stops a rollout                          | A hold that anyone may place and that the flag owner role, the platform agent or an operator releases. See Step 8.                                                                         |
+| How an app owner stops a rollout                          | Anyone may place a hold. A lane agent releases only a hold that a lane agent placed. Only an operator releases the hold of an operator. Only the owner's comment ends `hold all`. See Step 8. |
 | What `hold all` allows                                    | No advance. An agent may turn a feature off and back on up to its start stage. See the hold ADR.                                                                                            |
 | What a flag answers when the service is down              | The last good answer for 15 minutes, then off. Off before the first good answer.                                                                                                            |
 | How an agent undoes a change                              | One `undo` call. It adds a row and deletes nothing.                                                                                                                                          |

@@ -13,11 +13,11 @@ Refines: [Live proof gates activation, not merge](../../../decisions/0077-live-p
 
 ## Context
 
-The owner rejected the first design of this pull request. That design kept flag state in a file in git and mounted it into the pod. The owner's words are the source of this ADR:
+Owner-main read the owner's words as a rejection of the first design of this pull request. That design kept flag state in a file in git and mounted it into the pod. The owner's words are the source of this ADR:
 
 > it should be api driven.. maybe even db tables like an actual service
 
-The owner set a new target. Feature flagging is an actual service. An API creates, reads, changes and stages a flag, for agents and for people.
+Owner-main read the owner's words as this target: feature flagging is an actual service. An API creates, reads, changes and stages a flag, for agents and for people.
 
 The state, the stages, the holds and the history sit in database tables. The word "maybe" belongs to the tables. They are the starting design, and the lane tests it. The API is not open for discussion.
 
@@ -72,7 +72,9 @@ Version 1 has ten calls. The two reads count as two:
 
 The next step adds `hold`, `resume`, `retry`, `undo` and `restore`. It also adds `POST /apps/{app}/flags/{flag}/import` and `DELETE /subjects/{subject_ref}` for the purge of one subject. Then it adds the audience kinds group and percentage.
 
-Every write takes an `Idempotency-Key` and a `reason`, `declare` and the audience calls included. The call `PUT /hold-all` carries the URL of the comment as its reason. A stage change also takes a `base_revision`. The same key with the same body returns the stored result. The same key with another body gives 409. Every refusal has the shape `{code, message, retry, detail}`.
+Every write takes an `Idempotency-Key` and a `reason`, `declare` and the audience calls included. The call `PUT /hold-all` carries the URL of the comment as its reason. A write with no reason or a blank reason gives `REASON_REQUIRED`. A stage change also takes a `base_revision`.
+
+The same key with the same body returns the stored result. The same key with another body gives 409. Every refusal has the shape `{code, message, retry, detail}`.
 
 ### Who may call
 
@@ -100,7 +102,7 @@ Only the owner's comment ends `hold all`. The service proves the client and not 
 
 Each agent role has one Keycloak client in the platform realm. The client uses the client-credentials grant, and its secret sits in the host's sops store. The launch wrapper mints the token. The agent never holds the cluster secret store.
 
-A person signs in with the device-code grant of one public client, `flags-cli`. The service proves the client and not the lane. It stores the lane name as asserted and never grants a right from it.
+A person signs in with the device-code grant of one public client, `flags-cli`. The service proves the client and its role, from the token. The caller only states the lane or session name, and the service stores it as stated. It never grants a right from the lane name.
 
 A Keycloak client in our own realm commits no money, so it is not an account in the sense of [The owner keeps only money](../../../decisions/0222-the-owner-keeps-only-money.md). Identity declares each client in git, and Argo CD applies it. This ADR adds none on kore-prod. A kore-prod client waits for the production steps, which stay off.
 
@@ -156,7 +158,24 @@ A `return` needs a reason and no proof. A hold never blocks a `return`, and an u
 
 This list is complete for version 1. Every other file links to it.
 
-- Every call: `IDEMPOTENCY_CONFLICT`, `REVISION_MISMATCH`, `ROLE_REFUSED`.
+- Every call:
+  - `ROLE_REFUSED`, as the sections above say.
+  - `KEY_MISSING` when the call carries no API key.
+  - `KEY_UNKNOWN` when the service does not know the API key.
+  - `IDEMPOTENCY_KEY_REQUIRED` when a write has no `Idempotency-Key`.
+  - `IDEMPOTENCY_CONFLICT` when the same `Idempotency-Key` comes with a different body.
+  - `BODY_INVALID` when the body is not valid JSON.
+  - `FIELD_MISSING` when a required field is absent.
+  - `FIELD_INVALID` when a field has a wrong type or value.
+  - `REASON_REQUIRED` when a write has a missing or blank `reason`.
+- A stage change: `REVISION_MISMATCH` when the `base_revision` is not the current revision.
+- `declare` and the flag calls:
+  - `FLAG_NOT_FOUND` when the flag does not exist.
+  - `FLAG_EXISTS` when `declare` names a flag that is already declared.
+  - `SOURCE_IS_FILE` when a call changes a copy with `source: file`, which does not serve.
+- Audience calls:
+  - `AUDIENCE_END_INVALID` when an end time is past or more than 30 days away.
+  - `KIND_NOT_BUILT` when the audience kind is not built in version 1.
 - `advance`: the twelve codes in the list above.
 - `return`: `RETURN_NOT_BACK` when the `to_stage` or the percentage is not lower.
 - `undo`:
@@ -173,6 +192,8 @@ This list is complete for version 1. Every other file links to it.
   - `RESTORE_REFUTED` when the target stage has a refuted record.
 - A test user: `TEST_USER_IN_PROD` for an entry in production, and `TEST_USER_END_TOO_LONG` for an end time over one hour. The field `is_test_user` of the table `audiences` marks a test user.
 - During `hold all`: `HOLD_ALL` for `declare`, `retry`, `import` and an audience change that raises exposure.
+- `retry` and `import`: `HOLD_FLAG` and `HOLD_APP` when a flag hold or an app hold stands.
+- `import`: `IMPORT_HAS_HISTORY` when the flag already has history.
 
 ### Undo
 
