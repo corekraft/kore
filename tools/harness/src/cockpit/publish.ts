@@ -1,5 +1,6 @@
 import type { FileSystem } from "../runtime/index.js";
 import {
+  PlanBlockError,
   planBlockOf,
   type PlanBlock,
   type PlanBlockInput,
@@ -46,11 +47,10 @@ export function dryRunSnapshot(
 export type DryRun =
   { ok: true; stdout: string } | { ok: false; stderr: string[] };
 
-export async function dryRunOf(
-  fs: FileSystem,
-  root: string,
-  observedAt: string,
-): Promise<DryRun> {
+type PlanRead =
+  { ok: true; plans: PlanInput[] } | { ok: false; stderr: string[] };
+
+async function readPlans(fs: FileSystem, root: string): Promise<PlanRead> {
   const services = await serviceNamesOf(fs, root);
   const catalog = await readPlanCatalog(fs, root);
   const plans: PlanInput[] = [];
@@ -81,14 +81,27 @@ export async function dryRunOf(
       throw error;
     }
   }
+  return { ok: true, plans };
+}
+
+export async function dryRunOf(
+  fs: FileSystem,
+  root: string,
+  observedAt: string,
+): Promise<DryRun> {
+  const read = await readPlans(fs, root);
+  if (!read.ok) {
+    return read;
+  }
+  const plans = read.plans;
   let snapshot: Snapshot;
   try {
     snapshot = dryRunSnapshot(observedAt, plans);
   } catch (error) {
-    return {
-      ok: false,
-      stderr: [`${error instanceof Error ? error.message : String(error)}\n`],
-    };
+    if (error instanceof PlanBlockError) {
+      return { ok: false, stderr: [`${error.message}\n`] };
+    }
+    throw error;
   }
   const secrets = findSecrets(snapshot);
   if (secrets.length > 0) {

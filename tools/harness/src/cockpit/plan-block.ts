@@ -26,10 +26,12 @@ export interface PlanBlock {
   steps: PlanBlockStep[];
 }
 
+export class PlanBlockError extends Error {}
+
 export function planBlockOf(input: PlanBlockInput): PlanBlock {
   const reading = readPlan(input.text, new Map());
   if (reading.purpose === null) {
-    throw new Error(
+    throw new PlanBlockError(
       `infra/plans/${input.planFile} has no Purpose section. Add a "## Purpose" heading with a first sentence under it.`,
     );
   }

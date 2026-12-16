@@ -35,6 +35,22 @@ const OTHER = {
   text: "## Purpose\n\nShow the other cockpit.\n\n### Step 0: Keep the plan\n\n- [x] [Shipped](https://github.com/corekraft/kore/issues/5003)\n",
 };
 
+describe("dryRunOf lets a programming error through instead of reporting it as a plan problem", () => {
+  it("rejects with the TypeError when a plan read returns something that is not text", async () => {
+    const fs = {
+      readdir: async () => ["demo.yaml"],
+      readFile: async (path: string) =>
+        path.endsWith("service-plans.txt")
+          ? "demo demo.md\n"
+          : (42 as unknown as string),
+    } as unknown as FileSystem;
+
+    await expect(dryRunOf(fs, "/repo", "2026-12-16T09:00:00Z")).rejects.toThrow(
+      TypeError,
+    );
+  });
+});
+
 describe("dryRunSnapshot prints the plan block of each service that has a plan", () => {
   it("lists each planned service, in the order it was given", () => {
     const snapshot = dryRunSnapshot("2026-12-16T09:00:00Z", [DEMO, OTHER]);
