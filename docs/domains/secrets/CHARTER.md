@@ -214,8 +214,7 @@ items.
   ([Platform principles](../../principles/platform/README.md), One owner per resource;
   [One owner for the token source; rotation rolls consumers](decisions/0075-token-source-has-one-owner-and-rotation-rolls-consumers.md#decision)).
 - **Rotation is explicit.** `--rotate` without `--yes` fails before running
-  anything ([Safety principles](../../principles/safety/README.md), Read-only by default,
-  explicit to mutate; [One owner for the token source; rotation rolls consumers](decisions/0075-token-source-has-one-owner-and-rotation-rolls-consumers.md)).
+  anything ([One owner for the token source; rotation rolls consumers](decisions/0075-token-source-has-one-owner-and-rotation-rolls-consumers.md)).
 - **Rotation reads metadata, never values.** The rotation marker and the
   refresh wait read annotations and status only
   ([One owner for the token source; rotation rolls consumers](decisions/0075-token-source-has-one-owner-and-rotation-rolls-consumers.md#decision)).
@@ -224,9 +223,7 @@ items.
   `ExternalSecret`'s condition, never a bare timeout
   ([Platform principles](../../principles/platform/README.md), It just works; [One owner for the token source; rotation rolls consumers](decisions/0075-token-source-has-one-owner-and-rotation-rolls-consumers.md)).
 - **Every mutation names its environment.** `kore secrets` runs against the
-  environment's configured context, never the current one
-  ([Safety principles](../../principles/safety/README.md), Read-only by default, explicit to
-  mutate).
+  environment's configured context, never the current one.
 - **The guard starts in audit.** `KoreSecrets` ships `dryrun` and reaches
   `deny` only through the promotion procedure
   ([Platform principles](../../principles/platform/README.md), A change activates in stages, each on proof;

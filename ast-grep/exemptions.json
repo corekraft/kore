@@ -7,7 +7,6 @@
   ".claude/evals/principles-review/light-live-caller.diff": "patch, content Kore does not author",
   ".claude/evals/principles-review/light-protected-path.diff": "patch, content Kore does not author",
   ".claude/evals/principles-review/light-rule-error-text.diff": "patch, content Kore does not author",
-  ".claude/evals/principles-review/light-rule-status-mutates.diff": "patch, content Kore does not author",
   ".claude/evals/principles-review/light-startup-default.diff": "patch, content Kore does not author",
   ".claude/evals/principles-review/one-owner.diff": "patch, content Kore does not author",
   ".claude/evals/principles-review/provider-neutral.diff": "patch, content Kore does not author",

@@ -162,9 +162,7 @@ enters `CAPABILITIES.md` only once it is decided ([Each domain keeps its own cha
   [Separate claims from workloads and retain data by default](../../decisions/0003-separate-claims-and-retain-data.md#decision)).
 - **The checks are read-only.** Classifying migrations, the N-1 check and the
   contract checks read the diff and are handed a scratch database; they create
-  and destroy nothing themselves
-  ([Safety principles](../../principles/safety/README.md), Read-only by default, explicit to
-  mutate).
+  and destroy nothing themselves.
 - **Checked before any sync.** A release's migrations are classified and its
   contract declaration checked in the eval, before anything reaches a cluster
   ([Safety principles](../../principles/safety/README.md), Validate before touching a cluster).

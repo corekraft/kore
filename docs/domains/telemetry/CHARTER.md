@@ -240,8 +240,7 @@ refused here: they stay filed.
   ([Platform principles](../../principles/platform/README.md), Pin everything).
 - **Every mutation names its environment and context.** `kore` applies a
   telemetry release to the configured context of the named environment, never the
-  current one ([Safety principles](../../principles/safety/README.md), Read-only by default,
-  explicit to mutate).
+  current one.
 
 ## Owned code
 

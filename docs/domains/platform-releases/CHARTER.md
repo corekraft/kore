@@ -230,8 +230,7 @@ unless it restates a rule cited beside it.
   ([Platform principles](../../principles/platform/README.md), A change activates in stages, each on proof;
   [Live proof gates activation, not merge](../../decisions/0077-live-proof-gates-activation-not-merge.md#decision)).
 - **Status and drift never mutate.** `kore platform status`, the chart version
-  rows and `harness platform rollout-drift` only read
-  ([Safety principles](../../principles/safety/README.md), Read-only by default).
+  rows and `harness platform rollout-drift` only read.
 - **Removing what a flag installed needs consent.** Turning a flag off leaves
   its release in place. Only an explicit uninstall that names the environment
   and the release removes it, under the destructive-consent gate

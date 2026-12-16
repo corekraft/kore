@@ -260,8 +260,7 @@ items.
   ([Platform principles](../../principles/platform/README.md), Pin everything; [The VPS host is converged by an Ansible playbook in the repository](decisions/0141-the-vps-host-is-converged-by-an-ansible-playbook-in-the-repository.md)).
 - **Look before converging.** `mise run vps-check` shows the diff and changes
   nothing; only `mise run vps-apply` converges
-  ([Safety principles](../../principles/safety/README.md), Read-only by default, explicit to
-  mutate; [The VPS host is converged by an Ansible playbook in the repository](decisions/0141-the-vps-host-is-converged-by-an-ansible-playbook-in-the-repository.md)).
+  ([The VPS host is converged by an Ansible playbook in the repository](decisions/0141-the-vps-host-is-converged-by-an-ansible-playbook-in-the-repository.md)).
 - **The tailnet is the only way in.** The firewall drops other inbound
   traffic, never flushes the tables Tailscale, Incus and k3s own, and removes
   itself unless the playbook reconnects
@@ -283,8 +282,7 @@ items.
   [The vps environment targets the persistent k3s node as a managed cluster](decisions/0142-the-vps-environment-targets-the-persistent-k3s-node-as-a-managed-cluster.md#consequences)).
 - **Every mutation names its context.** Kore reaches the node only through
   the context `kore-vps`, never the current one
-  ([Safety principles](../../principles/safety/README.md), Read-only by default, explicit to
-  mutate; [The vps environment targets the persistent k3s node as a managed cluster](decisions/0142-the-vps-environment-targets-the-persistent-k3s-node-as-a-managed-cluster.md)).
+  ([The vps environment targets the persistent k3s node as a managed cluster](decisions/0142-the-vps-environment-targets-the-persistent-k3s-node-as-a-managed-cluster.md)).
 - **Dark until proven.** Every host flag in the vps overlay is off, and turns
   on only through `harness flag activate` after a recorded live-run outcome
   ([Platform principles](../../principles/platform/README.md), A change activates in stages, each on proof;

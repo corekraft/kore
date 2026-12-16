@@ -149,9 +149,7 @@ and the image tag reuse and registry tag pruning that [Worktrees sharing a clust
   writer while it is held
   ([Worktrees sharing a cluster share its locks, tags and forward](decisions/0094-worktrees-sharing-a-cluster-share-its-locks-tags-and-forward.md#decision)).
 - **Every mutation names its environment and its context.** The local context
-  is `k3d-kore-local`, named in the overlay, never the current one
-  ([Safety principles](../../principles/safety/README.md), Read-only by default, explicit to
-  mutate).
+  is `k3d-kore-local`, named in the overlay, never the current one.
 - **The overlay is checked before a cluster is touched.** Schema-check the
   overlay before any cluster command
   ([Safety principles](../../principles/safety/README.md), Validate before touching a cluster).

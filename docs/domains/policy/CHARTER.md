@@ -148,9 +148,7 @@ or it would come as a filed capability request.
   ([A repeatable constraint promotion and rollback procedure](decisions/0072-constraint-promotion-procedure.md#decision)).
 - **A `kore policy` command that changes the cluster.** Not offered: the
   commands run no `kubectl`, `helm` or cluster call
-  ([A repeatable constraint promotion and rollback procedure](decisions/0072-constraint-promotion-procedure.md#decision);
-  [AGENTS.md](../../principles/safety/README.md), Read-only by default, explicit to
-  mutate).
+  ([A repeatable constraint promotion and rollback procedure](decisions/0072-constraint-promotion-procedure.md#decision)).
 - **An exemption that is not reviewed.** Not offered: each exemption from a
   constraint with violations is recorded as a reviewed exception
   ([Gatekeeper policy families ship in audit mode, tested with gator](decisions/0017-gatekeeper-policy-families-audit-first.md#decision)).

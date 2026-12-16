@@ -6,54 +6,6 @@ export { checkHcWrite } from "./guard-role-hc.js";
 export { checkEvidenceStatus } from "./guard-evidence-status.js";
 export { checkRoleComment } from "./guard-role-comment.js";
 
-const KUBECTL_OFFLINE = new Set([
-  "config",
-  "completion",
-  "help",
-  "kustomize",
-  "plugin",
-]);
-const HELM_CLUSTER = new Set([
-  "install",
-  "upgrade",
-  "uninstall",
-  "list",
-  "ls",
-  "status",
-  "rollback",
-  "get",
-  "test",
-  "history",
-]);
-
-export function checkContext(name: string, args: string[]): Finding {
-  if (name === "kubectl") {
-    const sub = firstPositional(args);
-    const offline =
-      !sub ||
-      KUBECTL_OFFLINE.has(sub) ||
-      (sub === "version" && args.includes("--client"));
-    if (!offline && !hasFlag(args, "--context")) {
-      return block(
-        "kubectl-context",
-        "kubectl ran without --context, so it would target whatever context is current. " +
-          "Instead, pass --context with the environment's configured context (for example --context kore-local).",
-      );
-    }
-  }
-  if (name === "helm") {
-    const sub = firstPositional(args);
-    if (sub && HELM_CLUSTER.has(sub) && !hasFlag(args, "--kube-context")) {
-      return block(
-        "helm-context",
-        "helm ran without --kube-context, so it would target whatever context is current. " +
-          "Instead, pass --kube-context with the environment's configured context.",
-      );
-    }
-  }
-  return null;
-}
-
 const destructive = (): Finding =>
   block(
     "destructive",

@@ -104,6 +104,6 @@ it("equals-word: quoted words, assignments, lone =, and [[ ]] tests pass", async
 });
 
 it("bare-glob and equals-word: a blocking rule in the same command still blocks", async () => {
-  blocked(await bash("ls src/*.ts && kubectl get pods"), "kubectl-context");
-  blocked(await bash("echo ==== && kubectl get pods"), "kubectl-context");
+  blocked(await bash("ls src/*.ts && tofu destroy"), "destructive");
+  blocked(await bash("echo ==== && tofu destroy"), "destructive");
 });

@@ -242,9 +242,7 @@ unless it restates a rule cited beside it.
   ([Live proof gates activation, not merge](../../decisions/0077-live-proof-gates-activation-not-merge.md#decision)).
 - **Every mutation names its environment and context.** `kore` applies the Argo
   CD install and each Application to the configured context of the named
-  environment, never the current one
-  ([Safety principles](../../principles/safety/README.md), Read-only by default, explicit to
-  mutate).
+  environment, never the current one.
 - **Pinned versions.** Argo CD, Backstage and the charts they run use exact
   versions from `infra/catalog/versions.yaml` and the catalog's pins
   ([Platform principles](../../principles/platform/README.md), Pin everything).

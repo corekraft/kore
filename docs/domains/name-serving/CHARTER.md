@@ -315,8 +315,7 @@ unless it restates a rule cited beside it.
   ([Platform principles](../../principles/platform/README.md), Applications use
   open standards).
 - **Status, validation and the claim check never mutate.**
-  `hostname-check.ts` reads the working tree and contacts no cluster
-  ([Safety principles](../../principles/safety/README.md), Read-only by default).
+  `hostname-check.ts` reads the working tree and contacts no cluster.
 - **Side effects through the runner.** The gateway code reaches `helm` and
   `kubectl` only through the injectable runner
   ([Code principles](../../principles/code/README.md), Side effects behind an interface).

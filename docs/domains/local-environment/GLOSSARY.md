@@ -22,8 +22,7 @@ glossary's terms link there rather than repeat them.
 
 **Local context**:
 The kube context a local mutation names, `k3d-kore-local`. A mutation names it
-rather than taking the current context
-([Safety principles](../../principles/safety/README.md), Read-only by default, explicit to mutate).
+rather than taking the current context.
 _Avoid_: Current context, default context
 
 **Local up**:

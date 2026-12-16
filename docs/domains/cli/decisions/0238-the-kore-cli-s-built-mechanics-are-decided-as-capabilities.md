@@ -52,9 +52,8 @@ and recovery methods stay in the code.
 - **Named context for a mutation.** A mutating action needs `--environment`,
   and the command is refused without it. The mutation runs under that
   environment's lock, and its journal entry records the overlay's configured
-  kube context. The rule that a mutation names its configured context, never
-  the current one, is in [AGENTS.md](../../../principles/safety/README.md), Read-only by
-  default, explicit to mutate.
+  kube context. A mutation names its configured context, never
+  the current one.
 - **Environment lock.** One mutation at a time per cluster. A mutation takes the
   lock keyed by the cluster name, waits for a live holder, and then refuses
   naming it. An environment with no cluster is keyed by its own name. The wait
