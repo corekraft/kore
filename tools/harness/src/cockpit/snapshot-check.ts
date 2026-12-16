@@ -4,8 +4,6 @@ type Node = Record<string, unknown>;
 
 const SCHEMA: Node = contract;
 
-const LAYOUT = "tools/harness/src/cockpit/snapshot.schema.json";
-
 const KEYWORDS = new Set([
   "$schema",
   "$defs",
@@ -22,7 +20,6 @@ const KEYWORDS = new Set([
   "minimum",
   "maximum",
   "items",
-  "minItems",
   "maxItems",
   "properties",
   "required",
@@ -42,6 +39,18 @@ const FORMATS: Record<string, (value: string) => boolean> = {
     !Number.isNaN(Date.parse(value)),
 };
 
+const PATTERNS = new Map<string, RegExp>([
+  ["^[a-z][a-z0-9-]{0,39}$", /^[a-z][a-z0-9-]{0,39}$/u],
+  [
+    "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z$",
+    /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/u,
+  ],
+  [
+    "^https://github\\.com/[^\\s]+/(issues|pull)/[0-9]+$",
+    /^https:\/\/github\.com\/[^\s]+\/(issues|pull)\/[0-9]+$/u,
+  ],
+]);
+
 const TYPES: Record<string, (value: unknown) => boolean> = {
   string: (value) => typeof value === "string",
   number: (value) => typeof value === "number" && Number.isFinite(value),
@@ -51,8 +60,6 @@ const TYPES: Record<string, (value: unknown) => boolean> = {
   object: isObject,
   array: (value) => Array.isArray(value),
 };
-
-const REF_PREFIX = "#/$defs/";
 
 export function checkSnapshot(text: string): string[] {
   const cap = SCHEMA["x-maxFileBytes"] as number;
@@ -108,6 +115,11 @@ function findUnsupported(
   ) {
     found.push(
       `${path} uses format ${textOf(node["format"])}, which the checker does not read`,
+    );
+  }
+  if (node["pattern"] !== undefined && !PATTERNS.has(textOf(node["pattern"]))) {
+    found.push(
+      `${path} uses pattern ${textOf(node["pattern"])}, which the checker does not read`,
     );
   }
   for (const [name, child] of Object.entries(
@@ -186,7 +198,7 @@ function checkString(
       `${path} is ${length} characters, over the ${maxLength}-character limit. Shorten it.`,
     );
   }
-  if (pattern !== undefined && !new RegExp(pattern, "u").test(value)) {
+  if (pattern !== undefined && !PATTERNS.get(pattern)?.test(value)) {
     errors.push(`${path} does not match ${pattern}.`);
   }
   if (format !== undefined && !FORMATS[format]?.(value)) {
@@ -217,13 +229,7 @@ function checkArray(
   root: Node,
   errors: string[],
 ): void {
-  const minItems = node["minItems"] as number | undefined;
   const maxItems = node["maxItems"] as number | undefined;
-  if (minItems !== undefined && value.length < minItems) {
-    errors.push(
-      `${path} has ${value.length} items, under the ${minItems}-item minimum.`,
-    );
-  }
   if (maxItems !== undefined && value.length > maxItems) {
     errors.push(
       `${path} has ${value.length} items, over the ${maxItems}-item limit.`,
@@ -259,7 +265,7 @@ function checkObject(
       visit(properties[name] as Node, child, childPath, root, errors);
     } else if (node["additionalProperties"] === false) {
       errors.push(
-        `${childPath} is an unknown field. Remove it; the layout is in ${LAYOUT}.`,
+        `${childPath} is an unknown field. Remove it; the layout is in tools/harness/src/cockpit/snapshot.schema.json.`,
       );
     } else if (isObject(node["additionalProperties"])) {
       visit(
@@ -275,11 +281,11 @@ function checkObject(
 
 function resolveRef(ref: unknown, root: Node): Node | undefined {
   const text = textOf(ref);
-  if (!text.startsWith(REF_PREFIX)) {
+  if (!text.startsWith("#/$defs/")) {
     return undefined;
   }
   const defs = root["$defs"] as Record<string, Node>;
-  return defs[text.slice(REF_PREFIX.length)];
+  return defs[text.slice("#/$defs/".length)];
 }
 
 function matchesType(type: unknown, value: unknown): boolean {

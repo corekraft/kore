@@ -29,11 +29,36 @@ const SNAPSHOT = {
   changes: [],
 };
 
-function snapshotWith(edit: (snapshot: typeof SNAPSHOT) => void): string {
-  const snapshot = structuredClone(SNAPSHOT);
+type Doc = Record<string, unknown>;
+
+function snapshotWith(edit: (snapshot: Doc) => void): string {
+  const snapshot = structuredClone(SNAPSHOT) as Doc;
   edit(snapshot);
   return JSON.stringify(snapshot);
 }
+
+function first(list: unknown): Doc {
+  return (list as Doc[])[0]!;
+}
+
+function stepOf(snapshot: Doc): Doc {
+  return first(first(snapshot["plans"])["steps"]);
+}
+
+function uptimeWith(strip: unknown[]): Doc {
+  return {
+    "kore-prod": {
+      state: "up",
+      lastRecord: null,
+      strip,
+      worstDay: null,
+      deploys: null,
+      asOf: "2026-12-16T09:00:00Z",
+    },
+  };
+}
+
+const DAY = { date: "2026-12-01", upMinutes: 1440, downMinutes: 0 };
 
 describe("checkSnapshot accepts a snapshot that the contract allows", () => {
   it("accepts a snapshot with one planned service and one done step", () => {
@@ -44,7 +69,7 @@ describe("checkSnapshot accepts a snapshot that the contract allows", () => {
 describe("checkSnapshot refuses what the contract forbids and names the field", () => {
   it("refuses a step title over 80 characters and names its path", () => {
     const text = snapshotWith((snapshot) => {
-      snapshot.plans[0]!.steps[0]!.title = "x".repeat(81);
+      stepOf(snapshot)["title"] = "x".repeat(81);
     });
 
     expect(checkSnapshot(text)).toEqual([
@@ -54,7 +79,7 @@ describe("checkSnapshot refuses what the contract forbids and names the field", 
 
   it("refuses a step state outside the five words and lists them", () => {
     const text = snapshotWith((snapshot) => {
-      snapshot.plans[0]!.steps[0]!.state = "bogus" as "done";
+      stepOf(snapshot)["state"] = "bogus";
     });
 
     expect(checkSnapshot(text)).toEqual([
@@ -64,7 +89,7 @@ describe("checkSnapshot refuses what the contract forbids and names the field", 
 
   it("refuses an unknown field in a step and names the field", () => {
     const text = snapshotWith((snapshot) => {
-      Object.assign(snapshot.plans[0]!.steps[0]!, { colour: "red" });
+      Object.assign(stepOf(snapshot), { colour: "red" });
     });
 
     expect(checkSnapshot(text)).toEqual([
@@ -80,5 +105,129 @@ describe("checkSnapshot refuses what the contract forbids and names the field", 
 
   it("reads every keyword the contract uses, so no rule goes unchecked", () => {
     expect(unsupportedKeywords()).toEqual([]);
+  });
+});
+
+describe("checkSnapshot applies the core rules of the contract", () => {
+  it("required: refuses a snapshot with no observedAt and names the field", () => {
+    const text = snapshotWith((snapshot) => {
+      delete snapshot["observedAt"];
+    });
+
+    expect(checkSnapshot(text)).toEqual([
+      "observedAt is required, but $ has no observedAt. Add it.",
+    ]);
+  });
+
+  it("type: refuses a schemaVersion that is a string, not an integer", () => {
+    const text = snapshotWith((snapshot) => {
+      snapshot["schemaVersion"] = "1";
+    });
+
+    expect(checkSnapshot(text)).toEqual([
+      '$.schemaVersion should be integer, but it is "1".',
+    ]);
+  });
+
+  it("pattern: refuses a step link that is not a GitHub issue or pull URL", () => {
+    const text = snapshotWith((snapshot) => {
+      stepOf(snapshot)["link"] = "https://github.com/corekraft/kore/pulls/5";
+    });
+
+    expect(checkSnapshot(text)).toEqual([
+      String.raw`$.plans[0].steps[0].link does not match ^https://github\.com/[^\s]+/(issues|pull)/[0-9]+$.`,
+    ]);
+  });
+
+  it("format date-time: refuses a generatedAt that is not a real calendar time", () => {
+    const text = snapshotWith((snapshot) => {
+      snapshot["generatedAt"] = "2026-02-30T09:00:00Z";
+    });
+
+    expect(checkSnapshot(text)).toEqual([
+      "$.generatedAt is not a date-time string.",
+    ]);
+  });
+
+  it("format date: refuses a strip day that is not a real calendar date", () => {
+    const text = snapshotWith((snapshot) => {
+      first(snapshot["services"])["uptime"] = uptimeWith([
+        { ...DAY, date: "2026-02-30" },
+      ]);
+    });
+
+    expect(checkSnapshot(text)).toEqual([
+      "$.services[0].uptime.kore-prod.strip[0].date is not a date string.",
+    ]);
+  });
+});
+
+describe("checkSnapshot applies the uptime and reference rules of the contract", () => {
+  it("maximum: refuses a strip day with more than 1440 up minutes", () => {
+    const text = snapshotWith((snapshot) => {
+      first(snapshot["services"])["uptime"] = uptimeWith([
+        { ...DAY, upMinutes: 1441 },
+      ]);
+    });
+
+    expect(checkSnapshot(text)).toEqual([
+      "$.services[0].uptime.kore-prod.strip[0].upMinutes is 1441, over the maximum 1440.",
+    ]);
+  });
+
+  it("minimum: refuses a strip day with negative down minutes", () => {
+    const text = snapshotWith((snapshot) => {
+      first(snapshot["services"])["uptime"] = uptimeWith([
+        { ...DAY, downMinutes: -1 },
+      ]);
+    });
+
+    expect(checkSnapshot(text)).toEqual([
+      "$.services[0].uptime.kore-prod.strip[0].downMinutes is -1, under the minimum 0.",
+    ]);
+  });
+
+  it("maxItems: refuses a strip of 15 days, over the 14-day cap", () => {
+    const text = snapshotWith((snapshot) => {
+      first(snapshot["services"])["uptime"] = uptimeWith(Array(15).fill(DAY));
+    });
+
+    expect(checkSnapshot(text)).toEqual([
+      "$.services[0].uptime.kore-prod.strip has 15 items, over the 14-item limit.",
+    ]);
+  });
+
+  it("propertyNames: refuses an environment name that is not lower-case with dashes", () => {
+    const text = snapshotWith((snapshot) => {
+      first(snapshot["services"])["uptime"] = {
+        "Kore Prod": uptimeWith([DAY])["kore-prod"],
+      };
+    });
+
+    expect(checkSnapshot(text)).toEqual([
+      "$.services[0].uptime.Kore Prod does not match ^[a-z][a-z0-9-]{0,39}$.",
+    ]);
+  });
+
+  it("$ref: resolves a cell to its definition and refuses a cell word outside its list", () => {
+    const text = snapshotWith((snapshot) => {
+      first(snapshot["services"])["features"] = [
+        {
+          name: "demo-flag",
+          group: null,
+          cells: {
+            "kore-prod": { cell: "bogus", since: null, reason: null },
+          },
+          asOf: "2026-12-16T09:00:00Z",
+          subjectKey: "demo:flag:1",
+          lastChange: null,
+          aliases: [],
+        },
+      ];
+    });
+
+    expect(checkSnapshot(text)).toEqual([
+      '$.services[0].features[0].cells.kore-prod.cell is "bogus", which is not one of "blank", "off", "ready", "active", "not-proven".',
+    ]);
   });
 });
