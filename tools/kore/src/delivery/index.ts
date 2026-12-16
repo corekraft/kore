@@ -14,3 +14,5 @@ export { n1Range } from "./n1-range.js";
 export type { N1RangeResult } from "./n1-range.js";
 export { classifyMigrationFile } from "./migration-file.js";
 export type { MigrationFile } from "./migration-file.js";
+export { checkAppChange } from "./app-change-check.js";
+export type { AppChangeInput, AppChangeReport } from "./app-change-check.js";
