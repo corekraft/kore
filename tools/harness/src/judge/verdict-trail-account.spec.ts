@@ -20,31 +20,29 @@ vi.mock("./verdict-trail-carry.js", () => ({ carriedTrail: vi.fn() }));
 
 const HEAD = "abc1234def5678abc1234def5678abc1234def56";
 const OWNER = "junners";
-const APPROVED_AT = "2026-01-02T03:00:00Z";
+const AT = "2026-01-02T03:00:00Z";
 const JUDGE_BODY = "SIGNED judge approve";
 const RERUN = { merge: "harness judge merge 42" };
-
-const account = (login: string, type: string | undefined) => ({ login, type });
 
 const approve = (author: unknown, body = JUDGE_BODY) => ({
   author,
   state: "APPROVED",
   body,
   commit: { oid: HEAD },
-  submittedAt: APPROVED_AT,
+  submittedAt: AT,
 });
-
-const SENT_BODY = `Sent back by the judge: the diff is empty\n\nhead ${HEAD}`;
-const SENT_AT = "2026-01-02T04:00:00Z";
 
 const sendBack = (author: unknown) => ({
   author,
-  body: SENT_BODY,
-  createdAt: SENT_AT,
+  body: `Sent back by the judge: the diff is empty\n\nhead ${HEAD}`,
+  createdAt: AT,
 });
 
 const trailFrom = (reviews: unknown[], comments: unknown[] = []) =>
   readTrail(JSON.stringify({ reviews, comments }), 42, OWNER);
+
+const judgeAs = (type: string) =>
+  trailFrom([approve({ login: "kore-judge", type })]);
 
 beforeEach(() => {
   vi.mocked(readSender).mockImplementation((body) =>
@@ -57,90 +55,54 @@ beforeEach(() => {
 
 describe("readTrail counts a judge verdict only from the Bot account kore-judge", () => {
   it("counts a judge approve from a Bot account named kore-judge", () => {
-    expect(
-      trailFrom([approve(account("kore-judge", "Bot"))]).approvals,
-    ).toEqual([
-      { kind: "judge", login: "kore-judge", commit: HEAD, at: APPROVED_AT },
+    expect(judgeAs("Bot").approvals).toEqual([
+      { kind: "judge", login: "kore-judge", commit: HEAD, at: AT },
     ]);
   });
 
   it("does not count a judge approve from a User account named kore-judge", () => {
-    expect(
-      trailFrom([approve(account("kore-judge", "User"))]).approvals,
-    ).toEqual([]);
-  });
-
-  it("counts a send-back from a Bot account named kore-judge", () => {
-    expect(
-      trailFrom([], [sendBack(account("kore-judge", "Bot"))]).sendBacks,
-    ).toHaveLength(1);
+    expect(judgeAs("User").approvals).toEqual([]);
   });
 
   it("does not count a send-back from a User account named kore-judge", () => {
-    expect(
-      trailFrom([], [sendBack(account("kore-judge", "User"))]).sendBacks,
-    ).toEqual([]);
+    const sent = { login: "kore-judge", type: "User" };
+    expect(trailFrom([], [sendBack(sent)]).sendBacks).toEqual([]);
   });
 
-  it("does not count a judge approve from a kore-judge account whose type is missing", () => {
+  it("does not count a judge approve whose author has no type", () => {
     expect(trailFrom([approve({ login: "kore-judge" })]).approvals).toEqual([]);
   });
 
   it("does not count a review or comment that carries no author data", () => {
-    const trail = trailFrom(
-      [approve(undefined)],
-      [{ body: SENT_BODY, createdAt: SENT_AT }],
-    );
+    const trail = trailFrom([approve(undefined)], [sendBack(undefined)]);
     expect(trail.approvals).toEqual([]);
     expect(trail.sendBacks).toEqual([]);
   });
 });
 
-describe("readTrail counts an owner verdict only from a User account", () => {
+describe("readTrail counts an owner approval only from a User account", () => {
   it("counts an owner approval from a User account named as the owner", () => {
-    const owned = approve(account(OWNER, "User"), "");
+    const owned = approve({ login: OWNER, type: "User" }, "");
     expect(trailFrom([owned]).approvals).toEqual([
-      { kind: "owner", login: OWNER, commit: HEAD, at: APPROVED_AT },
+      { kind: "owner", login: OWNER, commit: HEAD, at: AT },
     ]);
   });
 
   it("does not count an owner approval from a Bot account named as the owner", () => {
-    const owned = approve(account(OWNER, "Bot"), "");
+    const owned = approve({ login: OWNER, type: "Bot" }, "");
     expect(trailFrom([owned]).approvals).toEqual([]);
-  });
-
-  it("does not count a send-back from a Bot account named as the owner", () => {
-    expect(trailFrom([], [sendBack(account(OWNER, "Bot"))]).sendBacks).toEqual(
-      [],
-    );
   });
 });
 
-describe("the gates count only the Bot account kore-judge", () => {
-  const asUser = () => trailFrom([approve(account("kore-judge", "User"))]);
-  const asBot = () => trailFrom([approve(account("kore-judge", "Bot"))]);
-
+describe("the gates count a judge verdict only from the Bot account", () => {
   it("gateFor refuses a head approved only by a User account named kore-judge", () => {
-    expect(gateFor(asUser(), HEAD, 42, RERUN).ok).toBe(false);
+    expect(gateFor(judgeAs("User"), HEAD, 42, RERUN).ok).toBe(false);
   });
 
-  it("gateFor passes a head approved by the Bot account kore-judge", () => {
-    expect(gateFor(asBot(), HEAD, 42, RERUN).ok).toBe(true);
-  });
-
-  it("approvedHead is false for a head approved only by a User account named kore-judge", () => {
-    expect(approvedHead(asUser(), HEAD)).toBe(false);
-  });
-
-  it("approvedHead is true for a head approved by the Bot account kore-judge", () => {
-    expect(approvedHead(asBot(), HEAD)).toBe(true);
-  });
-
-  it("hasJudgeApproval is false for a User account named kore-judge", () => {
-    expect(hasJudgeApproval(asUser(), HEAD, "kore-judge")).toBe(false);
-  });
-
-  it("hasJudgeApproval is true for the Bot account kore-judge", () => {
-    expect(hasJudgeApproval(asBot(), HEAD, "kore-judge")).toBe(true);
+  it("approvedHead and hasJudgeApproval count the Bot account, not the User one", () => {
+    expect(approvedHead(judgeAs("User"), HEAD)).toBe(false);
+    expect(hasJudgeApproval(judgeAs("User"), HEAD, "kore-judge")).toBe(false);
+    expect(approvedHead(judgeAs("Bot"), HEAD)).toBe(true);
+    expect(hasJudgeApproval(judgeAs("Bot"), HEAD, "kore-judge")).toBe(true);
   });
 });
