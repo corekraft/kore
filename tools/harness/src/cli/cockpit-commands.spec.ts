@@ -62,6 +62,35 @@ function publishWith(
 
 const touchedEnv: string[] = [];
 
+describe("harness cockpit publish --dry-run prints the plans first, with each step by its ticket number", () => {
+  it("prints the keys in the builder's order, and each step's alias as its ticket number", async () => {
+    const { found } = publishWith({
+      [CATALOG_PATH]: "undercurrent 24-undercurrent-cockpit.md\n",
+      [PLAN_PATH]: PLAN,
+    });
+
+    await cockpitCommands["publish"]!.run(found.context);
+
+    const snapshot = JSON.parse(found.out());
+    expect({
+      keys: Object.keys(snapshot),
+      aliases: snapshot.plans[0].steps.map(
+        (step: { alias: string }) => step.alias,
+      ),
+    }).toEqual({
+      keys: [
+        "schemaVersion",
+        "observedAt",
+        "generatedAt",
+        "plans",
+        "services",
+        "changes",
+      ],
+      aliases: ["5001", "5002"],
+    });
+  });
+});
+
 describe("harness cockpit publish --dry-run prints the snapshot of each service that has a plan", () => {
   it("prints one snapshot with the plan block of the service that has a plan, and exits 0", async () => {
     touchedEnv.length = 0;
