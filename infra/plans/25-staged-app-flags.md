@@ -85,8 +85,8 @@ The proof of concept code stays in a scratch folder that git ignores. This repos
      - [Live proof gates activation, not merge](../../docs/decisions/0077-live-proof-gates-activation-not-merge.md)
      - [A live proof on kore-nonprod clears the same flag for kore-prod](../../docs/domains/evidence-activation/decisions/0268-a-live-proof-on-kore-nonprod-clears-the-same-flag-for-kore-prod.md)
      - [Local proof clears a flag for every non-local environment](../../docs/domains/evidence-activation/decisions/0188-local-proof-clears-a-flag-for-every-non-local-environment.md)
-  9. The charter, capabilities and context map.
-- [ ] Change the Evidence and activation row of the context map: it requests Telemetry for the per-user platform source. The change goes in a separate pull request through the principles review, because the context map changes only with that review. This item does not block this pull request or any other step.
+  9. The charter and the capabilities.
+- [ ] Change the Evidence and activation row of the context map: it requests Telemetry for the per-user platform source. The change goes in a separate pull request. The platform owner holds the context map, and a change to it needs its own principles review of the Telemetry request. This item ends when the context-map row of Evidence and activation names the per-user platform source. It does not block this pull request or any other step.
 - [ ] If the judge cannot merge the package as one pull request, split it by this order. Merge the parts on the same day.
 - [ ] Name one real Undercurrent feature and its flag. Step 1 uses that flag. Write its name in Step 1 of this plan.
 - [ ] Check on a local Keycloak whether `POST /users` keeps a given user `id`. The check runs only on a local Keycloak, in one run, under the reading of Option 1. It makes and deletes a throwaway user. If Keycloak keeps the `id`, the live check of Step 2 needs no account that outlives its run.
@@ -101,6 +101,7 @@ Done when:
 - The plan has no item that waits for the owner. The exceptions are the items that Rules For Every Step lists as off, the decision in Step 12, and the items of What Stays Open.
 - Each item of What Stays Open that holds back part of a step names that part.
 - Step 1 names the flag that Step 0 chose.
+- The context-map item may stay open. It blocks no step.
 
 ### Step 1: One Flag On For One Named User, In Local
 
