@@ -1,0 +1,63 @@
+{{- if .Values.enabled }}
+apiVersion: templates.gatekeeper.sh/v1
+kind: ConstraintTemplate
+metadata:
+  name: koresigninuserguard
+  annotations: {"argocd.argoproj.io/sync-wave": "1"}
+spec:
+  crd:
+    spec:
+      names:
+        kind: KoreSigninUserGuard
+      validation:
+        openAPIV3Schema:
+          type: object
+          properties:
+            realm:
+              type: string
+            deniedGroups:
+              type: array
+              items:
+                type: string
+  targets:
+    - target: admission.k8s.gatekeeper.sh
+      rego: |
+        package koresigninuserguard
+
+        violation[{"msg": msg}] {
+          input.review.kind.group == "user.keycloak.m.crossplane.io"
+          input.review.kind.kind == "User"
+          realm := input.review.object.spec.forProvider.realmIdRef.name
+          realm != input.parameters.realm
+          msg := sprintf("User %s names realm %q. This namespace allows only the test realm %q: set spec.forProvider.realmIdRef.name to %q.", [input.review.object.metadata.name, realm, input.parameters.realm, input.parameters.realm])
+        }
+
+        violation[{"msg": msg}] {
+          input.review.kind.group == "group.keycloak.m.crossplane.io"
+          input.review.kind.kind == "Memberships"
+          group := input.review.object.spec.forProvider.groupIdRef.name
+          denied := input.parameters.deniedGroups[_]
+          group == denied
+          msg := sprintf("Memberships %s names admin group %q, which this namespace refuses. Remove the group reference or use a non-admin group.", [input.review.object.metadata.name, group])
+        }
+---
+apiVersion: constraints.gatekeeper.sh/v1beta1
+kind: KoreSigninUserGuard
+metadata:
+  name: kore-signin-user-guard
+  annotations: {"argocd.argoproj.io/sync-wave": "1"}
+spec:
+  match:
+    kinds:
+      - apiGroups: ["user.keycloak.m.crossplane.io"]
+        kinds: ["User"]
+      - apiGroups: ["group.keycloak.m.crossplane.io"]
+        kinds: ["Memberships"]
+    namespaces:
+      - {{ .Values.namespace }}
+  parameters:
+    realm: {{ .Values.realm }}
+    deniedGroups:
+      - platform-operators
+      - admin
+{{- end }}

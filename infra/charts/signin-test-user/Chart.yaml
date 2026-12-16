@@ -1,0 +1,5 @@
+apiVersion: v2
+name: signin-test-user
+description: A temporary nonprod Keycloak user for one signed-in proof. The password is generated in the cluster, the proof Job makes the User after the password Secret exists, proves a real sign-in, and deletes the User. A sweeper removes any User past its end time. Off unless enabled.
+type: application
+version: 0.1.0
