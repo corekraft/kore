@@ -343,7 +343,7 @@ small-split read.
 
 - [x] From an hc terminal: spawn a writer in a worktree, send, then wait
       for its report. Run check, `ledger watch`, close, and `harness wait
---pr`. Record the outcome on the tracking issue (Refs until green).
+--pr`. Record the outcome on the tracking issue (Try it, then observe it).
 - [x] Read a writer while herdr-app shows it in a small split, to prove that
       reads and reports do not depend on the view.
 - [x] With a decoy `GH_TOKEN` in the core's login environment, a spawned

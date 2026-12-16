@@ -11,6 +11,11 @@ agents of Kore and to the agents of each app that Kore hosts.
   together with the operation.
 - **Errors are actionable.** Each error says what is wrong and how to fix it.
   The code handles only the errors that it expects. It passes on all others.
+- **Write each document for an agent.** This applies to each principle, spec,
+  plan, brief, ticket and agent definition. An agent reads it with one meaning
+  and no person to ask. Each document puts the action first, says each thing in
+  one place and says when a step is complete. Its language is ASD-STE100
+  Simplified Technical English.
 - An agent acts with its own identity and its own role. Its permissions are
   never more than its role needs.
 
