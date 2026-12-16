@@ -7,7 +7,7 @@ last-verified: 2026-12-16
 
 # ADR 0288: A staged flag advances only on a stage record and a return needs a return record
 
-Source: [Flag Service Plan § Step 8](../../../../infra/plans/25-flag-service.md#step-9-group-and-percentage-stages-stage-records-and-the-comparison)
+Source: [Flag Service Plan § Step 9](../../../../infra/plans/25-flag-service.md#step-9-group-and-percentage-stages-stage-records-and-the-comparison)
 
 Refines:
 

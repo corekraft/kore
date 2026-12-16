@@ -7,7 +7,7 @@ last-verified: 2026-12-16
 
 # ADR 0284: A staged app flag reaches users in four stages and a canary that splits traffic stays refused
 
-Source: [Flag Service Plan § Step 8](../../../../infra/plans/25-flag-service.md#step-9-group-and-percentage-stages-stage-records-and-the-comparison)
+Source: [Flag Service Plan § Step 9](../../../../infra/plans/25-flag-service.md#step-9-group-and-percentage-stages-stage-records-and-the-comparison)
 
 Refines: [An app declares its flags and the platform holds their state](0169-an-app-declares-its-flags-and-the-platform-holds-their-state.md)
 

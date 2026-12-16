@@ -7,7 +7,7 @@ last-verified: 2026-12-16
 
 # ADR 0285: An app keeps the last good flag answer for 15 minutes and reads off before its first answer
 
-Source: [Flag Service Plan § Step 5](../../../../infra/plans/25-flag-service.md#step-6-ofrep-and-the-app-wrapper)
+Source: [Flag Service Plan § Step 6](../../../../infra/plans/25-flag-service.md#step-6-ofrep-and-the-app-wrapper)
 
 Refines: [An app declares its flags and the platform holds their state](0169-an-app-declares-its-flags-and-the-platform-holds-their-state.md) and [Feature flagging is a service with an API and database tables](0291-feature-flagging-is-a-service-with-an-api-and-database-tables.md)
 

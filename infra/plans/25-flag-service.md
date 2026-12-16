@@ -189,15 +189,19 @@ After this step the service declares, reads, changes and refuses, and it writes 
 - [ ] Add `roles.yaml` and the role check. The service refuses a call with no row. A header never grants a role.
 - [ ] Add the idempotency key with the stored `request_hash`, the `Idempotent-Replayed` header and `IDEMPOTENCY_CONFLICT`.
 - [ ] Add `base_revision` and `REVISION_MISMATCH`.
-- [ ] Add the `advance` refusals in the order of the ADR.
+- [ ] Add the `advance` refusals in the order of the ADR, with the codes of the ADR.
+- [ ] Add `RETURN_NOT_BACK` for a `return` whose `to_stage` or percentage is not lower.
+- [ ] Add the role table of the ADR to `roles.yaml`. It is the only role list.
 - [ ] Recompute the verdict of a stage record and refuse a record whose verdict differs. Add the shared vectors file for the three hard rules. The service and the harness both run it.
 - [ ] Return `clock_starts_at` and `read_lag_seconds` (30) on each read.
-- [ ] Refuse `declare` for a flag with `source: file`.
+- [ ] Store a flag with `source: file` as a copy that does not serve and answers no OFREP call.
 - [ ] Keep two app keys valid during a rotation. Remove an app key and an agent client when the app or the role retires. A test shows the removal.
 
 Done when:
 
 - A test shows each refusal code of `advance`, one by one, in order.
+- A test shows that `return` with a `to_stage` at or above the current stage gives `RETURN_NOT_BACK`.
+- A test shows that no log, trace or access log of the service holds a raw subject.
 - A test shows that the same key and body replay the stored result and that another body gives 409.
 - A test shows that `return` to 0 turns a flag off and writes a row with a reason.
 - A test shows that a refusal never gives status 200.
@@ -266,7 +270,7 @@ After this step an app owner can hold the rollout of their own app. An agent can
 - [ ] Add the harness commands `flag app hold`, `resume`, `retry`, `return`, `undo`, `restore` and `status`. Each calls the service.
 - [ ] Let only the flag owner role, the platform agent or an operator release a hold. A lane agent releases only a hold that it placed.
 - [ ] Build the `restore` refusals in the order of the ADR, with the ceiling check and the digest check.
-- [ ] Build `undo` with its four refusals: `UNDO_NOT_LATEST`, `UNDO_KIND_REFUSED`, `UNDO_OF_UNDO` and `UNDO_REFUTED`. An undo that raises exposure gets the `restore` checks.
+- [ ] Build `undo` with its five refusals: `UNDO_NOT_LATEST`, `UNDO_KIND_REFUSED`, `UNDO_OF_UNDO`, `UNDO_REFUTED` and `UNDO_RAISES_EXPOSURE`. An undo that raises exposure works only while `hold all` stands, and then it gets the `restore` checks.
 - [ ] Add the view of open notices and a notify-only alert for a notice open longer than 1 hour.
 - [ ] Add the "would return" line and write the later brief for an enforcing return, as the return rule says.
 - [ ] Do not count time under `hold all` toward the 7 day limit.
@@ -276,7 +280,8 @@ Done when:
 - A test shows that each hold code stops `advance`.
 - A test shows that, under `hold all`, an agent turns a flag off, steps it back and restores it up to its ceiling.
 - A test shows that a restore past the ceiling gives `HOLD_ALL_ABOVE_CEILING`.
-- A test shows that `hold all` refuses `advance`, `retry` and a new audience member.
+- A test shows that `hold all` refuses `declare`, `advance`, `retry`, `import` and each audience change that raises exposure, a larger percentage included.
+- A test shows that `restore` stops at the stored stage and the stored percentage.
 - A test shows that an agent cannot turn on a flag that was off when the hold began.
 - A test shows that each change writes who, when and why.
 - A test shows that `undo` adds a row and deletes nothing.
@@ -347,16 +352,17 @@ After this step each flag that lives in a file moves to the service, one flag at
 
 The one real file is `infra/environments/nonprod/flags/undercurrent.json`, which holds `undercurrent.cockpit-screen`. The present files work until the contract step. The cockpit-availability release does not wait for this step.
 
-- [ ] Expand: the declaration keeps `source: file`, and the service holds no state for the flag.
-- [ ] For each flag, add an `import` change that copies the present value into the service. Then set `source: service` in `flags.yaml`.
-- [ ] After a soak of one stage, remove the key from the state file in a pull request. The bump checklist refuses a release when a `service` flag still has a key in the state file.
+- [ ] Expand: declare the flag with `source: file`. The service stores a copy that does not serve.
+- [ ] Call `import` to copy the present value into the copy. Only the platform agent calls it, only for a flag with no history, and no hold stands. Compare the copy with the file for one stage.
+- [ ] In one release, set `source: service` in `flags.yaml` and remove the key from the state file. The bump checklist refuses a release when a `service` flag still has a key in the state file. A revert of the release brings the file back.
 - [ ] Contract: after the last flag moves, remove the mount and the file reader.
 - [ ] Keep the overlay booleans and `harness flag activate` for platform flags. Kore's own flags stay off.
 
 Done when:
 
 - A test shows that a flag with `source: file` keeps working with no change.
-- A test shows that the service refuses `declare` for a `file` flag.
+- A test shows that a `file` flag stored in the service answers no OFREP call.
+- A test shows that the service refuses `import` under a hold and for a flag with history.
 - A test shows that the bump checklist refuses a release for a `service` flag with a key in the state file.
 - Undercurrent reads one flag from the file and one from the service in the same pod, with no restart.
 - A restorable backup exists before the contract step.
@@ -369,6 +375,15 @@ After this step Undercurrent shows each stage and its proof, and no second sourc
 - [ ] Wait for the decision [Undercurrent shows each service as a cockpit of progress, activation and uptime, and a publisher sends it redacted snapshots](../../docs/decisions/0281-undercurrent-shows-each-service-as-a-cockpit-of-progress-activation-and-uptime-and-a-publisher-sends-it-redacted-snapshots.md) to merge. This step needs it.
 
 Done when: the cockpit shows the stage of the first staged flag, and the screen reads the same calls as the platform agent.
+
+### Follow-ups for other charters
+
+These lines still say that the platform holds app flag state in git or that a mount delivers it. They stay true for a flag with `source: file` until its contract step. Each owner domain changes its line after Step 12. A ticket follows after the merge.
+
+- `docs/domains/evidence-activation/CHARTER.md`, the line that App flags holds an app's flag state in git.
+- `docs/domains/app-release/CHARTER.md`, the lines on the flag mount.
+- `docs/domains/golden-path/CHARTER.md` and `CAPABILITIES.md`, the lines on the flag mount.
+- `docs/domains/app-flags/CAPABILITIES.md`, the `decided-by` list of `app-flag-staging`, which still omits ADRs 0287 to 0290.
 
 ### Not Planned
 

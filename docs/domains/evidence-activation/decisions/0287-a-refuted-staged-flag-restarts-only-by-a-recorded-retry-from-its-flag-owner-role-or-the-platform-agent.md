@@ -7,7 +7,7 @@ last-verified: 2026-12-16
 
 # ADR 0287: A refuted staged flag restarts only by a recorded retry from its flag owner role or the platform agent
 
-Source: [Flag Service Plan § Step 7](../../../../infra/plans/25-flag-service.md#step-8-hold-resume-retry-undo-and-restore)
+Source: [Flag Service Plan § Step 8](../../../../infra/plans/25-flag-service.md#step-8-hold-resume-retry-undo-and-restore)
 
 Refines: [The platform turns an app flag on under a controlled rollout](0173-the-platform-turns-an-app-flag-on-under-a-controlled-rollout.md)
 

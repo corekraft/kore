@@ -58,7 +58,7 @@ An agent may not go past that stage. An agent may not turn on a flag that was of
 The service enforces Part B:
 
 - When it first accepts a standing row with a new start time, it writes one row per flag in `hold_ceilings`. The ceiling is the lower of the stage at the start time and the current stage. A flag with no history before the start time has ceiling 0. A later `hold all` inside a standing one never raises a ceiling.
-- `restore` is a separate call from `advance`. The platform agent, the lane agent and an operator may call it. It needs a reason.
+- `restore` is a separate call from `advance`. The lane agent and an operator may call it. It needs a reason.
 - `restore` works only while `hold all` stands. Otherwise it answers `RESTORE_NO_HOLD`.
 - `restore` refuses a stage above the ceiling with `HOLD_ALL_ABOVE_CEILING`, a flag with no ceiling with `HOLD_ALL_NO_CEILING`, and a changed digest with `HOLD_ALL_DIGEST`.
 - `restore` refuses a flag with no confirmed stage record for the target stage with `NO_CONFIRMED_RECORD`.

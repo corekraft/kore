@@ -39,7 +39,7 @@ A fourth ADR keeps state in a git change: [The platform turns an app flag on fro
 - Its source sits in the Kore repository at `apps/flag-service`. Its record is `infra/services/flag-service.yaml`.
 - App flags owns it. Data services owns its database claim. Golden-path app kit owns the shape that renders it.
 - It ships through the golden path as a BFF with no frontend, and it has its own CloudNativePG Postgres.
-- It opens no account and costs no money. It uses one database claim in a cluster that Kore already runs.
+- It opens no account. It uses one database claim in a cluster that Kore already runs. The money for an off-host backup stays an open question: the Consequences section says when it goes to the owner.
 - One service runs in each environment. The service in kore-prod never reads the database of kore-nonprod.
 
 ### Build, not run
@@ -50,22 +50,22 @@ Kore builds the service. A research brief compared seven open-source flag server
 - Flipt v2 keeps its state in git. Flipt v1 has an API and tables, but it has no stage, no hold and no history.
 - Unleash, Flagsmith and GrowthBook put the approval gate, role-based access and single sign-on behind a paid tier. A paid tier is money, and the owner decides money.
 
-Apps read through OpenFeature and OFREP, so the evaluator behind the service can change without an app change. The tables export to a flagd document. The choice costs no money, opens no account and has no new licence. The design can undo it, and a later brief may swap the evaluator for flagd.
+Apps read through OpenFeature and OFREP, so the evaluator behind the service can change without an app change. The tables export to a flagd document. The choice opens no account. It needs no new licence if the Step 0 check of the Flyway and Spring licences passes. The design can undo it, and a later brief may swap the evaluator for flagd.
 
-This exception covers "Kore coordinates upstream tools and does not build them again". No principle sentence says it. [Give each upstream tool one responsibility](../../../decisions/0002-tool-responsibility-boundaries.md#decision) and the CLI decisions say it about the Kore CLI and infrastructure tools. The flag service is an app that Kore hosts, so no accepted line forbids it.
+This exception covers the idea that Kore coordinates upstream tools and does not build them again. No principle sentence says it. [Give each upstream tool one responsibility](../../../decisions/0002-tool-responsibility-boundaries.md#decision) and the CLI decisions say it about the Kore CLI and infrastructure tools. The flag service is an app that Kore hosts, so no accepted line forbids it.
 
 ### The API
 
 The base path is `/api/v1`. OFREP answers at `/ofrep/v1`, inside the cluster only. Agents and people use the same calls. A person uses them through the cockpit, the `flag app` commands of the harness or a plain HTTP client.
 
-Version 1 has nine calls:
+Version 1 has ten calls. The two reads count as two:
 
 - `PUT /apps/{app}/flags/{flag}` declares a flag.
 - `GET /apps/{app}/flags` and `GET /apps/{app}/flags/{flag}` read state and return the revision and the clock start.
 - `POST /apps/{app}/flags/{flag}/stage-records` posts a stage record.
 - `PUT /apps/{app}/flags/{flag}/audience` names the user of stage 1.
 - `POST /apps/{app}/flags/{flag}/advance` moves a flag to the next stage.
-- `POST /apps/{app}/flags/{flag}/return` steps a flag back, and `to_stage` 0 turns it off.
+- `POST /apps/{app}/flags/{flag}/return` steps a flag back, and `to_stage` 0 turns it off. The service refuses a `to_stage` that is not below the current stage with `RETURN_NOT_BACK`, and a percentage that is not lower with the same code.
 - `GET /apps/{app}/flags/{flag}/history` reads the changes.
 - `PUT /hold-all` carries the state of `hold all`.
 - `POST /ofrep/v1/evaluate/flags/{key}` evaluates one flag for one user.
@@ -79,16 +79,30 @@ Every write takes an `Idempotency-Key` and, for a stage change, a `base_revision
 The service reads the role from a checked token or an app key and from one file, `roles.yaml`, in its repository. A header never grants a role. The service refuses a call with no row in `roles.yaml`.
 
 - An `app` reads its own flags through OFREP. It holds one API key for each app and environment, in the secrets store.
-- The `platform-agent` posts records, names audiences and advances.
-- The `lane-agent` is the flag owner role. It returns, holds, retries and restores. It never advances.
 - The `hold-mirror` writes the `hold all` row and nothing else.
-- An `operator` is a person, and the owner is one. An operator reads, returns, holds and restores.
+- An `operator` is a person, and the owner is one.
+- The `lane-agent` is the flag owner role.
+- The `platform-agent` inherits its rights from the evidence ADRs and gains no new one here.
+
+This table is the only role list. Every other file points to it.
+
+| Call | `platform-agent` | `lane-agent` | `operator` |
+| --- | --- | --- | --- |
+| read, history | yes | yes | yes |
+| `declare`, stage record, audience, `advance`, `import` | yes | no | no |
+| `return`, `retry` | yes | yes | `return` only |
+| place a hold | yes | yes | yes |
+| release a hold, `resume` | yes | yes | yes |
+| `restore`, and an `undo` that raises exposure | no | yes | yes |
+| `undo` that lowers or keeps exposure | yes | yes | yes |
+
+The service proves the client and not the lane. So in version 1 any `lane-agent` client acts as the flag owner role of any flag. The `owner` field of `flags.yaml` is a record and grants nothing. The ADRs that say "only the flag owner role" read with this limit. A later brief may key the role to the `owner` field.
 
 Each agent role has one Keycloak client in the platform realm. The client uses the client-credentials grant, and its secret sits in the host's sops store. The launch wrapper mints the token. The agent never holds the cluster secret store.
 
 A person signs in with the device-code grant of one public client, `flags-cli`. The service proves the client and not the lane. It stores the lane name as asserted and never grants a right from it.
 
-A Keycloak client in our own realm commits no money, so it is not an account in the sense of [The owner keeps only money](../../../decisions/0222-the-owner-keeps-only-money.md). Identity declares each client in git, and Argo CD applies it. This ADR adds none on kore-prod.
+A Keycloak client in our own realm commits no money, so it is not an account in the sense of [The owner keeps only money](../../../decisions/0222-the-owner-keeps-only-money.md). Identity declares each client in git, and Argo CD applies it. This ADR adds none on kore-prod. A kore-prod client waits for the production steps, which stay off.
 
 ### The tables
 
@@ -98,12 +112,14 @@ Six tables, in one schema that only the service owns:
 - `audiences` holds the named users and the members of a named group, each as a keyed hash, with an end time.
 - `stage_records` holds each stage proof: counts, checks and the verdict. It only accepts inserts.
 - `holds` holds each hold of a flag, an app, or `hold all`.
-- `hold_ceilings` holds the stage that each flag had when a `hold all` began. The service writes it once.
+- `hold_ceilings` holds the stage and the percentage that each flag had when a `hold all` began. The service writes it once.
 - `changes` holds each change with who, when, why, the proof and a hash of the row before. It only accepts inserts.
 
 A trigger refuses UPDATE, DELETE and TRUNCATE on `changes` and `stage_records`. The code holds no such statement. `database-role-split` is off in every environment today. Until it turns on, the owner role can drop the trigger, and the hash chain shows it. When the flag turns on, the service moves to a role that holds only inserts and reads.
 
 `changes` and `stage_records` hold no subject. They hold a count of subjects and a digest of the audience. So a deleted account needs no rewrite of the history.
+
+The idempotency keys, the request hashes and the stored results live in the rows of `changes`, `stage_records` and `holds`. A stored result holds no subject. A test of the service covers its logs, traces and access logs for a raw subject.
 
 ### The subject
 
@@ -111,7 +127,11 @@ The app sends the subject identifier as the targeting key and nothing else. The 
 
 ### What the service refuses
 
-The service holds the proof gate. The platform agent still computes the verdict from platform evidence and posts the stage record. The service checks the poster, the form, the digest and the hard rules. It recomputes the verdict and refuses a record whose verdict differs. The harness and the service each implement the three hard rules, and one shared vectors file tests both.
+The service holds the proof gate.
+
+The platform agent still computes the verdict from platform evidence and posts the stage record. The service checks the poster, the form, the digest and the hard rules. It recomputes the verdict and refuses a record whose verdict differs.
+
+The harness and the service each implement the three hard rules, and one shared vectors file tests both. The service checks only the form of the fields `source`, `Confirmed by` and the hash of the nonprod record. It cannot check that an owner waiver exists or that a confirmer is a real login. The platform agent owns that, as it owns the counts.
 
 `advance` refuses with a code when any of these holds:
 
@@ -126,13 +146,15 @@ The service holds the proof gate. The platform agent still computes the verdict 
 - The stage lasted less than 24 hours.
 - The audience, the percentage or the statistical check is missing.
 
+The codes are `ROLE_REFUSED`, `REVISION_MISMATCH`, `FLAG_EXPIRED`, `STAGE_NOT_NEXT`, `HOLD_FLAG`, `HOLD_APP`, `HOLD_ALL`, `HOLD_UNKNOWN`, `NO_CONFIRMED_RECORD`, `SOURCE_REFUSED`, `STAGE_TOO_SHORT` and `AUDIENCE_INCOMPLETE`, in the order of the list. `restore` adds `RESTORE_NO_HOLD`, `HOLD_ALL_NO_CEILING`, `HOLD_ALL_ABOVE_CEILING` and `HOLD_ALL_DIGEST`. One list of codes holds for every call. A flag hold, an app hold and `hold all` each have their own code.
+
 A `return` needs a reason and no proof. A hold never blocks a `return`, and an unreadable hold never blocks it. The service never makes a `return` by itself.
 
 ### Undo
 
 `undo` is one call. It reverts the latest change of one flag when that change is an `advance`, a `return`, a `retry` or an audience change. It adds a row of kind `undo` and deletes nothing. The service refuses an undo of an undo.
 
-An undo that lowers or keeps exposure needs a reason and no proof. An undo that raises exposure follows the rules of `restore` while `hold all` stands. Outside `hold all`, it refuses when a hold stands, when the restored stage has a refuted record for this digest, or when the digest changed.
+An undo that lowers or keeps exposure needs a reason and no proof. An undo that raises exposure works only while `hold all` stands, and then it follows the rules of `restore`. Outside `hold all` the service refuses it with `UNDO_RAISES_EXPOSURE`. The caller uses `advance` or `retry`, which carry the proof.
 
 ### `hold all` and the return of a feature
 
@@ -144,9 +166,12 @@ The owner's words "yes agents can turn feature back on and off" give `hold all` 
 - `restore` goes up to the stage that the flag had when the hold began. It never goes past that stage.
 - `restore` never turns on a flag that was off when the hold began.
 - Each change records who, when and why.
+- `restore` goes up to the stored percentage of the stage and never past it.
 - Outside `hold all` nothing changes.
 
-The service writes the ceiling in `hold_ceilings` when it first accepts a standing row with a new start time. The ceiling is the lower of the stage at the start time and the current stage. A flag with no history before the start time has ceiling 0. A second `hold all` inside a standing one never raises a ceiling.
+The service writes the ceiling in `hold_ceilings` when it first accepts a standing row with a new start time. The ceiling is the lower of the stage at the start time and the current stage. A flag with no history before the start time has ceiling 0.
+
+A second `hold all` inside a standing one never raises a ceiling. The row of `hold all` can be up to 5 minutes old, so an `advance` in that window can pass. Such a flag ends above its ceiling, and a restore cannot reach it. No ceiling rises.
 
 `restore` refuses in these cases:
 
@@ -158,7 +183,7 @@ The service writes the ceiling in `hold_ceilings` when it first accepts a standi
 - The target stage is above the ceiling.
 - The digest changed since the hold began.
 
-`restore` needs the confirmed stage records that already let the flag reach that stage. It needs no new record and no new 24 hour clock. While `hold all` stands, the service refuses `advance`, `retry` and a new audience member.
+`restore` needs the confirmed stage records that already let the flag reach that stage. It needs no new record and no new 24 hour clock. While `hold all` stands, the service refuses `declare`, `advance`, `retry`, `import` and each audience change that raises exposure. A larger percentage raises exposure.
 
 When the service cannot tell whether `hold all` stands, it refuses every change that raises a stage. It still accepts a change that lowers one.
 
@@ -194,24 +219,32 @@ The owner's words "yes agents can use a temp user" give the proof of one named u
 - The user has an end time.
 - The proof deletes the user, also when the proof fails.
 - A check finds a leftover user and removes it.
-- The proof names the user by its opaque identifier only.
+- The proof names the user by the first 12 characters of its `subject_ref` only. It never names the raw `sub`.
 - No copy of the keycloak-admin Secret, no agent kubeconfig and no hand change on a cluster exist. Git and Argo CD make the user.
 
 The `undercurrent-lead` lane owns the ticket and the writer that build this mechanism. This lane builds none of it. The service accepts a test-user audience entry only outside production, and only with an end time of one hour at most.
 
 ### Migration
 
-A flag declares where it lives with `source: file` or `source: service`. The default is `file`. A flag that lives in the service has no key in the state file. The service refuses to declare a flag whose source says `file`. The bump checklist refuses a release when a flag says `service` and the state file still holds its key. So the chart and the service never both answer.
+A flag declares where it lives with `source: file` or `source: service`. The default is `file`.
+
+A flag that lives in the service has no key in the state file. The service stores a flag whose source says `file` as a copy that does not serve. The copy answers no OFREP call, and the app still reads the file. The bump checklist refuses a release when a flag says `service` and the state file still holds its key. So the chart and the service never both answer.
 
 The move is expand, then contract. The present flag files and the overlay `features:` map keep working until contract. The cockpit-availability release does not wait for the move.
 
 - Expand: deploy the service behind a platform flag, `flag-service`, which requires `app-delivery`. Add the wrapper beside the file reader. New flags start with `source: service`.
-- Contract, for each flag: import the present value with a change of kind `import`. Change the declaration to `source: service`. After a soak of one stage, remove the key from the state file. At the end remove the mount and the file reader.
+- Contract, for each flag, in this order:
+  1. Declare the flag with `source: file`. The service stores a copy that does not serve.
+  2. Call `import` to copy the present value into the copy. Compare the copy with the file for one stage as a soak.
+  3. In one release, change the declaration to `source: service` and remove the key from the state file. The service serves from this release on.
+  4. A revert of that release restores the key, and the file answers again. The copy stays unchanged.
+- At the end remove the mount and the file reader.
+- `import` is a call of the `platform-agent` only. The service accepts it only for a flag with no history and with a copy that does not serve. It refuses it under any hold with `HOLD_FLAG`, `HOLD_APP` or `HOLD_ALL`. It refuses an imported stage above 1 without a confirmed stage record, with `NO_CONFIRMED_RECORD`.
 - Contract needs a restorable backup of the flag database.
 
 A flag that gates the service is a platform flag in an overlay. It never moves into the service. The service evaluates no flag for itself.
 
-The platform's own flags keep their overlay booleans and `harness flag activate`. Kore's own flags wait for the owner's decision on Step 11 of the plan.
+The platform's own flags keep their overlay booleans and `harness flag activate`. Kore's own flags wait for the owner's decision. The plan lists it under What Stays Open.
 
 ### What stays
 
@@ -223,6 +256,9 @@ A stage lasts at least 24 hours and at most 7 days. Each stage needs its proof. 
 
 This ADR replaces these lines for app flags. Each ADR keeps its words for the flags it still covers.
 
+- [An app is a service with a two-file record](../../../decisions/0166-an-app-is-a-service-with-a-two-file-record-in-kore-and-its-source-in-its-own-repository.md), a proposed ADR that this change edits in place:
+  - The words "digests and flag state" in the cross-file rules and in the line on the revert of a release file.
+  - The bullet that says the release file holds the on or off state.
 - [Live proof gates activation, not merge](../../../decisions/0077-live-proof-gates-activation-not-merge.md):
   - The sentence "There is no runtime flag service."
   - The paragraph that says an app flag's state is a map in the app's record in git and that there is "only a file". It also replaces the sharper line that the first design of this pull request added.
