@@ -231,8 +231,7 @@ accepted ADR, so not yet a capability
 - **Every mutation names its environment and configured context.** No kubectl or
   Helm call falls back to the current context.
 - **The catalog is validated before any release is installed.** A failure is
-  deterministic and comes before any mutation
-  ([Safety principles](../../principles/safety/README.md), Validate before touching a cluster).
+  deterministic and comes before any mutation.
 - **Rendered output is redacted.** Secret-looking values are removed before the
   engine prints a rendered manifest
   ([Render for portability and redact rendered output](decisions/0021-render-redaction-and-portability-rendering.md#decision);

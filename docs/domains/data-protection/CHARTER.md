@@ -245,8 +245,7 @@ Commands).
 - **Checked before any cluster.** A missing or placeholder recipient and a
   stateful component with no recovery objective are refused before any
   cluster contact
-  ([Safety principles](../../principles/safety/README.md), Validate before touching a cluster;
-  [Declare recovery objectives and check upgrades offline](decisions/0070-recovery-objectives-and-offline-ops-checks.md#decision)).
+  ([Declare recovery objectives and check upgrades offline](decisions/0070-recovery-objectives-and-offline-ops-checks.md#decision)).
 - **Reporting is read-only and gates nothing.** The freshness row reads
   manifest metadata and `kubectl get` only, never decrypts, and changes neither
   the exit code nor the admission gate

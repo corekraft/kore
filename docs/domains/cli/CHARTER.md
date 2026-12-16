@@ -137,8 +137,7 @@ built and grounded in AGENTS.md rules, but it is not a capability yet.
   [Implement `kore` as a Node.js TypeScript executable](decisions/0001-kore-typescript-cli.md#consequences)).
 - **YAML outside the JSON-compatible subset.** Not offered today; it needs a
   parser dependency and a change to the schema contract
-  ([Implement `kore` as a Node.js TypeScript executable](decisions/0001-kore-typescript-cli.md#consequences);
-  [AGENTS.md](../../principles/safety/README.md), Validate before touching a cluster).
+  ([Implement `kore` as a Node.js TypeScript executable](decisions/0001-kore-typescript-cli.md#consequences)).
 - **Its own reconciliation.** The CLI does not reconcile what Helm, OpenTofu,
   k3d or a controller owns; it calls them and waits on their readiness
   ([Give each upstream tool one responsibility](../../decisions/0002-tool-responsibility-boundaries.md#decision);
@@ -216,12 +215,10 @@ built and grounded in AGENTS.md rules, but it is not a capability yet.
   [Implement `kore` as a Node.js TypeScript executable](decisions/0001-kore-typescript-cli.md#decision)).
 - **Config parses as JSON.** Catalogs, overlays and records are JSON-compatible
   YAML, read with the built-in parser
-  ([Implement `kore` as a Node.js TypeScript executable](decisions/0001-kore-typescript-cli.md#decision);
-  [AGENTS.md](../../principles/safety/README.md), Validate before touching a cluster).
-- **Validate before touching a cluster.** Every command validates the
+  ([Implement `kore` as a Node.js TypeScript executable](decisions/0001-kore-typescript-cli.md#decision)).
+- **Config is validated before a command runs.** Every command validates the
   repository's configuration before it runs, so a failure is deterministic and
-  comes before any mutation ([Safety principles](../../principles/safety/README.md), Validate before touching a
-  cluster).
+  comes before any mutation.
 - **A read never mutates, and a mutation names its target.** `doctor`, `validate`, `status`
   and `journal` never mutate; every mutation names its environment and its
   configured context, never the current one.

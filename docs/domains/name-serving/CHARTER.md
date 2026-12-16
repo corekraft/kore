@@ -294,10 +294,9 @@ unless it restates a rule cited beside it.
   are Accepted.** A failed check names the Gateway or route and its condition,
   never only a timeout
   ([Platform principles](../../principles/platform/README.md), It just works).
-- **Validate before touching a cluster.** The environment's Gateway fields and
+- **Config is validated before any mutation.** The environment's Gateway fields and
   every hostname claim are checked by `kore validate` and the preflight before
-  any mutation
-  ([Safety principles](../../principles/safety/README.md), Validate before touching a cluster).
+  any mutation.
 - **Live proof before it counts.** A change to what a Gateway serves declares a
   safety pattern. A flagged change ships with its flag off in every overlay,
   and only `harness flag activate` turns it on, after a recorded live-run

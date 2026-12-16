@@ -149,8 +149,7 @@ and the image tag reuse and registry tag pruning that [Worktrees sharing a clust
 - **Every mutation names its environment and its context.** The local context
   is `k3d-kore-local`, named in the overlay, never the current one.
 - **The overlay is checked before a cluster is touched.** Schema-check the
-  overlay before any cluster command
-  ([Safety principles](../../principles/safety/README.md), Validate before touching a cluster).
+  overlay before any cluster command.
 - **`kore local up` reruns safely from a fresh or an existing profile.** A
   partial run resumes; a rerun converges again
   ([Safety principles](../../principles/safety/README.md), Every operation is safe to retry;
