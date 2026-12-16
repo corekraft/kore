@@ -63,15 +63,20 @@ export function patternFailures(input: PatternInput): string[] {
     ];
   }
   const failures: string[] = [];
-  if (
-    changedPaths.some((path) => path.startsWith(MIGRATIONS_PATH)) &&
-    pattern !== "expand-contract"
-  ) {
+  const migrates = changedPaths.some((path) =>
+    path.startsWith(MIGRATIONS_PATH),
+  );
+  if (migrates && pattern !== "expand-contract") {
     failures.push(
       `a migration under ${MIGRATIONS_PATH} needs the safety pattern expand-contract, not ${pattern}`,
     );
   }
-  if (newFlags.length > 0 && pattern !== "feature-flagged") {
+  const coveredByMigration = migrates && pattern === "expand-contract";
+  if (
+    newFlags.length > 0 &&
+    pattern !== "feature-flagged" &&
+    !coveredByMigration
+  ) {
     failures.push(
       `a new flag (${newFlags.join(", ")}) needs the safety pattern feature-flagged, not ${pattern}`,
     );

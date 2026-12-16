@@ -303,3 +303,37 @@ test("the strongest pattern of a list puts expand-contract first, then branch-by
 test("the strongest pattern of no patterns is none", () => {
   expect(strongestPattern([])).toBeUndefined();
 });
+
+test("a commit that adds a migration and a new flag is accepted as expand-contract, since the manifest ships the flag off", () => {
+  expect(
+    patternFailures({
+      pattern: "expand-contract",
+      changedPaths: ["migrations/V5__heartbeat.sql", "flags.yaml"],
+      newFlags: ["leads.records"],
+    }),
+  ).toEqual([]);
+});
+
+test("a commit that adds a migration and a new flag is refused as feature-flagged, for the migration", () => {
+  expect(
+    patternFailures({
+      pattern: "feature-flagged",
+      changedPaths: ["migrations/V5__heartbeat.sql", "flags.yaml"],
+      newFlags: ["leads.records"],
+    }),
+  ).toEqual([
+    "a migration under migrations/ needs the safety pattern expand-contract, not feature-flagged",
+  ]);
+});
+
+test("a new flag with no migration in the commit is still refused as expand-contract, and needs feature-flagged", () => {
+  expect(
+    patternFailures({
+      pattern: "expand-contract",
+      changedPaths: ["flags.yaml", "src/app.ts"],
+      newFlags: ["leads.records"],
+    }),
+  ).toEqual([
+    "a new flag (leads.records) needs the safety pattern feature-flagged, not expand-contract",
+  ]);
+});
