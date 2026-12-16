@@ -23,7 +23,7 @@ async function runGate(event: string, ref: string, defaultBranch: string) {
 }
 
 function stepNames(body: string): string[] {
-  return jobText(body, "sign")
+  return jobText(body, "base")
     .split("\n")
     .filter((line) => line.startsWith("      - name: "))
     .map((line) => line.slice("      - name: ".length));
@@ -60,8 +60,8 @@ describe("the gate passes only a push to the default branch", () => {
   });
 });
 
-describe("the gate guards sign before any step that uses the token", () => {
-  it("is the first step of sign, before any step that uses the token", async () => {
+describe("the gate guards the base job before any step that uses the token", () => {
+  it("is the first step of base, before any step that uses the token", async () => {
     const names = stepNames(await text());
     expect(names[0]).toBe(GATE);
     expect(names.indexOf(GATE)).toBeLessThan(names.indexOf(RESOLVE));
@@ -69,7 +69,7 @@ describe("the gate guards sign before any step that uses the token", () => {
   });
 
   it("reads the three values from the step env, and its run script reads only shell variables", async () => {
-    const lines = jobText(await text(), "sign").split("\n");
+    const lines = jobText(await text(), "base").split("\n");
     const start = lines.indexOf(`      - name: ${GATE}`);
     const next = lines.findIndex(
       (line, index) => index > start && line.startsWith("      - name:"),

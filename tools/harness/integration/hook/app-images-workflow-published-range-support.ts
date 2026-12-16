@@ -8,6 +8,7 @@ import type { StepRun } from "./app-images-workflow-support.js";
 export const STEPS = {
   read: "Read the published-range value from the vps overlay at the platform commit the caller pinned",
   find: "Find the last published commit of each image",
+  bases: "Give each image its eval base to the later jobs",
   tag: "Tag each signed image published-main and published-sha",
   eval: "Evaluate each image; a failing eval stops the run before any signature",
 };
@@ -130,16 +131,37 @@ export function baseFile(result: StepRun): string | undefined {
   return existsSync(file) ? readFileSync(file, "utf8").trim() : undefined;
 }
 
-export function evalRun(body: string, withBase: string | undefined): StepRun {
+export function basesRun(body: string, withBase: string | undefined): StepRun {
+  return runStep(body, STEPS.bases, {
+    env: (root) => ({
+      OUT: join(root, "out"),
+      BASE: NO_COMMIT,
+      GITHUB_OUTPUT: join(root, "github-output"),
+    }),
+    setup: (root) => {
+      seed(root, {});
+      if (withBase !== undefined) {
+        writeFileSync(join(root, "out", "api.base"), `${withBase}\n`);
+      }
+    },
+  });
+}
+
+export function evalRun(
+  body: string,
+  withBase: string | undefined,
+  bases?: string,
+): StepRun {
   return runStep(body, STEPS.eval, {
     env: (root) => ({
       OUT: join(root, "out"),
       REGISTRY: "ghcr.io",
       SHA: "0".repeat(40),
-      BASE: NO_COMMIT,
+      BASES: bases ?? JSON.stringify({ api: withBase ?? NO_COMMIT }),
       APP: join(root, "app"),
       KORE: join(root, "kore.js"),
       PLAINTEXT_SCAN: "false",
+      N1_RESULT: "success",
     }),
     stubs: {
       docker: `echo "manifest unknown" >&2; exit 1`,
@@ -147,9 +169,6 @@ export function evalRun(body: string, withBase: string | undefined): StepRun {
     },
     setup: (root) => {
       seed(root, {});
-      if (withBase !== undefined) {
-        writeFileSync(join(root, "out", "api.base"), `${withBase}\n`);
-      }
     },
   });
 }
