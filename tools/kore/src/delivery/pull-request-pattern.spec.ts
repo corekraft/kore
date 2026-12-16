@@ -1,6 +1,7 @@
 import { beforeEach, expect, test, vi } from "vitest";
 import type { Runner } from "../runtime/index.js";
 import { safetyPatternFailures } from "./app-eval.js";
+import { gitAppSource } from "./app-source.js";
 import {
   checkPullRequestPattern,
   identitySourceFlag,
@@ -8,6 +9,7 @@ import {
 } from "./pull-request-pattern.js";
 
 vi.mock("./app-eval.js");
+vi.mock("./app-source.js");
 
 const base = "1111111111111111111111111111111111111111";
 const head = "2222222222222222222222222222222222222222";
@@ -36,6 +38,7 @@ function fakeRunner() {
 
 beforeEach(() => {
   vi.resetAllMocks();
+  vi.mocked(gitAppSource).mockReturnValue({} as never);
   vi.mocked(safetyPatternFailures).mockResolvedValue([]);
 });
 

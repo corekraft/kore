@@ -5,8 +5,12 @@ import { checkCandidate } from "./candidate.js";
 import { parseFlagsManifest } from "./flags-manifest.js";
 import { patternFailures, safetyTrailer } from "./safety-pattern.js";
 
+vi.mock("./attestation.js");
 vi.mock("./candidate.js");
+vi.mock("./flag-expiry.js");
 vi.mock("./flags-manifest.js");
+vi.mock("./migration-carrier.js");
+vi.mock("./plaintext-scan.js");
 vi.mock("./safety-pattern.js");
 
 beforeEach(() => {
