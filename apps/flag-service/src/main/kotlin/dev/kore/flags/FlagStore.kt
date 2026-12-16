@@ -48,4 +48,27 @@ class FlagStore(private val jdbc: JdbcClient) {
             .param("at", at)
             .update()
     }
+
+    fun setStage(app: String, flag: String, stage: Int, clockStartsAt: OffsetDateTime?) {
+        jdbc.sql("UPDATE flags SET stage = :stage, revision = revision + 1, stage_clock_starts_at = :clock WHERE app = :app AND flag = :flag")
+            .param("stage", stage).param("clock", clockStartsAt).param("app", app).param("flag", flag).update()
+    }
+
+    fun bumpRevision(app: String, flag: String) {
+        jdbc.sql("UPDATE flags SET revision = revision + 1 WHERE app = :app AND flag = :flag").param("app", app).param("flag", flag).update()
+    }
+
+    fun replaceAudience(app: String, flag: String, subjectRef: ByteArray, endsAt: OffsetDateTime, addedBy: String, at: OffsetDateTime) {
+        jdbc.sql("DELETE FROM audiences WHERE app = :app AND flag = :flag").param("app", app).param("flag", flag).update()
+        jdbc.sql(
+            "INSERT INTO audiences (app, flag, subject_ref, ends_at, added_by, added_at) VALUES (:app, :flag, :ref, :ends, :by, :at)",
+        )
+            .param("app", app).param("flag", flag).param("ref", subjectRef).param("ends", endsAt).param("by", addedBy).param("at", at)
+            .update()
+    }
+
+    fun liveAudienceCount(app: String, flag: String, now: OffsetDateTime): Int =
+        jdbc.sql("SELECT count(*) FROM audiences WHERE app = :app AND flag = :flag AND ends_at > :now")
+            .param("app", app).param("flag", flag).param("now", now)
+            .query(Int::class.java).single()
 }

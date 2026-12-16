@@ -1,5 +1,6 @@
 package dev.kore.flags
 
+import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
@@ -16,7 +17,8 @@ import java.nio.file.Files
 import java.security.MessageDigest
 import java.util.UUID
 
-@SpringBootTest
+@SpringBootTest(properties = ["flag-service.hold-gate=none-built"])
+@org.springframework.context.annotation.Import(TestClock::class)
 abstract class ApiTest {
     @Autowired
     protected lateinit var context: WebApplicationContext
@@ -25,6 +27,12 @@ abstract class ApiTest {
     protected lateinit var jdbc: JdbcClient
 
     protected val mockMvc: MockMvc by lazy { MockMvcBuilders.webAppContextSetup(context).build() }
+
+    @Autowired
+    protected lateinit var mapper: tools.jackson.databind.json.JsonMapper
+
+    @Autowired
+    protected lateinit var clock: MutableClock
 
     protected lateinit var app: String
 
@@ -47,6 +55,51 @@ abstract class ApiTest {
         return mockMvc.perform(builder).andReturn()
     }
 
+    @AfterEach
+    fun resetClock() {
+        clock.reset()
+    }
+
+    protected fun MvcResult.json(): tools.jackson.databind.JsonNode = mapper.readTree(text())
+
+    protected fun MvcResult.code(): String = json().path("code").stringValue("")
+
+    protected fun declareFlag(flag: String, source: String = "service", app: String = this.app, digest: String = "sha256:aaa") =
+        request(
+            "PUT", "/api/v1/apps/$app/flags/$flag", PLATFORM,
+            """{"kind":"staged","source":"$source","owner":"undercurrent-lead","safety_pattern":"dark-launch","expires_on":"2099-01-01","digest":"$digest"}""",
+            "declare-$app-$flag",
+        ).also { check(it.status() == 201) { it.text() } }
+
+    protected fun nameUser(flag: String, user: String, revision: Long, app: String = this.app, endsAt: String = clock.instant().plusSeconds(3600).toString()) =
+        request(
+            "PUT", "/api/v1/apps/$app/flags/$flag/audience", PLATFORM,
+            """{"base_revision":$revision,"reason":"name the user of the first proof","user":"$user","ends_at":"$endsAt"}""",
+            "audience-$app-$flag-$revision-${user.hashCode()}",
+        )
+
+    protected fun advance(flag: String, revision: Long, proof: String = LIVE_RUN, app: String = this.app, key: String = PLATFORM, extra: String = "") =
+        request(
+            "POST", "/api/v1/apps/$app/flags/$flag/advance", key,
+            """{"base_revision":$revision,"reason":"stage 1 proof is green"$extra${if (proof.isEmpty()) "" else ",\"proof\":$proof"}}""",
+            "advance-$app-$flag-$revision-${key.take(4)}",
+        )
+
+    protected fun returnFlag(flag: String, revision: Long, toStage: Int, key: String = LANE, reason: String = "the signal went red", app: String = this.app) =
+        request(
+            "POST", "/api/v1/apps/$app/flags/$flag/return", key,
+            """{"base_revision":$revision,"to_stage":$toStage,"reason":"$reason"}""",
+            "return-$app-$flag-$revision-$toStage-${key.take(4)}",
+        )
+
+    protected fun read(flag: String, key: String = OPERATOR, app: String = this.app) = request("GET", "/api/v1/apps/$app/flags/$flag", key)
+
+    protected fun evaluate(flag: String, targetingKey: String?, key: String = APP_KEY): MvcResult =
+        request(
+            "POST", "/ofrep/v1/evaluate/flags/$flag", key,
+            if (targetingKey == null) """{"context":{}}""" else """{"context":{"targetingKey":"$targetingKey"}}""",
+        )
+
     protected fun MvcResult.status(): Int = response.status
 
     protected fun MvcResult.text(): String = response.contentAsString
@@ -58,6 +111,7 @@ abstract class ApiTest {
         const val APP_KEY = "app-key"
         const val STRANGER_KEY = "stranger-key"
         const val EVALUATED_APP = "evaluated-app"
+        const val LIVE_RUN = """{"source":"live-run","reference":"run-0001","digest":"sha256:aaa"}"""
         const val USER_KEY = "test-subject-key-0123456789abcdef0123456789abcdef"
 
         private fun sha(key: String) =
@@ -86,7 +140,6 @@ abstract class ApiTest {
             registry.add("spring.datasource.password") { TestDatabase.password }
             registry.add("flag-service.roles-file") { "file:$rolesFile" }
             registry.add("flag-service.subject-key") { USER_KEY }
-            registry.add("flag-service.hold-gate") { "none-built" }
         }
     }
 }

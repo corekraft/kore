@@ -49,7 +49,7 @@ class ChangeLog(private val jdbc: JdbcClient) {
             """
             INSERT INTO changes (app, flag, kind, at, actor, role, reason, proof, audience_count, from_stage, to_stage,
                 revision_after, idempotency_key, request_hash, response_status, response, prev_hash, row_hash)
-            VALUES (:app, :flag, :kind, :at, :actor, :role, :reason, CAST(:proof AS jsonb), :audienceCount, :fromStage, :toStage,
+            VALUES (:app, :flag, :kind, :at, :actor, :role, :reason, :proof, :audienceCount, :fromStage, :toStage,
                 :revisionAfter, :idempotencyKey, :requestHash, :responseStatus, :response, :prev, :hash)
             """.trimIndent(),
         )
@@ -72,6 +72,35 @@ class ChangeLog(private val jdbc: JdbcClient) {
             .param("prev", previous)
             .param("hash", rowHash(previous, row))
             .update()
+    }
+
+    fun firstBrokenRow(): Long? {
+        var previous: ByteArray? = null
+        var broken: Long? = null
+        jdbc.sql(
+            "SELECT id, app, flag, kind, at, actor, role, reason, proof, audience_count, from_stage, to_stage, revision_after, " +
+                "idempotency_key, request_hash, response_status, response, prev_hash, row_hash FROM changes ORDER BY id",
+        ).query { rs, _ ->
+            if (broken == null) {
+                val row =
+                    ChangeRow(
+                        rs.getString("app"), rs.getString("flag"), rs.getString("kind"),
+                        rs.getObject("at", OffsetDateTime::class.java),
+                        Caller(rs.getString("actor"), Role.entries.first { it.label == rs.getString("role") }, null),
+                        rs.getString("reason"), rs.getString("proof"),
+                        rs.getInt("audience_count").takeUnless { rs.wasNull() },
+                        rs.getInt("from_stage").takeUnless { rs.wasNull() },
+                        rs.getInt("to_stage").takeUnless { rs.wasNull() },
+                        rs.getLong("revision_after"), rs.getString("idempotency_key"), rs.getString("request_hash"),
+                        rs.getInt("response_status"), rs.getString("response"),
+                    )
+                val linked = rs.getBytes("prev_hash").let { it?.contentEquals(previous ?: ByteArray(0)) ?: (previous == null) }
+                val stored = rs.getBytes("row_hash")
+                if (!linked || !stored.contentEquals(rowHash(previous, row))) broken = rs.getLong("id")
+                previous = stored
+            }
+        }.list()
+        return broken
     }
 
     companion object {

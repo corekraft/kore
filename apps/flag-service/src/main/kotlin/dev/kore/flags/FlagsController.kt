@@ -2,7 +2,9 @@ package dev.kore.flags
 
 import org.springframework.http.MediaType
 import org.springframework.http.ResponseEntity
+import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
+import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.PutMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestHeader
@@ -28,6 +30,44 @@ class FlagsController(
         val outcome = service.declare(caller, app, flag, body, idempotencyKey, hash("PUT /apps/$app/flags/$flag", body))
         return answer(outcome)
     }
+
+    @GetMapping("/apps/{app}/flags/{flag}")
+    fun read(
+        @RequestHeader("Authorization", required = false) authorization: String?,
+        @PathVariable app: String,
+        @PathVariable flag: String,
+    ): ResponseEntity<String> =
+        ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(service.read(callers.resolve(authorization), app, flag))
+
+    @PutMapping("/apps/{app}/flags/{flag}/audience")
+    fun audience(
+        @RequestHeader("Authorization", required = false) authorization: String?,
+        @RequestHeader("Idempotency-Key", required = false) idempotencyKey: String?,
+        @PathVariable app: String,
+        @PathVariable flag: String,
+        @RequestBody(required = false) body: String?,
+    ): ResponseEntity<String> =
+        answer(service.nameUser(callers.resolve(authorization), app, flag, body, idempotencyKey, hash("PUT /apps/$app/flags/$flag/audience", body)))
+
+    @PostMapping("/apps/{app}/flags/{flag}/advance")
+    fun advance(
+        @RequestHeader("Authorization", required = false) authorization: String?,
+        @RequestHeader("Idempotency-Key", required = false) idempotencyKey: String?,
+        @PathVariable app: String,
+        @PathVariable flag: String,
+        @RequestBody(required = false) body: String?,
+    ): ResponseEntity<String> =
+        answer(service.advance(callers.resolve(authorization), app, flag, body, idempotencyKey, hash("POST /apps/$app/flags/$flag/advance", body)))
+
+    @PostMapping("/apps/{app}/flags/{flag}/return")
+    fun returnTo(
+        @RequestHeader("Authorization", required = false) authorization: String?,
+        @RequestHeader("Idempotency-Key", required = false) idempotencyKey: String?,
+        @PathVariable app: String,
+        @PathVariable flag: String,
+        @RequestBody(required = false) body: String?,
+    ): ResponseEntity<String> =
+        answer(service.returnTo(callers.resolve(authorization), app, flag, body, idempotencyKey, hash("POST /apps/$app/flags/$flag/return", body)))
 
     private fun answer(outcome: Outcome): ResponseEntity<String> =
         ResponseEntity.status(outcome.status).contentType(MediaType.APPLICATION_JSON)

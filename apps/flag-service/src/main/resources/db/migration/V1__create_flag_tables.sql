@@ -42,7 +42,7 @@ CREATE TABLE changes (
     actor text NOT NULL,
     role text NOT NULL,
     reason text NOT NULL,
-    proof jsonb,
+    proof text,
     audience_count integer,
     from_stage integer,
     to_stage integer,

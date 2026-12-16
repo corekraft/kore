@@ -18,7 +18,7 @@ class DeclareFlagTest : ApiTest() {
             result.text(),
         )
         val change =
-            jdbc.sql("SELECT kind, actor, role, reason, proof::text AS proof, at IS NOT NULL AS has_time, to_stage FROM changes WHERE app = :app")
+            jdbc.sql("SELECT kind, actor, role, reason, proof, at IS NOT NULL AS has_time, to_stage FROM changes WHERE app = :app")
                 .param("app", app)
                 .query { rs, _ -> listOf(rs.getString("kind"), rs.getString("actor"), rs.getString("role"), rs.getString("reason"), rs.getString("proof"), rs.getBoolean("has_time"), rs.getInt("to_stage")) }
                 .single()
@@ -144,5 +144,14 @@ class DeclareFlagTest : ApiTest() {
         assertEquals(409, again.status())
         assertEquals("FLAG_EXISTS", Regex("\"code\":\"([A-Z_]+)\"").find(again.text())!!.groupValues[1])
         assertEquals("sha256:aaa", jdbc.sql("SELECT digest FROM flags WHERE app = :app").param("app", app).query(String::class.java).single())
+    }
+
+    @Test
+    fun `a boolean flag is refused until the skeleton builds it`() {
+        val result = request("PUT", "/api/v1/apps/$app/flags/a", PLATFORM, declaration.replace("\"staged\"", "\"boolean\""), "k1")
+
+        assertEquals(422, result.status())
+        assertEquals("KIND_NOT_BUILT", Regex("\"code\":\"([A-Z_]+)\"").find(result.text())!!.groupValues[1])
+        assertEquals(0, flagCount())
     }
 }
