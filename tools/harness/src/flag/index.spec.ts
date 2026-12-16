@@ -31,13 +31,15 @@ vi.mock("./retire-verdict.js");
 vi.mock("./verdict-configmap.js");
 vi.mock("./verdict-manifest-file.js");
 
-test("the flag barrel exposes exactly the overlay, proof, audit, app window, verdict ConfigMap and retirement entry points", () => {
+test("the flag barrel exposes exactly the overlay, proof, audit, app window, verdict ConfigMap, retirement and activation record entry points", () => {
   expect(Object.keys(flag).sort()).toEqual(
     [
+      "ACTIVATION_RECORDS",
       "FLAG_MANIFEST",
       "FlagError",
       "LOCAL_ENVIRONMENT",
       "MEASUREMENT_PROOF",
+      "activationLabels",
       "activationProof",
       "activationProofWithRunGate",
       "assertMayTurnOn",
@@ -54,6 +56,7 @@ test("the flag barrel exposes exactly the overlay, proof, audit, app window, ver
       "measuringLine",
       "measuringRule",
       "outcomeFields",
+      "parseActivationRecords",
       "parseCharts",
       "parseManifest",
       "parseReleaseLock",
@@ -86,6 +89,8 @@ test("the flag barrel exposes exactly the overlay, proof, audit, app window, ver
       "vpsLine",
       "vpsUnprovenFlags",
       "waivedLine",
+      "writeActivationRecord",
+      "withActivationRecord",
       "withFlagOn",
       "withoutFlag",
       "withoutManifestEntry",
