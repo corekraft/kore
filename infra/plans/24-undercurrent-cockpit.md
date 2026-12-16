@@ -1,6 +1,6 @@
 ---
 status: active
-summary: Drafted 2026-12-16 from the cockpit grilling. Eleven steps build the Undercurrent cockpit. The cockpit shows its own plan first, then keeps history in append-only records, then adds the idea, activation, uptime, deploy proof and lane views. The activation source sits behind one interface, and no step builds a feature flagging system.
+summary: Drafted 2026-12-16 from the cockpit grilling. Twelve steps build the Undercurrent cockpit. The cockpit shows its own plan first, then keeps history in append-only records, then adds the idea, activation, uptime, deploy proof and lane views. The activation source sits behind one interface, and no step builds a feature flagging system.
 last-verified: 2026-12-16
 ---
 
@@ -213,9 +213,9 @@ The notes come from the review of the prototype by owner-main. They are not deci
 | Note                                     | Settled                                                                                                                                          |
 | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
 | No top-level answer                      | A summary bar with one verdict and three look-first items sits above the cards. The cards sort by worst state. Step 6 builds it.                 |
-| Lanes are not on the screen              | Each card has the line Agents now. Step 10 builds the full view, and the factory files its ticket.                                               |
+| Lanes are not on the screen              | Each card has the line Agents now. Step 11 builds the full view, and the factory files its ticket.                                               |
 | Down 3 minutes reads as down now         | The chip shows the state now. A separate strip shows history. Step 9 builds it.                                                                  |
-| Deploys against down minutes shows n/a   | Step 9 is its own step with a first ticket.                                                                                                      |
+| Deploys against down minutes shows n/a   | Step 10 is its own step with a first ticket.                                                                                                      |
 | Plain words                              | Ready, not proven, test failed, Worked, Did not work, Unclear. The glossary maps each to its delivery term.                                      |
 | Waiting for owner appears only for money | The chip Needs your money OK shows only for a money ask or an active `hold all`. Any other wait shows as Blocked, because it is a process fault. |
 
@@ -226,7 +226,7 @@ Owner-main reviewed the first version of this plan. These findings are not decis
 | Finding                                      | Settled                                                                                                                      |
 | -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
 | A stale source hides an outage               | A fresh bad state wins over missing data. Step 1 has a test: prod down plus a stale idea source.                             |
-| The uptime publisher has no access           | The publisher runs in the cluster beside the log reader, and Argo CD delivers it. The agent host gets no kubeconfig. Step 8. |
-| Prod uptime has no path                      | Argo CD can deliver it once the release is handed over. The flag turns on in prod after a live run. Step 8.                  |
+| The uptime publisher has no access           | The publisher runs in the cluster beside the log reader, and Argo CD delivers it. The agent host gets no kubeconfig. Step 9. |
+| Prod uptime has no path                      | Argo CD can deliver it once the release is handed over. The flag turns on in prod after a live run. Step 9.                  |
 | The steps are too large for one Haiku writer | Step 0 holds the research and decisions. Step 2 builds the screen from a file. Each later step splits into small tickets.    |
 | Wrong attribution                            | The section above now names owner-main, and says the notes are not owner decisions.                                          |
