@@ -14,8 +14,7 @@ green. The test is the first user of the code, so it drives the interface.
   domain.
 
 **An eval is the test of an agent.** The expectations are the interface, and the
-definition is the implementation. When an eval fails, change the definition
-until the eval passes
+definition is the implementation
 ([Agent expectations only expand](../platform-agents/agent-expectations-only-expand.md)).
 
 **Tests describe behavior.** The name of a test states the guarantee. The test

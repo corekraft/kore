@@ -91,8 +91,7 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
 - **Desired state lives in git.** The state is in this repository and Argo CD
   syncs it; Kore never reconciles it itself
   ([Platform principles](../../principles/platform/README.md), Each app requests its desired state from its own
-  repository, Coordinate upstream tools, never reimplement
-  them).
+  repository; [Give each upstream tool one responsibility](../../decisions/0002-tool-responsibility-boundaries.md#decision)).
 - **A flag turns on only from recorded proof.** An app flag's proof is an
   outcome whose source is `platform-window`, `live-run` or `owner-waiver`
   ([Live proof gates activation, not merge](../../decisions/0077-live-proof-gates-activation-not-merge.md#refinement-2026-11-23-an-app-flag-is-proven-by-platform-evidence),

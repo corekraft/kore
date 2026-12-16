@@ -253,8 +253,8 @@ items.
   source of truth, and kore coordinates Ansible rather than reimplementing its
   reconciliation
   ([Platform principles](../../principles/platform/README.md), Each app requests its desired state from its own
-  repository, Coordinate upstream tools, never reimplement
-  them; [The VPS host is converged by an Ansible playbook in the repository](decisions/0141-the-vps-host-is-converged-by-an-ansible-playbook-in-the-repository.md)).
+  repository; [Give each upstream tool one responsibility](../../decisions/0002-tool-responsibility-boundaries.md#decision);
+  [The VPS host is converged by an Ansible playbook in the repository](decisions/0141-the-vps-host-is-converged-by-an-ansible-playbook-in-the-repository.md)).
 - **Pinned.** `ansible-core`, `ansible-lint`, the Tailscale package and its apt
   key checksum, and k3s are exact versions
   ([Platform principles](../../principles/platform/README.md), Pin everything; [The VPS host is converged by an Ansible playbook in the repository](decisions/0141-the-vps-host-is-converged-by-an-ansible-playbook-in-the-repository.md)).

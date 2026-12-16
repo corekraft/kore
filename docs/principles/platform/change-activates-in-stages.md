@@ -2,8 +2,7 @@
 
 Each change to what Kore runs reaches its users in stages. Each stage needs
 proof. This applies to each Kore platform component, to each app that
-Kore hosts and to each agent. A deployment changes no behaviour that users see
-([Deploy often from one trusted release](deploy-often-from-one-trusted-release.md)).
+Kore hosts and to each agent.
 
 Each change declares a safety pattern. The pattern keeps the new behaviour
 off or hidden when the change merges. The patterns are no behaviour change,

@@ -144,8 +144,8 @@ request, unless it restates a rule cited beside it.
   repository and Argo CD applies it; Kore never reconciles a delivered workload
   itself
   ([Platform principles](../../principles/platform/README.md), Each app requests its desired state from its own
-  repository, Coordinate upstream tools, never reimplement
-  them; [Deliver platform configuration through the platform Argo CD](../portal/decisions/0043-platform-configuration-through-argo-cd.md)).
+  repository; [Give each upstream tool one responsibility](../../decisions/0002-tool-responsibility-boundaries.md#decision);
+  [Deliver platform configuration through the platform Argo CD](../portal/decisions/0043-platform-configuration-through-argo-cd.md)).
 - **One owner of a delivered workload.** Argo CD owns it, so nothing installs,
   upgrades or rolls it back through Helm
   ([Platform principles](../../principles/platform/README.md), One owner per resource).
