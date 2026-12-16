@@ -217,16 +217,27 @@ describe("harness cockpit publish --dry-run refuses to print what the redaction 
       err: 'infra/plans/24-undercurrent-cockpit.md has no Purpose section. Add a "## Purpose" heading with a first sentence under it.\n',
     });
   });
+});
 
-  it("exits 1 and says the command posts nothing yet when --dry-run is not given", async () => {
+describe("harness cockpit publish without --dry-run posts only when COCKPIT_PUBLISH is 1", () => {
+  it("exits 1, makes no call and names COCKPIT_PUBLISH when the post step is off", async () => {
+    const fetch = vi.fn();
+    vi.stubGlobal("fetch", fetch);
     const { found } = publishWith({}, {});
 
     const code = await cockpitCommands["publish"]!.run(found.context);
 
-    expect({ code, out: found.out(), err: found.err() }).toEqual({
+    expect({
+      code,
+      out: found.out(),
+      err: found.err(),
+      fetchCalls: fetch.mock.calls.length,
+    }).toEqual({
       code: 1,
       out: "",
-      err: "The publish command posts to Undercurrent in a later slice, and only --dry-run is built. Run harness cockpit publish --dry-run to print the snapshot.\n",
+      err: "The post step is off. Set COCKPIT_PUBLISH=1 to post the snapshot, or run harness cockpit publish --dry-run to print it without posting.\n",
+      fetchCalls: 0,
     });
+    vi.unstubAllGlobals();
   });
 });

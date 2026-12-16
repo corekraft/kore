@@ -1,33 +1,49 @@
-import { dryRunOf } from "../cockpit/index.js";
-import type { Command } from "../runtime/index.js";
+import { dryRunOf, publishOf, type Outcome } from "../cockpit/index.js";
+import type { CliDeps, Command } from "../runtime/index.js";
 import { publishHelp } from "./cockpit-help.js";
 
-const NO_DRY_RUN =
-  "The publish command posts to Undercurrent in a later slice, and only --dry-run is built. Run harness cockpit publish --dry-run to print the snapshot.\n";
+const POST_OFF =
+  "The post step is off. Set COCKPIT_PUBLISH=1 to post the snapshot, or run harness cockpit publish --dry-run to print it without posting.\n";
 
 const publish: Command = {
-  summary: "print the cockpit snapshot of each service that has a plan",
+  summary:
+    "print, or post, the cockpit snapshot of each service that has a plan",
   options: { "dry-run": "boolean" },
   help: publishHelp,
   async run({ options, deps }) {
-    if (options["dry-run"] !== true) {
-      deps.stderr(NO_DRY_RUN);
+    const observedAt = deps.clock.now().toISOString();
+    if (options["dry-run"] === true) {
+      return report(
+        deps,
+        await dryRunOf(deps.fs, await deps.root(), observedAt),
+      );
+    }
+    if (deps.env.COCKPIT_PUBLISH !== "1") {
+      deps.stderr(POST_OFF);
       return 1;
     }
-    const result = await dryRunOf(
-      deps.fs,
-      await deps.root(),
-      deps.clock.now().toISOString(),
+    return report(
+      deps,
+      await publishOf(
+        deps.fs,
+        await deps.root(),
+        observedAt,
+        deps.env,
+        globalThis.fetch,
+      ),
     );
-    if (!result.ok) {
-      for (const line of result.stderr) {
-        deps.stderr(line);
-      }
-      return 1;
-    }
-    deps.stdout(result.stdout);
-    return 0;
   },
 };
+
+function report(deps: CliDeps, outcome: Outcome): number {
+  if (!outcome.ok) {
+    for (const line of outcome.stderr) {
+      deps.stderr(line);
+    }
+    return 1;
+  }
+  deps.stdout(outcome.stdout);
+  return 0;
+}
 
 export const cockpitCommands: Record<string, Command> = { publish };
