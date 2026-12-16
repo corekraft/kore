@@ -5,10 +5,16 @@ import {
   repoOf,
   type RepositoryMode,
 } from "./judge-shared.js";
+import { reviewerIdentity, type ReviewerIdentity } from "./review-identity.js";
 
 export interface ReviewIo {
   view(pr: number): Promise<PrView>;
-  comment(pr: number, body: string): Promise<string>;
+  identity(): Promise<ReviewerIdentity>;
+  comment(
+    pr: number,
+    body: string,
+    env?: Record<string, string>,
+  ): Promise<string>;
   record(
     pr: number,
     head: string,
@@ -23,13 +29,15 @@ export async function ghReviewIo(
 ): Promise<ReviewIo> {
   const root = await context.deps.root();
   const repo = await repoOf(context);
+  let identity: Promise<ReviewerIdentity> | undefined;
   return {
     view: (pr) => readPr(context, root, repo, pr),
-    comment: async (pr, body) => {
+    identity: () => (identity ??= reviewerIdentity(context.deps)),
+    comment: async (pr, body, env) => {
       const done = await context.deps.runner.run(
         "gh",
         ["pr", "comment", String(pr), "--repo", repo, "--body", body],
-        { cwd: root },
+        { cwd: root, ...(env === undefined ? {} : { env }) },
       );
       if (done.code !== 0) {
         throw new JudgeError(

@@ -61,7 +61,11 @@ const result = (stdout: string, code = 0, stderr = "") =>
 
 let run: ReturnType<typeof vi.fn<Runner["run"]>>;
 let record: ReturnType<typeof vi.fn<Ledger["record"]>>;
-let io: { view: ReturnType<typeof vi.fn>; comment: ReturnType<typeof vi.fn> };
+let io: {
+  view: ReturnType<typeof vi.fn>;
+  identity: ReturnType<typeof vi.fn>;
+  comment: ReturnType<typeof vi.fn>;
+};
 let context: CommandContext;
 let stderr: ReturnType<typeof vi.fn<(text: string) => void>>;
 let terminals: Terminals;
@@ -72,7 +76,11 @@ beforeEach(() => {
   run = vi.fn<Runner["run"]>();
   run.mockReturnValue(result(""));
   record = vi.fn<Ledger["record"]>();
-  io = { view: vi.fn(), comment: vi.fn() };
+  io = {
+    view: vi.fn(),
+    identity: vi.fn(() => Promise.resolve({})),
+    comment: vi.fn(),
+  };
   stderr = vi.fn<(text: string) => void>();
   terminals = {} as Terminals;
   registry = {} as SessionRegistry;
@@ -141,7 +149,7 @@ describe("the review run ports start and read the Reviewer through the session t
     expect((await ports.view(42)).headSha).toBe("h");
     expect(await ports.comment(42, "B")).toBe("URL");
     expect(io.view).toHaveBeenCalledWith(42);
-    expect(io.comment).toHaveBeenCalledWith(42, "B");
+    expect(io.comment).toHaveBeenCalledWith(42, "B", undefined);
   });
 
   it("spawns the principles-review role with its own tier and no wait, with no model flag", async () => {

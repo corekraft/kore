@@ -137,7 +137,9 @@ export async function sessionReviewPorts(
   return {
     view: (pr): Promise<PrView> => gh.view(pr),
     deltaOn: async () => ledgered && (await reviewDeltaOn(context)),
-    comment: (pr, body) => gh.comment(pr, body),
+    reviewers: async () => (await gh.identity()).reviewers,
+    comment: async (pr, body) =>
+      gh.comment(pr, body, (await gh.identity()).env),
     spawn: async (name, brief) => {
       await harness(
         "session",

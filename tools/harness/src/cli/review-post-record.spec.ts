@@ -57,6 +57,7 @@ function fixture(options: Record<string, string | boolean>) {
     view: vi.fn<(pr: number) => Promise<PrView>>().mockResolvedValue({
       headSha: "abc1234def5678",
     } as unknown as PrView),
+    identity: () => Promise.resolve({}),
     comment: vi.fn<(pr: number, body: string) => Promise<string>>(),
     record,
   };
