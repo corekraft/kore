@@ -345,7 +345,7 @@
     SKILL: "{{ item.1 }}"
   register: agents_skills_install
   changed_when: "'installed' in agents_skills_install.stdout"
-  when: not ansible_check_mode
+  when: agents_skills_enabled | bool and not ansible_check_mode
   loop: "{{ agents_skill_sources | subelements('skills') }}"
   loop_control:
     label: "{{ item.1 }}"

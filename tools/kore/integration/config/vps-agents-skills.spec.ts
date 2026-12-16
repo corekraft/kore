@@ -100,5 +100,48 @@ test("the install runs after the agent's tools, so npx is on disk, and is skippe
   const install = tasks.indexOf(`- name: ${installName}\n`);
   assert.ok(tools >= 0 && claude > tools, "the agent's tools come first");
   assert.ok(install > claude, "the skills install after the Claude Code directory");
-  assert.match(taskBlock(tasks, installName), /when: not ansible_check_mode/);
+  assert.match(taskBlock(tasks, installName), /not ansible_check_mode/);
+});
+
+function hostBlock(inventory: string, host: string): string {
+  const lines = inventory.split("\n");
+  const start = lines.findIndex((line) => line === `    ${host}:`);
+  assert.ok(start >= 0, host);
+  const next = lines.findIndex(
+    (line, index) => index > start && /^ {4}\S/.test(line),
+  );
+  return lines.slice(start, next < 0 ? undefined : next).join("\n");
+}
+
+test("the skills install is off by default and turned on only for kore-agent-runner, so kore-agents does not install them", async () => {
+  const defaults = await readRoot(defaultsPath);
+  const inventory = await readRoot("infra/hosts/vps/inventory.yaml");
+  assert.match(defaults, /^agents_skills_enabled: false$/m);
+  assert.match(
+    hostBlock(inventory, "kore-agent-runner"),
+    /^ {6}agents_skills_enabled: true$/m,
+  );
+  for (const host of [
+    "kore-vps",
+    "kore-agents",
+    "kore-epyc",
+    "kore-prod",
+    "kore-nonprod",
+  ]) {
+    assert.doesNotMatch(hostBlock(inventory, host), /agents_skills_enabled/);
+  }
+});
+
+test("the install runs only when agents_skills_enabled is set, and never in check mode", async () => {
+  const tasks = await readRoot(tasksPath);
+  assert.match(
+    taskBlock(tasks, installName),
+    /^ {2}when: agents_skills_enabled \| bool and not ansible_check_mode$/m,
+  );
+});
+
+test("the guard is not a registered name, so the install's register keeps agents_skills_install and the guard stays a plain variable", async () => {
+  const tasks = await readRoot(tasksPath);
+  assert.doesNotMatch(tasks, /register: agents_skills_enabled\b/);
+  assert.match(taskBlock(tasks, installName), /register: agents_skills_install$/m);
 });
