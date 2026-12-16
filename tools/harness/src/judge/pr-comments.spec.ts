@@ -1,0 +1,71 @@
+import { describe, expect, it } from "vitest";
+import { parsePrComments } from "./pr-comments.js";
+
+const APP_COMMENT = {
+  body: "sender: principles-review pr5733-review (review post)\nprinciples-review: No violations.",
+  created_at: "2026-11-14T11:00:00Z",
+  user: { login: "kore-reviewer[bot]", id: 271, type: "Bot" },
+  performed_via_github_app: { slug: "kore-reviewer" },
+};
+
+const USER_COMMENT = {
+  body: "looks good",
+  created_at: "2026-11-14T12:00:00Z",
+  user: { login: "junners", id: 6131635, type: "User" },
+  performed_via_github_app: null,
+};
+
+describe("parsePrComments reads a REST comment's account", () => {
+  it("reads the REST login, the account type and the App slug of a bot comment", () => {
+    expect(parsePrComments(JSON.stringify([[APP_COMMENT]]))).toEqual([
+      {
+        body: APP_COMMENT.body,
+        author: "kore-reviewer[bot]",
+        type: "Bot",
+        appSlug: "kore-reviewer",
+        createdAt: "2026-11-14T11:00:00Z",
+      },
+    ]);
+  });
+
+  it("reads a User comment with no App slug", () => {
+    expect(parsePrComments(JSON.stringify([[USER_COMMENT]]))).toEqual([
+      {
+        body: "looks good",
+        author: "junners",
+        type: "User",
+        createdAt: "2026-11-14T12:00:00Z",
+      },
+    ]);
+  });
+
+  it("reads a comment with no user as an empty author with no type", () => {
+    expect(
+      parsePrComments(JSON.stringify([[{ body: "x", created_at: "t" }]])),
+    ).toEqual([{ body: "x", author: "", createdAt: "t" }]);
+  });
+});
+
+describe("parsePrComments reads every page of the comments", () => {
+  it("lists the comments of every page in order", () => {
+    const pages = JSON.stringify([[APP_COMMENT], [USER_COMMENT]]);
+    expect(parsePrComments(pages)?.map((c) => c.author)).toEqual([
+      "kore-reviewer[bot]",
+      "junners",
+    ]);
+  });
+
+  it("lists no comments for a PR with none", () => {
+    expect(parsePrComments("[[]]")).toEqual([]);
+  });
+});
+
+describe("parsePrComments refuses output it cannot read", () => {
+  it("refuses output that is not JSON", () => {
+    expect(parsePrComments("not json")).toBeUndefined();
+  });
+
+  it("refuses output that is one page rather than a list of pages", () => {
+    expect(parsePrComments(JSON.stringify([APP_COMMENT]))).toBeUndefined();
+  });
+});

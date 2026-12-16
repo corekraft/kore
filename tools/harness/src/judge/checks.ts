@@ -56,15 +56,9 @@ export interface Checks {
 export interface PrComment {
   body: string;
   author: string;
+  type?: string | undefined;
+  appSlug?: string | undefined;
   createdAt: string;
-}
-
-function parseComment(c: Record<string, unknown>): PrComment {
-  return {
-    body: text(c["body"]),
-    author: text((c["author"] as Record<string, unknown> | null)?.["login"]),
-    createdAt: text(c["createdAt"]),
-  };
 }
 
 export interface RollupCheck {
@@ -99,7 +93,9 @@ export const CI_JOB = "check";
 export const SCAN_JOB = "scan";
 export type FullRunRow = Row;
 
-export function parsePrView(stdout: string): PrView | undefined {
+export function parsePrView(
+  stdout: string,
+): Omit<PrView, "comments"> | undefined {
   try {
     const view = JSON.parse(stdout) as Record<string, unknown>;
     const list = (key: string): Record<string, unknown>[] =>
@@ -108,7 +104,6 @@ export function parsePrView(stdout: string): PrView | undefined {
       baseRefName: text(view["baseRefName"]),
       baseSha: text(view["baseRefOid"]),
       body: text(view["body"]),
-      comments: list("comments").map(parseComment),
       headSha: text(view["headRefOid"]),
       commitShas: list("commits")
         .map((c) => text(c["oid"]))

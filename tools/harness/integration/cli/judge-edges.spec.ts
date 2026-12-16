@@ -19,6 +19,22 @@ const runList = (stdout: string): FakeResponse => ({
   result: { stdout },
 });
 
+interface GivenComment {
+  body: string;
+  author: { login: string };
+  createdAt: string;
+}
+
+function restComments(overrides: Record<string, unknown>) {
+  const given = (overrides["comments"] ?? []) as GivenComment[];
+  return given.map((c) => ({
+    body: c.body,
+    user: { login: c.author.login, type: "User" },
+    performed_via_github_app: null,
+    created_at: c.createdAt,
+  }));
+}
+
 function pr(
   overrides: Record<string, unknown>,
   runView?: FakeResponse,
@@ -51,6 +67,13 @@ function pr(
       {
         match: (c, a) => c === "gh" && a[1] === "diff",
         result: { stdout: "" },
+      },
+      {
+        match: (c, a) =>
+          c === "gh" &&
+          a[0] === "api" &&
+          a.some((x) => x.endsWith("/comments")),
+        result: { stdout: JSON.stringify([restComments(overrides)]) },
       },
       ...(list === undefined
         ? [

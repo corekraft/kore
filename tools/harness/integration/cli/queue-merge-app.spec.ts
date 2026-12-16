@@ -65,6 +65,12 @@ const REVIEW_COMMENT = {
   createdAt: "2026-12-05T10:00:00Z",
 };
 
+interface GivenComment {
+  body: string;
+  author: { login: string };
+  createdAt: string;
+}
+
 const view = (headRefOid: string, comments: unknown[] = []) => ({
   baseRefOid: OLD,
   body: "",
@@ -109,6 +115,19 @@ const FIXTURE: Fixture = {
 const ok = (stdout: string) => ({ code: 0, stdout, stderr: "" });
 const failed = (stderr: string) => ({ code: 1, stdout: "", stderr });
 
+function restCommentsOf(fixture: Fixture, number: number): string {
+  const found = fixture.views[number] as { comments?: unknown[] } | undefined;
+  const given = (found?.comments ?? []) as GivenComment[];
+  return JSON.stringify([
+    given.map((c) => ({
+      body: c.body,
+      user: { login: c.author.login, type: "User" },
+      performed_via_github_app: null,
+      created_at: c.createdAt,
+    })),
+  ]);
+}
+
 function answer(args: readonly string[], fixture: Fixture) {
   const [command, action] = args;
   if (command === "pr" && action === "list") {
@@ -116,6 +135,9 @@ function answer(args: readonly string[], fixture: Fixture) {
   }
   if (command === "pr" && action === "view") {
     return ok(JSON.stringify(fixture.views[Number(args[2])]));
+  }
+  if (command === "api" && args[1]?.endsWith("/comments")) {
+    return ok(restCommentsOf(fixture, Number(args[1].split("/")[4])));
   }
   if (command === "api" && args[1]?.endsWith("/workflows/full.yml")) {
     return fixture.fullWorkflow ? ok("{}") : failed("gh: Not Found (HTTP 404)");

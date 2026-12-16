@@ -1,9 +1,10 @@
 import type { CommandContext } from "../runtime/index.js";
-import { parsePrView, type PrView } from "./checks.js";
+import { parsePrView, type PrComment, type PrView } from "./checks.js";
 import { JudgeError } from "./errors.js";
 import { closingOf, type PrClosing } from "./none-evidence.js";
 import { localApi } from "./local-api.js";
 import type { Api } from "./manifest-source.js";
+import { parsePrComments } from "./pr-comments.js";
 import { readPrDiff, type PrDiff } from "./pr-diff.js";
 
 function fixFor(rerun: string): string {
@@ -55,7 +56,7 @@ export async function readPr(
       "view",
       String(pr),
       "--json",
-      "baseRefName,baseRefOid,body,closingIssuesReferences,comments,commits,headRefOid,statusCheckRollup,title",
+      "baseRefName,baseRefOid,body,closingIssuesReferences,commits,headRefOid,statusCheckRollup,title",
       "--repo",
       repo,
     ],
@@ -66,7 +67,31 @@ export async function readPr(
   if (view === undefined) {
     throw new JudgeError(`gh returned unreadable output for PR #${pr}. ${fix}`);
   }
-  return { ...view, ...closingOf(out) };
+  const comments = await readComments(context, root, repo, pr, fix);
+  return { ...view, comments, ...closingOf(out) };
+}
+
+async function readComments(
+  context: CommandContext,
+  root: string,
+  repo: string,
+  pr: number,
+  fix: string,
+): Promise<PrComment[]> {
+  const out = await run(
+    context,
+    root,
+    ["api", `repos/${repo}/issues/${pr}/comments`, "--paginate", "--slurp"],
+    pr,
+    fix,
+  );
+  const comments = parsePrComments(out);
+  if (comments === undefined) {
+    throw new JudgeError(
+      `gh returned unreadable comments for PR #${pr}. ${fix}`,
+    );
+  }
+  return comments;
 }
 
 export function readDiff(
