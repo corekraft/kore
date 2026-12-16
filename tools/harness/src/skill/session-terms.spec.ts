@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
@@ -15,6 +15,24 @@ const PANE_OR_TAB = /\b(panes?|tabs?)\b/i;
 const LEDGER_EVENT_NAMES = /`pane\.(finished|stalled)`/g;
 
 const LINK_TARGET = /\]\([^)]*\)/g;
+
+const LINK = /\[([^\]]+)\]\(([^)\s]*)\)/g;
+
+const decisionTitle = (file: string): string | undefined => {
+  if (!file.endsWith(".md") || !existsSync(file)) {
+    return undefined;
+  }
+  const heading = readFileSync(file, "utf8")
+    .split("\n")
+    .find((line) => line.startsWith("# "));
+  return heading?.slice(2).replace(/^ADR \d+: /, "");
+};
+
+const stripTitledLinks = (text: string, from: string): string =>
+  text.replace(LINK, (link, label: string, target: string) => {
+    const file = join(from, target.split("#")[0] ?? "");
+    return decisionTitle(file) === label ? "[]" : link;
+  });
 
 describe("the session terms in the glossary", () => {
   const glossary = read("docs/domains/factory/GLOSSARY.md");
@@ -37,11 +55,9 @@ describe("the session terms in the glossary", () => {
   it("names no pane or tab for a session, except Pane result under Avoid", () => {
     const named = "_Avoid_: Finish line, notification, Pane result";
     expect(glossary).toContain(named);
-    const rest = glossary
-      .replace(named, "")
-      .replace(LEDGER_EVENT_NAMES, "")
-      .replace(LINK_TARGET, "]");
-    expect(rest).not.toMatch(PANE_OR_TAB);
+    const rest = glossary.replace(named, "").replace(LEDGER_EVENT_NAMES, "");
+    const stripped = stripTitledLinks(rest, join(ROOT, "docs/domains/factory"));
+    expect(stripped.replace(LINK_TARGET, "]")).not.toMatch(PANE_OR_TAB);
   });
 
   it("still flags a pane word in prose once link targets are stripped", () => {
@@ -75,6 +91,28 @@ describe("the session terms in the glossary", () => {
       .split("\n\n")
       .find((block) => block.startsWith("**Finish detection**:"));
     expect(finish).toContain("per ledger source");
+  });
+});
+
+describe("a link label in the glossary", () => {
+  it("ignores a link label only where it is the exact title of the linked decision", () => {
+    const from = join(ROOT, "docs/domains/factory");
+    const target =
+      "decisions/0095-writer-panes-run-under-macos-sandbox-exec-with-a-writer-token-over-https.md#decision";
+    const title =
+      "Writer panes run under macOS sandbox-exec with a writer token over HTTPS";
+    expect(stripTitledLinks(`([${title}](${target}))`, from)).not.toMatch(
+      PANE_OR_TAB,
+    );
+    expect(stripTitledLinks(`([The writer pane](${target}))`, from)).toMatch(
+      PANE_OR_TAB,
+    );
+    expect(
+      stripTitledLinks(`([${title}](decisions/missing.md))`, from),
+    ).toMatch(PANE_OR_TAB);
+    expect(stripTitledLinks(`The writer pane, [${title}]`, from)).toMatch(
+      PANE_OR_TAB,
+    );
   });
 });
 
