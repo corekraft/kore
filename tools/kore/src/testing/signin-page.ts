@@ -29,13 +29,21 @@ export function checkedPageVisit(visit: SignInPageVisit): SignInPageVisit {
 }
 
 export function visitedPageOf(reply: unknown): VisitedPage {
-  const page = (reply as { page?: Partial<VisitedPage> }).page;
-  if (typeof page?.text !== "string" || typeof page.screenshot !== "string") {
-    throw new Error(
-      "the sign-in check printed no page text and screenshot for the page it was asked to open; run the check again, and if it keeps failing, read the browser output for the page path",
-    );
+  const page = isRecord(reply) ? reply.page : undefined;
+  if (
+    isRecord(page) &&
+    typeof page.text === "string" &&
+    typeof page.screenshot === "string"
+  ) {
+    return { text: page.text, screenshot: page.screenshot };
   }
-  return { text: page.text, screenshot: page.screenshot };
+  throw new Error(
+    "the sign-in check printed no page text and screenshot for the page it was asked to open; run the check again, and if it keeps failing, read the browser output for the page path",
+  );
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
 }
 
 export function redactedText(text: string, secrets: readonly string[]): string {

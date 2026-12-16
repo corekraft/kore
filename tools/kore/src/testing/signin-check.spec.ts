@@ -277,10 +277,7 @@ describe("checkSignIn for a page visit", () => {
       page: shownPage(`${catalogVisit.expectedText} ${run.secrets?.[0]}`),
     }));
     await checkedPage();
-    const saved = vi
-      .mocked(writeFile)
-      .mock.calls.map((call) => String(call[1]))
-      .join("\n");
+    const saved = JSON.stringify(vi.mocked(writeFile).mock.calls);
     expect(passwordGiven()).not.toBe("");
     expect(saved).toContain(catalogVisit.expectedText);
     expect(saved).not.toContain(passwordGiven());
