@@ -7,9 +7,9 @@ last-verified: 2026-12-16
 
 # ADR 0290: A live proof or an owner waiver clears a staged flag for stage 1 only
 
-Source: [Staged App Flags Plan § Step 9](../../../../infra/plans/25-staged-app-flags.md#step-9-production-runs-the-same-stages)
+Source: [Flag Service Plan § Step 11](../../../../infra/plans/25-flag-service.md#step-11-nonprod-live-proof-with-a-test-user)
 
-Refines: [A live proof on kore-nonprod clears the same flag for kore-prod](0268-a-live-proof-on-kore-nonprod-clears-the-same-flag-for-kore-prod.md)
+Refines: [Feature flagging is a service with an API and database tables](../../app-flags/decisions/0291-feature-flagging-is-a-service-with-an-api-and-database-tables.md) and [A live proof on kore-nonprod clears the same flag for kore-prod](0268-a-live-proof-on-kore-nonprod-clears-the-same-flag-for-kore-prod.md)
 
 ## Context
 
@@ -31,5 +31,7 @@ This ADR adds the rules above to them as notes for staged flags.
 
 ## Consequences
 
-- A production named user needs a production sign-in account. That stage stays off until the owner answers the standing-account question.
+- The flag service enforces this rule. It refuses an `advance` to stage 1 without a stage record whose source is `live-run` or `owner-waiver`. It refuses a record for another environment or digest.
+- The live run of stage 1 on kore-nonprod uses a temporary test user. The owner's words are "yes agents can use a temp user". [The plan](../../../../infra/plans/25-flag-service.md#the-test-user) holds the rules, and `undercurrent-lead` builds the mechanism.
+- The service refuses a test-user audience entry in production with `TEST_USER_IN_PROD`. A production named user needs a production sign-in account. That stage stays off until the owner answers the standing-account question.
 - The notes land in the same pull request, before any code activates a staged flag.

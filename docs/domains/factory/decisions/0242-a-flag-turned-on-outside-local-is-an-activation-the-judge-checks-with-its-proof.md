@@ -27,9 +27,9 @@ The judge's dark-launch pattern covers a change whose flags are on only in the l
 - An activation reaches main through the judge, with its outcome and its decision on the record. A writer who declares it before the flag is on gets the unknown-pattern message.
 - The flag stays off in local until a recorded outcome shows the gate works for this pattern, as [the activation idea](../../../ideas/0192-judge-activation-works-in-local.md) records.
 
-## Refinement 2026-12-16: holds and state files
+## Refinement 2026-12-16: the flag service holds the gate of a staged flag
 
-This ADR gains an extension in this ADR:
+This ADR keeps its words for overlay `features:` flips. A staged app flag changes through a call to the flag service, which no pull request carries. So the judge cannot check it. The service holds the proof gate for it. The new ADR is:
 
-- [A hold stops a staged flag's advance, and the judge accepts an advance only on a confirmed stage record](0289-a-hold-stops-a-staged-flag-s-advance-and-the-judge-accepts-an-advance-only-on-a-confirmed-stage-record.md)
-  - It extends the judge precheck from overlay `features:` flips to the state files of a staged flag.
+- [A hold stops a staged flag's advance, and hold all lets an agent turn a feature off and back on up to its start stage](0289-a-hold-stops-a-staged-flag-s-advance-and-hold-all-lets-an-agent-turn-a-feature-off-and-back-on-up-to-its-start-stage.md)
+  - The judge keeps its present checks and reads no state file of a staged flag. The service refuses an advance without a confirmed stage record, and its `changes` table keeps the proof.

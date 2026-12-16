@@ -74,13 +74,19 @@ platform activates, from live evidence and a recorded outcome.
 - The evidence a flag's criteria read, and the shape of its recorded outcome,
   belong to concept 8 (#1486).
 
-## Refinement 2026-12-16: staged flags and a bad document
+## Refinement 2026-12-16: a flag service holds the state
 
-Three decisions change this ADR:
+Source: the owner's words "it should be api driven.. maybe even db tables like an actual service". [Feature flagging is a service with an API and database tables](0291-feature-flagging-is-a-service-with-an-api-and-database-tables.md) sets the design.
 
-- [A staged app flag reaches users in four stages and a canary that splits traffic stays refused](0284-a-staged-app-flag-reaches-users-in-four-stages-and-a-canary-that-splits-traffic-stays-refused.md)
-  - It replaces the bullet "Boolean and per application only" and its canary wording.
-- [A flag document that is missing or invalid keeps the last good state, and a flag the document does not name reads off](0285-a-flag-document-that-is-missing-or-invalid-keeps-the-last-good-state-and-a-flag-the-document-does-not-name-reads-off.md)
-  - It replaces the sentence "A flag that is unknown, malformed or whose state file is missing reads as off".
-- [The flag ConfigMap carries a second key for staged flag state and the app outcomes stay in the git record](0286-the-flag-configmap-carries-a-second-key-for-staged-flag-state-and-the-app-outcomes-stay-in-the-git-record.md)
-  - It replaces the line that says the ConfigMap holds `flags.json`.
+This refinement replaces these lines of this ADR for app flags:
+
+- The refines line and the consequence that say "no runtime flag service". The flag service holds the state now. The overlay `features:` map for platform flags stays.
+- The bullet "Held by the platform", which says the state is one file that a judge-merged pull request writes. The flag service holds the state in its tables.
+- The bullet "Read at run time without a flag service", and the sentence that a flag with an unknown or malformed state reads as off. An app reads through OFREP and keeps the last good answer for 15 minutes.
+- The bullet "Boolean and per application only" and its canary wording. [A staged app flag reaches users in four stages and a canary that splits traffic stays refused](0284-a-staged-app-flag-reaches-users-in-four-stages-and-a-canary-that-splits-traffic-stays-refused.md) replaces them. The canary stays refused.
+
+The declaration in `flags.yaml`, the dark default, the turn-off-first rule and the expiry stay. The state of a boolean flag moves to the service by expand then contract. A flag with `source: file` keeps the old path until its contract step.
+
+Two more decisions apply:
+
+- [An app keeps the last good flag answer for 15 minutes and reads off before its first answer](0285-an-app-keeps-the-last-good-flag-answer-for-15-minutes-and-reads-off-before-its-first-answer.md)

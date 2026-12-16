@@ -93,17 +93,19 @@ no service, only a file.
   flag is activated far more often, so the idea shape cannot carry it. The
   evidence rules sit in [The platform turns an app flag on from evidence it collected itself](../domains/evidence-activation/decisions/0174-the-platform-turns-an-app-flag-on-from-evidence-it-collected-itself.md).
 
-## Refinement 2026-12-16: in-app evaluation is not a service
+## Refinement 2026-12-16: a flag service holds the state of an app flag
 
-A new dated refinement replaces one sentence and adds two notes.
+Source: the owner's words on the first design of this pull request: "it should be api driven.. maybe even db tables like an actual service".
 
-- This refinement replaces the sentence "There is no runtime flag service." with a sharper line: "No network service answers a flag to an app. An app evaluates a flag in its own process from a file that the platform mounts, and the state of that file stays in git." The 2026-11-23 refinement keeps its words as history.
-- A live run and an owner waiver stay valid for an app flag that is not staged.
+The design is in [Feature flagging is a service with an API and database tables](../domains/app-flags/decisions/0291-feature-flagging-is-a-service-with-an-api-and-database-tables.md).
+
+This refinement replaces two statements for app flags. Both older refinements keep their words as history.
+
+- It replaces the sentence "There is no runtime flag service." with this one: "A flag service holds the state of an app flag. The overlay `features:` map for platform flags stays a file, and no service answers it."
+- It replaces one paragraph of the 2026-11-23 refinement. That paragraph says an app flag's state is a map in the app's record in git. It also says there is "only a file".
+- The state of a staged or boolean app flag moves to the flag service in expand-then-contract steps. A flag with `source: file` keeps the old path until its contract step.
+- A live run and an owner waiver stay valid sources for an app flag that is not staged.
 - [A live proof or an owner waiver clears a staged flag for stage 1 only](../domains/evidence-activation/decisions/0290-a-live-proof-or-an-owner-waiver-clears-a-staged-flag-for-stage-1-only.md) limits that clearance for a staged flag.
-
-The reason for the sharper line is in this ADR:
-
-- [In-app evaluation of a mounted flag file is not a runtime flag service](../domains/app-flags/decisions/0283-in-app-evaluation-of-a-mounted-flag-file-is-not-a-runtime-flag-service.md)
 
 This ADR sets how an app activates a feature for one user, a group, a percentage and all users:
 

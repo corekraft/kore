@@ -1267,11 +1267,6 @@
       "home": "platform",
       "why": "It amends the platform cockpit decision and sets the key and record rules that the plans, the idea records and the flags of every domain feed.",
     },
-  "0283":
-    {
-      "home": "app-flags",
-      "why": "In-app evaluation of a mounted flag file is not a runtime flag service.",
-    },
   "0284":
     {
       "home": "app-flags",
@@ -1280,12 +1275,7 @@
   "0285":
     {
       "home": "app-flags",
-      "why": "A bad flag document keeps the last good state and every flag reads off before the first good load.",
-    },
-  "0286":
-    {
-      "home": "app-flags",
-      "why": "The flag ConfigMap carries a second key for staged flag state. Outcomes stay in the git record.",
+      "why": "An app keeps the last good flag answer for 15 minutes and reads off before its first answer.",
     },
   "0287":
     {
@@ -1295,16 +1285,21 @@
   "0288":
     {
       "home": "evidence-activation",
-      "why": "A staged flag advances only on a stage record that compares treated users with a control group.",
+      "why": "A staged flag advances only on a stage record that compares treated users with a control group, and the flag service refuses an advance without it.",
     },
   "0289":
     {
       "home": "factory",
-      "why": "A hold stops a staged flag's advance, and the judge accepts an advance only on a confirmed stage record.",
+      "why": "A hold stops a staged flag's advance, and hold all lets an agent turn a feature off and back on up to its start stage.",
     },
   "0290":
     {
       "home": "evidence-activation",
       "why": "A live proof or an owner waiver clears a staged flag for stage 1 only.",
+    },
+  "0291":
+    {
+      "home": "app-flags",
+      "why": "Feature flagging is a service with an API and database tables, and the state of an app flag no longer lives in a git file.",
     },
 }

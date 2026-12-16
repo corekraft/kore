@@ -111,7 +111,8 @@ _Avoid_: Exclusion, skip list
 - [Retirement](../flags.md): shared (context map)
 
 **Stage record**:
-The platform's record of one **Activation stage** of a staged app flag. It holds
+The platform's record of one **Activation stage** of a staged app flag, posted
+to the flag service and stored in its table `stage_records`. It holds
 the stage, the verdict, and the counts of **Treated users** and **Control group**
 users and of the bad users in each. The verdict has one of three values:
 confirmed, refuted or inconclusive.

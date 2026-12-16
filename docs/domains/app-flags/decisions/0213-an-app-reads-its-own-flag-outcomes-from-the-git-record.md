@@ -99,10 +99,14 @@ The rendered-file row is the option a later decision would take up. v1 does not 
 - A later decision that brings the run-time view back must weigh three things. Two separate reads of a flag file and an outcome file are not one snapshot, so an app that needs both consistent must read them from one resolved snapshot of the mounted directory. A file that holds only the latest outcome per flag may differ from the outcome that turned a flag on. And an outcome resource stays possible later, if an in-cluster judge arrives; it would replace a projection as an expand-contract, and its RBAC scoping must be solved first.
 - The records already answer the author's view in v1 without any new build. The record path is set in code today, and the first records appear when the activation command writes them.
 
-## Refinement 2026-12-16: a second ConfigMap key
+## Refinement 2026-12-16: the flag service replaces the run-time file for staged flags
 
-One decision replaces two lines of this ADR, for flag state only:
+Source: the owner's words "it should be api driven.. maybe even db tables like an actual service". [Feature flagging is a service with an API and database tables](0291-feature-flagging-is-a-service-with-an-api-and-database-tables.md) sets the design.
 
-- [The flag ConfigMap carries a second key for staged flag state and the app outcomes stay in the git record](0286-the-flag-configmap-carries-a-second-key-for-staged-flag-state-and-the-app-outcomes-stay-in-the-git-record.md)
+This refinement replaces these lines of this ADR for staged flags:
 
-It replaces the lines "v1 has no run-time file" and "the flag ConfigMap keeps only flags.json". Outcomes stay in the git record.
+- "The record in git is the view". The stage record and the history of a staged flag live in the tables `stage_records` and `changes`. The service read call and the history call are the view.
+- "v1 has no run-time file. The flag ConfigMap keeps only `flags.json`". An app reads the state through OFREP.
+- "No outcome query service in v1". The flag service is that query service.
+
+For boolean flags and platform flags, the outcome stays in the git record until the contract step of each flag. The activation command still writes it.

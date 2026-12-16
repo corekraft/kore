@@ -1,6 +1,6 @@
 ---
 status: active
-summary: App flags holds each app's flag state in git, staged by user, group, percentage and all users, and delivers it into the pod as a mounted file, with no network flag service; it reads the flags an app declares, and it never decides a flag's state.
+summary: App flags runs the flag service, which holds each app's flag state, stages, holds and history in database tables and answers through an API and OFREP; an app declares its flags and reads them, and the service never decides a flag's stage by itself.
 last-verified: 2026-12-16
 owns:
   [
@@ -10,16 +10,18 @@ owns:
     "tools/kore/src/delivery/flag-state*",
     "tools/*/integration/contracts/app-flags/**",
     "infra/environments/*/flags/**",
+    "apps/flag-service/**",
+    "infra/services/flag-service.yaml",
   ]
 ---
 
 # App flags
 
-An application declares its own flags and reads them at run time; the platform
-alone holds their on or off state. App flags is the domain between the two: it
-keeps each app's flag state in git and delivers it into the app's pods as a
-file, so a flag changes what running code does without a restart, a digest
-change or a flag service.
+An application declares its own flags and reads them at run time. The flag service holds their state. App flags is the domain that runs this service. The service has an API for agents and people to create, read, change and stage a flag. Its database tables hold the state, the stages, the holds and the history. An app reads its answers through OpenFeature and OFREP and keeps the last good answer for 15 minutes.
+
+The owner set this target on the first design of this pull request. The owner wrote: "it should be api driven.. maybe even db tables like an actual service".
+
+The design is in [Feature flagging is a service with an API and database tables](decisions/0291-feature-flagging-is-a-service-with-an-api-and-database-tables.md).
 
 Read [`AGENTS.md`](../../../AGENTS.md), then the
 [context map](../context-map.md), then this charter, then this domain's
@@ -28,60 +30,34 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
 
 ## What it offers
 
-- **Per-app flag state, mounted into the pod** (capability `app-flag-state`).
-  The state of every flag of an app is held in git and rendered into the pod as
-  the directory `/etc/kore/flags`, holding `flags.json` shaped
-  `{flag: boolean}`. A flag that is unknown or malformed, or a state file that is
-  missing, reads as off. Decided by
-  [Live proof gates activation, not merge](../../decisions/0077-live-proof-gates-activation-not-merge.md#refinement-2026-11-23-an-app-flag-is-proven-by-platform-evidence)'s
-  refinement of 2026-11-23; the details (the path, the 30-second re-read, no
-  `subPath`) are in
-  [An app declares its flags and the platform holds their state](decisions/0169-an-app-declares-its-flags-and-the-platform-holds-their-state.md),
-  which the owner accepted as written on #2493 (2026-12-02). It is built by #1571 with the two requests below,
-  behind the `app-delivery` flag.
-- **The flags manifest an app declares.** The parser for an app's `flags.yaml`
-  (each flag's name prefixed by its service, default off, owner, safety pattern,
-  expiry and rollout) and the expiry warnings that never fail a release are
-  built (`flags-manifest.ts`, `flag-expiry.ts`). They rest on [An app declares its flags and the platform holds their state](decisions/0169-an-app-declares-its-flags-and-the-platform-holds-their-state.md), accepted
-  on #2493, and are the capability `app-flag-declaration` in `CAPABILITIES.md`.
-
-- **Staged flags** (capability `app-flag-staging`). A flag declared as `staged`
-  turns on for one named user, one named group, a percentage of users and all
-  users, in that order. The platform renders the state into a second key of the
-  flag ConfigMap. The app evaluates it in its own process. A document that is
-  bad keeps the last good state. Each stage's proof is in Evidence and
-  activation.
-
-  Four ADRs propose it. The last section of this charter lists them.
+- **The flag service** (capability `app-flag-state`). One service runs in each environment. It is its own app at `apps/flag-service`. It ships through the golden path as a BFF with no frontend and has its own PostgreSQL claim. It opens no account and costs no money. Decided by [Feature flagging is a service with an API and database tables](decisions/0291-feature-flagging-is-a-service-with-an-api-and-database-tables.md).
+- **The API.** Agents and people use the same calls to declare, read, stage, return, hold and undo a flag. Each write takes an idempotency key and each refusal has a code. The roles are `app`, `platform-agent`, `lane-agent`, `hold-mirror` and `operator`.
+- **Per-app flag state in tables.** Six tables hold the flags, the audiences, the stage records, the holds, the hold ceilings and the changes. The service writes a row for each change with who, when, why and the proof. The history only grows.
+- **Evaluation through OFREP** (capability `app-flag-evaluation`). An app asks the service for one flag and one user. The golden-path BFF wrapper keeps the last good answer in memory for 15 minutes. After that, and before the first answer, the flag reads off. [An app keeps the last good flag answer for 15 minutes and reads off before its first answer](decisions/0285-an-app-keeps-the-last-good-flag-answer-for-15-minutes-and-reads-off-before-its-first-answer.md) holds the rule.
+- **The flags manifest an app declares.** The platform has a parser for an app's `flags.yaml` and the expiry warnings (`flags-manifest.ts`, `flag-expiry.ts`). A flag has a name prefixed by its service, a default of off, an owner, a safety pattern, an expiry and a rollout. An expiry warning never fails a release. They rest on [An app declares its flags and the platform holds their state](decisions/0169-an-app-declares-its-flags-and-the-platform-holds-their-state.md) and are the capability `app-flag-declaration` in `CAPABILITIES.md`. The platform agent declares each flag to the service after a release verifies the manifest.
+- **Staged flags** (capability `app-flag-staging`). A flag declared as `staged` turns on for one named user, one named group, a percentage of users and all users, in that order. The service refuses an advance without the proof of the stage before. A hold stops the advance. While `hold all` stands, an agent may turn a feature off and back on up to its start stage. Each stage's proof is in Evidence and activation.
+- **The move from files.** The present flag files in `infra/environments/*/flags` and the overlay booleans keep working. Each flag moves by expand, then contract, and the cockpit-availability release does not wait for it.
 
 ## What it does not offer
 
-- **A network flag service.** App flags does not offer a service that an app
-  calls to learn a flag. In-app evaluation of a mounted file is not such a
-  service
-  ([In-app evaluation of a mounted flag file is not a runtime flag service](decisions/0283-in-app-evaluation-of-a-mounted-flag-file-is-not-a-runtime-flag-service.md)).
-- **A canary that splits traffic.** App flags does not offer it today; it would
-  come as a filed capability request. A manifest may name the `canary` rollout
-  kind, and the platform refuses it until then.
-- **An app's run-time view of its own outcomes.** App flags does not offer it
-  today. The spike [Spike: choose how an app reads its own outcomes, read-only](https://github.com/corekraft/kore/issues/1566)
-  chose the git record, with no run-time file in v1, as recorded in
-  [An app reads its own flag outcomes from the git record](decisions/0213-an-app-reads-its-own-flag-outcomes-from-the-git-record.md).
-  A run-time file would come as a filed capability request against this domain.
+- **A canary that splits traffic.** App flags does not offer it today; it would come as a filed capability request. A manifest may name the `canary` rollout kind, and the platform refuses it until then.
+- **A decision about a flag.** The service refuses and records. The platform agent decides from evidence, and the owner decides money and the charter.
+- **A flag for the platform's own features.** A `features:` entry in an overlay is a platform flag, and the service holds none. The service has no flag of its own.
+- **A per-user evaluation log.** The service keeps no record of who read which flag. The comparison takes the treated set from the read call.
+- **A browser provider, a stream of changes or a bulk read.** The service answers OFREP for one flag and one user, inside the cluster.
 
 ## Next to other domains
 
 - **Evidence and activation** decides when an app flag turns on, from an
-  activation window, and writes the state change (#1524; [The platform turns an app flag on under a controlled rollout](../evidence-activation/decisions/0173-the-platform-turns-an-app-flag-on-under-a-controlled-rollout.md) and [The platform turns an app flag on from evidence it collected itself](../evidence-activation/decisions/0174-the-platform-turns-an-app-flag-on-from-evidence-it-collected-itself.md)).
+  activation window, and posts the stage record to the service (#1524; [The platform turns an app flag on under a controlled rollout](../evidence-activation/decisions/0173-the-platform-turns-an-app-flag-on-under-a-controlled-rollout.md) and [The platform turns an app flag on from evidence it collected itself](../evidence-activation/decisions/0174-the-platform-turns-an-app-flag-on-from-evidence-it-collected-itself.md)).
   It also governs the platform's own flags: the flag manifest
   `infra/catalog/flags.yaml`, proof and retirement ([A flag manifest declares each flag's kind, environments and prerequisites](../evidence-activation/decisions/0148-a-flag-manifest-declares-each-flags-kind-environments-and-prerequisites.md), [A feature flag retires after it soaks on in every environment it applies to](../evidence-activation/decisions/0149-a-feature-flag-retires-after-it-soaks-on-in-every-environment-it-applies-to.md)). App flags
-  holds the state it writes and never changes a state by itself.
-- **App release pipeline** orders flag state pull requests in each app's queue,
-  with a flag turned off going first (#1578), and owns the delivery
-  ApplicationSet that hands each service its state (#2495).
-- **Golden-path app kit** owns the workload chart that mounts the state
-  (#2494) and the readers inside the app: the Kotlin BFF reads the mounted file
-  (#1572) and the static frontend reads through its BFF (#1573).
+  holds the state and never changes a stage by itself. The service refuses an advance without a confirmed stage record.
+- **App release pipeline** releases the flag service like any app. The bump checklist refuses a release when a flag with `source: service` still has a key in the state file.
+- **Golden-path app kit** owns the BFF template and its wrapper around the OFREP provider (#1572) and the static frontend that reads through its BFF (#1573). It owns the shape that renders the service.
+- **Data services** owns the PostgreSQL claim of the service, **Database change safety** owns its migrations, and **Data protection** owns its backup.
+- **Identity** declares the Keycloak clients of the service roles.
+- **Factory** keeps the judge. The judge no longer reads state files of staged flags.
 - **Ship an app from push to flag-on** proves the whole path end to end (#1580
   in local, #1534 on vps).
 - **A flag in an environment overlay is not an app flag.** A `features:` entry
@@ -90,32 +66,25 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
 
 ## Invariants
 
-- **No network flag service.** No network service answers a flag to an app. An app evaluates a flag in its own process from a file that the platform mounts, and the state of that file stays in git.
-  A git revert rolls the flag back
-  ([Live proof gates activation, not merge](../../decisions/0077-live-proof-gates-activation-not-merge.md#decision),
-  Decision and refinement of 2026-11-23).
-- **One writer.** The platform alone writes an app's flag state; the app
-  declares its flags and reads them, and never sets one
+- **The service holds the state.** The state of an app flag lives in the tables of the flag service. No file in git holds it for a staged flag. A flag with `source: file` keeps its file until its contract step
+  ([Feature flagging is a service with an API and database tables](decisions/0291-feature-flagging-is-a-service-with-an-api-and-database-tables.md)).
+- **One writer per kind of change.** The platform agent alone advances a flag. The lane agent, the operator and the platform agent return a flag. The app declares its flags and reads them, and never sets one
   ([Platform principles](../../principles/platform/README.md), One owner per resource).
-- **Desired state lives in git.** The state is in this repository and Argo CD
-  syncs it; Kore never reconciles it itself
-  ([Platform principles](../../principles/platform/README.md), Each app requests its desired state from its own
-  repository; [Give each upstream tool one responsibility](../../decisions/0002-tool-responsibility-boundaries.md#decision)).
-- **A flag turns on only from recorded proof.** An app flag's proof is an
-  outcome whose source is `platform-window`, `live-run` or `owner-waiver`
+- **The service refuses without proof.** An `advance` needs a confirmed stage record, a held stage time and no hold. The service writes who, when, why and the proof for each change. Nobody rewrites a change.
+- **Undo is one call.** `undo` adds a row. It deletes nothing.
+- **No raw user identifier sits in storage.** The service keeps a keyed hash of the subject. No table, log, trace or URL holds the raw identifier.
+- **Fail closed, with one named exception.** A flag reads off when the service cannot answer. An app keeps the last good answer for 15 minutes first.
+  ([Platform principles](../../principles/platform/README.md), Fail closed;
+  [An app keeps the last good flag answer for 15 minutes and reads off before its first answer](decisions/0285-an-app-keeps-the-last-good-flag-answer-for-15-minutes-and-reads-off-before-its-first-answer.md)).
+- **A flag turns on only from recorded proof.** An app flag's proof is a stage record whose source is `platform-window`, `live-run` or `owner-waiver`
   ([Live proof gates activation, not merge](../../decisions/0077-live-proof-gates-activation-not-merge.md#refinement-2026-11-23-an-app-flag-is-proven-by-platform-evidence),
   refinement of 2026-11-23).
-- **The delivery is dark until proven.** What renders and mounts the state
-  ships behind the `app-delivery` flag, which turns on only through
-  `harness flag activate` after a recorded live-run outcome
+- **The delivery is dark until proven.** The service ships behind the platform flag `flag-service`. The flag turns on only through `harness flag activate`, after a recorded live-run outcome.
   ([Platform principles](../../principles/platform/README.md), A change activates in stages, each on proof;
   [Live proof gates activation, not merge](../../decisions/0077-live-proof-gates-activation-not-merge.md#decision)).
-- **Provider-neutral.** The file and its path are the same in every
-  environment, and the app learns nothing of k3d or a cloud from it
-  ([Platform principles](../../principles/platform/README.md), Applications use
-  open standards).
-- **Validated first.** The state and the manifest are JSON-compatible YAML. Kore
-  checks each one against its schema before anything renders.
+- **Provider-neutral.** An app reads through OpenFeature and OFREP, so a later swap of the evaluator needs no app change
+  ([Platform principles](../../principles/platform/README.md), Applications use open standards).
+- **Validated first.** The manifest is JSON-compatible YAML. Kore checks it against its schema before the platform agent declares a flag.
 
 ## Owned code
 
@@ -129,48 +98,44 @@ The `owns:` globs above are the claim; the ownership check reads them.
 - `tools/*/integration/contracts/app-flags/**`: the contract tests this domain
   writes as a requester
   ([Work is shaped as decision, contract, flagged implementation, live proof and activation](../../decisions/0192-work-is-shaped-as-decision-contract-flagged-implementation-live-proof-and-activation.md)).
+- `apps/flag-service/**` and `infra/services/flag-service.yaml`: the service and its record.
 - Not claimed: the app eval fixture `tools/kore/integration/delivery/fixtures/`,
   which App release pipeline's eval tests read; the workload and delivery
-  charts, owned by the domains next door. The state files have no path until
-  #2493 decides where they live; #1571 adds their glob here.
+  charts, owned by the domains next door.
 
 ## Capability requests
 
-App flags files requests against:
+App flags files these requests for the flag service:
 
-- **Golden-path app kit:** #2494, the workload chart mounts the state at
-  `/etc/kore/flags`.
-- **App release pipeline:** #2495, the delivery ApplicationSet hands each
-  service its state.
+- **Data services:** one CloudNativePG claim for the service, kept on `Retain`, with `backup: true`.
+- **Database change safety:** the Flyway migrations of the six tables. Also the trigger that refuses an update, a delete and a truncate on `changes` and `stage_records`.
+- **Data protection:** a restorable backup of the flag database and one restore proof before any real flag lives on kore-nonprod.
+- **Golden-path app kit:** the BFF with no frontend, and the OFREP wrapper in the BFF template.
+- **Identity:** the Keycloak clients `flags-platform-agent`, `flags-lane-agent`, `flags-hold-mirror` and `flags-cli`, and the group `platform-operators`.
+- **Evidence and activation:** the stage record posted to the service, the return and the retry.
+- **Factory:** the harness command `flag app hold-sync` and the shrunk judge precheck.
 
-Both block #1571. This corrects the context map, which says App flags files no
-requests yet. Requests filed against App flags come from Golden-path app kit
-(#1572, #1573), App release pipeline (#1578), Evidence and activation (#1524)
-and Ship an app from push to flag-on.
+Earlier requests to App flags stay:
 
-The feature flags lane files four more requests for staged flags. Two decisions
-answer them:
+- the BFF reader (#1572)
+- the frontend reader (#1573)
+- the release queue (#1578)
+- the stage decisions (#1524)
+- the end-to-end proof
+
+Two decisions answer the staged-flag requests:
 
 - [Decide how a feature activates for one user, a group, a percentage and all users, each stage on proof](https://github.com/corekraft/kore/issues/5698)
 - [Decide how Kore compares the users who have a change with the control group at each rollout stage](https://github.com/corekraft/kore/issues/5910)
 
-The four requests go to these domains:
-
-- **App flags:** the staged state shape, the targeting rules and these charter
-  edits.
-- **Golden-path app kit:** the second ConfigMap key, the BFF reader and its
-  provider.
-- **Evidence and activation:** the stage record, the return and the retry.
-- **Factory:** the judge precheck of staged flag state files.
+The context map does not list these requests yet. A separate pull request adds them through the principles review.
 
 ## Open questions
 
-- **Where the state file lives.** Settled by [An app declares its flags and the platform holds their state](decisions/0169-an-app-declares-its-flags-and-the-platform-holds-their-state.md), accepted on #2493 as
-  written: the state is a separate per-app file in git, beside the app record.
-  [Live proof gates activation, not merge](../../decisions/0077-live-proof-gates-activation-not-merge.md)'s refinement and [An app is a service with a two-file record in Kore and its source in its own repository](../../decisions/0166-an-app-is-a-service-with-a-two-file-record-in-kore-and-its-source-in-its-own-repository.md) had put flag state in the app record, and
-  the built release schema
-  (`infra/catalog/schemas/service-release.schema.json`) already keeps it in the
-  per-app file (#1571).
+- **The owner's yes.** The charter changes the invariant "No network flag service". The owner accepted the earlier text, so the owner decides this text again. Owner-main asks for it.
+- **The reading of Part B.** Owner-main read the owner's words "yes agents can turn feature back on and off" as the rule in the hold ADR below. The owner can still correct it.
+- **The fail-closed sentence.** [Fail closed](../../principles/platform/fail-closed.md) lets a decision record name an exception. [The 15 minute ADR](decisions/0285-an-app-keeps-the-last-good-flag-answer-for-15-minutes-and-reads-off-before-its-first-answer.md) names it. If the principles review refuses it, the sentence changes through that review.
+- **Backup.** `database-backups` is off. No real flag lives on kore-nonprod until a restorable backup and a restore proof exist. The owner decides money only if the dump passes the free 10 GB or the 1 US dollar ceiling of [the off-host backup target decision](../data-protection/decisions/0237-the-off-host-backup-target-is-a-cloudflare-r2-bucket-locked-for-13-days-and-expired-at-14.md).
 
 ## Decisions
 
@@ -179,9 +144,10 @@ This domain's ADRs, from
 [An app declares its flags and the platform holds their state](decisions/0169-an-app-declares-its-flags-and-the-platform-holds-their-state.md)
 (`accepted`) and
 [An app reads its own flag outcomes from the git record](decisions/0213-an-app-reads-its-own-flag-outcomes-from-the-git-record.md)
-(`accepted`). Both sit in `decisions/` here. Four more refine them. Each is `proposed`:
+(`accepted`). Both sit in `decisions/` here. Each has a refinement of 2026-12-16 that points to the first ADR below. Three more are `proposed`:
 
-- [In-app evaluation of a mounted flag file is not a runtime flag service](decisions/0283-in-app-evaluation-of-a-mounted-flag-file-is-not-a-runtime-flag-service.md)
+- [Feature flagging is a service with an API and database tables](decisions/0291-feature-flagging-is-a-service-with-an-api-and-database-tables.md)
 - [A staged app flag reaches users in four stages and a canary that splits traffic stays refused](decisions/0284-a-staged-app-flag-reaches-users-in-four-stages-and-a-canary-that-splits-traffic-stays-refused.md)
-- [A flag document that is missing or invalid keeps the last good state, and a flag the document does not name reads off](decisions/0285-a-flag-document-that-is-missing-or-invalid-keeps-the-last-good-state-and-a-flag-the-document-does-not-name-reads-off.md)
-- [The flag ConfigMap carries a second key for staged flag state and the app outcomes stay in the git record](decisions/0286-the-flag-configmap-carries-a-second-key-for-staged-flag-state-and-the-app-outcomes-stay-in-the-git-record.md)
+- [An app keeps the last good flag answer for 15 minutes and reads off before its first answer](decisions/0285-an-app-keeps-the-last-good-flag-answer-for-15-minutes-and-reads-off-before-its-first-answer.md)
+
+Three more sit in the domains next door: the [retry ADR](../evidence-activation/decisions/0287-a-refuted-staged-flag-restarts-only-by-a-recorded-retry-from-its-flag-owner-role-or-the-platform-agent.md), the [stage record ADR](../evidence-activation/decisions/0288-a-staged-flag-advances-only-on-a-stage-record-and-a-return-needs-a-return-record.md) and the [hold ADR](../factory/decisions/0289-a-hold-stops-a-staged-flag-s-advance-and-hold-all-lets-an-agent-turn-a-feature-off-and-back-on-up-to-its-start-stage.md).

@@ -165,10 +165,18 @@ activated far more often than that, so the same shape cannot carry it.
 - Platform flags are proven as before, by a live run or an owner waiver in
   `docs/ideas`.
 
-## Refinement 2026-12-16: stage records and the control group
+## Refinement 2026-12-16: the flag service holds the state of a staged flag
 
-One decision replaces two lines for a staged flag:
+Source: the owner's words "it should be api driven.. maybe even db tables like an actual service". [Feature flagging is a service with an API and database tables](../../app-flags/decisions/0291-feature-flagging-is-a-service-with-an-api-and-database-tables.md) sets the design.
+
+This refinement replaces these lines of this ADR for a staged flag:
+
+- The bullet "The delivery loop judges". The platform agent reads the evidence, computes the verdict and posts the stage record to the flag service. The service holds the state and writes the change. No git change carries the state.
+- The bullet "No flag service". The flag service holds the state, a call changes it, and an `undo` or `return` call rolls it back. A git revert no longer rolls a staged flag back.
+
+The lines on the outcome record stay. For a staged flag, the store of the outcome moves to the tables `stage_records` and `changes`. Boolean and platform flags keep the git record until their contract step.
+
+Two more decisions replace lines of this ADR for a staged flag:
 
 - [A staged flag advances only on a stage record and a return needs a return record](0288-a-staged-flag-advances-only-on-a-stage-record-and-a-return-needs-a-return-record.md)
-
-The first line says a regression after activation only alerts. The second line sets the rule about series that an app pushes.
+  - The first line says a regression after activation only alerts. The second line sets the rule about series that an app pushes.
