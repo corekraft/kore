@@ -85,7 +85,7 @@ The proof of concept code stays in a scratch folder that git ignores. This repos
      - [Live proof gates activation, not merge](../../docs/decisions/0077-live-proof-gates-activation-not-merge.md)
      - [A live proof on kore-nonprod clears the same flag for kore-prod](../../docs/domains/evidence-activation/decisions/0268-a-live-proof-on-kore-nonprod-clears-the-same-flag-for-kore-prod.md)
      - [Local proof clears a flag for every non-local environment](../../docs/domains/evidence-activation/decisions/0188-local-proof-clears-a-flag-for-every-non-local-environment.md)
-  9. The charter, capabilities and context map.
+  9. The charter, capabilities and context map. The context map row of Evidence and activation gains the per-user platform source as a request against Telemetry.
 - [ ] If the judge cannot merge the package as one pull request, split it by this order. Merge the parts on the same day.
 - [ ] Name one real Undercurrent feature and its flag. Step 1 uses that flag. Write its name in Step 1 of this plan.
 - [ ] Check on a local Keycloak whether `POST /users` keeps a given user `id`. The check runs only on a local Keycloak, in one run, under the reading of Option 1. It makes and deletes a throwaway user. If Keycloak keeps the `id`, the live check of Step 2 needs no account that outlives its run.
@@ -209,7 +209,7 @@ Done when:
 - A test shows the hard rules and the manual check.
 - A test shows that a stage at 7 days with no decision opens a ticket.
 - A test shows that a refuted verdict opens one return notice and writes no return record.
-- The capability request for the per-user platform source exists against Telemetry.
+- The plan holds a link to that request, named by its title.
 - The tests of the sequential rule and the Fisher rule wait for the per-user platform source.
 
 ### Step 5: Hold, Resume, Retry And The Return Audit
@@ -298,12 +298,11 @@ Done when: the owner confirms Part B and the pass exists. If the owner refuses P
 
 This step is the decision of the owner on the deferral in Purpose. No agent builds anything before the owner decides.
 
-- The owner records the decision in a comment on the issue below:
+- A comment on the issue below records the decision of the owner. The comment names its sender, as The Owner Statements requires:
   - [Decide how a feature activates for one user, a group, a percentage and all users, each stage on proof](https://github.com/corekraft/kore/issues/5698)
-- If the deferral does not stand, a brief on `main` says how a platform flag gets a user stage.
 - No platform flag uses a user stage yet. The platform flags keep their overlay booleans and `harness flag activate` in version 1.
 
-- [ ] Write the brief. It names how the operator realm account becomes the named user, and who owns each part.
+- [ ] If the deferral does not stand, write the brief. It names how the operator realm account becomes the named user, and who owns each part. A brief on `main` says how a platform flag gets a user stage.
 
 Done when: the plan links the comment with the owner's decision on the deferral. If the deferral does not stand, the brief is on `main`.
 
@@ -326,14 +325,11 @@ Each item below says what version 1 does until someone answers it, or which step
 - **The return time.** What follows when the platform agent does not return a refuted stage within the time that the return rule sets? Version 1 raises a notify-only alert. The owner decides whether a stronger action follows. This item holds back no step.
 - **The comparison anomaly.** Does an anomaly of the statistical test open a return notice? Version 1 gives it no path. The owner decides. This item holds back no step.
 - **The ticket for the answers.** Which ticket holds the answers to the questions of the second issue: that issue or the rollout ticket of the flag? Version 1 comments each verdict on the rollout ticket. The owner decides. This item holds back no step.
-- **The per-user platform source.** The context map assigns its build domain. The owner does not decide it.
-  - Telemetry owns the closest charter. It runs the pipeline that carries gateway logs and traces to the stores.
-  - Step 4 files one capability request against Telemetry. That request blocks the statistical test of Step 4.
-  - Telemetry files its own requests against App flags for the flag state version, and against Identity for the targeting key.
-  - Telemetry is dormant, so the request has no lane until the owner ranks it.
+- **The per-user platform source.** The lane proposes Telemetry as the build domain, because its charter owns the log and trace pipeline. Step 0 adds the row to the context map in this pull request.
+  - An agent files one capability request against Telemetry in Step 4. That request blocks the statistical test of Step 4.
+  - Telemetry is dormant, so the request has no lane until the owner ranks Telemetry. Question for the owner: does the owner rank the Telemetry request for the per-user platform source? The owner also decides any cost or paid service.
   - Evidence and activation reads the source and keeps the comparison. It does not build the source.
   - Version 1 default: no step builds the source. Stages 1 and 2 rest on the hard rules and the manual check. No flag advances from stage 3 to stage 4.
-  - The owner decides only money. A paid service, a sign-up or a new account in the design goes to the owner.
   - Without the source, a signal carries no flag state for a user. Stages 1 and 2 have no comparison with the control group. The statistical test does not run.
   - The statistical test of Step 4 and the advance from stage 3 to stage 4 in Steps 3, 4 and 9 wait for the source.
 - **The delivery budget.** It is the time from the state pull request to the pod re-read. Step 2 sets it from the measurement.
