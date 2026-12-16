@@ -1,7 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { stubHelp, testHarness } from "../testing/index.js";
 import { CommandError } from "../runtime/index.js";
 import { hookCommand, readPayload } from "./io.js";
+
+vi.mock("../cli/index.js", () => ({ run: vi.fn() }));
 
 async function runHook(
   handler: Parameters<typeof hookCommand>[2],

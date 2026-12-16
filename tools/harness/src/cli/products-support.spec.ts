@@ -3,6 +3,8 @@ import { ProductsError } from "../products/index.js";
 import { testHarness } from "../testing/index.js";
 import { guardRefusals, repoOf } from "./products-support.js";
 
+vi.mock("../cli/index.js", () => ({ run: vi.fn() }));
+
 vi.mock("../products/index.js", () => ({
   ProductsError: class extends Error {},
 }));

@@ -15,6 +15,8 @@ import { postEvidenceStatus, stateOf } from "./status.js";
 import { missingPartsOf, profileOf, type Profile } from "./profile.js";
 import { runsOf } from "./write-runs.js";
 
+vi.mock("../cli/index.js", () => ({ run: vi.fn() }));
+
 vi.mock("./write-runs.js", () => ({
   runsOf: vi.fn(),
 }));

@@ -3,6 +3,8 @@ import { describe, expect, it, vi } from "vitest";
 import type { Command, CommandEffects, CommandHelp } from "../runtime/index.js";
 import { commandProblems, type Lookup } from "./registry-command.js";
 
+vi.mock("../cli/index.js", () => ({ run: vi.fn() }));
+
 vi.mock("../testing/index.js", () => ({
   stubHelp: {
     purpose: "A stub command.",

@@ -13,6 +13,8 @@ import { mergeBaseOf, runAtMergeBase } from "./merge-base.js";
 import { missingPartsOf, profileOf } from "./profile.js";
 import { runsOf } from "./write-runs.js";
 
+vi.mock("../cli/index.js", () => ({ run: vi.fn() }));
+
 vi.mock("./write-runs.js", () => ({
   runsOf: vi.fn(),
 }));
