@@ -78,7 +78,7 @@ Done when: the lane reports with the cockpit, and each fault on the screen becom
 - [ ] [feat(undercurrent): add the append-only record tables, the latest view and the refusal of update and delete](https://github.com/corekraft/kore/issues/5791)
 - [ ] [feat(undercurrent): resolve aliases into a subject key and mint a key once](https://github.com/corekraft/kore/issues/5792)
 - [ ] [feat(undercurrent): refuse an ingest post that has no service credential](https://github.com/corekraft/kore/issues/5748)
-- [ ] [feat(undercurrent): check an ingest post against the schema and store the latest snapshot](https://github.com/corekraft/kore/issues/5749)
+- [ ] [feat(undercurrent): check an ingest post against the schema and hand it to the appender](https://github.com/corekraft/kore/issues/5749)
 - [ ] [feat(undercurrent): append records only for subjects that changed](https://github.com/corekraft/kore/issues/5793)
 - [ ] [feat(undercurrent): rate limit the ingest route](https://github.com/corekraft/kore/issues/5750)
 - [ ] [feat(undercurrent): add the snapshot read route](https://github.com/corekraft/kore/issues/5751)
@@ -90,8 +90,10 @@ Done when: a live run on kore-nonprod shows a posted snapshot on the screen. A p
 
 ### Step 5: Change Marks And History
 
-- [ ] [feat(undercurrent): write a change record when a subject changed](https://github.com/corekraft/kore/issues/5794)
-- [ ] [feat(undercurrent): show the change mark and its detail](https://github.com/corekraft/kore/issues/5795)
+- [ ] [feat(undercurrent): write a change record when an idea changed](https://github.com/corekraft/kore/issues/5794)
+- [ ] [feat(undercurrent): write a change record when a plan step changed](https://github.com/corekraft/kore/issues/5804)
+- [ ] [feat(undercurrent): add the change read route](https://github.com/corekraft/kore/issues/5795)
+- [ ] [feat(undercurrent): show the change mark and its detail](https://github.com/corekraft/kore/issues/5805)
 - [ ] [feat(undercurrent): keep a dropped or replaced idea findable with its successor](https://github.com/corekraft/kore/issues/5796)
 
 Done when: a changed idea shows a short mark for seven days, with the old and the new text one click away. A dropped or replaced idea stays findable with its successor.
@@ -117,6 +119,7 @@ Done when: a live run on kore-nonprod shows real ideas and flags of the Undercur
 The owner approved Cloudflare R2 only inside its free allowance. The estimate comes before the first upload. If use would pass the allowance, the work stops and the inbox gets a line that starts with MONEY:.
 
 - [ ] [feat(undercurrent): set backup on the Undercurrent database record and show the proof as unbacked](https://github.com/corekraft/kore/issues/5798)
+- [ ] [feat(undercurrent): show a proof record as unbacked until a tested restore exists](https://github.com/corekraft/kore/issues/5807)
 - [ ] [docs(undercurrent): estimate the backup size and operations against the R2 free allowance before the first upload](https://github.com/corekraft/kore/issues/5803)
 - [ ] [test(undercurrent): prove a backup of the Undercurrent database restores into a scratch database with equal records](https://github.com/corekraft/kore/issues/5799)
 
@@ -135,7 +138,8 @@ Done when: a restore into a scratch database gives equal row counts and an equal
 - [ ] [test(undercurrent): prove uptime on the cockpit in kore-nonprod](https://github.com/corekraft/kore/issues/5763)
 - [ ] [test(undercurrent): prove uptime on the cockpit in kore-prod through Argo CD alone](https://github.com/corekraft/kore/issues/5764)
 - [ ] [feat(flags): turn the canary-prober flag on in prod](https://github.com/corekraft/kore/issues/5765)
-- [ ] [feat(undercurrent): keep uptime minutes, day roll-ups and flag activation moments as proof records](https://github.com/corekraft/kore/issues/5797)
+- [ ] [feat(undercurrent): keep uptime minutes and day roll-ups as proof records](https://github.com/corekraft/kore/issues/5797)
+- [ ] [feat(undercurrent): keep each flag activation moment as a proof record](https://github.com/corekraft/kore/issues/5806)
 - [ ] [feat(ci): check the public Undercurrent address daily from a hosted runner](https://github.com/corekraft/kore/issues/5802)
 
 Done when: the screen shows uptime in nonprod and in prod, and a stopped prober shows unknown with its last record time. The daily outside check shows the uptime of the cockpit itself.

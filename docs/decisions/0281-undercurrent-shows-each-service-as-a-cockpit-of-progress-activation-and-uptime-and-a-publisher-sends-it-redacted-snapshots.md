@@ -39,7 +39,7 @@ First, Undercurrent dogfoods itself. It is the way to make sense of a big plan t
 - **Uptime states:** up, down, unknown, not measured. The chip shows the state now, from the newest record.
 - **Uptime history.** History shows only in the 14-day strip, with a caption such as worst day: 3 down minutes on Dec 7. A past down minute never makes the chip read down. After a recovery within one hour, the chip reads up, recovered 09:12. There is no degraded state, because the prober has no latency threshold.
 - **Not measured today.** The prober flag is off in every overlay, so every service starts as not measured. The proof line "deploys against down minutes" is its own slice of the plan. It joins deploy times to down minutes within two minutes. Until the join exists the line reads n/a, and a deploy with no record around it counts as not measured, never as clean. One prober watches one service, so the other services show not measured.
-- **Lanes.** The lane view of 5181 is not in the first slices. Each card has a collapsed line, Agents now, filled from the snapshot: a pulse on Building and any money mark, with no number. The factory files a ticket for the full Lanes view now. Its first step is a lane record that carries an idea link. The mapping: only a money ask to owner-relay shows on the idea, and a live run shows as a pulse on Building.
+- **Lanes.** The full lane view is not in the first slices. Its issue is [feat(undercurrent): show every lane's goal, blockers and open asks in the app as an owner monitor](https://github.com/corekraft/kore/issues/5181). Each card has a collapsed line, Agents now, filled from the snapshot: a pulse on Building and any money mark, with no number. The factory files a ticket for the full Lanes view now, and its first step is a lane record that carries an idea link. The mapping: only a money ask to owner-relay shows on the idea, and a live run shows as a pulse on Building.
 - **Dropped tiles.** This decision drops the tiles for the frontier, the blockers and the open and closed counts.
 - **Freshness.** Each field carries an as-of stamp. The promised age is 15 minutes for idea progress and activation, and 3 minutes for uptime. A field older than twice its promise loses its colour and reads "stale, last HH:MM".
 - **Missing data.** A missing field, a missing snapshot and a snapshot that fails the schema read "no data". The whole page turns grey when the snapshot is old, so a dead publisher is visible.
@@ -76,7 +76,7 @@ First, Undercurrent dogfoods itself. It is the way to make sense of a big plan t
 
 - The first machine write path enters the app. It is narrow: one route, one credential, a fixed schema.
 - The database holds the first retained data that git cannot rebuild. It needs a backup and a tested restore before a record is the only proof of something. The backup job and its flag are not built, so every proof shows unbacked until then.
-- Plans have no step id today. A step takes the ticket number as its alias. A later option is a step id comment in the plan file, which keeps identity in git. 5181 said the app has no write path, and this decision replaces that sentence. A leaked credential could post a false all-green. So the as-of stamp, the credential rotation and the schema are part of the first ticket, not later work.
+- Plans have no step id today. A step takes the ticket number as its alias. A later option is a step id comment in the plan file, which keeps identity in git. The lane monitor issue said the app has no write path, and this decision replaces that sentence. A leaked credential could post a false all-green. So the as-of stamp, the credential rotation and the schema are part of the first ticket, not later work.
 - Dropping the function loses a grouping the owner may want. A function can become a grouping field later without a rewrite.
 - Until the join of deploys to down minutes exists, the cockpit cannot show the proof that frequent deployment never stopped the app. It shows n/a and claims nothing.
 - A degraded uptime state needs a latency threshold the owner has not chosen. The snapshot carries the outcome of each call, and the records hold no call duration, so a latency threshold needs a new measure first.
@@ -85,5 +85,5 @@ First, Undercurrent dogfoods itself. It is the way to make sense of a big plan t
 ## Open questions
 
 - Does the app repository have a machine write route and a table for snapshots? What is the state of its backup? Is OpenBao live on nonprod and prod? If it is not, the first version runs on local with the sops credential, and the card says local.
-- The soak length of a flag (ADR 0149 proposes 14 days).
+- The soak length of a flag ([A feature flag retires after it soaks on in every environment it applies to](../domains/evidence-activation/decisions/0149-a-feature-flag-retires-after-it-soaks-on-in-every-environment-it-applies-to.md) proposes 14 days).
 - Whether the owner wants a function grouping.
