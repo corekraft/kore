@@ -1267,4 +1267,44 @@
       "home": "platform",
       "why": "It amends the platform cockpit decision and sets the key and record rules that the plans, the idea records and the flags of every domain feed.",
     },
+  "0283":
+    {
+      "home": "app-flags",
+      "why": "In-app evaluation of a mounted flag file is not a runtime flag service.",
+    },
+  "0284":
+    {
+      "home": "app-flags",
+      "why": "A staged app flag reaches one named user, one named group, a percentage of users and all users.",
+    },
+  "0285":
+    {
+      "home": "app-flags",
+      "why": "A bad flag document keeps the last good state and every flag reads off before the first good load.",
+    },
+  "0286":
+    {
+      "home": "app-flags",
+      "why": "The flag ConfigMap carries a second key for staged flag state; outcomes stay in the git record.",
+    },
+  "0287":
+    {
+      "home": "evidence-activation",
+      "why": "A refuted staged flag restarts only by a recorded retry from its owner role or the platform agent.",
+    },
+  "0288":
+    {
+      "home": "evidence-activation",
+      "why": "A staged flag advances only on a stage record that compares treated users with a control group.",
+    },
+  "0289":
+    {
+      "home": "factory",
+      "why": "A hold stops a staged flag's advance, and the judge accepts an advance only on a confirmed stage record.",
+    },
+  "0290":
+    {
+      "home": "evidence-activation",
+      "why": "A live proof or an owner waiver clears a staged flag for stage 1 only.",
+    },
 }

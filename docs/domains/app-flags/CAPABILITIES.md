@@ -1,7 +1,7 @@
 ---
 status: active
 summary: The capabilities App flags offers, each with its status written by harness capability status from its evidence, its flag, the products it serves and its items; the state file is decided by "An app declares its flags and the platform holds their state" (accepted on #2493) beside "Live proof gates activation, not merge", and an app's flags manifest is decided by "An app declares its flags and the platform holds their state".
-last-verified: 2026-12-02
+last-verified: 2026-12-16
 capabilities:
   [
     {
@@ -24,6 +24,16 @@ capabilities:
       products: [app-flags, ship-an-app],
       items: [],
       decided-by: [169],
+      environments: {},
+    },
+    {
+      id: app-flag-staging,
+      title: "An app flag turns on for one named user, one named group, a percentage of users and all users, evaluated in the app from a mounted file",
+      status: decided,
+      flag: app-delivery,
+      products: [app-flags, golden-path, evidence-activation, factory],
+      items: [5698],
+      decided-by: [77, 283, 284, 285, 286],
       environments: {},
     },
   ]
@@ -77,3 +87,25 @@ fails a release.
 - **Items:** none filed against it. The parser (`flags-manifest.ts`) and the
   expiry warnings (`flag-expiry.ts`) are built.
 - **Environments:** none.
+
+## app-flag-staging
+
+A staged app flag has an ordered list of activation stages: one named user, one
+named group, a percentage of users and all users. The platform renders the
+state into a second key of the flag ConfigMap. The app evaluates it in its own
+process. The app keeps the last good state when a document is bad. Every flag
+reads off before the first good load.
+
+- **Decided by** these ADRs (all proposed 2026-12-16):
+  - [In-app evaluation of a mounted flag file is not a runtime flag service](decisions/0283-in-app-evaluation-of-a-mounted-flag-file-is-not-a-runtime-flag-service.md)
+  - [A staged app flag reaches users in four stages and a canary that splits traffic stays refused](decisions/0284-a-staged-app-flag-reaches-users-in-four-stages-and-a-canary-that-splits-traffic-stays-refused.md)
+  - [A flag document that is missing or invalid keeps the last good state, and a flag the document does not name reads off](decisions/0285-a-flag-document-that-is-missing-or-invalid-keeps-the-last-good-state-and-a-flag-the-document-does-not-name-reads-off.md)
+  - [The flag ConfigMap carries a second key for staged flag state and the app outcomes stay in the git record](decisions/0286-the-flag-configmap-carries-a-second-key-for-staged-flag-state-and-the-app-outcomes-stay-in-the-git-record.md)
+- **Flag:** `app-delivery`, the flag that holds the app delivery machinery.
+- **Products:**
+  - App flags itself.
+  - Golden-path app kit, whose BFF template reads the document.
+  - Evidence and activation, which writes each stage record.
+  - Factory, whose judge reads the state files.
+- **Items:** [Decide how a feature activates for one user, a group, a percentage and all users, each stage on proof](https://github.com/corekraft/kore/issues/5698) (the decision).
+- **Environments:** none activated.

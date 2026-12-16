@@ -1,0 +1,29 @@
+---
+status: proposed
+summary: Anyone may hold a staged flag. The delivery-loop command and the judge refuse an advance while a hold or hold all stands. The judge reads the state files and the stage record.
+date: 2026-12-16
+last-verified: 2026-12-16
+---
+
+# ADR 0289: A hold stops a staged flag's advance, and the judge accepts an advance only on a confirmed stage record
+
+Source: [Staged App Flags Plan § Step 5](../../../../infra/plans/25-staged-app-flags.md#step-5-hold-resume-retry-and-the-return-audit)
+
+Refines: [A flag turned on outside local is an activation the judge checks with its proof](0242-a-flag-turned-on-outside-local-is-an-activation-the-judge-checks-with-its-proof.md)
+
+## Context
+
+[A flag turned on outside local is an activation the judge checks with its proof](0242-a-flag-turned-on-outside-local-is-an-activation-the-judge-checks-with-its-proof.md) lets the judge read only overlay `features:` flips. A staged flag changes a state file, and the owner's `hold all` must stop it.
+
+## Decision
+
+Anyone may place a hold on a staged flag. A hold is an entry with its author on the rollout ticket of the flag. A hold older than 7 days raises a notify-only alert. Only the flag owner role or the platform agent may release a hold. The command `resume <flag>` never clears `hold all`.
+
+The delivery-loop command refuses to open an advance pull request while a hold or `hold all` stands. The judge reads the hold on the rollout ticket and refuses a state-file advance. The judge also accepts a state advance only with a confirmed stage record for the same digest.
+
+The owner confirmed on 2026-12-16 that `hold all` blocks every app-flag stage advance. The owner did not decide whether a return or a flag-off may pass under `hold all`. That question stays with the owner. No agent returns a stage or turns a flag off under `hold all`.
+
+## Consequences
+
+- The judge precheck accepts a new class of pull request. This widens what the judge merges, so this ADR has its own challenger verdict.
+- The rollout ticket of each flag has a field for its hold.

@@ -38,3 +38,7 @@ The code accepts a clearance only from a record for the environment `local`. A p
 ## How this was decided
 
 By the owner, on 2026-12-12 at about 20:45Z, for the destination of Undercurrent on kore-nonprod and kore-prod.
+
+## Refinement 2026-12-16: a staged flag is not cleared by one proof
+
+For a staged flag, [A live proof or an owner waiver clears a staged flag for stage 1 only and never skips a stage or an environment](0290-a-live-proof-or-an-owner-waiver-clears-a-staged-flag-for-stage-1-only-and-never-skips-a-stage-or-an-environment.md) limits this clearance. It does not change this ADR for other flags.

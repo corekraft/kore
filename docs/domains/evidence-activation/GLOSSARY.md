@@ -1,7 +1,7 @@
 ---
 status: active
-summary: The terms Evidence and activation uses in its own sense, from proof, waivers and clearances to the activation window, its evidence set and the app flag outcome, the flag soak and the proof rehearsal; shared terms link to the context map.
-last-verified: 2026-11-29
+summary: The terms Evidence and activation uses in its own sense, from proof, waivers and clearances to the activation window, its evidence set and the app flag outcome, the flag soak, the proof rehearsal and the stage record, treated users and control group of a staged flag; shared terms link to the context map.
+last-verified: 2026-12-16
 ---
 
 # Evidence and activation glossary
@@ -109,3 +109,25 @@ _Avoid_: Exclusion, skip list
 - [Proof run](../flags.md): shared (context map)
 
 - [Retirement](../flags.md): shared (context map)
+
+**Stage record**:
+The platform's record of one **Activation stage** of a staged app flag. It holds
+the stage, the verdict, and the counts of **Treated users** and **Control group**
+users and of the bad users in each. The verdict has one of three values:
+confirmed, refuted or inconclusive.
+
+It holds counts and never the identity of a user. The next stage starts only
+after it. It is not an **App flag outcome**.
+_Avoid_: Stage log, rollout report
+
+**Treated users**:
+The users for whom a staged app flag was on during one **Activation stage**. The
+platform works out the group. It never takes the group from what the app
+reports.
+_Avoid_: Test group, exposed users
+
+**Control group**:
+The users of the same app in the same period for whom the staged flag stayed
+off. At the all-users stage the control group is the stage 0 record. The
+platform compares the **Treated users** with them before it records a verdict.
+_Avoid_: Baseline, holdout, A/B group

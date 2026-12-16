@@ -92,3 +92,7 @@ no service, only a file.
 - Why this changed: a harness outcome closes a numbered idea once, and an app
   flag is activated far more often, so the idea shape cannot carry it. The
   evidence rules sit in [The platform turns an app flag on from evidence it collected itself](../domains/evidence-activation/decisions/0174-the-platform-turns-an-app-flag-on-from-evidence-it-collected-itself.md).
+
+## Refinement 2026-12-16: in-app evaluation is not a service
+
+[In-app evaluation of a mounted flag file is not a runtime flag service](../domains/app-flags/decisions/0283-in-app-evaluation-of-a-mounted-flag-file-is-not-a-runtime-flag-service.md) keeps the line "There is no runtime flag service" and adds one sentence: a pod that evaluates a mounted file in its own process runs no service. A live run and an owner waiver stay valid for an app flag that is not staged. For a staged flag, [A live proof or an owner waiver clears a staged flag for stage 1 only and never skips a stage or an environment](../domains/evidence-activation/decisions/0290-a-live-proof-or-an-owner-waiver-clears-a-staged-flag-for-stage-1-only-and-never-skips-a-stage-or-an-environment.md) limits them.

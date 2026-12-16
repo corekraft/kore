@@ -68,3 +68,7 @@ bottleneck again.
 - An app author controls the criteria and the window, so a weak criterion can
   expose a flag early. The exposure is still dark and controlled, and a flag off
   and a revert stay available at any time.
+
+## Refinement 2026-12-16: a recorded retry
+
+[A refuted staged flag restarts only by a recorded retry from its flag owner role or the platform agent](0287-a-refuted-staged-flag-restarts-only-by-a-recorded-retry-from-its-flag-owner-role-or-the-platform-agent.md) replaces the retry line for a staged flag.

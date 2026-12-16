@@ -1,7 +1,7 @@
 ---
 status: active
-summary: The terms App flags uses in its own sense, from the app flag and its state to the rollout and soak window an app declares; shared terms link to the context map.
-last-verified: 2026-11-29
+summary: The terms App flags uses in its own sense, from the app flag and its state to the rollout and soak window an app declares and the activation stages, audiences and targeting key of a staged flag; shared terms link to the context map.
+last-verified: 2026-12-16
 ---
 
 # App flags glossary
@@ -57,3 +57,67 @@ The time a **Rollout** must hold its criteria before the platform acts on it,
 set per rollout and as short as hours. Not the soak before a contract release
 (Database change safety's **Soak window**) or a flag soak.
 _Avoid_: Bake time, cooldown
+
+**Staged flag**:
+An **App flag** that reaches users through the **Activation stages** in order
+instead of in one step. An app declares it as staged; the platform alone moves it
+from one stage to the next.
+_Avoid_: Gradual flag, progressive flag, canary flag
+
+**Activation stage**:
+One step of a **Staged flag**, named by its **Audience**. The order is one named
+user, one named group, a percentage of users, all users. Stages 1 to 4 are these
+four audiences in order.
+
+Stage 0 is the baseline record before stage 1, and it has no audience. The next
+stage starts after the proof of the stage before it. Not a step of a rollout
+run through environments. Each environment repeats the four stages.
+_Avoid_: Phase, ring, wave
+
+**Audience**:
+The users a **Staged flag** is on for in one **Activation stage**: a **Named
+user**, a **Named group**, a **Percentage bucket** or all users. A user outside
+the audience, and a caller that gives no **Targeting key**, gets the flag off
+until the last stage.
+_Avoid_: Segment, cohort, target
+
+**Named user**:
+One user an **Audience** names by the **Targeting key** the app gives for that
+user. The first stage of every **Staged flag** has one.
+_Avoid_: Test user, beta user
+
+**Named group**:
+A set of **Named users** that an **Audience** names together. The app never
+builds the set.
+_Avoid_: Cohort, segment, team
+
+**Percentage bucket**:
+The share of users an **Audience** turns the flag on for. A user stays in the
+same bucket for the same flag, and a higher percentage keeps every user that was
+in at a lower one. It is a share of users, not a split of traffic.
+_Avoid_: Traffic split, canary, random sample
+
+**Targeting key**:
+The opaque identifier that an app gives the platform's flag reader for the user
+who makes a request. The reader uses it to find the user's **Audience**. It
+names no personal data. A request with no key is in no **Audience** before the
+last stage.
+_Avoid_: User id, session id, email
+
+**Flag state version**:
+The stamp for one rendering of an app's **Flag state**. A person, an agent or a
+check reads it to see which state a running app serves.
+_Avoid_: Revision, etag
+
+**Hold**:
+A recorded stop that keeps a **Staged flag** at its **Activation stage**. Anyone
+may place a hold. Only the flag owner role or the platform agent releases it. The
+flag owner role is the lane or role that the `owner` field of `flags.yaml` names.
+The owner's `hold all` blocks every stage advance of every flag.
+_Avoid_: Pause, freeze, kill switch
+
+**Return**:
+The move of a **Staged flag** back to an earlier **Activation stage** or to off,
+recorded with its reason. A refuted flag starts again only after a recorded
+retry.
+_Avoid_: Rollback, revert

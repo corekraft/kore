@@ -1,7 +1,7 @@
 ---
 status: active
-summary: App flags holds each app's flag state in git and delivers it into the pod as a mounted file, with no runtime flag service; it reads the flags an app declares, and it never decides a flag's state or reads it inside the app.
-last-verified: 2026-12-03
+summary: App flags holds each app's flag state in git, staged by user, group, percentage and all users, and delivers it into the pod as a mounted file, with no runtime flag service; it reads the flags an app declares, and it never decides a flag's state.
+last-verified: 2026-12-16
 owns:
   [
     "docs/domains/app-flags/**",
@@ -9,6 +9,7 @@ owns:
     "tools/kore/src/delivery/flag-expiry*",
     "tools/kore/src/delivery/flag-state*",
     "tools/*/integration/contracts/app-flags/**",
+    "infra/environments/*/flags/**",
   ]
 ---
 
@@ -44,13 +45,23 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
   built (`flags-manifest.ts`, `flag-expiry.ts`). They rest on [An app declares its flags and the platform holds their state](decisions/0169-an-app-declares-its-flags-and-the-platform-holds-their-state.md), accepted
   on #2493, and are the capability `app-flag-declaration` in `CAPABILITIES.md`.
 
+- **Staged flags** (capability `app-flag-staging`). A flag declared as `staged`
+  turns on for one named user, one named group, a percentage of users and all
+  users, in that order. The platform renders the state into a second key of the
+  flag ConfigMap. The app evaluates it in its own process. A document that is
+  bad keeps the last good state. Each stage's proof is in Evidence and
+  activation.
+
+  The first ADR that proposes it is
+  [A staged app flag reaches users in four stages and a canary that splits traffic stays refused](decisions/0284-a-staged-app-flag-reaches-users-in-four-stages-and-a-canary-that-splits-traffic-stays-refused.md).
+  The ADRs after it complete the proposal.
+
 ## What it does not offer
 
-- **Per-user, cohort or percentage targeting.** App flags does not offer it
-  today. It would need a runtime flag service, which
-  [Live proof gates activation, not merge](../../decisions/0077-live-proof-gates-activation-not-merge.md#decision)
-  rules out, so it would come as a filed capability request whose decision
-  revisits that ADR.
+- **A network flag service.** App flags does not offer a service that an app
+  calls to learn a flag. In-app evaluation of a mounted file is not such a
+  service
+  ([In-app evaluation of a mounted flag file is not a runtime flag service](decisions/0283-in-app-evaluation-of-a-mounted-flag-file-is-not-a-runtime-flag-service.md)).
 - **A canary that splits traffic.** App flags does not offer it today; it would
   come as a filed capability request. A manifest may name the `canary` rollout
   kind, and the platform refuses it until then.
@@ -81,10 +92,12 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
 
 ## Invariants
 
-- **No runtime flag service.** An app flag's state is a file in git rendered
-  into the pod, so a git revert rolls the flag back
+- **No runtime flag service.** There is still no service, only a file. An app
+  flag's state is a file in git rendered into the pod, so a git revert rolls
+  the flag back
   ([Live proof gates activation, not merge](../../decisions/0077-live-proof-gates-activation-not-merge.md#decision),
-  Decision and refinement of 2026-11-23).
+  Decision and refinement of 2026-11-23). In-app evaluation of the mounted
+  file is not a service.
 - **One writer.** The platform alone writes an app's flag state; the app
   declares its flags and reads them, and never sets one
   ([Platform principles](../../principles/platform/README.md), One owner per resource).
@@ -134,10 +147,23 @@ App flags files requests against:
 - **App release pipeline:** #2495, the delivery ApplicationSet hands each
   service its state.
 
-Both block #1571. This corrects the context map, which says App flags files no
+Requests #2494 and #2495 block #1571. This corrects the context map, which says App flags files no
 requests yet. Requests filed against App flags come from Golden-path app kit
 (#1572, #1573), App release pipeline (#1578), Evidence and activation (#1524)
 and Ship an app from push to flag-on.
+
+The feature flags lane files four more requests for staged flags. Two decisions
+answer them:
+
+- [Decide how a feature activates for one user, a group, a percentage and all users, each stage on proof](https://github.com/corekraft/kore/issues/5698)
+- [Decide how Kore compares the users who have a change with the control group at each rollout stage](https://github.com/corekraft/kore/issues/5910)
+
+- **App flags:** the staged state shape, the targeting rules and these charter
+  edits.
+- **Golden-path app kit:** the second ConfigMap key, the BFF reader and its
+  provider.
+- **Evidence and activation:** the stage record, the return and the retry.
+- **Factory:** the judge precheck of staged flag state files.
 
 ## Open questions
 
@@ -155,4 +181,9 @@ This domain's ADRs, from
 [An app declares its flags and the platform holds their state](decisions/0169-an-app-declares-its-flags-and-the-platform-holds-their-state.md)
 (`accepted`) and
 [An app reads its own flag outcomes from the git record](decisions/0213-an-app-reads-its-own-flag-outcomes-from-the-git-record.md)
-(`accepted`). Both sit in `decisions/` here.
+(`accepted`). Both sit in `decisions/` here. Four more refine them. Each is `proposed`:
+
+- [In-app evaluation of a mounted flag file is not a runtime flag service](decisions/0283-in-app-evaluation-of-a-mounted-flag-file-is-not-a-runtime-flag-service.md)
+- [A staged app flag reaches users in four stages and a canary that splits traffic stays refused](decisions/0284-a-staged-app-flag-reaches-users-in-four-stages-and-a-canary-that-splits-traffic-stays-refused.md)
+- [A flag document that is missing or invalid keeps the last good state, and a flag the document does not name reads off](decisions/0285-a-flag-document-that-is-missing-or-invalid-keeps-the-last-good-state-and-a-flag-the-document-does-not-name-reads-off.md)
+- [The flag ConfigMap carries a second key for staged flag state and the app outcomes stay in the git record](decisions/0286-the-flag-configmap-carries-a-second-key-for-staged-flag-state-and-the-app-outcomes-stay-in-the-git-record.md)

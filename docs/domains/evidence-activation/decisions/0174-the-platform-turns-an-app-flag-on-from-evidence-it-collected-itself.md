@@ -164,3 +164,7 @@ activated far more often than that, so the same shape cannot carry it.
   after the vps soak.
 - Platform flags are proven as before, by a live run or an owner waiver in
   `docs/ideas`.
+
+## Refinement 2026-12-16: stage records and the control group
+
+[A staged flag advances only on a stage record that compares treated users with a control group on platform evidence and nothing returns a stage by itself in version 1](0288-a-staged-flag-advances-only-on-a-stage-record-that-compares-treated-users-with-a-control-group-on-platform-evidence-and-nothing-returns-a-stage-by-itself-in-version-1.md) replaces, for a staged flag, the lines that say a regression after activation only alerts and the rule about series that an app pushes.
