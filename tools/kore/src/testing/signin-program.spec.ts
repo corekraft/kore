@@ -26,6 +26,7 @@ describe("signInProgram", () => {
     expect(chromiumProgram).toHaveBeenCalledWith(
       ["backstage.kore.internal", "keycloak.platform.kore.internal"],
       expect.any(String),
+      { screenshot: false },
     );
   });
 
@@ -113,6 +114,7 @@ describe("signInProgram on a golden-path Service", () => {
         "keycloak.platform.kore.internal",
       ],
       expect.any(String),
+      { screenshot: false },
     );
   });
 
@@ -189,5 +191,68 @@ describe("signInProgram for Backstage keeps its program text", () => {
     );
     expect(flow).toContain("location.indexOf(hostOrigin + '/oauth2/') === 0");
     expect(signInProgram(options)).not.toContain("hostOrigin");
+  });
+});
+
+describe("signInProgram for a page visit", () => {
+  const visit = { ...options, pageVisit: { path: "/catalog" } };
+
+  it("opens the given page path on the target host after sign-in, and reads its visible text and screenshot", () => {
+    const flow = signInProgram(visit);
+    expect(flow).toContain(
+      'const pageUrl = "https://backstage.kore.internal/catalog";',
+    );
+    expect(flow).toContain("await chromium.go(signedIn, pageUrl);");
+    expect(flow).toContain("innerText");
+    expect(flow).toContain("await chromium.screenshot(signedIn);");
+  });
+
+  it("returns the visible text and screenshot of the page only when a page is asked for", () => {
+    expect(signInProgram(options)).not.toContain("pageScreenshot");
+    expect(signInProgram(visit)).toContain(
+      "page: { text: pageText, screenshot: pageScreenshot }",
+    );
+  });
+
+  it("asks the browser for screenshots only when a page is asked for", () => {
+    signInProgram(visit);
+    expect(chromiumProgram).toHaveBeenLastCalledWith(
+      expect.any(Array),
+      expect.any(String),
+      { screenshot: true },
+    );
+  });
+
+  it("reads no cookie when it checks a page, so no cookie value reaches the output", () => {
+    expect(signInProgram(visit)).not.toContain("cookies(");
+  });
+
+  it("gives the browser a page-visit flow that parses inside its async session callback", () => {
+    const flow = signInProgram(visit);
+    expect(
+      () => new Script("(async (chromium) => {" + flow + "})"),
+    ).not.toThrow();
+  });
+});
+
+describe("signInProgram takes the screenshot of the page only", () => {
+  const visit = { ...options, pageVisit: { path: "/catalog" } };
+
+  it("takes the screenshot after sign-in is submitted and the page has loaded, so the form is never in it", () => {
+    const flow = signInProgram(visit);
+    const submitted = flow.indexOf(".click(), true");
+    const loaded = flow.indexOf("'the page to finish loading'");
+    const screenshot = flow.indexOf("await chromium.screenshot(signedIn);");
+    expect(submitted).toBeGreaterThan(-1);
+    expect(loaded).toBeGreaterThan(submitted);
+    expect(screenshot).toBeGreaterThan(loaded);
+  });
+
+  it("passes the browser no password to the screenshot step, only the page it reads", () => {
+    const flow = signInProgram(visit);
+    expect(flow).toContain("await chromium.screenshot(signedIn);");
+    expect(
+      flow.split("\n").find((text) => text.includes("chromium.screenshot(")),
+    ).not.toContain(password);
   });
 });
