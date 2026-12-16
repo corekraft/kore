@@ -44,5 +44,5 @@ The time at which a publisher built one field. Each view shows its own stamp. A 
 _Avoid_: Last updated
 
 **Verdict**:
-The one word above all cards: All well, Needs you, Needs attention or No data. It is No data when any source is stale or missing. Needs you shows only for a money ask.
+The one word above all cards: All well, Needs you, Needs attention or No data. A fresh bad state wins over missing data. It is No data only when nothing fresh is wrong and a source is stale or missing. Needs you shows only for a money ask.
 _Avoid_: Health score, status
