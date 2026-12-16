@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import {
+  authoredOf,
   carriedTrailOf,
   hasJudgeApproval,
   JudgeError,
@@ -31,6 +32,7 @@ vi.mock("../sender/index.js", async (importOriginal) => ({
 }));
 vi.mock("../judge/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../judge/index.js")>()),
+  authoredOf: vi.fn(async () => ({ reviews: [], comments: [] })),
   carriedTrailOf: vi.fn(),
   hasJudgeApproval: vi.fn(),
   sendBackStanding: vi.fn(),
@@ -119,6 +121,20 @@ describe("harness judge approve: a judge send-back that stands", () => {
     expect(stdout).toHaveBeenCalledWith("PR #42: approved at abc1234\n");
   });
 
+  it("reads the pull request's reviews and comments through REST, for this pull request", async () => {
+    vi.mocked(hasJudgeApproval).mockReturnValue(false);
+    const { context } = setup();
+
+    await approveCommands.approve?.run(context);
+    expect(authoredOf).toHaveBeenCalledWith(
+      context,
+      expect.any(String),
+      REPO,
+      42,
+      expect.stringContaining("harness judge approve 42"),
+    );
+  });
+
   it("reads the verdicts under the owner's login", async () => {
     vi.mocked(hasJudgeApproval).mockReturnValue(false);
     const { context } = setup();
@@ -134,15 +150,13 @@ describe("harness judge approve: a judge send-back that stands", () => {
     expect(ownerLoginFor).toHaveBeenCalledWith(context, REPO);
   });
 
-  it("asks gh for the base branch as well, so the carry can read the verdicts", async () => {
+  it("reads the pull request without its reviews and comments, which come from REST", async () => {
     vi.mocked(hasJudgeApproval).mockReturnValue(false);
     const { context, run } = setup();
 
     await approveCommands.approve?.run(context);
     const view = run.mock.calls.find((c) => c[1][1] === "view");
-    expect(view?.[1]).toContain(
-      "author,baseRefName,headRefOid,reviews,comments",
-    );
+    expect(view?.[1]).toContain("author,baseRefName,headRefOid");
   });
 
   it("decides whether the judge's approval stands on the carried trail, not the uncarried one", async () => {

@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ReadyItem } from "../queue/index.js";
 import {
   approvedHead,
+  authoredOf,
   gatherAppChecks,
   gatherChecks,
   readPr,
@@ -41,6 +42,7 @@ vi.mock("../queue/index.js", () => ({
 }));
 vi.mock("../judge/index.js", async (importOriginal) => ({
   localFlagOn: vi.fn(),
+  authoredOf: vi.fn(async () => ({ reviews: [], comments: [] })),
   JudgeError: (await importOriginal<typeof import("../judge/index.js")>())
     .JudgeError,
   CI_JOB: "check",
@@ -67,12 +69,15 @@ const OLD = "b".repeat(40);
 const APPROVED_AT = "2026-01-02T03:00:00Z";
 
 const judgeApproval = (commit: string, at = APPROVED_AT) => ({
-  author: { login: "kore-judge[bot]" },
+  author: { login: "kore-judge[bot]", type: "Bot" },
   state: "APPROVED",
   body: "sender: judge kore-judge (judge approve)",
   commit: { oid: commit },
   submittedAt: at,
 });
+
+const authoredAs = (reviews: Record<string, unknown>[]) =>
+  vi.mocked(authoredOf).mockResolvedValue({ reviews, comments: [] });
 
 const ITEMS = new Map<number, ReadyItem>([
   [
@@ -86,8 +91,6 @@ const row = (overrides: Record<string, unknown> = {}) => ({
   headRefOid: HEAD,
   mergeStateStatus: "CLEAN",
   body: "Summary.\n\nRefs #2230\n",
-  reviews: [judgeApproval(HEAD)],
-  comments: [],
   ...overrides,
 });
 
@@ -118,6 +121,7 @@ beforeEach(() => {
   vi.mocked(gatherChecks).mockResolvedValue(checksWith());
   vi.mocked(evidenceAt).mockImplementation(async (_scope, pull) => pull.head);
   vi.mocked(fullRunsOf).mockResolvedValue([]);
+  authoredAs([judgeApproval(HEAD)]);
 });
 
 describe("readMergeQueue", () => {
@@ -134,7 +138,7 @@ describe("readMergeQueue", () => {
       "--state",
       "open",
       "--json",
-      "number,baseRefName,headRefOid,mergeStateStatus,body,reviews,comments",
+      "number,baseRefName,headRefOid,mergeStateStatus,body",
     ]);
     expect(input.prs).toEqual([
       {
@@ -152,9 +156,8 @@ describe("readMergeQueue", () => {
   });
 
   it("counts an approval only on the head it is for, never on an older commit", async () => {
-    vi.mocked(listRows).mockResolvedValue([
-      row({ reviews: [{ state: "APPROVED", commit: { oid: OLD } }] }),
-    ]);
+    authoredAs([judgeApproval(OLD)]);
+    vi.mocked(listRows).mockResolvedValue([row()]);
     const [pr] = (
       await readMergeQueue(repoRead.context, repoRead.root, repoRead.repo)
     ).prs;
@@ -229,10 +232,11 @@ const checksWith = (
 
 const rowsBy = (runs: Record<string, unknown>[] = []) => {
   vi.mocked(listRows).mockResolvedValue([unapproved]);
+  authoredAs([]);
   vi.mocked(fullRunsOf).mockResolvedValue(runs);
 };
 
-const unapproved = row({ reviews: [] });
+const unapproved = row();
 
 describe("readMergeQueue: the full dispatch facts of an unapproved pull request", () => {
   async function factsOf() {
