@@ -141,9 +141,7 @@ and the image tag reuse and registry tag pruning that [Worktrees sharing a clust
   ([Run the local environment on k3d, not Minikube](decisions/0076-k3d-replaces-minikube.md#decision)).
 - **One environment lock per cluster, a host file.** Mutations wait for a live
   holder, then are refused naming it; the lock is never a Lease in the cluster
-  ([Worktrees sharing a cluster share its locks, tags and forward](decisions/0094-worktrees-sharing-a-cluster-share-its-locks-tags-and-forward.md#decision);
-  [AGENTS.md](../../principles/safety/README.md), Idempotent and resumable: mutations
-  are serialized per environment).
+  ([Worktrees sharing a cluster share its locks, tags and forward](decisions/0094-worktrees-sharing-a-cluster-share-its-locks-tags-and-forward.md#decision)).
 - **The host lease comes before the environment lock.** `kore local up` and the
   live integration specs take it first, and `session spawn` refuses a new
   writer while it is held
@@ -155,7 +153,7 @@ and the image tag reuse and registry tag pruning that [Worktrees sharing a clust
   ([Safety principles](../../principles/safety/README.md), Validate before touching a cluster).
 - **`kore local up` reruns safely from a fresh or an existing profile.** A
   partial run resumes; a rerun converges again
-  ([Safety principles](../../principles/safety/README.md), Idempotent and resumable;
+  ([Safety principles](../../principles/safety/README.md), Every operation is safe to retry;
   [AGENTS.md](../../principles/platform/README.md), It just works).
 - **Local builds never alter the release lock.** The local environment uses
   what Images publishes by signed digest, never by tag

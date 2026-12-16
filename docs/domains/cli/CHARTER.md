@@ -229,8 +229,10 @@ built and grounded in AGENTS.md rules, but it is not a capability yet.
   one that destroys retained data asks a second time; the CLI keeps these gates.
 - **One mutation at a time per cluster, and safe to rerun.** A mutation
   holds the environment's lock, and a lock is broken only when its owner is
-  provably dead ([Safety principles](../../principles/safety/README.md), Idempotent and
-  resumable).
+  provably dead
+  ([The Kore CLI's built mechanics are decided as capabilities](decisions/0238-the-kore-cli-s-built-mechanics-are-decided-as-capabilities.md#decision)).
+  A rerun is safe ([Safety principles](../../principles/safety/README.md), Every operation
+  is safe to retry).
 - **The journal is append-only.** Operations are written only through the
   journal module, never edited by hand.
 - **Secrets stay off disk.** The journal never records a runner call's input

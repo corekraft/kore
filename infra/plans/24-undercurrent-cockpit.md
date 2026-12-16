@@ -46,7 +46,11 @@ Done when: each item has a comment with its answer and evidence, and no owner st
 ### Step 1: Snapshot Contract With Plans And Records
 
 - [ ] [feat(undercurrent): define the cockpit snapshot schema and its fixtures](https://github.com/corekraft/kore/issues/5738)
-- [ ] [feat(undercurrent): add the plan, record and change fields to the snapshot schema](https://github.com/corekraft/kore/issues/5808)
+- [ ] [feat(undercurrent): add the prod down, stale source, missing data and not measured fixtures](https://github.com/corekraft/kore/issues/5813)
+- [ ] [feat(undercurrent): add the per-item fields to the snapshot schema](https://github.com/corekraft/kore/issues/5808)
+- [ ] [feat(undercurrent): add the plans block, changes block and record fields to the snapshot schema](https://github.com/corekraft/kore/issues/5820)
+- [ ] [feat(undercurrent): add the plan fixtures of Undercurrent and of a second service](https://github.com/corekraft/kore/issues/5817)
+- [ ] [feat(undercurrent): copy the snapshot fixtures into the harness](https://github.com/corekraft/kore/issues/5815)
 - [ ] [feat(undercurrent): refuse a token, a key or a private path in a snapshot](https://github.com/corekraft/kore/issues/5739)
 - [ ] [feat(undercurrent): turn a snapshot into a verdict and three look-first items](https://github.com/corekraft/kore/issues/5740)
 - [ ] [feat(undercurrent): define the activation interface with a fake](https://github.com/corekraft/kore/issues/5741)
@@ -59,7 +63,8 @@ The plan view is the top of each card. It shows the purpose line, the steps in o
 
 - [ ] [feat(undercurrent): read a plan file into steps with state words](https://github.com/corekraft/kore/issues/5784)
 - [ ] [feat(kore): add the optional plan field to the service record and load the plan of each service](https://github.com/corekraft/kore/issues/5785)
-- [ ] [feat(undercurrent): show the card shell with the as-of stamps and the grey rules](https://github.com/corekraft/kore/issues/5742)
+- [ ] [feat(undercurrent): show the card shell with the as-of stamps](https://github.com/corekraft/kore/issues/5742)
+- [ ] [feat(undercurrent): grey a stale field, a missing field and an old snapshot](https://github.com/corekraft/kore/issues/5814)
 - [ ] [feat(undercurrent): show the plan view at the top of each card](https://github.com/corekraft/kore/issues/5786)
 - [ ] [feat(undercurrent): show the summary bar with the verdict](https://github.com/corekraft/kore/issues/5743)
 - [ ] [feat(undercurrent): render the cockpit from a snapshot file when the ingest route is not live](https://github.com/corekraft/kore/issues/5787)
@@ -79,10 +84,14 @@ Done when: the lane reports with the cockpit, and each fault on the screen becom
 - [ ] [feat(undercurrent): add the append-only record tables, the latest view and the refusal of update and delete](https://github.com/corekraft/kore/issues/5791)
 - [ ] [feat(undercurrent): resolve aliases into a subject key and mint a key once](https://github.com/corekraft/kore/issues/5792)
 - [ ] [feat(undercurrent): refuse an ingest post that has no service credential](https://github.com/corekraft/kore/issues/5748)
+- [ ] [feat(undercurrent): add the Kotlin redaction check of the BFF](https://github.com/corekraft/kore/issues/5811)
+- [ ] [feat(undercurrent): add the hand-written Kotlin schema check of the BFF](https://github.com/corekraft/kore/issues/5818)
 - [ ] [feat(undercurrent): check an ingest post against the schema and hand it to the appender](https://github.com/corekraft/kore/issues/5749)
 - [ ] [feat(undercurrent): append records only for subjects that changed](https://github.com/corekraft/kore/issues/5793)
 - [ ] [feat(undercurrent): rate limit the ingest route](https://github.com/corekraft/kore/issues/5750)
 - [ ] [feat(undercurrent): add the snapshot read route](https://github.com/corekraft/kore/issues/5751)
+- [ ] [feat(undercurrent): add the features to the snapshot read route](https://github.com/corekraft/kore/issues/5825)
+- [ ] [feat(undercurrent): add the uptime to the snapshot read route](https://github.com/corekraft/kore/issues/5826)
 - [ ] [feat(undercurrent): make the screen read the snapshot route](https://github.com/corekraft/kore/issues/5752)
 - [ ] [test(undercurrent): prove the snapshot route on kore-nonprod](https://github.com/corekraft/kore/issues/5753)
 - [ ] [test(undercurrent): prove the history survives a restart, a redeploy and a schema change](https://github.com/corekraft/kore/issues/5800)
@@ -92,6 +101,7 @@ Done when: a live run on kore-nonprod shows a posted snapshot on the screen. A p
 ### Step 5: Change Marks And History
 
 - [ ] [feat(undercurrent): write a change record when an idea changed](https://github.com/corekraft/kore/issues/5794)
+- [ ] [feat(undercurrent): write a change record when an idea drops or an idea replaces it](https://github.com/corekraft/kore/issues/5819)
 - [ ] [feat(undercurrent): write a change record when a plan step changed](https://github.com/corekraft/kore/issues/5804)
 - [ ] [feat(undercurrent): add the change read route](https://github.com/corekraft/kore/issues/5795)
 - [ ] [feat(undercurrent): show the change mark and its detail](https://github.com/corekraft/kore/issues/5805)
@@ -109,7 +119,8 @@ Done when: a changed idea shows a short mark for seven days, with the old and th
 - [ ] [feat(undercurrent): read ready and not proven from the idea records](https://github.com/corekraft/kore/issues/5777)
 - [ ] [feat(undercurrent): give each active flag a since-date from the git commit date](https://github.com/corekraft/kore/issues/5756)
 - [ ] [feat(undercurrent): build the idea and activation publisher program](https://github.com/corekraft/kore/issues/5757)
-- [ ] [feat(undercurrent): add the plan block and the aliases to the snapshot builder](https://github.com/corekraft/kore/issues/5809)
+- [ ] [feat(undercurrent): add the plan block to the snapshot builder](https://github.com/corekraft/kore/issues/5809)
+- [ ] [feat(undercurrent): add the aliases of each idea, step and flag to the snapshot builder](https://github.com/corekraft/kore/issues/5816)
 - [ ] [feat(undercurrent): add the publisher command with a dry run and a post](https://github.com/corekraft/kore/issues/5778)
 - [ ] [feat(undercurrent): run the idea and activation publisher from a GitHub Action](https://github.com/corekraft/kore/issues/5772)
 - [ ] [test(undercurrent): prove ideas and activation on the cockpit in kore-nonprod](https://github.com/corekraft/kore/issues/5758)
@@ -121,6 +132,7 @@ Done when: a live run on kore-nonprod shows real ideas and flags of the Undercur
 The owner approved Cloudflare R2 only inside its free allowance. The estimate comes before the first upload. If use would pass the allowance, the work stops and the inbox gets a line that starts with MONEY:.
 
 - [ ] [feat(undercurrent): set backup on the Undercurrent database record and show the proof as unbacked](https://github.com/corekraft/kore/issues/5798)
+- [ ] [feat(kore): print the Undercurrent database as unprotected in kore platform status](https://github.com/corekraft/kore/issues/5812)
 - [ ] [feat(undercurrent): show a proof record as unbacked until a tested restore exists](https://github.com/corekraft/kore/issues/5807)
 - [ ] [docs(undercurrent): estimate the backup size and operations against the R2 free allowance before the first upload](https://github.com/corekraft/kore/issues/5803)
 - [ ] [test(undercurrent): prove a backup of the Undercurrent database restores into a scratch database with equal records](https://github.com/corekraft/kore/issues/5799)

@@ -180,7 +180,7 @@ or it would come as a filed capability request.
   `infra/catalog/components.yaml`. The rerun rule is the catalog engine's: a
   rerun of bootstrap changes nothing, and a first run from an existing profile
   converges ([Platform readiness manifest, evidence, and the closing gate](../catalog-engine/decisions/0067-platform-readiness-manifest-and-evidence.md#decision);
-  [AGENTS.md](../../principles/safety/README.md), Idempotent and resumable). [Platform readiness manifest, evidence, and the closing gate](../catalog-engine/decisions/0067-platform-readiness-manifest-and-evidence.md) is
+  [AGENTS.md](../../principles/safety/README.md), Every operation is safe to retry). [Platform readiness manifest, evidence, and the closing gate](../catalog-engine/decisions/0067-platform-readiness-manifest-and-evidence.md) is
   the catalog engine's by classification; this charter cites it only for the
   gate's closing, the controller exemption and the evidence the gate writes.
 - **Identity and access** (dormant) owns OPA, `infra/policies/opa/**`, and the

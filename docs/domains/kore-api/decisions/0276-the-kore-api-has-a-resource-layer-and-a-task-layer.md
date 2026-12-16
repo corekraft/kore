@@ -49,7 +49,7 @@ Each task:
   resource apply of one object cannot disagree.
 - Change an operation once, in the catalog. The catalog sends the change to the
   CLI, the MCP tools and the REST endpoints together.
-- Each task is safe to rerun, as [Idempotent and resumable](../../../principles/safety/README.md)
+- Each task is safe to rerun, as [Every operation is safe to retry](../../../principles/safety/README.md)
   requires.
 - The Kore API gives structured results and actionable errors, as
   [Structured output](../../../principles/code/README.md) and
