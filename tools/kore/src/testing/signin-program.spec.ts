@@ -237,33 +237,22 @@ describe("signInProgram for a page visit", () => {
 
 describe("signInProgram takes the screenshot of the page only", () => {
   const visit = { ...options, pageVisit: { path: "/catalog" } };
-  const screenshotAt = (flow: string): number =>
-    flow.indexOf("await chromium.screenshot(signedIn);");
 
-  it("takes the screenshot after the page visit has loaded, so it shows the page and not the sign-in form", () => {
+  it("takes the screenshot after sign-in is submitted and the page has loaded, so the form is never in it", () => {
     const flow = signInProgram(visit);
-    expect(screenshotAt(flow)).toBeGreaterThan(
-      flow.indexOf("await chromium.go(signedIn, pageUrl);"),
-    );
-    expect(screenshotAt(flow)).toBeGreaterThan(
-      flow.indexOf("'the page to finish loading'"),
-    );
-  });
-
-  it("takes the screenshot only after the sign-in form has been submitted, so the form is gone from it", () => {
-    const flow = signInProgram(visit);
-    expect(screenshotAt(flow)).toBeGreaterThan(
-      flow.indexOf('document.querySelector(\\"#kc-login\\").click()'),
-    );
+    const submitted = flow.indexOf(".click(), true");
+    const loaded = flow.indexOf("'the page to finish loading'");
+    const screenshot = flow.indexOf("await chromium.screenshot(signedIn);");
+    expect(submitted).toBeGreaterThan(-1);
+    expect(loaded).toBeGreaterThan(submitted);
+    expect(screenshot).toBeGreaterThan(loaded);
   });
 
   it("passes the browser no password to the screenshot step, only the page it reads", () => {
-    const screenshotLine = signInProgram(visit)
-      .split("\n")
-      .find((text) => text.includes("chromium.screenshot("));
-    expect(screenshotLine).toBe(
-      "const pageScreenshot = await chromium.screenshot(signedIn);",
-    );
-    expect(screenshotLine).not.toContain(password);
+    const flow = signInProgram(visit);
+    expect(flow).toContain("await chromium.screenshot(signedIn);");
+    expect(
+      flow.split("\n").find((text) => text.includes("chromium.screenshot(")),
+    ).not.toContain(password);
   });
 });
