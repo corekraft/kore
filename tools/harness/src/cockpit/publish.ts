@@ -1,51 +1,25 @@
 import type { FileSystem } from "../runtime/index.js";
-import {
-  PlanBlockError,
-  planBlockOf,
-  type PlanBlock,
-  type PlanBlockInput,
-} from "./plan-block.js";
+import { PlanBlockError, type PlanBlockInput } from "./plan-block.js";
 import { readPlanCatalog, serviceNamesOf } from "./plan-catalog.js";
-import { findSecrets } from "./redaction.js";
-import { checkSnapshot } from "./snapshot-check.js";
+import { postSnapshotOf, requestOidcTokenOf, type Fetch } from "./ingest.js";
+import {
+  buildSnapshot,
+  SnapshotRefusal,
+  type CockpitSnapshot,
+} from "./snapshot-builder.js";
 
 export type PlanInput = PlanBlockInput;
 
-export interface Snapshot {
-  schemaVersion: 1;
-  observedAt: string;
-  generatedAt: string;
-  services: Array<{
-    name: string;
-    ideas: [];
-    features: [];
-    uptime: Record<string, never>;
-  }>;
-  plans: PlanBlock[];
-  changes: [];
-}
-
-export function dryRunSnapshot(
-  observedAt: string,
-  plans: PlanInput[],
-): Snapshot {
-  return {
-    schemaVersion: 1,
-    observedAt,
-    generatedAt: observedAt,
-    services: plans.map(({ service }) => ({
-      name: service,
-      ideas: [],
-      features: [],
-      uptime: {},
-    })),
-    plans: plans.map((plan) => planBlockOf(plan)),
-    changes: [],
-  };
-}
-
-export type DryRun =
+export type Outcome =
   { ok: true; stdout: string } | { ok: false; stderr: string[] };
+
+const PRINTED_NOTICE =
+  "No snapshot is printed; remove it from the plan and run the command again.";
+const POSTED_NOTICE =
+  "Nothing is posted; remove it from the plan and run the command again.";
+
+type SnapshotRead =
+  { ok: true; snapshot: CockpitSnapshot } | { ok: false; stderr: string[] };
 
 type PlanRead =
   { ok: true; plans: PlanInput[] } | { ok: false; stderr: string[] };
@@ -84,38 +58,109 @@ async function readPlans(fs: FileSystem, root: string): Promise<PlanRead> {
   return { ok: true, plans };
 }
 
-export async function dryRunOf(
+async function snapshotOf(
   fs: FileSystem,
   root: string,
   observedAt: string,
-): Promise<DryRun> {
+  notice: string,
+): Promise<SnapshotRead> {
   const read = await readPlans(fs, root);
   if (!read.ok) {
     return read;
   }
-  const plans = read.plans;
-  let snapshot: Snapshot;
   try {
-    snapshot = dryRunSnapshot(observedAt, plans);
+    return {
+      ok: true,
+      snapshot: buildSnapshot({ observedAt, plans: read.plans }),
+    };
   } catch (error) {
     if (error instanceof PlanBlockError) {
       return { ok: false, stderr: [`${error.message}\n`] };
     }
+    if (error instanceof SnapshotRefusal) {
+      return { ok: false, stderr: refusalLines(error, notice) };
+    }
     throw error;
   }
-  const secrets = findSecrets(snapshot);
-  if (secrets.length > 0) {
+}
+
+function refusalLines(refusal: SnapshotRefusal, notice: string): string[] {
+  if (refusal.secretPaths.length === 0) {
+    return refusal.schemaProblems.map((problem) => `${problem}\n`);
+  }
+  return refusal.secretPaths.map(
+    (path) =>
+      `refused: ${path} holds a token, a key or a private path. ${notice}\n`,
+  );
+}
+
+export async function dryRunOf(
+  fs: FileSystem,
+  root: string,
+  observedAt: string,
+): Promise<Outcome> {
+  const read = await snapshotOf(fs, root, observedAt, PRINTED_NOTICE);
+  if (!read.ok) {
+    return read;
+  }
+  return { ok: true, stdout: `${JSON.stringify(read.snapshot, null, 2)}\n` };
+}
+
+export async function publishOf(
+  fs: FileSystem,
+  root: string,
+  observedAt: string,
+  env: Readonly<Record<string, string | undefined>>,
+  fetch: Fetch,
+): Promise<Outcome> {
+  const read = await snapshotOf(fs, root, observedAt, POSTED_NOTICE);
+  if (!read.ok) {
+    return read;
+  }
+  const { snapshot } = read;
+  if (snapshot.plans.length === 0) {
     return {
       ok: false,
-      stderr: secrets.map(
-        (path) =>
-          `refused: ${path} holds a token, a key or a private path. No snapshot is printed; remove it from the plan and run the command again.\n`,
+      stderr: [
+        "No service has a plan in tools/kore/src/config/service-plans.txt, so there is nothing to post. Add a service and its plan file to that catalog, then run the command again. Nothing is posted.\n",
+      ],
+    };
+  }
+  const empty = snapshot.plans.filter((plan) => plan.steps.length === 0);
+  if (empty.length > 0) {
+    return {
+      ok: false,
+      stderr: empty.map(
+        (plan) =>
+          `${plan.source.file} has no steps. Add a step under a "### Step" heading, or remove the plan from the catalog. Nothing is posted.\n`,
       ),
     };
   }
-  const problems = checkSnapshot(JSON.stringify(snapshot));
-  if (problems.length > 0) {
-    return { ok: false, stderr: problems.map((problem) => `${problem}\n`) };
+  const url = env.COCKPIT_INGEST_URL;
+  if (!url) {
+    return {
+      ok: false,
+      stderr: [
+        "COCKPIT_INGEST_URL is not set. Set it to the Undercurrent ingest address, then run the command again.\n",
+      ],
+    };
   }
-  return { ok: true, stdout: `${JSON.stringify(snapshot, null, 2)}\n` };
+  const token = await requestOidcTokenOf(env, fetch);
+  if (!token.ok) {
+    return { ok: false, stderr: [`${token.problem}\n`] };
+  }
+  const posted = await postSnapshotOf({
+    url,
+    token: token.token,
+    body: JSON.stringify(snapshot),
+    fetch,
+  });
+  if (!posted.ok) {
+    return { ok: false, stderr: [`${posted.problem}\n`] };
+  }
+  const count = snapshot.services.length;
+  return {
+    ok: true,
+    stdout: `Posted the snapshot of ${count} service${count === 1 ? "" : "s"} to Undercurrent (status ${posted.status}).\n`,
+  };
 }

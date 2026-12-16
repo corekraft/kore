@@ -1,85 +1,156 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { FileSystem } from "../runtime/index.js";
-import { dryRunOf, dryRunSnapshot } from "./publish.js";
+import { PlanBlockError } from "./plan-block.js";
+import { dryRunOf } from "./publish.js";
+import { buildSnapshot, SnapshotRefusal } from "./snapshot-builder.js";
+
+vi.mock("./snapshot-builder.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./snapshot-builder.js")>()),
+  buildSnapshot: vi.fn(),
+}));
+
+const NOW = "2026-12-16T09:00:00Z";
+const CATALOG_PATH_SUFFIX = "service-plans.txt";
+const PLAN_TEXT =
+  "## Purpose\n\nShow the demo cockpit.\n\n### Step 0: Add the probe\n\n- [ ] [Open](https://github.com/corekraft/kore/issues/5002)\n";
+
+function isFileSystem(value: unknown): value is FileSystem {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "readdir" in value &&
+    "readFile" in value
+  );
+}
+
+function fileSystemWith(
+  readdir: () => Promise<string[]>,
+  readFile: (path: string) => Promise<unknown>,
+): FileSystem {
+  const fake = { readdir, readFile };
+  if (!isFileSystem(fake)) {
+    throw new Error("the fake file system lacks readdir or readFile");
+  }
+  return fake;
+}
+
+function demoFileSystem(plan: unknown = PLAN_TEXT): FileSystem {
+  return fileSystemWith(
+    async () => ["demo.yaml"],
+    async (path) =>
+      path.endsWith(CATALOG_PATH_SUFFIX) ? "demo demo.md\n" : plan,
+  );
+}
+
+beforeEach(() => {
+  vi.mocked(buildSnapshot).mockReset();
+});
 
 describe("dryRunOf refuses a catalog line whose plan file is missing", () => {
-  it("names the missing plan file and the catalog line to fix", async () => {
-    const fs = {
-      readdir: async () => ["demo.yaml"],
-      readFile: async (path: string) => {
-        if (path.endsWith("service-plans.txt")) {
+  it("names the missing plan file and the catalog line to fix, and never reaches the builder", async () => {
+    const fs = fileSystemWith(
+      async () => ["demo.yaml"],
+      async (path) => {
+        if (path.endsWith(CATALOG_PATH_SUFFIX)) {
           return "demo demo.md\n";
         }
         throw Object.assign(new Error(`ENOENT: ${path}`), { code: "ENOENT" });
       },
-    } as unknown as FileSystem;
+    );
 
-    expect(await dryRunOf(fs, "/repo", "2026-12-16T09:00:00Z")).toEqual({
+    expect(await dryRunOf(fs, "/repo", NOW)).toEqual({
       ok: false,
       stderr: [
         "infra/plans/demo.md is named for the service demo in tools/kore/src/config/service-plans.txt, but no such file exists. Add the plan file, or remove its line from the catalog.\n",
       ],
     });
+    expect(buildSnapshot).not.toHaveBeenCalled();
   });
 });
 
-const DEMO = {
-  service: "demo",
-  planFile: "demo.md",
-  text: "## Purpose\n\nShow the demo cockpit.\n\n### Step 0: Add the probe\n\n- [ ] [Open](https://github.com/corekraft/kore/issues/5002)\n",
-};
+describe("dryRunOf lets an unexpected error through instead of reporting it as a plan problem", () => {
+  it("rejects with the TypeError when the builder throws one", async () => {
+    vi.mocked(buildSnapshot).mockImplementation(() => {
+      throw new TypeError("plan text is not a string");
+    });
 
-const OTHER = {
-  service: "other",
-  planFile: "other.md",
-  text: "## Purpose\n\nShow the other cockpit.\n\n### Step 0: Keep the plan\n\n- [x] [Shipped](https://github.com/corekraft/kore/issues/5003)\n",
-};
-
-describe("dryRunOf lets a programming error through instead of reporting it as a plan problem", () => {
-  it("rejects with the TypeError when a plan read returns something that is not text", async () => {
-    const fs = {
-      readdir: async () => ["demo.yaml"],
-      readFile: async (path: string) =>
-        path.endsWith("service-plans.txt")
-          ? "demo demo.md\n"
-          : (42 as unknown as string),
-    } as unknown as FileSystem;
-
-    await expect(dryRunOf(fs, "/repo", "2026-12-16T09:00:00Z")).rejects.toThrow(
+    await expect(dryRunOf(demoFileSystem(), "/repo", NOW)).rejects.toThrow(
       TypeError,
     );
   });
 });
 
-describe("dryRunSnapshot prints the plan block of each service that has a plan", () => {
-  it("lists each planned service, in the order it was given", () => {
-    const snapshot = dryRunSnapshot("2026-12-16T09:00:00Z", [DEMO, OTHER]);
-
-    expect({
-      services: snapshot.services.map((service) => service.name),
-      plans: snapshot.plans.map((plan) => plan.service),
-    }).toEqual({ services: ["demo", "other"], plans: ["demo", "other"] });
-  });
-});
-
-describe("dryRunSnapshot claims no reading it did not measure", () => {
-  it("leaves ideas, features and uptime empty for each service, and changes empty", () => {
-    const snapshot = dryRunSnapshot("2026-12-16T09:00:00Z", [DEMO]);
-
-    expect({ services: snapshot.services, changes: snapshot.changes }).toEqual({
-      services: [{ name: "demo", ideas: [], features: [], uptime: {} }],
-      changes: [],
-    });
-  });
-
-  it("stamps the dry run's time as observedAt and generatedAt, with schemaVersion 1", () => {
-    expect(dryRunSnapshot("2026-12-16T09:00:00Z", [])).toEqual({
-      schemaVersion: 1,
-      observedAt: "2026-12-16T09:00:00Z",
-      generatedAt: "2026-12-16T09:00:00Z",
+describe("dryRunOf prints the snapshot the builder returns", () => {
+  it("passes each planned service to the builder and prints its snapshot as indented JSON", async () => {
+    const snapshot = {
+      schemaVersion: 1 as const,
+      observedAt: NOW,
+      generatedAt: NOW,
       services: [],
       plans: [],
       changes: [],
+    };
+    vi.mocked(buildSnapshot).mockReturnValue(snapshot);
+
+    const outcome = await dryRunOf(demoFileSystem(), "/repo", NOW);
+
+    expect({
+      outcome,
+      input: vi.mocked(buildSnapshot).mock.calls[0]?.[0],
+    }).toEqual({
+      outcome: { ok: true, stdout: `${JSON.stringify(snapshot, null, 2)}\n` },
+      input: {
+        observedAt: NOW,
+        plans: [{ service: "demo", planFile: "demo.md", text: PLAN_TEXT }],
+      },
+    });
+  });
+});
+
+describe("dryRunOf turns each refusal of the builder into the lines the user reads", () => {
+  it("prints a refused line that names the path when the builder refuses a secret", async () => {
+    vi.mocked(buildSnapshot).mockImplementation(() => {
+      throw new SnapshotRefusal(["$.plans[0].steps[0].title"], []);
+    });
+
+    expect(await dryRunOf(demoFileSystem(), "/repo", NOW)).toEqual({
+      ok: false,
+      stderr: [
+        "refused: $.plans[0].steps[0].title holds a token, a key or a private path. No snapshot is printed; remove it from the plan and run the command again.\n",
+      ],
+    });
+  });
+
+  it("prints each schema problem the builder refuses, one per line", async () => {
+    vi.mocked(buildSnapshot).mockImplementation(() => {
+      throw new SnapshotRefusal(
+        [],
+        [
+          "$.plans[0].steps[0].title is 81 characters, over the 80-character limit. Shorten it.",
+        ],
+      );
+    });
+
+    expect(await dryRunOf(demoFileSystem(), "/repo", NOW)).toEqual({
+      ok: false,
+      stderr: [
+        "$.plans[0].steps[0].title is 81 characters, over the 80-character limit. Shorten it.\n",
+      ],
+    });
+  });
+
+  it("prints the plan error the builder raises, naming the file to fix", async () => {
+    vi.mocked(buildSnapshot).mockImplementation(() => {
+      throw new PlanBlockError(
+        'infra/plans/demo.md has no Purpose section. Add a "## Purpose" heading with a first sentence under it.',
+      );
+    });
+
+    expect(await dryRunOf(demoFileSystem(), "/repo", NOW)).toEqual({
+      ok: false,
+      stderr: [
+        'infra/plans/demo.md has no Purpose section. Add a "## Purpose" heading with a first sentence under it.\n',
+      ],
     });
   });
 });

@@ -44,21 +44,26 @@ export function buildSnapshot(input: SnapshotInput): CockpitSnapshot {
   };
   const secrets = findSecrets(snapshot);
   if (secrets.length > 0) {
-    throw new Error(
-      secrets
-        .map(
-          (path) =>
-            `refused: ${path} holds a token, a key or a private path. No snapshot is built; remove it from the plan file and build again.`,
-        )
-        .join("\n"),
-    );
+    throw new SnapshotRefusal(secrets, []);
   }
-  if (!isCockpitSnapshot(snapshot)) {
-    throw new Error(
-      `The cockpit snapshot does not pass the schema:\n${problemsOf(snapshot).join("\n")}`,
-    );
+  const problems = problemsOf(snapshot);
+  if (problems.length > 0) {
+    throw new SnapshotRefusal([], problems);
   }
   return snapshot;
+}
+
+export class SnapshotRefusal extends Error {
+  constructor(
+    readonly secretPaths: string[],
+    readonly schemaProblems: string[],
+  ) {
+    super(
+      secretPaths.length > 0
+        ? `Secret-like values found at: ${secretPaths.join(", ")}`
+        : `The cockpit snapshot does not pass the schema:\n${schemaProblems.join("\n")}`,
+    );
+  }
 }
 
 const TICKET_NUMBER = /\/(\d+)$/u;

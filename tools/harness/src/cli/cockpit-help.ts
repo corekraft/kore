@@ -5,10 +5,10 @@ export const publishHelp: CommandHelp = {
     "Builds the cockpit snapshot of each registered service that has a plan, from the plan file the plan catalog names, and prints it as one JSON document. Only the plan block is built: each service's ideas, features and uptime are empty, and changes is empty, because this run reads no GitHub issue, no flag and no uptime log. Before it prints, it runs the redaction check and the snapshot contract check, and it prints nothing when either one refuses.",
   when: "To see the plan block that the cockpit would show for each service, before anything posts to Undercurrent.",
   whenNot:
-    "To post a snapshot to Undercurrent. In this slice the command posts nothing, and only --dry-run is built.",
+    "To post a snapshot by hand. The post runs in a workflow, and it stays off until COCKPIT_PUBLISH is 1.",
   flags: {
     "dry-run":
-      "Required. Prints the snapshot to stdout. The run makes no network call and reads no credential.",
+      "Prints the snapshot to stdout and posts nothing. The run makes no network call and reads no credential.",
   },
   examples: [
     {
