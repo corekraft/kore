@@ -62,6 +62,33 @@ describe("reviewCheck passes or fails a trusted verdict", () => {
   });
 });
 
+describe("reviewCheck counts an app/<slug> reviewer only through its bot account", () => {
+  const APP = ["app/kore-reviewer"];
+  const botReview = (body: string) => ({
+    body,
+    author: "kore-reviewer[bot]",
+    type: "Bot",
+    appSlug: "kore-reviewer",
+    createdAt: "2026-11-14T11:00:00Z",
+  });
+
+  it("passes a clean verdict from the App's bot account", () => {
+    const comments = [botReview("principles-review: No violations.")];
+    expect(reviewCheck(view({ comments }), APP)).toEqual({ result: "pass" });
+  });
+
+  it("ignores a same-name User account's newer violation", () => {
+    const user = {
+      body: "principles-review: 2 violations",
+      author: "kore-reviewer",
+      type: "User",
+      createdAt: "2026-11-14T12:00:00Z",
+    };
+    const comments = [botReview("principles-review: No violations."), user];
+    expect(reviewCheck(view({ comments }), APP)).toEqual({ result: "pass" });
+  });
+});
+
 describe("reviewCheck reads the same verdict with a sender line first", () => {
   const SENDER = "sender: writer fix-x (review post)";
 
@@ -228,7 +255,13 @@ describe("reviewCheck trusts the Reviewer App's verdict once the config names it
 
   it("passes a clean verdict posted by the Reviewer App's login after the head commit", () => {
     const comments = [
-      review("principles-review: No violations.", "app/kore-reviewer"),
+      {
+        body: "principles-review: No violations.",
+        author: "kore-reviewer[bot]",
+        type: "Bot",
+        appSlug: "kore-reviewer",
+        createdAt: "2026-11-14T11:00:00Z",
+      },
     ];
     expect(reviewCheck(view({ comments }), APP)).toEqual({ result: "pass" });
   });
