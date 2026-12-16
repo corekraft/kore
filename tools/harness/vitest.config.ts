@@ -1,8 +1,17 @@
 import { configDefaults, defineConfig } from "vitest/config";
-import { budgetReporters } from "./src/hook/test-budget-config.ts";
+import {
+  blobReporterOf,
+  budgetReporters,
+  reportFileOf,
+  UNIT_SHARD_ENV,
+  unitShardOf,
+} from "./src/hook/test-budget-config.ts";
 import { testWorkers } from "../kore/.husky/test-workers.mjs";
 
 const workers = testWorkers();
+const shard = unitShardOf(process.env[UNIT_SHARD_ENV]);
+const shardOption =
+  shard === undefined ? {} : { shard: `${shard.index}/${shard.count}` };
 
 export default defineConfig({
   test: {
@@ -10,9 +19,12 @@ export default defineConfig({
     maxWorkers: workers,
     mockReset: true,
     restoreMocks: true,
+    ...shardOption,
     reporters: budgetReporters(
-      "test-results/unit.json",
-      configDefaults.reporters,
+      reportFileOf(shard),
+      shard === undefined
+        ? configDefaults.reporters
+        : [...configDefaults.reporters, blobReporterOf(shard)],
       workers,
     ),
     projects: [
@@ -31,12 +43,16 @@ export default defineConfig({
       include: ["src/**/*.ts"],
       exclude: ["src/**/*.spec.ts", "src/**/*-support.ts", "src/main.ts"],
       reporter: ["text", "html"],
-      thresholds: {
-        statements: 97,
-        branches: 90,
-        functions: 98,
-        lines: 97,
-      },
+      ...(shard === undefined
+        ? {
+            thresholds: {
+              statements: 97,
+              branches: 90,
+              functions: 98,
+              lines: 97,
+            },
+          }
+        : {}),
     },
   },
 });
