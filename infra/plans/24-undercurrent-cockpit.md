@@ -50,14 +50,12 @@ Done when: each item has a comment with its answer and evidence, and no owner st
 - [x] [feat(undercurrent): add the per-item fields to the snapshot schema](https://github.com/corekraft/kore/issues/5808)
 - [x] [feat(undercurrent): add the plans block, changes block and record fields to the snapshot schema](https://github.com/corekraft/kore/issues/5820)
 - [x] [feat(undercurrent): add the plan fixtures of Undercurrent and of a second service](https://github.com/corekraft/kore/issues/5817)
-- [ ] [feat(undercurrent): copy the snapshot fixtures into the harness](https://github.com/corekraft/kore/issues/5815)
+- [x] [feat(undercurrent): copy the snapshot fixtures into the harness](https://github.com/corekraft/kore/issues/5815)
 - [x] [feat(undercurrent): refuse a token, a key or a private path in a snapshot](https://github.com/corekraft/kore/issues/5739)
 - [x] [feat(undercurrent): turn a snapshot into a verdict and three look-first items](https://github.com/corekraft/kore/issues/5740)
 - [x] [feat(undercurrent): define the activation interface with a fake](https://github.com/corekraft/kore/issues/5741)
 
 Done when: the tests pass, and each later step builds against the fixtures. The schema holds the plans, the five glance stages and the record fields. A test holds this: prod down plus a stale idea source gives Needs attention with the outage first. A second test holds this: a blocked plan step gives Needs attention and shows in the look-first list.
-
-Next: [copy the snapshot fixtures into the harness](https://github.com/corekraft/kore/issues/5815).
 
 ### Step 2: The Plan View, From A File
 
@@ -74,6 +72,8 @@ The plan view is the top of each card. It shows the purpose line, the steps in o
 - [ ] [test(undercurrent): show the own plan of Undercurrent on the screen from a real snapshot](https://github.com/corekraft/kore/issues/5789)
 
 Done when: the first real screen answers whether all is well, with the summary bar above the plan view. The screen shows the real plan of Undercurrent from a snapshot file made by a hand run. A second plan needs no new code.
+
+Next: [show the own plan of Undercurrent on the screen from a real snapshot](https://github.com/corekraft/kore/issues/5789).
 
 ### Step 3: Use It
 
