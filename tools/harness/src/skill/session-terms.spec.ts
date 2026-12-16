@@ -117,21 +117,28 @@ describe("a link label in the glossary", () => {
 });
 
 describe("the session rules in the factory charter", () => {
-  const charter = read("docs/domains/factory/CHARTER.md").replace(/\s+/g, " ");
+  const invariant = (title: string): string | undefined =>
+    read("docs/domains/factory/CHARTER.md")
+      .split(/\n(?=- |\n)/)
+      .find((block) => block.startsWith(`- **${title}**`))
+      ?.replace(/\s+/g, " ");
 
   it("starts a role through session spawn", () => {
-    expect(charter).toContain("A role starts through `session spawn`");
+    expect(
+      invariant("A role starts as an agent session from its definition."),
+    ).toContain("A role starts through `session spawn`");
   });
 
   it("names hc's tag and the GitHub sender line as the sender of a message", () => {
-    expect(charter).toContain("hc's tag");
-    expect(charter).toContain("`sender: <role> <session> (<command>)` line");
+    const sender = invariant("Every agent message names its sender.");
+    expect(sender).toContain("hc's tag");
+    expect(sender).toContain("`sender: <role> <session> (<command>)` line");
   });
 
-  it("lets a session close only the terminals it started", () => {
-    expect(charter).toContain(
-      "**A session closes only the terminals it started.**",
-    );
+  it("lets a session close only the terminals it started, except in the reboot window", () => {
+    expect(
+      invariant("A session closes only the terminals it started."),
+    ).toContain("The scheduled reboot window is the one exception");
   });
 });
 
