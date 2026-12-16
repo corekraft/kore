@@ -58,4 +58,21 @@ describe("the signin-test-user chart", () => {
       expect(file.text, file.name).not.toMatch(/^kind: User$/m);
     }
   });
+
+  it("refuses a User that names no realm, or that sets a realm id instead of a realm reference", () => {
+    const guard = read("templates/guard.yaml");
+    expect(guard).toMatch(
+      /not input\.review\.object\.spec\.forProvider\.realmIdRef\.name/,
+    );
+    expect(guard).toMatch(
+      /input\.review\.object\.spec\.forProvider\.realmId\b/,
+    );
+  });
+
+  it("refuses a Memberships that names no group, so an admin group cannot hide behind a missing reference", () => {
+    const guard = read("templates/guard.yaml");
+    expect(guard).toMatch(
+      /not input\.review\.object\.spec\.forProvider\.groupIdRef\.name/,
+    );
+  });
 });
