@@ -595,4 +595,4 @@ merged) and `idea-issue-close` (2 of 5 overridden).
 
 ## Retrospective marker
 
-Last retrospective: 2026-11-18T02:13:52Z
+Last retrospective: 2026-12-16T04:42:30Z
