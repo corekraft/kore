@@ -5,7 +5,7 @@ date: 2026-12-16
 last-verified: 2026-12-16
 ---
 
-# ADR 0290: A live proof or an owner waiver clears a staged flag for stage 1 only and never skips a stage or an environment
+# ADR 0290: A live proof or an owner waiver clears a staged flag for stage 1 only
 
 Source: [Staged App Flags Plan § Step 9](../../../../infra/plans/25-staged-app-flags.md#step-9-production-runs-the-same-stages)
 

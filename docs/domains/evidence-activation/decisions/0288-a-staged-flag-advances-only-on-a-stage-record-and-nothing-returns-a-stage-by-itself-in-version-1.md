@@ -19,14 +19,14 @@ A staged flag needs three things. It needs a proof for each stage. It needs a co
 
 ## Decision
 
-Each stage writes a stage record of counts, never of identity. The platform works out the treated users from the flag key, the targeting key and the pinned document. It does not take them from what the app reports. An app event is diagnostic and never evidence.
+Each stage writes a stage record of counts, never of identity. The delivery-loop command comments the verdict and the path of the record on the rollout ticket. That comment is the proof that the ticket holds. The platform works out the treated users from the flag key, the targeting key and the pinned document. It does not take them from what the app reports. An app event is diagnostic and never evidence.
 
 A user is bad on a 5xx answer in the gateway logs. A flag evaluation error that the app reports can stop a stage and never advances one. A front-end error counts later, when the platform collects it. A stage 0 record gives the control group a reference. At the all-users stage the control group is the stage 0 record.
 
 The comparison uses rules by size. The hard rules apply at any size. There are three hard rules.
 
 - An evaluation error of the kind `provider_fatal`, `parse_error` or `flag_not_found` on a treated user fails the stage. A failed first or third hard rule gives the stage the verdict refuted. The second hard rule never gives refuted.
-- No data for a stage waits. At 7 days with no data the stage does not advance.
+- No data for a stage waits. A stage with no treated user has no data. At 7 days with no data the stage does not advance.
 - A sample ratio mismatch fails the stage from the percentage stage on. The check is an exact binomial test at alpha 0.001 on the share of treated users against the named percentage. It needs at least 8 expected users in each group. With fewer users the check does not apply. The stage record names the check as "not testable", and the other rules decide the verdict.
 
 The hard rules and a manual check of "0 bad of n" on platform traces decide stages 1 and 2. The statistical test decides only at the percentage stage. The build writes its code after a per-user platform source exists. Until that source exists, no flag advances from stage 3 to stage 4.
@@ -35,7 +35,13 @@ The statistical test has these starting values. They are not final decisions. Al
 
 A stage lasts at least 24 hours and at most 7 days. An inconclusive result waits. At 7 days with no decision, the stage does not advance, and the delivery-loop command opens a ticket for the flag owner role. A new digest makes the earlier stage records invalid.
 
-In version 1 nothing returns a stage by itself. A failed platform series for the treated stage writes a "would return" line on the rollout ticket. An absent series means wait. A return needs a return record. The flag owner role or the platform agent writes it with `return`, only on a request that names the reason. The delivery-loop command then opens the state pull request for the earlier stage and writes a refuted stage record.
+In version 1 nothing returns a stage by itself. A failed platform series for the treated stage writes a "would return" line on the rollout ticket. An absent series means wait.
+
+A refuted verdict opens a return request on the rollout ticket and notifies the flag owner role. The treated users stay on the stage until a return record exists.
+
+A return needs a return record. The flag owner role or the platform agent writes it with `return`, only on a request that names the reason. The platform agent runs `return` on a return request within 1 hour. A request that stays open after 1 hour raises a notify-only alert. The delivery-loop command never writes a return record. After a return record exists, the delivery-loop command opens the state pull request for the earlier stage and writes a refuted stage record.
+
+While `hold all` stands, the command refuses a return. The owner returns by hand.
 
 An enforcing return is a later brief. It needs the owner's approval, because an enforcing return acts without a person. It starts after at least 14 days and 5 stage runs in which the flag owner role marks no line as false. The advisor chose these numbers. The owner did not.
 

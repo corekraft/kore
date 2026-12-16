@@ -95,9 +95,16 @@ no service, only a file.
 
 ## Refinement 2026-12-16: in-app evaluation is not a service
 
-A new dated refinement adds three notes:
+A new dated refinement replaces one sentence and adds two notes.
 
-- [In-app evaluation of a mounted flag file is not a runtime flag service](../domains/app-flags/decisions/0283-in-app-evaluation-of-a-mounted-flag-file-is-not-a-runtime-flag-service.md) keeps the line "There is no runtime flag service". It adds one sentence. A pod that evaluates a mounted file in its own process runs no service.
+- This refinement replaces the sentence "There is no runtime flag service." with a sharper line: "No network service answers a flag to an app. An app evaluates a flag in its own process from a file that the platform mounts, and the state of that file stays in git." The 2026-11-23 refinement keeps its words as history.
 - A live run and an owner waiver stay valid for an app flag that is not staged.
-- A staged flag has a limit on that clearance.
-- [A live proof or an owner waiver clears a staged flag for stage 1 only and never skips a stage or an environment](../domains/evidence-activation/decisions/0290-a-live-proof-or-an-owner-waiver-clears-a-staged-flag-for-stage-1-only-and-never-skips-a-stage-or-an-environment.md) sets it.
+- [A live proof or an owner waiver clears a staged flag for stage 1 only](../domains/evidence-activation/decisions/0290-a-live-proof-or-an-owner-waiver-clears-a-staged-flag-for-stage-1-only.md) limits that clearance for a staged flag.
+
+The reason for the sharper line is in this ADR:
+
+- [In-app evaluation of a mounted flag file is not a runtime flag service](../domains/app-flags/decisions/0283-in-app-evaluation-of-a-mounted-flag-file-is-not-a-runtime-flag-service.md)
+
+This ADR sets how an app activates a feature for one user, a group, a percentage and all users:
+
+- [A staged app flag reaches users in four stages and a canary that splits traffic stays refused](../domains/app-flags/decisions/0284-a-staged-app-flag-reaches-users-in-four-stages-and-a-canary-that-splits-traffic-stays-refused.md)

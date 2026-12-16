@@ -1,6 +1,6 @@
 ---
 status: active
-summary: App flags holds each app's flag state in git, staged by user, group, percentage and all users, and delivers it into the pod as a mounted file, with no runtime flag service; it reads the flags an app declares, and it never decides a flag's state.
+summary: App flags holds each app's flag state in git, staged by user, group, percentage and all users, and delivers it into the pod as a mounted file, with no network flag service; it reads the flags an app declares, and it never decides a flag's state.
 last-verified: 2026-12-16
 owns:
   [
@@ -90,8 +90,9 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
 
 ## Invariants
 
-- **No runtime flag service.** There is still no service, only a file. An app
-  flag's state is a file in git rendered into the pod. A git revert rolls
+- **No network flag service.** No network service answers a flag to an app. An
+  app evaluates a flag in its own process from a file that the platform mounts.
+  An app flag's state is a file in git rendered into the pod. A git revert rolls
   the flag back
   ([Live proof gates activation, not merge](../../decisions/0077-live-proof-gates-activation-not-merge.md#decision),
   Decision and refinement of 2026-11-23). In-app evaluation of the mounted

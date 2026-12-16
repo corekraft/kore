@@ -117,7 +117,7 @@ The owner's `hold all` blocks every stage advance of every flag.
 _Avoid_: Pause, freeze, kill switch
 
 **Return**:
-The move of a **Staged flag** back to an earlier **Activation stage**,
-recorded with its reason. A flag-off is a different action. A refuted flag
-starts again only after a recorded retry.
+The move of a **Staged flag** back to an earlier **Activation stage**, or to
+stage 0, where every user reads off. A return carries its reason. A
+refuted flag starts again only after a recorded retry.
 _Avoid_: Rollback, revert

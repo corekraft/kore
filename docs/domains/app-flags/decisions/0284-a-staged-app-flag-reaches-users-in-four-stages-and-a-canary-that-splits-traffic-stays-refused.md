@@ -19,7 +19,7 @@ Refines: [An app declares its flags and the platform holds their state](0169-an-
 
 An app can declare a flag as staged. A staged flag has four stages in this order: one named user, one named group, a percentage of users and all users. The manifest declares the kind `staged`. It lists the stages and names the percentage. Each stage lasts at least 24 hours.
 
-The state names a user only by the opaque identifier that the sign-in provider issues for a test or operator account. A tenant end user never appears in a public state file. One exception exists. The first proof names a placeholder identifier that no account holds, for an offline check.
+The state names a user only by the opaque identifier that the sign-in provider issues for a test or operator account. A tenant end user never appears in a public state file. One exception exists. The offline platform check on kore-nonprod names a placeholder identifier that no account holds.
 
 A percentage by user hash is not a traffic split. A user stays in the same bucket for the same flag, and a higher percentage keeps every earlier user. The canary kind stays refused. This ADR replaces two items in [An app declares its flags and the platform holds their state](0169-an-app-declares-its-flags-and-the-platform-holds-their-state.md). They are the bullet "Boolean and per application only" and its canary wording. The boolean `flags.json` stays as it is for flags that are not staged.
 

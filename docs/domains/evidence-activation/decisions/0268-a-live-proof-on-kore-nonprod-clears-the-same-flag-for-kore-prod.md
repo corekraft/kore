@@ -43,4 +43,4 @@ By the owner, on 2026-12-12 at about 20:45Z, for the destination of Undercurrent
 
 For a staged flag, this clearance has a limit. This ADR keeps its words for other flags. The limit is in this ADR:
 
-- [A live proof or an owner waiver clears a staged flag for stage 1 only and never skips a stage or an environment](0290-a-live-proof-or-an-owner-waiver-clears-a-staged-flag-for-stage-1-only-and-never-skips-a-stage-or-an-environment.md).
+- [A live proof or an owner waiver clears a staged flag for stage 1 only](0290-a-live-proof-or-an-owner-waiver-clears-a-staged-flag-for-stage-1-only.md).
