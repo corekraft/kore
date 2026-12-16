@@ -1,9 +1,11 @@
 import { stubHelp } from "../testing/index.js";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { Command } from "../runtime/index.js";
 import type { DomainGuide, RootGuide } from "./guide.js";
 import type { Lookup } from "./registry-command.js";
 import { guideProblems } from "./registry-guide.js";
+
+vi.mock("../cli/index.js", () => ({ run: vi.fn() }));
 
 const none = () => Promise.resolve(0);
 

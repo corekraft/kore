@@ -1,7 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { JudgeError } from "../judge/index.js";
 import { FakeRunner } from "../testing/index.js";
 import { overlaysOf, touchedOverlays } from "./overlays.js";
+
+vi.mock("../cli/index.js", () => ({ run: vi.fn() }));
 
 const ENVIRONMENTS = ["common", "local", "managed-example", "vps"];
 const MERGE_BASE = "1111222233334444555566667777888899990000";

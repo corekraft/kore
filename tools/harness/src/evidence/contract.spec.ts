@@ -7,6 +7,8 @@ import { contractReady, contractRuns, type ContractInput } from "./contract.js";
 import { renderOverlay } from "./overlay-render.js";
 import { touchedOverlays } from "./overlays.js";
 
+vi.mock("../cli/index.js", () => ({ run: vi.fn() }));
+
 vi.mock("../judge/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../judge/index.js")>()),
   cliBuilt: vi.fn(),

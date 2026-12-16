@@ -6,6 +6,8 @@ import { parseWindowFlags } from "./flow-commands-flags.js";
 import { openLedger } from "./ledger-commands.js";
 import { githubCalls } from "./flow-github-calls-command.js";
 
+vi.mock("../cli/index.js", () => ({ run: vi.fn() }));
+
 vi.mock("./ledger-commands.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./ledger-commands.js")>()),
   openLedger: vi.fn(),
