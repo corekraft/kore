@@ -162,10 +162,7 @@ describe("harness cockpit publish --dry-run refuses to print what the redaction 
   it("exits 1, prints no snapshot and names the field when a title is over 80 characters", async () => {
     const { found } = publishWith({
       [CATALOG_PATH]: "undercurrent 24-undercurrent-cockpit.md\n",
-      [PLAN_PATH]: PLAN.replace(
-        "Step 0: Add the probe",
-        `Step 0: ${"x".repeat(73)}`,
-      ),
+      [PLAN_PATH]: PLAN.replace("Step 0: Add the probe", "x".repeat(81)),
     });
 
     const code = await cockpitCommands["publish"]!.run(found.context);
