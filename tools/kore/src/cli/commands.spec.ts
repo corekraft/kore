@@ -3,6 +3,7 @@ import * as infra from "./commands-infra.js";
 import * as local from "./commands-local.js";
 import * as dns from "./commands-dns.js";
 import * as delivery from "./commands-delivery.js";
+import * as n1 from "./commands-n1.js";
 import * as read from "./commands-read.js";
 import * as ops from "./commands-ops.js";
 import * as policy from "./commands-policy.js";
@@ -19,6 +20,7 @@ vi.mock("./commands-policy.js");
 vi.mock("./commands-local.js");
 vi.mock("./commands-dns.js");
 vi.mock("./commands-delivery.js");
+vi.mock("./commands-n1.js");
 vi.mock("./commands-read.js");
 
 test("the command table names every command, in dispatch order", () => {
@@ -41,6 +43,7 @@ test("the command table names every command, in dispatch order", () => {
     "trust",
     "dns",
     "eval",
+    "n1",
     "app-images",
     "images",
   ]);
@@ -70,6 +73,7 @@ test("each command's mutating actions are exactly the actions that change its en
     trust: ["install"],
     dns: ["install", "uninstall"],
     eval: [],
+    n1: [],
     "app-images": [],
     images: ["lock", "copy-app"],
   });
@@ -99,6 +103,7 @@ test("each command runs its own handler", () => {
   expect(runOf("trust")).toBe(handlerOf(local, "trustCommand"));
   expect(runOf("dns")).toBe(handlerOf(dns, "dnsCommand"));
   expect(runOf("eval")).toBe(handlerOf(delivery, "evalCommand"));
+  expect(runOf("n1")).toBe(handlerOf(n1, "n1Command"));
   expect(runOf("app-images")).toBe(handlerOf(delivery, "appImagesCommand"));
   expect(runOf("images")).toBe(handlerOf(delivery, "imagesCommand"));
 });

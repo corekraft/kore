@@ -38,7 +38,8 @@ Usage:
   kore ops upgrade-check|crd-check [--from <release-tag>] [--environment local] [--json]
   kore policy record <constraint> --environment <name> --audit <file|-> [--json]
   kore policy promote|rollback <constraint> --environment <name> [--json]
-  kore eval <dir> --base <ref> --version <semver>+<sha> --digest sha256:<hex> [--published <file>] [--today <YYYY-MM-DD>] [--carries-plan --n1-apply <exe> --n1-previous-suite <exe>] [--plaintext-scan] [--identity-source]   (runs the deterministic evals on one application repository and prints a JSON report; exits 1 on a failing verdict; see "eval" below)
+  kore eval <dir> --base <ref> --version <semver>+<sha> --digest sha256:<hex> [--published <file>] [--today <YYYY-MM-DD>] [--carries-plan [--n1-result <success|failure|skipped|cancelled>] [--n1-apply <exe> --n1-previous-suite <exe>]] [--plaintext-scan] [--identity-source]   (runs the deterministic evals on one application repository and prints a JSON report; exits 1 on a failing verdict; see "eval" below)
+  kore n1 <dir> --base <ref> --apply <exe> --previous-suite <exe>   (runs the N-1 check of one range in its own job: ends at once when the range adds no migration under migrations/, else runs the two executables in the app directory with N1_BASE_COMMIT set to the base and DATABASE_URL set to KORE_EVAL_SCRATCH_DATABASE_URL; prints a JSON verdict; exits 1 on a failure)
   kore images lock --environment <name> --service <name> --commit <40 hex> --frontend sha256:<hex> --bff sha256:<hex> --source <folder>   (refuses unless golden-path-app-images and app-image-trust are both on for the environment, and names the flag that is off; --source is the git checkout of the app, and the migrations at the commit in it must be expand-only, so a migration that is not expand-only stops the lock and names its file; reads the Service record's source repository, the trusted app subjects and the two app images at those digests, and writes the lock entry only when the verdict is ready; an absent image, a failed check or a bad digest or commit leaves the lock file as it was and fails; it builds, signs and pushes nothing, takes the environment lock, and prints the entry with --json)
   kore images copy-app --environment <name> --service <name>   (refuses unless registry-tailnet-forward and app-image-trust are both on for the environment, and names the flag that is off; copies the locked images, their signatures and their attestations through the registry forward, and checks them; a second run copies nothing; takes the environment lock, and prints the result with --json)
   kore images verify-release <file> --environment <name>   (read-only: for each component of a <service>.release.json, runs cosign verify on ghcr.io/corekraft/<service>/<component>@<digest> against the trust.subjects of the environment overlay, reading the registry anonymously, and prints one line per component; a bad signature, a rejected digest (in the rejected list) or a missing attestation names the component and the cause; exits 1 on any failure; --json prints the verdicts as data)
@@ -189,6 +190,8 @@ DATABASE_URL set to the scratch database URL, which is read from
 KORE_EVAL_SCRATCH_DATABASE_URL, never from argv, and is redacted from every
 failure. The caller provisions and drops the scratch database; the eval creates
 and destroys nothing. Missing N-1 inputs fail the release and name the three.
+--n1-result takes the result of the job that ran "kore n1" in its place: only
+"success" passes, and any other value fails the release.
 
 With --plaintext-scan the eval scans every tracked file for a plaintext secret
 value, encrypted or not, since an application repository holds none (ADR 0167).

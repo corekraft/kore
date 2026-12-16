@@ -224,6 +224,24 @@ test("--carries-plan marks the carrier, and the N-1 steps come from flags while 
   }
 });
 
+test("--n1-result carries the result of the n1 job to the check, and an eval without it passes none", async () => {
+  await evalCommand(
+    fakeContext({
+      parsed: parsedArgs(
+        { ...flags, "carries-plan": true, "n1-result": "success" },
+        ["/work/leads"],
+      ),
+    }),
+  );
+  expect(vi.mocked(evaluateApp).mock.calls[0]?.[1].n1?.result).toBe("success");
+  await evalCommand(
+    fakeContext({
+      parsed: parsedArgs({ ...flags, "carries-plan": true }, ["/work/leads"]),
+    }),
+  );
+  expect(vi.mocked(evaluateApp).mock.calls[1]?.[1].n1?.result).toBeUndefined();
+});
+
 test("the N-1 inputs that were not given are passed as undefined, so the check names them as missing", async () => {
   const before = process.env.KORE_EVAL_SCRATCH_DATABASE_URL;
   delete process.env.KORE_EVAL_SCRATCH_DATABASE_URL;

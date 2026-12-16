@@ -127,6 +127,7 @@ export async function evalCommand(context: CommandContext): Promise<number> {
         apply: stringFlag(parsed, "n1-apply"),
         previousSuite: stringFlag(parsed, "n1-previous-suite"),
         databaseUrl: process.env.KORE_EVAL_SCRATCH_DATABASE_URL,
+        result: stringFlag(parsed, "n1-result"),
       },
     },
   );
