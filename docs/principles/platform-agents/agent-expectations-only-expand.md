@@ -1,8 +1,8 @@
 # Agent expectations only expand
 
-Kore delivers an agent definition as safely as it delivers an app. This
-applies to each agent and skill definition of Kore and of each app that Kore
-hosts.
+Kore delivers an agent definition as safely as it delivers an app. A definition
+is the text that a model runs: an agent, a skill, a job or a function. This
+applies to each definition of Kore and of each app that Kore hosts.
 
 - A definition has a version and a pin, like code. The pin includes its model
   and its tools.
