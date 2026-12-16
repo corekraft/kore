@@ -177,7 +177,7 @@ After this step an app owner can hold the rollout of the own app, and the owner 
 - [ ] Write the "would return" line on the rollout ticket when a platform series fails for the treated stage. Nothing returns a stage by itself. An absent series means wait. A return needs a return record. The flag owner role or the platform agent writes it with `return`, only on a request that names the reason.
 - [ ] After at least 14 days and 5 stage runs, review the "would return" lines. If the flag owner role marks none of them as false, write a later brief for the enforcing return. That brief needs the owner's approval, because an enforcing return acts without a person. The advisor inferred these numbers.
 
-Done when: a test shows that a hold stops the advance in the command and in the judge. A test shows that a stage never returns without a return record. A test shows that the stage moves back after a return record.
+Done when: a test shows that a hold stops the advance in the command and in the judge. A test shows that a stage never returns without a return record. A test shows that a state advance and an agent return are both refused under `hold all`. A test shows that the stage moves back after a return record.
 
 ### Step 6: An App Owner And A Platform Agent See State And Ask For A Stage
 
@@ -210,23 +210,24 @@ Done when: Undercurrent reads one boolean flag and one staged flag in the same p
 
 ### Step 9: Production Runs The Same Stages
 
-After this step an app flag reaches production through the same stages. Version 1 runs stage 2 after the owner answers on the production account. Stages 3 and 4 wait for the per-user platform source. Each production stage needs a confirmed stage record on kore-nonprod for the same digest, and its own confirmed record in production.
+After this step an app flag reaches production through the same stages. Stage 1 in production waits for the owner's answer on the production account. Stages 3 and 4 wait for the per-user platform source. Each production stage needs a confirmed stage record on kore-nonprod for the same digest, and its own confirmed record in production.
 
 - [ ] Add the production rule to the delivery-loop command and to the judge precheck. Before the first production stage, a platform agent session records one start decision on the rollout ticket. The decision names the digest and says that a person or agent has confirmed the nonprod stage records for that digest. It covers all production stages of the flag.
 - [ ] Add a test that a live run on kore-nonprod clears stage 1 on kore-nonprod only. It clears no stage in production and no stage after stage 1.
 - [ ] Add a test that the judge refuses the first production stage with no start decision.
 - [ ] The named user in production needs a production account. This item stays off until the owner answers.
 
-Done when: a test shows that the judge refuses the first production stage with no start decision. A staged flag runs stage 2 in production on its own records after the nonprod record. Stage 1 in production waits for the owner's answer on the production account. Stages 3 and 4 wait for the per-user platform source. A live run on kore-nonprod alone does not clear any production stage.
+Done when: a test shows that the judge refuses the first production stage with no start decision. The production stages wait for the owner's answer on the production account, and then run in order with no stage skipped. Stages 3 and 4 wait for the per-user platform source. A live run on kore-nonprod alone does not clear any production stage.
 
-### Step 10: `hold all` Part B, Off Until The Owner Confirms
+### Step 10: `hold all` Part B, Off And Unstarted
 
-After this step, while `hold all` stands, no agent returns a stage or turns a flag off by itself, and a test shows it. The owner confirmed Part A on 2026-12-16: `hold all` also blocks an app-flag stage advance. The owner holds Part B and did not confirm it on 2026-12-16. Nobody builds the pass of Part B, and that pass stays off and unstarted. This step builds only the test. Part B would let a return or a flag-off pass while `hold all` stands.
+This step is off and unstarted. The owner holds the decision on Part B and did not confirm it on 2026-12-16. Part B would let a return or a flag-off pass while `hold all` stands.
 
-- [ ] Add a test that a state advance and an agent return are both refused under `hold all`.
+The owner confirmed Part A on 2026-12-16: `hold all` blocks an app-flag stage advance. Step 5 builds that block. It also tests that `hold all` refuses an agent return.
+
 - [ ] Build the pass for a return or a flag-off. This item stays off until the owner confirms Part B. The owner can return a stage or turn a flag off by hand.
 
-Done when: the test passes. The pass stays unstarted until the owner confirms Part B. If the owner refuses Part B, this step closes.
+Done when: the owner confirms Part B and the pass exists. If the owner refuses Part B, this step closes. Until then, nobody works on this step.
 
 ### Step 11: Kore's Own Flags
 
@@ -262,9 +263,15 @@ Done when: the brief passes a challenger on a different model, and the plan reco
 
 The domain answerers answered each question, and an advisor on Sonnet 5.5 decided each choice that the evidence did not settle. A challenger on Haiku 5.5 tested each decision that is hard to reverse.
 
-The owner gave five statements. They are the target of 2026-12-14 and the confirmation of `hold all` Part A. The third is the remark that the flag activation service is the next app to build. On 2026-12-16 the owner held `hold all` Part B and did not confirm it. 
+The owner made these statements:
 
-The fourth is the rule not to create an account. The fifth is the request for the two proof options of Step 2. On the same day owner-relay confirmed that a throwaway local user is not a standing account. The owner answered no other question. The advisor decisions are not decisions of the owner.
+- The target of 2026-12-14.
+- The confirmation of `hold all` Part A.
+- The remark that the flag activation service is the next app to build.
+- The rule not to create an account.
+- The request for the two proof options of Step 2.
+
+On 2026-12-16 the owner held `hold all` Part B and did not confirm it. On the same day owner-relay confirmed that a throwaway local user is not a standing account. The owner answered no other question. The advisor decisions are not decisions of the owner.
 
 | Question                                                 | Settled                                                                                                                                                  |
 | -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
