@@ -58,6 +58,12 @@ describe("chromiumProgram", () => {
     );
   });
 
+  it("launches Chromium in a 1440 x 900 window, so every saved picture has the same size", () => {
+    expect(chromiumProgram(["a.kore.internal"], "")).toContain(
+      "--window-size=1440,900",
+    );
+  });
+
   it("launches Chromium ignoring certificate errors, as the local CA is not in the container's trust store", () => {
     expect(chromiumProgram(["a.kore.internal"], "")).toContain(
       "--ignore-certificate-errors",
