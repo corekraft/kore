@@ -321,6 +321,35 @@
     group: "{{ agents_user }}"
     mode: "0700"
 
+- name: Install the pinned agent skills
+  ansible.builtin.shell:
+    cmd: |
+      set -eu
+      lock="$HOME/.agents/.skill-lock.json"
+      if [ -f "$lock" ] \
+        && [ -f "$HOME/.claude/skills/$SKILL/SKILL.md" ] \
+        && [ "$(jq -r --arg name "$SKILL" '.skills[$name].commit // ""' "$lock")" = "$COMMIT" ]; then
+        echo unchanged
+        exit 0
+      fi
+      npx --yes skills@{{ agents_skills_cli_version }} add "$SOURCE#$COMMIT" --skill="$SKILL" -g -a claude-code -y
+      echo installed
+    executable: /bin/bash
+  become: true
+  become_user: "{{ agents_user }}"
+  environment:
+    HOME: "/home/{{ agents_user }}"
+    PATH: "/home/{{ agents_user }}/.local/bin:/home/{{ agents_user }}/.local/share/mise/shims:/usr/local/bin:/usr/bin:/bin"
+    SOURCE: "{{ item.0.source }}"
+    COMMIT: "{{ item.0.commit }}"
+    SKILL: "{{ item.1 }}"
+  register: agents_skills_install
+  changed_when: "'installed' in agents_skills_install.stdout"
+  when: not ansible_check_mode
+  loop: "{{ agents_skill_sources | subelements('skills') }}"
+  loop_control:
+    label: "{{ item.1 }}"
+
 - name: Look for moshi-hook
   ansible.builtin.stat:
     path: /usr/local/bin/moshi-hook

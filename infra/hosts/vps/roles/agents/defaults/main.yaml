@@ -19,6 +19,28 @@ agents_herdr_core_sha256: "c2779a183d8dae5183e08a3492b7fcb24e95d5da26386428365a8
 agents_beads_version: "1.3.4"
 agents_beads_sha256: "175c26904bde3ff9168d2282ff6b56f17b17f60c22fa5acb3dacc9fb3465303a"
 
+agents_skills_cli_version: "1.11.0"
+agents_skill_sources:
+  - source: mattpocock/skills
+    commit: "4cf254eb8ad1036500595515332f8b3030c25cce"
+    skills:
+      - wayfinder
+      - research
+      - prototype
+      - grilling
+      - domain-modeling
+      - writing-for-agents
+      - grill-with-docs
+      - to-spec
+      - to-tickets
+      - implement-spec
+      - tdd
+      - code-review
+  - source: danyuchn/asd-ste100-skill
+    commit: "c5026c9e262e62bf8c500a46a195a92b2469765f"
+    skills:
+      - asd-ste100
+
 agents_ssh_pubkey_files:
   - ~/.ssh/id_ed25519.pub
   - ~/.ssh/id_rsa.pub
