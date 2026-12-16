@@ -52,6 +52,29 @@ describe("harness boundary", () => {
     expect(offenders).toEqual([]);
   });
 
+  it("mocks the CLI barrel in each spec that loads the testing barrel without the CLI", () => {
+    const offenders = sources(src)
+      .filter((f) => f.endsWith(".spec.ts"))
+      .filter((f) => {
+        const specs = importSpecifiers(readFileSync(f, "utf8"));
+        const loadsTesting = specs.some((spec) =>
+          /^(\.\.\/)+testing\/index\.js$/.test(spec),
+        );
+        const loadsCli = specs.some((spec) =>
+          /^((\.\.\/)*cli|\.)\/index\.js$/.test(spec),
+        );
+        return loadsTesting && !loadsCli;
+      })
+      .filter((f) => {
+        const depth = relative(f).split("/").length - 1;
+        const cliPath =
+          depth === 0 ? "./cli/index.js" : `${"../".repeat(depth)}cli/index.js`;
+        return !readFileSync(f, "utf8").includes(`vi.mock("${cliPath}"`);
+      })
+      .map(relative);
+    expect(offenders).toEqual([]);
+  });
+
   it("depends on no runtime package", () => {
     const pkg = JSON.parse(
       readFileSync(resolve(src, "../package.json"), "utf8"),

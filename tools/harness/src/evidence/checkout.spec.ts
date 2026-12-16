@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { JudgeError } from "../judge/index.js";
 import { FakeRunner, type FakeResponse } from "../testing/index.js";
 import {
@@ -7,6 +7,8 @@ import {
   removeCheckout,
   runCommands,
 } from "./checkout.js";
+
+vi.mock("../cli/index.js", () => ({ run: vi.fn() }));
 
 const SITE = { pr: 2195, root: "/repo" };
 const COMMIT = "0123456789abcdef0123456789abcdef01234567";

@@ -1,7 +1,8 @@
 import { createHash } from "node:crypto";
-import { judgeApproval } from "./judge-approval-support.js";
+import { judgeApproval, restReviews } from "./judge-approval-support.js";
 import { run } from "../../src/cli/index.js";
 import { fullRunView } from "./judge-full-jobs-support.js";
+import { restCommentsResponse } from "./judge-comments-support.js";
 import { testHarness, type FakeResponse } from "../../src/testing/index.js";
 export const REPO = "corekraft/kore";
 export const BUNDLE = "file:///repo/skills/bin/harness.mjs";
@@ -237,6 +238,8 @@ export function scenario(s: Scenario = {}) {
         }),
       },
     },
+    restCommentsResponse(s.comments ?? [REVIEW_OK], REVIEWER),
+    restReviews(s.headSha ?? HEAD_SHA),
     {
       match: (c, a) => c === "gh" && a[0] === "pr" && a[1] === "diff",
       result: { stdout: s.diff ?? docsDiff },

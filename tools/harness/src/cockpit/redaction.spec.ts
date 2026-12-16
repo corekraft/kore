@@ -1,0 +1,116 @@
+import { describe, expect, it } from "vitest";
+import { findSecrets } from "./redaction.js";
+
+function scan(text: string): string[] {
+  return findSecrets(JSON.parse(text));
+}
+
+describe("findSecrets refuses a secret in an idea title", () => {
+  it("refuses a snapshot that holds a GitHub token", () => {
+    expect(
+      scan(
+        '{"services":[{"name":"undercurrent","ideas":[{"title":"Deploy with ghp_abc123"}]}]}',
+      ),
+    ).toEqual(["$.services[0].ideas[0].title"]);
+  });
+
+  it("refuses a snapshot that holds a fine-grained GitHub token", () => {
+    expect(
+      scan(
+        '{"services":[{"name":"undercurrent","ideas":[{"title":"Use github_pat_11ABC"}]}]}',
+      ),
+    ).toEqual(["$.services[0].ideas[0].title"]);
+  });
+
+  it("refuses a snapshot that holds key material", () => {
+    expect(
+      scan(
+        '{"services":[{"name":"undercurrent","ideas":[{"title":"-----BEGIN OPENSSH PRIVATE KEY-----"}]}]}',
+      ),
+    ).toEqual(["$.services[0].ideas[0].title"]);
+  });
+
+  it("refuses a snapshot that holds a home-directory path under /home/", () => {
+    expect(
+      scan(
+        '{"services":[{"name":"undercurrent","ideas":[{"title":"Read /home/agent/notes"}]}]}',
+      ),
+    ).toEqual(["$.services[0].ideas[0].title"]);
+  });
+
+  it("refuses a snapshot that holds a home-directory path under /Users/", () => {
+    expect(
+      scan(
+        '{"services":[{"name":"undercurrent","ideas":[{"title":"Open /Users/jun/work"}]}]}',
+      ),
+    ).toEqual(["$.services[0].ideas[0].title"]);
+  });
+
+  it("refuses a snapshot that holds a path that starts with ~/", () => {
+    expect(
+      scan(
+        '{"services":[{"name":"undercurrent","ideas":[{"title":"Keep ~/.ssh/config"}]}]}',
+      ),
+    ).toEqual(["$.services[0].ideas[0].title"]);
+  });
+});
+
+describe("findSecrets refuses a secret wherever it sits", () => {
+  it("refuses a token in a plan step title", () => {
+    expect(
+      scan(
+        '{"plans":[{"service":"undercurrent","steps":[{"title":"Rotate ghp_abc123 now"}]}]}',
+      ),
+    ).toEqual(["$.plans[0].steps[0].title"]);
+  });
+
+  it("refuses a private path in the before text of a change", () => {
+    expect(
+      scan(
+        '{"changes":[{"subjectKey":"undercurrent:idea:01JABCDEFGHJKMNPQRSTVWXYZ0","kind":"changed","before":"Read /home/agent/notes.md","after":"Read the notes"}]}',
+      ),
+    ).toEqual(["$.changes[0].before"]);
+  });
+
+  it("finds a token inside an array of strings", () => {
+    expect(scan('{"tags":["ok","ghp_x"]}')).toEqual(["$.tags[1]"]);
+  });
+
+  it("refuses a token when the snapshot is a bare string", () => {
+    expect(scan('"ghp_abc123"')).toEqual(["$"]);
+  });
+
+  it("reports a string that holds two rejected patterns once", () => {
+    expect(scan('{"title":"ghp_abc and /home/agent"}')).toEqual(["$.title"]);
+  });
+
+  it("reports every refused string in document order", () => {
+    expect(
+      scan(
+        '{"services":[{"title":"ghp_a"},{"title":"clean"},{"title":"-----BEGIN KEY"}]}',
+      ),
+    ).toEqual(["$.services[0].title", "$.services[2].title"]);
+  });
+});
+
+describe("findSecrets passes what holds no secret", () => {
+  it("passes a clean snapshot", () => {
+    expect(
+      scan(
+        '{"generatedAt":"2026-12-16T09:00:00Z","services":[{"name":"undercurrent","ideas":[{"title":"Show the cockpit","flag":"undercurrent-cockpit-screen","stage":"building","state":"building","blocked":null,"moneyAsk":false,"asOf":"2026-12-16T09:00:00Z"}]}]}',
+      ),
+    ).toEqual([]);
+  });
+
+  it("ignores numbers, booleans and null", () => {
+    expect(scan('{"count":14,"ok":true,"parent":null,"sinceHours":3}')).toEqual(
+      [],
+    );
+  });
+
+  it("passes text that only looks like a rejected pattern", () => {
+    expect(
+      scan('{"name":"github-sync","note":"the home page at /homepage"}'),
+    ).toEqual([]);
+  });
+});

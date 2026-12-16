@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { parsePrView } from "./checks.js";
-import { COMMITTED, RUN_URL } from "./checks-support.js";
+import { RUN_URL } from "./checks-support.js";
 
 vi.mock("./checks-review.js", () => ({
   current: vi.fn(),
@@ -18,7 +18,6 @@ describe("parsePrView reads the PR's identity", () => {
       baseRefName: "",
       baseSha: "",
       body: "",
-      comments: [],
       commitShas: [],
       headCommittedAt: undefined,
       headSha: "",
@@ -64,36 +63,7 @@ describe("parsePrView reads the PR's identity", () => {
   });
 });
 
-describe("parsePrView reads comments and checks", () => {
-  it("reads a comment's body, its author's login and its date", () => {
-    const parsed = parsePrView(
-      JSON.stringify({
-        comments: [
-          {
-            body: "principles-review: No violations.",
-            author: { login: "reviewer-bot" },
-            createdAt: COMMITTED,
-          },
-        ],
-      }),
-    );
-    expect(parsed?.comments).toEqual([
-      {
-        body: "principles-review: No violations.",
-        author: "reviewer-bot",
-        createdAt: COMMITTED,
-      },
-    ]);
-  });
-
-  it("reads a comment with no author as an empty author", () => {
-    expect(
-      parsePrView(
-        '{"comments":[{"body":"x","createdAt":"2026-01-01T00:00:00Z"}]}',
-      )?.comments[0]?.author,
-    ).toBe("");
-  });
-
+describe("parsePrView reads checks", () => {
   it("reads each status check's name, status, conclusion, details URL and start time", () => {
     const parsed = parsePrView(
       JSON.stringify({
@@ -121,7 +91,7 @@ describe("parsePrView reads comments and checks", () => {
 
   it("reads a field that is not a list as an empty list", () => {
     expect(
-      parsePrView('{"comments":"x","statusCheckRollup":{},"commits":null}'),
-    ).toMatchObject({ comments: [], rollup: [] });
+      parsePrView('{"statusCheckRollup":{},"commits":null}'),
+    ).toMatchObject({ rollup: [] });
   });
 });

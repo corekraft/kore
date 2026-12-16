@@ -67,11 +67,9 @@ export async function evaluateApp(
     published: input.published,
   });
   const flags = await readManifest(source);
-  const message = await source.headMessage();
-  const pattern = safetyTrailer(message);
   const base = await baseManifest(source);
-  const newFlags = newFlagNames(flags.manifest, base);
-  const changedPaths = await source.changedPaths();
+  const reads = await patternReads(source, flags.manifest, base);
+  const { message, pattern, changedPaths, newFlags } = reads;
   const migrations = await migrationCarrier({
     carries: input.carriesPlan === true,
     source,
@@ -137,8 +135,47 @@ async function scanFailures(
     : plaintextFailures(source, input.plaintextScan);
 }
 
+export async function safetyPatternFailures(
+  source: AppSource,
+  input: Pick<EvalInput, "identitySource">,
+): Promise<string[]> {
+  const flags = await readManifest(source);
+  const reads = await patternReads(
+    source,
+    flags.manifest,
+    await baseManifest(source),
+  );
+  return patternFailures({
+    pattern: reads.pattern,
+    changedPaths: reads.changedPaths,
+    newFlags: reads.newFlags,
+    ...identityInput(input, reads.message),
+  });
+}
+
+interface PatternReads {
+  message: string;
+  pattern: string | undefined;
+  changedPaths: string[];
+  newFlags: string[];
+}
+
+async function patternReads(
+  source: AppSource,
+  manifest: FlagsManifest | undefined,
+  base: FlagsManifest | undefined,
+): Promise<PatternReads> {
+  const message = await source.headMessage();
+  return {
+    message,
+    pattern: safetyTrailer(message),
+    changedPaths: await source.changedPaths(),
+    newFlags: newFlagNames(manifest, base),
+  };
+}
+
 function identityInput(
-  input: EvalInput,
+  input: Pick<EvalInput, "identitySource">,
   message: string,
 ): Pick<PatternInput, "identity"> {
   return input.identitySource === true

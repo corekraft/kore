@@ -9,6 +9,8 @@ import {
   type DeclarationInput,
 } from "./pr-open-declaration.js";
 
+vi.mock("../cli/index.js", () => ({ run: vi.fn() }));
+
 vi.mock("../judge/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../judge/index.js")>()),
   renderPrBody: vi.fn(),

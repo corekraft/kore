@@ -8,6 +8,8 @@ import type { Clock } from "../runtime/index.js";
 import { MemoryFileSystem } from "../testing/index.js";
 import { recordedOutcomeOf, recordedOutcomeReader } from "./recorded.js";
 
+vi.mock("../cli/index.js", () => ({ run: vi.fn() }));
+
 const { repo } = vi.hoisted(() => ({
   repo: { get: vi.fn(), source: vi.fn() },
 }));

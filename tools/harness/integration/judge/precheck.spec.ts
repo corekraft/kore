@@ -48,6 +48,11 @@ function check(
   const runner = new FakeRunner([
     ...extra,
     {
+      match: (_command, args) =>
+        args[0] === "api" && args[1]?.endsWith("/comments") === true,
+      result: { stdout: "[[]]" },
+    },
+    {
       match: (_command, args) => args[1] === "view" && args[2] === "42",
       result: {
         stdout: JSON.stringify({

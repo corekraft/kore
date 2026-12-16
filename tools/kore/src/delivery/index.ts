@@ -9,5 +9,6 @@ export type {
 } from "./app-images.js";
 export { gitAppSource } from "./app-source.js";
 export type { AppSource, GitAppSourceOptions } from "./app-source.js";
+export { checkPullRequestPattern } from "./pull-request-pattern.js";
 export { classifyMigrationFile } from "./migration-file.js";
 export type { MigrationFile } from "./migration-file.js";

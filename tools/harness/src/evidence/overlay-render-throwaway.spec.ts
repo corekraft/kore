@@ -9,6 +9,8 @@ import {
   withStdinPipe,
 } from "./throwaway-admin.js";
 
+vi.mock("../cli/index.js", () => ({ run: vi.fn() }));
+
 vi.mock("./throwaway-admin.js", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   throwawayPasswordFor: vi.fn(),
