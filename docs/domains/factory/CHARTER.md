@@ -338,7 +338,8 @@ questions).
 - **Tools hold the code rules of the harness.** The compiler runs in strict
   mode. Lint refuses `any`, and refuses an import that goes past the `index.ts`
   of another code domain. The judge reports a type cast. The commit hook
-  formats the code and refuses a comment.
+  formats the code, refuses a comment, and refuses a message that is not a
+  Conventional Commit.
 - **Every agent message names its sender.** A message between sessions carries
   hc's tag, `<hc from="<terminal> <name>">`, which hc adds. A GitHub text that a
   harness command writes starts with a `sender: <role> <session> (<command>)`

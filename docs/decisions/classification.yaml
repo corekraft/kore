@@ -142,7 +142,7 @@
   "0030":
     {
       "home": "platform",
-      "why": "Repository-wide security and quality scans gate every merge (AGENTS.md: scans pass before merge).",
+      "why": "Repository-wide security and quality scans gate every merge (the required scan check on main).",
     },
   "0031":
     {
@@ -454,7 +454,7 @@
   "0097":
     {
       "home": "platform",
-      "why": "An outcome issue closes on recorded proof, not on merge, for every pull request (AGENTS.md: Refs until green).",
+      "why": "An outcome issue closes on recorded proof, not on merge, for every pull request (AGENTS.md: Try it, then observe it).",
     },
   "0098":
     {

@@ -1,0 +1,24 @@
+# Merging is safe
+
+Merge each change as soon as it is ready. A merge delivers code, and it changes
+no behaviour that users see. The safety pattern of the change keeps the new
+behaviour off or hidden
+([A change activates in stages, each on proof](../platform/change-activates-in-stages.md)).
+
+A change is ready to merge when:
+
+- its diff agrees with the safety pattern that it declares
+- each required check is green on its exact commit
+- main is green
+
+The full test suites run on main after the merge. After a failure, the next
+merge is the repair.
+
+A refactor declares the pattern no behaviour change, so it is free to merge.
+
+A change that fits no safety pattern proves itself before it merges.
+
+**Activation is safe in stages.** Merge and activation are separate steps. The
+merge needs green checks. Each stage of the activation needs proof.
+
+Part of the [Changes principles](README.md).
