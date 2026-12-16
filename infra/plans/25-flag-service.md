@@ -255,10 +255,11 @@ The interim route of the comment of owner-main of 2026-12-16 stays as it is. Thi
 - [ ] Follow this order:
   1. Post the stage 0 record.
   2. Put the named user in the audience.
-  3. Run the live proof in local.
+  3. Run the live proof in local with the in-memory provider.
   4. Post the live-run record.
   5. Call `advance` to stage 1.
-- [ ] The live run happens at stage 0. The audience names the user, so the flag is on for that user only.
+  6. Run the live proof in local again, now with the service.
+- [ ] At stage 0 the service answers off for every user, the named user included. The live run before stage 1 therefore does not read the flag from the service. It starts the app in local with the OpenFeature in-memory provider, with the flag on for the first user and off for the second user. After the advance to stage 1, a second run reads the service. It shows the flag on for the named user and off for the other user.
 - [ ] Run the live proof in local with two users that the run makes in a throwaway realm. The run deletes both in the same run.
 
 Done when:
@@ -266,6 +267,7 @@ Done when:
 - A local run shows the flag on for the named user, off for a second user and off for an anonymous caller.
 - A test shows that stopping the service keeps the feature on for the named user for the time of the wrapper, then off.
 - A test shows that the service refuses `advance` from stage 0 to stage 1 with no live-run record.
+- A test shows that a named user in the audience reads off at stage 0, also after a return to 0.
 
 A local proof clears this step for local only. It does not clear kore-nonprod or kore-prod.
 

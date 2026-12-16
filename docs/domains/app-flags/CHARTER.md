@@ -19,7 +19,7 @@ owns:
 
 An application declares its own flags and reads them at run time. The flag service holds their state. App flags is the domain that runs this service. The service has an API for agents and people to create, read, change and stage a flag. Its database tables hold the state, the stages, the holds and the history. An app reads its answers through OpenFeature and OFREP and keeps the last good answer for 15 minutes.
 
-The owner gave this feedback on the first design of this pull request: "it should be api driven.. maybe even db tables like an actual service". Owner-main read it as this target, and the owner decides this text.
+The owner gave this feedback on the first design of this pull request: "it should be api driven.. maybe even db tables like an actual service". Owner-main read it as this target. The owner decides this text.
 
 The design is in [Feature flagging is a service with an API and database tables](decisions/0291-feature-flagging-is-a-service-with-an-api-and-database-tables.md).
 
