@@ -159,9 +159,7 @@ what is still not a capability.
   writes the ADR that picks how a declared list is enforced.
 - **Data removal.** Not offered: removing a database or retained volume stays
   the existing data-removal command, with its consent and second opt-in
-  ([Separate claims from workloads and retain data by default](../../decisions/0003-separate-claims-and-retain-data.md#decision);
-  [AGENTS.md](../../principles/safety/README.md), Destruction requires consent, data
-  destruction requires more).
+  ([Separate claims from workloads and retain data by default](../../decisions/0003-separate-claims-and-retain-data.md#decision)).
 
 ## Next to other domains
 
@@ -244,9 +242,7 @@ what is still not a capability.
   ([Isolate tenants by namespace in one shared cluster](decisions/0037-tenant-isolation-by-namespace.md#consequences)).
 - **Data outlives its workloads.** Removing a service or a tenant never removes
   retained data; that takes the explicit command and its second opt-in
-  ([Separate claims from workloads and retain data by default](../../decisions/0003-separate-claims-and-retain-data.md#decision);
-  [AGENTS.md](../../principles/safety/README.md), Destruction requires consent, data
-  destruction requires more).
+  ([Separate claims from workloads and retain data by default](../../decisions/0003-separate-claims-and-retain-data.md#decision)).
 - **Records are validated before any apply.** `kore validate` refuses a bad
   record, a grant to no service or a quota that does not fit, before anything
   touches a cluster

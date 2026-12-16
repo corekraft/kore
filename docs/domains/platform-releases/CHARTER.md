@@ -87,8 +87,8 @@ Acceptance does not activate a flag or supply the outstanding live proofs.
   compares the last event with `kore platform status`. Built by #1497
   ([Platform releases reach vps by a recorded rollout and roll back by revert](decisions/0150-platform-releases-reach-vps-by-a-recorded-rollout-and-roll-back-by-revert.md)). Only that command writes the event: the ledger refuses
   `platform.rolled-out` from `ledger record`, as it does for every
-  command-owned kind (AGENTS.md, Destruction requires consent: the stage
-  ledger is append-only, written through its owning script). This is an
+  command-owned kind (the stage ledger is append-only, written
+  through its owning script). This is an
   invariant of this domain under accepted [Platform releases reach vps by a recorded rollout and roll back by revert](decisions/0150-platform-releases-reach-vps-by-a-recorded-rollout-and-roll-back-by-revert.md).
 - **One rollback owner per release** (#1541, #2122, #1953). A release Argo CD
   owns rolls back by a git revert of its record, never by `helm rollback`, and
@@ -233,8 +233,7 @@ unless it restates a rule cited beside it.
   rows and `harness platform rollout-drift` only read.
 - **Removing what a flag installed needs consent.** Turning a flag off leaves
   its release in place. Only an explicit uninstall that names the environment
-  and the release removes it, under the destructive-consent gate
-  ([Safety principles](../../principles/safety/README.md), Destruction requires consent).
+  and the release removes it, under the destructive-consent gate.
 - **Side effects through the runner.** The release code reaches `helm`, `gh`
   and `kubectl` only through the injectable runner, so each rule is testable
   without a cluster

@@ -237,9 +237,7 @@ Commands).
   ([Local export and restore of retained data](decisions/0029-local-export-and-restore.md#decision)).
 - **Overwriting data takes a second opt-in.** A restore over a database that
   holds tables needs `--overwrite-data --yes`
-  ([Safety principles](../../principles/safety/README.md), Destruction requires consent, data
-  destruction requires more;
-  [Separate claims from workloads and retain data by default](../../decisions/0003-separate-claims-and-retain-data.md#decision)).
+  ([Separate claims from workloads and retain data by default](../../decisions/0003-separate-claims-and-retain-data.md#decision)).
 - **Unknown is never "no data".** A retained list that cannot be read refuses,
   and an export refuses while a retained volume exists that it cannot cover
   ([Platform principles](../../principles/platform/README.md), Fail closed;

@@ -1,0 +1,19 @@
+# Restore drills prove each backup
+
+Agents have full autonomy over data because Kore can bring the data back. A
+backup earns that trust only when a restore drill proves it. This rule applies
+to each Kore platform component and to each app that Kore hosts.
+
+- Each claim that keeps its data has a backup.
+- A restore drill restores a real backup into a scratch copy. It compares the
+  restored data with the record of the backup, and it measures the time.
+- Drills run on a schedule, without a person. Kore records each result.
+- The proof expires. A backup is restorable only while its last drill is recent
+  and passed. The
+  [data-protection glossary](../../domains/data-protection/GLOSSARY.md) defines
+  a restorable backup.
+- Before an action deletes or overwrites data, a gate checks that the backup is
+  restorable. If it is, the agent continues on its own. If it is not, the gate
+  refuses the action.
+
+Part of the [Safety principles](README.md).

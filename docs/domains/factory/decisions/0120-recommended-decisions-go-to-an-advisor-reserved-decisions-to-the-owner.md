@@ -41,7 +41,7 @@ back to the principle; it adds no gate.
   is not approval; [Containment comes from identities and a sandbox, not role guards](0091-containment-comes-from-identities-and-a-sandbox-not-role-guards.md)).
 - **Reserved decisions stay with the owner.** The list is closed and kept with
   the advisor. Each entry already belongs to the owner:
-  - any destruction (AGENTS.md, Destruction requires consent);
+  - any destruction;
   - a guardrail's mode ([Guardrails change automatically and activate with approval](0080-guardrails-change-freely-activate-with-approval.md));
   - credentials and identities (AGENTS.md, Secrets; the [Agent Delivery Loop Plan](../../../../infra/plans/11-agent-delivery-loop.md), Current Limits);
   - accounts, external services and any action outside the repository, and

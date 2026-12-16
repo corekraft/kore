@@ -157,9 +157,8 @@ enters `CAPABILITIES.md` only once it is decided ([Each domain keeps its own cha
   ([Platform principles](../../principles/platform/README.md), Fail closed).
 - **Removing data takes more than a release.** A change that drops retained
   data is data destruction, so it never rides in a normal release and needs its
-  own gate ([Safety principles](../../principles/safety/README.md), Destruction requires
-  consent, data destruction requires more;
-  [Separate claims from workloads and retain data by default](../../decisions/0003-separate-claims-and-retain-data.md#decision)).
+  own gate
+  ([Separate claims from workloads and retain data by default](../../decisions/0003-separate-claims-and-retain-data.md#decision)).
 - **The checks are read-only.** Classifying migrations, the N-1 check and the
   contract checks read the diff and are handed a scratch database; they create
   and destroy nothing themselves.

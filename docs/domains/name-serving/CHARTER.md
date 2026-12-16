@@ -173,8 +173,7 @@ unless it restates a rule cited beside it.
 - **Uninstalling the agentgateway CRDs or a gated-off gateway release.** Not
   offered: kore never uninstalls CRDs, and that consent stays with the
   operator. A run that needs it refuses and names the `helm uninstall` steps
-  ([agentgateway replaces Istio ingress](decisions/0081-agentgateway-replaces-istio-ingress.md#consequences);
-  [AGENTS.md](../../principles/safety/README.md), Destruction requires consent).
+  ([agentgateway replaces Istio ingress](decisions/0081-agentgateway-replaces-istio-ingress.md#consequences)).
 - **Replacing the mesh with agentgateway.** Name serving does not offer it
   today. [agentgateway replaces Istio ingress](decisions/0081-agentgateway-replaces-istio-ingress.md) makes it a separate idea, raised only with the measured
   evidence; it would come as a filed capability request against Mesh and
@@ -290,8 +289,7 @@ unless it restates a rule cited beside it.
   [AGENTS.md](../../principles/platform/README.md), A change activates in stages, each on proof).
 - **Kore never uninstalls the gateway CRDs.** A rollback that needs them gone
   refuses, names the operator's `helm uninstall` steps and exits non-zero
-  ([agentgateway replaces Istio ingress](decisions/0081-agentgateway-replaces-istio-ingress.md#consequences);
-  [AGENTS.md](../../principles/safety/README.md), Destruction requires consent).
+  ([agentgateway replaces Istio ingress](decisions/0081-agentgateway-replaces-istio-ingress.md#consequences)).
 - **A step is done when the Gateway is Programmed and the routes it waits on
   are Accepted.** A failed check names the Gateway or route and its condition,
   never only a timeout
