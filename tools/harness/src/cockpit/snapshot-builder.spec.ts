@@ -107,6 +107,36 @@ describe("buildSnapshot turns each plan file into a plan block", () => {
   });
 });
 
+describe("buildSnapshot puts the plan block into the snapshot before the idea rows", () => {
+  it("refuses a plan whose text holds a token, and names the field that holds it", () => {
+    const text = PLAN_TEXT.replace(
+      "Show the demo service to its owner.",
+      "Show the demo service with ghp_example1234 to its owner.",
+    );
+    expect(() =>
+      buildSnapshot(
+        input({ plans: [{ service: "demo", planFile: "demo.md", text }] }),
+      ),
+    ).toThrow(/\$\.plans\[0\]\.purpose/u);
+  });
+
+  it("lists the plans before the services, so the plan block comes before the idea rows", () => {
+    expect(Object.keys(buildSnapshot(input()))).toEqual([
+      "schemaVersion",
+      "observedAt",
+      "generatedAt",
+      "plans",
+      "services",
+      "changes",
+    ]);
+  });
+
+  it("never returns an empty plans list when a plan file has steps", () => {
+    expect(buildSnapshot(input()).plans).toHaveLength(1);
+    expect(buildSnapshot(input()).plans[0]?.steps.length).toBeGreaterThan(0);
+  });
+});
+
 describe("isCockpitSnapshot checks a value against the snapshot contract", () => {
   it("accepts the plan-undercurrent fixture", () => {
     expect(isCockpitSnapshot(fixture("plan-undercurrent"))).toBe(true);

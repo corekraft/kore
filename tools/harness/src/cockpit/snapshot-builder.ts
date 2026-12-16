@@ -3,6 +3,7 @@ import {
   type PlanBlock,
   type PlanBlockInput,
 } from "./plan-block.js";
+import { findSecrets } from "./redaction.js";
 import { checkSnapshot } from "./snapshot-check.js";
 
 export interface SnapshotInput {
@@ -31,15 +32,26 @@ export function buildSnapshot(input: SnapshotInput): CockpitSnapshot {
     schemaVersion: 1,
     observedAt: input.observedAt,
     generatedAt: input.observedAt,
+    plans: input.plans.map((plan) => planBlockOf(plan)),
     services: input.plans.map(({ service }) => ({
       name: service,
       ideas: [],
       features: [],
       uptime: {},
     })),
-    plans: input.plans.map((plan) => planBlockOf(plan)),
     changes: [],
   };
+  const secrets = findSecrets(snapshot);
+  if (secrets.length > 0) {
+    throw new Error(
+      secrets
+        .map(
+          (path) =>
+            `refused: ${path} holds a token, a key or a private path. No snapshot is built; remove it from the plan file and build again.`,
+        )
+        .join("\n"),
+    );
+  }
   if (!isCockpitSnapshot(snapshot)) {
     throw new Error(
       `The cockpit snapshot does not pass the schema:\n${problemsOf(snapshot).join("\n")}`,
