@@ -29,7 +29,7 @@ The comparison uses rules by size. The hard rules apply at any size. There are t
 - No data for a stage waits. A stage with no treated user has no data. At 7 days with no data the stage does not advance.
 - A sample ratio mismatch fails the stage from the percentage stage on. The check is an exact binomial test at alpha 0.001 on the share of treated users against the named percentage. It needs at least 8 expected users in each group. With fewer users the check does not apply. The stage record names the check as "not testable", and the other rules decide the verdict.
 
-The hard rules and a manual check of "0 bad of n" on platform traces decide stages 1 and 2. The statistical test decides only at the percentage stage. The build writes its code after a per-user platform source exists. Until that source exists, no flag advances from stage 3 to stage 4.
+The hard rules and a manual check of "0 bad of n" on platform traces decide stages 1 and 2. The statistical test decides only at the percentage stage, and only after a per-user platform source exists. The build writes its code after that source exists. Until that source exists, no flag advances from stage 3 to stage 4.
 
 The statistical test has these starting values. They are not final decisions. Alpha is 0.05. From 30 treated and 30 control users, use a one-sided sequential test. From 30 treated users with fewer than 30 control users, and from 5 to 29 treated users, use a Fisher exact test. Below 5 treated users, use the manual check.
 

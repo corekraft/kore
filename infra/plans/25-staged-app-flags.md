@@ -97,8 +97,8 @@ Done when:
 - The decision package is on `main`.
 - Each open check has a comment with its answer. The comments go on this issue:
   - [Decide how a feature activates for one user, a group, a percentage and all users, each stage on proof](https://github.com/corekraft/kore/issues/5698)
-- The plan has no item that waits for the owner. The exceptions are the items that Rules For Every Step lists as off and the decision in Step 12.
-- The open questions in What Stays Open block no step.
+- The plan has no item that waits for the owner. The exceptions are the items that Rules For Every Step lists as off, the decision in Step 12, and the items of What Stays Open.
+- Each item of What Stays Open that holds back part of a step names that part.
 - Step 1 names the flag that Step 0 chose.
 
 ### Step 1: One Flag On For One Named User, In Local
@@ -199,6 +199,7 @@ After this step each stage records counts that prove it, and the next stage star
 - [ ] Let the judge read the state files. The judge accepts a state advance only with a confirmed stage record for the same digest. This is the judge precheck decision of Step 0.
 - [ ] Comment the verdict and the path of the stage record on the rollout ticket. The comment is the proof that the ticket holds.
 - [ ] Name the comparison capability in the Evidence and activation capabilities.
+- [ ] File one capability request against Telemetry for the per-user platform source, as What Stays Open says.
 
 Done when:
 
@@ -208,6 +209,7 @@ Done when:
 - A test shows the hard rules and the manual check.
 - A test shows that a stage at 7 days with no decision opens a ticket.
 - A test shows that a refuted verdict opens one return notice and writes no return record.
+- The capability request for the per-user platform source exists against Telemetry.
 - The tests of the sequential rule and the Fisher rule wait for the per-user platform source.
 
 ### Step 5: Hold, Resume, Retry And The Return Audit
@@ -294,11 +296,16 @@ Done when: the owner confirms Part B and the pass exists. If the owner refuses P
 
 ### Step 11: Kore's Own Flags
 
-This step is off until the owner decides whether the deferral in Purpose stands. After this step the owner has an answer about that deferral. If the deferral does not stand, a brief on `main` says how a platform flag gets a user stage. No platform flag uses a user stage yet. The platform flags keep their overlay booleans and `harness flag activate` in version 1.
+This step is the decision of the owner on the deferral in Purpose. No agent builds anything before the owner decides.
+
+- The owner records the decision in a comment on the issue below:
+  - [Decide how a feature activates for one user, a group, a percentage and all users, each stage on proof](https://github.com/corekraft/kore/issues/5698)
+- If the deferral does not stand, a brief on `main` says how a platform flag gets a user stage.
+- No platform flag uses a user stage yet. The platform flags keep their overlay booleans and `harness flag activate` in version 1.
 
 - [ ] Write the brief. It names how the operator realm account becomes the named user, and who owns each part.
 
-Done when: the owner decides. If the deferral does not stand, the brief is on `main`.
+Done when: the plan links the comment with the owner's decision on the deferral. If the deferral does not stand, the brief is on `main`.
 
 ### Step 12: The Control Plane App, Later
 
@@ -311,19 +318,24 @@ Done when: the brief passes a challenger on a different model, and the plan reco
 
 ## What Stays Open
 
-Each question below names its version 1 default. No question blocks a step, except an item that Rules For Every Step lists as off.
+Each item below says what version 1 does until someone answers it, or which step settles it. An item that holds back part of a step names that part. Step 0 waits for no item.
 
 - **The standing account on kore-nonprod.** A user that exists for one local run is not a standing account (see the owner statements). A user on kore-nonprod that outlives one run is still open. Step 2 has no live user check until then, and Step 9 has no production named user. Until then no flag leaves stage 1 on kore-nonprod, because a stage with no treated user has no data. The advisor also proposed a realm import entry with a fixed user `id` as a standing account, and that stays open.
 - **`hold all` Part B.** The owner decides it. Step 10 stays off and unstarted.
 - **Kore itself.** Does the deferral of Step 11 satisfy the target for Kore's own flags? The owner decides. Step 11 stays off.
-- **The return time.** What follows when the platform agent does not return a refuted stage within the time that the return rule sets? Version 1 raises a notify-only alert. The owner decides whether a stronger action follows.
-- **The comparison anomaly.** Does an anomaly of the statistical test open a return notice? Version 1 gives it no path. The owner decides.
-- **The ticket for the answers.** Which ticket holds the answers to the questions of the second issue: that issue or the rollout ticket of the flag? Version 1 comments each verdict on the rollout ticket. The owner decides.
-- **The per-user platform source.** Which domain builds it, and when? The owner decides. No step builds it, and no domain owns it yet. Without it:
-  - A signal carries no flag state for a user.
-  - Stages 1 and 2 have no comparison with the control group.
-  - The statistical test does not run.
-  - No flag advances from stage 3 to stage 4.
+- **The return time.** What follows when the platform agent does not return a refuted stage within the time that the return rule sets? Version 1 raises a notify-only alert. The owner decides whether a stronger action follows. This item holds back no step.
+- **The comparison anomaly.** Does an anomaly of the statistical test open a return notice? Version 1 gives it no path. The owner decides. This item holds back no step.
+- **The ticket for the answers.** Which ticket holds the answers to the questions of the second issue: that issue or the rollout ticket of the flag? Version 1 comments each verdict on the rollout ticket. The owner decides. This item holds back no step.
+- **The per-user platform source.** The context map assigns its build domain. The owner does not decide it.
+  - Telemetry owns the closest charter. It runs the pipeline that carries gateway logs and traces to the stores.
+  - Step 4 files one capability request against Telemetry. That request blocks the statistical test of Step 4.
+  - Telemetry files its own requests against App flags for the flag state version, and against Identity for the targeting key.
+  - Telemetry is dormant, so the request has no lane until the owner ranks it.
+  - Evidence and activation reads the source and keeps the comparison. It does not build the source.
+  - Version 1 default: no step builds the source. Stages 1 and 2 rest on the hard rules and the manual check. No flag advances from stage 3 to stage 4.
+  - The owner decides only money. A paid service, a sign-up or a new account in the design goes to the owner.
+  - Without the source, a signal carries no flag state for a user. Stages 1 and 2 have no comparison with the control group. The statistical test does not run.
+  - The statistical test of Step 4 and the advance from stage 3 to stage 4 in Steps 3, 4 and 9 wait for the source.
 - **The delivery budget.** It is the time from the state pull request to the pod re-read. Step 2 sets it from the measurement.
 - **The Argo CD status read.** Step 0 checks that the loop command can read it. If it cannot, a platform agent reads it and the stage records it.
 - **The JVM schema library.** The build picks one and pins it.
