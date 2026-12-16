@@ -1,6 +1,10 @@
 import { join } from "node:path";
 import { CommandError, type FileSystem } from "../runtime/index.js";
 import { localFlagOn } from "./guard-local-flag.js";
+import {
+  cockpitJobProblems,
+  cockpitTriggerProblems,
+} from "./workflow-permissions-cockpit.js";
 import { evidenceWorkflowProblems } from "./workflow-evidence-steps.js";
 import { evidenceJobProblems } from "./workflow-permissions-evidence.js";
 import { onValueProblems } from "./workflow-permissions-on.js";
@@ -26,8 +30,6 @@ const APP_IMAGES = {
   job: "sign",
   trigger: "workflow_call",
 } as const;
-
-const COCKPIT = { file: "cockpit-publish.yml", job: "publish" } as const;
 
 const ISSUE_JOB = {
   file: "nightly.yml",
@@ -211,10 +213,7 @@ function jobProblems(
     ];
   }
   const isRelease = file === RELEASE;
-  const mayRequestToken = file === COCKPIT.file && name === COCKPIT.job;
-  const signing = scopes.filter(
-    (s) => SIGNING_SCOPES.includes(s) && !(mayRequestToken && s === "id-token"),
-  );
+  const signing = scopes.filter((s) => SIGNING_SCOPES.includes(s));
   const signer = isRelease ? SIGNING_JOBS.get(name) : undefined;
   const problems: string[] = [];
   if (file === APP_IMAGES.file) {
@@ -266,10 +265,14 @@ function fileProblems(
     onProblems.length === 0
       ? triggers(workflow["on"] ?? workflow["true"])
       : null;
+  problems.push(
+    ...cockpitTriggerProblems(file, workflow["on"] ?? workflow["true"]),
+  );
   const jobs = isMap(workflow["jobs"]) ? workflow["jobs"] : {};
   for (const [name, job] of Object.entries(jobs)) {
     problems.push(
       ...(evidenceJobProblems(file, name, job, on) ??
+        cockpitJobProblems(file, name, job) ??
         jobProblems(file, name, job, on)),
     );
   }
