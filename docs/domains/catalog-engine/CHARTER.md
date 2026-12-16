@@ -128,7 +128,7 @@ name each one. Modules with neither are under _Built, not yet decided_.
   secret-looking values redacted before it is printed
   ([Render for portability and redact rendered output](decisions/0021-render-redaction-and-portability-rendering.md#decision)).
 - **Resume from a partial run.** A rerun converges what is left
-  ([Safety principles](../../principles/safety/README.md), Idempotent and resumable). The
+  ([Safety principles](../../principles/safety/README.md), Every operation is safe to retry). The
   recovery decision behind a resume is linked under Decisions, not claimed here.
 
 ### Built, not yet decided
@@ -245,9 +245,10 @@ accepted ADR, so not yet a capability
   ([Declarative probe patches through a Helm post-renderer](decisions/0089-declarative-probe-patches-through-a-helm-post-renderer.md#decision)).
 - **An environment's provider-owned CRD groups carry a reason each**
   ([Environments declare the CRD groups their provider owns](decisions/0088-provider-owned-crd-groups.md#decision)).
-- **A rerun is safe and resumes what is left.** Mutations are serialized per
-  environment by the CLI's lock
-  ([Safety principles](../../principles/safety/README.md), Idempotent and resumable).
+- **A rerun is safe and resumes what is left**
+  ([Safety principles](../../principles/safety/README.md), Every operation is safe to retry).
+  The CLI's lock serializes mutations per environment
+  ([The Kore CLI's built mechanics are decided as capabilities](../cli/decisions/0238-the-kore-cli-s-built-mechanics-are-decided-as-capabilities.md#decision)).
 - **Side effects run through one injectable runner.** The engine is testable
   without a cluster ([Code principles](../../principles/code/README.md), Side effects behind an
   interface).

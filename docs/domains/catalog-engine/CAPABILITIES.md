@@ -322,7 +322,7 @@ Each of these is built or offered, but no accepted ADR decides it, so the status
 command would refuse it. Each is listed in the charter and is not seeded here.
 
 - **Resume from a partial run.** The rule is
-  [AGENTS.md](../../principles/safety/README.md)'s, Idempotent and resumable. The
+  [AGENTS.md](../../principles/safety/README.md)'s, Every operation is safe to retry. The
   recovery decision behind a resume is [Release-only `app up` and verified cleanup before resume](decisions/0063-lifecycle-resume-and-release-only-app-up.md),
   which the charter links and does not claim; its code is Platform releases'.
 - **Staged configuration.** `reconcileConfiguration` reconciles the releases
