@@ -38,3 +38,4 @@ all:
       ansible_ssh_common_args: -o ProxyJump=debian@kore-epyc -o StrictHostKeyChecking=accept-new
       sshd_allow_users: debian agent
       agents_loop_host: false
+      agents_skills_enabled: true
