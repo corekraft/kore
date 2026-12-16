@@ -24,8 +24,7 @@ shows what changed and where it sits. The ticket stays open until it holds the
 proof. A ticket closes at the merge only when the merge itself delivers the
 outcome, for example a change to docs.
 
-**A restore drill is the test of a backup.** Try the restore in a
-scratch copy, then observe that the data agrees with the record of the backup
+**A restore drill is the test of a backup**
 ([Restore drills prove each backup](../safety/restore-drills-prove-each-backup.md)).
 
 Part of the [Testing principles](README.md).

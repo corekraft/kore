@@ -9,7 +9,7 @@ A change is ready to merge when:
 
 - its diff agrees with the safety pattern that it declares
 - each required check is green on its exact commit
-- main is green
+- main is green, or the change repairs main
 
 The full test suites run on main after the merge. After a failure, the next
 merge is the repair.

@@ -136,9 +136,7 @@ built and grounded in AGENTS.md rules, but it is not a capability yet.
   ([Implement `kore` as a Node.js TypeScript executable](decisions/0001-kore-typescript-cli.md#consequences)).
 - **Its own reconciliation.** The CLI does not reconcile what Helm, OpenTofu,
   k3d or a controller owns; it calls them and waits on their readiness
-  ([Give each upstream tool one responsibility](../../decisions/0002-tool-responsibility-boundaries.md#decision);
-  [AGENTS.md](../../principles/platform/README.md), Coordinate upstream tools, never reimplement
-  them).
+  ([Give each upstream tool one responsibility](../../decisions/0002-tool-responsibility-boundaries.md#decision)).
 - **Acting on the current kube context.** A mutation never falls back to the
   current context.
 - **A daemon, a server or an interactive shell.** The CLI runs one command and
@@ -203,9 +201,7 @@ built and grounded in AGENTS.md rules, but it is not a capability yet.
 - **Coordinate, never reimplement.** The CLI composes upstream tools and never
   takes over their reconciliation
   ([Implement `kore` as a Node.js TypeScript executable](decisions/0001-kore-typescript-cli.md#decision),
-  [Give each upstream tool one responsibility](../../decisions/0002-tool-responsibility-boundaries.md#decision);
-  [AGENTS.md](../../principles/platform/README.md), Coordinate upstream tools, never reimplement
-  them).
+  [Give each upstream tool one responsibility](../../decisions/0002-tool-responsibility-boundaries.md#decision)).
 - **Config parses as JSON.** Catalogs, overlays and records are JSON-compatible
   YAML, read with the built-in parser
   ([Implement `kore` as a Node.js TypeScript executable](decisions/0001-kore-typescript-cli.md#decision)).
