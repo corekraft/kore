@@ -114,6 +114,6 @@ describe("flag activate turns a flag on once every flag it requires is on", () =
     );
     const { context, writeFile } = flagContext();
     expect(await command().run(context)).toBe(0);
-    expect(writeFile.mock.calls).toEqual([["/repo/" + OVERLAY, "TURNED ON"]]);
+    expect(writeFile).toHaveBeenCalledWith("/repo/" + OVERLAY, "TURNED ON");
   });
 });

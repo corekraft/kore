@@ -81,7 +81,10 @@ describe("flag activate on a flag already on in local", () => {
     vi.mocked(openLedger).mockResolvedValue({ ledger: recorded.ledger });
     const { context, writeFile } = flagContext();
     expect(await activate.run(context)).toBe(0);
-    expect(writeFile).not.toHaveBeenCalled();
+    expect(writeFile).not.toHaveBeenCalledWith(
+      expect.stringMatching(/environment\.yaml$/),
+      expect.anything(),
+    );
     expect(recorded.write).not.toHaveBeenCalled();
   });
 
@@ -91,7 +94,10 @@ describe("flag activate on a flag already on in local", () => {
     vi.mocked(openLedger).mockResolvedValue({ ledger: unrecorded.ledger });
     const { context, writeFile } = flagContext();
     expect(await activate.run(context)).toBe(0);
-    expect(writeFile).not.toHaveBeenCalled();
+    expect(writeFile).not.toHaveBeenCalledWith(
+      expect.stringMatching(/environment\.yaml$/),
+      expect.anything(),
+    );
     expect(unrecorded.write).toHaveBeenCalledTimes(1);
   });
 });

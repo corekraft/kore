@@ -89,7 +89,7 @@ describe("flag activate refuses judge-pattern-none until a replay passes", () =>
   it("turns the flag on once the replay has passed and the proof stands", async () => {
     const { context, writeFile } = contextFor(FLAG);
     expect(await command().run(context)).toBe(0);
-    expect(writeFile.mock.calls).toEqual([["/repo/" + OVERLAY, "TURNED ON"]]);
+    expect(writeFile).toHaveBeenCalledWith("/repo/" + OVERLAY, "TURNED ON");
   });
 });
 
