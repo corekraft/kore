@@ -8,6 +8,18 @@ const middleAppSubject =
   "https://github.com/corekraft/kore/.github/workflows/app-images.yml@dd2330f6291334ae196c47bc44d06eaca5ce8bb8";
 const currentAppSubject =
   "https://github.com/corekraft/kore/.github/workflows/app-images.yml@230ed42ce8b417f70d8d05d2c4c294bf8e070ffd";
+const nextAppSubject =
+  "https://github.com/corekraft/kore/.github/workflows/app-images.yml@72647a9e49adff742e94cb42217c07dc15ec9cf8";
+
+const appSubjectsByEnvironment = {
+  nonprod: [
+    previousAppSubject,
+    middleAppSubject,
+    currentAppSubject,
+    nextAppSubject,
+  ],
+  prod: [previousAppSubject, middleAppSubject, currentAppSubject],
+};
 
 function withoutAppSubjects(
   values: Record<string, unknown> | undefined,
@@ -31,9 +43,9 @@ function appSubjectsOf(values: Record<string, unknown> | undefined): unknown {
     : undefined;
 }
 
-test("the nonprod and prod overlays read their own image-policy values, a copy of the vps trust plus the three app subjects", async () => {
+test("the nonprod and prod overlays read their own image-policy values, a copy of the vps trust plus their app subjects, nonprod one more than prod", async () => {
   const vps = await loadRepository("vps");
-  for (const name of ["nonprod", "prod"]) {
+  for (const name of ["nonprod", "prod"] as const) {
     const repository = await loadRepository(name);
     const paths =
       repository.environment.componentValues?.["kore-image-policy"] ?? [];
@@ -47,7 +59,7 @@ test("the nonprod and prod overlays read their own image-policy values, a copy o
     );
     assert.deepEqual(
       appSubjectsOf(repository.imageTrustValues),
-      [previousAppSubject, middleAppSubject, currentAppSubject],
+      appSubjectsByEnvironment[name],
       name,
     );
   }
