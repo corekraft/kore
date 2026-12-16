@@ -33,6 +33,12 @@ const approve = (author: unknown, body = JUDGE_BODY) => ({
 const trailFrom = (reviews: unknown[], comments: unknown[] = []) =>
   readTrail(JSON.stringify({ reviews, comments }), 42, "junners");
 
+const sentBy = (login: string, type: string) => ({
+  author: { login, type },
+  body: `Sent back by the judge: the diff is empty\n\nhead ${HEAD}`,
+  createdAt: "2026-01-02T04:00:00Z",
+});
+
 const judgeAs = (type: string) =>
   trailFrom([approve({ login: "kore-judge", type })]);
 
@@ -48,6 +54,14 @@ beforeEach(() => {
 describe("the trail and the gates count a judge verdict only from the Bot account", () => {
   it("does not count a judge approve from a User account named kore-judge", () => {
     expect(judgeAs("User").approvals).toEqual([]);
+  });
+
+  it("does not count a send-back from a User account named kore-judge", () => {
+    expect(trailFrom([], [sentBy("kore-judge", "User")]).sendBacks).toEqual([]);
+  });
+
+  it("does not count a send-back from a Bot account named as the owner", () => {
+    expect(trailFrom([], [sentBy("junners", "Bot")]).sendBacks).toEqual([]);
   });
 
   it("does not count a judge approve whose author has no type", () => {
