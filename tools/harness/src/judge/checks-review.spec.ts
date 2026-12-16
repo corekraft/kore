@@ -225,17 +225,58 @@ describe("reviewCheck reads a verdict named on a carried head as the head's", ()
 
 describe("reviewCheck trusts the Reviewer App's verdict once the config names it", () => {
   const APP = ["junners", "app/kore-reviewer"];
+  const APP_BOT = { type: "Bot", appSlug: "kore-reviewer" };
 
-  it("passes a clean verdict posted by the Reviewer App's login after the head commit", () => {
+  it("passes a clean verdict from the App's bot account, as REST names it, after the head commit", () => {
     const comments = [
-      review("principles-review: No violations.", "app/kore-reviewer"),
+      review(
+        "principles-review: No violations.",
+        "kore-reviewer[bot]",
+        "2026-11-14T11:00:00Z",
+        APP_BOT,
+      ),
     ];
     expect(reviewCheck(view({ comments }), APP)).toEqual({ result: "pass" });
   });
 
+  it("does not let a clean verdict from a User named kore-reviewer decide over the App's finding", () => {
+    const comments = [
+      review(
+        "principles-review: 2 violations",
+        "kore-reviewer[bot]",
+        "2026-11-14T11:00:00Z",
+        APP_BOT,
+      ),
+      review(
+        "principles-review: No violations.",
+        "kore-reviewer",
+        "2026-11-14T12:00:00Z",
+        { type: "User" },
+      ),
+    ];
+    expect(reviewCheck(view({ comments }), APP)).toEqual({
+      result: "fail",
+      detail: "2 violations",
+    });
+  });
+
+  it("does not trust a clean verdict from a User named kore-reviewer alone", () => {
+    const comments = [
+      review("principles-review: No violations.", "kore-reviewer", undefined, {
+        type: "User",
+      }),
+    ];
+    expect(reviewCheck(view({ comments }), APP).result).toBe("unverified");
+  });
+
   it("does not trust the same verdict from an App it does not name, nor from a look-alike login", () => {
     const comments = [
-      review("principles-review: No violations.", "app/kore-writer"),
+      review(
+        "principles-review: No violations.",
+        "kore-writer[bot]",
+        "2026-11-14T11:00:00Z",
+        { type: "Bot", appSlug: "kore-writer" },
+      ),
       review("principles-review: No violations.", "kore-reviewer"),
     ];
     expect(reviewCheck(view({ comments }), APP)).toEqual({

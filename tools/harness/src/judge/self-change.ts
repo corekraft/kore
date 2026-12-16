@@ -3,6 +3,7 @@ import { changeWriters, type ChangeCommit } from "./change-authors.js";
 import { carriedHeads, type CarryOption } from "./checks-review.js";
 import { ACTIVATION, type Pattern } from "./declaration.js";
 import { LIGHT_PATH_FLAG } from "./light-path.js";
+import { isReviewer } from "./reviewer-match.js";
 import { localFlagOn } from "./self-change-flag.js";
 
 const JUDGE_PATH = "tools/harness/src/judge/";
@@ -117,7 +118,13 @@ export function readAuthors(body: string): Author[] {
 
 export interface SelfChangeView {
   body: string;
-  comments: { author: string; body: string; createdAt: string }[];
+  comments: {
+    author: string;
+    type?: string | undefined;
+    appSlug?: string | undefined;
+    body: string;
+    createdAt: string;
+  }[];
   headSha: string;
 }
 
@@ -126,7 +133,7 @@ function earlierMarkerHeads(
   reviewers: readonly string[],
 ): string[] {
   const named = view.comments
-    .filter((comment) => reviewers.includes(comment.author))
+    .filter((comment) => isReviewer(comment, reviewers))
     .flatMap((comment) =>
       [...comment.body.matchAll(MARKER)].map((marker) => marker[2] ?? ""),
     );
@@ -142,7 +149,7 @@ function verdictsOn(
   heads: readonly string[],
 ) {
   return view.comments
-    .filter((comment) => reviewers.includes(comment.author))
+    .filter((comment) => isReviewer(comment, reviewers))
     .flatMap((comment) => {
       const markers = [...comment.body.matchAll(MARKER)];
       const [, verdict, head] = markers[0] ?? [];

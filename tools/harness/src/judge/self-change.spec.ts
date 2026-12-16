@@ -240,6 +240,47 @@ describe("an activation or a change to the judge asks for a challenger verdict",
   });
 });
 
+describe("a self-change's challenger is the App's bot account when the config names the App", () => {
+  const APP = ["app/kore-judge"];
+  const botVerdict = (): PrComment => ({
+    ...comment(OTHER, "agree"),
+    author: "kore-judge[bot]",
+    type: "Bot",
+    appSlug: "kore-judge",
+  });
+  const userVerdict = (): PrComment => ({
+    ...comment(OTHER, "disagree", { createdAt: "2026-12-04T12:00:00Z" }),
+    author: "kore-judge",
+    type: "User",
+  });
+
+  it("passes on the App's bot account's agreeing verdict", () => {
+    expect(
+      selfChangeCheck(
+        { body: BODY, comments: [botVerdict()], headSha: HEAD },
+        APP,
+        (text) => writers.get(text),
+        [HAIKU_COMMIT],
+      ),
+    ).toEqual({ result: "pass" });
+  });
+
+  it("does not let a newer disagreeing verdict from a User with the App's name decide", () => {
+    expect(
+      selfChangeCheck(
+        {
+          body: BODY,
+          comments: [botVerdict(), userVerdict()],
+          headSha: HEAD,
+        },
+        APP,
+        (text) => writers.get(text),
+        [HAIKU_COMMIT],
+      ),
+    ).toEqual({ result: "pass" });
+  });
+});
+
 describe("the author marker names who wrote the change", () => {
   it("reads it whatever command signed the body last", () => {
     const other = `sender: orchestrator o1 (pr evidence)\n${authorMarker(AUTHOR)}\n`;

@@ -21,7 +21,8 @@ export const review = (
   body: string,
   author = "reviewer-bot",
   createdAt = "2026-11-14T11:00:00Z",
-): PrComment => ({ body, author, createdAt });
+  account: Pick<PrComment, "type" | "appSlug"> = {},
+): PrComment => ({ body, author, createdAt, ...account });
 
 export const rollupCheck = (
   name: string,

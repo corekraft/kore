@@ -1,11 +1,14 @@
 import type { Runner } from "../runtime/index.js";
 import { withoutSender } from "../sender/index.js";
 import { NAMED_HEAD, TRAILING_HEAD, VERDICT_LINE } from "./review-verdict.js";
+import { isReviewer } from "./reviewer-match.js";
 import { verdictHeads } from "./verdict-carry.js";
 
 export interface ReviewComment {
   body: string;
   author: string;
+  type?: string | undefined;
+  appSlug?: string | undefined;
   createdAt: string;
 }
 
@@ -51,7 +54,7 @@ export function earlierHeadsOf(
   reviewers: readonly string[],
 ): string[] {
   const named = view.comments
-    .filter((comment) => reviewers.includes(comment.author))
+    .filter((comment) => isReviewer(comment, reviewers))
     .map((comment) => withoutSender(comment.body))
     .filter((body) => VERDICT_LINE.test(body))
     .map((body) => NAMED_HEAD.exec(body)?.[1]?.toLowerCase())
@@ -104,7 +107,7 @@ export function reviewCheck(
     };
   }
   const trusted = reviews
-    .filter((c) => reviewers.includes(c.author) && currentOn(view, c, heads))
+    .filter((c) => isReviewer(c, reviewers) && currentOn(view, c, heads))
     .sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt))
     .at(-1);
   if (trusted === undefined) {
