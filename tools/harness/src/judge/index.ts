@@ -150,7 +150,6 @@ export {
   carriedTrailOf,
   gateFor,
   hasJudgeApproval,
-  isJudgeAccount,
   approvedAfter,
   approvedHead,
   readTrail,
@@ -162,8 +161,13 @@ export {
   type Rerun,
   type Trail,
 } from "./verdict-trail.js";
+export { judgeProofPosted } from "./verdict-account.js";
 export type { Carry } from "./verdict-trail-carry.js";
-export { authoredOf } from "./pr-authors.js";
+export {
+  authoredOf,
+  commentRecordsOf,
+  type CommentRecord,
+} from "./pr-authors.js";
 export { reviewersFor, type ReviewerSources } from "./reviewers.js";
 export { diffStat, selectDiff, type FileStat } from "./diff-select.js";
 export { readPr } from "./pr-read.js";
