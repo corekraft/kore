@@ -175,9 +175,6 @@ enters `CAPABILITIES.md` only once it is decided ([Each domain keeps its own cha
   turns on only through `harness flag activate` after a recorded live-run
   outcome ([Platform principles](../../principles/platform/README.md), A change activates in stages, each on proof;
   [Live proof gates activation, not merge](../../decisions/0077-live-proof-gates-activation-not-merge.md#decision)).
-- **No SQL parser dependency.** The statement splitter and the allowlist use
-  the Node standard library ([Code principles](../../principles/code/README.md), Minimal
-  dependencies).
 
 ## Owned code
 

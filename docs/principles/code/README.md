@@ -4,7 +4,6 @@ How code is shaped in `tools/kore` and `tools/harness`. Each line is the rule in
 Rules marked _Enforced_ or _Audited_ are checked by a hook; the rest are
 guidance ([Enforcement](../README.md#enforcement)).
 
-- **[Minimal dependencies](minimal-dependencies.md).** The CLI uses the Node standard library; a runtime dependency is an architectural decision.
 - **[Strict types](strict-types.md).** Use the strictest practical compiler mode; work with it, not around it.
 - **[Code domains own their boundaries](code-domains-own-their-boundaries.md).** Each code domain exposes a small public surface; depend on it, not on internals.
 - **[Side effects behind an interface](side-effects-behind-an-interface.md).** External processes run through one injectable runner.
