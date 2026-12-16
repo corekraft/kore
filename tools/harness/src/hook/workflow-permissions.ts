@@ -27,6 +27,8 @@ const APP_IMAGES = {
   trigger: "workflow_call",
 } as const;
 
+const COCKPIT = { file: "cockpit-publish.yml", job: "publish" } as const;
+
 const ISSUE_JOB = {
   file: "nightly.yml",
   name: "failure-issue",
@@ -209,7 +211,10 @@ function jobProblems(
     ];
   }
   const isRelease = file === RELEASE;
-  const signing = scopes.filter((s) => SIGNING_SCOPES.includes(s));
+  const mayRequestToken = file === COCKPIT.file && name === COCKPIT.job;
+  const signing = scopes.filter(
+    (s) => SIGNING_SCOPES.includes(s) && !(mayRequestToken && s === "id-token"),
+  );
   const signer = isRelease ? SIGNING_JOBS.get(name) : undefined;
   const problems: string[] = [];
   if (file === APP_IMAGES.file) {
