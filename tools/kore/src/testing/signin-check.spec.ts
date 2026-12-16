@@ -289,4 +289,14 @@ describe("checkSignIn for a page visit", () => {
     expect(Object.keys(result).sort()).toEqual(["assertions", "passed"]);
     expect(JSON.stringify(result)).not.toContain(catalogVisit.expectedText);
   });
+
+  it("gives two verdicts for one page, one for each expected text the caller gives", async () => {
+    browserShows(catalogVisit.expectedText);
+    const shown = await checkedPage();
+    const notShown = await checkedPage({
+      expectedText: "Welcome to the catalog",
+    });
+    expect(shown.passed).toBe(true);
+    expect(notShown.passed).toBe(false);
+  });
 });
