@@ -37,7 +37,7 @@ describe("readPlan takes the links of each step", () => {
 
     expect(reading.steps).toEqual([
       {
-        title: "Step 1: Ship",
+        title: "Ship",
         state: "later",
         link: url(802),
         proofLink: url(801),
