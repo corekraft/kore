@@ -44,9 +44,9 @@ The terms are in the [App flags glossary](../../docs/domains/app-flags/GLOSSARY.
 - An inconclusive comparison means wait. It never means advance.
 - No code that turns an app flag on ships before the decision package of Step 0 merges.
 - Each step ships behind the flag `app-delivery`. The flag stays off until a live run proves the step.
-- No step creates a standing account. The owner named a local run with a throwaway realm as Option 1 of the proof on 2026-12-16. The plan reads that to cover a user that a local run makes and deletes in the same run. The plan asks the owner to confirm this reading. No step creates an account on kore-nonprod or kore-prod until the owner answers.
+- No step creates a standing account. The owner named a local run with a throwaway realm as Option 1 of the proof on 2026-12-16. The plan reads that to cover a user that a local run makes and deletes in the same run. The owner confirmed this reading on 2026-12-16 through owner-relay. No step creates an account on kore-nonprod or kore-prod.
 - Three items stay off until the owner answers. They are the live check in Step 2, the production named user in Step 9 and the pass in Step 10.
-- One more item waits for the owner: the reading of Option 1 in the rule above. The Keycloak check of Step 0 and the local run of Step 1 run under that reading. If the owner refuses it, those two items stop. The rest of Step 0 and Step 1 go on.
+- The owner confirmed on 2026-12-16 one point. A local run makes a user in a throwaway realm and deletes it in the same run. That user is not a standing account. Step 0 and Step 1 use it.
 
 ## Steps
 
@@ -222,7 +222,7 @@ Done when: a staged flag runs stages 1 and 2 in production on its own records. S
 
 ### Step 10: `hold all` Part B, Off Until The Owner Confirms
 
-After this step, while `hold all` stands, no agent returns a stage or turns a flag off by itself, and a test shows it. The owner confirmed Part A on 2026-12-16: `hold all` also blocks an app-flag stage advance. The owner did not confirm Part B. Part B would let a return or a flag-off pass while `hold all` stands.
+After this step, while `hold all` stands, no agent returns a stage or turns a flag off by itself, and a test shows it. The owner confirmed Part A on 2026-12-16: `hold all` also blocks an app-flag stage advance. The owner holds Part B and did not confirm it on 2026-12-16. Nobody builds Part B, and this step stays off and unstarted. Part B would let a return or a flag-off pass while `hold all` stands.
 
 - [ ] Add a test that a state advance and an agent return are both refused under `hold all`.
 - [ ] Build the pass for a return or a flag-off. This item stays off until the owner confirms Part B. The owner can return a stage or turn a flag off by hand.
@@ -247,9 +247,8 @@ Done when: the brief passes a challenger on a different model, and the plan reco
 
 ## What Stays Open
 
-- **The standing account.** The owner decides whether a user that exists for one run is a standing account. Step 2 has no live user check until then, and Step 9 has no production named user. The advisor also proposed a realm import entry with a fixed user `id` as a standing account, and that stays open.
-- **The throwaway user in local.** The owner confirms one point. A user that one local run makes and deletes is not an account in the sense of [The owner keeps only money](../../docs/decisions/0222-the-owner-keeps-only-money.md). Rule 1 of that ADR names opening, creating or closing an account. Rule 2 gives credentials and identities to the factory. The owner's confirmation is the safe route.
-- **`hold all` Part B.** The owner decides it. Step 10 holds it.
+- **The standing account on kore-nonprod.** A user that exists for one local run is not a standing account, and the owner settled that. A user on kore-nonprod that outlives one run is still open. Step 2 has no live user check until then, and Step 9 has no production named user. The advisor also proposed a realm import entry with a fixed user `id` as a standing account, and that stays open.
+- **`hold all` Part B.** The owner decides it, and owner-main holds the decision. Step 10 stays off and unstarted.
 - **Kore itself.** The owner decides whether Step 11 satisfies the target for Kore's own flags.
 - **The return budget.** Step 2 sets it from the measurement.
 - **The Argo CD status read.** Step 0 checks that the loop command can read it. If it cannot, a platform agent reads it and the stage records it.
@@ -264,7 +263,7 @@ Done when: the brief passes a challenger on a different model, and the plan reco
 
 The domain answerers answered each question, and an advisor on Sonnet 5.5 decided each choice that the evidence did not settle. A challenger on Haiku 5.5 tested each decision that is hard to reverse.
 
-The owner gave five statements. They are the target of 2026-12-14 and the confirmation of `hold all` Part A. The third is the remark that the flag activation service is the next app to build. On 2026-12-16 the owner did not confirm `hold all` Part B and did not confirm a standing test account. 
+The owner gave five statements. They are the target of 2026-12-14 and the confirmation of `hold all` Part A. The third is the remark that the flag activation service is the next app to build. On 2026-12-16 the owner did not confirm `hold all` Part B. The owner also did not confirm a standing test account, and said that a throwaway local user is not one. 
 
 The fourth is the rule not to create an account. The fifth is the request for the two proof options of Step 2. The owner answered no other question. The advisor decisions are not decisions of the owner.
 
