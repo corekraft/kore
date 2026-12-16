@@ -1,4 +1,4 @@
-import { FLAG_MANIFEST } from "../flag/index.js";
+import { ACTIVATION_RECORDS, FLAG_MANIFEST } from "../flag/index.js";
 import type { TreeDeps } from "../kb/index.js";
 import {
   CommandError,
@@ -11,7 +11,7 @@ const EISDIR = "EISDIR";
 const DOCUMENTS = /^docs\/(decisions|domains)\//;
 
 const isRead = (path: string): boolean =>
-  path === FLAG_MANIFEST || DOCUMENTS.test(path);
+  path === FLAG_MANIFEST || path === ACTIVATION_RECORDS || DOCUMENTS.test(path);
 
 async function textOf(fs: FileSystem, path: string): Promise<string | null> {
   try {

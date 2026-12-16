@@ -235,8 +235,7 @@ or it would come as a filed capability request.
 - **Policies have tests beside them, and the pinned tools run them.** Each
   family's suite runs offline with the pinned `gator`; live round trips are
   opt-in ([Gatekeeper policy families ship in audit mode, tested with gator](decisions/0017-gatekeeper-policy-families-audit-first.md#decision);
-  [AGENTS.md](../../principles/testing/README.md), Policies have tests too; Live tests are
-  opt-in; [AGENTS.md](../../principles/platform/README.md), Pin everything).
+  [Platform principles](../../principles/platform/README.md), Pin everything).
 
 ## Owned code
 

@@ -229,3 +229,24 @@ under it, and neither supersedes this ADR:
   other differing row is a finding, and a `flag: none` capability marked `live`
   is a finding. On lane hosts, where the ledger file exists, the comparison is
   full.
+
+## Refinements (2026-12-16, the activation records in git)
+
+Recorded for [Keep flag activation records in git, so each machine computes the same capability status](https://github.com/corekraft/kore/issues/5834). This
+replaces two rules above: that `live` reads the `flag.activated` ledger, and
+rule D2, which read no activations where the ledger file is missing.
+
+- **`live` reads git, not the ledger.** A `flag.activated` record in the local
+  ledger no longer makes a capability `live`. The activation is a record in
+  `infra/activations.yaml`, one per flag and environment, with the time and the
+  idea that holds the proof (or `measurement`). The activate command adds the
+  record in the same run that turns the flag on, and adds none when one exists.
+  The status command and kb-check read that file from the checkout, so every
+  machine and CI compute the same status for one commit. Reason: a record in the
+  ledger, a file outside git, gave each machine its own status.
+- **No ledger case.** The check takes no ledger input. With a ledger present,
+  absent or empty, the findings are the same. D2 is withdrawn. A row marked
+  `live` with no activation record in git is a finding on each machine and in
+  CI. No warning path exists for it.
+- **Statuses change only through the write command.** A status token is rewritten
+  by the status command with `--write`, never by hand.
