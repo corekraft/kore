@@ -131,7 +131,7 @@ describe("harness cockpit publish refuses to post a plan with no steps, or a cat
     }).toEqual({
       code: 1,
       out: "",
-      err: "No service has a plan in tools/kore/src/config/service-plans.txt, so there is nothing to post. Nothing is posted.\n",
+      err: "No service has a plan in tools/kore/src/config/service-plans.txt, so there is nothing to post. Add a service and its plan file to that catalog, then run the command again. Nothing is posted.\n",
       fetchCalls: 0,
     });
     vi.unstubAllGlobals();

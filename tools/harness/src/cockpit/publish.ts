@@ -122,7 +122,7 @@ export async function publishOf(
     return {
       ok: false,
       stderr: [
-        "No service has a plan in tools/kore/src/config/service-plans.txt, so there is nothing to post. Nothing is posted.\n",
+        "No service has a plan in tools/kore/src/config/service-plans.txt, so there is nothing to post. Add a service and its plan file to that catalog, then run the command again. Nothing is posted.\n",
       ],
     };
   }
