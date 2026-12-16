@@ -40,7 +40,4 @@ spec:
       - {{ .Values.namespace }}
   parameters:
     realm: {{ .Values.realm }}
-    deniedGroups:
-      - platform-operators
-      - admin
 {{- end }}

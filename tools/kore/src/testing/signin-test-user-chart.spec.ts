@@ -55,9 +55,23 @@ describe("the signin-test-user chart", () => {
     expect(text).not.toMatch(/base64/);
   });
 
-  it("creates the password before the realm that depends on it, both before the proof Job", () => {
-    expect(syncWave("password.yaml")).toBeLessThan(syncWave("realm.yaml"));
-    expect(syncWave("realm.yaml")).toBeLessThan(3);
+  it("creates no realm and no password in the chart: the realm is platform, and the proof Job makes its password per run", () => {
+    expect(() => read("templates/realm.yaml")).toThrow();
+    expect(() => read("templates/password.yaml")).toThrow();
+    const text = allText();
+    expect(text).not.toMatch(/^kind: Realm$/m);
+    expect(text).not.toMatch(/^kind: Password$/m);
+    expect(text).not.toMatch(/^kind: ExternalSecret$/m);
+  });
+
+  it("names the platform realm, the only realm the guard allows", () => {
+    expect(read("values.yaml")).toMatch(/^realm: platform$/m);
+  });
+
+  it("gives the Job's service account no right on groups, roles or memberships", () => {
+    expect(read("templates/rbac.yaml")).not.toMatch(
+      /group\.keycloak|roles?\.keycloak|memberships|resources: \[[^\]]*(groups|roles|memberships)/,
+    );
   });
 
   it("applies the Gatekeeper constraint only after the template that defines its kind", () => {
