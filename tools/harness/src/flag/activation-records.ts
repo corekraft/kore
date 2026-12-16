@@ -43,7 +43,15 @@ export function parseActivationRecords(
       `${ACTIVATION_RECORDS} is not JSON-compatible YAML. Fix the syntax, then rerun.`,
     );
   }
-  const list = (value as Partial<RecordFile>).activations ?? [];
+  const list =
+    typeof value === "object" && value !== null
+      ? ((value as Partial<RecordFile>).activations ?? [])
+      : undefined;
+  if (!Array.isArray(list)) {
+    throw new FlagError(
+      `${ACTIVATION_RECORDS} must hold an \`activations\` list. Fix the file, then rerun.`,
+    );
+  }
   return list.map((entry, index) => parseEntry(entry, index + 1));
 }
 

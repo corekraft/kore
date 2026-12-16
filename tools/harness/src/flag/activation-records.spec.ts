@@ -38,6 +38,18 @@ describe("parseActivationRecords", () => {
     expect(parseActivationRecords('{"activations": []}')).toEqual([]);
   });
 
+  it.each([
+    ["null", "null"],
+    ["an activations value that is not a list", '{"activations": 3}'],
+  ])(
+    "refuses a file holding %s, and names the list the file must hold",
+    (_, text) => {
+      expect(() => parseActivationRecords(text)).toThrow(
+        "infra/activations.yaml must hold an `activations` list. Fix the file, then rerun.",
+      );
+    },
+  );
+
   it("refuses text that is not JSON-compatible YAML, and names the file to fix", () => {
     expect(() => parseActivationRecords("{")).toThrow(FlagError);
     expect(() => parseActivationRecords("{")).toThrow(
