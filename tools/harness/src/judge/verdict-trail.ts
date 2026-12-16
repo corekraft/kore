@@ -1,7 +1,8 @@
 import type { CommandContext } from "../runtime/index.js";
 import { readSender, withoutSender } from "../sender/index.js";
-import { KNOWN_APP_LOGINS } from "../marker-author/index.js";
+import { authorOf, type MarkerAuthor } from "../marker-author/index.js";
 import { JudgeError } from "./errors.js";
+import { authoredOf } from "./pr-authors.js";
 import { run } from "./pr-read.js";
 import { sendBackHead, sendBackReason } from "./send-back.js";
 import { carriedTrail, type Carry } from "./verdict-trail-carry.js";
@@ -43,15 +44,23 @@ type Row = Record<string, unknown>;
 export const normalizeLogin = (login: string): string =>
   login.replace(/^app\//, "").replace(/\[bot\]$/, "");
 
-const JUDGE_ACCOUNTS: readonly string[] = KNOWN_APP_LOGINS.map(
-  normalizeLogin,
-).filter((login) => login === "kore-judge");
+const JUDGE_LOGIN = "kore-judge";
 
-export const isJudgeAccount = (login: string): boolean =>
-  JUDGE_ACCOUNTS.includes(normalizeLogin(login));
+export const isJudgeAccount = (
+  author: MarkerAuthor | null | undefined,
+): boolean =>
+  author?.type === "Bot" && normalizeLogin(author.login) === JUDGE_LOGIN;
 
-const trusted = (login: string, owner: string): boolean =>
-  isJudgeAccount(login) || normalizeLogin(login) === owner;
+const isOwnerAccount = (
+  author: MarkerAuthor | null | undefined,
+  owner: string,
+): boolean =>
+  author?.type === "User" && author.login !== "" && author.login === owner;
+
+const trusted = (
+  author: MarkerAuthor | null | undefined,
+  owner: string,
+): boolean => isJudgeAccount(author) || isOwnerAccount(author, owner);
 
 const isRow = (value: unknown): value is Row =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -90,12 +99,6 @@ function rowsOf(value: unknown, pr: number): Row[] {
   return value;
 }
 
-function loginOf(author: unknown): string {
-  return isRow(author) && typeof author["login"] === "string"
-    ? normalizeLogin(author["login"])
-    : "";
-}
-
 function approvalsOf(review: Row, owner: string): Approval[] {
   const commit = isRow(review["commit"]) ? review["commit"]["oid"] : undefined;
   if (
@@ -106,13 +109,14 @@ function approvalsOf(review: Row, owner: string): Approval[] {
     return [];
   }
   const at = review["submittedAt"];
-  const login = loginOf(review["author"]);
+  const author = authorOf(review["author"]);
+  const login = normalizeLogin(author?.login ?? "");
   const body = typeof review["body"] === "string" ? review["body"] : "";
   const sender = readSender(body);
-  if (sender?.command === JUDGE_APPROVE && trusted(login, owner)) {
+  if (sender?.command === JUDGE_APPROVE && trusted(author, owner)) {
     return [{ kind: "judge" as const, login, commit, at }];
   }
-  if (login === owner && sender === undefined) {
+  if (isOwnerAccount(author, owner) && sender === undefined) {
     return [{ kind: "owner" as const, login, commit, at }];
   }
   return [];
@@ -122,13 +126,14 @@ function sendBacksOf(comment: Row, pr: number, owner: string): SendBack[] {
   if (typeof comment["body"] !== "string" || !isTime(comment["createdAt"])) {
     throw unreadable(pr);
   }
-  const login = loginOf(comment["author"]);
+  const author = authorOf(comment["author"]);
   const stripped = withoutSender(comment["body"]);
   const reason = sendBackReason(stripped);
   const head = sendBackHead(stripped);
-  if (reason === undefined || head === undefined || !trusted(login, owner)) {
+  if (reason === undefined || head === undefined || !trusted(author, owner)) {
     return [];
   }
+  const login = normalizeLogin(author?.login ?? "");
   return [{ head, reason, login, at: comment["createdAt"] }];
 }
 
@@ -164,6 +169,7 @@ export async function trailOf(
   context: CommandContext,
   scope: TrailScope,
 ): Promise<Trail> {
+  const fix = `Check \`gh auth status\` and the PR number, then rerun \`${scope.rerun}\`.`;
   const out = await run(
     context,
     scope.root,
@@ -172,17 +178,24 @@ export async function trailOf(
       "view",
       String(scope.pr),
       "--json",
-      "baseRefName,headRefOid,reviews,comments",
+      "baseRefName,headRefOid",
       "--repo",
       scope.repo,
     ],
     scope.pr,
-    `Check \`gh auth status\` and the PR number, then rerun \`${scope.rerun}\`.`,
+    fix,
+  );
+  const authored = await authoredOf(
+    context,
+    scope.root,
+    scope.repo,
+    scope.pr,
+    fix,
   );
   return await carriedTrailOf(
     context,
     scope,
-    recordOf(out, scope.pr),
+    { ...recordOf(out, scope.pr), ...authored },
     scope.pr,
     scope.owner,
   );

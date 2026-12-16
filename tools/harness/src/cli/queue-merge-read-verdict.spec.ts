@@ -49,6 +49,7 @@ vi.mock("../queue/index.js", () => ({
 }));
 vi.mock("../judge/index.js", async (importOriginal) => ({
   localFlagOn: vi.fn(),
+  authoredOf: vi.fn(async () => ({ reviews: [], comments: [] })),
   JudgeError: (await importOriginal<typeof import("../judge/index.js")>())
     .JudgeError,
   FULL_WORKFLOW: "full.yml",

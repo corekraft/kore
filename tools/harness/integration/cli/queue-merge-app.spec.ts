@@ -128,6 +128,25 @@ function restCommentsOf(fixture: Fixture, number: number): string {
   ]);
 }
 
+function restReviewsOf(fixture: Fixture, number: number): string {
+  const found = fixture.pulls.find(
+    (pull) => (pull as { number?: number }).number === number,
+  ) as { reviews?: unknown[] } | undefined;
+  return JSON.stringify([found?.reviews ?? []]);
+}
+
+function restAnswer(args: readonly string[], fixture: Fixture) {
+  const path = args[1] ?? "";
+  const number = Number(path.split("/")[4]);
+  if (path.endsWith("/comments")) {
+    return ok(restCommentsOf(fixture, number));
+  }
+  if (path.endsWith("/reviews")) {
+    return ok(restReviewsOf(fixture, number));
+  }
+  return failed(`unexpected gh call: ${args.join(" ")}`);
+}
+
 function answer(args: readonly string[], fixture: Fixture) {
   const [command, action] = args;
   if (command === "pr" && action === "list") {
@@ -136,11 +155,11 @@ function answer(args: readonly string[], fixture: Fixture) {
   if (command === "pr" && action === "view") {
     return ok(JSON.stringify(fixture.views[Number(args[2])]));
   }
-  if (command === "api" && args[1]?.endsWith("/comments")) {
-    return ok(restCommentsOf(fixture, Number(args[1].split("/")[4])));
-  }
   if (command === "api" && args[1]?.endsWith("/workflows/full.yml")) {
     return fixture.fullWorkflow ? ok("{}") : failed("gh: Not Found (HTTP 404)");
+  }
+  if (command === "api") {
+    return restAnswer(args, fixture);
   }
   if (command === "run" && action === "list") {
     return ok("[]");

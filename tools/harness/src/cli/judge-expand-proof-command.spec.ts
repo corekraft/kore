@@ -44,21 +44,23 @@ const NAMES = ["local", "k3d-kore-local"];
 const OVERLAY = {} as Awaited<ReturnType<typeof readOverlay>>;
 const command = expandProofCommands["expand-proof"];
 
-function commentsOf(...comments: { login: string; body: string }[]): {
+interface Comment {
+  login: string;
+  type: string;
+  body: string;
+}
+
+function commentsOf(...comments: Comment[]): {
   code: number;
   stdout: string;
   stderr: string;
 } {
-  return {
-    code: 0,
-    stdout: JSON.stringify({
-      comments: comments.map((c) => ({
-        author: { login: c.login },
-        body: c.body,
-      })),
-    }),
-    stderr: "",
-  };
+  const rows = comments.map((c) => ({
+    body: c.body,
+    created_at: "2026-01-02T03:00:00Z",
+    user: { login: c.login, type: c.type },
+  }));
+  return { code: 0, stdout: JSON.stringify([rows]), stderr: "" };
 }
 
 const NO_COMMENTS = commentsOf();
@@ -119,7 +121,8 @@ describe("harness judge expand-proof posts once, not on every rerun", () => {
     const { context, run, stdout } = contextOf("42");
     run.mockResolvedValueOnce(
       commentsOf({
-        login: "kore-judge",
+        login: "kore-judge[bot]",
+        type: "Bot",
         body: "sender: judge expand-proof\nExpand proof: #42",
       }),
     );
@@ -127,7 +130,7 @@ describe("harness judge expand-proof posts once, not on every rerun", () => {
     expect(await command?.run(context)).toBe(0);
     expect(run).toHaveBeenCalledExactlyOnceWith(
       "gh",
-      ["pr", "view", "42", "--repo", REPO, "--json", "comments"],
+      ["api", `repos/${REPO}/issues/42/comments`, "--paginate", "--slurp"],
       { cwd: ROOT },
     );
     expect(stdout).toHaveBeenCalledExactlyOnceWith(
@@ -135,10 +138,31 @@ describe("harness judge expand-proof posts once, not on every rerun", () => {
     );
   });
 
+  it("posts when the proof line comes from a User account named like the judge, so a user's line does not stop the judge", async () => {
+    const { context, run, stdout } = contextOf("42");
+    run.mockResolvedValueOnce(
+      commentsOf({
+        login: "kore-judge",
+        type: "User",
+        body: "Expand proof: #42",
+      }),
+    );
+
+    expect(await command?.run(context)).toBe(0);
+    expect(run).toHaveBeenLastCalledWith(
+      "gh",
+      ["pr", "comment", "42", "--repo", REPO, "--body", "SIGNED"],
+      { cwd: ROOT },
+    );
+    expect(stdout).toHaveBeenCalledExactlyOnceWith(
+      "posted: Expand proof: #42 on expand PR #42\n",
+    );
+  });
+
   it("posts when the proof line comes from a login that is not the judge, so a writer's line does not stop the judge", async () => {
     const { context, run, stdout } = contextOf("42");
     run.mockResolvedValueOnce(
-      commentsOf({ login: "junners", body: "Expand proof: #42" }),
+      commentsOf({ login: "junners", type: "User", body: "Expand proof: #42" }),
     );
 
     expect(await command?.run(context)).toBe(0);

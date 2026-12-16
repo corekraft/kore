@@ -61,6 +61,7 @@ beforeEach(fakeSender);
 
 interface ReviewOver {
   login?: string;
+  type?: string;
   state?: string;
   body?: string | null;
   oid?: string;
@@ -69,12 +70,18 @@ interface ReviewOver {
 
 interface CommentOver {
   login?: string;
+  type?: string;
   body?: string;
   createdAt?: string;
 }
 
+const accountOf = (login: string | undefined, type: string | undefined) => ({
+  login: login ?? "kore-judge",
+  type: type ?? (login === OWNER ? "User" : "Bot"),
+});
+
 const review = (over: ReviewOver = {}) => ({
-  author: { login: over.login ?? "kore-judge" },
+  author: accountOf(over.login, over.type),
   state: over.state ?? "APPROVED",
   body: over.body === undefined ? JUDGE_BODY : over.body,
   commit: { oid: over.oid ?? HEAD },
@@ -82,7 +89,7 @@ const review = (over: ReviewOver = {}) => ({
 });
 
 const comment = (over: CommentOver = {}) => ({
-  author: { login: over.login ?? "kore-judge" },
+  author: accountOf(over.login, over.type),
   body: over.body ?? `${SEND_BACK_BODY}${HEAD}`,
   createdAt: over.createdAt ?? AT.sendBack,
 });

@@ -31,6 +31,7 @@ vi.mock("../sender/index.js", async (importOriginal) => ({
 }));
 vi.mock("../judge/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../judge/index.js")>()),
+  authoredOf: vi.fn(async () => ({ reviews: [], comments: [] })),
   carriedTrailOf: vi.fn(),
   hasJudgeApproval: vi.fn(),
   sendBackStanding: vi.fn(),
@@ -140,9 +141,7 @@ describe("harness judge approve: a judge send-back that stands", () => {
 
     await approveCommands.approve?.run(context);
     const view = run.mock.calls.find((c) => c[1][1] === "view");
-    expect(view?.[1]).toContain(
-      "author,baseRefName,headRefOid,reviews,comments",
-    );
+    expect(view?.[1]).toContain("author,baseRefName,headRefOid");
   });
 
   it("decides whether the judge's approval stands on the carried trail, not the uncarried one", async () => {

@@ -48,6 +48,7 @@ vi.mock("../judge/index.js", async (importOriginal) => ({
   INTEGRATION_JOB: "integration",
   FULL_WORKFLOW: "full.yml",
   localFlagOn: vi.fn(),
+  authoredOf: vi.fn(async () => ({ reviews: [], comments: [] })),
   job: vi.fn(),
   readPr: vi.fn(),
   gatherChecks: vi.fn(),
