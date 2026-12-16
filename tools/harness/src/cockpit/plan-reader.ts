@@ -12,10 +12,13 @@ export type TicketFacts = ReadonlyMap<string, TicketFact>;
 export interface PlanStep {
   title: string;
   state: StepState;
+  link: string | null;
+  proofLink: string | null;
   reason: "unticked" | null;
 }
 
 export interface PlanReading {
+  purpose: string | null;
   steps: PlanStep[];
 }
 
@@ -23,6 +26,7 @@ const HEADING = /^#{2,3} (.+)$/;
 const CHECKLIST = /^- \[[ xX]\]/;
 const CHECKED = /^- \[[xX]\]/;
 const TICKET_LINK = /https:\/\/github\.com\/[^\s)]+\/(?:issues|pull)\/\d+/;
+const FIRST_SENTENCE = /^.*?[.!?](?=\s|$)/;
 
 interface Section {
   title: string;
@@ -46,6 +50,8 @@ interface Judged {
   blocked: boolean;
   unticked: boolean;
   now: boolean;
+  link: string | null;
+  proofLink: string | null;
 }
 
 export function readPlan(markdown: string, tickets: TicketFacts): PlanReading {
@@ -58,9 +64,12 @@ export function readPlan(markdown: string, tickets: TicketFacts): PlanReading {
           (row, index) => index > nowIndex && row.open && !row.now,
         );
   return {
+    purpose: purposeOf(markdown),
     steps: judged.map((row, index): PlanStep => ({
       title: row.title,
       state: stateOf(row, index === nextIndex),
+      link: row.link,
+      proofLink: row.proofLink,
       reason: row.unticked ? "unticked" : null,
     })),
   };
@@ -107,6 +116,10 @@ function judge(row: Row, tickets: TicketFacts): Judged {
     blocked,
     unticked,
     now: isOpen && (row.holdsNext || unticked),
+    link: open[0]?.link ?? null,
+    proofLink:
+      row.items.find((item) => item.checked && item.link !== null)?.link ??
+      null,
   };
 }
 
@@ -133,4 +146,11 @@ function stateOf(row: Judged, isNext: boolean): StepState {
     return "now";
   }
   return isNext ? "next" : "later";
+}
+
+function purposeOf(markdown: string): string | null {
+  const section = sectionsOf(markdown).find(({ title }) => title === "Purpose");
+  const [paragraph = ""] = (section?.text ?? "").trim().split(/\n\s*\n/);
+  const line = paragraph.replace(/\s+/g, " ").trim();
+  return line === "" ? null : (FIRST_SENTENCE.exec(line)?.[0] ?? line);
 }
