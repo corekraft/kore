@@ -60,7 +60,7 @@ _Avoid_: Bake time, cooldown
 
 **Staged flag**:
 An **App flag** that reaches users through the **Activation stages** in order
-instead of in one step. An app declares it as staged; the platform alone moves it
+instead of in one step. An app declares it as staged. The platform alone moves it
 from one stage to the next.
 _Avoid_: Gradual flag, progressive flag, canary flag
 

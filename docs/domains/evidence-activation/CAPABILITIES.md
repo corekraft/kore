@@ -231,8 +231,10 @@ a stage by itself.
   - [A refuted staged flag restarts only by a recorded retry from its flag owner role or the platform agent](decisions/0287-a-refuted-staged-flag-restarts-only-by-a-recorded-retry-from-its-flag-owner-role-or-the-platform-agent.md)
   - [A live proof or an owner waiver clears a staged flag for stage 1 only and never skips a stage or an environment](decisions/0290-a-live-proof-or-an-owner-waiver-clears-a-staged-flag-for-stage-1-only-and-never-skips-a-stage-or-an-environment.md)
 - **Flag:** `app-delivery`, the flag that holds the app delivery machinery.
-- **Products:** this domain; App flags, whose staged state it changes; Factory,
-  whose judge reads the record.
+- **Products:**
+  - This domain.
+  - App flags, whose staged state it changes.
+  - Factory, whose judge reads the record.
 - **Items:**
   - [Decide how a feature activates for one user, a group, a percentage and all users, each stage on proof](https://github.com/corekraft/kore/issues/5698) (the decision for the stages)
   - [Decide how Kore compares the users who have a change with the control group at each rollout stage](https://github.com/corekraft/kore/issues/5910) (the comparison with the control group)

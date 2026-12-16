@@ -1,6 +1,6 @@
 ---
 status: proposed
-summary: The chart adds a flagd document key beside the flat flags.json, which keeps booleans only; the second key holds flag state, never outcomes.
+summary: The chart adds a flagd document key beside the flat flags.json, which keeps booleans only. The second key holds flag state, never outcomes.
 date: 2026-12-16
 last-verified: 2026-12-16
 ---

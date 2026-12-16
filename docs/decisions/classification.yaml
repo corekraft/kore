@@ -1285,7 +1285,7 @@
   "0286":
     {
       "home": "app-flags",
-      "why": "The flag ConfigMap carries a second key for staged flag state; outcomes stay in the git record.",
+      "why": "The flag ConfigMap carries a second key for staged flag state. Outcomes stay in the git record.",
     },
   "0287":
     {
