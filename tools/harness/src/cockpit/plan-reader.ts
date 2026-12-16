@@ -27,6 +27,7 @@ const CHECKLIST = /^- \[[ xX]\]/;
 const CHECKED = /^- \[[xX]\]/;
 const TICKET_LINK = /https:\/\/github\.com\/[^\s)]+\/(?:issues|pull)\/\d+/;
 const FIRST_SENTENCE = /^.*?[.!?](?=\s|$)/;
+const STEP_PREFIX = /^Step \d+: /;
 
 interface Section {
   title: string;
@@ -92,8 +93,18 @@ function rowsOf(markdown: string): Row[] {
       .map(itemOf);
     return items.length === 0
       ? []
-      : [{ title, items, holdsNext: nextBlocks(text).length > 0 }];
+      : [
+          {
+            title: titleOf(title),
+            items,
+            holdsNext: nextBlocks(text).length > 0,
+          },
+        ];
   });
+}
+
+function titleOf(heading: string): string {
+  return heading.replace(STEP_PREFIX, "");
 }
 
 function itemOf(span: ItemSpan): Item {

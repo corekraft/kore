@@ -30,7 +30,7 @@ describe("readPlan gives each step one state word", () => {
 
     expect(reading.steps).toEqual([
       {
-        title: "Step 1: Ship",
+        title: "Ship",
         state: "done",
         link: null,
         proofLink: url(101),
@@ -143,14 +143,14 @@ describe("readPlan reads a step whose tickets are closed but whose items are not
 
     expect(reading.steps).toEqual([
       {
-        title: "Step 1: Ship",
+        title: "Ship",
         state: "now",
         link: url(502),
         proofLink: url(501),
         reason: "unticked",
       },
       {
-        title: "Step 2: Show",
+        title: "Show",
         state: "next",
         link: url(503),
         proofLink: null,
@@ -167,7 +167,7 @@ describe("readPlan reads a step whose tickets are closed but whose items are not
 
     expect(reading.steps).toEqual([
       {
-        title: "Step 1: Ship",
+        title: "Ship",
         state: "later",
         link: url(602),
         proofLink: url(601),
@@ -185,5 +185,33 @@ describe("readPlan skips a section with no checklist item", () => {
     );
 
     expect(reading.steps).toEqual([]);
+  });
+});
+
+describe("readPlan drops the leading Step N prefix from a step title", () => {
+  it("reads the heading Step 0: Research And Decisions, Done First as the title Research And Decisions, Done First", () => {
+    const reading = readPlan(
+      planText(
+        "## Step 0: Research And Decisions, Done First",
+        "",
+        ticked(701),
+      ),
+      facts({ 701: { open: false } }),
+    );
+
+    expect(reading.steps.map((step) => step.title)).toEqual([
+      "Research And Decisions, Done First",
+    ]);
+  });
+
+  it("keeps the title of a heading that has no Step N prefix", () => {
+    const reading = readPlan(
+      planText("## Research And Decisions", "", ticked(702)),
+      facts({ 702: { open: false } }),
+    );
+
+    expect(reading.steps.map((step) => step.title)).toEqual([
+      "Research And Decisions",
+    ]);
   });
 });

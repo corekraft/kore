@@ -52,9 +52,9 @@ describe("readPlan reads a real plan written with ### step headings", () => {
     );
 
     expect(reading.steps.map((step) => [step.title, step.state])).toEqual([
-      ["Step 0: Research", "done"],
-      ["Step 1: Snapshot", "now"],
-      ["Step 2: View", "next"],
+      ["Research", "done"],
+      ["Snapshot", "now"],
+      ["View", "next"],
     ]);
   });
 });
