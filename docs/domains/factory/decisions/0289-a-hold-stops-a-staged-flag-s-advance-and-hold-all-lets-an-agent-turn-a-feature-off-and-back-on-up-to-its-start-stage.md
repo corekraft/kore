@@ -24,7 +24,9 @@ The owner answered the open part of `hold all` with the words "yes agents can tu
 
 ### The hold of a flag or an app
 
-Anyone may place a hold on a flag or on an app. A hold is a row in the table `holds` with its author, its time and its reason. A hold older than 7 days raises a notify-only alert. Only the flag owner role, the platform agent or an operator may release a hold. A lane agent releases only a hold that it placed. `resume` never clears `hold all`.
+Anyone may place a hold on a flag or on an app. A hold is a row in the table `holds` with its author, its time and its reason. A hold older than 7 days raises a notify-only alert.
+
+The release rule is in the role table of [Feature flagging is a service with an API and database tables](../../app-flags/decisions/0291-feature-flagging-is-a-service-with-an-api-and-database-tables.md#who-may-call). A lane agent releases only a hold that a lane agent placed. Only an operator releases the hold of an operator. Only the owner's comment ends `hold all`. `resume` never clears `hold all`.
 
 While a hold stands, the service refuses `advance`, `retry` and any audience change that raises exposure. A hold never blocks `return`.
 
@@ -57,11 +59,12 @@ An agent may not go past that stage. An agent may not turn on a flag that was of
 
 The service enforces Part B:
 
-- When it first accepts a standing row with a new start time, it writes one row per flag in `hold_ceilings`. The ceiling is the lower of the stage at the start time and the current stage. A flag with no history before the start time has ceiling 0. A later `hold all` inside a standing one never raises a ceiling.
+- When it first accepts a standing row with a new start time, it writes one row per flag in `hold_ceilings`. The ceiling is the stage and the percentage that the flag had at the start time of the hold. The service reads both from the table `changes`. A flag that was off at that time has ceiling 0. A later `hold all` inside a standing one never raises a ceiling.
 - `restore` is a separate call from `advance`. The lane agent and an operator may call it. It needs a reason.
 - `restore` works only while `hold all` stands. Otherwise it answers `RESTORE_NO_HOLD`.
 - `restore` refuses a stage above the ceiling with `HOLD_ALL_ABOVE_CEILING`, a flag with no ceiling with `HOLD_ALL_NO_CEILING`, and a changed digest with `HOLD_ALL_DIGEST`.
-- `restore` refuses a flag with no confirmed stage record for the target stage with `NO_CONFIRMED_RECORD`.
+- `restore` refuses a flag with no confirmed stage record for the target stage with `NO_CONFIRMED_RECORD`. It refuses a stage with a refuted record with `RESTORE_REFUTED`.
+- The complete list of codes is in [Refusal codes](../../app-flags/decisions/0291-feature-flagging-is-a-service-with-an-api-and-database-tables.md#refusal-codes).
 - `restore` needs no new stage record and no new 24 hour clock. The records that let the flag reach that stage still stand. A new digest refuses it. Owner-main read the owner's words this way. The owner can still correct it.
 - Time while `hold all` stands does not count toward the 7 day limit of a stage.
 

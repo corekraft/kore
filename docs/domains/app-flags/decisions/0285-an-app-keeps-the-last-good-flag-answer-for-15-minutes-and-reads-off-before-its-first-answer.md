@@ -17,7 +17,7 @@ Refines: [An app declares its flags and the platform holds their state](0169-an-
 
 > A flag that is unknown, malformed or whose state file is missing reads as off.
 
-The flag service now answers each flag. The owner's rule stays: bad or missing data keeps the last good state. The proof of concept ran the Java OFREP provider 0.0.2 with the Java SDK 1.23.0 against a service that stops. It shows three facts:
+The flag service now answers each flag. The rule of owner-main stays in part: bad or missing data keeps the last good state. A rejected read reads off at once, as the Decision says. The proof of concept ran the Java OFREP provider 0.0.2 with the Java SDK 1.23.0 against a service that stops. It shows three facts:
 
 - The provider has no cache. With the service stopped, a user who had the feature on reads off at once.
 - The app does not crash. Every read returns the code default.
@@ -50,7 +50,7 @@ The 15 minutes are an exception to [Fail closed](../../../principles/platform/fa
 
 - With the service down, a feature reads off within 15 minutes, or at once after a pod restart. An agent cannot turn a feature off through the API while the service is down.
 - A change reaches an app in about 10 seconds when the service is up. The service allows 30 seconds.
-- A restart during an outage turns every feature off. The design accepts this, because the owner asked for memory only.
+- A restart during an outage turns every feature off. The design accepts this, because the design keeps answers in memory only.
 - The BFF template owns the wrapper. The service repository holds the contract tests against the OFREP definition and the pinned provider.
 - The tests cover a stopped service, a slow service, a wrong key, a cold start, an unknown flag and a type mismatch.
 - If the principles review refuses this reading of [Fail closed](../../../principles/platform/fail-closed.md), the fix is a change of that sentence through the principles review. This pull request does not edit it.

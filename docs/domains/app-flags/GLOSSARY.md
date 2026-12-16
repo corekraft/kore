@@ -119,15 +119,17 @@ A recorded stop that keeps a **Staged flag** at its **Activation stage**. A hold
 covers one flag, one app or every flag (`hold all`). Anyone may place a hold on a
 flag or an app.
 
-Only the flag owner role, the platform agent or an operator
-releases it. The flag owner role is the lane or role that the `owner` field of
+Release follows the role table of the flag service decision. A lane agent
+releases only a hold that a lane agent placed. Only the owner's comment ends
+`hold all`. The flag owner role is the lane or role that the `owner` field of
 `flags.yaml` names. The owner's `hold all` blocks every stage advance of every
 flag, and a **Restore** may turn a flag on again only up to its **Hold ceiling**.
 _Avoid_: Pause, freeze, kill switch
 
 **Hold ceiling**:
-The stage that a flag had when a `hold all` began. A **Restore** never goes past
-it. A flag that was off when the hold began has ceiling 0.
+The stage and the percentage that a flag had at the start time of a `hold all`.
+A **Restore** never goes past them. A flag that was off at that time has
+ceiling 0.
 _Avoid_: Limit, cap
 
 **Return**:
@@ -168,7 +170,7 @@ _Avoid_: Timer, soak
 **Test user**:
 A user that exists for one proof on kore-nonprod only. It has the least role, a
 random password and an end time. The proof deletes it. A proof names it by
-its opaque identifier only.
+the first 12 characters of its `subject_ref`.
 _Avoid_: Fixture user, beta user
 
 **Source marker**:

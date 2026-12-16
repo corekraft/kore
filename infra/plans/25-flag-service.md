@@ -92,10 +92,11 @@ The build exception is a sentence of [Feature flagging is a service with an API 
   - A production named user.
   - Any production step.
   - Kore's own flags.
+  - Step 11, the live check on kore-nonprod.
 
 ## The Test User
 
-The owner's words are "yes agents can use a temp user". A live proof of one named user may use a test user with these rules:
+The owner's words are "yes agents can use a temp user". Owner-main read the words as these rules for a live proof of one named user, and the owner can still correct the reading:
 
 - It exists on kore-nonprod only. Production has none.
 - It serves one proof and has the least role that the proof needs.
@@ -103,7 +104,7 @@ The owner's words are "yes agents can use a temp user". A live proof of one name
 - It has an end time of one hour at most.
 - The proof deletes it, also when the proof fails.
 - A check finds a leftover user and removes it.
-- The proof names the user by its opaque identifier only.
+- The proof names the user by the first 12 characters of its `subject_ref`. It never names the raw `sub`.
 - Git and Argo CD make the user. No agent copies the keycloak-admin Secret or holds a kubeconfig.
 
 `undercurrent-lead` owns the ticket and the writer that build this mechanism. This plan builds none of it. Step 11 uses the user for the live proof. The service refuses a test-user audience entry in production with `TEST_USER_IN_PROD`.
@@ -123,7 +124,6 @@ The proof of concept code stays in a scratch folder that git ignores. This repos
 - [x] Proof of concept C: the Java OFREP provider 0.0.2 with the Java SDK 1.23.0. The provider keeps no last good answer. A cold start and a stopped service both give off. A wrapper of about 45 lines keeps the last good answer.
 - [x] Record the glossary terms in App flags and Evidence and activation.
 - [ ] Merge the ADR package. It has one new ADR, [Feature flagging is a service with an API and database tables](../../docs/domains/app-flags/decisions/0291-feature-flagging-is-a-service-with-an-api-and-database-tables.md). It also has the rewritten ADRs 0284 to 0290. Dated refinements point the accepted ADRs 0077, 0169, 0173, 0174, 0188, 0213, 0268 and 0242 to the new ADR.
-- [ ] Change the Evidence and activation row of the context map and add the App flags requests. The change goes in a separate pull request through the principles review. The context map is a platform file. This item blocks no step.
 - [ ] Record the two principles questions in the principles review, and edit no principles file:
   - The 15 minute last good answer is an exception. The rule is in [Fail closed](../../docs/principles/platform/fail-closed.md): "The feature stays off for a user when Kore cannot read its activation state". The new ADR names it, as that principle allows. If the review refuses the reading, the sentence changes through the review. That needs the owner's yes.
   - "Kore coordinates upstream tools and does not build them again" is no principles sentence. It sits in ADR 0002, the CLI ADR and `classification.yaml`, and all speak of the CLI and infrastructure tools.
@@ -143,7 +143,7 @@ Done when:
 
 After this step the lane has checked two facts. A later step relies on them.
 
-- [ ] Check on a local Keycloak that the `sub` of a user equals the identifier that the test-user code reads. The proof names a test user by this identifier.
+- [ ] Check on a local Keycloak that the `sub` of a user equals the identifier that the test-user code reads. The check output names the user by the first 12 characters of its `subject_ref`, never by the raw `sub`.
 - [ ] Check that the pinned Java OFREP provider reaches `/ofrep/v1` of a local service stub with a static key header. It must handle a 404, a 401 and a 503.
 - [ ] Check that the BFF can send the `sub` as the targeting key and no other field.
 
@@ -158,7 +158,7 @@ After this step the local cluster can run a BFF with its own database, and the s
 - [ ] Add a render test for a BFF with `components: { bff: {} }` and no frontend.
 - [ ] Add admission for the Kore repository as the signer of the image.
 - [ ] Add the platform flag `flag-service`, which requires `app-delivery`, like `shadow-migration`. It stays off.
-- [ ] Add a local realm fixture with the clients `flags-platform-agent`, `flags-lane-agent`, `flags-hold-mirror` and `flags-cli`, the group `platform-operators` and one fixed user.
+- [ ] Add a local realm fixture with the clients `flags-platform-agent`, `flags-lane-agent`, `flags-hold-mirror` and `flags-cli` and the group `platform-operators`. The run makes its user and deletes it in the same run.
 
 Done when: tests show the render, the admission and the flag. The local cluster reaches a BFF that serves `/health`.
 
@@ -214,6 +214,7 @@ After this step the owner's `hold all` reaches the service.
 
 - [ ] Add the harness command `flag app hold-sync`. It calls `standingHoldOf` in `tools/harness/src/decision/owner-stop.ts` and never `ownerStopOf`. It writes `PUT /api/v1/hold-all` at most once each minute.
 - [ ] Add `PUT /hold-all` for the role `hold-mirror` only.
+- [ ] Run `flag app hold-sync` every minute on the host as a loop of the harness. It uses the client `flags-hold-mirror`. A test shows that `checked_at` stays under 5 minutes during a run, and that a stopped loop gives `HOLD_UNKNOWN` after 5 minutes.
 - [ ] Refuse every change that raises a stage when `checked_at` is older than 5 minutes or no row exists. The code is `HOLD_UNKNOWN`. `return` stays allowed.
 - [ ] Write the `hold_ceilings` rows in the transaction that first accepts a standing row with a new `since`.
 
@@ -252,7 +253,8 @@ The interim route of the comment of owner-main of 2026-12-16 stays as it is. Thi
 
 - [ ] Add the `staged` rollout kind to the flags manifest, and the field `source`. The kind `canary` stays refused.
 - [ ] Make the Undercurrent feature that Step 0 names read the flag through the BFF wrapper. Undercurrent is another repository, so the feature needs a template change and a lock bump.
-- [ ] Run the live proof in local with the fixture user of Step 2.
+- [ ] Post the stage 0 record before the advance to stage 1.
+- [ ] Run the live proof in local with a user that the run makes in a throwaway realm and deletes in the same run.
 
 Done when:
 
@@ -267,10 +269,11 @@ A local proof clears this step for local only. It does not clear kore-nonprod or
 After this step an app owner can hold the rollout of their own app. An agent can undo a change and restore a feature during `hold all`. The owner can stop all stage advances.
 
 - [ ] Add `POST /holds`, `DELETE /holds/{id}`, `retry`, `undo` and `restore`.
+- [ ] Add `POST /apps/{app}/flags/{flag}/import` and `DELETE /subjects/{subject_ref}`, the purge of one subject. Step 12 uses `import`.
 - [ ] Add the harness commands `flag app hold`, `resume`, `retry`, `return`, `undo`, `restore` and `status`. Each calls the service.
-- [ ] Let only the flag owner role, the platform agent or an operator release a hold. A lane agent releases only a hold that it placed.
-- [ ] Build the `restore` refusals in the order of the ADR, with the ceiling check and the digest check.
-- [ ] Build `undo` with its five refusals: `UNDO_NOT_LATEST`, `UNDO_KIND_REFUSED`, `UNDO_OF_UNDO`, `UNDO_REFUTED` and `UNDO_RAISES_EXPOSURE`. An undo that raises exposure works only while `hold all` stands, and then it gets the `restore` checks.
+- [ ] Follow the role table of [the flag service decision](../../docs/domains/app-flags/decisions/0291-feature-flagging-is-a-service-with-an-api-and-database-tables.md#who-may-call) for the release of a hold. A lane agent releases only a hold that a lane agent placed. Only an operator releases the hold of an operator. Only the owner's comment ends `hold all`.
+- [ ] Build the `restore` refusals with the codes of [Refusal codes](../../docs/domains/app-flags/decisions/0291-feature-flagging-is-a-service-with-an-api-and-database-tables.md#refusal-codes) in ADR 0291, with the ceiling check and the digest check.
+- [ ] Build `undo` with its five refusals in [Refusal codes](../../docs/domains/app-flags/decisions/0291-feature-flagging-is-a-service-with-an-api-and-database-tables.md#refusal-codes) in ADR 0291. An undo that raises exposure works only while `hold all` stands, and then it gets the `restore` checks.
 - [ ] Add the view of open notices and a notify-only alert for a notice open longer than 1 hour.
 - [ ] Add the "would return" line and write the later brief for an enforcing return, as the return rule says.
 - [ ] Do not count time under `hold all` toward the 7 day limit.
@@ -295,7 +298,7 @@ After this step the service supports all four stages, and each stage records cou
 - [ ] Hash the bucket from the flag key and the raw targeting key in memory only. Add the shared vectors file for the bucket hash. A change of the hash runs the old and the new hash on the vectors. A moved bucket fails the change unless an ADR accepts it.
 - [ ] Add the list of stages and the maximum percentage to the flags manifest and its parser. A test refuses a manifest with fewer than four stages for a staged flag.
 - [ ] Write the stage record as in the stage-record ADR. It holds the stage, the digest, the verdict, the counts of treated and control users and the counts of bad users in each. It holds counts and no identity. A new digest makes the earlier records of the flag invalid.
-- [ ] Write a stage 0 record before stage 1.
+- [ ] Write the stage 0 record in the same form. Step 7 posts the first one by hand.
 - [ ] Take the treated set from the service read call. The service keeps no per-user evaluation log.
 - [ ] Apply the three hard rules at any size. A failed first or third rule gives the verdict refuted. The second rule, no data, waits and never gives refuted.
 - [ ] From the percentage stage on, check the sample ratio with an exact binomial test at alpha 0.001. It needs at least 8 expected users in each group.
@@ -323,6 +326,7 @@ Done when:
 
 After this step the service runs on kore-nonprod and its tables survive a loss.
 
+- [ ] Declare the Keycloak clients and the API key of the service for kore-nonprod through Identity in git. Argo CD applies them. No agent creates them by hand.
 - [ ] Turn on the platform flag `flag-service` on kore-nonprod only through `harness flag activate`, after a recorded live-run outcome.
 - [ ] Turn on `database-backups` for the flag database and point it at a real target. The present target is the placeholder `https://s3.example.com`.
 - [ ] Run one restore proof. The row counts and the last `row_hash` must be equal before and after.
@@ -336,7 +340,7 @@ Done when: a restore proof on kore-nonprod shows equal row counts and an equal l
 After this step a signed-in test user sees a feature on kore-nonprod that the service turned on for that user. No other user sees it.
 
 - [ ] Wait for the test user mechanism of `undercurrent-lead`. This plan builds none of it.
-- [ ] Run the live proof with a test user, under [The Test User](#the-test-user). The proof names the user by its opaque identifier only.
+- [ ] Run the live proof with a test user, under [The Test User](#the-test-user). It is a live check on kore-nonprod. It goes through owner-relay, and the run takes the lease in `~/lanes/SPLIT.md` first. The proof names the user by the first 12 characters of its `subject_ref`.
 - [ ] Record the proof as a stage record with the source `live-run`. The service accepts it for stage 1 on kore-nonprod only.
 
 Done when:
@@ -398,6 +402,9 @@ These items have no step. Each needs the owner.
 Each item below says what version 1 does until someone answers it, or which step settles it. An item that holds back part of a step names that part. Step 0 waits for no item.
 
 - **The charter text.** The charter drops the line "No network flag service". The owner accepted the earlier text, so the owner decides again. Owner-main asks for the yes.
+- **The proof gate checks form only.** The service checks that a confirmed record exists, its form and its verdict. It cannot check that the counts are true. The platform agent owns that.
+- **A return reaches an app late.** A return can take up to 15 minutes to reach an app that cannot reach the service. The stage clock does not cover that case.
+- **Bad or missing data.** The rule of owner-main says that bad or missing data keeps the last good state. A rejected read reads off at once. This covers a 400, 401, 403 or 404 answer, a type mismatch and a missing key. A failed read keeps the last good state for 15 minutes. The owner decides whether this stays.
 - **The reading of Part B.** Owner-main read "yes agents can turn feature back on and off" as the rule in the hold ADR. The ADR also says that `restore` needs no new proof and no new clock while the digest stays the same. The owner can correct the reading.
 - **The fail-closed sentence.** If the principles review refuses the named exception, the sentence of [Fail closed](../../docs/principles/platform/fail-closed.md) changes through that review.
 - **A Keycloak client.** A client in our own realm is not an account in the sense of [The owner keeps only money](../../docs/decisions/0222-the-owner-keeps-only-money.md). This is the reading of an advisor, and the lead and the owner can still correct it.
@@ -488,7 +495,7 @@ The challenger made eleven side findings. The ADR and this plan answer them:
 - A 400, a 404 and a type-mismatch answer read off at once. The ADR names this change to "bad or missing data keeps the last good state".
 - Part B needs no new proof while the digest stays the same. This stays an owner question.
 - The service stores a keyed hash and never a raw subject. The service alone sees the raw key in memory.
-- The test user is nonprod only. Local uses a fixture user.
+- The test user is nonprod only. Local uses a user that the run makes and deletes.
 - Backups expire after 14 days under the backup ADR. The history is the only proof of past stages, so a restorable backup is a start condition for any real flag.
 - The service turns an app flag on without the judge, so the service holds the gate.
 - The roles are one list in the ADR. The fail-closed reading is one named exception.

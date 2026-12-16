@@ -70,9 +70,9 @@ Version 1 has ten calls. The two reads count as two:
 - `PUT /hold-all` carries the state of `hold all`.
 - `POST /ofrep/v1/evaluate/flags/{key}` evaluates one flag for one user.
 
-The next step adds `hold`, `resume`, `retry`, `undo`, `restore` and the purge of one subject, then the audience kinds group and percentage.
+The next step adds `hold`, `resume`, `retry`, `undo` and `restore`. It also adds `POST /apps/{app}/flags/{flag}/import` and `DELETE /subjects/{subject_ref}` for the purge of one subject. Then it adds the audience kinds group and percentage.
 
-Every write takes an `Idempotency-Key` and, for a stage change, a `base_revision`. The same key with the same body returns the stored result. The same key with another body gives 409. Every refusal has the shape `{code, message, retry, detail}`.
+Every write takes an `Idempotency-Key` and a `reason`, `declare` and the audience calls included. The call `PUT /hold-all` carries the URL of the comment as its reason. A stage change also takes a `base_revision`. The same key with the same body returns the stored result. The same key with another body gives 409. Every refusal has the shape `{code, message, retry, detail}`.
 
 ### Who may call
 
@@ -92,11 +92,11 @@ This table is the only role list. Every other file points to it.
 | `declare`, stage record, audience, `advance`, `import` | yes | no | no |
 | `return`, `retry` | yes | yes | `return` only |
 | place a hold | yes | yes | yes |
-| release a hold, `resume` | yes | yes | yes |
+| release a hold, `resume` | a hold that an agent placed | a hold that a `lane-agent` placed | any hold except `hold all` |
 | `restore`, and an `undo` that raises exposure | no | yes | yes |
 | `undo` that lowers or keeps exposure | yes | yes | yes |
 
-The service proves the client and not the lane. So in version 1 any `lane-agent` client acts as the flag owner role of any flag. The `owner` field of `flags.yaml` is a record and grants nothing. The ADRs that say "only the flag owner role" read with this limit. A later brief may key the role to the `owner` field.
+Only the owner's comment ends `hold all`. The service proves the client and not the lane. So in version 1 any `lane-agent` client acts as the flag owner role of any flag. The `owner` field of `flags.yaml` is a record and grants nothing. The ADRs that say "only the flag owner role" read with this limit. A later brief may key the role to the `owner` field.
 
 Each agent role has one Keycloak client in the platform realm. The client uses the client-credentials grant, and its secret sits in the host's sops store. The launch wrapper mints the token. The agent never holds the cluster secret store.
 
@@ -109,10 +109,10 @@ A Keycloak client in our own realm commits no money, so it is not an account in 
 Six tables, in one schema that only the service owns:
 
 - `flags` holds the declaration reference, the stage, the percentage, the digest, the revision and the stage clock.
-- `audiences` holds the named users and the members of a named group, each as a keyed hash, with an end time.
+- `audiences` holds the named users and the members of a named group, each as a keyed hash, with an end time and the field `is_test_user`.
 - `stage_records` holds each stage proof: counts, checks and the verdict. It only accepts inserts.
 - `holds` holds each hold of a flag, an app, or `hold all`.
-- `hold_ceilings` holds the stage and the percentage that each flag had when a `hold all` began. The service writes it once.
+- `hold_ceilings` holds the stage and the percentage that each flag had at the start time of a `hold all`. The service writes it once.
 - `changes` holds each change with who, when, why, the proof and a hash of the row before. It only accepts inserts.
 
 A trigger refuses UPDATE, DELETE and TRUNCATE on `changes` and `stage_records`. The code holds no such statement. `database-role-split` is off in every environment today. Until it turns on, the owner role can drop the trigger, and the hash chain shows it. When the flag turns on, the service moves to a role that holds only inserts and reads.
@@ -123,7 +123,9 @@ The idempotency keys, the request hashes and the stored results live in the rows
 
 ### The subject
 
-The app sends the subject identifier as the targeting key and nothing else. The service keeps only a keyed hash of it, with a key that only the service holds. The service uses the raw key in memory to compute a percentage bucket. No table, log, trace or URL holds a raw subject. A named user leaves `audiences` at the end time, at 30 days at most, or at once by an explicit purge.
+The app sends the subject identifier as the targeting key and nothing else. The service keeps only a keyed hash of it, with a key that only the service holds.
+
+That hash is the `subject_ref`, an HMAC-SHA-256 value. A document names a subject only by the first 12 characters of its `subject_ref`, and never by the raw identifier. The service uses the raw key in memory to compute a percentage bucket. No table, log, trace or URL holds a raw subject. A named user leaves `audiences` at the end time, at 30 days at most, or at once by an explicit purge.
 
 ### What the service refuses
 
@@ -131,7 +133,7 @@ The service holds the proof gate.
 
 The platform agent still computes the verdict from platform evidence and posts the stage record. The service checks the poster, the form, the digest and the hard rules. It recomputes the verdict and refuses a record whose verdict differs.
 
-The harness and the service each implement the three hard rules, and one shared vectors file tests both. The service checks only the form of the fields `source`, `Confirmed by` and the hash of the nonprod record. It cannot check that an owner waiver exists or that a confirmer is a real login. The platform agent owns that, as it owns the counts.
+The harness and the service each implement the three hard rules, and one shared vectors file tests both. The service checks only the form of the fields `source`, `Confirmed by` and the hash of the nonprod record. The service checks that a confirmed record exists, its form and its verdict. It cannot check that the counts are true, that an owner waiver exists or that a confirmer is a real login. The platform agent owns that. The plan lists the limit in What Stays Open.
 
 `advance` refuses with a code when any of these holds:
 
@@ -146,9 +148,31 @@ The harness and the service each implement the three hard rules, and one shared 
 - The stage lasted less than 24 hours.
 - The audience, the percentage or the statistical check is missing.
 
-The codes are `ROLE_REFUSED`, `REVISION_MISMATCH`, `FLAG_EXPIRED`, `STAGE_NOT_NEXT`, `HOLD_FLAG`, `HOLD_APP`, `HOLD_ALL`, `HOLD_UNKNOWN`, `NO_CONFIRMED_RECORD`, `SOURCE_REFUSED`, `STAGE_TOO_SHORT` and `AUDIENCE_INCOMPLETE`, in the order of the list. `restore` adds `RESTORE_NO_HOLD`, `HOLD_ALL_NO_CEILING`, `HOLD_ALL_ABOVE_CEILING` and `HOLD_ALL_DIGEST`. One list of codes holds for every call. A flag hold, an app hold and `hold all` each have their own code.
+The codes of `advance` are in the order of the list: `ROLE_REFUSED`, `REVISION_MISMATCH`, `FLAG_EXPIRED`, `STAGE_NOT_NEXT`, `HOLD_FLAG`, `HOLD_APP`, `HOLD_ALL`, `HOLD_UNKNOWN`, `NO_CONFIRMED_RECORD`, `SOURCE_REFUSED`, `STAGE_TOO_SHORT` and `AUDIENCE_INCOMPLETE`. The section [Refusal codes](#refusal-codes) holds the codes of the other calls.
 
 A `return` needs a reason and no proof. A hold never blocks a `return`, and an unreadable hold never blocks it. The service never makes a `return` by itself.
+
+### Refusal codes
+
+This list is complete for version 1. Every other file links to it.
+
+- Every call: `IDEMPOTENCY_CONFLICT`, `REVISION_MISMATCH`, `ROLE_REFUSED`.
+- `advance`: the twelve codes in the list above.
+- `return`: `RETURN_NOT_BACK` when the `to_stage` or the percentage is not lower.
+- `undo`:
+  - `UNDO_NOT_LATEST` when the change is not the latest change of the flag.
+  - `UNDO_KIND_REFUSED` when the latest change is not an `advance`, a `return`, a `retry` or an audience change.
+  - `UNDO_OF_UNDO` when the latest change is an `undo`.
+  - `UNDO_REFUTED` when the restored stage has a refuted record for this digest.
+  - `UNDO_RAISES_EXPOSURE` when the undo raises exposure and no `hold all` stands.
+- `restore`:
+  - `RESTORE_NO_HOLD` when no `hold all` stands.
+  - `HOLD_UNKNOWN`, `HOLD_FLAG` and `HOLD_APP` when the hold state is unknown or a hold stands.
+  - `HOLD_ALL_NO_CEILING`, `HOLD_ALL_ABOVE_CEILING` and `HOLD_ALL_DIGEST` for the ceiling and the digest.
+  - `NO_CONFIRMED_RECORD` when no confirmed record exists for the target stage.
+  - `RESTORE_REFUTED` when the target stage has a refuted record.
+- A test user: `TEST_USER_IN_PROD` for an entry in production, and `TEST_USER_END_TOO_LONG` for an end time over one hour. The field `is_test_user` of the table `audiences` marks a test user.
+- During `hold all`: `HOLD_ALL` for `declare`, `retry`, `import` and an audience change that raises exposure.
 
 ### Undo
 
@@ -169,7 +193,7 @@ The owner's words "yes agents can turn feature back on and off" give `hold all` 
 - `restore` goes up to the stored percentage of the stage and never past it.
 - Outside `hold all` nothing changes.
 
-The service writes the ceiling in `hold_ceilings` when it first accepts a standing row with a new start time. The ceiling is the lower of the stage at the start time and the current stage. A flag with no history before the start time has ceiling 0.
+The service writes the ceiling in `hold_ceilings` when it first accepts a standing row with a new start time. The ceiling is the stage and the percentage that the flag had at the start time of the hold. The service reads both from the table `changes`. A flag that was off at that time has ceiling 0.
 
 A second `hold all` inside a standing one never raises a ceiling. The row of `hold all` can be up to 5 minutes old, so an `advance` in that window can pass. Such a flag ends above its ceiling, and a restore cannot reach it. No ceiling rises.
 
@@ -183,13 +207,15 @@ A second `hold all` inside a standing one never raises a ceiling. The row of `ho
 - The target stage is above the ceiling.
 - The digest changed since the hold began.
 
-`restore` needs the confirmed stage records that already let the flag reach that stage. It needs no new record and no new 24 hour clock. While `hold all` stands, the service refuses `declare`, `advance`, `retry`, `import` and each audience change that raises exposure. A larger percentage raises exposure.
+`restore` needs the confirmed stage records that already let the flag reach that stage. It refuses a stage with a refuted record with `RESTORE_REFUTED`. It needs no new record and no new 24 hour clock. While `hold all` stands, the service refuses `declare`, `advance`, `retry`, `import` and each audience change that raises exposure. A larger percentage raises exposure.
 
 When the service cannot tell whether `hold all` stands, it refuses every change that raises a stage. It still accepts a change that lowers one.
 
 ### The stage clock
 
-A stage clock starts when the service commits the stage change, plus the longest time an app keeps an answer without asking the service. That time is 30 seconds. The read call returns it. The 24 hour minimum and the 7 day maximum count from that moment. Time while `hold all` stands does not count toward the 7 day limit. The Argo CD revision, the ConfigMap hash and the 90 second wait no longer apply.
+A stage clock starts when the service commits the stage change, plus the longest time an app keeps an answer without asking the service. That time is 30 seconds. The read call returns it.
+
+ The 24 hour minimum and the 7 day maximum count from that moment. Time while `hold all` stands does not count toward the 7 day limit. A `return` can take up to 15 minutes to reach an app that cannot reach the service. The stage clock does not cover that case. The Argo CD revision, the ConfigMap hash and the 90 second wait no longer apply.
 
 ### How an app reads
 
@@ -211,7 +237,7 @@ While the service is down, an agent cannot turn a feature off through the API. T
 
 ### Test users
 
-The owner's words "yes agents can use a temp user" give the proof of one named user a real user on kore-nonprod. The rules are the owner's:
+The owner's words "yes agents can use a temp user" give the proof of one named user a real user on kore-nonprod. Owner-main read the words as these rules, and the owner can still correct the reading:
 
 - One user for one proof, on kore-nonprod only. Production has none.
 - The user has the least role that the proof needs.
@@ -250,7 +276,11 @@ The platform's own flags keep their overlay booleans and `harness flag activate`
 
 The four stages stay: one named user, one named group, a percentage of users, all users.
 
-A stage lasts at least 24 hours and at most 7 days. Each stage needs its proof. A refuted stage waits for a recorded retry. A bad or missing answer keeps the last good state, for 15 minutes at most. No customer identity appears in a public place. A canary that splits traffic stays refused.
+A stage lasts at least 24 hours and at most 7 days.
+
+Each stage needs its proof.
+
+A refuted stage waits for a recorded retry. A failed read keeps the last good state for 15 minutes at most. A rejected read reads off at once. [How an app reads](#how-an-app-reads) says more. No customer identity appears in a public place. A canary that splits traffic stays refused.
 
 ## The lines that this ADR replaces
 
