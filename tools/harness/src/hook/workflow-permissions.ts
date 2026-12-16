@@ -1,10 +1,7 @@
 import { join } from "node:path";
 import { CommandError, type FileSystem } from "../runtime/index.js";
 import { localFlagOn } from "./guard-local-flag.js";
-import {
-  cockpitJobProblems,
-  cockpitTriggerProblems,
-} from "./workflow-permissions-cockpit.js";
+import * as cockpit from "./workflow-permissions-cockpit.js";
 import { evidenceWorkflowProblems } from "./workflow-evidence-steps.js";
 import { evidenceJobProblems } from "./workflow-permissions-evidence.js";
 import { onValueProblems } from "./workflow-permissions-on.js";
@@ -266,13 +263,13 @@ function fileProblems(
       ? triggers(workflow["on"] ?? workflow["true"])
       : null;
   problems.push(
-    ...cockpitTriggerProblems(file, workflow["on"] ?? workflow["true"]),
+    ...cockpit.cockpitTriggerProblems(file, workflow["on"] ?? workflow["true"]),
   );
   const jobs = isMap(workflow["jobs"]) ? workflow["jobs"] : {};
   for (const [name, job] of Object.entries(jobs)) {
     problems.push(
       ...(evidenceJobProblems(file, name, job, on) ??
-        cockpitJobProblems(file, name, job) ??
+        cockpit.cockpitJobProblems(file, name, job) ??
         jobProblems(file, name, job, on)),
     );
   }
