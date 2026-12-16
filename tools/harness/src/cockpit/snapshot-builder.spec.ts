@@ -137,6 +137,30 @@ describe("buildSnapshot puts the plan block into the snapshot before the idea ro
   });
 });
 
+describe("buildSnapshot gives each plan step its alias", () => {
+  it("gives a step with a ticket the ticket number as its alias, whether the step is done or open", () => {
+    const [plan] = buildSnapshot(input()).plans;
+    expect(plan?.steps.map((step) => step.alias)).toEqual(["1001", "1002"]);
+  });
+
+  it("gives a step with no ticket its title as its alias", () => {
+    const text = `${PLAN_TEXT}\n### Prove it\n\n- [ ] Write the proof\n`;
+    const [plan] = buildSnapshot(
+      input({ plans: [{ service: "demo", planFile: "demo.md", text }] }),
+    ).plans;
+    expect(plan?.steps.at(-1)?.alias).toBe("Prove it");
+  });
+
+  it("refuses a step whose alias holds a token, and names the alias field", () => {
+    const text = `${PLAN_TEXT}\n### Prove it with ghp_example1234\n\n- [ ] Write the proof\n`;
+    expect(() =>
+      buildSnapshot(
+        input({ plans: [{ service: "demo", planFile: "demo.md", text }] }),
+      ),
+    ).toThrow(/\$\.plans\[0\]\.steps\[2\]\.alias/u);
+  });
+});
+
 describe("isCockpitSnapshot checks a value against the snapshot contract", () => {
   it("accepts the plan-undercurrent fixture", () => {
     expect(isCockpitSnapshot(fixture("plan-undercurrent"))).toBe(true);
