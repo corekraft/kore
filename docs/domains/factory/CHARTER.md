@@ -310,10 +310,9 @@ questions).
 
 ## Invariants
 
-- **A role starts as an agent session from its definition.** A role terminal
-  starts as hc from its definition, with the environment that names its sender
-  ([Safety principles](../../principles/safety/README.md), Role terminals start as hc terminals;
-  [Agent sessions follow hc's model behind a Terminals port](decisions/0178-agent-sessions-follow-hc-s-model-behind-a-terminals-port.md#decision)).
+- **A role starts as an agent session from its definition.** A role starts
+  through `session spawn`, with the environment that names its sender
+  ([Agent sessions follow hc's model behind a Terminals port](decisions/0178-agent-sessions-follow-hc-s-model-behind-a-terminals-port.md#decision)).
 - **Only the judge's identity merges.** Writers and the judge have separate
   identities, each with only what its role needs
   ([Containment comes from identities and a sandbox, not role guards](decisions/0091-containment-comes-from-identities-and-a-sandbox-not-role-guards.md#decision)).
@@ -336,9 +335,15 @@ questions).
   [The orchestrator asks the advisor when no rule picks the next step](decisions/0186-the-orchestrator-asks-the-advisor-when-no-rule-picks-the-next-step.md#decision)).
 - **The harness bundle is built, never committed.**
   ([The harness bundle is a build output, not a committed file](decisions/0092-the-harness-bundle-is-a-build-output-not-a-committed-file.md#decision)).
-- **Every agent message names its sender.** A GitHub comment that a harness
-  command writes starts with a sender line
-  ([Safety principles](../../principles/safety/README.md), Every agent message names its sender).
+- **Every agent message names its sender.** A message between sessions carries
+  hc's tag, `<hc from="<terminal> <name>">`, which hc adds. A GitHub text that a
+  harness command writes starts with a `sender: <role> <session> (<command>)`
+  line, which the command takes from the spawn environment. A message with
+  neither is the owner's. A tag or a sender line is never an approval
+  ([Agent sessions follow hc's model behind a Terminals port](decisions/0178-agent-sessions-follow-hc-s-model-behind-a-terminals-port.md#decision)).
+- **A session closes only the terminals it started.** It closes each one after
+  it records the report. The scheduled reboot window is the one exception
+  ([The scheduled reboot window stops other sessions' terminals after a notice and a grace period](decisions/0234-the-scheduled-reboot-window-stops-other-sessions-terminals-after-a-notice-and-a-grace-period.md#decision)).
 - **Developer tooling is no behaviour change for the judge.**
   ([The judge precheck treats developer tooling as no behaviour change](decisions/0099-the-judge-precheck-treats-developer-tooling-as-no-behaviour-change.md#decision)).
 - **The secret scan reads only the commits a pull request adds.**
