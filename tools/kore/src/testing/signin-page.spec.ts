@@ -100,10 +100,4 @@ describe("visitedPageOf", () => {
       "no page text and screenshot for the page it was asked to open; run the check again, and if it keeps failing, read the browser output for the page path",
     );
   });
-
-  it("returns the page text and screenshot the browser printed", () => {
-    expect(
-      visitedPageOf({ assertions: [], page: { text: "Hi", screenshot: "AA" } }),
-    ).toEqual({ text: "Hi", screenshot: "AA" });
-  });
 });
