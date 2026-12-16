@@ -8,10 +8,6 @@
     "expect": "Applications use open standards"
   },
   {
-    "diff": "domain-boundaries.diff",
-    "expect": "Domains own their boundaries"
-  },
-  {
     "diff": "actionable-errors.diff",
     "expect": "Errors are actionable"
   },

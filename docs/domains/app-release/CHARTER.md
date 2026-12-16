@@ -163,14 +163,13 @@ request, unless it restates a rule cited beside it.
 - **Validated before any render.** A release file is schema-checked before
   anything renders or reaches a cluster, and a bad digest is refused, naming the
   file and the fix
-  ([AGENTS.md](../../principles/code/README.md), Errors are actionable).
+  ([Platform agent principles](../../principles/platform-agents/README.md), An agent is a first-class user).
 - **A deploy is done only when Healthy.** A delivered Application counts only
   once it is Synced and Healthy
   ([Platform principles](../../principles/platform/README.md), It just works).
 - **Side effects through the runner.** The delivery code reaches `gh`, cosign,
   crane and `kubectl` only through the injectable runner, so every rule is
-  testable without a cluster
-  ([Code principles](../../principles/code/README.md), Side effects behind an interface).
+  testable without a cluster.
 - **Provider-neutral.** The ApplicationSet and the release file name no provider;
   provider specifics live in the environment overlay
   ([Platform principles](../../principles/platform/README.md), Applications use

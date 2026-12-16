@@ -230,8 +230,7 @@ items.
   [Gatekeeper policy families ship in audit mode, tested with gator](../policy/decisions/0017-gatekeeper-policy-families-audit-first.md#decision)).
 - **Upstream tools do the work.** `sops`, `kubectl` and External Secrets
   Operator decrypt, apply and materialise, through the one injectable runner;
-  kore streams between them
-  ([Code principles](../../principles/code/README.md), Side effects behind an interface).
+  kore streams between them.
 - **Pinned.** External Secrets and OpenBao run at exact chart versions and
   images by digest ([Platform principles](../../principles/platform/README.md), Pin everything;
   Deploy often from one trusted release).
