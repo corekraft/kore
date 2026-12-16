@@ -46,3 +46,35 @@ _Avoid_: Last updated
 **Verdict**:
 The one word above all cards: All well, Needs you, Needs attention or No data. A fresh bad state wins over missing data. It is No data only when nothing fresh is wrong and a source is stale or missing. Needs you shows only for a money ask.
 _Avoid_: Health score, status
+
+**Plan view**:
+The first part of a card. It shows the plan of the service as a purpose line and the steps in order. Each step has one state word: Done, Now, Blocked, Next or Later. It shows no ticket count.
+_Avoid_: Roadmap, progress bar
+
+**Subject key**:
+The opaque key of an idea, a plan or a step. The BFF mints it once, at first sight. It stays when a title, an order or a flag changes.
+_Avoid_: Id, slug
+
+**Alias**:
+Another handle of a subject: an idea file number, a plan file name, a flag name, a ticket number or a title. An observation joins a subject when any alias matches.
+_Avoid_: Name
+
+**Record**:
+One append-only line in the database of Undercurrent. It has a subject key, a kind, a versioned body, a time, a source link and the version it speaks of. A correction is a new record that names the record it replaces.
+_Avoid_: Row, entry, log line
+
+**Latest view**:
+The current state of each subject, read from the records. It is a view and not a stored overwrite.
+_Avoid_: Current table, snapshot store
+
+**Change mark**:
+A short mark on a subject that shows that its record changed in the last seven days. One click shows the change record: what changed, when, the source text and a link.
+_Avoid_: Change log, audit trail
+
+**Proof record**:
+A record that proves that an idea changed, a step finished, a flag became active or an app stayed up. It is proof only while it is append-only, and it shows unbacked until a tested restore holds.
+_Avoid_: Evidence row
+
+**Unbacked**:
+The state of a proof record when the database has no fresh backup with a tested restore. The one-click detail says so.
+_Avoid_: Unprotected

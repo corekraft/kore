@@ -432,7 +432,7 @@ terms today:
   [root glossary](../../GLOSSARY.md#delivery-loop).
 - **Flags:** feature flag, environment flag, harness flag, flag manifest, proof
   run, retirement, defined in [Flags](flags.md).
-- **Cockpit:** cockpit, registered service, snapshot, publisher, glance stage, activation cell, uptime state, as-of stamp, verdict, defined in [Cockpit](cockpit.md).
+- **Cockpit:** cockpit, registered service, snapshot, publisher, glance stage, activation cell, uptime state, as-of stamp, verdict, plan view, subject key, alias, record, latest view, change mark, proof record, unbacked, defined in [Cockpit](cockpit.md).
 - **Work graph:** shape, needed-to-build edge, needed-to-prove edge, hot-file
   edge, contract test and merge queue, defined below under
   [Work graph](#work-graph).

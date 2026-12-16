@@ -1,6 +1,6 @@
 ---
 status: active
-summary: Drafted 2026-12-16 from the cockpit grilling. Six slices build the Undercurrent cockpit: the snapshot contract and verdict, the ingest route, the idea and activation publisher, the uptime publisher, the deploy proof and the lanes view. The activation source sits behind one interface, and no slice builds a feature flagging system.
+summary: Drafted 2026-12-16 from the cockpit grilling. Eleven steps build the Undercurrent cockpit. The cockpit shows its own plan first, then keeps history in append-only records, then adds the idea, activation, uptime, deploy proof and lane views. The activation source sits behind one interface, and no step builds a feature flagging system.
 last-verified: 2026-12-16
 ---
 
@@ -12,7 +12,9 @@ Undercurrent becomes mission control for each registered service. The owner sees
 
 The terms are in [Cockpit](../../docs/domains/cockpit.md). Two issues set the target. The first is [Undercurrent shows idea progress, feature activation state and uptime through continuous updates](https://github.com/corekraft/kore/issues/5700). The second, for the lanes slice, is [feat(undercurrent): show every lane's goal, blockers and open asks in the app as an owner monitor](https://github.com/corekraft/kore/issues/5181).
 
-The owner decided on 2026-12-15 that the agents have full autonomy over the design, the plan, the tickets and the build. The advisor settles each open choice. The owner keeps only money and the holds. The owner holds release 0.71.0, `platform up` on kore-prod and any run on kore-vps. A feature flagging system comes later, and this plan files no ticket for it.
+The owner decided on 2026-12-15 that the agents have full autonomy over the design, the plan, the tickets and the build. The advisor settles each open choice. The owner keeps only money and the holds. The owner holds release 0.71.0, `platform up` on kore-prod and any run on kore-vps. The owner approved Cloudflare R2 only inside its free allowance. A feature flagging system comes later, and this plan files no ticket for it.
+
+The cockpit is its own first target. The owner decided that it shows the plan of Undercurrent through its build, with the plan as the first thing on the card. The plan reader treats every service the same way, and Undercurrent has no special case.
 
 The owner named a function beside a service and a feature. A function has no record today, so it is not a unit yet. The snapshot carries a nullable group field for each feature, and the screen does not show it. A function can become that group later without a rewrite. The advisor made this choice, and the owner did not ask for it.
 
@@ -24,6 +26,9 @@ The owner named a function beside a service and a feature. A function has no rec
 - Activation state comes from one interface. Its first source reads the flag manifest, the environment overlays and the idea records. The later flag system replaces that source, and the screen does not change.
 - Each slice ships behind a flag in the existing flag manifest, with no new flag code. The flag stays off until a live run proves the slice.
 - A field in the snapshot holds at most 80 characters. No field holds a list of sentences.
+- Nothing is overwritten. A change is a new record, and the old record stays. The screen shows a change mark for seven days.
+- A record is the only proof of something only after a fresh backup and a tested restore. Until then the proof shows unbacked.
+- The first data is the own plan of Undercurrent. Every step before the live ingest renders it from a snapshot file.
 
 ## Steps
 
@@ -31,82 +36,144 @@ The owner named a function beside a service and a feature. A function has no rec
 
 These items have no writer ticket. A researcher or the advisor finishes each one and records the answer on its ticket. Each ticket that needs an answer waits for it.
 
-- [ ] R1: A researcher reads the app repository and reports three facts. Does a machine write route exist? Does a snapshot table exist? Does sign-in work on nonprod and prod?
-- [ ] R2: The advisor decides the credential source for each publisher. The Action in the Kore repository uses a repository secret. The in-cluster uptime publisher needs a secret in its namespace, so the decision checks whether the sealed-secrets flag is on there. If OpenBao is not live, the first run uses local with the sops credential.
-- [ ] R3: The advisor decides the uptime route. The publisher runs in the cluster, beside the log reader, and Argo CD delivers it. The agent host gets no kubeconfig. This plan records that decision.
+- [ ] [decision(undercurrent): report the write route, the snapshot table and the sign-in state of the app](https://github.com/corekraft/kore/issues/5735)
+- [ ] [decision(undercurrent): choose the credential source for each snapshot publisher](https://github.com/corekraft/kore/issues/5736)
+- [ ] [decision(undercurrent): record the uptime route as an in-cluster publisher delivered by Argo CD](https://github.com/corekraft/kore/issues/5737)
+- [ ] [decision(undercurrent): record the stable key, the alias rules and the record model as an ADR](https://github.com/corekraft/kore/issues/5783)
 
-Done when: each item has a comment with its answer and evidence, and no owner step is necessary.
+Done when: each item has a comment with its answer and evidence, and no owner step is necessary. R1 also reports the backup state of the app database.
 
-### Step 1: Snapshot Contract And Verdict
+### Step 1: Snapshot Contract With Plans And Records
 
-- [ ] A JSON schema for the snapshot refuses unknown fields and caps the size. A fixture snapshot of each state comes with it, so the screen needs no backend.
-- [ ] A redaction check rejects a token, a key and a private path.
-- [ ] A pure function turns a snapshot into the verdict and at most three look-first items.
-- [ ] A fresh bad state wins over missing data. The verdict is No data only when nothing fresh is wrong and a source is stale or missing.
-- [ ] A test holds this: prod down plus a stale idea source gives Needs attention with the outage first.
+- [ ] [feat(undercurrent): define the cockpit snapshot schema and its fixtures](https://github.com/corekraft/kore/issues/5738)
+- [ ] [feat(undercurrent): refuse a token, a key or a private path in a snapshot](https://github.com/corekraft/kore/issues/5739)
+- [ ] [feat(undercurrent): turn a snapshot into a verdict and three look-first items](https://github.com/corekraft/kore/issues/5740)
+- [ ] [feat(undercurrent): define the activation interface with a fake](https://github.com/corekraft/kore/issues/5741)
 
-Done when: the tests pass, and each later step can build against the fixtures.
+Done when: the tests pass, and each later step builds against the fixtures. The schema holds the plans, the five glance stages and the record fields. A test holds this: prod down plus a stale idea source gives Needs attention with the outage first.
 
-### Step 2: The Screen Against A Fixture
+### Step 2: The Plan View, From A File
 
-These tickets need only Step 1. They start at once and wait for no backend.
+The plan view is the top of each card. It shows the purpose line, the steps in order with Done, Now, Blocked, Next and Later, and the line Now: X. Next: Y. These tickets need only Step 1. They start at once and wait for no backend.
 
-- [ ] The summary bar and the card shell with the grey rules.
-- [ ] The five glance stages and the state words for each idea.
-- [ ] The activation grid with the plain cell words.
-- [ ] The uptime chip, the 14-day strip and the deploy-proof chip.
+- [ ] [feat(undercurrent): read a plan file into steps with state words](https://github.com/corekraft/kore/issues/5784)
+- [ ] [feat(kore): add the optional plan field to the service record and load the plan of each service](https://github.com/corekraft/kore/issues/5785)
+- [ ] [feat(undercurrent): show the card shell with the as-of stamps and the grey rules](https://github.com/corekraft/kore/issues/5742)
+- [ ] [feat(undercurrent): show the plan view at the top of each card](https://github.com/corekraft/kore/issues/5786)
+- [ ] [feat(undercurrent): render the cockpit from a snapshot file when the ingest route is not live](https://github.com/corekraft/kore/issues/5787)
+- [ ] [test(undercurrent): read the plan of a second service with no new code](https://github.com/corekraft/kore/issues/5788)
+- [ ] [test(undercurrent): show the own plan of Undercurrent on the screen from a real snapshot](https://github.com/corekraft/kore/issues/5789)
 
-Done when: each part renders from the fixtures, and a fixture with no data shows grey.
+Done when: the screen shows the real plan of Undercurrent from a snapshot file made by a hand run. A second plan needs no new code.
 
-### Step 3: Ingest Route
+### Step 3: Use It
 
-- [ ] One POST route checks the service credential and refuses a post without it.
-- [ ] The route checks the snapshot against the schema and stores the latest snapshot.
-- [ ] The route applies a rate limit.
-- [ ] One GET route returns the latest snapshot to a signed-in browser. It holds no credential.
-- [ ] The screen reads the GET route.
+- [ ] [docs(factory): the lane reports with the cockpit and files a screen fault as a ticket](https://github.com/corekraft/kore/issues/5790)
 
-Done when: a live run on kore-nonprod shows a posted snapshot on the screen, and a post without the credential fails.
+Done when: the lane reports with the cockpit, and each fault on the screen becomes a ticket.
 
-### Step 4: Idea And Activation Publisher
+### Step 4: Records And Ingest
 
-- [ ] A reader turns idea files, labels and outcomes into nine stages.
-- [ ] A reader gives the activation cells behind the one activation interface.
-- [ ] The since-date of an active cell comes from the commit date in git.
-- [ ] A GitHub Action posts the snapshot every 15 minutes and on each push to main.
+- [ ] [feat(undercurrent): add the append-only record tables, the latest view and the refusal of update and delete](https://github.com/corekraft/kore/issues/5791)
+- [ ] [feat(undercurrent): resolve aliases into a subject key and mint a key once](https://github.com/corekraft/kore/issues/5792)
+- [ ] [feat(undercurrent): refuse an ingest post that has no service credential](https://github.com/corekraft/kore/issues/5748)
+- [ ] [feat(undercurrent): check an ingest post against the schema and store the latest snapshot](https://github.com/corekraft/kore/issues/5749)
+- [ ] [feat(undercurrent): append records only for subjects that changed](https://github.com/corekraft/kore/issues/5793)
+- [ ] [feat(undercurrent): rate limit the ingest route](https://github.com/corekraft/kore/issues/5750)
+- [ ] [feat(undercurrent): add the snapshot read route](https://github.com/corekraft/kore/issues/5751)
+- [ ] [feat(undercurrent): make the screen read the snapshot route](https://github.com/corekraft/kore/issues/5752)
+- [ ] [test(undercurrent): prove the snapshot route on kore-nonprod](https://github.com/corekraft/kore/issues/5753)
+- [ ] [test(undercurrent): prove the history survives a restart, a redeploy and a schema change](https://github.com/corekraft/kore/issues/5800)
+
+Done when: a live run on kore-nonprod shows a posted snapshot on the screen. A post without the credential fails. The history survives a restart, a redeploy and a schema change.
+
+### Step 5: Change Marks And History
+
+- [ ] [feat(undercurrent): write a change record when a subject changed](https://github.com/corekraft/kore/issues/5794)
+- [ ] [feat(undercurrent): show the change mark and its detail](https://github.com/corekraft/kore/issues/5795)
+- [ ] [feat(undercurrent): keep a dropped or replaced idea findable with its successor](https://github.com/corekraft/kore/issues/5796)
+
+Done when: a changed idea shows a short mark for seven days, with the old and the new text one click away. A dropped or replaced idea stays findable with its successor.
+
+### Step 6: The Other Views And The Publishers
+
+- [ ] [feat(undercurrent): show the summary bar with the verdict](https://github.com/corekraft/kore/issues/5743)
+- [ ] [feat(undercurrent): show the five glance stages and the state words for each idea](https://github.com/corekraft/kore/issues/5744)
+- [ ] [feat(undercurrent): show the activation grid for each feature and environment](https://github.com/corekraft/kore/issues/5745)
+- [ ] [feat(undercurrent): read ideas into the five glance stages from the issue labels and pull requests](https://github.com/corekraft/kore/issues/5754)
+- [ ] [feat(undercurrent): read the recorded outcome of an idea](https://github.com/corekraft/kore/issues/5776)
+- [ ] [feat(undercurrent): read activation cells from the flag manifest and the overlays](https://github.com/corekraft/kore/issues/5755)
+- [ ] [feat(undercurrent): read ready and not proven from the idea records](https://github.com/corekraft/kore/issues/5777)
+- [ ] [feat(undercurrent): give each active flag a since-date from the git commit date](https://github.com/corekraft/kore/issues/5756)
+- [ ] [feat(undercurrent): build the idea and activation publisher program](https://github.com/corekraft/kore/issues/5757)
+- [ ] [feat(undercurrent): add the publisher command with a dry run and a post](https://github.com/corekraft/kore/issues/5778)
+- [ ] [feat(undercurrent): run the idea and activation publisher from a GitHub Action](https://github.com/corekraft/kore/issues/5772)
+- [ ] [test(undercurrent): prove ideas and activation on the cockpit in kore-nonprod](https://github.com/corekraft/kore/issues/5758)
 
 Done when: a live run on kore-nonprod shows real ideas and flags of the Undercurrent service. A stopped publisher turns the page grey within 30 minutes.
 
-### Step 5: Uptime Publisher In The Cluster
+### Step 7: Backup Before Sole Proof
 
-- [ ] A builder turns the canary logs into the uptime field.
-- [ ] A publisher image runs the builder and posts the field every minute.
-- [ ] The canary-prober chart gets a CronJob for the publisher beside the log reader.
-- [ ] Argo CD owns the `kore-canary-prober` release, so Argo CD alone delivers it to nonprod and prod. Today `kore platform up` installs it with values that the kore tool computes.
-- [ ] A live run on kore-nonprod shows up for a measured service.
-- [ ] The `canary-prober` flag turns on in prod through `harness flag activate`, after the live run records its outcome. A prod live run proves it. This needs no `platform up`.
+The owner approved Cloudflare R2 only inside its free allowance. The estimate comes before the first upload. If use would pass the allowance, the work stops and the inbox gets a line that starts with MONEY:.
 
-Done when: the screen shows uptime in nonprod and in prod, and a stopped prober shows unknown with its last record time.
+- [ ] [feat(undercurrent): set backup on the Undercurrent database record and show the proof as unbacked](https://github.com/corekraft/kore/issues/5798)
+- [ ] [docs(undercurrent): estimate the backup size and operations against the R2 free allowance before the first upload](https://github.com/corekraft/kore/issues/5803)
+- [ ] [test(undercurrent): prove a backup of the Undercurrent database restores into a scratch database with equal records](https://github.com/corekraft/kore/issues/5799)
+
+Done when: a restore into a scratch database gives equal row counts and an equal chain digest. Then a record may be the only proof of something.
+
+### Step 8: Uptime, In The Cluster
+
+- [ ] [feat(undercurrent): classify the uptime state from the canary logs](https://github.com/corekraft/kore/issues/5759)
+- [ ] [feat(undercurrent): add the 14-day strip and the worst day to the uptime field](https://github.com/corekraft/kore/issues/5773)
+- [ ] [feat(undercurrent): build the uptime publisher program](https://github.com/corekraft/kore/issues/5760)
+- [ ] [feat(undercurrent): add the uptime publisher Dockerfile and its release step](https://github.com/corekraft/kore/issues/5774)
+- [ ] [feat(undercurrent): approve the uptime publisher image digest in the image catalog](https://github.com/corekraft/kore/issues/5782)
+- [ ] [feat(canary-prober): add the uptime publisher CronJob beside the log reader](https://github.com/corekraft/kore/issues/5761)
+- [ ] [feat(kore): hand the kore-canary-prober release to Argo CD](https://github.com/corekraft/kore/issues/5762)
+- [ ] [test(undercurrent): prove uptime on the cockpit in kore-nonprod](https://github.com/corekraft/kore/issues/5763)
+- [ ] [test(undercurrent): prove uptime on the cockpit in kore-prod through Argo CD alone](https://github.com/corekraft/kore/issues/5764)
+- [ ] [feat(flags): turn the canary-prober flag on in prod](https://github.com/corekraft/kore/issues/5765)
+- [ ] [feat(undercurrent): keep uptime minutes, day roll-ups and flag activation moments as proof records](https://github.com/corekraft/kore/issues/5797)
+- [ ] [feat(ci): check the public Undercurrent address daily from a hosted runner](https://github.com/corekraft/kore/issues/5802)
+
+Done when: the screen shows uptime in nonprod and in prod, and a stopped prober shows unknown with its last record time. The daily outside check shows the uptime of the cockpit itself.
 
 The evidence for the Argo CD route: `platform-argocd-delivery` is on in the nonprod and prod overlays. The catalog marks `owner: argocd` for 15 releases, and `kore-canary-prober` is not one of them. If the handover cannot carry the image and the URL, the fallback is a ticket for `platform up` on prod. The hold on `platform up` blocks that ticket, and the owner decides it.
 
-### Step 6: Deploy Proof
+### Step 9: Deploy Proof
 
-- [ ] A pure join lists deploy times and matches each to the down minutes within two minutes. A deploy with no record around it counts as not measured.
-- [ ] The third chip shows N deploys in 14 days and M down minutes near a deploy.
+- [ ] [feat(canary-prober): give the uptime publisher the deploy times of the measured service](https://github.com/corekraft/kore/issues/5781)
+- [ ] [feat(undercurrent): join deploy times to down minutes](https://github.com/corekraft/kore/issues/5766)
+- [ ] [feat(undercurrent): show the uptime state now and the 14-day strip](https://github.com/corekraft/kore/issues/5746)
+- [ ] [feat(undercurrent): show deploys against down minutes](https://github.com/corekraft/kore/issues/5747)
+- [ ] [feat(undercurrent): add the deploy proof to the uptime snapshot](https://github.com/corekraft/kore/issues/5767)
 
 Done when: the chip shows a real count from a live run, and it reads n/a while the prober is off.
 
 The target of [Undercurrent on corekraft.ca Plan](23-undercurrent-on-corekraft.md) is no down minute across 10 platform activations and 10 app releases. It is a target for the later live record. It is not a done-when of this step. The hold on release 0.71.0 slows the release count.
 
-### Step 7: Lanes View
+### Step 10: Lanes View
 
-- [ ] A lane record carries a lane name, its goal and its idea links, in redacted structured form.
-- [ ] A job on the agent host publishes the lane records. It reads local lane files and needs no kubeconfig.
-- [ ] Each card shows the collapsed line Agents now: a pulse on Building and a money mark, with no number.
-- [ ] One click opens the lane goal, what the lane works on, what blocks it and the money asks.
+- [ ] [feat(undercurrent): define the lane record with idea links](https://github.com/corekraft/kore/issues/5768)
+- [ ] [feat(undercurrent): read and redact the lane files into lane records](https://github.com/corekraft/kore/issues/5769)
+- [ ] [feat(undercurrent): post lane records from the agent host](https://github.com/corekraft/kore/issues/5775)
+- [ ] [feat(undercurrent): show the Agents now line on each card](https://github.com/corekraft/kore/issues/5770)
+- [ ] [feat(undercurrent): open the lane view from a card](https://github.com/corekraft/kore/issues/5771)
 
 Done when: the collapsed line and the opened view show the lanes of a live run with no path and no inbox text.
+
+## How The Plan Changed On 2026-12-15
+
+This is the first history of the plan. The cockpit shows it as a change mark when the plan file changes. The owner decided items 2 to 5. Item 1 is a review by owner-main.
+
+| Change                               | What it did to the plan                                                                                                           |
+| ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------- |
+| 1. The owner-main review             | The steps split into small tickets. The uptime publisher moved into the cluster. A fresh bad state outranks missing data.         |
+| 2. The cockpit dogfoods itself       | The plan view and the plan reader became Step 2, before uptime and deploy proof. Step 3 uses the cockpit for the lane.            |
+| 3. History is persistent             | Steps 4 and 5 hold the append-only records, the stable key, the change marks and the dropped ideas.                               |
+| 4. A database record can be proof    | Step 7 holds the backup and the tested restore. Until then each proof shows unbacked.                                             |
+| 5. R2 only inside the free allowance | Step 7 holds an estimate ticket before the first upload, an alert near 70 percent, and a MONEY: line if use would pass the limit. |
 
 ## How owner-main's Notes Settled
 
@@ -114,10 +181,10 @@ The notes come from the review of the prototype by owner-main. They are not deci
 
 | Note                                     | Settled                                                                                                                                          |
 | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| No top-level answer                      | A summary bar with one verdict and three look-first items sits above the cards. The cards sort by worst state. Step 1 and Step 2 build it.       |
-| Lanes are not on the screen              | Each card has the line Agents now. Step 7 builds the full view, and the factory files its ticket.                                                |
-| Down 3 minutes reads as down now         | The chip shows the state now. A separate strip shows history. Step 2 builds it.                                                                  |
-| Deploys against down minutes shows n/a   | Step 6 is its own slice with a first ticket.                                                                                                     |
+| No top-level answer                      | A summary bar with one verdict and three look-first items sits above the cards. The cards sort by worst state. Step 6 builds it.                 |
+| Lanes are not on the screen              | Each card has the line Agents now. Step 10 builds the full view, and the factory files its ticket.                                               |
+| Down 3 minutes reads as down now         | The chip shows the state now. A separate strip shows history. Step 9 builds it.                                                                  |
+| Deploys against down minutes shows n/a   | Step 9 is its own step with a first ticket.                                                                                                      |
 | Plain words                              | Ready, not proven, test failed, Worked, Did not work, Unclear. The glossary maps each to its delivery term.                                      |
 | Waiting for owner appears only for money | The chip Needs your money OK shows only for a money ask or an active `hold all`. Any other wait shows as Blocked, because it is a process fault. |
 
@@ -125,10 +192,10 @@ The notes come from the review of the prototype by owner-main. They are not deci
 
 Owner-main reviewed the first version of this plan. These findings are not decisions of the owner.
 
-| Finding                                      | Settled                                                                                                                         |
-| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| A stale source hides an outage               | A fresh bad state wins over missing data. Step 1 has a test: prod down plus a stale idea source.                                |
-| The uptime publisher has no access           | The publisher runs in the cluster beside the log reader, and Argo CD delivers it. The agent host gets no kubeconfig. Step 5.    |
-| Prod uptime has no path                      | Argo CD can deliver it once the release is handed over. The flag turns on in prod after a live run. Step 5.                     |
-| The steps are too large for one Haiku writer | Step 0 holds the research and decisions. Step 2 builds the screen against fixtures. Steps 3 to 5 each split into small tickets. |
-| Wrong attribution                            | The section above now names owner-main, and says the notes are not owner decisions.                                             |
+| Finding                                      | Settled                                                                                                                      |
+| -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| A stale source hides an outage               | A fresh bad state wins over missing data. Step 1 has a test: prod down plus a stale idea source.                             |
+| The uptime publisher has no access           | The publisher runs in the cluster beside the log reader, and Argo CD delivers it. The agent host gets no kubeconfig. Step 8. |
+| Prod uptime has no path                      | Argo CD can deliver it once the release is handed over. The flag turns on in prod after a live run. Step 8.                  |
+| The steps are too large for one Haiku writer | Step 0 holds the research and decisions. Step 2 builds the screen from a file. Each later step splits into small tickets.    |
+| Wrong attribution                            | The section above now names owner-main, and says the notes are not owner decisions.                                          |

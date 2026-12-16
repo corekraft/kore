@@ -78,6 +78,14 @@ domain's glossary ([Each domain keeps its own charter, capabilities, glossary an
 - [Uptime state](docs/domains/cockpit.md): shared (context map)
 - [As-of stamp](docs/domains/cockpit.md): shared (context map)
 - [Verdict](docs/domains/cockpit.md): shared (context map)
+- [Plan view](docs/domains/cockpit.md): shared (context map)
+- [Subject key](docs/domains/cockpit.md): shared (context map)
+- [Alias](docs/domains/cockpit.md): shared (context map)
+- [Record](docs/domains/cockpit.md): shared (context map)
+- [Latest view](docs/domains/cockpit.md): shared (context map)
+- [Change mark](docs/domains/cockpit.md): shared (context map)
+- [Proof record](docs/domains/cockpit.md): shared (context map)
+- [Unbacked](docs/domains/cockpit.md): shared (context map)
 
 ## Harness commands
 
