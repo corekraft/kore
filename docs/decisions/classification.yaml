@@ -1262,4 +1262,9 @@
       "home": "platform",
       "why": "The cockpit of Undercurrent spans the ship-an-app product and every domain whose data it shows, so no single domain owns it.",
     },
+  "0282":
+    {
+      "home": "platform",
+      "why": "It amends the platform cockpit decision and sets the key and record rules that the plans, the idea records and the flags of every domain feed.",
+    },
 }
