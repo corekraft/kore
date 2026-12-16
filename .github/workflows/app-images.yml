@@ -154,23 +154,24 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
-  sign:
-    needs: [build-jib, build-image]
+  base:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 15
     permissions:
       contents: read
       id-token: write
-      packages: write
+      packages: read
+    outputs:
+      platform: ${{ steps.platform.outputs.sha }}
+      published_range: ${{ steps.range.outputs.published_range }}
+      bases: ${{ steps.bases.outputs.bases }}
     env:
       MISE_TASK_RUN_AUTO_INSTALL: "false"
       APP: ${{ github.workspace }}/app
-      KORE: ${{ github.workspace }}/platform/tools/kore/dist/src/cli/cli.js
       REGISTRY: ghcr.io
       REPO: ${{ github.repository }}
       SHA: ${{ github.sha }}
       BASE: ${{ github.event.before }}
-      ISSUER: https://token.actions.githubusercontent.com
     steps:
       - name: Refuse a caller that is not a push to the default branch
         env:
@@ -220,6 +221,157 @@ jobs:
           path: app
           fetch-depth: 0
           persist-credentials: false
+      - name: Check that the push has a base commit for the eval
+        run: |
+          set -euo pipefail
+          if ! git -C "$APP" cat-file -e "${BASE}^{commit}" 2>/dev/null; then
+            echo "app-images needs the push's base commit (github.event.before), which is not a commit here; call this workflow from a push" >&2
+            exit 1
+          fi
+      - name: Install the platform's pinned tools
+        uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b
+        with:
+          working_directory: platform
+          install: true
+          install_args: crane
+          cache: false
+      - name: Read the published-range value from the vps overlay at the platform commit the caller pinned
+        id: range
+        working-directory: platform
+        run: |
+          set -euo pipefail
+          overlay="infra/environments/vps/environment.yaml"
+          key="app-eval-published-range"
+          filter='.features["app-eval-published-range"] | if type == "boolean" then tostring else error("not a boolean") end'
+          fix="set features.$key in $overlay to a JSON boolean, true or false, on main in corekraft/kore, move the caller's app-images.yml pin to that commit, then rerun the workflow"
+          if ! value="$(jq -r "$filter" "$overlay")"; then
+            echo "app-images cannot read $key from $overlay: the file is missing, unreadable, not JSON, or has no boolean there, so nothing is evaluated or signed. Fix: $fix." >&2
+            exit 1
+          fi
+          echo "published_range=$value" >> "$GITHUB_OUTPUT"
+      - name: Log in to the registry
+        env:
+          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ACTOR: ${{ github.actor }}
+        run: printf '%s' "$REGISTRY_TOKEN" | docker login "$REGISTRY" --username "$ACTOR" --password-stdin
+      - name: List the images of images.json and check their names
+        run: |
+          set -euo pipefail
+          OUT="$RUNNER_TEMP/app-images"
+          echo "OUT=$OUT" >> "$GITHUB_ENV"
+          mkdir -p "$OUT"
+          if ! jq -e 'type == "array"' "$APP/images.json" > /dev/null 2>&1; then
+            echo "base cannot read images.json at the root of the application as a JSON list, so no eval base is found. Fix the file so it is a JSON list of images, then rerun the workflow." >&2
+            exit 1
+          fi
+          pattern='^[a-z0-9]+([._-][a-z0-9]+)*$'
+          : > "$OUT/candidates.ndjson"
+          while read -r -u 3 name; do
+            if [[ ! "$name" =~ $pattern ]]; then
+              echo "base refuses the image name \"$name\" in images.json: a name is lowercase letters and digits, joined by single dots, dashes or underscores. Rename it, then rerun the workflow." >&2
+              exit 1
+            fi
+            jq -cn --arg name "$name" --arg ref "$REGISTRY/${REPO,,}/$name" '{name: $name, ref: $ref}' >> "$OUT/candidates.ndjson"
+          done 3< <(jq -r '.[] | select(type == "object") | .name // ""' "$APP/images.json")
+      - name: Find the last published commit of each image
+        working-directory: platform
+        env:
+          PUBLISHED_RANGE: ${{ steps.range.outputs.published_range }}
+        run: |
+          set -euo pipefail
+          if [[ "${PUBLISHED_RANGE:-}" != "true" ]]; then
+            exit 0
+          fi
+          fix="Check the registry login for $REGISTRY and that this job holds packages: write, then rerun the workflow"
+          while read -r -u 3 candidate; do
+            name="$(jq -r .name <<< "$candidate")"
+            ref="$(jq -r .ref <<< "$candidate")"
+            err="$OUT/$name.published.err"
+            if ! main="$(mise exec -- crane digest "$ref:published-main" 2> "$err")"; then
+              if grep -qi 'not found\|manifest unknown\|name unknown' "$err"; then
+                echo "$name: $ref:published-main is missing, so the eval base is github.event.before"
+                continue
+              fi
+              cat "$err" >&2
+              echo "$name: could not read $ref:published-main from the registry, so nothing is signed. $fix." >&2
+              exit 1
+            fi
+            if ! listing="$(mise exec -- crane ls "$ref" 2> "$err")"; then
+              cat "$err" >&2
+              echo "$name: could not list the tags of $ref, so nothing is signed. $fix." >&2
+              exit 1
+            fi
+            valid=()
+            while read -r tag; do
+              commit="${tag#published-}"
+              if [[ "$commit" == "$SHA" ]]; then
+                continue
+              fi
+              if ! tagged="$(mise exec -- crane digest "$ref:$tag" 2> "$err")"; then
+                cat "$err" >&2
+                echo "$name: could not read $ref:$tag from the registry, so nothing is signed. $fix." >&2
+                exit 1
+              fi
+              if [[ "$tagged" != "$main" ]]; then
+                continue
+              fi
+              if git -C "$APP" cat-file -e "${commit}^{commit}" 2> /dev/null && git -C "$APP" merge-base --is-ancestor "$commit" "$SHA"; then
+                valid+=("$commit")
+              fi
+            done < <(grep -E '^published-[0-9a-f]{40}$' <<< "$listing" || true)
+            if (( ${#valid[@]} == 0 )); then
+              echo "$name: $ref:published-main names $main, but no published-<sha> tag on that digest is an earlier commit of this push, so the eval base is github.event.before"
+              continue
+            fi
+            published="$(git -C "$APP" rev-list --no-walk=sorted "${valid[@]}" | sed -n 1p)"
+            echo "$published" > "$OUT/$name.base"
+            echo "$name: the eval base is the last published commit $published"
+          done 3< "$OUT/candidates.ndjson"
+      - name: Give each image its eval base to the later jobs
+        id: bases
+        run: |
+          set -euo pipefail
+          bases='{}'
+          while read -r -u 3 candidate; do
+            name="$(jq -r .name <<< "$candidate")"
+            base="$BASE"
+            if [[ -s "$OUT/$name.base" ]]; then
+              base="$(< "$OUT/$name.base")"
+            fi
+            bases="$(jq -c --arg name "$name" --arg base "$base" '. + {($name): $base}' <<< "$bases")"
+          done 3< "$OUT/candidates.ndjson"
+          echo "bases=$bases" >> "$GITHUB_OUTPUT"
+
+  sign:
+    needs: [base, build-jib, build-image]
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      id-token: write
+      packages: write
+    env:
+      MISE_TASK_RUN_AUTO_INSTALL: "false"
+      APP: ${{ github.workspace }}/app
+      KORE: ${{ github.workspace }}/platform/tools/kore/dist/src/cli/cli.js
+      REGISTRY: ghcr.io
+      REPO: ${{ github.repository }}
+      SHA: ${{ github.sha }}
+      ISSUER: https://token.actions.githubusercontent.com
+    steps:
+      - name: Check out the platform at the commit the caller pinned
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: corekraft/kore
+          ref: ${{ needs.base.outputs.platform }}
+          path: platform
+          persist-credentials: false
+      - name: Check out the application at the caller's commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: app
+          fetch-depth: 0
+          persist-credentials: false
       - name: Install the platform's pinned tools
         uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b
         with:
@@ -251,13 +403,6 @@ jobs:
             exit 1
           fi
           jq -c '.images[]' "$OUT/plan.json" > "$OUT/images.ndjson"
-      - name: Check that the push has a base commit for the eval
-        run: |
-          set -euo pipefail
-          if ! git -C "$APP" cat-file -e "${BASE}^{commit}" 2>/dev/null; then
-            echo "app-images needs the push's base commit (github.event.before), which is not a commit here; call this workflow from a push" >&2
-            exit 1
-          fi
       - name: Read the plaintext-scan value from the vps overlay at the platform commit the caller pinned
         id: scan
         working-directory: platform
@@ -294,20 +439,6 @@ jobs:
             exit 1
           fi
           echo "identity_source=$value" >> "$GITHUB_OUTPUT"
-      - name: Read the published-range value from the vps overlay at the platform commit the caller pinned
-        id: range
-        working-directory: platform
-        run: |
-          set -euo pipefail
-          overlay="infra/environments/vps/environment.yaml"
-          key="app-eval-published-range"
-          filter='.features["app-eval-published-range"] | if type == "boolean" then tostring else error("not a boolean") end'
-          fix="set features.$key in $overlay to a JSON boolean, true or false, on main in corekraft/kore, move the caller's app-images.yml pin to that commit, then rerun the workflow"
-          if ! value="$(jq -r "$filter" "$overlay")"; then
-            echo "app-images cannot read $key from $overlay: the file is missing, unreadable, not JSON, or has no boolean there, so nothing is evaluated or signed. Fix: $fix." >&2
-            exit 1
-          fi
-          echo "published_range=$value" >> "$GITHUB_OUTPUT"
       - name: Check each image name's visibility before any registry write
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -459,65 +590,12 @@ jobs:
               >> "$OUT/candidates.ndjson"
           done 3< "$OUT/images.ndjson"
           cat "$OUT/candidates.ndjson"
-      - name: Find the last published commit of each image
-        working-directory: platform
-        env:
-          PUBLISHED_RANGE: ${{ steps.range.outputs.published_range }}
-        run: |
-          set -euo pipefail
-          if [[ "${PUBLISHED_RANGE:-}" != "true" ]]; then
-            exit 0
-          fi
-          fix="Check the registry login for $REGISTRY and that this job holds packages: write, then rerun the workflow"
-          while read -r -u 3 candidate; do
-            name="$(jq -r .name <<< "$candidate")"
-            ref="$(jq -r .ref <<< "$candidate")"
-            err="$OUT/$name.published.err"
-            if ! main="$(mise exec -- crane digest "$ref:published-main" 2> "$err")"; then
-              if grep -qi 'not found\|manifest unknown\|name unknown' "$err"; then
-                echo "$name: $ref:published-main is missing, so the eval base is github.event.before"
-                continue
-              fi
-              cat "$err" >&2
-              echo "$name: could not read $ref:published-main from the registry, so nothing is signed. $fix." >&2
-              exit 1
-            fi
-            if ! listing="$(mise exec -- crane ls "$ref" 2> "$err")"; then
-              cat "$err" >&2
-              echo "$name: could not list the tags of $ref, so nothing is signed. $fix." >&2
-              exit 1
-            fi
-            valid=()
-            while read -r tag; do
-              commit="${tag#published-}"
-              if [[ "$commit" == "$SHA" ]]; then
-                continue
-              fi
-              if ! tagged="$(mise exec -- crane digest "$ref:$tag" 2> "$err")"; then
-                cat "$err" >&2
-                echo "$name: could not read $ref:$tag from the registry, so nothing is signed. $fix." >&2
-                exit 1
-              fi
-              if [[ "$tagged" != "$main" ]]; then
-                continue
-              fi
-              if git -C "$APP" cat-file -e "${commit}^{commit}" 2> /dev/null && git -C "$APP" merge-base --is-ancestor "$commit" "$SHA"; then
-                valid+=("$commit")
-              fi
-            done < <(grep -E '^published-[0-9a-f]{40}$' <<< "$listing" || true)
-            if (( ${#valid[@]} == 0 )); then
-              echo "$name: $ref:published-main names $main, but no published-<sha> tag on that digest is an earlier commit of this push, so the eval base is github.event.before"
-              continue
-            fi
-            published="$(git -C "$APP" rev-list --no-walk=sorted "${valid[@]}" | sed -n 1p)"
-            echo "$published" > "$OUT/$name.base"
-            echo "$name: the eval base is the last published commit $published"
-          done 3< "$OUT/candidates.ndjson"
       - name: Evaluate each image; a failing eval stops the run before any signature
         working-directory: platform
         env:
           PLAINTEXT_SCAN: ${{ steps.scan.outputs.plaintext_scan }}
           IDENTITY_SOURCE: ${{ steps.identity.outputs.identity_source }}
+          BASES: ${{ needs.base.outputs.bases }}
         run: |
           set -euo pipefail
           identity=()
@@ -563,9 +641,9 @@ jobs:
             if [[ "$(jq -r '.visibility // "private"' <<< "$candidate")" == "public" ]]; then
               image_scan=(--plaintext-scan)
             fi
-            base="$BASE"
-            if [[ -s "$OUT/$name.base" ]]; then
-              base="$(< "$OUT/$name.base")"
+            if ! base="$(jq -er --arg name "$name" '.[$name]' <<< "$BASES")"; then
+              echo "$name: the base job gave no eval base for this image, so nothing is signed. Check the bases output of the base job, then rerun the workflow." >&2
+              exit 1
             fi
             report="$OUT/$name.eval.json"
             if ! mise exec -- node "$KORE" eval "$APP" --base "$base" --version "$version" \
@@ -639,7 +717,7 @@ jobs:
       - name: Tag each signed image published-main and published-sha
         working-directory: platform
         env:
-          PUBLISHED_RANGE: ${{ steps.range.outputs.published_range }}
+          PUBLISHED_RANGE: ${{ needs.base.outputs.published_range }}
         run: |
           set -euo pipefail
           if [[ "${PUBLISHED_RANGE:-}" != "true" ]]; then

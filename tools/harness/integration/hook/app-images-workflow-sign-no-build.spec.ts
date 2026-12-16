@@ -33,9 +33,11 @@ describe("sign runs no build of the application", () => {
 });
 
 describe("only sign holds the signing scopes", () => {
-  it("no job other than sign holds id-token or packages write", async () => {
+  it("no job other than sign and base holds id-token, and no job other than sign holds packages write", async () => {
     const body = await text();
-    for (const id of jobIds(body).filter((job) => job !== "sign")) {
+    for (const id of jobIds(body).filter(
+      (job) => job !== "sign" && job !== "base",
+    )) {
       expect(
         permissionsOf(jobText(body, id)).filter((scope) =>
           /^(id-token|packages)/.test(scope),

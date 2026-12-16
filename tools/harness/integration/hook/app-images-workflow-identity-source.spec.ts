@@ -44,7 +44,7 @@ function evalRun(body: string, identitySource: string): StepRun {
       OUT: join(root, "out"),
       REGISTRY: "ghcr.io",
       SHA: "0123456789abcdef0123456789abcdef01234567",
-      BASE: "1".repeat(40),
+      BASES: JSON.stringify({ api: "1".repeat(40) }),
       APP: join(root, "app"),
       KORE: join(root, "kore.js"),
       PLAINTEXT_SCAN: "false",

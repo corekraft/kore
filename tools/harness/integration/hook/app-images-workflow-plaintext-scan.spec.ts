@@ -68,7 +68,7 @@ function evalRun(
       OUT: join(root, "out"),
       REGISTRY: "ghcr.io",
       SHA,
-      BASE: NO_COMMIT,
+      BASES: JSON.stringify({ api: NO_COMMIT }),
       APP: join(root, "app"),
       KORE: join(root, "kore.js"),
       PLAINTEXT_SCAN: plaintextScan,

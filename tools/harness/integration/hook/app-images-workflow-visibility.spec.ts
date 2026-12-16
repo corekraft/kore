@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import {
+  jobText,
   removeStepRoots,
   runStep,
   text,
@@ -308,8 +309,8 @@ describe("the app-images workflow lets a public image through and leaves its pla
 });
 
 describe("the app-images workflow runs the visibility check before any registry write", () => {
-  it("puts the check before the log-in step and every registry write", async () => {
-    const body = await text();
+  it("puts the check before the log-in step of the sign job and every registry write", async () => {
+    const body = jobText(await text(), "sign");
     const check = body.indexOf(CHECK);
     expect(check).toBeGreaterThan(0);
     expect(check).toBeLessThan(body.indexOf(LOGIN));
