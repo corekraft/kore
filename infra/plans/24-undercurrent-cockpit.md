@@ -36,39 +36,41 @@ The owner named a function beside a service and a feature. A function has no rec
 
 These items have no writer ticket. A researcher or the advisor finishes each one and records the answer on its ticket. Each ticket that needs an answer waits for it.
 
-- [ ] [decision(undercurrent): report the write route, the snapshot table and the sign-in state of the app](https://github.com/corekraft/kore/issues/5735)
-- [ ] [decision(undercurrent): choose the credential source for each snapshot publisher](https://github.com/corekraft/kore/issues/5736)
-- [ ] [decision(undercurrent): record the uptime route as an in-cluster publisher delivered by Argo CD](https://github.com/corekraft/kore/issues/5737)
-- [ ] [decision(undercurrent): record the stable key, the alias rules and the record model as an ADR](https://github.com/corekraft/kore/issues/5783)
+- [x] [decision(undercurrent): report the write route, the snapshot table and the sign-in state of the app](https://github.com/corekraft/kore/issues/5735)
+- [x] [decision(undercurrent): choose the credential source for each snapshot publisher](https://github.com/corekraft/kore/issues/5736)
+- [x] [decision(undercurrent): record the uptime route as an in-cluster publisher delivered by Argo CD](https://github.com/corekraft/kore/issues/5737)
+- [x] [decision(undercurrent): record the stable key, the alias rules and the record model as an ADR](https://github.com/corekraft/kore/issues/5783)
 
 Done when: each item has a comment with its answer and evidence, and no owner step is necessary. R1 also reports the backup state of the app database.
 
 ### Step 1: Snapshot Contract With Plans And Records
 
-- [ ] [feat(undercurrent): define the cockpit snapshot schema and its fixtures](https://github.com/corekraft/kore/issues/5738)
-- [ ] [feat(undercurrent): add the prod down, stale source, missing data and not measured fixtures](https://github.com/corekraft/kore/issues/5813)
-- [ ] [feat(undercurrent): add the per-item fields to the snapshot schema](https://github.com/corekraft/kore/issues/5808)
-- [ ] [feat(undercurrent): add the plans block, changes block and record fields to the snapshot schema](https://github.com/corekraft/kore/issues/5820)
-- [ ] [feat(undercurrent): add the plan fixtures of Undercurrent and of a second service](https://github.com/corekraft/kore/issues/5817)
+- [x] [feat(undercurrent): define the cockpit snapshot schema and its fixtures](https://github.com/corekraft/kore/issues/5738)
+- [x] [feat(undercurrent): add the prod down, stale source, missing data and not measured fixtures](https://github.com/corekraft/kore/issues/5813)
+- [x] [feat(undercurrent): add the per-item fields to the snapshot schema](https://github.com/corekraft/kore/issues/5808)
+- [x] [feat(undercurrent): add the plans block, changes block and record fields to the snapshot schema](https://github.com/corekraft/kore/issues/5820)
+- [x] [feat(undercurrent): add the plan fixtures of Undercurrent and of a second service](https://github.com/corekraft/kore/issues/5817)
 - [ ] [feat(undercurrent): copy the snapshot fixtures into the harness](https://github.com/corekraft/kore/issues/5815)
-- [ ] [feat(undercurrent): refuse a token, a key or a private path in a snapshot](https://github.com/corekraft/kore/issues/5739)
-- [ ] [feat(undercurrent): turn a snapshot into a verdict and three look-first items](https://github.com/corekraft/kore/issues/5740)
-- [ ] [feat(undercurrent): define the activation interface with a fake](https://github.com/corekraft/kore/issues/5741)
+- [x] [feat(undercurrent): refuse a token, a key or a private path in a snapshot](https://github.com/corekraft/kore/issues/5739)
+- [x] [feat(undercurrent): turn a snapshot into a verdict and three look-first items](https://github.com/corekraft/kore/issues/5740)
+- [x] [feat(undercurrent): define the activation interface with a fake](https://github.com/corekraft/kore/issues/5741)
 
 Done when: the tests pass, and each later step builds against the fixtures. The schema holds the plans, the five glance stages and the record fields. A test holds this: prod down plus a stale idea source gives Needs attention with the outage first. A second test holds this: a blocked plan step gives Needs attention and shows in the look-first list.
+
+Next: [copy the snapshot fixtures into the harness](https://github.com/corekraft/kore/issues/5815).
 
 ### Step 2: The Plan View, From A File
 
 The plan view is the top of each card. It shows the purpose line, the steps in order with Done, Now, Blocked, Next and Later, and the line Now: X. Next: Y. These tickets need only Step 1. They start at once and wait for no backend.
 
-- [ ] [feat(undercurrent): read a plan file into steps with state words](https://github.com/corekraft/kore/issues/5784)
-- [ ] [feat(kore): add the optional plan field to the service record and load the plan of each service](https://github.com/corekraft/kore/issues/5785)
-- [ ] [feat(undercurrent): show the card shell with the as-of stamps](https://github.com/corekraft/kore/issues/5742)
-- [ ] [feat(undercurrent): grey a stale field, a missing field and an old snapshot](https://github.com/corekraft/kore/issues/5814)
-- [ ] [feat(undercurrent): show the plan view at the top of each card](https://github.com/corekraft/kore/issues/5786)
-- [ ] [feat(undercurrent): show the summary bar with the verdict](https://github.com/corekraft/kore/issues/5743)
-- [ ] [feat(undercurrent): render the cockpit from a snapshot file when the ingest route is not live](https://github.com/corekraft/kore/issues/5787)
-- [ ] [test(undercurrent): read the plan of a second service with no new code](https://github.com/corekraft/kore/issues/5788)
+- [x] [feat(undercurrent): read a plan file into steps with state words](https://github.com/corekraft/kore/issues/5784)
+- [x] [feat(kore): add the optional plan field to the service record and load the plan of each service](https://github.com/corekraft/kore/issues/5785)
+- [x] [feat(undercurrent): show the card shell with the as-of stamps](https://github.com/corekraft/kore/issues/5742)
+- [x] [feat(undercurrent): grey a stale field, a missing field and an old snapshot](https://github.com/corekraft/kore/issues/5814)
+- [x] [feat(undercurrent): show the plan view at the top of each card](https://github.com/corekraft/kore/issues/5786)
+- [x] [feat(undercurrent): show the summary bar with the verdict](https://github.com/corekraft/kore/issues/5743)
+- [x] [feat(undercurrent): render the cockpit from a snapshot file when the ingest route is not live](https://github.com/corekraft/kore/issues/5787)
+- [x] [test(undercurrent): read the plan of a second service with no new code](https://github.com/corekraft/kore/issues/5788)
 - [ ] [test(undercurrent): show the own plan of Undercurrent on the screen from a real snapshot](https://github.com/corekraft/kore/issues/5789)
 
 Done when: the first real screen answers whether all is well, with the summary bar above the plan view. The screen shows the real plan of Undercurrent from a snapshot file made by a hand run. A second plan needs no new code.
@@ -134,7 +136,7 @@ The owner approved Cloudflare R2 only inside its free allowance. The estimate co
 - [ ] [feat(undercurrent): set backup on the Undercurrent database record and show the proof as unbacked](https://github.com/corekraft/kore/issues/5798)
 - [ ] [feat(kore): print the Undercurrent database as unprotected in kore platform status](https://github.com/corekraft/kore/issues/5812)
 - [ ] [feat(undercurrent): show a proof record as unbacked until a tested restore exists](https://github.com/corekraft/kore/issues/5807)
-- [ ] [docs(undercurrent): estimate the backup size and operations against the R2 free allowance before the first upload](https://github.com/corekraft/kore/issues/5803)
+- [x] [docs(undercurrent): estimate the backup size and operations against the R2 free allowance before the first upload](https://github.com/corekraft/kore/issues/5803)
 - [ ] [test(undercurrent): prove a backup of the Undercurrent database restores into a scratch database with equal records](https://github.com/corekraft/kore/issues/5799)
 
 Done when: a restore into a scratch database gives equal row counts and an equal chain digest. Then a record may be the only proof of something.

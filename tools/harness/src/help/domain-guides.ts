@@ -19,6 +19,12 @@ export const domainGuides: Record<DomainName, DomainGuide> = {
       "plan resume",
     ],
   },
+  cockpit: {
+    purpose:
+      "Builds the Undercurrent cockpit snapshot of each registered service from its plan file, so the plan block can be checked before anything posts to Undercurrent.",
+    flow: "Run cockpit publish --dry-run to print the snapshot of each service that has a plan, with its ideas, features and uptime empty; it posts nothing and reads no credential.",
+    seeAlso: ["plan active"],
+  },
   adr: {
     purpose:
       "Creates, supersedes and moves architecture decision records under docs/decisions and each domain's decisions folder, and keeps their index.",

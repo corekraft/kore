@@ -67,6 +67,7 @@ describe("records command map", () => {
   it("groups the delivery loop's records under exactly these domain words", () => {
     expect(Object.keys(records).sort()).toEqual([
       "canary",
+      "cockpit",
       "decision",
       "flag",
       "gh-reader",
