@@ -2,13 +2,11 @@ import { describe, expect, it, vi } from "vitest";
 import { decisionCommands } from "./decision-commands.js";
 import * as help from "./decision-help.js";
 
-vi.mock("../decision/index.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../decision/index.js")>()),
+vi.mock("../decision/index.js", () => ({
   decisionFlagOn: vi.fn(),
   makeDecision: vi.fn(),
 }));
-vi.mock("../idea/index.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../idea/index.js")>()),
+vi.mock("../idea/index.js", () => ({
   IdeaRepository: vi.fn(),
   issueTarget: vi.fn(),
   numberedIssue: vi.fn(),

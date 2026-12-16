@@ -5,8 +5,7 @@ import { pageCommands } from "./decision-page-commands.js";
 import { pagePorts } from "./decision-page-ports.js";
 import { bodyEditedAt } from "./decision-page-state.js";
 
-vi.mock("../decision/index.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../decision/index.js")>()),
+vi.mock("../decision/index.js", () => ({
   parsePage: vi.fn(),
   renderPage: vi.fn(
     (_content: unknown, _issue: string, edited?: string) =>

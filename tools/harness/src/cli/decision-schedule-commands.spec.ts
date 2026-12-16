@@ -8,8 +8,7 @@ import { decisionDefaultCommands } from "./decision-default-commands.js";
 import { decisionInboxCommands } from "./decision-inbox-commands.js";
 import { decisionScheduleCommands } from "./decision-schedule-commands.js";
 
-vi.mock("../decision/index.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../decision/index.js")>()),
+vi.mock("../decision/index.js", () => ({
   decisionScheduleOn: vi.fn(),
 }));
 vi.mock("./decision-answer-commands.js", () => ({
