@@ -235,8 +235,7 @@ unless it restates a rule cited beside it.
   and the release removes it, under the destructive-consent gate.
 - **Side effects through the runner.** The release code reaches `helm`, `gh`
   and `kubectl` only through the injectable runner, so each rule is testable
-  without a cluster
-  ([Code principles](../../principles/code/README.md), Side effects behind an interface).
+  without a cluster.
 
 ## Owned code
 

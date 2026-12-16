@@ -249,8 +249,7 @@ accepted ADR, so not yet a capability
   The CLI's lock serializes mutations per environment
   ([The Kore CLI's built mechanics are decided as capabilities](../cli/decisions/0238-the-kore-cli-s-built-mechanics-are-decided-as-capabilities.md#decision)).
 - **Side effects run through one injectable runner.** The engine is testable
-  without a cluster ([Code principles](../../principles/code/README.md), Side effects behind an
-  interface).
+  without a cluster.
 
 ## Owned code
 
