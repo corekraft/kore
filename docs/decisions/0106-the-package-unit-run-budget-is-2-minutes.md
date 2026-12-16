@@ -16,6 +16,8 @@ Refines: [Unit tests mock everything outside the unit and integration tests gate
 
 > Refined for tools/harness (issue #2238, owner approval 2026-12-01): the harness package's whole unit run has 200 s, not 120 s. Every other package keeps 120 s. The reason: on kore-agents (6 cores) the harness unit run takes 144 to 167 s when `tools/harness/vitest.config.ts` changes, because that change runs the whole suite, so the 120 s limit fails it on that change alone.
 
+> Refined 2026-12-16 for tools/harness, by [Run the tools/harness unit specs as two shards with a budget report per shard and one merged coverage check](https://github.com/corekraft/kore/issues/5872): when the tools/harness unit run is sharded in CI, the 200 s budget applies to each shard's own run, not to the sum of the shards. The shard count is two, and the CI workflow sets it. No other package is sharded, and the value stays at 200 s.
+
 ## Context
 
 [Unit tests mock everything outside the unit and integration tests gate only a release](0098-unit-tests-mock-everything-outside-the-unit-and-integration-tests-gate-only-a-release.md) set a package's whole unit run under 20 s. With every unconverted
