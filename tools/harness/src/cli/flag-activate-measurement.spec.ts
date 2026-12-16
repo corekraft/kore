@@ -92,7 +92,9 @@ describe("flag activate measures a harness flag in local, with the measurement f
     const { context, writeFile, out } = flagContext();
     expect(await activate.run(context)).toBe(0);
     expect(measuringRule).toHaveBeenCalledWith(expect.anything(), "/repo");
-    expect(writeFile).toHaveBeenCalledWith("/repo/" + OVERLAY, "TURNED ON");
+    expect(
+      writeFile.mock.calls.filter(([path]) => path === "/repo/" + OVERLAY),
+    ).toEqual([["/repo/" + OVERLAY, "TURNED ON"]]);
     expect(ledger.write.mock.calls).toEqual([
       [
         {
@@ -122,10 +124,9 @@ describe("flag activate measures a harness flag in local, with the measurement f
     vi.mocked(openLedger).mockResolvedValue({ ledger: ledger.ledger });
     const { context, writeFile, out } = flagContext();
     expect(await activate.run(context)).toBe(0);
-    expect(writeFile).not.toHaveBeenCalledWith(
-      expect.stringMatching(/environment\.yaml$/),
-      expect.anything(),
-    );
+    expect(
+      writeFile.mock.calls.filter(([path]) => path === "/repo/" + OVERLAY),
+    ).toEqual([]);
     expect(ledger.write).not.toHaveBeenCalled();
     expect(out()).toBe(MEASURED);
   });

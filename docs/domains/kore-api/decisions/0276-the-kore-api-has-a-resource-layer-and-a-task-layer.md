@@ -52,7 +52,7 @@ Each task:
 - Each task is safe to rerun, as [Every operation is safe to retry](../../../principles/safety/README.md)
   requires.
 - The Kore API gives structured results and actionable errors, as
-  [Structured output](../../../principles/code/README.md) and
-  [Errors are actionable](../../../principles/code/README.md) require.
+  [An agent is a first-class user](../../../principles/platform-agents/an-agent-is-a-first-class-user.md)
+  requires.
 - No surface can ship before the catalog exists. The contract step must fix its
   format first.

@@ -91,10 +91,10 @@ describe("flag activate accepts a clearance in a non-local environment", () => {
     const ledger = fakeLedger();
     vi.mocked(openLedger).mockResolvedValue({ ledger: ledger.ledger });
     expect(await activate.run(context)).toBe(0);
-    expect(writeFile).toHaveBeenCalledWith(
-      `/repo/infra/environments/${CLEARED_IN}/environment.yaml`,
-      "TURNED ON",
-    );
+    const overlay = `/repo/infra/environments/${CLEARED_IN}/environment.yaml`;
+    expect(writeFile.mock.calls.filter(([path]) => path === overlay)).toEqual([
+      [overlay, "TURNED ON"],
+    ]);
     expect(ledger.write.mock.calls).toEqual([
       [
         {
