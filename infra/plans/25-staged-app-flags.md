@@ -44,9 +44,8 @@ The terms are in the [App flags glossary](../../docs/domains/app-flags/GLOSSARY.
 - An inconclusive comparison means wait. It never means advance.
 - No code that turns an app flag on ships before the decision package of Step 0 merges.
 - Each step ships behind the flag `app-delivery`. The flag stays off until a live run proves the step.
-- No step creates a standing account. The owner named a local run with a throwaway realm as Option 1 of the proof on 2026-12-16. The plan reads that to cover a user that a local run makes and deletes in the same run. The owner confirmed this reading on 2026-12-16 through owner-relay. No step creates an account on kore-nonprod or kore-prod.
+- No step creates a standing account. The owner named a local run with a throwaway realm as Option 1 of the proof on 2026-12-16. The plan reads that to cover a user that a local run makes and deletes in the same run. The owner confirmed this reading on 2026-12-16 through owner-relay. Step 0 and Step 1 use that user. No step creates an account on kore-nonprod or kore-prod.
 - Three items stay off until the owner answers. They are the live check in Step 2, the production named user in Step 9 and the pass in Step 10.
-- The owner confirmed on 2026-12-16 one point. A local run makes a user in a throwaway realm and deletes it in the same run. That user is not a standing account. Step 0 and Step 1 use it.
 
 ## Steps
 
@@ -79,7 +78,7 @@ The proof of concept code stays in a scratch folder that git ignores. This repos
 - [ ] Check whether the delivery-loop command can read the Argo CD application status and the ConfigMap hash without a kubeconfig on the agent host.
 - [ ] Vendor the flagd JSON schema at the version that matches flagd-core 3.0.0, and pin it.
 
-Done when: the decision package is on `main`. Each open check has a comment with its answer. The comments go on this issue: [Decide how a feature activates for one user, a group, a percentage and all users, each stage on proof](https://github.com/corekraft/kore/issues/5698). The plan has no item that waits for the owner, except the three items marked off and the reading of Option 1. Step 1 names the flag that Step 0 chose.
+Done when: the decision package is on `main`. Each open check has a comment with its answer. The comments go on this issue: [Decide how a feature activates for one user, a group, a percentage and all users, each stage on proof](https://github.com/corekraft/kore/issues/5698). The plan has no item that waits for the owner, except the three items marked off. Step 1 names the flag that Step 0 chose.
 
 ### Step 1: One Flag On For One Named User, In Local
 
@@ -211,23 +210,23 @@ Done when: Undercurrent reads one boolean flag and one staged flag in the same p
 
 ### Step 9: Production Runs The Same Stages
 
-After this step an app flag reaches production through the same stages. Version 1 runs stages 1 and 2. Stages 3 and 4 wait for the per-user platform source. Each production stage needs a confirmed stage record on kore-nonprod for the same digest, and its own confirmed record in production.
+After this step an app flag reaches production through the same stages. Version 1 runs stage 2 after the owner answers on the production account. Stages 3 and 4 wait for the per-user platform source. Each production stage needs a confirmed stage record on kore-nonprod for the same digest, and its own confirmed record in production.
 
 - [ ] Add the production rule to the delivery-loop command and to the judge precheck. Before the first production stage, a platform agent session records one start decision on the rollout ticket. The decision names the digest and says that a person or agent has confirmed the nonprod stage records for that digest. It covers all production stages of the flag.
 - [ ] Add a test that a live run on kore-nonprod clears stage 1 on kore-nonprod only. It clears no stage in production and no stage after stage 1.
 - [ ] Add a test that the judge refuses the first production stage with no start decision.
 - [ ] The named user in production needs a production account. This item stays off until the owner answers.
 
-Done when: a staged flag runs stages 1 and 2 in production on its own records. Stages 3 and 4 wait for the per-user platform source. A live run on kore-nonprod alone does not clear any production stage.
+Done when: a test shows that the judge refuses the first production stage with no start decision. A staged flag runs stage 2 in production on its own records after the nonprod record. Stage 1 in production waits for the owner's answer on the production account. Stages 3 and 4 wait for the per-user platform source. A live run on kore-nonprod alone does not clear any production stage.
 
 ### Step 10: `hold all` Part B, Off Until The Owner Confirms
 
-After this step, while `hold all` stands, no agent returns a stage or turns a flag off by itself, and a test shows it. The owner confirmed Part A on 2026-12-16: `hold all` also blocks an app-flag stage advance. The owner holds Part B and did not confirm it on 2026-12-16. Nobody builds Part B, and this step stays off and unstarted. Part B would let a return or a flag-off pass while `hold all` stands.
+After this step, while `hold all` stands, no agent returns a stage or turns a flag off by itself, and a test shows it. The owner confirmed Part A on 2026-12-16: `hold all` also blocks an app-flag stage advance. The owner holds Part B and did not confirm it on 2026-12-16. Nobody builds the pass of Part B, and that pass stays off and unstarted. This step builds only the test. Part B would let a return or a flag-off pass while `hold all` stands.
 
 - [ ] Add a test that a state advance and an agent return are both refused under `hold all`.
 - [ ] Build the pass for a return or a flag-off. This item stays off until the owner confirms Part B. The owner can return a stage or turn a flag off by hand.
 
-Done when: the test passes. If the owner confirms Part B, the pass is on. If the owner refuses it, this step closes.
+Done when: the test passes. The pass stays unstarted until the owner confirms Part B. If the owner refuses Part B, this step closes.
 
 ### Step 11: Kore's Own Flags
 
@@ -263,9 +262,9 @@ Done when: the brief passes a challenger on a different model, and the plan reco
 
 The domain answerers answered each question, and an advisor on Sonnet 5.5 decided each choice that the evidence did not settle. A challenger on Haiku 5.5 tested each decision that is hard to reverse.
 
-The owner gave five statements. They are the target of 2026-12-14 and the confirmation of `hold all` Part A. The third is the remark that the flag activation service is the next app to build. On 2026-12-16 the owner did not confirm `hold all` Part B. The owner also did not confirm a standing test account, and said that a throwaway local user is not one. 
+The owner gave five statements. They are the target of 2026-12-14 and the confirmation of `hold all` Part A. The third is the remark that the flag activation service is the next app to build. On 2026-12-16 the owner held `hold all` Part B and did not confirm it. 
 
-The fourth is the rule not to create an account. The fifth is the request for the two proof options of Step 2. The owner answered no other question. The advisor decisions are not decisions of the owner.
+The fourth is the rule not to create an account. The fifth is the request for the two proof options of Step 2. On the same day owner-relay confirmed that a throwaway local user is not a standing account. The owner answered no other question. The advisor decisions are not decisions of the owner.
 
 | Question                                                 | Settled                                                                                                                                                  |
 | -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
