@@ -227,7 +227,7 @@ holds a verdict. An inconclusive comparison waits. In version 1 nothing returns
 a stage by itself.
 
 - **Decided by** these ADRs (all proposed 2026-12-16):
-  - [ADR 0288, a staged flag advances only on a stage record](decisions/0288-a-staged-flag-advances-only-on-a-stage-record-that-compares-treated-users-with-a-control-group-on-platform-evidence-and-nothing-returns-a-stage-by-itself-in-version-1.md)
+  - [A staged flag advances only on a stage record and nothing returns a stage by itself in version 1](decisions/0288-a-staged-flag-advances-only-on-a-stage-record-and-nothing-returns-a-stage-by-itself-in-version-1.md)
   - [A refuted staged flag restarts only by a recorded retry from its flag owner role or the platform agent](decisions/0287-a-refuted-staged-flag-restarts-only-by-a-recorded-retry-from-its-flag-owner-role-or-the-platform-agent.md)
   - [A live proof or an owner waiver clears a staged flag for stage 1 only and never skips a stage or an environment](decisions/0290-a-live-proof-or-an-owner-waiver-clears-a-staged-flag-for-stage-1-only-and-never-skips-a-stage-or-an-environment.md)
 - **Flag:** `app-delivery`, the flag that holds the app delivery machinery.

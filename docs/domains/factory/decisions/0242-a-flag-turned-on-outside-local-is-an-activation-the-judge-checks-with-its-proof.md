@@ -31,4 +31,5 @@ The judge's dark-launch pattern covers a change whose flags are on only in the l
 
 This ADR gains an extension in this ADR:
 
-- [A hold stops a staged flag's advance, and the judge accepts an advance only on a confirmed stage record](0289-a-hold-stops-a-staged-flag-s-advance-and-the-judge-accepts-an-advance-only-on-a-confirmed-stage-record.md) extends the judge precheck from overlay `features:` flips to the state files of a staged flag.
+- [A hold stops a staged flag's advance, and the judge accepts an advance only on a confirmed stage record](0289-a-hold-stops-a-staged-flag-s-advance-and-the-judge-accepts-an-advance-only-on-a-confirmed-stage-record.md)
+  - It extends the judge precheck from overlay `features:` flips to the state files of a staged flag.

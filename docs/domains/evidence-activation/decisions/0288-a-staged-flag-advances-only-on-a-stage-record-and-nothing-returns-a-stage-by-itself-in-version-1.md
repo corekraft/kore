@@ -5,7 +5,7 @@ date: 2026-12-16
 last-verified: 2026-12-16
 ---
 
-# ADR 0288: A staged flag advances only on a stage record that compares treated users with a control group on platform evidence, and nothing returns a stage by itself in version 1
+# ADR 0288: A staged flag advances only on a stage record and nothing returns a stage by itself in version 1
 
 Source: [Staged App Flags Plan § Step 4](../../../../infra/plans/25-staged-app-flags.md#step-4-stage-record-and-the-comparison)
 

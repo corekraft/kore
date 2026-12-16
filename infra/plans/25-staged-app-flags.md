@@ -173,7 +173,7 @@ Done when: a test shows that a stage with no confirmed record does not advance. 
 
 ### Step 5: Hold, Resume, Retry And The Return Audit
 
-After this step an app owner can hold the rollout of the own app, and the owner can stop all stage advances. A test shows both.
+After this step an app owner can hold the rollout of their own app, and the owner can stop all stage advances. A test shows both.
 
 - [ ] Add `hold`, `resume` and `retry` to the `flag app` group. Anyone may place a hold. The hold is an entry with its author on the rollout ticket of the flag. A hold older than 7 days raises a notify-only alert.
 - [ ] Add `return <flag>` to the `flag app` group. It writes a return record on the rollout ticket. While `hold all` stands, the command refuses a return.
