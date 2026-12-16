@@ -67,6 +67,18 @@ domain's glossary ([Each domain keeps its own charter, capabilities, glossary an
 - [Change evidence](docs/domains/factory/GLOSSARY.md#progress-and-evidence): Factory delivery loop
 - [Stale change evidence](docs/domains/factory/GLOSSARY.md#progress-and-evidence): Factory delivery loop
 
+## Cockpit
+
+- [Cockpit](docs/domains/cockpit.md): shared (context map)
+- [Registered service](docs/domains/cockpit.md): shared (context map)
+- [Snapshot](docs/domains/cockpit.md): shared (context map)
+- [Publisher](docs/domains/cockpit.md): shared (context map)
+- [Glance stage](docs/domains/cockpit.md): shared (context map)
+- [Activation cell](docs/domains/cockpit.md): shared (context map)
+- [Uptime state](docs/domains/cockpit.md): shared (context map)
+- [As-of stamp](docs/domains/cockpit.md): shared (context map)
+- [Verdict](docs/domains/cockpit.md): shared (context map)
+
 ## Harness commands
 
 - [Help guide](docs/domains/factory/GLOSSARY.md#harness-commands): Factory delivery loop
