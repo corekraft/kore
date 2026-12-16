@@ -163,8 +163,7 @@ enters `CAPABILITIES.md` only once it is decided ([Each domain keeps its own cha
   contract checks read the diff and are handed a scratch database; they create
   and destroy nothing themselves.
 - **Checked before any sync.** A release's migrations are classified and its
-  contract declaration checked in the eval, before anything reaches a cluster
-  ([Safety principles](../../principles/safety/README.md), Validate before touching a cluster).
+  contract declaration checked in the eval, before anything reaches a cluster.
 - **Credentials stay off disk and out of git.** The DDL and DML passwords are
   generated in the cluster and read through Secret references, never written to
   git or to a file in plaintext

@@ -245,9 +245,7 @@ what is still not a capability.
   ([Separate claims from workloads and retain data by default](../../decisions/0003-separate-claims-and-retain-data.md#decision)).
 - **Records are validated before any apply.** `kore validate` refuses a bad
   record, a grant to no service or a quota that does not fit, before anything
-  touches a cluster
-  ([Safety principles](../../principles/safety/README.md), Validate before touching a
-  cluster).
+  touches a cluster.
 - **Desired state is in git.** Organization and Service records live in the
   repository and are applied from it
   ([Platform principles](../../principles/platform/README.md), Each app requests its desired state from its own

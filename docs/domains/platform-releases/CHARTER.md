@@ -222,8 +222,7 @@ unless it restates a rule cited beside it.
   against the checkout before a run touches a cluster, and a handed-over
   release missing from the lock or the packaging fails closed, naming it
   ([Deliver platform configuration through the platform Argo CD](../portal/decisions/0043-platform-configuration-through-argo-cd.md)'s
-  lock-drift amendment;
-  [AGENTS.md](../../principles/safety/README.md), Validate before touching a cluster).
+  lock-drift amendment).
 - **Dark until proven.** A change to how a release recovers or is sized ships
   behind a flag that is off in every overlay. Only `harness flag activate` turns
   it on, after a recorded live-run outcome for that flag and environment

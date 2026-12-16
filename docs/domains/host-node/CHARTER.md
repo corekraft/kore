@@ -277,8 +277,7 @@ items.
   mutation.** The overlay is checked in CI beside `local` and
   `managed-example`
   ([Platform principles](../../principles/platform/README.md), Applications use
-  open standards; [AGENTS.md](../../principles/safety/README.md), Validate before
-  touching a cluster;
+  open standards;
   [The vps environment targets the persistent k3s node as a managed cluster](decisions/0142-the-vps-environment-targets-the-persistent-k3s-node-as-a-managed-cluster.md#consequences)).
 - **Every mutation names its context.** Kore reaches the node only through
   the context `kore-vps`, never the current one
