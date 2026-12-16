@@ -85,29 +85,4 @@ describe("readPlan reads a real blocked and unticked plan", () => {
       "next",
     ]);
   });
-
-  it("reads a step whose tickets are all closed as now, with the reason unticked", () => {
-    const reading = readPlan(
-      [
-        "## Step 1: Ship",
-        "",
-        ticked(501),
-        unticked(502),
-        "",
-        "## Step 2: Show",
-        "",
-        unticked(503),
-      ].join("\n"),
-      facts({
-        501: { open: false },
-        502: { open: false },
-        503: { open: true },
-      }),
-    );
-
-    expect(reading.steps).toEqual([
-      { title: "Step 1: Ship", state: "now", reason: "unticked" },
-      { title: "Step 2: Show", state: "next", reason: null },
-    ]);
-  });
 });

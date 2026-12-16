@@ -6,24 +6,13 @@ vi.mock("../plan/index.js", () => ({
   listItemSpans: (text: string) =>
     text
       .split("\n")
-      .flatMap((line, index) =>
-        line.startsWith("- ")
-          ? [{ heading: "", text: line, line: index, end: index + 1 }]
-          : [],
-      ),
+      .filter((line) => line.startsWith("- "))
+      .map((line) => ({ heading: "", text: line, line: 0, end: 1 })),
   nextBlocks: (text: string) =>
-    text.split("\n").flatMap((line, index) =>
-      line.startsWith("Next:")
-        ? [
-            {
-              step: "",
-              text: line.slice(5).trim(),
-              line: index,
-              end: index + 1,
-            },
-          ]
-        : [],
-    ),
+    text
+      .split("\n")
+      .filter((line) => line.startsWith("Next:"))
+      .map((line) => ({ step: "", text: line, line: 0, end: 1 })),
 }));
 
 describe("readPlan gives each step one state word", () => {
