@@ -98,8 +98,11 @@ jobs:
           base="$(git -C "$APP" merge-base "$BASE_SHA" "$HEAD_SHA")"
           args=()
           public=false
-          if jq -e 'type == "array" and any(.[]; type == "object" and .visibility == "public")' "$APP/images.json" > /dev/null 2>&1; then
-            public=true
+          if [[ -e "$APP/images.json" ]]; then
+            if ! public="$(jq -e -r 'if type == "array" then any(.[]; type == "object" and .visibility == "public") else error("not a list") end' "$APP/images.json")"; then
+              echo "app-check cannot read images.json at the root of the application as a JSON list, so it cannot tell whether an image is public and the plaintext scan may be skipped. Fix the file so it is a JSON list of images, then push." >&2
+              exit 1
+            fi
           fi
           if [[ "$PLAINTEXT_SCAN" == "true" || "$public" == "true" ]]; then
             args+=(--plaintext-scan)
