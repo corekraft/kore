@@ -248,7 +248,7 @@ Done when: the brief passes a challenger on a different model, and the plan reco
 ## What Stays Open
 
 - **The standing account on kore-nonprod.** A user that exists for one local run is not a standing account, and the owner settled that. A user on kore-nonprod that outlives one run is still open. Step 2 has no live user check until then, and Step 9 has no production named user. The advisor also proposed a realm import entry with a fixed user `id` as a standing account, and that stays open.
-- **`hold all` Part B.** The owner decides it, and owner-main holds the decision. Step 10 stays off and unstarted.
+- **`hold all` Part B.** The owner decides it, and the owner holds the decision. Step 10 stays off and unstarted.
 - **Kore itself.** The owner decides whether Step 11 satisfies the target for Kore's own flags.
 - **The return budget.** Step 2 sets it from the measurement.
 - **The Argo CD status read.** Step 0 checks that the loop command can read it. If it cannot, a platform agent reads it and the stage records it.
@@ -271,7 +271,7 @@ The owner made these statements:
 - The rule not to create an account.
 - The request for the two proof options of Step 2.
 
-On 2026-12-16 the owner held `hold all` Part B and did not confirm it. On the same day owner-relay confirmed that a throwaway local user is not a standing account. The owner answered no other question. The advisor decisions are not decisions of the owner.
+On 2026-12-16 the owner held `hold all` Part B and did not confirm it. On the same day the owner confirmed that a throwaway local user is not a standing account. The owner answered no other question. The advisor decisions are not decisions of the owner.
 
 | Question                                                 | Settled                                                                                                                                                  |
 | -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
