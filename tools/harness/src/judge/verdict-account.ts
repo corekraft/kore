@@ -1,4 +1,5 @@
 import type { MarkerAuthor } from "../marker-author/index.js";
+import type { CommentRecord } from "./pr-authors.js";
 
 const JUDGE_LOGIN = "kore-judge";
 
@@ -40,3 +41,15 @@ export const trusted = (
   author: MarkerAuthor | undefined,
   owner: string,
 ): boolean => isJudgeAuthor(author) || isOwnerAuthor(author, owner);
+
+export const judgeProofPosted = (
+  comments: readonly CommentRecord[],
+  pr: number,
+): boolean =>
+  comments.some(
+    (comment) =>
+      isJudgeAuthor(comment.author) &&
+      comment.body
+        .split("\n")
+        .some((line) => line.trim() === `Expand proof: #${pr}`),
+  );

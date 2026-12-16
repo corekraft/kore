@@ -5,8 +5,7 @@ import {
 } from "../flag/index.js";
 import {
   commentRecordsOf,
-  type CommentRecord,
-  isJudgeAuthor,
+  judgeProofPosted,
   JudgeError,
   localFlagOn,
 } from "../judge/index.js";
@@ -46,15 +45,6 @@ function unreadableComments(pr: number): JudgeError {
   );
 }
 
-function isProofBy(comment: CommentRecord, pr: number): boolean {
-  return (
-    isJudgeAuthor(comment.author) &&
-    comment.body
-      .split("\n")
-      .some((line) => line.trim() === `Expand proof: #${pr}`)
-  );
-}
-
 async function judgePosted(
   api: (args: readonly string[]) => Promise<string>,
   repo: string,
@@ -71,7 +61,7 @@ async function judgePosted(
   if (comments === undefined) {
     throw unreadableComments(pr);
   }
-  return comments.some((comment) => isProofBy(comment, pr));
+  return judgeProofPosted(comments, pr);
 }
 
 function refusalText(pr: number, refusals: readonly string[]): string {

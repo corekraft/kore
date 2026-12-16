@@ -1,40 +1,53 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { proofEnvironments, readOverlay } from "../flag/index.js";
-import { JudgeError, localFlagOn } from "../judge/index.js";
+import {
+  commentRecordsOf,
+  JudgeError,
+  judgeProofPosted,
+  localFlagOn,
+} from "../judge/index.js";
 import { bundleMainRoot } from "../runtime/index.js";
 import { signedBody } from "../sender/index.js";
 import { expandProofCommands } from "./judge-expand-proof-command.js";
 import { expandProofRefusals } from "./judge-expand-proof-facts.js";
-import { flagRefusals } from "./judge-expand-proof-flags.js";
+import {
+  flagRefusals,
+  refusalsOf,
+  type FlagCheck,
+} from "./judge-expand-proof-flags.js";
 import { JUDGE_ENV, REPO, ROOT, contextOf } from "./judge-command-support.js";
 import { FAILED, repoOf } from "./judge-shared.js";
 
-vi.mock("../runtime/index.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../runtime/index.js")>()),
-  bundleMainRoot: vi.fn(),
-}));
-vi.mock("../flag/index.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../flag/index.js")>()),
+vi.mock("../flow/index.js", () => ({ DEFAULT_COST: 0 }));
+vi.mock("../runtime/index.js", () => ({ bundleMainRoot: vi.fn() }));
+vi.mock("../flag/index.js", () => ({
+  LOCAL_ENVIRONMENT: "local",
   proofEnvironments: vi.fn(),
   readOverlay: vi.fn(),
 }));
-vi.mock("../judge/index.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../judge/index.js")>()),
+vi.mock("../judge/index.js", () => ({
+  JudgeError: class extends Error {},
+  commentRecordsOf: vi.fn(),
+  judgeProofPosted: vi.fn(),
   localFlagOn: vi.fn(),
 }));
-vi.mock("../sender/index.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../sender/index.js")>()),
-  signedBody: vi.fn(),
-}));
+vi.mock("../sender/index.js", () => ({ signedBody: vi.fn() }));
 vi.mock("./judge-expand-proof-facts.js", () => ({
   expandProofRefusals: vi.fn(),
 }));
-vi.mock("./judge-expand-proof-flags.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("./judge-expand-proof-flags.js")>()),
+vi.mock("./judge-expand-proof-flags.js", () => ({
   flagRefusals: vi.fn(),
+  refusalsOf: vi.fn(() => []),
 }));
-vi.mock("./judge-shared.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("./judge-shared.js")>()),
+vi.mock("./judge-shared.js", () => ({
+  FAILED: 1,
+  failed: vi.fn(
+    (context: { deps: { stderr: (text: string) => void } }, error: Error) => {
+      context.deps.stderr(`${error.message}\n`);
+      return 1;
+    },
+  ),
+  prNumber: vi.fn((operand: string | undefined) => Number(operand)),
   repoOf: vi.fn(),
 }));
 
@@ -44,30 +57,12 @@ const NAMES = ["local", "k3d-kore-local"];
 const OVERLAY = {} as Awaited<ReturnType<typeof readOverlay>>;
 const command = expandProofCommands["expand-proof"];
 
-function commentsOf(
-  ...comments: { login: string; type: string; body: string }[]
-): {
-  code: number;
-  stdout: string;
-  stderr: string;
-} {
-  return {
-    code: 0,
-    stdout: JSON.stringify([
-      comments.map((c) => ({
-        user: { login: c.login, type: c.type },
-        body: c.body,
-        created_at: "2026-01-02T04:00:00Z",
-      })),
-    ]),
-    stderr: "",
-  };
-}
-
-const NO_COMMENTS = commentsOf();
+const API_OK = { code: 0, stdout: "[]", stderr: "" };
 
 beforeEach(() => {
   vi.resetAllMocks();
+  vi.mocked(commentRecordsOf).mockReturnValue([]);
+  vi.mocked(judgeProofPosted).mockReturnValue(false);
   vi.mocked(bundleMainRoot).mockResolvedValue(MAIN);
   vi.mocked(localFlagOn).mockResolvedValue(true);
   vi.mocked(repoOf).mockResolvedValue(REPO);
@@ -81,7 +76,7 @@ beforeEach(() => {
 describe("harness judge expand-proof posts the proof when every fact passes", () => {
   it("posts Expand proof: #42 as a signed comment on expand PR 42", async () => {
     const { context, run, stdout } = contextOf("42");
-    run.mockResolvedValueOnce(NO_COMMENTS);
+    run.mockResolvedValueOnce(API_OK);
 
     expect(await command?.run(context)).toBe(0);
     expect(signedBody).toHaveBeenCalledWith(
@@ -101,7 +96,7 @@ describe("harness judge expand-proof posts the proof when every fact passes", ()
 
   it("reads the facts and the flags of expand PR 42 in the origin repository, with the names of local", async () => {
     const { context, run } = contextOf("42");
-    run.mockResolvedValueOnce(NO_COMMENTS);
+    run.mockResolvedValueOnce(API_OK);
     await command?.run(context);
     expect(expandProofRefusals).toHaveBeenCalledWith(
       expect.any(Function),
@@ -120,15 +115,19 @@ describe("harness judge expand-proof posts the proof when every fact passes", ()
 describe("harness judge expand-proof posts once, not on every rerun", () => {
   it("skips the post, and says it is already posted, when the judge already posted the proof line", async () => {
     const { context, run, stdout } = contextOf("42");
-    run.mockResolvedValueOnce(
-      commentsOf({
-        login: "kore-judge",
-        type: "Bot",
+    const records = [
+      {
+        author: { login: "kore-judge[bot]", type: "Bot" },
         body: "sender: judge expand-proof\nExpand proof: #42",
-      }),
-    );
+        createdAt: "2026-01-02T04:00:00Z",
+      },
+    ];
+    run.mockResolvedValueOnce(API_OK);
+    vi.mocked(commentRecordsOf).mockReturnValueOnce(records);
+    vi.mocked(judgeProofPosted).mockReturnValueOnce(true);
 
     expect(await command?.run(context)).toBe(0);
+    expect(judgeProofPosted).toHaveBeenCalledWith(records, 42);
     expect(run).toHaveBeenCalledExactlyOnceWith(
       "gh",
       ["api", `repos/${REPO}/issues/42/comments`, "--paginate", "--slurp"],
@@ -139,11 +138,9 @@ describe("harness judge expand-proof posts once, not on every rerun", () => {
     );
   });
 
-  it("posts when the proof line comes from a login that is not the judge, so a writer's line does not stop the judge", async () => {
+  it("posts when the judge has not posted the proof line, so the proof check decides the post", async () => {
     const { context, run, stdout } = contextOf("42");
-    run.mockResolvedValueOnce(
-      commentsOf({ login: "junners", type: "User", body: "Expand proof: #42" }),
-    );
+    run.mockResolvedValueOnce(API_OK);
 
     expect(await command?.run(context)).toBe(0);
     expect(run).toHaveBeenLastCalledWith(
@@ -159,48 +156,12 @@ describe("harness judge expand-proof posts once, not on every rerun", () => {
   it("names the unreadable comments and posts nothing when gh's answer is not JSON", async () => {
     const { context, run, stderr } = contextOf("42");
     run.mockResolvedValueOnce({ code: 0, stdout: "not json", stderr: "" });
+    vi.mocked(commentRecordsOf).mockReturnValueOnce(undefined);
 
     expect(await command?.run(context)).toBe(FAILED);
     expect(run).toHaveBeenCalledOnce();
     expect(stderr).toHaveBeenCalledExactlyOnceWith(
       "gh returned unreadable output for the comments of expand PR #42. Check `gh auth status`, then rerun `harness judge expand-proof 42`.\n",
-    );
-  });
-});
-
-describe("harness judge expand-proof counts a proof line only from the judge's Bot account", () => {
-  it("posts when the proof line comes from a User account named kore-judge, since only the judge's Bot account counts", async () => {
-    const { context, run, stdout } = contextOf("42");
-    run.mockResolvedValueOnce(
-      commentsOf({
-        login: "kore-judge",
-        type: "User",
-        body: "Expand proof: #42",
-      }),
-    );
-
-    expect(await command?.run(context)).toBe(0);
-    expect(run).toHaveBeenLastCalledWith(
-      "gh",
-      ["pr", "comment", "42", "--repo", REPO, "--body", "SIGNED"],
-      { cwd: ROOT },
-    );
-    expect(stdout).toHaveBeenCalledExactlyOnceWith(
-      "posted: Expand proof: #42 on expand PR #42\n",
-    );
-  });
-
-  it("posts when the proof line's author carries no account type, since the judge needs a Bot type", async () => {
-    const { context, run } = contextOf("42");
-    run.mockResolvedValueOnce(
-      commentsOf({ login: "kore-judge", type: "", body: "Expand proof: #42" }),
-    );
-
-    expect(await command?.run(context)).toBe(0);
-    expect(run).toHaveBeenLastCalledWith(
-      "gh",
-      ["pr", "comment", "42", "--repo", REPO, "--body", "SIGNED"],
-      { cwd: ROOT },
     );
   });
 });
@@ -219,16 +180,16 @@ describe("harness judge expand-proof posts nothing when a fact refuses", () => {
     expect(run).not.toHaveBeenCalled();
   });
 
-  it("prints the unverified-flag refusal, which names harness judge expand-proof, and posts no comment", async () => {
-    vi.mocked(flagRefusals).mockResolvedValue({
-      kind: "unverified",
-      names: ["new-flag"],
-    });
+  it("prints each flag refusal the flag check gives, and posts no comment", async () => {
+    const check: FlagCheck = { kind: "unverified", names: ["new-flag"] };
+    vi.mocked(flagRefusals).mockResolvedValue(check);
+    vi.mocked(refusalsOf).mockReturnValue(["the flag refusal text"]);
     const { context, run, stdout } = contextOf("42");
 
     expect(await command?.run(context)).toBe(FAILED);
+    expect(refusalsOf).toHaveBeenCalledWith(42, check);
     expect(stdout).toHaveBeenCalledExactlyOnceWith(
-      "refused: flag new-flag, added to infra/catalog/flags.yaml by expand PR #42, has no confirmed local verification outcome on main. Record one with `harness outcome record --idea <idea> --kind verification --source live-run --result confirmed --flag new-flag --environment local --evidence <run> --summary <text> --path <flagged path>`, merge it to main, then rerun `harness judge expand-proof 42`.\nnothing was posted on expand PR #42.\n",
+      "refused: the flag refusal text\nnothing was posted on expand PR #42.\n",
     );
     expect(run).not.toHaveBeenCalled();
   });
@@ -273,7 +234,7 @@ describe("harness judge expand-proof posts nothing when a reader cannot read a f
 
   it("names the failed post and the command to rerun when gh pr comment fails", async () => {
     const { context, run, stderr } = contextOf("42");
-    run.mockResolvedValueOnce(NO_COMMENTS);
+    run.mockResolvedValueOnce(API_OK);
     run.mockResolvedValueOnce({ code: 1, stdout: "", stderr: "HTTP 502\n" });
 
     expect(await command?.run(context)).toBe(FAILED);

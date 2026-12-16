@@ -161,7 +161,7 @@ export {
   type Rerun,
   type Trail,
 } from "./verdict-trail.js";
-export { isJudgeAuthor } from "./verdict-account.js";
+export { judgeProofPosted } from "./verdict-account.js";
 export type { Carry } from "./verdict-trail-carry.js";
 export {
   authoredOf,
