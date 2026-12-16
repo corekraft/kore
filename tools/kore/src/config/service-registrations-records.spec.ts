@@ -1,6 +1,6 @@
 import { readdir, readFile } from "node:fs/promises";
 import { beforeEach, expect, test, vi } from "vitest";
-import { loadServiceRecords } from "./service-registrations.js";
+import { loadServiceRecords, servicePlanOf } from "./service-registrations.js";
 
 vi.mock("node:fs/promises");
 vi.mock("./features.js");
@@ -77,55 +77,51 @@ test("a Service in both the legacy registrations and the environment's records t
 
 const catalog = "/repo/tools/kore/src/config/service-plans.txt";
 
-test("a service named in the plan catalog loads its plan file name with its name and organization", async () => {
+test("a service named in the plan catalog loads exactly as before, with no plan key", async () => {
   files = {
     "/repo/infra/services/undercurrent.yaml": manifest("undercurrent"),
     [catalog]: "undercurrent 24-undercurrent-cockpit.md\n",
   };
-  expect(await loadServiceRecords("/repo", "local")).toEqual([
-    {
-      name: "undercurrent",
-      organization: "platform",
-      plan: "24-undercurrent-cockpit.md",
-    },
-  ]);
-});
-
-test("a service with no catalog line loads as before, with no plan key", async () => {
-  files = {
-    "/repo/infra/services/shop.yaml": manifest("shop"),
-    [catalog]: "undercurrent 24-undercurrent-cockpit.md\n",
-  };
   const [record] = await loadServiceRecords("/repo", "local");
-  expect(record).toEqual({ name: "shop", organization: "platform" });
+  expect(record).toEqual({ name: "undercurrent", organization: "platform" });
   expect(record).not.toHaveProperty("plan");
 });
 
-test("a catalog plan that points outside infra/plans fails for a slash, a backslash or a dot-dot, naming the line", async () => {
+test("the plan lookup returns the plan file name that the catalog names for a service", async () => {
+  files = {
+    [catalog]: "undercurrent 24-undercurrent-cockpit.md\n",
+  };
+  expect(await servicePlanOf("/repo", "undercurrent")).toBe(
+    "24-undercurrent-cockpit.md",
+  );
+});
+
+test("the plan lookup returns null for a service with no catalog line", async () => {
+  files = {
+    [catalog]: "undercurrent 24-undercurrent-cockpit.md\n",
+  };
+  expect(await servicePlanOf("/repo", "shop")).toBeNull();
+});
+
+test("a catalog plan that points outside infra/plans fails the plan lookup for a slash, a backslash or a dot-dot, naming the line", async () => {
   for (const plan of ["nested/plan.md", "nested\\plan.md", "../secret.md"]) {
     files = {
-      "/repo/infra/services/shop.yaml": manifest("shop"),
       [catalog]: `shop ${plan}\n`,
     };
-    await expect(loadServiceRecords("/repo", "local")).rejects.toThrow(
+    await expect(servicePlanOf("/repo", "shop")).rejects.toThrow(
       `tools/kore/src/config/service-plans.txt: line 1: the plan of shop must name a file directly in infra/plans/, with no slash and no "..": ${JSON.stringify(plan)} is not such a file name`,
     );
   }
 });
 
-test("a repository with no plan catalog loads every service with no plan key", async () => {
+test("a repository with no plan catalog answers null from the plan lookup for every service", async () => {
   vi.mocked(readFile).mockImplementation(async (path) => {
     if (path === catalog) {
       throw Object.assign(new Error("no such file"), { code: "ENOENT" });
     }
-    return files[path as string] ?? "";
+    return typeof path === "string" ? (files[path] ?? "") : "";
   });
-  files = {
-    "/repo/infra/services/shop.yaml": manifest("shop"),
-  };
-  expect(await loadServiceRecords("/repo", "local")).toEqual([
-    { name: "shop", organization: "platform" },
-  ]);
+  expect(await servicePlanOf("/repo", "shop")).toBeNull();
 });
 
 test("with no catalog line, the records of either registration directory are unchanged", async () => {

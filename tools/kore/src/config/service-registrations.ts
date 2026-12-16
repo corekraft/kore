@@ -33,7 +33,6 @@ function nameErrors(name: string): string | undefined {
 export interface ServiceRecord {
   name: string;
   organization: string;
-  plan?: string;
 }
 
 export const servicePlansPath = "tools/kore/src/config/service-plans.txt";
@@ -205,18 +204,16 @@ export async function loadServiceRecords(
   )) {
     registrations.set(name, registration);
   }
-  const plans = await servicePlans(root);
   return [...registrations.values()]
-    .map(({ record }) => withPlan(record, plans))
+    .map(({ record }) => record)
     .sort((a, b) => (a.name < b.name ? -1 : 1));
 }
 
-function withPlan(
-  record: ServiceRecord,
-  plans: ReadonlyMap<string, string>,
-): ServiceRecord {
-  const plan = plans.get(record.name);
-  return plan === undefined ? record : { ...record, plan };
+export async function servicePlanOf(
+  root: string,
+  name: string,
+): Promise<string | null> {
+  return (await servicePlans(root)).get(name) ?? null;
 }
 
 export async function loadServiceRegistrations(
