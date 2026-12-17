@@ -1,1 +1,7 @@
+roles:
+  - platform-agent
+  - lane-agent
+  - operator
+  - app
+  - hold-mirror
 rows: []

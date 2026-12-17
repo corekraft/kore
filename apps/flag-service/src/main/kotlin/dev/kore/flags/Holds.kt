@@ -2,7 +2,100 @@ package dev.kore.flags
 
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.http.HttpStatus
+import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.stereotype.Component
+import org.springframework.transaction.support.TransactionTemplate
+import tools.jackson.databind.JsonNode
+import tools.jackson.databind.json.JsonMapper
+import java.time.Clock
+import java.time.OffsetDateTime
+import java.time.ZoneOffset
+import java.time.format.DateTimeParseException
+
+data class HoldAllCall(val standing: Boolean, val since: OffsetDateTime, val reason: String)
+
+data class HoldAllRow(val standing: Boolean, val since: OffsetDateTime, val reason: String, val checkedAt: OffsetDateTime)
+
+fun parseHoldAll(body: String?, json: JsonMapper): HoldAllCall {
+    val node = try {
+        json.readTree(body ?: "")
+    } catch (error: Exception) {
+        throw ApiException(HttpStatus.BAD_REQUEST, "BODY_INVALID", "The body must be a JSON object with the fields standing, since and reason.")
+    }
+    if (!node.path("standing").isBoolean) {
+        throw ApiException(HttpStatus.BAD_REQUEST, "FIELD_MISSING", "The body needs the true or false field \"standing\".")
+    }
+    return HoldAllCall(
+        standing = node.path("standing").booleanValue(),
+        since = startOfComment(node),
+        reason = reasonOf(node),
+    )
+}
+
+private fun startOfComment(node: JsonNode): OffsetDateTime {
+    val text = node.path("since").takeIf { it.isString }?.stringValue()
+        ?: throw ApiException(HttpStatus.BAD_REQUEST, "FIELD_MISSING", "The body needs the time field \"since\", the start time of the hold comment, such as 2026-12-17T10:00:00Z.")
+    return try {
+        OffsetDateTime.parse(text)
+    } catch (error: DateTimeParseException) {
+        throw ApiException(HttpStatus.BAD_REQUEST, "FIELD_INVALID", "The field \"since\" must be an ISO 8601 time with an offset, such as 2026-12-17T10:00:00Z.")
+    }
+}
+
+private fun reasonOf(node: JsonNode): String =
+    node.path("reason").takeIf { it.isString }?.stringValue()?.trim()?.takeIf { it.isNotEmpty() }
+        ?: throw ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "REASON_REQUIRED", "Every write needs a reason. Send the text field \"reason\" with the link of the hold comment.")
+
+@Component
+class HoldAll(
+    private val jdbc: JdbcClient,
+    private val clock: Clock,
+    private val transactions: TransactionTemplate,
+) {
+    fun accept(call: HoldAllCall): HoldAllRow {
+        val checkedAt = OffsetDateTime.ofInstant(clock.instant(), ZoneOffset.UTC)
+        return transactions.execute {
+            val standingBefore =
+                jdbc.sql("SELECT standing FROM holds WHERE scope = 'all' FOR UPDATE")
+                    .query(Boolean::class.java).optional().orElse(false)
+            jdbc.sql(
+                """
+                INSERT INTO holds (scope, standing, since, source_url, checked_at)
+                VALUES ('all', :standing, :since, :reason, :checkedAt)
+                ON CONFLICT (scope) DO UPDATE SET
+                    standing = EXCLUDED.standing,
+                    since = EXCLUDED.since,
+                    source_url = EXCLUDED.source_url,
+                    checked_at = EXCLUDED.checked_at
+                """.trimIndent(),
+            ).param("standing", call.standing)
+                .param("since", call.since)
+                .param("reason", call.reason)
+                .param("checkedAt", checkedAt)
+                .update()
+            if (call.standing && !standingBefore) {
+                writeCeilings(call.since)
+            }
+            HoldAllRow(call.standing, call.since, call.reason, checkedAt)
+        }
+    }
+
+    private fun writeCeilings(since: OffsetDateTime) {
+        jdbc.sql(
+            """
+            INSERT INTO hold_ceilings (since, app, flag, ceiling)
+            SELECT CAST(:since AS timestamptz), f.app, f.flag, COALESCE(
+                (SELECT c.to_stage FROM changes c
+                 WHERE c.app = f.app AND c.flag = f.flag
+                   AND c.at <= CAST(:since AS timestamptz) AND c.to_stage IS NOT NULL
+                 ORDER BY c.at DESC, c.id DESC LIMIT 1),
+                0)
+            FROM flags f
+            ON CONFLICT (since, app, flag) DO NOTHING
+            """.trimIndent(),
+        ).param("since", since).update()
+    }
+}
 
 @Component
 class HoldGate(@Value("\${flag-service.hold-gate}") private val mode: String) {
