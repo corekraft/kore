@@ -452,6 +452,11 @@
         "requires": ["app-delivery"]
       },
       {
+        "name": "app-delivery-bump-checklist",
+        "kind": "feature",
+        "applies": ["nonprod", "prod"]
+      },
+      {
         "name": "app-sizing",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example"]
