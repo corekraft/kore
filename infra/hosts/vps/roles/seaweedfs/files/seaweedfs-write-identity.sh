@@ -19,14 +19,16 @@ if [ -e "$path" ] || [ -L "$path" ]; then
   exit 1
 fi
 
+if ! access=$(openssl rand -hex 10) || ! secret=$(openssl rand -hex 20); then
+  echo "failed: could not generate the key, so nothing was written. Check that openssl runs, then rerun." >&2
+  exit 1
+fi
+json=$(printf '{"AWS_ACCESS_KEY_ID":"%s","AWS_SECRET_ACCESS_KEY":"%s"}' "$access" "$secret")
+
 if ! (umask 077; set -C; : >"$path") 2>/dev/null; then
   echo "refused: $path was created by another process, so nothing was written. Name another file, then rerun." >&2
   exit 1
 fi
-
-access=$(openssl rand -hex 10)
-secret=$(openssl rand -hex 20)
-json=$(printf '{"AWS_ACCESS_KEY_ID":"%s","AWS_SECRET_ACCESS_KEY":"%s"}' "$access" "$secret")
 
 if ! (umask 077; printf '%s\n' "$json" >"$path") || ! chmod 0400 -- "$path"; then
   rm -f -- "$path"

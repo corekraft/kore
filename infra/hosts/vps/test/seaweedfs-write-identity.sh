@@ -57,6 +57,17 @@ else
   fail "refuses a missing directory and names it"
 fi
 
+mkdir -p "$work/fakebin"
+printf '#!/usr/bin/env bash\nexit 1\n' >"$work/fakebin/openssl"
+chmod +x "$work/fakebin/openssl"
+PATH="$work/fakebin:$PATH" bash "$helper" "$work/identity/broken.json" >"$work/out" 2>"$work/err"
+if [ $? != 0 ] && [ ! -e "$work/identity/broken.json" ] &&
+  grep -q "could not generate" "$work/err"; then
+  pass "writes no file and names the failure when the key cannot be generated"
+else
+  fail "writes no file and names the failure when the key cannot be generated"
+fi
+
 run_helper "$work/identity/second.json"
 if [ "$(jq -r .AWS_SECRET_ACCESS_KEY "$work/out")" != "$secret" ]; then
   pass "each run makes a new secret key"
