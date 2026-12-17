@@ -124,12 +124,12 @@ The proof of concept code stays in a scratch folder that git ignores. This repos
 - [x] Proof of concept C: the Java OFREP provider 0.0.2 with the Java SDK 1.23.0. The provider keeps no last good answer. A cold start and a stopped service both give off. A wrapper of about 45 lines keeps the last good answer.
 - [x] Record the glossary terms in App flags and Evidence and activation.
 - [ ] Merge the ADR package. It has one new ADR, [Feature flagging is a service with an API and database tables](../../docs/domains/app-flags/decisions/0291-feature-flagging-is-a-service-with-an-api-and-database-tables.md). It also has the rewritten ADRs 0284 to 0290. Dated refinements point the accepted ADRs 0077, 0169, 0173, 0174, 0188, 0213, 0268 and 0242 to the new ADR.
-- [ ] Record the two principles questions in the principles review, and edit no principles file:
+- [x] Record the two principles questions in the principles review, and edit no principles file:
   - The 15 minute last good answer is an exception. The rule is in [Fail closed](../../docs/principles/platform/fail-closed.md): "The feature stays off for a user when Kore cannot read its activation state". The new ADR names it, as that principle allows. If the review refuses the reading, the sentence changes through the review. That needs the owner's yes.
   - "Kore coordinates upstream tools and does not build them again" is no principles sentence. It sits in ADR 0002, the CLI ADR and `classification.yaml`, and all speak of the CLI and infrastructure tools.
 - [ ] If the judge cannot merge the package as one pull request, split it by this order. Merge the parts on the same day.
 - [ ] Name one real Undercurrent feature and its flag. Step 7 uses that flag. Write its name in Step 7 of this plan.
-- [ ] Check the Flyway and Spring licences and the versions and dates of the pins. Record the result in the first issue.
+- [x] Check the Flyway and Spring licences and the versions and dates of the pins. Record the result in the first issue.
 
 Done when:
 
@@ -515,4 +515,4 @@ The challenger made eleven side findings. The ADR and this plan answer them:
 - The roles are one list in the ADR. The fail-closed reading is one named exception.
 - The advisor read a Keycloak client in our own realm as no new account. The challenger counted the client secrets and the app keys as issued credentials. The lead decides, and the owner may correct it.
 - The proposed ADRs that the advisors cited as patterns stay named as proposed.
-- Nobody checked the Flyway and Spring licences or the version dates. Step 0 lists the check.
+- The lane checked the Flyway and Spring licences and the version dates. All pins use open source licences. The result is in [the licence comment on the first decision ticket](https://github.com/corekraft/kore/issues/5698#issuecomment-7795240316).
