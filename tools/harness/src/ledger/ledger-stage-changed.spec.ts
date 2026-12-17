@@ -9,6 +9,7 @@ import {
   passAppendLock,
 } from "./ledger-support.js";
 import { Ledger } from "./ledger.js";
+import { recordStageChanged } from "./ledger-stage-changed.js";
 import {
   parseEvent,
   type EventInput,
@@ -37,12 +38,12 @@ function echoingParser() {
   );
 }
 
-describe("Ledger.recordStageChanged writes", () => {
+describe("recordStageChanged writes", () => {
   it("the event with the change row id as its label and no other field, its id derived from the row", async () => {
     const { fs, ledger } = setup();
     echoingParser();
     vi.spyOn(ledger, "list").mockResolvedValue({ events: [], skipped: 0 });
-    await ledger.recordStageChanged(ROW);
+    await recordStageChanged(ledger, ROW);
     const [path, line] = fs.appendFile.mock.calls[0] ?? [];
     expect(path).toBe(PATH);
     expect(JSON.parse(String(line))).toEqual({
@@ -63,7 +64,7 @@ describe("Ledger.recordStageChanged writes", () => {
       events: [EXISTING],
       skipped: 0,
     });
-    expect(await ledger.recordStageChanged(ROW)).toEqual({
+    expect(await recordStageChanged(ledger, ROW)).toEqual({
       ok: true,
       event: EXISTING,
     });
@@ -77,7 +78,7 @@ describe("Ledger.recordStageChanged writes", () => {
       events: [{ id: "flag.stage-changed:row-2" } as LedgerEvent],
       skipped: 0,
     });
-    await ledger.recordStageChanged(ROW);
+    await recordStageChanged(ledger, ROW);
     expect(fs.appendFile).toHaveBeenCalledTimes(1);
   });
 
@@ -95,16 +96,16 @@ describe("Ledger.recordStageChanged writes", () => {
       order.push("check");
       return { events: [], skipped: 0 };
     });
-    await ledger.recordStageChanged(ROW);
+    await recordStageChanged(ledger, ROW);
     expect(order).toEqual(["lock", "check"]);
     expect(fs.appendFile).toHaveBeenCalledTimes(1);
   });
 });
 
-describe("Ledger.recordStageChanged refuses", () => {
+describe("recordStageChanged refuses", () => {
   it("nothing for a change row id that is not 1-100 letters, digits or . _ : / # @ -, and the refusal names the row", async () => {
     const { fs, ledger } = setup();
-    const result = await ledger.recordStageChanged("row 1");
+    const result = await recordStageChanged(ledger, "row 1");
     expect(result).toEqual({
       ok: false,
       field: "label",

@@ -31,9 +31,6 @@ import {
 
 export const DEFAULT_LEDGER = ".kore/state/ledger.jsonl";
 
-const STAGE_CHANGED = "flag.stage-changed";
-const CHANGE_ROW = /^[\w.:/#@-]{1,100}$/;
-
 export type RecordResult =
   | { ok: true; event: LedgerEvent }
   | { ok: false; field: string; message: string };
@@ -97,11 +94,11 @@ export interface LedgerOptions {
 
 export class Ledger {
   private readonly archives: ArchiveFiles;
-  private readonly pin: LedgerPin | undefined;
+  readonly pin: LedgerPin | undefined;
 
   constructor(
-    private readonly fs: FileSystem,
-    private readonly clock: Clock,
+    readonly fs: FileSystem,
+    readonly clock: Clock,
     private readonly ids: IdSource,
     readonly path: string,
     options: LedgerOptions = {},
@@ -111,37 +108,6 @@ export class Ledger {
   }
 
   async record(input: unknown): Promise<RecordResult> {
-    return withAppendLock(this.fs, this.clock, this.path, () =>
-      this.appendRecord(input),
-    );
-  }
-
-  async recordStageChanged(changeRow: string): Promise<RecordResult> {
-    if (!CHANGE_ROW.test(changeRow)) {
-      return {
-        ok: false,
-        field: "label",
-        message: `The flag.stage-changed event for change row "${changeRow}" is refused: a change row id is 1-100 letters, digits or . _ : / # @ -. Use the id that the flag service answers with.`,
-      };
-    }
-    const id = `${STAGE_CHANGED}:${changeRow}`;
-    return withAppendLock(this.fs, this.clock, this.path, async () => {
-      const { events } = await this.list({ kind: STAGE_CHANGED });
-      const written = events.find((event) => event.id === id);
-      if (written !== undefined) {
-        return { ok: true, event: written };
-      }
-      return this.appendRecord({
-        source: "claude",
-        kind: STAGE_CHANGED,
-        occurredAt: this.clock.now().toISOString(),
-        id,
-        label: changeRow,
-      });
-    });
-  }
-
-  private async appendRecord(input: unknown): Promise<RecordResult> {
     const parsed = parseEvent(input, "input");
     if (!parsed.ok) {
       return parsed;
@@ -154,7 +120,9 @@ export class Ledger {
       recordedAt: this.clock.now().toISOString(),
     };
     const text = JSON.stringify(event);
-    await this.fs.appendFile(this.path, `${text}\n`);
+    await withAppendLock(this.fs, this.clock, this.path, () =>
+      this.fs.appendFile(this.path, `${text}\n`),
+    );
     this.pin?.keep(text);
     return { ok: true, event };
   }
