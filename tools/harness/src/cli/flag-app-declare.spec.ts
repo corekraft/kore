@@ -86,7 +86,8 @@ describe("harness flag app declare sends one PUT with its bearer token, an Idemp
     const found = declareRun({ ...OPTIONS, source: "file" });
     expect(await flagApp.run(found.context)).toBe(0);
     const [, init] = service.mock.calls[0] ?? [];
-    expect(JSON.parse(String(init?.body))).toEqual({
+    const sent = typeof init?.body === "string" ? init.body : "";
+    expect(JSON.parse(sent)).toEqual({
       ...SENT_BODY,
       source: "file",
     });
