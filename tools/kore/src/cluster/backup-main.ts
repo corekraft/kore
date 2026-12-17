@@ -24,7 +24,7 @@ import { dumpDatabase, encryptDump, readPassword } from "./backup-tools.js";
 
 export type WeeklyDrillDeps = Pick<
   WeeklyRestoreDrillInputs,
-  "canary" | "evidence"
+  "canary" | "evidence" | "refuseOutsidePrefix"
 > & { features: Record<string, boolean> };
 
 export interface BackupProgramInput {
@@ -169,6 +169,7 @@ async function weeklyRestoreDrill(
       ),
     },
     canary: drill.canary,
+    refuseOutsidePrefix: drill.refuseOutsidePrefix,
     environment: { name: environment, features: drill.features },
     evidence: drill.evidence,
     now: input.now,

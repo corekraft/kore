@@ -18,6 +18,8 @@ data class FlagState(
     val stageClockStartsAt: OffsetDateTime?,
 )
 
+data class GroupMember(val subjectRef: ByteArray, val endsAt: OffsetDateTime)
+
 @Component
 class FlagStore(private val jdbc: JdbcClient) {
     fun find(app: String, flag: String, forUpdate: Boolean = false): FlagState? =
@@ -68,16 +70,37 @@ class FlagStore(private val jdbc: JdbcClient) {
     }
 
     fun replaceAudience(app: String, flag: String, subjectRef: ByteArray, endsAt: OffsetDateTime, addedBy: String, at: OffsetDateTime) {
-        jdbc.sql("DELETE FROM audiences WHERE app = :app AND flag = :flag").param("app", app).param("flag", flag).update()
+        jdbc.sql("DELETE FROM audiences WHERE app = :app AND flag = :flag AND kind = 'user'").param("app", app).param("flag", flag).update()
         jdbc.sql(
-            "INSERT INTO audiences (app, flag, subject_ref, ends_at, added_by, added_at) VALUES (:app, :flag, :ref, :ends, :by, :at)",
+            "INSERT INTO audiences (app, flag, kind, subject_ref, ends_at, added_by, added_at) VALUES (:app, :flag, 'user', :ref, :ends, :by, :at)",
         )
             .param("app", app).param("flag", flag).param("ref", subjectRef).param("ends", endsAt).param("by", addedBy).param("at", at)
             .update()
     }
 
+    fun replaceGroup(app: String, flag: String, group: String, members: List<GroupMember>, addedBy: String, at: OffsetDateTime) {
+        jdbc.sql("DELETE FROM audiences WHERE app = :app AND flag = :flag AND kind = 'group'").param("app", app).param("flag", flag).update()
+        members.forEach { member ->
+            jdbc.sql(
+                "INSERT INTO audiences (app, flag, kind, group_name, subject_ref, ends_at, added_by, added_at) " +
+                    "VALUES (:app, :flag, 'group', :group, :ref, :ends, :by, :at)",
+            )
+                .param("app", app).param("flag", flag).param("group", group).param("ref", member.subjectRef).param("ends", member.endsAt)
+                .param("by", addedBy).param("at", at)
+                .update()
+        }
+    }
+
     fun liveAudienceCount(app: String, flag: String, now: OffsetDateTime): Int =
-        jdbc.sql("SELECT count(*) FROM audiences WHERE app = :app AND flag = :flag AND ends_at > :now")
+        jdbc.sql("SELECT count(*) FROM audiences WHERE app = :app AND flag = :flag AND kind = 'user' AND ends_at > :now")
             .param("app", app).param("flag", flag).param("now", now)
             .query(Int::class.java).single()
+
+    fun holdPeriods(clockStart: OffsetDateTime, now: OffsetDateTime): List<Pair<OffsetDateTime, OffsetDateTime?>> =
+        jdbc.sql("SELECT since, ended_at FROM hold_all_periods WHERE since < :now AND (ended_at IS NULL OR ended_at > :clockStart)")
+            .param("now", now).param("clockStart", clockStart)
+            .query { rs, _ ->
+                rs.getObject("since", OffsetDateTime::class.java) to rs.getObject("ended_at", OffsetDateTime::class.java)
+            }
+            .list()
 }
