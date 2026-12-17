@@ -156,6 +156,13 @@ class FlagService(
         }
     }
 
+    private fun refuseHeld(code: String, scope: String, hold: PlacedHold): Nothing =
+        throw ApiException(
+            HttpStatus.CONFLICT, code,
+            "The $scope is on hold, placed by the role ${hold.role}. Ask that role to release hold ${hold.id}, or send DELETE /api/v1/holds/${hold.id} with a role that may release it. A return still works.",
+            detail = mapOf("hold_id" to hold.id, "placed_by_role" to hold.role),
+        )
+
     private fun holdNotFound(holdId: Long) =
         ApiException(
             HttpStatus.NOT_FOUND, "HOLD_NOT_FOUND",
@@ -221,6 +228,8 @@ class FlagService(
                     detail = mapOf("stage" to state.stage, "to_stage" to toStage),
                 )
             }
+            log.standingHoldOn(app, flag)?.let { refuseHeld("HOLD_FLAG", "flag $app/$flag", it) }
+            log.standingHoldOn(app, APP_HOLD_FLAG)?.let { refuseHeld("HOLD_APP", "app $app", it) }
             holds.requireKnown()
             val proof = proofOf(body.path("proof"))
             if (proof.digest != state.digest) {
