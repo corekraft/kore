@@ -215,8 +215,11 @@ unless it restates a rule cited beside it.
   against Names and certificates, which owns the local CA, the issuers, every
   certificate request except the Gateway's and its listeners', the platform DNS
   and ExternalDNS
-  ([Platform principles](../../principles/platform/README.md), One owner per resource). A
-  listener names the Secret it serves. The workload chart's `certificate.yaml`
+  ([Platform principles](../../principles/platform/README.md), One owner per resource). Name
+  serving requests the Gateway's and its listeners' certificates through its own
+  templates, and cert-manager issues them from the issuers that Names and
+  certificates owns. A listener names the Secret it serves. The workload chart's
+  `certificate.yaml`
   renders a service's certificate request beside its Gateway and route; that
   object is Names and certificates', and #2553 moved it into a template that
   domain owns.

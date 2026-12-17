@@ -179,9 +179,9 @@ Gateway, the certificate and the Secret together.
   platform.
 - **Flag:** none. The release is older than flags, and the Gateway cannot be
   Programmed without it.
-- **Products:** Name serving itself, which owns the release and the Gateway
-  presents the certificate; Names and certificates, which owns the issuers in
-  the `platform-certificate` chart; Local environment; the catalog engine, which
+- **Products:** Name serving, which owns the release and whose Gateway presents
+  the certificate; Names and certificates, which owns the issuers in the
+  `platform-certificate` chart; Local environment; the catalog engine, which
   orders the two releases.
 - **Items:** none open.
 - **Environments:** none activated; it has no flag.
