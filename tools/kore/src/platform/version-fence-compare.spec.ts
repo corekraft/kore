@@ -4,6 +4,21 @@ import { CommandError, type Runner, type RunResult } from "../runtime/index.js";
 import { requireRecordedAncestor } from "./version-fence-compare.js";
 import { fakeRepository } from "./platform-support.js";
 
+vi.mock("./kore-repository.js", () => ({
+  git: async (
+    repository: { root: string },
+    runner: { run: (...a: unknown[]) => Promise<{ stdout: string }> },
+    args: string[],
+  ) =>
+    (await runner.run("git", args, { cwd: repository.root, capture: true }))
+      .stdout,
+}));
+
+vi.mock("./probe.js", () => ({
+  errorMessage: (error: unknown) =>
+    error instanceof Error ? error.message : String(error),
+}));
+
 const RECORDED = "1111111111111111111111111111111111111111";
 const HEAD = "2222222222222222222222222222222222222222";
 const UNKNOWN = "3333333333333333333333333333333333333333";
