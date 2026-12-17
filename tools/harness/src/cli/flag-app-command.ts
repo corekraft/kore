@@ -5,6 +5,7 @@ import {
   type FlagAppOutcome,
   type Refusal,
 } from "./flag-app-client.js";
+import { declareCallOf } from "./flag-app-declare.js";
 
 const FAILED = 1;
 const URL_VARIABLE = "KORE_FLAG_SERVICE_URL";
@@ -13,20 +14,38 @@ const STATUS_USAGE = "Run `harness flag app status --app <app> --flag <flag>`.";
 
 const flagAppHelp: CommandHelp = {
   purpose:
-    "Reads app flags from the flag service, the service that holds each app's flag state, stages and holds. Every flag app command goes through one client that sends the service's base URL and bearer token, and that prints a refusal with its code and a next step. The base URL and the token come from KORE_FLAG_SERVICE_URL and KORE_FLAG_SERVICE_TOKEN; the token is never printed. `status` prints one flag as JSON: its stage, revision and clock start.",
-  when: "To read the stage and revision of an app flag in the flag service, or to read its clock start before counting a stage's time.",
+    "Reads and declares app flags in the flag service, the service that holds each app's flag state, stages and holds. Every flag app command goes through one client that sends the service's base URL and bearer token, and that prints a refusal with its code and a next step. The base URL and the token come from KORE_FLAG_SERVICE_URL and KORE_FLAG_SERVICE_TOKEN; the token is never printed. `status` prints one flag as JSON: its stage, revision and clock start. `declare` declares one staged flag and prints the flag that the service stores.",
+  when: "To read the stage and revision of an app flag in the flag service, or to read its clock start before counting a stage's time. To declare a staged flag in the flag service.",
   whenNot:
-    "To read the flags that an app declares in its repository: use harness flag progress. To change a flag: no flag app command changes one yet.",
+    "To read the flags that an app declares in its repository: use harness flag progress. To move a flag through its stages, hold it or change its audience: no flag app command does that yet.",
   flags: {
     app: "The app that owns the flag, as the flag service names it, such as checkout.",
     flag: "The flag's name within that app, such as new-cart.",
+    source:
+      "Where the flag's state lives: file, for a copy that does not serve, or service. Required by declare.",
+    owner:
+      "The owner of the flag, as the flags manifest names it. Required by declare.",
+    "safety-pattern":
+      "The safety pattern that the flag declares, such as dark-launched. Required by declare.",
+    "expires-on":
+      "The date on which the flag expires, such as 2027-01-31. Required by declare.",
+    digest:
+      "The digest of the flag's declaration, such as sha256:0a1b2c. Required by declare.",
+    reason:
+      "Why the write is made. The service keeps it in the flag's history. Required by declare.",
   },
-  operand: "The flag app command to run. `status` is the only command now.",
+  operand: "The flag app command to run: `status` or `declare`.",
   examples: [
     {
       command: "harness flag app status --app checkout --flag new-cart",
       shows:
         "the flag as one JSON object on stdout, with its stage, revision and clock_starts_at",
+    },
+    {
+      command:
+        "harness flag app declare --app checkout --flag new-cart --source service --owner checkout-owner --safety-pattern dark-launched --expires-on 2027-01-31 --digest sha256:0a1b2c --reason 'declare the cart flag'",
+      shows:
+        "the declared flag as one JSON object on stdout, with its stage and revision",
     },
   ],
   exits: [
@@ -34,13 +53,13 @@ const flagAppHelp: CommandHelp = {
     {
       code: 1,
       meaning:
-        "refused and nothing is printed to stdout: a missing --app, --flag, KORE_FLAG_SERVICE_URL or KORE_FLAG_SERVICE_TOKEN, an unknown command, the service refused the call or cannot be reached",
+        "refused and nothing is printed to stdout: a missing option, KORE_FLAG_SERVICE_URL or KORE_FLAG_SERVICE_TOKEN, an unknown command, the service refused the call or cannot be reached",
     },
   ],
   effects: {
-    kind: "read-only",
+    kind: "mutates",
     detail:
-      "calls GET /api/v1/apps/{app}/flags/{flag} on the flag service; writes no file and opens no ledger",
+      "status calls GET /api/v1/apps/{app}/flags/{flag} on the flag service and writes nothing. declare calls PUT /api/v1/apps/{app}/flags/{flag} on the flag service with an Idempotency-Key. Neither writes a file nor opens a ledger.",
   },
   seeAlso: ["flag progress", "flag activate"],
 };
@@ -48,9 +67,18 @@ const flagAppHelp: CommandHelp = {
 export const flagApp: Command = {
   help: flagAppHelp,
   summary:
-    "read one app flag from the flag service, read-only; `flag app status --app <app> --flag <flag>` is the command now",
+    "read or declare one app flag in the flag service; `flag app status` reads it and `flag app declare` declares it",
   operand: "command",
-  options: { app: "string", flag: "string" },
+  options: {
+    app: "string",
+    flag: "string",
+    source: "string",
+    owner: "string",
+    "safety-pattern": "string",
+    "expires-on": "string",
+    digest: "string",
+    reason: "string",
+  },
   run: (context) => runFlagApp(context),
 };
 
@@ -58,9 +86,12 @@ async function runFlagApp(context: CommandContext): Promise<number> {
   const { deps, operand } = context;
   if (operand === undefined) {
     deps.stderr(
-      "Name the flag app command. `status` is the only one now. Run `harness flag app --help` to see the commands.\n",
+      "Name the flag app command. `status` and `declare` are the commands now. Run `harness flag app --help` to see the commands.\n",
     );
     return FAILED;
+  }
+  if (operand === "declare") {
+    return runDeclare(context);
   }
   if (operand !== "status") {
     deps.stderr(
@@ -83,13 +114,38 @@ async function runFlagApp(context: CommandContext): Promise<number> {
     deps.stderr(`${problem}\n`);
     return FAILED;
   }
+  return printOutcome(
+    context,
+    await flagAppClient(connectionOf(deps.env)).read(app, flag),
+  );
+}
+
+async function runDeclare(context: CommandContext): Promise<number> {
+  const { deps } = context;
+  const call = declareCallOf((key) => optionOf(context, key));
+  if ("problem" in call) {
+    deps.stderr(`${call.problem}\n`);
+    return FAILED;
+  }
+  const problem = settingProblem(deps.env);
+  if (problem !== undefined) {
+    deps.stderr(`${problem}\n`);
+    return FAILED;
+  }
+  return printOutcome(
+    context,
+    await flagAppClient(connectionOf(deps.env)).write(call.route, call.body),
+  );
+}
+
+function connectionOf(env: Readonly<Record<string, string | undefined>>) {
   const connection: FlagAppConnection = {
-    baseUrl: trimmed(deps.env[URL_VARIABLE] ?? ""),
-    token: trimmed(deps.env[TOKEN_VARIABLE] ?? ""),
+    baseUrl: trimmed(env[URL_VARIABLE] ?? ""),
+    token: trimmed(env[TOKEN_VARIABLE] ?? ""),
     fetch: globalThis.fetch,
     newKey: () => crypto.randomUUID(),
   };
-  return printOutcome(context, await flagAppClient(connection).read(app, flag));
+  return connection;
 }
 
 function printOutcome(
