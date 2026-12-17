@@ -87,6 +87,7 @@ function fixture(
   const stderr = vi.fn<(text: string) => void>();
   const io = {
     view: vi.fn<(pr: number) => Promise<PrView>>(),
+    reviewers: vi.fn(() => Promise.resolve(undefined)),
     comment: vi.fn<(pr: number, body: string) => Promise<string>>(),
     record: vi.fn<() => Promise<void>>(),
   };

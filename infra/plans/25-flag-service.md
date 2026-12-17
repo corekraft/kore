@@ -128,7 +128,7 @@ The proof of concept code stays in a scratch folder that git ignores. This repos
   - The 15 minute last good answer is an exception. The rule is in [Fail closed](../../docs/principles/platform/fail-closed.md): "The feature stays off for a user when Kore cannot read its activation state". The new ADR names it, as that principle allows. If the review refuses the reading, the sentence changes through the review. That needs the owner's yes.
   - "Kore coordinates upstream tools and does not build them again" is no principles sentence. It sits in ADR 0002, the CLI ADR and `classification.yaml`, and all speak of the CLI and infrastructure tools.
 - [ ] If the judge cannot merge the package as one pull request, split it by this order. Merge the parts on the same day.
-- [ ] Name one real Undercurrent feature and its flag. Step 7 uses that flag. Write its name in Step 7 of this plan.
+- [x] Name one real Undercurrent feature and its flag. Step 7 uses that flag. Write its name in Step 7 of this plan.
 - [x] Check the Flyway and Spring licences and the versions and dates of the pins. Record the result in the first issue.
 
 Done when:
@@ -245,6 +245,8 @@ Done when:
 ### Step 7: One Flag On For One Named User, In Local
 
 After this step an agent sets the local state of one new Undercurrent flag through the API. One named user then sees the feature in the local cluster. Every other user and every anonymous caller still sees it off. Step 0 chooses the flag, and this step names it here when Step 0 ends. It is not `undercurrent.cockpit-screen`.
+
+The flag is `undercurrent.cockpit-look-first-title`. It is new and defaults off. The feature is [feat(undercurrent): set the title apart from the sentence in the look-first line](https://github.com/corekraft/kore/issues/5901). A signed-in user sees the title of an idea or step in its own style, apart from the state word in the look-first line. The text of that ticket must name this flag when the ticket starts.
 
 The interim route of the comment of owner-main of 2026-12-16 stays as it is. This plan changes nothing in that route. The decider turns on the boolean flag of the issue below in kore-nonprod through a pull request that a judge merges:
 
