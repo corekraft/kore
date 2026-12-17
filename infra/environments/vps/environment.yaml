@@ -163,7 +163,7 @@
     {
       "target":
         {
-          "kind": "off-host",
+          "kind": "interim",
           "endpoint": "https://s3.example.com",
           "bucket": "kore-backups",
           "region": "auto",
