@@ -62,7 +62,7 @@ Refinements of 2026-11-29). What each one offers and refuses is in the
 The flag service holds each app's flag state in six database tables and answers through an API at `/api/v1`. Agents and people use the same calls. The service writes who, when, why and the proof for each change.
 
 - **Decided by** these ADRs:
-  - [Feature flagging is a service with an API and database tables](decisions/0291-feature-flagging-is-a-service-with-an-api-and-database-tables.md) (proposed 2026-12-16). It replaces lines of the two ADRs below.
+  - [Feature flagging is a service with an API and database tables](decisions/0291-feature-flagging-is-a-service-with-an-api-and-database-tables.md) (accepted 2026-12-17). It replaces lines of the two ADRs below.
   - [Live proof gates activation, not merge](../../decisions/0077-live-proof-gates-activation-not-merge.md)
   - [An app declares its flags and the platform holds their state](decisions/0169-an-app-declares-its-flags-and-the-platform-holds-their-state.md#decision) (accepted on #2493, 2026-12-02)
 - **Flag:** `app-delivery` for now. The platform flag `flag-service` replaces it when the plan adds it.
