@@ -24,8 +24,10 @@ const nonprod = {
 } as unknown as Repository;
 
 type Scenario = {
-  record?: string | "notFound" | "namespaceNotFound" | "error";
-  releases?: string | "error";
+  record?: string;
+  recordError?: "notFound" | "namespaceNotFound" | "error";
+  releases?: string;
+  releasesError?: "error";
 };
 
 const ok = (stdout: string): RunResult => ({ stdout, stderr: "", code: 0 });
@@ -33,14 +35,14 @@ const ok = (stdout: string): RunResult => ({ stdout, stderr: "", code: 0 });
 function clusterRunner(scenario: Scenario) {
   const run = vi.fn(async (command: string, args: readonly string[]) => {
     if (command === "kubectl") {
-      if (scenario.record === "notFound") {
+      if (scenario.recordError === "notFound") {
         throw new CommandError("kubectl", args, {
           stdout: "",
           stderr: 'configmaps "kore-platform-version" not found',
           code: 1,
         });
       }
-      if (scenario.record === "namespaceNotFound") {
+      if (scenario.recordError === "namespaceNotFound") {
         throw new CommandError("kubectl", args, {
           stdout: "",
           stderr:
@@ -48,7 +50,7 @@ function clusterRunner(scenario: Scenario) {
           code: 1,
         });
       }
-      if (scenario.record === "error") {
+      if (scenario.recordError === "error") {
         throw new CommandError("kubectl", args, {
           stdout: "",
           stderr: "Unable to connect to the server",
@@ -58,7 +60,7 @@ function clusterRunner(scenario: Scenario) {
       return ok(scenario.record ?? "{}");
     }
     if (command === "helm") {
-      if (scenario.releases === "error") {
+      if (scenario.releasesError === "error") {
         throw new CommandError("helm", args, {
           stdout: "",
           stderr: "Kubernetes cluster unreachable",
@@ -81,12 +83,12 @@ test("reads the recorded commit from the version record", async () => {
 });
 
 test("reads no commit when the record is missing", async () => {
-  const { runner } = clusterRunner({ record: "notFound", releases: "[]" });
+  const { runner } = clusterRunner({ recordError: "notFound", releases: "[]" });
   await expect(readRecordedCommit(nonprod, runner)).resolves.toBeUndefined();
 });
 
 test("refuses a cluster that does not answer, and names the kubeconfig fix", async () => {
-  const { runner } = clusterRunner({ record: "error" });
+  const { runner } = clusterRunner({ recordError: "error" });
   const error = await readRecordedCommit(nonprod, runner).catch((e) => e);
   expect(error.message).toContain("kore-nonprod did not answer");
   expect(error.message).toContain("Check the kubeconfig context kore-nonprod");
@@ -101,7 +103,7 @@ test("refuses a record with no readable commit id, and names the record fix", as
 
 test("refuses a missing record when kore-owned releases exist, and names the release owner", async () => {
   const { runner } = clusterRunner({
-    record: "notFound",
+    recordError: "notFound",
     releases: JSON.stringify([
       { name: "kore-platform-config", namespace: "kore-system" },
     ]),
@@ -113,7 +115,7 @@ test("refuses a missing record when kore-owned releases exist, and names the rel
 
 test("does not count a release outside the catalog, such as the traefik ingress", async () => {
   const { runner } = clusterRunner({
-    record: "notFound",
+    recordError: "notFound",
     releases: JSON.stringify([{ name: "traefik", namespace: "kube-system" }]),
   });
   await expect(noRecordNote(nonprod, runner)).resolves.toContain(
@@ -123,7 +125,7 @@ test("does not count a release outside the catalog, such as the traefik ingress"
 
 test("does not count a manifest in the catalog as a kore-owned release", async () => {
   const { runner } = clusterRunner({
-    record: "notFound",
+    recordError: "notFound",
     releases: JSON.stringify([
       { name: "kore-manifests", namespace: "kore-system" },
     ]),
@@ -134,7 +136,7 @@ test("does not count a manifest in the catalog as a kore-owned release", async (
 });
 
 test("prints one line and goes on for a new empty cluster with no record", async () => {
-  const { runner } = clusterRunner({ record: "notFound", releases: "[]" });
+  const { runner } = clusterRunner({ recordError: "notFound", releases: "[]" });
   const note = await noRecordNote(nonprod, runner);
   expect(note).toContain("no record kore-platform-version in kore-system");
   expect(note).not.toContain("\n");
@@ -142,7 +144,7 @@ test("prints one line and goes on for a new empty cluster with no record", async
 
 test("refuses unreadable helm output, and names helm and the cluster fix", async () => {
   const { runner } = clusterRunner({
-    record: "notFound",
+    recordError: "notFound",
     releases: "not json",
   });
   const error = await noRecordNote(nonprod, runner).catch((e) => e);
@@ -153,7 +155,10 @@ test("refuses unreadable helm output, and names helm and the cluster fix", async
 });
 
 test("refuses when helm list fails, and names the kubeconfig fix", async () => {
-  const { runner } = clusterRunner({ record: "notFound", releases: "error" });
+  const { runner } = clusterRunner({
+    recordError: "notFound",
+    releasesError: "error",
+  });
   const error = await noRecordNote(nonprod, runner).catch((e) => e);
   expect(error.message).toContain("helm list on kore-nonprod failed");
   expect(error.message).toContain("Check the kubeconfig context kore-nonprod");
@@ -170,7 +175,10 @@ test("writes nothing: kubectl only gets the record and helm only lists releases"
 });
 
 test("writes nothing when the record is missing: helm only lists releases", async () => {
-  const { runner, run } = clusterRunner({ record: "notFound", releases: "[]" });
+  const { runner, run } = clusterRunner({
+    recordError: "notFound",
+    releases: "[]",
+  });
   await noRecordNote(nonprod, runner);
   expect(run.mock.calls.map(([command, args]) => [command, args[0]])).toEqual([
     ["helm", "list"],
@@ -178,7 +186,7 @@ test("writes nothing when the record is missing: helm only lists releases", asyn
 });
 
 test("refuses a namespace that is not found, and does not read it as a missing record", async () => {
-  const { runner } = clusterRunner({ record: "namespaceNotFound" });
+  const { runner } = clusterRunner({ recordError: "namespaceNotFound" });
   const error = await readRecordedCommit(nonprod, runner).catch((e) => e);
   expect(error.message).toContain("kore-nonprod did not answer");
 });
