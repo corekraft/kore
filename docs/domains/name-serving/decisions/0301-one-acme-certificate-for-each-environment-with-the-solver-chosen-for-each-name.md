@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 summary: Each environment holds one ACME certificate for its public names, and cert-manager chooses the solver for each name.
 date: 2026-12-17
 last-verified: 2026-12-17
@@ -21,6 +21,8 @@ This record answers [Decide whether each environment ends TLS once with one mult
 
 ## Decision
 
+owner-main decided it under the delegation of the owner on 2026-12-17.
+
 ### Scope
 
 - This decision covers the public ACME names of kore-nonprod and kore-prod.
@@ -30,7 +32,17 @@ This record answers [Decide whether each environment ends TLS once with one mult
 - Each certificate has one issuer. This is the rule: one certificate, one issuer.
 - The names from the in-cluster CA stay in their own certificate. These are the names of kore-platform-wildcard and of Keycloak. Their issuer is the in-cluster CA.
 - The public ACME names of an environment take that environment's production issuer.
-- The internal names keep their certificates. This decision does not change them. See [Open questions](#open-questions).
+- The internal names keep their certificates. This decision does not change them.
+
+### Answers to the open questions
+
+- **Internal names.** Internal names stay out of the public certificate. They keep their current certificates. They have a different exposure. Where the in-cluster CA signs them, they have a different issuer.
+- **kore-platform-wildcard.** kore-platform-wildcard stays in its own in-cluster CA certificate. The rule is one certificate, one issuer.
+- **Shared domain limit.** Add no new mechanism across clusters.
+
+  The caps of each environment hold nonprod and prod at no more than 6 orders in 7 days. This ADR does not change kore-vps. So the total stays far below 50.
+
+  Before any order, the operator reads the recent issuance for the registered domain in the CT logs, for example crt.sh, read only. The operator records the count in the ticket of the order. If the count is 25 or more, the operator stops and asks owner-main.
 
 ### Owner of the Certificate
 
@@ -71,7 +83,7 @@ No live order has tested these rules. The code that copies labels onto an Order 
 - Prod waits for the recorded outcome on kore-nonprod.
 - Prod changes only through Argo CD. No person converges prod by hand.
 - Prod uses only the production issuer.
-- No platform up runs without owner-main's approval.
+- No kore platform up or hand converge runs on kore-nonprod or kore-prod without the owner's yes.
 
 ### The acme-production switch is removed
 
@@ -92,9 +104,3 @@ No live order has tested these rules. The code that copies labels onto an Order 
 - A failed order blocks every name of the environment. A failed renewal leaves the current certificate in service until it expires.
 - The budget counts one environment. The shared domain limit counts every cluster on the registered domain. This budget does not cap that shared limit.
 - [A name under another domain is served after an HTTP-01 proof, and certificates come from ACME](../../names-certificates/decisions/0157-a-name-under-another-domain-is-served-after-an-http-01-proof-and-certificates-come-from-acme.md), [cert-manager solves DNS-01 through Cloudflare and issues per-suborg wildcards behind acme-dns01](../../names-certificates/decisions/0161-cert-manager-solves-dns-01-through-cloudflare-and-issues-per-suborg-wildcards-behind-acme-dns01.md) and [The platform owns the Gateway, its listeners and its certificate; charts own routes only](0133-the-platform-owns-the-gateway-its-listeners-and-its-certificate-charts-own-routes-only.md) each carry a refinement note that points here.
-
-## Open questions
-
-- Internal names. The public certificate does not include them. Owner-main decides whether they join it.
-- kore-platform-wildcard. The direction on [Issue each wildcard certificate once, store it encrypted and restore it after a wipe on nonprod and prod](https://github.com/corekraft/kore/issues/5662) puts it in one certificate with the external platform wildcard. This decision keeps it in its own certificate. The ticket [Write the ADR for one ACME certificate for each environment, with the solver chosen for each name](https://github.com/corekraft/kore/issues/6432) says so. Owner-main confirms this.
-- The shared domain limit. Owner-main decides whether the order budget must also hold across clusters.
