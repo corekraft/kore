@@ -9,8 +9,7 @@ const template = new URL(
   import.meta.url,
 );
 
-const clock = "2026-12-17T01:00:00Z";
-const cutoff = "2026-12-16T23:30:00Z";
+const cutoff = "2026-12-17T00:30:00Z";
 
 function sweepScript(): string {
   const text = readFileSync(template, "utf8");
@@ -23,9 +22,15 @@ function sweepScript(): string {
     .replace("{{ .Values.ttlSeconds }}", "1800");
 }
 
-function runSweep(users: string): string[] {
+interface SweepRun {
+  calls: string[];
+  status: number | null;
+}
+
+function runSweep(users: string, failFirstDelete = false): SweepRun {
   const dir = mkdtempSync(join(tmpdir(), "sweeper-run-"));
   const log = join(dir, "calls.log");
+  const marker = join(dir, "failed-once");
   writeFileSync(join(dir, "sweep.sh"), sweepScript());
   writeFileSync(
     join(dir, "kubectl"),
@@ -34,6 +39,7 @@ function runSweep(users: string): string[] {
       `echo "$*" >> ${log}`,
       'case "$*" in',
       "  *'get users'*) printf '%b' " + JSON.stringify(users) + " ;;",
+      `  *'delete users'*) if [ "${failFirstDelete ? "1" : "0"}" = "1" ] && [ ! -f ${marker} ]; then touch ${marker}; exit 1; fi ;;`,
       "esac",
     ].join("\n") + "\n",
   );
@@ -44,7 +50,7 @@ function runSweep(users: string): string[] {
       'case "$*" in',
       `  *-d*) printf '%s\\n' ${cutoff} ;;`,
       "  *+%s*) printf '%s\\n' 1797550200 ;;",
-      `  *) printf '%s\\n' ${clock} ;;`,
+      "  *) printf '%s\\n' 2026-12-17T01:00:00Z ;;",
       "esac",
     ].join("\n") + "\n",
   );
@@ -54,84 +60,76 @@ function runSweep(users: string): string[] {
     env: { PATH: `${dir}:${process.env.PATH ?? ""}` },
     encoding: "utf8",
   });
-  if (result.status !== 0) {
-    throw new Error(`the sweeper exited ${result.status}: ${result.stderr}`);
-  }
+  let calls: string[] = [];
   try {
-    return readFileSync(log, "utf8").trim().split("\n");
+    calls = readFileSync(log, "utf8").trim().split("\n");
   } catch {
-    return [];
+    calls = [];
   }
+  return { calls, status: result.status };
 }
 
-const withProofUser = [
-  "expired-user|2026-12-17T00:30:00Z|2026-12-16T20:00:00Z",
-  "now-user|2026-12-17T01:00:00Z|2026-12-16T20:00:00Z",
-  "ahead-user|2026-12-17T02:00:00Z|2026-12-16T20:00:00Z",
-  "old-no-mark||2026-12-16T22:00:00Z",
-  "new-no-mark||2026-12-17T00:45:00Z",
-  "signin-check-proof|2026-12-17T00:30:00Z|2026-12-16T20:00:00Z",
-].join("\n");
-
-const withoutProofUser = [
-  "expired-user|2026-12-17T00:30:00Z|2026-12-16T20:00:00Z",
-].join("\n");
-
-describe("the sweeper, run against stub kubectl and date: which Users it removes", () => {
-  it("removes a User whose end time has passed", () => {
-    expect(runSweep(withProofUser).join("\n")).toMatch(
-      /delete users\.user\.keycloak\.m\.crossplane\.io expired-user --wait=false/,
+describe("the sweeper removes a User by its creation time, and nothing else", () => {
+  it("removes an old User and ignores a far-future end-time value in its line", () => {
+    const run = runSweep("old-user|2026-12-17T00:00:00Z|2100-01-01T00:00:00Z");
+    expect(run.calls.join("\n")).toMatch(
+      /delete users\.user\.keycloak\.m\.crossplane\.io old-user --wait=false/,
     );
   });
 
-  it("keeps a User whose end time equals the clock, since it has not passed", () => {
-    expect(runSweep(withProofUser).join("\n")).not.toMatch(
-      /delete users\.user\.keycloak\.m\.crossplane\.io now-user/,
-    );
+  it("keeps a young User, created inside the TTL", () => {
+    const run = runSweep("young-user|2026-12-17T00:45:00Z");
+    expect(run.calls.join("\n")).not.toMatch(/delete users/);
   });
 
-  it("keeps a User whose end time is ahead of the clock", () => {
-    expect(runSweep(withProofUser).join("\n")).not.toMatch(
-      /delete users\.user\.keycloak\.m\.crossplane\.io ahead-user/,
-    );
+  it("keeps the proof User while it is young, and leaves its Secret alone", () => {
+    const run = runSweep("signin-check-proof|2026-12-17T00:50:00Z");
+    expect(run.calls.join("\n")).not.toMatch(/delete users/);
+    expect(run.calls.join("\n")).not.toMatch(/delete secret/);
   });
 
-  it("removes a User with no end time once its creation is older than the TTL", () => {
-    expect(runSweep(withProofUser).join("\n")).toMatch(
-      /delete users\.user\.keycloak\.m\.crossplane\.io old-no-mark/,
-    );
-  });
-
-  it("keeps a User with no end time whose creation is still inside the TTL", () => {
-    expect(runSweep(withProofUser).join("\n")).not.toMatch(
-      /delete users\.user\.keycloak\.m\.crossplane\.io new-no-mark/,
-    );
-  });
-});
-
-describe("the sweeper, run against stub kubectl and date: which Secrets it removes", () => {
-  it("removes the password Secret with the User it removes", () => {
-    expect(runSweep(withoutProofUser).join("\n")).toMatch(
+  it("removes the password Secret with each User it removes", () => {
+    const run = runSweep("old-user|2026-12-17T00:00:00Z");
+    expect(run.calls.join("\n")).toMatch(
       /delete secret signin-test-password --wait=false --ignore-not-found/,
     );
   });
 
   it("removes an orphaned password Secret when no User remains", () => {
-    const calls = runSweep(withoutProofUser).join("\n");
-    expect(calls).toMatch(/delete secret signin-test-password --wait=false/);
-  });
-
-  it("leaves the password Secret alone while its User remains and is not expired", () => {
-    const calls = runSweep(withProofUser).join("\n");
-    expect(calls).not.toMatch(/no User remains/);
-    expect(calls).not.toMatch(
-      /keeping signin-check-proof: its end time has not passed[\s\S]*delete secret/,
+    const run = runSweep("young-user|2026-12-17T00:45:00Z");
+    expect(run.calls.join("\n")).toMatch(
+      /delete secret signin-test-password --wait=false --ignore-not-found/,
     );
   });
+});
 
-  it("waits on no delete, so it needs no get and no watch", () => {
-    const calls = runSweep(withProofUser).join("\n");
-    expect(calls).not.toMatch(/--wait=true/);
-    expect(calls).not.toMatch(/--timeout/);
+describe("the sweeper keeps going after a failed delete, and reports the failure", () => {
+  it("still removes the second User and the Secret when the first delete fails, and exits non-zero", () => {
+    const run = runSweep(
+      "first-old|2026-12-17T00:00:00Z\nsecond-old|2026-12-17T00:00:00Z",
+      true,
+    );
+    const text = run.calls.join("\n");
+    expect(text).toMatch(
+      /delete users\.user\.keycloak\.m\.crossplane\.io second-old/,
+    );
+    expect(
+      text.match(/delete secret signin-test-password/g)?.length ?? 0,
+    ).toBeGreaterThanOrEqual(2);
+    expect(run.status).not.toBe(0);
+  });
+
+  it("exits zero when every delete succeeds", () => {
+    const run = runSweep("old-user|2026-12-17T00:00:00Z");
+    expect(run.status).toBe(0);
+  });
+});
+
+describe("the sweeper waits on no delete, so it needs no get and no watch", () => {
+  it("never waits and never sets a timeout", () => {
+    const run = runSweep("old-user|2026-12-17T00:00:00Z");
+    const text = run.calls.join("\n");
+    expect(text).not.toMatch(/--wait=true/);
+    expect(text).not.toMatch(/--timeout/);
   });
 });
