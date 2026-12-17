@@ -18,7 +18,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 const isName = (value: unknown): value is string =>
   typeof value === "string" && value.trim() !== "";
 
-export function staysUnder(key: string, prefix: string): boolean {
+function staysUnder(key: string, prefix: string): boolean {
   if (!key.startsWith(prefix)) {
     return false;
   }

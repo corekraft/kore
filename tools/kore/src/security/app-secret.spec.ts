@@ -3,7 +3,7 @@ import { writeFile } from "node:fs/promises";
 import { beforeEach, expect, test, vi } from "vitest";
 import type { Repository } from "../config/index.js";
 import { withSecretsRedacted } from "../images/index.js";
-import { writeAppSecret } from "./app-secret.js";
+import { writeAppSecret, type AppSecretWrite } from "./app-secret.js";
 import { fakeRepository, fakeRunner } from "./security-support.js";
 
 vi.mock("node:fs/promises");
@@ -17,9 +17,15 @@ const repository = {
   ...fakeRepository({ name: "nonprod" }),
   serviceRecords: [{ name: "undercurrent", organization: "canary" }],
 } as Repository;
-const entry = "canary/undercurrent/api-key";
+const write: AppSecretWrite = {
+  service: "undercurrent",
+  entry: "canary/undercurrent/api-key",
+  name: "api-key",
+  value,
+};
+const sealedPath = "/repo/infra/environments/nonprod/secrets/api-key.enc.yaml";
 
-function sopsRuns() {
+function sops() {
   return fakeRunner((command) => (command === "sops" ? ciphertext : ""));
 }
 
@@ -30,14 +36,9 @@ beforeEach(() => {
   );
 });
 
-test("encrypts the value from stdin with the recipients of .sops.yaml, and passes the value only on stdin", async () => {
-  const { runner, run } = sopsRuns();
-  await writeAppSecret(repository, runner, {
-    service: "undercurrent",
-    entry,
-    name: "api-key",
-    value,
-  });
+test("encrypts the value from stdin with sops and the recipients of .sops.yaml, and passes the value only on stdin", async () => {
+  const { runner, run } = sops();
+  await writeAppSecret(repository, runner, write);
   expect(run).toHaveBeenCalledTimes(1);
   const [command, args, options] = run.mock.calls[0]!;
   expect(command).toBe("sops");
@@ -57,7 +58,7 @@ test("encrypts the value from stdin with the recipients of .sops.yaml, and passe
     kind: "Secret",
     metadata: {
       name: "api-key",
-      annotations: { "platform.kore.dev/entry": entry },
+      annotations: { "platform.kore.dev/entry": write.entry },
     },
     type: "Opaque",
     stringData: { value },
@@ -65,129 +66,63 @@ test("encrypts the value from stdin with the recipients of .sops.yaml, and passe
   expect(args.join(" ")).not.toContain(value);
 });
 
-test("writes the ciphertext that sops printed into the environment's secrets file, and returns only the digest of the value", async () => {
-  const { runner } = sopsRuns();
-  const result = await writeAppSecret(repository, runner, {
-    service: "undercurrent",
-    entry,
-    name: "api-key",
-    value,
-  });
-  expect(result).toBe(digest);
-  expect(writeFile).toHaveBeenCalledWith(
-    "/repo/infra/environments/nonprod/secrets/api-key.enc.yaml",
-    ciphertext,
-    "utf8",
-  );
-});
-
-test("the file that is written holds no clear value", async () => {
-  const { runner } = sopsRuns();
-  await writeAppSecret(repository, runner, {
-    service: "undercurrent",
-    entry,
-    name: "api-key",
-    value,
-  });
-  const written = vi.mocked(writeFile).mock.calls.map(([, text]) => text);
-  expect(written.join("\n")).not.toContain(value);
+test("writes only what sops printed into the environment's secrets file, and returns the digest of the value", async () => {
+  const { runner } = sops();
+  expect(await writeAppSecret(repository, runner, write)).toBe(digest);
+  expect(writeFile).toHaveBeenCalledTimes(1);
+  expect(writeFile).toHaveBeenCalledWith(sealedPath, ciphertext, "utf8");
+  expect(String(vi.mocked(writeFile).mock.calls[0]![1])).not.toContain(value);
 });
 
 test("never writes the value to a temporary file or to a log", async () => {
   const log = vi.spyOn(console, "log").mockImplementation(() => {});
-  const { runner, run } = sopsRuns();
-  await writeAppSecret(repository, runner, {
-    service: "undercurrent",
-    entry,
-    name: "api-key",
-    value,
-  });
-  expect(writeFile).toHaveBeenCalledTimes(1);
-  expect(vi.mocked(writeFile).mock.calls[0]![0]).toBe(
-    "/repo/infra/environments/nonprod/secrets/api-key.enc.yaml",
-  );
+  const { runner, run } = sops();
+  await writeAppSecret(repository, runner, write);
+  expect(vi.mocked(writeFile).mock.calls.map(([path]) => path)).toEqual([
+    sealedPath,
+  ]);
   expect(JSON.stringify(run.mock.calls.map(([, args]) => args))).not.toContain(
     value,
   );
-  expect(log).not.toHaveBeenCalledWith(expect.stringContaining(value));
+  expect(log).not.toHaveBeenCalled();
   log.mockRestore();
 });
 
 test("registers the value for redaction while sops runs, so a sops failure cannot echo it", async () => {
-  const { runner } = sopsRuns();
-  await writeAppSecret(repository, runner, {
-    service: "undercurrent",
-    entry,
-    name: "api-key",
-    value,
-  });
+  await writeAppSecret(repository, sops().runner, write);
   expect(withSecretsRedacted).toHaveBeenCalledWith(
     [value],
     expect.any(Function),
   );
 });
 
-test("refuses an entry outside the path of its own Service, and writes nothing", async () => {
-  const { runner, run } = sopsRuns();
+test.each([
+  [
+    "an entry outside its own Service",
+    { entry: "canary/other/api-key" },
+    "must sit under the path of its own Service, canary/undercurrent/",
+  ],
+  [
+    "an entry with a dot-dot part",
+    { entry: "canary/undercurrent/../billing/api-key" },
+    'no empty, "." or ".." part',
+  ],
+  [
+    "a Service with no record",
+    { service: "missing" },
+    "No Service record named `missing`",
+  ],
+  ["an empty value", { value: "" }, "read from stdin is empty"],
+  [
+    "a name that is not a file name",
+    { name: "Api Key/../x" },
+    "--name must be lower-case",
+  ],
+])("refuses %s, and writes nothing", async (_case, override, message) => {
+  const { runner, run } = sops();
   await expect(
-    writeAppSecret(repository, runner, {
-      service: "undercurrent",
-      entry: "canary/other/api-key",
-      name: "api-key",
-      value,
-    }),
-  ).rejects.toThrow("canary/undercurrent/");
+    writeAppSecret(repository, runner, { ...write, ...override }),
+  ).rejects.toThrow(message);
   expect(run).not.toHaveBeenCalled();
   expect(writeFile).not.toHaveBeenCalled();
-});
-
-test("refuses an entry that climbs out of its Service path with a dot-dot part", async () => {
-  const { runner, run } = sopsRuns();
-  await expect(
-    writeAppSecret(repository, runner, {
-      service: "undercurrent",
-      entry: "canary/undercurrent/../billing/api-key",
-      name: "api-key",
-      value,
-    }),
-  ).rejects.toThrow('no empty, "." or ".." part');
-  expect(run).not.toHaveBeenCalled();
-});
-
-test("refuses a Service that no Service record registers, and names the record to add", async () => {
-  const { runner } = sopsRuns();
-  await expect(
-    writeAppSecret(repository, runner, {
-      service: "missing",
-      entry: "canary/missing/api-key",
-      name: "api-key",
-      value,
-    }),
-  ).rejects.toThrow("No Service record named `missing`");
-});
-
-test("refuses an empty value, and names stdin as where the value comes from", async () => {
-  const { runner, run } = sopsRuns();
-  await expect(
-    writeAppSecret(repository, runner, {
-      service: "undercurrent",
-      entry,
-      name: "api-key",
-      value: "",
-    }),
-  ).rejects.toThrow("stdin");
-  expect(run).not.toHaveBeenCalled();
-});
-
-test("refuses a name that is not a valid secret file name", async () => {
-  const { runner, run } = sopsRuns();
-  await expect(
-    writeAppSecret(repository, runner, {
-      service: "undercurrent",
-      entry,
-      name: "Api Key/../x",
-      value,
-    }),
-  ).rejects.toThrow("--name must be lower-case");
-  expect(run).not.toHaveBeenCalled();
 });

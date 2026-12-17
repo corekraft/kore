@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { staysUnder, type Repository } from "../config/index.js";
+import type { Repository } from "../config/index.js";
 import { withSecretsRedacted } from "../images/index.js";
 import type { Runner } from "../runtime/index.js";
 
@@ -14,30 +14,14 @@ export interface AppSecretWrite {
 
 const secretNamePattern = /^[a-z0-9]([-a-z0-9]*[a-z0-9])?$/;
 
-function checkValue(value: string): void {
-  if (value === "") {
-    throw new Error(
-      "the value read from stdin is empty: pipe a non-empty value on stdin, for example printf '%s' \"$VALUE\" | kore app-secret ..., or drop the empty pipe",
-    );
-  }
-}
-
-function checkName(name: string): void {
-  if (!secretNamePattern.test(name)) {
-    throw new Error(
-      `--name must be lower-case letters, digits and hyphens, such as api-key; ${JSON.stringify(name)} is not a file name the secrets folder accepts`,
-    );
-  }
-}
-
-function checkEntry(entry: string, organization: string, service: string) {
-  const prefix = `${organization}/${service}/`;
+function checkEntry(entry: string, prefix: string): void {
   if (!entry.startsWith(prefix)) {
     throw new Error(
       `the entry ${JSON.stringify(entry)} must sit under the path of its own Service, ${prefix}; rename the entry to start with ${prefix}`,
     );
   }
-  if (!staysUnder(entry, prefix)) {
+  const parts = entry.slice(prefix.length).split("/");
+  if (parts.some((part) => part === "" || part === "." || part === "..")) {
     throw new Error(
       `the entry ${JSON.stringify(entry)} must name a secret below ${prefix} with no empty, "." or ".." part; drop that part`,
     );
@@ -50,8 +34,16 @@ export async function writeAppSecret(
   write: AppSecretWrite,
 ): Promise<string> {
   const { service, entry, name, value } = write;
-  checkValue(value);
-  checkName(name);
+  if (value === "") {
+    throw new Error(
+      "the value read from stdin is empty: pipe a non-empty value on stdin, for example printf '%s' \"$VALUE\" | kore app-secret ..., or drop the empty pipe",
+    );
+  }
+  if (!secretNamePattern.test(name)) {
+    throw new Error(
+      `--name must be lower-case letters, digits and hyphens, such as api-key; ${JSON.stringify(name)} is not a file name the secrets folder accepts`,
+    );
+  }
   const record = repository.serviceRecords?.find(
     (item) => item.name === service,
   );
@@ -60,7 +52,7 @@ export async function writeAppSecret(
       `No Service record named \`${service}\`. Name a Service that has a record under infra/services, or check the --service spelling.`,
     );
   }
-  checkEntry(entry, record.organization, service);
+  checkEntry(entry, `${record.organization}/${service}/`);
   const relative = join(
     "infra/environments",
     repository.environment.name,
