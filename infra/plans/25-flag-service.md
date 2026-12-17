@@ -316,7 +316,8 @@ After this step the service supports all four stages, and each stage records cou
   - The manual check below 5 treated users.
 - [ ] A stage lasts at least 24 hours and at most 7 days. At 7 days with no decision, the stage does not advance, and the platform agent opens a ticket for the flag owner role.
 - [ ] The platform agent comments the verdict and the record id on the rollout ticket. A ledger event `flag.stage-changed` points to the change row and holds nothing else.
-- [ ] An agent of Evidence and activation files one capability request against Telemetry for the per-user platform source, as What Stays Open says.
+- [x] An agent of Evidence and activation files one capability request against Telemetry for the per-user platform source, as What Stays Open says.
+  - [Capability request: a per-user platform source of measures for the treated and control comparison of staged app flags](https://github.com/corekraft/kore/issues/6155)
 
 Done when:
 
