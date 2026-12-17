@@ -73,6 +73,7 @@ export const vpsAppliedFlags = [
   "app-image-trust",
   "shadow-migration",
   "flag-service",
+  "application-admission-deny",
   "app-sizing",
   "workload-defaults-admission",
   "policy-inventory",
