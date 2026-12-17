@@ -200,6 +200,25 @@ jobs:
           cache: true
       - name: Flag service tests (Testcontainers starts PostgreSQL on this runner's Docker)
         run: mise run test-flag-service
+      - name: Count the flag service tests from the Gradle results
+        if: always()
+        run: |
+          shopt -s nullglob
+          files=(apps/flag-service/build/test-results/test/*.xml)
+          if [ "${#files[@]}" -eq 0 ]; then
+            echo "::error::No Gradle result file under apps/flag-service/build/test-results/test/, so no test is counted. The test step wrote no results: open it for its cause."
+            exit 1
+          fi
+          read -r tests failures errors skipped < <(
+            grep -ho '<testsuite [^>]*' "${files[@]}" | awk '
+              { for (i = 1; i <= NF; i++)
+                  if ($i ~ /^(tests|failures|errors|skipped)="[0-9]+"$/) {
+                    split($i, kv, "\"")
+                    sum[substr(kv[1], 1, length(kv[1]) - 1)] += kv[2]
+                  } }
+              END { print sum["tests"] + 0, sum["failures"] + 0, sum["errors"] + 0, sum["skipped"] + 0 }'
+          )
+          echo "Counted from apps/flag-service/build/test-results/test/*.xml: $tests tests, $failures failures, $errors errors, $skipped skipped."
 
   full:
     needs: [unit-kore, unit-harness, static-checks, flag-service]
