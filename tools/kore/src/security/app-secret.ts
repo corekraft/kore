@@ -1,0 +1,96 @@
+import { createHash } from "node:crypto";
+import { writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { staysUnder, type Repository } from "../config/index.js";
+import { withSecretsRedacted } from "../images/index.js";
+import type { Runner } from "../runtime/index.js";
+
+export interface AppSecretWrite {
+  service: string;
+  entry: string;
+  name: string;
+  value: string;
+}
+
+const secretNamePattern = /^[a-z0-9]([-a-z0-9]*[a-z0-9])?$/;
+
+function checkValue(value: string): void {
+  if (value === "") {
+    throw new Error(
+      "the value read from stdin is empty: pipe a non-empty value on stdin, for example printf '%s' \"$VALUE\" | kore app-secret ..., or drop the empty pipe",
+    );
+  }
+}
+
+function checkName(name: string): void {
+  if (!secretNamePattern.test(name)) {
+    throw new Error(
+      `--name must be lower-case letters, digits and hyphens, such as api-key; ${JSON.stringify(name)} is not a file name the secrets folder accepts`,
+    );
+  }
+}
+
+function checkEntry(entry: string, organization: string, service: string) {
+  const prefix = `${organization}/${service}/`;
+  if (!entry.startsWith(prefix)) {
+    throw new Error(
+      `the entry ${JSON.stringify(entry)} must sit under the path of its own Service, ${prefix}; rename the entry to start with ${prefix}`,
+    );
+  }
+  if (!staysUnder(entry, prefix)) {
+    throw new Error(
+      `the entry ${JSON.stringify(entry)} must name a secret below ${prefix} with no empty, "." or ".." part; drop that part`,
+    );
+  }
+}
+
+export async function writeAppSecret(
+  repository: Repository,
+  runner: Runner,
+  write: AppSecretWrite,
+): Promise<string> {
+  const { service, entry, name, value } = write;
+  checkValue(value);
+  checkName(name);
+  const record = repository.serviceRecords?.find(
+    (item) => item.name === service,
+  );
+  if (record === undefined) {
+    throw new Error(
+      `No Service record named \`${service}\`. Name a Service that has a record under infra/services, or check the --service spelling.`,
+    );
+  }
+  checkEntry(entry, record.organization, service);
+  const relative = join(
+    "infra/environments",
+    repository.environment.name,
+    "secrets",
+    `${name}.enc.yaml`,
+  );
+  const manifest = JSON.stringify({
+    apiVersion: "v1",
+    kind: "Secret",
+    metadata: { name, annotations: { "platform.kore.dev/entry": entry } },
+    type: "Opaque",
+    stringData: { value },
+  });
+  const ciphertext = await withSecretsRedacted([value], async () => {
+    const { stdout } = await runner.run(
+      "sops",
+      [
+        "--encrypt",
+        "--input-type",
+        "json",
+        "--output-type",
+        "yaml",
+        "--filename-override",
+        relative,
+        "/dev/stdin",
+      ],
+      { capture: true, cwd: repository.root, input: manifest },
+    );
+    return stdout;
+  });
+  await writeFile(join(repository.root, relative), ciphertext, "utf8");
+  return createHash("sha256").update(value).digest("hex");
+}
