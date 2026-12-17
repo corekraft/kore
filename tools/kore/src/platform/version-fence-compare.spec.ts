@@ -33,6 +33,13 @@ type Scenario = {
 const nonprod = fakeRepository({
   name: "nonprod",
   kubeContext: "kore-nonprod",
+  features: { "platform-up-version-fence": true },
+}) as unknown as Repository;
+
+const nonprodFlagOff = fakeRepository({
+  name: "nonprod",
+  kubeContext: "kore-nonprod",
+  features: { "platform-up-version-fence": false },
 }) as unknown as Repository;
 
 const ok = (stdout = ""): RunResult => ({ stdout, stderr: "", code: 0 });
@@ -140,4 +147,18 @@ test("names git's own message and the fix when the commit check fails for anothe
   );
   expect(error.message).toContain("unable to read object database");
   expect(error.message).toContain("git fetch origin main");
+});
+
+test("does nothing and runs no git command while the flag is off", async () => {
+  const { runner, run } = gitRunner({ ancestor: false });
+  await expect(
+    requireRecordedAncestor(nonprodFlagOff, runner, RECORDED),
+  ).resolves.toBeUndefined();
+  expect(run).not.toHaveBeenCalled();
+});
+
+test("compares the checkout with the recorded commit while the flag is on", async () => {
+  const { runner, run } = gitRunner({});
+  await requireRecordedAncestor(nonprod, runner, RECORDED);
+  expect(run.mock.calls.map(([, args]) => args[0])).toContain("merge-base");
 });

@@ -1,13 +1,18 @@
-import type { Repository } from "../config/index.js";
+import { featureEnabled, type Repository } from "../config/index.js";
 import { CommandError, type Runner } from "../runtime/index.js";
 import { git } from "./kore-repository.js";
 import { errorMessage } from "./probe.js";
+
+export const platformUpVersionFenceFlag = "platform-up-version-fence";
 
 export async function requireRecordedAncestor(
   repository: Repository,
   runner: Runner,
   recorded: string,
 ): Promise<void> {
+  if (!featureEnabled(repository.environment, platformUpVersionFenceFlag)) {
+    return;
+  }
   await fetchMain(repository, runner, recorded);
   const head = await git(repository, runner, ["rev-parse", "HEAD"]);
   await requireKnownCommit(repository, runner, recorded);
