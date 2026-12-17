@@ -5,7 +5,7 @@ date: 2026-12-17
 last-verified: 2026-12-17
 ---
 
-# ADR 0292: The macOS keychain holds workstation secrets until the secrets store takes them
+# ADR 0297: The macOS keychain holds workstation secrets until the secrets store takes them
 
 Source: [Capability request (Secrets): move the workstation age identity and local API token into the keychain](https://github.com/corekraft/kore/issues/5706).
 It answers the review finding on [feat(kore): add the keychain read helper behind keychain-secret-read](https://github.com/corekraft/kore/pull/6315).
