@@ -8,9 +8,11 @@ database can be reached from the host by name once `database-routes` is on; see
 
 ## The contract
 
-An application is provider-neutral: it knows nothing about k3d or a cloud.
+An application uses open standards and names no vendor, such as k3d or a cloud
+([Platform principles](../principles/platform/README.md), Applications use open standards).
 It ships two Helm charts, kept separate so data outlives the workload
-([ADR 0003](../decisions/0003-separate-claims-and-retain-data.md)):
+([Separate claims from workloads and retain data by default](../decisions/0003-separate-claims-and-retain-data.md);
+[Safety principles](../principles/safety/README.md), Data outlives its workload):
 
 - `resources` chart: its claims (for example a PostgreSQL claim) and other
   long-lived resources.
@@ -58,4 +60,4 @@ and lists the retained claims and volumes that remain. Data is destroyed only by
 
 `kore app up` is refused until the platform admission gate is open for the
 repository's generation; the refusal names the state and the remedy
-([ADR 0054](../domains/policy/decisions/0054-application-admission-gate-closed-at-foundation.md)).
+([The application admission gate, closed at the end of the foundation](../domains/policy/decisions/0054-application-admission-gate-closed-at-foundation.md)).

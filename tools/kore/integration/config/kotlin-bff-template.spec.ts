@@ -25,6 +25,18 @@ test("the Kotlin BFF template pins its Gradle plugins to exact versions", async 
   assert.doesNotMatch(script, /version "[^"]*[+[(]|latest/);
 });
 
+test("the Kotlin BFF template pins the OpenFeature SDK and the OFREP provider to exact versions in strictly constraints", async () => {
+  const script = await read(build);
+  assert.match(
+    script,
+    /implementation\("dev\.openfeature:sdk"\)\s*\{\s*version\s*\{\s*strictly\("1\.23\.0"\)\s*\}\s*\}/,
+  );
+  assert.match(
+    script,
+    /implementation\("dev\.openfeature\.contrib\.providers:ofrep"\)\s*\{\s*version\s*\{\s*strictly\("0\.0\.2"\)\s*\}\s*\}/,
+  );
+});
+
 test("Jib builds the BFF on the x86-64-v2 GraalVM JDK base (25.0.2 on OL9) pinned by tag and digest", async () => {
   const script = await read(build);
   assert.match(

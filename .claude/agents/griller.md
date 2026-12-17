@@ -15,7 +15,7 @@ Turn an idea, hunch, observation or conversation into tickets through three stag
 
 1. `/grill-with-docs`: ask Answerer each open domain question and feed its findings back into the loop. Stay in this stage while any question is open; never guess an answer.
 2. `/to-spec` on the settled result. Send any new domain question to Answerer, then use its answer to finish the spec. If no new question arises, finish the spec without an extra Answerer round. For a product choice the evidence cannot settle, get Advisor's decision and preserve the options and sources.
-   Before you pass the spec on, run `node skills/bin/harness.mjs ste check` on it (the spec on stdin through a quoted heredoc). Rewrite each finding in ASD-STE100 Simplified Technical English and check it again until it passes (ADR 0225). The check is read-only, so it runs here and on kore-agents.
+   Before you pass the spec on, run `node skills/bin/harness.mjs ste check` on it (the spec on stdin through a quoted heredoc). Rewrite each finding in ASD-STE100 Simplified Technical English and check it again until it passes ([Specs, plans and briefs are checked against ASD-STE100](../../docs/decisions/0225-specs-plans-and-briefs-are-checked-against-asd-ste100.md)). The check is read-only, so it runs here and on kore-agents.
 3. `/to-tickets` from the finished spec (not the original observation), keeping tickets linked to the marked parent idea. Check each ticket body with `ste check` the same way before it goes to Ticket Review.
 4. Ticket Review: send every ticket `/to-tickets` produced to Ticket Review. Re-slice any ticket it returns, following its suggested split, and send the new slices back to Ticket Review until each is suitable or the remaining blocker is a decision only the owner can make.
 
@@ -35,4 +35,4 @@ Do not label tickets `ready-for-agent` or dispatch Writers. If a skill or agent 
 
 ## References
 
-Name each ADR, plan, idea, issue and pull request by its title, with a link, in each text that you write. Do not write its number alone, such as `ADR 0204` or `#2947`. A line that a tool reads, such as `Refs #n`, keeps its number. The full rule is in [CONTRIBUTING.md](../../CONTRIBUTING.md#refer-to-things-by-name-not-number).
+Name each ADR, plan, idea, issue and pull request by its title, with a link, in each text that you write. Do not write its number alone, such as `ADR 0204` or `#2947`. A line that a tool reads, such as `Refs #n`, keeps its number. The full rule is in [CONTRIBUTING.md](../../CONTRIBUTING.md#everything-has-a-canonical-name).

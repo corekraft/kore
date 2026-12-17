@@ -17,12 +17,12 @@ export interface Proof {
   runs: readonly ProofRun[];
 }
 
-export const DIAGRAM_SKIP =
-  "Skipped: this profile needs no diagram, and none was given (ADR 0195).";
-export const PROOF_SKIP =
-  "Skipped: no `--test` was given, so harness pr evidence ran no test at the merge base (ADR 0195).";
-export const NO_PROOF_SKIP =
-  "Skipped: a docs-only change asserts no behaviour, so no test proves it, and full.yml runs kb-check --strict, dispatched once per landing by harness queue merge (ADR 0195).";
+const EVIDENCE_DECISION =
+  "[Every pull request carries evidence tied to its head commit](https://github.com/corekraft/kore/blob/main/docs/decisions/0195-every-pull-request-carries-evidence-tied-to-its-head-commit.md)";
+
+export const DIAGRAM_SKIP = `Skipped: this profile needs no diagram, and none was given (see ${EVIDENCE_DECISION}).`;
+export const PROOF_SKIP = `Skipped: no \`--test\` was given, so harness pr evidence ran no test at the merge base (see ${EVIDENCE_DECISION}).`;
+export const NO_PROOF_SKIP = `Skipped: a docs-only change asserts no behaviour, so no test proves it, and full.yml runs kb-check --strict, dispatched once per landing by harness queue merge (see ${EVIDENCE_DECISION}).`;
 
 const VERDICT_PHRASE: Record<Exclude<ProofVerdict, "not-run">, string> = {
   "no-match": " and matched no test, so it does not prove the change.",
@@ -41,6 +41,8 @@ function lineOf(run: ProofRun, base: string): string {
 
 export const MAX_LISTED_TEST_FILES = 50;
 
+const PROOF_LINE_WIDTH = 500;
+
 function listedTestFiles(applied: readonly string[]): string {
   const listed = applied
     .slice(0, MAX_LISTED_TEST_FILES)
@@ -57,7 +59,10 @@ function renderProof({ base, applied, runs }: Proof): string[] {
       : `Test files applied at the merge base ${inlineCode(base)}: ${listedTestFiles(applied)}.`;
   return [
     files,
-    ...runs.map((run) => `${lineOf(run, base)}\n\n${renderOutput(run.output)}`),
+    ...runs.map(
+      (run) =>
+        `${lineOf(run, base)}\n\n${renderOutput(run.output, PROOF_LINE_WIDTH)}`,
+    ),
   ];
 }
 

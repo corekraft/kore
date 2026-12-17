@@ -34,14 +34,14 @@ used the data has soaked and a restorable backup exists.
 Read [`AGENTS.md`](../../../AGENTS.md), then the
 [context map](../context-map.md), then this charter, then this domain's
 [glossary](GLOSSARY.md) and [capabilities](CAPABILITIES.md)
-([ADR 0193](../../decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md)).
+([Each domain keeps its own charter, capabilities, glossary and ADRs](../../decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md)).
 
 ## What it offers
 
 Everything below is decided in
-[ADR 0171](decisions/0171-app-migrations-run-before-the-rollout-expand-first-and-contract-after-the-soak.md),
+[App migrations run before the rollout, expand first and contract after the soak](decisions/0171-app-migrations-run-before-the-rollout-expand-first-and-contract-after-the-soak.md),
 accepted on 2026-12-02 on #2505, so each line below is decided. A capability
-enters `CAPABILITIES.md` only once it is decided (ADR 0193, Refinements of
+enters `CAPABILITIES.md` only once it is decided ([Each domain keeps its own charter, capabilities, glossary and ADRs](../../decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md), Refinements of
 2026-11-29); each line names the capability id it has there.
 
 - **Migrations run before the rollout** (`migration-before-rollout`). A Sync-phase
@@ -74,7 +74,7 @@ enters `CAPABILITIES.md` only once it is decided (ADR 0193, Refinements of
   built (#1564, #1535); the gate that reads the soak, the revert history and
   whether the database has a restorable backup, as Data protection and
   recovery defines it
-  ([ADR 0155](../data-protection/decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md#decision),
+  ([Retained databases are backed up by a scheduled age-encrypted dump and restored only from the controller](../data-protection/decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md#decision),
   #1652), is #1579.
 - **A shadow migration before the real one** (`shadow-migration`). An earlier
   Sync-phase hook runs the release's migrations, schema or data, on a copy of the
@@ -95,7 +95,7 @@ enters `CAPABILITIES.md` only once it is decided (ADR 0193, Refinements of
 - **Running migrations at pod start or from inside the app.** Not offered
   today; it would come as a filed capability request. A startup step would run
   once per replica and tie pod start to DDL
-  ([ADR 0024](../data-services/decisions/0024-reference-app-database-access.md#decision)).
+  ([Reference app database access and schema migration](../data-services/decisions/0024-reference-app-database-access.md#decision)).
 - **Break-glass past the shadow run.** Break-glass does not bypass the
   signature, the attestations, the expand allowlist or the backup precondition
   today; extending it would come as a filed capability request.
@@ -114,14 +114,14 @@ enters `CAPABILITIES.md` only once it is decided (ADR 0193, Refinements of
 
 - **Data services** owns the PostgreSQL API: the database claim, its connection
   Secret and the composition that renders the DDL and DML roles
-  (`infra/apis/postgresql/**`, ADR 0024). This domain decides what the two roles
+  (`infra/apis/postgresql/**`, [Reference app database access and schema migration](../data-services/decisions/0024-reference-app-database-access.md)). This domain decides what the two roles
   may do and owns the flag-specific code that turns them on; it never claims the
   composition.
 - **Data protection and recovery** owns backups, restores, the scratch clone and
-  the rule for a restorable backup (ADR 0155). This domain reads them: the
+  the rule for a restorable backup ([Retained databases are backed up by a scheduled age-encrypted dump and restored only from the controller](../data-protection/decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md)). This domain reads them: the
   contract release gate asks whether the backup is restorable (#1652), the
-  shadow run takes its copy from Data protection (the clone of #1657, as ADR
-  0171's refinement decides), and the backup taken as the first hook of a migrating
+  shadow run takes its copy from Data protection (the clone of #1657, as [App migrations run before the rollout, expand first and contract after the soak](decisions/0171-app-migrations-run-before-the-rollout-expand-first-and-contract-after-the-soak.md)
+  's refinement decides), and the backup taken as the first hook of a migrating
   release is theirs (#1658).
 - **Golden-path app kit** owns the workload chart and its migration hook
   template (`infra/charts/golden-path-workload/templates/migration.yaml`) with
@@ -137,52 +137,44 @@ enters `CAPABILITIES.md` only once it is decided (ADR 0193, Refinements of
 - **Contract** means two things: here, a schema change that removes data
   (_contract migration_, _contract release_); in Factory delivery loop, a
   render-only step of a capability's chain
-  ([context map](../context-map.md#terms-with-two-meanings)).
+  ([context map](../terms-with-two-meanings.md)).
 
 ## Invariants
 
 - **Schema changes before the rollout, not at pod start.** A failed migration
   fails the release instead of leaving pods on the wrong schema
-  ([ADR 0024](../data-services/decisions/0024-reference-app-database-access.md#decision),
+  ([Reference app database access and schema migration](../data-services/decisions/0024-reference-app-database-access.md#decision),
   Migration).
 - **A migration reruns safely.** A run takes one transaction under an advisory
   lock and applies only unrecorded ids, so a rerun or a concurrent run is safe
-  ([ADR 0024](../data-services/decisions/0024-reference-app-database-access.md#decision);
-  [AGENTS.md](../../../AGENTS.md#safety), Idempotent and resumable).
+  ([Reference app database access and schema migration](../data-services/decisions/0024-reference-app-database-access.md#decision);
+  [AGENTS.md](../../principles/safety/README.md), Every operation is safe to retry).
 - **What runs the migration is what was verified.** The hook runs the
   release's image by signed digest, never by tag
-  ([AGENTS.md](../../../AGENTS.md#platform), Deploy what was verified).
+  ([Platform principles](../../principles/platform/README.md), Deploy often from one trusted release).
 - **Unknown is refused.** A statement or file the checks cannot classify is
   treated as the unsafe kind, never assumed safe
-  ([AGENTS.md](../../../AGENTS.md#platform), Fail closed).
+  ([Platform principles](../../principles/platform/README.md), Fail closed).
 - **Removing data takes more than a release.** A change that drops retained
   data is data destruction, so it never rides in a normal release and needs its
-  own gate ([AGENTS.md](../../../AGENTS.md#safety), Destruction requires
-  consent, data destruction requires more;
-  [ADR 0003](../../decisions/0003-separate-claims-and-retain-data.md#decision)).
+  own gate
+  ([Separate claims from workloads and retain data by default](../../decisions/0003-separate-claims-and-retain-data.md#decision)).
 - **The checks are read-only.** Classifying migrations, the N-1 check and the
   contract checks read the diff and are handed a scratch database; they create
-  and destroy nothing themselves
-  ([AGENTS.md](../../../AGENTS.md#safety), Read-only by default, explicit to
-  mutate).
+  and destroy nothing themselves.
 - **Checked before any sync.** A release's migrations are classified and its
-  contract declaration checked in the eval, before anything reaches a cluster
-  ([AGENTS.md](../../../AGENTS.md#safety), Validate before touching a cluster).
+  contract declaration checked in the eval, before anything reaches a cluster.
 - **Credentials stay off disk and out of git.** The DDL and DML passwords are
   generated in the cluster and read through Secret references, never written to
   git or to a file in plaintext
-  ([AGENTS.md](../../../AGENTS.md#platform), Secrets never touch disk or git in
-  plaintext).
+  ([Platform principles](../../principles/platform/README.md), Secrets live only in the secrets store).
 - **One owner per credential.** Each generated role Secret has exactly one
-  owner ([AGENTS.md](../../../AGENTS.md#platform), One owner per resource).
+  owner ([Platform principles](../../principles/platform/README.md), One owner per resource).
 - **Dark until proven.** The role split and the delivery that runs the hook ship
   behind `database-role-split` and `app-delivery`, off in every overlay; each
   turns on only through `harness flag activate` after a recorded live-run
-  outcome ([AGENTS.md](../../../AGENTS.md#platform), It just works;
-  [ADR 0077](../../decisions/0077-live-proof-gates-activation-not-merge.md#decision)).
-- **No SQL parser dependency.** The statement splitter and the allowlist use
-  the Node standard library ([AGENTS.md](../../../AGENTS.md#code), Minimal
-  dependencies).
+  outcome ([Platform principles](../../principles/platform/README.md), A change activates in stages, each on proof;
+  [Live proof gates activation, not merge](../../decisions/0077-live-proof-gates-activation-not-merge.md#decision)).
 
 ## Owned code
 
@@ -196,16 +188,16 @@ The `owns:` globs above are the claim; the ownership check reads them.
   the ownership check reports `delivery` as a straddle for them to settle.
 - `tools/kore/src/config/app-soak*`: the per-rollout soak verdict a contract
   release waits on (#1535). `database-role-split-args*`: the value that turns
-  the role split on in the PostgreSQL API (ADR 0171, Role passwords).
+  the role split on in the PostgreSQL API ([App migrations run before the rollout, expand first and contract after the soak](decisions/0171-app-migrations-run-before-the-rollout-expand-first-and-contract-after-the-soak.md), Role passwords).
 - The role split's integration specs and fixture, and the eval's migrations
   integration spec.
 - `tools/*/integration/contracts/database-change/**`: the contract tests this
   domain writes as a requester
-  ([ADR 0192](../../decisions/0192-work-is-shaped-as-decision-contract-flagged-implementation-live-proof-and-activation.md)).
+  ([Work is shaped as decision, contract, flagged implementation, live proof and activation](../../decisions/0192-work-is-shaped-as-decision-contract-flagged-implementation-live-proof-and-activation.md)).
 - Not claimed: the workload chart's migration hook template and its render
   specs (Golden-path app kit's chart); the PostgreSQL composition, its RBAC
   chart and values (Data services); the reference app's migrate runner and
-  Helm hook (`apps/reference/`, ADR 0024); the eval fixture app in
+  Helm hook (`apps/reference/`, [Reference app database access and schema migration](../data-services/decisions/0024-reference-app-database-access.md)); the eval fixture app in
   `tools/kore/integration/delivery/fixtures/`, which the whole eval reads.
 
 ## Capability requests
@@ -221,7 +213,7 @@ Database change safety asks:
   hook before the migration hook. It blocks #1586.
 - **Secrets:** the short-lived DDL credential (#1605).
 
-#2505, which accepted ADR 0171 on 2026-12-02, is filed with them.
+#2505, which accepted [App migrations run before the rollout, expand first and contract after the soak](decisions/0171-app-migrations-run-before-the-rollout-expand-first-and-contract-after-the-soak.md) on 2026-12-02, is filed with them.
 This corrects the context map, which names only Data protection (#1579), Data
 services and Secrets (#1605). Data services is a neighbour, not a request: the
 role split it renders is built. Requests filed against this domain come from
@@ -230,14 +222,14 @@ to flag-on.
 
 ## Open questions
 
-- None. Where the shadow copy comes from was open under #2505; ADR 0171's
+- None. Where the shadow copy comes from was open under #2505; [App migrations run before the rollout, expand first and contract after the soak](decisions/0171-app-migrations-run-before-the-rollout-expand-first-and-contract-after-the-soak.md)'s
   refinement of 2026-12-02 decides it. The shadow run clones the live primary
-  (ADR 0155, #1657) and does not restore a backup, so no hook in the cluster
+  ([Retained databases are backed up by a scheduled age-encrypted dump and restored only from the controller](../data-protection/decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md), #1657) and does not restore a backup, so no hook in the cluster
   decrypts a backup.
 
 ## Decisions
 
 This domain's ADRs, from
 [`docs/decisions/classification.yaml`](../../decisions/classification.yaml):
-[ADR 0171](decisions/0171-app-migrations-run-before-the-rollout-expand-first-and-contract-after-the-soak.md)
+[App migrations run before the rollout, expand first and contract after the soak](decisions/0171-app-migrations-run-before-the-rollout-expand-first-and-contract-after-the-soak.md)
 (`accepted`). It moves into `decisions/` here with #2423.

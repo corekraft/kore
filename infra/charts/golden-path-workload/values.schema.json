@@ -65,6 +65,33 @@
         "compatibilityVersion": { "type": "integer", "enum": [16, 17, 18] }
       }
     },
+    "organization": {
+      "description": "The organization of the Service record. Set by the golden-path ApplicationSet only while golden-path-service-env-secrets is on; an envSecrets key must start with <organization>/<service>/.",
+      "type": "string"
+    },
+    "envSecrets": {
+      "description": "One environment variable of the bff for each entry, fed by secretKeyRef from an ExternalSecret that reads the store key of platform-secrets into a Secret owned by the service. Set by the golden-path ApplicationSet only while golden-path-service-env-secrets is on; empty, every render is unchanged.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["env", "key"],
+        "properties": {
+          "env": {
+            "type": "string",
+            "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
+            "maxLength": 128,
+            "description": "the environment variable the bff reads, such as LEADS_API_KEY"
+          },
+          "key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512,
+            "description": "the store key of the secret, under <organization>/<service>/"
+          }
+        }
+      }
+    },
     "databases": {
       "description": "One PostgreSQL claim for each entry, named after it, with the connection Secret <name>-connection and the owner Secret <name>-app. The entry named <service>-db is the primary: its variables reach the BFF. Each claim carries the annotation that keeps a sync from pruning it.",
       "type": "array",
@@ -94,6 +121,10 @@
     },
     "imageLockOnly": {
       "description": "Set by the golden-path ApplicationSet only while suborg-tenancy is on and app-delivery is off. Then each Deployment and Job runs the image the sync passes from the image lock, and the digests of the release file are not used. Off, a component's release digest replaces the digest of its image.",
+      "type": "boolean"
+    },
+    "appImageGhcrPull": {
+      "description": "Set by the golden-path ApplicationSet only while app-image-ghcr-pull is on. Then each Deployment must take its image from the digest of the release file, and the render fails for a component with no release digest, so the template image is never the fallback. Off, a component with no release digest keeps its lock image.",
       "type": "boolean"
     },
     "releaseRepository": {
@@ -275,6 +306,16 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 190
+            },
+            "externalParent": {
+              "description": "Set by the ApplicationSet only while app-route-external-parent is on: the external Gateway the shared route names as a second parent, on its https-platform listener. Absent, the route has one parent, the shared Gateway.",
+              "type": "object",
+              "required": ["name", "namespace"],
+              "additionalProperties": false,
+              "properties": {
+                "name": { "type": "string", "minLength": 1 },
+                "namespace": { "type": "string", "minLength": 1 }
+              }
             }
           }
         },

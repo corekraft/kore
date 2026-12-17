@@ -10,7 +10,7 @@ last-verified: 2026-12-03
 
 Source: [`infra/plans/11-agent-delivery-loop.md` § Step 4](../../infra/plans/11-agent-delivery-loop.md#step-4-feature-flags-and-activation-proof)
 
-Refines: the "It just works" rule in [`AGENTS.md`](../../AGENTS.md#platform).
+Refines: the "It just works" rule in [`AGENTS.md`](../principles/platform/README.md).
 
 ## Context
 
@@ -76,7 +76,7 @@ the environment's `features:` map.
 
 ## Refinement 2026-11-23: an app flag is proven by platform evidence
 
-Source: [GitHub issue #1532](https://github.com/corekraft/kore/issues/1532), under [#1510](https://github.com/corekraft/kore/issues/1510) and [#1486](https://github.com/corekraft/kore/issues/1486); [ADR 0174](../domains/evidence-activation/decisions/0174-the-platform-turns-an-app-flag-on-from-evidence-it-collected-itself.md) sets the evidence.
+Source: [GitHub issue #1532](https://github.com/corekraft/kore/issues/1532), under [#1510](https://github.com/corekraft/kore/issues/1510) and [#1486](https://github.com/corekraft/kore/issues/1486); [The platform turns an app flag on from evidence it collected itself](../domains/evidence-activation/decisions/0174-the-platform-turns-an-app-flag-on-from-evidence-it-collected-itself.md) sets the evidence.
 
 An app flag is not a `features:` entry in an overlay. Its state is a map in the
 app's record in git, which Argo renders into a file the app mounts. Reading the
@@ -91,4 +91,22 @@ no service, only a file.
   proven by a live run or an owner waiver.
 - Why this changed: a harness outcome closes a numbered idea once, and an app
   flag is activated far more often, so the idea shape cannot carry it. The
-  evidence rules sit in ADR 0174.
+  evidence rules sit in [The platform turns an app flag on from evidence it collected itself](../domains/evidence-activation/decisions/0174-the-platform-turns-an-app-flag-on-from-evidence-it-collected-itself.md).
+
+## Refinement 2026-12-16: a flag service holds the state of an app flag
+
+Source: the owner's words on the first design of this pull request: "it should be api driven.. maybe even db tables like an actual service".
+
+The design is in [Feature flagging is a service with an API and database tables](../domains/app-flags/decisions/0291-feature-flagging-is-a-service-with-an-api-and-database-tables.md).
+
+This refinement replaces two statements for app flags. Both older refinements keep their words as history.
+
+- It replaces the sentence "There is no runtime flag service." with this one: "A flag service holds the state of an app flag. The overlay `features:` map for platform flags stays a file, and no service answers it."
+- It replaces one paragraph of the 2026-11-23 refinement. That paragraph says an app flag's state is a map in the app's record in git. It also says there is "only a file".
+- The state of a staged or boolean app flag moves to the flag service in expand-then-contract steps. A flag with `source: file` keeps the old path until its contract step.
+- A live run and an owner waiver stay valid sources for an app flag that is not staged.
+- [A live proof or an owner waiver clears a staged flag for stage 1 only](../domains/evidence-activation/decisions/0290-a-live-proof-or-an-owner-waiver-clears-a-staged-flag-for-stage-1-only.md) limits that clearance for a staged flag.
+
+This ADR sets how an app activates a feature for one user, a group, a percentage and all users:
+
+- [A staged app flag reaches users in four stages and a canary that splits traffic stays refused](../domains/app-flags/decisions/0284-a-staged-app-flag-reaches-users-in-four-stages-and-a-canary-that-splits-traffic-stays-refused.md)

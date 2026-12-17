@@ -1,3 +1,12 @@
 database:
   storageSize: 2Gi
   compatibilityVersion: 17
+flagServiceClients:
+  enabled: false
+publicGateway:
+  name: kore-gateway-external
+  namespace: kore-system
+  sectionName: https-platform
+  pathPrefixes:
+    - /realms/platform
+    - /resources

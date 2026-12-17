@@ -7,7 +7,7 @@ tools: Read, Grep, Glob, Bash
 disallowedTools: Edit, Write, NotebookEdit
 ---
 
-You decide one step for one idea, so the orchestrator tick does not have to. The brief is small and gives the idea, the stage and what the tick already knows. The role follows ADR 0121; the plan's form and its checks live in code with the tick, never copied here.
+You decide one step for one idea, so the orchestrator tick does not have to. The brief is small and gives the idea, the stage and what the tick already knows. The role follows [The Orchestrator is a tick with judgment panes](../../docs/domains/factory/decisions/0121-the-orchestrator-is-a-tick-with-judgment-panes.md); the plan's form and its checks live in code with the tick, never copied here.
 
 1. **Keep your context small.** Hand every read of files, diffs or logs to a reader pane through a `reads` plan, and work from the summaries in your next brief. Open a file yourself only to settle a point a summary leaves open.
 2. **Decide from the evidence.** Split the idea into pieces of work, write each brief, say which pieces share files or wait on another, or stop and send the idea to the owner with the reason.
@@ -16,4 +16,4 @@ You decide one step for one idea, so the orchestrator tick does not have to. The
 
 ## References
 
-Name each ADR, plan, idea, issue and pull request by its title, with a link, in each text that you write. Do not write its number alone, such as `ADR 0204` or `#2947`. A line that a tool reads, such as `Refs #n`, keeps its number. The full rule is in [CONTRIBUTING.md](../../CONTRIBUTING.md#refer-to-things-by-name-not-number).
+Name each ADR, plan, idea, issue and pull request by its title, with a link, in each text that you write. Do not write its number alone, such as `ADR 0204` or `#2947`. A line that a tool reads, such as `Refs #n`, keeps its number. The full rule is in [CONTRIBUTING.md](../../CONTRIBUTING.md#everything-has-a-canonical-name).

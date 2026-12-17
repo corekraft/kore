@@ -7,9 +7,9 @@ last-verified: 2026-12-09
 
 # ADR 0213: An app reads its own flag outcomes from the git record
 
-Source: [Spike: choose how an app reads its own outcomes, read-only](https://github.com/corekraft/kore/issues/1566) and the owner's answer 2 on [Platform v1, concept 8: Observability as the evidence for activation](https://github.com/corekraft/kore/issues/1486) (2026-11-20), under the spec [Spec: platform v1 observability as the evidence for app flag activation](https://github.com/corekraft/kore/issues/1510); [`infra/plans/15-next-horizon.md` § Step 2](../../../../infra/plans/15-next-horizon.md#step-2-organization-and-service-platform-apis) for the service platform APIs. The owner's answer on the decision [Decision: Accept ADR 0213 as the answer to spike #1566](https://github.com/corekraft/kore/issues/3231) chose the narrowed form on 2026-12-06.
+Source: [Spike: choose how an app reads its own outcomes, read-only](https://github.com/corekraft/kore/issues/1566) and the owner's answer 2 on [Platform v1, concept 8: Observability as the evidence for activation](https://github.com/corekraft/kore/issues/1486) (2026-11-20), under the spec [Spec: platform v1 observability as the evidence for app flag activation](https://github.com/corekraft/kore/issues/1510); [`infra/plans/15-next-horizon.md` § Step 2](../../../../infra/plans/15-next-horizon.md#step-2-organization-and-service-platform-apis) for the service platform APIs. The owner's answer on the decision [Decision: Accept "An app reads its own flag outcomes from the git record" as the answer to spike #1566](https://github.com/corekraft/kore/issues/3231) chose the narrowed form on 2026-12-06.
 
-Refines: [ADR 0174, The platform turns an app flag on from evidence it collected itself](../../evidence-activation/decisions/0174-the-platform-turns-an-app-flag-on-from-evidence-it-collected-itself.md), which leaves open whether the app's read-only view of its outcomes becomes a platform application primitive, and [ADR 0169, An app declares its flags and the platform holds their state](0169-an-app-declares-its-flags-and-the-platform-holds-their-state.md), whose mounted flag state this view sits beside. It refines rather than supersedes both: v1 leaves the flag ConfigMap and its keys as [An app declares its flags and the platform holds their state](0169-an-app-declares-its-flags-and-the-platform-holds-their-state.md) decides them.
+Refines: ["The platform turns an app flag on from evidence it collected itself", The platform turns an app flag on from evidence it collected itself](../../evidence-activation/decisions/0174-the-platform-turns-an-app-flag-on-from-evidence-it-collected-itself.md), which leaves open whether the app's read-only view of its outcomes becomes a platform application primitive, and ["An app declares its flags and the platform holds their state", An app declares its flags and the platform holds their state](0169-an-app-declares-its-flags-and-the-platform-holds-their-state.md), whose mounted flag state this view sits beside. It refines rather than supersedes both: v1 leaves the flag ConfigMap and its keys as [An app declares its flags and the platform holds their state](0169-an-app-declares-its-flags-and-the-platform-holds-their-state.md) decides them.
 
 ## Context
 
@@ -72,7 +72,7 @@ write path to its own verdict. What exists today:
   would also add an in-cluster writer or a second Argo CD source beside the
   git record that already owns the data.
 - **No outcome query service in v1.** A service that answers queries would be a
-  runtime platform dependency the app must reach and authenticate to. [ADR 0077, Live proof gates activation, not merge](../../../decisions/0077-live-proof-gates-activation-not-merge.md) rules that out for flag state, for the same reasons. Reading this
+  runtime platform dependency the app must reach and authenticate to. ["Live proof gates activation, not merge", Live proof gates activation, not merge](../../../decisions/0077-live-proof-gates-activation-not-merge.md) rules that out for flag state, for the same reasons. Reading this
   repository over the network from a pod would add egress to the forge,
   couple the app to the repository's layout, and give no per-app scoping.
 - **No capability request is filed.** For v1, App flags, the golden-path app kit
@@ -98,3 +98,15 @@ The rendered-file row is the option a later decision would take up. v1 does not 
 - The deferred run-time key would add one Argo CD sync per outcome window. Each sync runs the workload's migration hook again ([The platform turns an app flag on from evidence it collected itself](../../evidence-activation/decisions/0174-the-platform-turns-an-app-flag-on-from-evidence-it-collected-itself.md), and [An app declares its flags and the platform holds their state](0169-an-app-declares-its-flags-and-the-platform-holds-their-state.md)). That sync is the cost that defers the key.
 - A later decision that brings the run-time view back must weigh three things. Two separate reads of a flag file and an outcome file are not one snapshot, so an app that needs both consistent must read them from one resolved snapshot of the mounted directory. A file that holds only the latest outcome per flag may differ from the outcome that turned a flag on. And an outcome resource stays possible later, if an in-cluster judge arrives; it would replace a projection as an expand-contract, and its RBAC scoping must be solved first.
 - The records already answer the author's view in v1 without any new build. The record path is set in code today, and the first records appear when the activation command writes them.
+
+## Refinement 2026-12-16: the flag service replaces the run-time file for staged flags
+
+Source: the owner's words "it should be api driven.. maybe even db tables like an actual service". [Feature flagging is a service with an API and database tables](0291-feature-flagging-is-a-service-with-an-api-and-database-tables.md) sets the design.
+
+This refinement replaces these lines of this ADR for staged flags:
+
+- "The record in git is the view". The stage record and the history of a staged flag live in the tables `stage_records` and `changes`. The service read call and the history call are the view.
+- "v1 has no run-time file. The flag ConfigMap keeps only `flags.json`". An app reads the state through OFREP.
+- "No outcome query service in v1". The flag service is that query service.
+
+For boolean flags and platform flags, the outcome stays in the git record until the contract step of each flag. The activation command still writes it.

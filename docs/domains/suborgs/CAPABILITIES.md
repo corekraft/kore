@@ -1,6 +1,6 @@
 ---
 status: active
-summary: The capabilities Suborg tenancy offers, each with its status written by harness capability status from its evidence; the Organization and Service APIs, tenant and organization labels, tenant namespace guardrails, default deny between tenant namespaces and owner grants are decided, and the suborg layout is decided by ADR 0165 (accepted 2026-11-30).
+summary: The capabilities Suborg tenancy offers, each with its status written by harness capability status from its evidence; the Organization and Service APIs, tenant and organization labels, tenant namespace guardrails, default deny between tenant namespaces and owner grants are decided, and the suborg layout is decided by "A suborg is the namespace, quota and trust boundary of its services" (accepted 2026-11-30).
 last-verified: 2026-12-02
 capabilities:
   [
@@ -122,13 +122,13 @@ capabilities:
 
 Each capability's `status` is written by `harness capability status --write`
 from its evidence, never by hand
-([ADR 0193](../../decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md),
+([Each domain keeps its own charter, capabilities, glossary and ADRs](../../decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md),
 Refinements of 2026-11-29). What each one offers and refuses is in the
 [charter](CHARTER.md).
 
-The first five are decided by accepted ADRs 0037, 0038, 0039 and 0115. The
+The first five are decided by accepted [Isolate tenants by namespace in one shared cluster](decisions/0037-tenant-isolation-by-namespace.md), [Cap organization depth at four and label namespaces by tenant and organization](decisions/0038-organization-hierarchy-depth-and-labels.md), [Share services by owner grant](decisions/0039-service-sharing-by-owner-grant.md) and [Scope the Organization and Service platform APIs to the cluster](decisions/0115-scope-the-organization-and-service-platform-apis-to-the-cluster.md). The
 six after them, from `suborg-records` on, are the suborg layout, decided by
-[ADR 0165](decisions/0165-a-suborg-is-the-namespace-quota-and-trust-boundary-of-its-services.md#decision)
+[A suborg is the namespace, quota and trust boundary of its services](decisions/0165-a-suborg-is-the-namespace-quota-and-trust-boundary-of-its-services.md#decision)
 (accepted 2026-11-30, #2595). Their built and open items are stated under each
 one. The built items (#1547, #1549, #1550, #1552, #1553) carry no `shape:impl`
 label, and the status command counts only `shape:impl` items toward `built`, so
@@ -145,9 +145,9 @@ installed. Creating either object needs cluster-scoped rights, so tenants reach
 them through delivery, never directly.
 
 - **Decided by**
-  [ADR 0115](decisions/0115-scope-the-organization-and-service-platform-apis-to-the-cluster.md#decision)
+  [Scope the Organization and Service platform APIs to the cluster](decisions/0115-scope-the-organization-and-service-platform-apis-to-the-cluster.md#decision)
   and
-  [ADR 0037](decisions/0037-tenant-isolation-by-namespace.md#decision)
+  [Isolate tenants by namespace in one shared cluster](decisions/0037-tenant-isolation-by-namespace.md#decision)
   (accepted).
 - **Flag:** `platform-organization-service-apis`. With it off the chart is not
   installed.
@@ -167,7 +167,7 @@ Nothing parses ancestry from a label: the controller reads it from the
 namespaces.
 
 - **Decided by**
-  [ADR 0038](decisions/0038-organization-hierarchy-depth-and-labels.md#decision)
+  [Cap organization depth at four and label namespaces by tenant and organization](decisions/0038-organization-hierarchy-depth-and-labels.md#decision)
   (accepted).
 - **Flag:** `platform-organization-service-apis`.
 - **Products:** Suborg tenancy itself; A suborg is a safe sandbox, whose proof
@@ -187,10 +187,10 @@ Organization composition is the one owner of the namespace and every label
 on it.
 
 - **Decided by**
-  [ADR 0037](decisions/0037-tenant-isolation-by-namespace.md#decision)
+  [Isolate tenants by namespace in one shared cluster](decisions/0037-tenant-isolation-by-namespace.md#decision)
   (accepted): each namespace gets quotas and limit ranges, Gatekeeper
   constraints and the restricted Pod Security level. That the namespace is
-  per suborg is ADR 0165's (accepted 2026-11-30).
+  per suborg is [A suborg is the namespace, quota and trust boundary of its services](decisions/0165-a-suborg-is-the-namespace-quota-and-trust-boundary-of-its-services.md)'s (accepted 2026-11-30).
 - **Flag:** `suborg-tenancy` (requires `platform-organization-service-apis`,
   `platform-argocd-delivery` and `platform-portal`). With it off the Service
   composition still creates its `<service>--<environment>` namespaces, with
@@ -212,9 +212,9 @@ API are denied. The ranges come from the environment, and the chart refuses to
 render without the service range.
 
 - **Decided by**
-  [ADR 0037](decisions/0037-tenant-isolation-by-namespace.md#decision)
+  [Isolate tenants by namespace in one shared cluster](decisions/0037-tenant-isolation-by-namespace.md#decision)
   (accepted): traffic between tenants is denied by default. Open internet
-  egress as the v1 default is the owner's, recorded in ADR 0165.
+  egress as the v1 default is the owner's, recorded in [A suborg is the namespace, quota and trust boundary of its services](decisions/0165-a-suborg-is-the-namespace-quota-and-trust-boundary-of-its-services.md).
 - **Flag:** `suborg-network-policy` (requires `suborg-tenancy`).
 - **Products:** Suborg tenancy itself; Mesh and network security, whose mesh
   carries the identities the policies sit beside; A suborg is a safe sandbox,
@@ -235,7 +235,7 @@ its rules at the next sync. `kore validate` refuses a grant that names no
 service of the environment, or names the service itself.
 
 - **Decided by**
-  [ADR 0039](decisions/0039-service-sharing-by-owner-grant.md#decision)
+  [Share services by owner grant](decisions/0039-service-sharing-by-owner-grant.md#decision)
   (accepted), whose first use is the `allowFrom` list (its Acceptance, 2026-11-20).
 - **Flag:** `suborg-network-policy`. The validation of grants runs with
   `kore validate` whatever the flag.
@@ -257,7 +257,7 @@ required. The cross-file rules check that each service names a declared suborg,
 that its requests fit the suborg's quota, and that the suborg quotas together
 fit the environment's capacity.
 
-- **Decided by** [ADR 0165](decisions/0165-a-suborg-is-the-namespace-quota-and-trust-boundary-of-its-services.md#decision) (accepted 2026-11-30).
+- **Decided by** [A suborg is the namespace, quota and trust boundary of its services](decisions/0165-a-suborg-is-the-namespace-quota-and-trust-boundary-of-its-services.md#decision) (accepted 2026-11-30).
 - **Flag:** none. Additive record fields and `kore validate` need no flag.
 - **Products:** Suborg tenancy itself, A suborg is a safe sandbox, Host node.
 - **Built:** #1547 and #1549 (the cross-file rules). **Open:** none.
@@ -268,7 +268,7 @@ fit the environment's capacity.
 One namespace per suborg, named exactly like it. The Organization composition
 owns it and every label on it, and the Service composition creates none.
 
-- **Decided by** [ADR 0165](decisions/0165-a-suborg-is-the-namespace-quota-and-trust-boundary-of-its-services.md#decision) (accepted 2026-11-30).
+- **Decided by** [A suborg is the namespace, quota and trust boundary of its services](decisions/0165-a-suborg-is-the-namespace-quota-and-trust-boundary-of-its-services.md#decision) (accepted 2026-11-30).
 - **Flag:** `suborg-tenancy`.
 - **Products:** Suborg tenancy itself, A suborg is a safe sandbox, App release
   pipeline.
@@ -282,7 +282,7 @@ One Argo CD AppProject per suborg. Its only destination is the suborg's
 namespace, its only source the Kore repository, and its cluster resource
 allow-list is empty.
 
-- **Decided by** [ADR 0165](decisions/0165-a-suborg-is-the-namespace-quota-and-trust-boundary-of-its-services.md#decision) (accepted 2026-11-30).
+- **Decided by** [A suborg is the namespace, quota and trust boundary of its services](decisions/0165-a-suborg-is-the-namespace-quota-and-trust-boundary-of-its-services.md#decision) (accepted 2026-11-30).
 - **Flag:** `suborg-delivery-project`.
 - **Products:** Suborg tenancy itself, App release pipeline, Portal, A suborg is
   a safe sandbox.
@@ -296,7 +296,7 @@ A records Application applies each environment's records, and the workload
 ApplicationSet deploys into the suborg's namespace under its project, with no
 namespace creation.
 
-- **Decided by** [ADR 0165](decisions/0165-a-suborg-is-the-namespace-quota-and-trust-boundary-of-its-services.md#decision) (accepted 2026-11-30).
+- **Decided by** [A suborg is the namespace, quota and trust boundary of its services](decisions/0165-a-suborg-is-the-namespace-quota-and-trust-boundary-of-its-services.md#decision) (accepted 2026-11-30).
 - **Flag:** `suborg-tenancy`.
 - **Products:** Suborg tenancy itself, App release pipeline, Ship an app.
 - **Built:** none. **Open:** #1554.
@@ -307,7 +307,7 @@ namespace creation.
 Deleting a record prunes only its workloads. A suborg that still holds services
 or data cannot be removed, by validation and by a guard in the cluster.
 
-- **Decided by** [ADR 0165](decisions/0165-a-suborg-is-the-namespace-quota-and-trust-boundary-of-its-services.md#decision) (accepted 2026-11-30).
+- **Decided by** [A suborg is the namespace, quota and trust boundary of its services](decisions/0165-a-suborg-is-the-namespace-quota-and-trust-boundary-of-its-services.md#decision) (accepted 2026-11-30).
 - **Flag:** `suborg-tenancy`.
 - **Products:** Suborg tenancy itself, Data protection.
 - **Built:** none. **Open:** #1557.
@@ -319,7 +319,7 @@ One change removes a suborg with every record of its services. Its workloads,
 quota, namespace, project and store go with it, and a read-only check names
 anything left behind.
 
-- **Decided by** [ADR 0165](decisions/0165-a-suborg-is-the-namespace-quota-and-trust-boundary-of-its-services.md#decision) (accepted 2026-11-30).
+- **Decided by** [A suborg is the namespace, quota and trust boundary of its services](decisions/0165-a-suborg-is-the-namespace-quota-and-trust-boundary-of-its-services.md#decision) (accepted 2026-11-30).
 - **Flag:** `suborg-tenancy`.
 - **Products:** Suborg tenancy itself, A suborg is a safe sandbox.
 - **Built:** none. **Open:** #1582.
@@ -329,12 +329,12 @@ anything left behind.
 
 Declared egress is not a capability yet. An app declares the destinations it
 may reach, and the platform enforces the list; an app that declares none keeps
-open egress. ADR 0165 (accepted 2026-11-30, #2595) defers a per-app egress
+open egress. [A suborg is the namespace, quota and trust boundary of its services](decisions/0165-a-suborg-is-the-namespace-quota-and-trust-boundary-of-its-services.md) (accepted 2026-11-30, #2595) defers a per-app egress
 allow-list to a later `horizon:then` addition, so the capability waits for its
 own ADR, which #1583 writes first. Its entry is added above, with its
 `decided-by`, once that ADR is accepted.
 
-Nothing else of the suborg layout is left here: ADR 0165 decides the six
+Nothing else of the suborg layout is left here: [A suborg is the namespace, quota and trust boundary of its services](decisions/0165-a-suborg-is-the-namespace-quota-and-trust-boundary-of-its-services.md) decides the six
 capabilities above. The per-suborg secret store is Secrets'
 (`suborg-secret-store`), and suborg image admission is Images'
 (`suborg-image-policy`).

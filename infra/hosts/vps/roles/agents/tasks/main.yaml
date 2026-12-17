@@ -119,6 +119,51 @@
     group: "{{ agents_user }}"
     mode: "0755"
 
+- name: Install the keyring package the gh reader wrapper's token needs
+  ansible.builtin.apt:
+    name:
+      - keyutils
+    state: present
+  when: agents_gh_reader_enabled
+
+- name: Install the gh reader wrapper ahead of the mise shim
+  ansible.builtin.copy:
+    src: gh-reader-wrapper
+    dest: "/home/{{ agents_user }}/.local/bin/gh"
+    owner: "{{ agents_user }}"
+    group: "{{ agents_user }}"
+    mode: "0755"
+  when: agents_gh_reader_enabled
+
+- name: Remove the gh reader wrapper while its flag is off
+  ansible.builtin.file:
+    path: "/home/{{ agents_user }}/.local/bin/gh"
+    state: absent
+  when: not agents_gh_reader_enabled
+
+- name: Create the agent's kore configuration directory
+  ansible.builtin.file:
+    path: "/home/{{ agents_user }}/.config/kore"
+    state: directory
+    owner: "{{ agents_user }}"
+    group: "{{ agents_user }}"
+  when: agents_gh_reader_enabled
+
+- name: Render the gh reader wrapper's configuration
+  ansible.builtin.template:
+    src: gh-reader.conf.j2
+    dest: "/home/{{ agents_user }}/.config/kore/gh-reader.conf"
+    owner: "{{ agents_user }}"
+    group: "{{ agents_user }}"
+    mode: "0644"
+  when: agents_gh_reader_enabled
+
+- name: Remove the gh reader wrapper's configuration while its flag is off
+  ansible.builtin.file:
+    path: "/home/{{ agents_user }}/.config/kore/gh-reader.conf"
+    state: absent
+  when: not agents_gh_reader_enabled
+
 - name: Remove the old herdr link and shim
   ansible.builtin.file:
     path: "{{ item }}"
@@ -276,6 +321,35 @@
     group: "{{ agents_user }}"
     mode: "0700"
 
+- name: Install the pinned agent skills
+  ansible.builtin.shell:
+    cmd: |
+      set -eu
+      lock="$HOME/.agents/.skill-lock.json"
+      if [ -f "$lock" ] \
+        && [ -f "$HOME/.claude/skills/$SKILL/SKILL.md" ] \
+        && [ "$(jq -r --arg name "$SKILL" '.skills[$name].commit // ""' "$lock")" = "$COMMIT" ]; then
+        echo unchanged
+        exit 0
+      fi
+      npx --yes skills@{{ agents_skills_cli_version }} add "$SOURCE#$COMMIT" --skill="$SKILL" -g -a claude-code -y
+      echo installed
+    executable: /bin/bash
+  become: true
+  become_user: "{{ agents_user }}"
+  environment:
+    HOME: "/home/{{ agents_user }}"
+    PATH: "/home/{{ agents_user }}/.local/bin:/home/{{ agents_user }}/.local/share/mise/shims:/usr/local/bin:/usr/bin:/bin"
+    SOURCE: "{{ item.0.source }}"
+    COMMIT: "{{ item.0.commit }}"
+    SKILL: "{{ item.1 }}"
+  register: agents_skills_install
+  changed_when: "'installed' in agents_skills_install.stdout"
+  when: agents_skills_enabled | bool and not ansible_check_mode
+  loop: "{{ agents_skill_sources | subelements('skills') }}"
+  loop_control:
+    label: "{{ item.1 }}"
+
 - name: Look for moshi-hook
   ansible.builtin.stat:
     path: /usr/local/bin/moshi-hook
@@ -351,6 +425,39 @@
   loop_control:
     label: "{{ item.item }}"
 
+- name: Read the agent's git identity
+  ansible.builtin.command:
+    argv: [git, config, --global, --get, "{{ item.key }}"]
+  become: true
+  become_user: "{{ agents_user }}"
+  register: agents_git_identity_read
+  changed_when: false
+  failed_when: agents_git_identity_read.rc not in [0, 1]
+  check_mode: false
+  loop:
+    - key: user.name
+      value: "{{ agents_git_user_name }}"
+    - key: user.email
+      value: "{{ agents_git_user_email }}"
+  loop_control:
+    label: "{{ item.key }}"
+
+- name: Set the agent's git identity
+  ansible.builtin.command:
+    argv:
+      - git
+      - config
+      - --global
+      - "{{ item.item.key }}"
+      - "{{ item.item.value }}"
+  become: true
+  become_user: "{{ agents_user }}"
+  changed_when: true
+  when: item.stdout != item.item.value
+  loop: "{{ agents_git_identity_read.results }}"
+  loop_control:
+    label: "{{ item.item.key }}"
+
 - name: Look for the kore-delivery unit on the agent's host
   ansible.builtin.stat:
     path: /etc/systemd/system/kore-delivery.service
@@ -408,6 +515,7 @@
     owner: root
     group: root
     mode: "0644"
+  register: agents_delivery_unit_install
   when: agents_delivery_enabled
 
 - name: Look for the kore repository on the agent's host
@@ -432,6 +540,7 @@
         daemon_reload: true
         enabled: true
         state: started
+      when: not (ansible_check_mode and agents_delivery_unit_install.changed)
   rescue:
     - name: Read the kore-delivery journal
       ansible.builtin.command:
@@ -490,6 +599,7 @@
     owner: root
     group: root
     mode: "0644"
+  register: agents_decision_schedule_timer_install
 
 - name: Run the decision schedule's timer hourly on the loop host only
   ansible.builtin.systemd_service:
@@ -497,6 +607,7 @@
     daemon_reload: true
     enabled: "{{ agents_loop_host }}"
     state: "{{ 'started' if agents_loop_host else 'stopped' }}"
+  when: not (ansible_check_mode and agents_decision_schedule_timer_install.changed)
 
 - name: Install the triage service unit
   ansible.builtin.template:
@@ -513,6 +624,7 @@
     owner: root
     group: root
     mode: "0644"
+  register: agents_triage_timer_install
 
 - name: Run the triage timer hourly on the loop host only
   ansible.builtin.systemd_service:
@@ -520,6 +632,7 @@
     daemon_reload: true
     enabled: "{{ agents_loop_host }}"
     state: "{{ 'started' if agents_loop_host else 'stopped' }}"
+  when: not (ansible_check_mode and agents_triage_timer_install.changed)
 
 - name: Look for the stage ledger copy's timer on the agent's host
   ansible.builtin.stat:
@@ -560,6 +673,7 @@
     owner: root
     group: root
     mode: "0644"
+  register: agents_ledger_copy_timer_install
   when: agents_ledger_copy_enabled
 
 - name: Run the stage ledger copy timer daily
@@ -568,7 +682,7 @@
     daemon_reload: true
     enabled: true
     state: started
-  when: agents_ledger_copy_enabled
+  when: agents_ledger_copy_enabled and not (ansible_check_mode and agents_ledger_copy_timer_install.changed)
 
 - name: Look for the scorecard timer on the agent's host
   ansible.builtin.stat:
@@ -609,6 +723,7 @@
     owner: root
     group: root
     mode: "0644"
+  register: agents_scorecard_timer_install
   when: agents_scorecard_enabled
 
 - name: Run the scorecard timer weekly
@@ -617,4 +732,54 @@
     daemon_reload: true
     enabled: true
     state: started
-  when: agents_scorecard_enabled
+  when: agents_scorecard_enabled and not (ansible_check_mode and agents_scorecard_timer_install.changed)
+
+- name: Look for the cockpit publish timer on the agent's host
+  ansible.builtin.stat:
+    path: /etc/systemd/system/kore-cockpit-publish.timer
+  register: agents_cockpit_publish_timer
+  when: not agents_cockpit_publish_enabled
+
+- name: Stop and disable the cockpit publish timer once its flag is off
+  ansible.builtin.systemd_service:
+    name: kore-cockpit-publish.timer
+    enabled: false
+    state: stopped
+    daemon_reload: true
+  when: not agents_cockpit_publish_enabled and agents_cockpit_publish_timer.stat.exists
+
+- name: Remove the cockpit publish units once their flag is off
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - /etc/systemd/system/kore-cockpit-publish.timer
+    - /etc/systemd/system/kore-cockpit-publish.service
+  when: not agents_cockpit_publish_enabled
+
+- name: Install the cockpit publish service unit
+  ansible.builtin.template:
+    src: kore-cockpit-publish.service.j2
+    dest: /etc/systemd/system/kore-cockpit-publish.service
+    owner: root
+    group: root
+    mode: "0644"
+  when: agents_cockpit_publish_enabled
+
+- name: Install the cockpit publish timer unit
+  ansible.builtin.copy:
+    src: kore-cockpit-publish.timer
+    dest: /etc/systemd/system/kore-cockpit-publish.timer
+    owner: root
+    group: root
+    mode: "0644"
+  register: agents_cockpit_publish_timer_install
+  when: agents_cockpit_publish_enabled
+
+- name: Run the cockpit publish timer every ten minutes
+  ansible.builtin.systemd_service:
+    name: kore-cockpit-publish.timer
+    daemon_reload: true
+    enabled: true
+    state: started
+  when: agents_cockpit_publish_enabled and not (ansible_check_mode and agents_cockpit_publish_timer_install.changed)

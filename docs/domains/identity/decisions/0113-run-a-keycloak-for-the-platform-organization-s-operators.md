@@ -9,18 +9,18 @@ last-verified: 2026-11-20
 
 Source: [`infra/plans/15-next-horizon.md` § Step 1](../../../../infra/plans/15-next-horizon.md#step-1-accept-the-next-adrs)
 
-Refines: ADR 0040
+Refines: [Give each tenant its own Keycloak with groups mirroring organizations](0040-keycloak-human-identity.md)
 
 ## Context
 
-[ADR 0040](0040-keycloak-human-identity.md) mixes two horizons. A Keycloak per
+[Give each tenant its own Keycloak with groups mirroring organizations](0040-keycloak-human-identity.md) mixes two horizons. A Keycloak per
 tenant root needs the tenancy model, so it arrives in Then. The platform
 organization's own Keycloak needs none: in Next only the platform organization
 exists, and the portal needs a sign-in before any tenant does
-([plan 15](../../../../infra/plans/15-next-horizon.md)). The split lets Next accept
+(the [Next Horizon: Services as First-Class Objects Plan](../../../../infra/plans/15-next-horizon.md)). The split lets Next accept
 its part without accepting tenant tooling that has no tenant to serve, as was
-done for [ADR 0111](../../portal/decisions/0111-run-a-backstage-and-an-argo-cd-for-the-platform-organization-s-operators.md)
-and [ADR 0114](../../signals-alerts/decisions/0114-give-the-platform-organization-default-dashboards-notify-only-alerts-and-default-retention.md).
+done for [Run a Backstage and an Argo CD for the platform organization's operators](../../portal/decisions/0111-run-a-backstage-and-an-argo-cd-for-the-platform-organization-s-operators.md)
+and [Give the platform organization default dashboards, notify-only alerts and default retention](../../signals-alerts/decisions/0114-give-the-platform-organization-default-dashboards-notify-only-alerts-and-default-retention.md).
 
 ## Decision
 
@@ -36,14 +36,14 @@ and [ADR 0114](../../signals-alerts/decisions/0114-give-the-platform-organizatio
   CD and Grafana sign users in through OIDC against it and scope access by the
   groups claim.
 
-ADR 0040 keeps the per-tenant clauses, which stay in Then.
+[Give each tenant its own Keycloak with groups mirroring organizations](0040-keycloak-human-identity.md) keeps the per-tenant clauses, which stay in Then.
 
 ## Consequences
 
 - Next's footprint counts a Keycloak and its database for the platform
   organization.
 - Operators get a sign-in before any tenant exists.
-- ADR 0040's per-tenant design builds on this one rather than replacing it.
+- [Give each tenant its own Keycloak with groups mirroring organizations](0040-keycloak-human-identity.md)'s per-tenant design builds on this one rather than replacing it.
 
 ## Amendment: the portal workloads start after the Argo CD delivery (issue 1318)
 
@@ -117,7 +117,7 @@ label on the Secret, and the realm and groups already have one owner, the provid
 The Keycloak server keeps the operator install; it sets no preview feature.
 
 - The Client reads its secret by reference from the Secret `backstage-oidc` in the
-  `backstage` namespace, which kore streams (ADR 0034). No credential is in git.
+  `backstage` namespace, which kore streams ([Authenticate and authorize the internal registry with a proxy sidecar](../../images/decisions/0034-registry-authentication-and-authorization.md)). No credential is in git.
 - The platform-backstage release is ready only when the Client's Ready condition is
   True, and a missing client ends the wait with the reason Crossplane reports.
 - Rejected: keeping the operator client with the preview feature, which left one

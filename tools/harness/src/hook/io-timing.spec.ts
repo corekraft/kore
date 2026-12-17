@@ -3,6 +3,8 @@ import { stubHelp, testHarness } from "../testing/index.js";
 import { hookCommand } from "./io.js";
 import { recordHookTime } from "./hook-time.js";
 
+vi.mock("../cli/index.js", () => ({ run: vi.fn() }));
+
 vi.mock("./hook-time.js", () => ({ recordHookTime: vi.fn() }));
 
 const HOOK_JSON = '{"session_id":"s1","tool_name":"Bash"}';

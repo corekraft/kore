@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { CommandError } from "../runtime/index.js";
 import { FakeRunner, type FakeResponse } from "../testing/index.js";
 import {
@@ -6,6 +6,8 @@ import {
   throwawayPasswordFor,
   withStdinPipe,
 } from "./throwaway-admin.js";
+
+vi.mock("../cli/index.js", () => ({ run: vi.fn() }));
 
 describe("withStdinPipe runs node through a pipe only when a password is given", () => {
   it("runs a node command through sh, with cat piping its stdin into node, when a password is given", async () => {

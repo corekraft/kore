@@ -9,10 +9,10 @@ last-verified: 2026-11-23
 
 Source: [kore-vision `docs/vision.md` § Tenancy Model](https://github.com/corekraft/kore-vision/blob/main/docs/vision.md#tenancy-model)
 
-Refines: [ADR 0025](../../mesh-security/decisions/0025-application-namespace-ambient-enrollment.md), once the
+Refines: [Application namespaces are created and enrolled by `kore app up`](../../mesh-security/decisions/0025-application-namespace-ambient-enrollment.md), once the
 `Service` API exists.
 
-> Refined by [ADR 0165](0165-a-suborg-is-the-namespace-quota-and-trust-boundary-of-its-services.md): the namespace is per suborg, not per service environment; the isolation layers, quotas and negative-test requirement here still stand.
+> Refined by [A suborg is the namespace, quota and trust boundary of its services](0165-a-suborg-is-the-namespace-quota-and-trust-boundary-of-its-services.md): the namespace is per suborg, not per service environment; the isolation layers, quotas and negative-test requirement here still stand.
 
 ## Context
 
@@ -21,13 +21,13 @@ strongly tenants are separated. The candidates were a namespace per service
 environment in one cluster, a tenant grouping operator such as Capsule, or a
 virtual cluster (vCluster) per tenant. Tenants reach capabilities through
 platform APIs, so they do not need their own CRDs or cluster-scoped rights.
-ADR 0025 has `kore app up` own application namespaces today.
+[Application namespaces are created and enrolled by `kore app up`](../../mesh-security/decisions/0025-application-namespace-ambient-enrollment.md) has `kore app up` own application namespaces today.
 
 ## Decision
 
 - **One shared cluster, one namespace per service environment.** The
   `Service` API composes each namespace, labeled with its tenant and
-  organization ([ADR 0038](0038-organization-hierarchy-depth-and-labels.md)).
+  organization ([Cap organization depth at four and label namespaces by tenant and organization](0038-organization-hierarchy-depth-and-labels.md)).
 - **Isolation is layered.** Traffic between tenants is denied by default by
   Istio authorization policy and Kubernetes network policy, with mutual TLS.
   Each namespace gets quotas and limit ranges, Gatekeeper constraints, and the
@@ -43,7 +43,7 @@ ADR 0025 has `kore app up` own application namespaces today.
 - Tenants cannot install CRDs or cluster-scoped resources; they use platform
   APIs.
 - Namespace ownership moves from `kore app up` to the `Service` composition when
-  that API lands, refining ADR 0025's owner without changing its ambient
+  that API lands, refining [Application namespaces are created and enrolled by `kore app up`](../../mesh-security/decisions/0025-application-namespace-ambient-enrollment.md)'s owner without changing its ambient
   enrollment.
 - A negative test must prove that one tenant can neither reach nor list another
   tenant's workloads before a second tenant is admitted.

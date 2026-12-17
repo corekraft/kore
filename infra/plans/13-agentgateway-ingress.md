@@ -1,5 +1,5 @@
 ---
-status: active
+status: done
 summary: Replace Istio ingress with agentgateway on k3d, keep ztunnel for identity and mTLS, re-prove the identity chain, and measure the resource outcome.
 last-verified: 2026-11-12
 ---
@@ -9,9 +9,9 @@ last-verified: 2026-11-12
 ## Purpose
 
 agentgateway replaces Istio as Kore's Gateway API ingress
-([ADR 0081](../../docs/domains/name-serving/decisions/0081-agentgateway-replaces-istio-ingress.md)),
+([agentgateway replaces Istio ingress](../../docs/domains/name-serving/decisions/0081-agentgateway-replaces-istio-ingress.md)),
 adding first-class routes for agent and LLM traffic. Istio ambient ztunnel
-stays for workload identity and mTLS. This plan starts after plan 9, because
+stays for workload identity and mTLS. This plan starts after the [k3d Local Cluster Plan](9-k3d-local-cluster.md), because
 the outcome is measured on k3d.
 
 > **Resumed behind the flag (2026-11-12).** The #261 live proof paused this
@@ -26,7 +26,7 @@ the outcome is measured on k3d.
 
 ### Work
 
-- [x] Record the decision in ADR 0081.
+- [x] Record the decision in [agentgateway replaces Istio ingress](../../docs/domains/name-serving/decisions/0081-agentgateway-replaces-istio-ingress.md).
 - [x] Pin the agentgateway chart and images, mirror them, and add them to the
       platform image inventory, with compatibility evidence.
 - [x] Record the current ingress resource use on k3d as the comparison point.
@@ -92,7 +92,7 @@ consent), never Kore's; the proof checks no Agentgateway custom resource remains
 before it. The second `kore local up` converges as a no-op. A one-command
 rollback would be a separate, consented `kore` command if wanted. The refusal's
 position moved later under its own flag, `gateway-rollback-order`
-(decided on the live run 5 of #207, ADR 0081 addendum); `gateway-class-change-release`
+(decided on the live run 5 of #207, [agentgateway replaces Istio ingress](../../docs/domains/name-serving/decisions/0081-agentgateway-replaces-istio-ingress.md) addendum); `gateway-class-change-release`
 keeps gating only the class-change step. Activation of both is for the live proof
 profile: in the throwaway profile of `tools/kore/scripts/agentgateway-live-proof.sh`,
 the script turns them on together with `ingress-agentgateway` in phase 2 and keeps
@@ -117,8 +117,8 @@ the flag on and passes (see the live proofs section under Results).
 
 ### Work
 
-- [x] Prove that peer identity still reaches OPA (ADR 0066) and that the
-      layered authorization of ADR 0007 still holds. Passing spec: `authorizer.live.spec.ts`,
+- [x] Prove that peer identity still reaches OPA ([Peer identity reaches OPA through XFCC; platform namespaces are exempt from container security](../../docs/domains/identity/decisions/0066-opa-receives-peer-identity-via-xfcc.md)) and that the
+      layered authorization of [Derive identity from ServiceAccounts and layer authorization](../../docs/domains/identity/decisions/0007-workload-identity-and-layered-authorization.md) still holds. Passing spec: `authorizer.live.spec.ts`,
       "OPA's decision input carries the authenticated source and destination
       principals", with the fail-closed spec beside it. The one skip in the
       identity run is the default-ServiceAccount rejection
@@ -229,7 +229,7 @@ at a time on an idle host (stop writer and challenger panes first).
   result names the set in `method.routeSet`; the reference set carries none.
   It reports p95, p50 and max of the sequential probes, the same way.
 - **Reach.** The probes reach the golden path at the service's own Gateway when its Service publishes an address. A service with no Gateway of its own (`platform-shared-gateway` on: its namespace has no Service of that name) is reached through the shared Gateway, on loopback at the environment's gateway port, which the k3d load balancer maps. The run first checks that its HTTPRoute `<service>-shared` exists, and refuses by name when it does not. `method.gateway` names the Gateway reached, so the two cases are told apart in a result ([#1460](https://github.com/corekraft/kore/issues/1460)).
-- **Scale check.** `GoldenPathScaleCheck` reads the HorizontalPodAutoscaler that targets the BFF and refuses before any load when none does: the chart creates one only while `autoscaling-defaults` is on (ADR 0047, [#1465](https://github.com/corekraft/kore/issues/1465)). It waits for the BFF to settle at the autoscaler's minimum, starts the golden-path load, and waits until it sees N ready replicas (`KORE_SCALE_PEAK_REPLICAS`, default 4, above the minimum and at most the maximum). It then stops the load and waits for the BFF to return to the minimum. The check writes nothing to the cluster: the autoscaler moves the replica count, and the chart omits `spec.replicas` while it is on, so Argo CD's self-heal has nothing to revert. Any request that fails or answers another status fails the check, as does a BFF that never reaches N or never settles at its minimum. The result records the start, the most ready replicas seen, and the end, with the autoscaler's bounds and the host record. The live run needs `autoscaling-defaults` on and the service delivered through Argo CD.
+- **Scale check.** `GoldenPathScaleCheck` reads the HorizontalPodAutoscaler that targets the BFF and refuses before any load when none does: the chart creates one only while `autoscaling-defaults` is on ([Autoscale on metrics-server first, then KEDA](../../docs/domains/golden-path/decisions/0047-autoscaling-metrics-server-then-keda.md), [#1465](https://github.com/corekraft/kore/issues/1465)). It waits for the BFF to settle at the autoscaler's minimum, starts the golden-path load, and waits until it sees N ready replicas (`KORE_SCALE_PEAK_REPLICAS`, default 4, above the minimum and at most the maximum). It then stops the load and waits for the BFF to return to the minimum. The check writes nothing to the cluster: the autoscaler moves the replica count, and the chart omits `spec.replicas` while it is on, so Argo CD's self-heal has nothing to revert. Any request that fails or answers another status fails the check, as does a BFF that never reaches N or never settles at its minimum. The result records the start, the most ready replicas seen, and the end, with the autoscaler's bounds and the host record. The live run needs `autoscaling-defaults` on and the service delivered through Argo CD.
 - **Self-heal (#1465).** The golden-path workload chart sets `replicas: 1` and
   creates no HorizontalPodAutoscaler, with or without `autoscaling-defaults`
   (`infra/charts/golden-path-workload`), and the delivery's ApplicationSet
@@ -238,7 +238,7 @@ at a time on an idle host (stop writer and challenger panes first).
   expected). The check now reads the autoscalers first and refuses before its
   first write, naming the replica count it found, unless one targets the BFF.
   No route that survives self-heal is built yet. Choosing one is an owner
-  decision: an autoscaler from the chart's values (ADR 0047), a delivered
+  decision: an autoscaler from the chart's values ([Autoscale on metrics-server first, then KEDA](../../docs/domains/golden-path/decisions/0047-autoscaling-metrics-server-then-keda.md)), a delivered
   replica value, or an Argo CD ignore on `spec.replicas`. Each changes what
   runs in a cluster and needs its own live run. The scale proof stays owed on
   [#1114](https://github.com/corekraft/kore/issues/1114).
@@ -256,7 +256,7 @@ at a time on an idle host (stop writer and challenger panes first).
 ### Golden-path route set baseline
 
 Not recorded yet: it needs one live run of `npm run test:live:golden-path-load`, to be
-recorded as one JSON comment on #1114 with a plan 15 line.
+recorded as one JSON comment on #1114 with a [Next Horizon: Services as First-Class Objects Plan](15-next-horizon.md) line.
 
 The first attempt (`live-1114-a`, 2026-11-19, on main after #1313, with
 `platform-argocd-delivery` on and portal off) failed on both tests with a curl

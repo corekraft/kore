@@ -1,18 +1,28 @@
 ---
 status: active
-summary: The capabilities App flags offers, each with its status written by harness capability status from its evidence, its flag, the products it serves and its items; the state file is decided by ADR 0169 (accepted on #2493) beside ADR 0077, and an app's flags manifest is decided by ADR 0169.
-last-verified: 2026-12-02
+summary: The capabilities App flags offers, each with its status written by harness capability status from its evidence, its flag, the products it serves and its items; the flag service holds the state ("Feature flagging is a service with an API and database tables"), and an app's flags manifest is decided by "An app declares its flags and the platform holds their state".
+last-verified: 2026-12-16
 capabilities:
   [
     {
       id: app-flag-state,
-      title: Per-app flag state mounted into the pod,
+      title: "The flag service holds each app's flag state in database tables and answers through an API",
       status: decided,
       flag: app-delivery,
       products:
         [app-flags, ship-an-app, golden-path, app-release, evidence-activation],
       items: [1571, 2493, 2494, 2495],
-      decided-by: [77, 169],
+      decided-by: [77, 169, 291],
+      environments: {},
+    },
+    {
+      id: app-flag-evaluation,
+      title: "An app evaluates a flag for one user through OFREP and keeps the last good answer for 15 minutes",
+      status: decided,
+      flag: app-delivery,
+      products: [app-flags, golden-path],
+      items: [1572, 1573],
+      decided-by: [77, 285, 291],
       environments: {},
     },
     {
@@ -26,6 +36,16 @@ capabilities:
       decided-by: [169],
       environments: {},
     },
+    {
+      id: app-flag-staging,
+      title: "An app flag turns on for one named user, one named group, a percentage of users and all users, and the service refuses an advance without proof",
+      status: decided,
+      flag: app-delivery,
+      products: [app-flags, golden-path, evidence-activation, factory],
+      items: [5698],
+      decided-by: [77, 284, 285, 291],
+      environments: {},
+    },
   ]
 ---
 
@@ -33,31 +53,35 @@ capabilities:
 
 Each capability's `status` is written by `harness capability status --write`
 from its evidence, never by hand
-([ADR 0193](../../decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md),
+([Each domain keeps its own charter, capabilities, glossary and ADRs](../../decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md),
 Refinements of 2026-11-29). What each one offers and refuses is in the
 [charter](CHARTER.md).
 
 ## app-flag-state
 
-The platform holds each app's flag state in git and renders it into the app's
-pods as the directory `/etc/kore/flags`, holding `flags.json`; anything unknown,
-malformed or missing reads as off.
+The flag service holds each app's flag state in six database tables and answers through an API at `/api/v1`. Agents and people use the same calls. The service writes who, when, why and the proof for each change.
 
-- **Decided by** ADR 0077's refinement of 2026-11-23 (accepted): an app flag's
-  state is held in git and rendered into a file the app mounts; and
-  [ADR 0169](decisions/0169-an-app-declares-its-flags-and-the-platform-holds-their-state.md#decision)
-  (accepted on #2493, 2026-12-02): the state is one file in this repository,
-  separate from the app record.
-- **Flag:** `app-delivery`, declared in `infra/catalog/flags.yaml` and off in
-  every environment.
-- **Products:** App flags itself; Ship an app from push to flag-on, which
-  proves it end to end; and the domains that use the state: Golden-path app kit
-  reads it (#1572, #1573), App release pipeline queues its changes (#1578) and
-  Evidence and activation changes it (#1524).
-- **Items:** #1571 (the state file and its validation), #2494 (the mount, a
-  request to Golden-path app kit), #2495 (the hand-off, a request to App release
-  pipeline) and #2493 (the decision).
+- **Decided by** these ADRs:
+  - [Feature flagging is a service with an API and database tables](decisions/0291-feature-flagging-is-a-service-with-an-api-and-database-tables.md) (accepted 2026-12-17). It replaces lines of the two ADRs below.
+  - [Live proof gates activation, not merge](../../decisions/0077-live-proof-gates-activation-not-merge.md)
+  - [An app declares its flags and the platform holds their state](decisions/0169-an-app-declares-its-flags-and-the-platform-holds-their-state.md#decision) (accepted on #2493, 2026-12-02)
+- **Flag:** `app-delivery` for now. The platform flag `flag-service` replaces it when the plan adds it.
+- **Products:**
+  - App flags itself.
+  - Ship an app from push to flag-on, which proves it end to end.
+  - Golden-path app kit (#1572, #1573), App release pipeline (#1578) and Evidence and activation (#1524), which use the service.
+- **Items:** #1571, #2494 and #2495 stay as history. [The plan](../../../infra/plans/25-flag-service.md) lists the build steps.
 - **Environments:** none activated yet.
+
+## app-flag-evaluation
+
+An app asks the service for one flag and one user through OpenFeature and OFREP. The BFF wrapper keeps each last good answer in memory for 15 minutes. After that, and before the first answer, the flag reads off.
+
+- **Decided by** [An app keeps the last good flag answer for 15 minutes and reads off before its first answer](decisions/0285-an-app-keeps-the-last-good-flag-answer-for-15-minutes-and-reads-off-before-its-first-answer.md).
+- **Flag:** `app-delivery` for now.
+- **Products:** App flags itself, and Golden-path app kit, whose BFF template holds the wrapper.
+- **Items:** #1572 and #1573.
+- **Environments:** none activated.
 
 ## app-flag-declaration
 
@@ -68,7 +92,7 @@ flag past its expiry warns in the eval result and the owner digest, and never
 fails a release.
 
 - **Decided by**
-  [ADR 0169](decisions/0169-an-app-declares-its-flags-and-the-platform-holds-their-state.md#decision)
+  [An app declares its flags and the platform holds their state](decisions/0169-an-app-declares-its-flags-and-the-platform-holds-their-state.md#decision)
   (accepted on #2493, 2026-12-02): "Declared by the app" and "Expiry warns and
   never blocks".
 - **Flag:** none. The manifest is read and attested, and an expiry warning only
@@ -77,3 +101,20 @@ fails a release.
 - **Items:** none filed against it. The parser (`flags-manifest.ts`) and the
   expiry warnings (`flag-expiry.ts`) are built.
 - **Environments:** none.
+
+## app-flag-staging
+
+A staged app flag has an ordered list of activation stages: one named user, one named group, a percentage of users and all users. The service holds the stage. It refuses an advance without the proof of the stage before and while a hold stands.
+
+- **Decided by** these ADRs (all proposed 2026-12-16):
+  - [Feature flagging is a service with an API and database tables](decisions/0291-feature-flagging-is-a-service-with-an-api-and-database-tables.md)
+  - [A staged app flag reaches users in four stages and a canary that splits traffic stays refused](decisions/0284-a-staged-app-flag-reaches-users-in-four-stages-and-a-canary-that-splits-traffic-stays-refused.md)
+  - [An app keeps the last good flag answer for 15 minutes and reads off before its first answer](decisions/0285-an-app-keeps-the-last-good-flag-answer-for-15-minutes-and-reads-off-before-its-first-answer.md)
+- **Flag:** `app-delivery`, the flag that holds the app delivery machinery.
+- **Products:**
+  - App flags itself.
+  - Golden-path app kit, whose BFF template holds the wrapper.
+  - Evidence and activation, which posts each stage record.
+  - Factory, whose `flag app hold-sync` command mirrors `hold all`.
+- **Items:** [Decide how a feature activates for one user, a group, a percentage and all users, each stage on proof](https://github.com/corekraft/kore/issues/5698) (the decision).
+- **Environments:** none activated.

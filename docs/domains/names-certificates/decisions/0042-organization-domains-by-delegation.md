@@ -9,12 +9,12 @@ last-verified: 2026-12-11
 
 Source: [kore-vision `docs/vision.md` § Domains and Hosts](https://github.com/corekraft/kore-vision/blob/main/docs/vision.md#domains-and-hosts)
 
-Refines: [ADR 0012](../../../decisions/0012-environment-overlays-hold-provider-specifics.md), which
+Refines: [Keep provider specifics in environment overlays](../../../decisions/0012-environment-overlays-hold-provider-specifics.md), which
 gains a per-environment platform domain and DNS provider.
 
-> Accepted refinement by [ADR 0132](0132-local-names-resolve-through-platform-dns-and-one-loopback-entry-point.md): the local platform domain is `kore.internal`, answered by a platform DNS in the cluster; the separateness rule and the platform's ownership of `<org-id>.kore.internal` only are unchanged.
+> Accepted refinement by [Local names resolve through platform DNS and one loopback entry point](0132-local-names-resolve-through-platform-dns-and-one-loopback-entry-point.md): the local platform domain is `kore.internal`, answered by a platform DNS in the cluster; the separateness rule and the platform's ownership of `<org-id>.kore.internal` only are unchanged.
 
-> Refined by [ADR 0163](0163-one-cloudflare-zone-holds-the-platform-domain-opentofu-owns-fixed-records-and-external-dns-owns-route-records.md): for vps, delegated zones are retired; a suborg's default zone is `<suborg>.<platform domain>` inside the one Cloudflare zone, with no NS delegation.
+> Refined by [One Cloudflare zone holds the platform domain; OpenTofu owns fixed records and external-dns owns route records](0163-one-cloudflare-zone-holds-the-platform-domain-opentofu-owns-fixed-records-and-external-dns-owns-route-records.md): for vps, delegated zones are retired; a suborg's default zone is `<suborg>.<platform domain>` inside the one Cloudflare zone, with no NS delegation.
 
 > Public Suffix List scope: [One Cloudflare zone holds the platform domain; OpenTofu owns fixed records and external-dns owns route records](0163-one-cloudflare-zone-holds-the-platform-domain-opentofu-owns-fixed-records-and-external-dns-owns-route-records.md) keeps the submission clause of this decision, and it is not a v1 task. Cookie isolation between suborg subdomains is not a v1 property, because v1 hosts only the owner's own apps, so there is no Public Suffix List entry until outside tenants are admitted.
 
@@ -47,7 +47,7 @@ still need working hosts.
 - **One owner per hostname.** A Gatekeeper constraint rejects any route whose
   host is outside the owning organization's zones or already owned by another
   service, starting in audit mode
-  ([ADR 0017](../../policy/decisions/0017-gatekeeper-policy-families-audit-first.md)).
+  ([Gatekeeper policy families ship in audit mode, tested with gator](../../policy/decisions/0017-gatekeeper-policy-families-audit-first.md)).
 - **The `Organization` API checks delegation** through a Crossplane function,
   as the PostgreSQL API composes today. ExternalDNS writes records inside
   delegated zones, and cert-manager issues certificates for them, including

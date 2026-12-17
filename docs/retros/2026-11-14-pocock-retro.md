@@ -132,7 +132,7 @@ Evidence as reported by the retro: the last `pr.merged` event time, a count of a
 
 Nothing runs `ledger poll-github` or `ledger poll-herdr` on a schedule or hook.
 The last `pr.merged` event is 11-12 20:06 though about 100 PRs merged on 11-14,
-and there are no `pane.*` events at all. Plan 12's metrics (#354) depend on
+and there are no `pane.*` events at all. The [Self-Improving Loop Plan](../../infra/plans/12-self-improving-loop.md)'s metrics (#354) depend on
 them.
 
 Proposed: run `ledger poll-github` from a SessionStart or Stop hook (one poll at
@@ -145,11 +145,11 @@ by construction.
 
 ## 9. Pre-commit is still off with nothing left to justify it (guardrail missing; needs the owner)
 
-Evidence as reported by the retro: the `core.hooksPath` value, the keeper loop pid 60557 and its 20-second interval, and plan 14, no file:line given.
+Evidence as reported by the retro: the `core.hooksPath` value, the keeper loop pid 60557 and its 20-second interval, and the [Test Tiers Plan](../../infra/plans/14-test-tiers.md), no file:line given.
 
 `core.hooksPath` is `.git/hooks-light` and the keeper loop (pid 60557) still
 resets it every 20 seconds. The conversion writers it was turned off for are
-finished (plan 14: no agent work owed).
+finished (the [Test Tiers Plan](../../infra/plans/14-test-tiers.md): no agent work owed).
 
 Proposed, with the owner's OK: kill the loop, run
 `git config core.hooksPath tools/kore/.husky/_`, delete `.git/hooks-light` and

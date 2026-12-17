@@ -1,9 +1,11 @@
 import {
+  externalGatewayStaticListenerFlag,
   featureEnabled,
   platformSharedGatewayFlag,
   serviceListenerSetsFlag,
   suborgGatewayListenersFlag,
 } from "./features.js";
+import * as routeParent from "./gateways-route-external-parent.js";
 import { externalGatewaySuborgRoutesErrors } from "./gateways-suborg-routes.js";
 import type { Environment, GatewayEntry, GatewayRef } from "./types.js";
 
@@ -94,6 +96,7 @@ export function sharedGatewayArgs(
     ...(component === "kore-platform-backstage"
       ? []
       : [["domain", servesSuborgs ? domain : `${organizationId}.${domain}`]]),
+    ...routeParent.fields(environment, component),
   ].flatMap(([field, value]) => ["--set-string", `${key}.${field}=${value}`]);
 }
 
@@ -121,6 +124,27 @@ export function externalGateway(
   environment: Environment,
 ): GatewayEntry | undefined {
   return environment.gateways?.external;
+}
+
+const externalGatewayComponent = "kore-platform-config";
+
+export function externalStaticListenerArgs(
+  environment: Environment,
+  component: string,
+): string[] {
+  if (
+    component !== externalGatewayComponent ||
+    !featureEnabled(environment, externalGatewayStaticListenerFlag)
+  ) {
+    return [];
+  }
+  const issuer = environment.gateways?.external?.issuer;
+  if (issuer === undefined) {
+    throw new Error(
+      `external-gateway-static-listener is on in environment ${environment.name}, which needs an issuer on gateways.external: the external wildcard certificate comes from it; add an issuer to gateways.external, for example letsencrypt-staging, or turn external-gateway-static-listener off`,
+    );
+  }
+  return ["--set-string", `externalGateway.issuer=${issuer}`];
 }
 
 export function serviceListenerSetsOn(
@@ -271,5 +295,6 @@ export function gatewayErrors(environment: Environment): string[] {
     ...domainErrors(environment),
     ...listenerSetIssuerErrors(environment),
     ...externalGatewaySuborgRoutesErrors(environment),
+    ...routeParent.errors(environment),
   ];
 }

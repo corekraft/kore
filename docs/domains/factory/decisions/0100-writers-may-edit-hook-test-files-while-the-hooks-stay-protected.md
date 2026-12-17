@@ -9,11 +9,11 @@ last-verified: 2026-11-12
 
 Source: [`infra/plans/14-test-tiers.md` § Step 1](../../../../infra/plans/14-test-tiers.md#step-1-foundations)
 
-Refines: [ADR 0091](0091-containment-comes-from-identities-and-a-sandbox-not-role-guards.md), which froze the writer guard and left test fixes needing a session outside it; this opens only the hook test files.
+Refines: [Containment comes from identities and a sandbox, not role guards](0091-containment-comes-from-identities-and-a-sandbox-not-role-guards.md), which froze the writer guard and left test fixes needing a session outside it; this opens only the hook test files.
 
 ## Context
 
-ADR 0091 freezes the role guards and treats `.claude/hooks` as protected. The
+[Containment comes from identities and a sandbox, not role guards](0091-containment-comes-from-identities-and-a-sandbox-not-role-guards.md) freezes the role guards and treats `.claude/hooks` as protected. The
 guard protects the hook scripts, and it also covers the hook test files
 (`.claude/hooks/*.test.mjs`), which are not the guard. Writers could not fix a
 leaking test fixture or move a test to the integration tier, so each change
@@ -47,7 +47,7 @@ regular file directly in `.claude/hooks` whose name is a literal ending
 The settings files, `skills/bin`, the hook scripts and the `.claude` folder stay
 protected with the same refusal, and path names compare without regard to case
 since the disk may ignore it. This loosens an enforced guard, so it is the
-owner's approval under ADR 0080, recorded in #440 and in the `role-read-only`
+owner's approval under [Guardrails change automatically and activate with approval](0080-guardrails-change-freely-activate-with-approval.md), recorded in #440 and in the `role-read-only`
 note of `.claude/guardrails.yaml`.
 
 ## Consequences
@@ -67,7 +67,7 @@ deletable; the pull request's reviewer and CI stay the check on them.
 One limit remains: the symlink and folder checks read the disk once, before the
 call. A hard link, or a link in a parent folder of a `git mv` destination, is
 not seen. That is the standing limit of
-[ADR 0091](0091-containment-comes-from-identities-and-a-sandbox-not-role-guards.md):
+[Containment comes from identities and a sandbox, not role guards](0091-containment-comes-from-identities-and-a-sandbox-not-role-guards.md):
 the role guards are a hint, and containment comes from separate identities and
 the sandbox, not from this check.
 

@@ -40,8 +40,8 @@ would clash with the live writer of the same name.
 - The lab cases run as the opt-in `factory` eval kind:
   `node .claude/evals/eval.mjs --kind factory` (`.claude/evals/factory.json`).
 - Later steps turn on the flag their ADR names: `factory-orchestrator`
-  (ADR 0186), `factory-merge` (ADR 0187), the release gate's clearance in
-  `flag activate` (ADR 0188); goal check records outcomes (ADR 0189).
+  ([The orchestrator asks the advisor when no rule picks the next step](../../docs/domains/factory/decisions/0186-the-orchestrator-asks-the-advisor-when-no-rule-picks-the-next-step.md)), `factory-merge` ([A deterministic merge tool merges on the principles review verdict](../../docs/domains/factory/decisions/0187-a-deterministic-merge-tool-merges-on-the-principles-review-verdict.md)), the release gate's clearance in
+  `flag activate` ([Local proof clears a flag for every non-local environment](../../docs/domains/evidence-activation/decisions/0188-local-proof-clears-a-flag-for-every-non-local-environment.md)); goal check records outcomes ([Goal check decides an idea's outcome from observed evidence](../../docs/domains/factory/decisions/0189-goal-check-decides-an-idea-s-outcome-from-observed-evidence.md)).
 
 Open work is tracked as ideas: the roles under `session spawn` (idea 0090,
 #2019), the orchestrator's handoff to the advisor (0091, #2020), the merge on

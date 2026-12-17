@@ -20,7 +20,7 @@ here is filed as an idea or applied.
 
 ## Owner decisions (2026-11-20, decided)
 
-1. **The Guardrail freeze stays** (ADRs 0091, 0101, 0123). No new guard rule,
+1. **The Guardrail freeze stays** ([Containment comes from identities and a sandbox, not role guards](../domains/factory/decisions/0091-containment-comes-from-identities-and-a-sandbox-not-role-guards.md), [Harness developer tools may make deterministic steps tools; the freeze covers guards](../domains/factory/decisions/0101-harness-developer-tools-may-make-deterministic-steps-tools-the-freeze-covers-guards.md), [The main session waits and sends through harness tools, not guards](../domains/factory/decisions/0123-the-main-session-waits-and-sends-through-harness-tools-not-guards.md)). No new guard rule,
    not even in audit mode: no warning on raw herdr sends, bare `gh pr merge` or
    heredoc edits. Every Guardrail proposal from the first draft is dropped.
 2. **The orchestrator tick should run.** Findings that depended on that
@@ -33,10 +33,10 @@ here is filed as an idea or applied.
    This is accepted as a non-guard Tool rule.
 6. **The other grill questions.** Two were not named on their own in the
    owner's list; the grill's recommendations stand for both:
-   - the ADR 0126 bar for a writer stamp at spawn stays as it is, and this
+   - the [A writer's idea is read from its pull request and recorded on pr.linked](../domains/factory/decisions/0126-a-writer-s-idea-is-read-from-its-pull-request-and-recorded-on-pr-linked.md) bar for a writer stamp at spawn stays as it is, and this
      retro proposes no change to it
    - the precheck file-class fix (finding 5 below) is filed with its evidence
-     list as an owner decision on the ADR 0099 boundary, each fix with its own
+     list as an owner decision on the [The judge precheck treats developer tooling as no behaviour change](../domains/factory/decisions/0099-the-judge-precheck-treats-developer-tooling-as-no-behaviour-change.md) boundary, each fix with its own
      ADR
 
 The owner's decisions on context caps, writer models and judge effort belong to
@@ -93,13 +93,13 @@ the other two retros and change nothing here.
 ## The tick comes first
 
 The `orchestrator-tick` flag has been `true` in local since 2026-11-17 (#987).
-Even so, the whole ledger has 0 events of any `tick.*` kind [L]. ADR 0121 has a
+Even so, the whole ledger has 0 events of any `tick.*` kind [L]. [The Orchestrator is a tick with judgment panes](../domains/factory/decisions/0121-the-orchestrator-is-a-tick-with-judgment-panes.md) has a
 person start `orchestrate tick --loop` in a pane, so nothing started it.
 
 The owner has decided the tick runs. Findings 3 and 4 and the held status Tool
 measure work the tick takes over: merges, reviews, sweeps, reads and polls.
-Their windows open once the tick is running and a new baseline is taken. ADR
-0123's tick-off condition applies to those metrics, not to the send share.
+Their windows open once the tick is running and a new baseline is taken. [The main session waits and sends through harness tools, not guards](../domains/factory/decisions/0123-the-main-session-waits-and-sends-through-harness-tools-not-guards.md)
+'s tick-off condition applies to those metrics, not to the send share.
 
 The `judgment` agent is launched only by the tick. Keep it (against idea 0037's
 removal) until the tick has run for one window.
@@ -109,7 +109,7 @@ removal) until the tick has run for one window.
 - **How findings are ranked.** By count, how clean the count is, whether a
   flow-report field already measures it, and how many prerequisites block it.
   There is no cost column, so this retro makes no "frequency times cost" claim.
-- **The cap.** ADR 0118 caps a retro at 5 filed ideas. The slots, in order, are
+- **The cap.** [Retro proposals are filed as ideas by a tool](../domains/factory/decisions/0118-retro-proposals-are-filed-as-ideas-by-a-tool.md) caps a retro at 5 filed ideas. The slots, in order, are
   findings 1 to 5:
   - findings 1, 2 and 5 are ready to file
   - findings 3 and 4 are filed when unblocked, that is, when the tick runs and
@@ -118,7 +118,7 @@ removal) until the tick has run for one window.
   Finding 7 is a scope change to idea 0031 and uses no slot.
 - **New counters.** Primaries marked "new counter" have no flow-report field.
   Each needs a retro-scan counter, written by the scan rather than by the code
-  the change touches, and with no command text in the ledger (ADRs 0118, 0119
+  the change touches, and with no command text in the ledger ([Retro proposals are filed as ideas by a tool](../domains/factory/decisions/0118-retro-proposals-are-filed-as-ideas-by-a-tool.md), [Each harness idea is measured on a primary metric only it moves](../domains/factory/decisions/0119-each-harness-idea-is-measured-on-a-primary-metric-only-it-moves.md)
   and 0123). If the scan code is shared, file the four counters as one
   prerequisite ticket.
 
@@ -130,7 +130,7 @@ removal) until the tick has run for one window.
 | 4   | One review path                           | `review post` verdicts with no recorded review, per merged PR        | none                               | yes          | `tokensPerMergedChange.current`; main-session context tokens                 | 4, on tick    |
 | 5   | Precheck file-class fix                   | merges past a failed precheck, per merged PR                         | none                               | yes          | `rework.sendBacksPerIdea`                                                    | 5             |
 | 6   | `orchestrate status` read-only Tool       | main-session sweep calls per merged PR                               | none                               | yes          | `mainSession.paneReadsPerFinishedPane`                                       | held          |
-| 7   | Scratch-path redirect for read-only roles | `guardBlocksByRule.role-read-only`                                   | `guardBlocksByRule.role-read-only` | no           | the ADR 0119 corpus and replay conditions                                    | 0031 scope    |
+| 7   | Scratch-path redirect for read-only roles | `guardBlocksByRule.role-read-only`                                   | `guardBlocksByRule.role-read-only` | no           | the [Each harness idea is measured on a primary metric only it moves](../domains/factory/decisions/0119-each-harness-idea-is-measured-on-a-primary-metric-only-it-moves.md) corpus and replay conditions                                    | 0031 scope    |
 
 ## 1. Session Tools do more than raw herdr
 
@@ -146,7 +146,7 @@ removal) until the tick has run for one window.
       `session wait`.
     - Closes: 142 raw `herdr pane close`, against 50 `session close`.
   - **Ledger [L].** It records 38 `session.send` events.
-  - **Against the baseline.** ADR 0123's baseline is 5 of 45 (about 0.11). So
+  - **Against the baseline.** [The main session waits and sends through harness tools, not guards](../domains/factory/decisions/0123-the-main-session-waits-and-sends-through-harness-tools-not-guards.md)'s baseline is 5 of 45 (about 0.11). So
     the share roughly doubled after the nudge flags went on; it did not stall.
     The first draft's 0.0053 is a whole-ledger figure [F] and is withdrawn, as
     is its claim that idea 0035 "has not moved".
@@ -182,19 +182,19 @@ removal) until the tick has run for one window.
     `w3:p183`.
 - **Proposed change:** In `harness session spawn`, for the judge and
   principles-review roles only, read the idea from the PR's `Idea:` line when no
-  idea is given. Writer spawns are left alone: ADR 0126 decided a writer's idea
+  idea is given. Writer spawns are left alone: [A writer's idea is read from its pull request and recorded on pr.linked](../domains/factory/decisions/0126-a-writer-s-idea-is-read-from-its-pull-request-and-recorded-on-pr-linked.md) decided a writer's idea
   is read from its PR on `pr.linked`, because a writer starts before its PR
-  exists. Record this as an ADR that narrows ADR 0126, not one that reverses it.
+  exists. Record this as an ADR that narrows [A writer's idea is read from its pull request and recorded on pr.linked](../domains/factory/decisions/0126-a-writer-s-idea-is-read-from-its-pull-request-and-recorded-on-pr-linked.md), not one that reverses it.
 - **Hypothesis:** If judge and reviewer spawns take the idea from their PR,
   their sessions carry an idea, and attribution by role improves without
   touching the writer path.
 - **Metric:** the share of judge and reviewer launches with no idea, read from
   `pr.linked` joins rather than from the spawn's own `spawn.unstamped` events
-  (ADR 0119). Down, 14 days. This is a new counter; `attribution.noRoleShare`
+  ([Each harness idea is measured on a primary metric only it moves](../domains/factory/decisions/0119-each-harness-idea-is-measured-on-a-primary-metric-only-it-moves.md)). Down, 14 days. This is a new counter; `attribution.noRoleShare`
   [F] (0.56) is a guard.
 - **Safety pattern:** `no-behaviour-change`
-- **Already filed:** 0012 (issue #799), #827 (warn and record) and ADR 0126.
-  This narrows ADR 0126 to the roles whose PR already exists.
+- **Already filed:** 0012 (issue #799), #827 (warn and record) and [A writer's idea is read from its pull request and recorded on pr.linked](../domains/factory/decisions/0126-a-writer-s-idea-is-read-from-its-pull-request-and-recorded-on-pr-linked.md).
+  This narrows [A writer's idea is read from its pull request and recorded on pr.linked](../domains/factory/decisions/0126-a-writer-s-idea-is-read-from-its-pull-request-and-recorded-on-pr-linked.md) to the roles whose PR already exists.
 
 ## 3. `judge merge --after-merge` chores step
 
@@ -221,7 +221,7 @@ removal) until the tick has run for one window.
       cannot happen through `judge merge`
   - **Citations:** `112bd8fe:86943`, `112bd8fe:92034` (merge and all five chores
     in one call).
-- **Proposed change:** A non-guard Tool under ADR 0101: `judge merge <pr>
+- **Proposed change:** A non-guard Tool under [Harness developer tools may make deterministic steps tools; the freeze covers guards](../domains/factory/decisions/0101-harness-developer-tools-may-make-deterministic-steps-tools-the-freeze-covers-guards.md): `judge merge <pr>
 --after-merge`, or a separate `judge after-merge <pr>`. It runs only after a
   normal passing precheck and a successful merge. It:
   - pulls the main checkout fast-forward only
@@ -229,9 +229,9 @@ removal) until the tick has run for one window.
   - closes the PR's judge and writer panes with
     `session close --remove-worktree`
 
-  It never closes a `Refs` issue (ADR 0097) and never runs
+  It never closes a `Refs` issue ([An outcome issue closes on recorded proof, not on merge](../decisions/0097-an-outcome-issue-closes-on-recorded-proof-not-on-merge.md)) and never runs
   `gh pr update-branch`, which changes the head and voids the approval
-  (ADR 0109).
+  ([The judge approves a pull request through its own tool before it merges](../domains/factory/decisions/0109-the-judge-approves-a-pull-request-through-its-own-tool-before-it-merges.md)).
 
   The name avoids "land", which the glossary keeps for "land on trunk", and
   "finish", which would collide with finish detection. There is no `--override`
@@ -311,11 +311,11 @@ removal) until the tick has run for one window.
 - **Proposed change:** In the judge precheck's pattern matcher:
   - accept `feature-flagged` when the diff reads a flag that already exists and
     is off in every overlay
-  - treat named measurement and load helpers as developer tooling, as ADR 0099
+  - treat named measurement and load helpers as developer tooling, as [The judge precheck treats developer tooling as no behaviour change](../domains/factory/decisions/0099-the-judge-precheck-treats-developer-tooling-as-no-behaviour-change.md)
     and its amendment list them
 
   These change what merges without approval, so they are owner decisions on
-  the ADR 0099 boundary, each fix with its own ADR. The boundary fails closed.
+  the [The judge precheck treats developer tooling as no behaviour change](../domains/factory/decisions/0099-the-judge-precheck-treats-developer-tooling-as-no-behaviour-change.md) boundary, each fix with its own ADR. The boundary fails closed.
 
 - **Hypothesis:** If the precheck recognizes an existing off flag and the named
   tooling paths, honest declarations pass it. Merges past a failed precheck
@@ -371,7 +371,7 @@ removal) until the tick has run for one window.
 
 - **Proposed change:** In the existing `role-read-only` rule, allow a stdout
   redirect on an allowed read only into the session's one exact scratch path:
-  no `..` and no symlink. This is a quick fix to an existing rule. The ADR 0119
+  no `..` and no symlink. This is a quick fix to an existing rule. The [Each harness idea is measured on a primary metric only it moves](../domains/factory/decisions/0119-each-harness-idea-is-measured-on-a-primary-metric-only-it-moves.md)
   conditions for a Guardrail idea hold:
   - the corpus still blocks every known-bad case in CI
   - the replay lists every newly allowed command
@@ -420,7 +420,7 @@ removal) until the tick has run for one window.
   `update-branch`. `judge merge` itself names `gh pr update-branch` as the next
   step when a PR is behind. Keep 108 as a baseline: it measures something
   different from 0023's 45 sends. Do not fold it into the after-merge step,
-  since it changes the head and voids the approval (ADR 0109).
+  since it changes the head and voids the approval ([The judge approves a pull request through its own tool before it merges](../domains/factory/decisions/0109-the-judge-approves-a-pull-request-through-its-own-tool-before-it-merges.md)).
 
 ## Overall read
 

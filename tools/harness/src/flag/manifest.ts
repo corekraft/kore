@@ -2,7 +2,18 @@ import type { FileSystem } from "../runtime/index.js";
 import { FlagError } from "./overlay.js";
 import { FLAG_MANIFEST } from "./requirements.js";
 
-export type FlagKind = "feature" | "environment" | "harness";
+export type FlagKind = "feature" | "environment" | "harness" | "staged";
+
+export type FlagSource = "file" | "service";
+
+export const FLAG_STAGES = [
+  "named-user",
+  "named-group",
+  "percentage",
+  "all-users",
+] as const;
+
+export type FlagStage = (typeof FLAG_STAGES)[number];
 
 export interface ManifestEntry {
   name: string;
@@ -11,11 +22,58 @@ export interface ManifestEntry {
   requires: string[];
   pending: boolean;
   notApplicable: string[];
+  source?: FlagSource;
+  stages?: FlagStage[];
+  maximumPercentage?: number;
   retired?: boolean;
   reason?: string;
 }
 
-const KINDS: readonly string[] = ["feature", "environment", "harness"];
+const KINDS: readonly string[] = [
+  "feature",
+  "environment",
+  "harness",
+  "staged",
+];
+
+function sourceOf(name: string, raw: unknown): FlagSource {
+  if (raw === undefined) {
+    return "file";
+  }
+  if (raw === "file" || raw === "service") {
+    return raw;
+  }
+  throw new FlagError(
+    `${FLAG_MANIFEST} source of ${name} must be file or service. Fix it, then rerun.`,
+  );
+}
+
+function stagesOf(name: string, raw: unknown): FlagStage[] {
+  const inOrder =
+    Array.isArray(raw) &&
+    raw.length === FLAG_STAGES.length &&
+    raw.every((stage, index) => stage === FLAG_STAGES[index]);
+  if (!inOrder) {
+    throw new FlagError(
+      `${FLAG_MANIFEST} stages of ${name} must list the four stages in order: ${FLAG_STAGES.join(", ")}. Fix it, then rerun.`,
+    );
+  }
+  return [...FLAG_STAGES];
+}
+
+function maximumPercentageOf(name: string, raw: unknown): number {
+  const whole = typeof raw === "number" && Number.isInteger(raw);
+  if (!whole || raw < 1 || raw > 100) {
+    throw percentageError(name);
+  }
+  return raw;
+}
+
+function percentageError(name: string): FlagError {
+  return new FlagError(
+    `${FLAG_MANIFEST} maximumPercentage of ${name} must be a whole number from 1 to 100. Fix it, then rerun.`,
+  );
+}
 
 function isStringList(value: unknown): value is string[] {
   return (
@@ -51,6 +109,16 @@ function entryOf(raw: unknown): ManifestEntry {
     requires: (entry["requires"] as string[] | undefined) ?? [],
     pending: entry["pending"] === true,
     notApplicable: (entry["notApplicable"] as string[] | undefined) ?? [],
+    source: sourceOf(name, entry["source"]),
+    ...(kind === "staged"
+      ? {
+          stages: stagesOf(name, entry["stages"]),
+          maximumPercentage: maximumPercentageOf(
+            name,
+            entry["maximumPercentage"],
+          ),
+        }
+      : {}),
     ...(entry["retired"] === true ? { retired: true } : {}),
     ...(typeof entry["reason"] === "string" ? { reason: entry["reason"] } : {}),
   };

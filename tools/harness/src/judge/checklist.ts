@@ -14,6 +14,8 @@ export const ITEMS = [
   "evidence",
   "charter-review",
   "live-run",
+  "merged-result",
+  "service-flag-key",
 ] as const;
 export type Item = (typeof ITEMS)[number];
 
@@ -32,6 +34,8 @@ export type Findings = Readonly<
         | "evidence"
         | "charter-review"
         | "live-run"
+        | "merged-result"
+        | "service-flag-key"
       >
     ]: Check;
   } & {
@@ -41,6 +45,8 @@ export type Findings = Readonly<
     evidence?: Check;
     "charter-review"?: Check;
     "live-run"?: Check;
+    "merged-result"?: Check;
+    "service-flag-key"?: Check;
   }
 >;
 
@@ -80,6 +86,8 @@ const AUDIT_WHEN_UNLISTED: readonly Item[] = [
   "evidence",
   "charter-review",
   "live-run",
+  "merged-result",
+  "service-flag-key",
 ];
 
 const listed = (inventory: Inventory, item: Item): boolean =>
@@ -161,6 +169,12 @@ export function applyChecklist(
         ? {}
         : { "charter-review": report.charter }),
       ...(report.liveRun === undefined ? {} : { "live-run": report.liveRun }),
+      ...(checks.mergedResult === undefined
+        ? {}
+        : { "merged-result": checks.mergedResult }),
+      ...(checks.serviceFlagKey === undefined
+        ? {}
+        : { "service-flag-key": checks.serviceFlagKey }),
     },
     modes,
   );

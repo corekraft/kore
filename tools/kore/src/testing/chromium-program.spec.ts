@@ -58,9 +58,39 @@ describe("chromiumProgram", () => {
     );
   });
 
+  it("launches Chromium in a 1440 x 900 window, so every saved picture has the same size", () => {
+    expect(chromiumProgram(["a.kore.internal"], "")).toContain(
+      "--window-size=1440,900",
+    );
+  });
+
   it("launches Chromium ignoring certificate errors, as the local CA is not in the container's trust store", () => {
     expect(chromiumProgram(["a.kore.internal"], "")).toContain(
       "--ignore-certificate-errors",
+    );
+  });
+});
+
+describe("chromiumProgram screenshots", () => {
+  it("adds only a screenshot(page) method to the browser api when asked, capturing the page as PNG", () => {
+    const plain = chromiumProgram(["a.kore.internal"], "return 1;");
+    const withScreenshot = chromiumProgram(["a.kore.internal"], "return 1;", {
+      screenshot: true,
+    });
+    const method = [
+      "    async screenshot(page) {",
+      "      const reply = await send('Page.captureScreenshot', { format: 'png' }, page.sessionId);",
+      "      return reply.data;",
+      "    },",
+      "",
+    ].join("\n");
+    expect(withScreenshot).toContain(method);
+    expect(withScreenshot.replace(method, "")).toBe(plain);
+  });
+
+  it("leaves the screenshot method out of the browser api by default", () => {
+    expect(chromiumProgram(["a.kore.internal"], "return 1;")).not.toContain(
+      "captureScreenshot",
     );
   });
 });

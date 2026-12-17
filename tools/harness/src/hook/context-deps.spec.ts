@@ -82,13 +82,54 @@ describe("context journals", () => {
 });
 
 describe("context dependencies, AGENTS.md and plans", () => {
-  it("reads AGENTS.md at the repository root", async () => {
+  it("reads AGENTS.md and then each section index of the principles, so a compacted session gets the short rules back", async () => {
     const { fs, deps } = fakeCli();
-    fs.readFile.mockResolvedValue("# AGENTS.md");
+    fs.readFile.mockImplementation((path) =>
+      Promise.resolve(`text of ${path}`),
+    );
+    const sections = [
+      "platform",
+      "platform-agents",
+      "safety",
+      "testing",
+      "changes",
+    ];
+    expect(await realContextDeps(deps, "/repo").readAgents()).toBe(
+      [
+        "/repo/AGENTS.md",
+        ...sections.map((s) => `/repo/docs/principles/${s}/README.md`),
+      ]
+        .map((path) => `text of ${path}`)
+        .join("\n\n"),
+    );
+    expect(fs.readFile.mock.calls).toEqual([
+      ["/repo/AGENTS.md"],
+      ...sections.map((s) => [`/repo/docs/principles/${s}/README.md`]),
+    ]);
+  });
+
+  it("skips a section index that does not exist, and still returns AGENTS.md", async () => {
+    const { fs, deps } = fakeCli();
+    fs.readFile.mockImplementation((path) =>
+      path === "/repo/AGENTS.md"
+        ? Promise.resolve("# AGENTS.md")
+        : Promise.reject(enoent()),
+    );
     expect(await realContextDeps(deps, "/repo").readAgents()).toBe(
       "# AGENTS.md",
     );
-    expect(fs.readFile.mock.calls).toEqual([["/repo/AGENTS.md"]]);
+  });
+
+  it("rethrows a section index read that fails for a reason other than a missing file", async () => {
+    const { fs, deps } = fakeCli();
+    fs.readFile.mockImplementation((path) =>
+      path === "/repo/AGENTS.md"
+        ? Promise.resolve("# AGENTS.md")
+        : Promise.reject(new Error("denied")),
+    );
+    await expect(realContextDeps(deps, "/repo").readAgents()).rejects.toThrow(
+      "denied",
+    );
   });
 
   it("reads the plans through the shared plan parser, with the same dependencies", async () => {

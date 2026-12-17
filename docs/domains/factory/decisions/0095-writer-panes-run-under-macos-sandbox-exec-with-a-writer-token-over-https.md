@@ -1,6 +1,6 @@
 ---
 status: accepted
-summary: Refines ADR 0091: a writer pane runs under sandbox-exec that confines writes to its worktree and denies credential reads and the herdr socket; a container is the fallback; it is not a containment boundary until the writer identity exists.
+summary: Refines "Containment comes from identities and a sandbox, not role guards": a writer pane runs under sandbox-exec that confines writes to its worktree and denies credential reads and the herdr socket; a container is the fallback; it is not a containment boundary until the writer identity exists.
 date: 2026-11-12
 last-verified: 2026-11-12
 ---
@@ -9,11 +9,11 @@ last-verified: 2026-11-12
 
 Source: [`infra/plans/11-agent-delivery-loop.md` § Current Limits](../../../../infra/plans/11-agent-delivery-loop.md#current-limits)
 
-Refines: [ADR 0091](0091-containment-comes-from-identities-and-a-sandbox-not-role-guards.md).
+Refines: [Containment comes from identities and a sandbox, not role guards](0091-containment-comes-from-identities-and-a-sandbox-not-role-guards.md).
 
 ## Context
 
-ADR 0091 says writer panes run in an OS sandbox but not which one. A spike on
+[Containment comes from identities and a sandbox, not role guards](0091-containment-comes-from-identities-and-a-sandbox-not-role-guards.md) says writer panes run in an OS sandbox but not which one. A spike on
 macOS (Darwin 25.6) probed `sandbox-exec` with a profile that allows everything
 except what the writer must not do. Opt-in specs in
 `tools/harness/tests/writer-sandbox.spec.ts`, each against an unsandboxed
@@ -44,7 +44,7 @@ keeps its token in the keychain, which the sandbox must not reach.
   reads, the keychain service and the herdr sockets.
 - Writer worktrees push over HTTPS with a token helper, reading the writer
   identity's token (#336) from `GH_TOKEN`, set by the launcher (the token
-  reaches the pane by [ADR 0096](0096-role-tokens-reach-panes-through-a-fifo-handoff.md)) with
+  reaches the pane by [Role tokens reach panes through a FIFO handoff](0096-role-tokens-reach-panes-through-a-fifo-handoff.md)) with
   `GH_CONFIG_DIR` pointing at an empty directory. The owner's checkout stays
   on SSH.
 - A container (Colima) is the recorded fallback, for when `sandbox-exec` is
@@ -61,7 +61,7 @@ keeps its token in the keychain, which the sandbox must not reach.
 - Limit: `sandbox-exec` is deprecated by Apple and macOS-only. The network is
   not restricted, so the token's own permissions limit what a writer can do
   remotely.
-- Pending: the read-only guard bundle. [ADR 0092](0092-the-harness-bundle-is-a-build-output-not-a-committed-file.md)
+- Pending: the read-only guard bundle. [The harness bundle is a build output, not a committed file](0092-the-harness-bundle-is-a-build-output-not-a-committed-file.md)
   hands `KORE_HARNESS_BUNDLE`, a copy outside the worktree, to #337. This spike
   only makes the in-worktree bundle and launcher unwritable; it does not place
   the copy, because `session spawn` is not changed here, and the launcher

@@ -1,6 +1,6 @@
 ---
 status: done
-summary: Rebuild the harness's session tools on hc's model (terminals with parents and children, labels, reported status, hc wait, tagged reports, events) behind one Terminals port. hc is the adapter and an in-memory fake the second implementation. The token is minted inside each session's launch wrapper. A child's report is a file the parent's wait reads, announced by a one-line notice. The switch is the hc-sessions flag. What hc makes unnecessary is deleted, and the rest is pruned from usage evidence. The layered --help guide moved to plan 17.
+summary: Rebuild the harness's session tools on hc's model (terminals with parents and children, labels, reported status, hc wait, tagged reports, events) behind one Terminals port. hc is the adapter and an in-memory fake the second implementation. The token is minted inside each session's launch wrapper. A child's report is a file the parent's wait reads, announced by a one-line notice. The switch is the hc-sessions flag. What hc makes unnecessary is deleted, and the rest is pruned from usage evidence. The layered --help guide moved to the Harness Help Guide Plan.
 last-verified: 2026-11-23
 ---
 
@@ -22,7 +22,7 @@ adopts hc's principles and deletes the workarounds those principles make
 unnecessary. One port, shaped after hc's model, keeps the next switch to a
 single adapter. Terms follow [`GLOSSARY.md`](../../GLOSSARY.md).
 The layered `--help` guide, once Step 3 of this plan, is
-[plan 17](17-harness-help-guide.md).
+the [Harness Help Guide Plan](17-harness-help-guide.md).
 
 ## hc Principles This Plan Adopts
 
@@ -100,7 +100,7 @@ through a `commands` descriptor that each adapter exports.
   lacks but hc's API has, goes through `hc connect` (the JSON API over
   stdio), still behind the `Runner`.
 - **`FakeTerminals`.** An in-memory model of parents, statuses, reports and
-  events. Every harness unit test mocks the port with it (ADR 0098). It is
+  events. Every harness unit test mocks the port with it ([Unit tests mock everything outside the unit and integration tests gate only a release](../../docs/decisions/0098-unit-tests-mock-everything-outside-the-unit-and-integration-tests-gate-only-a-release.md)). It is
   the second implementation that keeps the port honest.
 - **herdr.** Gets no adapter. Emulating parents, reported status and tagged
   reports on herdr would rebuild the workarounds this plan deletes. herdr
@@ -191,16 +191,16 @@ X.Y.Z` as the floor, `hc update --from <file>` for an exact binary or
       (`.mise.toml`) until the flip PR. Where releases are published, and
       whether checksums exist, is an Open Question.
 - [x] File the writer sandbox as its own idea (through the idea command),
-      citing #337, which is closed while ADR 0095 says wiring is pending.
+      citing #337, which is closed while [Writer panes run under macOS sandbox-exec with a writer token over HTTPS](../../docs/domains/factory/decisions/0095-writer-panes-run-under-macos-sandbox-exec-with-a-writer-token-over-https.md) says wiring is pending.
 - [x] Declare the `hc-sessions` flag in the flag manifest, off in every
       overlay. Step 5 is its proof run; Step 6 retires it after a soak.
 - [x] ADR "Agent sessions follow hc's model behind a Terminals port".
-      It supersedes ADR 0078's herdr pane mechanics and refines
-      ADR 0123 (wait through `hc wait`; the result
+      It supersedes [Agent roles run as Herdr panes from agent definitions](../../docs/domains/factory/decisions/0078-agent-roles-run-as-herdr-panes.md)'s herdr pane mechanics and refines
+      [The main session waits and sends through harness tools, not guards](../../docs/domains/factory/decisions/0123-the-main-session-waits-and-sends-through-harness-tools-not-guards.md) (wait through `hc wait`; the result
       comes from the child's report) and the AGENTS.md sender-line rule (hc's
       tag carries provenance).
 - [x] ADR "A session's token is made inside its launch wrapper from the
-      identity store". It supersedes ADR 0096: the FIFO handoff is removed.
+      identity store". It supersedes [Role tokens reach panes through a FIFO handoff](../../docs/domains/factory/decisions/0096-role-tokens-reach-panes-through-a-fifo-handoff.md): the FIFO handoff is removed.
 - [x] Fold the Findings and the Grilled Decisions into the ADR: labels for
       identity, the launch wrapper for the token, no API `env` for secrets, the
       report file, the delivery terminal and the group label.
@@ -343,7 +343,7 @@ small-split read.
 
 - [x] From an hc terminal: spawn a writer in a worktree, send, then wait
       for its report. Run check, `ledger watch`, close, and `harness wait
---pr`. Record the outcome on the tracking issue (Refs until green).
+--pr`. Record the outcome on the tracking issue (Try it, then observe it).
 - [x] Read a writer while herdr-app shows it in a small split, to prove that
       reads and reports do not depend on the view.
 - [x] With a decoy `GH_TOKEN` in the core's login environment, a spawned
@@ -408,7 +408,7 @@ small-split read.
    and launch event record it.
 5. **No window layout and no herdr-app integration.** The harness neither
    arranges nor shows terminals.
-6. **The token is made inside the terminal** (supersedes ADR 0096). Every
+6. **The token is made inside the terminal** (supersedes [Role tokens reach panes through a FIFO handoff](../../docs/domains/factory/decisions/0096-role-tokens-reach-panes-through-a-fifo-handoff.md)). Every
    role launches as `hc run … harness session exec --role <role> -- claude …`.
    The wrapper, run from the main checkout's harness bundle and never the
    worktree's (`KORE_HARNESS_BUNDLE`), does this:
@@ -449,7 +449,7 @@ read it; none is an owner-reserved decision.
 3. **Pairs talk through a group label.** `session spawn` sets `group=<name>`;
    `session send` reaches the parent, children and siblings with the same
    group, nothing else.
-4. **The help guide is plan 17,** not part of this plan.
+4. **The help guide is the [Harness Help Guide Plan](17-harness-help-guide.md),** not part of this plan.
 5. **The session record** (main checkout, written before the terminal starts)
    holds worktree and branch, creation and close times, the terminal id, the
    `backend` (`herdr` when absent, so every old record routes to herdr), a
@@ -502,11 +502,11 @@ update` names no source and its `--version` is a floor. Settle it with the
   | `hc send` into `read -rs`        | no      | no                          | **yes**      | no                                                                     |
 
   None of these is used. The token is made inside the terminal instead (Decisions 6). The API `env` breaks
-  _Secrets never touch disk_.
+  _Secrets live only in the secrets store_.
 
 - **Sandbox.** ([idea 0078](../../docs/ideas/0078-writer-sandbox-denies-the-hc-socket-and-credentials.md), citing the closed #337, is filed in Step 1.) No writer sandbox is in force today, on macOS or on Linux. The
   profile lives only in `tools/harness/tests/writer-sandbox-support.ts`, and
-  ADR 0095 says wiring it into spawn is pending. So the switch to hc loses no
+  [Writer panes run under macOS sandbox-exec with a writer token over HTTPS](../../docs/domains/factory/decisions/0095-writer-panes-run-under-macos-sandbox-exec-with-a-writer-token-over-https.md) says wiring it into spawn is pending. So the switch to hc loses no
   sandbox. It does need these changes:
   1. A launch wrapper (Decisions 6) replaces herdr's `pane run` step.
   2. Spawn and the wrapper refuse to start a session with empty role or
@@ -649,7 +649,7 @@ finished children from the listing; `hcFailure` reads stdout.
 
 ## Next
 
-Nothing. Plan 16 is done (2026-11-23): hc is the only session path (#1893), the glossary and AGENTS.md follow (#1900), and the owner-approved removals landed in #1906 to #1914 (`session prompt-size`, `review resample`, `decision route`, `decision digest`, `hook statusline`, `queue send-backs`, `plan clear-next`, `orchestrate run`, `outcome close`). Full state: #1765.
+Nothing. This plan is done (2026-11-23): hc is the only session path (#1893), the glossary and AGENTS.md follow (#1900), and the owner-approved removals landed in #1906 to #1914 (`session prompt-size`, `review resample`, `decision route`, `decision digest`, `hook statusline`, `queue send-backs`, `plan clear-next`, `orchestrate run`, `outcome close`). Full state: #1765.
 
 ## Done When
 

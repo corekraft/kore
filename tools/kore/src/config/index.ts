@@ -23,6 +23,7 @@ export {
   type ServiceRecord,
 } from "./service-registrations.js";
 export { probeTargetHelmArgs } from "./probe-targets.js";
+export { probeAlertHelmArgs } from "./alert-probe-rule.js";
 export { committedEnvironment, isLocalProvider } from "./provider.js";
 export {
   externalDnsComponent,
@@ -52,6 +53,7 @@ export {
   trustedAppSubjects,
   trustedSigners,
 } from "./image-trust.js";
+export { releaseVerifySubjects } from "./release-verify-subjects.js";
 export {
   promoteConstraint,
   recordPromotionEvidence,
@@ -134,6 +136,7 @@ export {
   agentgatewayMeshEnrollmentFlag,
   apiserverReadyFlag,
   appDeliveryFlag,
+  appImageGhcrPullFlag,
   appImageTrustFlag,
   autoscalingFlag,
   databaseBackupsFlag,
@@ -150,11 +153,13 @@ export {
   gatewayClassName,
   goldenPathAppImagesFlag,
   goldenPathDatabasesFlag,
+  goldenPathDigestPrFlag,
   ingressFlag,
   gatewayNamespaceMarksFlag,
   keycloakRealmWaitFlag,
   keycloakWaitFlag,
   localImageReuseFlag,
+  migrationWaitsForReleaseFlag,
   organizationServiceApisFlag,
   platformAlertKeepFlag,
   platformArgocdDeliveryFlag,
@@ -176,6 +181,7 @@ export {
   suborgDeliveryProjectFlag,
   recordOrganizationHostFlag,
   suborgImagePolicyFlag,
+  suborgTenancyFlag,
 } from "./features.js";
 export {
   backupCopyNamespace,
@@ -184,6 +190,7 @@ export {
   databaseBackupsDeliveryArgs,
   databaseRoutesDeliveryArgs,
 } from "./chart-delivery.js";
+export { sealedSecretDeliveryArgs } from "./sealed-secret-delivery.js";
 export type { ChartDeliveryValues } from "./chart-delivery.js";
 export type {
   ApplicationImage,
@@ -207,6 +214,7 @@ export {
 export type { NodeBudget } from "./node-capacity.js";
 export type { Amount, PlatformRequests } from "./capacity-fit.js";
 export { findRoot } from "./config.js";
+export { withBackstageAfterConfig } from "./backstage-after-config.js";
 export {
   appliedFlags,
   flagEntry,
@@ -224,6 +232,7 @@ export {
 } from "./sops-recipients.js";
 export { exists } from "./files.js";
 export { platformClaimErrors } from "./platform-claims.js";
+export { serviceSloFieldFlag } from "./service-slo.js";
 export {
   checkAppRecords,
   servicesDirectory,

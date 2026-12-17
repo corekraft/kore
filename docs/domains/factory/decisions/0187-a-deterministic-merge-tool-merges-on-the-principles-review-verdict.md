@@ -1,6 +1,6 @@
 ---
 status: accepted
-summary: Refines ADR 0109: merge is deployment; the merge tool merges a head the principles review permits once required checks are green and the head is unchanged, with no judge pane or owner prompt.
+summary: Refines "The judge approves a pull request through its own tool before it merges": merge is deployment; the merge tool merges a head the principles review permits once required checks are green and the head is unchanged, with no judge pane or owner prompt.
 date: 2026-11-23
 last-verified: 2026-12-03
 ---
@@ -9,11 +9,11 @@ last-verified: 2026-12-03
 
 Source: [`infra/plans/11-agent-delivery-loop.md` § Step 5](../../../../infra/plans/11-agent-delivery-loop.md#step-5-judge-and-merge)
 
-Refines: [ADR 0109](0109-the-judge-approves-a-pull-request-through-its-own-tool-before-it-merges.md)
+Refines: [The judge approves a pull request through its own tool before it merges](0109-the-judge-approves-a-pull-request-through-its-own-tool-before-it-merges.md)
 
 ## Context
 
-Merging to `main` is deployment. ADR 0109 has the judge pane approve and then
+Merging to `main` is deployment. [The judge approves a pull request through its own tool before it merges](0109-the-judge-approves-a-pull-request-through-its-own-tool-before-it-merges.md) has the judge pane approve and then
 run `judge merge` after the precheck. The precheck is already deterministic;
 the judge pane adds a second model judgment after the principles review, and
 the factory's principles review already judges the whole feature at the exact
@@ -29,10 +29,10 @@ head against the safety patterns.
   for a change with no runtime behaviour.
 - **The merge tool merges.** When the verdict permits, every required check is
   green, and the head is the one reviewed, the merge tool approves under the
-  `kore-judge` App identity (ADR 0122) and squash-merges with the head as its
+  `kore-judge` App identity ([Writer panes act as the owner and the judge is an App](0122-writer-panes-act-as-the-owner-and-the-judge-is-an-app.md)) and squash-merges with the head as its
   precondition (`--match-head-commit`). There is no judge pane, second model,
   owner prompt or activation step in between.
-- **A flag guards it.** Behind `factory-merge` (off). Until it is on, ADR 0109
+- **A flag guards it.** Behind `factory-merge` (off). Until it is on, [The judge approves a pull request through its own tool before it merges](0109-the-judge-approves-a-pull-request-through-its-own-tool-before-it-merges.md)
   holds.
 
 ## Consequences

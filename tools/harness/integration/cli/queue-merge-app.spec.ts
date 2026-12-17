@@ -65,6 +65,12 @@ const REVIEW_COMMENT = {
   createdAt: "2026-12-05T10:00:00Z",
 };
 
+interface GivenComment {
+  body: string;
+  author: { login: string };
+  createdAt: string;
+}
+
 const view = (headRefOid: string, comments: unknown[] = []) => ({
   baseRefOid: OLD,
   body: "",
@@ -109,6 +115,38 @@ const FIXTURE: Fixture = {
 const ok = (stdout: string) => ({ code: 0, stdout, stderr: "" });
 const failed = (stderr: string) => ({ code: 1, stdout: "", stderr });
 
+function restCommentsOf(fixture: Fixture, number: number): string {
+  const found = fixture.views[number] as { comments?: unknown[] } | undefined;
+  const given = (found?.comments ?? []) as GivenComment[];
+  return JSON.stringify([
+    given.map((c) => ({
+      body: c.body,
+      user: { login: c.author.login, type: "User" },
+      performed_via_github_app: null,
+      created_at: c.createdAt,
+    })),
+  ]);
+}
+
+function restReviewsOf(fixture: Fixture, number: number): string {
+  const found = fixture.pulls.find(
+    (pull) => (pull as { number?: number }).number === number,
+  ) as { reviews?: unknown[] } | undefined;
+  return JSON.stringify([found?.reviews ?? []]);
+}
+
+function restAnswer(args: readonly string[], fixture: Fixture) {
+  const path = args[1] ?? "";
+  const number = Number(path.split("/")[4]);
+  if (path.endsWith("/comments")) {
+    return ok(restCommentsOf(fixture, number));
+  }
+  if (path.endsWith("/reviews")) {
+    return ok(restReviewsOf(fixture, number));
+  }
+  return failed(`unexpected gh call: ${args.join(" ")}`);
+}
+
 function answer(args: readonly string[], fixture: Fixture) {
   const [command, action] = args;
   if (command === "pr" && action === "list") {
@@ -119,6 +157,9 @@ function answer(args: readonly string[], fixture: Fixture) {
   }
   if (command === "api" && args[1]?.endsWith("/workflows/full.yml")) {
     return fixture.fullWorkflow ? ok("{}") : failed("gh: Not Found (HTTP 404)");
+  }
+  if (command === "api") {
+    return restAnswer(args, fixture);
   }
   if (command === "run" && action === "list") {
     return ok("[]");

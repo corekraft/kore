@@ -154,24 +154,36 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
-  sign:
-    needs: build-jib
+  base:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 15
     permissions:
       contents: read
       id-token: write
-      packages: write
+      packages: read
+    outputs:
+      platform: ${{ steps.platform.outputs.sha }}
+      published_range: ${{ steps.range.outputs.published_range }}
+      bases: ${{ steps.bases.outputs.bases }}
     env:
       MISE_TASK_RUN_AUTO_INSTALL: "false"
       APP: ${{ github.workspace }}/app
-      KORE: ${{ github.workspace }}/platform/tools/kore/dist/src/cli/cli.js
       REGISTRY: ghcr.io
       REPO: ${{ github.repository }}
       SHA: ${{ github.sha }}
       BASE: ${{ github.event.before }}
-      ISSUER: https://token.actions.githubusercontent.com
     steps:
+      - name: Refuse a caller that is not a push to the default branch
+        env:
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$DEFAULT_BRANCH" || "$EVENT" != "push" || "$REF" != "refs/heads/$DEFAULT_BRANCH" ]]; then
+            echo "app-images runs only for a push to the default branch, but its caller ran on the event \"$EVENT\" with the ref \"$REF\" and the default branch \"$DEFAULT_BRANCH\", so nothing is signed. Call the workflow from a push to the default branch, then rerun it." >&2
+            exit 1
+          fi
       - name: Resolve the platform commit from this workflow's own identity
         id: platform
         run: |
@@ -201,6 +213,253 @@ jobs:
         with:
           repository: corekraft/kore
           ref: ${{ steps.platform.outputs.sha }}
+          path: platform
+          persist-credentials: false
+      - name: Check out the application at the caller's commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: app
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check that the push has a base commit for the eval
+        run: |
+          set -euo pipefail
+          if ! git -C "$APP" cat-file -e "${BASE}^{commit}" 2>/dev/null; then
+            echo "app-images needs the push's base commit (github.event.before), which is not a commit here; call this workflow from a push" >&2
+            exit 1
+          fi
+      - name: Install the platform's pinned tools
+        uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b
+        with:
+          working_directory: platform
+          install: true
+          install_args: crane
+          cache: false
+      - name: Read the published-range value from the vps overlay at the platform commit the caller pinned
+        id: range
+        working-directory: platform
+        run: |
+          set -euo pipefail
+          overlay="infra/environments/vps/environment.yaml"
+          key="app-eval-published-range"
+          filter='.features["app-eval-published-range"] | if type == "boolean" then tostring else error("not a boolean") end'
+          fix="set features.$key in $overlay to a JSON boolean, true or false, on main in corekraft/kore, move the caller's app-images.yml pin to that commit, then rerun the workflow"
+          if ! value="$(jq -r "$filter" "$overlay")"; then
+            echo "app-images cannot read $key from $overlay: the file is missing, unreadable, not JSON, or has no boolean there, so nothing is evaluated or signed. Fix: $fix." >&2
+            exit 1
+          fi
+          echo "published_range=$value" >> "$GITHUB_OUTPUT"
+      - name: Log in to the registry
+        env:
+          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ACTOR: ${{ github.actor }}
+        run: printf '%s' "$REGISTRY_TOKEN" | docker login "$REGISTRY" --username "$ACTOR" --password-stdin
+      - name: List the images of images.json and check their names
+        run: |
+          set -euo pipefail
+          OUT="$RUNNER_TEMP/app-images"
+          echo "OUT=$OUT" >> "$GITHUB_ENV"
+          mkdir -p "$OUT"
+          if ! jq -e 'type == "array"' "$APP/images.json" > /dev/null 2>&1; then
+            echo "base cannot read images.json at the root of the application as a JSON list, so no eval base is found. Fix the file so it is a JSON list of images, then rerun the workflow." >&2
+            exit 1
+          fi
+          pattern='^[a-z0-9]+([._-][a-z0-9]+)*$'
+          : > "$OUT/candidates.ndjson"
+          while read -r -u 3 name; do
+            if [[ ! "$name" =~ $pattern ]]; then
+              echo "base refuses the image name \"$name\" in images.json: a name is lowercase letters and digits, joined by single dots, dashes or underscores. Rename it, then rerun the workflow." >&2
+              exit 1
+            fi
+            jq -cn --arg name "$name" --arg ref "$REGISTRY/${REPO,,}/$name" '{name: $name, ref: $ref}' >> "$OUT/candidates.ndjson"
+          done 3< <(jq -r '.[] | select(type == "object") | .name // ""' "$APP/images.json")
+      - name: Find the last published commit of each image
+        working-directory: platform
+        env:
+          PUBLISHED_RANGE: ${{ steps.range.outputs.published_range }}
+        run: |
+          set -euo pipefail
+          if [[ "${PUBLISHED_RANGE:-}" != "true" ]]; then
+            exit 0
+          fi
+          fix="Check the registry login for $REGISTRY and that this job holds packages: read, then rerun the workflow"
+          while read -r -u 3 candidate; do
+            name="$(jq -r .name <<< "$candidate")"
+            ref="$(jq -r .ref <<< "$candidate")"
+            err="$OUT/$name.published.err"
+            if ! main="$(mise exec -- crane digest "$ref:published-main" 2> "$err")"; then
+              if grep -qi 'not found\|manifest unknown\|name unknown' "$err"; then
+                echo "$name: $ref:published-main is missing, so the eval base is github.event.before"
+                continue
+              fi
+              cat "$err" >&2
+              echo "$name: could not read $ref:published-main from the registry, so nothing is signed. $fix." >&2
+              exit 1
+            fi
+            if ! listing="$(mise exec -- crane ls "$ref" 2> "$err")"; then
+              cat "$err" >&2
+              echo "$name: could not list the tags of $ref, so nothing is signed. $fix." >&2
+              exit 1
+            fi
+            valid=()
+            while read -r tag; do
+              commit="${tag#published-}"
+              if [[ "$commit" == "$SHA" ]]; then
+                continue
+              fi
+              if ! tagged="$(mise exec -- crane digest "$ref:$tag" 2> "$err")"; then
+                cat "$err" >&2
+                echo "$name: could not read $ref:$tag from the registry, so nothing is signed. $fix." >&2
+                exit 1
+              fi
+              if [[ "$tagged" != "$main" ]]; then
+                continue
+              fi
+              if git -C "$APP" cat-file -e "${commit}^{commit}" 2> /dev/null && git -C "$APP" merge-base --is-ancestor "$commit" "$SHA"; then
+                valid+=("$commit")
+              fi
+            done < <(grep -E '^published-[0-9a-f]{40}$' <<< "$listing" || true)
+            if (( ${#valid[@]} == 0 )); then
+              echo "$name: $ref:published-main names $main, but no published-<sha> tag on that digest is an earlier commit of this push, so the eval base is github.event.before"
+              continue
+            fi
+            published="$(git -C "$APP" rev-list --no-walk=sorted "${valid[@]}" | sed -n 1p)"
+            echo "$published" > "$OUT/$name.base"
+            echo "$name: the eval base is the last published commit $published"
+          done 3< "$OUT/candidates.ndjson"
+      - name: Give each image its eval base to the later jobs
+        id: bases
+        run: |
+          set -euo pipefail
+          bases='{}'
+          while read -r -u 3 candidate; do
+            name="$(jq -r .name <<< "$candidate")"
+            base="$BASE"
+            if [[ -s "$OUT/$name.base" ]]; then
+              base="$(< "$OUT/$name.base")"
+            fi
+            bases="$(jq -c --arg name "$name" --arg base "$base" '. + {($name): $base}' <<< "$bases")"
+          done 3< "$OUT/candidates.ndjson"
+          echo "bases=$bases" >> "$GITHUB_OUTPUT"
+
+  n1:
+    needs: base
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    env:
+      MISE_TASK_RUN_AUTO_INSTALL: "false"
+      APP: ${{ github.workspace }}/app
+      KORE: ${{ github.workspace }}/platform/tools/kore/dist/src/cli/cli.js
+    steps:
+      - name: Check out the platform at the commit the caller pinned
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: corekraft/kore
+          ref: ${{ needs.base.outputs.platform }}
+          path: platform
+          persist-credentials: false
+      - name: Check out the application at the caller's commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: app
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install the platform's pinned tools
+        uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b
+        with:
+          working_directory: platform
+          install: true
+          install_args: node
+          cache: false
+      - name: Set up Java for the application's N-1 scripts
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
+        with:
+          distribution: temurin
+          java-version: "25.0.2"
+      - name: Build the kore executable
+        working-directory: platform
+        run: |
+          set -euo pipefail
+          mise exec -- npm ci --prefix tools/kore
+          mise exec -- npm --prefix tools/kore run build
+      - name: Start a throwaway PostgreSQL with a password made here
+        run: |
+          set -euo pipefail
+          password="$(openssl rand -hex 24)"
+          echo "::add-mask::$password"
+          container="$(docker run --detach --publish 127.0.0.1::5432 --env POSTGRES_PASSWORD="$password" ghcr.io/cloudnative-pg/postgresql:17.4@sha256:3c0ba08ea353c9705a755c113e4ae395be76553e0ed68076e5410cb09b9d17d9)"
+          ready=false
+          for attempt in $(seq 1 60); do
+            if docker exec "$container" pg_isready --host 127.0.0.1 --port 5432 --username postgres > /dev/null 2>&1; then
+              ready=true
+              break
+            fi
+            sleep 1
+          done
+          if [[ "$ready" != "true" ]]; then
+            docker logs "$container" >&2 || true
+            echo "n1: the throwaway PostgreSQL did not accept a connection within 60 seconds, so the N-1 check cannot run and nothing is signed. Read its log above, then rerun the workflow." >&2
+            exit 1
+          fi
+          hostport="$(docker port "$container" 5432/tcp | head -n 1)"
+          scheme=postgres
+          echo "KORE_EVAL_SCRATCH_DATABASE_URL=$scheme://postgres:$password@$hostport/postgres?sslmode=disable" >> "$GITHUB_ENV"
+      - name: Run the N-1 check on the range
+        working-directory: platform
+        env:
+          BASES: ${{ needs.base.outputs.bases }}
+          TESTCONTAINERS_RYUK_DISABLED: "true"
+        run: |
+          set -euo pipefail
+          if ! jq -e 'type == "array"' "$APP/images.json" > /dev/null 2>&1; then
+            echo "n1 cannot read images.json at the root of the application as a JSON list, so the N-1 check cannot run and nothing is signed. Fix the file so it is a JSON list of images, then rerun the workflow." >&2
+            exit 1
+          fi
+          carrier="$(jq -c '[.[] | select(type == "object" and .carriesPlan == true)] | .[0] // empty' "$APP/images.json")"
+          if [[ -z "$carrier" ]]; then
+            echo "n1: no image carries the plan, so no N-1 check runs"
+            exit 0
+          fi
+          name="$(jq -r '.name // ""' <<< "$carrier")"
+          if ! base="$(jq -er --arg name "$name" '.[$name]' <<< "$BASES")"; then
+            echo "$name: the base job gave no eval base for this image, so the N-1 check cannot run and nothing is signed. Check the bases output of the base job, then rerun the workflow." >&2
+            exit 1
+          fi
+          args=(--base "$base")
+          apply="$(jq -r '.n1.apply // empty' <<< "$carrier")"
+          if [[ -n "$apply" ]]; then
+            args+=(--apply "$apply")
+          fi
+          previous="$(jq -r '.n1.previousSuite // empty' <<< "$carrier")"
+          if [[ -n "$previous" ]]; then
+            args+=(--previous-suite "$previous")
+          fi
+          mise exec -- node "$KORE" n1 "$APP" "${args[@]}"
+
+  sign:
+    needs: [base, n1, build-jib, build-image]
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      id-token: write
+      packages: write
+    env:
+      MISE_TASK_RUN_AUTO_INSTALL: "false"
+      APP: ${{ github.workspace }}/app
+      KORE: ${{ github.workspace }}/platform/tools/kore/dist/src/cli/cli.js
+      REGISTRY: ghcr.io
+      REPO: ${{ github.repository }}
+      SHA: ${{ github.sha }}
+      ISSUER: https://token.actions.githubusercontent.com
+    steps:
+      - name: Check out the platform at the commit the caller pinned
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: corekraft/kore
+          ref: ${{ needs.base.outputs.platform }}
           path: platform
           persist-credentials: false
       - name: Check out the application at the caller's commit
@@ -240,13 +499,6 @@ jobs:
             exit 1
           fi
           jq -c '.images[]' "$OUT/plan.json" > "$OUT/images.ndjson"
-      - name: Check that the push has a base commit for the eval
-        run: |
-          set -euo pipefail
-          if ! git -C "$APP" cat-file -e "${BASE}^{commit}" 2>/dev/null; then
-            echo "app-images needs the push's base commit (github.event.before), which is not a commit here; call this workflow from a push" >&2
-            exit 1
-          fi
       - name: Read the plaintext-scan value from the vps overlay at the platform commit the caller pinned
         id: scan
         working-directory: platform
@@ -265,12 +517,43 @@ jobs:
             exit 1
           fi
           echo "plaintext_scan=$value" >> "$GITHUB_OUTPUT"
+      - name: Read the identity-source value from the vps overlay at the platform commit the caller pinned
+        id: identity
+        working-directory: platform
+        run: |
+          set -euo pipefail
+          overlay="infra/environments/vps/environment.yaml"
+          key="app-eval-identity-source"
+          filter='.features["app-eval-identity-source"] | if type == "boolean" then tostring else error("not a boolean") end'
+          fix="set features.$key in $overlay to a JSON boolean, true or false, on main in corekraft/kore, move the caller's app-images.yml pin to that commit, then rerun the workflow"
+          if ! value="$(jq -r "$filter" "$overlay")"; then
+            echo "app-images cannot read $key from $overlay: the file is missing, unreadable, not JSON, or has no boolean there, so nothing is evaluated or signed. Fix: $fix." >&2
+            exit 1
+          fi
+          if [[ "$value" != "true" && "$value" != "false" ]]; then
+            echo "app-images cannot read $key from $overlay as a JSON boolean true or false, so nothing is evaluated or signed. Fix: $fix." >&2
+            exit 1
+          fi
+          echo "identity_source=$value" >> "$GITHUB_OUTPUT"
       - name: Check each image name's visibility before any registry write
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           ACTOR: ${{ github.actor }}
+          PLAINTEXT_SCAN: ${{ steps.scan.outputs.plaintext_scan }}
         run: |
           set -euo pipefail
+          while read -r -u 3 image; do
+            if [[ "$(jq -r '.visibility // "private"' <<< "$image")" != "public" ]]; then
+              continue
+            fi
+            name="$(jq -r .name <<< "$image")"
+            if [[ "${PLAINTEXT_SCAN:-}" != "true" ]]; then
+              echo "app-images: $name declares visibility public while features.app-repository-plaintext-scan in infra/environments/vps/environment.yaml is \"${PLAINTEXT_SCAN:-}\", not true, so kore eval still scans it with the plaintext scan before its push"
+            else
+              echo "app-images: $name declares visibility public and features.app-repository-plaintext-scan is true, so kore eval scans it with the plaintext scan before its push"
+            fi
+            echo "app-images: $name declares visibility public, so its visibility is not checked"
+          done 3< "$OUT/images.ndjson"
           if ! private="$(GH_TOKEN="$GITHUB_TOKEN" gh api "repos/$GITHUB_REPOSITORY" --jq .private)"; then
             echo "app-images cannot read whether $GITHUB_REPOSITORY is public: gh api repos/$GITHUB_REPOSITORY failed, so nothing is pushed. Check that GITHUB_TOKEN can read the repository, then rerun the workflow." >&2
             exit 1
@@ -287,6 +570,9 @@ jobs:
               ;;
           esac
           while read -r -u 3 image; do
+            if [[ "$(jq -r '.visibility // "private"' <<< "$image")" == "public" ]]; then
+              continue
+            fi
             name="$(jq -r .name <<< "$image")"
             ref="${REPO,,}/$name"
             if ! token="$(printf 'user = "%s:%s"\n' "$ACTOR" "$GITHUB_TOKEN" | curl -fsS -K - "https://ghcr.io/token?service=ghcr.io&scope=repository:$ref:pull" | jq -er .token)"; then
@@ -329,30 +615,30 @@ jobs:
         with:
           name: jib-images
           path: ${{ runner.temp }}/jib
-      - name: Build and push each image by digest, with no tag
+      - name: Download the image tar files from build-image
+        if: needs.build-image.outputs.present == 'true'
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: oci-images
+          path: ${{ runner.temp }}/images
+      - name: Push each image tar file by digest, with no tag
         working-directory: app
         run: |
           set -euo pipefail
-          # The builder is BuildKit v0.35.1 by digest. The driver's default tag floats, and the builder
-          # is what makes the signed image, so it must not change between runs.
-          docker buildx create --name app-images --driver docker-container \
-            --driver-opt image=moby/buildkit:v0.35.1@sha256:baf6138eb8c37644800c7c913fba051e840ebb9ba13eaf92d92ef9a1712d0b4c \
-            --use
           tag="$(jq -r .version "$OUT/plan.json")_${SHA:0:12}"
           : > "$OUT/candidates.ndjson"
           while read -r -u 3 image; do
             name="$(jq -r .name <<< "$image")"
-            context="$(jq -r .context <<< "$image")"
-            dockerfile="$(jq -r .dockerfile <<< "$image")"
             carries="$(jq -r .carriesPlan <<< "$image")"
             ref="$REGISTRY/${REPO,,}/$name"
-            # An earlier run applies the version tag only after it has signed every image of this commit, so a
-            # tag that already resolves names a signed digest. Skip the image: a rebuild gets a new digest, which
-            # kore eval refuses as a version already published, so a rerun could never finish.
+            # An earlier run applies the version tag only after it has signed every image of this commit, so a tag
+            # that already resolves names that run's digest. The tag is read here and compared with this build's
+            # digest below, so an image is skipped only when both digests are the same.
+            tagged=""
             signed_err="$OUT/$name.signed.err"
             if signed="$(docker buildx imagetools inspect "$ref:$tag" --format '{{.Manifest.Digest}}' 2> "$signed_err")"; then
-              echo "$name: $ref:$tag is already signed at $signed by an earlier run, so it is not rebuilt or signed again"
-              continue
+              tagged="$signed"
+              echo "$name: $ref:$tag names $tagged from an earlier run, so this build compares its own digest with it"
             elif ! grep -qi 'not found\|manifest unknown' "$signed_err"; then
               cat "$signed_err" >&2
               echo "$name: could not read $ref:$tag from the registry, so nothing is signed. Check the registry login for $REGISTRY and that this job holds packages: write, then rerun the workflow." >&2
@@ -361,29 +647,39 @@ jobs:
             builder="$(jq -r '.builder // ""' <<< "$image")"
             if [[ "$builder" == "jib" ]]; then
               tar="$RUNNER_TEMP/jib/$name.tar"
-              if [[ ! -f "$tar" ]]; then
-                echo "$name: no Jib image tar file from build-jib, so nothing is signed. Check that build-jib built $name and that the jib-images artifact holds it, then rerun the workflow." >&2
-                exit 1
-              fi
-              digest="$(cd "$GITHUB_WORKSPACE/platform" && mise exec -- crane digest --tarball "$tar")"
-              if [[ ! "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
-                echo "$name: crane did not report a sha256 digest for its Jib tar file, so nothing is pushed or signed. Check the tar file from build-jib, then rerun the workflow." >&2
-                exit 1
-              fi
-              (cd "$GITHUB_WORKSPACE/platform" && mise exec -- crane push "$tar" "$ref@$digest")
+              from=build-jib
+              artifact=jib-images
+              kind=Jib
             else
-              meta="$OUT/$name.build.json"
-              docker buildx build \
-                --file "$dockerfile" \
-                --output "type=image,name=$ref,push=true,push-by-digest=true,name-canonical=true" \
-                --metadata-file "$meta" \
-                "$context"
-              digest="$(jq -r '.["containerimage.digest"]' "$meta")"
-              if [[ ! "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
-                echo "$name: the build reported no image digest, so nothing is signed. Check the buildx output above and that the builder pushed $ref with push-by-digest, then rerun the workflow." >&2
-                exit 1
-              fi
+              tar="$RUNNER_TEMP/images/$name.tar"
+              from=build-image
+              artifact=oci-images
+              kind=non-Jib
             fi
+            if [[ ! -f "$tar" ]]; then
+              echo "$name: no $kind image tar file from $from, so nothing is signed. Check that $from built $name and that the $artifact artifact holds it, then rerun the workflow." >&2
+              exit 1
+            fi
+            digest="$(cd "$GITHUB_WORKSPACE/platform" && mise exec -- crane digest --tarball "$tar")"
+            if [[ ! "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+              echo "$name: crane did not report a sha256 digest for its $kind tar file, so nothing is pushed or signed. Check the tar file from $from, then rerun the workflow." >&2
+              exit 1
+            fi
+            if [[ -n "$tagged" ]]; then
+              if [[ "$tagged" == "$digest" ]]; then
+                echo "$name: $ref:$tag already names the signed digest $digest from an earlier run, so it is not rebuilt or signed again"
+                continue
+              fi
+              echo "$name: $ref:$tag names $tagged, not the digest $digest of this build, so it is not skipped"
+            fi
+            if [[ "$(jq -r '.visibility // "private"' <<< "$image")" == "public" ]]; then
+              jq -cn --arg name "$name" --arg ref "$ref" --arg digest "$digest" \
+                --arg tar "$tar" --argjson carries "$carries" \
+                '{name: $name, ref: $ref, digest: $digest, carriesPlan: $carries, tar: $tar, visibility: "public"}' \
+                >> "$OUT/candidates.ndjson"
+              continue
+            fi
+            (cd "$GITHUB_WORKSPACE/platform" && mise exec -- crane push "$tar" "$ref@$digest")
             jq -cn --arg name "$name" --arg ref "$ref" --arg digest "$digest" \
               --argjson carries "$carries" \
               '{name: $name, ref: $ref, digest: $digest, carriesPlan: $carries}' \
@@ -394,8 +690,15 @@ jobs:
         working-directory: platform
         env:
           PLAINTEXT_SCAN: ${{ steps.scan.outputs.plaintext_scan }}
+          IDENTITY_SOURCE: ${{ steps.identity.outputs.identity_source }}
+          BASES: ${{ needs.base.outputs.bases }}
+          N1_RESULT: ${{ needs.n1.result }}
         run: |
           set -euo pipefail
+          identity=()
+          if [[ "${IDENTITY_SOURCE:-}" == "true" ]]; then
+            identity=(--identity-source)
+          fi
           case "$PLAINTEXT_SCAN" in
             true) scan=(--plaintext-scan) ;;
             false) scan=() ;;
@@ -431,15 +734,34 @@ jobs:
             if [[ "$carries" == "true" ]]; then
               extra=(--carries-plan)
             fi
+            image_scan=("${scan[@]}")
+            if [[ "$(jq -r '.visibility // "private"' <<< "$candidate")" == "public" ]]; then
+              image_scan=(--plaintext-scan)
+            fi
+            if ! base="$(jq -er --arg name "$name" '.[$name]' <<< "$BASES")"; then
+              echo "$name: the base job gave no eval base for this image, so nothing is signed. Check the bases output of the base job, then rerun the workflow." >&2
+              exit 1
+            fi
             report="$OUT/$name.eval.json"
-            if ! mise exec -- node "$KORE" eval "$APP" --base "$BASE" --version "$version" \
-              --digest "$digest" --published "$published" --today "$today" "${extra[@]}" "${scan[@]}" > "$report"; then
+            if ! mise exec -- node "$KORE" eval "$APP" --base "$base" --version "$version" \
+              --digest "$digest" --published "$published" --today "$today" --n1-result="$N1_RESULT" "${extra[@]}" "${image_scan[@]}" "${identity[@]}" > "$report"; then
               cat "$report" >&2
               echo "$name: kore eval failed, so nothing is signed" >&2
               exit 1
             fi
             echo "$name: eval passed"
           done 3< "$OUT/candidates.ndjson"
+      - name: Push each public image tar file by digest, after kore eval passes
+        working-directory: platform
+        run: |
+          set -euo pipefail
+          jq -c 'select(.visibility == "public")' "$OUT/candidates.ndjson" > "$OUT/public-candidates.ndjson"
+          while read -r -u 3 candidate; do
+            ref="$(jq -r .ref <<< "$candidate")"
+            digest="$(jq -r .digest <<< "$candidate")"
+            tar="$(jq -r .tar <<< "$candidate")"
+            mise exec -- crane push "$tar" "$ref@$digest"
+          done 3< "$OUT/public-candidates.ndjson"
       - name: Sign each image digest, keylessly
         working-directory: platform
         run: |
@@ -472,11 +794,42 @@ jobs:
             done 4< "$entries"
           done 3< "$OUT/candidates.ndjson"
       - name: Apply the version tag after signing
+        working-directory: platform
         run: |
           set -euo pipefail
           tag="$(jq -r .version "$OUT/plan.json")_${SHA:0:12}"
           while read -r -u 3 candidate; do
+            name="$(jq -r .name <<< "$candidate")"
             ref="$(jq -r .ref <<< "$candidate")"
             digest="$(jq -r .digest <<< "$candidate")"
-            docker buildx imagetools create --tag "$ref:$tag" "$ref@$digest"
+            # crane tag copies the signed manifest unchanged. buildx imagetools create wraps it in a new index,
+            # which the signature does not cover, so the tag would name an unsigned digest.
+            mise exec -- crane tag "$ref@$digest" "$tag"
+            tagged="$(mise exec -- crane digest "$ref:$tag")"
+            if [[ "$tagged" != "$digest" ]]; then
+              echo "$name: the version tag $ref:$tag names $tagged, not the signed digest $digest, so it does not name the signed image. Check the tag in the registry, then rerun the workflow." >&2
+              exit 1
+            fi
+          done 3< "$OUT/candidates.ndjson"
+      - name: Tag each signed image published-main and published-sha
+        working-directory: platform
+        env:
+          PUBLISHED_RANGE: ${{ needs.base.outputs.published_range }}
+        run: |
+          set -euo pipefail
+          if [[ "${PUBLISHED_RANGE:-}" != "true" ]]; then
+            exit 0
+          fi
+          while read -r -u 3 candidate; do
+            name="$(jq -r .name <<< "$candidate")"
+            ref="$(jq -r .ref <<< "$candidate")"
+            digest="$(jq -r .digest <<< "$candidate")"
+            for tag in "published-$SHA" published-main; do
+              mise exec -- crane tag "$ref@$digest" "$tag"
+              tagged="$(mise exec -- crane digest "$ref:$tag")"
+              if [[ "$tagged" != "$digest" ]]; then
+                echo "$name: the tag $ref:$tag names $tagged, not the signed digest $digest, so it does not name the signed image. Check the tag in the registry, then rerun the workflow." >&2
+                exit 1
+              fi
+            done
           done 3< "$OUT/candidates.ndjson"

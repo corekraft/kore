@@ -9,7 +9,7 @@ last-verified: 2026-12-03
 
 Source: [issue #1479](https://github.com/corekraft/kore/issues/1479), grilled against the owner interview record in [issue #1478](https://github.com/corekraft/kore/issues/1478) (decisions 1 and 2).
 
-Refines: [ADR 0077](../../../decisions/0077-live-proof-gates-activation-not-merge.md), which makes the overlay's `features:` map the whole flag system, and [ADR 0142](../../host-node/decisions/0142-the-vps-environment-targets-the-persistent-k3s-node-as-a-managed-cluster.md), which lists every flag, all off, in the vps overlay.
+Refines: [Live proof gates activation, not merge](../../../decisions/0077-live-proof-gates-activation-not-merge.md), which makes the overlay's `features:` map the whole flag system, and [The vps environment targets the persistent k3s node as a managed cluster](../../host-node/decisions/0142-the-vps-environment-targets-the-persistent-k3s-node-as-a-managed-cluster.md), which lists every flag, all off, in the vps overlay.
 
 ## Status
 
@@ -35,12 +35,12 @@ A flag today is a name in each overlay's `features:` map and a constant in code.
   - feature, local only for v1: `registry-tag-pruning`;
   - applicability pending the naming concept (#1480 to #1486): `platform-dns`, `registry-by-name`.
 - **Harness flags leave the vps overlay now.** They are inert there. Moving them out of every overlay into a harness-only flags file is a follow-up.
-- **The all-off assertion is replaced.** The vps spec instead requires that every flag in the vps overlay is declared in the manifest as applying to vps, and that every true flag has a recorded live-run outcome for vps. This is `flag audit` limited to vps, failing instead of warning. `flag audit` is a guardrail in audit mode, so enforcing it is a guardrail request that needs the owner's approval (ADR 0080); until then it stays a warning.
+- **The all-off assertion is replaced.** The vps spec instead requires that every flag in the vps overlay is declared in the manifest as applying to vps, and that every true flag has a recorded live-run outcome for vps. This is `flag audit` limited to vps, failing instead of warning. `flag audit` is a guardrail in audit mode, so enforcing it is a guardrail request that needs the owner's approval ([Guardrails change automatically and activate with approval](../../factory/decisions/0080-guardrails-change-freely-activate-with-approval.md)); until then it stays a warning.
 
 ## Consequences
 
 - "All on for vps" is a computation over the manifest, not a hand count, and a new flag without an entry fails validation.
-- Environment flags still need their own live outcome and activation on vps (ADR 0142); they only stay out of the count of features.
+- Environment flags still need their own live outcome and activation on vps ([The vps environment targets the persistent k3s node as a managed cluster](../../host-node/decisions/0142-the-vps-environment-targets-the-persistent-k3s-node-as-a-managed-cluster.md)); they only stay out of the count of features.
 - The hardcoded dependency check and the all-off spec are deleted in the change that adds the manifest.
 
 ## Owner decisions
@@ -49,16 +49,16 @@ Settled by the owner on 2026-11-20:
 
 - Environment flags are activated but stay outside the "all on" count. The owner called it bookkeeping, and the recommendation stands.
 - `registry-tag-pruning` is local only for v1: it prunes the tags `kore local up` makes, and pruning the vps registry on the shared disk is a capacity follow-up.
-- Enforcing the vps flag audit goes through a guardrail request (ADR 0080). The owner said yes in principle; `harness guardrail activate` still needs the approving comment line on the idea's issue.
+- Enforcing the vps flag audit goes through a guardrail request ([Guardrails change automatically and activate with approval](../../factory/decisions/0080-guardrails-change-freely-activate-with-approval.md)). The owner said yes in principle; `harness guardrail activate` still needs the approving comment line on the idea's issue.
 
 ## Refinement: not-applicable marks and a reason (#1676)
 
-Refines the seed classification above, decided on [issue #1676](https://github.com/corekraft/kore/issues/1676) from the owner's #1590 record (2026-11-23) and [ADR 0160](../../name-serving/decisions/0160-vps-has-an-internal-gateway-on-the-tailnet-and-an-external-gateway-on-public-443.md).
+Refines the seed classification above, decided on [issue #1676](https://github.com/corekraft/kore/issues/1676) from the owner's #1590 record (2026-11-23) and [vps has an internal Gateway on the tailnet and an external Gateway on public 443](../../name-serving/decisions/0160-vps-has-an-internal-gateway-on-the-tailnet-and-an-external-gateway-on-public-443.md).
 
 - **A not-applicable mark.** An entry may list `notApplicable`: the environments of its `applies` where the flag does not apply in v1. Such an environment is left out of what applies there, so it stays out of the "all on" count. The overlay keeps the flag false, and turning it on there fails validation, naming the manifest and the reason.
 - **A one-line reason.** Each not-applicable entry carries `reason`, one non-empty line that the progress report ([#1494](https://github.com/corekraft/kore/issues/1494)) prints. A missing or multi-line reason fails validation.
 - **`database-routes`, `otlp-route` and `registry-by-name` are not applicable to vps** in v1, with their reasons in the manifest. `registry-by-name` stays pending for local until the naming concept settles.
-- **`platform-dns` applies to vps.** Its pending mark is removed, as ADR 0158 decided it applies to vps. It stays off in the vps overlay.
+- **`platform-dns` applies to vps.** Its pending mark is removed, as [Internal names resolve through the platform DNS on the tailnet by split DNS](../../names-certificates/decisions/0158-internal-names-resolve-through-the-platform-dns-on-the-tailnet-by-split-dns.md) decided it applies to vps. It stays off in the vps overlay.
 - **`platform-keycloak-realm-wait`** (#1994) is declared a feature flag that applies to local, the one overlay that sets it.
 
 Still open:

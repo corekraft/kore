@@ -7,7 +7,6 @@ import { checkDenyAudit } from "./guard-deny.js";
 import { checkAppendOnly } from "./guard-append-only.js";
 import {
   checkAgentStart,
-  checkContext,
   checkHcWrite,
   checkDestructive,
   checkEvidenceStatus,
@@ -71,7 +70,6 @@ export async function checkBashSegment(
     hcWrite,
     await sopsWrite(name, segment, text, ctx),
     checkDestructive(name, args),
-    checkContext(name, args),
     checkKubectlExec(name, args),
     checkNoVerify(name, args),
     checkIdeaIssueBody(name, args),

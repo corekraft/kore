@@ -32,8 +32,36 @@
       }
     },
     "features": {
-      "description": "Kore passes the environment's feature flags here (ADR 0077). Only platform-portal is read: on, the Organization composition also owns the realm.",
+      "description": "Kore passes the environment's feature flags here (ADR 0077). Only platform-portal and keycloak-public-route are read: platform-portal on, the Organization composition also owns the realm; keycloak-public-route on, the public route for the Keycloak allow list renders.",
       "type": "object"
+    },
+    "publicGateway": {
+      "description": "The external Gateway and listener the keycloak-public route attaches to, and the path prefixes it allows. The route renders only while keycloak-public-route is on.",
+      "type": "object",
+      "required": ["name", "namespace", "sectionName", "pathPrefixes"],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "namespace": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sectionName": {
+          "type": "string",
+          "minLength": 1
+        },
+        "pathPrefixes": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "pattern": "^/"
+          }
+        }
+      }
     },
     "database": {
       "type": "object",
@@ -46,6 +74,16 @@
         "compatibilityVersion": {
           "type": "integer",
           "enum": [16, 17, 18]
+        }
+      }
+    },
+    "flagServiceClients": {
+      "description": "Renders the four Keycloak clients of the flag service in the platform realm, as Crossplane Client resources, while enabled is true. The default is false, and the render holds none of the clients while it is false.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean"
         }
       }
     }

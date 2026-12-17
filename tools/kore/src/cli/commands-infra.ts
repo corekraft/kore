@@ -15,6 +15,7 @@ import {
   platformStatusReport,
   platformStop,
   composePlatformDelivery,
+  shadowDigestPullRequest,
   readinessFailureSummary,
   uninstallGatedRelease,
 } from "../platform/index.js";
@@ -105,6 +106,20 @@ async function platformRenderWithLocks(
   return 0;
 }
 
+async function digestPrCommand(context: CommandContext): Promise<number> {
+  const tag = stringFlag(context.parsed, "tag");
+  if (tag === undefined) {
+    throw new Error(
+      "platform digest-pr needs --tag <vX.Y.Z>, the release whose lock set the body records. To fix: rerun with --tag v1.2.3, the tag of a published release",
+    );
+  }
+  print(
+    await shadowDigestPullRequest(context.runner, context.repository, tag),
+    context.json,
+  );
+  return 0;
+}
+
 export async function platformCommand(
   context: CommandContext,
 ): Promise<number> {
@@ -122,6 +137,9 @@ export async function platformCommand(
     )
       ? 1
       : 0;
+  }
+  if (context.action === "digest-pr") {
+    return await digestPrCommand(context);
   }
   if (context.action === "render" && renderLocksGiven(context)) {
     return await platformRenderWithLocks(context);

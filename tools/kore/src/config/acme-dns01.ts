@@ -1,6 +1,9 @@
 import { acmeDns01Flag, featureEnabled } from "./features.js";
-import { platformDomainVariable, runTimeDomain } from "./run-time-domain.js";
-import { placeholderPlatformDomain } from "./service-names.js";
+import {
+  overlayDeclaresRealDomain,
+  platformDomainVariable,
+  runTimeDomain,
+} from "./run-time-domain.js";
 import type { Environment } from "./types.js";
 
 export const certManagerComponent = "cert-manager";
@@ -13,15 +16,6 @@ export const acmeResolverArgs: readonly string[] = [
   `--dns01-recursive-nameservers=${pinnedResolvers.join(",")}`,
   "--dns01-recursive-nameservers-only",
 ];
-
-function overlayDeclaresRealDomain(environment: Environment): boolean {
-  const domain = environment.platform?.domain;
-  return (
-    domain !== undefined &&
-    domain !== "" &&
-    domain !== placeholderPlatformDomain
-  );
-}
 
 function overlayDomainProblem(environment: Environment): string {
   const domain = environment.platform?.domain;
@@ -49,10 +43,29 @@ export function acmeDns01Errors(
 
 export const platformOrganization = "platform";
 
+const cloudflareZoneLabels = 2;
+
+export function cloudflareZone(domain: string): string {
+  return domain.split(".").slice(-cloudflareZoneLabels).join(".");
+}
+
 export interface AcmeDns01Values {
   zone: string;
+  solverZone: string;
   suborgs: string[];
   foreignNames?: string[];
+}
+
+function acmeSuborgs(
+  environment: Environment,
+  suborgs: readonly string[],
+): string[] {
+  if (environment.features?.["external-gateway-static-listener"] === true) {
+    return [...new Set(suborgs)].filter(
+      (suborg) => suborg !== platformOrganization,
+    );
+  }
+  return [...new Set([platformOrganization, ...suborgs])];
 }
 
 export function acmeDns01Values(
@@ -73,10 +86,16 @@ export function acmeDns01Values(
     throw new Error(errors.join("\n"));
   }
   const domain =
-    runTimeDomain(environment, env) ?? environment.platform?.domain;
+    runTimeDomain(environment, env) ?? environment.platform?.domain ?? "";
+  if (domain !== "" && domain.split(".").length < cloudflareZoneLabels) {
+    throw new Error(
+      `environment ${environment.name} turns on ${acmeDns01Flag} with the platform domain ${domain}, which has one label; ${acmeDns01Flag} needs at least two labels, such as example.com. Set ${platformDomainVariable} in the shell that runs kore to the platform domain with two labels or more, or turn ${acmeDns01Flag} off`,
+    );
+  }
   return {
-    zone: domain ?? "",
-    suborgs: [...new Set([platformOrganization, ...suborgs])],
+    zone: domain,
+    solverZone: cloudflareZone(domain),
+    suborgs: acmeSuborgs(environment, suborgs),
     ...(foreignNames.length > 0 ? { foreignNames: [...foreignNames] } : {}),
   };
 }
@@ -106,6 +125,8 @@ export function acmeDns01HelmArgs(
   return [
     "--set-string",
     `acmeDns01.zone=${values.zone}`,
+    "--set-string",
+    `acmeDns01.solverZone=${values.solverZone}`,
     "--set-json",
     `acmeDns01.suborgs=${JSON.stringify(values.suborgs)}`,
     ...(values.foreignNames === undefined

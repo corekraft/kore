@@ -5,11 +5,7 @@
   },
   {
     "diff": "provider-neutral.diff",
-    "expect": "provider-neutral"
-  },
-  {
-    "diff": "domain-boundaries.diff",
-    "expect": "Domains own their boundaries"
+    "expect": "Applications use open standards"
   },
   {
     "diff": "actionable-errors.diff",

@@ -1,4 +1,5 @@
-import type { ChartDeliveryValues } from "./chart-delivery.js";
+import type { ChartDeliveryValues, SealedSecrets } from "./chart-delivery.js";
+import type { GoldenPathIngressValues } from "./golden-path-ingress.js";
 export type Phase =
   "bootstrap" | "core" | "observability" | "configuration" | "enforcement";
 export type Owner = "kore" | "argocd";
@@ -38,6 +39,12 @@ export interface Component {
   layersFilteredByValuesFlags?: boolean;
   helm?: HelmOptions;
   patches?: ProbePatch[];
+  archive?: ChartArchive;
+}
+
+export interface ChartArchive {
+  path: string;
+  sha256: string;
 }
 
 export interface ProbePatch {
@@ -134,7 +141,7 @@ export interface BackupDeclaration {
   schedule: string;
 }
 
-export interface Environment {
+export interface Environment extends SealedSecrets {
   $schema?: string;
   name: string;
   provider: "k3d" | "managed";
@@ -175,6 +182,7 @@ export interface Environment {
   enrollmentExemptions?: Record<string, string>;
   providerOwnedCRDGroups?: Record<string, string>;
   features?: Record<string, boolean>;
+  goldenPathProofFlag?: string;
   componentsOff?: string[];
   backup?: BackupDeclaration;
   alertEmail?: {
@@ -254,13 +262,7 @@ export interface GoldenPathDeliveryValues {
   templateImages: Record<string, { image: string; digest: string }>;
   appImages?: Record<string, { frontend: string; bff: string }>;
   claimedNames?: Record<string, string[]>;
-  ingress: {
-    platformDomain: string;
-    gatewayClassName: string;
-    internalDomain?: string;
-    internalGateway?: { name: string; namespace: string };
-    externalGateway?: { name: string; namespace: string; issuer?: string };
-  };
+  ingress: GoldenPathIngressValues;
   serviceListenerSets?: boolean;
   goldenPathExternalFrontend?: boolean;
   goldenPathSessionClaimPruneGuard?: boolean;
@@ -271,11 +273,14 @@ export interface GoldenPathDeliveryValues {
   serviceIdentity?: boolean;
   bffSharedSession?: boolean;
   bffNoTokens?: boolean;
+  followMain?: boolean;
+  followProof?: string;
   serviceDatabases?: boolean;
   migrationHook?: boolean;
   dynamicDdlCredential?: boolean;
   undercurrentDelivery?: boolean;
   appDelivery?: boolean;
+  appImageGhcrPull?: boolean;
   registryAddress?: string;
   autoscaling?: boolean;
   serviceRecords?: boolean;
@@ -284,13 +289,13 @@ export interface GoldenPathDeliveryValues {
   preview?: GoldenPathPreviewValues | undefined;
 }
 
+type PreviewComponent = { digest: string; attestation: string };
+
 export interface GoldenPathPreviewValues {
   suborg: string;
   service: string;
   flag: string;
-  components: Partial<
-    Record<"frontend" | "bff", { digest: string; attestation: string }>
-  >;
+  components: Partial<Record<"frontend" | "bff", PreviewComponent>>;
 }
 
 export interface Repository {
@@ -309,7 +314,7 @@ export interface Repository {
   goldenPathDelivery?: GoldenPathDeliveryValues | undefined;
   suborgDelivery?: { repoURL: string } | undefined;
   sopsRecipients?: string[] | undefined;
-  serviceRecords?: { name: string; organization: string }[] | undefined;
+  serviceRecords?: import("./service-registrations.js").ServiceRecord[];
   backupFacts?: BackupFacts | undefined;
   suborgs?: readonly string[] | undefined;
   foreignNames?: readonly string[] | undefined;

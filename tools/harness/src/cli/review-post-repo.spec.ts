@@ -67,6 +67,8 @@ function fixture(options: Record<string, string | boolean>) {
     >();
   const io = {
     view: vi.fn(),
+    identity: () => Promise.resolve({}),
+    reviewers: () => Promise.resolve(undefined),
     comment: vi.fn<(pr: number, body: string) => Promise<string>>(),
     record,
   };

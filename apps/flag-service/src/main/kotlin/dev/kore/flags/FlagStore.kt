@@ -1,0 +1,83 @@
+package dev.kore.flags
+
+import org.springframework.jdbc.core.simple.JdbcClient
+import org.springframework.stereotype.Component
+import java.time.OffsetDateTime
+
+data class FlagState(
+    val app: String,
+    val flag: String,
+    val kind: String,
+    val source: String,
+    val owner: String,
+    val safetyPattern: String,
+    val expiresOn: java.time.LocalDate,
+    val digest: String,
+    val stage: Int,
+    val revision: Long,
+    val stageClockStartsAt: OffsetDateTime?,
+)
+
+@Component
+class FlagStore(private val jdbc: JdbcClient) {
+    fun find(app: String, flag: String, forUpdate: Boolean = false): FlagState? =
+        jdbc.sql("SELECT $COLUMNS FROM flags WHERE app = :app AND flag = :flag" + if (forUpdate) " FOR UPDATE" else "")
+            .param("app", app)
+            .param("flag", flag)
+            .query { rs, _ -> stateOf(rs) }
+            .optional()
+            .orElse(null)
+
+    fun list(app: String): List<FlagState> =
+        jdbc.sql("SELECT $COLUMNS FROM flags WHERE app = :app ORDER BY flag")
+            .param("app", app)
+            .query { rs, _ -> stateOf(rs) }
+            .list()
+
+    private fun stateOf(rs: java.sql.ResultSet): FlagState =
+        FlagState(
+            rs.getString("app"), rs.getString("flag"), rs.getString("kind"), rs.getString("source"), rs.getString("owner"),
+            rs.getString("safety_pattern"), rs.getObject("expires_on", java.time.LocalDate::class.java),
+            rs.getString("digest"), rs.getInt("stage"), rs.getLong("revision"),
+            rs.getObject("stage_clock_starts_at", OffsetDateTime::class.java),
+        )
+
+    fun insert(state: FlagState, at: OffsetDateTime) {
+        jdbc.sql(
+            "INSERT INTO flags (app, flag, kind, source, owner, safety_pattern, expires_on, digest, stage, revision, declared_at) " +
+                "VALUES (:app, :flag, :kind, :source, :owner, :pattern, :expires, :digest, 0, 1, :at)",
+        )
+            .param("app", state.app).param("flag", state.flag).param("kind", state.kind).param("source", state.source).param("owner", state.owner)
+            .param("pattern", state.safetyPattern).param("expires", state.expiresOn).param("digest", state.digest)
+            .param("at", at)
+            .update()
+    }
+
+    companion object {
+        private const val COLUMNS =
+            "app, flag, kind, source, owner, safety_pattern, expires_on, digest, stage, revision, stage_clock_starts_at"
+    }
+
+    fun setStage(app: String, flag: String, stage: Int, clockStartsAt: OffsetDateTime?) {
+        jdbc.sql("UPDATE flags SET stage = :stage, revision = revision + 1, stage_clock_starts_at = :clock WHERE app = :app AND flag = :flag")
+            .param("stage", stage).param("clock", clockStartsAt).param("app", app).param("flag", flag).update()
+    }
+
+    fun bumpRevision(app: String, flag: String) {
+        jdbc.sql("UPDATE flags SET revision = revision + 1 WHERE app = :app AND flag = :flag").param("app", app).param("flag", flag).update()
+    }
+
+    fun replaceAudience(app: String, flag: String, subjectRef: ByteArray, endsAt: OffsetDateTime, addedBy: String, at: OffsetDateTime) {
+        jdbc.sql("DELETE FROM audiences WHERE app = :app AND flag = :flag").param("app", app).param("flag", flag).update()
+        jdbc.sql(
+            "INSERT INTO audiences (app, flag, subject_ref, ends_at, added_by, added_at) VALUES (:app, :flag, :ref, :ends, :by, :at)",
+        )
+            .param("app", app).param("flag", flag).param("ref", subjectRef).param("ends", endsAt).param("by", addedBy).param("at", at)
+            .update()
+    }
+
+    fun liveAudienceCount(app: String, flag: String, now: OffsetDateTime): Int =
+        jdbc.sql("SELECT count(*) FROM audiences WHERE app = :app AND flag = :flag AND ends_at > :now")
+            .param("app", app).param("flag", flag).param("now", now)
+            .query(Int::class.java).single()
+}

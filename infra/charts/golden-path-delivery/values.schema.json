@@ -3,15 +3,28 @@
   "type": "object",
   "required": ["repoURL", "revision", "environment", "templateImages"],
   "additionalProperties": false,
+  "allOf": [
+    {
+      "if": {
+        "required": ["environment"],
+        "properties": { "environment": { "const": "prod" } }
+      },
+      "then": {
+        "properties": {
+          "revision": { "not": { "pattern": "^proof/" } }
+        }
+      }
+    }
+  ],
   "properties": {
     "repoURL": {
       "type": "string",
       "pattern": "^https://.+"
     },
     "revision": {
-      "description": "A full commit sha, never a branch or tag, so the sync follows a reviewed commit.",
+      "description": "A full commit sha, so the sync follows a reviewed commit; the exact word main, which kore passes only while golden-path-follow-main is on; or proof/<flag>, which kore passes only while golden-path-follow-proof is on in nonprod, so the sync follows a proof branch. Never another branch or tag, and never a proof branch on prod.",
       "type": "string",
-      "pattern": "^[0-9a-f]{40}$"
+      "pattern": "^([0-9a-f]{40}|main|proof/[a-z0-9-]+)$"
     },
     "environment": {
       "type": "string",
@@ -77,6 +90,10 @@
       "description": "Set by kore only while app-delivery is on (ADR 0166, ADR 0172). The sync then gives each Application its service's release file and flags file as optional values files, so the workload deploys the release's digest. Off, the sync sets no values file, except with suborgTenancy, which passes the release file and imageLockOnly=true, so the release's digest is not used.",
       "type": "boolean"
     },
+    "appImageGhcrPull": {
+      "description": "Set by kore only while app-image-ghcr-pull and app-delivery are on. The sync then passes each Application releaseRepository ghcr.io/corekraft/<service>, so a released component runs ghcr.io/corekraft/<service>/<component>@<digest>, and sets no image pull secret. Needs appDelivery. Off, the sync is unchanged.",
+      "type": "boolean"
+    },
     "registryAddress": {
       "description": "The environment's registry address, a host with an optional port, from its registry.address. Set by kore only while app-delivery is on. The sync then passes each Application releaseRepository <registryAddress>/corekraft/<service>, the repository its released component images are pulled from. Required with appDelivery.",
       "type": "string",
@@ -127,6 +144,10 @@
       "description": "Set by kore only while golden-path-session-claim-prune-guard is on, with golden-path-bff-shared-session. The sync then passes features.golden-path-session-claim-prune-guard to each workload, which gives the shared-session database claim the Prune=false and Delete=false sync options, so a pruned record never reaches its database. Off, the sync passes no such value and every claim is unchanged.",
       "type": "boolean"
     },
+    "goldenPathServiceEnvSecrets": {
+      "description": "Set by kore only while golden-path-service-env-secrets is on. The ApplicationSet then passes each Service record's envSecrets to its workload, which renders an ExternalSecret and a secretKeyRef for each entry. Off, the sync passes no envSecrets and every workload is unchanged.",
+      "type": "boolean"
+    },
     "suborgTenancy": {
       "description": "Set by kore only while suborg-tenancy is on, with serviceRecords and suborg-delivery-project. The workload ApplicationSet reads each service's spec file from one git files generator that excludes release files, passes the service's release file as an optional Helm values file, deploys each service into the namespace and Argo CD project of its record's suborg, and creates no namespace. With appDelivery off it also passes imageLockOnly=true, so the workload runs the images of the image lock; the records Application syncs the environment's own services directory and never a release file.",
       "type": "boolean"
@@ -175,6 +196,22 @@
       },
       "additionalProperties": {
         "$ref": "#/definitions/appImage"
+      }
+    },
+    "appMigrations": {
+      "description": "The names of the Services that run their migrate command as an Argo CD Sync hook Job, from the image of their release file digest. A Service gets the migration values only if its name is here and its record has spec.migration.command. Needs appDelivery, appImageGhcrPull and serviceDatabases. Absent, no Service gets a Job and every render is unchanged.",
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$"
+      }
+    },
+    "excludedServices": {
+      "description": "The names of the Service records that do not apply to the environment, because spec.environments names other environments only. Set by kore from the records at the revision. The ApplicationSet selector leaves each name out, so it makes no Application for a record with no namespace in the environment. Absent, the selector holds back only undercurrent while undercurrentDelivery is off.",
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$"
       }
     },
     "claimedNames": {
@@ -258,6 +295,16 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 190
+            },
+            "externalParent": {
+              "description": "Set by kore only while app-route-external-parent is on: the external Gateway that each shared route names as a second parent, on its https-platform listener. Absent, the sync passes no such parameter.",
+              "type": "object",
+              "required": ["name", "namespace"],
+              "additionalProperties": false,
+              "properties": {
+                "name": { "type": "string", "minLength": 1 },
+                "namespace": { "type": "string", "minLength": 1 }
+              }
             }
           }
         }

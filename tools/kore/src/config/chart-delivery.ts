@@ -1,11 +1,13 @@
 import { platformOwnedClaims } from "./backup-claims.js";
-import { internalGateway } from "./gateways.js";
+import { externalGateway, internalGateway } from "./gateways.js";
 import {
+  argocdCoreSyncWavesFlag,
   databaseBackupsFlag,
   databaseRoleSplitFlag,
   databaseRoutesFlag,
   enabledComponents,
   externalGatewaySuborgRoutesFlag,
+  externalGatewayStaticListenerFlag,
   inClusterCaFlag,
   featureEnabled,
   gatewayClassName,
@@ -15,10 +17,13 @@ import {
   workloadDefaultsAdmissionFlag,
 } from "./features.js";
 import { platformPlan, platformWildcard } from "./platform-domain.js";
+import { sealedSecretValues } from "./sealed-secret-delivery.js";
 import { serviceNamespace } from "./service-namespace.js";
-import type { Repository } from "./types.js";
+import type { Component, Repository } from "./types.js";
 
 export const backupCopyNamespace = "kore-backup";
+
+export const backupFreshnessNamespace = "kore-backup-freshness";
 
 export interface ChartDeliveryValues {
   charts: Record<string, { chart: string; digest: string }>;
@@ -27,6 +32,7 @@ export interface ChartDeliveryValues {
   platformDomain: string;
   platformHostname: string;
   releaseValues?: Record<string, string[]>;
+  releaseOrder?: string[];
   databaseRoutes?: true;
   serviceClassInstances?: true;
   databaseRoleSplit?: true;
@@ -38,10 +44,17 @@ export interface ChartDeliveryValues {
   workloadDefaults?: true;
   pvcOwnership?: true;
   externalGatewayAdmission?: true;
+  externalGatewayIssuer?: string;
   syncWindow?: true;
   organizationId?: string;
   gatewayName?: string;
   gatewayNamespace?: string;
+  sealedSecretDelivery?: { environment: string; repoURL: string };
+  sealedSecretNamespaces?: string[];
+}
+
+export interface SealedSecrets {
+  sealedSecretDelivery?: { repoURL: string; namespaces: string[] };
 }
 
 const dynamicDdlCredentialFlag = "dynamic-ddl-credential";
@@ -126,7 +139,14 @@ function copyNamespaces(repository: Repository): string[] {
     repository.backupFacts === undefined
       ? []
       : platformOwnedClaims(repository, listed).map((claim) => claim.namespace);
-  return [...new Set([backupCopyNamespace, ...claims, ...platform])].sort();
+  return [
+    ...new Set([
+      backupCopyNamespace,
+      backupFreshnessNamespace,
+      ...claims,
+      ...platform,
+    ]),
+  ].sort();
 }
 
 function platformMirrorValues(
@@ -139,12 +159,59 @@ function platformMirrorValues(
     : {};
 }
 
-function externalGatewayAdmissionValues(
+function releaseOrderValues(
   repository: Repository,
-): Pick<ChartDeliveryValues, "externalGatewayAdmission"> {
-  return featureEnabled(repository.environment, externalGatewaySuborgRoutesFlag)
-    ? { externalGatewayAdmission: true }
+  components: readonly Component[],
+): Pick<ChartDeliveryValues, "releaseOrder"> {
+  return featureEnabled(repository.environment, argocdCoreSyncWavesFlag)
+    ? { releaseOrder: components.map(({ name }) => name) }
     : {};
+}
+
+function externalGatewayIssuerValues(
+  repository: Repository,
+): Pick<ChartDeliveryValues, "externalGatewayIssuer"> {
+  const issuer = externalGateway(repository.environment)?.issuer;
+  return featureEnabled(
+    repository.environment,
+    externalGatewayStaticListenerFlag,
+  ) && issuer !== undefined
+    ? { externalGatewayIssuer: issuer }
+    : {};
+}
+
+function externalGatewayValues(
+  repository: Repository,
+): Pick<
+  ChartDeliveryValues,
+  "externalGatewayAdmission" | "externalGatewayIssuer"
+> {
+  return {
+    ...(featureEnabled(repository.environment, externalGatewaySuborgRoutesFlag)
+      ? { externalGatewayAdmission: true as const }
+      : {}),
+    ...externalGatewayIssuerValues(repository),
+  };
+}
+
+function releaseEntries(
+  components: readonly Component[],
+  entries: Record<string, Entry>,
+): Pick<ChartDeliveryValues, "charts" | "namespaces"> {
+  return {
+    charts: Object.fromEntries(
+      components.map((c) => [
+        c.name,
+        {
+          chart: entries[c.name]!.chart as string,
+          digest: entries[c.name]!.digest as string,
+        },
+      ]),
+    ),
+    namespaces: Object.fromEntries(
+      components.map((c) => [c.name, c.namespace]),
+    ),
+  };
 }
 
 export function chartDeliveryValues(
@@ -158,7 +225,6 @@ export function chartDeliveryValues(
   const entries = entriesOf(lock)!;
   const components = handedOver(repository);
   const { domain, organizationId } = platformPlan(repository.environment);
-  const routes = featureEnabled(repository.environment, databaseRoutesFlag);
   return {
     ...(featureEnabled(
       repository.environment,
@@ -179,6 +245,8 @@ export function chartDeliveryValues(
       ? { dynamicDdlCredential: true as const }
       : {}),
     ...platformMirrorValues(repository),
+    ...sealedSecretValues(repository),
+    ...releaseOrderValues(repository, components),
     ...(featureEnabled(repository.environment, inClusterCaFlag)
       ? { inClusterCa: true as const }
       : {}),
@@ -188,11 +256,11 @@ export function chartDeliveryValues(
     ...(featureEnabled(repository.environment, pvcOwnershipAdmissionFlag)
       ? { pvcOwnership: true as const }
       : {}),
-    ...externalGatewayAdmissionValues(repository),
+    ...externalGatewayValues(repository),
     ...(featureEnabled(repository.environment, platformSyncWindowFlag)
       ? { syncWindow: true as const }
       : {}),
-    ...(routes
+    ...(featureEnabled(repository.environment, databaseRoutesFlag)
       ? {
           databaseRoutes: true as const,
           organizationId,
@@ -200,18 +268,7 @@ export function chartDeliveryValues(
           gatewayNamespace: internalGateway(repository.environment).namespace,
         }
       : {}),
-    charts: Object.fromEntries(
-      components.map((c) => [
-        c.name,
-        {
-          chart: entries[c.name]!.chart as string,
-          digest: entries[c.name]!.digest as string,
-        },
-      ]),
-    ),
-    namespaces: Object.fromEntries(
-      components.map((c) => [c.name, c.namespace]),
-    ),
+    ...releaseEntries(components, entries),
     gatewayClassName: gatewayClassName(repository.environment),
     platformDomain: domain,
     platformHostname: platformWildcard(repository.environment),

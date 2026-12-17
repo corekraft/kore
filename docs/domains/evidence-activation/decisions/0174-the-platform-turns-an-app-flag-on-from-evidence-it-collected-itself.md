@@ -9,7 +9,7 @@ last-verified: 2026-12-02
 
 Source: [GitHub issue #1486](https://github.com/corekraft/kore/issues/1486), under #1478 (decisions 12, 14 and 15).
 
-Refines: [ADR 0077](../../../decisions/0077-live-proof-gates-activation-not-merge.md), which makes a recorded live proof the gate for turning a flag on, and [ADR 0127](0127-an-owner-waiver-recorded-in-an-outcome-counts-as-proof-for-a-flag.md), which names the sources an outcome may carry. Builds on [ADR 0140](../../telemetry/decisions/0140-otlp-is-routed-by-name-to-the-standard-collector-receiver-behind-otlp-route.md) and [ADR 0128](../../signals-alerts/decisions/0128-forward-fired-service-alerts-from-the-metrics-store-to-grafana-s-alert-manager.md).
+Refines: [Live proof gates activation, not merge](../../../decisions/0077-live-proof-gates-activation-not-merge.md), which makes a recorded live proof the gate for turning a flag on, and [An owner waiver recorded in an outcome counts as proof for a flag](0127-an-owner-waiver-recorded-in-an-outcome-counts-as-proof-for-a-flag.md), which names the sources an outcome may carry. Builds on [OTLP is routed by name to the standard collector receiver behind otlp-route](../../telemetry/decisions/0140-otlp-is-routed-by-name-to-the-standard-collector-receiver-behind-otlp-route.md) and [Forward fired Service alerts from the metrics store to Grafana's alert manager](../../signals-alerts/decisions/0128-forward-fired-service-alerts-from-the-metrics-store-to-grafana-s-alert-manager.md).
 
 ## Status
 
@@ -22,7 +22,7 @@ evidence and a recorded outcome (#1478 decisions 12, 14, 15). Three facts
 shape what that evidence can be:
 
 - The collector's OTLP receivers have no authentication and `k8s_attributes`
-  associates telemetry by the sender's own `k8s.pod.uid` first (ADR 0140), so
+  associates telemetry by the sender's own `k8s.pod.uid` first ([OTLP is routed by name to the standard collector receiver behind otlp-route](../../telemetry/decisions/0140-otlp-is-routed-by-name-to-the-standard-collector-receiver-behind-otlp-route.md)), so
   an app can forge any series it pushes. An app must not be able to fake what
   the platform accepts.
 - Request-level series have no source for a golden-path app. The Service
@@ -43,7 +43,7 @@ activated far more often than that, so the same shape cannot carry it.
   rollout), the gateway or mesh (when proven), and the node. Series an app
   sends over OTLP are diagnostic and never evidence.
 - **`otlp-route` is not needed and stays off on vps.** Pods already send to
-  `otel-collector.observability.svc:4318`. ADR 0140 stands: no route on a
+  `otel-collector.observability.svc:4318`. [OTLP is routed by name to the standard collector receiver behind otlp-route](../../telemetry/decisions/0140-otlp-is-routed-by-name-to-the-standard-collector-receiver-behind-otlp-route.md) stands: no route on a
   Gateway reachable from a network without OTLP authentication, and none on
   the external Gateway. The owner confirmed it is outside vps's "all on"
   count: it is host-side only and not applicable there.
@@ -63,7 +63,7 @@ activated far more often than that, so the same shape cannot carry it.
   is absent. The summary names which.
 - **Evidence is read over the configured context.** The judge queries
   Prometheus through `kubectl port-forward` on the environment's kube context,
-  as ADR 0143 does for the registry. Prometheus, Loki, Tempo and Grafana stay
+  as [The controller reaches a managed registry through a forward over the tailnet](../../images/decisions/0143-the-controller-reaches-a-managed-registry-through-a-forward-over-the-tailnet.md) does for the registry. Prometheus, Loki, Tempo and Grafana stay
   unrouted.
 - **The platform owns the outcome.** Only the platform writes the record and
   validates it; deciding that an app is safe is never the app's job. The app
@@ -79,7 +79,7 @@ activated far more often than that, so the same shape cannot carry it.
 - **A new source, `platform-window`.** `OUTCOME_SOURCES` gains it by
   expand-contract. `findProof` counts it only for an app flag. `live-run` and
   `owner-waiver` stay valid, and a waiver stays visible in `flag audit`
-  (ADR 0127).
+  ([An owner waiver recorded in an outcome counts as proof for a flag](0127-an-owner-waiver-recorded-in-an-outcome-counts-as-proof-for-a-flag.md)).
 - **A flag is proven before the real namespace.** The owner decided that an app
   flag is proven either on k3d (local) or in a preview app (`<suborg>--preview`
   inside prod) before it turns on in the real namespace. Activation requires,
@@ -88,19 +88,19 @@ activated far more often than that, so the same shape cannot carry it.
   own traffic, so it can reach the request floor.
 - **Evidence is bound to the artifact.** The outcome names the image digest and
   the app record commit it observed. Activation refuses when the app record's
-  current digest differs, as chart locks bind evidence to charts (ADR 0138).
+  current digest differs, as chart locks bind evidence to charts ([Publish signed configuration charts from main for local proofs](../../platform-releases/decisions/0138-publish-signed-configuration-charts-from-main-for-local-proofs.md)).
 - **The delivery loop judges.** In v1 a command run by the delivery loop on the
   delivery host reads the evidence and writes the flag state and the outcome as
   a git change the judge merges. There is no in-cluster controller.
 - **No flag service.** An app's flag state is a map in its app record in git.
   Argo renders it into a ConfigMap the app mounts and re-reads; "reads at run
-  time" means reading that file. ADR 0077's statement that there is no runtime
+  time" means reading that file. [Live proof gates activation, not merge](../../../decisions/0077-live-proof-gates-activation-not-merge.md)'s statement that there is no runtime
   flag service stands. A flag change is a git commit, so a git revert rolls it
   back (#1478 decision 7).
 - **A bad window leaves the flag off.** The platform records a refuted outcome
-  and emails the owner through the ADR 0128 path. After activation a regression
-  only alerts (notify-only, ADR 0114). Turning a flag off automatically is an
-  enforcing guardrail and needs the owner's approval (ADR 0080).
+  and emails the owner through the [Forward fired Service alerts from the metrics store to Grafana's alert manager](../../signals-alerts/decisions/0128-forward-fired-service-alerts-from-the-metrics-store-to-grafana-s-alert-manager.md) path. After activation a regression
+  only alerts (notify-only, [Give the platform organization default dashboards, notify-only alerts and default retention](../../signals-alerts/decisions/0114-give-the-platform-organization-default-dashboards-notify-only-alerts-and-default-retention.md)). Turning a flag off automatically is an
+  enforcing guardrail and needs the owner's approval ([Guardrails change automatically and activate with approval](../../factory/decisions/0080-guardrails-change-freely-activate-with-approval.md)).
 - **Low traffic is inconclusive.** A window that reads request series needs at
   least 100 requests over the whole window; fewer is `inconclusive` and names
   the count ("37 of 100"). An availability-only window is exempt.
@@ -132,17 +132,17 @@ activated far more often than that, so the same shape cannot carry it.
 - **Disk is evidence.** A window also requires at least 20 percent free on the
   filesystem that holds `/var/lib/rancher`, as an activation gate only, so an
   app is not activated on a node about to fill. Separately, notify-only alerts
-  go through the ADR 0128 path: volume fill at 85 percent and a node filesystem
+  go through the [Forward fired Service alerts from the metrics store to Grafana's alert manager](../../signals-alerts/decisions/0128-forward-fired-service-alerts-from-the-metrics-store-to-grafana-s-alert-manager.md) path: volume fill at 85 percent and a node filesystem
   critical at 90 percent. The local-path provisioner ignores a volume's
   capacity, so volume fill there is fill of the node filesystem.
 - **Retention is explicit on vps.** Metrics 15 days plus a size limit near 80
-  percent of the volume, logs 14 days (ADR 0114), traces 7 days (ADR 0114).
+  percent of the volume, logs 14 days ([Give the platform organization default dashboards, notify-only alerts and default retention](../../signals-alerts/decisions/0114-give-the-platform-organization-default-dashboards-notify-only-alerts-and-default-retention.md)), traces 7 days ([Give the platform organization default dashboards, notify-only alerts and default retention](../../signals-alerts/decisions/0114-give-the-platform-organization-default-dashboards-notify-only-alerts-and-default-retention.md)).
 - **Owners read evidence from the outcome.** Grafana stays unrouted: the owner
   reads the outcome and its quoted series, and reaches Grafana by
   `kubectl port-forward` on the `kore-vps` context. A route to it belongs to the
   Gateway concept, behind its own authentication decision.
 
-- **See also [ADR 0173](0173-the-platform-turns-an-app-flag-on-under-a-controlled-rollout.md).** It fixes who activates an app flag and under what exposure; this ADR fixes the evidence.
+- **See also [The platform turns an app flag on under a controlled rollout](0173-the-platform-turns-an-app-flag-on-under-a-controlled-rollout.md).** It fixes who activates an app flag and under what exposure; this ADR fixes the evidence.
 
 ## Consequences
 
@@ -164,3 +164,19 @@ activated far more often than that, so the same shape cannot carry it.
   after the vps soak.
 - Platform flags are proven as before, by a live run or an owner waiver in
   `docs/ideas`.
+
+## Refinement 2026-12-16: the flag service holds the state of a staged flag
+
+Source: the owner's words "it should be api driven.. maybe even db tables like an actual service". [Feature flagging is a service with an API and database tables](../../app-flags/decisions/0291-feature-flagging-is-a-service-with-an-api-and-database-tables.md) sets the design.
+
+This refinement replaces these lines of this ADR for a staged flag:
+
+- The bullet "The delivery loop judges". The platform agent reads the evidence, computes the verdict and posts the stage record to the flag service. The service holds the state and writes the change. No git change carries the state.
+- The bullet "No flag service". The flag service holds the state, a call changes it, and an `undo` or `return` call rolls it back. A git revert no longer rolls a staged flag back.
+
+The lines on the outcome record stay. For a staged flag, the store of the outcome moves to the tables `stage_records` and `changes`. Boolean and platform flags keep the git record until their contract step.
+
+Two more decisions replace lines of this ADR for a staged flag:
+
+- [A staged flag advances only on a stage record and a return needs a return record](0288-a-staged-flag-advances-only-on-a-stage-record-and-a-return-needs-a-return-record.md)
+  - The first line says a regression after activation only alerts. The second line sets the rule about series that an app pushes.

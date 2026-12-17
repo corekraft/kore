@@ -45,7 +45,7 @@ interface for logs, metrics, and traces.
 
 ## Responsibility Boundaries
 
-Decided in [ADR 0002: Give each upstream tool one responsibility](../../docs/decisions/0002-tool-responsibility-boundaries.md).
+Decided in [Give each upstream tool one responsibility](../../docs/decisions/0002-tool-responsibility-boundaries.md).
 
 ### OpenTofu
 
@@ -129,7 +129,7 @@ For Minikube, provisioning the environment substrate means preparing the local
 environment before creating the cluster. For a cloud environment, it may include
 networking, identity, and other dependencies required by a managed cluster.
 
-Decided in [ADR 0004: Gate application admission on complete, fail-closed bootstrap](../../docs/domains/policy/decisions/0004-fail-closed-application-admission-gate.md).
+Decided in [Gate application admission on complete, fail-closed bootstrap](../../docs/domains/policy/decisions/0004-fail-closed-application-admission-gate.md).
 
 ### Infrastructure Installation Phases
 
@@ -152,7 +152,7 @@ Infrastructure is installed in dependency-aware phases:
    to enforcement, and audits all running platform workloads for internal,
    digest-qualified, authorized signatures.
 
-Completion and gate rules: decided in [ADR 0004: Gate application admission on complete, fail-closed bootstrap](../../docs/domains/policy/decisions/0004-fail-closed-application-admission-gate.md).
+Completion and gate rules: decided in [Gate application admission on complete, fail-closed bootstrap](../../docs/domains/policy/decisions/0004-fail-closed-application-admission-gate.md).
 
 ## Application Lifecycle
 
@@ -170,7 +170,7 @@ admission gate:
 7. Wait for signature admission and the workload rollout to complete.
 8. Report application readiness, image digest, signer identity, and endpoints.
 
-Release split and retention: decided in [ADR 0003: Separate claims from workloads and retain data by default](../../docs/decisions/0003-separate-claims-and-retain-data.md).
+Release split and retention: decided in [Separate claims from workloads and retain data by default](../../docs/decisions/0003-separate-claims-and-retain-data.md).
 
 ## Command Contract
 
@@ -191,7 +191,7 @@ surface is:
 The `--environment` argument is required for every mutating command. Commands must
 not silently use the current `kubectl` context.
 
-Tool responsibilities: decided in [ADR 0002: Give each upstream tool one responsibility](../../docs/decisions/0002-tool-responsibility-boundaries.md).
+Tool responsibilities: decided in [Give each upstream tool one responsibility](../../docs/decisions/0002-tool-responsibility-boundaries.md).
 
 ### Command Behavior
 
@@ -206,9 +206,9 @@ Every mutating command must:
 - Identify the failed component without requiring undocumented manual patching.
 - Support non-interactive execution in CI.
 
-Application mutation commands also check the admission gate; decided in [ADR 0004: Gate application admission on complete, fail-closed bootstrap](../../docs/domains/policy/decisions/0004-fail-closed-application-admission-gate.md).
+Application mutation commands also check the admission gate; decided in [Gate application admission on complete, fail-closed bootstrap](../../docs/domains/policy/decisions/0004-fail-closed-application-admission-gate.md).
 
-Destructive commands follow [ADR 0003: Separate claims from workloads and retain data by default](../../docs/decisions/0003-separate-claims-and-retain-data.md).
+Destructive commands follow [Separate claims from workloads and retain data by default](../../docs/decisions/0003-separate-claims-and-retain-data.md).
 
 ## Lifecycle Acceptance Criteria
 
@@ -312,35 +312,35 @@ not on implementation-specific APIs unless a reviewed exception is recorded.
 | Kubernetes inspection    | `kubectl`                                            | Observe resources and wait for readiness without owning desired state.                           |
 | Local image delivery     | OCI registry push and pull                           | Publish candidate images and consume promoted, signed, digest-qualified images.                  |
 
-Istio instead of Envoy Gateway: decided in [ADR 0006: Use Istio ambient as the Gateway API implementation](../../docs/decisions/0006-istio-ambient-gateway-api.md).
+Istio instead of Envoy Gateway: decided in [Use Istio ambient as the Gateway API implementation](../../docs/decisions/0006-istio-ambient-gateway-api.md).
 
 ### Platform API and PostgreSQL
 
-Decided in [ADR 0008: Expose PostgreSQL as a namespaced Crossplane platform API](../../docs/domains/data-services/decisions/0008-crossplane-postgresql-platform-api.md).
+Decided in [Expose PostgreSQL as a namespaced Crossplane platform API](../../docs/domains/data-services/decisions/0008-crossplane-postgresql-platform-api.md).
 
 ### Workload Identity and Authorization
 
-Decided in [ADR 0007: Derive identity from ServiceAccounts and layer authorization](../../docs/domains/identity/decisions/0007-workload-identity-and-layered-authorization.md).
+Decided in [Derive identity from ServiceAccounts and layer authorization](../../docs/domains/identity/decisions/0007-workload-identity-and-layered-authorization.md).
 
 ### Image Provenance and Registry Trust
 
-Decided in [ADR 0005: Trust images by release-automation signature, not by registry](../../docs/domains/images/decisions/0005-release-automation-signed-image-trust.md).
+Decided in [Trust images by release-automation signature, not by registry](../../docs/domains/images/decisions/0005-release-automation-signed-image-trust.md).
 
 ### Networking and Certificates
 
-Decided in [ADR 0006: Use Istio ambient as the Gateway API implementation](../../docs/decisions/0006-istio-ambient-gateway-api.md).
+Decided in [Use Istio ambient as the Gateway API implementation](../../docs/decisions/0006-istio-ambient-gateway-api.md).
 
 ### Secrets
 
-Decided in [ADR 0009: Deliver secrets through External Secrets from encrypted sources](../../docs/domains/secrets/decisions/0009-encrypted-secrets-through-external-secrets.md).
+Decided in [Deliver secrets through External Secrets from encrypted sources](../../docs/domains/secrets/decisions/0009-encrypted-secrets-through-external-secrets.md).
 
 ### Storage and Retention
 
-Decided in [ADR 0003: Separate claims from workloads and retain data by default](../../docs/decisions/0003-separate-claims-and-retain-data.md).
+Decided in [Separate claims from workloads and retain data by default](../../docs/decisions/0003-separate-claims-and-retain-data.md).
 
 ### Observability
 
-Decided in [ADR 0010: Make the OpenTelemetry Collector the only telemetry ingress](../../docs/domains/telemetry/decisions/0010-opentelemetry-collector-ingestion.md).
+Decided in [Make the OpenTelemetry Collector the only telemetry ingress](../../docs/domains/telemetry/decisions/0010-opentelemetry-collector-ingestion.md).
 
 ## Repository and Release Topology
 
@@ -405,9 +405,9 @@ it does not hide component lists or versions inside imperative scripts.
 The layout follows these ownership rules:
 
 - `infra/catalog` is the source of truth for releases and versions; see
-  [ADR 0011](../../docs/domains/catalog-engine/decisions/0011-catalog-owned-releases-and-versions.md).
+  [Declare releases, ownership, and versions in the catalog](../../docs/domains/catalog-engine/decisions/0011-catalog-owned-releases-and-versions.md).
 - `infra/environments` holds common defaults and per-environment inputs; see
-  [ADR 0012](../../docs/decisions/0012-environment-overlays-hold-provider-specifics.md).
+  [Keep provider specifics in environment overlays](../../docs/decisions/0012-environment-overlays-hold-provider-specifics.md).
 - `infra/tofu/modules` contains reusable infrastructure modules, while
   `infra/tofu/stacks` contains environment entry points and state boundaries.
 - `infra/charts` contains only Kore-owned charts. Upstream charts remain external,
@@ -455,11 +455,11 @@ Logical releases may map to multiple upstream charts when required by a project'
 supported installation model. The catalog records that mapping without changing
 the logical owner.
 
-Each application adds exactly two releases; decided in [ADR 0003: Separate claims from workloads and retain data by default](../../docs/decisions/0003-separate-claims-and-retain-data.md).
+Each application adds exactly two releases; decided in [Separate claims from workloads and retain data by default](../../docs/decisions/0003-separate-claims-and-retain-data.md).
 
 ### Resource Ownership
 
-Decided in [ADR 0011: Declare releases, ownership, and versions in the catalog](../../docs/domains/catalog-engine/decisions/0011-catalog-owned-releases-and-versions.md).
+Decided in [Declare releases, ownership, and versions in the catalog](../../docs/domains/catalog-engine/decisions/0011-catalog-owned-releases-and-versions.md).
 
 ### Release Dependency Graph
 
@@ -545,11 +545,11 @@ have been mirrored, automation-signed, and replaced by internal digest reference
 
 ### Environment Overlay Rules
 
-Decided in [ADR 0012: Keep provider specifics in environment overlays](../../docs/decisions/0012-environment-overlays-hold-provider-specifics.md).
+Decided in [Keep provider specifics in environment overlays](../../docs/decisions/0012-environment-overlays-hold-provider-specifics.md).
 
 ### Version Catalog
 
-Decided in [ADR 0011: Declare releases, ownership, and versions in the catalog](../../docs/domains/catalog-engine/decisions/0011-catalog-owned-releases-and-versions.md).
+Decided in [Declare releases, ownership, and versions in the catalog](../../docs/domains/catalog-engine/decisions/0011-catalog-owned-releases-and-versions.md).
 
 ### Topology Acceptance Criteria
 

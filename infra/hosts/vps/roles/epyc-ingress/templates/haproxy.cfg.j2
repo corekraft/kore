@@ -1,0 +1,30 @@
+{% set public_interface = epyc_ingress_public_interface | mandatory("Set `epyc_ingress_public_interface` to the public network interface of kore-epyc, or set `epyc_ingress_proxy` to false.") %}
+global
+    maxconn 4096
+
+defaults
+    timeout connect 5s
+    timeout client 1m
+    timeout server 1m
+
+frontend public-https
+    mode tcp
+    bind :443 interface {{ public_interface }}
+    tcp-request inspect-delay 5s
+    tcp-request content accept if { req.ssl_hello_type 1 }
+{% set active_routes = epyc_ingress_sni_routes if epyc_ingress_sni_routes_flag | bool else epyc_ingress_sni_routes | selectattr('match', 'equalto', 'exact') | list %}
+{% for route in active_routes %}
+{% if route.match == 'suffix' %}
+    use_backend {{ route.cluster }}-https if { req.ssl_sni -i -m end .{{ route.name }} }
+{% else %}
+    use_backend {{ route.cluster }}-https if { req.ssl_sni -i {{ route.name }} }
+{% endif %}
+{% endfor %}
+{% for cluster in ['kore-prod', 'kore-nonprod'] %}
+{% set vm = epyc_vms | selectattr('name', 'equalto', cluster) | first %}
+{% set node_port_message = "Set `epyc_ingress_node_ports` to the HTTPS node port of " ~ cluster ~ ", or set `epyc_ingress_proxy` to false." %}
+
+backend {{ cluster }}-https
+    mode tcp
+    server {{ cluster }} {{ vm.address }}:{{ epyc_ingress_node_ports[cluster] | mandatory(node_port_message) }}
+{% endfor %}

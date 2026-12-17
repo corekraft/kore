@@ -18,7 +18,7 @@ proposes:
 - one guidance line in `.claude/agents/writer.md` (finding 6);
 - evidence and status for existing ideas: 0038, 0019, 0035, 0031, 0013 and 0012, plus 0033 and the 0022 re-check.
 
-This stays within the ADR 0118 cap.
+This stays within the [Retro proposals are filed as ideas by a tool](../domains/factory/decisions/0118-retro-proposals-are-filed-as-ideas-by-a-tool.md) cap.
 
 ## Window and sources
 
@@ -45,7 +45,7 @@ The sources:
 The owner decided every question the grills left open. Each is recorded here as
 decided:
 
-1. **The guard freeze stays** (ADRs 0091, 0101, 0123). There is no new guard rule, audit mode included: no warning on raw herdr sends, on a bare `gh pr merge`, or on heredoc edits.
+1. **The guard freeze stays** ([Containment comes from identities and a sandbox, not role guards](../domains/factory/decisions/0091-containment-comes-from-identities-and-a-sandbox-not-role-guards.md), [Harness developer tools may make deterministic steps tools; the freeze covers guards](../domains/factory/decisions/0101-harness-developer-tools-may-make-deterministic-steps-tools-the-freeze-covers-guards.md), [The main session waits and sends through harness tools, not guards](../domains/factory/decisions/0123-the-main-session-waits-and-sends-through-harness-tools-not-guards.md)). There is no new guard rule, audit mode included: no warning on raw herdr sends, on a bare `gh pr merge`, or on heredoc edits.
 2. **The orchestrator tick should run.** Findings that were blocked on the tick decision now wait on the tick starting, not on a decision (finding 2).
 3. **Compaction caps go as recommended.**
    - E2 and E1 are not reordered ahead of E3 on the dollar case; they are filed in sequence after E3, as idea 0038 already says.
@@ -106,7 +106,7 @@ idea keeps its own window.
   - (a) Add this evidence to idea 0038's record.
     - Following owner decision 3, E2 (early compaction) and E1 (Haiku under the cap) stay filed in sequence after E3's outcome.
     - The owner sets `cost.compactionCap` in `.claude/harness.json` after the baseline.
-    - The window opens after 0038's control window and after the writer-tier window closes (ADR 0119).
+    - The window opens after 0038's control window and after the writer-tier window closes ([Each harness idea is measured on a primary metric only it moves](../domains/factory/decisions/0119-each-harness-idea-is-measured-on-a-primary-metric-only-it-moves.md)).
   - (b) A separate developer-tool ticket: `retro-transcript.ts` reads line by line, and drops events before `--since` as it reads.
 - **Hypothesis:** as idea 0038 states, Main-session cost per merged change falls when no session polls. A compaction cap set after the baseline is that sequence's next arm, not a new hypothesis.
 - **Metric:** idea 0038's `writerCost.current`, read as the `orchestrate` bucket per merged change, down, 14 days.
@@ -156,15 +156,15 @@ idea keeps its own window.
 - **Safety pattern:** `no-behaviour-change`
 - **Already filed:** none. Idea 0018 is related.
 
-## 4. Find why opened PRs did not link (a question for idea 0012 and ADR 0126)
+## 4. Find why opened PRs did not link (a question for idea 0012 and "A writer's idea is read from its pull request and recorded on pr.linked")
 
-- **Verdict:** changed. Refusing a spawn with no idea is dropped: it would reverse ADR 0126, which reads the idea from the PR on `pr.linked`, and the warn-and-start in `spawn-check.ts`.
+- **Verdict:** changed. Refusing a spawn with no idea is dropped: it would reverse [A writer's idea is read from its pull request and recorded on pr.linked](../domains/factory/decisions/0126-a-writer-s-idea-is-read-from-its-pull-request-and-recorded-on-pr-linked.md), which reads the idea from the PR on `pr.linked`, and the warn-and-start in `spawn-check.ts`.
 - **Evidence:**
   - [ledger] `spawn.unstamped` by role: 72 writers, 99 judges, 14 principles-review panes and 10 readers. Judges and readers serve no idea, so only the writers count: 72 of the 73 writer launches in [sessions].
     - `--no-idea <reason>` already exists, and its usage text states it.
   - [ledger]: 133 `pr.opened` against 98 `pr.linked` in the window, so 35 opened PRs never linked.
   - [flow] `writerCost.current.unjoinable` is 480 of 560 merged changes.
-- **Proposed change:** add a question to idea 0012 and ADR 0126: why did `harness pr open` not record `pr.linked` for those 35 PRs? Check the 133 `pr.opened` events against `pr.linked` before proposing a fix.
+- **Proposed change:** add a question to idea 0012 and [A writer's idea is read from its pull request and recorded on pr.linked](../domains/factory/decisions/0126-a-writer-s-idea-is-read-from-its-pull-request-and-recorded-on-pr-linked.md): why did `harness pr open` not record `pr.linked` for those 35 PRs? Check the 133 `pr.opened` events against `pr.linked` before proposing a fix.
 - **Hypothesis:** as filed in idea 0012: if every loop event carries its idea and stage, the attributed share rises.
 - **Metric:** idea 0012's `attribution.withIdeaAndStage`, up, 14 days.
 - **Safety pattern:** `no-behaviour-change`
@@ -222,7 +222,7 @@ idea keeps its own window.
   - The tools behind 0019 and 0035 did ship. Their open question is adoption (finding 2).
 - **Proposed change:** a ticket. `harness idea new --kind harness` runs `idea sync`, so the idea's GitHub issue exists from the start.
 - **Hypothesis:** none. It is a tool fix, checked by a count.
-- **Metric:** none in the flow report. The check is the count of idea records with no `issue:` line, expected to reach 0. `friction.total` is a shared guard metric and is not used as a primary (ADR 0119).
+- **Metric:** none in the flow report. The check is the count of idea records with no `issue:` line, expected to reach 0. `friction.total` is a shared guard metric and is not used as a primary ([Each harness idea is measured on a primary metric only it moves](../domains/factory/decisions/0119-each-harness-idea-is-measured-on-a-primary-metric-only-it-moves.md)).
 - **Safety pattern:** `no-behaviour-change`
 - **Already filed:** none.
 

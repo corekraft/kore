@@ -14,7 +14,7 @@ last-verified: 2026-12-08
 
 The platform has 50 capabilities built behind flags that are off, 0 flags on in
 vps, and no app a person can open. The factory measures itself by product
-outcomes closed per week (ADR 0215), and the outcomes it closes are not yet
+outcomes closed per week ([The delivery loop improves itself inside an owner charter](../../docs/decisions/0215-the-delivery-loop-improves-itself-inside-an-owner-charter.md)), and the outcomes it closes are not yet
 visible to anyone.
 
 This plan gives the platform one tenant that is always on and always changing:
@@ -168,7 +168,7 @@ toward the primary metric without a change to `docs/domains/ranking.yaml`.
    capability the platform does not offer, its writer stops. The writer files a
    `Capability request:` issue against the owning product, linked as a blocking
    edge. It never works around the gap in app code.
-3. **Each step follows ADR 0192:** decision, contract, implementation
+3. **Each step follows [Work is shaped as decision, contract, flagged implementation, live proof and activation](../../docs/decisions/0192-work-is-shaped-as-decision-contract-flagged-implementation-live-proof-and-activation.md):** decision, contract, implementation
    behind a flag, live proof, activation.
 4. **Switches open git changes.** No Backstage action, no app and no prober
    writes to the cluster. A switch opens a pull request to a record; the judge
@@ -179,7 +179,7 @@ toward the primary metric without a change to `docs/domains/ranking.yaml`.
    opt-in and a backup that restored.
 6. **Canary gates start in audit.** The first canary gate only reports a down
    minute on the activation it overlapped. The gate moves to enforce only after
-   its audit window shows no false positive (AGENTS.md, Audit before enforce).
+   its audit window shows no false positive (AGENTS.md, A change activates in stages, each on proof).
    It then holds kore-vps activations after a down minute.
 7. **Factory work stays inside its budget.** The canary report, the canary
    gate and any harness change in this plan are `product-factory`. They count
@@ -257,7 +257,7 @@ toward the primary metric without a change to `docs/domains/ranking.yaml`.
   dashboard, repository, Argo CD), lifecycle from the environments, and one
   `Resource` entity per data claim.
 - Decision: a read-only `platform-engineers` policy scoped to the reader's
-  organization, refining ADR 0180, with a negative test.
+  organization, refining [Backstage reads the Argo CD view as its own service account, gated by the operators policy](../../docs/domains/portal/decisions/0180-backstage-reads-the-argo-cd-view-as-its-own-service-account-gated-by-the-operators-policy.md), with a negative test.
 - Done when: a signed-in engineer sees Undercurrent with its pods and its Argo
   history, and an engineer of another organization sees nothing.
 
@@ -292,7 +292,7 @@ toward the primary metric without a change to `docs/domains/ranking.yaml`.
 
 ### Step 8: The canary gate, enforce
 
-- Moved by the loop under ADR 0215 rule 5 once step 4's audit window shows no
+- Moved by the loop under [The delivery loop improves itself inside an owner charter](../../docs/decisions/0215-the-delivery-loop-improves-itself-inside-an-owner-charter.md) rule 5 once step 4's audit window shows no
   false positive.
 
 ## Done When
@@ -330,7 +330,7 @@ These are baselines, not targets:
 
 - Many tenants. Undercurrent is one tenant in one suborg; the multi-tenant
   horizon stays Then.
-- A Backstage per tenant (ADR 0041 stays proposed).
+- A Backstage per tenant ([Run one Backstage and one Argo CD per tenant](../../docs/domains/portal/decisions/0041-backstage-and-argo-cd-per-tenant.md) stays proposed).
 - Zero downtime through host maintenance on one node.
 - A homemade portal. If anyone rejects the Backstage frontend, steps 5 to 7 are
   re-planned, not rebuilt outside Backstage.

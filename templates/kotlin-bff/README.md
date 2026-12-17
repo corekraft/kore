@@ -1,11 +1,11 @@
 # Kotlin BFF template
 
 Golden-path template for a Kotlin Spring Boot backend for frontend
-([ADR 0046](../../docs/domains/golden-path/decisions/0046-bff-jvm-with-agent-and-aot-cache.md)).
+([Run the BFF on the JVM with the Java agent and a build-time AOT cache](../../docs/domains/golden-path/decisions/0046-bff-jvm-with-agent-and-aot-cache.md)).
 
 - Jib builds the image on the pinned GraalVM JDK, run as a JVM. The base is the
   Oracle Linux 9 variant of JDK 25.0.2, which starts on x86-64-v2 hosts
-  ([ADR 0144](../../docs/domains/golden-path/decisions/0144-run-the-kotlin-bff-on-the-ol9-graalvm-base-so-it-starts-on-x86-64-v2-hosts.md)).
+  ([Run the Kotlin BFF on the OL9 GraalVM base so it starts on x86-64-v2 hosts](../../docs/domains/golden-path/decisions/0144-run-the-kotlin-bff-on-the-ol9-graalvm-base-so-it-starts-on-x86-64-v2-hosts.md)).
 - The OpenTelemetry Java agent is downloaded by version and checked against its
   pinned SHA-256 before it is used.
 - `aotTraining` runs the app once in the same base image with the agent, stops
@@ -60,7 +60,7 @@ signed-in session like every other `/api` path.
 With sign-in on and `GOLDEN_PATH_BFF_SHARED_SESSION=true`, the session and the
 OAuth2 authorization request live in a PostgreSQL database through Spring Session
 JDBC
-([ADR 0184](../../docs/domains/golden-path/decisions/0184-the-golden-path-bff-keeps-its-session-in-the-platform-postgresql-database.md)),
+([The golden-path BFF keeps its session in the platform PostgreSQL database](../../docs/domains/golden-path/decisions/0184-the-golden-path-bff-keeps-its-session-in-the-platform-postgresql-database.md)),
 so a callback that lands on another replica finds them, and the signed-in BFF can
 run more than one replica once the chart turns `golden-path-bff-shared-session` on.
 The chart sets that variable only while the flag is on. Without it, sessions stay

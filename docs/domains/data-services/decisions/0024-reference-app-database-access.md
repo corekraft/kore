@@ -10,7 +10,7 @@ last-verified: 2026-11-16
 Source: [`infra/plans/2-implementation.md` § Progress Record](../../../../infra/plans/2-implementation.md#progress-record)
 (Step 12)
 
-Refines: [ADR 0008](0008-crossplane-postgresql-platform-api.md)
+Refines: [Expose PostgreSQL as a namespaced Crossplane platform API](0008-crossplane-postgresql-platform-api.md)
 
 ## Context
 
@@ -62,7 +62,7 @@ The hook Job needs the database and both Secrets to exist before the workload
 release, so the resources release must be installed first (it already is); the
 Job waits on missing Secrets until its deadline. The `passwordSecret` default
 duplicates the composition's naming; adding a `password` key to the connection
-Secret contract would remove it and is a separate decision about ADR 0008.
+Secret contract would remove it and is a separate decision about [Expose PostgreSQL as a namespaced Crossplane platform API](0008-crossplane-postgresql-platform-api.md).
 Hook resources are not part of the release, so Helm does not remove them on
 `helm uninstall`. The hook policies bound what is left: `hook-succeeded` removes
 the completed Job and the hook ServiceAccount, while a failed Job is kept for

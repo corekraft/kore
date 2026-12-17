@@ -1,5 +1,5 @@
 ---
-status: active
+status: done
 summary: Run delivery on autopilot from idea to outcome with role agents in Herdr panes, idea and outcome records, feature flags, a safety-pattern judge, and a protected main.
 last-verified: 2026-11-12
 ---
@@ -12,16 +12,16 @@ Software delivery should run on autopilot so Kore itself can just work for its
 user. The loop runs from an idea to an outcome, not to a merge. Merging is
 trivial because trunk-based development makes every change declare why it is
 safe. Terms follow [`GLOSSARY.md`](../../GLOSSARY.md). Each step reports its
-effect against the plan 8 baseline.
+effect against the [Harness Package and Delivery Measurement Plan](8-harness-measurement.md) baseline.
 
 ## Current Limits
 
 Merges are by the owner's hand until the judge identity exists (`session spawn`
-now hands writer and judge panes their tokens, [ADR 0096](../../docs/domains/factory/decisions/0096-role-tokens-reach-panes-through-a-fifo-handoff.md);
+now hands writer and judge panes their tokens, [Role tokens reach panes through a FIFO handoff](../../docs/domains/factory/decisions/0096-role-tokens-reach-panes-through-a-fifo-handoff.md);
 the owner still runs `tools/harness/wizards/identities.sh` and the ruleset sync). The judge and
 merge tool are built, but they run under the owner's GitHub identity, so they
 do not yet bound anything
-([ADR 0091](../../docs/domains/factory/decisions/0091-containment-comes-from-identities-and-a-sandbox-not-role-guards.md)).
+([Containment comes from identities and a sandbox, not role guards](../../docs/domains/factory/decisions/0091-containment-comes-from-identities-and-a-sandbox-not-role-guards.md)).
 
 ## Principles
 
@@ -37,7 +37,7 @@ do not yet bound anything
 
 - [x] Add `idea` and `outcome` domains: create `docs/ideas/NNNN-slug.md`, list
       it in `docs/index.md`, and sync it one way to a GitHub issue
-      ([ADR 0079](../../docs/domains/factory/decisions/0079-idea-and-outcome-records.md)).
+      ([Ideas and outcomes are markdown records mirrored to issues](../../docs/domains/factory/decisions/0079-idea-and-outcome-records.md)).
 - [x] Record an outcome from its source (live run, journal, eval history,
       experiment comparison) into the markdown and post it to the issue with
       its `outcome:*` label.
@@ -53,7 +53,7 @@ do not yet bound anything
 
 - [x] Add agent definitions for concierge, orchestrator, reader, writer and
       judge, each with its default tier in frontmatter
-      ([ADR 0078](../../docs/domains/factory/decisions/0078-agent-roles-run-as-herdr-panes.md)).
+      ([Agent roles run as Herdr panes from agent definitions](../../docs/domains/factory/decisions/0078-agent-roles-run-as-herdr-panes.md)).
 - [x] Add guard cases for every capability a role gains, before it gains it.
 
 ### Exit Criteria
@@ -63,7 +63,7 @@ do not yet bound anything
 
 ## Step 3: Refiner and Challenger
 
-> **Superseded ([ADR 0117](../../docs/domains/factory/decisions/0117-the-delivery-loop-s-role-set.md)).**
+> **Superseded ([The delivery loop's role set](../../docs/domains/factory/decisions/0117-the-delivery-loop-s-role-set.md)).**
 > The Refiner and Challenger were built and then retired: neither was ever
 > launched. For harness ideas the auto-approve qualifier stands in for the
 > Challenger; for other ideas the `ready-for-agent` label is the only gate. The
@@ -92,7 +92,7 @@ do not yet bound anything
 
 - [x] Add a schema-validated `features:` map to environment overlays, off by
       default, read by `kore` and chart values
-      ([ADR 0077](../../docs/decisions/0077-live-proof-gates-activation-not-merge.md)).
+      ([Live proof gates activation, not merge](../../docs/decisions/0077-live-proof-gates-activation-not-merge.md)).
 - [x] Require recorded live proof before a flag turns on in an environment.
 - [x] Rewrite the "It just works" rule in AGENTS.md: live proof gates
       activation, except for cluster-facing `no-behaviour-change` changes.
@@ -120,7 +120,7 @@ do not yet bound anything
 
 ## Step 6: Orchestrator and Concierge
 
-Next: Merged: queue and escalation counting ([#707](https://github.com/corekraft/kore/pull/707)), orchestrator tracer ([#710](https://github.com/corekraft/kore/pull/710)), loop health in the flow report ([#711](https://github.com/corekraft/kore/pull/711)). Still open: the item that `orchestrate tick --idea <n> --loop` fills the Orchestrator role, whose ledger criterion needs a live or integration run (#197); the item that the person's main session answers status from plans, issues and the ledger and files requests as ideas, which its evals do not yet cover; Step 7 (plan 7 as first workload; plan 7 has no open items, #199 closed). The orchestrator tick was turned off on 2026-11-23 (#1921) and long-running lane sessions replaced it (plan 18); #197 closed on 2026-11-16, after the owner deferred its work on 2026-11-12 until the judge has its own GitHub identity (#336) and metrics agents cannot set (#338). #366, the old handoff, closed on 2026-11-16 as not planned; lane state is kept by the lane coordinator, kore-lanes (plan 18).
+Next: Merged: queue and escalation counting ([#707](https://github.com/corekraft/kore/pull/707)), orchestrator tracer ([#710](https://github.com/corekraft/kore/pull/710)), loop health in the flow report ([#711](https://github.com/corekraft/kore/pull/711)). Still open: the item that `orchestrate tick --idea <n> --loop` fills the Orchestrator role, whose ledger criterion needs a live or integration run (#197); the item that the person's main session answers status from plans, issues and the ledger and files requests as ideas, which its evals do not yet cover; Step 7 (the [Cohesive Domain Classes Plan](7-cohesive-domain-classes.md) as first workload; the [Cohesive Domain Classes Plan](7-cohesive-domain-classes.md) has no open items, #199 closed). The orchestrator tick was turned off on 2026-11-23 (#1921) and long-running lane sessions replaced it (the [Product Lanes Plan](18-product-lanes.md)); #197 closed on 2026-11-16, after the owner deferred its work on 2026-11-12 until the judge has its own GitHub identity (#336) and metrics agents cannot set (#338). #366, the old handoff, closed on 2026-11-16 as not planned; lane state is kept by the lane coordinator, kore-lanes (the [Product Lanes Plan](18-product-lanes.md)).
 
 ### Work
 
@@ -142,12 +142,12 @@ Next: Merged: queue and escalation counting ([#707](https://github.com/corekraft
 
 ### Work
 
-- [ ] Run plan 7 (cohesive domain classes) through the loop as its first real
+- [ ] Run the [Cohesive Domain Classes Plan](7-cohesive-domain-classes.md) through the loop as its first real
       workload.
 
 ### Exit Criteria
 
-- The plan 7 conversions merge through the judge, and the flow report shows
+- The [Cohesive Domain Classes Plan](7-cohesive-domain-classes.md) conversions merge through the judge, and the flow report shows
   where the loop waited.
 
 ## Results

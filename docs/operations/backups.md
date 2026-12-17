@@ -1,9 +1,9 @@
 # Backups and Recovery Point Objective
 
 How retained data is protected and how Kore tells you when the protection is stale
-([ADR 0074](../domains/data-protection/decisions/0074-backup-freshness-row.md),
-[ADR 0029](../domains/data-protection/decisions/0029-local-export-and-restore.md),
-[ADR 0070](../domains/data-protection/decisions/0070-recovery-objectives-and-offline-ops-checks.md)).
+([Report backup freshness against the recovery point objective](../domains/data-protection/decisions/0074-backup-freshness-row.md),
+[Local export and restore of retained data](../domains/data-protection/decisions/0029-local-export-and-restore.md),
+[Declare recovery objectives and check upgrades offline](../domains/data-protection/decisions/0070-recovery-objectives-and-offline-ops-checks.md)).
 
 ## Target
 
@@ -45,14 +45,14 @@ change the `kore platform status` exit code.
 
 Restore into a fresh profile with `kore data restore --from <artifact> --environment local`,
 as described in [registry recovery](registry.md#restore-and-disaster-recovery)
-and ADR 0029. The restore time objective is measured by the opt-in spec
+and [Local export and restore of retained data](../domains/data-protection/decisions/0029-local-export-and-restore.md). The restore time objective is measured by the opt-in spec
 `npm run test:live:ops`, not assumed.
 
 ## vps
 
 **Planned.** The vps environment will back up its retained data on a schedule
-([ADR 0155](../domains/data-protection/decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md),
-with the rebuild in [ADR 0156](../decisions/0156-the-box-is-rebuilt-from-git-ghcr-and-backups-under-a-recovery-hold.md)).
+([Retained databases are backed up by a scheduled age-encrypted dump and restored only from the controller](../domains/data-protection/decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md),
+with the rebuild in [The box is rebuilt from git, GHCR and backups under a recovery hold](../decisions/0156-the-box-is-rebuilt-from-git-ghcr-and-backups-under-a-recovery-hold.md)).
 The backup job is not built yet. The controller's credential apply and prune are
 built dark behind `database-backups`, and both backup flags are off in every
 overlay, so nothing here runs until a live proof turns a flag on.
@@ -118,7 +118,7 @@ overlay, so nothing here runs until a live proof turns a flag on.
   agree with the digest and size the job recorded for the object it uploaded, it
   is under 24 hours old, and a restore drill has passed in the append-only drill
   evidence younger than 30 days. The rule reads the freshness record and the
-  drill evidence only, never the target object (ADR 0155). A stale or interim record never passes a gate.
+  drill evidence only, never the target object ([Retained databases are backed up by a scheduled age-encrypted dump and restored only from the controller](../domains/data-protection/decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md)). A stale or interim record never passes a gate.
 - **Restore.** Only from the controller, with `kore data restore --environment vps --from <object>`.
   It pulls the object with the controller's read credential and decrypts it locally.
   It refuses a non-empty database without `--overwrite-data --yes`, and it refuses

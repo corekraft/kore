@@ -2,9 +2,9 @@
 
 When one product asks another for a capability, the request carries a contract
 test at the boundary. This page states how that test is written, owned, run and
-closed. The decision is [ADR 0192](../decisions/0192-work-is-shaped-as-decision-contract-flagged-implementation-live-proof-and-activation.md);
+closed. The decision is [Work is shaped as decision, contract, flagged implementation, live proof and activation](../decisions/0192-work-is-shaped-as-decision-contract-flagged-implementation-live-proof-and-activation.md);
 the graph decisions in
-[plan 18](../../infra/plans/18-product-lanes.md#graph-and-running-decisions-2026-11-28-grilling)
+the [Product Lanes Plan](../../infra/plans/18-product-lanes.md#graph-and-running-decisions-2026-11-28-grilling)
 record the reasons. A **contract test** is defined in the
 [context map](../domains/context-map.md#work-graph).
 
@@ -27,8 +27,8 @@ record the reasons. A **contract test** is defined in the
 `tools/<pkg>/integration/contracts/<requester>/` belongs to the requester. The
 owned-paths rule, which enforces that ownership and says how a domain's charter
 lists its own folder, is the domains topic's work
-([plan 18](../../infra/plans/18-product-lanes.md#step-4-product-map-and-domain-charters),
-[ADR 0193](../decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md)).
+([Product Map and Domain Charters, in the Product Lanes Plan](../../infra/plans/18-product-lanes.md#step-4-product-map-and-domain-charters),
+[Each domain keeps its own charter, capabilities, glossary and ADRs](../decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md)).
 This page states the convention and does not add that check. The
 [context map](../domains/context-map.md) names each product's contract tests
 as its own.

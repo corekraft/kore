@@ -5,7 +5,7 @@ expected-outcome: The guardrail replay of role-no-merge between the refs before 
 measurement: harness guardrail replay --rule role-no-merge --old 613936c7 --new 898af688 --since 2026-11-15 examined 17259 recorded calls and listed none (empty, changed 0). Evidence comment on PR 1023.
 safety-pattern: dark-launched
 date: 2026-11-18
-parent: 0022
+parent: #964
 issue: https://github.com/corekraft/kore/issues/1126
 outcome: confirmed
 ---

@@ -1,0 +1,86 @@
+{{- if .Values.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: signin-sweep
+  namespace: {{ .Values.namespace }}
+  annotations: {"argocd.argoproj.io/sync-wave": "3"}
+data:
+  sweep.sh: |
+    #!/bin/sh
+    set -u
+    NS={{ .Values.namespace }}
+    TTL={{ .Values.ttlSeconds }}
+    failed=0
+    cutoff=$(date -u -d @$(( $(date +%s) - TTL )) +%Y-%m-%dT%H:%M:%SZ) || { echo 'cannot compute the cutoff'; exit 1; }
+    users=$(kubectl -n "$NS" get users.user.keycloak.m.crossplane.io -o jsonpath='{range .items[*]}{.metadata.name}{"|"}{.metadata.creationTimestamp}{"\n"}{end}') || { echo 'cannot list Users'; exit 1; }
+    NL=$(printf '\nx')
+    NL=${NL%x}
+    IFS=$NL
+    for line in $users; do
+      IFS='|'
+      set -- $line
+      IFS=$NL
+      name=$1
+      created=$2
+      [ -n "$name" ] || continue
+      if [ "$created" != "$cutoff" ] && [ "$(printf '%s\n%s\n' "$created" "$cutoff" | sort | head -1)" = "$created" ]; then
+        echo "removing $name: created before the TTL"
+        kubectl -n "$NS" delete users.user.keycloak.m.crossplane.io "$name" --wait=false || failed=1
+        kubectl -n "$NS" delete secret signin-test-password --wait=false --ignore-not-found || failed=1
+      else
+        echo "keeping $name: created inside the TTL"
+      fi
+    done
+    case "$users" in
+      *signin-check-proof\|*) ;;
+      *)
+        echo "no User remains; removing the password Secret if one is left"
+        kubectl -n "$NS" delete secret signin-test-password --wait=false --ignore-not-found || failed=1
+        ;;
+    esac
+    if [ "$failed" != 0 ]; then
+      echo "a delete failed; the sweep finished the rest and now fails"
+      exit 1
+    fi
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: signin-sweep
+  namespace: {{ .Values.namespace }}
+  annotations: {"argocd.argoproj.io/sync-wave": "3"}
+spec:
+  schedule: {{ .Values.sweepSchedule | quote }}
+  concurrencyPolicy: Forbid
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      activeDeadlineSeconds: 300
+      template:
+        spec:
+          serviceAccountName: signin-test-sweeper
+          restartPolicy: Never
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65532
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: sweep
+              image: {{ .Values.kubectlImage | quote }}
+              command: ["/bin/sh", "/sweep/sweep.sh"]
+              volumeMounts:
+                - name: sweep
+                  mountPath: /sweep
+                  readOnly: true
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+          volumes:
+            - name: sweep
+              configMap:
+                name: signin-sweep
+{{- end }}

@@ -1,0 +1,134 @@
+# Flag service
+
+The flag service is the second Kore app. It holds the state of each app flag in
+Postgres tables and answers through an API and OFREP. It is a Kotlin BFF with no
+frontend.
+
+The service is dark-launched. No environment runs it. No app reads it.
+
+[Feature flagging is a service with an API and database tables](../../docs/domains/app-flags/decisions/0291-feature-flagging-is-a-service-with-an-api-and-database-tables.md)
+holds the decision. The paths and table names come from that ADR.
+
+## Calls
+
+All writes need the header `Idempotency-Key`. A stage change needs `base_revision`.
+Each call needs the header `Authorization: Bearer <key>`. Each call that changes state needs a `reason`, which `changes` records.
+
+| Call                                                 | Role                                                 |
+| ---------------------------------------------------- | ---------------------------------------------------- |
+| `PUT /api/v1/apps/{app}/flags/{flag}`                | `platform-agent`                                     |
+| `GET /api/v1/apps/{app}/flags`                       | `platform-agent`, `lane-agent`, `operator`, `reader` |
+| `GET /api/v1/apps/{app}/flags/{flag}`                | `platform-agent`, `lane-agent`, `operator`, `reader` |
+| `GET /api/v1/apps/{app}/flags/{flag}/history`        | `platform-agent`, `lane-agent`, `operator`, `reader` |
+| `POST /api/v1/apps/{app}/flags/{flag}/stage-records` | `platform-agent`                                     |
+| `PUT /api/v1/apps/{app}/flags/{flag}/audience`       | `platform-agent`                                     |
+| `POST /api/v1/apps/{app}/flags/{flag}/advance`       | `platform-agent`                                     |
+| `POST /api/v1/apps/{app}/flags/{flag}/return`        | `platform-agent`, `lane-agent`, `operator`           |
+| `POST /ofrep/v1/evaluate/flags/{key}`                | `app`, for its own flags                             |
+
+The role table in the ADR is the only role list. The audience call is the sixth call.
+
+The list call answers `{app, flags}`. Each flag has the fields of the read call, sorted by flag name.
+The history call answers each change of one flag in order, with `kind`, `at`, `actor`, `role`,
+`reason`, `proof` (an object, or `null`), `from_stage` and `to_stage`. It holds no subject.
+The ADR makes `advance` refuse a flag with no audience, and the audience has its own path.
+
+Every refusal has the shape `{code, message, retry, detail}`.
+
+## Roles file
+
+`src/main/resources/roles.yaml` holds one row for each caller key. A row has `actor`,
+`role` and `key_sha256`. The role is `platform-agent`, `lane-agent`, `operator`, `reader` or
+`app`. A row with the role `app` also names its `app`. A row with the role reader names no app. It reads the three read calls of every app and writes nothing.
+
+`key_sha256` is the SHA-256 of the key in lower-case hex, and never the key. The service
+refuses a caller that has no row. A header never grants a role.
+
+At start-up the service refuses to start on a row with a missing `actor`, `role` or
+`key_sha256`, a `key_sha256` that is not 64 lower-case hex characters, or a `key_sha256`
+that another row has too. The message names the row by its `actor`, or by its position
+when `actor` is missing. The file in the
+repository has no row. On a local machine, set `FLAG_SERVICE_ROLES_FILE` to a file URL
+to use another file.
+
+## Tables
+
+Flyway makes four tables: `flags`, `audiences`, `changes` and `stage_records`. Run `gradle migrate`
+with the `PG*` variables set. `changes` and `stage_records` only accept inserts.
+
+## Image
+
+`mise run build-flag-service-image` writes `apps/flag-service/build/jib-image.tar`. It never pushes the image.
+
+## Test
+
+`mise run test-flag-service`. The tests start a Postgres with Testcontainers, so
+they need Docker.
+
+## Contract fixtures
+
+Three files in `src/test/resources/contract` hold recorded answers of the service
+for the staged flag `cockpit-look-first-title` of the app `undercurrent`. The flag has
+three changes: its declaration, a named user and its advance to stage 1.
+
+- `read-staged-flag.json` is the answer of the read call.
+- `history-staged-flag.json` is the answer of the history call.
+- `list-flags.json` is the answer of the list read.
+
+`ContractFixtureTest.kt` makes these answers through the service and compares them
+with the files. Each wall-clock time in an answer is replaced with `2027-01-01T00:00:00Z`
+before the comparison. A changed field fails the test, so a change of the service
+changes these files in the same pull request.
+
+`corekraft/undercurrent` reads these three files as its contract.
+
+The shared vectors for the three hard rules of a stage record are in `src/test/resources/hard-rule-vectors.json`, and `HardRuleVectorsTest.kt` checks their form.
+
+## Skeleton limits
+
+Each limit has a ticket.
+
+- A flag has stage 0 or stage 1. `advance` refuses stage 2 with `STAGE_NOT_NEXT`.
+  [#5994](https://github.com/corekraft/kore/issues/5994) tracks the other stages and calls.
+- Only the kind `staged` exists. `KIND_NOT_BUILT` refuses `boolean`.
+  [#5994](https://github.com/corekraft/kore/issues/5994) tracks it.
+- A proof sits inside the `advance` call. The `stage-records` call stores a stage record
+  in `stage_records`, but `advance` does not read it yet. The next change makes `advance`
+  read the stored record.
+- The hold mirror is not built ([#5990](https://github.com/corekraft/kore/issues/5990)).
+  The setting `flag-service.hold-gate` defaults to `closed`. Then `advance` and
+  `audience` refuse with `HOLD_UNKNOWN`, because both raise exposure. A return still
+  works. Set `none-built` only in a test or on a local machine.
+- A flag with `source: file` is a copy that does not serve. OFREP gives no answer for it.
+- The service keeps the last good answer of a flag for 15 minutes when the read fails.
+  After that, OFREP answers `GENERAL` with status 500, and the app reads the flag off.
+- The key of a caller comes from `roles.yaml`, as the SHA-256 of the key. The Keycloak
+  grant is [#5991](https://github.com/corekraft/kore/issues/5991). A bad or duplicate key
+  digest stops the start, as the Roles file section says.
+- The service record, the chart, the image and the platform flag are
+  [#5995](https://github.com/corekraft/kore/issues/5995).
+- The `history` call and the list read are built. Their tests are in
+  `HistoryTest.kt` and `ListTest.kt`.
+- The setting `FLAG_SERVICE_SUBJECT_KEY` holds the key of the subject hash and must have
+  32 characters at least. The request hash of an audience call holds the keyed reference
+  of the user and never the raw user.
+
+## Codes
+
+The refusal codes of ADR 0291 keep their names: `ROLE_REFUSED`, `REVISION_MISMATCH`,
+`FLAG_EXPIRED`, `STAGE_NOT_NEXT`, `HOLD_UNKNOWN`, `NO_CONFIRMED_RECORD`,
+`SOURCE_REFUSED`, `AUDIENCE_INCOMPLETE` and `RETURN_NOT_BACK`.
+
+The skeleton adds these codes. The ADR has no name for them:
+
+- `KEY_MISSING`, `KEY_UNKNOWN`, `IDEMPOTENCY_KEY_REQUIRED`, `IDEMPOTENCY_CONFLICT`,
+  `BODY_INVALID`, `FIELD_MISSING`, `FIELD_INVALID` and `REASON_REQUIRED` describe a
+  bad call.
+- `FLAG_NOT_FOUND` and `FLAG_EXISTS` describe the flag.
+- `SOURCE_IS_FILE` refuses a change to a copy that does not serve.
+- `AUDIENCE_END_INVALID` refuses an end time that is past or more than 30 days away.
+- `KIND_NOT_BUILT` refuses `boolean`.
+
+`NO_CONFIRMED_RECORD` covers an incomplete proof and a proof of another digest. The
+field `detail.problem` tells them apart. The inline proof stays until `advance` reads
+the stored stage record.

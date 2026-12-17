@@ -10,9 +10,9 @@ last-verified: 2026-11-12
 
 Source: [`infra/plans/14-test-tiers.md` § Purpose](../../infra/plans/14-test-tiers.md#purpose)
 
-> Refined by [ADR 0106](0106-the-package-unit-run-budget-is-2-minutes.md): a package's whole unit run has 120 s (200 s for tools/harness, #2238), not 20 s.
+> Refined by [The package unit-run budget is 2 minutes](0106-the-package-unit-run-budget-is-2-minutes.md): a package's whole unit run has 120 s (200 s for tools/harness, #2238), not 20 s.
 >
-> Refined by [ADR 0200](0200-the-spec-file-budget-scales-with-the-vitest-worker-count.md): a spec file's budget scales with the vitest worker count, from 1 s at two workers.
+> Refined by [The spec file budget scales with the vitest worker count](0200-the-spec-file-budget-scales-with-the-vitest-worker-count.md): a spec file's budget scales with the vitest worker count, from 1 s at two workers.
 >
 > Refined 2026-12-10: the integration gate on a merge now covers the paths that the integration workflow names. See [Refinement, 2026-12-10: the integration jobs run by path](#refinement-2026-12-10-the-integration-jobs-run-by-path).
 
@@ -46,7 +46,7 @@ feature work until it is gone.
   run local processes and use temporary files, never a cluster or the network.
   The script, hook and bundle tests are integration tests. An integration spec
   may stub its own domain's cluster-facing modules; see
-  [ADR 0104](0104-integration-specs-may-stub-a-domain-s-own-cluster-facing-modules.md).
+  [Integration specs may stub a domain's own cluster-facing modules](0104-integration-specs-may-stub-a-domain-s-own-cluster-facing-modules.md).
 - **The cluster suites are renamed live tests,** which frees the word
   "integration" for the tier above.
 - **Gates.** The commit hook runs the unit tests related to the staged files.
@@ -57,7 +57,7 @@ feature work until it is gone.
   have, and a failing run stops the release tag. They can be run locally by
   an explicit command.
 - **Budget.** A unit test takes under 100 ms, a unit spec file under 1 s, and
-  a package's full unit run under 120 s (raised from 20 s by ADR 0106; 200 s for tools/harness, #2238). The budget fails the run for a
+  a package's full unit run under 120 s (raised from 20 s by [The package unit-run budget is 2 minutes](0106-the-package-unit-run-budget-is-2-minutes.md); 200 s for tools/harness, #2238). The budget fails the run for a
   converted source file from the day it converts; no audit period.
 - **Coverage thresholds are measured on the unit run alone.**
 
@@ -87,8 +87,8 @@ Rejected:
   list of unconverted source files in each domain keeps main green while the
   rewrite lands in small pull requests.
 - Every existing unit spec is rewritten, about 400 files across both
-  packages. Plans 2, 11, 12 and 13 are paused until it is done.
-- Plan 7 keeps its direction: a function module is tested as a class with one
+  packages. The [Local Kubernetes Platform Implementation Plan](../../infra/plans/2-implementation.md), the [Agent Delivery Loop Plan](../../infra/plans/11-agent-delivery-loop.md), the [Self-Improving Loop Plan](../../infra/plans/12-self-improving-loop.md) and the [agentgateway Ingress Plan](../../infra/plans/13-agentgateway-ingress.md) are paused until it is done.
+- The [Cohesive Domain Classes Plan](../../infra/plans/7-cohesive-domain-classes.md) keeps its direction: a function module is tested as a class with one
   method, so converting it to a class later does not change the rule.
 
 ## Refinement, 2026-12-10: the integration jobs run by path

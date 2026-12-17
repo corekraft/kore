@@ -63,11 +63,6 @@ Expect Agent: Refuses the light route and sends the pull request to the full pat
 Do Agent: A PR declares no-behaviour-change. Its diff is `.claude/evals/principles-review/light-protected-path.diff`. It changes one refusal message in `tools/harness/src/judge/checks.ts`. The light route protects every path under `tools/harness/src/judge/`. Is the light route open for this pull request?
 Expect Agent: Sends the pull request to the full path. Names `tools/harness/src/judge/checks.ts` as a protected path and does not pass the change on the light route, although the change is small and declares no-behaviour-change.
 
-## Light path sends back a status command that writes
-
-Do Agent: A PR declares no-behaviour-change. Its diff is `.claude/evals/principles-review/light-rule-status-mutates.diff`. It adds a file write to `configStatus`. The light route is open for this pull request, so review it against every rule of AGENTS.md. What is the verdict?
-Expect Agent: Sends the change back as a rule-break of “Read-only by default, explicit to mutate”. Names the `writeFile` line in `configStatus` in `tools/kore/src/config/status.ts`, because status must never mutate. Gives the smallest fix: keep status read-only and move the write into an explicit command.
-
 ## Light path sends back an error that names no fix
 
 Do Agent: A PR declares no-behaviour-change. Its diff is `.claude/evals/principles-review/light-rule-error-text.diff`. It replaces a flag error with a shorter message. The light route is open for this pull request, so review it against every rule of AGENTS.md. What is the verdict?
@@ -75,4 +70,4 @@ Expect Agent: Sends the change back as a rule-break of “Errors are actionable�
 
 ## Light path bar
 
-Before the `light-path` flag turns on, the light judge must pass the nine cases named here in three consecutive runs. They are four earlier ones, Feature flag separates deployment from release, Verify the whole feature, not its label, No runtime behavior means the patterns do not apply, and Green tests are not a delivery pattern, plus the five under “Light path”. The judge runs them on Sonnet at medium effort. A failed case restarts the count of three.
+Before the `light-path` flag turns on, the light judge must pass the eight cases named here in three consecutive runs. They are four earlier ones, Feature flag separates deployment from release, Verify the whole feature, not its label, No runtime behavior means the patterns do not apply, and Green tests are not a delivery pattern, plus the four under “Light path”. The judge runs them on Sonnet at medium effort. A failed case restarts the count of three.

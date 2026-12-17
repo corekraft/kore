@@ -1,13 +1,13 @@
 ---
 status: active
-summary: The rule that code and config carry no comments, with its scope, its exemptions, the check that enforces it and the identity check that stands in for a live run, and the rule that text refers to things by name, not number.
+summary: The rule that code and config carry no comments, with its scope, its exemptions, the check that enforces it and the identity check that stands in for a live run, and the written forms of a canonical name.
 last-verified: 2026-12-01
 ---
 
 # Contributing
 
 [AGENTS.md](AGENTS.md) holds the principles for working here. This file holds
-the rule on code text and the rule on references.
+the rule on code text and the written forms of a canonical name.
 
 ## Code and config carry no comments
 
@@ -90,9 +90,11 @@ commits, per language. On a `no-behaviour-change` pull request the judge's
 precheck runs the identity check itself, and a path it proves identical needs no
 live run.
 
-## Refer to things by name, not number
+## Everything has a canonical name
 
-A number tells a reader nothing. Name each ADR, plan, plan step, idea, issue and
+This section gives the written forms of the principle
+[Everything has a canonical name](docs/principles/platform/everything-has-a-canonical-name.md).
+Name each ADR, plan, plan step, idea, issue and
 pull request by its title, with a link.
 
 - Write
@@ -105,13 +107,15 @@ pull request by its title, with a link.
   number.
 - An ADR name is its title without the `ADR nnnn:` prefix. A plan step name is
   the plan title and the step heading.
-- In a heading, a front matter summary, a commit subject, or an issue or pull
-  request title, write the name in words, with no link.
+- In a heading, a front matter text field such as a summary or a flag-reason, a
+  commit subject, or an issue or pull request title, write the name in words,
+  with no link.
 - In a code or config string, remove the reference unless the reader needs that
   document to act. A kept reference gives the title and the repository path.
 - Numbers stay in data: lines that tools read, such as `Refs #n` and
-  `Closes #n`, commit trailers, front matter fields, file names and URLs. They
-  also stay in code, in quotes and in append-only records.
+  `Closes #n`, commit trailers, front matter lists of numbers such as
+  `decided-by`, file names and URLs. They also stay in code, in quotes and in
+  append-only records.
 
 New text follows this rule now. Old text keeps its numbers until the
 [Canonical References Plan](infra/plans/22-canonical-references.md) changes it.

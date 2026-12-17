@@ -11,6 +11,8 @@ vi.mock("./commands-infra.js", () => ({
 vi.mock("./commands-dns.js", () => ({ dnsCommand: vi.fn() }));
 vi.mock("./commands-delivery.js", () => ({
   evalCommand: vi.fn(),
+  appCheckCommand: vi.fn(),
+  n1Command: vi.fn(),
   appImagesCommand: vi.fn(),
   imagesCommand: vi.fn(),
 }));
@@ -18,6 +20,7 @@ vi.mock("./commands-ops.js", () => ({ opsCommand: vi.fn() }));
 vi.mock("./commands-policy.js", () => ({ policyCommand: vi.fn() }));
 vi.mock("./commands-local.js", () => ({
   localCommand: vi.fn(),
+  appSecretCommand: vi.fn(),
   registryCommand: vi.fn(),
   signerCommand: vi.fn(),
   secretsCommand: vi.fn(),
@@ -44,6 +47,16 @@ test("usage lists the stage-ledger copy under backup, with its environment flag"
   expect(usage).toContain("kore backup ledger-copy --environment <name>");
 });
 
+test("usage says --service narrows only the wait, and the backup job still dumps every database", () => {
+  const line = usage
+    .split("\n")
+    .find((candidate) => candidate.includes("kore data backup --environment"));
+  expect(line).toBeDefined();
+  expect(line).toContain(
+    "--service narrows only the wait; the job still dumps every database it is handed",
+  );
+});
+
 test("usage describes the validate warnings and the environment exemptionCheck mode", () => {
   expect(usage).toContain(
     "environment exemptionCheck: audit|enforce, unset reads as audit",
@@ -62,9 +75,27 @@ test("usage describes images copy-app: its two flags, the copy of the locked ima
   expect(line).toContain("--json");
 });
 
+test("usage describes images verify-release: the file, the trust subjects, the three causes, the exit status and --json", () => {
+  const line = usage
+    .split("\n")
+    .find((candidate) => candidate.includes("kore images verify-release"));
+  expect(line).toBeDefined();
+  expect(line).toContain("<file>");
+  expect(line).toContain("trust.subjects");
+  expect(line).toContain("bad signature");
+  expect(line).toContain("rejected digest");
+  expect(line).toContain("missing attestation");
+  expect(line).toContain("exits 1");
+  expect(line).toContain("--json");
+});
+
 test("usage shows both app-images entry forms: a Dockerfile image and a Jib image", () => {
   expect(usage).toContain("{name, context, dockerfile, carriesPlan}");
   expect(usage).toContain('{name, context, builder: "jib", carriesPlan}');
+});
+
+test('usage names the optional visibility "public" on an app-images entry, and that any other value is refused', () => {
+  expect(usage).toContain('an entry may declare visibility "public"');
 });
 
 test("usage does not mention the removed tunnel command", () => {
@@ -121,6 +152,15 @@ test("usage lists kore status read-only, and the validate --platform-claims chec
   );
 });
 
+test("usage describes platform digest-pr as read-only and shadow: it prints the body, opens no pull request, and needs its flag on", () => {
+  const line = usage
+    .split("\n")
+    .find((candidate) => candidate.includes("kore platform digest-pr"));
+  expect(line).toContain("--tag <vX.Y.Z>");
+  expect(line).toContain("opens no pull request");
+  expect(line).toContain("golden-path-digest-pr");
+});
+
 test("usage names platform render's --offline mode and says it contacts no cluster", () => {
   expect(usage).toContain(
     "kore platform status|render [--environment <name>] [--output <directory>] [--json] [--offline]",
@@ -152,4 +192,11 @@ test("usage names the read-only fetch-lock action with its output and commit fla
   expect(usage).toContain(
     "kore local fetch-lock --output <platform-charts.lock.json> [--commit <sha>] [--json]",
   );
+});
+
+test("usage names app-secret, its four flags, and that its value comes on stdin and never in a flag", () => {
+  expect(usage).toContain(
+    "kore app-secret --environment <name> --service <name> --entry <org>/<service>/<key> --name <file name>",
+  );
+  expect(usage).toContain("the value comes on stdin, never in argv");
 });

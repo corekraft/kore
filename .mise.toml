@@ -16,6 +16,8 @@ crane = "0.22.1"
 promtool = "3.16.0"
 trufflehog = "3.99.7"
 osv-scanner = "2.7.0"
+syft = "1.57.2"
+grype = "0.122.1"
 semgrep = "1.182.1"
 actionlint = "1.7.12"
 zizmor = "1.31.1"
@@ -67,6 +69,22 @@ run = "node --test templates/static-frontend/test/flags.spec.js"
 description = "Run the flag specs of the kotlin-bff template that the static frontend flag endpoint touches: the reader, the controller unit spec and the route spec, under pinned Gradle and Java"
 run = "mise exec java@temurin-21.0.13.1+2.0.LTS gradle@9.9.1 -- gradle --no-daemon -p templates/kotlin-bff test --tests 'dev.kore.bff.flags.FlagReaderTest' --tests 'dev.kore.bff.flags.FlagsControllerTest' --tests 'dev.kore.bff.flags.FlagsRouteTest'"
 
+[tasks.test-flag-service]
+description = "Run the tests of the flag service under pinned Gradle and Java. Testcontainers starts a PostgreSQL pinned by digest, so it needs Docker"
+run = "mise exec java@temurin-25.0.2+10.0.LTS gradle@9.9.1 -- gradle --no-daemon -p apps/flag-service test"
+
+[tasks.build-flag-service-image]
+description = "Build the flag service image with Jib under pinned Gradle and Java, as the tar file apps/flag-service/build/jib-image.tar. It pulls the base image from ghcr.io and never pushes the image or signs it"
+run = "mise exec java@temurin-25.0.2+10.0.LTS gradle@9.9.1 -- gradle --no-daemon -p apps/flag-service jibBuildTar"
+
+[tasks.test-integration-flag-service-image]
+description = "Run the config spec of the flag service image: its Jib plugin, base image, user, main class and build task, and that no task, workflow or chart pushes or deploys it. No cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/config/flag-service-image.spec.ts"
+
+[tasks.test-kotlin-bff-app-flags]
+description = "Run the app flag specs of the kotlin-bff template: the memory-only request path, the cold start that reads off, the missing entry and the stub OFREP server, under pinned Gradle and Java. No Docker and no network to a real service"
+run = "mise exec java@temurin-21.0.13.1+2.0.LTS gradle@9.9.1 -- gradle --no-daemon -p templates/kotlin-bff test --tests 'dev.kore.bff.flags.AppFlags*'"
+
 [tasks.test-kotlin-bff-contract]
 description = "Run the contract spec of the kotlin-bff template: the OpenAPI file in openapi/ must describe the /api routes the app serves, by path and method, and each documented response must match its status, content type and schema. Under pinned Gradle and Java, with no Docker"
 run = "mise exec java@temurin-21.0.13.1+2.0.LTS gradle@9.9.1 -- gradle --no-daemon -p templates/kotlin-bff test --tests 'dev.kore.bff.contract.BffContractTest'"
@@ -83,13 +101,89 @@ run = "KOTLIN_BFF_POSTGRES_TESTS=true mise exec java@temurin-21.0.13.1+2.0.LTS g
 description = "Lint each kotlin-bff migration with squawk at the pinned version. Every migration skips require-timeout-settings, because the migrate command's initSql sets lock_timeout and statement_timeout on each connection, so no migration file needs a SET line. V1 also skips the column type rules its Spring Session columns trip"
 run = 'mise install -q npm:squawk-cli && for m in templates/kotlin-bff/src/main/resources/db/migration/*.sql; do case "$m" in *V1__create_session_tables.sql) x="--exclude require-timeout-settings,ban-char-field,prefer-bigint-over-int,prefer-text-field";; *) x="--exclude require-timeout-settings";; esac; mise exec -- squawk $x "$m" || exit 1; done'
 
+[tasks.test-integration-service-env-secrets]
+description = "Run the integration spec of the golden-path-service-env-secrets flag alone: the ApplicationSet passes envSecrets only with the flag on, and the workload renders one ExternalSecret and one secretKeyRef per entry and refuses a key outside its service path. Renders with helm, no cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/config/golden-path-service-env-secrets-chart.spec.ts"
+
+[tasks.test-integration-sealed-secrets]
+description = "Run the integration spec of the sealed-secrets component alone: its flag, its chart and image pins, and its readiness. No cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/config/sealed-secrets-flag.spec.ts"
+
+[tasks.test-integration-backstage-after-config]
+description = "Run the integration spec of the backstage-after-config flag alone: the nonprod catalog loaded with the flag off and on, and the install order. No cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/config/backstage-after-config.spec.ts"
+
+[tasks.test-integration-flag-service]
+description = "Run the integration spec of the flag-service platform flag alone: its manifest entry, its app-delivery prerequisite, and its off value in each overlay. No cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/config/flag-service-flag.spec.ts"
+
+[tasks.test-integration-cockpit-publish]
+description = "Run the integration spec of the agents role's cockpit publish timer alone: the flag gate, the ten-minute timer, the dispatch command and the refused-dispatch line. No cluster and no host"
+run = "npm --prefix tools/kore run test:integration -- integration/config/vps-agents-cockpit-publish.spec.ts"
+
+[tasks.test-integration-flag-service-charts]
+description = "Run the integration spec of the flag-service workload chart alone: its deployment, its service, its /api route alone, its secret reference, its hold gate, its probes and the portability check. The portability check renders with real helm, so it needs helm and no cluster or Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/flag-service-charts.spec.ts"
+
+[tasks.test-integration-environment-overlays]
+description = "Run the integration spec of the nonprod and prod overlays alone: the kore-local-tls values file of nonprod, and app-delivery off in both overlays. No cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/config/environment-overlays.spec.ts"
+
+[tasks.test-integration-app-subjects]
+description = "Run the integration specs of the app workflow subjects: the nonprod and prod image-policy lists, and the subjects that verify-release checks. No cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/config/environment-overlays-image-policy.spec.ts integration/config/release-verify-subjects.spec.ts"
+
+[tasks.test-nonprod-kore-local-tls-identity]
+description = "Render the platform-certificate chart for the kore-local-tls release of nonprod with helm, with and without the nonprod values file, and check the two renders are identical while acme-dns01 and acme-issuers are off. No cluster"
+run = "npm --prefix tools/kore run test:integration -- integration/platform/nonprod-kore-local-tls-identity.spec.ts"
+
 [tasks.test-integration-kotlin-bff-template]
 description = "Run the integration spec of the kotlin-bff template alone: its pins, the migrate command, the migration file and the squawk wiring. No cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/kotlin-bff-template.spec.ts"
 
+[tasks.test-external-gateway-static-listener]
+description = "Render the platform-config chart with real helm and check the external Gateway's static HTTPS listener and its wildcard Certificate, with external-gateway-static-listener on and off. An integration spec that needs helm, so it is given to pr evidence as a --test rather than run on a laptop"
+run = "npm --prefix tools/kore run test:integration -- integration/platform/gateway-external-static-listener.spec.ts"
+
 [tasks.test-golden-path-bff-no-tokens-chart]
 description = "Render the golden-path charts with real helm and check that the no-tokens setting reaches the BFF only while sign-in is on. An integration spec that needs helm, so it is given to pr evidence as a --test rather than run on a laptop"
 run = "cd tools/kore && npx vitest run --config vitest.integration.config.ts integration/config/golden-path-bff-no-tokens-chart.spec.ts"
+
+[tasks.test-golden-path-record-organization-host-chart]
+description = "Render the golden-path-delivery chart with real helm and the arguments goldenPathArgs returns, and check that nonprod gets the platform organization host and local keeps the record organization host. An integration spec that needs helm, so it is given to pr evidence as a --test rather than run on a laptop"
+run = "cd tools/kore && npx vitest run --config vitest.integration.config.ts integration/config/golden-path-record-organization-host-chart.spec.ts"
+
+[tasks.test-epyc-ingress]
+description = "Render the kore-epyc ingress proxy config with ansible-playbook, offline: the flag gate, the SNI routes, the port-80 refusal, the node-port and interface refusals and the task gate. No cluster and no host change"
+run = "cd tools/kore && npx vitest run --config vitest.integration.config.ts integration/config/vps-epyc-ingress.spec.ts"
+
+[tasks.test-golden-path-ghcr-pull-chart]
+description = "Render the golden-path charts with real helm and check that app-image-ghcr-pull gives a released service its ghcr.io digest and no pull secret, and that the catalog and overlays keep it off. An integration spec that needs helm, so it is given to pr evidence as a --test rather than run on a laptop"
+run = "cd tools/kore && npx vitest run --config vitest.integration.config.ts integration/config/golden-path-ghcr-pull-chart.spec.ts integration/config/app-image-ghcr-pull-flag.spec.ts"
+
+[tasks.test-golden-path-app-migrations-chart]
+description = "Render the golden-path delivery and workload charts with real helm and check that appMigrations gives a listed service its migrate Job from the ghcr.io digest image of its release file, gives no other service a Job, and leaves every render unchanged while it is absent. An integration spec that needs helm, so it is given to pr evidence as a --test rather than run on a laptop"
+run = "cd tools/kore && npx vitest run --config vitest.integration.config.ts integration/config/golden-path-app-migrations-chart.spec.ts"
+
+[tasks.test-golden-path-excluded-services-chart]
+description = "Render the golden-path delivery chart with real helm and check that excludedServices puts each name in the NotIn list of the ApplicationSet selector for both generators, keeps undercurrent held back only while undercurrentDelivery is off, and leaves every render unchanged while it is absent. An integration spec that needs helm, so it is given to pr evidence as a --test rather than run on a laptop"
+run = "cd tools/kore && npx vitest run --config vitest.integration.config.ts integration/config/golden-path-excluded-services-chart.spec.ts"
+
+[tasks.test-golden-path-route-external-parent-chart]
+description = "Render the golden-path charts with real helm and check that the shared route names https-platform of the external Gateway as a second parent only while app-route-external-parent hands it one, and that the catalog and overlays keep the flag off. An integration spec that needs helm, so it is given to pr evidence as a --test rather than run on a laptop"
+run = "cd tools/kore && npx vitest run --config vitest.integration.config.ts integration/config/golden-path-route-external-parent-chart.spec.ts"
+
+[tasks.test-golden-path-follow-main-chart]
+description = "Render the golden-path delivery chart with real helm and check that revision accepts a full commit sha or the exact word main, and refuses any other branch or tag. An integration spec that needs helm, so it is given to pr evidence as a --test rather than run on a laptop"
+run = "cd tools/kore && npx vitest run --config vitest.integration.config.ts integration/config/golden-path-follow-main-chart.spec.ts"
+
+[tasks.test-gateway-service-cluster-ip-render]
+description = "Render the kore-platform-config chart for nonprod and prod with real helm and check that the internal Gateway Service is a ClusterIP with no node port, and that no Service asks for a LoadBalancer. An integration spec that needs helm, so it is given to pr evidence as a --test rather than run on a laptop"
+run = "cd tools/kore && npx vitest run --config vitest.integration.config.ts integration/platform/gateway-service-cluster-ip-render.spec.ts"
+
+[tasks.test-golden-path-follow-proof-chart]
+description = "Render the golden-path delivery chart with real helm and check that revision accepts proof/<flag> on nonprod, refuses it on prod, and refuses any other branch or tag. An integration spec that needs helm, so it is given to pr evidence as a --test rather than run on a laptop"
+run = "cd tools/kore && npx vitest run --config vitest.integration.config.ts integration/config/golden-path-follow-proof-chart.spec.ts"
 
 [tasks.test-integration]
 description = "Run the integration tier of tools/kore and tools/harness: real units together, no cluster. Not part of the default test run or the commit hook"
@@ -120,8 +214,26 @@ description = "Bundle the harness CLI into skills/bin/harness.mjs (a build outpu
 run = "npm --prefix tools/harness run build"
 
 [tasks.harness-test]
-description = "Run the harness unit tests with the coverage threshold"
-run = "npm --prefix tools/harness test"
+description = "Run the harness unit tests with the coverage threshold. Builds the harness bundle first, since the budget check runs it. Four workers, as the CI unit-harness job sets"
+env = { KORE_TEST_WORKERS = "4" }
+run = [
+  "npm --prefix tools/harness run build",
+  "npm --prefix tools/harness test",
+]
+
+[tasks.harness-test-sharded]
+description = "Run the harness unit tests as two shards, each with its own budget check, then merge the shards' coverage and check the same thresholds as harness-test. The merged coverage equals one unsharded harness-test run on the same commit. Four workers, as the CI unit-harness job sets"
+env = { KORE_TEST_WORKERS = "4" }
+run = [
+  "npm --prefix tools/harness run build",
+  "rm -rf tools/harness/test-results/blob",
+  "KORE_UNIT_SHARD=1/2 npm --prefix tools/harness run test:unit:shard",
+  "KORE_UNIT_REPORT=test-results/unit-1.json npm --prefix tools/harness run test:budget",
+  "KORE_UNIT_SHARD=2/2 npm --prefix tools/harness run test:unit:shard",
+  "KORE_UNIT_REPORT=test-results/unit-2.json npm --prefix tools/harness run test:budget",
+  "npm --prefix tools/harness run test:unit:merge",
+  "npm --prefix tools/harness run test:specs",
+]
 
 [tasks.harness-lint]
 description = "Typecheck and lint the harness with warnings denied"
@@ -190,6 +302,8 @@ run = [
   "npm --prefix tools/kore run kore -- validate --environment local",
   "npm --prefix tools/kore run kore -- validate --environment managed-example",
   "npm --prefix tools/kore run kore -- validate --environment vps",
+  "npm --prefix tools/kore run kore -- validate --environment nonprod",
+  "npm --prefix tools/kore run kore -- validate --environment prod",
 ]
 
 [tasks.validate-tofu]
@@ -219,7 +333,7 @@ run = ["promtool check rules infra/observability/config/files/flagged-rules/coll
 description = "Scan git history and tracked files for secrets with TruffleHog (verification needs network); .kore/ and SOPS ciphertext are excluded. A pull request's history scan reads only its own commits; any other run reads the history of the checked-out commit, never every branch (tools/kore/scripts/secret-history.sh, ADR 0197)"
 run = [
   "tools/kore/scripts/secret-history.sh --results=verified,unknown,unverified --exclude-paths=.trufflehog-exclude --no-update --fail --no-color",
-  "git ls-files -z -- ':!CHANGELOG.md' | xargs -0 trufflehog filesystem --results=verified,unknown,unverified --exclude-paths=.trufflehog-exclude-tree --no-update --fail --no-color",
+  "git ls-files -z -- ':!CHANGELOG.md' ':!infra/catalog/semconv/model/url/registry.yaml' | xargs -0 trufflehog filesystem --results=verified,unknown,unverified --exclude-paths=.trufflehog-exclude-tree --no-update --fail --no-color",
 ]
 
 [tasks.scan-vulns]
@@ -244,8 +358,16 @@ run = ["actionlint .github/workflows/check.yml .github/workflows/evidence.yml .g
 
 [tasks.scan-dockerfiles]
 description = "Lint Dockerfiles with hadolint"
-run = "hadolint apps/reference/Dockerfile templates/static-frontend/Dockerfile images/backstage/Dockerfile images/kore-backup/Dockerfile images/canary-prober/Dockerfile"
+run = "hadolint apps/reference/Dockerfile templates/static-frontend/Dockerfile images/backstage/Dockerfile images/kore-backup/Dockerfile images/canary-prober/Dockerfile images/uptime-publisher/Dockerfile"
 
 [tasks.scan]
 description = "Run every security and quality scan"
 depends = ["scan-secrets", "scan-vulns", "scan-sast-test", "scan-sast", "scan-sast-audit", "scan-workflows", "scan-dockerfiles", "lint-kotlin-bff-migrations"]
+
+[tasks.test-opa-signin-test-user]
+description = "Run the Rego tests of the sign-in test user admission guard against the policy file it ships"
+run = "opa test --v0-compatible infra/charts/signin-test-user/files -v"
+
+[tasks.test-integration-signin-test-user-sweeper]
+description = "Run the sign-in test user sweeper spec that spawns the sweeper script under stub commands. It starts a process, so it belongs to the integration tier, not the unit tier"
+run = "npm --prefix tools/kore run test:integration -- integration/signin-test-user-sweeper-run.spec.ts"

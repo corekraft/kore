@@ -45,14 +45,14 @@ No transcript text is quoted.
 
 ## Owner decisions (2026-11-20, decided)
 
-1. **The guard freeze stays** (ADRs 0091, 0101 and 0123). No new guard rule,
+1. **The guard freeze stays** ([Containment comes from identities and a sandbox, not role guards](../domains/factory/decisions/0091-containment-comes-from-identities-and-a-sandbox-not-role-guards.md), [Harness developer tools may make deterministic steps tools; the freeze covers guards](../domains/factory/decisions/0101-harness-developer-tools-may-make-deterministic-steps-tools-the-freeze-covers-guards.md) and [The main session waits and sends through harness tools, not guards](../domains/factory/decisions/0123-the-main-session-waits-and-sends-through-harness-tools-not-guards.md)). No new guard rule,
    audit mode included. That rules out a warning on raw herdr sends, on a bare
    `gh pr merge` or on heredoc edits. This drops the guards first proposed in
    findings 1 and 3.
 2. **No `--override` or `--accept` on `judge merge` in this retro.** If one is
    wanted later, it needs its own proposal and ADR. This drops the `--waive`
    flag first proposed in finding 1.
-3. **The ADR refining ADR 0124 is held** until the finding 5a rerun shows the
+3. **The ADR refining [The main-session figures are recorded behind a flag, for the repository's own scans](../domains/factory/decisions/0124-the-main-session-figures-are-recorded-behind-a-flag-for-the-repository-s-own-scans.md) is held** until the finding 5a rerun shows the
    size of the double count (finding 5b).
 4. **Opus for the 2026-11-20 retro writers** was a special case the owner
    chose. It is not an issue, and no saving is proposed for it.
@@ -62,7 +62,7 @@ No transcript text is quoted.
 
 The grill raised two more owner questions:
 
-- **The bare-herdr question parked in ADR 0123** stays parked there, under
+- **The bare-herdr question parked in [The main session waits and sends through harness tools, not guards](../domains/factory/decisions/0123-the-main-session-waits-and-sends-through-harness-tools-not-guards.md)** stays parked there, under
   that ADR. This retro does not resolve it.
 - **The live ruleset bypass actor** was conditional on the live ruleset
   having one. The live read (`gh api repos/corekraft/kore/rulesets/26788821`)
@@ -83,7 +83,7 @@ merges (`runMerge`, `tools/harness/src/cli/judge-merge-commands.ts:107`). A
 bare `gh pr merge` skips only that re-run, which is a harness convention. The
 main session keeps `gh pr merge` on purpose: it has no role, and
 `tools/harness/src/hook/guard-role-delivery.ts:4` leaves the command to it.
-ADR 0109 notes that `--match-head-commit` still refuses a head nobody approved.
+[The judge approves a pull request through its own tool before it merges](../domains/factory/decisions/0109-the-judge-approves-a-pull-request-through-its-own-tool-before-it-merges.md) notes that `--match-head-commit` still refuses a head nobody approved.
 
 Counts:
 
@@ -118,7 +118,7 @@ journal shows no `local up` between opening and merge for #1298 or #1269, and
 #1376 merged after the last `local up` of 2026-11-19. A live run from another
 checkout or from CI is not ruled out. This non-zero count is a finding in
 itself: a merge past a failing precheck must never stand in for that live run,
-or for flag-activation proof (ADR 0127).
+or for flag-activation proof ([An owner waiver recorded in an outcome counts as proof for a flag](../domains/evidence-activation/decisions/0127-an-owner-waiver-recorded-in-an-outcome-counts-as-proof-for-a-flag.md)).
 
 **Live ruleset.** The live ruleset has a user bypass actor (see the owner
 decisions above). So the first draft's claim that a bare merge bypasses no
@@ -142,7 +142,7 @@ the `pattern-mismatch` share of the figure (26 of 33 today) falls.
 **Metric.** `outcomes.reverts.rate`, as a guard only: merges past a failing
 precheck must not start reverting. Window 30 days.
 
-**Safety pattern.** no-behaviour-change (ADR 0099)
+**Safety pattern.** no-behaviour-change ([The judge precheck treats developer tooling as no behaviour change](../domains/factory/decisions/0099-the-judge-precheck-treats-developer-tooling-as-no-behaviour-change.md))
 
 **Already filed.** None.
 
@@ -178,7 +178,7 @@ The `pr open` warning from the first draft is dropped: no PR exists at
 version is deferred.
 
 This is the one finding to file as an idea. Its window opens in sequence after
-ideas 0010 and 0026 (ADR 0119), which move the same failures and have no
+ideas 0010 and 0026 ([Each harness idea is measured on a primary metric only it moves](../domains/factory/decisions/0119-each-harness-idea-is-measured-on-a-primary-metric-only-it-moves.md)), which move the same failures and have no
 recorded outcome yet.
 
 **Hypothesis.** If `pr check` names the patterns that match, writers declare
@@ -201,8 +201,8 @@ patterns.
 
 AGENTS.md requires every agent message to carry a sender line written by a
 harness command. Idea 0021 chose `session send` with wrapped-message
-confirmation behind the `signed-main-sends` flag. ADR 0123 says ideas 0019 to
-0021 add no guard rule, and ADR 0120 says the same of the bare-herdr gap.
+confirmation behind the `signed-main-sends` flag. [The main session waits and sends through harness tools, not guards](../domains/factory/decisions/0123-the-main-session-waits-and-sends-through-harness-tools-not-guards.md) says ideas 0019 to
+0021 add no guard rule, and [Recommended decisions go to an advisor, reserved decisions to the owner](../domains/factory/decisions/0120-recommended-decisions-go-to-an-advisor-reserved-decisions-to-the-owner.md) says the same of the bare-herdr gap.
 
 The flag turned on in the local overlay at 2026-11-17T19:06:42-07:00
 (2026-11-18T02:06:42Z, #1100), seven minutes before the window opened. So
@@ -230,7 +230,7 @@ ideas 0021 and 0035, so it stays theirs and is not a new idea.
 
 **Safety pattern.** no-behaviour-change
 
-**Already filed.** Yes: 0021, 0030 and 0035. ADRs 0123 and 0120 rule out a
+**Already filed.** Yes: 0021, 0030 and 0035. [The main session waits and sends through harness tools, not guards](../domains/factory/decisions/0123-the-main-session-waits-and-sends-through-harness-tools-not-guards.md) and [Recommended decisions go to an advisor, reserved decisions to the owner](../domains/factory/decisions/0120-recommended-decisions-go-to-an-advisor-reserved-decisions-to-the-owner.md) rule out a
 guard.
 
 ## 4. The scan stops counting the spawn brief as a correction (split: 4a now, 4b deferred)
@@ -256,7 +256,7 @@ guard.
     is required free text.
   - Rendering changes what a pane is told, so it is not
     `no-behaviour-change`.
-  - It must not conflict with ADR 0121's small judgment brief.
+  - It must not conflict with [The Orchestrator is a tick with judgment panes](../domains/factory/decisions/0121-the-orchestrator-is-a-tick-with-judgment-panes.md)'s small judgment brief.
   - Any warning about a restated rule stays a `session spawn` warning, never a
     guard.
 
@@ -266,7 +266,7 @@ briefs restate rules.
 
 **Metric.** None in the flow report. 4a is measured by the scan's line-7
 correction-cluster count. 4b would need its own primary, because
-`metrics.tokensPerIdea` is shared (ADR 0119).
+`metrics.tokensPerIdea` is shared ([Each harness idea is measured on a primary metric only it moves](../domains/factory/decisions/0119-each-harness-idea-is-measured-on-a-primary-metric-only-it-moves.md)).
 
 **Safety pattern.** no-behaviour-change (4a)
 
@@ -285,10 +285,10 @@ needs). It does not cover the scan.
   applies the window, and ran out of heap at 4 GB this run.
 - **Overlapping starts both count (ledger).** Two `retro.main-session` events
   from 2026-11-17 cover the same span from different starts, 07:00Z and
-  12:52:40Z. ADR 0124 sums both by design: a window is its start.
+  12:52:40Z. [The main-session figures are recorded behind a flag, for the repository's own scans](../domains/factory/decisions/0124-the-main-session-figures-are-recorded-behind-a-flag-for-the-repository-s-own-scans.md) sums both by design: a window is its start.
 - **Not a bug: the 2026-11-20 events.** The six `retro.main-session` events of
-  2026-11-20 share one `windowStart`, and ADR 0124 counts them once. The flag
-  being on in the local overlay is the owner's activation. ADR 0124's summary,
+  2026-11-20 share one `windowStart`, and [The main-session figures are recorded behind a flag, for the repository's own scans](../domains/factory/decisions/0124-the-main-session-figures-are-recorded-behind-a-flag-for-the-repository-s-own-scans.md) counts them once. The flag
+  being on in the local overlay is the owner's activation. [The main-session figures are recorded behind a flag, for the repository's own scans](../domains/factory/decisions/0124-the-main-session-figures-are-recorded-behind-a-flag-for-the-repository-s-own-scans.md)'s summary,
   "off in every overlay", is stale: a doc fix, not a finding.
 
 **Proposed change.**
@@ -298,7 +298,7 @@ needs). It does not cover the scan.
   plain developer-tooling PR with `--idea none`. This also fixes the heap
   failure.
 - **5b, held.** Merge overlapping windows at report time, and record only
-  under an explicit flag. Both change ADR 0124, so they wait on the refining
+  under an explicit flag. Both change [The main-session figures are recorded behind a flag, for the repository's own scans](../domains/factory/decisions/0124-the-main-session-figures-are-recorded-behind-a-flag-for-the-repository-s-own-scans.md), so they wait on the refining
   ADR, which owner decision 3 holds until the 5a rerun shows the double count.
   The ledger is append-only, so any fix is a report-time rule.
 
@@ -337,7 +337,7 @@ of the main session's poll minutes should leave it.
 
 The role's `tools:` line cannot say which Bash commands `role-read-only`
 blocks: every read-only role has Bash, and the blocks come from the regex
-guard, which ADR 0091 calls a hint. Reading a free-text brief at spawn would
+guard, which [Containment comes from identities and a sandbox, not role guards](../domains/factory/decisions/0091-containment-comes-from-identities-and-a-sandbox-not-role-guards.md) calls a hint. Reading a free-text brief at spawn would
 itself be a new guard, and the freeze rules that out (owner decision 1).
 
 **Proposed change.** No code. A count table as a follow-up inside this doc:

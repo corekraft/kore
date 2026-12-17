@@ -1,7 +1,7 @@
 # agentgateway data-plane series and the service key
 
 Finding for [#1514](https://github.com/corekraft/kore/issues/1514), under
-[#1510](https://github.com/corekraft/kore/issues/1510) and ADR 0174. It answers
+[#1510](https://github.com/corekraft/kore/issues/1510) and [The platform turns an app flag on from evidence it collected itself](../domains/evidence-activation/decisions/0174-the-platform-turns-an-app-flag-on-from-evidence-it-collected-itself.md). It answers
 which agentgateway data-plane series give request count, error ratio and
 latency per service or route, and whether any carries the service key.
 
@@ -13,7 +13,7 @@ renders only with the metrics flag on). The fix is unverified until the
 coordinator reruns the live proof after merge.** Each claim the live run did not check is
 marked **unverified**. The coordinator runs the queries in "Live query" and
 records the answers in "Live result" before the evidence set grows past
-availability (ADR 0174).
+availability ([The platform turns an app flag on from evidence it collected itself](../domains/evidence-activation/decisions/0174-the-platform-turns-an-app-flag-on-from-evidence-it-collected-itself.md)).
 
 ## Verified in the repository
 
@@ -40,7 +40,7 @@ availability (ADR 0174).
 - Each golden-path service's HTTPRoute is named `<service>-shared` on the shared
   route (see the live result below), and parented on a Gateway
   (`infra/charts/golden-path-workload/templates/ingress.yaml`).
-- ADR 0174 picks request series "by the gateway route" and the service "by a
+- [The platform turns an app flag on from evidence it collected itself](../domains/evidence-activation/decisions/0174-the-platform-turns-an-app-flag-on-from-evidence-it-collected-itself.md) picks request series "by the gateway route" and the service "by a
   label from the app record". No such label exists yet.
 
 ## The data-plane scrape and its fix (#1514)
@@ -53,8 +53,7 @@ data-plane pods. Nothing changes in the Prometheus values.
   **off in all of them** (`infra/environments/*/environment.yaml`, the manifest
   `infra/catalog/flags.yaml`). The bypass flag requires the metrics flag in the
   manifest, so it turns on only after it. Each turns on only through
-  `harness flag activate`, after a recorded live outcome (AGENTS.md, "It just
-  works").
+  `harness flag activate`, after a recorded live outcome ([A change activates in stages, each on proof](../principles/platform/change-activates-in-stages.md)).
 - With the metrics flag on and the GatewayClass `agentgateway`, the Gateway's
   `spec.infrastructure.annotations` carry `prometheus.io/scrape: "true"` and
   `prometheus.io/port: "15020"`, and agentgateway copies them onto the
@@ -213,10 +212,10 @@ outcome 2 of the three below, with a derivation:
 Two derivations, and they disagree for the same app in the run. From `route`,
 `delivery-probe-shared` gives `delivery-probe`. From `backend`,
 `delivery-probe-frontend` is the Kubernetes Service. So the service key cannot
-be read from either label's name alone. ADR 0174 names the app record as the
+be read from either label's name alone. [The platform turns an app flag on from evidence it collected itself](../domains/evidence-activation/decisions/0174-the-platform-turns-an-app-flag-on-from-evidence-it-collected-itself.md) names the app record as the
 source of the service key; the next ticket picks which label the app record maps
 to the service. Until then the evidence set stays availability, restarts and
-readiness (ADR 0174), and the service-keyed series are **unverified**.
+readiness ([The platform turns an app flag on from evidence it collected itself](../domains/evidence-activation/decisions/0174-the-platform-turns-an-app-flag-on-from-evidence-it-collected-itself.md)), and the service-keyed series are **unverified**.
 
 The derivation the live query below uses, in PromQL:
 
@@ -316,5 +315,5 @@ Run 2 (the fix with both flags on, the coordinator's rerun after merge): **not y
 run.** The coordinator records, for each step: the command, the output that matters
 (annotations, ports, series names, labels, `up`, the `route` and `backend`
 values, the derived `service`), the outcome, and the commit it ran against. The
-recorded proof is on the issue (ADR 0097) before #1514 closes, and the flag is
+recorded proof is on the issue ([An outcome issue closes on recorded proof, not on merge](../decisions/0097-an-outcome-issue-closes-on-recorded-proof-not-on-merge.md)) before #1514 closes, and the flag is
 activated only after that outcome is recorded.

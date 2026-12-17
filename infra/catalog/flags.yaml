@@ -10,7 +10,7 @@
       {
         "name": "autoscaling-defaults",
         "kind": "feature",
-        "applies": ["local", "vps", "managed-example"]
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
       },
       {
         "name": "gateway-class-change-release",
@@ -18,7 +18,27 @@
         "applies": ["local", "vps", "managed-example"]
       },
       {
+        "name": "backstage-after-config",
+        "kind": "feature",
+        "applies": ["nonprod", "prod"]
+      },
+      {
+        "name": "gateway-cluster-ip",
+        "kind": "feature",
+        "applies": ["nonprod", "prod"]
+      },
+      {
         "name": "app-repository-plaintext-scan",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example"]
+      },
+      {
+        "name": "app-eval-identity-source",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example"]
+      },
+      {
+        "name": "app-eval-published-range",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example"]
       },
@@ -30,7 +50,7 @@
       {
         "name": "ingress-agentgateway",
         "kind": "feature",
-        "applies": ["local", "vps", "managed-example"]
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
       },
       {
         "name": "agentgateway-data-plane-metrics",
@@ -72,7 +92,7 @@
       {
         "name": "event-push-target",
         "kind": "feature",
-        "applies": ["local", "vps", "managed-example"]
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
       },
       {
         "name": "platform-alert-keep",
@@ -82,12 +102,12 @@
       {
         "name": "service-probes",
         "kind": "feature",
-        "applies": ["local", "vps", "managed-example"]
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
       },
       {
         "name": "platform-organization-service-apis",
         "kind": "feature",
-        "applies": ["local", "vps", "managed-example"]
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
       },
       {
         "name": "service-slo-field",
@@ -96,14 +116,32 @@
         "requires": ["platform-organization-service-apis"]
       },
       {
+        "name": "service-secrets-field",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example"],
+        "requires": ["platform-organization-service-apis"]
+      },
+      {
+        "name": "golden-path-service-env-secrets",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example"],
+        "requires": ["service-secrets-field"]
+      },
+      {
         "name": "platform-argocd-delivery",
         "kind": "feature",
-        "applies": ["local", "vps", "managed-example"]
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
+      },
+      {
+        "name": "argocd-core-sync-waves",
+        "kind": "feature",
+        "applies": ["nonprod", "prod"],
+        "requires": ["platform-argocd-delivery"]
       },
       {
         "name": "suborg-tenancy",
         "kind": "feature",
-        "applies": ["local", "vps", "managed-example"],
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
         "requires":
           [
             "platform-organization-service-apis",
@@ -159,12 +197,12 @@
       {
         "name": "platform-shared-gateway",
         "kind": "feature",
-        "applies": ["local", "vps", "managed-example"]
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
       },
       {
         "name": "service-listener-sets",
         "kind": "feature",
-        "applies": ["local", "vps", "managed-example"],
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
         "requires":
           [
             "platform-shared-gateway",
@@ -179,10 +217,16 @@
         "requires": ["platform-shared-gateway"]
       },
       {
+        "name": "external-gateway-static-listener",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
+        "requires":
+          ["external-gateway", "platform-shared-gateway", "golden-path-signin"]
+      },
+      {
         "name": "external-gateway",
         "kind": "feature",
-        "applies": ["local", "vps", "managed-example"],
-        "requires": ["service-listener-sets"]
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
       },
       {
         "name": "external-gateway-limits",
@@ -193,21 +237,36 @@
       {
         "name": "external-dns",
         "kind": "feature",
-        "applies": ["local", "vps", "managed-example"],
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
         "requires": ["external-gateway"]
       },
       {
         "name": "external-gateway-suborg-routes",
         "kind": "feature",
-        "applies": ["local", "vps", "managed-example"],
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
         "requires": ["service-listener-sets", "external-gateway"]
       },
-      { "name": "acme-dns01", "kind": "feature", "applies": ["vps"] },
+      {
+        "name": "platform-secrets-namespace-condition",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example"]
+      },
+      {
+        "name": "acme-dns01",
+        "kind": "feature",
+        "applies": ["vps", "nonprod", "prod"]
+      },
+      {
+        "name": "acme-dns01-token-check",
+        "kind": "feature",
+        "applies": ["vps", "nonprod", "prod"],
+        "requires": ["acme-dns01"]
+      },
       { "name": "domain-expiry-alert", "kind": "feature", "applies": ["vps"] },
       {
         "name": "acme-issuers",
         "kind": "feature",
-        "applies": ["vps"],
+        "applies": ["vps", "nonprod", "prod"],
         "requires": ["acme-dns01"]
       },
       {
@@ -220,26 +279,26 @@
       {
         "name": "otlp-route",
         "kind": "feature",
-        "applies": ["local", "vps", "managed-example"],
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
         "requires": ["platform-shared-gateway"],
-        "notApplicable": ["vps"],
+        "notApplicable": ["vps", "nonprod", "prod"],
         "reason": "pods send OTLP to the in-cluster collector, and no route goes on a Gateway reachable without OTLP authentication (ADR 0174, ADR 0140)."
       },
       {
         "name": "platform-hostname-ownership",
         "kind": "feature",
-        "applies": ["local", "vps", "managed-example"],
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
         "requires": ["policy-inventory"]
       },
       {
         "name": "platform-portal",
         "kind": "feature",
-        "applies": ["local", "vps", "managed-example"]
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
       },
       {
         "name": "portal-staged-install",
         "kind": "feature",
-        "applies": ["local", "vps", "managed-example"]
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
       },
       {
         "name": "drift-listing-mappings",
@@ -254,7 +313,7 @@
       {
         "name": "golden-path-signin",
         "kind": "feature",
-        "applies": ["local", "vps", "managed-example"]
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
       },
       {
         "name": "golden-path-bff-shared-session",
@@ -275,14 +334,26 @@
         "requires": ["golden-path-signin"]
       },
       {
+        "name": "golden-path-follow-main",
+        "kind": "feature",
+        "applies": ["nonprod", "prod"]
+      },
+      {
+        "name": "golden-path-follow-proof",
+        "kind": "feature",
+        "applies": ["nonprod", "prod"],
+        "notApplicable": ["prod"],
+        "reason": "A proof branch carries a flag under proof on nonprod only; prod never follows a proof branch, and the chart refuses one on prod."
+      },
+      {
         "name": "golden-path-databases",
         "kind": "feature",
-        "applies": ["local", "vps", "managed-example"]
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
       },
       {
         "name": "undercurrent-delivery",
         "kind": "feature",
-        "applies": ["local", "vps"],
+        "applies": ["local", "vps", "nonprod", "prod"],
         "requires": ["platform-argocd-delivery"]
       },
       {
@@ -293,7 +364,18 @@
       {
         "name": "golden-path-signin-after-portal",
         "kind": "feature",
-        "applies": ["local", "vps", "managed-example"]
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
+      },
+      {
+        "name": "keycloak-public-route",
+        "kind": "feature",
+        "applies": ["nonprod", "prod"],
+        "requires":
+          [
+            "golden-path-signin",
+            "platform-shared-gateway",
+            "external-gateway-static-listener"
+          ]
       },
       {
         "name": "postgresql-service-class-instances",
@@ -343,6 +425,11 @@
         "requires": ["platform-argocd-delivery"]
       },
       {
+        "name": "golden-path-digest-pr",
+        "kind": "feature",
+        "applies": ["local"]
+      },
+      {
         "name": "golden-path-external-frontend",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example"]
@@ -350,7 +437,7 @@
       {
         "name": "app-delivery",
         "kind": "feature",
-        "applies": ["local", "vps", "managed-example"]
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
       },
       {
         "name": "app-image-trust",
@@ -364,6 +451,12 @@
         "requires": ["app-delivery"]
       },
       {
+        "name": "flag-service",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
+        "requires": ["app-delivery"]
+      },
+      {
         "name": "app-sizing",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example"]
@@ -371,19 +464,19 @@
       {
         "name": "workload-defaults-admission",
         "kind": "feature",
-        "applies": ["local", "vps", "managed-example"],
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
         "requires": ["policy-inventory"]
       },
       {
         "name": "policy-inventory",
         "kind": "feature",
-        "applies": ["local", "vps", "managed-example"],
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
         "requires": ["platform-organization-service-apis"]
       },
       {
         "name": "pvc-ownership-admission",
         "kind": "feature",
-        "applies": ["local", "vps", "managed-example"]
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
       },
       {
         "name": "release-recovery-argocd-refusal",
@@ -409,19 +502,19 @@
       {
         "name": "gateway-namespace-marks",
         "kind": "feature",
-        "applies": ["vps", "managed-example"]
+        "applies": ["vps", "managed-example", "nonprod", "prod"]
       },
       {
         "name": "openbao",
         "kind": "feature",
-        "applies": ["local", "vps", "managed-example"],
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
         "notApplicable": ["local", "managed-example"],
-        "reason": "OpenBao holds application secrets on vps only; local keeps sops with age and managed-example has no host role to place the seal key (ADR 0167)."
+        "reason": "OpenBao holds application secrets on vps only until nonprod and prod run it; local keeps sops with age and managed-example has no host role to place the seal key ([Application secrets come from OpenBao behind the platform secrets contract, one path per suborg](docs/domains/secrets/decisions/0167-application-secrets-come-from-openbao-behind-the-platform-secrets-contract-one-path-per-suborg.md))."
       },
       {
         "name": "database-backups",
         "kind": "feature",
-        "applies": ["local", "vps", "managed-example"],
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
         "notApplicable": ["local", "managed-example"],
         "reason": "The scheduled backup job is a vps job; local backs up with kore data export (ADR 0155)."
       },
@@ -444,9 +537,27 @@
       {
         "name": "postgresql-image-mirror",
         "kind": "feature",
-        "applies": ["local", "vps", "managed-example"],
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
         "notApplicable": ["local"],
         "reason": "The local overlay names no platformMirror, so there is no mirror repository to hand the PostgreSQL chart."
+      },
+      {
+        "name": "overlay-mirror-values",
+        "kind": "feature",
+        "applies": ["nonprod", "prod"],
+        "reason": "The nonprod and prod overlays name a platformMirror, enrollment exemptions, component sources and the mirror values files; the loader drops them while this flag is off, so the overlays act as they did before they named them."
+      },
+      {
+        "name": "overlay-real-domain",
+        "kind": "feature",
+        "applies": ["nonprod", "prod"],
+        "reason": "The nonprod overlay names its real platform domains and the production external issuer; the loader holds the main values while this flag is off, so the nonprod hostnames and certificates do not move before a live run. The prod gate keys on overlay-real-domain-prod, so this flag does not hold prod."
+      },
+      {
+        "name": "overlay-real-domain-prod",
+        "kind": "feature",
+        "applies": ["prod"],
+        "reason": "The prod overlay names its real platform domains; the loader holds the main values while this flag is off, so the prod hostnames do not move before a live run."
       },
       {
         "name": "registry-tag-pruning",
@@ -457,6 +568,11 @@
         "name": "registry-revert-keep",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example"]
+      },
+      {
+        "name": "platform-dns-fixed-service",
+        "kind": "feature",
+        "applies": ["nonprod", "prod"]
       },
       {
         "name": "platform-dns-host-address",
@@ -475,7 +591,7 @@
       {
         "name": "in-cluster-ca",
         "kind": "environment",
-        "applies": ["vps", "managed-example"],
+        "applies": ["vps", "managed-example", "nonprod", "prod"],
         "neverRetire": true
       },
       {
@@ -487,7 +603,7 @@
       {
         "name": "k3s-kubelet-reserves",
         "kind": "environment",
-        "applies": ["vps", "managed-example"],
+        "applies": ["vps", "managed-example", "nonprod", "prod"],
         "neverRetire": true
       },
       {
@@ -536,10 +652,29 @@
       {
         "name": "canary-prober",
         "kind": "feature",
-        "applies": ["local", "vps", "managed-example"]
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
+      },
+      {
+        "name": "signin-test-user-proof",
+        "kind": "feature",
+        "applies": ["nonprod"],
+        "pending": true,
+        "reason": "The temporary sign-in test user chart is not delivered until its nonprod proof has run."
       },
       { "name": "judge-host", "kind": "feature", "applies": ["vps"] },
       { "name": "host-update-shadow", "kind": "feature", "applies": ["vps"] },
+      { "name": "epyc-ingress-proxy", "kind": "feature", "applies": ["prod"] },
+      {
+        "name": "epyc-ingress-sni-routes",
+        "kind": "feature",
+        "applies": ["prod"]
+      },
+      {
+        "name": "epyc-ingress-play-vars",
+        "kind": "feature",
+        "applies": ["prod"]
+      },
+      { "name": "epyc-public-ports", "kind": "feature", "applies": ["prod"] },
       { "name": "automatic-retro", "kind": "harness", "applies": ["local"] },
       { "name": "automatic-approval", "kind": "harness", "applies": ["local"] },
       { "name": "automatic-revert", "kind": "harness", "applies": ["local"] },
@@ -573,6 +708,12 @@
       },
       {
         "name": "judge-integration-check",
+        "kind": "harness",
+        "applies": ["local"]
+      },
+      { "name": "main-red-gate", "kind": "harness", "applies": ["local"] },
+      {
+        "name": "judge-merged-result",
         "kind": "harness",
         "applies": ["local"]
       },
@@ -747,6 +888,11 @@
       },
       { "name": "loop-scorecard", "kind": "harness", "applies": ["local"] },
       { "name": "loop-owner-stop", "kind": "harness", "applies": ["local"] },
+      {
+        "name": "flag-activate-measurement",
+        "kind": "harness",
+        "applies": ["local"]
+      },
       { "name": "loop-self-change", "kind": "harness", "applies": ["local"] },
       {
         "name": "lane-factory-budget",
@@ -768,7 +914,13 @@
         "kind": "harness",
         "applies": ["local"]
       },
+      {
+        "name": "kore-cockpit-publish-timer",
+        "kind": "harness",
+        "applies": ["local"]
+      },
       { "name": "ledger-archive", "kind": "harness", "applies": ["local"] },
+      { "name": "gh-reader-wrapper", "kind": "harness", "applies": ["local"] },
       { "name": "github-read-cache", "kind": "harness", "applies": ["local"] },
       {
         "name": "judge-evidence-valid",
@@ -810,12 +962,77 @@
       { "name": "verdict-carry", "kind": "harness", "applies": ["local"] },
       { "name": "flag-retire-local", "kind": "harness", "applies": ["local"] },
       {
+        "name": "nonprod-clears-prod",
+        "kind": "harness",
+        "applies": ["local"]
+      },
+      {
         "name": "judge-close-tickets",
         "kind": "harness",
         "applies": ["local"]
       },
       { "name": "judge-expand-proof", "kind": "harness", "applies": ["local"] },
-      { "name": "flag-cleanup-tickets", "kind": "harness", "applies": ["local"] },
-      { "name": "judge-queue", "kind": "harness", "applies": ["local"] }
+      {
+        "name": "flag-cleanup-tickets",
+        "kind": "harness",
+        "applies": ["local"]
+      },
+      { "name": "judge-queue", "kind": "harness", "applies": ["local"] },
+      {
+        "name": "image-scan-report",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example"]
+      },
+      {
+        "name": "sealed-secrets",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
+        "notApplicable": ["local", "vps", "managed-example"],
+        "reason": "The controller seals secrets for nonprod and prod only, so the other overlays leave it out ([The Sealed Secrets controller seals the backup write key and the DNS-01 token for nonprod and prod](docs/decisions/0272-the-sealed-secrets-controller-seals-the-backup-write-key-and-the-dns-01-token-for-nonprod-and-prod.md))."
+      },
+      {
+        "name": "sealed-secret-delivery",
+        "kind": "feature",
+        "applies": ["nonprod", "prod"],
+        "requires": ["platform-argocd-delivery", "sealed-secrets"]
+      },
+      {
+        "name": "app-image-ghcr-pull",
+        "kind": "feature",
+        "applies": ["nonprod", "prod"],
+        "requires": ["app-delivery"]
+      },
+      {
+        "name": "app-route-external-parent",
+        "kind": "feature",
+        "applies": ["nonprod", "prod"],
+        "requires": ["external-gateway-static-listener", "app-delivery"]
+      },
+      {
+        "name": "app-env-record-filter",
+        "kind": "feature",
+        "applies": ["nonprod", "prod"]
+      },
+      {
+        "name": "observability-record-filter",
+        "kind": "feature",
+        "applies": ["nonprod", "prod"],
+        "requires": ["app-env-record-filter"]
+      },
+      {
+        "name": "applied-revision-header",
+        "kind": "feature",
+        "applies": ["nonprod", "prod"]
+      },
+      {
+        "name": "app-host-platform-organization",
+        "kind": "feature",
+        "applies": ["nonprod", "prod"]
+      },
+      {
+        "name": "migration-waits-for-release",
+        "kind": "feature",
+        "applies": ["nonprod", "prod"]
+      }
     ]
 }

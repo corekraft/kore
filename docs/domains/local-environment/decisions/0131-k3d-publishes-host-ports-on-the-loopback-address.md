@@ -9,11 +9,11 @@ last-verified: 2026-11-19
 
 Source: [GitHub issue #1197](https://github.com/corekraft/kore/issues/1197), under #1193.
 
-Refines: [ADR 0085](0085-k3d-gateway-answers-through-a-node-port.md).
+Refines: [The k3d Gateway answers through a node port behind the load balancer](0085-k3d-gateway-answers-through-a-node-port.md).
 
 ## Context
 
-ADR 0085 maps the Gateway's host port through the k3d load balancer. The
+[The k3d Gateway answers through a node port behind the load balancer](0085-k3d-gateway-answers-through-a-node-port.md) maps the Gateway's host port through the k3d load balancer. The
 `k3d cluster create --port` argument named the host port but no host address,
 so Docker bound it on every interface, and the Gateway answered on the LAN as
 well as on the host. The drift check compared only host port numbers and
@@ -48,7 +48,7 @@ every interface matched the overlay and was never refused.
   drift. The owner recreates it with `kore local down --prune`, then
   `kore local up`. There is no in-place migration.
 
-This refines ADR 0085 only on the host side of the mapping. The node port, the
+This refines [The k3d Gateway answers through a node port behind the load balancer](0085-k3d-gateway-answers-through-a-node-port.md) only on the host side of the mapping. The node port, the
 load balancer mapping and the Gateway Service are unchanged.
 
 ## Consequences

@@ -9,7 +9,7 @@ last-verified: 2026-12-04
 
 Source: [`infra/plans/12-self-improving-loop.md` § Step 4](../../../../infra/plans/12-self-improving-loop.md#step-4-guardrail-activation-gate)
 
-Refines: "Audit before enforce" in [`AGENTS.md`](../../../../AGENTS.md#platform).
+Refines: "Audit before enforce" in [`AGENTS.md`](../../../principles/platform/README.md).
 
 ## Context
 
@@ -39,7 +39,7 @@ for each rule it enforces.
 
 ## Refinement, 2026-12-04
 
-[ADR 0215](../../../decisions/0215-the-delivery-loop-improves-itself-inside-an-owner-charter.md)
+[The delivery loop improves itself inside an owner charter](../../../decisions/0215-the-delivery-loop-improves-itself-inside-an-owner-charter.md)
 replaces one sentence of this Decision: "Turning it to enforce needs a
 person's approval." The loop may now move a guardrail from audit to enforce
 when its audit window shows no false positive. Only the owner moves a

@@ -45,16 +45,16 @@ and recovery methods stay in the code.
   mutate. An action the entry does not list is refused before any lock or
   journal entry is written. The operations-docs spec checks that every command
   and flag the operator pages name appears in the usage text. The rule is in
-  [AGENTS.md](../../../../AGENTS.md#code), Structured output.
+  [An agent is a first-class user](../../../principles/platform-agents/an-agent-is-a-first-class-user.md),
+  Structured output.
 - **Structured output.** A command that reports state prints one JSON value
   when it is given `--json`, in place of its text. `doctor`, `validate`,
   `status` and `journal` report state this way.
 - **Named context for a mutation.** A mutating action needs `--environment`,
   and the command is refused without it. The mutation runs under that
   environment's lock, and its journal entry records the overlay's configured
-  kube context. The rule that a mutation names its configured context, never
-  the current one, is in [AGENTS.md](../../../../AGENTS.md#safety), Read-only by
-  default, explicit to mutate.
+  kube context. A mutation names its configured context, never
+  the current one.
 - **Environment lock.** One mutation at a time per cluster. A mutation takes the
   lock keyed by the cluster name, waits for a live holder, and then refuses
   naming it. An environment with no cluster is keyed by its own name. The wait

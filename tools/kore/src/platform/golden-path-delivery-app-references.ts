@@ -1,4 +1,6 @@
 import {
+  appDeliveryFlag,
+  appImageGhcrPullFlag,
   goldenPathAppImagesFlag,
   isLocalProvider,
   type GoldenPathDeliveryValues,
@@ -21,7 +23,7 @@ export async function composeAppImageLock(
   const lock = await readAppImageLock(root, environment.name);
   if (lock === undefined) {
     process.stderr.write(
-      `warning: ${goldenPathAppImagesFlag} is on, but environment ${environment.name} has no app image lock, so the delivery keeps the template images. Run kore images lock --environment ${environment.name} --service <service> --commit <commit> --frontend sha256:<hex> --bff sha256:<hex>, then run the command again.\n`,
+      `warning: ${goldenPathAppImagesFlag} is on, but environment ${environment.name} has no app image lock, so the delivery keeps the template images. Run kore images lock --environment ${environment.name} --service <service> --commit <commit> --frontend sha256:<hex> --bff sha256:<hex> --source <folder>, then run the command again.\n`,
     );
   }
   return lock;
@@ -42,4 +44,19 @@ export function appImageValues(
     };
   }
   return { appImages };
+}
+
+export function appImageGhcrPullValues(repository: Repository): {
+  appImageGhcrPull?: true;
+} {
+  const { name, features } = repository.environment;
+  if (features?.[appImageGhcrPullFlag] !== true) {
+    return {};
+  }
+  if (features[appDeliveryFlag] !== true) {
+    throw new Error(
+      `${appImageGhcrPullFlag} is on in ${name} but ${appDeliveryFlag} is off, so no release file reaches the workload; turn ${appDeliveryFlag} on in the ${name} overlay, or turn ${appImageGhcrPullFlag} off`,
+    );
+  }
+  return { appImageGhcrPull: true };
 }

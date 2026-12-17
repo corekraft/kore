@@ -31,7 +31,7 @@ grilling outcome is on #1016.
   reaches it through `harness session notify`. A session reads its own prompt
   size with `harness session prompt-size`, which is read against the
   **Compaction cap** in the brief; the cap is an instruction, not a guard
-  (ADR 0091 freezes new guards).
+  ([Containment comes from identities and a sandbox, not role guards](../domains/factory/decisions/0091-containment-comes-from-identities-and-a-sandbox-not-role-guards.md) freezes new guards).
 
 ## Guards
 
@@ -56,7 +56,7 @@ past its margin.
 - A guard with too little data is insufficient, never passed, and blocks the arm
   from being judged.
 - E3 runs after the control window and never overlaps the writer-tier window,
-  so the tier effect and the orchestrator effect are not mixed (ADR 0119).
+  so the tier effect and the orchestrator effect are not mixed ([Each harness idea is measured on a primary metric only it moves](../domains/factory/decisions/0119-each-harness-idea-is-measured-on-a-primary-metric-only-it-moves.md)).
 - The owner opens the window. Filing this record opens none, and no ticket that
   files it starts a measurement.
 - E2 (early compaction) and E1 (Haiku under the cap) are filed after E3's

@@ -11,6 +11,7 @@ import {
   findRoot,
   loadRepository,
   platformArgocdDeliveryFlag,
+  sealedSecretDeliveryArgs,
   type ApprovedImageManifest,
   type Repository,
 } from "../src/config/index.js";
@@ -30,6 +31,16 @@ const backupDeclaration: NonNullable<Repository["environment"]["backup"]> = {
   },
   retention: { daily: 14 },
 };
+
+const sealedSecretDeclaration: NonNullable<
+  Repository["environment"]["sealedSecretDelivery"]
+> = {
+  repoURL: "https://github.com/corekraft/kore.git",
+  namespaces: ["cert-manager", "kore-backup"],
+};
+
+const releaseSigner =
+  "https://github.com/corekraft/kore/.github/workflows/release.yaml@refs/tags/v0.26.0";
 
 const throwawayRecipients = [
   "age1aglys0k0t0veac06u7qxwnnss58830kckc6fdn4y049dzvejx4vsl2f0hu",
@@ -68,7 +79,21 @@ export async function withFlags(on: boolean): Promise<Repository> {
         ...Object.fromEntries([...flags].map((flag) => [flag, on])),
         [platformArgocdDeliveryFlag]: true,
       },
-      ...(on ? { backup: backupDeclaration } : {}),
+      ...(on
+        ? {
+            backup: backupDeclaration,
+            sealedSecretDelivery: sealedSecretDeclaration,
+            gateways: {
+              ...repository.environment.gateways,
+              external: {
+                namespace: "kore-system",
+                name: "kore-gateway-external",
+                port: 443,
+                issuer: "letsencrypt-staging",
+              },
+            },
+          }
+        : {}),
     },
     ...(on
       ? {
@@ -100,10 +125,15 @@ export async function composed(repository: Repository): Promise<Repository> {
     lockPath,
     JSON.stringify({
       version: 1,
+      authorizedSigners: [releaseSigner],
       entries: Object.fromEntries(
         argocdOwned(repository).map((name) => [
           name,
-          { chart: `registry.example.com/charts/${name}`, digest },
+          {
+            chart: `registry.example.com/charts/${name}`,
+            digest,
+            signer: releaseSigner,
+          },
         ]),
       ),
     }),
@@ -163,6 +193,7 @@ export async function renderDelivery(
       ? ["--set", "databaseRoleSplit=true"]
       : []),
     ...databaseBackupsDeliveryArgs(chartDelivery),
+    ...sealedSecretDeliveryArgs(chartDelivery),
     ...(chartDelivery.dynamicDdlCredential === true
       ? ["--set", "dynamicDdlCredential=true"]
       : []),

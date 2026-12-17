@@ -30,11 +30,14 @@ const commit = "a".repeat(40);
 const frontend = `sha256:${"1".repeat(64)}`;
 const bff = `sha256:${"2".repeat(64)}`;
 
+const source = "/work/undercurrent";
+
 const lockFlags: Record<string, string> = {
   service: "undercurrent",
   commit,
   frontend,
   bff,
+  source,
 };
 
 const lockRequest = {
@@ -42,6 +45,7 @@ const lockRequest = {
   commit,
   frontend,
   bff,
+  source,
 };
 
 const entry: AppImageService = {
@@ -115,6 +119,20 @@ test("images lock names the flag it lacks, and reads nothing, when --commit is m
   expect(lockAppImage).not.toHaveBeenCalled();
 });
 
+test("images lock names the --source flag it lacks, and reads nothing, when --source is missing", async () => {
+  flagsOn(goldenPathAppImagesFlag, appImageTrustFlag);
+  givenFlags({ service: "undercurrent", commit, frontend, bff });
+  const context = fakeContext({
+    command: "images",
+    action: "lock",
+    parsed: parsedArgs(),
+  });
+
+  await expect(imagesCommand(context)).rejects.toThrow("--source");
+  expect(lockAppImage).not.toHaveBeenCalled();
+  expect(context.mutate).not.toHaveBeenCalled();
+});
+
 test("images lock takes the environment lock once and prints the locked entry with --json", async () => {
   flagsOn(goldenPathAppImagesFlag, appImageTrustFlag);
   const context = fakeContext({
@@ -143,7 +161,7 @@ const copyResult: AppImageCopyResult = {
   images: [],
 };
 
-test("images refuses any action other than lock or copy-app, naming both, and starts no lock", async () => {
+test("images refuses any action other than lock, copy-app or verify-release, naming all three, and starts no lock", async () => {
   flagsOn(goldenPathAppImagesFlag, appImageTrustFlag);
   const context = fakeContext({
     command: "images",
@@ -151,7 +169,9 @@ test("images refuses any action other than lock or copy-app, naming both, and st
     parsed: parsedArgs(),
   });
 
-  await expect(imagesCommand(context)).rejects.toThrow("lock or copy-app");
+  await expect(imagesCommand(context)).rejects.toThrow(
+    "lock, copy-app or verify-release",
+  );
   expect(lockAppImage).not.toHaveBeenCalled();
   expect(copyAppImageService).not.toHaveBeenCalled();
   expect(context.mutate).not.toHaveBeenCalled();

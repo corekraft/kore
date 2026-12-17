@@ -9,11 +9,11 @@ last-verified: 2026-11-16
 
 Source: [`infra/plans/2-implementation.md` § Step 11: Observability](../../../../infra/plans/2-implementation.md#step-11-observability)
 
-Refines: [ADR 0019](0019-telemetry-pipeline-wiring.md)
+Refines: [Wire telemetry as separate pipelines with bounded cardinality](0019-telemetry-pipeline-wiring.md)
 
 ## Context
 
-ADR 0019 routes application telemetry through the Collector, but three exit
+[Wire telemetry as separate pipelines with bounded cardinality](0019-telemetry-pipeline-wiring.md) routes application telemetry through the Collector, but three exit
 criteria had no mechanism: Istio source and destination identity, trace-to-log
 correlation in Grafana, and OPA decision correlation. In the ambient profile
 the workload principals are labels on ztunnel's TCP metrics, not OTLP.

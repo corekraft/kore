@@ -1,7 +1,7 @@
 ---
 status: superseded
 superseded-by: docs/domains/factory/decisions/0179-a-session-s-token-is-made-inside-its-launch-wrapper-from-the-identity-store.md
-summary: Refines ADR 0095: session spawn gives writer and judge panes their GitHub token through a 0600 FIFO, since herdr offers no argv-free environment; the orchestrator gets none.
+summary: Refines "Writer panes run under macOS sandbox-exec with a writer token over HTTPS": session spawn gives writer and judge panes their GitHub token through a 0600 FIFO, since herdr offers no argv-free environment; the orchestrator gets none.
 date: 2026-11-12
 last-verified: 2026-11-12
 ---
@@ -10,13 +10,13 @@ last-verified: 2026-11-12
 
 Source: [`infra/plans/11-agent-delivery-loop.md` § Current Limits](../../../../infra/plans/11-agent-delivery-loop.md#current-limits)
 
-Refines: [ADR 0095](0095-writer-panes-run-under-macos-sandbox-exec-with-a-writer-token-over-https.md)
+Refines: [Writer panes run under macOS sandbox-exec with a writer token over HTTPS](0095-writer-panes-run-under-macos-sandbox-exec-with-a-writer-token-over-https.md)
 
-> Superseded by [ADR 0179](0179-a-session-s-token-is-made-inside-its-launch-wrapper-from-the-identity-store.md). The FIFO path stays in force until the hc-sessions flip, as in ADR 0123.
+> Superseded by [A session's token is made inside its launch wrapper from the identity store](0179-a-session-s-token-is-made-inside-its-launch-wrapper-from-the-identity-store.md). The FIFO path stays in force until the hc-sessions flip, as in [The main session waits and sends through harness tools, not guards](0123-the-main-session-waits-and-sends-through-harness-tools-not-guards.md).
 
 ## Context
 
-ADR 0091 gives writers and the judge their own GitHub identities, and ADR 0095
+[Containment comes from identities and a sandbox, not role guards](0091-containment-comes-from-identities-and-a-sandbox-not-role-guards.md) gives writers and the judge their own GitHub identities, and [Writer panes run under macOS sandbox-exec with a writer token over HTTPS](0095-writer-panes-run-under-macos-sandbox-exec-with-a-writer-token-over-https.md)
 has the writer push with a token in `GH_TOKEN`. The owner decided on #336 that
 the writer is a GitHub App, `kore-writer`, whose short-lived installation token
 `session spawn` mints, and that the judge is a machine user whose fine-grained
@@ -30,7 +30,7 @@ sandboxed writer included.
 ## Decision
 
 - The whole mechanism sits behind the `role-tokens` feature flag
-  ([ADR 0077](../../../decisions/0077-live-proof-gates-activation-not-merge.md)) in
+  ([Live proof gates activation, not merge](../../../decisions/0077-live-proof-gates-activation-not-merge.md)) in
   `infra/environments/local/environment.yaml`, off by default. While it is off
   `session spawn` behaves as before: no keychain read, no token, no FIFO. The
   owner runs the wizard, the orchestrator proves a spawn with tokens, and only
@@ -69,18 +69,18 @@ sandboxed writer included.
   prompt, so an unsandboxed writer could read the judge PAT and approve its own
   PR. The `secret-path` guard now blocks `security find-generic-password`
   naming a `kore.*` service, `security dump-keychain` and `security export`, but
-  it is only a hint. The boundary is running writers under the ADR 0095
+  it is only a hint. The boundary is running writers under the [Writer panes run under macOS sandbox-exec with a writer token over HTTPS](0095-writer-panes-run-under-macos-sandbox-exec-with-a-writer-token-over-https.md)
   sandbox, which denies the keychain. Until then the judge PAT is exposed to
   unsandboxed sessions, which is one more reason the flag stays off until the
   sandbox is wired.
-- Limit: when the launcher later wraps the pane in `sandbox-exec` (ADR 0095),
+- Limit: when the launcher later wraps the pane in `sandbox-exec` ([Writer panes run under macOS sandbox-exec with a writer token over HTTPS](0095-writer-panes-run-under-macos-sandbox-exec-with-a-writer-token-over-https.md)),
   the profile must allow reading `.kore/state/handoff/<name>/token` for that
   pane, or the export must run before the wrap. Today the pane's shell is not
   sandboxed, so the read is unrestricted.
 - Limit: the token stays in the pane's shell and the agent's environment, so
   anything the agent runs can read it. The App token expires in an hour and is
   limited by its permissions; the judge's PAT does not expire with the pane.
-- Limit: `GH_CONFIG_DIR` pointing at an empty directory (ADR 0095) is still the
+- Limit: `GH_CONFIG_DIR` pointing at an empty directory ([Writer panes run under macOS sandbox-exec with a writer token over HTTPS](0095-writer-panes-run-under-macos-sandbox-exec-with-a-writer-token-over-https.md)) is still the
   sandbox wiring's job.
 - Spawning a writer now needs network access to api.github.com and an unlocked
   login keychain.

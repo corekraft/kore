@@ -23,7 +23,7 @@ test("portability validation accepts the reference application and managed envir
 
   const result = await validatePortability(repository, fakeRunner().runner);
 
-  assert.deepEqual(result.applications, ["reference"]);
+  assert.deepEqual(result.applications, ["flag-service", "reference"]);
   assert.equal(result.environment, "managed-example");
 });
 
@@ -87,6 +87,8 @@ test("portability validation renders every application chart with common values 
     .map((call) => String(call.args[2]))
     .sort((a, b) => a.localeCompare(b));
   assert.deepEqual(charts, [
+    join(repository.root, "apps/flag-service/charts/resources"),
+    join(repository.root, "apps/flag-service/charts/workload"),
     join(repository.root, "apps/reference/charts/resources"),
     join(repository.root, "apps/reference/charts/workload"),
   ]);
@@ -106,7 +108,7 @@ test("portability validation rejects rendered output that names a provider", asy
 
   await assert.rejects(
     validatePortability(repository, runner),
-    /reference.*rendered.*provider-specific.*minikube/i,
+    /flag-service.*rendered.*provider-specific.*minikube/i,
   );
 });
 
@@ -120,7 +122,7 @@ test("portability validation fails when an application chart does not render", a
 
   await assert.rejects(
     validatePortability(repository, runner),
-    /reference.*bad template/i,
+    /flag-service.*bad template/i,
   );
 });
 

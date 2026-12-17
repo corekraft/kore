@@ -9,7 +9,7 @@ last-verified: 2026-11-18
 
 Source: spec [#1086](https://github.com/corekraft/kore/issues/1086), which specifies [#1083](https://github.com/corekraft/kore/issues/1083) (gap 1: writer cost cannot be read per idea), and ticket [#1089](https://github.com/corekraft/kore/issues/1089).
 
-Builds on: [ADR 0125](0125-writer-cost-is-read-per-merged-change-by-the-first-launch-s-tier.md), which reads writer cost through the `pr.linked` join. Amends spec [#997](https://github.com/corekraft/kore/issues/997) and its ticket #1019, through spec #1086. The ADR text proposed in #1086 is this record, accepted on 2026-11-18 by the owner's own untagged message in the main session ("Approving any ADRs that you need").
+Builds on: [Writer cost is read per merged change by the first launch's tier](0125-writer-cost-is-read-per-merged-change-by-the-first-launch-s-tier.md), which reads writer cost through the `pr.linked` join. Amends spec [#997](https://github.com/corekraft/kore/issues/997) and its ticket #1019, through spec #1086. The ADR text proposed in #1086 is this record, accepted on 2026-11-18 by the owner's own untagged message in the main session ("Approving any ADRs that you need").
 
 ## Context
 

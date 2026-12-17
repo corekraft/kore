@@ -1,5 +1,5 @@
 ---
-status: active
+status: done
 summary: Accepted 2026-11-28. Reorganise the factory into one lane per product built on capabilities, competing by computed priority; two-way-door changes merge without the owner and gather outcomes, and only one-way doors reach the owner as researched, challenged briefs; live proofs run on kore-vps, top cross-domain products first; every pull request carries evidence; each domain carries its own charter, glossary and ADRs.
 last-verified: 2026-11-29
 ---
@@ -32,13 +32,13 @@ This plan replaces topic lanes with **product lanes**, starting from
 - **A capability** is one thing the platform offers, said in user terms ("an
   operator restores a database into a scratch copy"). It ships as decision →
   contract → implementation behind a flag → live proof → activation
-  ([ADR 0192](../../docs/decisions/0192-work-is-shaped-as-decision-contract-flagged-implementation-live-proof-and-activation.md)).
+  ([Work is shaped as decision, contract, flagged implementation, live proof and activation](../../docs/decisions/0192-work-is-shaped-as-decision-contract-flagged-implementation-live-proof-and-activation.md)).
 - **A domain** is a set of capabilities that share vocabulary, invariants and
   data, and change together. It is found by grouping capabilities, never by
   folder.
 - **A domain product is its domain,** one lane each. It owns the domain's code
   and has its own backlog, researcher, challenger, judge and worker pool
-  ([ADR 0190](../../docs/decisions/0190-lanes-are-products-built-from-capabilities.md)).
+  ([Lanes are products built from capabilities](../../docs/decisions/0190-lanes-are-products-built-from-capabilities.md)).
 - **A cross-domain product** owns a result that needs several domains. It owns
   only the integration: the end-to-end contract, the glue, the end-to-end live
   proof and the activation. It never changes a domain's code; it files a
@@ -47,7 +47,7 @@ This plan replaces topic lanes with **product lanes**, starting from
   naming the products each capability supports, a glossary and its ADRs,
   under `docs/domains/<domain>/`. Agents read them by progressive disclosure:
   AGENTS.md, then the context map, then the domain charter, then its glossary
-  and ADRs ([ADR 0193](../../docs/decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md)).
+  and ADRs ([Each domain keeps its own charter, capabilities, glossary and ADRs](../../docs/decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md)).
 - **Two-way doors do not wait for the owner.** A change that passes the
   two-way-door test (below) merges once its evidence and checks pass, and the
   platform gathers its outcome. A decision on a two-way door takes its
@@ -63,10 +63,10 @@ This plan replaces topic lanes with **product lanes**, starting from
   that says what was tried to make it reversible and why only this core
   remains, researched by the domain's researcher and challenged before it
   arrives
-  ([ADR 0191](../../docs/decisions/0191-product-scope-and-architecture-reach-the-owner-as-researched-challenged-briefs.md)).
+  ([Product scope and architecture reach the owner as researched, challenged briefs](../../docs/decisions/0191-product-scope-and-architecture-reach-the-owner-as-researched-challenged-briefs.md)).
 - **Every pull request carries evidence** of what it does: the thing run, a
   diagram of what changed, and proofs, each tied to the head commit
-  ([ADR 0195](../../docs/decisions/0195-every-pull-request-carries-evidence-tied-to-its-head-commit.md)).
+  ([Every pull request carries evidence tied to its head commit](../../docs/decisions/0195-every-pull-request-carries-evidence-tied-to-its-head-commit.md)).
 - **Parallelism comes from the plan.** The dependency graph decides how much
   can run at once; compute is provisioned to fit, not the other way round.
 
@@ -122,7 +122,7 @@ queue, not by hand.
 ### Live proofs on kore-vps
 
 Live proofs run on kore-vps, away from the agents' load
-([ADR 0194](../../docs/decisions/0194-live-proofs-run-on-kore-vps-top-outcomes-first.md)).
+([Live proofs run on kore-vps, top cross-domain products first](../../docs/decisions/0194-live-proofs-run-on-kore-vps-top-outcomes-first.md)).
 A cheap local rehearsal comes first (unit and integration tests and rendering
 on the agents' host, never a live run there), so a doomed proof never takes
 the slot,
@@ -172,13 +172,13 @@ draft becomes `docs/domains/context-map.md` in Step 4.
 
 ### Cross-domain products
 
-| Product                          | End-to-end result                                                         | Needs domains         | Own items              |
-| -------------------------------- | ------------------------------------------------------------------------- | --------------------- | ---------------------- |
-| Ship an app from push to flag-on | A real app goes from signed candidate to a platform-activated flag on vps | 1, 2, 3, 4, 5, 10, 11 | 1588, 1580, 1581, 1534 |
-| A suborg is a safe sandbox       | Two suborgs isolated in network, secrets and images; clean teardown       | 1, 6, 7, 12           | 1559, 1603             |
-| Host maintenance with no hand    | A reboot in the window brings every release back to Ready                 | 8, 9                  | 1545, 1539, 1540       |
-| Rebuild the box                  | The box is rebuilt from git, GHCR and backups (ADR 0156)                  | 1, 8, 11              | 1662, 1672             |
-| Names serve on vps               | Internal and public names served end to end                               | 8, 12, 13             | 1648, 1651             |
+| Product                          | End-to-end result                                                                                                                                                                                                      | Needs domains         | Own items              |
+| -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------- | ---------------------- |
+| Ship an app from push to flag-on | A real app goes from signed candidate to a platform-activated flag on vps                                                                                                                                              | 1, 2, 3, 4, 5, 10, 11 | 1588, 1580, 1581, 1534 |
+| A suborg is a safe sandbox       | Two suborgs isolated in network, secrets and images; clean teardown                                                                                                                                                    | 1, 6, 7, 12           | 1559, 1603             |
+| Host maintenance with no hand    | A reboot in the window brings every release back to Ready                                                                                                                                                              | 8, 9                  | 1545, 1539, 1540       |
+| Rebuild the box                  | The box is rebuilt from git, GHCR and backups ([The box is rebuilt from git, GHCR and backups under a recovery hold](../../docs/decisions/0156-the-box-is-rebuilt-from-git-ghcr-and-backups-under-a-recovery-hold.md)) | 1, 8, 11              | 1662, 1672             |
+| Names serve on vps               | Internal and public names served end to end                                                                                                                                                                            | 8, 12, 13             | 1648, 1651             |
 
 ### What the map found
 
@@ -374,7 +374,7 @@ report --json --since 2026-11-20T00:00:00Z --until 2026-11-28T00:00:00Z
       decides it; contract when its contract pull request merges; built when
       all its implementations merge behind the flag; proven when a live
       outcome on kore-vps is recorded, or a clearance `flag activate` accepts
-      for kore-vps (ADR 0188); live when the flag is activated on kore-vps.
+      for kore-vps ([Local proof clears a flag for every non-local environment](../../docs/domains/evidence-activation/decisions/0188-local-proof-clears-a-flag-for-every-non-local-environment.md)); live when the flag is activated on kore-vps.
       Activation in local counts for nothing above built. `CAPABILITIES.md`
       status is checked against the computed rung. Each domain's capability
       items and status are read through the kb reader (#2369, #2177), and a
@@ -392,7 +392,7 @@ report --json --since 2026-11-20T00:00:00Z --until 2026-11-28T00:00:00Z
       are rungs lost between two observations plus reverts on main tied to a
       listed item. Falls from a reopened issue or a flag turned off moved to
       #2413; its reopen half was split to #2512 and merged (#2528), and the
-      flag-off half stays on #2413, which ADR 0149 leaves to the owner; the
+      flag-off half stays on #2413, which [A feature flag retires after it soaks on in every environment it applies to](../../docs/domains/evidence-activation/decisions/0149-a-feature-flag-retires-after-it-soaks-on-in-every-environment-it-applies-to.md) leaves to the owner; the
       owner's digest embedding the falls is #2351.
 - [x] **Time to first live capability** of the first cross-domain product, "ship an app from
       push to flag-on", counted in days from 2026-11-28 (#2130 merged), with
@@ -416,12 +416,12 @@ report --json --since 2026-11-20T00:00:00Z --until 2026-11-28T00:00:00Z
 ### Step 2: Decision Pipeline
 
 Grilled with the owner on 2026-11-28 (record: the plan18-decide pull
-request; refinements in ADR 0191). All of it is harness, agent definitions
+request; refinements in [Product scope and architecture reach the owner as researched, challenged briefs](../../docs/decisions/0191-product-scope-and-architecture-reach-the-owner-as-researched-challenged-briefs.md)). All of it is harness, agent definitions
 and GitHub: no live run on kore-vps. Its two flags are proven by a recorded
 audit outcome. The order below is the build order; the seed batch runs beside
 the rest once the form and the role definitions merge.
 
-- [x] [ADR 0191](../../docs/decisions/0191-product-scope-and-architecture-reach-the-owner-as-researched-challenged-briefs.md)
+- [x] [Product scope and architecture reach the owner as researched, challenged briefs](../../docs/decisions/0191-product-scope-and-architecture-reach-the-owner-as-researched-challenged-briefs.md)
       is accepted by the owner (on the merge of #2130, confirmed 2026-11-28).
 - [x] A decision brief is a GitHub issue form with required fields: question,
       options, evidence links, recommendation, the four two-way-door tests as
@@ -429,10 +429,10 @@ the rest once the form and the role definitions merge.
       default if agreed and its date. Label `shape:decision`. It is built as
       `.github/ISSUE_TEMPLATE/decision-brief.yml` (#2326), which also asks a
       declared category; the judge reads issue forms as developer tooling
-      (ADR 0196, #2327); the glossary terms landed with #2183.
+      ([The judge precheck treats issue forms as developer tooling](../../docs/domains/factory/decisions/0196-the-judge-precheck-treats-issue-forms-as-developer-tooling.md), #2327); the glossary terms landed with #2183.
 - [x] `reserved.ts` and `matcher.ts` gain `product-scope` and
       `architecture`; `decision make` refuses both. Its pull request opens
-      right after the form, because the owner reviews it (ADR 0120 reserves
+      right after the form, because the owner reviews it ([Recommended decisions go to an advisor, reserved decisions to the owner](../../docs/domains/factory/decisions/0120-recommended-decisions-go-to-an-advisor-reserved-decisions-to-the-owner.md) reserves
       the list) and until it is active such briefs route as one-way doors. This is #2240. Its pull request #2357 merged on 2026-11-29 at its pinned head 92733291 with a kore-judge approval, and #2240 closed. The owner's approval is on GitHub only as a comment signed by the main session that relays the owner's reply "approve" (#2357, 2026-11-29T08:36Z), not as an owner review or an untagged owner comment, and the owner listed this item for ticking on 2026-11-29 once closed and proven. Its merge left a stale two-way-check spec that turned main red until #2485 (#2482) fixed the spec; the check itself was unchanged.
 - [x] Two read-only role definitions: a researcher (Haiku, effort high) and a
       challenger (Sonnet, effort high). The rule is a different model: a
@@ -444,7 +444,7 @@ the rest once the form and the role definitions merge.
       read the root glossary and the ADRs the question touches. The brief and
       verdict markers and the decision ledger events are fixed by the contract
       in #2345 (#2241). The researcher (Haiku, high) and challenger (Sonnet,
-      high) definitions merged in #2368 (#2247), which refines ADR 0078 so the
+      high) definitions merged in #2368 (#2247), which refines [Agent roles run as Herdr panes from agent definitions](../../docs/domains/factory/decisions/0078-agent-roles-run-as-herdr-panes.md) so the
       challenger runs on Sonnet; the role guard holds both read-only (#2383,
       #2377), and the verified-model report is #2242. Session spawn verifies a
       researcher's or challenger's model before its brief (#2393, #2242).
@@ -463,7 +463,7 @@ the rest once the form and the role definitions merge.
       architecture; and a challenger verdict of two-way. An unticked test, no
       verdict, or a verdict from the author's session makes it a one-way door.
       The advisor and the challenger may escalate, never downgrade. Routes: a
-      non-reserved question goes to the advisor at once (ADR 0120); a reserved
+      non-reserved question goes to the advisor at once ([Recommended decisions go to an advisor, reserved decisions to the owner](../../docs/domains/factory/decisions/0120-recommended-decisions-go-to-an-advisor-reserved-decisions-to-the-owner.md)); a reserved
       one that research makes a two-way door gets a default and a date; the
       rest never default. The brief parser merged (#2363, #2246).
       The pure routing check merged (#2391, #2253); recording its route
@@ -546,7 +546,7 @@ the rest once the form and the role definitions merge.
 
 ### Step 3: Dependency-Shaped Work
 
-- [x] [ADR 0192](../../docs/decisions/0192-work-is-shaped-as-decision-contract-flagged-implementation-live-proof-and-activation.md)
+- [x] [Work is shaped as decision, contract, flagged implementation, live proof and activation](../../docs/decisions/0192-work-is-shaped-as-decision-contract-flagged-implementation-live-proof-and-activation.md)
       is accepted by the owner (accepted with #2130's merge).
 - [ ] `bd-sync.py` and the lane protocol are versioned in the repository and
       installed by the `agents` role, instead of living only on kore-agents.
@@ -611,7 +611,7 @@ the rest once the form and the role definitions merge.
 ### Step 4: Product Map and Domain Charters
 
 Grilled with the owner's answerer on 2026-11-28; refinements are in
-[ADR 0193](../../docs/decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md).
+[Each domain keeps its own charter, capabilities, glossary and ADRs](../../docs/decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md).
 No step here needs a live run; every check runs locally.
 
 - [x] The owner settles the domain map decisions (2026-11-28).
@@ -647,10 +647,10 @@ No step here needs a live run; every check runs locally.
       only from a kore-vps outcome or `flag.activated`, so a capability working
       only in local starts as `built`. `flag: none` takes a required
       `flag-reason`, and `environments` is a flow map from environment name to
-      its activation evidence (ADR 0193 Refinements, 2026-11-29; parser in
+      its activation evidence ([Each domain keeps its own charter, capabilities, glossary and ADRs](../../docs/decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md) Refinements, 2026-11-29; parser in
       #2343, #2278); the status command merged in #2374 (#2281); the check that `CAPABILITIES.md`
       matches it is #2282, delivered by #2909: kb-check compares each status with the
-      status command, its CI token and no-ledger rules are ADR 0193's 2026-12-01 refinement.
+      status command, its CI token and no-ledger rules are [Each domain keeps its own charter, capabilities, glossary and ADRs](../../docs/decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md)'s 2026-12-01 refinement.
 - [x] Every open issue carries exactly one `product-<slug>` label, applied by
       script from the context map, then by the domain researcher. Ideas and
       paused items are labelled; specs and plan rollups are exempt.
@@ -681,7 +681,7 @@ No step here needs a live run; every check runs locally.
 
 ### Step 5: Domain Documents Move
 
-[ADR 0193](../../docs/decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md)
+[Each domain keeps its own charter, capabilities, glossary and ADRs](../../docs/decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md)
 moves each domain's ADRs into `docs/domains/<domain>/decisions/`. There are
 189 ADR files, 644 source files with a `// Docs: docs/decisions/…` header,
 and the harness `adr` domain, flag verdict code, `write-adr` and four agent
@@ -730,7 +730,7 @@ from main by its script, never rebased by hand, and lands through
       terms move to their domain glossary. A term with one meaning used by
       several domains is defined once as a shared term; one with different
       meanings is listed as a pair. Only a recommended merge of two
-      definitions goes to the owner, batched per move. (#2318) Each domain glossary is the authority for its own terms, and the root `GLOSSARY.md` is aligned to them, never the other way round (owner, 2026-11-29, quoted on [#2318](https://github.com/corekraft/kore/issues/2318#issuecomment-7263250043)). The root glossary as an index and the split of the merged Soak window entry are on #2318; the missing two-meaning words (soak window, release, rollout, manifest) are on [#2573](https://github.com/corekraft/kore/issues/2573#issuecomment-7263250346). This refines ADR 0193's glossary rules without changing its decision.
+      definitions goes to the owner, batched per move. (#2318) Each domain glossary is the authority for its own terms, and the root `GLOSSARY.md` is aligned to them, never the other way round (owner, 2026-11-29, quoted on [#2318](https://github.com/corekraft/kore/issues/2318#issuecomment-7263250043)). The root glossary as an index and the split of the merged Soak window entry are on #2318; the missing two-meaning words (soak window, release, rollout, manifest) are on [#2573](https://github.com/corekraft/kore/issues/2573#issuecomment-7263250346). This refines [Each domain keeps its own charter, capabilities, glossary and ADRs](../../docs/decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md)'s glossary rules without changing its decision.
 - [ ] **Contract:** the link rewrite runs on main, no open pull request still
       links an old path, then the fallback is removed. Every ADR left at the
       root carries `scope: platform`, and a check refuses one without it.
@@ -740,8 +740,8 @@ from main by its script, never rebased by hand, and lands through
 
 ### Step 6: Product Lanes Run
 
-- [x] [ADR 0190](../../docs/decisions/0190-lanes-are-products-built-from-capabilities.md)
-      and [ADR 0194](../../docs/decisions/0194-live-proofs-run-on-kore-vps-top-outcomes-first.md)
+- [x] [Lanes are products built from capabilities](../../docs/decisions/0190-lanes-are-products-built-from-capabilities.md)
+      and [Live proofs run on kore-vps, top cross-domain products first](../../docs/decisions/0194-live-proofs-run-on-kore-vps-top-outcomes-first.md)
       are accepted by the owner (accepted with #2130's merge).
 - [x] The owner ranks the products and capabilities once; computed priority,
       expedite and standard classes follow from it (see Coordination). The
@@ -776,7 +776,7 @@ from main by its script, never rebased by hand, and lands through
 
 ### Step 7: Evidence on Every Pull Request
 
-[ADR 0195](../../docs/decisions/0195-every-pull-request-carries-evidence-tied-to-its-head-commit.md)
+[Every pull request carries evidence tied to its head commit](../../docs/decisions/0195-every-pull-request-carries-evidence-tied-to-its-head-commit.md)
 makes evidence the reason a two-way door can merge without the owner. It starts
 beside Step 1a. Until shape labels exist (Step 3), the evidence profile comes
 from the safety pattern. Every item is harness dev tooling: a two-way door
@@ -972,7 +972,7 @@ grounding, is the graph grilling record.
 - **`proof rehearse <flag>`** runs the flag's unit and integration tests at the
   head commit and renders it off and on, writing Step 7 evidence. The flag-off
   render matches main's except for the field values two renders of main vary
-  in, which are left out and not checked ([ADR 0194](../../docs/decisions/0194-live-proofs-run-on-kore-vps-top-outcomes-first.md),
+  in, which are left out and not checked ([Live proofs run on kore-vps, top cross-domain products first](../../docs/decisions/0194-live-proofs-run-on-kore-vps-top-outcomes-first.md),
   refinement of 2026-12-05, recording advisor decision proof-comparison-design).
   No kore-vps slot without a passing rehearsal at the same head. Flags share a
   bring-up only if their chains share no file and no edge and their rendered
@@ -996,10 +996,10 @@ grounding, is the graph grilling record.
 ## Next
 
 **On hold (2026-12-01).** The owner put the lanes on hold for
-[plan 19](19-capability-tiers.md), which works the backlog by capability tier;
-every ticket outside a tier is paused. Resume once plan 19 is done.
+the [Capability Tiers Plan](19-capability-tiers.md), which works the backlog by capability tier;
+every ticket outside a tier is paused. Resume once the [Capability Tiers Plan](19-capability-tiers.md) is done.
 
-**Accepted (2026-11-28).** The owner merged #2130 and accepted ADRs 0190 to 0195. Each topic was grilled into a spec with tickets for the plan 18 lanes on
+**Accepted (2026-11-28).** The owner merged #2130 and accepted [Lanes are products built from capabilities](../../docs/decisions/0190-lanes-are-products-built-from-capabilities.md), [Product scope and architecture reach the owner as researched, challenged briefs](../../docs/decisions/0191-product-scope-and-architecture-reach-the-owner-as-researched-challenged-briefs.md), [Work is shaped as decision, contract, flagged implementation, live proof and activation](../../docs/decisions/0192-work-is-shaped-as-decision-contract-flagged-implementation-live-proof-and-activation.md), [Each domain keeps its own charter, capabilities, glossary and ADRs](../../docs/decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md), [Live proofs run on kore-vps, top cross-domain products first](../../docs/decisions/0194-live-proofs-run-on-kore-vps-top-outcomes-first.md) and [Every pull request carries evidence tied to its head commit](../../docs/decisions/0195-every-pull-request-carries-evidence-tied-to-its-head-commit.md). Each topic was grilled into a spec with tickets for the this plan lanes on
 kore-agents: measure (Steps 1 and 7, #2156), graph (Steps 3 and 6, #2154),
 domains (Steps 4 and 5, #2157) and decide (Step 2).
 

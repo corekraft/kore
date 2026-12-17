@@ -1,0 +1,15 @@
+enabled: false
+namespace: kore-signin-test
+realm: platform
+providerConfig: keycloak
+keycloakService: keycloak-service.keycloak.svc:8080
+ttlSeconds: 1800
+sweepSchedule: "*/5 * * * *"
+image: docker.io/curlimages/curl@sha256:b3f1fb2a51d923260350d21b8654bbc607164a987e2f7c84a0ac199a67df812a
+kubectlImage: cgr.dev/chainguard/kubectl@sha256:3562a8854a81a77e39eb34cd87106345d1122432f88d74ea2dd4c9595883c033
+appUrl: ""
+keycloakLoginPrefix: ""
+availabilityUrl: ""
+curlVersion: "8.20.0"
+whoamiUrl: ""
+signedInMarker: '"signedIn":true'

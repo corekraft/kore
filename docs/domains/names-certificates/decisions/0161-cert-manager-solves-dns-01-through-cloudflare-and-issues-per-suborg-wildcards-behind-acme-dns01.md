@@ -9,7 +9,7 @@ last-verified: 2026-12-10
 
 Source: [#1483](https://github.com/corekraft/kore/issues/1483), decisions 5, 9 and 10 and the naming section of the owner interview record [#1478](https://github.com/corekraft/kore/issues/1478), and the answerer's reasoning on #1483 (2026-11-20)
 
-Refines: [ADR 0142](../../host-node/decisions/0142-the-vps-environment-targets-the-persistent-k3s-node-as-a-managed-cluster.md) (no ACME issuer is used), [ADR 0135](0135-pods-resolve-platform-names-through-the-bundled-dns-and-trust-the-local-ca-from-a-configmap.md) (the zone rewrite), [ADR 0077](../../../decisions/0077-live-proof-gates-activation-not-merge.md) (a new dark flag)
+Refines: [The vps environment targets the persistent k3s node as a managed cluster](../../host-node/decisions/0142-the-vps-environment-targets-the-persistent-k3s-node-as-a-managed-cluster.md) (no ACME issuer is used), [Pods resolve platform names through the bundled DNS and trust the local CA from a ConfigMap](0135-pods-resolve-platform-names-through-the-bundled-dns-and-trust-the-local-ca-from-a-configmap.md) (the zone rewrite), [Live proof gates activation, not merge](../../../decisions/0077-live-proof-gates-activation-not-merge.md) (a new dark flag)
 
 ## Status
 
@@ -17,13 +17,13 @@ Accepted on 2026-11-30 by the owner on [issue #2633](https://github.com/corekraf
 
 ## Context
 
-ADR 0142 gives vps an in-cluster CA and no ACME issuer, because the cluster had no
+[The vps environment targets the persistent k3s node as a managed cluster](../../host-node/decisions/0142-the-vps-environment-targets-the-persistent-k3s-node-as-a-managed-cluster.md) gives vps an in-cluster CA and no ACME issuer, because the cluster had no
 public ingress. Record 5 revises that: the external Gateway has public 443, a real
 domain and ACME. Record 9 and the naming section choose DNS-01 certificates, a
 wildcard per suborg for internal names, and an ACME proof for a name under another
 domain.
 
-Two facts bear on the design. First, ADR 0135's `coredns-custom` rewrite sends
+Two facts bear on the design. First, [Pods resolve platform names through the bundled DNS and trust the local CA from a ConfigMap](0135-pods-resolve-platform-names-through-the-bundled-dns-and-trust-the-local-ca-from-a-configmap.md)'s `coredns-custom` rewrite sends
 every name under the platform zone, in any query type, to the Gateway Service, so
 cert-manager's DNS-01 self-check for `_acme-challenge.<name>` would be rewritten
 and never see the TXT record: the order would hang. Second, Let's Encrypt allows 50
@@ -83,7 +83,7 @@ without approval (#1484).
   Organization record has no name, so it costs nothing. A sandbox suborg (`spec.sandbox`
   true) is left out of this list too while acme-dns01 is on, so it gets neither Certificate and spends none of
   the budget; its internal certificate comes from the in-cluster CA, as
-  [ADR 0157](0157-a-name-under-another-domain-is-served-after-an-http-01-proof-and-certificates-come-from-acme.md)
+  [A name under another domain is served after an HTTP-01 proof, and certificates come from ACME](0157-a-name-under-another-domain-is-served-after-an-http-01-proof-and-certificates-come-from-acme.md)
   says ([#3162](https://github.com/corekraft/kore/issues/3162)).
 - **Failure is an infrastructure event.** A revoked token or an unreachable
   Cloudflare stops new issuance and renewals; running certificates keep serving, and
@@ -126,3 +126,13 @@ While `service-listener-sets` is on, each own-zone public name of an external se
 ## Amendment, 2026-12-11: the root organization platform
 
 The root organization `platform` has no Organization record, so the suborg list has no entry for it. Its wildcards come from the same list as the others: the platform certificate takes `platform` once, with the names of the records. Argo CD delivery hands the same list, as [fix(delivery): give the acme-dns01 zone, suborgs and foreign names to kore-local-tls under Argo delivery](https://github.com/corekraft/kore/issues/4786) requires. While `suborg-tenancy`, `service-listener-sets` and `platform-hostname-ownership` are all on, `platform` gets only the outer wildcard, because the composition makes no wildcard for a root organization. No Gateway listener moves to these certificates.
+
+## Amendment, 2026-12-12: nonprod and prod
+
+Proposed on [Record the public name decisions for nonprod and prod](https://github.com/corekraft/kore/issues/5162) by the names lead. The owner has not accepted it yet.
+
+- **Flag scope.** `acme-dns01` applies to kore-nonprod and kore-prod as well as to vps. The sentence "vps only" in the Decision no longer holds for it. The flag stays off in every overlay until its own proof.
+- **Platform domains.** The platform domain of nonprod is `nonprod.corekraft.ca`, and the platform domain of prod is `corekraft.ca`. Each cluster has its own wildcard for its own platform domain, `*.platform.<domain>`, because a wildcard covers one label. The static listener of [vps has an internal Gateway on the tailnet and an external Gateway on public 443, amendment of 2026-12-12](../../name-serving/decisions/0160-vps-has-an-internal-gateway-on-the-tailnet-and-an-external-gateway-on-public-443.md#amendment-2026-12-12-nonprod-and-prod) serves it.
+- **Tokens.** Each cluster's zone token, separate from external-dns's token, is a Sealed Secret named `cloudflare-token`. The controller certificate of that cluster seals it. Argo CD delivers it. No person applies a token by hand, and no plaintext token enters git. This bullet replaces the route of the Decision above, which applied the Secret through stdin.
+- **Issuance budget.** Three clusters issue under `corekraft.ca`: kore-vps, kore-nonprod and kore-prod. Let's Encrypt allows 50 new certificates per registered domain per 7 days, and all three clusters draw on that one limit. The figure of 25 new suborgs in the issuance section above counts one cluster only.
+- **Order.** The live proof on kore-nonprod covers the flag. Cycle 1 runs on kore-nonprod with the staging issuer. Cycle 2 runs on kore-nonprod with the production issuer. Prod follows by merge, and prod uses only the production issuer.

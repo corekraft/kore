@@ -1,0 +1,18 @@
+{
+  "apiVersion": "platform.kore.dev/v1alpha1",
+  "kind": "ServiceRelease",
+  "metadata": { "name": "undercurrent" },
+  "spec": {
+    "commit": "8261cc78e65cc9c9b7e7c2248cef7b08fdc615a7",
+    "components": {
+      "frontend": {
+        "digest": "sha256:5abe8e6425adb759b88aaac123bb2feec99c4f114343acde793a103cdf5768f0",
+        "attestation": "ghcr.io/corekraft/undercurrent/frontend@sha256:badb4f4bc6bb493f3857a787469d77236b023e2ff09e0234d69de52d9101c3d4"
+      },
+      "bff": {
+        "digest": "sha256:bdaa0ae69cd1390ca1bc27475c81ef8f4f388d20704d292fff005e9268556ea4",
+        "attestation": "ghcr.io/corekraft/undercurrent/bff@sha256:e52f2bbc95f1e5b861edb346e9983493acad4bb30255fab3f6bf2d1f443652d4"
+      }
+    }
+  }
+}

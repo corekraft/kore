@@ -1,6 +1,6 @@
 ---
 status: accepted
-summary: Refines ADR 0078: while factory-roles is on, session spawn, tier and exec read the eleven factory roles from .claude/factory, where Claude Code never loads them, and each role has a guard group; off, every role starts as before.
+summary: Refines "Agent roles run as Herdr panes from agent definitions": while factory-roles is on, session spawn, tier and exec read the eleven factory roles from .claude/factory, where Claude Code never loads them, and each role has a guard group; off, every role starts as before.
 date: 2026-11-28
 last-verified: 2026-11-28
 ---
@@ -9,7 +9,7 @@ last-verified: 2026-11-28
 
 Source: [idea 0090](../../../ideas/0090-factory-roles-spawn.md) (#2019)
 
-Refines: [ADR 0078](0078-agent-roles-run-as-herdr-panes.md)
+Refines: [Agent roles run as Herdr panes from agent definitions](0078-agent-roles-run-as-herdr-panes.md)
 
 ## Context
 

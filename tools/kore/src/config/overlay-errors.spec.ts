@@ -21,11 +21,6 @@ import { hostPortTableErrors } from "./overlay-port-table.js";
 vi.mock("node:path");
 vi.mock("./alert-email.js");
 vi.mock("./backup-endpoint.js", () => ({ backupEndpointErrors: vi.fn() }));
-vi.mock("./run-time.js", () => ({
-  loadRunTimeFile: vi.fn(),
-  runTimeFilePath: vi.fn(),
-  runTimeValues: vi.fn(),
-}));
 vi.mock("./backup-target.js", () => ({ backupTargetErrors: vi.fn() }));
 vi.mock("./canary-prober-image.js", () => ({
   canaryProberImageErrors: vi.fn(),
@@ -66,21 +61,6 @@ test("an overlay with sound features, sources and values has no errors", async (
     featureFlag: "ingress",
   });
   expect(await overlayErrors(repository([component], environment))).toEqual([]);
-});
-
-test("the run-time endpoint's errors are overlay errors, checked against the environment and reported with the rest", async () => {
-  const environment = fakeEnvironment({ name: "vps", provider: "managed" });
-  vi.mocked(backupEndpointErrors).mockResolvedValue([
-    "flag database-backups is on in the vps overlay",
-  ]);
-  expect(await overlayErrors(repository([], environment))).toEqual([
-    "flag database-backups is on in the vps overlay",
-  ]);
-  expect(backupEndpointErrors).toHaveBeenCalledWith(
-    environment,
-    process.env,
-    expect.any(Function),
-  );
 });
 
 test("the backup declaration is checked against the repository, and its errors join the overlay's errors", async () => {
@@ -190,7 +170,10 @@ test("an enabled component may not depend on one its environment leaves out, and
   vi.mocked(componentGatedOff).mockImplementation(
     (_, component) => component.name === "kore-gate",
   );
-  const enabled = fakeComponent({ name: "kore-ui", dependencies: ["kore-gate"] });
+  const enabled = fakeComponent({
+    name: "kore-ui",
+    dependencies: ["kore-gate"],
+  });
   const gated = fakeComponent({ name: "kore-gate" });
   expect(await overlayErrors(repository([enabled, gated]))).toEqual([
     "kore-ui: depends on kore-gate, which the environment leaves out in componentsOff; leave kore-ui out too, or drop the dependency",

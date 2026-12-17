@@ -1,4 +1,5 @@
-{{- range $name, $entry := .Values.charts }}
+{{- range $name := .Values.releaseOrder | default (keys .Values.charts | sortAlpha) }}
+{{- $entry := required (printf "releaseOrder names %s, which has no entry in charts; pass only the releases that charts names" $name) (index $.Values.charts $name) }}
 ---
 apiVersion: argoproj.io/v1alpha1
 kind: Application
@@ -34,6 +35,10 @@ spec:
           value: {{ $.Values.platformDomain | quote }}
         - name: "gateway.platformHostname"
           value: {{ $.Values.platformHostname | quote }}
+      {{- with $.Values.externalGatewayIssuer }}
+        - name: "externalGateway.issuer"
+          value: {{ . | quote }}
+      {{- end }}
       {{- else if eq $name "kore-local-tls" }}
       parameters:
         - name: "gateway.hostname"

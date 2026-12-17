@@ -9,10 +9,10 @@ last-verified: 2026-11-20
 
 Source: [kore-vision `docs/vision.md` § Backend for Frontend](https://github.com/corekraft/kore-vision/blob/main/docs/vision.md#backend-for-frontend)
 
-Refines: [ADR 0015](../../images/decisions/0015-local-signed-image-delivery.md), whose Docker build
+Refines: [Deliver locally signed images by digest into the local cluster](../../images/decisions/0015-local-signed-image-delivery.md), whose Docker build
 the Jib build replaces for these services.
 
-> Refined by [ADR 0144](0144-run-the-kotlin-bff-on-the-ol9-graalvm-base-so-it-starts-on-x86-64-v2-hosts.md): the base is the OL9 variant of the same JDK 25.0.2, pinned by digest; the JVM, agent and cache design stand.
+> Refined by [Run the Kotlin BFF on the OL9 GraalVM base so it starts on x86-64-v2 hosts](0144-run-the-kotlin-bff-on-the-ol9-graalvm-base-so-it-starts-on-x86-64-v2-hosts.md): the base is the OL9 variant of the same JDK 25.0.2, pinned by digest; the JVM, agent and cache design stand.
 
 ## Context
 
@@ -42,7 +42,7 @@ context has refreshed.
 - **The budget is measured, not assumed.** The template records measured
   startup to readiness with the cache and agent. Until it meets the budget,
   autoscaling starts earlier and keeps at least two replicas
-  ([ADR 0047](0047-autoscaling-metrics-server-then-keda.md)).
+  ([Autoscale on metrics-server first, then KEDA](0047-autoscaling-metrics-server-then-keda.md)).
 
 ## Consequences
 

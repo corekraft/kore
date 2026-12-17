@@ -9,14 +9,14 @@ last-verified: 2026-11-18
 
 Source: [`infra/plans/15-next-horizon.md` § Parked Owner Questions](../../../../infra/plans/15-next-horizon.md#parked-owner-questions)
 
-Refines: [ADR 0114](0114-give-the-platform-organization-default-dashboards-notify-only-alerts-and-default-retention.md)
+Refines: [Give the platform organization default dashboards, notify-only alerts and default retention](0114-give-the-platform-organization-default-dashboards-notify-only-alerts-and-default-retention.md)
 
 ## Context
 
 #709 provisions an email contact point and a root policy in Grafana, but a fired
 Service alert could not reach it: the metrics store mounted the platform rules
 only, so the Service rules in `kore-service-rules` were never evaluated, and its
-alert manager is disabled, so nothing forwarded what fired. ADR 0114 also says
+alert manager is disabled, so nothing forwarded what fired. [Give the platform organization default dashboards, notify-only alerts and default retention](0114-give-the-platform-organization-default-dashboards-notify-only-alerts-and-default-retention.md) also says
 Alertmanager serves the platform organization; it does not say which one. The
 rules carried `notify: "false"`, which no code read, while the root policy
 sent every alert to the contact point.
@@ -57,7 +57,7 @@ sent every alert to the contact point.
 ## Consequences
 
 - A fired Service alert reaches the contact point when the flag and an address
-  are set. A live delivery proof is still owed (plan 15, Step 6 item 4).
+  are set. A live delivery proof is still owed ([Platform Keycloak and Backstage, in the Next Horizon: Services as First-Class Objects Plan](../../../../infra/plans/15-next-horizon.md#step-6-platform-keycloak-and-backstage) item 4).
 - The Grafana admin password is mounted into the metrics store pod. Replacing
   it with a narrower service account token is a later refinement.
 - Platform alerts take the same path, with no `service` label, so each one

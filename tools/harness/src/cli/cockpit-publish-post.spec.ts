@@ -1,0 +1,200 @@
+import { describe, expect, it, vi } from "vitest";
+import type { FileSystem } from "../runtime/index.js";
+import { fakeContext } from "./command-support.js";
+import { cockpitCommands } from "./cockpit-commands.js";
+
+const PLAN_PATH = "/repo/infra/plans/24-undercurrent-cockpit.md";
+const CATALOG_PATH = "/repo/tools/kore/src/config/service-plans.txt";
+const PLAN = [
+  "## Purpose",
+  "",
+  "Show the cockpit of Undercurrent.",
+  "",
+  "### Step 0: Add the probe",
+  "",
+  "- [x] [Shipped](https://github.com/corekraft/kore/issues/5001)",
+  "",
+].join("\n");
+
+const POST_ENV = {
+  COCKPIT_PUBLISH: "1",
+  COCKPIT_INGEST_URL: "https://ingest.example.test/cockpit/snapshot",
+  ACTIONS_ID_TOKEN_REQUEST_URL: "https://token.example.test/oidc?run=7",
+  ACTIONS_ID_TOKEN_REQUEST_TOKEN: "runner-request-secret",
+};
+const OIDC_TOKEN = "oidc-token-secret";
+
+function fetchWithIngest(ingestStatus: number) {
+  return vi.fn(async (input: string | URL) => {
+    if (String(input).includes("token.example.test")) {
+      return new Response(JSON.stringify({ value: OIDC_TOKEN }), {
+        status: 200,
+      });
+    }
+    return new Response("", { status: ingestStatus });
+  });
+}
+
+function postWith(
+  env: Record<string, string>,
+  plan: string = PLAN,
+  catalog = "undercurrent 24-undercurrent-cockpit.md\n",
+) {
+  const found = fakeContext({ options: {} });
+  found.deps.fs = {
+    readFile: vi.fn(async (path: string) => {
+      if (path === CATALOG_PATH) {
+        return catalog;
+      }
+      if (path === PLAN_PATH) {
+        return plan;
+      }
+      throw Object.assign(new Error(`ENOENT: ${path}`), { code: "ENOENT" });
+    }),
+    readdir: vi.fn(async () => ["undercurrent.yaml"]),
+  } as unknown as FileSystem;
+  found.deps.env = env;
+  return found;
+}
+
+describe("harness cockpit publish posts the snapshot with the runner's OIDC token as bearer token", () => {
+  it("posts once to COCKPIT_INGEST_URL, exits 0 and prints no token", async () => {
+    const fetch = fetchWithIngest(202);
+    vi.stubGlobal("fetch", fetch);
+    const found = postWith(POST_ENV);
+
+    const code = await cockpitCommands["publish"]!.run(found.context);
+
+    const calls: Array<[string | URL, RequestInit?]> = fetch.mock.calls;
+    const ingest = calls.find(
+      ([input]) => String(input) === POST_ENV.COCKPIT_INGEST_URL,
+    );
+    const init: RequestInit = ingest?.[1] ?? {};
+    const bytes = new TextEncoder().encode(init.body as string).length;
+    expect({
+      code,
+      out: found.out(),
+      err: found.err(),
+      method: init.method,
+      authorization: (init.headers as Record<string, string>).authorization,
+      plans: JSON.parse(init.body as string).plans.map(
+        (plan: { service: string }) => plan.service,
+      ),
+    }).toEqual({
+      code: 0,
+      out: "Posted the snapshot of 1 service to Undercurrent (status 202).\n",
+      err: `The post body is ${bytes} bytes.\n`,
+      method: "POST",
+      authorization: `Bearer ${OIDC_TOKEN}`,
+      plans: ["undercurrent"],
+    });
+    vi.unstubAllGlobals();
+  });
+});
+
+describe("harness cockpit publish refuses to post a plan with no steps, or a catalog with no plan", () => {
+  it("exits 1, posts nothing and names the plan file when a plan has no steps", async () => {
+    const fetch = fetchWithIngest(202);
+    vi.stubGlobal("fetch", fetch);
+    const found = postWith(
+      POST_ENV,
+      "## Purpose\n\nShow the cockpit of Undercurrent.\n",
+    );
+
+    const code = await cockpitCommands["publish"]!.run(found.context);
+
+    expect({
+      code,
+      out: found.out(),
+      err: found.err(),
+      fetchCalls: fetch.mock.calls.length,
+    }).toEqual({
+      code: 1,
+      out: "",
+      err: 'infra/plans/24-undercurrent-cockpit.md has no steps. Add a step under a "### Step" heading, or remove the plan from the catalog. Nothing is posted.\n',
+      fetchCalls: 0,
+    });
+    vi.unstubAllGlobals();
+  });
+
+  it("exits 1, posts nothing and names the catalog when no service has a plan", async () => {
+    const fetch = fetchWithIngest(202);
+    vi.stubGlobal("fetch", fetch);
+    const found = postWith(POST_ENV, PLAN, "");
+
+    const code = await cockpitCommands["publish"]!.run(found.context);
+
+    expect({
+      code,
+      out: found.out(),
+      err: found.err(),
+      fetchCalls: fetch.mock.calls.length,
+    }).toEqual({
+      code: 1,
+      out: "",
+      err: "No service has a plan in tools/kore/src/config/service-plans.txt, so there is nothing to post. Add a service and its plan file to that catalog, then run the command again. Nothing is posted.\n",
+      fetchCalls: 0,
+    });
+    vi.unstubAllGlobals();
+  });
+});
+
+describe("harness cockpit publish refuses to post what it cannot send", () => {
+  it("exits 1, posts nothing and prints the refused path when a plan holds a token", async () => {
+    const fetch = fetchWithIngest(202);
+    vi.stubGlobal("fetch", fetch);
+    const found = postWith(
+      POST_ENV,
+      PLAN.replace("Add the probe", "Rotate ghp_abc123"),
+    );
+
+    const code = await cockpitCommands["publish"]!.run(found.context);
+
+    expect({
+      code,
+      out: found.out(),
+      err: found.err(),
+      fetchCalls: fetch.mock.calls.length,
+    }).toEqual({
+      code: 1,
+      out: "",
+      err: "refused: $.plans[0].steps[0].title holds a token, a key or a private path. Nothing is posted; remove it from the plan and run the command again.\n",
+      fetchCalls: 0,
+    });
+    vi.unstubAllGlobals();
+  });
+
+  it("exits 1 and names COCKPIT_INGEST_URL when the ingest address is not set", async () => {
+    const fetch = fetchWithIngest(202);
+    vi.stubGlobal("fetch", fetch);
+    const found = postWith({ ...POST_ENV, COCKPIT_INGEST_URL: "" });
+
+    const code = await cockpitCommands["publish"]!.run(found.context);
+
+    expect({
+      code,
+      err: found.err(),
+      fetchCalls: fetch.mock.calls.length,
+    }).toEqual({
+      code: 1,
+      err: "COCKPIT_INGEST_URL is not set. Set it to the Undercurrent ingest address, then run the command again.\n",
+      fetchCalls: 0,
+    });
+    vi.unstubAllGlobals();
+  });
+
+  it("exits 1 with the status and no token when Undercurrent refuses the snapshot", async () => {
+    const fetch = fetchWithIngest(401);
+    vi.stubGlobal("fetch", fetch);
+    const found = postWith(POST_ENV);
+
+    const code = await cockpitCommands["publish"]!.run(found.context);
+
+    expect({ code, out: found.out(), err: found.err() }).toEqual({
+      code: 1,
+      out: "",
+      err: "Undercurrent refused the snapshot with status 401. Check the ingest route, then run the command again.\n",
+    });
+    vi.unstubAllGlobals();
+  });
+});

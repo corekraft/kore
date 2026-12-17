@@ -61,13 +61,16 @@ vi.mock("./delivery-records.js", () => ({
 vi.mock("./canary-commands.js", () => ({ canaryCommands }));
 vi.mock("./outcome-commands.js", () => ({ outcomeCommands }));
 vi.mock("./decision-commands.js", () => ({ decisionCommands }));
+vi.mock("./gh-reader-commands.js", () => ({ ghReaderCommands: {} }));
 
 describe("records command map", () => {
   it("groups the delivery loop's records under exactly these domain words", () => {
     expect(Object.keys(records).sort()).toEqual([
       "canary",
+      "cockpit",
       "decision",
       "flag",
+      "gh-reader",
       "idea",
       "judge",
       "outcome",

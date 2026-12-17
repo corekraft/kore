@@ -63,7 +63,7 @@ owner's map, so it has no lane until the owner ranks it or one of its items
 Read [`AGENTS.md`](../../../AGENTS.md), then the
 [context map](../context-map.md), then this charter, then this domain's
 [glossary](GLOSSARY.md) and [capabilities](CAPABILITIES.md)
-([ADR 0193](../../decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md)).
+([Each domain keeps its own charter, capabilities, glossary and ADRs](../../decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md)).
 
 ## What it offers
 
@@ -76,26 +76,26 @@ Each offer below that an accepted ADR decides is a capability in
   JSON-compatible YAML with Node's own JSON parser, and it composes k3d, Helm,
   kubectl, OpenTofu and the controllers without taking over what any of them
   reconciles
-  ([ADR 0001](decisions/0001-kore-typescript-cli.md#decision),
-  [ADR 0002](../../decisions/0002-tool-responsibility-boundaries.md#decision)).
+  ([Implement `kore` as a Node.js TypeScript executable](decisions/0001-kore-typescript-cli.md#decision),
+  [Give each upstream tool one responsibility](../../decisions/0002-tool-responsibility-boundaries.md#decision)).
 - **The portability check** (`portability-check`). `kore validate` renders each
   application chart with an environment's values and flags a provider name (k3d,
   k3s, local-path, a cloud's name) in an application manifest, so provider
   specifics stay in the environment overlay
-  ([ADR 0012](../../decisions/0012-environment-overlays-hold-provider-specifics.md#decision),
+  ([Keep provider specifics in environment overlays](../../decisions/0012-environment-overlays-hold-provider-specifics.md#decision),
   refined by
-  [ADR 0021](../catalog-engine/decisions/0021-render-redaction-and-portability-rendering.md#decision);
+  [Render for portability and redact rendered output](../catalog-engine/decisions/0021-render-redaction-and-portability-rendering.md#decision);
   built by #313).
 - **The rollout-feasibility check** (`rollout-feasibility-check`). An opt-in
   spec renders every chart component with the environment's values and flags a
   workload whose peak pod count cannot fit the overlay's declared node count
   while its pods need their own node, and a disruption budget that covers every
   replica
-  ([ADR 0036](decisions/0036-rollout-feasibility-and-container-smoke.md#decision)).
+  ([Rollout feasibility and container smoke before live contact](decisions/0036-rollout-feasibility-and-container-smoke.md#decision)).
 - **The container smoke check** (`container-smoke-check`). An opt-in spec runs
   each container of a kore-owned local chart under docker by digest, read-only,
   and requires it to stay up with no bind error or fatal log line
-  ([ADR 0036](decisions/0036-rollout-feasibility-and-container-smoke.md#decision)).
+  ([Rollout feasibility and container smoke before live contact](decisions/0036-rollout-feasibility-and-container-smoke.md#decision)).
 
 Seven of the built offers below are decided by [The Kore CLI's built mechanics are decided as capabilities](decisions/0238-the-kore-cli-s-built-mechanics-are-decided-as-capabilities.md)
 (accepted), and each is a capability in [CAPABILITIES.md](CAPABILITIES.md).
@@ -131,22 +131,14 @@ built and grounded in AGENTS.md rules, but it is not a capability yet.
 
 ## What it does not offer
 
-- **A runtime dependency.** The CLI does not take one today: a parser, a
-  framework or a client library would be an architectural decision, recorded as
-  an ADR ([AGENTS.md](../../../AGENTS.md#code), Minimal dependencies;
-  [ADR 0001](decisions/0001-kore-typescript-cli.md#consequences)).
 - **YAML outside the JSON-compatible subset.** Not offered today; it needs a
   parser dependency and a change to the schema contract
-  ([ADR 0001](decisions/0001-kore-typescript-cli.md#consequences);
-  [AGENTS.md](../../../AGENTS.md#safety), Validate before touching a cluster).
+  ([Implement `kore` as a Node.js TypeScript executable](decisions/0001-kore-typescript-cli.md#consequences)).
 - **Its own reconciliation.** The CLI does not reconcile what Helm, OpenTofu,
   k3d or a controller owns; it calls them and waits on their readiness
-  ([ADR 0002](../../decisions/0002-tool-responsibility-boundaries.md#decision);
-  [AGENTS.md](../../../AGENTS.md#platform), Desired state lives in the
-  repository).
+  ([Give each upstream tool one responsibility](../../decisions/0002-tool-responsibility-boundaries.md#decision)).
 - **Acting on the current kube context.** A mutation never falls back to the
-  current context ([AGENTS.md](../../../AGENTS.md#safety), Read-only by
-  default, explicit to mutate).
+  current context.
 - **A daemon, a server or an interactive shell.** The CLI runs one command and
   exits. A long-running mode, an interactive prompt beyond a consent gate, or
   shell completion is not offered today; each would come as a filed capability
@@ -169,30 +161,30 @@ built and grounded in AGENTS.md rules, but it is not a capability yet.
   rule it is; this domain owns only running the checks before a mutation.
 - **Catalog engine** owns what `platform up` and `status` converge and report,
   rendering and its redaction
-  ([ADR 0021](../catalog-engine/decisions/0021-render-redaction-and-portability-rendering.md#decision)),
+  ([Render for portability and redact rendered output](../catalog-engine/decisions/0021-render-redaction-and-portability-rendering.md#decision)),
   and waiting for the API server
-  ([ADR 0065](../catalog-engine/decisions/0065-restart-readiness-and-transient-kubectl-retry.md#decision)).
-  The bounded retry of transient kubectl mutations that ADR 0065 decides runs in
+  ([Restart readiness and transient kubectl retry](../catalog-engine/decisions/0065-restart-readiness-and-transient-kubectl-retry.md#decision)).
+  The bounded retry of transient kubectl mutations that [Restart readiness and transient kubectl retry](../catalog-engine/decisions/0065-restart-readiness-and-transient-kubectl-retry.md) decides runs in
   this domain's runner (`runtime/retry*`); the decision stays the engine's and
   this charter links it.
 - **Local environment** owns `kore local` and the host locks and lease
   (`runtime/host-*`); a cluster shared by worktrees shares this domain's
   environment lock
-  ([ADR 0094](../local-environment/decisions/0094-worktrees-sharing-a-cluster-share-its-locks-tags-and-forward.md#decision)).
+  ([Worktrees sharing a cluster share its locks, tags and forward](../local-environment/decisions/0094-worktrees-sharing-a-cluster-share-its-locks-tags-and-forward.md#decision)).
   It also owns the rules behind doctor's k3d tool and k3d-cluster checks; this
   domain only reports them read-only, each with its fix. It is the one product
   that names `cli` in Who asks whom.
 - **Host and node** owns each overlay's declared `nodeCount`, the one node's
   capacity budget
-  ([ADR 0152](../host-node/decisions/0152-one-node-capacity-is-a-declared-budget-that-quotas-enforce-and-memory-favours-the-cluster.md#decision));
+  ([One-node capacity is a declared budget that quotas enforce, and memory favours the cluster](../host-node/decisions/0152-one-node-capacity-is-a-declared-budget-that-quotas-enforce-and-memory-favours-the-cluster.md#decision));
   the rollout-feasibility check reads that count and never sets it.
 - **The golden-path workload's** flag-on feasibility check
   (`goldenPathFeasibility`, platform-wide
-  [ADR 0154](../../decisions/0154-workloads-run-two-replicas-roll-out-one-surge-pod-at-a-time-and-keep-a-disruption-budget.md#decision),
+  [Workloads run two replicas, roll out one surge pod at a time and keep a disruption budget](../../decisions/0154-workloads-run-two-replicas-roll-out-one-surge-pod-at-a-time-and-keep-a-disruption-budget.md#decision),
   #1523) and its upstream spec are not claimed here; they judge one chart on
   the same count with the same rules.
 - **Names and certificates** owns the rules behind doctor's registry name,
-  run-time value and token Secret checks (ADRs 0132, 0163 and 0164); this
+  run-time value and token Secret checks ([Local names resolve through platform DNS and one loopback entry point](../names-certificates/decisions/0132-local-names-resolve-through-platform-dns-and-one-loopback-entry-point.md), [One Cloudflare zone holds the platform domain; OpenTofu owns fixed records and external-dns owns route records](../names-certificates/decisions/0163-one-cloudflare-zone-holds-the-platform-domain-opentofu-owns-fixed-records-and-external-dns-owns-route-records.md) and [The platform domain is a run-time value and the repository holds a placeholder](../names-certificates/decisions/0164-the-platform-domain-is-a-run-time-value-and-the-repository-holds-a-placeholder.md)); this
   domain owns doctor and reports their findings read-only, each with its fix.
 - **The live lock and the live specs' setup** (`runtime/live-*`) are not
   claimed here; they nest in this domain's environment lock.
@@ -202,64 +194,55 @@ built and grounded in AGENTS.md rules, but it is not a capability yet.
   **Lock** means two things: here, the environment lock a mutation holds;
   under chart locks and Images, a file of pinned versions or digests (_main
   chart lock_, _release lock_). Both pairs are proposed for the context map's
-  [Terms with two meanings](../context-map.md#terms-with-two-meanings).
+  [Terms with two meanings](../terms-with-two-meanings.md).
 
 ## Invariants
 
 - **Coordinate, never reimplement.** The CLI composes upstream tools and never
   takes over their reconciliation
-  ([ADR 0001](decisions/0001-kore-typescript-cli.md#decision),
-  [ADR 0002](../../decisions/0002-tool-responsibility-boundaries.md#decision);
-  [AGENTS.md](../../../AGENTS.md#platform), Desired state lives in the
-  repository).
-- **The Node standard library only.** No runtime dependency
-  ([AGENTS.md](../../../AGENTS.md#code), Minimal dependencies;
-  [ADR 0001](decisions/0001-kore-typescript-cli.md#decision)).
+  ([Implement `kore` as a Node.js TypeScript executable](decisions/0001-kore-typescript-cli.md#decision),
+  [Give each upstream tool one responsibility](../../decisions/0002-tool-responsibility-boundaries.md#decision)).
 - **Config parses as JSON.** Catalogs, overlays and records are JSON-compatible
   YAML, read with the built-in parser
-  ([ADR 0001](decisions/0001-kore-typescript-cli.md#decision);
-  [AGENTS.md](../../../AGENTS.md#safety), Validate before touching a cluster).
-- **Validate before touching a cluster.** Every command validates the
+  ([Implement `kore` as a Node.js TypeScript executable](decisions/0001-kore-typescript-cli.md#decision)).
+- **Config is validated before a command runs.** Every command validates the
   repository's configuration before it runs, so a failure is deterministic and
-  comes before any mutation ([AGENTS.md](../../../AGENTS.md#safety), Validate before touching a
-  cluster).
-- **Read-only by default, explicit to mutate.** `doctor`, `validate`, `status`
+  comes before any mutation.
+- **A read never mutates, and a mutation names its target.** `doctor`, `validate`, `status`
   and `journal` never mutate; every mutation names its environment and its
-  configured context, never the current one
-  ([AGENTS.md](../../../AGENTS.md#safety), Read-only by default, explicit to
-  mutate; enforced by `kubectl-context` and `helm-context`).
+  configured context, never the current one.
 - **Consent before destruction.** A destructive action asks for consent, and
-  one that destroys retained data asks a second time; the CLI keeps these gates
-  ([AGENTS.md](../../../AGENTS.md#safety), Destruction requires consent, data
-  destruction requires more).
+  one that destroys retained data asks a second time; the CLI keeps these gates.
 - **One mutation at a time per cluster, and safe to rerun.** A mutation
   holds the environment's lock, and a lock is broken only when its owner is
-  provably dead ([AGENTS.md](../../../AGENTS.md#safety), Idempotent and
-  resumable).
+  provably dead
+  ([The Kore CLI's built mechanics are decided as capabilities](decisions/0238-the-kore-cli-s-built-mechanics-are-decided-as-capabilities.md#decision)).
+  A rerun is safe ([Safety principles](../../principles/safety/README.md), Every operation
+  is safe to retry).
 - **The journal is append-only.** Operations are written only through the
-  journal module, never edited by hand
-  ([AGENTS.md](../../../AGENTS.md#safety), Destruction requires consent, data
-  destruction requires more: operation journals are append-only).
+  journal module, never edited by hand.
 - **Secrets stay off disk.** The journal never records a runner call's input
   or environment and redacts secret-looking values; secrets stream through
-  stdin only ([AGENTS.md](../../../AGENTS.md#platform), Secrets never touch
-  disk or git in plaintext).
+  stdin only ([Platform principles](../../principles/platform/README.md), Secrets live only in the secrets store).
 - **Side effects behind one runner.** Every external process runs through the
-  injectable runner, so every command is testable without a cluster
-  ([AGENTS.md](../../../AGENTS.md#code), Side effects behind an interface).
+  injectable runner, so every command is testable without a cluster.
 - **Fail fast and name the cause.** A hung child is ended by the watchdog and a
   kubectl read carries a request timeout, so a failure names its cause and is
-  never just a timeout ([AGENTS.md](../../../AGENTS.md#platform), It just
+  never just a timeout ([Platform principles](../../principles/platform/README.md), It just
   works).
 - **Errors are actionable.** An error says what is wrong and how to fix it, and
-  only expected errors are handled ([AGENTS.md](../../../AGENTS.md#code),
-  Errors are actionable).
+  only expected errors are handled ([Platform agent principles](../../principles/platform-agents/README.md),
+  An agent is a first-class user).
 - **Machine-readable output, usage in step.** A command that reports state
   offers JSON, and the usage text and docs change with the command
-  ([AGENTS.md](../../../AGENTS.md#code), Structured output).
+  ([Platform agent principles](../../principles/platform-agents/README.md), An
+  agent is a first-class user).
+- **Tools hold the code rules.** The compiler runs in strict mode. Lint refuses
+  `any`, and refuses an import that goes past the `index.ts` of another code
+  domain. The commit hook formats the code and refuses a comment.
 - **Opt-in checks stay opt-in.** The rollout-feasibility and container smoke
   specs need helm, yq or docker and run only when asked, never in ordinary test
-  runs ([ADR 0036](decisions/0036-rollout-feasibility-and-container-smoke.md#decision)).
+  runs ([Rollout feasibility and container smoke before live contact](decisions/0036-rollout-feasibility-and-container-smoke.md#decision)).
 
 ## Owned code
 
@@ -290,7 +273,7 @@ start from the context map's Code line for `cli`.
   straddles, an audit warning: the context map names both as code domains that
   serve many domains.
 - `tools/kore/src/platform/rollout-feasibility*` and `container-smoke*`: the
-  two checks [ADR 0036](decisions/0036-rollout-feasibility-and-container-smoke.md)
+  two checks [Rollout feasibility and container smoke before live contact](decisions/0036-rollout-feasibility-and-container-smoke.md)
   decides, whose home is this domain. Their opt-in specs,
   `integration/platform/rollout-upstream.spec.ts` and
   `container-smoke.docker.spec.ts`, come with them.
@@ -301,7 +284,7 @@ start from the context map's Code line for `cli`.
   and process specs in `integration/runtime/`.
 - `tools/*/integration/contracts/cli/**`: the contract tests this domain writes
   as a requester
-  ([ADR 0192](../../decisions/0192-work-is-shaped-as-decision-contract-flagged-implementation-live-proof-and-activation.md)).
+  ([Work is shaped as decision, contract, flagged implementation, live proof and activation](../../decisions/0192-work-is-shaped-as-decision-contract-flagged-implementation-live-proof-and-activation.md)).
 - Not claimed: the `cli-validate-*`, `cli-ops` and `cli-policy` integration
   specs, which prove other domains' rules through the CLI; the cloudflare and
   OpenTofu stack specs in `integration/diagnostics/`; `tools/kore/package.json`
@@ -322,14 +305,14 @@ ADR covered yet. The record in Decisions below decides seven of them.
 
 This domain's ADRs, from
 [`docs/decisions/classification.yaml`](../../decisions/classification.yaml):
-[ADR 0001](decisions/0001-kore-typescript-cli.md) and
-[ADR 0036](decisions/0036-rollout-feasibility-and-container-smoke.md),
+[Implement `kore` as a Node.js TypeScript executable](decisions/0001-kore-typescript-cli.md) and
+[Rollout feasibility and container smoke before live contact](decisions/0036-rollout-feasibility-and-container-smoke.md),
 both `accepted`. They move into `decisions/` here with #2426. It also leans on
-[ADR 0002](../../decisions/0002-tool-responsibility-boundaries.md) and
-[ADR 0012](../../decisions/0012-environment-overlays-hold-provider-specifics.md)
+[Give each upstream tool one responsibility](../../decisions/0002-tool-responsibility-boundaries.md) and
+[Keep provider specifics in environment overlays](../../decisions/0012-environment-overlays-hold-provider-specifics.md)
 (platform-wide), and on
-[ADR 0021](../catalog-engine/decisions/0021-render-redaction-and-portability-rendering.md)
-and [ADR 0065](../catalog-engine/decisions/0065-restart-readiness-and-transient-kubectl-retry.md)
+[Render for portability and redact rendered output](../catalog-engine/decisions/0021-render-redaction-and-portability-rendering.md)
+and [Restart readiness and transient kubectl retry](../catalog-engine/decisions/0065-restart-readiness-and-transient-kubectl-retry.md)
 (the catalog engine's).
 
 Accepted on 2026-12-09:

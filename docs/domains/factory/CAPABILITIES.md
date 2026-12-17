@@ -152,7 +152,7 @@ capabilities:
 
 Each capability's `status` is written by `harness capability status --write`
 from its evidence, never by hand
-([ADR 0193](../../decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md),
+([Each domain keeps its own charter, capabilities, glossary and ADRs](../../decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md),
 Refinements of 2026-11-29). What each one offers and refuses is in the
 [charter](CHARTER.md).
 
@@ -170,11 +170,11 @@ Each delivery role is an agent session that starts from its one definition in
 `.claude/agents/`, with the environment that names its sender.
 
 - **Decided by**
-  [ADR 0078](decisions/0078-agent-roles-run-as-herdr-panes.md#decision),
-  [ADR 0117](decisions/0117-the-delivery-loop-s-role-set.md#decision),
-  [ADR 0178](decisions/0178-agent-sessions-follow-hc-s-model-behind-a-terminals-port.md#decision),
-  [ADR 0179](decisions/0179-a-session-s-token-is-made-inside-its-launch-wrapper-from-the-identity-store.md#decision)
-  and [ADR 0198](decisions/0198-factory-roles-start-from-their-own-definitions-behind-a-flag.md#decision)
+  [Agent roles run as Herdr panes from agent definitions](decisions/0078-agent-roles-run-as-herdr-panes.md#decision),
+  [The delivery loop's role set](decisions/0117-the-delivery-loop-s-role-set.md#decision),
+  [Agent sessions follow hc's model behind a Terminals port](decisions/0178-agent-sessions-follow-hc-s-model-behind-a-terminals-port.md#decision),
+  [A session's token is made inside its launch wrapper from the identity store](decisions/0179-a-session-s-token-is-made-inside-its-launch-wrapper-from-the-identity-store.md#decision)
+  and [Factory roles start from their own definitions behind a flag](decisions/0198-factory-roles-start-from-their-own-definitions-behind-a-flag.md#decision)
   (accepted).
 - **Flag:** none. The `factory-roles` flag was retired by #2669, and its
   retirement is Evidence and activation's. A session changes nothing a cluster
@@ -190,8 +190,8 @@ with a writer token of its own, and it acts as the owner while the judge is an
 app.
 
 - **Decided by**
-  [ADR 0095](decisions/0095-writer-panes-run-under-macos-sandbox-exec-with-a-writer-token-over-https.md#decision)
-  and [ADR 0122](decisions/0122-writer-panes-act-as-the-owner-and-the-judge-is-an-app.md#decision)
+  [Writer panes run under macOS sandbox-exec with a writer token over HTTPS](decisions/0095-writer-panes-run-under-macos-sandbox-exec-with-a-writer-token-over-https.md#decision)
+  and [Writer panes act as the owner and the judge is an App](decisions/0122-writer-panes-act-as-the-owner-and-the-judge-is-an-app.md#decision)
   (accepted).
 - **Flag:** none. A containment rule for writer panes.
 - **Products:** Factory delivery loop.
@@ -205,9 +205,9 @@ owner. The orchestrator is a tick that calls no model for a step a rule decides,
 and it asks the advisor when no rule picks the next step.
 
 - **Decided by**
-  [ADR 0120](decisions/0120-recommended-decisions-go-to-an-advisor-reserved-decisions-to-the-owner.md#decision),
-  [ADR 0121](decisions/0121-the-orchestrator-is-a-tick-with-judgment-panes.md#decision)
-  and [ADR 0186](decisions/0186-the-orchestrator-asks-the-advisor-when-no-rule-picks-the-next-step.md#decision)
+  [Recommended decisions go to an advisor, reserved decisions to the owner](decisions/0120-recommended-decisions-go-to-an-advisor-reserved-decisions-to-the-owner.md#decision),
+  [The Orchestrator is a tick with judgment panes](decisions/0121-the-orchestrator-is-a-tick-with-judgment-panes.md#decision)
+  and [The orchestrator asks the advisor when no rule picks the next step](decisions/0186-the-orchestrator-asks-the-advisor-when-no-rule-picks-the-next-step.md#decision)
   (accepted).
 - **Flag:** none. An advisor's decision grants no permission, and the asking
   pane's guards and consent gates still apply.
@@ -222,8 +222,8 @@ head, through the judge's identity. The judge approves through its own tool
 before it merges.
 
 - **Decided by**
-  [ADR 0109](decisions/0109-the-judge-approves-a-pull-request-through-its-own-tool-before-it-merges.md#decision)
-  and [ADR 0187](decisions/0187-a-deterministic-merge-tool-merges-on-the-principles-review-verdict.md#decision)
+  [The judge approves a pull request through its own tool before it merges](decisions/0109-the-judge-approves-a-pull-request-through-its-own-tool-before-it-merges.md#decision)
+  and [A deterministic merge tool merges on the principles review verdict](decisions/0187-a-deterministic-merge-tool-merges-on-the-principles-review-verdict.md#decision)
   (accepted).
 - **Flag:** none. A merge of a reviewed change; what it ships is gated by that
   change's own flags and proof.
@@ -254,17 +254,17 @@ change, and it accepts a contract once its expand step is proven. Each path is
 named by the ADR that classes it.
 
 - **Decided by**
-  [ADR 0099](decisions/0099-the-judge-precheck-treats-developer-tooling-as-no-behaviour-change.md#decision),
-  [ADR 0102](decisions/0102-the-judge-precheck-treats-mise-toml-as-developer-tooling.md#decision),
-  [ADR 0103](decisions/0103-the-judge-precheck-treats-the-kore-lint-config-as-developer-tooling.md#decision),
-  [ADR 0105](decisions/0105-the-judge-precheck-treats-the-release-workflow-as-developer-tooling.md#decision),
-  [ADR 0107](decisions/0107-the-judge-precheck-accepts-a-contract-once-its-expand-step-is-proven.md#decision),
-  [ADR 0108](decisions/0108-the-judge-precheck-treats-the-ruleset-files-as-developer-tooling.md#decision),
-  [ADR 0110](decisions/0110-the-judge-precheck-treats-the-pr-declaration-workflow-as-developer-tooling.md#decision),
-  [ADR 0112](decisions/0112-the-judge-precheck-treats-the-live-workflow-as-developer-tooling.md#decision),
-  [ADR 0129](decisions/0129-the-judge-precheck-treats-the-opt-in-footprint-and-ingress-measurement-helpers-as-developer-tooling.md#decision),
-  [ADR 0196](decisions/0196-the-judge-precheck-treats-issue-forms-as-developer-tooling.md#decision)
-  and [ADR 0199](decisions/0199-the-judge-precheck-treats-the-codex-skills-links-as-developer-tooling.md#decision)
+  [The judge precheck treats developer tooling as no behaviour change](decisions/0099-the-judge-precheck-treats-developer-tooling-as-no-behaviour-change.md#decision),
+  [The judge precheck treats .mise.toml as developer tooling](decisions/0102-the-judge-precheck-treats-mise-toml-as-developer-tooling.md#decision),
+  [The judge precheck treats the kore lint config as developer tooling](decisions/0103-the-judge-precheck-treats-the-kore-lint-config-as-developer-tooling.md#decision),
+  [The judge precheck treats the release workflow as developer tooling](decisions/0105-the-judge-precheck-treats-the-release-workflow-as-developer-tooling.md#decision),
+  [The judge precheck accepts a contract once its expand step is proven](decisions/0107-the-judge-precheck-accepts-a-contract-once-its-expand-step-is-proven.md#decision),
+  [The judge precheck treats the ruleset files as developer tooling](decisions/0108-the-judge-precheck-treats-the-ruleset-files-as-developer-tooling.md#decision),
+  [The judge precheck treats the PR declaration workflow as developer tooling](decisions/0110-the-judge-precheck-treats-the-pr-declaration-workflow-as-developer-tooling.md#decision),
+  [The judge precheck treats the live workflow as developer tooling](decisions/0112-the-judge-precheck-treats-the-live-workflow-as-developer-tooling.md#decision),
+  [The judge precheck treats the opt-in footprint and ingress measurement helpers as developer tooling](decisions/0129-the-judge-precheck-treats-the-opt-in-footprint-and-ingress-measurement-helpers-as-developer-tooling.md#decision),
+  [The judge precheck treats issue forms as developer tooling](decisions/0196-the-judge-precheck-treats-issue-forms-as-developer-tooling.md#decision)
+  and [The judge precheck treats the .codex/skills links as developer tooling](decisions/0199-the-judge-precheck-treats-the-codex-skills-links-as-developer-tooling.md#decision)
   (accepted).
 - **Flag:** none. A read-only classification of a pull request's paths and
   evidence.
@@ -280,11 +280,11 @@ an idea by a tool, each harness idea names one primary metric that only it
 moves, and a guardrail changes freely but turns on only with approval.
 
 - **Decided by**
-  [ADR 0079](decisions/0079-idea-and-outcome-records.md#decision),
-  [ADR 0080](decisions/0080-guardrails-change-freely-activate-with-approval.md#decision),
-  [ADR 0118](decisions/0118-retro-proposals-are-filed-as-ideas-by-a-tool.md#decision),
-  [ADR 0119](decisions/0119-each-harness-idea-is-measured-on-a-primary-metric-only-it-moves.md#decision)
-  and [ADR 0189](decisions/0189-goal-check-decides-an-idea-s-outcome-from-observed-evidence.md#decision)
+  [Ideas and outcomes are markdown records mirrored to issues](decisions/0079-idea-and-outcome-records.md#decision),
+  [Guardrails change automatically and activate with approval](decisions/0080-guardrails-change-freely-activate-with-approval.md#decision),
+  [Retro proposals are filed as ideas by a tool](decisions/0118-retro-proposals-are-filed-as-ideas-by-a-tool.md#decision),
+  [Each harness idea is measured on a primary metric only it moves](decisions/0119-each-harness-idea-is-measured-on-a-primary-metric-only-it-moves.md#decision)
+  and [Goal check decides an idea's outcome from observed evidence](decisions/0189-goal-check-decides-an-idea-s-outcome-from-observed-evidence.md#decision)
   (accepted).
 - **Flag:** none. Records and checks over the repository and its evidence.
 - **Products:** Factory delivery loop.
@@ -297,8 +297,8 @@ A writer's idea is read from its pull request and recorded on it, and the cost
 of a merged change is read per merged change by the first launch's tier.
 
 - **Decided by**
-  [ADR 0125](decisions/0125-writer-cost-is-read-per-merged-change-by-the-first-launch-s-tier.md#decision)
-  and [ADR 0126](decisions/0126-a-writer-s-idea-is-read-from-its-pull-request-and-recorded-on-pr-linked.md#decision)
+  [Writer cost is read per merged change by the first launch's tier](decisions/0125-writer-cost-is-read-per-merged-change-by-the-first-launch-s-tier.md#decision)
+  and [A writer's idea is read from its pull request and recorded on pr.linked](decisions/0126-a-writer-s-idea-is-read-from-its-pull-request-and-recorded-on-pr-linked.md#decision)
   (accepted).
 - **Flag:** none. Read-only recording from pull requests.
 - **Products:** Factory delivery loop.
@@ -311,7 +311,7 @@ The main session waits and sends through harness tools, not through guard
 rules.
 
 - **Decided by**
-  [ADR 0123](decisions/0123-the-main-session-waits-and-sends-through-harness-tools-not-guards.md#decision)
+  [The main session waits and sends through harness tools, not guards](decisions/0123-the-main-session-waits-and-sends-through-harness-tools-not-guards.md#decision)
   (accepted).
 - **Flag:** none. A tool rule for the main session.
 - **Products:** Factory delivery loop.
@@ -323,7 +323,7 @@ rules.
 A pull request's secret scan reads only the commits that pull request adds.
 
 - **Decided by**
-  [ADR 0197](decisions/0197-a-pull-request-secret-scan-reads-only-the-commits-it-adds.md#decision)
+  [A pull request's secret scan reads only the commits it adds](decisions/0197-a-pull-request-secret-scan-reads-only-the-commits-it-adds.md#decision)
   (accepted).
 - **Flag:** none. A CI scan that only reads.
 - **Products:** Factory delivery loop.
@@ -336,8 +336,8 @@ The harness is a TypeScript package bundled for skills, and its bundle is a
 build output, never committed.
 
 - **Decided by**
-  [ADR 0082](decisions/0082-harness-package-bundled-for-skills.md#decision)
-  and [ADR 0092](decisions/0092-the-harness-bundle-is-a-build-output-not-a-committed-file.md#decision)
+  [Harness tools are a TypeScript package bundled for skills](decisions/0082-harness-package-bundled-for-skills.md#decision)
+  and [The harness bundle is a build output, not a committed file](decisions/0092-the-harness-bundle-is-a-build-output-not-a-committed-file.md#decision)
   (accepted).
 - **Flag:** none. A build output of the harness.
 - **Products:** Factory delivery loop.
@@ -350,7 +350,7 @@ Audit rules sync into a candidate ruleset before promotion, and the main ruleset
 stays active.
 
 - **Decided by**
-  [ADR 0090](decisions/0090-the-main-ruleset-stays-active-and-audit-rules-sync-into-a-candidate-ruleset.md#decision)
+  [The main ruleset stays active and audit rules sync into a candidate ruleset](decisions/0090-the-main-ruleset-stays-active-and-audit-rules-sync-into-a-candidate-ruleset.md#decision)
   (accepted).
 - **Flag:** none. GitHub ruleset configuration for pull requests, in audit mode
   first.
@@ -378,15 +378,15 @@ Each of these is in the charter's open questions, and no accepted ADR decides
 it, so the status command would refuse it.
 
 - **Writer token budget.** Item #1988 asks for a 100K cumulative token budget
-  for writers. ADR 0095 covers the writer's token, not a limit
+  for writers. [Writer panes run under macOS sandbox-exec with a writer token over HTTPS](decisions/0095-writer-panes-run-under-macos-sandbox-exec-with-a-writer-token-over-https.md) covers the writer's token, not a limit
   ([charter](CHARTER.md), question 2).
 - **Role guards.** #2100 is closed as not planned under #2676, and the read-only
-  role guard is removed ([ADR 0202](decisions/0202-read-only-roles-are-bounded-by-their-role-definitions-not-the-role-read-only-guard.md)).
-  Items #2101 and #2105 stay open and ask for role guards. ADR 0091 says
+  role guard is removed ([Read-only roles are bounded by their role definitions, not the role-read-only guard](decisions/0202-read-only-roles-are-bounded-by-their-role-definitions-not-the-role-read-only-guard.md)).
+  Items #2101 and #2105 stay open and ask for role guards. [Containment comes from identities and a sandbox, not role guards](decisions/0091-containment-comes-from-identities-and-a-sandbox-not-role-guards.md) says
   containment comes from identities and a sandbox, not role guards, so whether
   they fit is open ([charter](CHARTER.md), question 1).
 - **Map items no capability decides.** Items #1978, #2020, #2021, #2102–#2104
   and #2106–#2108 ([charter](CHARTER.md), question 7).
-- **Developer tooling for golden-path load helpers.** ADR 0130, which would make
+- **Developer tooling for golden-path load helpers.** [The judge precheck also counts the golden-path load helpers and the ingress measurement as developer tooling](decisions/0130-the-judge-precheck-also-counts-the-golden-path-load-helpers-and-the-ingress-measurement-as-developer-tooling.md), which would make
   the judge precheck count them as developer tooling, is `proposed`, so it is
   not decided here.

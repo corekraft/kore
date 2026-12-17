@@ -13,6 +13,7 @@ const runsInLocal = [
 ];
 
 const gatedOffReleases = [
+  "sealed-secrets",
   "agentgateway",
   "agentgateway-crds",
   "kore-event-push-target",

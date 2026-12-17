@@ -1,5 +1,5 @@
 ---
-status: active
+status: done
 summary: Replace loose exported functions with one cohesive class per domain responsibility, constructed with its repository and runner, and enforce the shape with size and class lint rules.
 last-verified: 2026-11-08
 ---
@@ -170,9 +170,9 @@ one worktree each.
 ## Results
 
 Paused: this plan resumes as the first workload of
-[plan 11 § Step 7](11-agent-delivery-loop.md#step-7-first-workload). Its
+[First Workload, in the Agent Delivery Loop Plan](11-agent-delivery-loop.md#step-7-first-workload). Its
 conventions also apply to `tools/harness`
-([ADR 0082](../../docs/domains/factory/decisions/0082-harness-package-bundled-for-skills.md)).
+([Harness tools are a TypeScript package bundled for skills](../../docs/domains/factory/decisions/0082-harness-package-bundled-for-skills.md)).
 
 Not started. The size-ratchet refactors on `build/lint-size-rules`
 (70 lines per function, 300 lines per file) are in flight. They split long

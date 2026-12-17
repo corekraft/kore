@@ -33,6 +33,7 @@ function nameErrors(name: string): string | undefined {
 export interface ServiceRecord {
   name: string;
   organization: string;
+  environments?: string[];
 }
 
 interface Registration {
@@ -58,7 +59,7 @@ async function registrationRecord(
     kind?: unknown;
     metadata?: { name?: unknown };
     limits?: unknown;
-    spec?: { limits?: unknown; organization?: unknown };
+    spec?: { limits?: unknown; organization?: unknown; environments?: unknown };
   };
   if (record.kind !== "Service") {
     throw new Error(
@@ -86,7 +87,10 @@ async function registrationRecord(
       `${relative}: the Service manifest needs spec.organization, a DNS label naming the organization the Service belongs to`,
     );
   }
-  return { name, organization };
+  const environments = record.spec?.environments;
+  return Array.isArray(environments)
+    ? { name, organization, environments }
+    : { name, organization };
 }
 
 async function entriesOf(

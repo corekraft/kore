@@ -5,7 +5,6 @@ import {
   repositoryTree,
   type StatusReport,
 } from "../capability/index.js";
-import { CommandError } from "../runtime/index.js";
 import { fakeContext } from "./command-support.js";
 import { capabilityCommands } from "./capability-commands.js";
 import { openLedger } from "./ledger-commands.js";
@@ -116,15 +115,17 @@ describe("mode", () => {
     expect(openLedger).not.toHaveBeenCalled();
   });
 
-  it("refuses when the ledger cannot be opened, with the reason it gives", async () => {
+  it("runs without the ledger, since activations are read from git, so an unopenable ledger does not stop it", async () => {
     vi.mocked(openLedger).mockResolvedValue({
       error: "no main checkout to hold the ledger",
     });
+    vi.mocked(capabilityStatus).mockResolvedValue({
+      code: 0,
+      report: report(),
+    });
     const { context } = fakeContext();
-    await expect(status.run(context)).rejects.toThrow(
-      new CommandError("no main checkout to hold the ledger"),
-    );
-    expect(capabilityStatus).not.toHaveBeenCalled();
+    expect(await status.run(context)).toBe(0);
+    expect(capabilityStatus).toHaveBeenCalled();
   });
 });
 

@@ -9,7 +9,7 @@ last-verified: 2026-11-12
 
 Source: [`infra/plans/9-k3d-local-cluster.md`](../../../../infra/plans/9-k3d-local-cluster.md)
 
-Refines: [ADR 0057](0057-runtime-crd-ownership.md) (CRD ownership audit, which
+Refines: [Own runtime-installed CRDs by API group, and audit them in status](0057-runtime-crd-ownership.md) (CRD ownership audit, which
 knew only catalog owners).
 
 ## Context

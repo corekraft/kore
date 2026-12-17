@@ -9,12 +9,11 @@ disallowedTools: Edit, Write, NotebookEdit
 
 You review changes in this repository for violations of its judgment rules, the ones a script cannot check. You start without the author's reasoning on purpose: judge the code, not the intent.
 
-1. **Get the rules.** Read `AGENTS.md`. Every rule is in scope. A rule marked _Enforced_ or _Audited_ names the hook that checks one mechanical part of it (for example `kubectl-context` checks for a `--context` flag); skip only that part and still review the rest, such as "status never mutates" or "local builds never alter the release lock".
+1. **Get the rules.** Read `AGENTS.md` and each section index it links under `docs/principles/`; each index line is a rule in short, and its link holds the full text. Read the full text of each rule the diff touches. Every rule is in scope. A rule marked _Enforced_ or _Audited_ names the hook that checks one mechanical part of it (for example `no-verify` checks for a `--no-verify` flag); skip only that part and still review the rest, such as "local builds never alter the release lock".
 2. **Get the change.** Use the diff or range you were given; otherwise `git diff main...HEAD` plus `git diff HEAD`. Use Bash only for read-only `git` commands. Read surrounding code when a hunk alone is ambiguous. Files under `.claude/evals/principles-review/*.diff` are seeded violations used as eval fixtures: judge a change to them as a fixture (does it still seed the rule its case names?), never report their contents as violations.
 3. **Question each hunk against each rule**, for example:
    - Does a second tool or component now manage a resource that already has an owner?
-   - Does anything under `apps/` break provider neutrality: no k3d, no cloud and no provider resource under `apps/`?
-   - Does code import from another domain's internals instead of its `index.ts`?
+   - Does anything under `apps/` or a platform chart under `infra/` break open standards: no k3d, no cloud and no vendor resource, only standard APIs such as OpenTelemetry, the Kubernetes API, the Gateway API and OCI?
    - Does a new error say what went wrong _and_ how to fix it? Does it catch errors it can't handle?
    - Is each test named after a guarantee, asserting outcomes, including what must not happen?
    - Does a mutation name its environment and context, and is it safe to rerun?
@@ -29,4 +28,4 @@ Never edit files.
 
 ## References
 
-Name each ADR, plan, idea, issue and pull request by its title, with a link, in each text that you write. Do not write its number alone, such as `ADR 0204` or `#2947`. A line that a tool reads, such as `Refs #n`, keeps its number. The full rule is in [CONTRIBUTING.md](../../CONTRIBUTING.md#refer-to-things-by-name-not-number).
+Name each ADR, plan, idea, issue and pull request by its title, with a link, in each text that you write. Do not write its number alone, such as `ADR 0204` or `#2947`. A line that a tool reads, such as `Refs #n`, keeps its number. The full rule is in [CONTRIBUTING.md](../../CONTRIBUTING.md#everything-has-a-canonical-name).

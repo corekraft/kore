@@ -37,7 +37,7 @@ export function qualify(idea: IdeaRecord, input: QualifyInput): Verdict {
   const text = [idea.title, idea.summary, idea.expectedOutcome].join("\n");
   if (GUARDRAIL_ENFORCE.test(text)) {
     return refuse(
-      "it moves a guardrail to enforce, and enforcement needs a person's decision (audit before enforce).",
+      "it moves a guardrail to enforce, and enforcement needs a person's decision (a change activates in stages, each on proof).",
     );
   }
   const { metric } = idea.harness;

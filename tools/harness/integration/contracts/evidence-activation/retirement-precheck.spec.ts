@@ -82,6 +82,18 @@ interface BaseState {
   activated?: boolean;
 }
 
+const NO_COMMENTS: FakeResponse[] = [
+  {
+    match: (_command, args) =>
+      args[0] === "api" && args.includes(`repos/${REPO}/issues/${PR}/comments`),
+    result: { stdout: "[[]]" },
+  },
+  {
+    match: (_command, args) => args[0] === "issue" && args[1] === "view",
+    result: { stdout: JSON.stringify({ comments: [] }) },
+  },
+];
+
 function answers(
   record: string | undefined,
   baseOverlay: string,
@@ -134,10 +146,7 @@ function answers(
         }),
       },
     },
-    {
-      match: (_command, args) => args[0] === "issue" && args[1] === "view",
-      result: { stdout: JSON.stringify({ comments: [] }) },
-    },
+    ...NO_COMMENTS,
     {
       match: (_command, args) =>
         args.some((a) => a.includes(`/contents/docs/ideas?ref=${HEAD}`)),

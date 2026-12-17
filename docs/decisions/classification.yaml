@@ -57,7 +57,7 @@
   "0012":
     {
       "home": "platform",
-      "why": "Provider specifics live only in environment overlays, for every domain (AGENTS.md: applications stay provider-neutral).",
+      "why": "Provider specifics live only in environment overlays, for every domain (AGENTS.md: applications use open standards).",
     },
   "0013":
     {
@@ -142,7 +142,7 @@
   "0030":
     {
       "home": "platform",
-      "why": "Repository-wide security and quality scans gate every merge (AGENTS.md: scans pass before merge).",
+      "why": "Repository-wide security and quality scans gate every merge (the required scan check on main).",
     },
   "0031":
     {
@@ -454,12 +454,12 @@
   "0097":
     {
       "home": "platform",
-      "why": "An outcome issue closes on recorded proof, not on merge, for every pull request (AGENTS.md: Refs until green).",
+      "why": "An outcome issue closes on recorded proof, not on merge, for every pull request (AGENTS.md: Try it, then observe it).",
     },
   "0098":
     {
       "home": "platform",
-      "why": "The unit and integration test tiers for every package (AGENTS.md: a unit test tests one unit alone).",
+      "why": "The unit and integration test tiers for every package.",
     },
   "0099":
     {
@@ -1171,5 +1171,135 @@
     {
       "home": "secrets",
       "why": "The k3s Secrets encryption key is the second recorded exception to no plaintext on disk.",
+    },
+  "0263":
+    {
+      "home": "platform",
+      "why": "OpenFGA backs Backstage's permission policy from tuples the Organization resources derive, for identity, suborgs and portal: three domains.",
+    },
+  "0264":
+    {
+      "home": "telemetry",
+      "why": "OBI's flagged DaemonSet and its tenant overwrite are Telemetry's OBI items, closed until tenant routing is built.",
+    },
+  "0266":
+    {
+      "home": "app-release",
+      "why": "It decides how a managed pod pulls an app image and what the judge's bump check verifies, which is the app release pipeline's route.",
+    },
+  "0267":
+    {
+      "home": "factory",
+      "why": "A merge waits while a push run of main is red, and a rerun or a repair pull request clears it, in the judge's merge path.",
+    },
+  "0268":
+    {
+      "home": "evidence-activation",
+      "why": "A live proof on kore-nonprod clears the same flag for kore-prod, with no separate prod live run and no waiver.",
+    },
+  "0269":
+    {
+      "home": "name-serving",
+      "why": "The public ports of the ingress host route names to a cluster's Gateway, which is Name serving's resource.",
+    },
+  "0270":
+    {
+      "home": "factory",
+      "why": "The gh wrapper on the agent hosts routes known reads to the kore-reader App, in the agents role and the harness flag, which are the factory's delivery and agent tooling.",
+    },
+  "0271":
+    {
+      "home": "kore-api",
+      "why": "The Kore API is the only source of truth for tenant objects, which it keeps in PostgreSQL, so the Kore API domain decides it.",
+    },
+  "0272":
+    {
+      "home": "platform",
+      "why": "The Sealed Secrets controller is a platform component that seals two domains' secrets for nonprod and prod, so no one domain owns it.",
+    },
+  "0273":
+    {
+      "home": "kore-api",
+      "why": "Each service gets its own namespace named by service, suborg and environment, and the Kore API owns that naming rule.",
+    },
+  "0274":
+    {
+      "home": "kore-api",
+      "why": "The Kore API's callers each authenticate in their own way, which is the Kore API's own offer.",
+    },
+  "0275":
+    {
+      "home": "kore-api",
+      "why": "The Kore API renders one signed OCI chart for each service and environment, and Argo CD syncs it by digest: the Kore API's own chart decision.",
+    },
+  "0276":
+    {
+      "home": "kore-api",
+      "why": "The two API layers of the Kore API, a resource layer and a task layer, which the kore-api charter offers.",
+    },
+  "0277":
+    {
+      "home": "kore-api",
+      "why": "One Kore API serves kore-nonprod and kore-prod, and the prod digest moves only after nonprod is healthy, which is the Kore API's promotion rule.",
+    },
+  "0278":
+    {
+      "home": "kore-api",
+      "why": "It sets where each tenant-object rule is checked, which is the Kore API's validation and its one schema.",
+    },
+  "0279":
+    {
+      "home": "kore-api",
+      "why": "The Kore API's decision on how tenant state moves from the git records one suborg at a time, behind a flag.",
+    },
+  "0280":
+    {
+      "home": "kore-api",
+      "why": "The Kore API's decision that each app version has one signed release for all environments, and each environment adds only its values.",
+    },
+  "0281":
+    {
+      "home": "platform",
+      "why": "The cockpit of Undercurrent spans the ship-an-app product and every domain whose data it shows, so no single domain owns it.",
+    },
+  "0282":
+    {
+      "home": "platform",
+      "why": "It amends the platform cockpit decision and sets the key and record rules that the plans, the idea records and the flags of every domain feed.",
+    },
+  "0284":
+    {
+      "home": "app-flags",
+      "why": "A staged app flag reaches one named user, one named group, a percentage of users and all users.",
+    },
+  "0285":
+    {
+      "home": "app-flags",
+      "why": "An app keeps the last good flag answer for 15 minutes and reads off before its first answer.",
+    },
+  "0287":
+    {
+      "home": "evidence-activation",
+      "why": "A refuted staged flag restarts only by a recorded retry from its owner role or the platform agent.",
+    },
+  "0288":
+    {
+      "home": "evidence-activation",
+      "why": "A staged flag advances only on a stage record that compares treated users with a control group, and the flag service refuses an advance without it.",
+    },
+  "0289":
+    {
+      "home": "factory",
+      "why": "A hold stops a staged flag's advance, and hold all lets an agent turn a feature off and back on up to its start stage.",
+    },
+  "0290":
+    {
+      "home": "evidence-activation",
+      "why": "A live proof or an owner waiver clears a staged flag for stage 1 only.",
+    },
+  "0291":
+    {
+      "home": "app-flags",
+      "why": "Feature flagging is a service with an API and database tables, and the state of an app flag no longer lives in a git file.",
     },
 }

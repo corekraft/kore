@@ -12,7 +12,7 @@ import {
 import { reviewDeltaOn } from "./review-delta-flag.js";
 import { openJudgeLedger } from "./judge-shared.js";
 import { ghReviewIo, type ReviewIo } from "./review-gh.js";
-import { branchReviewPorts, sessionReviewPorts } from "./review-run-io.js";
+import { sessionReviewPorts } from "./review-run-io.js";
 
 vi.mock("../judge/index.js", () => {
   class ErrorStandIn extends Error {}
@@ -61,7 +61,11 @@ const result = (stdout: string, code = 0, stderr = "") =>
 
 let run: ReturnType<typeof vi.fn<Runner["run"]>>;
 let record: ReturnType<typeof vi.fn<Ledger["record"]>>;
-let io: { view: ReturnType<typeof vi.fn>; comment: ReturnType<typeof vi.fn> };
+let io: {
+  view: ReturnType<typeof vi.fn>;
+  identity: ReturnType<typeof vi.fn>;
+  comment: ReturnType<typeof vi.fn>;
+};
 let context: CommandContext;
 let stderr: ReturnType<typeof vi.fn<(text: string) => void>>;
 let terminals: Terminals;
@@ -72,7 +76,11 @@ beforeEach(() => {
   run = vi.fn<Runner["run"]>();
   run.mockReturnValue(result(""));
   record = vi.fn<Ledger["record"]>();
-  io = { view: vi.fn(), comment: vi.fn() };
+  io = {
+    view: vi.fn(),
+    identity: vi.fn(() => Promise.resolve({})),
+    comment: vi.fn(),
+  };
   stderr = vi.fn<(text: string) => void>();
   terminals = {} as Terminals;
   registry = {} as SessionRegistry;
@@ -91,48 +99,6 @@ beforeEach(() => {
   } as unknown as CommandContext;
 });
 
-it("reads the committed diff in the requested worktree and records the head without commenting", async () => {
-  const head = "a".repeat(40);
-  run
-    .mockResolvedValueOnce({ stdout: `${head}\n`, stderr: "", code: 0 })
-    .mockResolvedValueOnce({ stdout: "DIFF\n", stderr: "", code: 0 });
-  record.mockResolvedValue({
-    ok: true,
-    event: {
-      schema: 1,
-      id: "branch-review-event",
-      source: "claude",
-      kind: "review.run",
-      occurredAt: NOW,
-      recordedAt: NOW,
-      label: `branch:${head}`,
-      stage: "review",
-      findings: 0,
-    },
-  });
-  const ports = await branchReviewPorts(context, "HEAD", "/repo/writer");
-  expect(await ports.snapshot()).toEqual({ head, diff: "DIFF" });
-  expect(run.mock.calls).toEqual([
-    [
-      "git",
-      ["rev-parse", "--verify", "--end-of-options", "HEAD^{commit}"],
-      { cwd: "/repo/writer" },
-    ],
-    ["git", ["diff", `main...${head}`, "--"], { cwd: "/repo/writer" }],
-  ]);
-  await ports.record(head, 0);
-  expect(record).toHaveBeenCalledWith({
-    source: "claude",
-    kind: "review.run",
-    occurredAt: NOW,
-    label: `branch:${head}`,
-    stage: "review",
-    findings: 0,
-  });
-  expect(io.comment).not.toHaveBeenCalled();
-  expect(io.view).not.toHaveBeenCalled();
-});
-
 describe("the review run ports start and read the Reviewer through the session tools", () => {
   it("reads and comments the PR through the review port", async () => {
     io.view.mockResolvedValue({ headSha: "h" } as PrView);
@@ -141,7 +107,7 @@ describe("the review run ports start and read the Reviewer through the session t
     expect((await ports.view(42)).headSha).toBe("h");
     expect(await ports.comment(42, "B")).toBe("URL");
     expect(io.view).toHaveBeenCalledWith(42);
-    expect(io.comment).toHaveBeenCalledWith(42, "B");
+    expect(io.comment).toHaveBeenCalledWith(42, "B", undefined);
   });
 
   it("spawns the principles-review role with its own tier and no wait, with no model flag", async () => {

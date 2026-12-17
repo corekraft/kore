@@ -1,6 +1,6 @@
 ---
 summary: decision-brief-dedupe works in local (owner waiver)
-hypothesis: With decision-brief-dedupe on in local, the behaviour built in #3273 runs as ADR 0215 describes; with it off nothing changes.
+hypothesis: With decision-brief-dedupe on in local, the behaviour built in #3273 runs as “The delivery loop improves itself inside an owner charter” describes; with it off nothing changes.
 expected-outcome: The behaviour of #3273 runs in local with decision-brief-dedupe on.
 measurement: The owner waived the live run for decision-brief-dedupe in local in https://github.com/corekraft/kore/issues/3268#issuecomment-7430869635; no live run was performed.
 safety-pattern: feature-flagged

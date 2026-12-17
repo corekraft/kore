@@ -132,7 +132,7 @@ capabilities:
 
 Each capability's `status` is written by `harness capability status --write`
 from its evidence, never by hand
-([ADR 0193](../../decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md),
+([Each domain keeps its own charter, capabilities, glossary and ADRs](../../decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md),
 Refinements of 2026-11-29). What each one offers and refuses is in the
 [charter](CHARTER.md).
 
@@ -149,9 +149,9 @@ JSON-compatible YAML with Node's own JSON parser, and it composes k3d, Helm,
 kubectl, OpenTofu and the controllers without taking over their reconciliation.
 
 - **Decided by**
-  [ADR 0001](decisions/0001-kore-typescript-cli.md#decision) (accepted)
+  [Implement `kore` as a Node.js TypeScript executable](decisions/0001-kore-typescript-cli.md#decision) (accepted)
   and platform-wide
-  [ADR 0002](../../decisions/0002-tool-responsibility-boundaries.md#decision)
+  [Give each upstream tool one responsibility](../../decisions/0002-tool-responsibility-boundaries.md#decision)
   (accepted): "`kore` composes these tools and never takes over their
   concerns."
 - **Flag:** none. Older than flags; it is the command every flag's code runs
@@ -172,14 +172,14 @@ and flags a provider name (k3d, k3s, local-path, a cloud's name) in an
 application manifest, with the fix: move it into the environment overlay.
 
 - **Decided by** platform-wide
-  [ADR 0012](../../decisions/0012-environment-overlays-hold-provider-specifics.md#decision)
+  [Keep provider specifics in environment overlays](../../decisions/0012-environment-overlays-hold-provider-specifics.md#decision)
   (accepted), refined by
-  [ADR 0021](../catalog-engine/decisions/0021-render-redaction-and-portability-rendering.md#decision)
+  [Render for portability and redact rendered output](../catalog-engine/decisions/0021-render-redaction-and-portability-rendering.md#decision)
   (accepted, the catalog engine's), which renders charts for the check.
 - **Flag:** none. A read-only check over rendered manifests.
 - **Products:** the Kore CLI itself; Golden-path app kit, whose charts must
-  stay provider-neutral ([AGENTS.md](../../../AGENTS.md#platform), Applications
-  stay provider-neutral).
+  stay provider-neutral ([Platform principles](../../principles/platform/README.md), Applications
+  use open standards).
 - **Items:** #313, which made the check match k3d, k3s and local-path names. It
   carries no shape label.
 - **Environments:** none.
@@ -193,12 +193,12 @@ DaemonSet that surges onto a `hostPort`, and a disruption budget that covers
 every replica.
 
 - **Decided by**
-  [ADR 0036](decisions/0036-rollout-feasibility-and-container-smoke.md#decision)
+  [Rollout feasibility and container smoke before live contact](decisions/0036-rollout-feasibility-and-container-smoke.md#decision)
   (accepted).
 - **Flag:** none. An opt-in offline check; it never touches a cluster.
 - **Products:** the Kore CLI itself; Platform releases, whose rollouts it
   checks before they reach a node.
-- **Items:** none filed; it was built with ADR 0036.
+- **Items:** none filed; it was built with [Rollout feasibility and container smoke before live contact](decisions/0036-rollout-feasibility-and-container-smoke.md).
 - **Environments:** none.
 
 ## container-smoke-check
@@ -208,13 +208,13 @@ kore-owned local chart under docker by digest, read-only, and requires it to
 stay up about five seconds with no `address already in use` or fatal log line.
 
 - **Decided by**
-  [ADR 0036](decisions/0036-rollout-feasibility-and-container-smoke.md#decision)
+  [Rollout feasibility and container smoke before live contact](decisions/0036-rollout-feasibility-and-container-smoke.md#decision)
   (accepted).
 - **Flag:** none. An opt-in check under local docker; it never touches a
   cluster.
 - **Products:** the Kore CLI itself; Platform releases, whose charts' images it
   runs before first live contact.
-- **Items:** none filed; it was built with ADR 0036.
+- **Items:** none filed; it was built with [Rollout feasibility and container smoke before live contact](decisions/0036-rollout-feasibility-and-container-smoke.md).
 - **Environments:** none.
 
 ## command-table

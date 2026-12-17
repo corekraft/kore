@@ -19,6 +19,8 @@ gateway:
     guaranteed: { cpu: 2000m, memory: 1024Mi }
 externalGateway:
   port: 80
+  httpsPort: 443
+  platformCertificateSecret: kore-platform-external-wildcard-tls
   service: { nodePort: null, httpsNodePort: null }
 issuer: { name: kore-local-ca }
 suborgListeners: { names: [], domain: "" }
@@ -28,6 +30,7 @@ backupJobs:
   dailyCronJob: kore-backup-daily
   openbaoSnapshotCronJob: kore-backup-openbao-snapshot
   weeklyRestoreDrillCronJob: kore-backup-weekly-restore-drill
+  freshnessNamespace: kore-backup-freshness
   freshnessConfigMap: kore-backup-freshness
   lastSuccessTimestampMetric: "kore:backup_last_success_timestamp_seconds"
   lastSuccessSizeMetric: "kore:backup_last_success_size_bytes"

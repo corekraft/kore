@@ -32,13 +32,21 @@ const writers = new Map<string, typeof AUTHOR>();
 function comment(
   writer: typeof AUTHOR,
   verdict: "agree" | "disagree",
-  more: { head?: string; author?: string; createdAt?: string } = {},
+  more: {
+    head?: string;
+    author?: string;
+    type?: string;
+    appSlug?: string;
+    createdAt?: string;
+  } = {},
 ): PrComment {
   const body = `${writer.session}-${verdict}-${writers.size}\n${challengeMarker(verdict, more.head ?? HEAD)}`;
   writers.set(body, writer);
   return {
     body,
     author: more.author ?? "owner",
+    type: more.type,
+    appSlug: more.appSlug,
     createdAt: more.createdAt ?? "2026-12-04T10:00:00Z",
   };
 }
@@ -237,6 +245,36 @@ describe("an activation or a change to the judge asks for a challenger verdict",
     expect(
       challengeRequired("feature-flagged", ["tools/harness/src/judges/a.ts"]),
     ).toBe(false);
+  });
+});
+
+describe("a self-change counts an app/<slug> reviewer only through its bot account", () => {
+  const APP = ["app/kore-reviewer"];
+  const botVerdict = (verdict: "agree" | "disagree") =>
+    comment(OTHER, verdict, {
+      author: "kore-reviewer[bot]",
+      type: "Bot",
+      appSlug: "kore-reviewer",
+    });
+  const checkAs = (comments: PrComment[]) =>
+    selfChangeCheck(
+      { body: BODY, comments, headSha: HEAD },
+      APP,
+      (text) => writers.get(text),
+      [HAIKU_COMMIT],
+    );
+
+  it("passes when the App's bot account agrees with the current head", () => {
+    expect(checkAs([botVerdict("agree")])).toEqual({ result: "pass" });
+  });
+
+  it("ignores a same-name User account's newer disagreement", () => {
+    const user = comment(OTHER, "disagree", {
+      author: "kore-reviewer",
+      type: "User",
+      createdAt: "2026-12-04T11:00:00Z",
+    });
+    expect(checkAs([user, botVerdict("agree")])).toEqual({ result: "pass" });
   });
 });
 

@@ -46,6 +46,26 @@ test("the records are each registered Service's name and organization, sorted by
   ]);
 });
 
+test("the records keep the environments list that a Service names, and a Service with no list has none, so the observability filter can read it", async () => {
+  files = {
+    "/repo/infra/services/shop.yaml": JSON.stringify({
+      apiVersion: "platform.kore.dev/v1alpha1",
+      kind: "Service",
+      metadata: { name: "shop" },
+      spec: { organization: "platform", environments: ["local", "prod"] },
+    }),
+    "/repo/infra/environments/local/services/blog.json": manifest("blog"),
+  };
+  expect(await loadServiceRecords("/repo", "local")).toStrictEqual([
+    { name: "blog", organization: "platform" },
+    {
+      name: "shop",
+      organization: "platform",
+      environments: ["local", "prod"],
+    },
+  ]);
+});
+
 test("a registration with no spec.organization fails, naming the file and the field it needs", async () => {
   files = {
     "/repo/infra/services/shop.yaml": JSON.stringify({
@@ -71,6 +91,32 @@ test("a Service in both the legacy registrations and the environment's records t
     { name: "shop", organization: "canary" },
   ]);
   expect(await loadServiceRecords("/repo", "vps")).toEqual([
+    { name: "shop", organization: "platform" },
+  ]);
+});
+
+const catalog = "/repo/tools/kore/src/config/service-plans.txt";
+
+test("a service named in the plan catalog loads exactly as before, with no plan key", async () => {
+  files = {
+    "/repo/infra/services/undercurrent.yaml": manifest("undercurrent"),
+    [catalog]: "undercurrent 24-undercurrent-cockpit.md\n",
+  };
+  const [record] = await loadServiceRecords("/repo", "local");
+  expect(record).toEqual({ name: "undercurrent", organization: "platform" });
+  expect(record).not.toHaveProperty("plan");
+});
+
+test("with no catalog line, the records of either registration directory are unchanged", async () => {
+  files = {
+    "/repo/infra/services/shop.yaml": manifest("shop"),
+    "/repo/infra/environments/local/services/blog.json": manifest(
+      "blog",
+      "canary",
+    ),
+  };
+  expect(await loadServiceRecords("/repo", "local")).toEqual([
+    { name: "blog", organization: "canary" },
     { name: "shop", organization: "platform" },
   ]);
 });

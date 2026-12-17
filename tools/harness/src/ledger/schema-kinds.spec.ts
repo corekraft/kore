@@ -40,6 +40,11 @@ describe("the ledger event kinds", () => {
     expect(LABEL_KINDS).toContain("flag.activation-pending");
   });
 
+  it("lists flag.stage-changed with a label, the event a flag stage change writes once for its change row", () => {
+    expect(KINDS).toContain("flag.stage-changed");
+    expect(LABEL_KINDS).toContain("flag.stage-changed");
+  });
+
   it("lists worktree.pruned, the record of a session worktree a prune removed, with its path, branch and commit (#2676)", () => {
     expect(KINDS).toContain("worktree.pruned");
   });

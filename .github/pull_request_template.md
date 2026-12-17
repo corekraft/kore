@@ -4,7 +4,7 @@
 What changed and how it was verified. Link the ticket with `Refs #<number>`.
 Use `Closes #<number>` only when this merge itself delivers the outcome; an
 outcome that needs a live or nightly run is closed by its recorded proof, not
-by the merge (ADR 0097).
+by the merge ([An outcome issue closes on recorded proof, not on merge](../docs/decisions/0097-an-outcome-issue-closes-on-recorded-proof-not-on-merge.md)).
 When unsure, use `Refs`.
 -->
 
@@ -13,18 +13,18 @@ When unsure, use `Refs`.
 <!--
 Declare exactly one pattern on the `Safety pattern:` line below, and link the
 idea it delivers. `harness judge precheck <pr>` fails before reading the diff
-when the field is missing, repeated or unknown. Patterns (GLOSSARY.md, ADR 0077):
+when the field is missing, repeated or unknown. Patterns (GLOSSARY.md, [Live proof gates activation, not merge](../docs/decisions/0077-live-proof-gates-activation-not-merge.md)):
 
 - no-behaviour-change: nothing a user or cluster observes changes.
 - feature-flagged: the change ships behind a flag that is off: a flag the diff
   adds to an environment overlay, or a declared flag its non-test source reads
-  that is false wherever it is declared (ADR 0209).
+  that is false wherever it is declared ([The judge precheck matches feature-flagged to code that reads a declared off flag](../docs/domains/factory/decisions/0209-the-judge-precheck-matches-feature-flagged-to-code-that-reads-a-declared-off-flag.md)).
 - dark-launched: the change is on only in `local`.
 - branch-by-abstraction: the old path stays until the new one is proven.
 - expand-contract: an additive step; the removal comes in a later PR.
   A contract step that removes lines also names its merged expand PR on an
   `Expand step: #<number>` line; its `Expand proof: #<number>` is recorded on the
-  idea issue by a reviewer (ADR 0107).
+  idea issue by a reviewer ([The judge precheck accepts a contract once its expand step is proven](../docs/domains/factory/decisions/0107-the-judge-precheck-accepts-a-contract-once-its-expand-step-is-proven.md)).
 - activation: a flag turned on outside local is an activation, not a dark
   launch, and is declared as one ([the activation decision record](../docs/domains/factory/decisions/0242-a-flag-turned-on-outside-local-is-an-activation-the-judge-checks-with-its-proof.md)).
   Declare `Safety pattern: activation` with an `Idea:` line. The judge refuses it
@@ -32,7 +32,7 @@ when the field is missing, repeated or unknown. Patterns (GLOSSARY.md, ADR 0077)
   on needs a confirmed outcome on the head, and a production overlay needs one
   `Decision: <comment URL>` line.
 - none: no pattern fits, and it is only for a revertable fix that its own test
-  proves (ADR 0224). Its title is a fix title with no `!`, it closes at least one
+  proves ([A change no pattern fits declares none, with one reason](../docs/decisions/0224-a-change-no-pattern-fits-declares-none-with-one-reason.md)). Its title is a fix title with no `!`, it closes at least one
   issue in this repository and every closed issue carries the `bug` label, and no
   added or copied file is other than a test or markdown. Declare `Safety pattern: none` with exactly one
   `Reason: <one sentence saying why no pattern fits>` line above the Safety

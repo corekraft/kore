@@ -25,6 +25,24 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+          fetch-depth: 0
+      - name: Merge origin/main into the branch
+        run: |
+          git config user.name full-workflow
+          git config user.email full-workflow@users.noreply.github.com
+          if git merge --no-edit --no-ff origin/main; then
+            exit 0
+          fi
+          conflicts="$(git diff --name-only --diff-filter=U)"
+          if [ -z "$conflicts" ]; then
+            echo "::error::The merge of origin/main into the branch failed, and git lists no conflicted file. Run git merge origin/main in a checkout of the branch to see its cause."
+            exit 1
+          fi
+          echo "::error::The branch conflicts with main. This run tests the branch merged with origin/main, and the merge fails on these files:"
+          printf '%s\n' "$conflicts" | sed 's/^/  /'
+          echo "Fix: merge origin/main into the branch, never rebase. Run git fetch origin, git merge origin/main, resolve the files above, commit, and push."
+          git merge --abort
+          exit 1
       - uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b
         with:
           install: true
@@ -51,6 +69,24 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+          fetch-depth: 0
+      - name: Merge origin/main into the branch
+        run: |
+          git config user.name full-workflow
+          git config user.email full-workflow@users.noreply.github.com
+          if git merge --no-edit --no-ff origin/main; then
+            exit 0
+          fi
+          conflicts="$(git diff --name-only --diff-filter=U)"
+          if [ -z "$conflicts" ]; then
+            echo "::error::The merge of origin/main into the branch failed, and git lists no conflicted file. Run git merge origin/main in a checkout of the branch to see its cause."
+            exit 1
+          fi
+          echo "::error::The branch conflicts with main. This run tests the branch merged with origin/main, and the merge fails on these files:"
+          printf '%s\n' "$conflicts" | sed 's/^/  /'
+          echo "Fix: merge origin/main into the branch, never rebase. Run git fetch origin, git merge origin/main, resolve the files above, commit, and push."
+          git merge --abort
+          exit 1
       - uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b
         with:
           install: true
@@ -79,6 +115,23 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
+      - name: Merge origin/main into the branch
+        run: |
+          git config user.name full-workflow
+          git config user.email full-workflow@users.noreply.github.com
+          if git merge --no-edit --no-ff origin/main; then
+            exit 0
+          fi
+          conflicts="$(git diff --name-only --diff-filter=U)"
+          if [ -z "$conflicts" ]; then
+            echo "::error::The merge of origin/main into the branch failed, and git lists no conflicted file. Run git merge origin/main in a checkout of the branch to see its cause."
+            exit 1
+          fi
+          echo "::error::The branch conflicts with main. This run tests the branch merged with origin/main, and the merge fails on these files:"
+          printf '%s\n' "$conflicts" | sed 's/^/  /'
+          echo "Fix: merge origin/main into the branch, never rebase. Run git fetch origin, git merge origin/main, resolve the files above, commit, and push."
+          git merge --abort
+          exit 1
       - uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b
         with:
           install: true
@@ -111,8 +164,64 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: mise run kb-check -- --strict
 
+  flag-service:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    env:
+      MISE_TASK_RUN_AUTO_INSTALL: "false"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Merge origin/main into the branch
+        run: |
+          git config user.name full-workflow
+          git config user.email full-workflow@users.noreply.github.com
+          if git merge --no-edit --no-ff origin/main; then
+            exit 0
+          fi
+          conflicts="$(git diff --name-only --diff-filter=U)"
+          if [ -z "$conflicts" ]; then
+            echo "::error::The merge of origin/main into the branch failed, and git lists no conflicted file. Run git merge origin/main in a checkout of the branch to see its cause."
+            exit 1
+          fi
+          echo "::error::The branch conflicts with main. This run tests the branch merged with origin/main, and the merge fails on these files:"
+          printf '%s\n' "$conflicts" | sed 's/^/  /'
+          echo "Fix: merge origin/main into the branch, never rebase. Run git fetch origin, git merge origin/main, resolve the files above, commit, and push."
+          git merge --abort
+          exit 1
+      - uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b
+        with:
+          install: true
+          install_args: gradle java@temurin-25.0.2+10.0.LTS
+          cache: true
+      - name: Flag service tests (Testcontainers starts PostgreSQL on this runner's Docker)
+        run: mise run test-flag-service
+      - name: Count the flag service tests from the Gradle results
+        if: always()
+        run: |
+          shopt -s nullglob
+          files=(apps/flag-service/build/test-results/test/*.xml)
+          if [ "${#files[@]}" -eq 0 ]; then
+            echo "::error::No Gradle result file under apps/flag-service/build/test-results/test/, so no test is counted. The test step wrote no results: open it for its cause."
+            exit 1
+          fi
+          read -r tests failures errors skipped < <(
+            grep -ho '<testsuite [^>]*' "${files[@]}" | awk '
+              { for (i = 1; i <= NF; i++)
+                  if ($i ~ /^(tests|failures|errors|skipped)="[0-9]+"$/) {
+                    split($i, kv, "\"")
+                    sum[substr(kv[1], 1, length(kv[1]) - 1)] += kv[2]
+                  } }
+              END { print sum["tests"] + 0, sum["failures"] + 0, sum["errors"] + 0, sum["skipped"] + 0 }'
+          )
+          echo "Counted from apps/flag-service/build/test-results/test/*.xml: $tests tests, $failures failures, $errors errors, $skipped skipped."
+
   full:
-    needs: [unit-kore, unit-harness, static-checks]
+    needs: [unit-kore, unit-harness, static-checks, flag-service]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5

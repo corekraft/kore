@@ -609,7 +609,8 @@
       },
       {
         "name": "kore-canary-prober",
-        "phase": "observability",
+        "phase": "configuration",
+        "owner": "argocd",
         "namespace": "canary-prober",
         "kind": "local-chart",
         "chart": "infra/charts/canary-prober",
@@ -1212,6 +1213,25 @@
         "timeout": "10m",
         "values": ["infra/environments/common/values/openbao.yaml"],
         "readiness": ["statefulset/openbao"]
+      },
+      {
+        "name": "sealed-secrets",
+        "phase": "configuration",
+        "namespace": "sealed-secrets",
+        "kind": "helm",
+        "repository": "oci://registry-1.docker.io/bitnamicharts/sealed-secrets",
+        "chart": "sealed-secrets",
+        "version": "sealed-secrets",
+        "archive": {
+          "path": "infra/catalog/charts/sealed-secrets-2.22.0.tgz",
+          "sha256": "500d28a71d372a1a91ca3d4d66336f702129807bb377c39f67335579411fb5c8"
+        },
+        "featureFlag": "sealed-secrets",
+        "ownsCRDs": [],
+        "dependencies": [],
+        "timeout": "5m",
+        "values": ["infra/environments/common/values/sealed-secrets.yaml"],
+        "readiness": ["deployment/sealed-secrets"]
       },
       {
         "name": "kore-local-tls",

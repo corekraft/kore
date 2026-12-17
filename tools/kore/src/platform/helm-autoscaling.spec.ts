@@ -3,7 +3,8 @@ import { helmUpgradeArgs } from "./helm.js";
 import { configAnswers } from "./helm-support.js";
 import { fakeComponent, fakeRepository } from "./platform-support.js";
 
-vi.mock("../config/index.js", () => ({
+vi.mock("../config/index.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../config/index.js")>()),
   absolute: vi.fn(),
   alertEmailHelmArgs: vi.fn(),
   alertForwardingHelmArgs: vi.fn(),
@@ -20,6 +21,7 @@ vi.mock("../config/index.js", () => ({
   suborgDeliveryArgs: vi.fn(),
   applicationImageArgs: vi.fn(),
   registeredServiceHelmArgs: vi.fn(),
+  probeAlertHelmArgs: vi.fn(() => []),
   probeTargetHelmArgs: vi.fn(() => []),
   registryConsumers: ["oci-registry", "kore-image-policy"],
   registryHelmArgs: vi.fn(),

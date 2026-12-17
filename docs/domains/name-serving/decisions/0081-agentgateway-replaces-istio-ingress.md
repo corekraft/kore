@@ -9,11 +9,11 @@ last-verified: 2026-12-02
 
 Source: [`infra/plans/13-agentgateway-ingress.md` § Step 1](../../../../infra/plans/13-agentgateway-ingress.md#step-1-decide-and-pin)
 
-Refines: [ADR 0006](../../../decisions/0006-istio-ambient-gateway-api.md).
+Refines: [Use Istio ambient as the Gateway API implementation](../../../decisions/0006-istio-ambient-gateway-api.md).
 
 ## Context
 
-ADR 0006 made Istio ambient the Gateway API implementation, the mesh, and the
+[Use Istio ambient as the Gateway API implementation](../../../decisions/0006-istio-ambient-gateway-api.md) made Istio ambient the Gateway API implementation, the mesh, and the
 source of workload identity. agentgateway is an emerging Gateway API
 implementation built for agent and LLM traffic, reported to use far fewer
 resources than Envoy-based gateways. It is a gateway, not a mesh: it does not
@@ -24,7 +24,7 @@ technology here deliberately.
 
 agentgateway serves Gateway API ingress. Istio ambient ztunnel stays for
 workload identity, mTLS, tenant isolation, and the peer identity OPA receives
-(ADRs 0007, 0037, 0066). Adoption is not gated on a prior experiment. The
+([Derive identity from ServiceAccounts and layer authorization](../../identity/decisions/0007-workload-identity-and-layered-authorization.md), [Isolate tenants by namespace in one shared cluster](../../suborgs/decisions/0037-tenant-isolation-by-namespace.md), [Peer identity reaches OPA through XFCC; platform namespaces are exempt from container security](../../identity/decisions/0066-opa-receives-peer-identity-via-xfcc.md)). Adoption is not gated on a prior experiment. The
 resource use of the ingress path is measured on k3d after the switch and
 recorded as the outcome of the idea. Replacing the mesh as well is a separate
 idea, to be raised only with that evidence.
@@ -45,7 +45,7 @@ median ingress CPU or memory.
 Rollback stays operator-run (2026-11-15, #207): Kore refuses to reconcile a
 gated-off release that is still installed, and uninstalling `agentgateway-crds`
 deletes the CRDs and their custom resources, so the operator runs the two
-`helm uninstall` steps after `kore local up` (plan 13, Step 2).
+`helm uninstall` steps after `kore local up` ([Replace the Gateway, in the agentgateway Ingress Plan](../../../../infra/plans/13-agentgateway-ingress.md#step-2-replace-the-gateway)).
 The refusal moves later under the class-change flag (2026-11-15, #207 live
 run 5, #126): up front, the refusal stopped the run before
 `kore-platform-config` could be re-rendered with the flag off, while removing
@@ -72,7 +72,7 @@ set there, which works whether or not the environment publishes a Service
 through `AgentgatewayParameters` (the CRD's `deployment.spec` overlay could also
 carry it, but only with that resource present); the pod runs as the
 ServiceAccount named after the Gateway (`kore-gateway`, so its identity is
-`spiffe://cluster.local/ns/kore-system/sa/kore-gateway`, stable for ADR 0066);
+`spiffe://cluster.local/ns/kore-system/sa/kore-gateway`, stable for [Peer identity reaches OPA through XFCC; platform namespaces are exempt from container security](../../identity/decisions/0066-opa-receives-peer-identity-via-xfcc.md));
 and the container port equals the listener port, so `.Values.gateway.port`
 is the pod's real port (the controller sets the unprivileged-port sysctl to 0,
 so 443 needs no remap). A second `PeerAuthentication`, `kore-gateway-listener`,
@@ -80,7 +80,7 @@ selects the gateway pod, stays STRICT and sets `PERMISSIVE` for the listener
 port only, the same exposure the Istio gateway has today. Workload-to-workload
 mTLS, the namespace default, `default-deny` and `gateway-allow-https` are
 untouched. Both resources render only for the agentgateway class with the flag
-on. The identity chain (ADR 0066) is re-proven by the #208 suites, which this
+on. The identity chain ([Peer identity reaches OPA through XFCC; platform namespaces are exempt from container security](../../identity/decisions/0066-opa-receives-peer-identity-via-xfcc.md)) is re-proven by the #208 suites, which this
 change does not claim to pass.
 
 Refinement, 2026-12-02 (#2509, #2118; refines the addendum of 2026-11-15): the

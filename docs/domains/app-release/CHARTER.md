@@ -1,6 +1,6 @@
 ---
 status: active
-summary: App release pipeline delivers each service from git by signed digest through the delivery ApplicationSet. Under ADR 0172 (accepted 2026-12-02), it also turns a signed candidate into a bump with no human, merges it by checklist, reverts an unhealthy deploy and orders each app's queue; it never builds, signs or admits an image, or decides a flag.
+summary: App release pipeline delivers each service from git by signed digest through the delivery ApplicationSet. Under "The platform bumps the app record and the judge merges it dark" (accepted 2026-12-02), it also turns a signed candidate into a bump with no human, merges it by checklist, reverts an unhealthy deploy and orders each app's queue; it never builds, signs or admits an image, or decides a flag.
 last-verified: 2026-11-29
 owns:
   [
@@ -29,7 +29,7 @@ a release is a change to this repository and a rollback is a revert of it.
 Read [`AGENTS.md`](../../../AGENTS.md), then the
 [context map](../context-map.md), then this charter, then this domain's
 [glossary](GLOSSARY.md) and [capabilities](CAPABILITIES.md)
-([ADR 0193](../../decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md)).
+([Each domain keeps its own charter, capabilities, glossary and ADRs](../../decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md)).
 
 ## What it offers
 
@@ -37,15 +37,15 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
   (capability `service-delivery-by-digest`). The delivery ApplicationSet
   generates one Argo CD Application per registered service, and each deploys its
   workload by digest, never by tag. Decided by
-  [ADR 0043](../portal/decisions/0043-platform-configuration-through-argo-cd.md) and
-  [ADR 0111](../portal/decisions/0111-run-a-backstage-and-an-argo-cd-for-the-platform-organization-s-operators.md).
+  [Deliver platform configuration through the platform Argo CD](../portal/decisions/0043-platform-configuration-through-argo-cd.md) and
+  [Run a Backstage and an Argo CD for the platform organization's operators](../portal/decisions/0111-run-a-backstage-and-an-argo-cd-for-the-platform-organization-s-operators.md).
   It ships behind `platform-argocd-delivery`, on in local from a recorded live
   run (idea 0047) and off on vps.
 
-### Built on ADR 0172
+### Built on "The platform bumps the app record and the judge merges it dark"
 
 The rest of this domain's offer rests on
-[ADR 0172](decisions/0172-the-platform-bumps-the-app-record-and-the-judge-merges-it-dark.md),
+[The platform bumps the app record and the judge merges it dark](decisions/0172-the-platform-bumps-the-app-record-and-the-judge-merges-it-dark.md),
 accepted on #2498 (2026-12-02). Its capabilities are listed in
 `CAPABILITIES.md`; the items below are built.
 
@@ -77,10 +77,10 @@ request, unless it restates a rule cited beside it.
   request. Images offers it through the platform workflow (#1565), and this
   domain consumes its signed candidates.
 - **Deploying by tag.** Never offered: images deploy by signed digest
-  ([AGENTS.md](../../../AGENTS.md#platform), Deploy what was verified).
+  ([Platform principles](../../principles/platform/README.md), Deploy often from one trusted release).
 - **Rolling an app back through Helm.** Not offered: Argo CD is the one owner
   of a delivered workload, so a rollback is a git revert
-  ([AGENTS.md](../../../AGENTS.md#platform), One owner per resource). Platform
+  ([Platform principles](../../principles/platform/README.md), One owner per resource). Platform
   releases owns the refusal of a Helm rollback of an Argo CD-owned release
   (#1541, #2122).
 - **Rolling a migration back.** App release pipeline does not offer it today;
@@ -108,7 +108,7 @@ request, unless it restates a rule cited beside it.
 - **Images** signs and attests each candidate (#1565), trusts the platform
   workflow by exact SHA subject (#1568, which blocks #1575) and owns the vps
   registry and its tailnet forward
-  ([ADR 0143](../images/decisions/0143-the-controller-reaches-a-managed-registry-through-a-forward-over-the-tailnet.md)).
+  ([The controller reaches a managed registry through a forward over the tailnet](../images/decisions/0143-the-controller-reaches-a-managed-registry-through-a-forward-over-the-tailnet.md)).
   Images also refills the registry on a rebuild (#1661), and copies and verifies
   each candidate this domain bumps (#2502, a request from this domain).
 - **App flags** holds each app's flag state (#1571), and has asked this domain
@@ -130,7 +130,7 @@ request, unless it restates a rule cited beside it.
   the ApplicationSet (#1242).
 - **Factory delivery loop** owns the merge tool and the `kore-judge` identity a
   bump merges through
-  ([ADR 0187](../factory/decisions/0187-a-deterministic-merge-tool-merges-on-the-principles-review-verdict.md)).
+  ([A deterministic merge tool merges on the principles review verdict](../factory/decisions/0187-a-deterministic-merge-tool-merges-on-the-principles-review-verdict.md)).
 - **Ship an app from push to flag-on** proves the whole path end to end (#1580
   in local, #1581 on vps).
 
@@ -138,43 +138,42 @@ request, unless it restates a rule cited beside it.
 
 - **Deploy by signed digest.** Every delivered workload runs a signed digest,
   never a tag, and image admission still decides what runs
-  ([AGENTS.md](../../../AGENTS.md#platform), Deploy what was verified;
-  [ADR 0111](../portal/decisions/0111-run-a-backstage-and-an-argo-cd-for-the-platform-organization-s-operators.md#decision)).
+  ([Platform principles](../../principles/platform/README.md), Deploy often from one trusted release;
+  [Run a Backstage and an Argo CD for the platform organization's operators](../portal/decisions/0111-run-a-backstage-and-an-argo-cd-for-the-platform-organization-s-operators.md#decision)).
 - **A release is a change in git.** A deploy is a merged change to this
   repository and Argo CD applies it; Kore never reconciles a delivered workload
   itself
-  ([AGENTS.md](../../../AGENTS.md#platform), Desired state lives in the
-  repository; [ADR 0043](../portal/decisions/0043-platform-configuration-through-argo-cd.md)).
+  ([Platform principles](../../principles/platform/README.md), Each app requests its desired state from its own
+  repository; [Give each upstream tool one responsibility](../../decisions/0002-tool-responsibility-boundaries.md#decision);
+  [Deliver platform configuration through the platform Argo CD](../portal/decisions/0043-platform-configuration-through-argo-cd.md)).
 - **One owner of a delivered workload.** Argo CD owns it, so nothing installs,
   upgrades or rolls it back through Helm
-  ([AGENTS.md](../../../AGENTS.md#platform), One owner per resource).
+  ([Platform principles](../../principles/platform/README.md), One owner per resource).
 - **Dark until proven.** A new delivery path ships behind a flag that is off in
   every overlay, and only `harness flag activate` turns it on after a recorded
   live-run outcome for that flag and environment
-  ([AGENTS.md](../../../AGENTS.md#platform), It just works;
-  [ADR 0077](../../decisions/0077-live-proof-gates-activation-not-merge.md#decision)).
+  ([Platform principles](../../principles/platform/README.md), A change activates in stages, each on proof;
+  [Live proof gates activation, not merge](../../decisions/0077-live-proof-gates-activation-not-merge.md#decision)).
 - **A merge goes through the judge's path.** A delivery pull request merges only
   through the judge
-  ([ADR 0109](../factory/decisions/0109-the-judge-approves-a-pull-request-through-its-own-tool-before-it-merges.md),
+  ([The judge approves a pull request through its own tool before it merges](../factory/decisions/0109-the-judge-approves-a-pull-request-through-its-own-tool-before-it-merges.md),
   and
-  [ADR 0187](../factory/decisions/0187-a-deterministic-merge-tool-merges-on-the-principles-review-verdict.md)'s
+  [A deterministic merge tool merges on the principles review verdict](../factory/decisions/0187-a-deterministic-merge-tool-merges-on-the-principles-review-verdict.md)'s
   merge tool once `factory-merge` is on), never by a raw `gh pr merge`.
 - **Validated before any render.** A release file is schema-checked before
   anything renders or reaches a cluster, and a bad digest is refused, naming the
   file and the fix
-  ([AGENTS.md](../../../AGENTS.md#safety), Validate before touching a cluster;
-  [AGENTS.md](../../../AGENTS.md#code), Errors are actionable).
+  ([Platform agent principles](../../principles/platform-agents/README.md), An agent is a first-class user).
 - **A deploy is done only when Healthy.** A delivered Application counts only
   once it is Synced and Healthy
-  ([AGENTS.md](../../../AGENTS.md#platform), Fail closed).
+  ([Platform principles](../../principles/platform/README.md), It just works).
 - **Side effects through the runner.** The delivery code reaches `gh`, cosign,
   crane and `kubectl` only through the injectable runner, so every rule is
-  testable without a cluster
-  ([AGENTS.md](../../../AGENTS.md#code), Side effects behind an interface).
+  testable without a cluster.
 - **Provider-neutral.** The ApplicationSet and the release file name no provider;
   provider specifics live in the environment overlay
-  ([AGENTS.md](../../../AGENTS.md#platform), Applications stay
-  provider-neutral).
+  ([Platform principles](../../principles/platform/README.md), Applications use
+  open standards).
 
 ## Owned code
 
@@ -192,7 +191,7 @@ The `owns:` globs above are the claim; the ownership check reads them.
   golden files.
 - `tools/*/integration/contracts/app-release/**`: the contract tests this
   domain writes as a requester
-  ([ADR 0192](../../decisions/0192-work-is-shaped-as-decision-contract-flagged-implementation-live-proof-and-activation.md)).
+  ([Work is shaped as decision, contract, flagged implementation, live proof and activation](../../decisions/0192-work-is-shaped-as-decision-contract-flagged-implementation-live-proof-and-activation.md)).
 - Not claimed: the app eval in `tools/kore/src/delivery/`, which is the
   platform workflow's evaluate step (Images, App flags and Database change
   safety); the app record reader and rules in `tools/kore/src/config/app-record*`;
@@ -206,14 +205,14 @@ App release pipeline files requests against:
 
 - **Images:** the signed, attested candidate (#1565), the trust list by exact
   SHA subject (#1568), and the copy of a candidate into the vps registry with its
-  signatures checked there, through the ADR 0143 forward (#2502). #1568 and
+  signatures checked there, through the [The controller reaches a managed registry through a forward over the tailnet](../images/decisions/0143-the-controller-reaches-a-managed-registry-through-a-forward-over-the-tailnet.md) forward (#2502). #1568 and
   #2502 block #1575.
 - **App flags:** the per-app flag state its queue orders (#1571).
-- **Database change safety:** migrations that run before the rollout (ADR
-  0171, `proposed`).
+- **Database change safety:** migrations that run before the rollout ([App migrations run before the rollout, expand first and contract after the soak](../database-change/decisions/0171-app-migrations-run-before-the-rollout-expand-first-and-contract-after-the-soak.md),
+  `proposed`).
 - **Operator portal and GitOps:** the Argo CD Applications #1577 watches.
 - **Factory delivery loop:** the merge tool and judge identity a bump merges
-  through (ADR 0187). #1588 revises ADR 0109 for it.
+  through ([A deterministic merge tool merges on the principles review verdict](../factory/decisions/0187-a-deterministic-merge-tool-merges-on-the-principles-review-verdict.md)). #1588 revises [The judge approves a pull request through its own tool before it merges](../factory/decisions/0109-the-judge-approves-a-pull-request-through-its-own-tool-before-it-merges.md) for it.
 
 The context map's row for this domain does not yet name Factory delivery loop
 or #2502; that follow-up is the context map's owner's. Requests filed against
@@ -221,16 +220,16 @@ App release pipeline: #2495 (App flags).
 
 ## Open questions
 
-- **Is ADR 0172 accepted?** Yes, on #2498 (2026-12-02), so the bump pipeline is
+- **Is [The platform bumps the app record and the judge merges it dark](decisions/0172-the-platform-bumps-the-app-record-and-the-judge-merges-it-dark.md) accepted?** Yes, on #2498 (2026-12-02), so the bump pipeline is
   a capability. The owner had answered its questions on #1485 (2026-11-20). How
-  the bump checklist meets ADR 0187's merge tool was part of #2498's question.
+  the bump checklist meets [A deterministic merge tool merges on the principles review verdict](../factory/decisions/0187-a-deterministic-merge-tool-merges-on-the-principles-review-verdict.md)'s merge tool was part of #2498's question.
 - **Which namespace a delivered service runs in.** The ApplicationSet still
-  creates `<service>--<environment>`, while ADR 0165 (`accepted`) gives each
+  creates `<service>--<environment>`, while [A suborg is the namespace, quota and trust boundary of its services](../suborgs/decisions/0165-a-suborg-is-the-namespace-quota-and-trust-boundary-of-its-services.md) (`accepted`) gives each
   suborg one namespace. #1554 settles it.
 
 ## Decisions
 
 This domain's ADRs, from
 [`docs/decisions/classification.yaml`](../../decisions/classification.yaml):
-[ADR 0172](decisions/0172-the-platform-bumps-the-app-record-and-the-judge-merges-it-dark.md)
+[The platform bumps the app record and the judge merges it dark](decisions/0172-the-platform-bumps-the-app-record-and-the-judge-merges-it-dark.md)
 (`proposed`). It moves into `decisions/` here with #2422.

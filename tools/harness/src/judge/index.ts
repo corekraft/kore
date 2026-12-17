@@ -8,6 +8,8 @@ export {
 export { PATTERN_NONE_FLAG, patternNoneOn } from "./pattern-none-flag.js";
 export { ACTIVATION_FLAG, activationOn } from "./activation-flag.js";
 export { activationGate, type ProofTarget } from "./activation-gate.js";
+export { activationCheck, type ActivationInput } from "./activation.js";
+export type { OverlayPair } from "./activation-rule.js";
 export { headOutcomes } from "./activation-outcomes.js";
 export { runNoneReplay } from "./none-replay-run.js";
 export { bundledRuleSources } from "./rule-bundle.js";
@@ -22,6 +24,11 @@ export {
 export { charterGuardOn } from "./charter-flag.js";
 export { guardCharter } from "./charter-gather.js";
 export { applyChecklist, modesFrom, type ItemModes } from "./checklist.js";
+export {
+  MERGE_JOBS,
+  MERGE_STEP,
+  mergedResultGateOn,
+} from "./full-run-merge.js";
 export type { ItemVerdict } from "./checks.js";
 export { JudgeError } from "./errors.js";
 export { closingReferences, type ClosingReference } from "./closing-audit.js";
@@ -143,7 +150,6 @@ export {
   carriedTrailOf,
   gateFor,
   hasJudgeApproval,
-  isJudgeAccount,
   approvedAfter,
   approvedHead,
   readTrail,
@@ -155,7 +161,13 @@ export {
   type Rerun,
   type Trail,
 } from "./verdict-trail.js";
+export { judgeProofPosted } from "./verdict-account.js";
 export type { Carry } from "./verdict-trail-carry.js";
+export {
+  authoredOf,
+  commentRecordsOf,
+  type CommentRecord,
+} from "./pr-authors.js";
 export { reviewersFor, type ReviewerSources } from "./reviewers.js";
 export { diffStat, selectDiff, type FileStat } from "./diff-select.js";
 export { readPr } from "./pr-read.js";
@@ -214,3 +226,6 @@ export {
   type QueuePorts,
   type QueueReport,
 } from "./queue-run.js";
+export { mainRedGate, type GateOutcome } from "./main-red-gate.js";
+export { readMainRed, type MainRedRead } from "./main-red-read.js";
+export { fixOf, MAIN_RED_RULE, redSummaryOf, type RedRun } from "./main-red.js";

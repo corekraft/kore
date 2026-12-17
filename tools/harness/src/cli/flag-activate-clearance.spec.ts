@@ -16,7 +16,10 @@ import { fakeContext, fakeLedger, NOW } from "./command-support.js";
 
 vi.mock("../idea/index.js", () => ({ IdeaRepository: vi.fn() }));
 vi.mock("./ledger-commands.js");
-vi.mock("./flag-activate-messages.js");
+vi.mock("./flag-activate-messages.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./flag-activate-messages.js")>()),
+  noOutcomeMessage: vi.fn(),
+}));
 vi.mock("./outcome-provenance.js");
 vi.mock("../flag/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../flag/index.js")>()),
@@ -88,8 +91,9 @@ describe("flag activate accepts a clearance in a non-local environment", () => {
     const ledger = fakeLedger();
     vi.mocked(openLedger).mockResolvedValue({ ledger: ledger.ledger });
     expect(await activate.run(context)).toBe(0);
-    expect(writeFile.mock.calls).toEqual([
-      [`/repo/infra/environments/${CLEARED_IN}/environment.yaml`, "TURNED ON"],
+    const overlay = `/repo/infra/environments/${CLEARED_IN}/environment.yaml`;
+    expect(writeFile.mock.calls.filter(([path]) => path === overlay)).toEqual([
+      [overlay, "TURNED ON"],
     ]);
     expect(ledger.write.mock.calls).toEqual([
       [

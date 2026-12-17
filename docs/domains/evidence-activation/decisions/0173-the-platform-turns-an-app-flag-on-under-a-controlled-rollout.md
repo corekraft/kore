@@ -1,6 +1,6 @@
 ---
 status: accepted
-summary: The platform, not the owner or a decider, turns an app flag on when the criteria its manifest pre-registered hold over the rollout's soak window and the exposure is a controlled rollout (flag, canary or dark launch), recording an outcome; this revises ADR 0120's reserved list and the AGENTS.md flag rule for platform-owned app flags only, and `harness flag activate` stays the rule for the platform's own flags.
+summary: The platform, not the owner or a decider, turns an app flag on when the criteria its manifest pre-registered hold over the rollout's soak window and the exposure is a controlled rollout (flag, canary or dark launch), recording an outcome; this revises "Recommended decisions go to an advisor, reserved decisions to the owner"'s reserved list and the AGENTS.md flag rule for platform-owned app flags only, and `harness flag activate` stays the rule for the platform's own flags.
 date: 2026-11-30
 last-verified: 2026-12-03
 ---
@@ -9,18 +9,18 @@ last-verified: 2026-12-03
 
 Source: [#1485](https://github.com/corekraft/kore/issues/1485), decision 15 of the owner interview record [#1478](https://github.com/corekraft/kore/issues/1478), and the owner's answer on #1485 (2026-11-20): "the platform may turn an app flag on when it meets its criteria, as long as the exposure is a controlled rollout (feature flag, canary or dark launch), since something has to be on to produce the data"
 
-Refines: [ADR 0077](../../../decisions/0077-live-proof-gates-activation-not-merge.md) (live proof gates activation)
+Refines: [Live proof gates activation, not merge](../../../decisions/0077-live-proof-gates-activation-not-merge.md) (live proof gates activation)
 
 ## Status
 
-Accepted on 2026-11-30 by the owner, as recorded on [issue #2270](https://github.com/corekraft/kore/issues/2270) and relayed on [issue #2560](https://github.com/corekraft/kore/issues/2560) with ADR 0174, and confirmed again on 2026-12-02. Proposed 2026-11-20.
+Accepted on 2026-11-30 by the owner, as recorded on [issue #2270](https://github.com/corekraft/kore/issues/2270) and relayed on [issue #2560](https://github.com/corekraft/kore/issues/2560) with [The platform turns an app flag on from evidence it collected itself](0174-the-platform-turns-an-app-flag-on-from-evidence-it-collected-itself.md), and confirmed again on 2026-12-02. Proposed 2026-11-20.
 
-Revises: [ADR 0120](../../factory/decisions/0120-recommended-decisions-go-to-an-advisor-reserved-decisions-to-the-owner.md) (its reserved list names "turning a flag on"), and the AGENTS.md rule that only `harness flag activate` turns a flag on
+Revises: [Recommended decisions go to an advisor, reserved decisions to the owner](../../factory/decisions/0120-recommended-decisions-go-to-an-advisor-reserved-decisions-to-the-owner.md) (its reserved list names "turning a flag on"), and the AGENTS.md rule that only `harness flag activate` turns a flag on
 
 ## Context
 
 AGENTS.md says only `harness flag activate` turns a flag on, after a recorded
-live-run outcome for that flag and environment. ADR 0120 reserves "turning a flag
+live-run outcome for that flag and environment. [Recommended decisions go to an advisor, reserved decisions to the owner](../../factory/decisions/0120-recommended-decisions-go-to-an-advisor-reserved-decisions-to-the-owner.md) reserves "turning a flag
 on" to the owner. Both were written for the platform's own flags, which change
 what runs in a cluster and have no data until something is on. Record 15 says
 only the platform activates an application's flag, from live evidence and a
@@ -56,11 +56,11 @@ bottleneck again.
   and kept, and the exact outcome fields are settled in #1486; this ADR fixes who
   acts and under what exposure.
 
-- **See also [ADR 0174](0174-the-platform-turns-an-app-flag-on-from-evidence-it-collected-itself.md).** It fixes the evidence an activation reads; this ADR fixes who activates and under what exposure.
+- **See also [The platform turns an app flag on from evidence it collected itself](0174-the-platform-turns-an-app-flag-on-from-evidence-it-collected-itself.md).** It fixes the evidence an activation reads; this ADR fixes who activates and under what exposure.
 
 ## Consequences
 
-- AGENTS.md and ADR 0120 are revised in a follow-up that references this ADR: the
+- AGENTS.md and [Recommended decisions go to an advisor, reserved decisions to the owner](../../factory/decisions/0120-recommended-decisions-go-to-an-advisor-reserved-decisions-to-the-owner.md) are revised in a follow-up that references this ADR: the
   flag rule names platform-owned app flags as activated by the platform, and the
   reserved list's "turning a flag on" excludes them.
 - The platform needs an injectable evidence source and an outcome record for app
@@ -68,3 +68,11 @@ bottleneck again.
 - An app author controls the criteria and the window, so a weak criterion can
   expose a flag early. The exposure is still dark and controlled, and a flag off
   and a revert stay available at any time.
+
+## Refinement 2026-12-16: a recorded retry
+
+Two decisions replace a line of this ADR for a staged flag:
+
+- [A refuted staged flag restarts only by a recorded retry from its flag owner role or the platform agent](0287-a-refuted-staged-flag-restarts-only-by-a-recorded-retry-from-its-flag-owner-role-or-the-platform-agent.md) replaces the retry line.
+- [A staged flag advances only on a stage record and a return needs a return record](0288-a-staged-flag-advances-only-on-a-stage-record-and-a-return-needs-a-return-record.md)
+  - It replaces the line that says an inconclusive result calls the decider. For a staged flag, an inconclusive result waits.

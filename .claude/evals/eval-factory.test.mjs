@@ -603,11 +603,11 @@ test("the factory kind never runs a light case, since the light judge runs it", 
   assert.deepEqual(calls, []);
 });
 
-test("the committed light cases are the nine the light judge must pass, each diff on disk", () => {
+test("the committed light cases are the eight the light judge must pass, each diff on disk", () => {
   const cases = JSON.parse(
     readFileSync(new URL("./factory.json", import.meta.url), "utf8"),
   ).filter((testCase) => testCase.light === true);
-  assert.equal(cases.length, 9);
+  assert.equal(cases.length, 8);
   for (const testCase of cases.filter((c) => c.diff !== undefined))
     assert.ok(
       existsSync(

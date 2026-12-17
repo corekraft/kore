@@ -1,13 +1,13 @@
 ---
 status: active
 summary: The capabilities Signals and alerts offers, each with its status written by harness capability status from its evidence, its flag, the products it serves and its items; the external-dns and certificate alerts are decided and built with no live proof, the two disk rules moved to Grafana-managed rules behind `prometheus-disk-alerts` and the five collector rules have Grafana-managed copies behind `collector-health-alerts` (#3236), with Prometheus loading the collector rules only while the flag is off (#3295), and alerts from events that are not series are decided by #2544 (the event-alert-path capability) and built behind two flags, both off: the verdict route (`window-verdict-alerts`, #3257) and the push route (`event-push-target`, #3259).
-last-verified: 2026-12-04
+last-verified: 2026-12-12
 capabilities:
   [
     {
       id: notify-only-alert-path,
       title: The one notify-only alert path and its contract,
-      status: proven,
+      status: live,
       flag: platform-portal,
       products:
         [
@@ -24,12 +24,22 @@ capabilities:
     {
       id: service-default-alerts,
       title: Default notify-only alerts for every registered Service,
-      status: proven,
+      status: live,
       flag: platform-portal,
       products: [signals-alerts, golden-path, ship-an-app],
       items: [1159],
       decided-by: [114, 177],
       environments: { local: "idea 0075 outcome, live run 2026-11-22 (#1118)" },
+    },
+    {
+      id: service-probe-failure-alert,
+      title: Notify-only alert for a failed HTTPS probe of a registered Service,
+      status: decided,
+      flag: service-probes,
+      products: [signals-alerts],
+      items: [1245],
+      decided-by: [114, 177],
+      environments: {},
     },
     {
       id: disk-fill-alerts,
@@ -64,7 +74,7 @@ capabilities:
     {
       id: certificate-alerts,
       title: Notify-only alerts for certificates not Ready and near expiry,
-      status: proven,
+      status: live,
       flag: acme-dns01,
       products: [signals-alerts, names-certificates],
       items: [1619],
@@ -109,7 +119,7 @@ capabilities:
 
 Each capability's `status` is written by `harness capability status --write`
 from its evidence, never by hand
-([ADR 0193](../../decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md),
+([Each domain keeps its own charter, capabilities, glossary and ADRs](../../decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md),
 Refinements of 2026-11-29). What each one offers and refuses is in the
 [charter](CHARTER.md).
 
@@ -125,12 +135,12 @@ address set, Grafana's alerting sidecar loads every ConfigMap labelled
 another domain renders to put an alert on it.
 
 - **Decided by**
-  [ADR 0114](decisions/0114-give-the-platform-organization-default-dashboards-notify-only-alerts-and-default-retention.md)
+  [Give the platform organization default dashboards, notify-only alerts and default retention](decisions/0114-give-the-platform-organization-default-dashboards-notify-only-alerts-and-default-retention.md)
   (accepted), which gives the platform notify-only alerts;
-  [ADR 0128](decisions/0128-forward-fired-service-alerts-from-the-metrics-store-to-grafana-s-alert-manager.md)
+  [Forward fired Service alerts from the metrics store to Grafana's alert manager](decisions/0128-forward-fired-service-alerts-from-the-metrics-store-to-grafana-s-alert-manager.md)
   (accepted), which keeps one contact point in Grafana and names the
   notify-only label; and
-  [ADR 0177](decisions/0177-service-alert-rules-are-grafana-managed-rules-over-the-prometheus-datasource.md)
+  [Service alert rules are Grafana-managed rules over the Prometheus datasource](decisions/0177-service-alert-rules-are-grafana-managed-rules-over-the-prometheus-datasource.md)
   (accepted), which makes Grafana evaluate the routed rules.
 - **Flag:** `platform-portal`, declared in `infra/catalog/flags.yaml` and owned
   by Operator portal and GitOps, plus an address set at run time. It is on in
@@ -155,8 +165,8 @@ The service-observability chart renders, for each registered Service,
 Grafana-managed rules in `kore-service-rules`, each reading a recorded evidence
 series.
 
-- **Decided by** ADR 0114 (accepted), which gives every Service default
-  notify-only alerts, and ADR 0177 (accepted), which makes them Grafana-managed
+- **Decided by** [Give the platform organization default dashboards, notify-only alerts and default retention](decisions/0114-give-the-platform-organization-default-dashboards-notify-only-alerts-and-default-retention.md) (accepted), which gives every Service default
+  notify-only alerts, and [Service alert rules are Grafana-managed rules over the Prometheus datasource](decisions/0177-service-alert-rules-are-grafana-managed-rules-over-the-prometheus-datasource.md) (accepted), which makes them Grafana-managed
   rules.
 - **Flag:** `platform-portal`, as the chart is catalogued behind it.
 - **Products:** Signals and alerts itself; Golden-path app kit, whose Services
@@ -164,6 +174,31 @@ series.
 - **Items:** #1159 (paused): promtool fixtures for the three rules.
 - **Environments:** local, from the same live run (#1118), which fired
   `ServiceUnavailable`.
+
+## service-probe-failure-alert
+
+The service-observability chart adds `ServiceProbeFailed` to each registered
+Service's group in `kore-service-rules`, when the Service is handed to it. The
+rule is notify-only, and it fires while that Service's HTTPS probe reads
+`probe_success` below one for five minutes. Its summary names the Service and
+the HTTPS probe; it does not name the failing step. It renders only while
+`service-probes` is on, and the probe targets come from the same service
+records the Service rules read.
+
+- **Decided by** [Give the platform organization default dashboards, notify-only alerts and default retention](decisions/0114-give-the-platform-organization-default-dashboards-notify-only-alerts-and-default-retention.md)
+  (accepted), which gives notify-only alerts, and [Service alert rules are Grafana-managed rules over the Prometheus datasource](decisions/0177-service-alert-rules-are-grafana-managed-rules-over-the-prometheus-datasource.md)
+  (accepted), which makes the rule a Grafana-managed rule over the Prometheus
+  datasource.
+- **Flag:** `service-probes`, declared in `infra/catalog/flags.yaml` and off in
+  every environment.
+- **Products:** Signals and alerts itself.
+- **Items:** [Add the notify-only probe-failure alert rule](https://github.com/corekraft/kore/issues/1245)
+  (paused until the owner resumes it): the request. The rule is built behind
+  the flag. The alert delivery proof is owed to
+  [platform alert wiring and live alert delivery proof](https://github.com/corekraft/kore/issues/1105).
+  The step name in the summary waits on
+  [Name the failing step in the probe-failure alert summary](https://github.com/corekraft/kore/issues/5039).
+- **Environments:** none activated. No live proof is recorded.
 
 ## disk-fill-alerts
 
@@ -175,10 +210,10 @@ values (`disk.volumeFillPercent`, `disk.nodeFilesystemCriticalPercent`). The
 free-space series is meant to feed an activation window's disk floor; no code
 reads it yet.
 
-- **Decided by** ADR 0114 (accepted), whose operator alerts come from the
-  platform rule files; and the ADR 0177 refinement of 2026-12-03 (#3074,
+- **Decided by** [Give the platform organization default dashboards, notify-only alerts and default retention](decisions/0114-give-the-platform-organization-default-dashboards-notify-only-alerts-and-default-retention.md) (accepted), whose operator alerts come from the
+  platform rule files; and the [Service alert rules are Grafana-managed rules over the Prometheus datasource](decisions/0177-service-alert-rules-are-grafana-managed-rules-over-the-prometheus-datasource.md) refinement of 2026-12-03 (#3074,
   option (a)), which moves the two rules to Grafana-managed rules. The owner
-  set the thresholds on #1486; ADR 0174 (proposed) records them beside the
+  set the thresholds on #1486; [The platform turns an app flag on from evidence it collected itself](../evidence-activation/decisions/0174-the-platform-turns-an-app-flag-on-from-evidence-it-collected-itself.md) (proposed) records them beside the
   disk floor.
 - **Flag:** `prometheus-disk-alerts`, declared in `infra/catalog/flags.yaml`,
   off in local, vps and managed-example.
@@ -204,10 +239,10 @@ adds Grafana-managed copies behind `collector-health-alerts`. Grafana loads them
 only under `platform-portal` with an alert address set; without either it does
 not load them, so no component evaluates the Grafana copies.
 
-- **Decided by** [ADR 0019](../telemetry/decisions/0019-telemetry-pipeline-wiring.md)
+- **Decided by** [Wire telemetry as separate pipelines with bounded cardinality](../telemetry/decisions/0019-telemetry-pipeline-wiring.md)
   (accepted), which put the rules in a plain rule file and kept Alertmanager
-  disabled until routing was designed; ADR 0114 (accepted), whose operator
-  alerts come from the platform rule files; and the ADR 0177 refinement of
+  disabled until routing was designed; [Give the platform organization default dashboards, notify-only alerts and default retention](decisions/0114-give-the-platform-organization-default-dashboards-notify-only-alerts-and-default-retention.md) (accepted), whose operator
+  alerts come from the platform rule files; and the [Service alert rules are Grafana-managed rules over the Prometheus datasource](decisions/0177-service-alert-rules-are-grafana-managed-rules-over-the-prometheus-datasource.md) refinement of
   2026-12-03 (#3074, option (a)), which moves the five rules to Grafana-managed
   rules.
 - **Flag:** `collector-health-alerts`, declared in `infra/catalog/flags.yaml`,
@@ -225,13 +260,13 @@ chart renders, holds `ExternalDNSSyncErrors` as a Grafana-managed rule over the
 Prometheus datasource (PR #2026). It renders only while `external-dns` is on. It
 fires when external-dns's consecutive soft errors, or its registry or source
 error counters over fifteen minutes, stay above zero for fifteen minutes. It
-stays quiet until external-dns's metrics are scraped (ADR 0182). It has its own
+stays quiet until external-dns's metrics are scraped ([Platform alerts for external-dns and certificates are Grafana-managed rules](decisions/0182-platform-alerts-for-external-dns-and-certificates-are-grafana-managed-rules.md)). It has its own
 row, since this file's flag field names one flag and the certificate alerts sit
 behind another.
 
-- **Decided by** [ADR 0182](decisions/0182-platform-alerts-for-external-dns-and-certificates-are-grafana-managed-rules.md)
+- **Decided by** [Platform alerts for external-dns and certificates are Grafana-managed rules](decisions/0182-platform-alerts-for-external-dns-and-certificates-are-grafana-managed-rules.md)
   (accepted 2026-12-02, #3079), which renders it as a Grafana-managed rule on
-  the one path and refines ADR 0177.
+  the one path and refines [Service alert rules are Grafana-managed rules over the Prometheus datasource](decisions/0177-service-alert-rules-are-grafana-managed-rules-over-the-prometheus-datasource.md).
 - **Flag:** `external-dns`, declared in `infra/catalog/flags.yaml` and off by
   default.
 - **Products:** Signals and alerts itself; Names and certificates, whose
@@ -246,9 +281,9 @@ The same ConfigMap holds `CertificateNotReady` (critical) and
 `CertificateNearExpiry` (under fourteen days), from cert-manager's ready-status
 and expiration series. They render only while `acme-dns01` is on.
 
-- **Decided by** [ADR 0182](decisions/0182-platform-alerts-for-external-dns-and-certificates-are-grafana-managed-rules.md)
+- **Decided by** [Platform alerts for external-dns and certificates are Grafana-managed rules](decisions/0182-platform-alerts-for-external-dns-and-certificates-are-grafana-managed-rules.md)
   (accepted 2026-12-02, #3079), which renders them as Grafana-managed rules on
-  the one path and refines ADR 0177.
+  the one path and refines [Service alert rules are Grafana-managed rules over the Prometheus datasource](decisions/0177-service-alert-rules-are-grafana-managed-rules-over-the-prometheus-datasource.md).
 - **Flag:** `acme-dns01`, declared in `infra/catalog/flags.yaml`, which applies
   to vps.
 - **Products:** Signals and alerts itself; Names and certificates, whose
@@ -261,15 +296,15 @@ and expiration series. They render only while `acme-dns01` is on.
 
 A notify-only alert from an event that is not a metric series, on the one
 path, by two routes and no others. A verdict is written as a named ConfigMap,
-and a notify-only rule reads its age (ADR 0177, refined 2026-12-04). Any other
+and a notify-only rule reads its age ([Service alert rules are Grafana-managed rules over the Prometheus datasource](decisions/0177-service-alert-rules-are-grafana-managed-rules-over-the-prometheus-datasource.md), refined 2026-12-04). Any other
 event is pushed as its timestamp to one shared push target, and a notify-only
-rule reads its age (ADR 0214). Neither route adds a contact point, an alert
+rule reads its age ([One shared push target takes pushed events for notify-only alerts, with no second contact point](decisions/0214-one-shared-push-target-takes-pushed-events-for-notify-only-alerts-with-no-second-contact-point.md)). Neither route adds a contact point, an alert
 manager or a route.
 
-- **Decided by** [ADR 0177](decisions/0177-service-alert-rules-are-grafana-managed-rules-over-the-prometheus-datasource.md)
+- **Decided by** [Service alert rules are Grafana-managed rules over the Prometheus datasource](decisions/0177-service-alert-rules-are-grafana-managed-rules-over-the-prometheus-datasource.md)
   (accepted; its 2026-12-04 refinement records option F of #3078, the verdict
   route) and
-  [ADR 0214](decisions/0214-one-shared-push-target-takes-pushed-events-for-notify-only-alerts-with-no-second-contact-point.md)
+  [One shared push target takes pushed events for notify-only alerts, with no second contact point](decisions/0214-one-shared-push-target-takes-pushed-events-for-notify-only-alerts-with-no-second-contact-point.md)
   (accepted; it records option A of #3075, the push route).
 - **Flag:** none on this umbrella row. Each route is its own row, with its own
   flag, in the sections below.
@@ -286,10 +321,10 @@ manager or a route.
 The verdict route: a verdict ConfigMap named
 `kore-window-verdict-<outcome>-<app>-<flag>-<token>-<window>` in `observability`
 is selected while it is younger than fifteen minutes, and a notify-only rule
-notifies on it (ADR 0177, refined 2026-12-04 and 2026-12-06). The token is the
+notifies on it ([Service alert rules are Grafana-managed rules over the Prometheus datasource](decisions/0177-service-alert-rules-are-grafana-managed-rules-over-the-prometheus-datasource.md), refined 2026-12-04 and 2026-12-06). The token is the
 window's start stamp in lowercase, so each window of one kind has its own name.
 
-- **Decided by** [ADR 0177](decisions/0177-service-alert-rules-are-grafana-managed-rules-over-the-prometheus-datasource.md)
+- **Decided by** [Service alert rules are Grafana-managed rules over the Prometheus datasource](decisions/0177-service-alert-rules-are-grafana-managed-rules-over-the-prometheus-datasource.md)
   (accepted; its 2026-12-04 refinement records option F of #3078, and its
   2026-12-06 refinement adds the window token of #3485).
 - **Flag:** `window-verdict-alerts`, declared in `infra/catalog/flags.yaml`,
@@ -306,9 +341,9 @@ The push route: a requester pushes the gauge
 Unix time of the event, to the one shared push target, a pinned Pushgateway
 `kore-event-push-target` in `observability` with a ClusterIP Service only. A
 notify-only rule notifies while a pushed event is younger than fifteen minutes
-(ADR 0214).
+([One shared push target takes pushed events for notify-only alerts, with no second contact point](decisions/0214-one-shared-push-target-takes-pushed-events-for-notify-only-alerts-with-no-second-contact-point.md)).
 
-- **Decided by** [ADR 0214](decisions/0214-one-shared-push-target-takes-pushed-events-for-notify-only-alerts-with-no-second-contact-point.md)
+- **Decided by** [One shared push target takes pushed events for notify-only alerts, with no second contact point](decisions/0214-one-shared-push-target-takes-pushed-events-for-notify-only-alerts-with-no-second-contact-point.md)
   (accepted; it records option A of #3075).
 - **Flag:** `event-push-target`, declared in `infra/catalog/flags.yaml`, off in
   local, vps and managed-example.
@@ -321,5 +356,6 @@ notify-only rule notifies while a pushed event is younger than fifteen minutes
 
 ## Not yet a capability
 
-- **SLO burn-rate alerts** (#1158 to #1162) and the **probe-failure alert**
-  (#1245) are paused and have no accepted decision yet.
+- **SLO burn-rate alerts**, the work of [Confirm Sloth's licence and promtool check and write the SLO alert rules ADR](https://github.com/corekraft/kore/issues/1158) through [Run the generated SLO rules live once and record the outcome](https://github.com/corekraft/kore/issues/1162), are paused and have no accepted
+  decision yet. The probe-failure alert is built behind `service-probes`, as
+  the capability `service-probe-failure-alert` above says.

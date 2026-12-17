@@ -8,6 +8,8 @@ const MANIFEST = `${ROOT}/infra/catalog/flags.yaml`;
 
 const manifestText = (flags: unknown) => JSON.stringify({ flags }, null, 2);
 
+const FOUR_STAGES = ["named-user", "named-group", "percentage", "all-users"];
+
 describe("parseManifest reads each entry", () => {
   it("reads kind, applies and requires, with empty defaults for the marks an entry does not set", () => {
     const text = manifestText([
@@ -33,6 +35,7 @@ describe("parseManifest reads each entry", () => {
         requires: [],
         pending: false,
         notApplicable: [],
+        source: "file",
       },
       {
         name: "platform-argocd-delivery",
@@ -41,6 +44,7 @@ describe("parseManifest reads each entry", () => {
         requires: [],
         pending: false,
         notApplicable: [],
+        source: "file",
       },
       {
         name: "service-listener-sets",
@@ -49,6 +53,7 @@ describe("parseManifest reads each entry", () => {
         requires: ["platform-shared-gateway"],
         pending: false,
         notApplicable: [],
+        source: "file",
       },
     ]);
   });
@@ -80,6 +85,7 @@ describe("parseManifest reads the marks an entry sets", () => {
         pending: false,
         notApplicable: ["vps"],
         reason: "pods send OTLP to the in-cluster collector.",
+        source: "file",
       },
       {
         name: "registry-by-name",
@@ -88,8 +94,73 @@ describe("parseManifest reads the marks an entry sets", () => {
         requires: [],
         pending: true,
         notApplicable: [],
+        source: "file",
       },
     ]);
+  });
+});
+
+describe("parseManifest reads the staged kind and the source field", () => {
+  it("reads a staged flag whose source is service, as the manifest states them", () => {
+    const text = manifestText([
+      {
+        name: "staged-flag",
+        kind: "staged",
+        applies: ["local"],
+        source: "service",
+        stages: FOUR_STAGES,
+        maximumPercentage: 10,
+      },
+    ]);
+    expect(parseManifest(text)).toEqual([
+      {
+        name: "staged-flag",
+        kind: "staged",
+        applies: ["local"],
+        requires: [],
+        pending: false,
+        notApplicable: [],
+        source: "service",
+        stages: FOUR_STAGES,
+        maximumPercentage: 10,
+      },
+    ]);
+  });
+
+  it("reads the source of a flag as file when the manifest names no source", () => {
+    const text = manifestText([
+      { name: "file-flag", kind: "feature", applies: ["vps"] },
+    ]);
+    expect(parseManifest(text)[0]?.source).toBe("file");
+  });
+
+  it("refuses a source that is neither file nor service, naming the flag", () => {
+    const text = manifestText([
+      {
+        name: "a-flag",
+        kind: "staged",
+        applies: ["local"],
+        source: "database",
+        stages: FOUR_STAGES,
+        maximumPercentage: 10,
+      },
+    ]);
+    expect(() => parseManifest(text)).toThrow(
+      new FlagError(
+        "infra/catalog/flags.yaml source of a-flag must be file or service. Fix it, then rerun.",
+      ),
+    );
+  });
+
+  it("refuses the canary kind with the generic kinds message", () => {
+    const text = manifestText([
+      { name: "a-flag", kind: "canary", applies: ["vps"] },
+    ]);
+    expect(() => parseManifest(text)).toThrow(
+      new FlagError(
+        "infra/catalog/flags.yaml has an entry that does not name a flag, declare a kind of feature, environment or harness, and list the environments it applies to. Fix it, then rerun.",
+      ),
+    );
   });
 });
 
@@ -177,6 +248,7 @@ describe("readManifest", () => {
         requires: [],
         pending: false,
         notApplicable: [],
+        source: "file",
       },
     ]);
   });

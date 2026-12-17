@@ -57,7 +57,7 @@ export async function reviewPostRun(
         : await targetOf(context);
     const io = await load();
     const done = await postReview(
-      { pr, findings, dryRun, sender },
+      { pr, findings, dryRun, sender, reviewers: await io.reviewers() },
       await io.view(pr),
       (body) => io.comment(pr, body),
     );

@@ -53,7 +53,7 @@ that domain's, and this charter says where the line falls
 Read [`AGENTS.md`](../../../AGENTS.md), then the
 [context map](../context-map.md), then this charter, then this domain's
 [glossary](GLOSSARY.md) and [capabilities](CAPABILITIES.md)
-([ADR 0193](../../decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md)).
+([Each domain keeps its own charter, capabilities, glossary and ADRs](../../decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md)).
 The domain is dormant: it has no lane until the owner ranks it or its item
 (#2004). Until then its items wait like any unranked item.
 
@@ -72,12 +72,12 @@ The domain is dormant: it has no lane until the owner ranks it or its item
   anything. Today the constraint ships in dryrun, like its siblings, so the
   cluster refuses nothing from it yet; promotion to deny waits for a live run
   that admits an application
-  ([ADR 0054](decisions/0054-application-admission-gate-closed-at-foundation.md#decision)).
+  ([The application admission gate, closed at the end of the foundation](decisions/0054-application-admission-gate-closed-at-foundation.md#decision)).
   Decided by
-  [ADR 0004](decisions/0004-fail-closed-application-admission-gate.md#decision),
-  [ADR 0054](decisions/0054-application-admission-gate-closed-at-foundation.md#decision)
+  [Gate application admission on complete, fail-closed bootstrap](decisions/0004-fail-closed-application-admission-gate.md#decision),
+  [The application admission gate, closed at the end of the foundation](decisions/0054-application-admission-gate-closed-at-foundation.md#decision)
   and
-  [ADR 0067](../catalog-engine/decisions/0067-platform-readiness-manifest-and-evidence.md#decision).
+  [Platform readiness manifest, evidence, and the closing gate](../catalog-engine/decisions/0067-platform-readiness-manifest-and-evidence.md#decision).
   The chart `admission-gate` binds only the bootstrap group to the gate's
   writes, to the namespace activation label and to a read of the local signing
   key's Secret by name; the key itself is Images'.
@@ -88,7 +88,7 @@ The domain is dormant: it has no lane until the owner ranks it or its item
   (`kore-policy-templates`, then `kore-policy-constraints`). Each family's suite
   runs offline with the pinned `gator`, in `mise run test-gatekeeper` and in CI.
   Decided by
-  [ADR 0017](decisions/0017-gatekeeper-policy-families-audit-first.md#decision).
+  [Gatekeeper policy families ship in audit mode, tested with gator](decisions/0017-gatekeeper-policy-families-audit-first.md#decision).
 - **Constraint promotion and rollback from recorded audit evidence**
   (capability `constraint-promotion`). `kore policy record` keeps one
   constraint's audit timestamp and violation count per environment in its
@@ -98,10 +98,10 @@ The domain is dormant: it has no lane until the owner ranks it or its item
   `kore policy rollback` returns it to dryrun and keeps its evidence.
   `kore validate` applies the same checks. The commands call no cluster; the change is a pull request
   that `kore platform up` applies. Decided by
-  [ADR 0059](decisions/0059-identity-policy-evidence.md#decision) and
-  [ADR 0072](decisions/0072-constraint-promotion-procedure.md#decision).
+  [Evidence for identity and policy enforcement](decisions/0059-identity-policy-evidence.md#decision) and
+  [A repeatable constraint promotion and rollback procedure](decisions/0072-constraint-promotion-procedure.md#decision).
   No committed constraint is promoted yet, and the opt-in live round trip
-  (`test:live:policy`) has not run ([ADR 0072](decisions/0072-constraint-promotion-procedure.md#consequences)).
+  (`test:live:policy`) has not run ([A repeatable constraint promotion and rollback procedure](decisions/0072-constraint-promotion-procedure.md#consequences)).
 
 ### Not yet a capability
 
@@ -109,12 +109,12 @@ The domain is dormant: it has no lane until the owner ranks it or its item
   `workload-defaults-admission`, in dryrun). The constraint checks an app
   workload for two replicas, a rolling update of one surge pod with no
   unavailable pod, a memory request equal to its limit and no priority class
-  ([ADR 0154](../../decisions/0154-workloads-run-two-replicas-roll-out-one-surge-pod-at-a-time-and-keep-a-disruption-budget.md),
-  accepted 2026-12-02; [ADR 0152](../host-node/decisions/0152-one-node-capacity-is-a-declared-budget-that-quotas-enforce-and-memory-favours-the-cluster.md)).
-  ADR 0154 is accepted, so the decision no longer waits. The constraint is not
+  ([Workloads run two replicas, roll out one surge pod at a time and keep a disruption budget](../../decisions/0154-workloads-run-two-replicas-roll-out-one-surge-pod-at-a-time-and-keep-a-disruption-budget.md),
+  accepted 2026-12-02; [One-node capacity is a declared budget that quotas enforce, and memory favours the cluster](../host-node/decisions/0152-one-node-capacity-is-a-declared-budget-that-quotas-enforce-and-memory-favours-the-cluster.md)).
+  [Workloads run two replicas, roll out one surge pod at a time and keep a disruption budget](../../decisions/0154-workloads-run-two-replicas-roll-out-one-surge-pod-at-a-time-and-keep-a-disruption-budget.md) is accepted, so the decision no longer waits. The constraint is not
   yet a capability: its PodDisruptionBudget rule and its autoscaled-replica rule
   are #2004, which must land before the constraint can be promoted
-  ([ADR 0072](decisions/0072-constraint-promotion-procedure.md#decision)).
+  ([A repeatable constraint promotion and rollback procedure](decisions/0072-constraint-promotion-procedure.md#decision)).
   Products once decided: golden-path, name-serving, data-services, host-node and
   policy.
 
@@ -126,70 +126,68 @@ or it would come as a filed capability request.
 - **Opening or closing the gate, or writing a namespace activation label, from
   an identity outside the bootstrap group.** Not offered: developers cannot
   change the gate, the namespace activation, the admission policy or a
-  deployment identity ([ADR 0004](decisions/0004-fail-closed-application-admission-gate.md#decision);
-  [ADR 0054](decisions/0054-application-admission-gate-closed-at-foundation.md#decision),
+  deployment identity ([Gate application admission on complete, fail-closed bootstrap](decisions/0004-fail-closed-application-admission-gate.md#decision);
+  [The application admission gate, closed at the end of the foundation](decisions/0054-application-admission-gate-closed-at-foundation.md#decision),
   Who may write).
 - **Exempting a Pod from a closed gate by its owner reference.** Not offered:
   the closed gate spares the cluster's own controllers by identity, never by
   owner reference, which anyone can forge
-  ([ADR 0067](../catalog-engine/decisions/0067-platform-readiness-manifest-and-evidence.md#decision)).
+  ([Platform readiness manifest, evidence, and the closing gate](../catalog-engine/decisions/0067-platform-readiness-manifest-and-evidence.md#decision)).
 - **Promoting a constraint without its own evidence.** Not offered: a promotion
   needs a record, zero violations and evidence no older than 14 days for the
   environment it is validated in, and a constraint with no enforcement action is
-  refused, not warned ([ADR 0059](decisions/0059-identity-policy-evidence.md#decision);
-  [ADR 0072](decisions/0072-constraint-promotion-procedure.md#decision)).
+  refused, not warned ([Evidence for identity and policy enforcement](decisions/0059-identity-policy-evidence.md#decision);
+  [A repeatable constraint promotion and rollback procedure](decisions/0072-constraint-promotion-procedure.md#decision)).
 - **Promoting the application gate to deny before its live proof.** Not offered
   yet: the gate goes to deny only after the gate-open step has run live and
-  admitted an application ([ADR 0054](decisions/0054-application-admission-gate-closed-at-foundation.md#decision);
-  [ADR 0067](../catalog-engine/decisions/0067-platform-readiness-manifest-and-evidence.md#decision),
+  admitted an application ([The application admission gate, closed at the end of the foundation](decisions/0054-application-admission-gate-closed-at-foundation.md#decision);
+  [Platform readiness manifest, evidence, and the closing gate](../catalog-engine/decisions/0067-platform-readiness-manifest-and-evidence.md#decision),
   Promotion stays separate).
 - **Violation messages in a promotion record or in the repository.** Not
   offered: a record keeps the audit timestamp and the violation count only
-  ([ADR 0072](decisions/0072-constraint-promotion-procedure.md#decision)).
+  ([A repeatable constraint promotion and rollback procedure](decisions/0072-constraint-promotion-procedure.md#decision)).
 - **A `kore policy` command that changes the cluster.** Not offered: the
   commands run no `kubectl`, `helm` or cluster call
-  ([ADR 0072](decisions/0072-constraint-promotion-procedure.md#decision);
-  [AGENTS.md](../../../AGENTS.md#safety), Read-only by default, explicit to
-  mutate).
+  ([A repeatable constraint promotion and rollback procedure](decisions/0072-constraint-promotion-procedure.md#decision)).
 - **An exemption that is not reviewed.** Not offered: each exemption from a
   constraint with violations is recorded as a reviewed exception
-  ([ADR 0017](decisions/0017-gatekeeper-policy-families-audit-first.md#decision)).
+  ([Gatekeeper policy families ship in audit mode, tested with gator](decisions/0017-gatekeeper-policy-families-audit-first.md#decision)).
 - **Collecting audit evidence by a command.** Not offered yet: evidence is
-  entered from `kubectl get` output today, and ADR 0059 names a collection
+  entered from `kubectl get` output today, and [Evidence for identity and policy enforcement](decisions/0059-identity-policy-evidence.md) names a collection
   command "a later option". It would come as a filed capability request
-  ([ADR 0059](decisions/0059-identity-policy-evidence.md#consequences)).
+  ([Evidence for identity and policy enforcement](decisions/0059-identity-policy-evidence.md#consequences)).
 
 ## Next to other domains
 
 - **Images** owns image admission: the `KoreImageDigest` constraint, the
   `image-policy` chart, and the signer trust that each environment's image
-  authority renders (ADRs 0005, 0028, 0032, 0073, 0181 and 0185; the signer part
-  of [ADR 0059](decisions/0059-identity-policy-evidence.md#decision) is
-  Images'). ADR 0059's OPA part is Identity and access'.
+  authority renders ([Trust images by release-automation signature, not by registry](../images/decisions/0005-release-automation-signed-image-trust.md), [The image trust authority](../images/decisions/0028-image-trust-authority.md), [Application namespace image admission](../images/decisions/0032-application-namespace-image-admission.md), [Require digest-pinned images and read the smoke token from the cluster](../images/decisions/0073-digest-required-admission.md), [Namespaces delivered from git are enrolled in image admission by their creator](../images/decisions/0181-namespaces-delivered-from-git-are-enrolled-in-image-admission-by-their-creator.md) and [an application image is bound to its record by one enforce policy per record over its release digests](../images/decisions/0185-an-application-image-is-bound-to-its-record-by-one-enforce-policy-per-record-over-its-release-digests.md); the signer part
+  of [Evidence for identity and policy enforcement](decisions/0059-identity-policy-evidence.md#decision) is
+  Images'). [Evidence for identity and policy enforcement](decisions/0059-identity-policy-evidence.md)'s OPA part is Identity and access'.
 - **Name serving** owns the hostname constraint (#1642), its
   `kore-hostname-ownership*` charts and its tests. The `kore-policy-sync` chart
   here replicates only what that constraint reads (HTTPRoutes, Namespaces and
-  Organizations, [ADR 0042](../names-certificates/decisions/0042-organization-domains-by-delegation.md#decision)),
+  Organizations, [Bring organization domains by delegation, with one platform default zone each](../names-certificates/decisions/0042-organization-domains-by-delegation.md#decision)),
   and it is gated by `platform-hostname-ownership`, which is Name serving's flag.
 - **Mesh and network security** owns the `KoreMeshEnrollment` constraint, and
   **Secrets** owns `KoreSecrets`, with their `mesh-*` and `sec-*` test objects.
 - **Evidence and activation** owns clearances and outcomes, including the
   evidence a promotion reads. This domain owns only the promotion procedure
-  ([ADRs 0059 and 0072](decisions/0072-constraint-promotion-procedure.md#decision)).
+  ([Evidence for identity and policy enforcement](decisions/0059-identity-policy-evidence.md) and [A repeatable constraint promotion and rollback procedure](decisions/0072-constraint-promotion-procedure.md)).
 - **Catalog engine** owns the readiness manifest that decides when the gate
   opens, the bootstrap run around it, `kore platform status` and the
   `kore-policy-templates` and `kore-policy-constraints` components in
   `infra/catalog/components.yaml`. The rerun rule is the catalog engine's: a
   rerun of bootstrap changes nothing, and a first run from an existing profile
-  converges ([ADR 0067](../catalog-engine/decisions/0067-platform-readiness-manifest-and-evidence.md#decision);
-  [AGENTS.md](../../../AGENTS.md#safety), Idempotent and resumable). ADR 0067 is
+  converges ([Platform readiness manifest, evidence, and the closing gate](../catalog-engine/decisions/0067-platform-readiness-manifest-and-evidence.md#decision);
+  [AGENTS.md](../../principles/safety/README.md), Every operation is safe to retry). [Platform readiness manifest, evidence, and the closing gate](../catalog-engine/decisions/0067-platform-readiness-manifest-and-evidence.md) is
   the catalog engine's by classification; this charter cites it only for the
   gate's closing, the controller exemption and the evidence the gate writes.
 - **Identity and access** (dormant) owns OPA, `infra/policies/opa/**`, and the
-  workload-identity rule ([ADR 0007](../identity/decisions/0007-workload-identity-and-layered-authorization.md)).
+  workload-identity rule ([Derive identity from ServiceAccounts and layer authorization](../identity/decisions/0007-workload-identity-and-layered-authorization.md)).
 - **Golden-path app kit** and **App release pipeline** own the workload charts
   and the delivery whose workloads the gate admits or refuses. **Host and node**
-  owns the node capacity that ADR 0154's defaults assume.
+  owns the node capacity that [Workloads run two replicas, roll out one surge pod at a time and keep a disruption budget](../../decisions/0154-workloads-run-two-replicas-roll-out-one-surge-pod-at-a-time-and-keep-a-disruption-budget.md)'s defaults assume.
 
 ## Invariants
 
@@ -197,48 +195,47 @@ or it would come as a filed capability request.
   current generation, and only after every component reads ready in that run.
   While it is closed or stale, `kore app up` refuses the application mutations
   it covers; the cluster refuses them too once the constraint is promoted to
-  deny ([ADR 0054](decisions/0054-application-admission-gate-closed-at-foundation.md#decision);
-  [ADR 0004](decisions/0004-fail-closed-application-admission-gate.md#decision);
-  [AGENTS.md](../../../AGENTS.md#platform), Fail closed).
+  deny ([The application admission gate, closed at the end of the foundation](decisions/0054-application-admission-gate-closed-at-foundation.md#decision);
+  [Gate application admission on complete, fail-closed bootstrap](decisions/0004-fail-closed-application-admission-gate.md#decision);
+  [AGENTS.md](../../principles/platform/README.md), Fail closed).
 - **Only the bootstrap group writes the gate.** The gate and the namespace
   activation label have one writer, the bootstrap group, and a non-bootstrap
   identity can set neither
-  ([ADR 0054](decisions/0054-application-admission-gate-closed-at-foundation.md#decision);
-  [AGENTS.md](../../../AGENTS.md#platform), One owner per resource).
+  ([The application admission gate, closed at the end of the foundation](decisions/0054-application-admission-gate-closed-at-foundation.md#decision);
+  [AGENTS.md](../../principles/platform/README.md), One owner per resource).
 - **Gate-check only closes.** Re-evaluating the readiness manifest can close the
   gate and record closed evidence; it never opens the gate
-  ([ADR 0067](../catalog-engine/decisions/0067-platform-readiness-manifest-and-evidence.md#decision)).
+  ([Platform readiness manifest, evidence, and the closing gate](../catalog-engine/decisions/0067-platform-readiness-manifest-and-evidence.md#decision)).
 - **The closed gate exempts the cluster's own controllers by identity, never by
-  owner reference** ([ADR 0067](../catalog-engine/decisions/0067-platform-readiness-manifest-and-evidence.md#decision)).
+  owner reference** ([Platform readiness manifest, evidence, and the closing gate](../catalog-engine/decisions/0067-platform-readiness-manifest-and-evidence.md#decision)).
 - **New constraints start in dryrun, the gate included.** A constraint leaves
   dryrun only through its own promotion record
-  ([ADR 0017](decisions/0017-gatekeeper-policy-families-audit-first.md#decision);
-  [ADR 0059](decisions/0059-identity-policy-evidence.md#decision);
-  [AGENTS.md](../../../AGENTS.md#platform), Audit before enforce).
+  ([Gatekeeper policy families ship in audit mode, tested with gator](decisions/0017-gatekeeper-policy-families-audit-first.md#decision);
+  [Evidence for identity and policy enforcement](decisions/0059-identity-policy-evidence.md#decision);
+  [AGENTS.md](../../principles/platform/README.md), A change activates in stages, each on proof).
 - **A promotion needs clean, recent evidence.** Zero violations and evidence no
   older than 14 days, for the environment it is validated in
-  ([ADR 0059](decisions/0059-identity-policy-evidence.md#decision);
-  [ADR 0072](decisions/0072-constraint-promotion-procedure.md#decision)).
+  ([Evidence for identity and policy enforcement](decisions/0059-identity-policy-evidence.md#decision);
+  [A repeatable constraint promotion and rollback procedure](decisions/0072-constraint-promotion-procedure.md#decision)).
 - **Promotion and rollback change files, never a cluster.** They name their
   environment, and they change exactly one constraint
-  ([ADR 0072](decisions/0072-constraint-promotion-procedure.md#decision);
-  [AGENTS.md](../../../AGENTS.md#safety), Every mutation names its environment).
+  ([A repeatable constraint promotion and rollback procedure](decisions/0072-constraint-promotion-procedure.md#decision);
+  [AGENTS.md](../../principles/safety/README.md), Every mutation names its environment).
 - **A promotion record holds no violation message.** It keeps the audit
   timestamp and the violation count only
-  ([ADR 0072](decisions/0072-constraint-promotion-procedure.md#decision)).
+  ([A repeatable constraint promotion and rollback procedure](decisions/0072-constraint-promotion-procedure.md#decision)).
 - **A reviewed exception is recorded.** Every exemption from a violation is an
   entry in the exemption list, never a silent skip
-  ([ADR 0017](decisions/0017-gatekeeper-policy-families-audit-first.md#decision)).
+  ([Gatekeeper policy families ship in audit mode, tested with gator](decisions/0017-gatekeeper-policy-families-audit-first.md#decision)).
 - **The application gate goes to deny only after its live proof.** A live run
   must admit an application first
-  ([ADR 0054](decisions/0054-application-admission-gate-closed-at-foundation.md#decision);
-  [ADR 0077](../../decisions/0077-live-proof-gates-activation-not-merge.md#decision),
+  ([The application admission gate, closed at the end of the foundation](decisions/0054-application-admission-gate-closed-at-foundation.md#decision);
+  [Live proof gates activation, not merge](../../decisions/0077-live-proof-gates-activation-not-merge.md#decision),
   accepted: live proof gates a flag's turning on, not a merge).
 - **Policies have tests beside them, and the pinned tools run them.** Each
   family's suite runs offline with the pinned `gator`; live round trips are
-  opt-in ([ADR 0017](decisions/0017-gatekeeper-policy-families-audit-first.md#decision);
-  [AGENTS.md](../../../AGENTS.md#testing), Policies have tests too; Live tests are
-  opt-in; [AGENTS.md](../../../AGENTS.md#platform), Pin everything).
+  opt-in ([Gatekeeper policy families ship in audit mode, tested with gator](decisions/0017-gatekeeper-policy-families-audit-first.md#decision);
+  [Platform principles](../../principles/platform/README.md), Pin everything).
 
 ## Owned code
 
@@ -255,7 +252,7 @@ The `owns:` globs above are the claim; the ownership check reads them.
   `infra/charts/kore-workload-defaults-templates/**`, and their suite
   (`tests/workloaddefaults.yaml`, `tests/objects/wd-*.yaml`).
 - `infra/policies/gatekeeper/promotions/**`: the promotion records
-  (ADR 0059; none is committed yet).
+  ([Evidence for identity and policy enforcement](decisions/0059-identity-policy-evidence.md); none is committed yet).
 - `infra/charts/kore-policy-sync/**`: the one Gatekeeper `Config`, named
   `config`, that replicates what the constraints read. Its hostname entries are
   Name serving's rule; the replication is here.
@@ -314,13 +311,13 @@ must build here. Its one open item, #2004, is its own work and needs no request.
 
 This domain's ADRs, from
 [`docs/decisions/classification.yaml`](../../decisions/classification.yaml):
-[ADR 0004](decisions/0004-fail-closed-application-admission-gate.md),
-[ADR 0017](decisions/0017-gatekeeper-policy-families-audit-first.md),
-[ADR 0054](decisions/0054-application-admission-gate-closed-at-foundation.md),
-[ADR 0059](decisions/0059-identity-policy-evidence.md) (classified to this
+[Gate application admission on complete, fail-closed bootstrap](decisions/0004-fail-closed-application-admission-gate.md),
+[Gatekeeper policy families ship in audit mode, tested with gator](decisions/0017-gatekeeper-policy-families-audit-first.md),
+[The application admission gate, closed at the end of the foundation](decisions/0054-application-admission-gate-closed-at-foundation.md),
+[Evidence for identity and policy enforcement](decisions/0059-identity-policy-evidence.md) (classified to this
 domain, `home: policy`; its signer and OPA parts are Images' and Identity and
 access' by reading the ADR, and the classification does not split it) and
-[ADR 0072](decisions/0072-constraint-promotion-procedure.md), all
-`accepted`. They move into `decisions/` here with #2438. ADR 0067 is the catalog
-engine's by classification and is cited above. ADR 0154, which binds the workload
+[A repeatable constraint promotion and rollback procedure](decisions/0072-constraint-promotion-procedure.md), all
+`accepted`. They move into `decisions/` here with #2438. [Platform readiness manifest, evidence, and the closing gate](../catalog-engine/decisions/0067-platform-readiness-manifest-and-evidence.md) is the catalog
+engine's by classification and is cited above. [Workloads run two replicas, roll out one surge pod at a time and keep a disruption budget](../../decisions/0154-workloads-run-two-replicas-roll-out-one-surge-pod-at-a-time-and-keep-a-disruption-budget.md), which binds the workload
 defaults with five domains, is platform-wide and accepted on 2026-12-02.

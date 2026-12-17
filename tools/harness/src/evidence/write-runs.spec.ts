@@ -12,6 +12,8 @@ import { installDependencies, touchedPackages } from "./dependencies.js";
 import { runsOf } from "./write-runs.js";
 import type { Run } from "./section.js";
 
+vi.mock("../cli/index.js", () => ({ run: vi.fn() }));
+
 vi.mock("./checkout.js", () => ({
   addCheckout: vi.fn(),
   checkoutDir: vi.fn(),

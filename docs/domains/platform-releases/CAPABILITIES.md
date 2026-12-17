@@ -9,7 +9,7 @@ capabilities:
       title: Signed platform charts and a release chart lock from each tag,
       status: decided,
       flag: none,
-      flag-reason: "Release tooling outside any cluster: the tag-only charts job publishes and attaches the lock in the release workflow, which the judge precheck treats as developer tooling (ADR 0105), so no cluster behaviour waits on it",
+      flag-reason: "Release tooling outside any cluster: the tag-only charts job publishes and attaches the lock in the release workflow, which the judge precheck treats as developer tooling (“The judge precheck treats the release workflow as developer tooling”), so no cluster behaviour waits on it",
       products: [platform-releases, evidence-activation, portal],
       items: [],
       decided-by: [44, 138],
@@ -20,7 +20,7 @@ capabilities:
       title: Signed charts and a main chart lock from every push to main for local proofs,
       status: decided,
       flag: none,
-      flag-reason: "ADR 0138 adds no flag: no kore code checks a chart signer, so a flag for the second signing identity would gate nothing, and the change declared no-behaviour-change",
+      flag-reason: "“Publish signed configuration charts from main for local proofs” adds no flag: no kore code checks a chart signer, so a flag for the second signing identity would gate nothing, and the change declared no-behaviour-change",
       products: [platform-releases, local-environment, evidence-activation],
       items: [1370, 1371, 1372],
       decided-by: [138],
@@ -44,7 +44,7 @@ capabilities:
 
 Each capability's `status` is written by `harness capability status --write`
 from its evidence, never by hand
-([ADR 0193](../../decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md),
+([Each domain keeps its own charter, capabilities, glossary and ADRs](../../decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md),
 Refinements of 2026-11-29). What each one offers and refuses is in the
 [charter](CHARTER.md).
 
@@ -59,15 +59,15 @@ release, never replacing a different one. That lock is the release chart lock,
 the only chart lock activation reads.
 
 - **Decided by**
-  [ADR 0044](../images/decisions/0044-managed-platform-images-from-the-mirror.md)'s
+  [Managed platform images from the mirror](../images/decisions/0044-managed-platform-images-from-the-mirror.md)'s
   amendment (accepted), "the configuration-phase charts are published by digest
   at release", and
-  [ADR 0138](decisions/0138-publish-signed-configuration-charts-from-main-for-local-proofs.md)
+  [Publish signed configuration charts from main for local proofs](decisions/0138-publish-signed-configuration-charts-from-main-for-local-proofs.md)
   (accepted): "The release chart lock is the one attached to the release."
 - **Flag:** none. The job runs in the release workflow and changes nothing in a
   cluster by itself; the judge precheck treats that workflow as developer
   tooling
-  ([ADR 0105](../factory/decisions/0105-the-judge-precheck-treats-the-release-workflow-as-developer-tooling.md)).
+  ([The judge precheck treats the release workflow as developer tooling](../factory/decisions/0105-the-judge-precheck-treats-the-release-workflow-as-developer-tooling.md)).
 - **Products:** Platform releases itself; Evidence and activation, whose
   activation reads this lock; Operator portal and GitOps, whose Argo CD renders
   each delivered chart by its digest.
@@ -85,9 +85,9 @@ attached to a release. `kore local` fetches that artifact for a commit
 proof in minutes, not after a release.
 
 - **Decided by**
-  [ADR 0138](decisions/0138-publish-signed-configuration-charts-from-main-for-local-proofs.md)
+  [Publish signed configuration charts from main for local proofs](decisions/0138-publish-signed-configuration-charts-from-main-for-local-proofs.md)
   (accepted).
-- **Flag:** none. ADR 0138 adds no flag: no kore code checks a chart signer, so
+- **Flag:** none. [Publish signed configuration charts from main for local proofs](decisions/0138-publish-signed-configuration-charts-from-main-for-local-proofs.md) adds no flag: no kore code checks a chart signer, so
   a flag for the second identity would gate nothing.
 - **Products:** Platform releases itself; Local environment, whose proofs run on
   it; Evidence and activation, which counts such a proof only when its chart
@@ -110,10 +110,10 @@ by default; `--require-fresh-lock`, which a proof passes, makes the drift a
 refusal. A release missing from the lock or the packaging fails closed.
 
 - **Decided by**
-  [ADR 0043](../portal/decisions/0043-platform-configuration-through-argo-cd.md)'s
+  [Deliver platform configuration through the platform Argo CD](../portal/decisions/0043-platform-configuration-through-argo-cd.md)'s
   lock-drift amendment (accepted, #1349, #1354, #1355), and kept as the gate a
   main lock passes by
-  [ADR 0138](decisions/0138-publish-signed-configuration-charts-from-main-for-local-proofs.md)
+  [Publish signed configuration charts from main for local proofs](decisions/0138-publish-signed-configuration-charts-from-main-for-local-proofs.md)
   (accepted): "`--require-fresh-lock` stays the gate".
 - **Flag:** none. It only reads, and it runs before any cluster work.
 - **Products:** Platform releases itself; Local environment, whose `kore local`
@@ -125,14 +125,14 @@ refusal. A release missing from the lock or the packaging fails closed.
 ## Accepted decisions awaiting capability evidence
 
 These are built or planned and rest on
-[ADR 0150](decisions/0150-platform-releases-reach-vps-by-a-recorded-rollout-and-roll-back-by-revert.md)
+[Platform releases reach vps by a recorded rollout and roll back by revert](decisions/0150-platform-releases-reach-vps-by-a-recorded-rollout-and-roll-back-by-revert.md)
 and
-[ADR 0153](decisions/0153-rollback-goes-through-the-release-owner-and-host-maintenance-never-drains.md),
+[Rollback goes through the release owner and host maintenance never drains](decisions/0153-rollback-goes-through-the-release-owner-and-host-maintenance-never-drains.md),
 and on the platform pod line of
-[ADR 0152](../host-node/decisions/0152-one-node-capacity-is-a-declared-budget-that-quotas-enforce-and-memory-favours-the-cluster.md).
-The owner accepted ADRs 0150 and 0153 and ADR 0152's platform-pod memory
+[One-node capacity is a declared budget that quotas enforce, and memory favours the cluster](../host-node/decisions/0152-one-node-capacity-is-a-declared-budget-that-quotas-enforce-and-memory-favours-the-cluster.md).
+The owner accepted [Platform releases reach vps by a recorded rollout and roll back by revert](decisions/0150-platform-releases-reach-vps-by-a-recorded-rollout-and-roll-back-by-revert.md) and [Rollback goes through the release owner and host maintenance never drains](decisions/0153-rollback-goes-through-the-release-owner-and-host-maintenance-never-drains.md) and [One-node capacity is a declared budget that quotas enforce, and memory favours the cluster](../host-node/decisions/0152-one-node-capacity-is-a-declared-budget-that-quotas-enforce-and-memory-favours-the-cluster.md)'s platform-pod memory
 line on 2026-11-30 in [#2526](https://github.com/corekraft/kore/issues/2526).
-The rest of ADR 0152 remains `proposed`. These entries no longer await an
+The rest of [One-node capacity is a declared budget that quotas enforce, and memory favours the cluster](../host-node/decisions/0152-one-node-capacity-is-a-declared-budget-that-quotas-enforce-and-memory-favours-the-cluster.md) remains `proposed`. These entries no longer await an
 owner decision; capability evidence and status recording remain separate,
 as do delivery and flag activation. Acceptance supplies no live proof.
 

@@ -3,7 +3,8 @@ import { assertChartDelivery, helmUpgradeArgs } from "./helm.js";
 import { configAnswers } from "./helm-support.js";
 import { fakeComponent, fakeRepository } from "./platform-support.js";
 
-vi.mock("../config/index.js", () => ({
+vi.mock("../config/index.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../config/index.js")>()),
   absolute: vi.fn(),
   alertEmailHelmArgs: vi.fn(),
   alertForwardingHelmArgs: vi.fn(),
@@ -13,6 +14,7 @@ vi.mock("../config/index.js", () => ({
   prometheusPortalHelmArgs: vi.fn(),
   keycloakOperatorProbeHelmArgs: vi.fn(),
   databaseBackupsDeliveryArgs: vi.fn(() => []),
+  sealedSecretDeliveryArgs: vi.fn(() => []),
   databaseRoutesDeliveryArgs: vi.fn(() => []),
   expandVersions: vi.fn(),
   featureHelmArgs: vi.fn(),
@@ -22,6 +24,7 @@ vi.mock("../config/index.js", () => ({
   suborgDeliveryArgs: vi.fn(),
   applicationImageArgs: vi.fn(),
   registeredServiceHelmArgs: vi.fn(),
+  probeAlertHelmArgs: vi.fn(() => []),
   probeTargetHelmArgs: vi.fn(() => []),
   registryConsumers: ["oci-registry", "kore-image-policy"],
   registryHelmArgs: vi.fn(),
@@ -129,6 +132,23 @@ test("kore-config-delivery without composed values is refused with the flag to p
   ).toThrow(
     "kore-config-delivery needs the chart lock: run `kore platform up --platform-chart-lock <platform-charts.lock.json>`, the release asset published with the charts (`kore local up` takes the same flag)",
   );
+});
+
+test("kore-config-delivery is handed the release order as JSON only when the composed values carry one, so the Applications render in the platform-up order", () => {
+  const releaseOrder = ["opa-authorizer", "kore-local-tls"];
+  const ordered = helmUpgradeArgs(
+    { ...repository, chartDelivery: { ...delivery, releaseOrder } },
+    fakeComponent({ name: "kore-config-delivery" }),
+  );
+  expect(ordered.slice(-2)).toEqual([
+    "--set-json",
+    `releaseOrder=${JSON.stringify(releaseOrder)}`,
+  ]);
+  const unordered = helmUpgradeArgs(
+    { ...repository, chartDelivery: delivery },
+    fakeComponent({ name: "kore-config-delivery" }),
+  );
+  expect(unordered).not.toContainEqual(expect.stringMatching(/^releaseOrder=/));
 });
 
 test("composed values, or any other component, pass the delivery check", () => {

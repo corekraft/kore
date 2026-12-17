@@ -1,7 +1,11 @@
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { servicesDirectory } from "./app-records.js";
-import { appSizingFlag, featureEnabled } from "./features.js";
+import {
+  appImageGhcrPullFlag,
+  appSizingFlag,
+  featureEnabled,
+} from "./features.js";
 import {
   crossFileRules,
   type ComponentRequests,
@@ -10,7 +14,10 @@ import {
   type SuborgFacts,
 } from "./cross-file-rules.js";
 import { organizationsDirectory } from "./organization-records.js";
-import { registrationOrganizationErrors } from "./service-organization.js";
+import {
+  ghcrPullReleaseErrors,
+  registrationOrganizationErrors,
+} from "./service-organization.js";
 import type { Environment } from "./types.js";
 
 export interface CrossFileCheck {
@@ -155,6 +162,9 @@ export async function checkCrossFileRules(
   const suborgFiles = await recordPaths(root, suborgsDir, (entry) =>
     entry.endsWith(".json"),
   );
+  const releases = await recordPaths(root, servicesDir, (entry) =>
+    entry.endsWith(".release.json"),
+  );
   const readErrors: string[] = [];
   const services: ServiceFacts[] = [];
   for (const [name, file] of specs) {
@@ -183,7 +193,19 @@ export async function checkCrossFileRules(
     sizing: featureEnabled(environment, appSizingFlag),
   });
   return {
-    errors: [...readErrors, ...organizationErrors, ...report.errors],
+    errors: [
+      ...readErrors,
+      ...organizationErrors,
+      ...ghcrPullReleaseErrors({
+        environment: environment.name,
+        ghcrPull: featureEnabled(environment, appImageGhcrPullFlag),
+        services,
+        releaseServices: new Set(
+          [...releases.keys()].map((name) => name.slice(0, -".release".length)),
+        ),
+      }),
+      ...report.errors,
+    ],
     warnings: report.warnings,
   };
 }

@@ -12,7 +12,7 @@ transcript activity read is 08:59:34Z), about 2.3 days. Its lens is cost and
 token economics. It was grilled (retro-cost-griller and retro-cost-answerer),
 and the owner decided the open questions on 2026-11-20. Nothing here is
 applied, and no idea is filed from here; any idea named for filing goes
-through the owner under ADR 0120.
+through the owner under [Recommended decisions go to an advisor, reserved decisions to the owner](../domains/factory/decisions/0120-recommended-decisions-go-to-an-advisor-reserved-decisions-to-the-owner.md).
 
 ## Sources and labels
 
@@ -48,7 +48,7 @@ No transcript text is quoted.
 The owner decided every open question from the grills. The ones that bear on
 this doc:
 
-1. **The guard freeze stays** (ADRs 0091, 0101, 0123). No new guard rule,
+1. **The guard freeze stays** ([Containment comes from identities and a sandbox, not role guards](../domains/factory/decisions/0091-containment-comes-from-identities-and-a-sandbox-not-role-guards.md), [Harness developer tools may make deterministic steps tools; the freeze covers guards](../domains/factory/decisions/0101-harness-developer-tools-may-make-deterministic-steps-tools-the-freeze-covers-guards.md), [The main session waits and sends through harness tools, not guards](../domains/factory/decisions/0123-the-main-session-waits-and-sends-through-harness-tools-not-guards.md)). No new guard rule,
    including in audit mode.
 2. **The orchestrator tick should run.** No finding here waits on it.
 3. **Context caps: as recommended.** E2 and E1 are not moved ahead of E3 on the
@@ -181,7 +181,7 @@ prompt-size`, and at the cap run the `handoff` skill and compact.
   compaction count is a side figure.
 - **Safety pattern.** `no-behaviour-change`, as an instruction in the brief
   only. The brief comes from `harness hook context` under
-  `tools/harness/src/hook`, which ADR 0099 counts as developer tooling.
+  `tools/harness/src/hook`, which [The judge precheck treats developer tooling as no behaviour change](../domains/factory/decisions/0099-the-judge-precheck-treats-developer-tooling-as-no-behaviour-change.md) counts as developer tooling.
 - **Already filed.** 0038 names E2 and files it after E3's recorded outcome.
 
 ### 2. Queue Haiku under the step (E1) after the 0040 window and E3, with the window's measured case
@@ -257,7 +257,7 @@ prompt-size`, and at the cap run the `handoff` skill and compact.
 - **Quality risk.** Low: the same data, read once.
 - **Hypothesis.** If the brief names the multi-field read, the main session's
   single-field PR reads fall.
-- **Metric.** None that only this moves (ADR 0119). It shares the orchestrate
+- **Metric.** None that only this moves ([Each harness idea is measured on a primary metric only it moves](../domains/factory/decisions/0119-each-harness-idea-is-measured-on-a-primary-metric-only-it-moves.md)). It shares the orchestrate
   bucket with E3 and E2, so it is a brief line, not an idea.
 - **Safety pattern.** `no-behaviour-change`
 - **Already filed.** None.
@@ -331,7 +331,7 @@ wait --pr` or `--session` replaces. Status reads answer questions other
   from the main session's `--effort`. The data for the decider (owner decision
   7): the 99 judge sessions cost $3.24 in all [transcripts].
 - **Opus retro writers.** Five sessions and their forks cost $18.97
-  [transcripts]. This was the owner's special case (decision 6). ADR 0117 says
+  [transcripts]. This was the owner's special case (decision 6). [The delivery loop's role set](../domains/factory/decisions/0117-the-delivery-loop-s-role-set.md) says
   retro runs on Sonnet at high effort. No saving is proposed.
 - **Owner-facing Opus sessions.** `5dfa430d` cost $39.27 and `966a971c` cost
   $13.97 [transcripts], together about 15% of dollars. These are listed with

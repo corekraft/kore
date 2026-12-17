@@ -13,8 +13,8 @@ Source: [`infra/plans/19-capability-tiers.md` § Tier 1 queue](../../../../infra
 
 An alert reaches the operator only through the one path: a Grafana-managed
 rule over the Prometheus datasource, routed by Grafana's one root policy to its
-one contact point ([ADR 0128](0128-forward-fired-service-alerts-from-the-metrics-store-to-grafana-s-alert-manager.md),
-[ADR 0177](0177-service-alert-rules-are-grafana-managed-rules-over-the-prometheus-datasource.md)).
+one contact point ([Forward fired Service alerts from the metrics store to Grafana's alert manager](0128-forward-fired-service-alerts-from-the-metrics-store-to-grafana-s-alert-manager.md),
+[Service alert rules are Grafana-managed rules over the Prometheus datasource](0177-service-alert-rules-are-grafana-managed-rules-over-the-prometheus-datasource.md)).
 Prometheus evaluates series only, so an event that is not a series has no way
 onto that path. Two requesters need one: an activation window's record (#1530)
 is a harness result, and the domain expiry check (#1622, #2067) reads outside
@@ -29,20 +29,20 @@ requester its own component. The owner chose one shared push target instead
   is the only push target, and no requester adds its own.
 - **A rule reads the age of each event.** A requester pushes an event's
   timestamp. Its rule is a Grafana-managed rule over the Prometheus datasource
-  ([ADR 0177](0177-service-alert-rules-are-grafana-managed-rules-over-the-prometheus-datasource.md)),
+  ([Service alert rules are Grafana-managed rules over the Prometheus datasource](0177-service-alert-rules-are-grafana-managed-rules-over-the-prometheus-datasource.md)),
   reads how long ago the event was pushed, and carries
   `enforcement: notify-only`.
 - **No second contact point, alert manager or route.** Grafana's one root
   policy still routes every fired alert to the one contact point. No requester
   adds a route.
 - **Every alert stays notify-only.** It tells an operator and changes nothing
-  ([ADR 0128](0128-forward-fired-service-alerts-from-the-metrics-store-to-grafana-s-alert-manager.md#decision)).
+  ([Forward fired Service alerts from the metrics store to Grafana's alert manager](0128-forward-fired-service-alerts-from-the-metrics-store-to-grafana-s-alert-manager.md#decision)).
 - **The endpoint is not exposed here.** A harness outside the cluster cannot
   reach the push target until the owner decides that exposure. That step is
   one-way, and it goes to the owner when a requester needs it.
 - **Built behind a new flag, off.** The component, its scrape job, its catalog
   entry and its rule template render only under that flag. The flag turns on
-  only after a recorded live proof ([ADR 0077](../../../decisions/0077-live-proof-gates-activation-not-merge.md#decision)).
+  only after a recorded live proof ([Live proof gates activation, not merge](../../../decisions/0077-live-proof-gates-activation-not-merge.md#decision)).
 
 ## Consequences
 

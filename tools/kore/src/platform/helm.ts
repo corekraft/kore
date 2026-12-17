@@ -5,6 +5,7 @@ import {
   databaseBackupsDeliveryArgs,
   databaseRoutesDeliveryArgs,
   expandVersions,
+  sealedSecretDeliveryArgs,
   featureHelmArgs,
   gatewayClassName,
   noMatchPolicy,
@@ -14,9 +15,11 @@ import {
   type Repository,
 } from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
+import { chartArchiveTarget } from "./chart-archive.js";
 import { featureFreeCharts } from "./feature-free-charts.js";
 import { applyProbePatches } from "./patches.js";
 import { trailingArgs } from "./helm-trailing-args.js";
+import { externalGatewayIssuerDeliveryArgs } from "./external-gateway-issuer-args.js";
 
 export { assertAcmeTokenSecret } from "./acme-dns01-token.js";
 export { releaseGatewayClassChange } from "./gateway-class-change.js";
@@ -99,6 +102,8 @@ function chartDeliveryArgs(
       ? ["--set", "databaseRoleSplit=true"]
       : []),
     ...databaseBackupsDeliveryArgs(delivery),
+    ...sealedSecretDeliveryArgs(delivery),
+    ...externalGatewayIssuerDeliveryArgs(repository, delivery),
     ...(delivery.dynamicDdlCredential === true
       ? ["--set", "dynamicDdlCredential=true"]
       : []),
@@ -107,6 +112,12 @@ function chartDeliveryArgs(
       : [
           "--set-json",
           `releaseValues=${JSON.stringify(delivery.releaseValues)}`,
+        ]),
+    ...(delivery.releaseOrder === undefined
+      ? []
+      : [
+          "--set-json",
+          `releaseOrder=${JSON.stringify(delivery.releaseOrder)}`,
         ]),
   ];
 }
@@ -222,7 +233,11 @@ export function helmTemplateArgs(
   return [
     "template",
     component.name,
-    helmTarget(component),
+    chartArchiveTarget(
+      repository,
+      component,
+      componentVersion(repository, component),
+    ) ?? helmTarget(component),
     "--namespace",
     component.namespace,
     "--include-crds",

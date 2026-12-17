@@ -1,24 +1,24 @@
 ---
 status: accepted
 scope: platform
-summary: Refines ADR 0077 and ADR 0215 rule 6. A pull request that no safety pattern fits declares Safety pattern none with one Reason line. None is a routed rule, not a sixth pattern: the judge matches it only for a revertable fix that its own test proves, behind the judge-pattern-none flag, which stays off until a recorded outcome.
+summary: Refines "Live proof gates activation, not merge" and "The delivery loop improves itself inside an owner charter" rule 6. A pull request that no safety pattern fits declares Safety pattern none with one Reason line. None is a routed rule, not a sixth pattern: the judge matches it only for a revertable fix that its own test proves, behind the judge-pattern-none flag, which stays off until a recorded outcome.
 date: 2026-12-06
 last-verified: 2026-12-06
 ---
 
 # ADR 0224: A change no pattern fits declares none, with one reason
 
-Refines: [ADR 0077](0077-live-proof-gates-activation-not-merge.md) and
-[ADR 0215](0215-the-delivery-loop-improves-itself-inside-an-owner-charter.md),
+Refines: [Live proof gates activation, not merge](0077-live-proof-gates-activation-not-merge.md) and
+[The delivery loop improves itself inside an owner charter](0215-the-delivery-loop-improves-itself-inside-an-owner-charter.md),
 rule 6 (Merge).
 
 ## Status
 
-The advisor accepted this decision on #3449 and #3411 (`decide-pattern-3411-3449`). ADR 0215 rule 4 applies: the loop changes its own process. So the change is a harness idea with a primary metric and a window. A challenger on a different model than its author reviews it before it merges. The flag it adds stays off until its recorded outcome.
+The advisor accepted this decision on #3449 and #3411 (`decide-pattern-3411-3449`). [The delivery loop improves itself inside an owner charter](0215-the-delivery-loop-improves-itself-inside-an-owner-charter.md) rule 4 applies: the loop changes its own process. So the change is a harness idea with a primary metric and a window. A challenger on a different model than its author reviews it before it merges. The flag it adds stays off until its recorded outcome.
 
 ## Context
 
-A safety pattern is a safety claim. ADR 0077 names five patterns. Each one says why a change is safe to land:
+A safety pattern is a safety claim. [Live proof gates activation, not merge](0077-live-proof-gates-activation-not-merge.md) names five patterns. Each one says why a change is safe to land:
 
 - nothing observable changes;
 - it ships behind a flag that is off;
@@ -45,7 +45,7 @@ the right place for "none of them".
    The diff must hold all eight of these conditions. The judge names each failure
    in the pattern mismatch. The judge refuses a value that is missing or unreadable:
    - it adds or reads no flag that is on outside `local`, since a flag on outside local is an activation;
-   - it touches no charter file of ADR 0222 rule 5: ADR 0215, ADR 0222,
+   - it touches no charter file of [The owner keeps only money](0222-the-owner-keeps-only-money.md) rule 5: [The delivery loop improves itself inside an owner charter](0215-the-delivery-loop-improves-itself-inside-an-owner-charter.md), [The owner keeps only money](0222-the-owner-keeps-only-money.md),
      `tools/harness/src/decision/reserved.ts`,
      `tools/harness/src/decision/hard-limits.ts` and the charter gate;
    - it is not cluster-facing. A path under `apps/`, `infra/`, `catalog/` or a
@@ -109,7 +109,7 @@ fix proven by its test`. The live-run line does not apply, since none is never
      - with no recorded read 21 days after activation, the flag turns off;
      - read the primary metric 14 days after activation.
 8. **A challenger checks it before it merges.** A session on a different model
-   than the author's reviews the pull request before merge, under ADR 0215 rule 4. The change is in the repository. `git revert` undoes it, and it spends no money. So it is not a one-way door and not a charter change under ADR 0222.
+   than the author's reviews the pull request before merge, under [The delivery loop improves itself inside an owner charter](0215-the-delivery-loop-improves-itself-inside-an-owner-charter.md) rule 4. The change is in the repository. `git revert` undoes it, and it spends no money. So it is not a one-way door and not a charter change under [The owner keeps only money](0222-the-owner-keeps-only-money.md).
 
 ## Amendment: why decisions 3 and 7 changed
 
@@ -127,10 +127,10 @@ failure.
 
 ## Sentences this ADR refines
 
-- ADR 0077, the declaration: "the Safety pattern field holds one of the five".
+- [Live proof gates activation, not merge](0077-live-proof-gates-activation-not-merge.md), the declaration: "the Safety pattern field holds one of the five".
   The field now holds one of the five patterns or none, with its Reason line.
   The five patterns and their meanings stay the same.
-- ADR 0215, rule 6: a change the judge approves merges without the owner. For none, the judge's approval follows the rule in decision 3 above, not a pattern match. The charter rule covers the same files as ADR 0222 rule 5.
+- [The delivery loop improves itself inside an owner charter](0215-the-delivery-loop-improves-itself-inside-an-owner-charter.md), rule 6: a change the judge approves merges without the owner. For none, the judge's approval follows the rule in decision 3 above, not a pattern match. The charter rule covers the same files as [The owner keeps only money](0222-the-owner-keeps-only-money.md) rule 5.
 
 ## Consequences
 
@@ -164,3 +164,7 @@ The [replay passed](https://github.com/corekraft/kore/issues/3650#issuecomment-7
 
 - **A flaky test can count as a proof.** One match is [name the hostname claims by label in the judge spec](https://github.com/corekraft/kore/pull/3316). At its merge base, only an unrelated timing test fails. The judge sends back such a `none` declaration.
 - **The words "does not close" count as a closing link.** One match is [group stalled-pane checks by session and pane once](https://github.com/corekraft/kore/pull/2775). Its body has those words before an issue number, and GitHub closed that issue. The judge sends back a `none` declaration whose body does not mean to close the issue.
+
+## Note 2026-12-13: the principle files are a prompt path
+
+The full text of each rule in `AGENTS.md` moved to `docs/principles/`, one file per rule, with an index per section; `AGENTS.md` keeps only an index of those sections. A change to a rule file changes the rules as a change to `AGENTS.md` does. So `docs/principles/` joins the prompt paths: `.claude/`, `skills/`, `docs/agents/`, `docs/principles/`, and any `CLAUDE.md` or `AGENTS.md`. The none rule names a changed file under it as unreadable, and the light path's protected list holds `docs/principles/**`.

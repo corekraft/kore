@@ -9,27 +9,11 @@ import {
   requiredFlags,
   validateRepository,
 } from "../../src/config/index.js";
-import type { Repository } from "../../src/config/index.js";
-import { vpsAppliedFlags } from "./flag-manifest-support.js";
-
-async function withFeatures(
-  name: string,
-  features: Record<string, boolean>,
-): Promise<Repository> {
-  const base = await loadRepository(name);
-  return {
-    ...base,
-    environment: { ...base.environment, features: { ...features } },
-  };
-}
-
-async function rejectionOf(repository: Repository): Promise<string> {
-  return validateRepository(repository).then(
-    () => "",
-    (error: unknown) =>
-      error instanceof Error ? error.message : String(error),
-  );
-}
+import {
+  rejectionOf,
+  vpsAppliedFlags,
+  withFeatures,
+} from "./flag-manifest-support.js";
 
 const beyondAlertContact = (warnings: readonly string[]) =>
   warnings.filter((w) => !w.startsWith("alerts have no contact point"));
@@ -120,9 +104,12 @@ test("the real manifest declares each prerequisite the overlay check enforces, s
   for (const name of ["registry-by-name", "otlp-route"]) {
     assert.deepEqual(requiredFlags(flags, name), ["platform-shared-gateway"]);
   }
-  assert.deepEqual(requiredFlags(flags, "external-gateway"), [
-    "service-listener-sets",
+  assert.deepEqual(requiredFlags(flags, "external-gateway-static-listener"), [
+    "external-gateway",
+    "platform-shared-gateway",
+    "golden-path-signin",
   ]);
+  assert.deepEqual(requiredFlags(flags, "external-gateway"), []);
   assert.deepEqual(requiredFlags(flags, "acme-issuers"), ["acme-dns01"]);
   assert.deepEqual(requiredFlags(flags, "external-gateway-limits"), [
     "external-gateway",
@@ -144,7 +131,7 @@ test("in-cluster-ca is refused in the local overlay by the manifest and by the p
   );
   assert.ok(
     message.includes(
-      "flag in-cluster-ca is in the local overlay but its entry applies to vps, managed-example only; add local to its applies or remove it from the local overlay (ADR 0148)",
+      "flag in-cluster-ca is in the local overlay but its entry applies to vps, managed-example, nonprod, prod only; add local to its applies or remove it from the local overlay (ADR 0148)",
     ),
     message,
   );
@@ -161,7 +148,8 @@ test("each prerequisite edge is refused by validation when the flag is on and it
     ["registry-by-name", "platform-shared-gateway"],
     ["otlp-route", "platform-shared-gateway"],
     ["service-listener-sets", "platform-shared-gateway"],
-    ["external-gateway", "service-listener-sets"],
+    ["external-gateway-static-listener", "platform-shared-gateway"],
+    ["external-gateway-static-listener", "external-gateway"],
     ["external-gateway-limits", "external-gateway"],
     ["external-dns", "external-gateway"],
     ["external-gateway-suborg-routes", "service-listener-sets"],
@@ -184,12 +172,14 @@ test("each prerequisite edge is refused by validation when the flag is on and it
   }
 });
 
-test("external-gateway applies to local, vps and managed-example, and every one of those overlays lists it false", async () => {
+test("external-gateway applies to local, vps, managed-example, nonprod and prod, and every one of the first three overlays lists it false", async () => {
   const { flags } = await loadRepository("vps");
   assert.deepEqual(flagEntry(flags, "external-gateway")?.applies, [
     "local",
     "vps",
     "managed-example",
+    "nonprod",
+    "prod",
   ]);
   for (const name of ["local", "vps", "managed-example"]) {
     const repository = await loadRepository(name);
@@ -201,11 +191,11 @@ test("external-gateway applies to local, vps and managed-example, and every one 
   }
 });
 
-test("external-gateway-suborg-routes applies to local, vps and managed-example, and every one of those overlays lists it false", async () => {
+test("external-gateway-suborg-routes applies to local, vps, managed-example, nonprod and prod, and every one of the first three overlays lists it false", async () => {
   const { flags } = await loadRepository("vps");
   assert.deepEqual(
     flagEntry(flags, "external-gateway-suborg-routes")?.applies,
-    ["local", "vps", "managed-example"],
+    ["local", "vps", "managed-example", "nonprod", "prod"],
   );
   for (const name of ["local", "vps", "managed-example"]) {
     const repository = await loadRepository(name);

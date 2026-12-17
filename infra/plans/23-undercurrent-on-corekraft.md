@@ -1,10 +1,15 @@
 ---
-status: active
+status: done
 summary: Drafted 2026-12-09. One work graph supersedes the Capability Tiers Plan and the Undercurrent Plan. The tier:0 label marks the spine that puts Undercurrent on undercurrent.platform.corekraft.ca on kore-vps with the canary on, while the other tiers change the platform and the host beside it. Live runs happen only on kore-vps; the activation is the proof, the revert is the rollback and a failed change recovers in at most 5 minutes, and the owner decides only money.
-last-verified: 2026-12-09
+last-verified: 2026-12-17
 ---
 
 # Undercurrent on corekraft.ca Plan
+
+> **Closed on 2026-12-17 by owner decision.** The horizon tiers of
+> `docs/vision.md` in corekraft/kore-vision replace this plan. The live point
+> moved from kore-vps to kore-nonprod and kore-prod on 2026-12-12. The text
+> below stays as the record of the plan; the tier rules in it no longer apply.
 
 ## Purpose
 
@@ -104,6 +109,9 @@ first.
   tickets are not on the spine.
 
 ## Tiers
+
+The rule below ended on 2026-12-17 with the closing of this plan. The labels
+`tier:now-1` to `tier:factory-3` replace the labels `tier:0` to `tier:10`.
 
 Each open issue carries one tier label, or `paused`. The exception is the
 owner's decision inbox. The re-tier pass of 2026-12-09 used these rules. The

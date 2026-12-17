@@ -9,8 +9,8 @@ last-verified: 2026-11-16
 
 Source: [`infra/plans/2-implementation.md`](../../../../infra/plans/2-implementation.md) (Step 7)
 
-Refines [ADR 0008](../../data-services/decisions/0008-crossplane-postgresql-platform-api.md) and
-[ADR 0016](0016-release-readiness-checks-drive-wait-and-status.md).
+Refines [Expose PostgreSQL as a namespaced Crossplane platform API](../../data-services/decisions/0008-crossplane-postgresql-platform-api.md) and
+[One set of readiness checks for waits and status](0016-release-readiness-checks-drive-wait-and-status.md).
 
 ## Context
 

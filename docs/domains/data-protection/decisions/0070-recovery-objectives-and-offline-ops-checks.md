@@ -9,15 +9,15 @@ last-verified: 2026-11-18
 
 Source: [`infra/plans/2-implementation.md` § Step 15](../../../../infra/plans/2-implementation.md#step-15-operational-hardening-and-release)
 
-Refines: [ADR 0029](0029-local-export-and-restore.md) (scheduled backups and
+Refines: [Local export and restore of retained data](0029-local-export-and-restore.md) (scheduled backups and
 object storage wait for the managed environment).
 
 ## Context
 
 Step 15 asks for upgrade tests, backup schedules with recovery objectives, CRD
 conversion and rollback validation, and an offline dependency inventory. The
-repository had the export and restore path (ADR 0029) and CRD ownership checks
-(ADR 0057), but no declared objective, no upgrade comparison, and no aggregate
+repository had the export and restore path ([Local export and restore of retained data](0029-local-export-and-restore.md)) and CRD ownership checks
+([Own runtime-installed CRDs by API group, and audit them in status](../../catalog-engine/decisions/0057-runtime-crd-ownership.md)), but no declared objective, no upgrade comparison, and no aggregate
 pin check. A local backup target (MinIO, a snapshot CSI driver, the barman-cloud
 plugin) would add runtime components that nothing here can prove without a
 cluster, which AGENTS.md forbids merging unproven.
@@ -46,7 +46,7 @@ cluster, which AGENTS.md forbids merging unproven.
 - **Live proofs are opt-in.** `npm run test:integration:ops` runs the restore
   spec; `npm run test:upstream-charts` includes the CRD comparison.
 
-> Refined 2026-11-18 by [ADR 0098](../../../decisions/0098-unit-tests-mock-everything-outside-the-unit-and-integration-tests-gate-only-a-release.md): the restore test is a `*.live.spec.ts`, because cluster suites are renamed live tests. `infra/catalog/recovery.yaml` names `tools/kore/src/ops/data-restore.live.spec.ts`, and validation rejects any other suffix.
+> Refined 2026-11-18 by [Unit tests mock everything outside the unit and integration tests gate only a release](../../../decisions/0098-unit-tests-mock-everything-outside-the-unit-and-integration-tests-gate-only-a-release.md): the restore test is a `*.live.spec.ts`, because cluster suites are renamed live tests. `infra/catalog/recovery.yaml` names `tools/kore/src/ops/data-restore.live.spec.ts`, and validation rejects any other suffix.
 
 ## Consequences
 

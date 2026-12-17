@@ -7,11 +7,11 @@ last-verified: 2026-11-19
 
 # ADR 0138: Publish signed configuration charts from main for local proofs
 
-> Refined by [ADR 0147](../../../decisions/0147-vps-v1-is-every-applicable-flag-proven-live-one-per-run-from-release-locks.md) (proposed): `kore platform up` for a managed environment refuses a main chart lock until a chart-signature check exists, so release-only moves from by convention to enforced.
+> Refined by [vps v1 is every applicable flag proven live, one per run, from release locks](../../../decisions/0147-vps-v1-is-every-applicable-flag-proven-live-one-per-run-from-release-locks.md) (proposed): `kore platform up` for a managed environment refuses a main chart lock until a chart-signature check exists, so release-only moves from by convention to enforced.
 
 Source: [`infra/plans/15-next-horizon.md` § Step 1](../../../../infra/plans/15-next-horizon.md#step-1-accept-the-next-adrs), under [GitHub issue #1356](https://github.com/corekraft/kore/issues/1356) (ticket #1368).
 
-Refines: [ADR 0043](../../portal/decisions/0043-platform-configuration-through-argo-cd.md) (a main chart lock may feed a local proof), [ADR 0044](../../images/decisions/0044-managed-platform-images-from-the-mirror.md) (where the lock comes from, and how long it is kept), [ADR 0028](../../images/decisions/0028-image-trust-authority.md) (a second signing identity, local only, and a per-job gate), [ADR 0077](../../../decisions/0077-live-proof-gates-activation-not-merge.md) (only the release chart lock counts for activation, with digests compared).
+Refines: [Deliver platform configuration through the platform Argo CD](../../portal/decisions/0043-platform-configuration-through-argo-cd.md) (a main chart lock may feed a local proof), [Managed platform images from the mirror](../../images/decisions/0044-managed-platform-images-from-the-mirror.md) (where the lock comes from, and how long it is kept), [The image trust authority](../../images/decisions/0028-image-trust-authority.md) (a second signing identity, local only, and a per-job gate), [Live proof gates activation, not merge](../../../decisions/0077-live-proof-gates-activation-not-merge.md) (only the release chart lock counts for activation, with digests compared).
 
 ## Context
 
@@ -31,7 +31,7 @@ Two facts shape the decision:
   the release job are the only check. `chart-delivery.ts` checks the digest
   pattern, the OCI path and the image-policy exclusion; each Argo CD
   Application pins a digest. A second signer therefore weakens nothing that is
-  enforced at run time today. It does weaken the stated reason in ADR 0028
+  enforced at run time today. It does weaken the stated reason in [The image trust authority](../../images/decisions/0028-image-trust-authority.md)
   that accepting `refs/heads/main` would weaken the exact-tag guarantee.
 - **Digest equality between a main run and a release holds by reuse, not by
   reproducible builds.** The release job skips the push when the chart version
@@ -58,7 +58,7 @@ Two facts shape the decision:
   existing guard and adds none; the owner reviews that PR (#1370).
 - **The main chart lock is a workflow artifact.** It is named by commit sha,
   kept for 30 days, and never attached to a release. A bot-committed lock stays
-  rejected (ADR 0044). The release chart lock is the one attached to the
+  rejected ([Managed platform images from the mirror](../../images/decisions/0044-managed-platform-images-from-the-mirror.md)). The release chart lock is the one attached to the
   release.
 - **Publishes are serialised per commit.** Both `charts` and `charts-main`
   join the concurrency group `charts-${{ github.sha }}` with
@@ -76,7 +76,7 @@ activate` still needs the release chart lock. The proof outcome records the
   gets faster, but a flag-on PR still follows a release.
 - **No new flag, no pruning, no new retention policy.** No kore code checks
   chart signers, so a flag for accepting a second signer would gate nothing.
-  The change declares `no-behaviour-change` under ADR 0105. Storage grows with
+  The change declares `no-behaviour-change` under [The judge precheck treats the release workflow as developer tooling](../../factory/decisions/0105-the-judge-precheck-treats-the-release-workflow-as-developer-tooling.md). Storage grows with
   chart content changes, not with commits, because a main push that changes no
   chart pushes nothing. Nothing is pruned until the owner sets a storage figure.
 
@@ -85,11 +85,11 @@ activate` still needs the release chart lock. The proof outcome records the
 - **Push to the in-cluster registry with a temporary lock.** It works offline
   and iterates fast. It is not chosen: it adds a second publisher to the
   registry that is also the application registry (one owner per resource);
-  Argo CD reaching the in-cluster registry is unproven (ADR 0043 lists it as
+  Argo CD reaching the in-cluster registry is unproven ([Deliver platform configuration through the platform Argo CD](../../portal/decisions/0043-platform-configuration-through-argo-cd.md) lists it as
   needing a live run); and its proof covers a chart no release will contain
   byte for byte, so it could never count for activation.
 - **The lock in an OCI registry (GHCR).** Not chosen. It is a watch item.
-- **A bot-committed lock.** Already rejected in ADR 0044, and still rejected.
+- **A bot-committed lock.** Already rejected in [Managed platform images from the mirror](../../images/decisions/0044-managed-platform-images-from-the-mirror.md), and still rejected.
 - **Add `main` to the `charts` job's gate.** Rejected: the guard's gate check
   is a substring match, so `tag || main` on `charts` would pass and defeat its
   intent.

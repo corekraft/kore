@@ -10,11 +10,11 @@ last-verified: 2026-11-16
 Source: [`infra/plans/2-implementation.md` § Progress Record](../../../../infra/plans/2-implementation.md#progress-record)
 (Steps 7 and 12)
 
-Refines: [ADR 0005](0005-release-automation-signed-image-trust.md)
+Refines: [Trust images by release-automation signature, not by registry](0005-release-automation-signed-image-trust.md)
 
-> Refined by [ADR 0034](0034-registry-authentication-and-authorization.md): pushing, signing, and verifying now authenticate to the registry.
+> Refined by [Authenticate and authorize the internal registry with a proxy sidecar](0034-registry-authentication-and-authorization.md): pushing, signing, and verifying now authenticate to the registry.
 
-> Refined by [ADR 0076](../../local-environment/decisions/0076-k3d-replaces-minikube.md): the local environment runs on k3d, not Minikube.
+> Refined by [Run the local environment on k3d, not Minikube](../../local-environment/decisions/0076-k3d-replaces-minikube.md): the local environment runs on k3d, not Minikube.
 
 ## Context
 

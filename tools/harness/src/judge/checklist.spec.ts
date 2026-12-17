@@ -26,6 +26,8 @@ const ENFORCE: ItemModes = {
   "charter-review": "enforce",
   evidence: "enforce",
   "live-run": "enforce",
+  "merged-result": "enforce",
+  "service-flag-key": "enforce",
 };
 const PASSING: Findings = {
   ci: { result: "pass" },
@@ -261,6 +263,8 @@ describe("modes today", () => {
       "judge-evidence",
       "judge-charter-review",
       "judge-live-run",
+      "judge-merged-result",
+      "judge-service-flag-key",
     ]);
   });
 });
@@ -277,6 +281,8 @@ describe("modesFrom", () => {
       evidence: "audit",
       "charter-review": "audit",
       "live-run": "audit",
+      "merged-result": "audit",
+      "service-flag-key": "audit",
     });
     expect(modeOf).toHaveBeenCalledWith(inventory, "judge-ci");
   });

@@ -5,7 +5,11 @@ import {
   externalGatewayFlag,
   featureEnabled,
 } from "./features.js";
-import { platformDomainVariable, runTimeDomain } from "./run-time-domain.js";
+import {
+  overlayDeclaresRealDomain,
+  platformDomainVariable,
+  runTimeDomain,
+} from "./run-time-domain.js";
 import type { Environment, FlagManifest } from "./types.js";
 
 const stagingIssuer = "letsencrypt-staging";
@@ -32,6 +36,13 @@ export function externalGatewayAcmeIssuersErrors(
   ];
 }
 
+function overlayDomainProblem(environment: Environment): string {
+  const domain = environment.platform?.domain;
+  return domain === undefined || domain === ""
+    ? "the overlay declares no platform domain"
+    : `the overlay holds the placeholder ${domain}`;
+}
+
 export function acmeIssuersErrors(
   environment: Environment,
   env: NodeJS.ProcessEnv,
@@ -39,11 +50,12 @@ export function acmeIssuersErrors(
   if (
     !featureEnabled(environment, acmeIssuersFlag) ||
     environment.provider !== "managed" ||
-    runTimeDomain(environment, env) !== undefined
+    runTimeDomain(environment, env) !== undefined ||
+    overlayDeclaresRealDomain(environment)
   ) {
     return [];
   }
   return [
-    `environment ${environment.name} turns on ${acmeIssuersFlag}, which needs the platform domain: the overlay holds the placeholder ${environment.platform?.domain ?? ""}; set ${platformDomainVariable} in the shell that runs kore to the platform domain, or turn ${acmeIssuersFlag} off`,
+    `environment ${environment.name} turns on ${acmeIssuersFlag}, which needs the platform domain: ${overlayDomainProblem(environment)}; set ${platformDomainVariable} in the shell that runs kore to the platform domain, or turn ${acmeIssuersFlag} off`,
   ];
 }

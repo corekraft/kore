@@ -11,7 +11,7 @@ describe("the writer sandbox idea (plan 16, step 1)", () => {
     expect(text).toMatch(/^hypothesis: .+/m);
     expect(text).toMatch(/^measurement: .+/m);
     expect(text).toContain("#337");
-    expect(text).toContain("ADR 0095");
+    expect(text).toContain("Writer panes run under macOS sandbox-exec");
     expect(text).toContain("tools/harness/tests/writer-sandbox-support.ts");
     expect(text).toContain("HC_SOCKET");
     expect(text).toContain("~/.config/kore");

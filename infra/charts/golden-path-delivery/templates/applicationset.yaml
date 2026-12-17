@@ -21,8 +21,24 @@
 {{- if and .Values.appDelivery (not .Values.registryAddress) }}
 {{- fail "appDelivery needs registryAddress: each Application's releaseRepository is <registryAddress>/corekraft/<service>. Pass --set registryAddress=<host[:port]> with the environment's registry.address, or turn appDelivery off." }}
 {{- end }}
+{{- if and .Values.appImageGhcrPull (not .Values.appDelivery) }}
+{{- fail "appImageGhcrPull needs appDelivery: the release file that names each digest reaches the workload only while appDelivery is on. Turn appDelivery on, or turn appImageGhcrPull off." }}
+{{- end }}
+{{- if and .Values.appMigrations (not .Values.appDelivery) }}
+{{- fail "appMigrations needs appDelivery: the migrate Job runs the image of the release file, which reaches the workload only while appDelivery is on. Turn appDelivery on, or leave appMigrations empty." }}
+{{- end }}
+{{- if and .Values.appMigrations (not .Values.serviceDatabases) }}
+{{- fail "appMigrations needs serviceDatabases: the migrate Job connects to the database claim of the service, which the databases value renders. Turn serviceDatabases on, or leave appMigrations empty." }}
+{{- end }}
+{{- if and .Values.appMigrations (not .Values.appImageGhcrPull) }}
+{{- fail "appMigrations needs appImageGhcrPull: the migrate Job runs the ghcr.io image of the release file digest, and without it a release with no bff digest leaves the Job on the template image. Turn appImageGhcrPull on, or leave appMigrations empty." }}
+{{- end }}
 {{- if and .Values.serviceListenerSets (not (and .Values.ingress .Values.ingress.internalDomain .Values.ingress.internalGateway .Values.ingress.internalGateway.name .Values.ingress.internalGateway.namespace)) }}
 {{- fail "serviceListenerSets needs ingress.internalDomain and ingress.internalGateway with a name and a namespace: kore passes them while service-listener-sets is on, and each route and ListenerSet is named from them" }}
+{{- end }}
+{{- $excluded := .Values.excludedServices | default list }}
+{{- if not .Values.undercurrentDelivery }}
+{{- $excluded = append $excluded "undercurrent" }}
 {{- end }}
 {{- $services := printf "infra/environments/%s/services" .Values.environment }}
 apiVersion: argoproj.io/v1alpha1
@@ -42,8 +58,8 @@ spec:
           - path: {{ printf "%s/*.json" $services | quote }}
           - path: {{ printf "%s/*.release.json" $services | quote }}
             exclude: true
-{{- if not .Values.undercurrentDelivery }}
-      selector: {matchExpressions: [{key: metadata.name, operator: NotIn, values: [undercurrent]}]}
+{{- if $excluded }}
+      selector: {matchExpressions: [{key: metadata.name, operator: NotIn, values: [{{ join ", " $excluded }}]}]}
 {{- end }}
 {{- else }}
     - git:
@@ -51,8 +67,8 @@ spec:
         revision: {{ .Values.revision | quote }}
         files:
           - path: {{ .Values.registrationsPath | quote }}
-{{- if not .Values.undercurrentDelivery }}
-      selector: {matchExpressions: [{key: metadata.name, operator: NotIn, values: [undercurrent]}]}
+{{- if $excluded }}
+      selector: {matchExpressions: [{key: metadata.name, operator: NotIn, values: [{{ join ", " $excluded }}]}]}
 {{- end }}
 {{- end }}
   template:
@@ -73,9 +89,13 @@ spec:
         path: {{ .Values.workloadPath | quote }}
         helm:
 {{- if .Values.migrationHook }}
-          values: '{{`{{ $v := dict "databases" (dig "databases" (list) .spec) }}{{ with dig "migration" "command" (list) .spec }}{{ $_ := set $v "migration" (dict "enabled" true "command" . "connectionSecret" (dict "name" (printf "%s-db-connection" $.metadata.name)) "credentialSecret" (dict "name" (printf "%s-db-app" $.metadata.name))) }}{{ $_ := set $v "features" (dict "app-delivery" true "database-backups" true`}}{{- if .Values.dynamicDdlCredential }} "dynamic-ddl-credential" true{{- end }}{{`) }}{{ end }}`}}{{- if .Values.serviceListenerSets }}{{ include "golden-path-delivery.listenerValues" . }}{{- end }}{{`{{ toJson $v }}`}}'
+          values: '{{`{{ $v := dict "databases" (dig "databases" (list) .spec) }}{{ with dig "migration" "command" (list) .spec }}{{ $_ := set $v "migration" (dict "enabled" true "command" . "connectionSecret" (dict "name" (printf "%s-db-connection" $.metadata.name)) "credentialSecret" (dict "name" (printf "%s-db-app" $.metadata.name))) }}{{ $_ := set $v "features" (dict "app-delivery" true "database-backups" true`}}{{- if .Values.dynamicDdlCredential }} "dynamic-ddl-credential" true{{- end }}{{`) }}{{ end }}`}}{{ include "golden-path-delivery.envSecretsValues" . }}{{- if .Values.serviceListenerSets }}{{ include "golden-path-delivery.listenerValues" . }}{{- end }}{{`{{ toJson $v }}`}}'
+{{- else if .Values.appMigrations }}
+          values: '{{`{{ $v := dict "databases" (dig "databases" (list) .spec) }}{{ with dig "migration" "command" (list) .spec }}{{ if has $.metadata.name (list`}}{{ range .Values.appMigrations }} {{ . | quote }}{{ end }}{{`) }}{{ $_ := set $v "migration" (dict "enabled" true "command" . "connectionSecret" (dict "name" (printf "%s-db-connection" $.metadata.name)) "credentialSecret" (dict "name" (printf "%s-db-app" $.metadata.name))) }}{{ $_ := set $v "features" (dict "app-delivery" true`}}{{- if .Values.dynamicDdlCredential }} "dynamic-ddl-credential" true{{- end }}{{`) }}{{ end }}{{ end }}`}}{{ include "golden-path-delivery.envSecretsValues" . }}{{- if .Values.serviceListenerSets }}{{ include "golden-path-delivery.listenerValues" . }}{{- end }}{{`{{ toJson $v }}`}}'
 {{- else if .Values.serviceListenerSets }}
-          values: '{{`{{ $v := dict }}`}}{{- if .Values.serviceDatabases }}{{`{{ $_ := set $v "databases" (dig "databases" (list) .spec) }}`}}{{- end }}{{ include "golden-path-delivery.listenerValues" . }}{{`{{ toJson $v }}`}}'
+          values: '{{`{{ $v := dict }}`}}{{- if .Values.serviceDatabases }}{{`{{ $_ := set $v "databases" (dig "databases" (list) .spec) }}`}}{{- end }}{{ include "golden-path-delivery.envSecretsValues" . }}{{ include "golden-path-delivery.listenerValues" . }}{{`{{ toJson $v }}`}}'
+{{- else if .Values.goldenPathServiceEnvSecrets }}
+          values: '{{`{{ $v := dict }}`}}{{- if .Values.serviceDatabases }}{{`{{ $_ := set $v "databases" (dig "databases" (list) .spec) }}`}}{{- end }}{{ include "golden-path-delivery.envSecretsValues" . }}{{`{{ toJson $v }}`}}'
 {{- else if .Values.serviceDatabases }}
           values: '{{`{{ dict "databases" (dig "databases" (list) .spec) | toJson }}`}}'
 {{- end }}
@@ -88,9 +108,15 @@ spec:
               value: {{ $bffRef | quote }}
             {{- if .Values.appDelivery }}
             - name: releaseRepository
+              {{- if .Values.appImageGhcrPull }}
+              value: 'ghcr.io/corekraft/{{`{{ .metadata.name }}`}}'
+            - name: appImageGhcrPull
+              value: "true"
+              {{- else }}
               value: '{{ .Values.registryAddress }}/corekraft/{{`{{ .metadata.name }}`}}'
+              {{- end }}
             {{- end }}
-            {{- if and .Values.appImagePullSecret .Values.appImages }}
+            {{- if and .Values.appImagePullSecret .Values.appImages (not .Values.appImageGhcrPull) }}
             - name: imagePullSecret
               value: {{ $pullSecretRef | quote }}
             {{- end }}
@@ -148,6 +174,12 @@ spec:
               value: {{ .namespace | quote }}
             - name: ingress.sharedGateway.domain
               value: {{ .domain | quote }}
+            {{- with .externalParent }}
+            - name: ingress.sharedGateway.externalParent.name
+              value: {{ .name | quote }}
+            - name: ingress.sharedGateway.externalParent.namespace
+              value: {{ .namespace | quote }}
+            {{- end }}
             {{- end }}
             {{- end }}
             {{- with .Values.signin }}

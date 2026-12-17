@@ -113,6 +113,7 @@ describe("a review run of an app pull request briefs the head gh returned", () =
         comments: [],
       } as unknown as PrView),
       deltaOn: vi.fn().mockResolvedValue(false),
+      reviewers: vi.fn().mockResolvedValue(undefined),
       comment: vi.fn().mockResolvedValue("https://example.com/pr/5#c"),
       spawn,
       wait: vi.fn().mockResolvedValue({ outcome: "done" }),

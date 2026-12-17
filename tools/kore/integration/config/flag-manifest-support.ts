@@ -1,8 +1,13 @@
+import { loadRepository, validateRepository } from "../../src/config/index.js";
+import type { Repository } from "../../src/config/index.js";
+
 export const vpsAppliedFlags = [
   "agentgateway-mesh-enrollment",
   "autoscaling-defaults",
   "gateway-class-change-release",
   "app-repository-plaintext-scan",
+  "app-eval-identity-source",
+  "app-eval-published-range",
   "gateway-rollback-order",
   "ingress-agentgateway",
   "agentgateway-data-plane-metrics",
@@ -17,6 +22,8 @@ export const vpsAppliedFlags = [
   "service-probes",
   "platform-organization-service-apis",
   "service-slo-field",
+  "service-secrets-field",
+  "golden-path-service-env-secrets",
   "platform-argocd-delivery",
   "suborg-tenancy",
   "suborg-network-policy",
@@ -29,11 +36,14 @@ export const vpsAppliedFlags = [
   "platform-recovery-hold",
   "platform-shared-gateway",
   "service-listener-sets",
+  "external-gateway-static-listener",
   "external-gateway",
   "external-gateway-limits",
   "external-dns",
   "external-gateway-suborg-routes",
+  "platform-secrets-namespace-condition",
   "acme-dns01",
+  "acme-dns01-token-check",
   "domain-expiry-alert",
   "acme-issuers",
   "platform-hostname-ownership",
@@ -61,6 +71,7 @@ export const vpsAppliedFlags = [
   "app-delivery",
   "app-image-trust",
   "shadow-migration",
+  "flag-service",
   "app-sizing",
   "workload-defaults-admission",
   "policy-inventory",
@@ -89,4 +100,24 @@ export const vpsAppliedFlags = [
   "canary-prober",
   "judge-host",
   "host-update-shadow",
+  "image-scan-report",
 ];
+
+export async function withFeatures(
+  name: string,
+  features: Record<string, boolean>,
+): Promise<Repository> {
+  const base = await loadRepository(name);
+  return {
+    ...base,
+    environment: { ...base.environment, features: { ...features } },
+  };
+}
+
+export async function rejectionOf(repository: Repository): Promise<string> {
+  return validateRepository(repository).then(
+    () => "",
+    (error: unknown) =>
+      error instanceof Error ? error.message : String(error),
+  );
+}

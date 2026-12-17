@@ -3,8 +3,7 @@ import type { AuditFinding } from "./file-length.js";
 
 export const CAST_ITEM = "type-cast";
 
-const FIX =
-  "replace the cast with a type guard or a corrected declared type (AGENTS.md, Strict types)";
+const FIX = "replace the cast with a type guard or a corrected declared type";
 
 const TYPESCRIPT = /\.[cm]?tsx?$/;
 

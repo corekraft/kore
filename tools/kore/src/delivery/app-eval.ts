@@ -12,7 +12,7 @@ import {
   type CarrierInput,
   type CarrierResult,
 } from "./migration-carrier.js";
-import { patternFailures, safetyTrailer } from "./safety-pattern.js";
+import { checkPattern, parsedManifest } from "./pattern-check.js";
 import {
   plaintextFailures,
   type PlaintextScanInput,
@@ -34,6 +34,7 @@ export interface EvalInput {
   carriesPlan?: boolean | undefined;
   n1?: CarrierInput["n1"];
   plaintextScan?: PlaintextScanInput | undefined;
+  identitySource?: boolean | undefined;
 }
 
 export interface EvalAttestations {
@@ -61,30 +62,25 @@ export async function evaluateApp(
     published: input.published,
   });
   const flags = await readManifest(source);
-  const message = await source.headMessage();
-  const pattern = safetyTrailer(message);
   const base = await baseManifest(source);
-  const newFlags = newFlagNames(flags.manifest, base);
-  const changedPaths = await source.changedPaths();
+  const checked = await checkPattern(source, input, flags.manifest, base);
+  const { message, changedPaths, newFlags } = checked.reads;
   const migrations = await migrationCarrier({
     carries: input.carriesPlan === true,
     source,
     message,
     version: input.version,
-    pattern,
+    pattern: checked.reads.pattern,
     changedPaths,
     newFlags,
     retiredFlags: retiredFlagNames(base, flags.manifest),
     n1: input.n1,
   });
-  const plaintext =
-    input.plaintextScan === undefined
-      ? []
-      : await plaintextFailures(source, input.plaintextScan);
+  const plaintext = await scanFailures(source, input);
   const failures = [
     ...candidate.failures,
     ...flags.failures,
-    ...patternFailures({ pattern, changedPaths, newFlags }),
+    ...checked.failures,
     ...migrations.failures,
     ...plaintext,
   ];
@@ -101,6 +97,7 @@ export async function evaluateApp(
     warnings,
   };
   const { manifest } = flags;
+  const { pattern } = checked;
   if (failures.length > 0 || manifest === undefined || pattern === undefined) {
     return { verdict: "fail", ...shared };
   }
@@ -120,6 +117,29 @@ export async function evaluateApp(
   };
 }
 
+async function scanFailures(
+  source: AppSource,
+  input: EvalInput,
+): Promise<string[]> {
+  return input.plaintextScan === undefined
+    ? []
+    : plaintextFailures(source, input.plaintextScan);
+}
+
+export async function safetyPatternFailures(
+  source: AppSource,
+  input: Pick<EvalInput, "identitySource">,
+): Promise<string[]> {
+  const flags = await readManifest(source);
+  const checked = await checkPattern(
+    source,
+    input,
+    flags.manifest,
+    await baseManifest(source),
+  );
+  return checked.failures;
+}
+
 async function readManifest(source: AppSource): Promise<ParsedManifest> {
   const text = await source.flagsText();
   if (text === undefined) {
@@ -135,21 +155,7 @@ async function readManifest(source: AppSource): Promise<ParsedManifest> {
 async function baseManifest(
   source: AppSource,
 ): Promise<FlagsManifest | undefined> {
-  const text = await source.baseFlagsText();
-  return text === undefined ? undefined : parseFlagsManifest(text).manifest;
-}
-
-function newFlagNames(
-  manifest: FlagsManifest | undefined,
-  base: FlagsManifest | undefined,
-): string[] {
-  if (manifest === undefined) {
-    return [];
-  }
-  const known = new Set((base?.flags ?? []).map((flag) => flag.name));
-  return manifest.flags
-    .map((flag) => flag.name)
-    .filter((name) => !known.has(name));
+  return parsedManifest(await source.baseFlagsText());
 }
 
 function retiredFlagNames(

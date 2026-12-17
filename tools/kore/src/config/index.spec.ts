@@ -7,9 +7,7 @@ vi.mock("./alert-email.js", () => ({
   smtpSecretName: "grafana-smtp",
   smtpSecretNamespace: "observability",
 }));
-vi.mock("./alert-forwarding.js", () => ({
-  alertForwardingHelmArgs: vi.fn(),
-}));
+vi.mock("./alert-forwarding.js", () => ({ alertForwardingHelmArgs: vi.fn() }));
 vi.mock("./dashboard-sidecar.js", () => ({
   dashboardSidecarHelmArgs: vi.fn(),
 }));
@@ -134,6 +132,7 @@ const entryPoints = [
   "alertForwardingHelmArgs",
   "apiserverReadyFlag",
   "appDeliveryFlag",
+  "appImageGhcrPullFlag",
   "appImageTrustFlag",
   "applicationImageArgs",
   "appliedFlags",
@@ -189,6 +188,7 @@ const entryPoints = [
   "gatewayRollbackOrderFlag",
   "goldenPathAppImagesFlag",
   "goldenPathDatabasesFlag",
+  "goldenPathDigestPrFlag",
   "helmInstalledComponents",
   "imageCopyFlag",
   "imageListErrors",
@@ -211,6 +211,7 @@ const entryPoints = [
   "localSigner",
   "managedCluster",
   "memoryMiB",
+  "migrationWaitsForReleaseFlag",
   "missingRunTimeValues",
   "neverRetires",
   "noMatchPolicy",
@@ -239,6 +240,7 @@ const entryPoints = [
   "platformSyncWindowFlag",
   "policyPromotionErrors",
   "portalStagedInstallFlag",
+  "probeAlertHelmArgs",
   "probeFields",
   "probeNames",
   "probeTargetHelmArgs",
@@ -261,6 +263,7 @@ const entryPoints = [
   "registryTailnetForwardFlag",
   "releaseOwner",
   "releaseRecoveryArgocdRefusalFlag",
+  "releaseVerifySubjects",
   "renderedCrdNames",
   "requiredFlags",
   "revertKeepFlag",
@@ -270,9 +273,11 @@ const entryPoints = [
   "runTimeFilePath",
   "runTimeNeededBy",
   "runTimeValues",
+  "sealedSecretDeliveryArgs",
   "serviceListenerSetsFlag",
   "serviceNamespace",
   "serviceRegistrationsDirectory",
+  "serviceSloFieldFlag",
   "servicesDirectory",
   "sessionCookieViolations",
   "signinAwaitsPortal",
@@ -283,14 +288,15 @@ const entryPoints = [
   "suborgDeliveryProjectFlag",
   "suborgImagePolicyFlag",
   "suborgNames",
+  "suborgTenancyFlag",
   "trustedAppSubjects",
   "trustedSigners",
   "validateRepository",
+  "withBackstageAfterConfig",
 ];
 
-test("the config barrel exposes exactly the entry points other domains use", () => {
-  expect(Object.keys(config).sort()).toEqual(entryPoints);
-});
+test("the config barrel exposes exactly the entry points other domains use", () =>
+  expect(Object.keys(config).sort()).toEqual(entryPoints));
 
 test("the barrel exports the database entry types, which have no runtime value, so a removed type fails the typecheck", () => {
   expectTypeOf<config.DatabaseEntry>().toHaveProperty("retentionPolicy");

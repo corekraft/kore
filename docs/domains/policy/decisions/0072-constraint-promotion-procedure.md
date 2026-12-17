@@ -8,12 +8,12 @@ last-verified: 2026-11-16
 # ADR 0072: A repeatable constraint promotion and rollback procedure
 
 Source: [`infra/plans/2-implementation.md` § Step 9 and Step 15](../../../../infra/plans/2-implementation.md#step-9-workload-identity-application-image-trust-and-policy)
-Refines: [ADR 0059](0059-identity-policy-evidence.md),
-[ADR 0017](0017-gatekeeper-policy-families-audit-first.md)
+Refines: [Evidence for identity and policy enforcement](0059-identity-policy-evidence.md),
+[Gatekeeper policy families ship in audit mode, tested with gator](0017-gatekeeper-policy-families-audit-first.md)
 
 ## Context
 
-ADR 0059 made `kore validate` reject a constraint that enforces without recent,
+[Evidence for identity and policy enforcement](0059-identity-policy-evidence.md) made `kore validate` reject a constraint that enforces without recent,
 zero-violation evidence, but promotion itself was hand-editing a YAML file and a
 JSON record, and rollback was prose with no test. Desired state lives in git, so
 the procedure must change files, never the cluster.

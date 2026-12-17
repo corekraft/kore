@@ -3,7 +3,7 @@ import type { Glossary } from "./domain-glossaries.js";
 import type { Finding } from "./markdown.js";
 
 const FIX_TERM =
-  "keep one definition; a term with two meanings is listed as a pair in docs/domains/context-map.md";
+  "keep one definition; a term with two meanings is listed as a pair in docs/domains/terms-with-two-meanings.md";
 
 const keyOf = (term: string): string =>
   term.toLowerCase().split(/\s+/).join(" ");

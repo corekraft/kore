@@ -89,6 +89,7 @@ The facts this ADR rests on, each with its source:
   That refines the Service alert rules decision, [Service alert rules are Grafana-managed rules over the Prometheus datasource](0177-service-alert-rules-are-grafana-managed-rules-over-the-prometheus-datasource.md),
   which says Prometheus loads no Service rules. The refinement covers recording
   rules only. Open decision 1 covers it.
+
 - **Replace or keep each hand-written alert, never both.** For a Service with an
   SLO, the generated burn-rate alerts replace `ServiceHighErrorRatio`, because
   both measure the same error ratio. `ServiceUnavailable` and
@@ -105,7 +106,8 @@ The facts this ADR rests on, each with its source:
 
   The platform adds no tenant route. SLO alerts stay operator-only until the
   advisor or a challenged brief accepts the tenant decisions below. Their thresholds start in audit
-  mode, as [AGENTS.md](../../../../AGENTS.md#platform) says.
+  mode, as [AGENTS.md](../../../principles/platform/README.md) says.
+
 - **The tenant decisions stay as they are.** This ADR changes neither of these:
   - [Isolate telemetry per tenant with a Grafana each and tenant-scoped queries](../../telemetry/decisions/0050-tenant-telemetry-isolation.md)
   - [Set telemetry retention per tenant and route alerts through each tenant's Grafana](../../telemetry/decisions/0051-telemetry-retention-and-alerting.md)
@@ -113,9 +115,10 @@ The facts this ADR rests on, each with its source:
   Both have the status proposed. They cover per-tenant isolation and tenant alert
   routing. An SLO alert adds no tenant, no tenant Grafana and no contact point,
   so neither decision needs a change.
+
 - **No new flag.** This ADR adds no flag. A flag that the build adds stays off in
   every overlay. Only `harness flag activate` turns it on, after a recorded live
-  outcome, as [AGENTS.md](../../../../AGENTS.md#platform) sets out.
+  outcome, as [AGENTS.md](../../../principles/platform/README.md) sets out.
 
 ## Open decisions
 

@@ -9,10 +9,10 @@ last-verified: 2026-11-16
 # ADR 0059: Evidence for identity and policy enforcement
 
 Source: [`infra/plans/2-implementation.md` § Step 9](../../../../infra/plans/2-implementation.md#step-9-workload-identity-application-image-trust-and-policy)
-Refines: [ADR 0007](../../identity/decisions/0007-workload-identity-and-layered-authorization.md),
-[ADR 0014](../../identity/decisions/0014-native-identity-before-opa.md),
-[ADR 0017](0017-gatekeeper-policy-families-audit-first.md),
-[ADR 0028](../../images/decisions/0028-image-trust-authority.md)
+Refines: [Derive identity from ServiceAccounts and layer authorization](../../identity/decisions/0007-workload-identity-and-layered-authorization.md),
+[Enforce workload identity natively before OPA](../../identity/decisions/0014-native-identity-before-opa.md),
+[Gatekeeper policy families ship in audit mode, tested with gator](0017-gatekeeper-policy-families-audit-first.md),
+[The image trust authority](../../images/decisions/0028-image-trust-authority.md)
 
 ## Context
 
@@ -21,7 +21,7 @@ that local identities are never trusted by managed environments, but nothing
 checked either. An application lock was verified against its own
 `authorizedSigners`, so a managed environment would only fail in cosign on a
 `local-kore-key` entry. Stale and invalid OPA bundle behavior was described in
-ADR 0018 but not proven.
+[Deploy the tested OPA bundle from the chart](../../identity/decisions/0018-opa-bundle-chart-single-source.md) but not proven.
 
 ## Decision
 
@@ -41,10 +41,10 @@ ADR 0018 but not proven.
   `kore app up` rejects an image whose signer is not listed before verifying.
 - **OPA bundle.** An invalid bundle or one outside its manifest roots fails to
   load, so the authorizer never becomes ready and the provider stays
-  `failOpen: false`. A missing decision denies. Bundles are not polled (ADR
-  0018), so staleness means a pod whose `checksum/bundle` differs from its
+  `failOpen: false`. A missing decision denies. Bundles are not polled ([Deploy the tested OPA bundle from the chart](../../identity/decisions/0018-opa-bundle-chart-single-source.md)),
+  so staleness means a pod whose `checksum/bundle` differs from its
   Deployment; the live spec checks it.
-- **Principals.** ADR 0014 stands: Istio 1.30 sends OPA no principals. A live
+- **Principals.** [Enforce workload identity natively before OPA](../../identity/decisions/0014-native-identity-before-opa.md) stands: Istio 1.30 sends OPA no principals. A live
   spec records whether OPA's input carries them, so the day it does the
   finding is a test result rather than a guess.
 

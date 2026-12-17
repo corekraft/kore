@@ -7,21 +7,21 @@ last-verified: 2026-12-11
 
 # ADR 0142: The vps environment targets the persistent k3s node as a managed cluster
 
-> Refined by [ADR 0147](../../../decisions/0147-vps-v1-is-every-applicable-flag-proven-live-one-per-run-from-release-locks.md) (proposed): the flags stay off only until vps v1 activates each applicable flag from its own live run, and vps turns `platform-argocd-delivery` on as one of them.
+> Refined by [vps v1 is every applicable flag proven live, one per run, from release locks](../../../decisions/0147-vps-v1-is-every-applicable-flag-proven-live-one-per-run-from-release-locks.md) (proposed): the flags stay off only until vps v1 activates each applicable flag from its own live run, and vps turns `platform-argocd-delivery` on as one of them.
 
-> Refined by [ADR 0148](../../evidence-activation/decisions/0148-a-flag-manifest-declares-each-flags-kind-environments-and-prerequisites.md) (proposed): the all-off assertion in the vps spec is replaced by a check against the flag manifest, and harness flags leave the vps overlay.
+> Refined by [A flag manifest declares each flag's kind, environments and prerequisites](../../evidence-activation/decisions/0148-a-flag-manifest-declares-each-flags-kind-environments-and-prerequisites.md) (proposed): the all-off assertion in the vps spec is replaced by a check against the flag manifest, and harness flags leave the vps overlay.
 
-> Refined by [ADR 0151](0151-host-and-k3s-changes-follow-the-same-safety-patterns-and-run-in-a-maintenance-window.md) (proposed): the k3s role installs the registry CA on the node, so the controller no longer receives an exported CA file.
+> Refined by [Host and k3s changes follow the same safety patterns and run in a maintenance window](0151-host-and-k3s-changes-follow-the-same-safety-patterns-and-run-in-a-maintenance-window.md) (proposed): the k3s role installs the registry CA on the node, so the controller no longer receives an exported CA file.
 
 > Refined by [The platform domain is a run-time value and the repository holds a placeholder](../../names-certificates/decisions/0164-the-platform-domain-is-a-run-time-value-and-the-repository-holds-a-placeholder.md#refinement-of-2026-12-09): the vps overlay declares the owner's bought domain, not `kore.internal`, so this decision's local-domain convention now holds only for the local overlay. `KORE_PLATFORM_DOMAIN` stays as an optional override, read only in `platformPlan()`.
 
 > Refined by [cert-manager solves DNS-01 through Cloudflare and issues per-suborg wildcards behind acme-dns01](../../names-certificates/decisions/0161-cert-manager-solves-dns-01-through-cloudflare-and-issues-per-suborg-wildcards-behind-acme-dns01.md): behind the flag `acme-dns01`, cert-manager gets Let's Encrypt staging and production ClusterIssuers that solve DNS-01 through Cloudflare. The vps overlay turns that flag on, so "No ACME issuer is used" no longer holds there.
 
-Refines [ADR 0012](../../../decisions/0012-environment-overlays-hold-provider-specifics.md), which keeps provider specifics in overlays, and builds on [ADR 0141](0141-the-vps-host-is-converged-by-an-ansible-playbook-in-the-repository.md), which converges the host and its k3s.
+Refines [Keep provider specifics in environment overlays](../../../decisions/0012-environment-overlays-hold-provider-specifics.md), which keeps provider specifics in overlays, and builds on [The VPS host is converged by an Ansible playbook in the repository](0141-the-vps-host-is-converged-by-an-ansible-playbook-in-the-repository.md), which converges the host and its k3s.
 
 ## Context
 
-ADR 0141's Ansible role runs a single-node k3s on the rented VPS host, and
+[The VPS host is converged by an Ansible playbook in the repository](0141-the-vps-host-is-converged-by-an-ansible-playbook-in-the-repository.md)'s Ansible role runs a single-node k3s on the rented VPS host, and
 kore has no environment to target it. Kore created its k3d and managed
 clusters through overlays, but this cluster is neither: Ansible installs and
 owns it, and kore only deploys to it. Kore needs an overlay, so `kore validate`
@@ -45,7 +45,7 @@ not bought a domain, so no real domain belongs in it either.
   The context is `kore-vps`, the name the Ansible role writes.
 - **Sized for kore, with room for the VM.** `cpus` 4 and `memoryMB` 20480
   (20 GiB) leave the agents VM its 40 GiB cap and the host the rest of the
-  64 GiB. k3s already outranks the VM for CPU and IO (ADR 0141), so the
+  64 GiB. k3s already outranks the VM for CPU and IO ([The VPS host is converged by an Ansible playbook in the repository](0141-the-vps-host-is-converged-by-an-ansible-playbook-in-the-repository.md)), so the
   declared share is what kore may plan for, not a reservation. `diskSize` is
   `300g`, the k3s data volume.
 - **The local domain convention.** `platform.domain` is `kore.internal`
@@ -54,10 +54,10 @@ not bought a domain, so no real domain belongs in it either.
   reached only over the tailnet, so the name is tailnet-only by design.
 - **An in-cluster registry on a pinned ClusterIP, as local does.**
   `registry.address` is `10.43.0.50:5000`. An IP literal makes the `oci-registry`
-  chart pin its Service to that ClusterIP and port (ADR 0031), and
+  chart pin its Service to that ClusterIP and port ([The registry address is a per-environment platform variable](../../images/decisions/0031-registry-address-platform-variable.md)), and
   `cluster.serviceCidr` `10.43.0.0/16` contains it, so validation checks the
   address. `10.43.0.50` is outside the services the cluster runs. The registry's
-  own serving certificate comes from its chart's self-signed CA (ADR 0058), so
+  own serving certificate comes from its chart's self-signed CA ([Serve the internal registry over TLS and verify it everywhere](../../images/decisions/0058-registry-transport-tls.md)), so
   the registry needs no ACME and no public name.
 - **An internal CA created inside the cluster, under local's names.**
   `issuer.name` is `kore-local-ca` and the gateway certificate's Secret is
@@ -89,13 +89,13 @@ not bought a domain, so no real domain belongs in it either.
 - **The policy controller trusts the registry CA, as local does.** The overlay
   layers `values/policy-controller.yaml` beside the mirror values: the verifier
   reads signatures from the in-cluster registry over TLS and trusts only the
-  `kore-registry-ca` bundle (ADR 0058). The webhook keeps no disruption budget,
+  `kore-registry-ca` bundle ([Serve the internal registry over TLS and verify it everywhere](../../images/decisions/0058-registry-transport-tls.md)). The webhook keeps no disruption budget,
   for the same single-node reason as local.
 - **The release mirror, not upstream.** Like `managed-example`, the overlay
   pulls every approved image from the signed, digest-pinned mirror
-  (ADR 0044), with the same keyless image trust over the release tags. No
+  ([Managed platform images from the mirror](../../images/decisions/0044-managed-platform-images-from-the-mirror.md)), with the same keyless image trust over the release tags. No
   local signing key is declared, because a managed environment trusts only
-  keyless signers (ADR 0059).
+  keyless signers ([Evidence for identity and policy enforcement](../../policy/decisions/0059-identity-policy-evidence.md)).
 - **Its own sops recipient, separate from local's.** The environment's secrets
   are encrypted to a recipient the owner creates on the controller; the private
   key never enters the repository. `infra/environments/vps/secrets/README.md`
@@ -105,7 +105,7 @@ not bought a domain, so no real domain belongs in it either.
   public recipient the owner creates.
 - **Every flag off.** All feature flags are listed and `false`. A flag turns on
   only through `harness flag activate` after a recorded live-run outcome
-  (ADR 0077), so this change alters nothing that runs in the cluster.
+  ([Live proof gates activation, not merge](../../../decisions/0077-live-proof-gates-activation-not-merge.md)), so this change alters nothing that runs in the cluster.
 
 ## Consequences
 
@@ -122,7 +122,7 @@ not bought a domain, so no real domain belongs in it either.
 - The Argo CD AppProject that `platform-config-delivery` renders admits the
   `ClusterIssuer` kind and the `cert-manager` namespace only while
   `in-cluster-ca` is on: kore passes the chart `inClusterCa` then, as it passes
-  `databaseRoutes` for its flag (ADR 0137). Its spec renders every argocd-owned
+  `databaseRoutes` for its flag ([The PostgreSQL composition becomes a chart that takes database routes behind database-routes](../../data-services/decisions/0137-the-postgresql-composition-becomes-a-chart-that-takes-database-routes-behind-database-routes.md)). Its spec renders every argocd-owned
   release with every flag on, and the CA objects join that render. With the flag
   off, local's delivered project is byte-identical to what it was. `vps` keeps
   `platform-argocd-delivery` off, so Helm delivers its release.
@@ -133,11 +133,11 @@ not bought a domain, so no real domain belongs in it either.
   `harness flag activate`.
 - The node's containerd must trust the in-cluster registry's CA to pull from it.
   On k3d that trust is written at create (`k3d-registry-trust.ts`). On the vps
-  host the Ansible role (ADR 0141) owns it, behind the `k3s-registry-trust` flag
+  host the Ansible role ([The VPS host is converged by an Ansible playbook in the repository](0141-the-vps-host-is-converged-by-an-ansible-playbook-in-the-repository.md)) owns it, behind the `k3s-registry-trust` flag
   (off in every overlay; the role reads it from this overlay). With it on, the
-  role reads the registry's public `ca.crt` (the `oci-registry` chart's CA, ADR
-  0058, not `kore-local-ca`) from the TLS Secret `kore-registry/oci-registry-tls`
-  with the controller's kubeconfig, and no one exports a file by hand (ADR 0151).
+  role reads the registry's public `ca.crt` (the `oci-registry` chart's CA, [Serve the internal registry over TLS and verify it everywhere](../../images/decisions/0058-registry-transport-tls.md),
+  not `kore-local-ca`) from the TLS Secret `kore-registry/oci-registry-tls`
+  with the controller's kubeconfig, and no one exports a file by hand ([Host and k3s changes follow the same safety patterns and run in a maintenance window](0151-host-and-k3s-changes-follow-the-same-safety-patterns-and-run-in-a-maintenance-window.md)).
   It installs the CA at `/etc/rancher/k3s/registry-ca.crt`, writes a
   `registries.yaml` entry for `registry.address` (read from this overlay) with
   that `ca_file`, and restarts k3s only when one of them changed. The role reads

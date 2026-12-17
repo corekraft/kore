@@ -5,6 +5,9 @@ delete table inet kore_epyc
 {% set prod = epyc_vms | selectattr('name', 'equalto', 'kore-prod') | first %}
 {% set nonprod = epyc_vms | selectattr('name', 'equalto', 'kore-nonprod') | first %}
 {% set agents = epyc_vms | selectattr('name', 'equalto', 'kore-agent-runner') | first %}
+{% if epyc_network_public_ports_flag | bool %}
+{% set public_interface = epyc_network_public_interface | mandatory("Set `epyc_network_public_interface` to the public network interface of kore-epyc, or set `epyc_network_public_ports_flag` to false.") %}
+{% endif %}
 table inet kore_epyc {
   chain input {
     type filter hook input priority filter; policy drop;
@@ -24,6 +27,10 @@ table inet kore_epyc {
     iifname "{{ vm.bridge }}" udp dport { 53, 67 } accept
     iifname "{{ vm.bridge }}" tcp dport 53 accept
 {% endfor %}
+
+{% if epyc_network_public_ports_flag | bool %}
+    iifname "{{ public_interface }}" tcp dport { 80, 443 } accept
+{% endif %}
 
     udp sport 67 udp dport 68 accept
     udp sport 547 udp dport 546 accept

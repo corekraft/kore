@@ -9,7 +9,7 @@ capabilities:
       title: The local CA trusted on the host and in the cluster by an explicit kore trust install,
       status: decided,
       flag: none,
-      flag-reason: "Older than flags: kore trust install has set up host trust and the local issuer since ADR 0013 (2026-09-30), before ADR 0077 put changes behind flags; it changes the developer's machine only when the operator runs it",
+      flag-reason: "Older than flags: kore trust install has set up host trust and the local issuer since “Issue the local TLS certificate before installing the Gateway” (2026-09-30), before “Live proof gates activation, not merge” put changes behind flags; it changes the developer's machine only when the operator runs it",
       products: [names-certificates, local-environment, name-serving],
       items: [],
       decided-by: [13, 6],
@@ -20,7 +20,7 @@ capabilities:
       title: The platform Gateway's certificate issued in its own release before the Gateway waits,
       status: decided,
       flag: none,
-      flag-reason: "Older than flags: the kore-local-tls release has run since ADR 0013 (2026-09-30), before ADR 0077 put changes behind flags; the Gateway cannot be Programmed without it",
+      flag-reason: "Older than flags: the kore-local-tls release has run since “Issue the local TLS certificate before installing the Gateway” (2026-09-30), before “Live proof gates activation, not merge” put changes behind flags; the Gateway cannot be Programmed without it",
       products:
         [names-certificates, name-serving, local-environment, catalog-engine],
       items: [],
@@ -78,7 +78,7 @@ capabilities:
       title: The local platform domain is kore.internal with one host entry point on 443 and no kore.local alias,
       status: decided,
       flag: none,
-      flag-reason: "One overlay value, platform.domain, moved by an expand (#1684) and a contract (#1217), each proven live (#1686, #1216); no flag guards a domain name, and the resolver and entry point it relies on ride platform-dns, ADR 0132's flag",
+      flag-reason: "One overlay value, platform.domain, moved by an expand (#1684) and a contract (#1217), each proven live (#1686, #1216); no flag guards a domain name, and the resolver and entry point it relies on ride platform-dns, “Local names resolve through platform DNS and one loopback entry point”'s flag",
       products: [names-certificates, local-environment, name-serving, images],
       items: [1217, 1686, 1216],
       decided-by: [175, 176],
@@ -117,7 +117,7 @@ capabilities:
     {
       id: acme-certificates,
       title: ACME certificates with DNS-01 wildcards per suborg and HTTP-01 for each foreign name,
-      status: proven,
+      status: live,
       flag: acme-dns01,
       products:
         [names-certificates, name-serving, host-node, names-on-vps, suborgs],
@@ -140,7 +140,7 @@ capabilities:
       title: The platform domain is one Cloudflare zone with fixed records owned by OpenTofu and route records owned by external-dns,
       status: decided,
       flag: none,
-      flag-reason: "A person applies the cloudflare stack from their own machine and CI runs only its offline validation, so no flag guards it; route records ride external-dns's flag (ADR 0163)",
+      flag-reason: "A person applies the cloudflare stack from their own machine and CI runs only its offline validation, so no flag guards it; route records ride external-dns's flag (“One Cloudflare zone holds the platform domain; OpenTofu owns fixed records and external-dns owns route records”)",
       products: [names-certificates, host-node, names-on-vps],
       items: [1623],
       decided-by: [163],
@@ -151,7 +151,7 @@ capabilities:
       title: The platform domain is a run-time value and the repository holds a placeholder,
       status: decided,
       flag: none,
-      flag-reason: "One run-time variable read in one place; a mutation that needs the real domain refuses while the placeholder is in force, so no flag guards the value itself (ADR 0164)",
+      flag-reason: "One run-time variable read in one place; a mutation that needs the real domain refuses while the placeholder is in force, so no flag guards the value itself (“The platform domain is a run-time value and the repository holds a placeholder”)",
       products: [names-certificates, host-node, names-on-vps],
       items: [],
       decided-by: [164],
@@ -164,7 +164,7 @@ capabilities:
 
 Each capability's `status` is written by `harness capability status --write`
 from its evidence, never by hand
-([ADR 0193](../../decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md),
+([Each domain keeps its own charter, capabilities, glossary and ADRs](../../decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md),
 Refinements of 2026-11-29). What each one offers and refuses is in the
 [charter](CHARTER.md).
 
@@ -180,10 +180,10 @@ certificate, the issuer preflight (`readiness-issuer.ts`) checks the
 ClusterIssuer is Ready; a missing one names `kore trust install`.
 
 - **Decided by**
-  [ADR 0013](decisions/0013-local-tls-before-gateway.md#decision)
+  [Issue the local TLS certificate before installing the Gateway](decisions/0013-local-tls-before-gateway.md#decision)
   (accepted): "Host trust and the local issuer are set up by an explicit,
   trust-changing `kore trust install --environment local` operation", and
-  [ADR 0006](../../decisions/0006-istio-ambient-gateway-api.md#decision)
+  [Use Istio ambient as the Gateway API implementation](../../decisions/0006-istio-ambient-gateway-api.md#decision)
   (accepted, platform-wide): "Locally it uses a CA established with mkcert".
 - **Flag:** none. It is older than flags, and it changes the developer's
   machine only when the operator runs it.
@@ -205,7 +205,7 @@ certificate exists. The opt-in proof (`npm run test:live:gateway`,
 together.
 
 - **Decided by**
-  [ADR 0013](decisions/0013-local-tls-before-gateway.md#decision)
+  [Issue the local TLS certificate before installing the Gateway](decisions/0013-local-tls-before-gateway.md#decision)
   (accepted): "The certificate has its own catalog release, `kore-local-tls`"
   and "`kore-platform-config` depends on `kore-local-tls`".
 - **Flag:** none. The release is older than flags, and the Gateway cannot be
@@ -228,9 +228,9 @@ refuses the flag on a k3d environment, where `kore trust install` already owns
 the issuer.
 
 - **Decided by**
-  [ADR 0142](../host-node/decisions/0142-the-vps-environment-targets-the-persistent-k3s-node-as-a-managed-cluster.md#decision)
+  [The vps environment targets the persistent k3s node as a managed cluster](../host-node/decisions/0142-the-vps-environment-targets-the-persistent-k3s-node-as-a-managed-cluster.md#decision)
   (accepted): "The CA is made by cert-manager in the cluster, so its key never
-  leaves it." ADR 0142 is Host and node's ADR (`classification.yaml`); the chart
+  leaves it." [The vps environment targets the persistent k3s node as a managed cluster](../host-node/decisions/0142-the-vps-environment-targets-the-persistent-k3s-node-as-a-managed-cluster.md) is Host and node's ADR (`classification.yaml`); the chart
   it renders is this domain's.
 - **Flag:** `in-cluster-ca`, an environment flag that applies to vps and
   managed-example, off in both. It never retires.
@@ -256,11 +256,11 @@ these zones.
 Decided and not built: organizations bringing their own domains by
 delegation, the `Organization` API's delegation check, the seven-day grace for
 a lapsed delegation, and the platform domain on the Public Suffix List before
-outside tenants are admitted. ADR 0163 (accepted on #2633) retires delegation
+outside tenants are admitted. [One Cloudflare zone holds the platform domain; OpenTofu owns fixed records and external-dns owns route records](decisions/0163-one-cloudflare-zone-holds-the-platform-domain-opentofu-owns-fixed-records-and-external-dns-owns-route-records.md) (accepted on #2633) retires delegation
 for vps.
 
 - **Decided by**
-  [ADR 0042](decisions/0042-organization-domains-by-delegation.md#decision)
+  [Bring organization domains by delegation, with one platform default zone each](decisions/0042-organization-domains-by-delegation.md#decision)
   (accepted): "Every organization gets one default zone", and its refinement by
   spec #1612 (#1629): "every organization also owns an internal zone".
 - **Flag:** none. The zones are a derivation every chart reads; what renders
@@ -285,10 +285,10 @@ default). The golden-path workload chart renders it from
 same object.
 
 - **Decided by**
-  [ADR 0042](decisions/0042-organization-domains-by-delegation.md#consequences)
+  [Bring organization domains by delegation, with one platform default zone each](decisions/0042-organization-domains-by-delegation.md#consequences)
   (accepted): "Every new service gets DNS and a certificate without a manual
   DNS change by the organization", and
-  [ADR 0006](../../decisions/0006-istio-ambient-gateway-api.md#decision)
+  [Use Istio ambient as the Gateway API implementation](../../decisions/0006-istio-ambient-gateway-api.md#decision)
   (accepted, platform-wide): "cert-manager provides the `Certificate` contract
   everywhere".
 - **Flag:** none. It rides `platform-argocd-delivery`, App release pipeline's
@@ -312,13 +312,13 @@ constant, `gatewayEntryPort`, and no 8443 mapping is published. The release
 lock keeps `registry.kore.local:30500`, which only a release moves.
 
 - **Decided by**
-  [ADR 0175](decisions/0175-the-local-domain-is-kore-internal-and-kore-local-stays-a-deprecated-alias.md#decision)
+  [The local domain is kore.internal and kore.local stays a deprecated alias](decisions/0175-the-local-domain-is-kore-internal-and-kore-local-stays-a-deprecated-alias.md#decision)
   (accepted), the expand step, and
-  [ADR 0176](decisions/0176-the-kore-local-listener-and-the-8443-mapping-are-removed.md#decision)
+  [The kore.local listener and the 8443 mapping are removed](decisions/0176-the-kore-local-listener-and-the-8443-mapping-are-removed.md#decision)
   (accepted), the contract step.
 - **Flag:** none. One overlay value moved by an expand (#1684) and a contract
   (#1217), each proven live (#1686, #1216). The resolver and the 443 entry
-  point ride `platform-dns`, ADR 0132's flag, on in local after idea 0051.
+  point ride `platform-dns`, [Local names resolve through platform DNS and one loopback entry point](decisions/0132-local-names-resolve-through-platform-dns-and-one-loopback-entry-point.md)'s flag, on in local after idea 0051.
 - **Products:** Names and certificates itself; Local environment, whose
   overlay and k3d mappings carry it; Name serving, whose listeners carry the
   name; Images, whose registry name derives from it.
@@ -339,7 +339,7 @@ registry, database and telemetry names are not part of this capability; see
 "Not yet a capability".
 
 - **Decided by**
-  [ADR 0132](decisions/0132-local-names-resolve-through-platform-dns-and-one-loopback-entry-point.md#decision)
+  [Local names resolve through platform DNS and one loopback entry point](decisions/0132-local-names-resolve-through-platform-dns-and-one-loopback-entry-point.md#decision)
   (accepted on #2633): "A pinned, local-only DNS server in the cluster answers
   the zone with the loopback address", and the host resolver file that
   `kore dns install` writes.
@@ -362,7 +362,7 @@ public certificate and the cluster CA bundle, which the sign-in proxy and the
 backend read. Built behind `platform-dns`; both render only while it is on.
 
 - **Decided by**
-  [ADR 0135](decisions/0135-pods-resolve-platform-names-through-the-bundled-dns-and-trust-the-local-ca-from-a-configmap.md#decision)
+  [Pods resolve platform names through the bundled DNS and trust the local CA from a ConfigMap](decisions/0135-pods-resolve-platform-names-through-the-bundled-dns-and-trust-the-local-ca-from-a-configmap.md#decision)
   (accepted on #2633): "The `platform-dns` chart renders it, only with the
   `platform-dns` flag on, and no other chart may."
 - **Flag:** `platform-dns`. Turning it on changes the portal's pod template,
@@ -383,7 +383,7 @@ console entry that sends the zone to the node is the owner's, documented in
 `infra/hosts/vps/README.md`. The vps answer is #1645, open.
 
 - **Decided by**
-  [ADR 0158](decisions/0158-internal-names-resolve-through-the-platform-dns-on-the-tailnet-by-split-dns.md#decision)
+  [Internal names resolve through the platform DNS on the tailnet by split DNS](decisions/0158-internal-names-resolve-through-the-platform-dns-on-the-tailnet-by-split-dns.md#decision)
   (accepted on #2633): "The platform DNS answers UDP and TCP 53 on the tailnet
   address, through a node port", and the one owner step in the console.
 - **Flag:** `platform-dns`, which applies to vps.
@@ -404,10 +404,10 @@ proof is #1624, the production issuers are #1640 and the foreign names are
 #1678, all open. #1679 (the per-suborg wildcards) is closed.
 
 - **Decided by**
-  [ADR 0157](decisions/0157-a-name-under-another-domain-is-served-after-an-http-01-proof-and-certificates-come-from-acme.md#decision)
+  [A name under another domain is served after an HTTP-01 proof, and certificates come from ACME](decisions/0157-a-name-under-another-domain-is-served-after-an-http-01-proof-and-certificates-come-from-acme.md#decision)
   (accepted on #2633): "External names use HTTP-01, internal names use DNS-01";
   and
-  [ADR 0161](decisions/0161-cert-manager-solves-dns-01-through-cloudflare-and-issues-per-suborg-wildcards-behind-acme-dns01.md#decision)
+  [cert-manager solves DNS-01 through Cloudflare and issues per-suborg wildcards behind acme-dns01](decisions/0161-cert-manager-solves-dns-01-through-cloudflare-and-issues-per-suborg-wildcards-behind-acme-dns01.md#decision)
   (accepted on #2633): "A flag, `acme-dns01`, vps only."
 - **Flag:** `acme-dns01`, vps only. `acme-issuers` requires it and renders the
   staging and production issuers; `acme-production` moves certificates to
@@ -428,7 +428,7 @@ off everywhere. The local proof uses the in-memory provider; the vps proof is
 #1625, open.
 
 - **Decided by**
-  [ADR 0162](decisions/0162-external-dns-publishes-route-records-for-the-external-gateway-behind-external-dns.md#decision)
+  [external-dns publishes route records for the external Gateway behind external-dns](decisions/0162-external-dns-publishes-route-records-for-the-external-gateway-behind-external-dns.md#decision)
   (accepted on #2633): "A new catalog component behind the flag `external-dns`",
   with its scope and its `upsert-only` first policy.
 - **Flag:** `external-dns`, which applies to local, vps and managed-example and
@@ -448,11 +448,11 @@ MX, `v=spf1 -all` and a `p=reject` DMARC). external-dns owns the route records,
 each with an ownership TXT record, and never edits a record without one. Every
 record is IPv4 with a 300-second TTL. A person applies the stack, with no
 backend, and the owner makes the Cloudflare tokens by hand. The stack and the
-owner's token wizard are built. The refinement pointers on ADRs 0042 and 0142
+owner's token wizard are built. The refinement pointers on [Bring organization domains by delegation, with one platform default zone each](decisions/0042-organization-domains-by-delegation.md) and [The vps environment targets the persistent k3s node as a managed cluster](../host-node/decisions/0142-the-vps-environment-targets-the-persistent-k3s-node-as-a-managed-cluster.md)
 are #1623, open.
 
 - **Decided by**
-  [ADR 0163](decisions/0163-one-cloudflare-zone-holds-the-platform-domain-opentofu-owns-fixed-records-and-external-dns-owns-route-records.md#decision)
+  [One Cloudflare zone holds the platform domain; OpenTofu owns fixed records and external-dns owns route records](decisions/0163-one-cloudflare-zone-holds-the-platform-domain-opentofu-owns-fixed-records-and-external-dns-owns-route-records.md#decision)
   (accepted on #2633): "The platform domain is one Cloudflare zone", and
   "Delegation is retired for vps".
 - **Flag:** none. The stack is applied by hand from the owner's machine, and
@@ -473,7 +473,7 @@ value. The host's public and tailnet addresses and the zone id are run-time
 values too. Built in `run-time-domain.ts` and `run-time.ts`.
 
 - **Decided by**
-  [ADR 0164](decisions/0164-the-platform-domain-is-a-run-time-value-and-the-repository-holds-a-placeholder.md#decision)
+  [The platform domain is a run-time value and the repository holds a placeholder](decisions/0164-the-platform-domain-is-a-run-time-value-and-the-repository-holds-a-placeholder.md#decision)
   (accepted on #2633): "The variable `KORE_PLATFORM_DOMAIN` overrides
   `platform.domain` for the vps environment, and only `platformPlan()` reads it."
 - **Flag:** none. No flag guards the value; the refusal is part of the mutating
@@ -486,29 +486,40 @@ values too. Built in `run-time-domain.ts` and `run-time.ts`.
 
 These parts are built, planned or open, and no decision covers them yet. Either
 an accepted ADR defers them, or they are left for a later decision. A part
-enters the capability list only when a decision covers it (ADR 0193).
+enters the capability list only when a decision covers it ([Each domain keeps its own charter, capabilities, glossary and ADRs](../../decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md)).
 
-- **The registration expiry check** (ADR 0163, Domain lifecycle). A notify-only
+- **The registration expiry check** ([One Cloudflare zone holds the platform domain; OpenTofu owns fixed records and external-dns owns route records](decisions/0163-one-cloudflare-zone-holds-the-platform-domain-opentofu-owns-fixed-records-and-external-dns-owns-route-records.md), Domain lifecycle). A notify-only
   check of the registration's expiry, read from RDAP, and its route to the
   contact point. It is a work item, unverified upstream, behind
   `domain-expiry-alert`, which is off. #1622 and #2067 are open.
-- **The mail provider** (ADR 0163). The anti-spoofing mail set stands until the
+- **The mail provider** ([One Cloudflare zone holds the platform domain; OpenTofu owns fixed records and external-dns owns route records](decisions/0163-one-cloudflare-zone-holds-the-platform-domain-opentofu-owns-fixed-records-and-external-dns-owns-route-records.md)). The anti-spoofing mail set stands until the
   owner picks a provider, which is a later change to the stack.
-- **The CAA account binding** (ADR 0163). CAA names Let's Encrypt now, and gains
+- **The CAA account binding** ([One Cloudflare zone holds the platform domain; OpenTofu owns fixed records and external-dns owns route records](decisions/0163-one-cloudflare-zone-holds-the-platform-domain-opentofu-owns-fixed-records-and-external-dns-owns-route-records.md)). CAA names Let's Encrypt now, and gains
   the account binding after the first ACME account exists.
-- **External-dns in `sync`** (ADR 0162). The first activation runs
+- **External-dns in `sync`** ([external-dns publishes route records for the external Gateway behind external-dns](decisions/0162-external-dns-publishes-route-records-for-the-external-gateway-behind-external-dns.md)). The first activation runs
   `upsert-only`. A later, separately flagged change flips to `sync` after a live
   run, and deleting a public name waits for its own outcome.
-- **The port 80 fallback for a foreign name** (ADR 0161, left open). If port 80
+- **The port 80 fallback for a foreign name** ([cert-manager solves DNS-01 through Cloudflare and issues per-suborg wildcards behind acme-dns01](decisions/0161-cert-manager-solves-dns-01-through-cloudflare-and-issues-per-suborg-wildcards-behind-acme-dns01.md), left open). If port 80
   is refused, the fallback, a CNAME from the foreign owner that delegates
   `_acme-challenge` to the platform zone, is not decided. #1678 waits on it.
-- **The leak guard** (ADR 0164). An audit-mode guardrail that warns when a write
-  carries the domain's value. ADR 0164 calls it "a work item and a guardrail
+- **The leak guard** ([The platform domain is a run-time value and the repository holds a placeholder](decisions/0164-the-platform-domain-is-a-run-time-value-and-the-repository-holds-a-placeholder.md)). An audit-mode guardrail that warns when a write
+  carries the domain's value. [The platform domain is a run-time value and the repository holds a placeholder](decisions/0164-the-platform-domain-is-a-run-time-value-and-the-repository-holds-a-placeholder.md) calls it "a work item and a guardrail
   request, not part of this decision".
-- **The internal zone after the domain exists** (ADR 0158). Before the domain
+- **The internal zone after the domain exists** ([Internal names resolve through the platform DNS on the tailnet by split DNS](decisions/0158-internal-names-resolve-through-the-platform-dns-on-the-tailnet-by-split-dns.md)). Before the domain
   exists the zone is `kore.internal`; after it, `internal.<domain>`, with one
   console change. The vps answer does not use that zone name before then.
-- **Registry, database and telemetry names through the entry point** (ADR 0132,
+- **Registry, database and telemetry names through the entry point** ([Local names resolve through platform DNS and one loopback entry point](decisions/0132-local-names-resolve-through-platform-dns-and-one-loopback-entry-point.md),
   "Beyond the web names"). Their flags, such as `registry-by-name` (pending),
   and the retirement of their port forwards are not part of
   `platform-dns-host-resolver`.
+- **ACME certificates on kore-nonprod and kore-prod**, from
+  [cert-manager solves DNS-01 through Cloudflare and issues per-suborg wildcards behind acme-dns01, amendment of 2026-12-12](decisions/0161-cert-manager-solves-dns-01-through-cloudflare-and-issues-per-suborg-wildcards-behind-acme-dns01.md#amendment-2026-12-12-nonprod-and-prod).
+  The names lead proposed it on [Record the public name decisions for nonprod and prod](https://github.com/corekraft/kore/issues/5162). The flag `acme-dns01` applies to both clusters.
+  Each cluster has its own token Secret and its own wildcard. The flag stays off
+  in every overlay until its own proof. vps and both clusters share one issuance
+  budget.
+- **The platform domains of kore-nonprod and kore-prod**, from
+  [The platform domain is a run-time value and the repository holds a placeholder, amendment of 2026-12-12](decisions/0164-the-platform-domain-is-a-run-time-value-and-the-repository-holds-a-placeholder.md#amendment-2026-12-12-nonprod-and-prod).
+  The names lead proposed it on [Record the public name decisions for nonprod and prod](https://github.com/corekraft/kore/issues/5162). The domains are `nonprod.corekraft.ca` and
+  `corekraft.ca`. Their overlay changes decide whether the nonprod and prod
+  overlays name them in git.

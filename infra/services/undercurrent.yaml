@@ -11,7 +11,7 @@
     {
       "organization": "canary",
       "repository": "github.com/corekraft/undercurrent",
-      "environments": ["local"],
+      "environments": ["local", "nonprod", "prod"],
       "gateway": "internal",
       "components": { "frontend": {}, "bff": {} },
       "databases":
@@ -23,6 +23,16 @@
             "retentionPolicy": "Retain",
             "backup": false
           }
-        ]
+        ],
+      "migration":
+        {
+          "command":
+            [
+              "java",
+              "-cp",
+              "/app/app.jar:/app/libs/*",
+              "dev.kore.bff.migration.MigrateKt"
+            ]
+        }
     }
 }

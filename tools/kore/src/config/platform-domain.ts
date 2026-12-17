@@ -1,5 +1,6 @@
 import {
   externalGateway,
+  externalStaticListenerArgs,
   gatewayArgs,
   internalGateway,
   sharedGatewayArgs,
@@ -286,6 +287,7 @@ export function platformHelmArgs(
     ...zoneArgs(environment, component, env),
     ...sharedGatewayArgs(environment, component, plan),
     ...gatewayArgs(environment, component),
+    ...externalStaticListenerArgs(environment, component),
     ...clusterResolutionArgs(environment, component),
     ...databaseRoutesArgs(environment, component, env),
     ...postgresqlFlagArgs(environment, component),

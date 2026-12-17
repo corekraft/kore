@@ -1,5 +1,5 @@
 ---
-status: active
+status: done
 summary: Implements the platform from repository foundation through release hardening (Steps 6–15).
 last-verified: 2026-11-15
 ---
@@ -115,7 +115,7 @@ Built and proven on the local Minikube profile (`kore local up`), or offline
   live; interrupted image promotion and the partially closed trust loop are
   untested).
 - Step 15 (3): Add upgrade tests (spec in PR #116, not yet run live); Add backup
-  schedules (local objective and audit-only `backups` row done, ADR 0074; no
+  schedules (local objective and audit-only `backups` row done, [Report backup freshness against the recovery point objective](../../docs/domains/data-protection/decisions/0074-backup-freshness-row.md); no
   managed target); and one exit criterion: A supported upgrade path passes.
 
 ### Managed cluster
@@ -176,7 +176,7 @@ controllers.
 
 - [x] Record an architectural decision for the initial `kore` implementation
       language and packaging model
-      ([ADR 0001](../../docs/domains/cli/decisions/0001-kore-typescript-cli.md)).
+      ([Implement `kore` as a Node.js TypeScript executable](../../docs/domains/cli/decisions/0001-kore-typescript-cli.md)).
 - [x] Create the planned `apps`, `infra`, and `tools` directory structure without
       placeholder files that have no declared purpose.
 - [x] Define and validate the schemas for `infra/catalog/components.yaml`,
@@ -229,7 +229,7 @@ claim that the platform is ready.
 
 ## Step 7: Bootstrap Registry, Image Trust, Controllers, and CRD Ownership
 
-Next: Finish proving and landing the open PRs, then tick their items. #115 (gate degradation and interrupt) passed live on scratch branch `live/batch6`. On #118 (constraint compliance) 7 of 8 constraints are at 0 violations live, and kore-rbac's last 2 (`crossplane:masters`) are fixed but unapplied. #119 (probe post-renderer, ADR 0081) is applied live. #114 (promotion, helm-interrupt) and #117 (app-status) had spec fixes pushed after their failures. #116 (upgrade) and #117's clean-machine spec need kore-local stopped (`kore local stop`, data kept) on this 16 GiB host. Scratch branch `live/batch6b` merges all six. Batch 6 was stopped during `resilience`, so `resilience`, `registry`, `policy`, `ops` and `docs` still need a run. On `live/batch6b`, run `kore local up`, check every constraint at 0 violations, then run those five plus `test:live:` app-status, promotion, helm-interrupt, then clean-machine and upgrade, then land the PRs one at a time. After that, promote the zero-violation constraints one at a time with `kore policy` (retention was rolled back only because the host was overloaded). Release PR #65 (0.5.0) awaits the user.
+Next: Finish proving and landing the open PRs, then tick their items. #115 (gate degradation and interrupt) passed live on scratch branch `live/batch6`. On #118 (constraint compliance) 7 of 8 constraints are at 0 violations live, and kore-rbac's last 2 (`crossplane:masters`) are fixed but unapplied. #119 (probe post-renderer, [agentgateway replaces Istio ingress](../../docs/domains/name-serving/decisions/0081-agentgateway-replaces-istio-ingress.md)) is applied live. #114 (promotion, helm-interrupt) and #117 (app-status) had spec fixes pushed after their failures. #116 (upgrade) and #117's clean-machine spec need kore-local stopped (`kore local stop`, data kept) on this 16 GiB host. Scratch branch `live/batch6b` merges all six. Batch 6 was stopped during `resilience`, so `resilience`, `registry`, `policy`, `ops` and `docs` still need a run. On `live/batch6b`, run `kore local up`, check every constraint at 0 violations, then run those five plus `test:live:` app-status, promotion, helm-interrupt, then clean-machine and upgrade, then land the PRs one at a time. After that, promote the zero-violation constraints one at a time with `kore policy` (retention was rolled back only because the host was overloaded). Release PR #65 (0.5.0) awaits the user.
 
 ### Objective
 
@@ -258,7 +258,7 @@ through 11 also converge.
       and readiness checks. The schema requires at least one readiness check;
       StorageClass, ClusterRole, ClusterRoleBinding, and ConfigMap entries are
       proven by existence
-      ([ADR 0016](../../docs/domains/catalog-engine/decisions/0016-release-readiness-checks-drive-wait-and-status.md)).
+      ([One set of readiness checks for waits and status](../../docs/domains/catalog-engine/decisions/0016-release-readiness-checks-drive-wait-and-status.md)).
 - [x] Implement topological sorting and cycle detection for the release graph.
 - [x] Add a render and validation operation that does not mutate a cluster.
 - [x] Install Gateway API CRDs before Istio resources that consume them.
@@ -269,18 +269,18 @@ through 11 also converge.
       readiness behavior.
       _Partial: the `kore-standard` PVC is labelled `platform.kore.dev/retention=Delete`,
       since the registry holds rebuildable cache. Since #46
-      ([ADR 0034](../../docs/domains/images/decisions/0034-registry-authentication-and-authorization.md)),
+      ([Authenticate and authorize the internal registry with a proxy sidecar](../../docs/domains/images/decisions/0034-registry-authentication-and-authorization.md)),
       an nginx proxy fronts the registry, which listens on loopback only. The
       Service is ClusterIP and readiness is a TCP check. Live on a fresh profile:
       anonymous push and pull get 401, and kore pushes and signs with the push
       identity. Read-only enforcement (403 on a write) was proven only in Docker.
-      Since #67 ([ADR 0055](../../docs/domains/images/decisions/0055-registry-credential-rotation.md)),
+      Since #67 ([Rotate the registry credentials with an ordered, resumable command](../../docs/domains/images/decisions/0055-registry-credential-rotation.md)),
       `kore registry rotate-credentials --environment <env> --yes` rotates both
       credentials. Live 2026-11-08 (`npm run test:integration:registry`): images and
       signatures survive a pod restart with anonymous access still 401, and after
       rotation the old password gets 401 while the new one pushes and a signed image
       is still admitted. Since #70 the read credential gets 403 on a push, live.
-      Since #74 ([ADR 0058](../../docs/domains/images/decisions/0058-registry-transport-tls.md)), the
+      Since #74 ([Serve the internal registry over TLS and verify it everywhere](../../docs/domains/images/decisions/0058-registry-transport-tls.md)), the
       registry serves TLS only, at the nginx proxy, from a kore-owned cert-manager
       CA, and every client verifies it. Live 2026-11-08 on an existing profile: one
       `local up` migrated with no manual step, a request without the CA fails
@@ -290,13 +290,13 @@ through 11 also converge.
       allowlisted, digest-pinned seed artifact without enabling enforcement yet.
       _Its controller and lease-cleanup images are digest-pinned seeds in
       `infra/catalog/seeds.yaml`, with recorded provenance. Enforcement came later,
-      after a warn period (ADR 0032). The chart (app 0.13.1) lags the 0.15.1
+      after a warn period ([Application namespace image admission](../../docs/domains/images/decisions/0032-application-namespace-image-admission.md)). The chart (app 0.13.1) lags the 0.15.1
       application release._
 - [x] Install Istio base, `istiod`, Istio CNI, and `ztunnel` for ambient mode.
 - [x] Install Crossplane and the required composition functions. The
       `kore-crossplane-functions` release installs both Functions after Crossplane
       and before `kore-postgresql-api`, and waits for `Installed` and `Healthy`
-      ([ADR 0023](../../docs/domains/catalog-engine/decisions/0023-crossplane-functions-own-release-and-readiness.md)).
+      ([Crossplane Functions are their own release with readiness checks](../../docs/domains/catalog-engine/decisions/0023-crossplane-functions-own-release-and-readiness.md)).
       Live-verified 2026-11-08.
 - [x] Install External Secrets Operator.
 - [x] Install CloudNativePG.
@@ -308,7 +308,7 @@ through 11 also converge.
       and its lease-cleanup kubectl image. `kore validate` rejects a seed with no
       digest, reason, or evidence, and any digest-pinned image a seed component uses
       that is not recorded
-      ([ADR 0026](../../docs/domains/images/decisions/0026-seed-manifest.md)). The registry image
+      ([The seed manifest](../../docs/domains/images/decisions/0026-seed-manifest.md)). The registry image
       has no upstream signature; its only evidence is the Docker Hub digest, so the
       signing step must establish its trust (2026-11-08).
 - [ ] Implement protected release automation that mirrors approved platform images
@@ -316,7 +316,7 @@ through 11 also converge.
       signs internal digests with Cosign, verifies each signature, and emits an
       immutable image lock manifest.
       _Partial: proven on tag `v0.3.1` (run 42538355127,
-      [ADR 0033](../../docs/domains/images/decisions/0033-platform-image-mirror.md)). The job mirrored
+      [Platform image mirror](../../docs/domains/images/decisions/0033-platform-image-mirror.md)). The job mirrored
       all 36 approved images (seeds plus approved) to
       `ghcr.io/corekraft/kore/mirror/*` with digests identical to upstream. 10 had
       their upstream signatures verified with an exact identity, and 26 are
@@ -333,7 +333,7 @@ through 11 also converge.
       cluster workloads, and registry administrators no signing permission.
       _Not started: the only signer is `local-kore-key`, which now lives in the
       `kore-system/kore-local-signing-key` Secret for the cluster's lifetime
-      (ADR 0015)._
+      ([Deliver locally signed images by digest into the local cluster](../../docs/domains/images/decisions/0015-local-signed-image-delivery.md))._
 - [ ] Roll every managed platform workload, including the registry and verifier,
       from its seed or external reference to the signed internal digest recorded in
       the image lock manifest.
@@ -347,7 +347,7 @@ through 11 also converge.
 - [ ] Enroll all managed platform namespaces, then inventory running workloads and
       fail bootstrap if a seed, external, tag-only, unsigned, or unauthorized image
       remains. Seed exceptions must be empty before success.
-      _Partial: #71 ([ADR 0056](../../docs/domains/images/decisions/0056-platform-image-inventory.md))
+      _Partial: #71 ([Inventory running platform images before the gate opens](../../docs/domains/images/decisions/0056-platform-image-inventory.md))
       inventories every container image in managed platform namespaces before the
       gate opens and checks enrollment (`cosign-system` and `kore-registry` exempt).
       local runs it in audit; live it logs "35 approved-upstream-digest, 3 seed, 10
@@ -356,7 +356,7 @@ through 11 also converge.
 - [x] Create the generation-specific application admission gate in its closed state;
       grant only bootstrap automation permission to update it or application namespace
       activation metadata.
-      _#68 ([ADR 0054](../../docs/domains/policy/decisions/0054-application-admission-gate-closed-at-foundation.md)):
+      _#68 ([The application admission gate, closed at the end of the foundation](../../docs/domains/policy/decisions/0054-application-admission-gate-closed-at-foundation.md)):
       a `KoreApplicationAdmission` constraint per environment, closed at the start of
       each run, opened by `platform up` only after every phase and readiness pass in
       the same run; `kore platform status` reports it and `kore app up` refuses while
@@ -376,14 +376,14 @@ through 11 also converge.
 ### Note
 
 CRD ownership is decided in
-[ADR 0011: Declare releases, ownership, and versions in the catalog](../../docs/domains/catalog-engine/decisions/0011-catalog-owned-releases-and-versions.md).
+[Declare releases, ownership, and versions in the catalog](../../docs/domains/catalog-engine/decisions/0011-catalog-owned-releases-and-versions.md).
 
 ### Exit Criteria
 
 - [x] Every controller and CRD has exactly one catalog owner.
       _Every CRD a pinned chart renders is declared once, checked by `npm run
 test:upstream-charts`. Since #72
-      ([ADR 0057](../../docs/domains/catalog-engine/decisions/0057-runtime-crd-ownership.md)) runtime CRDs are
+      ([Own runtime-installed CRDs by API group, and audit them in status](../../docs/domains/catalog-engine/decisions/0057-runtime-crd-ownership.md)) runtime CRDs are
       owned by API group, validate rejects overlapping claims, and `platform status`
       audits the cluster: live, "all 119 CRDs have exactly one catalog owner" (it
       first found seven Gateway API CRDs unowned). It reports, it does not fail
@@ -425,7 +425,7 @@ within <timeout>: <reason>`).
       Gatekeeper/runtime policy is installed yet; image signature enforcement is the
       required bootstrap exception because it closes the image trust boundary.
       _`kore-postgresql-api` and `opa-authorizer` moved to the configuration phase
-      ([ADR 0027](../../docs/domains/catalog-engine/decisions/0027-bootstrap-installs-controllers-and-image-trust-only.md)). This was confirmed
+      ([Bootstrap installs controllers and image trust only](../../docs/domains/catalog-engine/decisions/0027-bootstrap-installs-controllers-and-image-trust-only.md)). This was confirmed
       in the third fresh-profile live bootstrap._
 
 ## Step 8: Networking, Certificates, and Secrets
@@ -462,7 +462,7 @@ API, cert-manager, SOPS with age, and External Secrets Operator.
 - [x] Define redaction rules so rendered output, dry runs, errors, and CI logs do
       not reveal secret values. `kore platform render` redacts Secret `data` and
       `stringData` and sensitive keys with the journal marker
-      ([ADR 0021](../../docs/domains/catalog-engine/decisions/0021-render-redaction-and-portability-rendering.md)).
+      ([Render for portability and redact rendered output](../../docs/domains/catalog-engine/decisions/0021-render-redaction-and-portability-rendering.md)).
 - [x] Add readiness and end-to-end tests for Gateway, TLS, and Secret materialization
       (offline: `gateway-proof.spec.ts`, `secret-materialization.spec.ts`; live:
       `gateway.integration.spec.ts`, 3 of 3 on 2026-11-09).
@@ -471,7 +471,7 @@ API, cert-manager, SOPS with age, and External Secrets Operator.
 
 The 2026-09-13 clean-cluster failure (`AddressNotAssigned`,
 `InvalidCertificateRef`) and the certificate-first ordering are recorded in
-[ADR 0013: Issue the local TLS certificate before installing the Gateway](../../docs/domains/names-certificates/decisions/0013-local-tls-before-gateway.md).
+[Issue the local TLS certificate before installing the Gateway](../../docs/domains/names-certificates/decisions/0013-local-tls-before-gateway.md).
 The Istio CNI AppArmor deprecation warning did not cause this failure.
 
 - [x] Order local bootstrap explicitly: ready controllers, local CA/issuer setup,
@@ -500,7 +500,7 @@ The Istio CNI AppArmor deprecation warning did not cause this failure.
       handling them. Recovery is on demand, not a daemon: `ensureLocalTunnel`, which
       the platform and app commands call, restarts an exited tunnel once and never
       starts a duplicate
-      ([ADR 0060](../../docs/domains/local-environment/decisions/0060-tunnel-recovery-on-demand.md),
+      ([Recover the local tunnel on demand, not with a supervisor](../../docs/domains/local-environment/decisions/0060-tunnel-recovery-on-demand.md),
       `tunnel-ensure.spec.ts`, `tunnel-leader.spec.ts`). Live 2026-11-09 (#101):
       with the unrecorded leader and the ssh forward stopped, one tunnel came
       back and `https://kore.local:8443/api` returned 200.
@@ -531,7 +531,7 @@ The Istio CNI AppArmor deprecation warning did not cause this failure.
       and `sops-plaintext`).
 - [x] Reconciliation and certificate or Secret rotation do not require manual
       cluster changes. _Certificate re-issue and reconciliation are proven live.
-      Secret rotation (#110, ADR 0075): on 2026-11-09 an `up` from a second
+      Secret rotation (#110, [One owner for the token source; rotation rolls consumers](../../docs/domains/secrets/decisions/0075-token-source-has-one-owner-and-rotation-rolls-consumers.md)): on 2026-11-09 an `up` from a second
       checkout left the token source alone (reference 8/8 from both checkouts),
       and `kore secrets sync --rotate --yes` plus `kore local up` rolled
       `reference-api` onto the new token (reference 8/8)._
@@ -552,7 +552,7 @@ OPA into an identity issuer or a signature verifier.
       `kore app up` is the only owner of an application namespace: it applies the
       namespace with `istio.io/dataplane-mode: ambient`, and Helm no longer
       creates it. The Gatekeeper mesh-enrollment constraint audits the label
-      ([ADR 0025](../../docs/domains/mesh-security/decisions/0025-application-namespace-ambient-enrollment.md)).
+      ([Application namespaces are created and enrolled by `kore app up`](../../docs/domains/mesh-security/decisions/0025-application-namespace-ambient-enrollment.md)).
       Live-verified 2026-11-08 (mesh-enrollment audit 0). _`kore app down` still
       leaves the namespace._
 - [x] Require every workload to use a dedicated Kubernetes ServiceAccount.
@@ -564,7 +564,7 @@ OPA into an identity issuer or a signature verifier.
 - [x] Create Gatekeeper constraint templates and tests for identity, RBAC,
       privilege, resource, health-probe, Secret, mesh-enrollment, and retention rules.
       `mise run test-gatekeeper` runs the suites with pinned gator, locally and in CI
-      ([ADR 0017](../../docs/domains/policy/decisions/0017-gatekeeper-policy-families-audit-first.md)).
+      ([Gatekeeper policy families ship in audit mode, tested with gator](../../docs/domains/policy/decisions/0017-gatekeeper-policy-families-audit-first.md)).
 - [x] Deploy constraints in audit mode and define minimal explicit system namespace
       exemptions. The `kore-policy-templates` and `kore-policy-constraints`
       configuration releases install them in `dryrun`.
@@ -588,7 +588,7 @@ OPA into an identity issuer or a signature verifier.
       service.
 - [x] Deliver tested Rego as versioned OPA bundles. The chart carries the
       `bundles/v1` files and a spec fails if they drift; the dead `bundle.url` value
-      is gone ([ADR 0018](../../docs/domains/identity/decisions/0018-opa-bundle-chart-single-source.md)).
+      is gone ([Deploy the tested OPA bundle from the chart](../../docs/domains/identity/decisions/0018-opa-bundle-chart-single-source.md)).
 - [x] Configure OPA as an Istio external authorization provider without manual
       ConfigMap editing.
 - [x] Route one Layer 7 policy through an ambient waypoint and Istio `CUSTOM`
@@ -601,7 +601,7 @@ OPA into an identity issuer or a signature verifier.
       protected route fails closed while the authorizer is down and no pod serves a
       stale bundle, `identity` suite, 2026-11-09).
 - [x] Promote constraints individually from audit to enforcement only after the
-      platform complies (`kore policy record|promote|rollback`, PR #105, ADR 0072;
+      platform complies (`kore policy record|promote|rollback`, PR #105, [A repeatable constraint promotion and rollback procedure](../../docs/domains/policy/decisions/0072-constraint-promotion-procedure.md);
       PR #109 scoped workload identity to application namespaces so the platform
       complies). No committed constraint is promoted yet.
 
@@ -658,8 +658,8 @@ PostgreSQL claim backed locally by CloudNativePG.
       Kubernetes resources. Secret `update` is dropped, `clusters/status` is
       read-only, and PR #99 moves the Secret rules to their own ClusterRole bound
       only by a per-namespace RoleBinding that `kore app up` creates
-      ([ADR 0020](../../docs/domains/data-services/decisions/0020-postgresql-api-scoped-rbac-status-and-retention.md),
-      amended ADR 0061). Live 2026-11-09: the only binding is
+      ([Scope PostgreSQL API permissions, status, and retained-data discovery](../../docs/domains/data-services/decisions/0020-postgresql-api-scoped-rbac-status-and-retention.md),
+      amended [Discover retained volumes by storage class](../../docs/domains/data-protection/decisions/0061-retained-volumes-are-discovered-by-storage-class.md)). Live 2026-11-09: the only binding is
       `reference/crossplane-postgresql-secrets`, there is no ClusterRoleBinding to
       the Secret role, and `storage` passes 1 of 1.
 - [x] Normalize connection data into the documented Secret schema.
@@ -677,7 +677,7 @@ PostgreSQL claim backed locally by CloudNativePG.
 - [x] Define and test an explicit purge path.
 - [x] Implement a local export and restore proof before treating platform destroy as
       recoverable. `kore data export` and `kore data restore`
-      ([ADR 0029](../../docs/domains/data-protection/decisions/0029-local-export-and-restore.md)) cover the
+      ([Local export and restore of retained data](../../docs/domains/data-protection/decisions/0029-local-export-and-restore.md)) cover the
       CloudNativePG database only; export refuses while other retained volumes exist.
       Live round trip 2026-11-08, recorded in the third fresh-profile entry below.
 
@@ -714,7 +714,7 @@ policy telemetry with correlated local metrics, logs, and traces.
       metrics, Istio telemetry, and policy decision telemetry where appropriate.
       An `otel-agent` DaemonSet reads pod logs and kubelet stats, Istio traces go to
       the Collector through a mesh `Telemetry` resource, and OPA writes masked
-      console decision logs ([ADR 0019](../../docs/domains/telemetry/decisions/0019-telemetry-pipeline-wiring.md)).
+      console decision logs ([Wire telemetry as separate pipelines with bounded cardinality](../../docs/domains/telemetry/decisions/0019-telemetry-pipeline-wiring.md)).
 - [x] Enrich signals with cluster, environment, namespace, application,
       ServiceAccount, and workload identity attributes. Cluster and environment
       come from environment overlays.
@@ -730,7 +730,7 @@ test-promtool` unit-tests them. Alertmanager stays disabled locally.
 - [x] Define local retention and storage limits for every backend.
 - [x] Add synthetic telemetry tests for all three signals and their correlation
       (`platform.telemetry-proofs.spec.ts`, `apps/reference/src/server.test.ts`;
-      live `telemetry` suite 3 of 3, 2026-11-09, [ADR 0062](../../docs/domains/telemetry/decisions/0062-telemetry-proofs-and-mesh-identity.md)).
+      live `telemetry` suite 3 of 3, 2026-11-09, [Prove telemetry offline where possible, scrape ztunnel for mesh identity](../../docs/domains/telemetry/decisions/0062-telemetry-proofs-and-mesh-identity.md)).
 
 ### Exit Criteria
 
@@ -767,7 +767,7 @@ generation.
 - [x] Define one versioned readiness manifest listing every required controller,
       registry, trust policy, shared configuration release, platform API, endpoint, and
       health condition from Steps 7 through 11
-      (`infra/catalog/readiness.yaml`, `readiness-manifest.spec.ts`, ADR 0067).
+      (`infra/catalog/readiness.yaml`, `readiness-manifest.spec.ts`, [Platform readiness manifest, evidence, and the closing gate](../../docs/domains/catalog-engine/decisions/0067-platform-readiness-manifest-and-evidence.md)).
 - [x] Make bootstrap automation evaluate the manifest with bounded checks and write
       platform-owned, generation-specific readiness state only after every check passes
       (`readiness-gate.spec.ts`; `kore local up` converged live four times on
@@ -781,7 +781,7 @@ generation.
       readiness state is missing, closed, stale, or for another environment generation
       (gator `tests/applicationadmission.yaml`; `gate` suite 1 of 1). The suite
       sets a throwaway gate to `deny`; the platform's own gate is still audit-only
-      (ADR 0067).
+      ([Platform readiness manifest, evidence, and the closing gate](../../docs/domains/catalog-engine/decisions/0067-platform-readiness-manifest-and-evidence.md)).
 - [x] Prevent developer, build, pull-request, and ordinary deployment identities
       from modifying readiness state, namespace activation, admission configuration, or
       bootstrap-owned RBAC. Only protected bootstrap automation may open the gate
@@ -848,13 +848,13 @@ and negative tests.
       The password comes from a `secretKeyRef` to the Secret the contract's
       `passwordSecretRef` names, and readiness authenticates with SCRAM-SHA-256 and
       runs `SELECT 1` through a std-lib client
-      ([ADR 0024](../../docs/domains/data-services/decisions/0024-reference-app-database-access.md)).
+      ([Reference app database access and schema migration](../../docs/domains/data-services/decisions/0024-reference-app-database-access.md)).
       Live-verified 2026-11-08.
 - [x] Emit OpenTelemetry logs, metrics, and traces with stable service attributes.
 - [x] Add a route protected by native Istio policy and a route protected by OPA.
 - [x] Add database schema initialization or migration as an explicit, repeatable
       operation. A `pre-install,pre-upgrade` hook Job applies an append-only list
-      in one transaction under an advisory lock (ADR 0024). Live-verified on
+      in one transaction under an advisory lock ([Reference app database access and schema migration](../../docs/domains/data-services/decisions/0024-reference-app-database-access.md)). Live-verified on
       install and on the resume upgrade, which applied nothing new.
 - [x] Add smoke tests for HTTPS, persistence, Secret use, health, telemetry, mTLS,
       native authorization, and OPA authorization
@@ -1009,7 +1009,7 @@ failures have automated detection and recovery paths.
       and rejects provider-specific output.
 - [x] Add a second non-local environment schema and select its provider through an
       architectural decision
-      ([ADR 0012](../../docs/decisions/0012-environment-overlays-hold-provider-specifics.md)).
+      ([Keep provider specifics in environment overlays](../../docs/decisions/0012-environment-overlays-hold-provider-specifics.md)).
 - [ ] Define the provider OpenTofu stack for networking, identity, registry,
       Kubernetes, and other pre-cluster dependencies.
       _`infra/tofu/stacks/managed-example` validates offline with exact pins and no
@@ -1085,7 +1085,7 @@ keeping production-only scale and availability work explicitly scoped.
       platform and application data.
       _Objectives (`infra/catalog/recovery.yaml`) and the restore test are done: the
       `ops` live suite passed 1 of 1 on 2026-11-09 (restore 8.27s). There is no
-      schedule: ADR 0074 (PR #108) makes the RPO an objective and reports its
+      schedule: [Report backup freshness against the recovery point objective](../../docs/domains/data-protection/decisions/0074-backup-freshness-row.md) (PR #108) makes the RPO an objective and reports its
       freshness in `platform status`. The managed backup target is undecided._
 - [x] Validate CRD conversion and rollback behavior before controller upgrades
       (`ops/crd-compat.spec.ts`, 10 tests; `crd-render.spec.ts`).
@@ -1103,7 +1103,7 @@ keeping production-only scale and availability work explicitly scoped.
       identity incident response (`docs/operations/trust-and-rotation.md`).
 - [x] Document policy change review, audit-to-enforce promotion, rollback, and
       emergency exemption procedures (`docs/operations/policy-changes.md`;
-      `kore policy` commands, PR #105, ADR 0072).
+      `kore policy` commands, PR #105, [A repeatable constraint promotion and rollback procedure](../../docs/domains/policy/decisions/0072-constraint-promotion-procedure.md)).
 - [x] Define resource budgets and capacity warnings for the local profile
       (`docs/operations/resource-budgets.md`; `operations-docs.integration.spec.ts`
       passed 2 of 2 in the `docs` live suite, 2026-11-09).
@@ -1124,7 +1124,7 @@ keeping production-only scale and availability work explicitly scoped.
 - [x] Policy and identity changes have tested rollback procedures.
       _Policy: the `policy` live suite promoted `kore-workload-identity`, saw a
       default-ServiceAccount workload rejected, rolled back, and saw it admitted
-      (2026-11-09, ADR 0072). Identity: `kore signer swap-key` (#107) replaces the
+      (2026-11-09, [A repeatable constraint promotion and rollback procedure](../../docs/domains/policy/decisions/0072-constraint-promotion-procedure.md)). Identity: `kore signer swap-key` (#107) replaces the
       trusted key, and the `signer` suite proves the old key denied and the new key
       admitted. Token rotation (#110) rolls its consumers. OPA bundle rollback has
       no live test._
@@ -1168,7 +1168,7 @@ explain what is missing. Changes:
   3. A killed mutation leaves a stale environment lock with no recovery path.
   4. The local Cosign private key is generated with an empty password. It is
      gitignored, but it is still plaintext key material at rest. Decision: keep it
-     in a cluster Secret through Cosign's `k8s://` reference (ADR 0015).
+     in a cluster Secret through Cosign's `k8s://` reference ([Deliver locally signed images by digest into the local cluster](../../docs/domains/images/decisions/0015-local-signed-image-delivery.md)).
 - Conflict to resolve: Step 7's "no shared composition installed" exit criterion
   conflicts with the `core` phase installing `kore-postgresql-api` and the OPA
   authorizer during bootstrap.
@@ -1185,7 +1185,7 @@ test-first, on its own worktree branch, and merged back after review.
 - [x] Detect and recover a stale environment lock left by a killed run, without
       ever breaking a lock held by a live process.
 - [x] Keep the local Cosign private key off disk in plaintext, and record the
-      decision in ADR 0015.
+      decision in [Deliver locally signed images by digest into the local cluster](../../docs/domains/images/decisions/0015-local-signed-image-delivery.md).
 - [x] Select and pin the latest Sigstore Policy Controller; add it to the
       component catalog, version catalog, compatibility matrix, and release graph
       as a bootstrap release with no `ClusterImagePolicy` enforcement yet.
@@ -1230,7 +1230,7 @@ fixed test-first on the way:
 Live evidence (`.kore/live-bootstrap-2026-11-08-fresh3f.log`):
 
 - **Bootstrap scope:** the PostgreSQL XRD and `opa-authorizer` installed only in
-  the configuration phase (ADR 0027).
+  the configuration phase ([Bootstrap installs controllers and image trust only](../../docs/domains/catalog-engine/decisions/0027-bootstrap-installs-controllers-and-image-trust-only.md)).
 - **Image policy:** `kore-platform-images` reports `Ready`, and the public Secret
   holds only `cosign.pub`.
 - **Claims:** every claim is labelled `Delete` except the reference database,
@@ -1275,13 +1275,13 @@ subject.
   Functions report Installed and Healthy with `@sha256` packages, and the app
   and its database stay healthy.
 - **Managed mirror (#58,
-  [ADR 0044](../../docs/domains/images/decisions/0044-managed-platform-images-from-the-mirror.md)).**
+  [Managed platform images from the mirror](../../docs/domains/images/decisions/0044-managed-platform-images-from-the-mirror.md)).**
   managed-example pulls every approved image from
   `ghcr.io/corekraft/kore/mirror/*` at the approved digest. `kore validate`
   rejects any missing or drifted rewrite. The real `v0.3.1` and `v0.3.2` locks
   pass `--platform-image-lock`. Releases `v0.3.1` and `v0.3.2` mirrored and
   signed all approved images.
-- **Fail-fast probe (#62, ADR 0035).** A throwaway branch set opa-authorizer's
+- **Fail-fast probe (#62, [Fail-fast readiness diagnosis](../../docs/domains/catalog-engine/decisions/0035-fail-fast-readiness-diagnosis.md)).** A throwaway branch set opa-authorizer's
   memory to 4Mi. The runs went as follows:
   - Before #62, the pod stuck in `ContainerCreating` with
     `FailedCreatePodSandBox` events. Kore waited out Helm's 10 minutes with an
@@ -1396,7 +1396,7 @@ The user decided four open questions:
    bound to an exact protected GitHub Actions workflow identity (OIDC issuer
    `https://token.actions.githubusercontent.com`, an exact release workflow on
    protected tags). Local keeps the local key as an environment-specific exception
-   (ADR 0015). The user confirmed exact identities: each accepted release tag is
+   ([Deliver locally signed images by digest into the local cluster](../../docs/domains/images/decisions/0015-local-signed-image-delivery.md)). The user confirmed exact identities: each accepted release tag is
    listed as its own reviewed subject, with no tag pattern.
 3. **SOPS recipients (Step 8):** local gets its own age recipient, separate from
    managed environments. The user generates the key and supplies only the public
@@ -1408,7 +1408,7 @@ The user decided four open questions:
 ### 2026-11-08 parallel offline implementation
 
 Six parallel sessions closed offline items in Steps 7 through 11 and 14 (branch
-`feat/plan-open-items`, ADRs 0016 through 0021). No cluster was used, so every
+`feat/plan-open-items`, [One set of readiness checks for waits and status](../../docs/domains/catalog-engine/decisions/0016-release-readiness-checks-drive-wait-and-status.md), [Gatekeeper policy families ship in audit mode, tested with gator](../../docs/domains/policy/decisions/0017-gatekeeper-policy-families-audit-first.md), [Deploy the tested OPA bundle from the chart](../../docs/domains/identity/decisions/0018-opa-bundle-chart-single-source.md), [Wire telemetry as separate pipelines with bounded cardinality](../../docs/domains/telemetry/decisions/0019-telemetry-pipeline-wiring.md), [Scope PostgreSQL API permissions, status, and retained-data discovery](../../docs/domains/data-services/decisions/0020-postgresql-api-scoped-rbac-status-and-retention.md) and [Render for portability and redact rendered output](../../docs/domains/catalog-engine/decisions/0021-render-redaction-and-portability-rendering.md)). No cluster was used, so every
 live exit criterion stays open. Merging them found two defects, both fixed
 test-first: the telemetry config release had no readiness check, which the new
 mandatory-readiness rule rejected; and every OTLP endpoint named a Collector
@@ -1453,7 +1453,7 @@ agent DaemonSet is named `otel-agent-agent`. Evidence:
 ### 2026-11-08 second parallel offline implementation
 
 Seven parallel sessions closed offline items (branch `feat/plan-open-items-2`,
-ADRs 0023 through 0025). No cluster was used. Changes: Collector component
+[Crossplane Functions are their own release with readiness checks](../../docs/domains/catalog-engine/decisions/0023-crossplane-functions-own-release-and-readiness.md), [Reference app database access and schema migration](../../docs/domains/data-services/decisions/0024-reference-app-database-access.md) and [Application namespaces are created and enrolled by `kore app up`](../../docs/domains/mesh-security/decisions/0025-application-namespace-ambient-enrollment.md)). No cluster was used. Changes: Collector component
 renames (the `otlp` receiver keeps its name) and OpenTelemetry Operator resource
 bounds; `cosign.pub` no longer lands in the caller's directory; `kore trust
 install` skips `mkcert -install` on macOS when `security verify-cert` already
@@ -1473,7 +1473,7 @@ A principles review of the merge found three defects, fixed before commit:
 - The ambient namespace label enrolled the CloudNativePG pods under a
   namespace-wide `STRICT` `PeerAuthentication`, which the out-of-mesh operator
   could not reach. The composition labels database pods
-  `istio.io/dataplane-mode: none`, and `STRICT` is scoped to the app (ADR 0025).
+  `istio.io/dataplane-mode: none`, and `STRICT` is scoped to the app ([Application namespaces are created and enrolled by `kore app up`](../../docs/domains/mesh-security/decisions/0025-application-namespace-ambient-enrollment.md)).
 - The frontend received the database password; now only the API does.
 
 ### 2026-11-08 second fresh-profile live bootstrap
@@ -1560,7 +1560,7 @@ lifecycle (#82, #83, #87, #92 through #96).
 Ticked 77 of 122 open items: Step 6 (1), Step 8 (11), Step 9 (15), Step 10 (7),
 Step 11 (7), the gate (8), Step 12 (8), Step 13 (5), Step 14 (5), and Step 15 (10).
 Stale text fixed: the Step 8 tunnel is recovered on
-demand, not supervised (ADR 0060); Step 10 export and restore exist; Step 12's
+demand, not supervised ([Recover the local tunnel on demand, not with a supervisor](../../docs/domains/local-environment/decisions/0060-tunnel-recovery-on-demand.md)); Step 10 export and restore exist; Step 12's
 invalid-workload case is `reference-negative.spec.ts`; Step 13 resume skips
 unchanged releases; Step 15's documentation exists under `docs/operations` and
 `docs/guides`. PR #103 settled the open tag-only question: Policy Controller
@@ -1581,7 +1581,7 @@ Docker VM's total memory is read once. A run names its platform, `linux` or
 `darwin`, and any other platform is refused before anything is read. A run reports the median and peak per metric, the VM
 headroom at the median and peak memory, and any load at or above the ceiling
 during the run. `footprintBaseline` is the mean of the run medians with the
-spread (gap between run medians as a percentage of the baseline, as in plan 13).
+spread (gap between run medians as a percentage of the baseline, as in the [agentgateway Ingress Plan](13-agentgateway-ingress.md)).
 
 Run it several times with `KORE_RUN_LIVE=1 npm --prefix tools/kore run
 test:live:footprint`, then record the date, host, VM size, method values,
@@ -1606,7 +1606,7 @@ The baseline is about 5.9 GiB of the 11.9 GiB Docker VM, with half the VM free.
 Baseline and spread are computed from the two recorded run medians. The spec
 reports totals for the k3d server container, not a per-component breakdown, and
 swap sits near 4.8 GiB during the runs. No headroom threshold is set here: that
-is the owner's call (plan 15, Parked Owner Questions). The Next footprint (plan
+is the owner's call (the [Next Horizon: Services as First-Class Objects Plan](15-next-horizon.md), Parked Owner Questions). The Next footprint (plan
 15 Step 7) is measured against this baseline.
 
 #### kore-agents (Linux) baseline, recorded 2026-11-22 on #1756
@@ -1642,16 +1642,16 @@ comparable with the Mac figures above: different host, VM size and swap.
 Update this table when a step begins or completes. Link implementation commits,
 test evidence, and architectural decisions from the evidence column.
 
-| Step                                                               | Status                                                                                                                                           | Evidence                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 6. Repository and local cluster foundation                         | Complete; live lifecycle validated                                                                                                               | `tools/kore` TypeScript CLI, updated catalogs and local environment, 37 unit tests, catalog/OPA validation, direct `kore validate` and `cluster status`, and live Minikube create/inspect/stop/resume integration on Kubernetes 1.37.0                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| 7. Bootstrap registry, image trust, controllers, and CRD ownership | Controllers live-validated on the previous pins; upgraded pins and Sigstore Policy Controller validated offline only; trust closure remains open | Live rollout was recorded on Gateway API 1.6.2, cert-manager 1.21.2, Crossplane 2.4.0, Gatekeeper 3.23.1, Istio 1.30.4, External Secrets 2.10.0, and CloudNativePG chart 0.29.0. PR #9 upgraded them (see `infra/catalog/compatibility.md`) and added Sigstore Policy Controller 0.10.8 with no enforcement; the fresh-profile live bootstrap is pending. The local signing key now lives in a cluster Secret ([ADR 0015](../../docs/domains/images/decisions/0015-local-signed-image-delivery.md)). Release automation authority, Sigstore admission, and seed-closure evidence remain open.                                                                                                                                                                                                                                         |
-| 8. Networking, certificates, and secrets                           | TLS, Gateway listener, and local HTTPS forwarding live-validated on the existing profile; fresh-cluster validation pending                       | `platform up` completed after migrating the existing Certificate out of the old Helm release ([ADR 0013](../../docs/domains/names-certificates/decisions/0013-local-tls-before-gateway.md)). Certificate readiness and renewal metadata were verified; the managed Gateway returns HTTPS responses through the interactive Minikube tunnel. A chart-managed Istio ALLOW policy now exempts only the named Gateway on its HTTPS listener port (8443 locally, 443 in the base chart) from the `kore-system` default deny. `/api` returns 200 with database readiness; `/` returns the reference API's expected 404. Repeat on a fresh profile and validate managed detached tunnel privilege handling.                                                                                                                                              |
-| 9. Workload identity, application image trust, and policy          | Local ambient authorization and signed workload live-validated; admission and external signing remain open                                       | `reference-api` Service waypoint and `targetRefs` policies report `WaypointAccepted`; Istio L4 policy requires waypoint identity, and Istio L7 ALLOW checks the frontend principal. OPA requires `x-kore-authenticated-role`; live HTTPS tests return 403 for unauthenticated and caller-forged `x-kore-role` requests, and 200 for the valid app Bearer token. Direct Pod-IP bypass is rejected. Captured Istio 1.30 ambient ExtAuthz input omits source/destination principals, so identity is enforced natively before OPA ([ADR 0014](../../docs/domains/identity/decisions/0014-native-identity-before-opa.md)). The deployed digest was verified with the local Cosign public key; its local signing config has no Rekor service. OPA principal context, Sigstore admission, and release automation remain open. |
-| 10. Storage and PostgreSQL platform API                            | Partly implemented; live validation pending                                                                                                      | StorageClasses, immediate Minikube binding, `PostgreSQLInstance` XRD/composition, and the `cluster destroy` retention guard. Open: Secret-scoped Crossplane RBAC, claim status propagation, fail-closed retained-data discovery, and export/restore (not started).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| 11. Observability                                                  | Backends installed and live-validated; pipeline wiring incomplete                                                                                | Prometheus, Loki, Tempo, Grafana, and OTLP Collector ready on `kore-local`. 2026-11-07 code review found the Collector metrics export unscraped, the dashboard and alert rules not installed, no Kubernetes, Istio, or OPA telemetry sources, and status blind to workload health. Synthetic correlation is tested only at the app level.                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| Platform bootstrap completion gate                                 | Not started                                                                                                                                      | Readiness manifest, protected gate ownership, cluster-side pre-bootstrap rejection, and complete prerequisite evidence remain open                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| 12. Reference application                                          | Local workload and authorization flow live-validated                                                                                             | Two Node workloads, resource/workload charts, Dockerfile, and policy paths; live HTTPS `/api/protected` returns 403 without authentication or with a forged `x-kore-role`, and 200 with the valid app Bearer token. The API waypoint denies direct Pod-IP bypass. The root path remains unimplemented and returns 404. Kore now pulls the exact immutable digest into Minikube before deploying with `imagePullPolicy: Never`.                                                                                                                                                                                                                                                                                                                                                                                         |
-| 13. Complete lifecycle orchestration                               | Commands implemented; trust and resume gaps open; live validation pending                                                                        | Platform/app command phases, environment lock, journal with interrupted-operation detection, explicit contexts and confirmations. Open: admission gate ownership, release-automation image lock, stale-lock recovery, failed-attempt cleanup, and the clean-machine end-to-end test.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| 14. Portability and resilience validation                          | Offline portability checks only                                                                                                                  | `kore validate --environment managed-example`, environment-selected overlays, application overlay rejection, `tools/kore/src/diagnostics/portability.spec.ts`, `tools/kore/src/config/config.spec.ts`. Missing: chart rendering against common values, CI validation of `managed-example`, OpenTofu stack, managed PostgreSQL composition, provider IAM, and every live and resilience test.                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| 15. Operational hardening and release                              | Not started                                                                                                                                      |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| Step                                                               | Status                                                                                                                                           | Evidence                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 6. Repository and local cluster foundation                         | Complete; live lifecycle validated                                                                                                               | `tools/kore` TypeScript CLI, updated catalogs and local environment, 37 unit tests, catalog/OPA validation, direct `kore validate` and `cluster status`, and live Minikube create/inspect/stop/resume integration on Kubernetes 1.37.0                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| 7. Bootstrap registry, image trust, controllers, and CRD ownership | Controllers live-validated on the previous pins; upgraded pins and Sigstore Policy Controller validated offline only; trust closure remains open | Live rollout was recorded on Gateway API 1.6.2, cert-manager 1.21.2, Crossplane 2.4.0, Gatekeeper 3.23.1, Istio 1.30.4, External Secrets 2.10.0, and CloudNativePG chart 0.29.0. PR #9 upgraded them (see `infra/catalog/compatibility.md`) and added Sigstore Policy Controller 0.10.8 with no enforcement; the fresh-profile live bootstrap is pending. The local signing key now lives in a cluster Secret ([Deliver locally signed images by digest into the local cluster](../../docs/domains/images/decisions/0015-local-signed-image-delivery.md)). Release automation authority, Sigstore admission, and seed-closure evidence remain open.                                                                                                                                                                                                         |
+| 8. Networking, certificates, and secrets                           | TLS, Gateway listener, and local HTTPS forwarding live-validated on the existing profile; fresh-cluster validation pending                       | `platform up` completed after migrating the existing Certificate out of the old Helm release ([Issue the local TLS certificate before installing the Gateway](../../docs/domains/names-certificates/decisions/0013-local-tls-before-gateway.md)). Certificate readiness and renewal metadata were verified; the managed Gateway returns HTTPS responses through the interactive Minikube tunnel. A chart-managed Istio ALLOW policy now exempts only the named Gateway on its HTTPS listener port (8443 locally, 443 in the base chart) from the `kore-system` default deny. `/api` returns 200 with database readiness; `/` returns the reference API's expected 404. Repeat on a fresh profile and validate managed detached tunnel privilege handling.                                                                                                   |
+| 9. Workload identity, application image trust, and policy          | Local ambient authorization and signed workload live-validated; admission and external signing remain open                                       | `reference-api` Service waypoint and `targetRefs` policies report `WaypointAccepted`; Istio L4 policy requires waypoint identity, and Istio L7 ALLOW checks the frontend principal. OPA requires `x-kore-authenticated-role`; live HTTPS tests return 403 for unauthenticated and caller-forged `x-kore-role` requests, and 200 for the valid app Bearer token. Direct Pod-IP bypass is rejected. Captured Istio 1.30 ambient ExtAuthz input omits source/destination principals, so identity is enforced natively before OPA ([Enforce workload identity natively before OPA](../../docs/domains/identity/decisions/0014-native-identity-before-opa.md)). The deployed digest was verified with the local Cosign public key; its local signing config has no Rekor service. OPA principal context, Sigstore admission, and release automation remain open. |
+| 10. Storage and PostgreSQL platform API                            | Partly implemented; live validation pending                                                                                                      | StorageClasses, immediate Minikube binding, `PostgreSQLInstance` XRD/composition, and the `cluster destroy` retention guard. Open: Secret-scoped Crossplane RBAC, claim status propagation, fail-closed retained-data discovery, and export/restore (not started).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| 11. Observability                                                  | Backends installed and live-validated; pipeline wiring incomplete                                                                                | Prometheus, Loki, Tempo, Grafana, and OTLP Collector ready on `kore-local`. 2026-11-07 code review found the Collector metrics export unscraped, the dashboard and alert rules not installed, no Kubernetes, Istio, or OPA telemetry sources, and status blind to workload health. Synthetic correlation is tested only at the app level.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| Platform bootstrap completion gate                                 | Not started                                                                                                                                      | Readiness manifest, protected gate ownership, cluster-side pre-bootstrap rejection, and complete prerequisite evidence remain open                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| 12. Reference application                                          | Local workload and authorization flow live-validated                                                                                             | Two Node workloads, resource/workload charts, Dockerfile, and policy paths; live HTTPS `/api/protected` returns 403 without authentication or with a forged `x-kore-role`, and 200 with the valid app Bearer token. The API waypoint denies direct Pod-IP bypass. The root path remains unimplemented and returns 404. Kore now pulls the exact immutable digest into Minikube before deploying with `imagePullPolicy: Never`.                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| 13. Complete lifecycle orchestration                               | Commands implemented; trust and resume gaps open; live validation pending                                                                        | Platform/app command phases, environment lock, journal with interrupted-operation detection, explicit contexts and confirmations. Open: admission gate ownership, release-automation image lock, stale-lock recovery, failed-attempt cleanup, and the clean-machine end-to-end test.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| 14. Portability and resilience validation                          | Offline portability checks only                                                                                                                  | `kore validate --environment managed-example`, environment-selected overlays, application overlay rejection, `tools/kore/src/diagnostics/portability.spec.ts`, `tools/kore/src/config/config.spec.ts`. Missing: chart rendering against common values, CI validation of `managed-example`, OpenTofu stack, managed PostgreSQL composition, provider IAM, and every live and resilience test.                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| 15. Operational hardening and release                              | Not started                                                                                                                                      |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |

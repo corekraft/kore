@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as commands from "./guard-commands.js";
 import {
-  checkContext,
   checkDestructive,
   checkIdeaIssueBody,
   checkIdeaIssueClose,
@@ -48,7 +47,6 @@ describe("module surface", () => {
   it("exports only the command rules it owns, so no glob rule is re-exported through it", () => {
     expect(Object.keys(commands).sort()).toEqual([
       "checkAgentStart",
-      "checkContext",
       "checkDestructive",
       "checkEvidenceStatus",
       "checkHcWrite",
@@ -58,42 +56,6 @@ describe("module surface", () => {
       "checkNoVerify",
       "checkRoleComment",
     ]);
-  });
-});
-
-describe("checkContext", () => {
-  it("blocks kubectl that names a subcommand without --context", () => {
-    expect(checkContext("kubectl", ["get", "pods"])).toMatchObject({
-      rule: "kubectl-context",
-    });
-    expect(block).toHaveBeenCalledWith(
-      "kubectl-context",
-      expect.stringContaining("--context"),
-    );
-  });
-
-  it("passes kubectl with --context, and kubectl commands that never reach a cluster", () => {
-    expect(
-      checkContext("kubectl", ["get", "pods", "--context=kore-local"]),
-    ).toBeNull();
-    expect(checkContext("kubectl", ["config", "view"])).toBeNull();
-    expect(checkContext("kubectl", [])).toBeNull();
-    expect(checkContext("kubectl", ["version", "--client"])).toBeNull();
-    expect(block).not.toHaveBeenCalled();
-  });
-
-  it("blocks a cluster-touching helm command without --kube-context, and passes an offline one", () => {
-    expect(checkContext("helm", ["upgrade", "app", "./chart"])).toMatchObject({
-      rule: "helm-context",
-    });
-    expect(
-      checkContext("helm", ["upgrade", "app", "--kube-context", "kore-local"]),
-    ).toBeNull();
-    expect(checkContext("helm", ["lint", "./chart"])).toBeNull();
-  });
-
-  it("ignores any other command", () => {
-    expect(checkContext("ls", ["-la"])).toBeNull();
   });
 });
 

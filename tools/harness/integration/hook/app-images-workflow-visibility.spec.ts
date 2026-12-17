@@ -13,18 +13,21 @@ afterEach(removeStepRoots);
 const CHECK = "Check each image name's visibility before any registry write";
 const LOGIN = "Log in to the registry";
 const REGISTRY_WRITES = [
-  "Build and push each image by digest, with no tag",
+  "Push each image tar file by digest, with no tag",
   "Sign each image digest, keylessly",
   "Attest each image with its three predicates",
   "Apply the version tag after signing",
 ];
 const CALLER = "corekraft/kore";
+const SCAN_STEP =
+  "Read the plaintext-scan value from the vps overlay at the platform commit the caller pinned";
 
 interface Name {
   readonly name: string;
   readonly token: string;
   readonly tags: string;
   readonly anonymous: string;
+  readonly visibility?: "public";
 }
 
 const pkg = (
@@ -76,6 +79,7 @@ function checkRun(
   visibility: string,
   names: readonly Name[],
   repo: string = CALLER,
+  plaintextScan: string = "true",
 ): StepRun {
   return runStep(body, CHECK, {
     env: (root) => ({
@@ -84,6 +88,7 @@ function checkRun(
       GITHUB_TOKEN: "github-token",
       GITHUB_REPOSITORY: repo,
       REPO: repo,
+      PLAINTEXT_SCAN: plaintextScan,
     }),
     stubs: {
       gh: `echo "$*" >> "$(dirname "$0")/../gh-calls"\necho "GH_TOKEN=$GH_TOKEN" >> "$(dirname "$0")/../gh-calls"\n${visibility}`,
@@ -94,7 +99,10 @@ function checkRun(
       writeFileSync(
         join(root, "out", "images.ndjson"),
         names
-          .map((entry) => `${JSON.stringify({ name: entry.name })}\n`)
+          .map(
+            (entry) =>
+              `${JSON.stringify({ name: entry.name, visibility: entry.visibility })}\n`,
+          )
           .join(""),
       );
       writeFileSync(
@@ -249,9 +257,59 @@ describe("the app-images workflow stops when it cannot read the caller's visibil
   });
 });
 
-describe("the app-images workflow runs the visibility check before any registry write", () => {
-  it("puts the check before the log-in step and every registry write", async () => {
+describe("the app-images workflow skips the visibility check for an image that declares public", () => {
+  it("skips the registry check for a public image that would pull anonymously, and still checks each private image", async () => {
+    const result = checkRun(await text(), PUBLIC, [
+      { ...pkg("frontend", { anonymous: "200" }), visibility: "public" },
+      pkg("api"),
+    ]);
+    expect(result.status).toBe(0);
+    const calls = linesOf(result, "calls").join("\n");
+    expect(calls).toContain("corekraft/kore/api/tags/list");
+    expect(calls).not.toContain("corekraft/kore/frontend");
+  });
+});
+
+describe("the app-images workflow lets a public image through and leaves its plaintext scan to kore eval", () => {
+  it.each([
+    ["the scan is false, in a public repository", PUBLIC, "false"],
+    ["the scan is false, in a private repository", PRIVATE, "false"],
+    ["the scan value is empty", PUBLIC, ""],
+  ])(
+    "names the image and the scan, stops nothing, and makes no registry request when %s",
+    async (_case, visibility, scan) => {
+      const result = checkRun(
+        await text(),
+        visibility,
+        [{ ...pkg("frontend"), visibility: "public" }],
+        CALLER,
+        scan,
+      );
+      expect(result.status).toBe(0);
+      expect(result.stdout).toContain("frontend");
+      expect(result.stdout).toContain("plaintext scan");
+      expect(result.stdout).toContain("app-repository-plaintext-scan");
+      expect(result.stdout).toContain(
+        "infra/environments/vps/environment.yaml",
+      );
+      expect(result.stdout).toContain("kore eval");
+      expect(linesOf(result, "calls")).toEqual([]);
+      expect(linesOf(result, "gh-calls").join("\n")).not.toContain("packages");
+    },
+  );
+
+  it("reads the scan before the visibility check, and passes its output into the check", async () => {
     const body = await text();
+    expect(body.indexOf(SCAN_STEP)).toBeLessThan(body.indexOf(CHECK));
+    expect(stepText(body, CHECK)).toContain(
+      "PLAINTEXT_SCAN: ${{ steps.scan.outputs.plaintext_scan }}",
+    );
+  });
+});
+
+describe("the app-images workflow runs the visibility check before any registry write", () => {
+  it("puts the check before the log-in step of the sign job and every registry write", async () => {
+    const body = (await text()).split("\n  sign:\n")[1] ?? "";
     const check = body.indexOf(CHECK);
     expect(check).toBeGreaterThan(0);
     expect(check).toBeLessThan(body.indexOf(LOGIN));

@@ -40,6 +40,10 @@
     {
       "registry-revert-keep": false,
       "app-repository-plaintext-scan": false,
+      "app-eval-identity-source": false,
+      "app-eval-published-range": false,
+      "image-scan-report": false,
+      "sealed-secrets": false,
       "agentgateway-mesh-enrollment": false,
       "autoscaling-defaults": false,
       "gateway-class-change-release": false,
@@ -56,6 +60,8 @@
       "service-probes": false,
       "platform-organization-service-apis": false,
       "service-slo-field": false,
+      "service-secrets-field": false,
+      "golden-path-service-env-secrets": false,
       "platform-argocd-delivery": false,
       "suborg-tenancy": false,
       "suborg-network-policy": false,
@@ -72,9 +78,11 @@
       "drift-listing-mappings": false,
       "platform-shared-gateway": false,
       "service-listener-sets": false,
+      "external-gateway-static-listener": false,
       "external-gateway": false,
       "external-gateway-limits": false,
       "external-gateway-suborg-routes": false,
+      "platform-secrets-namespace-condition": false,
       "external-dns": false,
       "openbao": false,
       "database-backups": false,
@@ -112,6 +120,7 @@
       "app-delivery": false,
       "app-image-trust": false,
       "shadow-migration": false,
+      "flag-service": false,
       "app-sizing": false,
       "policy-inventory": false,
       "platform-release-failure-logs": false,
@@ -168,6 +177,10 @@
         ],
       "openbao":
         ["infra/environments/managed-example/values/mirror/openbao.yaml"],
+      "sealed-secrets":
+        [
+          "infra/environments/managed-example/values/mirror/sealed-secrets.yaml"
+        ],
       "external-secrets":
         [
           "infra/environments/managed-example/values/mirror/external-secrets.yaml"

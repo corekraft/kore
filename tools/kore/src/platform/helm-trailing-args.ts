@@ -3,8 +3,10 @@ import {
   alertForwardingHelmArgs,
   applicationImageArgs,
   dashboardSidecarHelmArgs,
+  featureEnabled,
   keycloakOperatorProbeHelmArgs,
   prometheusPortalHelmArgs,
+  probeAlertHelmArgs,
   probeTargetHelmArgs,
   registeredServiceHelmArgs,
   suborgDeliveryArgs,
@@ -15,7 +17,11 @@ import {
 import { backupFactsHelmArgs } from "./backup-facts-values.js";
 import { canaryProberHelmArgs } from "./canary-prober-values.js";
 import { goldenPathArgs } from "./golden-path-args.js";
+import { appliesTo } from "./golden-path-delivery-app-migrations.js";
 import { platformChartArgs } from "./platform-chart-args.js";
+
+const appEnvRecordFilterFlag = "app-env-record-filter";
+const observabilityRecordFilterFlag = "observability-record-filter";
 
 export function trailingArgs(
   repository: Repository,
@@ -52,12 +58,27 @@ function alertAndServiceArgs(
       component.name,
       deliveredServiceRecords(repository),
     ),
+    ...probeAlertHelmArgs(
+      repository.environment,
+      component.name,
+      deliveredServiceRecords(repository),
+    ),
   ];
 }
 
 function deliveredServiceRecords(repository: Repository): ServiceRecord[] {
   const records = repository.serviceRecords ?? [];
-  return repository.environment.features?.["undercurrent-delivery"] === true
-    ? [...records]
-    : records.filter(({ name }) => name !== "undercurrent");
+  const delivered =
+    repository.environment.features?.["undercurrent-delivery"] === true
+      ? [...records]
+      : records.filter(({ name }) => name !== "undercurrent");
+  const recordFilterOn =
+    featureEnabled(repository.environment, appEnvRecordFilterFlag) &&
+    featureEnabled(repository.environment, observabilityRecordFilterFlag);
+  if (!recordFilterOn) {
+    return delivered;
+  }
+  return delivered.filter(({ environments }) =>
+    appliesTo({ environments }, repository.environment.name),
+  );
 }

@@ -65,6 +65,56 @@ describe("renderOutput shows one run's output in a fenced block", () => {
   });
 });
 
+describe("renderOutput cuts each line past a width it is given, with a note of the cut", () => {
+  const WIDTH = 500;
+
+  it("keeps a line within the width whole", () => {
+    const line = "y".repeat(WIDTH);
+    expect(renderOutput(`${line}\n`, WIDTH)).toBe("```text\n" + line + "\n```");
+  });
+
+  it("cuts a longer line to the width and ends it with the number of characters cut", () => {
+    const kept = "y".repeat(WIDTH);
+    expect(renderOutput(`${"y".repeat(WIDTH + 7)}\n`, WIDTH)).toBe(
+      `\`\`\`text\n${kept} [cut 7 characters]\n\`\`\``,
+    );
+  });
+
+  it("counts each emoji as one character, so a cut never splits one in two", () => {
+    const kept = "😀".repeat(WIDTH);
+    expect(renderOutput(`${"😀".repeat(WIDTH + 2)}\n`, WIDTH)).toBe(
+      `\`\`\`text\n${kept} [cut 2 characters]\n\`\`\``,
+    );
+  });
+
+  it("cuts a long line in the collapsed full output too, so no line of the body is past the width", () => {
+    const note = ` [cut ${100_000 - WIDTH} characters]`;
+    const rest = Array.from({ length: 60 }, () => "short").join("\n");
+    const rendered = renderOutput(`${"z".repeat(100_000)}\n${rest}\n`, WIDTH);
+    expect(rendered).toContain("<summary>Full output, 61 lines</summary>");
+    expect(rendered).toContain(`${"z".repeat(WIDTH)}${note}`);
+    expect(
+      rendered.split("\n").every((line) => line.length <= WIDTH + note.length),
+    ).toBe(true);
+  });
+
+  it("cuts by the visible characters, so terminal color codes do not count toward the width", () => {
+    const visible = "w".repeat(WIDTH + 3);
+    expect(renderOutput(`\u001b[31m${visible}\u001b[39m\n`, WIDTH)).toBe(
+      `\`\`\`text\n${"w".repeat(WIDTH)} [cut 3 characters]\n\`\`\``,
+    );
+  });
+
+  it("leaves a long line whole when no width is given, as the Run part shows it", () => {
+    const line = "v".repeat(WIDTH + 3);
+    expect(renderOutput(`${line}\n`)).toBe("```text\n" + line + "\n```");
+  });
+
+  it("says so when the run printed nothing, with a width too", () => {
+    expect(renderOutput("", WIDTH)).toBe("(no output)");
+  });
+});
+
 describe("inlineCode quotes a command in Markdown", () => {
   it("wraps plain text in one backtick", () => {
     expect(inlineCode("npm test")).toBe("`npm test`");

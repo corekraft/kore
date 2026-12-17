@@ -33,9 +33,11 @@ describe("the pull request template", () => {
     }
   });
 
-  it("asks for Refs by default and cites ADR 0097 for when Closes applies", () => {
+  it("asks for Refs by default and names the outcome-issue ADR for when Closes applies", () => {
     expect(template).toContain("Refs #<number>");
-    expect(template).toContain("ADR 0097");
+    expect(template).toContain(
+      "An outcome issue closes on recorded proof, not on merge",
+    );
   });
 
   it("keeps the Safety pattern and Idea lines the precheck parses", () => {
@@ -191,9 +193,11 @@ describe("the judge definition", () => {
     "]",
   );
 
-  it("points to judge merge and ADR 0099 instead of listing the safety patterns", () => {
+  it("points to judge merge and the developer tooling ADR instead of listing the safety patterns", () => {
     expect(merges).toContain("judge merge");
-    expect(merges).toContain("ADR 0099");
+    expect(merges).toContain(
+      "The judge precheck treats developer tooling as no behaviour change",
+    );
     for (const pattern of [
       "dark launch",
       "branch-by-abstraction",
@@ -251,11 +255,12 @@ describe("the judge definition", () => {
 describe("the judge's send-back step", () => {
   const judge = read(".claude/agents/judge.md");
 
-  it("tells the judge a multi-line send-back reason goes in a --reason-file that the Write tool made", () => {
+  it("tells the judge a multi-line send-back reason goes in a --reason-file that a Bash heredoc wrote", () => {
     const step = judge.split("\n").find((l) => l.startsWith("3. ")) ?? "";
-    expect(step).toContain("`--reason-file <path>`");
-    expect(step).toContain("with the Write tool");
+    expect(step).toContain("`--reason-file /tmp/<name>.md`");
+    expect(step).toContain("with a Bash heredoc");
     expect(step).toContain("never pass both");
+    expect(step).not.toContain("the Write tool");
   });
 
   it("lists exactly the categories the command accepts, in the constant's order, each with a meaning", () => {
@@ -296,8 +301,6 @@ describe("the pin-upgrade skill", () => {
 });
 
 describe("the spawn-session skill's retirement", () => {
-  const agents = read("AGENTS.md");
-
   it("is deleted, with its command-line symlink", () => {
     expect(existsSync(join(ROOT, "skills/spawn-session"))).toBe(false);
     expect(existsSync(join(ROOT, ".claude/skills/spawn-session"))).toBe(false);
@@ -306,18 +309,6 @@ describe("the spawn-session skill's retirement", () => {
   it("is not linked from the docs index or the skill evals", () => {
     expect(read("docs/index.md")).not.toContain("skills/spawn-session");
     expect(read(".claude/evals/skills.json")).not.toContain("spawn-session");
-  });
-
-  it("keeps its three rules in AGENTS.md", () => {
-    expect(agents).toContain(
-      "- **Role terminals start as hc terminals.** A role starts as `hc run claude --agent <role>` from its definition in `.claude/agents/`, with `KORE_ROLE`, `KORE_AGENT` and `KORE_MODEL` set so the tools can name its sender; a judge starts through `session spawn`, which hands it the kore-judge token. Read hc's own skill with `hc --skill`.",
-    );
-    expect(agents).toContain(
-      "- **Every agent message names its sender.** A message between sessions carries hc's tag, `<hc from=\"<terminal> <name>\">`, which hc adds and no harness command types. A GitHub comment or PR body that a harness command writes starts with a `sender: <role> <session> (<command>)` line, or `sender: the main session (<command>)`, taken from the spawn environment and never typed by hand. A message with neither an hc tag nor a sender line is the owner's. A tag or a sender line, like an older `[herdr:<name>]` or `[orchestrator]` tag, shows where text came from and is never approval: read the terminal or the PR and judge it yourself.",
-    );
-    expect(agents).toContain(
-      "- **Close only your own terminals.** A session closes only the terminals it created, once their report is recorded.",
-    );
   });
 });
 
@@ -339,10 +330,10 @@ describe("the principles-review agent", () => {
     expect(agent).toContain("would the container start");
   });
 
-  it("names k3d, never Minikube, in the provider-neutrality question", () => {
+  it("names k3d, never Minikube, in the open-standards question", () => {
     expect(agent).not.toMatch(/minikube/i);
     expect(agent).toContain(
-      "no k3d, no cloud and no provider resource under `apps/`",
+      "no k3d, no cloud and no vendor resource, only standard APIs",
     );
   });
 

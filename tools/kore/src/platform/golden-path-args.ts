@@ -1,8 +1,14 @@
-import type {
-  Component,
-  GoldenPathDeliveryValues,
-  Repository,
+import {
+  appImageGhcrPullFlag,
+  goldenPathDatabasesFlag,
+  type Component,
+  type GoldenPathDeliveryValues,
+  type Repository,
 } from "../config/index.js";
+import type { GoldenPathDeliveryValuesWithMigrations } from "./golden-path-delivery-app-migrations.js";
+
+const goldenPathSessionClaimPruneGuardFlag =
+  "golden-path-session-claim-prune-guard";
 
 export function goldenPathArgs(
   repository: Repository,
@@ -15,8 +21,7 @@ export function goldenPathArgs(
   return [
     "--set-string",
     `repoURL=${golden.repoURL}`,
-    "--set-string",
-    `revision=${golden.revision}`,
+    ...revisionArgs(golden),
     "--set-string",
     `environment=${golden.environment}`,
     "--set-json",
@@ -25,6 +30,7 @@ export function goldenPathArgs(
     `ingress.platformDomain=${golden.ingress.platformDomain}`,
     "--set-string",
     `ingress.gatewayClassName=${golden.ingress.gatewayClassName}`,
+    ...recordOrganizationHostArgs(repository, golden),
     ...(golden.sharedGateway ? ["--set", "sharedGateway=true"] : []),
     ...(golden.autoscaling ? ["--set", "autoscaling=true"] : []),
     ...(golden.templateAdmission ? ["--set", "templateAdmission=true"] : []),
@@ -35,7 +41,7 @@ export function goldenPathArgs(
       : []),
     ...(golden.safetyDefaults ? ["--set", "safetyDefaults=true"] : []),
     ...(golden.imageDigestEnv ? ["--set", "imageDigestEnv=true"] : []),
-    ...(golden.appDelivery ? ["--set", "appDelivery=true"] : []),
+    ...appDeliveryArgs(repository, golden),
     ...registryAddressArgs(golden),
     ...(golden.serviceIdentity ? ["--set", "serviceIdentity=true"] : []),
     ...bffArgs(golden),
@@ -48,11 +54,75 @@ export function goldenPathArgs(
       ? ["--set", "undercurrentDelivery=true"]
       : []),
     ...appImagesArgs(golden),
+    ...appMigrationsArgs(repository, golden),
+    ...excludedServicesArgs(golden),
     ...claimedNamesArgs(golden),
     ...listenerArgs(golden),
     ...(golden.goldenPathExternalFrontend
       ? ["--set", "goldenPathExternalFrontend=true"]
       : []),
+    ...sessionClaimPruneGuardArgs(repository, golden),
+    ...serviceEnvSecretsArgs(repository, golden),
+  ];
+}
+
+type ServiceEnvSecretsValues = GoldenPathDeliveryValues & {
+  goldenPathServiceEnvSecrets?: boolean;
+};
+
+function serviceEnvSecretsArgs(
+  repository: Repository,
+  golden: ServiceEnvSecretsValues,
+): string[] {
+  return repository.environment.features?.[
+    "golden-path-service-env-secrets"
+  ] === true && golden.goldenPathServiceEnvSecrets === true
+    ? ["--set", "goldenPathServiceEnvSecrets=true"]
+    : [];
+}
+
+function sessionClaimPruneGuardArgs(
+  repository: Repository,
+  golden: GoldenPathDeliveryValues,
+): string[] {
+  return repository.environment.features?.[
+    goldenPathSessionClaimPruneGuardFlag
+  ] === true && golden.goldenPathSessionClaimPruneGuard === true
+    ? ["--set", "goldenPathSessionClaimPruneGuard=true"]
+    : [];
+}
+
+function revisionArgs(golden: GoldenPathDeliveryValues): string[] {
+  return ["--set-string", `revision=${revisionOf(golden)}`];
+}
+
+function revisionOf(golden: GoldenPathDeliveryValues): string {
+  if (golden.followProof !== undefined) {
+    return `proof/${golden.followProof}`;
+  }
+  return golden.followMain === true ? "main" : golden.revision;
+}
+
+function recordOrganizationHostArgs(
+  repository: Repository,
+  golden: GoldenPathDeliveryValues,
+): string[] {
+  if (
+    repository.environment.features?.["app-host-platform-organization"] !== true
+  ) {
+    return [];
+  }
+  const { recordOrganizationHost, platformOrganization } = golden.ingress;
+  return [
+    ...(recordOrganizationHost === undefined
+      ? []
+      : ["--set", `ingress.recordOrganizationHost=${recordOrganizationHost}`]),
+    ...(platformOrganization === undefined
+      ? []
+      : [
+          "--set-string",
+          `ingress.platformOrganization=${platformOrganization}`,
+        ]),
   ];
 }
 
@@ -69,6 +139,19 @@ function claimedNamesArgs(golden: GoldenPathDeliveryValues): string[] {
     : [];
 }
 
+function appDeliveryArgs(
+  repository: Repository,
+  golden: GoldenPathDeliveryValues,
+): string[] {
+  const ghcrPull =
+    repository.environment.features?.[appImageGhcrPullFlag] === true &&
+    golden.appImageGhcrPull === true;
+  return [
+    ...(golden.appDelivery ? ["--set", "appDelivery=true"] : []),
+    ...(ghcrPull ? ["--set", "appImageGhcrPull=true"] : []),
+  ];
+}
+
 function registryAddressArgs(golden: GoldenPathDeliveryValues): string[] {
   return golden.registryAddress === undefined
     ? []
@@ -79,6 +162,29 @@ function appImagesArgs(golden: GoldenPathDeliveryValues): string[] {
   return Object.keys(golden.appImages ?? {}).length > 0
     ? ["--set-json", `appImages=${JSON.stringify(golden.appImages)}`]
     : [];
+}
+
+function appMigrationsArgs(
+  repository: Repository,
+  golden: GoldenPathDeliveryValuesWithMigrations,
+): string[] {
+  if (repository.environment.features?.[goldenPathDatabasesFlag] !== true) {
+    return [];
+  }
+  return golden.appMigrations === undefined
+    ? []
+    : ["--set-json", `appMigrations=${JSON.stringify(golden.appMigrations)}`];
+}
+
+function excludedServicesArgs(
+  golden: GoldenPathDeliveryValuesWithMigrations,
+): string[] {
+  return golden.excludedServices === undefined
+    ? []
+    : [
+        "--set-json",
+        `excludedServices=${JSON.stringify(golden.excludedServices)}`,
+      ];
 }
 
 function listenerArgs(golden: GoldenPathDeliveryValues): string[] {

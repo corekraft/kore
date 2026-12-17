@@ -29,6 +29,28 @@ interface VerdictRecord {
 const ruleField = (rules?: readonly string[]) =>
   rules === undefined || rules.length === 0 ? {} : { rules: rules.join(",") };
 
+async function requireOriginMain(
+  context: CommandContext,
+  cwd: string,
+): Promise<void> {
+  const found = await context.deps.runner.run(
+    "git",
+    [
+      "rev-parse",
+      "--verify",
+      "--quiet",
+      "--end-of-options",
+      "origin/main^{commit}",
+    ],
+    { cwd },
+  );
+  if (found.code !== 0) {
+    throw new JudgeError(
+      "origin/main is not in this checkout. Run `git fetch origin main`, then rerun `harness review run`.",
+    );
+  }
+}
+
 export async function branchReviewPorts(
   context: CommandContext,
   ref: string,
@@ -53,13 +75,14 @@ export async function branchReviewPorts(
   };
   return {
     snapshot: async () => {
+      await requireOriginMain(context, cwd);
       const head = await git(
         "rev-parse",
         "--verify",
         "--end-of-options",
         `${ref}^{commit}`,
       );
-      return { head, diff: await git("diff", `main...${head}`, "--") };
+      return { head, diff: await git("diff", `origin/main...${head}`, "--") };
     },
     spawn: (name, brief) => ports.spawn(name, brief),
     wait: (name) => ports.wait(name),
@@ -137,7 +160,9 @@ export async function sessionReviewPorts(
   return {
     view: (pr): Promise<PrView> => gh.view(pr),
     deltaOn: async () => ledgered && (await reviewDeltaOn(context)),
-    comment: (pr, body) => gh.comment(pr, body),
+    reviewers: async () => (await gh.identity()).reviewers,
+    comment: async (pr, body) =>
+      gh.comment(pr, body, (await gh.identity()).env),
     spawn: async (name, brief) => {
       await harness(
         "session",

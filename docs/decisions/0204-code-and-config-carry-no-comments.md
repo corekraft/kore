@@ -10,8 +10,8 @@ last-verified: 2026-12-03
 
 Source: [`infra/plans/20-no-code-comments.md` § Decisions](../../infra/plans/20-no-code-comments.md#decisions)
 
-Refines: the "It just works" rule in [`AGENTS.md`](../../AGENTS.md#platform),
-and [ADR 0104](0104-integration-specs-may-stub-a-domain-s-own-cluster-facing-modules.md).
+Refines: the "It just works" rule in [`AGENTS.md`](../principles/platform/README.md),
+and [Integration specs may stub a domain's own cluster-facing modules](0104-integration-specs-may-stub-a-domain-s-own-cluster-facing-modules.md).
 
 ## Context
 
@@ -47,7 +47,7 @@ place in domain docs.
   checked per language, needs no live run before merge, cluster-facing or not.
   The identity check is its proof, and the judge accepts it in place of a live
   run.
-- ADR 0104's rule that a spec declares its stubs in a header comment is
+- [Integration specs may stub a domain's own cluster-facing modules](0104-integration-specs-may-stub-a-domain-s-own-cluster-facing-modules.md)'s rule that a spec declares its stubs in a header comment is
   dropped: the `vi.mock` call declares the stub.
 
 ## Consequences

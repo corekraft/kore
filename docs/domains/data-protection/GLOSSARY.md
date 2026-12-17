@@ -11,7 +11,7 @@ shared term in the [context map](../context-map.md#shared-terms). From it this
 domain uses the flag terms (feature flag, flag manifest, proof run), the
 delivery loop's safety pattern and outcome, and the app model's service and
 app record. Three of its terms are listed under the context map's
-[Terms with two meanings](../context-map.md#terms-with-two-meanings): **Freshness
+[Terms with two meanings](../terms-with-two-meanings.md): **Freshness
 record**, **Drill-only identity** and **Manifest**.
 
 **Restorable backup** is defined here, and every other domain reads it from
@@ -24,13 +24,13 @@ glossary's index points to them.
 Data whose claim has `retentionPolicy: Retain`, so it outlives the claim:
 retained claims, their labelled volume claims, and every PersistentVolume of
 the `kore-retained` class, a `Released` one included. Retention keeps data;
-it is not a backup (ADR 0003, ADR 0061).
+it is not a backup ([Separate claims from workloads and retain data by default](../../decisions/0003-separate-claims-and-retain-data.md), [Discover retained volumes by storage class](decisions/0061-retained-volumes-are-discovered-by-storage-class.md)).
 _Avoid_: Persistent data, kept data
 
 **Export**:
 An age-encrypted `pg_dump` of one retained database, written by
 `kore data export` to `.kore/exports/<environment>/` on the controller with its
-**Manifest** beside it. It is the local backup (ADR 0029, ADR 0074). On vps it
+**Manifest** beside it. It is the local backup ([Local export and restore of retained data](decisions/0029-local-export-and-restore.md), [Report backup freshness against the recovery point objective](decisions/0074-backup-freshness-row.md)). On vps it
 is an extra manual copy that counts for no gate.
 _Avoid_: Dump file, local backup file
 
@@ -46,14 +46,14 @@ _Avoid_: Checksum file, sidecar
 One entry of `infra/catalog/recovery.yaml`: a kind of data in one environment,
 its protection (`data-export`, `rebuild` or `scheduled-backup`), its schedule,
 its recovery point (RPO) and recovery time (RTO) in minutes, and its restore
-test. Every stateful component has one (ADR 0070).
+test. Every stateful component has one ([Declare recovery objectives and check upgrades offline](decisions/0070-recovery-objectives-and-offline-ops-checks.md)).
 _Avoid_: SLA, backup policy
 
 **Backup**:
 On vps, one scheduled or on-demand encrypted dump of a backed-up database or
 an OpenBao snapshot, written write-only to the **Backup target** under
 `<environment>/<namespace>/<cluster>/<database>/<UTC timestamp>.dump.age`
-with its **Manifest** (ADR 0155, accepted). Locally, the **Export** stands in
+with its **Manifest** ([Retained databases are backed up by a scheduled age-encrypted dump and restored only from the controller](decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md), accepted). Locally, the **Export** stands in
 for it.
 _Avoid_: Snapshot (for a database), archive
 
@@ -100,7 +100,7 @@ younger than 30 days. It is one rule, read from the **Freshness record** and the
 **Drill evidence** without decrypting and without any target read. A contract
 release (Database change safety's gate, #1579), a vps destroy and a rollout that
 changes a database or OpenBao each need one. The owner approved it on #2611
-(2026-11-30), and ADR 0155 accepts it on 2026-12-02.
+(2026-11-30), and [Retained databases are backed up by a scheduled age-encrypted dump and restored only from the controller](decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md) accepts it on 2026-12-02.
 _Avoid_: Fresh backup, valid backup, verified backup
 
 **Restore drill**:
@@ -139,7 +139,7 @@ _Avoid_: Backup key, escrow key
 **Scratch clone**:
 A copy of a live database, dumped from the primary straight into a scratch
 database and never stored, so nothing in the cluster decrypts a **Backup**.
-Database change safety's shadow run uses it (#1657), as ADR 0171's refinement
+Database change safety's shadow run uses it (#1657), as [App migrations run before the rollout, expand first and contract after the soak](../database-change/decisions/0171-app-migrations-run-before-the-rollout-expand-first-and-contract-after-the-soak.md)'s refinement
 of 2026-12-02 (#2505) decides; it does not restore the latest backup.
 _Avoid_: Shadow restore, backup restore
 

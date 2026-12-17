@@ -19,6 +19,12 @@ export const domainGuides: Record<DomainName, DomainGuide> = {
       "plan resume",
     ],
   },
+  cockpit: {
+    purpose:
+      "Builds the Undercurrent cockpit snapshot of each registered service from its plan file, so the plan block can be checked before anything posts to Undercurrent.",
+    flow: "Run cockpit publish --dry-run to print the snapshot of each service that has a plan, with its ideas, features and uptime empty; it posts nothing and reads no credential.",
+    seeAlso: ["plan active"],
+  },
   adr: {
     purpose:
       "Creates, supersedes and moves architecture decision records under docs/decisions and each domain's decisions folder, and keeps their index.",
@@ -44,6 +50,12 @@ export const domainGuides: Record<DomainName, DomainGuide> = {
     purpose:
       "Judges the commits of main against the accept rule of the host update, and against the holds of the rollout timer of kore-vps, except its image-signer hold, and reports what each rule accepts or holds. It applies nothing and reaches no host.",
     flow: "Run host accept with --since for the applied commit; each held commit is named with its reasons, and a held range leaves the host where it is. Run host rollout with --since, --release and --host-applied to judge the commits after the applied commit against the rollout timer's holds; it reports only, and needs all three flags.",
+  },
+  "gh-reader": {
+    purpose:
+      "Serves the gh wrapper on the agent hosts, which sends known read calls to the read-only kore-reader App instead of the owner's login.",
+    flow: "Run gh-reader token to print a read-only kore-reader token on stdout; the gh wrapper runs it to renew the token it holds in the kernel keyring, and nothing writes the token to disk.",
+    seeAlso: ["gh-reader token"],
   },
   session: {
     purpose:
@@ -172,6 +184,11 @@ export const domainGuides: Record<DomainName, DomainGuide> = {
     purpose:
       "Mirrors GitHub's open issues and pull requests into bd for the plan 18 lanes: creates the missing items, adds the missing blocks edges and closes what GitHub has closed.",
     flow: "Run lanes sync --dry-run to read the bd writes it would make, then lanes sync to apply them; sync only adds and closes, so a rerun after a failed write is safe.",
+  },
+  "main-red": {
+    purpose:
+      "Reads whether main is red: a push run of check.yml on main that failed, is still running as a rerun, or ended unknown, and no rerun, repair pull request or passed full run dispatched on main clears.",
+    flow: "Run main-red status to print the red runs of main, with the fixes, and exit 1 while main stays red; in enforce mode the judge's merge refuses a pull request while main is red, unless the pull request is a repair that names the failed run.",
   },
   capability: {
     purpose:

@@ -18,7 +18,7 @@ uses both with the same meaning and does not restate them. The migration
 credential and the runtime credential are
 [Database change safety's](../database-change/GLOSSARY.md): this domain renders
 those two roles and does not define them. A word with another meaning elsewhere
-is listed under [Terms with two meanings](../context-map.md#terms-with-two-meanings):
+is listed under [Terms with two meanings](../terms-with-two-meanings.md):
 here _tier_ means a data service's tenancy level. _Dedicated_ is not listed there
 yet; the charter's [open question on the homonym list](CHARTER.md#open-questions)
 (#2573) decides whether it is, and until then _dedicated store_ names a store one
@@ -38,7 +38,7 @@ _Avoid_: Database pod, database server
 **Connection Secret**:
 The fixed Secret a claim names, from which an app reads how to connect: the host, the
 port, the database, the user, and the name of the password Secret. It never carries the
-password itself ([ADR 0024](decisions/0024-reference-app-database-access.md#decision)).
+password itself ([Reference app database access and schema migration](decisions/0024-reference-app-database-access.md#decision)).
 _Avoid_: Credentials file, DB secret, connection string
 
 **Password Secret**:
@@ -56,33 +56,33 @@ _Avoid_: Retention setting, keep flag
 The `DatabaseHealthy` condition the composition sets on a claim from the composed
 database's phase and endpoint. A failure appears there instead of an auto-ready claim
 waiting on it
-([ADR 0020](decisions/0020-postgresql-api-scoped-rbac-status-and-retention.md#decision)).
+([Scope PostgreSQL API permissions, status, and retained-data discovery](decisions/0020-postgresql-api-scoped-rbac-status-and-retention.md#decision)).
 _Avoid_: Health flag, ready flag
 
 **Data service**:
 A store an app claims through a platform API. PostgreSQL is the only one offered today;
 the document, key-value, Kafka and object stores are proposed
-([ADR 0048](decisions/0048-data-service-tenancy-tiers.md),
-[ADR 0049](decisions/0049-data-store-implementations.md)).
+([Tier data services between per-claim instances, shared stores, and dedicated tenant stores](decisions/0048-data-service-tenancy-tiers.md),
+[Implement local data services with SeaweedFS, Strimzi, FerretDB, and Valkey](decisions/0049-data-store-implementations.md)).
 _Avoid_: Backing service, managed service
 
 **Tenancy tier** _(proposed)_:
 How many tenants share a data service: one instance per claim, a store shared per
 environment and partitioned by organization and service, or a **Dedicated store** for
-one tenant root ([ADR 0048](decisions/0048-data-service-tenancy-tiers.md)).
+one tenant root ([Tier data services between per-claim instances, shared stores, and dedicated tenant stores](decisions/0048-data-service-tenancy-tiers.md)).
 _Avoid_: Level, size, dedicated tier
 
 **Dedicated store** _(proposed)_:
 A Kafka cluster or object store that one tenant root gets for itself, when its
 administrators request it in the Organization resource and an operator approves
-([ADR 0048](decisions/0048-data-service-tenancy-tiers.md)). A suborg's **Dedicated
+([Tier data services between per-claim instances, shared stores, and dedicated tenant stores](decisions/0048-data-service-tenancy-tiers.md)). A suborg's **Dedicated
 tier** is a different thing, a vCluster ([Suborgs](../suborgs/GLOSSARY.md)).
 _Avoid_: Dedicated tier, private cluster
 
 **Database route** _(proposed)_:
 The **Route** of one PostgreSQL 17 or 18 database: a `TLSRoute` in the database's own
 namespace, attached to the Gateway's `postgres` listener, backed by the database's
-read-write Service ([ADR 0139](decisions/0139-each-database-gets-a-tls-route-in-its-own-namespace-for-postgres-17-and-18-behind-database-routes.md)).
+read-write Service ([Each database gets a TLS route in its own namespace for Postgres 17 and 18 behind database-routes](decisions/0139-each-database-gets-a-tls-route-in-its-own-namespace-for-postgres-17-and-18-behind-database-routes.md)).
 It is [Name serving's Route](../name-serving/GLOSSARY.md) for a database, with the same
 meaning, and the listener it attaches to is Name serving's.
 _Avoid_: Database gateway, database ingress, DB route

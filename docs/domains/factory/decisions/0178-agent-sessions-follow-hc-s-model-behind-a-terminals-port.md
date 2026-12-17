@@ -9,11 +9,11 @@ last-verified: 2026-11-22
 
 Source: [`infra/plans/16-hc-native-sessions.md` § Step 1](../../../../infra/plans/16-hc-native-sessions.md#step-1-pin-and-decide), spec #1765
 
-Refines: [ADR 0078](0078-agent-roles-run-as-herdr-panes.md) and [ADR 0123](0123-the-main-session-waits-and-sends-through-harness-tools-not-guards.md), and the AGENTS.md sender-line rule.
+Refines: [Agent roles run as Herdr panes from agent definitions](0078-agent-roles-run-as-herdr-panes.md) and [The main session waits and sends through harness tools, not guards](0123-the-main-session-waits-and-sends-through-harness-tools-not-guards.md), and the AGENTS.md sender-line rule.
 
 ## Status
 
-Accepted on 2026-11-22 by the owner's decisions in plan 16 (Decisions, 2026-11-22), under spec #1765.
+Accepted on 2026-11-22 by the owner's decisions in the [hc-Native Sessions Plan](../../../../infra/plans/16-hc-native-sessions.md) (Decisions, 2026-11-22), under spec #1765.
 
 ## Context
 
@@ -24,7 +24,7 @@ The harness drives agent panes by calling `herdr` directly, about twenty calls i
 ## Decision
 
 1. **One port, shaped after hc's model.** A `terminal/` domain in `tools/harness/src/terminal/` exposes hc's concepts in hc's words, not its CLI flags: a terminal with a parent, labels and a live or finished state; a reported status (`idle`, `working`, `done`, `blocked`, `error`); the operations `run`, `get`, `list`, `read`, `send`, `wait`, `interrupt`, `kill`, `remove`, `label` and `events`; and structured errors with a `kind`, a message and a hint. The port has no layout and no split.
-2. **Two implementations.** `HcTerminals` calls the `hc` CLI with `--json` through the injected runner, and uses `hc connect` only where a spawn needs a per-terminal environment. It compares `hc --version` with the pin once per process and fails closed. `FakeTerminals` is an in-memory model of parents, statuses, reports and events; every unit test of a session mocks the port with it (ADR 0098), and it is the second implementation that keeps the port honest. Roles launch with the claude command line itself: `.claude/agents/` stays the only role definition, and no hc template is used.
+2. **Two implementations.** `HcTerminals` calls the `hc` CLI with `--json` through the injected runner, and uses `hc connect` only where a spawn needs a per-terminal environment. It compares `hc --version` with the pin once per process and fails closed. `FakeTerminals` is an in-memory model of parents, statuses, reports and events; every unit test of a session mocks the port with it ([Unit tests mock everything outside the unit and integration tests gate only a release](../../../decisions/0098-unit-tests-mock-everything-outside-the-unit-and-integration-tests-gate-only-a-release.md)), and it is the second implementation that keeps the port honest. Roles launch with the claude command line itself: `.claude/agents/` stays the only role definition, and no hc template is used.
 3. **herdr gets no adapter.** Emulating parents, reported status and tagged reports on herdr would rebuild the workarounds this decision removes. herdr keeps the old path until the live proof on hc, and the flip deletes it.
 4. **Terminals have parents.** A session is a child of the terminal that spawned it and ends with it, unless it is started with `--outlive-parent`, which only long-lived helpers such as `ledger watch` use. The harness cleans up only what it started: `hc kill`, then `hc rm`. A worktree and its branch survive a parent's crash.
 5. **Status is reported, and waits do not poll.** The harness reads a terminal's status from hc and waits with `hc wait` and `hc events`. It never infers status from screen text and never sleeps.
@@ -32,7 +32,7 @@ The harness drives agent panes by calling `herdr` directly, about twenty calls i
 7. **Labels carry identity.** `kore-session`, `role`, `model`, `group` and the delivery and attended markers are labels, set at spawn or with `hc label`, not names or titles. The harness adds no typed sender line: hc's tag `<hc from="t7 name">` is the provenance. The AGENTS.md rule is rewritten to name that tag when the switch lands.
 8. **No layout.** The harness neither splits, places nor resizes terminals. hc reads a terminal from its own buffer whatever the view, and the owner sees every terminal in herdr-app or with `hc attach`.
 9. **Role terminals start only through `session spawn`.** The guard refuses a bare `hc run` of a role agent, as it refuses `herdr agent start` today. A role's `session send` reaches only its parent, its own children and its group siblings. A raw `hc send`, `hc label`, `hc run` and `hc exec` stay refused for role agents.
-10. **The switch is one flag.** The `hc-sessions` flag is declared off in every overlay. The herdr path runs unchanged until the live proof on hc, and the flip deletes the herdr call sites and the workarounds listed in plan 16.
+10. **The switch is one flag.** The `hc-sessions` flag is declared off in every overlay. The herdr path runs unchanged until the live proof on hc, and the flip deletes the herdr call sites and the workarounds listed in the [hc-Native Sessions Plan](../../../../infra/plans/16-hc-native-sessions.md).
 11. **Pin and fail closed.** hc is pinned by its exact `--version`, because mise cannot pin it. Both hosts run the same hc, since the core protocol differs by version, and a mismatch or a missing binary stops the adapter and names the install command.
 
 ## Consequences
@@ -45,4 +45,4 @@ The harness drives agent panes by calling `herdr` directly, about twenty calls i
 
 ## How this was decided
 
-The owner's decisions 1 to 5 in plan 16 and the grilled decisions of the same plan, settled on 2026-11-22. Decision 6 of the plan, the token, is recorded in [ADR 0179](0179-a-session-s-token-is-made-inside-its-launch-wrapper-from-the-identity-store.md).
+The owner's decisions 1 to 5 in the [hc-Native Sessions Plan](../../../../infra/plans/16-hc-native-sessions.md) and the grilled decisions of the same plan, settled on 2026-11-22. Decision 6 of the plan, the token, is recorded in [A session's token is made inside its launch wrapper from the identity store](0179-a-session-s-token-is-made-inside-its-launch-wrapper-from-the-identity-store.md).

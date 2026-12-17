@@ -45,7 +45,7 @@ progressive disclosure over tagging ADRs in place.
 
 ## Refinements (2026-11-28, domains grilling)
 
-Settled while turning Steps 4 and 5 of plan 18 into specs:
+Settled while turning [Product Map and Domain Charters](../../infra/plans/18-product-lanes.md#step-4-product-map-and-domain-charters) and [Domain Documents Move](../../infra/plans/18-product-lanes.md#step-5-domain-documents-move), in the [Product Lanes Plan](../../infra/plans/18-product-lanes.md), into specs:
 
 - **Dormant domains.** Areas with accepted ADRs but no open work (telemetry,
   identity, policy and others) are domains too, with a charter and no lane
@@ -57,7 +57,7 @@ Settled while turning Steps 4 and 5 of plan 18 into specs:
 - **Code points at ADRs by number.** Code headers change once, during expand,
   from `// Docs: docs/decisions/NNNN-….md` to `// ADR: NNNN`, resolved by
   number in either folder, so a move never rewrites code another domain owns.
-  This refines plan 4's path-only upward links for ADRs.
+  This refines the [Knowledge Base Plan](../../infra/plans/4-knowledge.md)'s path-only upward links for ADRs.
 - **Owned code is declared** as `owns:` globs in each charter's front matter.
   Two charters claiming one file is an error; unowned files and a pull request
   outside its product's paths are audit findings first.
@@ -137,7 +137,7 @@ decisions on the issue and from the repository:
   overlay of the kubectl context `kore-vps` (`infra/environments/vps`).
   `proven` is a confirmed live run in `vps` that `findProof` returns as
   `live-run`, and never an owner waiver. `live` is a `flag.activated` record
-  labelled `<flag>@vps`. Local evidence never counts above `built` (ADR 0188).
+  labelled `<flag>@vps`. Local evidence never counts above `built` ([Local proof clears a flag for every non-local environment](../domains/evidence-activation/decisions/0188-local-proof-clears-a-flag-for-every-non-local-environment.md)).
 - **The command** is `harness capability status`. Read-only by default;
   `--write` rewrites only each differing status token; `--check` exits 1 on any
   difference; `--json` prints the report as one object. Any problem in a
@@ -148,7 +148,7 @@ decisions on the issue and from the repository:
 
 Settled while the ladder was built from the status command's decided-by link.
 This refines the rule for `decided` in #2281 and adds no field, since
-`decided-by` already names the ADRs that decide a capability; ADR 0193 is not
+`decided-by` already names the ADRs that decide a capability; [Each domain keeps its own charter, capabilities, glossary and ADRs](0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md) is not
 superseded.
 
 - **The ladder reads the path to decided.** A capability's `decided` rung holds
@@ -229,3 +229,24 @@ under it, and neither supersedes this ADR:
   other differing row is a finding, and a `flag: none` capability marked `live`
   is a finding. On lane hosts, where the ledger file exists, the comparison is
   full.
+
+## Refinements (2026-12-16, the activation records in git)
+
+Recorded for [Keep flag activation records in git, so each machine computes the same capability status](https://github.com/corekraft/kore/issues/5834). This
+replaces two rules above: that `live` reads the `flag.activated` ledger, and
+rule D2, which read no activations where the ledger file is missing.
+
+- **`live` reads git, not the ledger.** A `flag.activated` record in the local
+  ledger no longer makes a capability `live`. The activation is a record in
+  `infra/activations.yaml`, one per flag and environment, with the time and the
+  idea that holds the proof (or `measurement`). The activate command adds the
+  record in the same run that turns the flag on, and adds none when one exists.
+  The status command and kb-check read that file from the checkout, so every
+  machine and CI compute the same status for one commit. Reason: a record in the
+  ledger, a file outside git, gave each machine its own status.
+- **No ledger case.** The check takes no ledger input. With a ledger present,
+  absent or empty, the findings are the same. D2 is withdrawn. A row marked
+  `live` with no activation record in git is a finding on each machine and in
+  CI. No warning path exists for it.
+- **Statuses change only through the write command.** A status token is rewritten
+  by the status command with `--write`, never by hand.

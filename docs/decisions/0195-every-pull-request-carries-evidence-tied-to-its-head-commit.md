@@ -54,7 +54,7 @@ readiness, and a self-report is not proof.
   does not match its profile. That check, `judge-evidence`, and the guard
   hook both land in audit. Each turns to enforce only through
   `guardrail request` and a person's approval, as
-  [ADR 0080](../domains/factory/decisions/0080-guardrails-change-freely-activate-with-approval.md)
+  [Guardrails change automatically and activate with approval](../domains/factory/decisions/0080-guardrails-change-freely-activate-with-approval.md)
   requires, after 20 consecutive audited pull requests whose every would-be
   refusal the advisor confirmed as real.
 
@@ -65,7 +65,7 @@ readiness, and a self-report is not proof.
 - A diagram explains a change; it never stands in for a run or a proof.
 - "Never a cluster" means an implementation's run is rendered output or an
   integration test with its flag on, with no cluster, because live runs belong
-  on kore-vps ([ADR 0194](0194-live-proofs-run-on-kore-vps-top-outcomes-first.md));
+  on kore-vps ([Live proofs run on kore-vps, top cross-domain products first](0194-live-proofs-run-on-kore-vps-top-outcomes-first.md));
   AGENTS.md's live run before merge for a cluster-facing no-behaviour-change
   still applies, on kore-vps.
 - `pr check` reports missing or stale evidence after every push, so whoever

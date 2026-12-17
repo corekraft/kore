@@ -26,6 +26,12 @@ export const gatewayRollbackOrderFlag = "gateway-rollback-order";
 
 export const agentgatewayMeshEnrollmentFlag = "agentgateway-mesh-enrollment";
 
+export const overlayMirrorValuesFlag = "overlay-mirror-values";
+
+export const overlayRealDomainFlag = "overlay-real-domain";
+
+export const overlayRealDomainProdFlag = "overlay-real-domain-prod";
+
 export function gatewayClassName(
   environment: Pick<Environment, "features">,
 ): string {
@@ -101,6 +107,8 @@ export const organizationServiceApisFlag = "platform-organization-service-apis";
 
 export const platformArgocdDeliveryFlag = "platform-argocd-delivery";
 
+export const argocdCoreSyncWavesFlag = "argocd-core-sync-waves";
+
 export const platformSyncWindowFlag = "platform-sync-window";
 
 export const platformRecoveryHoldFlag = "platform-recovery-hold";
@@ -173,9 +181,14 @@ export const externalGatewayLimitsFlag = "external-gateway-limits";
 
 export const externalGatewaySuborgRoutesFlag = "external-gateway-suborg-routes";
 
+export const externalGatewayStaticListenerFlag =
+  "external-gateway-static-listener";
+
 export const externalDnsFlag = "external-dns";
 
 export const acmeDns01Flag = "acme-dns01";
+
+export const acmeDns01TokenCheckFlag = "acme-dns01-token-check";
 
 export const acmeIssuersFlag = "acme-issuers";
 
@@ -202,12 +215,21 @@ export const goldenPathSafetyDefaultsFlag = "golden-path-safety-defaults";
 
 export const goldenPathServiceIdentityFlag = "golden-path-service-identity";
 export const goldenPathAppImagesFlag = "golden-path-app-images";
+export const goldenPathDigestPrFlag = "golden-path-digest-pr";
 export const goldenPathDatabasesFlag = "golden-path-databases";
 export const workloadDefaultsAdmissionFlag = "workload-defaults-admission";
 
 export const pvcOwnershipAdmissionFlag = "pvc-ownership-admission";
 
 export const appDeliveryFlag = "app-delivery";
+
+export const sealedSecretDeliveryFlag = "sealed-secret-delivery";
+
+export const appImageGhcrPullFlag = "app-image-ghcr-pull";
+
+export const migrationWaitsForReleaseFlag = "migration-waits-for-release";
+
+export const appRouteExternalParentFlag = "app-route-external-parent";
 
 export const appImageTrustFlag = "app-image-trust";
 

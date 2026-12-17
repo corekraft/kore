@@ -67,6 +67,7 @@ test("with golden-path-app-images on and no lock, resolves no lock and writes on
   const warning = String(write.mock.calls[0]?.[0]);
   expect(warning.startsWith("warning: ")).toBe(true);
   expect(warning).toContain("kore images lock");
+  expect(warning).toContain("--source <folder>");
   write.mockRestore();
 });
 

@@ -18,7 +18,7 @@ admission briefly has no endpoint; `resilience` flaked once on k3d (#149).
 A post-install `kubectl patch` would give the Deployment a second owner, and
 Kore has no other way to adjust rendered manifests.
 
-Stale PR #119 proposed the same mechanism, numbered ADR 0081 (a number since
+Stale PR #119 proposed the same mechanism, numbered [agentgateway replaces Istio ingress](../../name-serving/decisions/0081-agentgateway-replaces-istio-ingress.md) (a number since
 taken by another decision). It was never merged, so this ADR supersedes
 nothing; it renumbers and narrows that proposal to the one component that needs
 it now.
@@ -67,4 +67,4 @@ it now.
 - There is no feature flag. The patch applies on the next `kore local up` or
   `kore platform up`, so the change is not flag-gated: a k3d live run, with
   `resilience` passing first time under the suite's load, gates merging, not
-  flag activation (ADR 0077: nothing would gate it afterwards).
+  flag activation ([Live proof gates activation, not merge](../../../decisions/0077-live-proof-gates-activation-not-merge.md): nothing would gate it afterwards).

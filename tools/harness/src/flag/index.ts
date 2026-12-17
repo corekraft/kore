@@ -1,7 +1,12 @@
 export { FlagError, environments, readOverlay, withFlagOn } from "./overlay.js";
 export type { Overlay } from "./overlay.js";
 export { proofEnvironments } from "./proof-names-switch.js";
-export { LOCAL_ENVIRONMENT, clearanceAccepted } from "./clearance.js";
+export {
+  LOCAL_ENVIRONMENT,
+  clearanceAccepted,
+  nonprodClearanceAccepted,
+} from "./clearance.js";
+export { nonprodProof } from "./nonprod-proof.js";
 export { parseManifest } from "./manifest.js";
 export {
   FLAG_MANIFEST,
@@ -52,6 +57,7 @@ export {
   liveRunFlags,
   isWaiverRefusal,
   lines as outcomeFields,
+  lockJudge,
   recordedProofs,
 } from "./proof.js";
 export { datedProofs } from "./dated-proofs.js";
@@ -59,6 +65,8 @@ export { exitAfterCleanupTicket } from "./cleanup-ticket-activation.js";
 export type { DatedProof } from "./dated-proofs.js";
 export { readManifest, readManifestText } from "./manifest.js";
 export type { FlagKind, ManifestEntry } from "./manifest.js";
+export { flagStatePath } from "./app-flag-state.js";
+export { serviceFlagKeysToRemove } from "./service-flag-release.js";
 export { progressOf } from "./progress.js";
 export type {
   ExcludedFlag,
@@ -68,7 +76,11 @@ export type {
 } from "./progress.js";
 export { renderProgress } from "./progress-text.js";
 export type { ActivationProof, Proof, ProofSource } from "./proof.js";
-export { MEASUREMENT_PROOF } from "./measurement.js";
+export {
+  MEASUREMENT_PROOF,
+  measurementAccepted,
+  measuringRule,
+} from "./measurement.js";
 export { parseCharts, renderCharts } from "./recorded-lock.js";
 export type { RecordedChart } from "./recorded-lock.js";
 export { parseReleaseLock } from "./release-lock.js";
@@ -84,3 +96,11 @@ export {
   waivedLine,
 } from "./audit.js";
 export type { ProofAudit, UnprovenFlag, WaivedFlag } from "./audit.js";
+export {
+  ACTIVATION_RECORDS,
+  activationLabels,
+  parseActivationRecords,
+  withActivationRecord,
+  writeActivationRecord,
+} from "./activation-records.js";
+export type { ActivationRecord } from "./activation-records.js";

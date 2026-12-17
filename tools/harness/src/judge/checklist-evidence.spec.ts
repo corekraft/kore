@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { applyChecklist, type ItemModes } from "./checklist.js";
 import type { AuditFinding, Checks } from "./checks.js";
@@ -16,6 +17,8 @@ const ENFORCE: ItemModes = {
   "charter-review": "enforce",
   evidence: "enforce",
   "live-run": "enforce",
+  "merged-result": "enforce",
+  "service-flag-key": "enforce",
 };
 const AUDIT: ItemModes = { ...ENFORCE, evidence: "audit" };
 const CHECKS: Checks = {
@@ -100,5 +103,27 @@ describe("the judge-evidence item", () => {
 
   it("is left out when the evidence was not read, such as for a PR whose declaration stopped the precheck", () => {
     expect(evidenceOf(applyChecklist(report(), AUDIT))).toBeUndefined();
+  });
+});
+
+describe("the judge-service-flag-key row in the real guardrail inventory", () => {
+  it("holds one checklist row that starts in audit and is owned by the checklist", () => {
+    const inventory = JSON.parse(
+      readFileSync(
+        new URL("../../../../.claude/guardrails.yaml", import.meta.url),
+        "utf8",
+      ),
+    ) as {
+      guardrails: { rule: string; kind: string; mode: string; owner: string }[];
+    };
+    const rows = inventory.guardrails.filter(
+      (g) => g.rule === "judge-service-flag-key",
+    );
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      kind: "checklist",
+      mode: "audit",
+      owner: "tools/harness/src/judge/checklist.ts",
+    });
   });
 });

@@ -1,0 +1,143 @@
+{{- if .Values.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: signin-check-user
+  namespace: {{ .Values.namespace }}
+  annotations: {"argocd.argoproj.io/sync-wave": "2"}
+data:
+  check.sh: |
+    #!/bin/sh
+    set -u
+    NS={{ .Values.namespace }}
+    API=https://kubernetes.default.svc
+    SA=/var/run/secrets/kubernetes.io/serviceaccount
+    TTL={{ .Values.ttlSeconds }}
+    APP={{ required "appUrl must be set to the app's public address" .Values.appUrl | quote }}
+    LOGIN={{ required "keycloakLoginPrefix must be set to the Keycloak host plus /realms/platform/login-actions/" .Values.keycloakLoginPrefix | quote }}
+    AVAIL={{ required "availabilityUrl must be set to the cockpit availability call" .Values.availabilityUrl | quote }}
+    WHOAMI={{ required "whoamiUrl must be set to a call that answers signed in or not" .Values.whoamiUrl | quote }}
+    MARK={{ .Values.signedInMarker | quote }}
+    USERS=$API/apis/user.keycloak.m.crossplane.io/v1alpha1/namespaces/$NS/users
+    SECRETS=$API/api/v1/namespaces/$NS/secrets
+    printf 'header = "Authorization: Bearer %s"\n' "$(cat $SA/token)" > /tmp/kauth.conf
+    chmod 600 /tmp/kauth.conf
+    kapi() {
+      curl -s -o /tmp/kapi.out -w '%{http_code}' --cacert $SA/ca.crt -K /tmp/kauth.conf "$@"
+    }
+    kquiet() {
+      curl -s -o /dev/null -w '%{http_code}' --cacert $SA/ca.crt -K /tmp/kauth.conf "$@"
+    }
+    cleanup() {
+      kquiet -X DELETE "$USERS/signin-check-proof" >/dev/null
+      kquiet -X DELETE "$SECRETS/signin-test-password" >/dev/null
+    }
+    trap cleanup EXIT
+    trap 'exit 143' TERM
+    trap 'exit 130' INT
+    kquiet -X DELETE "$USERS/signin-check-proof" >/dev/null
+    kquiet -X DELETE "$SECRETS/signin-test-password" >/dev/null
+    i=0
+    until [ "$(kapi -X GET "$USERS/signin-check-proof")" = "404" ]; do
+      i=$((i + 1))
+      if [ "$i" -gt 60 ]; then
+        echo "a leftover User is not gone"
+        exit 1
+      fi
+      sleep 5
+    done
+    PW=$(head -c 4096 /dev/urandom | tr -dc 'A-Za-z0-9' | head -c 40)
+    if [ "$(printf '%s' "$PW" | wc -c)" -lt 32 ]; then
+      echo "the system random source gave fewer than 32 characters; no Secret is made"
+      exit 1
+    fi
+    code=$(printf '{"apiVersion":"v1","kind":"Secret","metadata":{"name":"signin-test-password"},"type":"Opaque","stringData":{"password":"%s"}}' "$PW" | kquiet -X POST "$SECRETS" -H 'Content-Type: application/json' --data-binary @-)
+    if [ "$code" != "201" ]; then
+      echo "the password Secret was not created, HTTP $code"
+      exit 1
+    fi
+    code=$(printf '{"apiVersion":"user.keycloak.m.crossplane.io/v1alpha1","kind":"User","metadata":{"name":"signin-check-proof","namespace":"%s"},"spec":{"providerConfigRef":{"kind":"ClusterProviderConfig","name":"{{ .Values.providerConfig }}"},"forProvider":{"realmId":"{{ .Values.realm }}","username":"kore-signin-test-proof","enabled":true,"firstName":"Sign-in","lastName":"Check","email":"kore-signin-test-proof@example.invalid","emailVerified":true,"requiredActions":[],"initialPassword":[{"valueSecretRef":{"name":"signin-test-password","key":"password"}}]}}}' "$NS" | kquiet -X POST "$USERS" -H 'Content-Type: application/json' --data-binary @-)
+    if [ "$code" != "201" ]; then
+      echo "the User was not created, HTTP $code"
+      exit 1
+    fi
+    i=0
+    until kapi -X GET "$USERS/signin-check-proof" >/dev/null && tr -d ' \n' < /tmp/kapi.out | grep -o '{[^{}]*"type":"Ready"[^{}]*}' | grep -q '"status":"True"'; do
+      i=$((i + 1))
+      if [ "$i" -gt 60 ]; then
+        echo "the User did not become Ready"
+        exit 1
+      fi
+      sleep 5
+    done
+    login_form() {
+      curl -s -L -c "$1" -b "$1" -o /tmp/login.html "$APP/" || return 1
+      action=$(grep -o 'action="[^"]*"' /tmp/login.html | head -1 | sed 's/^action="//; s/"$//; s/&amp;/\&/g')
+      case "$action" in
+        "$LOGIN"*) printf '%s' "$action" ;;
+        *) echo "the login form action is outside the Keycloak login prefix" >&2; return 1 ;;
+      esac
+    }
+    post_form() {
+      printf 'username=%s&password=%s&credentialId=' kore-signin-test-proof "$PW" | curl -s -o /dev/null -w '%{http_code} %{redirect_url}' -c "$1" -b "$1" -X POST -H 'Content-Type: application/x-www-form-urlencoded' --data-binary @- "$2"
+    }
+    signed_in() {
+      curl -s -c "$1" -b "$1" "$WHOAMI" | grep -q "$MARK"
+    }
+    J1=/tmp/jar.first
+    rm -f "$J1"
+    action=$(login_form "$J1") || { echo "first sign-in: the login form was not reached"; exit 1; }
+    res=$(post_form "$J1" "$action") || { echo "first sign-in: the form POST failed"; exit 1; }
+    code=${res%% *}
+    redirect=${res#* }
+    case "$code" in
+      30[23]) ;;
+      *) echo "first sign-in: the form answered HTTP $code, not a redirect"; exit 1 ;;
+    esac
+    if [ -z "$redirect" ]; then
+      echo "first sign-in: the form redirect is empty"
+      exit 1
+    fi
+    curl -s -L -c "$J1" -b "$J1" -o /dev/null "$redirect" || { echo "first sign-in: the callback failed"; exit 1; }
+    if ! signed_in "$J1"; then
+      echo "first sign-in: the signed-in check did not match"
+      exit 1
+    fi
+    echo "first sign-in: signed in"
+    avail=$(curl -s -b "$J1" -o /tmp/avail.json -w '%{http_code}' "$AVAIL")
+    if [ "$avail" = "200" ]; then
+      tr -d ' \n' < /tmp/avail.json > /tmp/avail1.json
+      echo "cockpit availability state: $(grep -o '"state":"[^"]*"' /tmp/avail1.json | head -1 | cut -d'"' -f4)"
+      grep -o '"name":"[^"]*","availableReplicas":[^,]*,"specReplicas":[^}]*' /tmp/avail1.json
+    else
+      echo "cockpit availability answered HTTP $avail"
+    fi
+    kquiet -X DELETE "$USERS/signin-check-proof" >/dev/null
+    i=0
+    until [ "$(kapi -X GET "$USERS/signin-check-proof")" = "404" ]; do
+      i=$((i + 1))
+      if [ "$i" -gt 60 ]; then
+        echo "the User is not gone"
+        exit 1
+      fi
+      sleep 5
+    done
+    kquiet -X DELETE "$SECRETS/signin-test-password" >/dev/null
+    echo "the User and the password Secret are deleted"
+    J2=/tmp/jar.second
+    rm -f "$J2"
+    action=$(login_form "$J2") || { echo "second sign-in: the login form was not reached"; exit 1; }
+    res=$(post_form "$J2" "$action") || { echo "second sign-in: the form POST failed"; exit 1; }
+    code=${res%% *}
+    redirect=${res#* }
+    if [ "$code" != "200" ] || [ -n "$redirect" ]; then
+      echo "second sign-in: the form did not answer with the login page, HTTP $code"
+      exit 1
+    fi
+    if signed_in "$J2"; then
+      echo "second sign-in: a session exists, which must not happen"
+      exit 1
+    fi
+    echo "second sign-in: the login page refused the deleted user, and no session exists"
+    exit 0
+{{- end }}

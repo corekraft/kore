@@ -9,9 +9,9 @@ last-verified: 2026-12-06
 
 Source: [`infra/plans/15-next-horizon.md` § Step 3](../../../../infra/plans/15-next-horizon.md#step-3-autoscaling-defaults)
 
-Refines [ADR 0141](0141-the-vps-host-is-converged-by-an-ansible-playbook-in-the-repository.md), whose priorities give k3s CPU and IO weight but no memory protection, and [ADR 0142](0142-the-vps-environment-targets-the-persistent-k3s-node-as-a-managed-cluster.md), whose overlay declares what kore may plan for.
+Refines [The VPS host is converged by an Ansible playbook in the repository](0141-the-vps-host-is-converged-by-an-ansible-playbook-in-the-repository.md), whose priorities give k3s CPU and IO weight but no memory protection, and [The vps environment targets the persistent k3s node as a managed cluster](0142-the-vps-environment-targets-the-persistent-k3s-node-as-a-managed-cluster.md), whose overlay declares what kore may plan for.
 
-Status is `accepted`. The owner accepted it on 2026-11-30 in [issue #2594](https://github.com/corekraft/kore/issues/2594) (option B: accept ADR 0152 except its platform-pod line). That line was accepted the same day in [issue #2526](https://github.com/corekraft/kore/issues/2526), and it is recorded below. The ADR was settled in shape in the grilling of issue #1480 against the owner interview record of #1478 (decisions 3, 8, 11, 13 and the capacity gap); the owner then decided the parked numbers on #1480 (2026-11-20), and they are recorded below. The conflict on app CPU limits, under Consequences, was not decided by either issue; the advisor decided it on [issue #3217](https://github.com/corekraft/kore/issues/3217#issuecomment-7457322264) on 2026-12-06: app pods carry no CPU limit.
+Status is `accepted`. The owner accepted it on 2026-11-30 in [issue #2594](https://github.com/corekraft/kore/issues/2594) (option B: accept [One-node capacity is a declared budget that quotas enforce, and memory favours the cluster](0152-one-node-capacity-is-a-declared-budget-that-quotas-enforce-and-memory-favours-the-cluster.md) except its platform-pod line). That line was accepted the same day in [issue #2526](https://github.com/corekraft/kore/issues/2526), and it is recorded below. The ADR was settled in shape in the grilling of issue #1480 against the owner interview record of #1478 (decisions 3, 8, 11, 13 and the capacity gap); the owner then decided the parked numbers on #1480 (2026-11-20), and they are recorded below. The conflict on app CPU limits, under Consequences, was not decided by either issue; the advisor decided it on [issue #3217](https://github.com/corekraft/kore/issues/3217#issuecomment-7457322264) on 2026-12-06: app pods carry no CPU limit.
 
 ## Context
 
@@ -19,9 +19,9 @@ kore-vps is one node of eight threads and about 64 GiB, shared with a 6-CPU, 40 
 
 - The overlay declares `cpus` 4 and `memoryMB` 20480 as the planning share, and the workload chart renders a CPU request only while autoscaling is on and no memory request or limit at all.
 - No ResourceQuota or LimitRange exists in any chart, and k3s's config sets no kubelet reserved or eviction value.
-- Plan 15 notes that many platform components declare no requests, so the platform's own footprint is unmeasured. The PostgreSQL pods are BestEffort.
+- The [Next Horizon: Services as First-Class Objects Plan](../../../../infra/plans/15-next-horizon.md) notes that many platform components declare no requests, so the platform's own footprint is unmeasured. The PostgreSQL pods are BestEffort.
 - The 300 GiB k3s volume holds images, the in-cluster registry, local volumes and logs, with no disk eviction value set. Images live only there.
-- Memory is the real contention with the VM; ADR 0141 weights only CPU and IO, and it is unverified that pods sit under `k3s.service`'s cgroup, where the weights would apply.
+- Memory is the real contention with the VM; [The VPS host is converged by an Ansible playbook in the repository](0141-the-vps-host-is-converged-by-an-ansible-playbook-in-the-repository.md) weights only CPU and IO, and it is unverified that pods sit under `k3s.service`'s cgroup, where the weights would apply.
 
 ## Decision
 

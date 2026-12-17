@@ -19,6 +19,8 @@
       "promtool": "3.16.0",
       "trufflehog": "3.99.7",
       "osv-scanner": "2.7.0",
+      "syft": "1.57.2",
+      "grype": "0.122.1",
       "semgrep": "1.182.1",
       "actionlint": "1.7.12",
       "zizmor": "1.31.1",
@@ -63,7 +65,8 @@
       "grafana": "10.5.15",
       "opentelemetry-collector": "0.178.2",
       "external-dns": "1.24.0",
-      "openbao": "0.30.8"
+      "openbao": "0.30.8",
+      "sealed-secrets": "2.22.0"
     },
   "images":
     {

@@ -9,11 +9,11 @@ last-verified: 2026-11-16
 
 Source: [`infra/plans/2-implementation.md` § Step 7](../../../../infra/plans/2-implementation.md) (admission gate and Cosign authority items, exit criterion) and [§ Platform Bootstrap Completion Gate](../../../../infra/plans/2-implementation.md#platform-bootstrap-completion-gate)
 
-Refines: [ADR 0004](0004-fail-closed-application-admission-gate.md) (what the gate is), [ADR 0027](../../catalog-engine/decisions/0027-bootstrap-installs-controllers-and-image-trust-only.md) (bootstrap ends before shared configuration), [ADR 0032](../../images/decisions/0032-application-namespace-image-admission.md) (a second namespace label), [ADR 0015](../../images/decisions/0015-local-signed-image-delivery.md) (who may read the local key).
+Refines: [Gate application admission on complete, fail-closed bootstrap](0004-fail-closed-application-admission-gate.md) (what the gate is), [Bootstrap installs controllers and image trust only](../../catalog-engine/decisions/0027-bootstrap-installs-controllers-and-image-trust-only.md) (bootstrap ends before shared configuration), [Application namespace image admission](../../images/decisions/0032-application-namespace-image-admission.md) (a second namespace label), [Deliver locally signed images by digest into the local cluster](../../images/decisions/0015-local-signed-image-delivery.md) (who may read the local key).
 
 ## Context
 
-ADR 0004 says the gate is generation-specific readiness state that only
+[Gate application admission on complete, fail-closed bootstrap](0004-fail-closed-application-admission-gate.md) says the gate is generation-specific readiness state that only
 bootstrap opens, but nothing yet created it, named a generation, or stopped
 `kore app up` from deploying without it. Step 7 requires the gate to exist
 closed when the foundation finishes. Steps 11 to 13 open it.

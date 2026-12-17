@@ -62,6 +62,11 @@ it("no longer names role-read-only, whose row was removed once the heredoc refus
   expect(KNOWN_GUARD_RULES).not.toContain("role-read-only");
 });
 
+it("no longer names kubectl-context or helm-context, whose rows were removed with their guards", () => {
+  expect(KNOWN_GUARD_RULES).not.toContain("kubectl-context");
+  expect(KNOWN_GUARD_RULES).not.toContain("helm-context");
+});
+
 it("lists each known guard rule once, sorted by name", () => {
   expect(new Set(KNOWN_GUARD_RULES).size).toBe(KNOWN_GUARD_RULES.length);
   expect([...KNOWN_GUARD_RULES]).toEqual([...KNOWN_GUARD_RULES].sort());

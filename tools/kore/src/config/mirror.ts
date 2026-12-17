@@ -1,9 +1,10 @@
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { valuesGatedOff } from "./features.js";
+import { featureEnabled, valuesGatedOff } from "./features.js";
 import { manifestImages } from "./manifest-images.js";
+import { postgresqlImageMirrorFlag } from "./platform-mirror-args.js";
 import type { ApprovedEntry } from "./approved.js";
-import type { Repository } from "./types.js";
+import type { Environment, Repository } from "./types.js";
 
 export interface MirrorRewriteInput {
   approved: ApprovedEntry[];
@@ -149,6 +150,20 @@ function activeOverlayLayers(repository: Repository): string[] {
       );
     },
   );
+}
+
+export function postgresqlImageMirrorErrors(
+  environment: Environment,
+): string[] {
+  if (
+    environment.platformMirror !== undefined ||
+    !featureEnabled(environment, postgresqlImageMirrorFlag)
+  ) {
+    return [];
+  }
+  return [
+    `${postgresqlImageMirrorFlag} is on in environment ${environment.name}, which names no platformMirror: add platformMirror to its overlay, or turn the flag off`,
+  ];
 }
 
 export async function managedMirrorErrors(

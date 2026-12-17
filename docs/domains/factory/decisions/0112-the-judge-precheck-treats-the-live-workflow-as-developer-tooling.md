@@ -1,6 +1,6 @@
 ---
 status: accepted
-summary: The live workflow is dispatch-only, runs one chosen live suite with contents: read, no secrets and no required status, so a diff that edits it alone matches no-behaviour-change; this refines ADR 0105 and ADR 0099.
+summary: The live workflow is dispatch-only, runs one chosen live suite with contents: read, no secrets and no required status, so a diff that edits it alone matches no-behaviour-change; this refines "The judge precheck treats the release workflow as developer tooling" and "The judge precheck treats developer tooling as no behaviour change".
 date: 2026-11-14
 last-verified: 2026-11-14
 ---
@@ -9,12 +9,12 @@ last-verified: 2026-11-14
 
 Source: [`infra/plans/11-agent-delivery-loop.md` § Step 5](../../../../infra/plans/11-agent-delivery-loop.md#step-5-judge-and-merge)
 
-Refines: [ADR 0105](0105-the-judge-precheck-treats-the-release-workflow-as-developer-tooling.md), [ADR 0099](0099-the-judge-precheck-treats-developer-tooling-as-no-behaviour-change.md)
+Refines: [The judge precheck treats the release workflow as developer tooling](0105-the-judge-precheck-treats-the-release-workflow-as-developer-tooling.md), [The judge precheck treats developer tooling as no behaviour change](0099-the-judge-precheck-treats-developer-tooling-as-no-behaviour-change.md)
 
 ## Context
 
-ADR 0099 lists the developer tooling the precheck leaves out of the behavioural
-paths; ADR 0105 added the release workflow and ADR 0110 the PR declaration
+[The judge precheck treats developer tooling as no behaviour change](0099-the-judge-precheck-treats-developer-tooling-as-no-behaviour-change.md) lists the developer tooling the precheck leaves out of the behavioural
+paths; [The judge precheck treats the release workflow as developer tooling](0105-the-judge-precheck-treats-the-release-workflow-as-developer-tooling.md) added the release workflow and [The judge precheck treats the PR declaration workflow as developer tooling](0110-the-judge-precheck-treats-the-pr-declaration-workflow-as-developer-tooling.md) the PR declaration
 workflow. `.github/workflows/live.yml` runs only on `workflow_dispatch`, takes
 one `suite` input from the real `test:live:<name>` scripts, and runs it through
 `nightly.sh` on a hosted runner inside the nightly's concurrency group. It

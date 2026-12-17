@@ -138,7 +138,7 @@ it("append-only: recording to and reading the ledger is allowed", async () => {
 });
 
 it("append-only: a blocking rule in the same command still blocks", async () => {
-  blocked(await bash(`rm ${HISTORY} && kubectl get pods`), "kubectl-context");
+  blocked(await bash(`rm ${HISTORY} && tofu destroy`), "destructive");
 });
 
 const PASS = `.kore/state/test-pass/${"a".repeat(40)}/${"b".repeat(64)}`;
