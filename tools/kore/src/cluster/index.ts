@@ -51,7 +51,11 @@ export type {
 } from "./backup-evidence.js";
 export type { BackupManifest } from "./backup-manifest.js";
 export type { BackupObject, BackupTarget } from "./backup-layout.js";
-export { credentialFromDocument } from "./backup-credentials.js";
+export {
+  ACCESS_KEY_ID,
+  credentialFromDocument,
+  SECRET_ACCESS_KEY,
+} from "./backup-credentials.js";
 export type { CredentialDocument } from "./backup-credentials.js";
 export {
   backupJobPolicy,
