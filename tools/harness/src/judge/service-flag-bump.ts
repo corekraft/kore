@@ -96,7 +96,8 @@ function parseJson(text: string, path: string): unknown {
 }
 
 function fieldOf(value: unknown, key: string): unknown {
-  return typeof value === "object" && value !== null
-    ? (value as Record<string, unknown>)[key]
-    : undefined;
+  if (typeof value !== "object" || value === null || !(key in value)) {
+    return undefined;
+  }
+  return Reflect.get(value, key);
 }

@@ -1,6 +1,24 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { FlagError } from "../flag/index.js";
+import { fileAt } from "./hostname-claims-tree.js";
+import type { Api } from "./manifest-source.js";
 import { serviceFlagBumpCheck } from "./service-flag-bump.js";
+
+vi.mock("./hostname-claims-tree.js");
+vi.mock("../flag/index.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../flag/index.js")>()),
+  flagStatePath: (environment: string, app: string) =>
+    `infra/environments/${environment}/flags/${app}.json`,
+  serviceFlagKeysToRemove: (
+    entries: { name: string; source: string }[],
+    stateKeys: string[],
+  ) =>
+    entries
+      .filter(
+        (entry) => entry.source === "service" && stateKeys.includes(entry.name),
+      )
+      .map((entry) => entry.name),
+}));
 
 const REPO = "corekraft/kore";
 const HEAD = "head0000";
@@ -13,15 +31,16 @@ function endpoint(repo: string, path: string, sha: string): string {
   return `repos/${repo}/contents/${path}?ref=${sha}`;
 }
 
-function filesApi(files: Record<string, string>) {
-  return vi.fn(async (args: readonly string[]) => {
-    const found = args.find((arg) => arg.startsWith("repos/")) ?? "";
-    const text = files[found];
-    if (text === undefined) {
-      throw new Error("gh: Not Found (HTTP 404)");
-    }
-    return text;
-  });
+const fileAtMock = vi.mocked(fileAt);
+
+beforeEach(() => {
+  vi.clearAllMocks();
+});
+
+function filesAt(files: Record<string, string>): void {
+  fileAtMock.mockImplementation(
+    async (_api, repo, path, sha) => files[endpoint(repo, path, sha)],
+  );
 }
 
 function releaseText(commit: string = COMMIT): string {
@@ -37,9 +56,10 @@ function stateText(flags: Record<string, boolean>): string {
 }
 
 function bump(files: Record<string, string>, path: string = RELEASE) {
-  const api = filesApi(files);
+  filesAt(files);
+  const api: Api = vi.fn();
   const read = { api, repo: REPO, headSha: HEAD };
-  return { api, result: serviceFlagBumpCheck(read, path) };
+  return { result: serviceFlagBumpCheck(read, path) };
 }
 
 const RELEASE_AT_HEAD = endpoint(REPO, RELEASE, HEAD);
@@ -134,13 +154,13 @@ describe("serviceFlagBumpCheck reads each entry of the app flags.yaml as a file 
 
 describe("serviceFlagBumpCheck passes a path that is not a bump of an app release", () => {
   it("passes a path that is not a release file, without reading anything", async () => {
-    const { api, result } = bump(
+    const { result } = bump(
       {},
       "infra/environments/prod/flags/undercurrent.json",
     );
 
     await expect(result).resolves.toBeUndefined();
-    expect(api).not.toHaveBeenCalled();
+    expect(fileAtMock).not.toHaveBeenCalled();
   });
 
   it("passes a release file that was deleted at the head", async () => {
