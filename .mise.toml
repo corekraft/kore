@@ -101,6 +101,10 @@ run = "npm --prefix tools/kore run test:integration -- integration/config/backst
 description = "Run the integration spec of the flag-service platform flag alone: its manifest entry, its app-delivery prerequisite, and its off value in each overlay. No cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/flag-service-flag.spec.ts"
 
+[tasks.test-integration-flag-service-charts]
+description = "Run the integration spec of the flag-service workload chart alone: its deployment, its service, its /api route alone, its secret reference, its hold gate, its probes and the portability check. The portability check renders with real helm, so it needs helm and no cluster or Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/flag-service-charts.spec.ts"
+
 [tasks.test-integration-environment-overlays]
 description = "Run the integration spec of the nonprod and prod overlays alone: the kore-local-tls values file of nonprod, and app-delivery off in both overlays. No cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/environment-overlays.spec.ts"
