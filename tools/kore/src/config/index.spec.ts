@@ -207,6 +207,7 @@ const entryPoints = [
   "localImageReuseFlag",
   "localSigner",
   "managedCluster",
+  "managedEmptyTargetCheckFlag",
   "memoryMiB",
   "migrationWaitsForReleaseFlag",
   "missingRunTimeValues",

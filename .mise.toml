@@ -113,6 +113,10 @@ run = "npm --prefix tools/kore run test:integration -- integration/config/sealed
 description = "Run the integration spec of the backstage-after-config flag alone: the nonprod catalog loaded with the flag off and on, and the install order. No cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/backstage-after-config.spec.ts"
 
+[tasks.test-integration-platform-up-version-fence]
+description = "Run the integration spec of the platform-up-version-fence flag alone: its catalog entry for every overlay and its off value in each overlay. No cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/config/platform-up-version-fence-flag.spec.ts"
+
 [tasks.test-integration-flag-service]
 description = "Run the integration spec of the flag-service platform flag alone: its manifest entry, its app-delivery prerequisite, and its off value in each overlay. No cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/flag-service-flag.spec.ts"
@@ -129,9 +133,17 @@ run = "npm --prefix tools/kore run test:integration -- integration/flag-service-
 description = "Run the integration spec of the nonprod and prod overlays alone: the kore-local-tls values file of nonprod, and app-delivery off in both overlays. No cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/environment-overlays.spec.ts"
 
+[tasks.test-integration-backup-job-secret-render]
+description = "Run the chart render spec of the daily backup job's write-only Secret alone: its secretKeyRef under the config domain's key names, and its refusal when no Secret name is handed in. Renders with helm, no cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/platform/backup-job-secret-render.spec.ts"
+
 [tasks.test-integration-argocd-core-sync-waves-nonprod]
 description = "Run the integration spec of the argocd-core-sync-waves flag alone: the six configuration releases in the platform-up order with the flag on in nonprod, and no release order with it off in nonprod and prod. No cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/argocd-core-sync-waves-nonprod.spec.ts"
+
+[tasks.test-seaweedfs-write-identity]
+description = "Run the shell test of the SeaweedFS write identity helper in a temporary directory: it writes one root-only file, refuses an existing one, and prints no value. Touches no host and no cluster"
+run = "bash infra/hosts/vps/test/seaweedfs-write-identity.sh"
 
 [tasks.test-integration-vps-seaweedfs]
 description = "Run the integration spec of the SeaweedFS interim backup target alone: its pin, its bridge-only listener, the interim kind and the flag gate. No host and no Incus"

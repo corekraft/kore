@@ -78,6 +78,23 @@ test("with every flag on, the hostname-ownership constraint kind is an argocd-ow
   );
 }, 120_000);
 
+test("with every flag on, the listener-set hostname constraint kind is an argocd-owned render the AppProject admits", async () => {
+  const repository = await composed(await withFlags(true));
+  const resources = await renderedResources(
+    repository,
+    "kore-hostname-ownership-listener-sets",
+  );
+  assert.deepEqual(resources.map(group), [
+    "constraints.gatekeeper.sh/KoreListenerSetHostnameOwnership",
+  ]);
+  const { docs } = await renderDelivery(await withFlags(true));
+  assert.ok(
+    admitted(appProject(docs)).clusterKinds.includes(
+      "constraints.gatekeeper.sh/KoreListenerSetHostnameOwnership",
+    ),
+  );
+}, 120_000);
+
 test("the AppProject whitelists exactly the cluster-scoped kinds the argocd-owned components render with every flag on, with no wildcard", async () => {
   const repository = await composed(await withFlags(true));
   const { docs } = await renderDelivery(await withFlags(true));

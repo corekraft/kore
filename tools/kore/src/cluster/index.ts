@@ -10,6 +10,7 @@ export {
   k3dClusterInfo,
 } from "./k3d-cluster.js";
 export { assertExpectedCluster, ClusterUnavailableError } from "./cluster.js";
+export { assertManagedCluster } from "./empty-target.js";
 export { purgeRetainedResources, retainedResources } from "./retained.js";
 export { exportRetainedData } from "./export.js";
 export { restoreRetainedData } from "./restore.js";
@@ -33,7 +34,12 @@ export type {
   RestoreDrillInputs,
 } from "./backup-drill-record.js";
 export { backedUpDatabases } from "./backup-databases.js";
-export { freshnessNamespace, restorable } from "./backup-records.js";
+export {
+  backupJobNamespace,
+  databaseBackupsFlag,
+  freshnessNamespace,
+  restorable,
+} from "./backup-records.js";
 export { restorableBackup } from "./backup-restorable.js";
 export type { FreshnessRecord } from "./backup-records.js";
 export { runOnDemandBackup } from "./backup-on-demand.js";
@@ -51,7 +57,11 @@ export type {
 } from "./backup-evidence.js";
 export type { BackupManifest } from "./backup-manifest.js";
 export type { BackupObject, BackupTarget } from "./backup-layout.js";
-export { credentialFromDocument } from "./backup-credentials.js";
+export {
+  ACCESS_KEY_ID,
+  credentialFromDocument,
+  SECRET_ACCESS_KEY,
+} from "./backup-credentials.js";
 export type { CredentialDocument } from "./backup-credentials.js";
 export {
   backupJobPolicy,
