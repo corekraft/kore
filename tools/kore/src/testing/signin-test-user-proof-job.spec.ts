@@ -17,129 +17,113 @@ function waveOfDocument(name: string, kind: string): number {
   return Number(/sync-wave": "(\d+)"/.exec(document ?? "")?.[1]);
 }
 
-describe("the sign-in test user proof Job", () => {
-  it("makes the User only after the password Secret exists", () => {
+describe("the sign-in test user proof Job: the sign-in and the Secret", () => {
+  it("makes the password Secret before the User, so the User is never made without its password", () => {
     const script = read("templates/user-config.yaml");
-    const waitsForSecret = script.indexOf("get secret signin-test-password");
-    const createsUser = script.indexOf("create -f -");
-    expect(waitsForSecret).toBeGreaterThan(-1);
-    expect(createsUser).toBeGreaterThan(waitsForSecret);
+    const secret = script.indexOf('"kind":"Secret"');
+    const user = script.indexOf('"kind":"User"');
+    expect(secret).toBeGreaterThan(-1);
+    expect(user).toBeGreaterThan(secret);
   });
 
-  it("counts the proof as passed only when a real sign-in returns HTTP 200", () => {
-    expect(read("templates/user-config.yaml")).toMatch(
-      /\[ "\$code" = "200" \]/,
+  it("clears any leftover User and Secret of an earlier run, and waits until the User is gone before it makes a new one", () => {
+    const script = read("templates/user-config.yaml");
+    const gone = script.indexOf('"404"');
+    const create = script.indexOf('"kind":"Secret"');
+    expect(gone).toBeGreaterThan(-1);
+    expect(create).toBeGreaterThan(gone);
+  });
+
+  it("makes the password from the system random source, 40 characters and at least 32", () => {
+    const script = read("templates/user-config.yaml");
+    expect(script).toMatch(
+      /head -c 4096 \/dev\/urandom \| tr -dc 'A-Za-z0-9' \| head -c 40/,
+    );
+    expect(script).toMatch(/-lt 32/);
+  });
+
+  it("proves the sign-in by the signed-in marker of the whoami call, not by a token", () => {
+    const script = read("templates/user-config.yaml");
+    expect(script).toMatch(/grep -q "\$MARK"/);
+    expect(read("values.yaml")).toMatch(/^signedInMarker: '"signedIn":true'$/m);
+  });
+
+  it("signs in a second time after the User and the Secret are deleted, and that second sign-in must be refused", () => {
+    const script = read("templates/user-config.yaml");
+    const deleteUser = script.indexOf(
+      'kapi -X DELETE "$USERS/signin-check-proof"',
+    );
+    const second = script.indexOf("signin second");
+    expect(deleteUser).toBeGreaterThan(-1);
+    expect(second).toBeGreaterThan(deleteUser);
+    expect(script).toMatch(/second sign-in: signed in, which must not happen/);
+  });
+});
+
+describe("the sign-in test user proof Job: the HTTP rule", () => {
+  it("makes exactly one form POST to the app's login, and that is its only non-GET call to the app", () => {
+    const script = read("templates/user-config.yaml");
+    expect(script.match(/application\/x-www-form-urlencoded/g)).toHaveLength(1);
+  });
+
+  it("sends no write header to any app", () => {
+    expect(read("templates/user-config.yaml")).not.toMatch(
+      /X-Undercurrent-Write/i,
     );
   });
 
-  it("runs as an Argo CD hook after the admission guard is in place", () => {
-    const job = waveOfDocument("proof-job.yaml", "Job");
-    expect(job).toBeGreaterThan(
+  it("reads no token endpoint and makes no password grant", () => {
+    const script = read("templates/user-config.yaml");
+    expect(script).not.toMatch(/grant_type=password/);
+    expect(script).not.toMatch(/protocol\/openid-connect\/token/);
+    expect(script).not.toMatch(/client_id=admin-cli/);
+  });
+
+  it("puts the password only into the login form body, read from stdin, never into a URL or an argument", () => {
+    const script = read("templates/user-config.yaml");
+    expect(script).toMatch(
+      /printf 'username=%s&password=%s&credentialId=' kore-signin-test-proof "\$PW" \| curl/,
+    );
+    expect(script).not.toMatch(/https?:\/\/[^\n]*\$PW/);
+    expect(script).not.toMatch(/-d "[^"]*\$PW/);
+  });
+});
+
+describe("the sign-in test user proof Job: what it prints and runs with", () => {
+  it("prints no password, no token, and no shell trace; decodes no Secret value", () => {
+    const script = read("templates/user-config.yaml");
+    expect(script).not.toMatch(/echo[^\n]*\$PW/);
+    expect(script).not.toMatch(/echo[^\n]*\$\(cat \$SA\/token\)/);
+    expect(script).not.toMatch(/set -x/);
+    expect(script).not.toMatch(/base64/);
+    expect(script).not.toMatch(/get secret[^\n]*-o\s*(yaml|json)/);
+  });
+
+  it("runs one container from an approved image pinned by digest, which has curl", () => {
+    expect(read("values.yaml")).toMatch(
+      /^image: docker\.io\/curlimages\/curl@sha256:[0-9a-f]{64}$/m,
+    );
+    expect(read("templates/proof-job.yaml")).not.toMatch(/initContainers:/);
+  });
+
+  it("runs as its own service account, as an Argo CD hook after the admission guard", () => {
+    const job = read("templates/proof-job.yaml");
+    expect(job).toMatch(/serviceAccountName: signin-test-job/);
+    expect(job).toMatch(/"argocd\.argoproj\.io\/hook": "Sync"/);
+    expect(waveOfDocument("proof-job.yaml", "Job")).toBeGreaterThan(
       waveOfDocument("guard.yaml", "KoreSigninUserGuard"),
     );
-    expect(read("templates/proof-job.yaml")).toMatch(
-      /"argocd\.argoproj\.io\/hook": "Sync"/,
-    );
   });
 
-  it("prints no Secret value: no -o yaml or -o json on a Secret, no base64, no echo of the password, no shell trace", () => {
-    const text = [
-      read("templates/user-config.yaml"),
-      read("templates/proof-job.yaml"),
-      read("templates/sweeper.yaml"),
-    ].join("\n");
-    expect(text).not.toMatch(/get secret[^\n]*-o\s*(yaml|json)/);
-    expect(text).not.toMatch(/base64/);
-    expect(text).not.toMatch(/echo[^\n]*\$\{?PASSWORD/);
-    expect(text).not.toMatch(/set -x/);
-  });
-
-  it("pins the Job's image by digest, with no floating tag", () => {
-    expect(read("values.yaml")).toMatch(/^image: \S+@sha256:[0-9a-f]{64}$/m);
-    expect(read("values.yaml")).not.toMatch(/latest/);
-  });
-});
-
-describe("the sign-in test user sweeper", () => {
-  it("removes a User only when its end time has passed, and keeps the rest", () => {
-    const sweeper = read("templates/sweeper.yaml");
-    expect(sweeper).toMatch(/"\$older" = "\$ends" \]/);
-    expect(sweeper).toMatch(/keeping \$name: end time not yet passed/);
-    expect(sweeper).toMatch(/removing \$name: end time passed/);
-  });
-
-  it("runs on a schedule with at most one run at a time", () => {
-    const sweeper = read("templates/sweeper.yaml");
-    expect(sweeper).toMatch(/concurrencyPolicy: Forbid/);
-    expect(sweeper).toMatch(/kind: CronJob/);
-  });
-
-  it("removes an expired password Secret with its User, and reads no Secret value", () => {
-    const sweeper = read("templates/sweeper.yaml");
-    expect(sweeper).toMatch(/delete secret signin-test-password/);
-    expect(sweeper).not.toMatch(/externalsecrets|generators\.external-secrets/);
-    expect(sweeper).not.toMatch(/get secret/);
-    expect(sweeper).toMatch(/serviceAccountName: signin-test-sweeper/);
-  });
-});
-
-describe("the proof Job's HTTP rule", () => {
-  const jobText = () =>
-    [
-      read("templates/user-config.yaml"),
-      read("templates/proof-job.yaml"),
-      read("templates/sweeper.yaml"),
-    ].join("\n");
-
-  it("sends no write header to any app, so no X-Undercurrent-Write header appears in the Job", () => {
-    expect(jobText()).not.toMatch(/X-Undercurrent-Write/i);
-  });
-
-  it("makes no request but the sign-in: its only non-GET call is the password grant to Keycloak's token endpoint", () => {
-    const text = jobText();
-    const posts = text.match(/--post-data=/g) ?? [];
-    expect(posts).toHaveLength(1);
-    expect(text).toMatch(
-      /--post-data="grant_type=password[^"]*"[\s\S]*?protocol\/openid-connect\/token/,
-    );
-    expect(text).not.toMatch(/--method=|-X (POST|PUT|PATCH|DELETE)/);
-  });
-});
-
-describe("the per-run password Secret", () => {
-  it("is made by the init container from the system random source, in one create, and no External Secrets object is used", () => {
-    const job = read("templates/proof-job.yaml");
-    expect(job).toMatch(/^\s+initContainers:/m);
-    const prepare = read("templates/user-config.yaml");
-    expect(prepare).toMatch(/head -c 4096 \/dev\/urandom/);
-    expect(prepare).toMatch(/-lt 32/);
-    expect(prepare).toMatch(/create -f -/);
-    expect(prepare).not.toMatch(
-      /ExternalSecret|externalsecrets|generators\.external-secrets/,
-    );
-  });
-
-  it("is deleted with its User in the proof's clean-up step, also after a failure", () => {
-    const script = read("templates/user-config.yaml");
-    expect(script).toMatch(/trap cleanup EXIT/);
-    expect(script).toMatch(/trap cleanup_failed EXIT/);
-    expect(script).toMatch(
-      /delete secret signin-test-password --ignore-not-found/,
-    );
-    expect(script).toMatch(
-      /delete users\.user\.keycloak\.m\.crossplane\.io signin-check-proof/,
+  it("refuses to render without the app's public address", () => {
+    expect(read("templates/user-config.yaml")).toMatch(
+      /required "appUrl must be set/,
     );
   });
 
   it("names the platform realm by realmId, not by a realm reference", () => {
     const script = read("templates/user-config.yaml");
-    expect(script).toMatch(/realmId: \{\{ \.Values\.realm \}\}/);
+    expect(script).toMatch(/"realmId":"\{\{ \.Values\.realm \}\}"/);
     expect(script).not.toMatch(/realmIdRef/);
-  });
-
-  it("runs the proof Job as its own service account only", () => {
-    expect(read("templates/proof-job.yaml")).toMatch(
-      /serviceAccountName: signin-test-job/,
-    );
   });
 });

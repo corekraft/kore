@@ -6,77 +6,105 @@ metadata:
   namespace: {{ .Values.namespace }}
   annotations: {"argocd.argoproj.io/sync-wave": "2"}
 data:
-  user.yaml: |
-    apiVersion: user.keycloak.m.crossplane.io/v1alpha1
-    kind: User
-    metadata:
-      name: signin-check-proof
-      namespace: {{ .Values.namespace }}
-      annotations:
-        kore-test-ends-at: "__ENDS_AT__"
-    spec:
-      managementPolicies: ["Observe", "Create", "Update", "Delete", "LateInitialize"]
-      providerConfigRef:
-        kind: ClusterProviderConfig
-        name: {{ .Values.providerConfig }}
-      forProvider:
-        realmId: {{ .Values.realm }}
-        username: signin-check-proof
-        enabled: true
-        firstName: Sign-in
-        lastName: Check
-        email: signin-check-proof@example.invalid
-        emailVerified: true
-        requiredActions: []
-        initialPassword:
-          - valueSecretRef:
-              name: signin-test-password
-              key: password
   check.sh: |
     #!/bin/sh
     set -u
     NS={{ .Values.namespace }}
+    API=https://kubernetes.default.svc
+    SA=/var/run/secrets/kubernetes.io/serviceaccount
+    TTL={{ .Values.ttlSeconds }}
+    APP={{ required "appUrl must be set to the app's public address" .Values.appUrl | quote }}
+    WHOAMI={{ required "whoamiUrl must be set to a call that answers signed in or not" .Values.whoamiUrl | quote }}
+    MARK={{ .Values.signedInMarker | quote }}
+    USERS=$API/apis/user.keycloak.m.crossplane.io/v1alpha1/namespaces/$NS/users
+    SECRETS=$API/api/v1/namespaces/$NS/secrets
+    printf 'header = "Authorization: Bearer %s"\n' "$(cat $SA/token)" > /tmp/kauth.conf
+    chmod 600 /tmp/kauth.conf
+    kapi() {
+      curl -s -o /tmp/kapi.out -w '%{http_code}' --cacert $SA/ca.crt -K /tmp/kauth.conf "$@"
+    }
     cleanup() {
-      kubectl -n "$NS" delete users.user.keycloak.m.crossplane.io signin-check-proof --ignore-not-found --wait=true --timeout=300s
-      kubectl -n "$NS" delete secret signin-test-password --ignore-not-found
+      kapi -X DELETE "$USERS/signin-check-proof" >/dev/null 2>&1
+      kapi -X DELETE "$SECRETS/signin-test-password" >/dev/null 2>&1
     }
     trap cleanup EXIT
-    kubectl -n "$NS" delete users.user.keycloak.m.crossplane.io signin-check-proof --ignore-not-found --wait=true --timeout=300s
+    kapi -X DELETE "$USERS/signin-check-proof" >/dev/null 2>&1
+    kapi -X DELETE "$SECRETS/signin-test-password" >/dev/null 2>&1
     i=0
-    until kubectl -n "$NS" get secret signin-test-password >/dev/null 2>&1; do
+    until [ "$(kapi -X GET "$USERS/signin-check-proof")" = "404" ]; do
       i=$((i + 1))
       if [ "$i" -gt 60 ]; then
-        echo "the password Secret signin-test-password does not exist; the User is not made"
+        echo "a leftover User is not gone"
         exit 1
       fi
       sleep 5
     done
-    ends=$(date -u -d @$(( $(date +%s) + {{ .Values.ttlSeconds }} )) +%Y-%m-%dT%H:%M:%SZ)
-    sed "s/__ENDS_AT__/$ends/" /manifest/user.yaml | kubectl -n "$NS" create -f - || exit 1
-    kubectl -n "$NS" wait --for=condition=Ready users.user.keycloak.m.crossplane.io/signin-check-proof --timeout=300s || exit 1
-    code=$(wget -S -O /dev/null -T 30 \
-      --header='Content-Type: application/x-www-form-urlencoded' \
-      --post-data="grant_type=password&client_id=admin-cli&username=signin-check-proof&password=${PASSWORD}" \
-      http://{{ .Values.keycloakService }}/realms/{{ .Values.realm }}/protocol/openid-connect/token 2>&1 \
-      | awk '/HTTP\//{code=$2} END{print code}')
-    echo "sign-in HTTP code: ${code}"
-    [ "$code" = "200" ]
-  prepare.sh: |
-    #!/bin/sh
-    set -u
-    NS={{ .Values.namespace }}
-    cleanup_failed() {
-      rc=$?
-      if [ "$rc" -ne 0 ]; then
-        kubectl -n "$NS" delete secret signin-test-password --ignore-not-found
-      fi
-    }
-    trap cleanup_failed EXIT
-    pw=$(head -c 4096 /dev/urandom | tr -dc 'A-Za-z0-9' | head -c 40)
-    if [ "$(printf '%s' "$pw" | wc -c)" -lt 32 ]; then
+    PW=$(head -c 4096 /dev/urandom | tr -dc 'A-Za-z0-9' | head -c 40)
+    if [ "$(printf '%s' "$PW" | wc -c)" -lt 32 ]; then
       echo "the system random source gave fewer than 32 characters; no Secret is made"
       exit 1
     fi
-    printf 'apiVersion: v1\nkind: Secret\nmetadata:\n  name: signin-test-password\n  namespace: %s\ntype: Opaque\nstringData:\n  password: %s\n' "$NS" "$pw" | kubectl -n "$NS" create -f - || exit 1
-    unset pw
+    code=$(printf '{"apiVersion":"v1","kind":"Secret","metadata":{"name":"signin-test-password"},"type":"Opaque","stringData":{"password":"%s"}}' "$PW" | kapi -X POST "$SECRETS" -H 'Content-Type: application/json' --data-binary @-)
+    if [ "$code" != "201" ]; then
+      echo "the password Secret was not created, HTTP $code"
+      exit 1
+    fi
+    ends=$(date -u -d @$(( $(date +%s) + TTL )) +%Y-%m-%dT%H:%M:%SZ)
+    code=$(printf '{"apiVersion":"user.keycloak.m.crossplane.io/v1alpha1","kind":"User","metadata":{"name":"signin-check-proof","namespace":"%s","annotations":{"kore-test-ends-at":"%s"}},"spec":{"providerConfigRef":{"kind":"ClusterProviderConfig","name":"{{ .Values.providerConfig }}"},"forProvider":{"realmId":"{{ .Values.realm }}","username":"kore-signin-test-proof","enabled":true,"firstName":"Sign-in","lastName":"Check","email":"kore-signin-test-proof@example.invalid","emailVerified":true,"requiredActions":[],"initialPassword":[{"valueSecretRef":{"name":"signin-test-password","key":"password"}}]}}}' "$NS" "$ends" | kapi -X POST "$USERS" -H 'Content-Type: application/json' --data-binary @-)
+    if [ "$code" != "201" ]; then
+      echo "the User was not created, HTTP $code"
+      exit 1
+    fi
+    i=0
+    until kapi -X GET "$USERS/signin-check-proof" >/dev/null && tr -d ' \n' < /tmp/kapi.out | grep -o '{[^{}]*"type":"Ready"[^{}]*}' | grep -q '"status":"True"'; do
+      i=$((i + 1))
+      if [ "$i" -gt 60 ]; then
+        echo "the User did not become Ready; GET answered HTTP $(kapi -X GET "$USERS/signin-check-proof") with: $(head -c 300 /tmp/kapi.out)"
+        exit 1
+      fi
+      sleep 5
+    done
+    signin() {
+      jar=/tmp/jar.$1
+      rm -f "$jar"
+      curl -s -L -c "$jar" -b "$jar" -o /tmp/login.html "$APP/" || return 1
+      action=$(grep -o 'action="[^"]*"' /tmp/login.html | head -1 | sed 's/^action="//; s/"$//; s/&amp;/\&/g')
+      if [ -z "$action" ]; then
+        echo "the login form was not found on the page the app redirected to"
+        return 1
+      fi
+      res=$(printf 'username=%s&password=%s&credentialId=' kore-signin-test-proof "$PW" | curl -s -o /tmp/post.html -w '%{http_code} %{redirect_url}' -c "$jar" -b "$jar" -X POST -H 'Content-Type: application/x-www-form-urlencoded' --data-binary @- "$action")
+      echo "login form POST answered HTTP ${res%% *}"
+      case "$res" in
+        30[23]*) ;;
+        *) return 1 ;;
+      esac
+      callback=${res#* }
+      curl -s -L -c "$jar" -b "$jar" -o /dev/null "$callback" || return 1
+      curl -s -i -c "$jar" -b "$jar" "$WHOAMI" | grep -q "$MARK" || { echo "the signed-in check did not match"; return 1; }
+    }
+    if signin first; then
+      echo "first sign-in: signed in"
+    else
+      echo "first sign-in: not signed in"
+      exit 1
+    fi
+    kapi -X DELETE "$USERS/signin-check-proof" >/dev/null
+    i=0
+    until [ "$(kapi -X GET "$USERS/signin-check-proof")" = "404" ]; do
+      i=$((i + 1))
+      if [ "$i" -gt 60 ]; then
+        echo "the User is not gone"
+        exit 1
+      fi
+      sleep 5
+    done
+    kapi -X DELETE "$SECRETS/signin-test-password" >/dev/null
+    echo "the User and the password Secret are deleted"
+    if signin second; then
+      echo "second sign-in: signed in, which must not happen"
+      exit 1
+    fi
+    echo "second sign-in: refused, as expected"
+    exit 0
 {{- end }}

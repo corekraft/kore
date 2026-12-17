@@ -18,33 +18,16 @@ spec:
         runAsUser: 65532
         seccompProfile:
           type: RuntimeDefault
-      initContainers:
-        - name: prepare
-          image: {{ .Values.image | quote }}
-          command: ["/bin/sh", "/manifest/prepare.sh"]
-          volumeMounts:
-            - name: manifest
-              mountPath: /manifest
-              readOnly: true
-          securityContext:
-            allowPrivilegeEscalation: false
-            readOnlyRootFilesystem: true
-            capabilities:
-              drop: ["ALL"]
       containers:
         - name: check
           image: {{ .Values.image | quote }}
           command: ["/bin/sh", "/manifest/check.sh"]
-          env:
-            - name: PASSWORD
-              valueFrom:
-                secretKeyRef:
-                  name: signin-test-password
-                  key: password
           volumeMounts:
             - name: manifest
               mountPath: /manifest
               readOnly: true
+            - name: tmp
+              mountPath: /tmp
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
@@ -54,4 +37,6 @@ spec:
         - name: manifest
           configMap:
             name: signin-check-user
+        - name: tmp
+          emptyDir: {}
 {{- end }}
