@@ -10,4 +10,9 @@ export { checkFlagsDefaultOff } from "./bump-checklist-flags-default-off.js";
 export { checkSafetyPattern } from "./bump-checklist-safety-pattern.js";
 export { checkSignerTrusted } from "./bump-checklist-signer-trusted.js";
 export { checkVersionGreater } from "./bump-checklist-version-greater.js";
+export { runChecklistItem } from "./bump-checklist-run.js";
 export type { ChecklistItem, ItemResult } from "./bump-checklist-result.js";
+export type {
+  DeployedRecord,
+  DeployedVersionPort,
+} from "./bump-checklist-version-greater.js";

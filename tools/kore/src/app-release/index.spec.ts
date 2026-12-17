@@ -13,5 +13,6 @@ test("the app-release barrel exposes exactly the bump checklist gate, its flag n
     "checkVersionGreater",
     "checklistItemsOn",
     "gateBumpChecklist",
+    "runChecklistItem",
   ]);
 });
