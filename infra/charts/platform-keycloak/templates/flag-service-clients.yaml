@@ -1,0 +1,94 @@
+{{- if .Values.flagServiceClients.enabled }}
+apiVersion: openidclient.keycloak.m.crossplane.io/v1alpha1
+kind: Client
+metadata:
+  name: flags-platform-agent
+  namespace: {{ .Release.Namespace }}
+spec:
+  providerConfigRef:
+    kind: ClusterProviderConfig
+    name: keycloak
+  forProvider:
+    realmId: platform
+    clientId: flags-platform-agent
+    name: Flags platform agent
+    enabled: true
+    accessType: CONFIDENTIAL
+    standardFlowEnabled: false
+    implicitFlowEnabled: false
+    directAccessGrantsEnabled: false
+    serviceAccountsEnabled: true
+    oauth2DeviceAuthorizationGrantEnabled: false
+    clientSecretSecretRef:
+      name: flags-platform-agent-oidc
+      key: client-secret
+---
+apiVersion: openidclient.keycloak.m.crossplane.io/v1alpha1
+kind: Client
+metadata:
+  name: flags-lane-agent
+  namespace: {{ .Release.Namespace }}
+spec:
+  providerConfigRef:
+    kind: ClusterProviderConfig
+    name: keycloak
+  forProvider:
+    realmId: platform
+    clientId: flags-lane-agent
+    name: Flags lane agent
+    enabled: true
+    accessType: CONFIDENTIAL
+    standardFlowEnabled: false
+    implicitFlowEnabled: false
+    directAccessGrantsEnabled: false
+    serviceAccountsEnabled: true
+    oauth2DeviceAuthorizationGrantEnabled: false
+    clientSecretSecretRef:
+      name: flags-lane-agent-oidc
+      key: client-secret
+---
+apiVersion: openidclient.keycloak.m.crossplane.io/v1alpha1
+kind: Client
+metadata:
+  name: flags-hold-mirror
+  namespace: {{ .Release.Namespace }}
+spec:
+  providerConfigRef:
+    kind: ClusterProviderConfig
+    name: keycloak
+  forProvider:
+    realmId: platform
+    clientId: flags-hold-mirror
+    name: Flags hold mirror
+    enabled: true
+    accessType: CONFIDENTIAL
+    standardFlowEnabled: false
+    implicitFlowEnabled: false
+    directAccessGrantsEnabled: false
+    serviceAccountsEnabled: true
+    oauth2DeviceAuthorizationGrantEnabled: false
+    clientSecretSecretRef:
+      name: flags-hold-mirror-oidc
+      key: client-secret
+---
+apiVersion: openidclient.keycloak.m.crossplane.io/v1alpha1
+kind: Client
+metadata:
+  name: flags-cli
+  namespace: {{ .Release.Namespace }}
+spec:
+  providerConfigRef:
+    kind: ClusterProviderConfig
+    name: keycloak
+  forProvider:
+    realmId: platform
+    clientId: flags-cli
+    name: Flags CLI
+    enabled: true
+    accessType: PUBLIC
+    standardFlowEnabled: false
+    implicitFlowEnabled: false
+    directAccessGrantsEnabled: false
+    serviceAccountsEnabled: false
+    oauth2DeviceAuthorizationGrantEnabled: true
+{{- end }}

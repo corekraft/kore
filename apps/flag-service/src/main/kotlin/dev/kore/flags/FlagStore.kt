@@ -21,22 +21,26 @@ data class FlagState(
 @Component
 class FlagStore(private val jdbc: JdbcClient) {
     fun find(app: String, flag: String, forUpdate: Boolean = false): FlagState? =
-        jdbc.sql(
-            "SELECT app, flag, kind, source, owner, safety_pattern, expires_on, digest, stage, revision, stage_clock_starts_at " +
-                "FROM flags WHERE app = :app AND flag = :flag" + if (forUpdate) " FOR UPDATE" else "",
-        )
+        jdbc.sql("SELECT $COLUMNS FROM flags WHERE app = :app AND flag = :flag" + if (forUpdate) " FOR UPDATE" else "")
             .param("app", app)
             .param("flag", flag)
-            .query { rs, _ ->
-                FlagState(
-                    rs.getString("app"), rs.getString("flag"), rs.getString("kind"), rs.getString("source"), rs.getString("owner"),
-                    rs.getString("safety_pattern"), rs.getObject("expires_on", java.time.LocalDate::class.java),
-                    rs.getString("digest"), rs.getInt("stage"), rs.getLong("revision"),
-                    rs.getObject("stage_clock_starts_at", OffsetDateTime::class.java),
-                )
-            }
+            .query { rs, _ -> stateOf(rs) }
             .optional()
             .orElse(null)
+
+    fun list(app: String): List<FlagState> =
+        jdbc.sql("SELECT $COLUMNS FROM flags WHERE app = :app ORDER BY flag")
+            .param("app", app)
+            .query { rs, _ -> stateOf(rs) }
+            .list()
+
+    private fun stateOf(rs: java.sql.ResultSet): FlagState =
+        FlagState(
+            rs.getString("app"), rs.getString("flag"), rs.getString("kind"), rs.getString("source"), rs.getString("owner"),
+            rs.getString("safety_pattern"), rs.getObject("expires_on", java.time.LocalDate::class.java),
+            rs.getString("digest"), rs.getInt("stage"), rs.getLong("revision"),
+            rs.getObject("stage_clock_starts_at", OffsetDateTime::class.java),
+        )
 
     fun insert(state: FlagState, at: OffsetDateTime) {
         jdbc.sql(
@@ -47,6 +51,11 @@ class FlagStore(private val jdbc: JdbcClient) {
             .param("pattern", state.safetyPattern).param("expires", state.expiresOn).param("digest", state.digest)
             .param("at", at)
             .update()
+    }
+
+    companion object {
+        private const val COLUMNS =
+            "app, flag, kind, source, owner, safety_pattern, expires_on, digest, stage, revision, stage_clock_starts_at"
     }
 
     fun setStage(app: String, flag: String, stage: Int, clockStartsAt: OffsetDateTime?) {

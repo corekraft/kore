@@ -73,6 +73,18 @@ run = "mise exec java@temurin-21.0.13.1+2.0.LTS gradle@9.9.1 -- gradle --no-daem
 description = "Run the tests of the flag service under pinned Gradle and Java. Testcontainers starts a PostgreSQL pinned by digest, so it needs Docker"
 run = "mise exec java@temurin-25.0.2+10.0.LTS gradle@9.9.1 -- gradle --no-daemon -p apps/flag-service test"
 
+[tasks.build-flag-service-image]
+description = "Build the flag service image with Jib under pinned Gradle and Java, as the tar file apps/flag-service/build/jib-image.tar. It pulls the base image from ghcr.io and never pushes the image or signs it"
+run = "mise exec java@temurin-25.0.2+10.0.LTS gradle@9.9.1 -- gradle --no-daemon -p apps/flag-service jibBuildTar"
+
+[tasks.test-integration-flag-service-image]
+description = "Run the config spec of the flag service image: its Jib plugin, base image, user, main class and build task, and that no task, workflow or chart pushes or deploys it. No cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/config/flag-service-image.spec.ts"
+
+[tasks.test-kotlin-bff-app-flags]
+description = "Run the app flag specs of the kotlin-bff template: the memory-only request path, the cold start that reads off, the missing entry and the stub OFREP server, under pinned Gradle and Java. No Docker and no network to a real service"
+run = "mise exec java@temurin-21.0.13.1+2.0.LTS gradle@9.9.1 -- gradle --no-daemon -p templates/kotlin-bff test --tests 'dev.kore.bff.flags.AppFlags*'"
+
 [tasks.test-kotlin-bff-contract]
 description = "Run the contract spec of the kotlin-bff template: the OpenAPI file in openapi/ must describe the /api routes the app serves, by path and method, and each documented response must match its status, content type and schema. Under pinned Gradle and Java, with no Docker"
 run = "mise exec java@temurin-21.0.13.1+2.0.LTS gradle@9.9.1 -- gradle --no-daemon -p templates/kotlin-bff test --tests 'dev.kore.bff.contract.BffContractTest'"
@@ -100,6 +112,10 @@ run = "npm --prefix tools/kore run test:integration -- integration/config/backst
 [tasks.test-integration-flag-service]
 description = "Run the integration spec of the flag-service platform flag alone: its manifest entry, its app-delivery prerequisite, and its off value in each overlay. No cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/flag-service-flag.spec.ts"
+
+[tasks.test-integration-flag-service-charts]
+description = "Run the integration spec of the flag-service workload chart alone: its deployment, its service, its /api route alone, its secret reference, its hold gate, its probes and the portability check. The portability check renders with real helm, so it needs helm and no cluster or Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/flag-service-charts.spec.ts"
 
 [tasks.test-integration-environment-overlays]
 description = "Run the integration spec of the nonprod and prod overlays alone: the kore-local-tls values file of nonprod, and app-delivery off in both overlays. No cluster and no Docker"

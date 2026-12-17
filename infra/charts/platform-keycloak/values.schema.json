@@ -76,6 +76,16 @@
           "enum": [16, 17, 18]
         }
       }
+    },
+    "flagServiceClients": {
+      "description": "Renders the four Keycloak clients of the flag service in the platform realm, as Crossplane Client resources, while enabled is true. The default is false, and the render holds none of the clients while it is false.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        }
+      }
     }
   }
 }

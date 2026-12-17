@@ -43,6 +43,21 @@ class FlagsController(
     ): ResponseEntity<String> =
         ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(service.read(callers.resolve(authorization), app, flag))
 
+    @GetMapping("/apps/{app}/flags")
+    fun list(
+        @RequestHeader("Authorization", required = false) authorization: String?,
+        @PathVariable app: String,
+    ): ResponseEntity<String> =
+        ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(service.list(callers.resolve(authorization), app))
+
+    @GetMapping("/apps/{app}/flags/{flag}/history")
+    fun history(
+        @RequestHeader("Authorization", required = false) authorization: String?,
+        @PathVariable app: String,
+        @PathVariable flag: String,
+    ): ResponseEntity<String> =
+        ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(service.history(callers.resolve(authorization), app, flag))
+
     @PutMapping("/apps/{app}/flags/{flag}/audience")
     fun audience(
         @RequestHeader("Authorization", required = false) authorization: String?,

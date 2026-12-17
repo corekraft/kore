@@ -65,6 +65,8 @@ export { exitAfterCleanupTicket } from "./cleanup-ticket-activation.js";
 export type { DatedProof } from "./dated-proofs.js";
 export { readManifest, readManifestText } from "./manifest.js";
 export type { FlagKind, ManifestEntry } from "./manifest.js";
+export { flagStatePath } from "./app-flag-state.js";
+export { serviceFlagKeysToRemove } from "./service-flag-release.js";
 export { progressOf } from "./progress.js";
 export type {
   ExcludedFlag,
