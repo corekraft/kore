@@ -1,11 +1,9 @@
 import assert from "node:assert/strict";
 import { expect, test } from "vitest";
 import {
-  deployment,
   digest,
   documents,
   envValue,
-  image,
   render,
   valid,
 } from "./canary-prober-chart-support.js";
