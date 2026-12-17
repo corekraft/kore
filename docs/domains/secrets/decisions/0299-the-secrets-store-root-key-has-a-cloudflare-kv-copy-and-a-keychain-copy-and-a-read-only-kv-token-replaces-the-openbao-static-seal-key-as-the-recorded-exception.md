@@ -52,7 +52,7 @@ The Cloudflare account already exists. This record adds no new spend.
 - **The read token.** The token is a Cloudflare token with read rights on that one KV namespace only. It has no write right and no right on any other namespace.
   - It sits in one root-only file on the host, with mode 0400.
   - It never sits in git, a Helm chart, a log or a report.
-  - The owner rotates and revokes the token once a year. The owner also revokes it at once on a suspected exposure.
+  - The owner rotates and revokes the token once a year. The owner rotates by hand. The owner makes a new token, places it in the root-only file, and then revokes the old token. The owner does the same at once on a suspected exposure.
   - The token is the recorded exception, in place of the OpenBao static seal key.
 - **The key in memory only.** At boot, the host reads the root key from the KV namespace with the read token. It writes the key to a memory-only file, a file on a tmpfs. OpenBao reads the key from that file to unseal. After OpenBao unseals, the host deletes the file. The root key never rests on disk.
 - **How a rebuilt host gets the key.** The owner places the read token in the root-only file on the rebuilt host. The host then reads the root key from the KV namespace at boot, as described above. If the host cannot read the KV copy, the owner hands the keychain copy to the host by hand, in the same memory-only way. No agent takes part in either path.
@@ -67,6 +67,11 @@ The Cloudflare account already exists. This record adds no new spend.
 - This record changes no code, no flag, no chart and no cluster.
 - The cloud copy is the off-box copy of the root key. Its snapshot schedule and drill belong to the backup decision.
 - This record does not decide the OpenBao recovery keys that the superseded record issues at first start. No owner decision covers them yet.
+- Boot now needs Cloudflare KV to be reachable. This record does not decide how the host unseals when KV is down. The owner handles that case by hand.
+- This record does not decide how a restart of OpenBao without a host reboot gets the root key.
+- This record does not decide which component manages the root-only token file, the boot read and the memory-only file. The owner places the token by hand, as the owner steps say.
+- No check detects that the two copies of the root key differ. No owner step covers such a check yet.
+- This record does not compare alternatives. The owner chose the two copies on 2026-12-17.
 
 ## Owner steps
 
