@@ -89,6 +89,12 @@ export const domainGuides: Record<DomainName, DomainGuide> = {
       "Records an idea's measured outcome on its record and its issue, and closes the issue once the outcome is recorded.",
     flow: "Run outcome record with the result (confirmed, refuted or inconclusive), its evidence and its summary; it publishes the outcome and closes the issue, and rerunning it with the same flags finishes publishing when a run stopped partway.",
   },
+  secret: {
+    purpose:
+      "Scans a ledger or evidence file for secret values, and reports each one by file and line without showing the value. It runs in audit mode and refuses nothing.",
+    flow: "Run secret scan <file>. Each finding is written to stderr; remove the value from the file, and rotate it if it is live.",
+    seeAlso: ["ste check"],
+  },
   ste: {
     purpose:
       "Checks a spec, a plan or a brief against the ASD-STE100 Simplified Technical English rules that a tool can measure, before it is issued (ADR 0225).",
@@ -158,7 +164,7 @@ export const domainGuides: Record<DomainName, DomainGuide> = {
   queue: {
     purpose:
       "The work queue: approved ideas and pending judge send-backs, and the escalation that relaunches a writer on a stronger model.",
-    flow: "Run queue next to list what to work on, oldest first (the whole ticket frontier behind tick-ticket-queue); queue escalate --check to count a PR's send-backs and name the writer model; queue escalate to record the escalation at two send-backs; queue lanes-ready <lane> to list a lane's ready items in priority order, then the flow limits (audit reports, never refuses; behind lane-critical-path-order, with lane-factory-budget on too, the list puts a ready critical-path product ticket before the factory tickets ahead of it, except a bug labelled tier:0; behind lane-factory-budget the list reports factory tickets at the factory share limit, dropping them only when the factory-budget guardrail enforces, and records the audit window's factory-budget events only with --record); queue merge --dry-run to print the merge queue's steps in priority order, and queue merge to bring each approved pull request behind main up to main, until the run lands one or a write fails, landing the first ready one through judge merge.",
+    flow: "Run queue next to list what to work on, oldest first (the whole ticket frontier behind tick-ticket-queue); queue escalate --check to count a PR's send-backs and name the writer model; queue escalate to record the escalation at two send-backs; queue lanes-ready <lane> to list a lane's ready items in priority order, then the flow limits (audit reports, never refuses; behind lane-critical-path-order, with lane-factory-budget on too, the list puts a ready critical-path product ticket before the factory tickets ahead of it, except a bug with a tier:now- label; behind lane-factory-budget the list reports factory tickets at the factory share limit, dropping them only when the factory-budget guardrail enforces, and records the audit window's factory-budget events only with --record); queue merge --dry-run to print the merge queue's steps in priority order, and queue merge to bring each approved pull request behind main up to main, until the run lands one or a write fails, landing the first ready one through judge merge.",
   },
   retro: {
     purpose:

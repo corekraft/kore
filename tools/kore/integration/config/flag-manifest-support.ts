@@ -19,6 +19,7 @@ export const vpsAppliedFlags = [
   "window-verdict-alerts",
   "event-push-target",
   "platform-alert-keep",
+  "keychain-secret-read",
   "service-probes",
   "platform-organization-service-apis",
   "service-slo-field",
@@ -96,12 +97,14 @@ export const vpsAppliedFlags = [
   "platform-rollout-apply",
   "platform-rollout-shadow",
   "platform-rollout-remove",
+  "platform-up-version-fence",
   "registry-tailnet-forward",
   "image-copy",
   "canary-prober",
   "judge-host",
   "host-update-shadow",
   "image-scan-report",
+  "mirror-legacy-signature",
 ];
 
 export async function withFeatures(

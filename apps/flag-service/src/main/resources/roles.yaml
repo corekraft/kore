@@ -1,1 +1,13 @@
+roles:
+  - platform-agent
+  - lane-agent
+  - operator
+  - app
+  - hold-mirror
+  - reader
 rows: []
+clients:
+  - {client: flags-platform-agent, role: platform-agent}
+  - {client: flags-lane-agent, role: lane-agent}
+  - {client: flags-hold-mirror, role: hold-mirror}
+  - {client: flags-cli, role: operator, group: platform-operators}

@@ -37,6 +37,9 @@
   "registry": { "address": "10.96.0.50:5000" },
   "features":
     {
+      "keychain-secret-read": false,
+      "platform-up-version-fence": false,
+      "mirror-legacy-signature": false,
       "judge-queue": false,
       "loop-scorecard": true,
       "lane-factory-budget": true,
@@ -127,6 +130,7 @@
       "tick-self-update": true,
       "shell-aware-zsh-rules": true,
       "gated-help-exempt": true,
+      "secret-output-check": false,
       "retro-launch-prompt-exclusion": false,
       "judge-pattern-none": true,
       "judge-activation": true,

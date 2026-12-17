@@ -28,6 +28,8 @@ export const agentgatewayMeshEnrollmentFlag = "agentgateway-mesh-enrollment";
 
 export const overlayMirrorValuesFlag = "overlay-mirror-values";
 
+export const managedEmptyTargetCheckFlag = "managed-empty-target-check";
+
 export const overlayRealDomainFlag = "overlay-real-domain";
 
 export const overlayRealDomainProdFlag = "overlay-real-domain-prod";
@@ -137,6 +139,8 @@ export const registryTailnetForwardFlag = "registry-tailnet-forward";
 export const imageCopyFlag = "image-copy";
 
 export const platformPortalFlag = "platform-portal";
+
+export const keychainSecretReadFlag = "keychain-secret-read";
 
 export const keycloakWaitFlag = "platform-keycloak-wait";
 

@@ -10,15 +10,42 @@ import java.time.Instant
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.atomic.AtomicReference
+
+data class AppFlagsHealth(
+    val lastGoodAt: Instant?,
+    val failuresInARow: Int,
+    val breakerOpen: Boolean,
+    val entries: Int,
+)
 
 class AppFlags(
     private val provider: FeatureProvider,
     private val now: () -> Instant = { Instant.now() },
 ) {
     private val answers = ConcurrentHashMap<Answer, Entry>()
+    private val readCount = AtomicLong()
+    private val breaker = Breaker()
+    private val lastGoodAt = AtomicReference<Instant?>(null)
+
+    internal val entryCount: Int get() = answers.size
+
+    fun health(): AppFlagsHealth {
+        val current = now()
+        val breakerState = breaker.state(current)
+        return AppFlagsHealth(
+            lastGoodAt = lastGoodAt.get(),
+            failuresInARow = breakerState.failuresInARow,
+            breakerOpen = breakerState.open,
+            entries = answers.size,
+        )
+    }
 
     fun isOn(flag: String, targetingKey: String): Boolean {
         val entry = answers.computeIfAbsent(Answer(flag, targetingKey)) { firstRead(it) }
+        entry.readOrder = readCount.incrementAndGet()
+        evictOverCap()
         val current = now()
         entry.readAt = current
         return entry.valueAt(current)
@@ -45,6 +72,13 @@ class AppFlags(
         )
     }
 
+    private fun evictOverCap() {
+        while (answers.size > MAX_ENTRIES) {
+            val leastRecent = answers.entries.minByOrNull { it.value.readOrder } ?: return
+            answers.remove(leastRecent.key)
+        }
+    }
+
     private fun firstRead(answer: Answer): Entry {
         val current = now()
         val good = (evaluate(answer) as? Outcome.Answered)?.let { Good(it.value, current) }
@@ -52,6 +86,15 @@ class AppFlags(
     }
 
     private fun evaluate(answer: Answer): Outcome {
+        if (!breaker.admits(now())) return Outcome.KeepsLastGood
+        val outcome = call(answer)
+        val current = now()
+        breaker.record(outcome, current)
+        if (outcome is Outcome.Answered) lastGoodAt.set(current)
+        return outcome
+    }
+
+    private fun call(answer: Answer): Outcome {
         val evaluation = provider.getBooleanEvaluation(
             answer.flag,
             OFF,
@@ -73,9 +116,12 @@ class AppFlags(
     private class Entry(
         @Volatile var readAt: Instant,
         @Volatile var good: Good?,
+        @Volatile var readOrder: Long = 0L,
     )
 
     private data class Good(val value: Boolean, val at: Instant)
+
+    private data class BreakerState(val failuresInARow: Int, val open: Boolean)
 
     private sealed interface Outcome {
         data class Answered(val value: Boolean) : Outcome
@@ -83,8 +129,42 @@ class AppFlags(
         data object Refused : Outcome
     }
 
+    private class Breaker {
+        private var failuresInARow = 0
+        private var openUntil: Instant? = null
+
+        @Synchronized
+        fun state(current: Instant): BreakerState =
+            BreakerState(failuresInARow, openUntil?.let { current < it } ?: false)
+
+        @Synchronized
+        fun admits(current: Instant): Boolean {
+            val until = openUntil ?: return true
+            if (current < until) return false
+            openUntil = current.plus(OPEN_FOR)
+            return true
+        }
+
+        @Synchronized
+        fun record(outcome: Outcome, current: Instant) {
+            when (outcome) {
+                is Outcome.Answered, Outcome.Refused -> {
+                    failuresInARow = 0
+                    openUntil = null
+                }
+                Outcome.KeepsLastGood -> {
+                    failuresInARow++
+                    if (failuresInARow >= FAILURES_TO_OPEN) openUntil = current.plus(OPEN_FOR)
+                }
+            }
+        }
+    }
+
     companion object {
         private const val OFF = false
+        private const val MAX_ENTRIES = 10_000
+        private const val FAILURES_TO_OPEN = 3
+        private val OPEN_FOR: Duration = Duration.ofSeconds(10)
         private const val TRANSPORT_FAILURE = "general error for flag: "
         private val CONNECT_TIMEOUT: Duration = Duration.ofMillis(300)
         private val READ_TIMEOUT: Duration = Duration.ofMillis(500)
