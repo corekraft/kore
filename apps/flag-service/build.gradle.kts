@@ -2,6 +2,7 @@ plugins {
     id("org.jetbrains.kotlin.jvm") version "2.4.21"
     id("org.jetbrains.kotlin.plugin.spring") version "2.4.21"
     id("org.springframework.boot") version "4.1.2"
+    id("com.google.cloud.tools.jib") version "3.5.4"
 }
 
 repositories {
@@ -33,4 +34,18 @@ tasks.test {
 tasks.register<JavaExec>("migrate") {
     mainClass.set("dev.kore.flags.migration.MigrateKt")
     classpath = sourceSets["main"].runtimeClasspath
+}
+
+val graalvmBase =
+    "ghcr.io/graalvm/jdk-community:25.0.2-ol9@sha256:3a9d4b5ef050893a6bfd683ecff0b0de3da3b89d40fda513c9acf9932dec0d9d"
+
+jib {
+    from {
+        image = graalvmBase
+    }
+    container {
+        mainClass = "dev.kore.flags.ApplicationKt"
+        user = "65532"
+        filesModificationTime = "1970-01-01T00:00:01Z"
+    }
 }
