@@ -46,6 +46,26 @@ test("the records are each registered Service's name and organization, sorted by
   ]);
 });
 
+test("the records keep the environments list that a Service names, and a Service with no list has none, so the observability filter can read it", async () => {
+  files = {
+    "/repo/infra/services/shop.yaml": JSON.stringify({
+      apiVersion: "platform.kore.dev/v1alpha1",
+      kind: "Service",
+      metadata: { name: "shop" },
+      spec: { organization: "platform", environments: ["local", "prod"] },
+    }),
+    "/repo/infra/environments/local/services/blog.json": manifest("blog"),
+  };
+  expect(await loadServiceRecords("/repo", "local")).toStrictEqual([
+    { name: "blog", organization: "platform" },
+    {
+      name: "shop",
+      organization: "platform",
+      environments: ["local", "prod"],
+    },
+  ]);
+});
+
 test("a registration with no spec.organization fails, naming the file and the field it needs", async () => {
   files = {
     "/repo/infra/services/shop.yaml": JSON.stringify({

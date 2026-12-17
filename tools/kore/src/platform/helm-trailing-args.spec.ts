@@ -1,16 +1,19 @@
-import { expect, test, vi } from "vitest";
+import { beforeEach, expect, test, vi } from "vitest";
 import {
   alertEmailHelmArgs,
   alertForwardingHelmArgs,
   applicationImageArgs,
   dashboardSidecarHelmArgs,
+  featureEnabled,
   keycloakOperatorProbeHelmArgs,
   prometheusPortalHelmArgs,
   probeAlertHelmArgs,
+  probeTargetHelmArgs,
   registeredServiceHelmArgs,
   suborgDeliveryArgs,
   type Component,
   type Repository,
+  type ServiceRecord,
 } from "../config/index.js";
 import { backupFactsHelmArgs } from "./backup-facts-values.js";
 import { canaryProberHelmArgs } from "./canary-prober-values.js";
@@ -23,6 +26,7 @@ vi.mock("../config/index.js", () => ({
   alertForwardingHelmArgs: vi.fn(),
   applicationImageArgs: vi.fn(),
   dashboardSidecarHelmArgs: vi.fn(),
+  featureEnabled: vi.fn(),
   keycloakOperatorProbeHelmArgs: vi.fn(),
   prometheusPortalHelmArgs: vi.fn(),
   registeredServiceHelmArgs: vi.fn(),
@@ -160,5 +164,77 @@ test("with undercurrent-delivery on, the observability chart keeps the undercurr
   trailingArgs(repo, component);
   expect(vi.mocked(registeredServiceHelmArgs).mock.calls).toStrictEqual([
     [repo.environment, "kore-platform-apis", ["checkout", "undercurrent"]],
+  ]);
+});
+
+function withServices(environment: string, records: ServiceRecord[]) {
+  const repo = withUndercurrentFlag(true, []);
+  return {
+    ...repo,
+    environment: { ...repo.environment, name: environment },
+    serviceRecords: records,
+  } as Repository;
+}
+
+const checkout: ServiceRecord = {
+  name: "checkout",
+  organization: "platform",
+  environments: ["local"],
+};
+const shop: ServiceRecord = {
+  name: "shop",
+  organization: "platform",
+  environments: ["local", "prod"],
+};
+const blog: ServiceRecord = { name: "blog", organization: "platform" };
+
+beforeEach(() => {
+  vi.mocked(featureEnabled).mockReturnValue(false);
+});
+
+test("with app-env-record-filter on, the observability chart is handed only the Services that name the environment, and a Service with no environments list stays", () => {
+  markers();
+  vi.mocked(featureEnabled).mockReturnValue(true);
+  const repo = withServices("prod", [checkout, shop, blog]);
+  trailingArgs(repo, component);
+  expect(vi.mocked(featureEnabled)).toHaveBeenCalledWith(
+    repo.environment,
+    "app-env-record-filter",
+  );
+  expect(vi.mocked(registeredServiceHelmArgs).mock.calls).toStrictEqual([
+    [repo.environment, "kore-platform-apis", ["shop", "blog"]],
+  ]);
+});
+
+test("with app-env-record-filter on, the probe alert and probe target arguments are given only the Services that name the environment", () => {
+  markers();
+  vi.mocked(featureEnabled).mockReturnValue(true);
+  const repo = withServices("prod", [checkout, shop, blog]);
+  trailingArgs(repo, component);
+  expect(vi.mocked(probeAlertHelmArgs).mock.calls).toStrictEqual([
+    [repo.environment, "kore-platform-apis", [shop, blog]],
+  ]);
+  expect(vi.mocked(probeTargetHelmArgs).mock.calls).toStrictEqual([
+    [repo.environment, "kore-platform-apis", [shop, blog]],
+  ]);
+});
+
+test("with app-env-record-filter on, a Service that names only local stays in the local environment", () => {
+  markers();
+  vi.mocked(featureEnabled).mockReturnValue(true);
+  const repo = withServices("local", [checkout, shop]);
+  trailingArgs(repo, component);
+  expect(vi.mocked(registeredServiceHelmArgs).mock.calls).toStrictEqual([
+    [repo.environment, "kore-platform-apis", ["checkout", "shop"]],
+  ]);
+});
+
+test("with app-env-record-filter off, the observability chart is handed every delivered Service, including one that names only local, as before", () => {
+  markers();
+  vi.mocked(featureEnabled).mockReturnValue(false);
+  const repo = withServices("prod", [checkout, shop, blog]);
+  trailingArgs(repo, component);
+  expect(vi.mocked(registeredServiceHelmArgs).mock.calls).toStrictEqual([
+    [repo.environment, "kore-platform-apis", ["checkout", "shop", "blog"]],
   ]);
 });

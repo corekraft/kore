@@ -3,6 +3,7 @@ import {
   alertForwardingHelmArgs,
   applicationImageArgs,
   dashboardSidecarHelmArgs,
+  featureEnabled,
   keycloakOperatorProbeHelmArgs,
   prometheusPortalHelmArgs,
   probeAlertHelmArgs,
@@ -16,7 +17,10 @@ import {
 import { backupFactsHelmArgs } from "./backup-facts-values.js";
 import { canaryProberHelmArgs } from "./canary-prober-values.js";
 import { goldenPathArgs } from "./golden-path-args.js";
+import { appliesTo } from "./golden-path-delivery-app-migrations.js";
 import { platformChartArgs } from "./platform-chart-args.js";
+
+const appEnvRecordFilterFlag = "app-env-record-filter";
 
 export function trailingArgs(
   repository: Repository,
@@ -63,7 +67,14 @@ function alertAndServiceArgs(
 
 function deliveredServiceRecords(repository: Repository): ServiceRecord[] {
   const records = repository.serviceRecords ?? [];
-  return repository.environment.features?.["undercurrent-delivery"] === true
-    ? [...records]
-    : records.filter(({ name }) => name !== "undercurrent");
+  const delivered =
+    repository.environment.features?.["undercurrent-delivery"] === true
+      ? [...records]
+      : records.filter(({ name }) => name !== "undercurrent");
+  if (!featureEnabled(repository.environment, appEnvRecordFilterFlag)) {
+    return delivered;
+  }
+  return delivered.filter(({ environments }) =>
+    appliesTo({ environments }, repository.environment.name),
+  );
 }
