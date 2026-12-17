@@ -10,8 +10,6 @@ function read(path: string): string {
   return readFileSync(new URL(path, chart), "utf8");
 }
 
-describe("the sign-in test user sweeper: what it removes", () => {});
-
 describe("the sign-in test user sweeper: who it is", () => {
   it("runs as its own service account, not the proof Job's", () => {
     const sweeper = read("templates/sweeper.yaml");
