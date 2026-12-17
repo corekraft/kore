@@ -24,6 +24,7 @@ const flagEntryPoints = [
   "keycloakRealmWaitFlag",
   "keycloakWaitFlag",
   "localImageReuseFlag",
+  "managedEmptyTargetCheckFlag",
   "migrationWaitsForReleaseFlag",
   "openbaoSnapshotsFlag",
   "organizationServiceApisFlag",
