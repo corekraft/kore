@@ -22,3 +22,4 @@ export {
   backupCopyDocuments,
   type BackedUpDatabase,
 } from "./secrets-backup-copy.js";
+export { writeBackupWriteCredential } from "./backup-write-credential.js";

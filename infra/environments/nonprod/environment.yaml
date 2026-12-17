@@ -54,6 +54,7 @@
     },
   "features":
     {
+      "keychain-secret-read": false,
       "platform-up-version-fence": false,
       "mirror-legacy-signature": false,
       "app-delivery": true,
