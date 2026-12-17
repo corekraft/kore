@@ -249,7 +249,7 @@
       {
         "name": "platform-secrets-namespace-condition",
         "kind": "feature",
-        "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
+        "applies": ["local", "vps", "managed-example"]
       },
       {
         "name": "acme-dns01",
