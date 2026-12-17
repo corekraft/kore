@@ -15,6 +15,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders
 import org.springframework.web.context.WebApplicationContext
 import java.nio.file.Files
 import java.security.MessageDigest
+import java.time.Duration
 import java.util.UUID
 
 @SpringBootTest(properties = ["flag-service.hold-gate=none-built"])
@@ -54,6 +55,8 @@ abstract class ApiTest {
         if (body != null) builder.contentType(MediaType.APPLICATION_JSON).content(body)
         return mockMvc.perform(builder).andReturn()
     }
+
+    protected fun passTheStageMinimum() = clock.advance(Duration.ofHours(24).plusSeconds(FlagService.READ_LAG_SECONDS))
 
     @AfterEach
     fun resetClock() {
@@ -111,6 +114,7 @@ abstract class ApiTest {
         const val APP_KEY = "app-key"
         const val STRANGER_KEY = "stranger-key"
         const val READER_KEY = "reader-key"
+        const val HOLD_MIRROR = "hold-mirror-key"
         const val EVALUATED_APP = "evaluated-app"
         const val LIVE_RUN = """{"source":"live-run","reference":"run-0001","digest":"sha256:aaa"}"""
         const val USER_KEY = "test-subject-key-0123456789abcdef0123456789abcdef"
@@ -129,6 +133,7 @@ abstract class ApiTest {
                   - {actor: app-key-test, role: app, app: $EVALUATED_APP, key_sha256: ${sha(APP_KEY)}}
                   - {actor: stranger-key-test, role: app, app: stranger-app, key_sha256: ${sha(STRANGER_KEY)}}
                   - {actor: reader-test, role: reader, key_sha256: ${sha(READER_KEY)}}
+                  - {actor: hold-mirror-test, role: hold-mirror, key_sha256: ${sha(HOLD_MIRROR)}}
                 """.trimIndent(),
             )
         }

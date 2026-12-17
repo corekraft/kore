@@ -1,5 +1,10 @@
 agents_user: agent
 
+agents_weekly_drill_enabled: "{{ agents_loop_host and agents_local_environment.features['database-backups'] | default(false) }}"
+agents_drill_user: kore-drill
+agents_drill_identity_path: /var/lib/kore-drill/identity.txt
+agents_drill_s3_read_file: ""
+
 agents_mise_version: "2026.11.16"
 agents_mise_sha256: "06f901c1f85ba68e2d91f395e0484007caa03cc9306995a5bf6e207efea8242c"
 

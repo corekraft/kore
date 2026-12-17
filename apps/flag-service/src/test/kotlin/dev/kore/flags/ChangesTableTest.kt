@@ -92,6 +92,7 @@ class ChangesTableTest : ApiTest() {
     @Test
     fun `no table other than audiences holds a subject`() {
         declareFlag("screen")
+        passTheStageMinimum()
         nameUser("screen", "user-needle-91", 1)
         advance("screen", 2)
         evaluate("screen", "user-needle-91", key = APP_KEY)

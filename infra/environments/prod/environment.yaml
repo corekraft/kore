@@ -54,6 +54,7 @@
     },
   "features":
     {
+      "config-delivery-composer": false,
       "keychain-secret-read": false,
       "platform-up-version-fence": false,
       "mirror-legacy-signature": false,
@@ -111,6 +112,7 @@
       "keycloak-public-route": true,
       "external-gateway": true,
       "external-gateway-static-listener": true,
+      "acme-one-certificate": false,
       "epyc-ingress-proxy": true,
       "epyc-ingress-sni-routes": true,
       "epyc-ingress-play-vars": true,

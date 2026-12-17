@@ -458,6 +458,72 @@
   loop_control:
     label: "{{ item.item.key }}"
 
+- name: Make the drill identity on kore-agents and show its public recipient
+  tags: [kore-drill-identity]
+  when: agents_weekly_drill_enabled
+  block:
+    - name: Read the drill account on the agent's host
+      ansible.builtin.command: getent passwd {{ agents_drill_user }}
+      register: agents_drill_account
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Refuse to make the identity without the drill account
+      ansible.builtin.assert:
+        that:
+          - agents_drill_account.rc == 0
+        fail_msg: No account named {{ agents_drill_user }} on kore-agents. Create it, then run this role again. This step makes no account.
+
+    - name: Create the drill identity's directory for the drill account
+      ansible.builtin.file:
+        path: "{{ agents_drill_identity_path | dirname }}"
+        state: directory
+        owner: "{{ agents_drill_user }}"
+        mode: "0700"
+
+    - name: Find the age tools the agent account installs
+      ansible.builtin.command: runuser -l {{ agents_user }} -c 'mise where age'
+      register: agents_drill_age
+      changed_when: false
+      check_mode: false
+
+    - name: Look for the drill identity on kore-agents
+      ansible.builtin.stat:
+        path: "{{ agents_drill_identity_path }}"
+      register: agents_drill_identity
+
+    - name: Install the drill identity script
+      ansible.builtin.copy:
+        src: kore-drill-identity.sh
+        dest: /usr/local/libexec/kore-drill-identity
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Make the drill identity once and print its public recipient
+      ansible.builtin.command:
+        argv:
+          - /usr/local/libexec/kore-drill-identity
+          - "{{ agents_drill_identity_path }}"
+      environment:
+        AGE_DIR: "{{ agents_drill_age.stdout }}"
+      register: agents_drill_recipient
+      changed_when: not agents_drill_identity.stat.exists
+      when: not ansible_check_mode
+
+    - name: Keep the drill identity readable only by the drill account
+      ansible.builtin.file:
+        path: "{{ agents_drill_identity_path }}"
+        owner: "{{ agents_drill_user }}"
+        mode: "0600"
+      when: not ansible_check_mode
+
+    - name: Show the drill-only public recipient
+      ansible.builtin.debug:
+        msg: "Drill-only public recipient: {{ agents_drill_recipient.stdout }}"
+      when: not ansible_check_mode
+
 - name: Look for the kore-delivery unit on the agent's host
   ansible.builtin.stat:
     path: /etc/systemd/system/kore-delivery.service
@@ -783,3 +849,70 @@
     enabled: true
     state: started
   when: agents_cockpit_publish_enabled and not (ansible_check_mode and agents_cockpit_publish_timer_install.changed)
+
+- name: Look for the weekly drill timer on the agent's host
+  ansible.builtin.stat:
+    path: /etc/systemd/system/kore-weekly-drill.timer
+  register: agents_weekly_drill_timer
+  when: not agents_weekly_drill_enabled
+
+- name: Stop and disable the weekly drill timer once its flag is off
+  ansible.builtin.systemd_service:
+    name: kore-weekly-drill.timer
+    enabled: false
+    state: stopped
+    daemon_reload: true
+  when: not agents_weekly_drill_enabled and agents_weekly_drill_timer.stat.exists
+
+- name: Remove the weekly drill units and wrapper once their flag is off
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - /etc/systemd/system/kore-weekly-drill.timer
+    - /etc/systemd/system/kore-weekly-drill.service
+    - "/usr/local/libexec/kore-weekly-drill"
+  when: not agents_weekly_drill_enabled
+
+- name: Refuse to install the weekly drill without the S3 read file path
+  ansible.builtin.assert:
+    that:
+      - agents_drill_s3_read_file | length > 0
+    fail_msg: Set agents_drill_s3_read_file to the path of the root-only S3 read file on kore-agents, then run this role again. This role makes no S3 read file.
+  when: agents_weekly_drill_enabled
+
+- name: Install the weekly drill wrapper
+  ansible.builtin.copy:
+    src: kore-weekly-drill.sh
+    dest: /usr/local/libexec/kore-weekly-drill
+    owner: root
+    group: root
+    mode: "0755"
+  when: agents_weekly_drill_enabled
+
+- name: Install the weekly drill service unit
+  ansible.builtin.template:
+    src: kore-weekly-drill.service.j2
+    dest: /etc/systemd/system/kore-weekly-drill.service
+    owner: root
+    group: root
+    mode: "0644"
+  when: agents_weekly_drill_enabled
+
+- name: Install the weekly drill timer unit
+  ansible.builtin.copy:
+    src: kore-weekly-drill.timer
+    dest: /etc/systemd/system/kore-weekly-drill.timer
+    owner: root
+    group: root
+    mode: "0644"
+  register: agents_weekly_drill_timer_install
+  when: agents_weekly_drill_enabled
+
+- name: Run the weekly drill timer on Sundays at 05:00 UTC
+  ansible.builtin.systemd_service:
+    name: kore-weekly-drill.timer
+    daemon_reload: true
+    enabled: true
+    state: started
+  when: agents_weekly_drill_enabled and not (ansible_check_mode and agents_weekly_drill_timer_install.changed)

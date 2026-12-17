@@ -11,6 +11,7 @@ class HistoryTest : ApiTest() {
     @Test
     fun `history shows a declare, an audience change, an advance and a return, in order, and holds no subject`() {
         declareFlag("screen")
+        passTheStageMinimum()
         check(nameUser("screen", "user-a", 1).status() == 200)
         check(advance("screen", 2).status() == 200)
         check(returnFlag("screen", 3, 0).status() == 200)

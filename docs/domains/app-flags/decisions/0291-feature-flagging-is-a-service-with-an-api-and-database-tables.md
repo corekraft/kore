@@ -2,7 +2,7 @@
 status: accepted
 summary: A flag service, its own app, holds each app flag's state, stages, holds and history in Postgres tables and answers through an API and OFREP. The state no longer lives in a git file.
 date: 2026-12-16
-last-verified: 2026-12-16
+last-verified: 2026-12-17
 ---
 
 # ADR 0291: Feature flagging is a service with an API and database tables
@@ -10,6 +10,10 @@ last-verified: 2026-12-16
 Source: [Flag Service Plan § Step 0](../../../../infra/plans/25-flag-service.md#step-0-decide-and-prove-the-stack)
 
 Refines: [Live proof gates activation, not merge](../../../decisions/0077-live-proof-gates-activation-not-merge.md)
+
+Refined 2026-12-17 ([Count the 7 day limit of a stage in the flag service, without the time under hold all](https://github.com/corekraft/kore/issues/6378)): seven tables.
+
+Refined 2026-12-17 ([Check Keycloak tokens in the flag service and map each client to a role](https://github.com/corekraft/kore/issues/5991)): the refusal codes gain `KEY_SET_UNREACHABLE`, which the service answers with status 503 and `retry` true when it cannot read the key set of the realm.
 
 ## Context
 
@@ -109,13 +113,14 @@ A Keycloak client in our own realm commits no money, so it is not an account in 
 
 ### The tables
 
-Six tables, in one schema that only the service owns:
+Seven tables, in one schema that only the service owns:
 
 - `flags` holds the declaration reference, the stage, the percentage, the digest, the revision and the stage clock.
 - `audiences` holds the named users and the members of a named group, each as a keyed hash, with an end time and the field `is_test_user`.
 - `stage_records` holds each stage proof: counts, checks and the verdict. It only accepts inserts.
 - `holds` holds each hold of a flag, an app, or `hold all`.
 - `hold_ceilings` holds the stage and the percentage that each flag had at the start time of a `hold all`. The service writes it once.
+- `hold_all_periods` holds the start and the end of each `hold all`. The service inserts a row at the start and sets the end once.
 - `changes` holds each change with who, when, why, the proof and a hash of the row before. It only accepts inserts.
 
 A trigger refuses UPDATE, DELETE and TRUNCATE on `changes` and `stage_records`. The code holds no such statement. `database-role-split` is off in every environment today. Until it turns on, the owner role can drop the trigger, and the hash chain shows it. When the flag turns on, the service moves to a role that holds only inserts and reads.
@@ -171,6 +176,7 @@ This list is complete for version 1. Every other file links to it.
   - `ROLE_REFUSED`, as the sections above say.
   - `KEY_MISSING` when the call carries no API key.
   - `KEY_UNKNOWN` when the service does not know the API key.
+  - `KEY_SET_UNREACHABLE` when the service cannot read the key set of the realm. It answers 503 with `retry` true.
   - `IDEMPOTENCY_KEY_REQUIRED` when a write has no `Idempotency-Key`.
   - `IDEMPOTENCY_CONFLICT` when the same `Idempotency-Key` comes with a different body.
   - `BODY_INVALID` when the body is not valid JSON.

@@ -87,7 +87,7 @@ class ReaderRowLoadTest {
     private fun callersFrom(row: String): Callers {
         val file = directory.resolve("roles.yaml")
         Files.writeString(file, "rows:\n  $row\n")
-        return Callers("file:$file", DefaultResourceLoader())
+        return Callers("file:$file", DefaultResourceLoader(), null)
     }
 
     private fun sha(key: String) =

@@ -10,6 +10,7 @@ import java.time.OffsetDateTime
 class AdvanceTest : ApiTest() {
     private fun ready(flag: String = "screen") {
         declareFlag(flag)
+        passTheStageMinimum()
         check(nameUser(flag, "user-a", 1).status() == 200)
     }
 
@@ -110,6 +111,7 @@ class AdvanceTest : ApiTest() {
         ready()
         declareFlag("copy", source = "file")
         declareFlag("noaudience")
+        passTheStageMinimum()
         val cases =
             listOf(
                 Triple("role", advance("screen", 2, key = LANE), "ROLE_REFUSED" to 403),
@@ -132,6 +134,7 @@ class AdvanceTest : ApiTest() {
     @Test
     fun `refusals come in the order of the ADR`() {
         declareFlag("noaudience")
+        passTheStageMinimum()
 
         assertEquals("REVISION_MISMATCH", advance("noaudience", 9, proof = "").code())
         assertEquals("NO_CONFIRMED_RECORD", advance("noaudience", 1, proof = "").code())

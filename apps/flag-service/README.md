@@ -24,6 +24,8 @@ Each call needs the header `Authorization: Bearer <key>`. Each call that changes
 | `PUT /api/v1/apps/{app}/flags/{flag}/audience`       | `platform-agent`                                     |
 | `POST /api/v1/apps/{app}/flags/{flag}/advance`       | `platform-agent`                                     |
 | `POST /api/v1/apps/{app}/flags/{flag}/return`        | `platform-agent`, `lane-agent`, `operator`           |
+| `POST /api/v1/holds`                                 | `platform-agent`, `lane-agent`, `operator`           |
+| `DELETE /api/v1/holds/{id}`                          | `platform-agent`, `lane-agent`, `operator`, by the release rule below |
 | `PUT /api/v1/hold-all`                               | `hold-mirror`                                        |
 | `POST /ofrep/v1/evaluate/flags/{key}`                | `app`, for its own flags                             |
 
@@ -45,6 +47,32 @@ Every refusal has the shape `{code, message, retry, detail}`.
 `key_sha256` is the SHA-256 of the key in lower-case hex, and never the key. The service
 refuses a caller that has no row. A header never grants a role.
 
+## Keycloak tokens
+
+A person or an agent client can call with a Keycloak token in place of a key. The
+token is a JWT of the realm, sent as `Authorization: Bearer <token>`. The service
+checks its signature, its expiry and its issuer against the key set of the realm.
+The `clients` list of `roles.yaml` maps the token's client (`azp`) to a role. A row
+with `group` also needs that group in the token's `groups` claim.
+
+The shipped `clients` list maps four clients:
+
+- `flags-platform-agent` gives `platform-agent`.
+- `flags-lane-agent` gives `lane-agent`.
+- `flags-hold-mirror` gives `hold-mirror`.
+- `flags-cli` gives `operator` for a member of the group `platform-operators`.
+
+The service names the caller by its client. It never reads a role from a header, a
+claim or a lane name. A token whose client has no row gives `KEY_UNKNOWN`. A
+`flags-cli` token without the group gives `ROLE_REFUSED`. A key set that the service
+cannot read gives `KEY_SET_UNREACHABLE` with status 503, which says to check the
+`jwk-set-uri`. That answer means a service fault, not a bad token.
+
+The check is off until `flag-service.keycloak-tokens.enabled` is `true`. Its
+`issuer` and `jwk-set-uri` then need the realm values. With the check off, a token
+gives `KEY_UNKNOWN`, as it did before the check existed. The service refuses to
+start with the check on and either value empty.
+
 At start-up the service refuses to start on a row with a missing `actor`, `role` or
 `key_sha256`, a `key_sha256` that is not 64 lower-case hex characters, or a `key_sha256`
 that another row has too. The message names the row by its `actor`, or by its position
@@ -55,8 +83,16 @@ to use another file.
 
 ## Tables
 
-Flyway makes six tables: `flags`, `audiences`, `changes`, `stage_records`, `holds` and `hold_ceilings`.
+Flyway makes seven tables: `flags`, `audiences`, `changes`, `stage_records`, `holds`, `hold_ceilings` and `hold_all_periods`.
 Run `gradle migrate` with the `PG*` variables set. `changes` and `stage_records` only accept inserts.
+
+A flag hold or an app hold is a row of kind `hold` in `changes`, with the flag `*` for a whole app.
+The answer of the hold call names the caller (`placed_by`) and its reason, and its `change_id` is the
+hold id. A release is a row of kind `release` whose `proof` names the hold id. A hold stands while no
+release row names it. `advance` refuses with `HOLD_FLAG` under a flag hold and with `HOLD_APP` under an app
+hold, and a `return` is never refused. The release rule: a `platform-agent` releases a hold that an agent placed,
+a `lane-agent` releases a hold that a `lane-agent` placed, and an `operator` releases any hold.
+A release that breaks the rule gives `ROLE_REFUSED`. An unknown or released hold gives `HOLD_NOT_FOUND`.
 
 `holds` has one row, scope `all`: the start time of the comment (`since`), its link (`source_url`),
 the check time and whether the hold stands. `hold_ceilings` has one row per flag and start time: the
@@ -138,9 +174,10 @@ Each limit has a ticket.
 
 ## Codes
 
-The refusal codes of ADR 0291 keep their names: `ROLE_REFUSED`, `REVISION_MISMATCH`,
-`FLAG_EXPIRED`, `STAGE_NOT_NEXT`, `HOLD_UNKNOWN`, `NO_CONFIRMED_RECORD`,
-`SOURCE_REFUSED`, `AUDIENCE_INCOMPLETE` and `RETURN_NOT_BACK`.
+The refusal codes of [Feature flagging is a service with an API and database tables](../../docs/domains/app-flags/decisions/0291-feature-flagging-is-a-service-with-an-api-and-database-tables.md)
+keep their names: `ROLE_REFUSED`, `REVISION_MISMATCH`, `FLAG_EXPIRED`, `STAGE_NOT_NEXT`,
+`HOLD_FLAG`, `HOLD_APP`, `HOLD_UNKNOWN`, `NO_CONFIRMED_RECORD`, `SOURCE_REFUSED`,
+`STAGE_TOO_SHORT`, `AUDIENCE_INCOMPLETE` and `RETURN_NOT_BACK`.
 
 The skeleton adds these codes. The ADR has no name for them:
 
@@ -151,6 +188,7 @@ The skeleton adds these codes. The ADR has no name for them:
 - `SOURCE_IS_FILE` refuses a change to a copy that does not serve.
 - `AUDIENCE_END_INVALID` refuses an end time that is past or more than 30 days away.
 - `KIND_NOT_BUILT` refuses `boolean`.
+- `HOLD_NOT_FOUND` refuses an unknown or released hold id. The ADR has no name for it.
 
 `NO_CONFIRMED_RECORD` covers an incomplete proof and a proof of another digest. The
 field `detail.problem` tells them apart. The inline proof stays until `advance` reads

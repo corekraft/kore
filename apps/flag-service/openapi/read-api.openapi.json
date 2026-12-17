@@ -41,6 +41,20 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "The token has the JWT form and the service cannot read the key set of the realm (KEY_SET_UNREACHABLE). Retry later.",
+            "content": {
+              "application/json": {
+                "schema": {"$ref": "#/components/schemas/Refusal"},
+                "examples": {
+                  "keySetUnreachable": {
+                    "summary": "KEY_SET_UNREACHABLE",
+                    "value": {"code": "KEY_SET_UNREACHABLE", "message": "The flag service could not read the key set of the realm. Check that flag-service.keycloak-tokens.jwk-set-uri is reachable from the service, then retry.", "retry": true, "detail": {}}
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -65,6 +79,20 @@
           "403": {
             "description": "The role of the key may not read this call (ROLE_REFUSED).",
             "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Refusal"}}}
+          },
+          "503": {
+            "description": "The token has the JWT form and the service cannot read the key set of the realm (KEY_SET_UNREACHABLE). Retry later.",
+            "content": {
+              "application/json": {
+                "schema": {"$ref": "#/components/schemas/Refusal"},
+                "examples": {
+                  "keySetUnreachable": {
+                    "summary": "KEY_SET_UNREACHABLE",
+                    "value": {"code": "KEY_SET_UNREACHABLE", "message": "The flag service could not read the key set of the realm. Check that flag-service.keycloak-tokens.jwk-set-uri is reachable from the service, then retry.", "retry": true, "detail": {}}
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -100,6 +128,20 @@
                   "flagNotFound": {
                     "summary": "FLAG_NOT_FOUND",
                     "value": {"code": "FLAG_NOT_FOUND", "message": "The app has no flag with this name. Declare the flag with PUT before you read its history.", "retry": false, "detail": {}}
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The token has the JWT form and the service cannot read the key set of the realm (KEY_SET_UNREACHABLE). Retry later.",
+            "content": {
+              "application/json": {
+                "schema": {"$ref": "#/components/schemas/Refusal"},
+                "examples": {
+                  "keySetUnreachable": {
+                    "summary": "KEY_SET_UNREACHABLE",
+                    "value": {"code": "KEY_SET_UNREACHABLE", "message": "The flag service could not read the key set of the realm. Check that flag-service.keycloak-tokens.jwk-set-uri is reachable from the service, then retry.", "retry": true, "detail": {}}
                   }
                 }
               }

@@ -21,6 +21,7 @@ class EvaluateTest : ApiTest() {
 
     private fun onForUser(user: String = "user-a") {
         declareFlag(flag, app = EVALUATED_APP)
+        passTheStageMinimum()
         check(nameUser(flag, user, 1, app = EVALUATED_APP).status() == 200)
         check(advance(flag, 2, app = EVALUATED_APP).status() == 200)
     }

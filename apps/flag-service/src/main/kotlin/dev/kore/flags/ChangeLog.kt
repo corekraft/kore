@@ -3,6 +3,7 @@ package dev.kore.flags
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.stereotype.Component
 import java.security.MessageDigest
+import java.sql.ResultSet
 import java.time.OffsetDateTime
 
 data class ChangeRow(
@@ -36,8 +37,33 @@ data class HistoryRow(
     val toStage: Int?,
 )
 
+data class PlacedHold(
+    val id: Long,
+    val app: String,
+    val flag: String,
+    val actor: String,
+    val role: String,
+    val reason: String,
+    val released: Boolean,
+)
+
 @Component
 class ChangeLog(private val jdbc: JdbcClient) {
+    fun holdById(id: Long): PlacedHold? =
+        jdbc.sql("$HOLD_ROWS AND h.id = :id")
+            .param("id", id)
+            .query { rs, _ -> placedHold(rs) }
+            .optional()
+            .orElse(null)
+
+    fun standingHoldOn(app: String, flag: String): PlacedHold? =
+        jdbc.sql("$HOLD_ROWS AND h.app = :app AND h.flag = :flag AND NOT $RELEASED ORDER BY h.id DESC LIMIT 1")
+            .param("app", app)
+            .param("flag", flag)
+            .query { rs, _ -> placedHold(rs) }
+            .optional()
+            .orElse(null)
+
     fun lock() {
         jdbc.sql("SELECT pg_advisory_xact_lock(:lock)").param("lock", CHAIN_LOCK).query().singleRow()
     }
@@ -132,6 +158,18 @@ class ChangeLog(private val jdbc: JdbcClient) {
 
     companion object {
         const val CHAIN_LOCK = 2_905_291L
+
+        private val RELEASED =
+            "EXISTS (SELECT 1 FROM changes r WHERE r.app = h.app AND r.kind = 'release' AND CAST(r.proof AS jsonb) ->> 'hold_id' = CAST(h.id AS text))"
+
+        private val HOLD_ROWS =
+            "SELECT h.id, h.app, h.flag, h.actor, h.role, h.reason, $RELEASED AS released FROM changes h WHERE h.kind = 'hold'"
+
+        private fun placedHold(rs: ResultSet) =
+            PlacedHold(
+                rs.getLong("id"), rs.getString("app"), rs.getString("flag"), rs.getString("actor"),
+                rs.getString("role"), rs.getString("reason"), rs.getBoolean("released"),
+            )
 
         fun rowHash(previous: ByteArray?, row: ChangeRow): ByteArray {
             val digest = MessageDigest.getInstance("SHA-256")
