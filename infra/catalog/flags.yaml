@@ -118,7 +118,7 @@
       {
         "name": "service-secrets-field",
         "kind": "feature",
-        "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
+        "applies": ["local", "vps", "managed-example"],
         "requires": ["platform-organization-service-apis"]
       },
       {

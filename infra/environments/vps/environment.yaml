@@ -78,6 +78,7 @@
       "service-probes": false,
       "platform-organization-service-apis": true,
       "service-slo-field": false,
+      "service-secrets-field": false,
       "platform-argocd-delivery": true,
       "suborg-tenancy": false,
       "suborg-network-policy": false,
