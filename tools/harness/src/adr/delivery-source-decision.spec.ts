@@ -35,21 +35,18 @@ describe("the delivery source decision", () => {
     expect(decision).toMatch(/read identity cannot write/);
   });
 
-  it("checks the signature before sync and keeps retention and the way back explicit", () => {
-    expect(decision).toMatch(/signature check runs before sync/);
-    expect(decision).toMatch(/Retention/);
-    expect(decision).toMatch(/The way back/);
-  });
-
   it("states GHCR as a fallback for a hard blocker only, and sends that question back to owner-main first", () => {
     expect(decision).toMatch(/## Fallback/);
     expect(decision).toMatch(/hard blocker/);
     expect(decision).toMatch(/ask owner-main first/);
   });
 
-  it("decides that Argo CD syncs the artifact by digest and fails closed on a bad signature", () => {
+  it("syncs by digest, and checks the signature before the digest reaches git so a bad signature stops the delivery", () => {
     expect(decision).toMatch(/Argo CD syncs the artifact by digest/);
-    expect(decision).toMatch(/fails closed on a bad signature/);
+    expect(decision).toMatch(/signature check runs before sync/);
+    expect(decision).toMatch(/stops the delivery/);
+    expect(decision).toMatch(/Retention/);
+    expect(decision).toMatch(/The way back/);
   });
 
   it("cites the Argo CD v3.6.1 documents for plain manifests from an OCI source", () => {

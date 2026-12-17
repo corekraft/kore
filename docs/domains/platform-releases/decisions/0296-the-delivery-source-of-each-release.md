@@ -1,6 +1,6 @@
 ---
 status: proposed
-summary: The composing API renders each release, signs it and pushes it as an OCI artifact to Kore's in-cluster registry, and Argo CD syncs that artifact by digest and fails closed on a bad signature.
+summary: The composing API renders each release, signs it and pushes it as an OCI artifact to Kore's in-cluster registry, and Argo CD syncs that artifact by digest. The composing API checks the signature before it writes the digest to git, so a bad signature stops the delivery.
 date: 2026-12-17
 last-verified: 2026-12-17
 ---
