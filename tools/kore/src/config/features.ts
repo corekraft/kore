@@ -198,6 +198,8 @@ export const acmeDns01TokenCheckFlag = "acme-dns01-token-check";
 
 export const acmeIssuersFlag = "acme-issuers";
 
+export const acmeOneCertificateFlag = "acme-one-certificate";
+
 export const goldenPathTemplateAdmissionFlag = "golden-path-template-admission";
 
 export const databaseRoutesFlag = "database-routes";

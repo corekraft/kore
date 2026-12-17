@@ -52,7 +52,10 @@ async function runScript(keygen: string, path: string) {
 
 test("the drill identity defaults to off, to the drill account and to the identity path", async () => {
   const defaults = await readRoot(`${role}/defaults/main.yaml`);
-  assert.match(defaults, /^agents_weekly_drill_enabled: false$/m);
+  assert.match(
+    defaults,
+    /^agents_weekly_drill_enabled: "\{\{ agents_loop_host and agents_local_environment\.features\['database-backups'\] \| default\(false\) \}\}"$/m,
+  );
   assert.match(defaults, /^agents_drill_user: kore-drill$/m);
   assert.match(
     defaults,

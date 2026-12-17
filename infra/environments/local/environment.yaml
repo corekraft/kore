@@ -38,6 +38,7 @@
   "features":
     {
       "render-skips-flag-off": false,
+      "config-delivery-composer": false,
       "keychain-secret-read": false,
       "platform-up-version-fence": false,
       "mirror-legacy-signature": false,
@@ -105,6 +106,7 @@
       "service-listener-sets": false,
       "suborg-gateway-listeners": true,
       "external-gateway-static-listener": false,
+      "acme-one-certificate": false,
       "external-gateway": false,
       "external-gateway-limits": false,
       "external-gateway-suborg-routes": false,
