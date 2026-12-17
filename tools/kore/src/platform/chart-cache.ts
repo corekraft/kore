@@ -24,13 +24,20 @@ export interface ChartPin {
   version: string;
 }
 
-const fetchCommand = "`kore platform fetch-charts --chart-cache <directory>`";
-
 export function chartCacheFileName(entry: {
   chart: string;
   version: string;
 }): string {
   return `${entry.chart}-${entry.version}.tgz`;
+}
+
+export function pullCommand(
+  entry: { chart: string; repository: string; version: string },
+  destination: string,
+): string {
+  return entry.repository.startsWith("oci://")
+    ? `helm pull ${entry.repository} --version ${entry.version} --destination ${destination}`
+    : `helm pull ${entry.chart} --repo ${entry.repository} --version ${entry.version} --destination ${destination}`;
 }
 
 export function chartCacheEntry(
@@ -42,7 +49,7 @@ export function chartCacheEntry(
   );
   if (entry === undefined) {
     throw new Error(
-      `${component} is not in ${chartCacheLockFile}, so its chart cannot come from the cache. Add its chart, repository, version and sha256 to that file, then run ${fetchCommand}.`,
+      `${component} is not in ${chartCacheLockFile}, so its chart cannot come from the cache. Add its chart, repository, version and sha256 to that file.`,
     );
   }
   return entry;
@@ -60,7 +67,7 @@ export function verifiedCachedChart(
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") {
       throw new Error(
-        `The chart ${entry.component} ${entry.version} is not in the chart cache ${cacheDirectory}. Run \`kore platform fetch-charts --chart-cache ${cacheDirectory}\` first.`,
+        `The chart ${entry.component} ${entry.version} is not in the chart cache ${cacheDirectory}. Run \`${pullCommand(entry, cacheDirectory)}\` to write it there.`,
       );
     }
     throw error;
@@ -70,7 +77,7 @@ export function verifiedCachedChart(
     bytes,
     entry.sha256,
     chartCacheLockFile,
-    `Run \`kore platform fetch-charts --chart-cache ${cacheDirectory}\`, which pulls the chart again and keeps only a file that matches.`,
+    `Pull the chart again with \`${pullCommand(entry, cacheDirectory)}\`, then check its sha256 against the lock. A file that does not match must not be used.`,
   );
   return file;
 }
@@ -86,11 +93,11 @@ export function chartCacheProblems(
     );
     if (entry === undefined) {
       problems.push(
-        `${pin.component} is not in ${chartCacheLockFile}. Add its chart, repository, version and sha256 to that file, then run ${fetchCommand}.`,
+        `${pin.component} is not in ${chartCacheLockFile}. Add its chart, repository, version and sha256 to that file.`,
       );
     } else if (entry.version !== pin.version) {
       problems.push(
-        `${pin.component} is pinned to ${pin.version} in infra/catalog/versions.yaml, but ${chartCacheLockFile} records ${entry.version}. Update its version and sha256 in the lock, then run ${fetchCommand}.`,
+        `${pin.component} is pinned to ${pin.version} in infra/catalog/versions.yaml, but ${chartCacheLockFile} records ${entry.version}. Update its version and sha256 in the lock.`,
       );
     }
   }
