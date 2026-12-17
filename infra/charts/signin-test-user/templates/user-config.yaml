@@ -56,8 +56,7 @@ data:
       echo "the password Secret was not created, HTTP $code"
       exit 1
     fi
-    ends=$(date -u -d @$(( $(date +%s) + TTL )) +%Y-%m-%dT%H:%M:%SZ)
-    code=$(printf '{"apiVersion":"user.keycloak.m.crossplane.io/v1alpha1","kind":"User","metadata":{"name":"signin-check-proof","namespace":"%s","annotations":{"kore-test-ends-at":"%s"}},"spec":{"providerConfigRef":{"kind":"ClusterProviderConfig","name":"{{ .Values.providerConfig }}"},"forProvider":{"realmId":"{{ .Values.realm }}","username":"kore-signin-test-proof","enabled":true,"firstName":"Sign-in","lastName":"Check","email":"kore-signin-test-proof@example.invalid","emailVerified":true,"requiredActions":[],"initialPassword":[{"valueSecretRef":{"name":"signin-test-password","key":"password"}}]}}}' "$NS" "$ends" | kquiet -X POST "$USERS" -H 'Content-Type: application/json' --data-binary @-)
+    code=$(printf '{"apiVersion":"user.keycloak.m.crossplane.io/v1alpha1","kind":"User","metadata":{"name":"signin-check-proof","namespace":"%s"},"spec":{"providerConfigRef":{"kind":"ClusterProviderConfig","name":"{{ .Values.providerConfig }}"},"forProvider":{"realmId":"{{ .Values.realm }}","username":"kore-signin-test-proof","enabled":true,"firstName":"Sign-in","lastName":"Check","email":"kore-signin-test-proof@example.invalid","emailVerified":true,"requiredActions":[],"initialPassword":[{"valueSecretRef":{"name":"signin-test-password","key":"password"}}]}}}' "$NS" | kquiet -X POST "$USERS" -H 'Content-Type: application/json' --data-binary @-)
     if [ "$code" != "201" ]; then
       echo "the User was not created, HTTP $code"
       exit 1
