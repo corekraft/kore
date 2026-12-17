@@ -68,8 +68,11 @@ No live order has tested these rules. The code that copies labels onto an Order 
 
 - The budget for each environment is one order and at most two retries in 7 days.
 - An environment never makes more than 3 orders for an identical set of names in 7 days. [Let's Encrypt rate limits](https://letsencrypt.org/docs/rate-limits/) allows 5 for one identical set in 7 days. This cap stays below that limit.
-- When an order is Ready, capture its Secret into the store before any other change.
-- The store is the one that [Decision: Which store and restore path keep the wildcard certificates through a wipe, with no new order?](https://github.com/corekraft/kore/issues/6264) chose.
+- When an order is Ready, capture its Secret before any other change. The captured Secret goes into the existing off-box backup. It is age-encrypted to the existing backup dump recipients that the owner holds off-box. It has its own prefix for each environment in the existing backup bucket. No file goes into git, not even sealed.
+- A restore is a step in the existing restore path, and it needs the owner's recovery identity, as any restore after a wipe does. If the owner is absent or the copy is missing, the fallback is a new order. That order stays within the budget of this decision. Before that order, its ticket records the count of the CT logs.
+- When the secrets API is live on prod, the key moves into the store, and the backup copy becomes a normal backup of that store.
+- The capture writes only the encrypted object. It never prints the key, never logs it and never keeps it on local disk beyond the pipe. A test must prove that the uploaded object does not decrypt without the recipient.
+- owner-main decided the storage under the delegation of the owner on 2026-12-17. The storage adds no entry to the exceptions of [Application secrets never enter git, not even encrypted](../../secrets/decisions/0292-application-secrets-never-enter-git-not-even-encrypted-they-enter-the-platform-only-through-the-secrets-api-of-the-secrets-product-the-store-keeps-them-encrypted-at-rest.md). Nothing enters git, and there is no new holder.
 - Batch each change to the set of names. Make at most one such change a day.
 - A change to the set of names spends the one order of the environment's 7-day window. It does not spend a retry.
 
