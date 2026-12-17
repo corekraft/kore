@@ -30,13 +30,17 @@ request evidence, logs, telemetry, errors and ledger files.
 These rules apply to the platform components of Kore and to each application
 that Kore hosts.
 
-Only a key that the platform needs before the store can serve can exist
-outside the store. An example is the key that unlocks the store. Each such key
-is a recorded exception. Its decision names where the key is, who can read it
-and how it rotates. The recorded exceptions are:
+Only a key named by a recorded exception can exist outside the store. One kind
+is a key that the platform needs before the store can serve. An example is the
+key that unlocks the store. Another kind is a key that a recorded exception
+allows on one host. Its decision names where the key is, who can read it and how it rotates. The recorded exceptions
+are:
 
 - [The OpenBao static seal key is a recorded exception to no plaintext on disk](../../domains/secrets/decisions/0168-the-openbao-static-seal-key-is-a-recorded-exception-to-no-plaintext-on-disk.md)
 - [The k3s on-disk Secrets key is a second recorded exception to no plaintext on disk](../../domains/secrets/decisions/0261-the-k3s-on-disk-secrets-key-is-a-second-recorded-exception-to-no-plaintext-on-disk.md)
+- [Application secrets never enter git, not even encrypted](../../domains/secrets/decisions/0292-application-secrets-never-enter-git-not-even-encrypted-they-enter-the-platform-only-through-the-secrets-api-of-the-secrets-product-the-store-keeps-them-encrypted-at-rest.md), which names these exceptions:
+  - The SeaweedFS S3 write identity on kore-vps. It joins this record through another pull request.
+- [The drill-only identity is a recorded exception to only public recipients on the box](../../domains/data-protection/decisions/0294-the-drill-only-identity-is-a-recorded-exception-to-only-public-recipients-on-the-box.md)
 
 _Enforced: `secret-path`, `sops-plaintext`._
 

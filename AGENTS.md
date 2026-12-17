@@ -10,6 +10,17 @@ Rules for working in this repository. Before a change, read the section index ea
 - [Testing](docs/principles/testing/README.md): try each change as its user, keep the ticket open until it holds the proof, observe each rollout stage against the control group, tests come first and drive the interface.
 - [Changes](docs/principles/changes/README.md): merging is safe when the change follows its safety pattern and the required checks are green, record each significant change as an ADR.
 
+## Secrets
+
+- No application secret enters git, not even encrypted. Application secrets enter the platform only through the secrets API of the Secrets product ([Application secrets never enter git, not even encrypted](docs/domains/secrets/decisions/0292-application-secrets-never-enter-git-not-even-encrypted-they-enter-the-platform-only-through-the-secrets-api-of-the-secrets-product-the-store-keeps-them-encrypted-at-rest.md)).
+- A secret value lives only in the secrets store ([Secrets live only in the secrets store](docs/principles/platform/secrets-live-in-the-store.md)). Four recorded exceptions apply. Their records name them:
+  - [The OpenBao static seal key is a recorded exception to no plaintext on disk](docs/domains/secrets/decisions/0168-the-openbao-static-seal-key-is-a-recorded-exception-to-no-plaintext-on-disk.md)
+  - [The k3s on-disk Secrets key is a second recorded exception to no plaintext on disk](docs/domains/secrets/decisions/0261-the-k3s-on-disk-secrets-key-is-a-second-recorded-exception-to-no-plaintext-on-disk.md)
+  - [Application secrets never enter git, not even encrypted](docs/domains/secrets/decisions/0292-application-secrets-never-enter-git-not-even-encrypted-they-enter-the-platform-only-through-the-secrets-api-of-the-secrets-product-the-store-keeps-them-encrypted-at-rest.md), which names the SeaweedFS identity through another pull request
+  - [The drill-only identity is a recorded exception to only public recipients on the box](docs/domains/data-protection/decisions/0294-the-drill-only-identity-is-a-recorded-exception-to-only-public-recipients-on-the-box.md)
+
+  Any other plaintext secret on disk, and any other identity on the box, is a violation.
+
 ## Agent skills
 
 - Issues live in GitHub Issues on `corekraft/kore`, through `gh` ([issue tracker](docs/agents/issue-tracker.md)).
