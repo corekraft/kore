@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { ageBinaryMode, binaryOnPath } from "./age-binary-guard.js";
+import { ageBinaryMode, binaryOnPath } from "./age-binary-support.js";
 
 const PLAINTEXT = "hello from the age round trip\n";
 

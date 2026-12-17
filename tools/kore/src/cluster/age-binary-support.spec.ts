@@ -2,7 +2,7 @@ import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { ageBinaryMode, binaryOnPath } from "./age-binary-guard.js";
+import { ageBinaryMode, binaryOnPath } from "./age-binary-support.js";
 
 const BOTH = () => true;
 const NEITHER = () => false;
