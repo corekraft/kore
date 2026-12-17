@@ -189,6 +189,12 @@
         "components": ["kore-platform-apis"]
       },
       {
+        "name": "platform-canary",
+        "step": 10,
+        "capability": "platform-api",
+        "components": ["kore-platform-canary"]
+      },
+      {
         "name": "telemetry",
         "step": 11,
         "capability": "endpoint",
