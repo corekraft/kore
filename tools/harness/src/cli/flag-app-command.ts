@@ -5,6 +5,7 @@ import {
   type FlagAppOutcome,
   type Refusal,
 } from "./flag-app-client.js";
+import { audienceCallOf, subjectRefOf } from "./flag-app-audience.js";
 import { declareCallOf } from "./flag-app-declare.js";
 
 const FAILED = 1;
@@ -14,10 +15,10 @@ const STATUS_USAGE = "Run `harness flag app status --app <app> --flag <flag>`.";
 
 const flagAppHelp: CommandHelp = {
   purpose:
-    "Reads and declares app flags in the flag service, the service that holds each app's flag state, stages and holds. Every flag app command goes through one client that sends the service's base URL and bearer token, and that prints a refusal with its code and a next step. The base URL and the token come from KORE_FLAG_SERVICE_URL and KORE_FLAG_SERVICE_TOKEN; the token is never printed. `status` prints one flag as JSON: its stage, revision and clock start. `declare` declares one staged flag and prints the flag that the service stores.",
-  when: "To read the stage and revision of an app flag in the flag service, or to read its clock start before counting a stage's time. To declare a staged flag in the flag service.",
+    "Reads, declares and sets the audience of app flags in the flag service, the service that holds each app's flag state, stages and holds. Every flag app command goes through one client that sends the service's base URL and bearer token, and that prints a refusal with its code and a next step. The base URL and the token come from KORE_FLAG_SERVICE_URL and KORE_FLAG_SERVICE_TOKEN; the token is never printed. `status` prints one flag as JSON: its stage, revision and clock start. `declare` declares one staged flag and prints the flag that the service stores. `audience` puts one named user on a flag's audience until its end time, reads the user's raw sign-in subject from stdin, and prints only the keyed subject_ref that the service answers.",
+  when: "To read the stage and revision of an app flag in the flag service, or to read its clock start before counting a stage's time. To declare a staged flag in the flag service. To put one named user on a staged flag's audience.",
   whenNot:
-    "To read the flags that an app declares in its repository: use harness flag progress. To move a flag through its stages, hold it or change its audience: no flag app command does that yet.",
+    "To read the flags that an app declares in its repository: use harness flag progress. To move a flag through its stages or hold it: no flag app command does that yet.",
   flags: {
     app: "The app that owns the flag, as the flag service names it, such as checkout.",
     flag: "The flag's name within that app, such as new-cart.",
@@ -32,9 +33,13 @@ const flagAppHelp: CommandHelp = {
     digest:
       "The digest of the flag's declaration, such as sha256:0a1b2c. Required by declare.",
     reason:
-      "Why the write is made. The service keeps it in the flag's history. Required by declare.",
+      "Why the write is made. The service keeps it in the flag's history. Required by declare and audience.",
+    "ends-at":
+      "The time at which the named user leaves the audience, such as 2027-01-31T00:00:00Z. Required by audience.",
+    "base-revision":
+      "The revision of the flag that you read, such as 7. The service refuses the call when the flag has moved on. Required by audience.",
   },
-  operand: "The flag app command to run: `status` or `declare`.",
+  operand: "The flag app command to run: `status`, `declare` or `audience`.",
   examples: [
     {
       command: "harness flag app status --app checkout --flag new-cart",
@@ -47,19 +52,25 @@ const flagAppHelp: CommandHelp = {
       shows:
         "the declared flag as one JSON object on stdout, with its stage and revision",
     },
+    {
+      command:
+        "harness flag app audience --app checkout --flag new-cart --ends-at 2027-01-31T00:00:00Z --reason 'test user for the cart check' --base-revision 7 < subject.txt",
+      shows:
+        'the keyed reference as one JSON object, such as {"subject_ref":"sr_7f3a90c2"}',
+    },
   ],
   exits: [
-    { code: 0, meaning: "the flag is printed as JSON" },
+    { code: 0, meaning: "the flag or the subject_ref is printed as JSON" },
     {
       code: 1,
       meaning:
-        "refused and nothing is printed to stdout: a missing option, KORE_FLAG_SERVICE_URL or KORE_FLAG_SERVICE_TOKEN, an unknown command, the service refused the call or cannot be reached",
+        "refused and nothing is printed to stdout: a missing option, no subject on stdin, KORE_FLAG_SERVICE_URL or KORE_FLAG_SERVICE_TOKEN, an unknown command, the service refused the call or cannot be reached",
     },
   ],
   effects: {
     kind: "mutates",
     detail:
-      "status calls GET /api/v1/apps/{app}/flags/{flag} on the flag service and writes nothing. declare calls PUT /api/v1/apps/{app}/flags/{flag} on the flag service with an Idempotency-Key. Neither writes a file nor opens a ledger.",
+      "status calls GET /api/v1/apps/{app}/flags/{flag} on the flag service and writes nothing. declare calls PUT /api/v1/apps/{app}/flags/{flag} on the flag service with an Idempotency-Key. audience calls PUT /api/v1/apps/{app}/flags/{flag}/audience on the flag service with an Idempotency-Key and the raw subject from stdin, which the service keys. None writes a file nor opens a ledger.",
   },
   seeAlso: ["flag progress", "flag activate"],
 };
@@ -78,6 +89,8 @@ export const flagApp: Command = {
     "expires-on": "string",
     digest: "string",
     reason: "string",
+    "ends-at": "string",
+    "base-revision": "string",
   },
   run: (context) => runFlagApp(context),
 };
@@ -86,12 +99,15 @@ async function runFlagApp(context: CommandContext): Promise<number> {
   const { deps, operand } = context;
   if (operand === undefined) {
     deps.stderr(
-      "Name the flag app command. `status` and `declare` are the commands now. Run `harness flag app --help` to see the commands.\n",
+      "Name the flag app command. `status`, `declare` and `audience` are the commands now. Run `harness flag app --help` to see the commands.\n",
     );
     return FAILED;
   }
   if (operand === "declare") {
     return runDeclare(context);
+  }
+  if (operand === "audience") {
+    return runAudience(context);
   }
   if (operand !== "status") {
     deps.stderr(
@@ -138,6 +154,37 @@ async function runDeclare(context: CommandContext): Promise<number> {
   );
 }
 
+async function runAudience(context: CommandContext): Promise<number> {
+  const { deps } = context;
+  const subject = (await deps.stdin()).trim();
+  const call = audienceCallOf((key) => optionOf(context, key), subject);
+  if ("problem" in call) {
+    deps.stderr(`${call.problem}\n`);
+    return FAILED;
+  }
+  const problem = settingProblem(deps.env);
+  if (problem !== undefined) {
+    deps.stderr(`${problem}\n`);
+    return FAILED;
+  }
+  const outcome = await flagAppClient(connectionOf(deps.env)).write(
+    call.route,
+    call.body,
+  );
+  if (!outcome.ok) {
+    return printRefusal(context, outcome.refusal);
+  }
+  const ref = subjectRefOf(outcome.body);
+  if (ref === undefined) {
+    deps.stderr(
+      "The flag service answered without a subject_ref, so nothing is printed. Check the audience call of the flag service, then run the command again.\n",
+    );
+    return FAILED;
+  }
+  deps.stdout(`${JSON.stringify({ subject_ref: ref })}\n`);
+  return 0;
+}
+
 function connectionOf(env: Readonly<Record<string, string | undefined>>) {
   const connection: FlagAppConnection = {
     baseUrl: trimmed(env[URL_VARIABLE] ?? ""),
@@ -152,12 +199,15 @@ function printOutcome(
   context: CommandContext,
   outcome: FlagAppOutcome,
 ): number {
-  const { deps, json } = context;
   if (outcome.ok) {
-    deps.stdout(`${JSON.stringify(outcome.body)}\n`);
+    context.deps.stdout(`${JSON.stringify(outcome.body)}\n`);
     return 0;
   }
-  const { refusal } = outcome;
+  return printRefusal(context, outcome.refusal);
+}
+
+function printRefusal(context: CommandContext, refusal: Refusal): number {
+  const { deps, json } = context;
   const next = nextStepOf(refusal);
   if (json) {
     deps.stderr(
