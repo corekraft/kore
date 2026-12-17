@@ -510,4 +510,4 @@ The challenger made eleven side findings. The ADR and this plan answer them:
 - The roles are one list in the ADR. The fail-closed reading is one named exception.
 - The advisor read a Keycloak client in our own realm as no new account. The challenger counted the client secrets and the app keys as issued credentials. The lead decides, and the owner may correct it.
 - The proposed ADRs that the advisors cited as patterns stay named as proposed.
-- Nobody checked the Flyway and Spring licences or the version dates. Step 0 lists the check.
+- The Flyway and Spring licences and the version dates were checked. All pins are open source licences. The result is in [the licence comment on the first decision ticket](https://github.com/corekraft/kore/issues/5698#issuecomment-7795240316).
