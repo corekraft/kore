@@ -230,7 +230,7 @@ async function guarded(
 
 export const lanesReadyCommand = {
   summary:
-    "Lists a lane's ready items: open, in the lane, unassigned, with no open dependency, in bd priority, unblock count, then age order; by computed class, score, unblock count, then age once the repository has a product ranking. Then reports the flow limits, each figure under, at or over its limit, with the unblocking advice at a limit; audit never refuses. With the lane-factory-budget and lane-critical-path-order flags on, a ready critical-path product ticket is listed before the factory tickets ahead of it, except a bug labelled tier:0. With lane-factory-budget on, it reports the factory tickets over the factory share limit, which audit keeps listed and only enforce drops. Records the factory budget's audit events only with --record.",
+    "Lists a lane's ready items: open, in the lane, unassigned, with no open dependency, in bd priority, unblock count, then age order; by computed class, score, unblock count, then age once the repository has a product ranking. Then reports the flow limits, each figure under, at or over its limit, with the unblocking advice at a limit; audit never refuses. With the lane-factory-budget and lane-critical-path-order flags on, a ready critical-path product ticket is listed before the factory tickets ahead of it, except a bug with a tier:now- label. With lane-factory-budget on, it reports the factory tickets over the factory share limit, which audit keeps listed and only enforce drops. Records the factory budget's audit events only with --record.",
   operand: "lane",
   options: { record: "boolean" },
   run: (context: CommandContext) =>
