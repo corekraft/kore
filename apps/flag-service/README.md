@@ -82,6 +82,8 @@ changes these files in the same pull request.
 
 `corekraft/undercurrent` reads these three files as its contract.
 
+The shared vectors for the three hard rules of a stage record are in `src/test/resources/hard-rule-vectors.json`, and `HardRuleVectorsTest.kt` checks their form.
+
 ## Skeleton limits
 
 Each limit has a ticket.
