@@ -1,43 +1,17 @@
-import assert from "node:assert/strict";
 import { expect, test } from "vitest";
 import {
-  digest,
-  documents,
+  deployment,
   envValue,
   render,
   valid,
 } from "./canary-prober-chart-support.js";
-
-const publisherImage = `ghcr.io/corekraft/kore/uptime-publisher@${digest}`;
-const ingestUrl =
-  "https://undercurrent.canary.nonprod.corekraft.ca/api/cockpit/snapshots";
-const publisherOn = [
-  "--set",
-  "uptimePublisher.enabled=true",
-  "--set",
-  `uptimePublisher.image=${publisherImage}`,
-  "--set",
-  `uptimePublisher.ingestUrl=${ingestUrl}`,
-  "--set",
-  "uptimePublisher.environment=nonprod",
-];
-
-function uptimeJob(rendered: string): string {
-  const found = documents(rendered).filter(
-    (doc) =>
-      /^kind: CronJob$/m.test(doc) && /^  name: uptime-publisher$/m.test(doc),
-  );
-  assert.equal(
-    found.length,
-    1,
-    "the chart renders one uptime-publisher CronJob",
-  );
-  return found[0]!;
-}
-
-function kinds(rendered: string): (string | undefined)[] {
-  return documents(rendered).map((doc) => /^kind: (\S+)$/m.exec(doc)?.[1]);
-}
+import {
+  ingestUrl,
+  kinds,
+  publisherImage,
+  publisherOn,
+  uptimeJob,
+} from "./canary-prober-uptime-publisher-support.js";
 
 test("with uptimePublisher.enabled left false, the chart renders no uptime-publisher CronJob", async () => {
   expect(kinds(await render(...valid))).toEqual([
@@ -53,10 +27,11 @@ test("with uptimePublisher.enabled true, the chart renders an uptime-publisher C
   expect(job).toMatch(/^  concurrencyPolicy: Forbid$/m);
 });
 
-test("the uptime publisher image is a digest reference, and the job runs it with the harness uptime command", async () => {
+test("the uptime publisher image is a digest reference, and the container sets no command and no args", async () => {
   const job = uptimeJob(await render(...valid, ...publisherOn));
   expect(job).toContain(`image: "${publisherImage}"`);
-  expect(job).toContain('command: ["harness", "cockpit", "uptime"]');
+  expect(job).not.toMatch(/^\s+command:/m);
+  expect(job).not.toMatch(/^\s+args:/m);
 });
 
 test("with the publisher on and no image, the chart is refused, naming uptimePublisher.image", async () => {
@@ -78,7 +53,7 @@ test("with the publisher on, an image given by tag is refused, naming uptimePubl
       "--set",
       "uptimePublisher.enabled=true",
       "--set",
-      "uptimePublisher.image=ghcr.io/corekraft/kore/uptime-publisher:v1",
+      "uptimePublisher.image=ghcr.io/corekraft/kore/kore-uptime-publisher:v1",
       "--set",
       `uptimePublisher.ingestUrl=${ingestUrl}`,
     ),
@@ -192,6 +167,41 @@ test("the publisher container runs as a non-root user with a read-only root file
   expect(job).toContain("allowPrivilegeEscalation: false");
   expect(job).toContain("capabilities: {drop: [ALL]}");
   expect(job).toContain("automountServiceAccountToken: false");
+});
+
+test("the publisher's memory is its own value: by default the chart gives it 512Mi, not the prober's 64Mi", async () => {
+  const job = uptimeJob(await render(...valid, ...publisherOn));
+  expect(job).toContain('requests: {cpu: 10m, memory: "512Mi"}');
+  expect(job).toContain('limits: {memory: "512Mi"}');
+  expect(job).not.toContain("64Mi");
+});
+
+test("setting uptimePublisher.resources.memory sets the publisher's request and limit, and leaves the prober and the log reader at resources.memory", async () => {
+  const rendered = await render(
+    ...valid,
+    ...publisherOn,
+    "--set",
+    "uptimePublisher.resources.memory=768Mi",
+  );
+  const job = uptimeJob(rendered);
+  expect(job).toContain('requests: {cpu: 10m, memory: "768Mi"}');
+  expect(job).toContain('limits: {memory: "768Mi"}');
+  expect(rendered).toContain('limits: {memory: "64Mi"}');
+});
+
+test("the publisher's memory does not follow the prober's resources.memory", async () => {
+  const job = uptimeJob(
+    await render(...valid, ...publisherOn, "--set", "resources.memory=128Mi"),
+  );
+  expect(job).toContain('limits: {memory: "512Mi"}');
+  expect(job).not.toContain("128Mi");
+});
+
+test("the log reader's pod carries the label the publisher's podAffinity selects, so the affinity finds the reader's node", async () => {
+  const reader = deployment(await render(...valid, ...publisherOn));
+  expect(reader).toMatch(
+    /^  template:\n    metadata:\n      labels: \{app\.kubernetes\.io\/name: canary-log-reader\}$/m,
+  );
 });
 
 test("with the publisher on and no environment, the chart is refused, naming uptimePublisher.environment", async () => {

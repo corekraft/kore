@@ -1,7 +1,7 @@
 {{- if .Values.uptimePublisher.enabled }}
-{{- $image := required "uptimePublisher.image must be handed in: the uptime publisher image by digest, for example ghcr.io/corekraft/kore/uptime-publisher@sha256:<64 hex digits>" .Values.uptimePublisher.image }}
+{{- $image := required "uptimePublisher.image must be handed in: the uptime publisher image by digest, for example ghcr.io/corekraft/kore/kore-uptime-publisher@sha256:<64 hex digits>" .Values.uptimePublisher.image }}
 {{- if not (regexMatch "^[a-z0-9][a-z0-9.:-]*(/[a-z0-9._-]+)+@sha256:[0-9a-f]{64}$" $image) }}
-{{- fail (printf "uptimePublisher.image %q must be a digest reference with no tag, for example ghcr.io/corekraft/kore/uptime-publisher@sha256:<64 hex digits>" $image) }}
+{{- fail (printf "uptimePublisher.image %q must be a digest reference with no tag, for example ghcr.io/corekraft/kore/kore-uptime-publisher@sha256:<64 hex digits>" $image) }}
 {{- end }}
 {{- $ingestUrl := required "uptimePublisher.ingestUrl must be handed in: the ingest route, for example https://undercurrent.canary.nonprod.corekraft.ca/api/cockpit/snapshots" .Values.uptimePublisher.ingestUrl }}
 {{- if not (regexMatch "^https?://" $ingestUrl) }}
@@ -38,7 +38,7 @@ spec:
                   topologyKey: kubernetes.io/hostname
           securityContext:
             runAsNonRoot: true
-            runAsUser: 65534
+            runAsUser: 65532
             fsGroup: 65534
             seccompProfile: {type: RuntimeDefault}
           volumes:
@@ -47,7 +47,6 @@ spec:
             - name: publisher
               image: {{ $image | quote }}
               imagePullPolicy: IfNotPresent
-              command: ["harness", "cockpit", "uptime"]
               env:
                 - {name: COCKPIT_LOG_DIR, value: {{ $logDir | quote }}}
                 - {name: COCKPIT_INGEST_URL, value: {{ $ingestUrl | quote }}}
@@ -56,8 +55,8 @@ spec:
               volumeMounts:
                 - {name: canary-prober-logs, mountPath: {{ $logDir | quote }}, readOnly: true}
               resources:
-                requests: {cpu: 10m, memory: {{ .Values.resources.memory | quote }}}
-                limits: {memory: {{ .Values.resources.memory | quote }}}
+                requests: {cpu: 10m, memory: {{ .Values.uptimePublisher.resources.memory | quote }}}
+                limits: {memory: {{ .Values.uptimePublisher.resources.memory | quote }}}
               securityContext:
                 allowPrivilegeEscalation: false
                 readOnlyRootFilesystem: true

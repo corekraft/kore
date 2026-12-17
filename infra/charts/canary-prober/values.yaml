@@ -10,3 +10,5 @@ uptimePublisher:
   image: ""
   ingestUrl: ""
   environment: ""
+  resources:
+    memory: 512Mi

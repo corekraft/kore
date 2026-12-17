@@ -60,7 +60,7 @@
         },
         "image": {
           "type": "string",
-          "description": "The uptime publisher image by digest, with no tag, for example ghcr.io/corekraft/kore/uptime-publisher@sha256:<64 hex digits>."
+          "description": "The uptime publisher image by digest, with no tag, for example ghcr.io/corekraft/kore/kore-uptime-publisher@sha256:<64 hex digits>."
         },
         "ingestUrl": {
           "type": "string",
@@ -69,6 +69,17 @@
         "environment": {
           "type": "string",
           "description": "The environment the logs belong to, such as nonprod. The publisher mounts the logs at a folder with this name, because the uptime subcommand takes the environment from the last segment of its log folder."
+        },
+        "resources": {
+          "type": "object",
+          "description": "The publisher's own resources, apart from the prober's: it reads every retained day file of the logs into memory, so it needs more memory than the prober.",
+          "additionalProperties": false,
+          "properties": {
+            "memory": {
+              "type": "string",
+              "description": "The publisher's memory request and limit, the same value, so the pod is Guaranteed for memory. Its peak grows with the retained logs, so the value must cover the logs the claim holds."
+            }
+          }
         }
       }
     },
