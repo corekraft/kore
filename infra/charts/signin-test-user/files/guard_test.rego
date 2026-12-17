@@ -118,4 +118,10 @@ test_refuses_a_user_with_only_an_init_provider {
 
 test_refuses_a_memberships_with_no_spec_at_all {
 	count(violation) == 1 with input as memberships({"metadata": {"name": "m"}})
+test_refuses_a_user_with_a_generate_name_only_and_no_realm {
+	count(violation) == 1 with input as user({"metadata": {"generateName": "signin-"}, "spec": {"forProvider": {"username": "kore-signin-test-proof"}, "providerConfigRef": {"kind": "ClusterProviderConfig", "name": "keycloak"}}}, "CREATE")
+}
+
+test_refuses_a_user_with_no_provider_config_ref {
+	count(violation) == 1 with input as user({"metadata": {"name": "u"}, "spec": {"forProvider": {"realmId": "platform", "username": "kore-signin-test-proof"}}}, "CREATE")
 }
