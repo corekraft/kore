@@ -88,6 +88,7 @@ class HoldCallsTest : ApiTest() {
     fun `a flag hold does not stop advance of another flag`() {
         declareFlag("screen")
         declareFlag("other")
+        passTheStageMinimum()
         assertEquals(200, nameUser("other", "user-a", 1).status())
         placeHold(flag = "screen")
 
@@ -97,6 +98,7 @@ class HoldCallsTest : ApiTest() {
     @Test
     fun `releasing the hold lets advance through again`() {
         declareFlag("screen")
+        passTheStageMinimum()
         assertEquals(200, nameUser("screen", "user-a", 1).status())
         val id = holdIdOf(placeHold(flag = "screen"))
         assertEquals("HOLD_FLAG", advance("screen", 2).code())
