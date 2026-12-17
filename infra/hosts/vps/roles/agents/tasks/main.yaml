@@ -874,6 +874,13 @@
     - "/usr/local/libexec/kore-weekly-drill"
   when: not agents_weekly_drill_enabled
 
+- name: Refuse to install the weekly drill without the S3 read file path
+  ansible.builtin.assert:
+    that:
+      - agents_drill_s3_read_file | length > 0
+    fail_msg: Set agents_drill_s3_read_file to the path of the root-only S3 read file on kore-agents, then run this role again. This role makes no S3 read file.
+  when: agents_weekly_drill_enabled
+
 - name: Install the weekly drill wrapper
   ansible.builtin.copy:
     src: kore-weekly-drill.sh

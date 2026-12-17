@@ -89,11 +89,11 @@ test("the timer fires on Sundays at 05:00 UTC, catches up after downtime, and st
   assert.match(timer, /^WantedBy=timers\.target$/m);
 });
 
-test("the service runs the drill mode as the agent account from the agent's checkout", async () => {
+test("the service runs the whole drill step as the drill account from the agent's checkout", async () => {
   const unit = await readRoot(SERVICE);
 
   assert.match(unit, /^Type=oneshot$/m);
-  assert.match(unit, /^User=\{\{ agents_user \}\}$/m);
+  assert.match(unit, /^User=\{\{ agents_drill_user \}\}$/m);
   assert.match(
     unit,
     /^WorkingDirectory=\/home\/\{\{ agents_user \}\}\/development\/corekraft\/kore$/m,
@@ -108,23 +108,60 @@ test("the service runs the drill mode as the agent account from the agent's chec
   );
 });
 
-test("the service reads the drill identity path through a root step that derives only the public recipient", async () => {
+test("the recipient step runs as the drill account, so it needs no root step and no runuser", async () => {
+  const unit = await readRoot(SERVICE);
+  const wrapper = await readRoot(WRAPPER);
+
+  assert.match(
+    unit,
+    /^ExecStartPre=\/usr\/local\/libexec\/kore-weekly-drill recipient \{\{ agents_drill_identity_path \}\}$/m,
+  );
+  assert.doesNotMatch(unit, /ExecStartPre=\+/, "no step runs as root");
+  assert.doesNotMatch(wrapper, /runuser/, "the wrapper switches no account");
+  assert.match(unit, /^RuntimeDirectory=kore-weekly-drill$/m);
+});
+
+test("the service loads the S3 read file as a systemd credential and passes the credential and identity paths to the drill", async () => {
   const unit = await readRoot(SERVICE);
 
   assert.match(
     unit,
-    /^ExecStartPre=\+\/usr\/local\/libexec\/kore-weekly-drill recipient \{\{ agents_drill_user \}\} \{\{ agents_drill_identity_path \}\} \{\{ agents_user \}\}$/m,
+    /^LoadCredential=kore-drill-s3-env:\{\{ agents_drill_s3_read_file \}\}$/m,
+    "systemd copies the root-only file into the credentials directory, so the drill account reads it without a change to its owner or mode",
   );
-  assert.match(unit, /^RuntimeDirectory=kore-weekly-drill$/m);
+  assert.match(
+    unit,
+    /^Environment=KORE_DRILL_S3_ENV_PATH=%d\/kore-drill-s3-env$/m,
+  );
+  assert.match(
+    unit,
+    /^Environment=KORE_DRILL_IDENTITY_PATH=\{\{ agents_drill_identity_path \}\}$/m,
+  );
 });
 
-test("the wrapper runs the built backup entry for the canary, derives the recipient as the drill user, and never prints a key", async () => {
+test("the role refuses to install the weekly drill until the S3 read file path is set, and names the variable", async () => {
+  const defaults = await readRoot(`${role}/defaults/main.yaml`);
+  const tasks = await readRoot(`${role}/tasks/main.yaml`);
+
+  assert.match(defaults, /^agents_drill_s3_read_file: ""$/m);
+  assert.match(
+    tasks,
+    /that:\n {6}- agents_drill_s3_read_file \| length > 0\n {4}fail_msg: .*agents_drill_s3_read_file/,
+  );
+});
+
+test("the wrapper runs the built backup entry for the canary, derives the recipient from the age tool on its path, and never prints a key", async () => {
   const wrapper = await readRoot(WRAPPER);
 
   assert.match(
     wrapper,
-    /runuser -u "\$drill_user" -- "\$keygen" -y "\$identity"/,
-    "the recipient is derived as the drill account, not as the agent",
+    /keygen=\$\(command -v age-keygen/,
+    "the recipient step finds age-keygen on the service PATH",
+  );
+  assert.match(
+    wrapper,
+    /"\$keygen" -y "\$identity" > "\$RUNTIME_DIRECTORY\/recipient"/,
+    "the recipient is derived by the account the service runs as",
   );
   assert.match(
     wrapper,
@@ -153,6 +190,6 @@ test("the units carry names and paths only, no key or secret value", async () =>
   assert.doesNotMatch(
     unit,
     /EnvironmentFile/,
-    "the unit reads no credential file: backup credentials come from the secrets store, not from a file on disk",
+    "the unit reads no environment file: the S3 read file reaches the drill only through LoadCredential",
   );
 });
