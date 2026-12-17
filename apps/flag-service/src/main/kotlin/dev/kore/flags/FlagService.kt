@@ -21,6 +21,7 @@ class FlagService(
     private val clock: Clock,
     private val subjects: Subjects,
     private val holds: HoldGate,
+    private val stageRecords: StageRecordStore,
 ) {
     fun declare(caller: Caller, app: String, flag: String, rawBody: String?, idempotencyKey: String?, requestHash: String): Outcome {
         caller.require(Role.PLATFORM_AGENT)
@@ -203,6 +204,26 @@ class FlagService(
             Written(
                 Outcome(HttpStatus.OK, response),
                 ChangeRow(app, flag, "return", now, caller, reason, null, null, state.stage, toStage, state.revision + 1, key, requestHash, 200, response),
+            )
+        }
+    }
+
+    fun postStageRecord(caller: Caller, app: String, flag: String, rawBody: String?, idempotencyKey: String?, requestHash: String): Outcome {
+        caller.require(Role.PLATFORM_AGENT)
+        val key = requireKey(idempotencyKey)
+        val body = parse(rawBody)
+        val reason = reason(body)
+        val record = StageRecord.from(app, flag, body)
+        return write(app, key, requestHash) { now ->
+            val state = existing(app, flag)
+            val id = stageRecords.insert(record, now)
+            val response = json.writeValueAsString(record.view(id, now))
+            Written(
+                Outcome(HttpStatus.CREATED, response),
+                ChangeRow(
+                    app, flag, "stage-record", now, caller, reason, null, null, null, null,
+                    state.revision, key, requestHash, 201, response,
+                ),
             )
         }
     }

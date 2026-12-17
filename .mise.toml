@@ -113,6 +113,10 @@ run = "npm --prefix tools/kore run test:integration -- integration/config/backst
 description = "Run the integration spec of the flag-service platform flag alone: its manifest entry, its app-delivery prerequisite, and its off value in each overlay. No cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/flag-service-flag.spec.ts"
 
+[tasks.test-integration-cockpit-publish]
+description = "Run the integration spec of the agents role's cockpit publish timer alone: the flag gate, the ten-minute timer, the dispatch command and the refused-dispatch line. No cluster and no host"
+run = "npm --prefix tools/kore run test:integration -- integration/config/vps-agents-cockpit-publish.spec.ts"
+
 [tasks.test-integration-flag-service-charts]
 description = "Run the integration spec of the flag-service workload chart alone: its deployment, its service, its /api route alone, its secret reference, its hold gate, its probes and the portability check. The portability check renders with real helm, so it needs helm and no cluster or Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/flag-service-charts.spec.ts"
