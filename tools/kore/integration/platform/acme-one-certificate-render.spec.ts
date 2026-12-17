@@ -45,9 +45,21 @@ function certificatesOf(rendered: string): string[] {
     .filter((document) => /^kind: Certificate$/m.test(document));
 }
 
+async function oneCertificate(options?: Options): Promise<string> {
+  const certificates = certificatesOf(await renderCertificate(options));
+  expect(certificates).toHaveLength(1);
+  return certificates[0] ?? "";
+}
+
+function captures(text: string, pattern: RegExp): string[] {
+  return [...text.matchAll(pattern)].flatMap((match) =>
+    match[1] === undefined ? [] : [match[1]],
+  );
+}
+
 function dnsNamesOf(certificate: string): string[] {
   const block = /dnsNames:\n((?:\s+- .*\n?)+)/.exec(certificate)?.[1] ?? "";
-  return [...block.matchAll(/- "([^"]+)"/g)].map((match) => match[1]);
+  return captures(block, /- "([^"]+)"/g);
 }
 
 async function dnsZonesOfClusterIssuers(): Promise<string[]> {
@@ -64,9 +76,7 @@ async function dnsZonesOfClusterIssuers(): Promise<string[]> {
     "--set-json",
     `acmeDns01.suborgs=${JSON.stringify(suborgs)}`,
   ]);
-  return [...stdout.matchAll(/dnsZones:\n\s+- "([^"]+)"/g)].map(
-    (match) => match[1],
-  );
+  return captures(stdout, /dnsZones:\n\s+- "([^"]+)"/g);
 }
 
 test("with acme-one-certificate off, no Certificate renders, even with every name and an issuer handed in", async () => {
@@ -74,10 +84,9 @@ test("with acme-one-certificate off, no Certificate renders, even with every nam
 });
 
 test("with acme-one-certificate on, one Certificate named kore-public-names renders, holding a wildcard for each suborg and then each foreign name", async () => {
-  const certificates = certificatesOf(await renderCertificate({ on: true }));
-  expect(certificates).toHaveLength(1);
-  expect(certificates[0]).toMatch(/^ {2}name: kore-public-names$/m);
-  expect(dnsNamesOf(certificates[0])).toEqual([
+  const certificate = await oneCertificate({ on: true });
+  expect(certificate).toMatch(/^ {2}name: kore-public-names$/m);
+  expect(dnsNamesOf(certificate)).toEqual([
     "*.shop.example.com",
     "*.pay.example.com",
     "app.example.net",
@@ -86,23 +95,21 @@ test("with acme-one-certificate on, one Certificate named kore-public-names rend
 });
 
 test("the Certificate orders from the issuer the environment hands in", async () => {
-  const [certificate] = certificatesOf(await renderCertificate({ on: true }));
+  const certificate = await oneCertificate({ on: true });
   expect(certificate).toMatch(
     /issuerRef:\n\s+kind: ClusterIssuer\n\s+name: letsencrypt-production$/m,
   );
 });
 
 test("the Certificate carries the HTTP-01 label while it holds foreign names, so each foreign name takes the HTTP-01 solver", async () => {
-  const [certificate] = certificatesOf(await renderCertificate({ on: true }));
+  const certificate = await oneCertificate({ on: true });
   expect(certificate).toMatch(
     /^ {2}labels:\n {4}platform\.kore\.dev\/acme-challenge: "http01"$/m,
   );
 });
 
 test("the Certificate carries no HTTP-01 label when no foreign name is handed in", async () => {
-  const [certificate] = certificatesOf(
-    await renderCertificate({ on: true, foreign: [] }),
-  );
+  const certificate = await oneCertificate({ on: true, foreign: [] });
   expect(certificate).not.toMatch(/^ {2}labels:/m);
   expect(dnsNamesOf(certificate)).toEqual([
     "*.shop.example.com",
@@ -111,9 +118,9 @@ test("the Certificate carries no HTTP-01 label when no foreign name is handed in
 });
 
 test("the render refuses with no issuer handed in, naming the value to set", async () => {
-  await expect(
-    renderCertificate({ on: true, issuer: "" }),
-  ).rejects.toThrow(/set issuer, the ClusterIssuer the Certificate orders from/);
+  await expect(renderCertificate({ on: true, issuer: "" })).rejects.toThrow(
+    /set issuer, the ClusterIssuer the Certificate orders from/,
+  );
 });
 
 test("the render refuses with neither a suborg nor a foreign name handed in, naming both values", async () => {

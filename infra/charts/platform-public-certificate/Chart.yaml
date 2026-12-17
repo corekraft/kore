@@ -1,0 +1,6 @@
+apiVersion: v2
+name: platform-public-certificate
+description: Holds every public ACME name of an environment in one Certificate, rendered only while acme-one-certificate is on
+type: application
+version: 0.1.0
+appVersion: 0.1.0
