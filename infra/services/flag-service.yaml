@@ -1,0 +1,26 @@
+{
+  "apiVersion": "platform.kore.dev/v1alpha1",
+  "kind": "Service",
+  "metadata":
+    {
+      "name": "flag-service",
+      "annotations":
+        { "argocd.argoproj.io/compare-options": "IgnoreExtraneous" }
+    },
+  "spec":
+    {
+      "organization": "platform",
+      "environments": ["local"],
+      "components": { "bff": {} },
+      "databases":
+        [
+          {
+            "name": "flag-service-db",
+            "version": 18,
+            "size": "1Gi",
+            "retentionPolicy": "Retain",
+            "backup": true
+          }
+        ]
+    }
+}
