@@ -62,6 +62,11 @@ The owner decided on 2026-12-17 that the k3s key and the OpenBao unseal key on d
 - The backup read credential and the age identity of the dumps must work when the store is lost. Kore rebuilds from git and from backups in that case.
 - The owner holds both off the box, for example in a password manager. This is the same as the OpenBao recovery shares. Only the owner reads them. The owner rotates them every year, and at once after any suspected exposure.
 - This is a recorded exception under the principle [Secrets live only in the secrets store](../../../principles/platform/secrets-live-in-the-store.md). Its location is the owner's off-box holding, its reader is the owner, and its rotation is yearly and on suspected exposure.
+- For the R2 read key, the off-box holding is the Cloudflare login and its recovery codes. It is not a copy of the key. The owner keeps the recovery codes of the Cloudflare login in the recovery kit. At restore time the owner issues a fresh read key from that login.
+
+  Decided by owner-main on 2026-12-17 (option B of the R2 read key brief).
+
+  The brief: [Decision: Who keeps the off-box copy of the Cloudflare R2 restore read key, and where is it kept?](https://github.com/corekraft/kore/issues/6400).
 - Rejected: the API store. A store that holds the key to its own backups cannot be rebuilt when it is lost.
 - Rejected: git, because git is public.
 
