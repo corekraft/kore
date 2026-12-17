@@ -15,6 +15,7 @@ class ContractFixtureTest : ApiTest() {
     fun `the read, history and list answers of a staged flag with three changes match the contract files`() {
         app = contractApp
         declareFlag(contractFlag, app = app)
+        passTheStageMinimum()
         check(nameUser(contractFlag, "user-a", 1, app = app).status() == 200)
         check(advance(contractFlag, 2, app = app).status() == 200)
 
