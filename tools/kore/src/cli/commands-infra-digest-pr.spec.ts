@@ -1,5 +1,8 @@
 import { expect, test, vi } from "vitest";
-import { shadowDigestPullRequest } from "../platform/index.js";
+import {
+  shadowDigestPullRequest,
+  writeDigestPullRequestFile,
+} from "../platform/index.js";
 import { platformCommand } from "./commands-infra.js";
 import { flags } from "./commands-infra-support.js";
 import { fakeContext, fakeRepository, sharedRunner } from "./cli-support.js";
@@ -24,6 +27,21 @@ test("platform digest-pr prints the pull request body of the tag it is given", a
     "v1.2.3",
   );
   expect(print).toHaveBeenCalledWith(body, false);
+});
+
+test("platform digest-pr --write writes the digest file of the tag and prints its path", async () => {
+  flags({ tag: "v1.2.3", write: true });
+  const path = "/repo/infra/environments/nonprod/release-digests.json";
+  vi.mocked(writeDigestPullRequestFile).mockResolvedValue(path);
+  const context = fakeContext({ command: "platform", action: "digest-pr" });
+  expect(await platformCommand(context)).toBe(0);
+  expect(writeDigestPullRequestFile).toHaveBeenCalledWith(
+    sharedRunner,
+    repository,
+    "v1.2.3",
+  );
+  expect(shadowDigestPullRequest).not.toHaveBeenCalled();
+  expect(print).toHaveBeenCalledWith({ written: path }, false);
 });
 
 test("platform digest-pr is read-only: it takes no environment mutation lock", async () => {
