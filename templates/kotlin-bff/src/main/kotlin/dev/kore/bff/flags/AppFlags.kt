@@ -2,6 +2,7 @@ package dev.kore.bff.flags
 
 import dev.openfeature.contrib.providers.ofrep.OfrepProvider
 import dev.openfeature.contrib.providers.ofrep.OfrepProviderOptions
+import dev.openfeature.sdk.ErrorCode
 import dev.openfeature.sdk.FeatureProvider
 import dev.openfeature.sdk.ImmutableContext
 import java.time.Duration
@@ -27,8 +28,11 @@ class AppFlags(
         val current = now()
         for ((answer, entry) in answers) {
             if (Duration.between(entry.readAt, current) >= READ_WINDOW) continue
-            val value = evaluate(answer) ?: continue
-            entry.good = Good(value, current)
+            when (val outcome = evaluate(answer)) {
+                is Outcome.Answered -> entry.good = Good(outcome.value, current)
+                Outcome.KeepsLastGood -> Unit
+                Outcome.Refused -> entry.good = null
+            }
         }
     }
 
@@ -43,17 +47,18 @@ class AppFlags(
 
     private fun firstRead(answer: Answer): Entry {
         val current = now()
-        val value = evaluate(answer)
-        return Entry(readAt = current, good = value?.let { Good(it, current) })
+        val good = (evaluate(answer) as? Outcome.Answered)?.let { Good(it.value, current) }
+        return Entry(readAt = current, good = good)
     }
 
-    private fun evaluate(answer: Answer): Boolean? {
+    private fun evaluate(answer: Answer): Outcome {
         val evaluation = provider.getBooleanEvaluation(
             answer.flag,
             OFF,
             ImmutableContext(answer.targetingKey),
         )
-        return if (evaluation.errorCode == null) evaluation.value else null
+        val code = evaluation.errorCode ?: return Outcome.Answered(evaluation.value)
+        return if (isTransient(code, evaluation.errorMessage)) Outcome.KeepsLastGood else Outcome.Refused
     }
 
     private fun Entry.valueAt(current: Instant): Boolean {
@@ -70,13 +75,29 @@ class AppFlags(
 
     private data class Good(val value: Boolean, val at: Instant)
 
+    private sealed interface Outcome {
+        data class Answered(val value: Boolean) : Outcome
+        data object KeepsLastGood : Outcome
+        data object Refused : Outcome
+    }
+
     companion object {
         private const val OFF = false
+        private const val TRANSPORT_FAILURE = "general error for flag: "
         private val CONNECT_TIMEOUT: Duration = Duration.ofMillis(300)
         private val READ_TIMEOUT: Duration = Duration.ofMillis(500)
         private val REFRESH_EVERY: Duration = Duration.ofSeconds(10)
         private val READ_WINDOW: Duration = Duration.ofMinutes(15)
         private val LAST_GOOD_FOR: Duration = Duration.ofMinutes(15)
+        private val UNAVAILABLE_STATUS = Regex("Unknown error while retrieving flag: .*, status code: (\\d+)")
+        private val SERVER_ERRORS = 500..599
+
+        private fun isTransient(code: ErrorCode, message: String?): Boolean {
+            if (code != ErrorCode.GENERAL || message == null) return false
+            if (message.startsWith(TRANSPORT_FAILURE)) return true
+            val status = UNAVAILABLE_STATUS.matchEntire(message)?.groupValues?.get(1)?.toIntOrNull() ?: return false
+            return status in SERVER_ERRORS
+        }
 
         internal fun ofrepOptions(baseUrl: String): OfrepProviderOptions =
             OfrepProviderOptions.builder()
