@@ -1,3 +1,4 @@
+import { homedir } from "node:os";
 import {
   backupJobPolicy,
   isR2Endpoint,
@@ -5,6 +6,13 @@ import {
   r2BackupLock,
   s3ObjectAdmin,
 } from "../cluster/index.js";
+import {
+  loadRunTimeFile,
+  runTimeFilePath,
+  runTimeValue,
+  runTimeValues,
+  runTimeVariables,
+} from "../config/index.js";
 import { terminalConfirm } from "../resolver/index.js";
 import { ledgerCopy } from "./commands-backup-ledger.js";
 import { mutateAction } from "./context.js";
@@ -13,7 +21,16 @@ import { print } from "./output.js";
 
 export { dataCommand } from "./commands-backup-data.js";
 
-export async function backupCommand(context: CommandContext): Promise<number> {
+type RunTimeLoader = () => Promise<Readonly<Record<string, string>>>;
+
+async function readRunTimeValues(): Promise<Record<string, string>> {
+  return runTimeValues(await loadRunTimeFile(runTimeFilePath(homedir())));
+}
+
+export async function backupCommand(
+  context: CommandContext,
+  loadValues: RunTimeLoader = readRunTimeValues,
+): Promise<number> {
   const { repository, json } = context;
   const declared = repository.environment.backup;
   if (declared === undefined) {
@@ -23,7 +40,13 @@ export async function backupCommand(context: CommandContext): Promise<number> {
   }
   if (context.action === "policy") {
     const { bucket } = declared.target;
-    const policy = isR2Endpoint(declared.target.endpoint)
+    const endpoint =
+      runTimeValue(
+        runTimeVariables.backupEndpoint,
+        process.env,
+        await loadValues(),
+      ) ?? declared.target.endpoint;
+    const policy = isR2Endpoint(endpoint)
       ? { type: "r2-lock", ...r2BackupLock(bucket) }
       : {
           type: "s3",
