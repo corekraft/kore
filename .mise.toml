@@ -335,3 +335,7 @@ depends = ["scan-secrets", "scan-vulns", "scan-sast-test", "scan-sast", "scan-sa
 [tasks.test-opa-signin-test-user]
 description = "Run the Rego tests of the sign-in test user admission guard against the policy file it ships"
 run = "opa test --v0-compatible infra/charts/signin-test-user/files -v"
+
+[tasks.test-integration-signin-test-user-sweeper]
+description = "Run the sign-in test user sweeper spec that spawns the sweeper script under stub commands. It starts a process, so it belongs to the integration tier, not the unit tier"
+run = "npm --prefix tools/kore run test:integration -- integration/signin-test-user-sweeper-run.spec.ts"
