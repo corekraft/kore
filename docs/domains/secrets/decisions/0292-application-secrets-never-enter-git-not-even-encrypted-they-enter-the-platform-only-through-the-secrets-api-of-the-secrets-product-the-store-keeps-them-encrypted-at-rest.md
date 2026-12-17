@@ -75,5 +75,5 @@ The owner decided on 2026-12-17 that the k3s key and the OpenBao unseal key on d
 
 ## Open questions
 
-- Store backend. The decision brief in [Decision: Which backend sits behind the secrets API: OpenBao (Option A), or a service of our own over Postgres with envelope encryption (Option B)?](https://github.com/corekraft/kore/issues/6325) picks it. It is not yet decided.
+- Store backend: decided. Owner-main relayed the owner's choice on 2026-12-17: OpenBao behind the secrets API (Option A). Source: [Decision: Which backend sits behind the secrets API: OpenBao (Option A), or a service of our own over Postgres with envelope encryption (Option B)?](https://github.com/corekraft/kore/issues/6325). A store snapshot and off-box copies must exist before any application value goes live.
 - Third-party charts. Some take only a plain value in their values. This ADR lists no fix for them. A separate brief lists each such chart.
