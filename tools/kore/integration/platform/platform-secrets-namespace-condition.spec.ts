@@ -82,7 +82,9 @@ function platformSecretsStore(rendered: string): string {
       /^  name: platform-secrets$/m.test(document),
   );
   if (store === undefined) {
-    throw new Error("the platform-config render has no platform-secrets store");
+    throw new Error(
+      "the platform-config render has no ClusterSecretStore named platform-secrets: check that secret-store.yaml renders with the environment's secrets.storeName",
+    );
   }
   return store.replace(/^\n*# Source: .*\n/m, "");
 }
