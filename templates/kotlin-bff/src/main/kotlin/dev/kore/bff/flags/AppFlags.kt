@@ -18,6 +18,7 @@ class AppFlags(
 ) {
     private val answers = ConcurrentHashMap<Answer, Entry>()
     private val readCount = AtomicLong()
+    private val breaker = Breaker()
 
     internal val entryCount: Int get() = answers.size
 
@@ -65,6 +66,13 @@ class AppFlags(
     }
 
     private fun evaluate(answer: Answer): Outcome {
+        if (!breaker.admits(now())) return Outcome.KeepsLastGood
+        val outcome = call(answer)
+        breaker.record(outcome, now())
+        return outcome
+    }
+
+    private fun call(answer: Answer): Outcome {
         val evaluation = provider.getBooleanEvaluation(
             answer.flag,
             OFF,
@@ -97,9 +105,39 @@ class AppFlags(
         data object Refused : Outcome
     }
 
+    private class Breaker {
+        private var failuresInARow = 0
+        private var openUntil: Instant? = null
+
+        @Synchronized
+        fun admits(current: Instant): Boolean {
+            val until = openUntil ?: return true
+            if (current < until) return false
+            openUntil = current.plus(OPEN_FOR)
+            return true
+        }
+
+        @Synchronized
+        fun record(outcome: Outcome, current: Instant) {
+            when (outcome) {
+                Outcome.Refused -> Unit
+                is Outcome.Answered -> {
+                    failuresInARow = 0
+                    openUntil = null
+                }
+                Outcome.KeepsLastGood -> {
+                    failuresInARow++
+                    if (failuresInARow >= FAILURES_TO_OPEN) openUntil = current.plus(OPEN_FOR)
+                }
+            }
+        }
+    }
+
     companion object {
         private const val OFF = false
         private const val MAX_ENTRIES = 10_000
+        private const val FAILURES_TO_OPEN = 3
+        private val OPEN_FOR: Duration = Duration.ofSeconds(10)
         private const val TRANSPORT_FAILURE = "general error for flag: "
         private val CONNECT_TIMEOUT: Duration = Duration.ofMillis(300)
         private val READ_TIMEOUT: Duration = Duration.ofMillis(500)
