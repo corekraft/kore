@@ -17,6 +17,8 @@ database:
 
 databases: []
 
+envSecrets: []
+
 safetyDefaults: false
 
 imageDigestEnv: false
