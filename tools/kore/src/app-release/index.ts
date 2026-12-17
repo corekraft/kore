@@ -1,1 +1,18 @@
-export { bumpChecklistFlag, gateBumpChecklist } from "./bump-checklist-gate.js";
+export {
+  bumpChecklistFlag,
+  checklistItemsOn,
+  gateBumpChecklist,
+} from "./bump-checklist-gate.js";
+export { checkAttestedRepository } from "./bump-checklist-attested-repository.js";
+export { checkDiffScope } from "./bump-checklist-diff-scope.js";
+export { checkDigestNotRejected } from "./bump-checklist-digest-not-rejected.js";
+export { checkFlagsDefaultOff } from "./bump-checklist-flags-default-off.js";
+export { checkSafetyPattern } from "./bump-checklist-safety-pattern.js";
+export { checkSignerTrusted } from "./bump-checklist-signer-trusted.js";
+export { checkVersionGreater } from "./bump-checklist-version-greater.js";
+export { runChecklistItem } from "./bump-checklist-run.js";
+export type { ChecklistItem, ItemResult } from "./bump-checklist-result.js";
+export type {
+  DeployedRecord,
+  DeployedVersionPort,
+} from "./bump-checklist-version-greater.js";
