@@ -145,6 +145,10 @@ run = "npm --prefix tools/kore run test:integration -- integration/platform/back
 description = "Run the integration spec of the argocd-core-sync-waves flag alone: the six configuration releases in the platform-up order with the flag on in nonprod, and no release order with it off in nonprod and prod. No cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/argocd-core-sync-waves-nonprod.spec.ts"
 
+[tasks.test-integration-argocd-core-sync-waves-wildcard]
+description = "Run the integration spec of the argocd-core-sync-waves wildcard Certificate alone: the sync wave on the platform wildcard Certificate and its Application parameter, each with the flag on and off. No cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/config/argocd-core-sync-waves-wildcard.spec.ts"
+
 [tasks.test-seaweedfs-write-identity]
 description = "Run the shell test of the SeaweedFS write identity helper in a temporary directory: it writes one root-only file, refuses an existing one, and prints no value. Touches no host and no cluster"
 run = "bash infra/hosts/vps/test/seaweedfs-write-identity.sh"
