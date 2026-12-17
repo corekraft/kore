@@ -733,3 +733,53 @@
     enabled: true
     state: started
   when: agents_scorecard_enabled and not (ansible_check_mode and agents_scorecard_timer_install.changed)
+
+- name: Look for the cockpit publish timer on the agent's host
+  ansible.builtin.stat:
+    path: /etc/systemd/system/kore-cockpit-publish.timer
+  register: agents_cockpit_publish_timer
+  when: not agents_cockpit_publish_enabled
+
+- name: Stop and disable the cockpit publish timer once its flag is off
+  ansible.builtin.systemd_service:
+    name: kore-cockpit-publish.timer
+    enabled: false
+    state: stopped
+    daemon_reload: true
+  when: not agents_cockpit_publish_enabled and agents_cockpit_publish_timer.stat.exists
+
+- name: Remove the cockpit publish units once their flag is off
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - /etc/systemd/system/kore-cockpit-publish.timer
+    - /etc/systemd/system/kore-cockpit-publish.service
+  when: not agents_cockpit_publish_enabled
+
+- name: Install the cockpit publish service unit
+  ansible.builtin.template:
+    src: kore-cockpit-publish.service.j2
+    dest: /etc/systemd/system/kore-cockpit-publish.service
+    owner: root
+    group: root
+    mode: "0644"
+  when: agents_cockpit_publish_enabled
+
+- name: Install the cockpit publish timer unit
+  ansible.builtin.copy:
+    src: kore-cockpit-publish.timer
+    dest: /etc/systemd/system/kore-cockpit-publish.timer
+    owner: root
+    group: root
+    mode: "0644"
+  register: agents_cockpit_publish_timer_install
+  when: agents_cockpit_publish_enabled
+
+- name: Run the cockpit publish timer every ten minutes
+  ansible.builtin.systemd_service:
+    name: kore-cockpit-publish.timer
+    daemon_reload: true
+    enabled: true
+    state: started
+  when: agents_cockpit_publish_enabled and not (ansible_check_mode and agents_cockpit_publish_timer_install.changed)
