@@ -2,11 +2,26 @@ import type { CanaryLine } from "../canary/index.js";
 
 export type UptimeState = "up" | "down" | "unknown" | "not-measured";
 
+export interface StripDay {
+  date: string;
+  upMinutes: number | null;
+  downMinutes: number | null;
+}
+
+export interface WorstDay {
+  date: string;
+  downMinutes: number;
+}
+
 export interface UptimeResult {
   state: UptimeState;
   lastRecord: string | null;
   recoveredAt: string | null;
+  strip: StripDay[];
+  worstDay: WorstDay | null;
 }
+
+type Verdict = Pick<UptimeResult, "state" | "lastRecord" | "recoveredAt">;
 
 export interface UptimeInput {
   now: string;
@@ -17,6 +32,8 @@ export interface UptimeInput {
 const STALE_MINUTES = 3;
 const RECOVERY_WINDOW_MINUTES = 60;
 const MINUTE_MS = 60_000;
+const DAY_MS = 86_400_000;
+const STRIP_DAYS = 14;
 const CALLS = ["page", "tileWrite", "tileRead", "stream"] as const;
 const minutePattern = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}Z$/;
 
@@ -45,10 +62,24 @@ function classifyEnvironment(
   logs: UptimeInput["logs"],
   environment: string,
 ): UptimeResult {
-  if (!Object.hasOwn(logs, environment)) {
+  const measured = Object.hasOwn(logs, environment);
+  const records = measured ? readRecords(logs[environment] ?? []) : [];
+  const strip = stripOf(now, records);
+  return {
+    ...stateOf(now, measured, records),
+    strip,
+    worstDay: worstDayOf(strip),
+  };
+}
+
+function stateOf(
+  now: string,
+  measured: boolean,
+  records: readonly LogRecord[],
+): Verdict {
+  if (!measured) {
     return { state: "not-measured", lastRecord: null, recoveredAt: null };
   }
-  const records = readRecords(logs[environment] ?? []);
   const latest = records.at(-1);
   if (latest === undefined) {
     return { state: "unknown", lastRecord: null, recoveredAt: null };
@@ -150,6 +181,56 @@ function recoveryTime(
     return null;
   }
   return recovered.minute;
+}
+
+function stripOf(now: string, records: readonly LogRecord[]): StripDay[] {
+  const recordsByDay = groupByDay(records);
+  return windowDays(now).map((date) => {
+    const dayRecords = recordsByDay.get(date);
+    if (dayRecords === undefined) {
+      return { date, upMinutes: null, downMinutes: null };
+    }
+    const downMinutes = dayRecords.filter(failed).length;
+    return {
+      date,
+      upMinutes: dayRecords.length - downMinutes,
+      downMinutes,
+    };
+  });
+}
+
+function windowDays(now: string): string[] {
+  const today = Date.parse(`${now.slice(0, 10)}T00:00Z`);
+  return Array.from({ length: STRIP_DAYS }, (_, index) =>
+    new Date(today - (STRIP_DAYS - 1 - index) * DAY_MS)
+      .toISOString()
+      .slice(0, 10),
+  );
+}
+
+function groupByDay(records: readonly LogRecord[]): Map<string, LogRecord[]> {
+  const recordsByDay = new Map<string, LogRecord[]>();
+  for (const record of records) {
+    const day = record.minute.slice(0, 10);
+    const group = recordsByDay.get(day);
+    if (group === undefined) {
+      recordsByDay.set(day, [record]);
+    } else {
+      group.push(record);
+    }
+  }
+  return recordsByDay;
+}
+
+function worstDayOf(strip: readonly StripDay[]): WorstDay | null {
+  let worst: WorstDay | null = null;
+  for (const day of strip) {
+    const down = day.downMinutes ?? 0;
+    if (down > 0 && (worst === null || down > worst.downMinutes)) {
+      worst = { date: day.date, downMinutes: down };
+    }
+  }
+  return worst;
 }
 
 function minutesBetween(earlier: string, later: string): number {

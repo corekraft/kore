@@ -13,6 +13,7 @@ import { describeSigners, isReleaseLock } from "./release-lock.js";
 import { featureFreeCharts } from "./feature-free-charts.js";
 import { backupFactsValueText } from "./backup-facts-values.js";
 import { suborgListenersValueText } from "./suborg-listeners.js";
+import { canaryProberValueText } from "./canary-prober-values.js";
 
 async function valuesTexts(
   repository: Repository,
@@ -55,6 +56,10 @@ async function valuesTexts(
   );
   if (acme !== undefined) {
     texts.push(JSON.stringify({ acmeDns01: acme }));
+  }
+  const prober = canaryProberValueText(repository, component);
+  if (prober !== undefined) {
+    texts.push(prober);
   }
   return texts;
 }

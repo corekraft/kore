@@ -1,0 +1,62 @@
+---
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: platform-configuration
+  namespace: argocd
+spec:
+  description: Platform configuration handed over from Helm, delivered by chart digest
+  sourceRepos:
+    - "oci://registry.example.com/charts/kore-local-tls"
+    - "oci://registry.example.com/charts/kore-platform-config"
+    - "oci://registry.example.com/charts/kore-policy-constraints"
+    - "oci://registry.example.com/charts/kore-policy-templates"
+    - "oci://registry.example.com/charts/kore-postgresql-api"
+    - "oci://registry.example.com/charts/opa-authorizer"
+  destinations:
+    - server: https://kubernetes.default.svc
+      namespace: "cert-manager"
+    - server: https://kubernetes.default.svc
+      namespace: "crossplane-system"
+    - server: https://kubernetes.default.svc
+      namespace: "gatekeeper-system"
+    - server: https://kubernetes.default.svc
+      namespace: "kore-system"
+    - server: https://kubernetes.default.svc
+      namespace: "opa-system"
+  clusterResourceWhitelist:
+    - group: ""
+      kind: Namespace
+    - group: cert-manager.io
+      kind: ClusterIssuer
+    - group: external-secrets.io
+      kind: ClusterSecretStore
+    - group: apiextensions.crossplane.io
+      kind: CompositeResourceDefinition
+    - group: apiextensions.crossplane.io
+      kind: Composition
+    - group: templates.gatekeeper.sh
+      kind: ConstraintTemplate
+    - group: constraints.gatekeeper.sh
+      kind: KoreContainerSecurity
+    - group: constraints.gatekeeper.sh
+      kind: KoreHostnameOwnership
+    - group: constraints.gatekeeper.sh
+      kind: KoreImageDigest
+    - group: constraints.gatekeeper.sh
+      kind: KoreMeshEnrollment
+    - group: constraints.gatekeeper.sh
+      kind: KoreRBAC
+    - group: constraints.gatekeeper.sh
+      kind: KoreRetention
+    - group: constraints.gatekeeper.sh
+      kind: KoreSecrets
+    - group: constraints.gatekeeper.sh
+      kind: KoreWorkloadIdentity
+  roles:
+    - name: operators
+      description: Platform operators change and sync the configuration
+      groups:
+        - "platform-operators"
+      policies:
+        - p, proj:platform-configuration:operators, applications, *, platform-configuration/*, allow
