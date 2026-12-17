@@ -110,3 +110,88 @@ test("a Service with no envSecrets has no envSecrets errors", () => {
     }),
   ).toEqual([]);
 });
+
+const recordWithIdentity = (identity: {
+  organization?: unknown;
+  name?: unknown;
+}) => ({
+  apiVersion: "platform.kore.dev/v1alpha1",
+  kind: "Service",
+  metadata: identity.name === undefined ? {} : { name: identity.name },
+  spec: {
+    ...(identity.organization === undefined
+      ? {}
+      : { organization: identity.organization }),
+    environments: ["local"],
+    components: { frontend: {} },
+    envSecrets: [entry("LEADS_API_KEY", "undefined/leads/api-key")],
+  },
+});
+
+test("a Service with envSecrets and no organization is refused by name, not checked against undefined/leads/", () => {
+  expect(
+    serviceEnvSecretErrors({
+      file,
+      manifest: recordWithIdentity({ name: "leads" }),
+      secretsFieldOn: true,
+    }),
+  ).toEqual([
+    `${file}: spec.envSecrets cannot be checked: spec.organization is missing or empty. Set spec.organization to the organization that owns this Service.`,
+  ]);
+});
+
+test("a Service with envSecrets and an empty organization is refused by name", () => {
+  expect(
+    serviceEnvSecretErrors({
+      file,
+      manifest: recordWithIdentity({ organization: "", name: "leads" }),
+      secretsFieldOn: true,
+    }),
+  ).toEqual([
+    `${file}: spec.envSecrets cannot be checked: spec.organization is missing or empty. Set spec.organization to the organization that owns this Service.`,
+  ]);
+});
+
+test("a Service with envSecrets and no metadata.name is refused by name, not checked against platform/undefined/", () => {
+  expect(
+    serviceEnvSecretErrors({
+      file,
+      manifest: recordWithIdentity({ organization: "platform" }),
+      secretsFieldOn: true,
+    }),
+  ).toEqual([
+    `${file}: spec.envSecrets cannot be checked: metadata.name is missing or empty. Set metadata.name to the name of this Service.`,
+  ]);
+});
+
+test("a Service with envSecrets and an empty metadata.name is refused by name", () => {
+  expect(
+    serviceEnvSecretErrors({
+      file,
+      manifest: recordWithIdentity({ organization: "platform", name: "" }),
+      secretsFieldOn: true,
+    }),
+  ).toEqual([
+    `${file}: spec.envSecrets cannot be checked: metadata.name is missing or empty. Set metadata.name to the name of this Service.`,
+  ]);
+});
+
+test("a Service with envSecrets and neither field names both missing fields", () => {
+  expect(
+    serviceEnvSecretErrors({
+      file,
+      manifest: recordWithIdentity({}),
+      secretsFieldOn: true,
+    }),
+  ).toHaveLength(2);
+});
+
+test("a missing organization is not reported while service-secrets-field is off", () => {
+  expect(
+    serviceEnvSecretErrors({
+      file,
+      manifest: recordWithIdentity({ name: "leads" }),
+      secretsFieldOn: false,
+    }),
+  ).toEqual([]);
+});
