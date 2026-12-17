@@ -11,10 +11,16 @@ import {
   type CanaryDrillOptions,
 } from "./backup-drill-adapters.js";
 import { RestoreFailedError } from "./backup-drill-check.js";
-import { loadDump, psqlOutput, serverMajor } from "./restore-target-server.js";
+import {
+  dropDatabase,
+  loadDump,
+  psqlOutput,
+  serverMajor,
+} from "./restore-target-server.js";
 
 vi.mock("./backup-s3-admin.js", () => ({ s3ObjectAdmin: vi.fn() }));
 vi.mock("./restore-target-server.js", () => ({
+  dropDatabase: vi.fn(),
   loadDump: vi.fn(),
   psqlOutput: vi.fn(),
   serverMajor: vi.fn(),
@@ -125,21 +131,40 @@ test("drops the scratch database after reading the rows", async () => {
 
   await scratchRestore(drillOptions())("CREATE TABLE canary_rows;");
 
-  const sql = vi.mocked(psqlOutput).mock.calls.map((call) => call[4]);
-  expect(sql.at(-1)).toBe(`DROP DATABASE "${SCRATCH}"`);
+  expect(dropDatabase).toHaveBeenCalledWith(
+    REPOSITORY,
+    expect.anything(),
+    CELL,
+    SCRATCH,
+  );
 });
 
 test("drops the scratch database even when the rows cannot be read", async () => {
-  vi.mocked(psqlOutput)
-    .mockRejectedValueOnce(new Error("relation does not exist"))
-    .mockResolvedValueOnce("");
+  vi.mocked(psqlOutput).mockRejectedValueOnce(
+    new Error("relation does not exist"),
+  );
 
   await expect(
     scratchRestore(drillOptions())("CREATE TABLE canary_rows;"),
   ).rejects.toBeInstanceOf(RestoreFailedError);
 
-  const sql = vi.mocked(psqlOutput).mock.calls.map((call) => call[4]);
-  expect(sql.at(-1)).toBe(`DROP DATABASE "${SCRATCH}"`);
+  expect(dropDatabase).toHaveBeenCalledWith(
+    REPOSITORY,
+    expect.anything(),
+    CELL,
+    SCRATCH,
+  );
+});
+
+test("names the scratch database and the drop command when the drop fails", async () => {
+  vi.mocked(psqlOutput).mockResolvedValue("1|alpha");
+  vi.mocked(dropDatabase).mockRejectedValueOnce(
+    new Error("database is being accessed"),
+  );
+
+  await expect(
+    scratchRestore(drillOptions())("CREATE TABLE canary_rows;"),
+  ).rejects.toThrow(`DROP DATABASE "${SCRATCH}"`);
 });
 
 test("reports a failed load as a restore failure and reads no rows", async () => {

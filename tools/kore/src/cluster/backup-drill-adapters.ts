@@ -8,6 +8,7 @@ import {
 import { s3ObjectAdmin } from "./backup-s3-admin.js";
 import type { S3Credentials, S3Target } from "./backup-s3.js";
 import {
+  dropDatabase,
   loadDump,
   psqlOutput,
   serverMajor,
@@ -44,7 +45,7 @@ function messageOf(error: unknown): string {
 function plainName(name: string, what: string): string {
   if (!PLAIN_NAME.test(name)) {
     throw new Error(
-      `the ${what} name '${name}' is not a plain name: use lowercase letters, digits and underscores, starting with a letter or underscore, because it is written into SQL unquoted by the drill; nothing was run`,
+      `the ${what} name '${name}' is not a plain name: use lowercase letters, digits and underscores, starting with a letter or underscore, because the drill writes it into SQL by name; nothing was run`,
     );
   }
   return name;
@@ -101,6 +102,22 @@ function parseRows(output: string, table: string): CanaryRow[] {
     });
 }
 
+async function dropScratch(
+  repository: Repository,
+  runner: Runner,
+  cell: ServerCell,
+  scratch: string,
+): Promise<void> {
+  try {
+    await dropDatabase(repository, runner, cell, scratch);
+  } catch (error) {
+    throw new RestoreFailedError(
+      `dropping scratch database ${scratch} failed: ${messageOf(error)}; drop it by hand with DROP DATABASE "${scratch}" in ${cell.cluster}, or the next drill fails at CREATE DATABASE`,
+      { cause: error },
+    );
+  }
+}
+
 export function scratchRestore(
   options: CanaryDrillOptions,
 ): (plaintext: string) => Promise<readonly CanaryRow[]> {
@@ -120,6 +137,8 @@ export function scratchRestore(
         { cause: error },
       );
     }
+    let rows: CanaryRow[] | undefined;
+    let readFailure: unknown;
     try {
       const output = await psqlOutput(
         repository,
@@ -128,24 +147,21 @@ export function scratchRestore(
         scratch,
         `SELECT id, label FROM ${table} ORDER BY id`,
       );
-      return parseRows(output, table);
+      rows = parseRows(output, table);
     } catch (error) {
-      if (error instanceof RestoreFailedError) {
-        throw error;
-      }
-      throw new RestoreFailedError(
-        `reading the rows of ${table} from scratch database ${scratch} failed: ${messageOf(error)}; the scratch database is dropped, so run the drill again`,
-        { cause: error },
-      );
-    } finally {
-      await psqlOutput(
-        repository,
-        runner,
-        cell,
-        "postgres",
-        `DROP DATABASE "${scratch}"`,
-      );
+      readFailure = error;
     }
+    await dropScratch(repository, runner, cell, scratch);
+    if (rows !== undefined) {
+      return rows;
+    }
+    if (readFailure instanceof RestoreFailedError) {
+      throw readFailure;
+    }
+    throw new RestoreFailedError(
+      `reading the rows of ${table} from scratch database ${scratch} failed: ${messageOf(readFailure)}; the scratch database was dropped, so run the drill again`,
+      { cause: readFailure },
+    );
   };
 }
 
