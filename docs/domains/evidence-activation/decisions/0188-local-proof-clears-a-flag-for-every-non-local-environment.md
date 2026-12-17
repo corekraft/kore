@@ -50,3 +50,9 @@ feature. The factory rule, decided by the owner, replaces that.
 
 By the owner in the factory adoption session of 2026-11-23, after the herdr lab
 passed every case for the factory roles in three consecutive runs.
+
+## Refinement 2026-12-16: a staged flag is not cleared by one proof
+
+For a staged flag, this clearance has a limit. This ADR keeps its words for other flags. The limit is in this ADR:
+
+- [A live proof or an owner waiver clears a staged flag for stage 1 only](0290-a-live-proof-or-an-owner-waiver-clears-a-staged-flag-for-stage-1-only.md).
