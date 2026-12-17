@@ -1307,6 +1307,11 @@
       "home": "secrets",
       "why": "Application secrets never enter git and reach the platform only through the Secrets product's API.",
     },
+  "0297":
+    {
+      "home": "secrets",
+      "why": "The macOS keychain holds workstation secrets as a stop-gap recorded exception to the store rule, until the store takes them.",
+    },
   "0298":
     {
       "home": "evidence-activation",
