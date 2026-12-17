@@ -181,6 +181,10 @@ run = "cd tools/kore && npx vitest run --config vitest.integration.config.ts int
 description = "Render the golden-path delivery chart with real helm and check that revision accepts a full commit sha or the exact word main, and refuses any other branch or tag. An integration spec that needs helm, so it is given to pr evidence as a --test rather than run on a laptop"
 run = "cd tools/kore && npx vitest run --config vitest.integration.config.ts integration/config/golden-path-follow-main-chart.spec.ts"
 
+[tasks.test-applied-revision-route]
+description = "Render the kore-platform-config chart for nonprod with real helm and check that the external gateway answers a GET on /kore-applied-revision with one x-kore-applied-revision header only while appliedRevision is set, and that no header renders with applied-revision-header off. An integration spec that needs helm, so it is given to pr evidence as a --test rather than run on a laptop"
+run = "cd tools/kore && npx vitest run --config vitest.integration.config.ts integration/config/applied-revision-route.spec.ts"
+
 [tasks.test-gateway-service-cluster-ip-render]
 description = "Render the kore-platform-config chart for nonprod and prod with real helm and check that the internal Gateway Service is a ClusterIP with no node port, and that no Service asks for a LoadBalancer. An integration spec that needs helm, so it is given to pr evidence as a --test rather than run on a laptop"
 run = "cd tools/kore && npx vitest run --config vitest.integration.config.ts integration/platform/gateway-service-cluster-ip-render.spec.ts"
