@@ -161,6 +161,10 @@ run = "npm --prefix tools/kore run test:integration -- integration/config/enviro
 description = "Render the platform-certificate chart for the kore-local-tls release of nonprod with helm, with and without the nonprod values file, and check the two renders are identical while acme-dns01 and acme-issuers are off. No cluster"
 run = "npm --prefix tools/kore run test:integration -- integration/platform/nonprod-kore-local-tls-identity.spec.ts"
 
+[tasks.test-integration-acme-one-certificate]
+description = "Render the platform-public-certificate chart with real helm: no Certificate while acme-one-certificate is off, one ACME Certificate of every public name with its HTTP-01 label while it is on, and no foreign name inside a DNS-01 zone. No cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/platform/acme-one-certificate-render.spec.ts"
+
 [tasks.test-integration-kotlin-bff-template]
 description = "Run the integration spec of the kotlin-bff template alone: its pins, the migrate command, the migration file and the squawk wiring. No cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/kotlin-bff-template.spec.ts"
