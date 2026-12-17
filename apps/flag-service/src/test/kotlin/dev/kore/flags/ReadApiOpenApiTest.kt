@@ -37,7 +37,7 @@ class ReadApiOpenApiTest : ApiTest() {
     }
 
     @Test
-    fun `each read call allows the roles platform-agent, lane-agent, operator and reader`() {
+    fun `the OpenAPI file lists the roles platform-agent, lane-agent, operator and reader on each read call`() {
         listOf(flagPath, listPath, historyPath).forEach { path ->
             val roles = buildList { operation(path).path("x-allowed-roles").forEach { add(it.stringValue("")) } }
             assertEquals(readRoles, roles, "GET $path must list the roles $readRoles under x-allowed-roles.")
