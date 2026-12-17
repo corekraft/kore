@@ -1,5 +1,5 @@
 ---
-status: active
+status: done
 summary: Let the delivery loop improve its own harness from measured outcomes, with automatic retro, auto-approved and auto-reverted harness ideas, and guardrails that need approval to enforce.
 last-verified: 2026-11-12
 ---
