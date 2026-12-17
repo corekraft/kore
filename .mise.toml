@@ -86,7 +86,7 @@ description = "Run the config spec of the drill-only identity on kore-agents: it
 run = "npm --prefix tools/kore run test:integration -- integration/config/vps-agents-drill-identity.spec.ts"
 
 [tasks.test-integration-vps-agents-weekly-drill]
-description = "Run the config spec of the weekly restore drill timer on kore-agents: its flag is database-backups and defaults off, the timer fires Sunday at 05:00 UTC, the service runs the drill mode as the agent account, the root step derives only the public recipient from the drill identity path, and the units carry no key or secret. No cluster and no host"
+description = "Run the config spec of the weekly restore drill timer on kore-agents: its flag is database-backups and defaults off, the timer fires Sunday at 05:00 UTC, the service runs the drill mode as the drill account, the root step derives only the public recipient from the drill identity path, and the units carry no key or secret. No cluster and no host"
 run = "npm --prefix tools/kore run test:integration -- integration/config/vps-agents-weekly-drill.spec.ts"
 
 [tasks.test-kotlin-bff-app-flags]
