@@ -154,7 +154,6 @@ export {
   goldenPathAppImagesFlag,
   goldenPathDatabasesFlag,
   goldenPathDigestPrFlag,
-  argocdCoreSyncWavesFlag,
   ingressFlag,
   gatewayNamespaceMarksFlag,
   keycloakRealmWaitFlag,

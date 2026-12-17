@@ -2,7 +2,6 @@ import { createHash } from "node:crypto";
 import { writeFile as writeTextFile } from "node:fs/promises";
 import { join } from "node:path";
 import {
-  argocdCoreSyncWavesFlag,
   featureEnabled,
   goldenPathDigestPrFlag,
   type Repository,
@@ -21,6 +20,7 @@ export const releaseLockAssets = [
 
 export const digestFilePath = "infra/environments/nonprod/release-digests.json";
 
+const syncWavesFlag = "argocd-core-sync-waves";
 const releaseTagPattern = /^v\d+\.\d+\.\d+$/;
 const digestPattern = /^sha256:[0-9a-f]{64}$/;
 
@@ -60,9 +60,9 @@ function assertNonprodWriteAllowed(repository: Repository): void {
       `digest file applies to nonprod only, and this run is for ${name}. To fix: run kore platform digest-pr --write --environment nonprod`,
     );
   }
-  if (!featureEnabled(repository.environment, argocdCoreSyncWavesFlag)) {
+  if (!featureEnabled(repository.environment, syncWavesFlag)) {
     throw new Error(
-      `digest file needs the flag ${argocdCoreSyncWavesFlag}, which is off for ${name}, so no release was read and no file was written. To fix: only harness flag activate turns it on, after a recorded outcome; then rerun kore platform digest-pr --write`,
+      `digest file needs the flag ${syncWavesFlag}, which is off for ${name}, so no release was read and no file was written. To fix: only harness flag activate turns it on, after a recorded outcome; then rerun kore platform digest-pr --write`,
     );
   }
 }
