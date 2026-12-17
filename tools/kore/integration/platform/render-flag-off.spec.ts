@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "vitest";
 import {
+  componentGatedOff,
   loadRepository,
   orderedComponents,
   renderSkipsFlagOffFlag,
@@ -36,6 +37,7 @@ async function renderOffline(
     await platformRender(repository, runner, output, { offline: true });
     const files = (await readdir(output)).sort();
     return {
+      environment: repository.environment,
       components: orderedComponents(base.catalog),
       files,
       skipFlag: repository.environment.features?.[renderSkipsFlagOffFlag],
@@ -43,6 +45,21 @@ async function renderOffline(
   } finally {
     await rm(output, { recursive: true, force: true });
   }
+}
+
+// main leaves out kore-platform-canary while its own flag is off, so the
+// expected files are every component except that one in that state.
+function renderedByMain(
+  environment: Repository["environment"],
+  components: readonly Component[],
+): Component[] {
+  return components.filter(
+    (component) =>
+      !(
+        component.name === "kore-platform-canary" &&
+        componentGatedOff(environment, component)
+      ),
+  );
 }
 
 function fileNames(components: readonly Component[]): string[] {
@@ -88,22 +105,20 @@ test("the prod render with render-skips-flag-off on and every feature off writes
   );
 });
 
-test("the nonprod render with the overlay's render-skips-flag-off false writes all 58 components as main does", async () => {
-  const { components, files, skipFlag } = await renderOffline(
+test("the nonprod render with the overlay's render-skips-flag-off false writes every component main renders", async () => {
+  const { environment, components, files, skipFlag } = await renderOffline(
     "nonprod",
     (overlay) => overlay,
   );
   assert.equal(skipFlag, false, "the nonprod overlay declares the flag false");
-  assert.equal(files.length, 58);
-  assert.deepEqual(files, fileNames(components));
+  assert.deepEqual(files, fileNames(renderedByMain(environment, components)));
 });
 
-test("the prod render with the overlay's render-skips-flag-off false writes all 58 components as main does", async () => {
-  const { components, files, skipFlag } = await renderOffline(
+test("the prod render with the overlay's render-skips-flag-off false writes every component main renders", async () => {
+  const { environment, components, files, skipFlag } = await renderOffline(
     "prod",
     (overlay) => overlay,
   );
   assert.equal(skipFlag, false, "the prod overlay declares the flag false");
-  assert.equal(files.length, 58);
-  assert.deepEqual(files, fileNames(components));
+  assert.deepEqual(files, fileNames(renderedByMain(environment, components)));
 });
