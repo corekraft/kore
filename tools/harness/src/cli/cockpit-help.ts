@@ -48,10 +48,9 @@ export const uptimeHelp: CommandHelp = {
   },
   examples: [
     {
-      command:
-        "COCKPIT_LOG_DIR=/var/lib/undercurrent/nonprod harness cockpit uptime --dry-run",
+      command: "harness cockpit uptime --dry-run",
       shows:
-        "one JSON object keyed by the environment nonprod, with its state and lastRecord",
+        "one JSON object keyed by the environment nonprod, with its state and lastRecord, for a COCKPIT_LOG_DIR of /var/lib/undercurrent/nonprod",
     },
   ],
   exits: [
