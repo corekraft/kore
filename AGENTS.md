@@ -18,7 +18,7 @@ Rules for working in this repository. Before a change, read the section index ea
   - [The k3s on-disk Secrets key is a second recorded exception to no plaintext on disk](docs/domains/secrets/decisions/0261-the-k3s-on-disk-secrets-key-is-a-second-recorded-exception-to-no-plaintext-on-disk.md)
   - [Application secrets never enter git, not even encrypted](docs/domains/secrets/decisions/0292-application-secrets-never-enter-git-not-even-encrypted-they-enter-the-platform-only-through-the-secrets-api-of-the-secrets-product-the-store-keeps-them-encrypted-at-rest.md), which names the SeaweedFS identity
   - [The drill-only identity is a recorded exception to only public recipients on the box](docs/domains/data-protection/decisions/0294-the-drill-only-identity-is-a-recorded-exception-to-only-public-recipients-on-the-box.md)
-  - [The drill S3 read identity is a recorded exception to secrets living only in the store](docs/domains/data-protection/decisions/0299-the-drill-s3-read-identity-is-a-recorded-exception-to-secrets-living-only-in-the-store.md)
+  - [The drill S3 read identity is a recorded exception to secrets living only in the store](docs/domains/data-protection/decisions/0341-the-drill-s3-read-identity-is-a-recorded-exception-to-secrets-living-only-in-the-store.md)
 
   Any other plaintext secret on disk, and any other identity on the box, is a violation.
 
