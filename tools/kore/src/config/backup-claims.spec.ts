@@ -69,7 +69,20 @@ test("a service that lists a platform-owned database is refused by name, whether
   ).toThrow("service lists platform-owned database keycloak-db");
 });
 
-const canary = { name: "kore-platform-canary" } as Component;
+function isComponent(value: unknown): value is Component {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "name" in value &&
+    typeof value.name === "string"
+  );
+}
+
+const canaryValue: unknown = { name: "kore-platform-canary" };
+if (!isComponent(canaryValue)) {
+  throw new Error("the canary fixture must carry a component name");
+}
+const canary = canaryValue;
 
 test("canary-db is claimed in backup-canary as the canary service, while the repository enables kore-platform-canary", () => {
   platform.databases = ["keycloak-db", "canary-db"];
