@@ -21,6 +21,7 @@ import { appliesTo } from "./golden-path-delivery-app-migrations.js";
 import { platformChartArgs } from "./platform-chart-args.js";
 
 const appEnvRecordFilterFlag = "app-env-record-filter";
+const observabilityRecordFilterFlag = "observability-record-filter";
 
 export function trailingArgs(
   repository: Repository,
@@ -71,7 +72,10 @@ function deliveredServiceRecords(repository: Repository): ServiceRecord[] {
     repository.environment.features?.["undercurrent-delivery"] === true
       ? [...records]
       : records.filter(({ name }) => name !== "undercurrent");
-  if (!featureEnabled(repository.environment, appEnvRecordFilterFlag)) {
+  const recordFilterOn =
+    featureEnabled(repository.environment, appEnvRecordFilterFlag) &&
+    featureEnabled(repository.environment, observabilityRecordFilterFlag);
+  if (!recordFilterOn) {
     return delivered;
   }
   return delivered.filter(({ environments }) =>

@@ -992,6 +992,11 @@
         "applies": ["nonprod", "prod"]
       },
       {
+        "name": "observability-record-filter",
+        "kind": "feature",
+        "applies": ["nonprod", "prod"]
+      },
+      {
         "name": "app-host-platform-organization",
         "kind": "feature",
         "applies": ["nonprod", "prod"]

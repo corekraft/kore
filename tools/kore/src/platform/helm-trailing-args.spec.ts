@@ -176,8 +176,13 @@ function withServices(environment: string, records: ServiceRecord[]) {
   } as Repository;
 }
 
-const checkout: ServiceRecord = {
-  name: "checkout",
+const deliveryProbe: ServiceRecord = {
+  name: "delivery-probe",
+  organization: "platform",
+  environments: ["local"],
+};
+const goldenPathExample: ServiceRecord = {
+  name: "golden-path-example",
   organization: "platform",
   environments: ["local"],
 };
@@ -187,29 +192,40 @@ const shop: ServiceRecord = {
   environments: ["local", "prod"],
 };
 const blog: ServiceRecord = { name: "blog", organization: "platform" };
+const records = [deliveryProbe, goldenPathExample, shop, blog];
+
+function flagsOn(...names: string[]): void {
+  vi.mocked(featureEnabled).mockImplementation((_environment, flag) =>
+    names.includes(flag),
+  );
+}
 
 beforeEach(() => {
-  vi.mocked(featureEnabled).mockReturnValue(false);
+  flagsOn();
 });
 
-test("with app-env-record-filter on, the observability chart is handed only the Services that name the environment, and a Service with no environments list stays", () => {
+test("with app-env-record-filter and observability-record-filter both on, the observability chart in prod is handed no Service that names only local, and keeps one that names prod or has no environments list", () => {
   markers();
-  vi.mocked(featureEnabled).mockReturnValue(true);
-  const repo = withServices("prod", [checkout, shop, blog]);
+  flagsOn("app-env-record-filter", "observability-record-filter");
+  const repo = withServices("prod", records);
   trailingArgs(repo, component);
   expect(vi.mocked(featureEnabled)).toHaveBeenCalledWith(
     repo.environment,
     "app-env-record-filter",
+  );
+  expect(vi.mocked(featureEnabled)).toHaveBeenCalledWith(
+    repo.environment,
+    "observability-record-filter",
   );
   expect(vi.mocked(registeredServiceHelmArgs).mock.calls).toStrictEqual([
     [repo.environment, "kore-platform-apis", ["shop", "blog"]],
   ]);
 });
 
-test("with app-env-record-filter on, the probe alert and probe target arguments are given only the Services that name the environment", () => {
+test("with both record filters on, the probe alert and probe target arguments in prod are given neither delivery-probe nor golden-path-example", () => {
   markers();
-  vi.mocked(featureEnabled).mockReturnValue(true);
-  const repo = withServices("prod", [checkout, shop, blog]);
+  flagsOn("app-env-record-filter", "observability-record-filter");
+  const repo = withServices("prod", records);
   trailingArgs(repo, component);
   expect(vi.mocked(probeAlertHelmArgs).mock.calls).toStrictEqual([
     [repo.environment, "kore-platform-apis", [shop, blog]],
@@ -219,22 +235,47 @@ test("with app-env-record-filter on, the probe alert and probe target arguments 
   ]);
 });
 
-test("with app-env-record-filter on, a Service that names only local stays in the local environment", () => {
+test("with both record filters on, a Service that names only local stays in the local environment", () => {
   markers();
-  vi.mocked(featureEnabled).mockReturnValue(true);
-  const repo = withServices("local", [checkout, shop]);
+  flagsOn("app-env-record-filter", "observability-record-filter");
+  const repo = withServices("local", records);
   trailingArgs(repo, component);
   expect(vi.mocked(registeredServiceHelmArgs).mock.calls).toStrictEqual([
-    [repo.environment, "kore-platform-apis", ["checkout", "shop"]],
+    [
+      repo.environment,
+      "kore-platform-apis",
+      ["delivery-probe", "golden-path-example", "shop", "blog"],
+    ],
   ]);
 });
 
-test("with app-env-record-filter off, the observability chart is handed every delivered Service, including one that names only local, as before", () => {
+test("with observability-record-filter off, the output is the old output: every delivered Service reaches the observability chart in prod, including one that names only local", () => {
   markers();
-  vi.mocked(featureEnabled).mockReturnValue(false);
-  const repo = withServices("prod", [checkout, shop, blog]);
+  flagsOn("app-env-record-filter");
+  const repo = withServices("prod", records);
   trailingArgs(repo, component);
   expect(vi.mocked(registeredServiceHelmArgs).mock.calls).toStrictEqual([
-    [repo.environment, "kore-platform-apis", ["checkout", "shop", "blog"]],
+    [
+      repo.environment,
+      "kore-platform-apis",
+      ["delivery-probe", "golden-path-example", "shop", "blog"],
+    ],
+  ]);
+  expect(vi.mocked(probeAlertHelmArgs).mock.calls).toStrictEqual([
+    [repo.environment, "kore-platform-apis", records],
+  ]);
+});
+
+test("with app-env-record-filter off, the filter does not run even when observability-record-filter is on", () => {
+  markers();
+  flagsOn("observability-record-filter");
+  const repo = withServices("prod", records);
+  trailingArgs(repo, component);
+  expect(vi.mocked(registeredServiceHelmArgs).mock.calls).toStrictEqual([
+    [
+      repo.environment,
+      "kore-platform-apis",
+      ["delivery-probe", "golden-path-example", "shop", "blog"],
+    ],
   ]);
 });
