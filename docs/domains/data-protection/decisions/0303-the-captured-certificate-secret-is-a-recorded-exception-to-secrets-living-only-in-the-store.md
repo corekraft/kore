@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 summary: The captured copy of the certificate Secret is one age-encrypted object in the existing off-box backup bucket, readable only by the owner, a recorded exception to secrets living only in the store until the secrets API is live on prod.
 date: 2026-12-17
 last-verified: 2026-12-17
@@ -11,7 +11,9 @@ Source: [Decision: Which store and restore path keep the wildcard certificates t
 
 Refines: [Secrets live only in the secrets store](../../../principles/platform/secrets-live-in-the-store.md). The principle allows a key only when a recorded exception names it. This record is that exception.
 
-Status: proposed. Owner-main must accept this record.
+Status: accepted.
+
+owner-main approved (delegated by the owner 2026-12-17).
 
 ## Context
 
@@ -24,10 +26,11 @@ The principle [Secrets live only in the secrets store](../../../principles/platf
 ## Decision
 
 - **One exception, named.** The captured certificate Secret holds the key and the chain. It is a recorded exception to the rule that a secret value lives only in the secrets store. No other secret gains this exception.
-- **Where the copy lives.** The copy is one object in the existing off-box backup bucket `kore-backups`, under its own prefix for each environment. The capture code names that prefix with the constant `CERTIFICATE_CAPTURE_PREFIX`. The bucket is the one that [The off-host backup target is a Cloudflare R2 bucket locked for 13 days and expired at 14](0237-the-off-host-backup-target-is-a-cloudflare-r2-bucket-locked-for-13-days-and-expired-at-14.md) names.
-- **Who can read it.** The owner only. The owner reads the copy with the owner recovery identity, which the owner keeps off the box. The copy is age ciphertext to the existing backup dump recipients. No new holder and no new identity exist for it. No file of it goes into git, not even sealed.
-- **How it rotates.** The capture command runs again after each certificate renewal. The owner rotates the recipients every year and after a suspected exposure.
-- **When it ends.** The secrets API goes live on prod. Then the key moves into the store. The copy then becomes a normal backup of that store.
+- **Where the copy lives.** The copy is an object under a prefix for each environment, in the existing off-box backup bucket `kore-backups`. The capture code names that prefix with the constant `CERTIFICATE_CAPTURE_PREFIX`. The bucket is the one that [The off-host backup target is a Cloudflare R2 bucket locked for 13 days and expired at 14](0237-the-off-host-backup-target-is-a-cloudflare-r2-bucket-locked-for-13-days-and-expired-at-14.md) names. The copy is age ciphertext to the backup recipients of the owner only.
+- **Who can read it.** The reader is the recovery identity of the owner, at restore only. No agent and no cluster identity can decrypt the copy. No file of it goes into git, not even sealed.
+- **How it rotates.** Each certificate issue or renewal writes a new copy. The old copy expires by the retention of the bucket.
+- **The restore proof.** The canary drill on nonprod proves the restore. It never uses the prod key.
+- **When it ends.** When the secrets API is live on prod. Then the key moves into the store. The copy then becomes a normal backup of that store.
 - **What the capture never does.** The capture never prints the key. It never writes the key to a log. It never keeps the key on local disk beyond the pipe. It never keeps the ACME account key Secret.
 
 ## Consequences
