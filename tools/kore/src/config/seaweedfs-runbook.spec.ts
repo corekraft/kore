@@ -2,8 +2,10 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { test } from "vitest";
+import { backupFlags } from "./backup-target.js";
 
 const repositoryRoot = fileURLToPath(new URL("../../../../", import.meta.url));
+const overlays = ["local", "vps", "managed-example", "nonprod", "prod"];
 const runbookPath = "docs/operations/seaweedfs-credentials.md";
 const backupsPath = "docs/operations/backups.md";
 
@@ -61,6 +63,21 @@ test("the runbook lists the owner steps in order: write key, Secret, drill ident
 test("the runbook keeps the backup flags off", async () => {
   const runbook = await readRepositoryFile(runbookPath);
   assert.match(runbook, /stay off/);
+});
+
+test("no environment overlay turns a backup flag on", async () => {
+  for (const overlay of overlays) {
+    const environment = await readRepositoryFile(
+      `infra/environments/${overlay}/environment.yaml`,
+    );
+    for (const flag of backupFlags) {
+      assert.doesNotMatch(
+        environment,
+        new RegExp(`"${flag}": true`),
+        `${overlay} turns ${flag} on; it must stay off until a live proof`,
+      );
+    }
+  }
 });
 
 test("the backups runbook links to the credentials runbook", async () => {
