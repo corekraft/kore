@@ -142,6 +142,7 @@
       "app-delivery": false,
       "app-image-trust": false,
       "shadow-migration": false,
+      "flag-service": false,
       "app-sizing": false,
       "policy-inventory": false,
       "platform-release-failure-logs": false,
