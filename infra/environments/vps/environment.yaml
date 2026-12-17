@@ -35,8 +35,6 @@
       "internalDomain": "internal.corekraft.ca",
       "organizationId": "platform"
     },
-  "gateway":
-    { "namespace": "kore-system", "name": "kore-gateway", "port": 443 },
   "gateways":
     {
       "internal":

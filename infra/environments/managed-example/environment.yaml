@@ -24,8 +24,6 @@
     },
   "platform":
     { "domain": "platform.example.com", "organizationId": "platform" },
-  "gateway":
-    { "namespace": "kore-system", "name": "kore-gateway", "port": 443 },
   "gateways":
     {
       "internal":

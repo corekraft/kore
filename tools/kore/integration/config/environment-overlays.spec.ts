@@ -49,11 +49,7 @@ test("the nonprod and prod overlays declare the acme-dns01 and acme-issuers flag
   for (const name of ["nonprod", "prod"]) {
     const { environment } = await loadRepository(name);
     for (const flag of ["acme-dns01", "acme-issuers"]) {
-      assert.equal(
-        environment.features?.[flag],
-        true,
-        `${name} ${flag}`,
-      );
+      assert.equal(environment.features?.[flag], true, `${name} ${flag}`);
     }
   }
 });
@@ -126,11 +122,7 @@ test("the nonprod and prod overlays declare the external gateway flags on", asyn
   for (const name of ["nonprod", "prod"]) {
     const { environment } = await loadRepository(name);
     for (const flag of declared) {
-      assert.equal(
-        environment.features?.[flag],
-        true,
-        `${name} ${flag}`,
-      );
+      assert.equal(environment.features?.[flag], true, `${name} ${flag}`);
     }
   }
 });
@@ -262,3 +254,17 @@ test("the nonprod and prod overlays declare the k3s host flag off, so their k3s 
   }
 });
 
+test("each overlay names its internal Gateway under gateways only, with no single gateway field", async () => {
+  for (const name of everyOverlay) {
+    const { environment } = await loadRepository(name);
+    assert.ok(
+      environment.gateways?.internal,
+      `${name} declares no gateways.internal: add the internal Gateway under gateways, with its name, namespace, port and issuer`,
+    );
+    assert.equal(
+      environment.gateway,
+      undefined,
+      `${name} still declares the single gateway field: delete it, since gateways.internal names the same Gateway`,
+    );
+  }
+});
