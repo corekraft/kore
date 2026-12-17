@@ -1317,4 +1317,9 @@
       "home": "evidence-activation",
       "why": "The judge reads activation evidence on kore-vps through an in-cluster reader with no stored credential, revoked by git.",
     },
+  "0300":
+    {
+      "home": "policy",
+      "why": "The application admission gate fails closed during a Gatekeeper outage and moves to deny one environment at a time, which Admission policy owns.",
+    },
 }
