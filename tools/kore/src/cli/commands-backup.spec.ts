@@ -1,7 +1,9 @@
 import { beforeEach, expect, test, vi } from "vitest";
 import {
   backupJobPolicy,
+  isR2Endpoint,
   pruneBackups,
+  r2BackupLock,
   s3ObjectAdmin,
 } from "../cluster/index.js";
 import { terminalConfirm } from "../resolver/index.js";
@@ -163,8 +165,9 @@ test("a backup command on an environment with no backup.target refuses before an
   expect(pruneBackups).not.toHaveBeenCalled();
 });
 
-test("backup policy prints the job's write-only policy for the declared bucket, and mutates nothing", async () => {
+test("backup policy prints the job's write-only policy for the declared bucket, typed s3, and mutates nothing", async () => {
   const policy = { Version: "2012-10-17", Statement: [] } as const;
+  vi.mocked(isR2Endpoint).mockReturnValue(false);
   vi.mocked(backupJobPolicy).mockReturnValue(policy);
   const context = fakeContext({
     command: "backup",
@@ -175,8 +178,47 @@ test("backup policy prints the job's write-only policy for the declared bucket, 
 
   expect(await backupCommand(context)).toBe(0);
 
+  expect(isR2Endpoint).toHaveBeenCalledWith("https://s3.example.com");
   expect(backupJobPolicy).toHaveBeenCalledWith("backups", "vps");
-  expect(print).toHaveBeenCalledWith(policy, true);
+  expect(print).toHaveBeenCalledWith({ type: "s3", ...policy }, true);
+  expect(mutateAction).not.toHaveBeenCalled();
+  expect(pruneBackups).not.toHaveBeenCalled();
+});
+
+test("backup policy on an R2 target prints the R2 bucket lock typed r2-lock, not the S3 policy, and mutates nothing", async () => {
+  const r2 = fakeRepository({
+    name: "vps",
+    provider: "managed",
+    backup: {
+      ...declared,
+      target: {
+        ...declared.target,
+        endpoint: "https://0123abcd.r2.cloudflarestorage.com",
+      },
+    },
+  });
+  const lock = {
+    bucket: "backups",
+    key: "Object Read & Write, limited to this bucket",
+    lock: "every object is locked for 13 days from its upload; a delete or an overwrite is refused until then",
+    expiry: "R2 deletes every object 14 days after its upload",
+    note: "R2 has no bucket policy, so the bucket lock, not a policy, protects the bucket",
+    stack: "infra/tofu/stacks/backup-bucket",
+  };
+  vi.mocked(isR2Endpoint).mockReturnValue(true);
+  vi.mocked(r2BackupLock).mockReturnValue(lock);
+  const context = fakeContext({
+    command: "backup",
+    action: "policy",
+    repository: r2,
+    json: false,
+  });
+
+  expect(await backupCommand(context)).toBe(0);
+
+  expect(r2BackupLock).toHaveBeenCalledWith("backups");
+  expect(backupJobPolicy).not.toHaveBeenCalled();
+  expect(print).toHaveBeenCalledWith({ type: "r2-lock", ...lock }, false);
   expect(mutateAction).not.toHaveBeenCalled();
   expect(pruneBackups).not.toHaveBeenCalled();
 });
