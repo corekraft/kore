@@ -85,6 +85,23 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
   ([Platform principles](../../principles/platform/README.md), Applications use open standards).
 - **Validated first.** The manifest is JSON-compatible YAML. Kore checks it against its schema before the platform agent declares a flag.
 
+## Public contracts
+
+The flag service has three read calls that other lanes may use. The OpenAPI file
+`apps/flag-service/openapi/read-api.openapi.json` lists them:
+
+- `GET /api/v1/apps/{app}/flags/{flag}` (read),
+- `GET /api/v1/apps/{app}/flags` (list),
+- `GET /api/v1/apps/{app}/flags/{flag}/history` (history).
+
+An app may use only these three calls and OFREP evaluate. The three contract files in
+`apps/flag-service/src/test/resources/contract` hold one recorded answer of each call.
+`ReadApiOpenApiTest.kt` checks that each file fits its response schema and that each path
+of the OpenAPI file is a route of `FlagsController.kt`.
+
+The OpenAPI file and the three contract files change in one pull request. The lane of the
+app updates its copy after that.
+
 ## Owned code
 
 The `owns:` globs above are the claim; the ownership check reads them.

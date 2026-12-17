@@ -82,6 +82,21 @@ changes these files in the same pull request.
 
 `corekraft/undercurrent` reads these three files as its contract.
 
+## Public contract
+
+The three read calls are the public contract of the flag service. The OpenAPI file
+[`openapi/read-api.openapi.json`](openapi/read-api.openapi.json) lists them.
+
+The address is the same for nonprod and for prod, because each environment is its own cluster:
+
+`http://flag-service.platform.svc.cluster.local:8080`
+
+The pull request [feat(flag-service): add the flag service record and its BFF render test](https://github.com/corekraft/kore/pull/6185)
+sets the organization `platform` in `infra/services/flag-service.yaml`, and the chart names the port 8080.
+
+The flag service answers only while the platform flag flag-service is on.
+The address is valid after the service record of the flag service merges.
+
 ## Skeleton limits
 
 Each limit has a ticket.
