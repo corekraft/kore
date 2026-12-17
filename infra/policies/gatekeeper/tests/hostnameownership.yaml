@@ -72,3 +72,51 @@ tests:
         object: objects/host-allowed.yaml
         inventory: [objects/host-ns-platform.yaml]
         assertions: [{ violations: 1, message: outside }]
+  - name: hostname-ownership-listener-sets
+    template: ../../../charts/kore-hostname-ownership-templates/templates/korehostnameownership.yaml
+    constraint: ../../../charts/kore-hostname-ownership-listener-sets/templates/korehostnameownership.yaml
+    cases:
+      - name: admits-tlsroute-in-owning-zone
+        object: objects/host-tlsroute-allowed.yaml
+        inventory: [objects/host-ns-platform.yaml, objects/host-org-platform.yaml]
+        assertions: [{ violations: 0 }]
+      - name: rejects-tlsroute-outside-owning-zone
+        object: objects/host-tlsroute-outside.yaml
+        inventory: [objects/host-ns-platform.yaml, objects/host-org-platform.yaml]
+        assertions: [{ violations: 1, message: outside }]
+      - name: admits-grpcroute-in-owning-zone
+        object: objects/host-grpcroute-allowed.yaml
+        inventory: [objects/host-suborg-ns.yaml, objects/host-suborg-org.yaml]
+        assertions: [{ violations: 0 }]
+      - name: rejects-grpcroute-host-held-by-httproute-in-another-namespace
+        object: objects/host-grpcroute-duplicate.yaml
+        inventory:
+          - objects/host-ns-platform.yaml
+          - objects/host-org-platform.yaml
+          - objects/host-ns-platform-two.yaml
+          - objects/host-held.yaml
+        assertions: [{ violations: 1, message: already claimed }]
+      - name: admits-listenerset-wildcard-in-internal-zone
+        object: objects/host-listenerset-internal.yaml
+        inventory: [objects/host-suborg-ns.yaml, objects/host-suborg-org.yaml]
+        assertions: [{ violations: 0 }]
+      - name: rejects-listenerset-listener-outside-both-zones
+        object: objects/host-listenerset-outside.yaml
+        inventory: [objects/host-suborg-ns.yaml, objects/host-suborg-org.yaml]
+        assertions: [{ violations: 1, message: outside }]
+      - name: rejects-listenerset-listener-at-internal-zone-apex
+        object: objects/host-listenerset-apex.yaml
+        inventory: [objects/host-suborg-ns.yaml, objects/host-suborg-org.yaml]
+        assertions: [{ violations: 1, message: outside }]
+      - name: admits-certificate-names-in-owning-zones
+        object: objects/host-certificate-owned.yaml
+        inventory: [objects/host-suborg-ns.yaml, objects/host-suborg-org.yaml]
+        assertions: [{ violations: 0 }]
+      - name: rejects-certificate-name-outside-owning-zones
+        object: objects/host-certificate-outside.yaml
+        inventory: [objects/host-suborg-ns.yaml, objects/host-suborg-org.yaml]
+        assertions: [{ violations: 1, message: outside }]
+      - name: rejects-certificate-in-namespace-without-organization
+        object: objects/host-certificate-unlabelled.yaml
+        inventory: [objects/host-ns-unlabelled.yaml]
+        assertions: [{ violations: 1, message: no owning organization }]

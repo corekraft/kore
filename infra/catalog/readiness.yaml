@@ -38,6 +38,7 @@
             "kore-policy-sync",
             "kore-hostname-ownership-templates",
             "kore-hostname-ownership",
+            "kore-hostname-ownership-listener-sets",
             "kore-external-gateway-admission-templates",
             "kore-external-gateway-admission",
             "kore-workload-defaults-templates",

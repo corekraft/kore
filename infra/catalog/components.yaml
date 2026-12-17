@@ -1052,6 +1052,24 @@
           ]
       },
       {
+        "name": "kore-hostname-ownership-listener-sets",
+        "phase": "configuration",
+        "owner": "argocd",
+        "namespace": "gatekeeper-system",
+        "kind": "local-chart",
+        "chart": "infra/charts/kore-hostname-ownership-listener-sets",
+        "version": "local",
+        "featureFlag": "service-listener-sets",
+        "ownsCRDs": [],
+        "dependencies":
+          ["kore-policy-sync", "kore-hostname-ownership-templates"],
+        "timeout": "5m",
+        "readiness":
+          [
+            "korehostnameownership.constraints.gatekeeper.sh/kore-hostname-ownership-listener-sets"
+          ]
+      },
+      {
         "name": "kore-external-gateway-admission-templates",
         "phase": "configuration",
         "owner": "argocd",
