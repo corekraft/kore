@@ -7,11 +7,17 @@ const rowsBox = vi.hoisted(() => ({
   reads: 0,
 }));
 
-vi.mock("../../src/cluster/index.js", () => ({
-  assertExpectedCluster: async () => undefined,
-  ClusterUnavailableError: class extends Error {},
-  clusterUp: async () => undefined,
-}));
+vi.mock("../../src/cluster/index.js", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("../../src/cluster/index.js")>();
+  return {
+    ACCESS_KEY_ID: actual.ACCESS_KEY_ID,
+    SECRET_ACCESS_KEY: actual.SECRET_ACCESS_KEY,
+    assertExpectedCluster: async () => undefined,
+    ClusterUnavailableError: class extends Error {},
+    clusterUp: async () => undefined,
+  };
+});
 vi.mock("../../src/platform/status.js", () => ({
   imageInventoryStatusName: "image-inventory",
   platformStatus: async () => {
