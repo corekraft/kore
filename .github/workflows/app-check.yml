@@ -1,0 +1,121 @@
+on:
+  workflow_call:
+    inputs:
+      platform_sha:
+        description: The 40-character kore commit the caller pins this workflow at, the same value as in its uses line
+        required: true
+        type: string
+
+permissions: {}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    env:
+      MISE_TASK_RUN_AUTO_INSTALL: "false"
+      APP: ${{ github.workspace }}/app
+      KORE: ${{ github.workspace }}/platform/tools/kore/dist/src/cli/cli.js
+      BASE_SHA: ${{ github.event.pull_request.base.sha }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      PLATFORM_SHA: ${{ inputs.platform_sha }}
+    steps:
+      - name: Refuse a caller that is not a pull request
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+          if [[ "$EVENT" != "pull_request" || ! "$BASE_SHA" =~ ^[0-9a-f]{40}$ || ! "$HEAD_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "app-check runs only for a pull_request event, but its caller ran on the event \"$EVENT\" with the base \"$BASE_SHA\" and the head \"$HEAD_SHA\", so nothing is checked. Call the workflow from a pull_request event, then rerun it." >&2
+            exit 1
+          fi
+      - name: Check out the application at the head commit of the pull request
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: app
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check that the pinned platform commit is the one the caller's workflow files pin
+        run: |
+          set -euo pipefail
+          if [[ ! "$PLATFORM_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "app-check needs the input platform_sha to be a 40-character kore commit, but it is \"$PLATFORM_SHA\", so nothing is checked. Pass the same commit that the uses line of the caller names, then rerun the workflow." >&2
+            exit 1
+          fi
+          pins="$(grep -rhoE 'corekraft/kore/\.github/workflows/app-check\.yml@[^[:space:]"'"'"']+' "$APP/.github/workflows" 2> /dev/null || true)"
+          count="$(grep -c . <<< "$pins" || true)"
+          if [[ "$count" != "1" ]]; then
+            echo "app-check found $count pins of corekraft/kore/.github/workflows/app-check.yml in the workflow files of the application, not one, so nothing is checked. Keep exactly one such uses line, then rerun the workflow. Pins found: ${pins:-none}" >&2
+            exit 1
+          fi
+          pinned="${pins##*@}"
+          if [[ "$pinned" != "$PLATFORM_SHA" ]]; then
+            echo "app-check: the caller's uses line pins app-check.yml at $pinned, but its input platform_sha is $PLATFORM_SHA, so nothing is checked. Set platform_sha to the commit of the uses line, then rerun the workflow." >&2
+            exit 1
+          fi
+      - name: Check out the platform at the commit the caller pinned
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: corekraft/kore
+          ref: ${{ inputs.platform_sha }}
+          path: platform
+          persist-credentials: false
+      - name: Install the platform's pinned tools
+        uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b
+        with:
+          working_directory: platform
+          install: true
+          install_args: node trufflehog
+          cache: false
+      - name: Build the kore executable
+        working-directory: platform
+        run: |
+          set -euo pipefail
+          mise exec -- npm ci --prefix tools/kore
+          mise exec -- npm --prefix tools/kore run build
+      - name: Read the plaintext-scan and identity-source values from the vps overlay at the platform commit the caller pinned
+        id: flags
+        working-directory: platform
+        run: |
+          set -euo pipefail
+          overlay="infra/environments/vps/environment.yaml"
+          for key in app-repository-plaintext-scan app-eval-identity-source; do
+            fix="set features.$key in $overlay to a JSON boolean, true or false, on main in corekraft/kore, move the caller's app-check.yml pin to that commit, then rerun the workflow"
+            if ! value="$(jq -r --arg key "$key" '.features[$key] | if type == "boolean" then tostring else error("not a boolean") end' "$overlay")"; then
+              echo "app-check cannot read $key from $overlay: the file is missing, unreadable, not JSON, or has no boolean there, so nothing is checked. Fix: $fix." >&2
+              exit 1
+            fi
+            echo "${key//-/_}=$value" >> "$GITHUB_OUTPUT"
+          done
+      - name: Check the pull request with the plaintext scan and the safety-pattern check of the images job
+        working-directory: platform
+        env:
+          PLAINTEXT_SCAN: ${{ steps.flags.outputs.app_repository_plaintext_scan }}
+          IDENTITY_SOURCE: ${{ steps.flags.outputs.app_eval_identity_source }}
+        run: |
+          set -euo pipefail
+          base="$(git -C "$APP" merge-base "$BASE_SHA" "$HEAD_SHA")"
+          args=()
+          public=false
+          if [[ -e "$APP/images.json" ]]; then
+            if ! public="$(jq -e -r 'if type == "array" then any(.[]; type == "object" and .visibility == "public") else error("not a list") end' "$APP/images.json")"; then
+              echo "app-check cannot read images.json at the root of the application as a JSON list, so it cannot tell whether an image is public and the plaintext scan may be skipped. Fix the file so it is a JSON list of images, then push." >&2
+              exit 1
+            fi
+          fi
+          if [[ "$PLAINTEXT_SCAN" == "true" || "$public" == "true" ]]; then
+            args+=(--plaintext-scan)
+          fi
+          if [[ "$IDENTITY_SOURCE" == "true" ]]; then
+            args+=(--identity-source)
+          fi
+          report="$RUNNER_TEMP/app-check.json"
+          if ! mise exec -- node "$KORE" app-check "$APP" --base "$base" "${args[@]}" > "$report"; then
+            cat "$report" >&2
+            echo "app-check failed: fix each finding above, which names a file and line or a commit, then push; the same check stops the release if it passes here." >&2
+            exit 1
+          fi
+          cat "$report"

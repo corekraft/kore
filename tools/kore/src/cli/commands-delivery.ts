@@ -10,6 +10,7 @@ import type { CommandContext } from "./context.js";
 import { boolFlag, stringFlag, type ParsedArgs } from "./flags.js";
 import { print } from "./output.js";
 
+export { appCheckCommand } from "./commands-app-check.js";
 export { imagesCommand } from "./commands-images.js";
 export { n1Command } from "./commands-n1.js";
 
