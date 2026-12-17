@@ -35,7 +35,12 @@ Every refusal has the shape `{code, message, retry, detail}`.
 `app`. A row with the role `app` also names its `app`.
 
 `key_sha256` is the SHA-256 of the key in lower-case hex, and never the key. The service
-refuses a caller that has no row. A header never grants a role. The file in the
+refuses a caller that has no row. A header never grants a role.
+
+At start-up the service refuses to start on a row with a missing `actor`, `role` or
+`key_sha256`, a `key_sha256` that is not 64 lower-case hex characters, or a `key_sha256`
+that another row has too. The message names the row by its `actor`, or by its position
+when `actor` is missing. The file in the
 repository has no row. On a local machine, set `FLAG_SERVICE_ROLES_FILE` to a file URL
 to use another file.
 
@@ -68,8 +73,7 @@ Each limit has a ticket.
   After that, OFREP answers `GENERAL` with status 500, and the app reads the flag off.
 - The key of a caller comes from `roles.yaml`, as the SHA-256 of the key. The Keycloak
   grant is [#5991](https://github.com/corekraft/kore/issues/5991). A bad or duplicate key
-  digest does not yet stop the start. [#5992](https://github.com/corekraft/kore/issues/5992)
-  fixes this. It blocks the deploy on kore-nonprod (Step 10 of the plan).
+  digest stops the start, as the Roles file section says.
 - The `history` call and the list read are [#5993](https://github.com/corekraft/kore/issues/5993).
   Until then, read the rows of `changes` with SQL.
 - The service record, the chart, the image and the platform flag are
