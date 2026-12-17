@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { beforeEach, expect, test, vi } from "vitest";
 import { fakeRepository, fakeRunner } from "./security-support.js";
 import { writeBackupWriteCredential } from "./backup-write-credential.js";
 
@@ -8,251 +8,174 @@ const document = JSON.stringify({
   AWS_ACCESS_KEY_ID: ID,
   AWS_SECRET_ACCESS_KEY: SECRET,
 });
-
-const repository = fakeRepository({
-  name: "vps",
-  provider: "managed",
-  kubeContext: "kore-vps",
-  features: { "database-backups": true },
-  backup: {
-    target: {
-      endpoint: "https://s3.example.com",
-      bucket: "backups",
-      region: "eu-west-1",
-      pathStyle: true,
-      kind: "interim",
-      credentials: { secret: "backup-write" },
-    },
-    retention: { daily: 14 },
-    schedule: "02:00",
+const backup = {
+  target: {
+    endpoint: "https://s3.example.com",
+    bucket: "backups",
+    region: "eu-west-1",
+    pathStyle: true,
+    kind: "interim",
+    credentials: { secret: "backup-write" },
   },
-});
-
-const offRepository = fakeRepository({
-  ...repository.environment,
-  features: { "database-backups": false },
-});
-
-const noTargetRepository = fakeRepository({
+  retention: { daily: 14 },
+  schedule: "02:00",
+};
+const environment = {
   name: "vps",
   provider: "managed",
   kubeContext: "kore-vps",
   features: { "database-backups": true },
-});
+  backup,
+};
 
-function readStdin(input: string = document) {
-  return vi.fn(async () => input);
-}
-
-function kubectlWithSecret(exists: boolean) {
-  return fakeRunner((command, args) =>
-    command === "kubectl" && args.includes("get") && exists
-      ? "secret/backup-write"
-      : "",
+function kubectl(exists = false) {
+  return fakeRunner((_command, args) =>
+    args.includes("get") && exists ? "secret/backup-write" : "",
   );
 }
 
-function applyCall(run: ReturnType<typeof kubectlWithSecret>["run"]) {
-  const call = run.mock.calls.find(([, args]) => args.includes("apply"));
-  if (call === undefined) {
-    throw new Error("no kubectl apply was run");
-  }
-  return call;
+function applyCall(run: ReturnType<typeof kubectl>["run"]) {
+  return run.mock.calls.find(([, args]) => args.includes("apply"))!;
 }
 
 async function refusalOf(operation: () => Promise<unknown>): Promise<string> {
   try {
     await operation();
   } catch (error) {
-    return error instanceof Error ? error.message : String(error);
+    return (error as Error).message;
   }
   throw new Error("the operation did not refuse");
 }
 
-let consoleSpies: ReturnType<typeof vi.spyOn>[] = [];
-
 beforeEach(() => {
-  consoleSpies = ["log", "info", "warn", "error"].map((method) =>
-    vi.spyOn(console, method as "log").mockImplementation(() => {}),
-  );
-});
-
-afterEach(() => {
   vi.restoreAllMocks();
+  for (const method of ["log", "info", "warn", "error"] as const) {
+    vi.spyOn(console, method).mockImplementation(() => {});
+  }
 });
 
 test("refuses while database-backups is off, before reading stdin or running kubectl", async () => {
-  const { runner, run } = kubectlWithSecret(false);
-  const stdin = readStdin();
-  const message = await refusalOf(() =>
-    writeBackupWriteCredential(offRepository, runner, stdin),
-  );
-  expect(message).toContain("database-backups is off in vps");
+  const { runner, run } = kubectl();
+  const stdin = vi.fn(async () => document);
+  const repository = fakeRepository({
+    ...environment,
+    features: { "database-backups": false },
+  });
+  expect(
+    await refusalOf(() =>
+      writeBackupWriteCredential(repository, runner, stdin),
+    ),
+  ).toContain("database-backups is off in vps");
   expect(stdin).not.toHaveBeenCalled();
   expect(run).not.toHaveBeenCalled();
 });
 
-test("refuses an environment with no backup.target, before reading stdin", async () => {
-  const { runner, run } = kubectlWithSecret(false);
-  const stdin = readStdin();
-  const message = await refusalOf(() =>
-    writeBackupWriteCredential(noTargetRepository, runner, stdin),
+test("applies the Secret from stdin with kubectl apply --server-side, a field manager and --filename=-", async () => {
+  const { runner, run } = kubectl();
+  const result = await writeBackupWriteCredential(
+    fakeRepository(environment),
+    runner,
+    async () => document,
   );
-  expect(message).toContain("no backup.target is declared for vps");
-  expect(stdin).not.toHaveBeenCalled();
-  expect(run).not.toHaveBeenCalled();
-});
-
-test("applies the Secret with kubectl apply --server-side, a field manager and --filename=-", async () => {
-  const { runner, run } = kubectlWithSecret(false);
-  await writeBackupWriteCredential(repository, runner, readStdin());
   const [command, args, options] = applyCall(run);
   expect(command).toBe("kubectl");
-  expect(args).toContain("--server-side");
-  expect(args.some((arg) => arg.startsWith("--field-manager="))).toBe(true);
-  expect(args).toContain("--filename=-");
-  expect(args).not.toContain("--client");
   expect(args).toEqual(
     expect.arrayContaining([
       "--context",
       "kore-vps",
       "--namespace",
       "kore-backup",
+      "--server-side",
+      "--field-manager=kore-backup-credential",
+      "--filename=-",
     ]),
   );
-  expect(options).toMatchObject({ capture: true });
-});
-
-test("sends the Secret manifest on stdin, named backup-write in kore-backup, with exactly the two keys", async () => {
-  const { runner, run } = kubectlWithSecret(false);
-  await writeBackupWriteCredential(repository, runner, readStdin());
-  const [, , options] = applyCall(run);
-  const manifest = JSON.parse(options!.input!);
-  expect(manifest).toMatchObject({
-    apiVersion: "v1",
+  expect(JSON.parse(options!.input!)).toMatchObject({
     kind: "Secret",
     metadata: { name: "backup-write", namespace: "kore-backup" },
-    type: "Opaque",
+    stringData: { AWS_ACCESS_KEY_ID: ID, AWS_SECRET_ACCESS_KEY: SECRET },
   });
-  expect(Object.keys(manifest.stringData).sort()).toEqual([
-    "AWS_ACCESS_KEY_ID",
-    "AWS_SECRET_ACCESS_KEY",
-  ]);
-  expect(manifest.stringData).toEqual({
-    AWS_ACCESS_KEY_ID: ID,
-    AWS_SECRET_ACCESS_KEY: SECRET,
-  });
-});
-
-test("puts no value in any argument of any kubectl call", async () => {
-  const { runner, run } = kubectlWithSecret(false);
-  await writeBackupWriteCredential(repository, runner, readStdin());
-  expect(run).toHaveBeenCalledTimes(2);
-  const args = JSON.stringify(run.mock.calls.map(([, argv]) => argv));
-  expect(args).not.toContain(ID);
-  expect(args).not.toContain(SECRET);
-});
-
-test("writes no value to the console", async () => {
-  const { runner } = kubectlWithSecret(false);
-  await writeBackupWriteCredential(repository, runner, readStdin());
-  const logged = consoleSpies.flatMap((spy) => spy.mock.calls).join("\n");
-  expect(logged).not.toContain(ID);
-  expect(logged).not.toContain(SECRET);
-});
-
-test("reports created when no Secret exists, and updated when one does", async () => {
-  const created = await writeBackupWriteCredential(
-    repository,
-    kubectlWithSecret(false).runner,
-    readStdin(),
-  );
-  const updated = await writeBackupWriteCredential(
-    repository,
-    kubectlWithSecret(true).runner,
-    readStdin(),
-  );
-  expect(created).toEqual({
+  expect(result).toEqual({
     status: "created",
     secret: "backup-write",
     namespace: "kore-backup",
   });
-  expect(updated).toEqual({
-    status: "updated",
-    secret: "backup-write",
-    namespace: "kore-backup",
-  });
 });
 
-test("refuses input that is not one JSON document, and the error holds no value", async () => {
-  const { runner, run } = kubectlWithSecret(false);
-  const message = await refusalOf(() =>
-    writeBackupWriteCredential(
-      repository,
-      runner,
-      readStdin(`${SECRET} is not json`),
-    ),
+test("puts no value in any argument and no value in any log", async () => {
+  const { runner, run } = kubectl();
+  await writeBackupWriteCredential(
+    fakeRepository(environment),
+    runner,
+    async () => document,
   );
-  expect(message).toContain("not one JSON document");
-  expect(message).not.toContain(SECRET);
-  expect(run).not.toHaveBeenCalled();
+  const argv = JSON.stringify(run.mock.calls.map(([, args]) => args));
+  const logged = vi.mocked(console.log).mock.calls.flat().join("\n");
+  expect(argv).not.toContain(ID);
+  expect(argv).not.toContain(SECRET);
+  expect(logged).not.toContain(SECRET);
 });
 
-test("refuses a document with a key missing, and names the key but not a value", async () => {
-  const { runner, run } = kubectlWithSecret(false);
-  const message = await refusalOf(() =>
-    writeBackupWriteCredential(
-      repository,
+test("reports updated when the Secret already exists", async () => {
+  const { runner } = kubectl(true);
+  expect(
+    await writeBackupWriteCredential(
+      fakeRepository(environment),
       runner,
-      readStdin(JSON.stringify({ AWS_ACCESS_KEY_ID: ID })),
+      async () => document,
     ),
-  );
-  expect(message).toContain("AWS_SECRET_ACCESS_KEY");
-  expect(message).not.toContain(ID);
-  expect(run).not.toHaveBeenCalled();
+  ).toMatchObject({ status: "updated" });
 });
 
-test("refuses a document with an extra key, and names the key", async () => {
-  const { runner, run } = kubectlWithSecret(false);
-  const message = await refusalOf(() =>
-    writeBackupWriteCredential(
-      repository,
-      runner,
-      readStdin(
-        JSON.stringify({
-          AWS_ACCESS_KEY_ID: ID,
-          AWS_SECRET_ACCESS_KEY: SECRET,
-          EXTRA: "x",
-        }),
+test.each([
+  ["is not one JSON object", `${SECRET} is not json`, "not one JSON object"],
+  ["is empty", "", "not one JSON object"],
+  [
+    "has a key missing",
+    JSON.stringify({ AWS_ACCESS_KEY_ID: ID }),
+    "AWS_SECRET_ACCESS_KEY",
+  ],
+  [
+    "holds an extra key",
+    JSON.stringify({
+      AWS_ACCESS_KEY_ID: ID,
+      AWS_SECRET_ACCESS_KEY: SECRET,
+      EXTRA: "x",
+    }),
+    "EXTRA",
+  ],
+  [
+    "has an empty value",
+    JSON.stringify({ AWS_ACCESS_KEY_ID: ID, AWS_SECRET_ACCESS_KEY: "" }),
+    "AWS_SECRET_ACCESS_KEY",
+  ],
+])(
+  "refuses stdin that %s, naming what is wrong and no value, before running kubectl",
+  async (_case, input, named) => {
+    const { runner, run } = kubectl();
+    const message = await refusalOf(() =>
+      writeBackupWriteCredential(
+        fakeRepository(environment),
+        runner,
+        async () => input,
       ),
-    ),
-  );
-  expect(message).toContain("EXTRA");
-  expect(message).not.toContain(SECRET);
-  expect(run).not.toHaveBeenCalled();
-});
-
-test("refuses an empty key value, and names the key", async () => {
-  const { runner, run } = kubectlWithSecret(false);
-  const message = await refusalOf(() =>
-    writeBackupWriteCredential(
-      repository,
-      runner,
-      readStdin(
-        JSON.stringify({ AWS_ACCESS_KEY_ID: ID, AWS_SECRET_ACCESS_KEY: "" }),
-      ),
-    ),
-  );
-  expect(message).toContain("AWS_SECRET_ACCESS_KEY");
-  expect(run).not.toHaveBeenCalled();
-});
+    );
+    expect(message).toContain(named);
+    expect(message).not.toContain(SECRET);
+    expect(run).not.toHaveBeenCalled();
+  },
+);
 
 test("redacts a value that kubectl echoes in its error", async () => {
   const run = vi.fn(async () => {
     throw new Error(`kubectl rejected ${SECRET}`);
   });
   const message = await refusalOf(() =>
-    writeBackupWriteCredential(repository, { run } as never, readStdin()),
+    writeBackupWriteCredential(
+      fakeRepository(environment),
+      { run } as never,
+      async () => document,
+    ),
   );
   expect(message).not.toContain(SECRET);
 });

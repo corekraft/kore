@@ -11,10 +11,8 @@ import { featureEnabled, type Repository } from "../config/index.js";
 import { withSecretsRedacted } from "../images/index.js";
 import type { Runner } from "../runtime/index.js";
 
-const fieldManager = "kore-backup-credential";
-const keys = [ACCESS_KEY_ID, SECRET_ACCESS_KEY] as const;
-const pipeHint =
-  "pipe the document in, as in sudo cat <file> | kore backup write-credential --environment <name>";
+const keys = [ACCESS_KEY_ID, SECRET_ACCESS_KEY];
+const shape = `the document must hold exactly ${keys.join(" and ")}, so nothing was applied`;
 
 export interface BackupWriteCredentialResult {
   status: "created" | "updated";
@@ -27,54 +25,34 @@ export async function readBackupWriteInput(
 ): Promise<string> {
   if (stream.isTTY) {
     throw new Error(
-      `kore backup write-credential reads one JSON document from stdin, and stdin is a terminal, so nothing was read or applied; ${pipeHint}`,
+      "kore backup write-credential reads one JSON document from stdin, and stdin is a terminal, so nothing was applied; pipe it in, as in sudo cat <file> | kore backup write-credential --environment <name>",
     );
   }
   return await text(stream);
 }
 
 export function parseBackupWriteDocument(input: string): S3Credentials {
-  if (input.trim() === "") {
-    throw new Error(
-      `stdin is empty, so nothing was applied; the document must hold exactly ${keys.join(" and ")}; ${pipeHint}`,
-    );
-  }
   let document: unknown;
   try {
     document = JSON.parse(input);
   } catch {
-    throw new Error(
-      `stdin is not one JSON document, so nothing was applied; the document must hold exactly ${keys.join(" and ")}; ${pipeHint}`,
-    );
+    document = undefined;
   }
   if (
     typeof document !== "object" ||
     document === null ||
     Array.isArray(document)
   ) {
-    throw new Error(
-      `stdin is not one JSON object, so nothing was applied; the document must hold exactly ${keys.join(" and ")}; ${pipeHint}`,
-    );
+    throw new Error(`stdin is not one JSON object; ${shape}`);
   }
   const record = document as Record<string, unknown>;
-  for (const extra of Object.keys(record).filter(
-    (key) => !keys.some((known) => known === key),
-  )) {
-    throw new Error(
-      `stdin holds the key ${extra}, which the document must not hold; keep only ${keys.join(" and ")}, so nothing was applied`,
-    );
+  const extra = Object.keys(record).find((key) => !keys.includes(key));
+  if (extra !== undefined) {
+    throw new Error(`stdin holds the key ${extra}; ${shape}`);
   }
   for (const key of keys) {
-    if (!(key in record)) {
-      throw new Error(
-        `stdin has no ${key}; the document must hold exactly ${keys.join(" and ")}, so nothing was applied`,
-      );
-    }
-    const value = record[key];
-    if (typeof value !== "string" || value === "") {
-      throw new Error(
-        `${key} on stdin is not a non-empty string, so nothing was applied; set it to the write key`,
-      );
+    if (typeof record[key] !== "string" || record[key] === "") {
+      throw new Error(`${key} on stdin is missing or empty; ${shape}`);
     }
   }
   return {
@@ -91,18 +69,24 @@ export async function writeBackupWriteCredential(
   const { environment } = repository;
   if (!featureEnabled(environment, databaseBackupsFlag)) {
     throw new Error(
-      `database-backups is off in ${environment.name}; the backup write credential is applied only where that flag is on, so nothing was read or applied; the flag turns on only through harness flag activate, after its live-run outcome is recorded`,
+      `database-backups is off in ${environment.name}, so nothing was read or applied; the flag turns on only through harness flag activate, after its live-run outcome is recorded`,
     );
   }
   const declared = environment.backup;
   if (declared === undefined) {
     throw new Error(
-      `no backup.target is declared for ${environment.name}; declare backup.target in the ${environment.name} overlay before writing its credential`,
+      `no backup.target is declared for ${environment.name}; declare it in the ${environment.name} overlay first`,
     );
   }
   const credentials = parseBackupWriteDocument(await readStdin());
   const name = declared.target.credentials.secret;
   const namespace = backupJobNamespace;
+  const target = [
+    "--context",
+    environment.kubeContext,
+    "--namespace",
+    namespace,
+  ];
   const manifest = JSON.stringify({
     apiVersion: "v1",
     kind: "Secret",
@@ -113,12 +97,6 @@ export async function writeBackupWriteCredential(
       [SECRET_ACCESS_KEY]: credentials.secretAccessKey,
     },
   });
-  const target = [
-    "--context",
-    environment.kubeContext,
-    "--namespace",
-    namespace,
-  ];
   const existing = await withSecretsRedacted(
     [credentials.accessKeyId, credentials.secretAccessKey],
     async () => {
@@ -133,7 +111,7 @@ export async function writeBackupWriteCredential(
           ...target,
           "apply",
           "--server-side",
-          `--field-manager=${fieldManager}`,
+          "--field-manager=kore-backup-credential",
           "--filename=-",
         ],
         { capture: true, input: `${manifest}\n` },
