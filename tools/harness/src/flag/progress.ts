@@ -13,7 +13,7 @@ export interface FlagRow {
 
 export interface ExcludedFlag {
   flag: string;
-  status: "not applicable" | "pending" | "harness";
+  status: "not applicable" | "pending" | "harness" | "staged";
   reason: string;
 }
 
@@ -39,6 +39,7 @@ export interface ProgressInput {
 
 const PENDING_REASON = "its naming decision has not landed (ADR 0148)";
 const HARNESS_REASON = "only the local harness reads a harness flag (ADR 0148)";
+const STAGED_REASON = "the progress report has no row for a staged flag yet";
 
 function classify(
   entry: ManifestEntry,
@@ -59,6 +60,9 @@ function classify(
   }
   if (entry.kind === "harness") {
     return { flag: entry.name, status: "harness", reason: HARNESS_REASON };
+  }
+  if (entry.kind === "staged") {
+    return { flag: entry.name, status: "staged", reason: STAGED_REASON };
   }
   return { row: entry.kind };
 }
