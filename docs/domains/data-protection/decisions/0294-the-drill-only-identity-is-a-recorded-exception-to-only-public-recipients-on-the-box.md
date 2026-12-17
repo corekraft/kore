@@ -43,5 +43,5 @@ The exposure is small. A canary database holds fixed, synthetic rows, so its bac
 
 - The rule that only public recipients sit on the box has one more exception. Any other identity on the box is a violation.
 - The principle [Secrets live only in the secrets store](../../../principles/platform/secrets-live-in-the-store.md) names this exception class and lists this record.
-- [AGENTS.md](../../../../AGENTS.md) names this record among its four recorded exceptions in its secrets note.
+- [AGENTS.md](../../../../AGENTS.md) names this record among its five recorded exceptions in its secrets note.
 - This record generates nothing, and it turns on no flag. Its only effect is that the step that generates the key may run.
