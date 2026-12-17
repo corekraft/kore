@@ -17,6 +17,7 @@ export interface ChartDeliveryValues {
   inClusterCa?: true;
   workloadDefaults?: true;
   pvcOwnership?: true;
+  listenerSetHostnameOwnership?: true;
   externalGatewayAdmission?: true;
   externalGatewayIssuer?: string;
   syncWindow?: true;
