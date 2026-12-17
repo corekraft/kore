@@ -1,11 +1,13 @@
 ---
-status: proposed
+status: accepted
 summary: The age identity that decrypts only the canary database's backups stays on kore-agents, a recorded exception to the box holding only public recipients and to secrets living only in the store.
 date: 2026-12-17
 last-verified: 2026-12-17
 ---
 
 # ADR 0294: The drill-only identity is a recorded exception to only public recipients on the box
+
+Accepted by the owner on 2026-12-17, through owner-main.
 
 Source: [`infra/plans/19-capability-tiers.md` § Tier 2 queue](../../../../infra/plans/19-capability-tiers.md#tier-2-queue)
 
