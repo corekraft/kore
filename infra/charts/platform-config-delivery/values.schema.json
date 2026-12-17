@@ -63,6 +63,11 @@
       "type": "string",
       "minLength": 1
     },
+    "appliedCommit": {
+      "description": "Only while applied-revision-header is on, kore passes the commit that kore platform up runs from, and kore-platform-config takes it in the appliedRevision Helm parameter as $ARGOCD_APP_REVISION@<commit>, which Argo CD substitutes with the applied chart digest (Argo CD v3.6.1, docs/user-guide/helm.md). Absent, the Application carries none.",
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$"
+    },
     "inClusterCa": {
       "description": "Only while in-cluster-ca is on, kore passes true, and the AppProject admits the cert-manager ClusterIssuer kind and the cert-manager namespace that kore-local-tls renders the CA into (ADR 0142). Absent, the project is unchanged.",
       "type": "boolean"

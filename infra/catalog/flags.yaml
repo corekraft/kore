@@ -133,6 +133,11 @@
         "requires": ["service-secrets-field"]
       },
       {
+        "name": "platform-chart-portability",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
+      },
+      {
         "name": "platform-argocd-delivery",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example", "nonprod", "prod"]

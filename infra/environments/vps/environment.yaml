@@ -80,6 +80,7 @@
       "service-slo-field": false,
       "service-secrets-field": false,
       "golden-path-service-env-secrets": false,
+      "platform-chart-portability": false,
       "platform-argocd-delivery": true,
       "suborg-tenancy": false,
       "suborg-network-policy": false,
@@ -164,7 +165,7 @@
     {
       "target":
         {
-          "kind": "off-host",
+          "kind": "interim",
           "endpoint": "https://s3.example.com",
           "bucket": "kore-backups",
           "region": "auto",
