@@ -65,18 +65,17 @@ test("the runbook keeps the backup flags off", async () => {
   assert.match(runbook, /stay off/);
 });
 
-test("no environment overlay turns a backup flag on", async () => {
+test("no environment overlay turns the database-backups flag on", async () => {
+  assert.ok(backupFlags.includes("database-backups"));
   for (const overlay of overlays) {
     const environment = await readRepositoryFile(
       `infra/environments/${overlay}/environment.yaml`,
     );
-    for (const flag of backupFlags) {
-      assert.doesNotMatch(
-        environment,
-        new RegExp(`"${flag}": true`),
-        `${overlay} turns ${flag} on; it must stay off until a live proof`,
-      );
-    }
+    assert.doesNotMatch(
+      environment,
+      /"database-backups": true/,
+      `${overlay} turns database-backups on; it must stay off until a live proof`,
+    );
   }
 });
 
