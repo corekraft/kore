@@ -156,6 +156,7 @@ export {
   goldenPathDigestPrFlag,
   ingressFlag,
   gatewayNamespaceMarksFlag,
+  keychainSecretReadFlag,
   keycloakRealmWaitFlag,
   keycloakWaitFlag,
   localImageReuseFlag,

@@ -29,7 +29,10 @@ vi.mock("node:crypto");
 vi.mock("node:path");
 vi.mock("../cluster/index.js");
 vi.mock("../config/index.js");
-vi.mock("../runtime/index.js");
+vi.mock("../runtime/index.js", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  environmentStatePath: vi.fn(),
+}));
 
 const NAMESPACE_MANIFEST = `apiVersion: v1\nkind: Namespace\nmetadata:\n  name: ${NAMESPACE}\n  labels:\n    platform.kore.dev/secret-source: "true"\n`;
 

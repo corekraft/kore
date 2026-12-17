@@ -2,9 +2,20 @@ import { readdir } from "node:fs/promises";
 import { chmod, mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { randomBytes } from "node:crypto";
-import { isLocalProvider, type Repository } from "../config/index.js";
+import {
+  featureEnabled,
+  isLocalProvider,
+  keychainSecretReadFlag,
+  type Repository,
+} from "../config/index.js";
 import { assertExpectedCluster } from "../cluster/index.js";
-import { environmentStatePath, type Runner } from "../runtime/index.js";
+import {
+  environmentStatePath,
+  localReferenceTokenService,
+  readKeychainSecret,
+  sopsRunOptions,
+  type Runner,
+} from "../runtime/index.js";
 
 export const rotationAnnotation = "platform.kore.dev/rotation-id";
 export const rotatedAtAnnotation = "platform.kore.dev/rotated-at";
@@ -34,6 +45,40 @@ async function readLocalToken(tokenPath: string): Promise<string> {
   if (!/^[a-f0-9]{64}$/.test(token)) {
     throw new Error(
       `local API token at ${tokenPath} is invalid; remove it to generate a new token`,
+    );
+  }
+  return token;
+}
+
+async function fileReferenceToken(
+  repository: Repository,
+  rotate: boolean,
+): Promise<string> {
+  const tokenPath = environmentStatePath(
+    repository.root,
+    repository.environment.name,
+    "reference-api-token",
+  );
+  await mkdir(dirname(tokenPath), { recursive: true, mode: 0o700 });
+  let token: string;
+  if (rotate) {
+    token = randomBytes(32).toString("hex");
+    await writeFile(tokenPath, `${token}\n`, {
+      encoding: "utf8",
+      mode: 0o600,
+    });
+  } else {
+    token = await readLocalToken(tokenPath);
+  }
+  await chmod(tokenPath, 0o600);
+  return token;
+}
+
+async function keychainReferenceToken(runner: Runner): Promise<string> {
+  const token = await readKeychainSecret(runner, localReferenceTokenService);
+  if (!/^[a-f0-9]{64}$/.test(token)) {
+    throw new Error(
+      `keychain item ${localReferenceTokenService} does not hold a 64-character hex API token; replace it with the token, then rerun`,
     );
   }
   return token;
@@ -72,23 +117,9 @@ async function ensureLocalReferenceSecret(
   if (!rotate && (await sourceExists(repository, runner, namespace))) {
     return;
   }
-  const tokenPath = environmentStatePath(
-    repository.root,
-    repository.environment.name,
-    "reference-api-token",
-  );
-  await mkdir(dirname(tokenPath), { recursive: true, mode: 0o700 });
-  let token: string;
-  if (rotate) {
-    token = randomBytes(32).toString("hex");
-    await writeFile(tokenPath, `${token}\n`, {
-      encoding: "utf8",
-      mode: 0o600,
-    });
-  } else {
-    token = await readLocalToken(tokenPath);
-  }
-  await chmod(tokenPath, 0o600);
+  const token = featureEnabled(repository.environment, keychainSecretReadFlag)
+    ? await keychainReferenceToken(runner)
+    : await fileReferenceToken(repository, rotate);
   const secret = {
     apiVersion: "v1",
     kind: "Secret",
@@ -164,7 +195,17 @@ async function applyEncryptedSecrets(
     const decrypted = await runner.run(
       "sops",
       ["--decrypt", join(directory, file)],
-      { capture: true },
+      await sopsRunOptions(
+        runner,
+        {
+          environment: repository.environment.name,
+          keychain: featureEnabled(
+            repository.environment,
+            keychainSecretReadFlag,
+          ),
+        },
+        { capture: true },
+      ),
     );
     await runner.run(
       "kubectl",
@@ -229,6 +270,14 @@ export async function syncLocalSecrets(
   if (rotate && options.yes !== true) {
     throw new Error(
       "rotating the reference API token replaces the cluster's token; rerun with --rotate --yes, then run kore local up to restart the consumers",
+    );
+  }
+  if (
+    rotate &&
+    featureEnabled(repository.environment, keychainSecretReadFlag)
+  ) {
+    throw new Error(
+      `rotating the reference API token cannot write its keychain item ${localReferenceTokenService} yet, so keychain-secret-read refuses; set keychain-secret-read to false in infra/environments/local/environment.yaml to rotate through the file`,
     );
   }
   if (!isLocalProvider(repository.environment)) {
