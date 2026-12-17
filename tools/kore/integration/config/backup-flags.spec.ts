@@ -171,7 +171,7 @@ test("a vps overlay with the backup flags on and no run-time endpoint is refused
       "flag database-backups is on in the vps overlay, which needs the run-time value KORE_BACKUP_ENDPOINT, the endpoint of the off-host bucket; set it in the shell that runs kore or in ~/.kore/runtime.env, or turn database-backups off",
       'flag openbao-snapshots is on in the vps overlay but requires openbao, which is off there; set "openbao": true in the vps overlay, or turn openbao-snapshots off (ADR 0148)',
       "flag openbao-snapshots is on in the vps overlay, which needs the run-time value KORE_BACKUP_ENDPOINT, the endpoint of the off-host bucket; set it in the shell that runs kore or in ~/.kore/runtime.env, or turn openbao-snapshots off",
-      "recipients must list two public age recipients for vps, the vps recipient and the recovery recipient, and .sops.yaml lists 1: add the owner's recovery public recipient to that creation rule (ADR 0155)",
+      "the recovery recipient is not set in .sops.yaml. recipients must list two public age recipients for vps, the vps recipient and the recovery recipient, and .sops.yaml lists 1: add the owner's recovery public recipient to that creation rule (ADR 0155)",
     ].join("\n"),
   );
 });
