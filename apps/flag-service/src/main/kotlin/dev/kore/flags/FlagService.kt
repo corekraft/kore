@@ -103,30 +103,34 @@ class FlagService(
         val endsAt = instant(body, "ends_at")
         val reason = reason(body)
         val baseRevision = revision(body)
-        return write(app, key, requestHash, changeIdInAnswer = true) { now ->
-            val state = existing(app, flag, forUpdate = true)
-            requireServing(state)
-            requireRevision(state, baseRevision)
-            holds.requireKnown()
-            val limit = now.plusDays(MAX_AUDIENCE_DAYS)
-            if (!endsAt.isAfter(now) || endsAt.isAfter(limit)) {
-                throw ApiException(
-                    HttpStatus.UNPROCESSABLE_ENTITY, "AUDIENCE_END_INVALID",
-                    "The end time of an audience must lie after now and at most $MAX_AUDIENCE_DAYS days away.",
-                    detail = mapOf("ends_at" to endsAt.toString()),
+        val subjectRef = subjects.ref(user)
+        val outcome =
+            write(app, key, requestHash, changeIdInAnswer = true) { now ->
+                val state = existing(app, flag, forUpdate = true)
+                requireServing(state)
+                requireRevision(state, baseRevision)
+                holds.requireKnown()
+                val limit = now.plusDays(MAX_AUDIENCE_DAYS)
+                if (!endsAt.isAfter(now) || endsAt.isAfter(limit)) {
+                    throw ApiException(
+                        HttpStatus.UNPROCESSABLE_ENTITY, "AUDIENCE_END_INVALID",
+                        "The end time of an audience must lie after now and at most $MAX_AUDIENCE_DAYS days away.",
+                        detail = mapOf("ends_at" to endsAt.toString()),
+                    )
+                }
+                store.replaceAudience(app, flag, subjectRef, endsAt, caller.actor, now)
+                store.bumpRevision(app, flag)
+                val response = json.writeValueAsString(readView(existing(app, flag)) + ("audience_count" to 1))
+                Written(
+                    Outcome(HttpStatus.OK, response),
+                    ChangeRow(app, flag, "audience", now, caller, reason, null, 1, state.stage, state.stage, state.revision + 1, key, requestHash, 200, response),
                 )
             }
-            val subjectRef = subjects.ref(user)
-            store.replaceAudience(app, flag, subjectRef, endsAt, caller.actor, now)
-            store.bumpRevision(app, flag)
-            val response =
-                json.writeValueAsString(readView(existing(app, flag)) + ("audience_count" to 1) + ("subject_ref" to HexFormat.of().formatHex(subjectRef)))
-            Written(
-                Outcome(HttpStatus.OK, response),
-                ChangeRow(app, flag, "audience", now, caller, reason, null, 1, state.stage, state.stage, state.revision + 1, key, requestHash, 200, response),
-            )
-        }
+        return outcome.copy(body = withSubjectRef(outcome.body, subjectRef))
     }
+
+    private fun withSubjectRef(body: String, subjectRef: ByteArray): String =
+        json.writeValueAsString((json.readTree(body) as ObjectNode).put("subject_ref", HexFormat.of().formatHex(subjectRef)))
 
     fun advance(caller: Caller, app: String, flag: String, rawBody: String?, idempotencyKey: String?, requestHash: String): Outcome {
         caller.require(Role.PLATFORM_AGENT)
