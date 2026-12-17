@@ -44,10 +44,12 @@ vi.mock("node:fs/promises", async (importOriginal) => {
     chmod: write("chmod"),
     symlink: write("symlink"),
     truncate: write("truncate"),
-    open: (...args: unknown[]) =>
-      /[wa+]/.test(String(args[1] ?? "r"))
+    open: (...args: Parameters<typeof actual.open>) => {
+      const flags = typeof args[1] === "string" ? args[1] : "r";
+      return /[wa+]/.test(flags)
         ? effects.refuse(effects.writes, "open")(...args)
-        : actual.open(...(args as Parameters<typeof actual.open>)),
+        : actual.open(...args);
+    },
   };
 });
 
