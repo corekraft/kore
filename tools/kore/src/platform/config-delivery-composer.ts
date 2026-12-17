@@ -1,5 +1,6 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
+import { featureEnabled, type Environment } from "../config/index.js";
 import { CommandError, type Runner } from "../runtime/index.js";
 
 export const configDeliveryComposerFlag = "config-delivery-composer";
@@ -22,9 +23,8 @@ const unknownCommitOrPath = /invalid object name|does not exist in/;
 
 export interface ComposeInput {
   root: string;
-  environment: string;
+  environment: Pick<Environment, "name" | "features">;
   commit: string;
-  featureOn: boolean;
 }
 
 export interface ComposedFile {
@@ -58,7 +58,7 @@ export async function composeConfigDeliveryFeatures(
   input: ComposeInput,
   runner: Runner,
 ): Promise<ComposedFile | undefined> {
-  if (!input.featureOn) {
+  if (!featureEnabled(input.environment, configDeliveryComposerFlag)) {
     return undefined;
   }
   if (!hexObjectName.test(input.commit)) {
@@ -66,12 +66,13 @@ export async function composeConfigDeliveryFeatures(
       `commit "${input.commit}" is not a hex object name; pass 7 to 40 lowercase hex digits, the name of a commit, then rerun`,
     );
   }
-  if (!environmentCatalog.includes(input.environment)) {
+  const environment = input.environment.name;
+  if (!environmentCatalog.includes(environment)) {
     throw new Error(
-      `environment "${input.environment}" is not in the catalog; use one of ${environmentCatalog.join(", ")}`,
+      `environment "${environment}" is not in the catalog; use one of ${environmentCatalog.join(", ")}`,
     );
   }
-  const file = overlayPath(input.environment);
+  const file = overlayPath(environment);
   let shown: string;
   try {
     const result = await runner.run("git", [

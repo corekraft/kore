@@ -25,14 +25,33 @@ function overlayWith(features: Record<string, boolean>): string {
   return JSON.stringify({ production: false, features });
 }
 
+function environmentNamed(
+  name: string,
+  composerFlag = true,
+): { name: string; features: Record<string, boolean> } {
+  return { name, features: { "config-delivery-composer": composerFlag } };
+}
+
+const nonprod = environmentNamed("nonprod");
+
 beforeEach(() => {
   vi.clearAllMocks();
 });
 
-test("composes nothing and runs no git while config-delivery-composer is off", async () => {
+test("composes nothing and runs no git while config-delivery-composer is off in the environment", async () => {
   const runner = runnerShowing(overlayWith({}));
   const composed = await composeConfigDeliveryFeatures(
-    { root, environment: "nonprod", commit, featureOn: false },
+    { root, environment: environmentNamed("nonprod", false), commit },
+    runner,
+  );
+  expect(composed).toBeUndefined();
+  expect(runner.run).not.toHaveBeenCalled();
+});
+
+test("composes nothing when the environment does not list config-delivery-composer at all", async () => {
+  const runner = runnerShowing(overlayWith({}));
+  const composed = await composeConfigDeliveryFeatures(
+    { root, environment: { name: "nonprod", features: {} }, commit },
     runner,
   );
   expect(composed).toBeUndefined();
@@ -42,7 +61,7 @@ test("composes nothing and runs no git while config-delivery-composer is off", a
 test("reads the overlay at the named commit through git, not from the working tree", async () => {
   const runner = runnerShowing(overlayWith({}));
   await composeConfigDeliveryFeatures(
-    { root, environment: "nonprod", commit, featureOn: true },
+    { root, environment: nonprod, commit },
     runner,
   );
   expect(vi.mocked(runner.run).mock.calls[0]).toEqual([
@@ -56,7 +75,7 @@ test("composes the overlay features into kore-config-delivery/features.json, sor
     overlayWith({ "external-dns": false, "config-delivery-composer": true }),
   );
   const composed = await composeConfigDeliveryFeatures(
-    { root, environment: "nonprod", commit, featureOn: true },
+    { root, environment: nonprod, commit },
     runner,
   );
   expect(composed).toEqual({
@@ -67,11 +86,11 @@ test("composes the overlay features into kore-config-delivery/features.json, sor
 
 test("a changed feature value at the commit changes the composed text", async () => {
   const before = await composeConfigDeliveryFeatures(
-    { root, environment: "nonprod", commit, featureOn: true },
+    { root, environment: nonprod, commit },
     runnerShowing(overlayWith({ "external-dns": false })),
   );
   const after = await composeConfigDeliveryFeatures(
-    { root, environment: "nonprod", commit, featureOn: true },
+    { root, environment: nonprod, commit },
     runnerShowing(overlayWith({ "external-dns": true })),
   );
   expect(after?.text).not.toEqual(before?.text);
@@ -80,11 +99,11 @@ test("a changed feature value at the commit changes the composed text", async ()
 
 test("an overlay that lists its features in another order composes the same bytes", async () => {
   const first = await composeConfigDeliveryFeatures(
-    { root, environment: "nonprod", commit, featureOn: true },
+    { root, environment: nonprod, commit },
     runnerShowing(overlayWith({ a: true, b: false })),
   );
   const second = await composeConfigDeliveryFeatures(
-    { root, environment: "nonprod", commit, featureOn: true },
+    { root, environment: nonprod, commit },
     runnerShowing(overlayWith({ b: false, a: true })),
   );
   expect(second?.text).toEqual(first?.text);
@@ -94,7 +113,7 @@ test("refuses an overlay at the commit that is not JSON-compatible, naming the f
   const runner = runnerShowing("features:\n  a: true\n");
   await expect(
     composeConfigDeliveryFeatures(
-      { root, environment: "nonprod", commit, featureOn: true },
+      { root, environment: nonprod, commit },
       runner,
     ),
   ).rejects.toThrow(
@@ -124,7 +143,7 @@ test("refuses a commit that git cannot find, and puts git's stderr in the messag
   );
   await expect(
     composeConfigDeliveryFeatures(
-      { root, environment: "nonprod", commit, featureOn: true },
+      { root, environment: nonprod, commit },
       runner,
     ),
   ).rejects.toThrow(
@@ -138,7 +157,7 @@ test("refuses a path that git cannot find at the commit, and puts git's stderr i
   );
   await expect(
     composeConfigDeliveryFeatures(
-      { root, environment: "nonprod", commit, featureOn: true },
+      { root, environment: nonprod, commit },
       runner,
     ),
   ).rejects.toThrow(
@@ -153,7 +172,7 @@ test("passes on a git failure that is neither an unknown commit nor a missing pa
   const runner = runnerFailing(failure);
   await expect(
     composeConfigDeliveryFeatures(
-      { root, environment: "nonprod", commit, featureOn: true },
+      { root, environment: nonprod, commit },
       runner,
     ),
   ).rejects.toBe(failure);
@@ -166,7 +185,7 @@ test("passes on a failure to start git, such as a missing git binary", async () 
   const runner = runnerFailing(failure);
   await expect(
     composeConfigDeliveryFeatures(
-      { root, environment: "nonprod", commit, featureOn: true },
+      { root, environment: nonprod, commit },
       runner,
     ),
   ).rejects.toBe(failure);
@@ -176,7 +195,7 @@ test("refuses an overlay with no features map, naming the file and the commit", 
   const runner = runnerShowing(JSON.stringify({ production: false }));
   await expect(
     composeConfigDeliveryFeatures(
-      { root, environment: "nonprod", commit, featureOn: true },
+      { root, environment: nonprod, commit },
       runner,
     ),
   ).rejects.toThrow(
@@ -195,7 +214,7 @@ test.each([
     const runner = runnerShowing(text);
     await expect(
       composeConfigDeliveryFeatures(
-        { root, environment: "nonprod", commit, featureOn: true },
+        { root, environment: nonprod, commit },
         runner,
       ),
     ).rejects.toThrow(
@@ -213,7 +232,7 @@ test.each([
     const runner = runnerShowing(text);
     await expect(
       composeConfigDeliveryFeatures(
-        { root, environment: "nonprod", commit, featureOn: true },
+        { root, environment: nonprod, commit },
         runner,
       ),
     ).rejects.toThrow(
@@ -226,12 +245,7 @@ test("refuses a commit that starts with a dash before git runs", async () => {
   const runner = runnerShowing(overlayWith({}));
   await expect(
     composeConfigDeliveryFeatures(
-      {
-        root,
-        environment: "nonprod",
-        commit: "--output=/tmp/x",
-        featureOn: true,
-      },
+      { root, environment: nonprod, commit: "--output=/tmp/x" },
       runner,
     ),
   ).rejects.toThrow(
@@ -244,7 +258,7 @@ test("refuses a commit name that is not hex, before git runs", async () => {
   const runner = runnerShowing(overlayWith({}));
   await expect(
     composeConfigDeliveryFeatures(
-      { root, environment: "nonprod", commit: "main", featureOn: true },
+      { root, environment: nonprod, commit: "main" },
       runner,
     ),
   ).rejects.toThrow(`commit "main" is not a hex object name`);
@@ -255,12 +269,7 @@ test("refuses an environment outside the catalog before git runs, naming the cat
   const runner = runnerShowing(overlayWith({}));
   await expect(
     composeConfigDeliveryFeatures(
-      {
-        root,
-        environment: "../../etc",
-        commit,
-        featureOn: true,
-      },
+      { root, environment: environmentNamed("../../etc"), commit },
       runner,
     ),
   ).rejects.toThrow(
