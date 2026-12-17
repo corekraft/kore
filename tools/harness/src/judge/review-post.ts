@@ -1,5 +1,6 @@
-import type { PrView } from "./checks.js";
+import type { PrComment, PrView } from "./checks.js";
 import { formatSender, withoutSender, type Sender } from "../sender/index.js";
+import { isListedReviewer } from "./reviewers.js";
 import {
   reviewBody,
   VERDICT_HEAD_LENGTH,
@@ -11,6 +12,7 @@ export interface ReviewRequest {
   findings: readonly string[];
   dryRun: boolean;
   sender: Sender;
+  reviewers?: readonly string[] | undefined;
 }
 
 export interface ReviewPosted {
@@ -37,8 +39,11 @@ export async function postReview(
     count: request.findings.length,
     body,
   };
+  const counts = (account: PrComment): boolean =>
+    request.reviewers === undefined ||
+    isListedReviewer(account, request.reviewers);
   const already = view.comments.some(
-    (c) => withoutSender(c.body).trim() === verdict,
+    (c) => counts(c) && withoutSender(c.body).trim() === verdict,
   );
   if (request.dryRun || already) {
     return { ...summary, posted: false };

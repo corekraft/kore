@@ -95,6 +95,56 @@ describe("postReview posts the formatted verdict once per head", () => {
   });
 });
 
+const REVIEWER = "app/kore-reviewer";
+const bot = (body: string): PrComment => ({
+  body,
+  author: "kore-reviewer[bot]",
+  type: "Bot",
+  appSlug: "kore-reviewer",
+  createdAt: "2026-11-14T10:00:00Z",
+});
+const owner = (body: string): PrComment => ({
+  body,
+  author: "junners",
+  type: "User",
+  createdAt: "2026-11-14T10:00:00Z",
+});
+
+describe("postReview counts only the named Reviewer's verdict as already posted", () => {
+  it("posts again when the same verdict is on the head only from the owner account", async () => {
+    formatter("No violations.");
+    const post = vi.fn<(body: string) => Promise<string>>();
+    post.mockResolvedValue(URL);
+    const done = await postReview(
+      { ...request(), reviewers: [REVIEWER] },
+      view([owner(BODY)]),
+      post,
+    );
+    expect(post).toHaveBeenCalledExactlyOnceWith(SENT);
+    expect(done.posted).toBe(true);
+  });
+
+  it("posts nothing when the named Reviewer already posted the same verdict on the head", async () => {
+    formatter("No violations.");
+    const post = vi.fn<(body: string) => Promise<string>>();
+    const done = await postReview(
+      { ...request(), reviewers: [REVIEWER] },
+      view([owner(BODY), bot(BODY)]),
+      post,
+    );
+    expect(post).not.toHaveBeenCalled();
+    expect(done.posted).toBe(false);
+  });
+
+  it("counts a verdict from any account when no Reviewer is named", async () => {
+    formatter("No violations.");
+    const post = vi.fn<(body: string) => Promise<string>>();
+    const done = await postReview(request(), view([owner(BODY)]), post);
+    expect(post).not.toHaveBeenCalled();
+    expect(done.posted).toBe(false);
+  });
+});
+
 describe("postReview does not post the same verdict twice on a head", () => {
   it("posts nothing when a comment on this head already carries the same body", async () => {
     formatter("No violations.");
