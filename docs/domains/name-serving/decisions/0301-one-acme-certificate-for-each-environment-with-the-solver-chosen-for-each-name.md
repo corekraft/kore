@@ -46,7 +46,7 @@ owner-main decided it under the delegation of the owner on 2026-12-17.
 
 ### Owner of the Certificate
 
-Name serving owns each Certificate and its release. The [Name serving charter](CHARTER.md) gives it that role.
+Name serving owns each Certificate and its release. The [Name serving charter](../CHARTER.md) gives it that role.
 
 The platform owns the certificate of each listener, as [The platform owns the Gateway, its listeners and its certificate; charts own routes only](0133-the-platform-owns-the-gateway-its-listeners-and-its-certificate-charts-own-routes-only.md) says. The merged pull request [docs(name-serving): own the Gateway certificate release, and keep the issuers with Names and certificates](https://github.com/corekraft/kore/pull/6405) divides the work. Names and certificates keeps the issuers, as the [Names and certificates charter](../../names-certificates/CHARTER.md) says.
 
@@ -69,7 +69,7 @@ No live order has tested these rules. The code that copies labels onto an Order 
 - The budget for each environment is one order and at most two retries in 7 days.
 - An environment never makes more than 3 orders for an identical set of names in 7 days. [Let's Encrypt rate limits](https://letsencrypt.org/docs/rate-limits/) allows 5 for one identical set in 7 days. This cap stays below that limit.
 - When an order is Ready, capture its Secret into the store before any other change.
-- The store is the one that [Decision: Which store and restore path keep the wildcard certificates through a wipe, with no new order?](https://github.com/corekraft/kore/issues/6264) chose. It is a SealedSecret file under `infra/environments/<environment>/sealed`.
+- The store is the one that [Decision: Which store and restore path keep the wildcard certificates through a wipe, with no new order?](https://github.com/corekraft/kore/issues/6264) chose.
 - Batch each change to the set of names. Make at most one such change a day.
 - A change to the set of names spends the one order of the environment's 7-day window. It does not spend a retry.
 
@@ -81,7 +81,6 @@ No live order has tested these rules. The code that copies labels onto an Order 
 ### Prod follows
 
 - Prod waits for the recorded outcome on kore-nonprod.
-- Prod changes only through Argo CD. No person converges prod by hand.
 - Prod uses only the production issuer.
 - No kore platform up or hand converge runs on kore-nonprod or kore-prod without the owner's yes.
 
