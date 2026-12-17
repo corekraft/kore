@@ -60,12 +60,12 @@ describe("the Argo CD route decision", () => {
     expect(decision).toMatch(/git revert of the digest pull request/);
   });
 
-  it("names each Application's source by kind, git or an OCI artifact, and defers the kind to the delivery source record", () => {
+  it("names the source of each Application as a signed OCI artifact by digest, rendered by the composing API", () => {
     expect(decision).toMatch(/Source of each Application/);
-    expect(decision).toMatch(/public repository is the source of intent/);
-    expect(decision).toMatch(/git or an OCI artifact/);
-    expect(decision).toMatch(/record on the delivery source of each release/);
-    expect(decision).not.toMatch(/private shadow repository/);
+    expect(decision).toMatch(
+      /signed OCI artifact by digest, rendered by the composing API/,
+    );
+    expect(decision).toMatch(/delivery-source ADR/);
   });
 
   it("sends each prod-path pull request to owner-main with its render diff before merge", () => {
