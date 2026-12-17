@@ -109,11 +109,11 @@ test("refuses with an error naming the signature-and-attestations item when cosi
   ).rejects.toThrow(/signature-and-attestations.*cosign.*ENOENT/);
 });
 
-test("runs no cosign while app-delivery-bump-checklist is off", async () => {
+test("refuses to build the port with an error naming app-delivery-bump-checklist and the item while that flag is off", () => {
   const runner = runnerReplying();
-  await expect(
-    cosignSignaturePort(off, runner, signer).verifySignature(reference),
-  ).rejects.toThrow(/app-delivery-bump-checklist/);
+  expect(() => cosignSignaturePort(off, runner, signer)).toThrow(
+    /app-delivery-bump-checklist.*signature-and-attestations/,
+  );
   expect(runner.run).not.toHaveBeenCalled();
 });
 
