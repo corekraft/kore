@@ -5,14 +5,7 @@
   "x-maxFileBytes": 65536,
   "type": "object",
   "additionalProperties": false,
-  "required": [
-    "schemaVersion",
-    "observedAt",
-    "generatedAt",
-    "services",
-    "plans",
-    "changes"
-  ],
+  "required": ["schemaVersion", "observedAt", "generatedAt", "services", "plans", "changes"],
   "properties": {
     "schemaVersion": { "type": "integer", "enum": [1] },
     "observedAt": { "$ref": "#/$defs/utcDateTime" },
@@ -106,17 +99,7 @@
     "planStep": {
       "type": "object",
       "additionalProperties": false,
-      "required": [
-        "alias",
-        "title",
-        "state",
-        "blockedCause",
-        "replaces",
-        "subjectKey",
-        "lastChange",
-        "link",
-        "proofLink"
-      ],
+      "required": ["alias", "title", "state", "blockedCause", "replaces", "subjectKey", "lastChange", "link", "proofLink"],
       "properties": {
         "alias": { "$ref": "#/$defs/text" },
         "title": { "$ref": "#/$defs/text" },
@@ -171,21 +154,7 @@
     "idea": {
       "type": "object",
       "additionalProperties": false,
-      "required": [
-        "title",
-        "flag",
-        "stage",
-        "state",
-        "blocked",
-        "moneyAsk",
-        "asOf",
-        "subjectKey",
-        "lastChange",
-        "goal",
-        "aliases",
-        "fileGone",
-        "replaces"
-      ],
+      "required": ["title", "flag", "stage", "state", "blocked", "moneyAsk", "asOf", "subjectKey", "lastChange", "goal", "aliases", "fileGone", "replaces"],
       "properties": {
         "title": { "$ref": "#/$defs/text" },
         "flag": { "$ref": "#/$defs/nullableText" },
@@ -195,14 +164,7 @@
         },
         "state": {
           "type": "string",
-          "enum": [
-            "queued",
-            "building",
-            "merged-unproven",
-            "worked",
-            "did-not-work",
-            "unclear"
-          ]
+          "enum": ["queued", "building", "merged-unproven", "worked", "did-not-work", "unclear"]
         },
         "blocked": { "$ref": "#/$defs/blocked" },
         "moneyAsk": { "type": "boolean" },
@@ -247,15 +209,7 @@
     "feature": {
       "type": "object",
       "additionalProperties": false,
-      "required": [
-        "name",
-        "group",
-        "cells",
-        "asOf",
-        "subjectKey",
-        "lastChange",
-        "aliases"
-      ],
+      "required": ["name", "group", "cells", "asOf", "subjectKey", "lastChange", "aliases"],
       "properties": {
         "name": { "$ref": "#/$defs/text" },
         "group": { "$ref": "#/$defs/nullableText" },
@@ -289,14 +243,7 @@
     "uptime": {
       "type": "object",
       "additionalProperties": false,
-      "required": [
-        "state",
-        "lastRecord",
-        "strip",
-        "worstDay",
-        "deploys",
-        "asOf"
-      ],
+      "required": ["state", "lastRecord", "strip", "worstDay", "deploys", "asOf"],
       "properties": {
         "state": {
           "type": "string",
@@ -319,16 +266,8 @@
       "required": ["date", "upMinutes", "downMinutes"],
       "properties": {
         "date": { "$ref": "#/$defs/date" },
-        "upMinutes": {
-          "type": ["integer", "null"],
-          "minimum": 0,
-          "maximum": 1440
-        },
-        "downMinutes": {
-          "type": ["integer", "null"],
-          "minimum": 0,
-          "maximum": 1440
-        }
+        "upMinutes": { "type": ["integer", "null"], "minimum": 0, "maximum": 1440 },
+        "downMinutes": { "type": ["integer", "null"], "minimum": 0, "maximum": 1440 }
       }
     },
     "worstDay": {
