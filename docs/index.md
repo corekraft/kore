@@ -115,12 +115,8 @@ repository root; `mise run kb-check` keeps this list complete.
   harness rewrites what it posts, slices change the old text, then lint
   enforces. Read before writing a reference or working a ticket of the plan.
 - [`infra/plans/23-undercurrent-on-corekraft.md`](../infra/plans/23-undercurrent-on-corekraft.md) —
-  active: one work graph supersedes the Capability Tiers Plan and the
-  Undercurrent Plan; the spine puts Undercurrent on
-  `undercurrent.platform.corekraft.ca` on kore-vps while the other tiers change
-  the platform and the host beside it, and a failed change recovers by revert
-  in at most 5 minutes. Read before picking the next ticket or changing what
-  reaches kore-vps.
+  closed by owner decision of 2026-12-17: the horizon tiers of the vision replace
+  it. Read only as the record of the spine and the old tiers.
 
 ## Decisions
 
