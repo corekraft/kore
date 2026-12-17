@@ -2,7 +2,7 @@
 status: accepted
 summary: A flag service, its own app, holds each app flag's state, stages, holds and history in Postgres tables and answers through an API and OFREP. The state no longer lives in a git file.
 date: 2026-12-16
-last-verified: 2026-12-16
+last-verified: 2026-12-17
 ---
 
 # ADR 0291: Feature flagging is a service with an API and database tables
@@ -10,6 +10,8 @@ last-verified: 2026-12-16
 Source: [Flag Service Plan § Step 0](../../../../infra/plans/25-flag-service.md#step-0-decide-and-prove-the-stack)
 
 Refines: [Live proof gates activation, not merge](../../../decisions/0077-live-proof-gates-activation-not-merge.md)
+
+Refined 2026-12-17 ([Check Keycloak tokens in the flag service and map each client to a role](https://github.com/corekraft/kore/issues/5991)): the refusal codes gain `KEY_SET_UNREACHABLE`, which the service answers with status 503 and `retry` true when it cannot read the key set of the realm.
 
 ## Context
 
@@ -171,6 +173,7 @@ This list is complete for version 1. Every other file links to it.
   - `ROLE_REFUSED`, as the sections above say.
   - `KEY_MISSING` when the call carries no API key.
   - `KEY_UNKNOWN` when the service does not know the API key.
+  - `KEY_SET_UNREACHABLE` when the service cannot read the key set of the realm. It answers 503 with `retry` true.
   - `IDEMPOTENCY_KEY_REQUIRED` when a write has no `Idempotency-Key`.
   - `IDEMPOTENCY_CONFLICT` when the same `Idempotency-Key` comes with a different body.
   - `BODY_INVALID` when the body is not valid JSON.

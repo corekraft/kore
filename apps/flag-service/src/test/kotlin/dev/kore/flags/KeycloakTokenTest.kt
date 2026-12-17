@@ -167,6 +167,7 @@ class KeycloakTokenTest {
 
         assertEquals(503, error.status.value())
         assertEquals("KEY_SET_UNREACHABLE", error.code)
+        assertEquals(true, error.retry)
         assertEquals(true, error.message.contains("flag-service.keycloak-tokens.jwk-set-uri"))
     }
 
