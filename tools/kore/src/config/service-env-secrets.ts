@@ -15,6 +15,16 @@ export interface ServiceEnvSecretInput {
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
+function staysUnder(key: string, prefix: string): boolean {
+  if (!key.startsWith(prefix)) {
+    return false;
+  }
+  return key
+    .slice(prefix.length)
+    .split("/")
+    .every((segment) => segment !== "" && segment !== "." && segment !== "..");
+}
+
 export function serviceEnvSecretErrors(input: ServiceEnvSecretInput): string[] {
   const { file, manifest, secretsFieldOn } = input;
   if (!secretsFieldOn) {
@@ -35,11 +45,11 @@ export function serviceEnvSecretErrors(input: ServiceEnvSecretInput): string[] {
     if (!isRecord(entry) || typeof entry.key !== "string") {
       return [];
     }
-    if (entry.key.startsWith(prefix) && entry.key.length > prefix.length) {
+    if (staysUnder(entry.key, prefix)) {
       return [];
     }
     return [
-      `${file}: spec.envSecrets entry ${String(entry.env)}: the key ${JSON.stringify(entry.key)} must sit under the path of its own service, ${prefix}; rename the key to start with ${prefix}`,
+      `${file}: spec.envSecrets entry ${String(entry.env)}: the key ${JSON.stringify(entry.key)} must sit under the path of its own service, ${prefix}, and name a secret below it with no empty, "." or ".." part; rename the key to start with ${prefix} and drop any such part`,
     ];
   });
 }

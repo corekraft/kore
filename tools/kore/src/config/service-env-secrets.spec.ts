@@ -39,8 +39,34 @@ test("a key outside the path of its own service is refused, and the message name
       secretsFieldOn: true,
     }),
   ).toEqual([
-    `${file}: spec.envSecrets entry LEADS_API_KEY: the key "platform/billing/api-key" must sit under the path of its own service, platform/leads/; rename the key to start with platform/leads/`,
+    `${file}: spec.envSecrets entry LEADS_API_KEY: the key "platform/billing/api-key" must sit under the path of its own service, platform/leads/, and name a secret below it with no empty, "." or ".." part; rename the key to start with platform/leads/ and drop any such part`,
   ]);
+});
+
+test("a key that climbs out of its service path with .. is refused, even though it starts with the service path", () => {
+  expect(
+    serviceEnvSecretErrors({
+      file,
+      manifest: secretsRecord([
+        entry("LEADS_API_KEY", "platform/leads/../billing/api-key"),
+      ]),
+      secretsFieldOn: true,
+    }),
+  ).toHaveLength(1);
+});
+
+test.each([
+  "platform/leads/./api-key",
+  "platform/leads//api-key",
+  "platform/leads/api-key/",
+])("a key with an empty or dot segment, such as %s, is refused", (key) => {
+  expect(
+    serviceEnvSecretErrors({
+      file,
+      manifest: secretsRecord([entry("LEADS_API_KEY", key)]),
+      secretsFieldOn: true,
+    }),
+  ).toHaveLength(1);
 });
 
 test("a key that is the service path with nothing after it is refused", () => {
