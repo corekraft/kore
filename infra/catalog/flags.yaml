@@ -55,7 +55,7 @@
       {
         "name": "managed-empty-target-check",
         "kind": "feature",
-        "applies": ["vps", "nonprod", "prod"]
+        "applies": ["nonprod", "prod"]
       },
       {
         "name": "agentgateway-data-plane-metrics",

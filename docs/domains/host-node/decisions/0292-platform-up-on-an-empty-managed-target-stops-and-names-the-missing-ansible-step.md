@@ -33,5 +33,5 @@ The pinned k3s version is `v1.37.2+k3s1`. It lives in `infra/hosts/vps/roles/k3s
 - Nothing changes while the flag is off. The offline render of `nonprod` and `prod` is byte-identical with and without this change. The run with the flag off reads the cluster exactly as before.
 - The way back is the flag off, or a `git revert` of the change that adds the check. Neither keeps state.
 - The first install on an empty kore-nonprod and an empty kore-prod is a separate step. It is one-way, because kore-prod holds Kore's registry. The owner approves it, as [A first-install change that no flag can hold proves itself on an empty target](../../../decisions/0248-a-first-install-change-that-no-flag-can-hold-proves-itself-on-an-empty-target.md) requires.
-- The vps overlay has the same gap. The flag is off there by absence, and this ADR does not decide when it turns on.
+- The vps overlay has the same gap, and the flag's scope does not cover it yet. The flag's `applies` list names only `nonprod` and `prod`, because the Ansible step this ADR names installs the kore-nonprod and kore-prod VMs. Whether vps gets a step of its own is an open owner decision, and this ADR does not decide it.
 - The host-node charter and glossary name only kore-vps. They do not yet name kore-nonprod, kore-prod or kore-epyc. That update is not part of this ADR.

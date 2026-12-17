@@ -36,7 +36,7 @@ test("with the check on, a managed target that does not answer is refused, and t
   const refusal = assertManagedCluster(nonprod(flagOn), fakeRunner().runner);
   await expect(refusal).rejects.toThrow("ansible-playbook --diff epyc.yaml");
   await expect(refusal).rejects.toThrow("kore-nonprod");
-  await expect(refusal).rejects.toThrow("either empty or unreachable");
+  await expect(refusal).rejects.toThrow("kore could not read kore-nonprod");
 });
 
 test("with the check on, the refusal keeps the read failure as its cause", async () => {

@@ -10,12 +10,11 @@ function emptyTargetRefusal(repository: Repository, cause: unknown): string {
   const { name, kubeContext } = repository.environment;
   const reason = cause instanceof Error ? cause.message : String(cause);
   return [
-    `${kubeContext} does not answer, so it is either empty or unreachable.`,
-    "If it is empty: Ansible owns its VMs and their k3s, and kore never installs them.",
+    `kore could not read ${kubeContext}: ${reason}`,
+    "If the target is empty, Ansible owns its VMs and their k3s, and kore never installs them.",
     "Run `ansible-playbook --diff epyc.yaml` in infra/hosts/vps, then rerun",
     `\`kore platform up --environment ${name}\`.`,
-    "If it is unreachable: check the kube context and the tailnet.",
-    `The read said: ${reason}`,
+    `If the context is unreachable or the credentials fail, check the kube context and the tailnet.`,
   ].join(" ");
 }
 
