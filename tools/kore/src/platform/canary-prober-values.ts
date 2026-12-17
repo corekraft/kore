@@ -1,5 +1,7 @@
 import {
   featureEnabled,
+  localCaConfigMap,
+  platformDnsOn,
   platformPlan,
   type Component,
   type Repository,
@@ -17,6 +19,7 @@ function approvedProberImage(repository: Repository): string | undefined {
 interface ProberValues {
   image: string;
   baseURL: string;
+  localCa?: { configMap: string };
 }
 
 function proberValues(
@@ -36,7 +39,13 @@ function proberValues(
     );
   }
   const { domain } = platformPlan(repository.environment);
-  return { image, baseURL: `https://undercurrent.canary.${domain}/` };
+  return {
+    image,
+    baseURL: `https://undercurrent.canary.${domain}/`,
+    ...(platformDnsOn(repository.environment)
+      ? { localCa: { configMap: localCaConfigMap } }
+      : {}),
+  };
 }
 
 export function canaryProberHelmArgs(

@@ -1,6 +1,7 @@
 import { beforeEach, expect, test, vi } from "vitest";
 import {
   featureEnabled,
+  platformDnsOn,
   platformPlan,
   type PlatformPlan,
   type Repository,
@@ -69,6 +70,27 @@ test("no other component is handed the prober's values", () => {
 });
 
 test("the prober's values document, which Argo CD reads, carries the same approved image and canary page address as the Helm arguments", () => {
+  expect(canaryProberValueText(repository, prober)).toBe(
+    JSON.stringify({
+      image,
+      baseURL: "https://undercurrent.canary.kore.internal/",
+    }),
+  );
+});
+
+test("with platform-dns on, the prober's values document carries the local CA ConfigMap that the Helm path passes, so Argo CD mounts the same CA", () => {
+  vi.mocked(platformDnsOn).mockReturnValue(true);
+  expect(canaryProberValueText(repository, prober)).toBe(
+    JSON.stringify({
+      image,
+      baseURL: "https://undercurrent.canary.kore.internal/",
+      localCa: { configMap: "kore-local-ca" },
+    }),
+  );
+});
+
+test("with platform-dns off, the prober's values document carries no local CA ConfigMap", () => {
+  vi.mocked(platformDnsOn).mockReturnValue(false);
   expect(canaryProberValueText(repository, prober)).toBe(
     JSON.stringify({
       image,
