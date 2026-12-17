@@ -27,8 +27,19 @@ class Callers(
         resources.getResource(location).inputStream.use { stream ->
             val document = Yaml().load<Map<String, Any?>>(stream) ?: emptyMap()
             val listed = (document["rows"] as? List<*>) ?: emptyList<Any>()
-            listed.map { entry ->
+            val built = listed.mapIndexed { index, entry ->
                 val row = entry as Map<*, *>
+                val name = row["actor"]?.toString() ?: "row ${index + 1}"
+                for (field in listOf("actor", "role", "key_sha256")) {
+                    check(row[field] != null) { "roles.yaml row $name has no field $field. Add the field $field." }
+                }
+                val digest = row["key_sha256"].toString()
+                check(digest.length == 64) {
+                    "roles.yaml row $name has a key_sha256 of ${digest.length} characters. Use 64 lower-case hex characters."
+                }
+                check(digest.all { it in '0'..'9' || it in 'a'..'f' }) {
+                    "roles.yaml row $name has a key_sha256 that is not lower-case hex. Use only 0 to 9 and a to f."
+                }
                 val label = row["role"].toString()
                 val actor = row["actor"].toString()
                 val app = row["app"]?.toString()
@@ -40,9 +51,11 @@ class Callers(
                     role = Role.entries.firstOrNull { it.label == label }
                         ?: error("roles.yaml names the unknown role \"$label\"; use one of ${Role.entries.map { it.label }}"),
                     app = app,
-                    keyDigest = hexToBytes(row["key_sha256"].toString()),
+                    keyDigest = hexToBytes(digest),
                 )
             }
+            refuseDuplicateDigests(built)
+            built
         }
 
     fun resolve(authorization: String?): Caller {
@@ -60,6 +73,18 @@ class Callers(
                 "The service has no roles.yaml row for this key. Ask the flag service owner to add the SHA-256 of the key.",
             )
         return Caller(row.actor, row.role, row.app)
+    }
+
+    private fun refuseDuplicateDigests(rows: List<Row>) {
+        val firstByDigest = HashMap<List<Byte>, Row>()
+        for (row in rows) {
+            val key = row.keyDigest.toList()
+            val first = firstByDigest[key]
+            if (first != null) {
+                error("roles.yaml rows ${first.actor} and ${row.actor} have the same key_sha256. Give each row its own key.")
+            }
+            firstByDigest[key] = row
+        }
     }
 
     private fun hexToBytes(hex: String): ByteArray =
