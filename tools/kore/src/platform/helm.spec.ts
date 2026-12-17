@@ -24,7 +24,8 @@ import {
   fakeRunner,
 } from "./platform-support.js";
 
-vi.mock("../config/index.js", () => ({
+vi.mock("../config/index.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../config/index.js")>()),
   absolute: vi.fn(),
   alertEmailHelmArgs: vi.fn(),
   alertForwardingHelmArgs: vi.fn(),
