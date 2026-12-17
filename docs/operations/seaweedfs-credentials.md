@@ -56,6 +56,19 @@ sudo <path to seaweedfs-write-identity.sh> /etc/kore/seaweedfs/write-identity.js
 Never run the helper without the pipe. Without the pipe, it prints the write
 identity on the screen.
 
+If the pipe fails:
+
+- If the helper failed, it left no file. Run the pipe again.
+- If the command failed and the file exists, do not run the helper again. The
+  helper refuses an existing file. Run this line instead:
+
+```sh
+sudo cat /etc/kore/seaweedfs/write-identity.json | kore backup write-credential --environment vps
+```
+
+- The command refuses empty stdin and applies nothing. A helper failure
+  therefore never applies a partial Secret.
+
 The helper is the script
 [seaweedfs-write-identity.sh](../../infra/hosts/vps/roles/seaweedfs/files/seaweedfs-write-identity.sh).
 Do not copy the value into another file, a log or a chat.
