@@ -9,6 +9,7 @@ vi.mock("./flag-activate-owner-stop.js", () => ({
     summary: `${command.summary} under the owner stop`,
   }),
 }));
+vi.mock("./flag-app-command.js", () => ({ flagApp: { summary: "app" } }));
 vi.mock("./flag-audit-command.js", () => ({ audit: { summary: "audit" } }));
 vi.mock("./flag-progress-command.js", () => ({
   progress: { summary: "progress" },
@@ -18,9 +19,10 @@ vi.mock("./flag-retire-command.js", () => ({
 }));
 
 describe("flag command table", () => {
-  it("names the activate, audit, progress and retire commands, each from its own module, with activate under the owner stop", () => {
+  it("names the activate, app, audit, progress and retire commands, each from its own module, with activate under the owner stop", () => {
     expect(flagCommands).toEqual({
       activate: { summary: "activate under the owner stop" },
+      app: { summary: "app" },
       audit: { summary: "audit" },
       progress: { summary: "progress" },
       retire: { summary: "retire" },

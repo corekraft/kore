@@ -124,12 +124,12 @@ The proof of concept code stays in a scratch folder that git ignores. This repos
 - [x] Proof of concept C: the Java OFREP provider 0.0.2 with the Java SDK 1.23.0. The provider keeps no last good answer. A cold start and a stopped service both give off. A wrapper of about 45 lines keeps the last good answer.
 - [x] Record the glossary terms in App flags and Evidence and activation.
 - [ ] Merge the ADR package. It has one new ADR, [Feature flagging is a service with an API and database tables](../../docs/domains/app-flags/decisions/0291-feature-flagging-is-a-service-with-an-api-and-database-tables.md). It also has the rewritten ADRs 0284 to 0290. Dated refinements point the accepted ADRs 0077, 0169, 0173, 0174, 0188, 0213, 0268 and 0242 to the new ADR.
-- [ ] Record the two principles questions in the principles review, and edit no principles file:
+- [x] Record the two principles questions in the principles review, and edit no principles file:
   - The 15 minute last good answer is an exception. The rule is in [Fail closed](../../docs/principles/platform/fail-closed.md): "The feature stays off for a user when Kore cannot read its activation state". The new ADR names it, as that principle allows. If the review refuses the reading, the sentence changes through the review. That needs the owner's yes.
   - "Kore coordinates upstream tools and does not build them again" is no principles sentence. It sits in ADR 0002, the CLI ADR and `classification.yaml`, and all speak of the CLI and infrastructure tools.
 - [ ] If the judge cannot merge the package as one pull request, split it by this order. Merge the parts on the same day.
 - [ ] Name one real Undercurrent feature and its flag. Step 7 uses that flag. Write its name in Step 7 of this plan.
-- [ ] Check the Flyway and Spring licences and the versions and dates of the pins. Record the result in the first issue.
+- [x] Check the Flyway and Spring licences and the versions and dates of the pins. Record the result in the first issue.
 
 Done when:
 
@@ -278,6 +278,7 @@ After this step an app owner can hold the rollout of their own app. An agent can
 - [ ] Add `POST /holds`, `DELETE /holds/{id}`, `retry`, `undo` and `restore`.
 - [ ] Add `POST /apps/{app}/flags/{flag}/import` and `DELETE /subjects/{subject_ref}`, the purge of one subject. Step 12 uses `import`.
 - [ ] Add the harness commands `flag app hold`, `resume`, `retry`, `return`, `undo`, `restore` and `status`. Each calls the service.
+- [ ] Add the harness commands `flag app declare`, `flag app stage-record`, `flag app audience` and `flag app advance`. Each is a thin client of one API call and decides nothing. The service enforces the role, the order, the proof and the hold, never the command. Each command takes a reason and an `Idempotency-Key`, and a stage change also takes `base_revision`. `audience` reads the user reference from stdin, never from an argument, and prints only the keyed reference. A refusal prints the service code and exits non-zero.
 - [ ] Follow the role table of [the flag service decision](../../docs/domains/app-flags/decisions/0291-feature-flagging-is-a-service-with-an-api-and-database-tables.md#who-may-call) for the release of a hold. A lane agent releases only a hold that a lane agent placed. Only an operator releases the hold of an operator. Only the owner's comment ends `hold all`.
 - [ ] Build the `restore` refusals with the codes of [Refusal codes](../../docs/domains/app-flags/decisions/0291-feature-flagging-is-a-service-with-an-api-and-database-tables.md#refusal-codes) in ADR 0291, with the ceiling check and the digest check.
 - [ ] Build `undo` with its five refusals in [Refusal codes](../../docs/domains/app-flags/decisions/0291-feature-flagging-is-a-service-with-an-api-and-database-tables.md#refusal-codes) in ADR 0291. An undo that raises exposure works only while `hold all` stands, and then it gets the `restore` checks.
@@ -316,7 +317,12 @@ After this step the service supports all four stages, and each stage records cou
   - The manual check below 5 treated users.
 - [ ] A stage lasts at least 24 hours and at most 7 days. At 7 days with no decision, the stage does not advance, and the platform agent opens a ticket for the flag owner role.
 - [ ] The platform agent comments the verdict and the record id on the rollout ticket. A ledger event `flag.stage-changed` points to the change row and holds nothing else.
+  - The harness command writes this event, and the service does not. No code reads the event to decide anything. The changes table is the one record of a stage.
+  - The event id derives from the change row id. `return`, `undo` and `restore` write the event the same way.
+  - When the command stops after the service call and before the write, the event is lost. A later write from the history can restore it. A test shows this.
+  - A change made by a plain HTTP client writes no event.
 - [ ] An agent of Evidence and activation files one capability request against Telemetry for the per-user platform source, as What Stays Open says.
+  - [Capability request: a per-user platform source of measures for the treated and control comparison of staged app flags](https://github.com/corekraft/kore/issues/6155)
 
 Done when:
 
@@ -510,4 +516,4 @@ The challenger made eleven side findings. The ADR and this plan answer them:
 - The roles are one list in the ADR. The fail-closed reading is one named exception.
 - The advisor read a Keycloak client in our own realm as no new account. The challenger counted the client secrets and the app keys as issued credentials. The lead decides, and the owner may correct it.
 - The proposed ADRs that the advisors cited as patterns stay named as proposed.
-- Nobody checked the Flyway and Spring licences or the version dates. Step 0 lists the check.
+- The lane checked the Flyway and Spring licences and the version dates. All pins use open source licences. The result is in [the licence comment on the first decision ticket](https://github.com/corekraft/kore/issues/5698#issuecomment-7795240316).

@@ -123,6 +123,14 @@ A trigger refuses UPDATE, DELETE and TRUNCATE on `changes` and `stage_records`. 
 
 The idempotency keys, the request hashes and the stored results live in the rows of `changes`, `stage_records` and `holds`. A stored result holds no subject. A test of the service covers its logs, traces and access logs for a raw subject.
 
+The harness command writes the ledger event `flag.stage-changed`. The service does not write it. The event points to the change row and holds nothing else.
+
+The `changes` table is the one record of a stage. No code reads the event to decide anything. The event id derives from the change row id. `return`, `undo` and `restore` write the event the same way.
+
+When the command stops after the service call and before the write, the event is lost. A later write from the history can restore the event. A test shows this. A change made by a plain HTTP client writes no event. That is a limit of this design.
+
+This is an owner-main reading, not the owner's words.
+
 ### The subject
 
 The app sends the subject identifier as the targeting key and nothing else. The service keeps only a keyed hash of it, with a key that only the service holds.
