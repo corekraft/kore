@@ -25,6 +25,7 @@ export const vpsAppliedFlags = [
   "service-slo-field",
   "service-secrets-field",
   "golden-path-service-env-secrets",
+  "platform-chart-portability",
   "platform-argocd-delivery",
   "suborg-tenancy",
   "suborg-network-policy",

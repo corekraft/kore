@@ -102,6 +102,7 @@
       "platform-shared-gateway": true,
       "golden-path-signin": true,
       "golden-path-signin-after-portal": true,
+      "platform-chart-portability": false,
       "keycloak-public-route": true,
       "external-gateway": true,
       "external-gateway-static-listener": true,

@@ -224,6 +224,14 @@
     },
     {
       "files": [
+        "integration/contracts/kore-api/rebuild-hold-suborg-projects.spec.ts"
+      ],
+      "rules": {
+        "no-restricted-imports": "off"
+      }
+    },
+    {
+      "files": [
         "integration/config/agentgateway-data-plane-rules.spec.ts",
         "integration/config/openbao-flag.spec.ts",
         "integration/config/service-evidence-rules.spec.ts",
@@ -247,7 +255,7 @@
       }
     },
     {
-      "files": ["src/platform/bootstrap.ts"],
+      "files": ["src/platform/bootstrap.ts", "src/platform/status.ts"],
       "rules": {
         "import/max-dependencies": ["error", { "max": 9 }]
       }

@@ -12,7 +12,7 @@ vi.mock("node:fs/promises");
 vi.mock("node:path");
 
 const hint =
-  "move provider names into the environment overlay; applications stay provider-neutral";
+  "move provider names into the environment overlay; Applications use open standards";
 const workload = "/repo/apps/example/charts/workload/templates/deployment.yaml";
 
 function application(

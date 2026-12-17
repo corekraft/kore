@@ -89,6 +89,12 @@ export const domainGuides: Record<DomainName, DomainGuide> = {
       "Records an idea's measured outcome on its record and its issue, and closes the issue once the outcome is recorded.",
     flow: "Run outcome record with the result (confirmed, refuted or inconclusive), its evidence and its summary; it publishes the outcome and closes the issue, and rerunning it with the same flags finishes publishing when a run stopped partway.",
   },
+  secret: {
+    purpose:
+      "Scans a ledger or evidence file for secret values, and reports each one by file and line without showing the value. It runs in audit mode and refuses nothing.",
+    flow: "Run secret scan <file>. Each finding is written to stderr; remove the value from the file, and rotate it if it is live.",
+    seeAlso: ["ste check"],
+  },
   ste: {
     purpose:
       "Checks a spec, a plan or a brief against the ASD-STE100 Simplified Technical English rules that a tool can measure, before it is issued (ADR 0225).",
