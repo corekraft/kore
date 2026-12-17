@@ -70,6 +70,10 @@ spec:
     - group: constraints.gatekeeper.sh
       kind: KorePVCOwnership
     {{- end }}
+    {{- if .Values.listenerSetHostnameOwnership }}
+    - group: constraints.gatekeeper.sh
+      kind: KoreListenerSetHostnameOwnership
+    {{- end }}
   roles:
     - name: operators
       description: Platform operators change and sync the configuration

@@ -75,7 +75,7 @@ _Avoid_: Vault
 **Static seal key** _(proposed)_:
 The 32-byte key that lets vps **OpenBao** unseal itself after a restart. It is
 a root-only file on the node's root filesystem, never on the k3s data volume,
-and the one recorded exception to no plaintext on disk ([The OpenBao static seal key is a recorded exception to no plaintext on disk](decisions/0168-the-openbao-static-seal-key-is-a-recorded-exception-to-no-plaintext-on-disk.md)).
+and one of the recorded exceptions to no plaintext on disk ([The OpenBao static seal key is a recorded exception to no plaintext on disk](decisions/0168-the-openbao-static-seal-key-is-a-recorded-exception-to-no-plaintext-on-disk.md)). The principle [Secrets live only in the secrets store](../../principles/platform/secrets-live-in-the-store.md) lists them all.
 _Avoid_: Unseal key, master key
 
 **Recovery shares** _(proposed)_:
