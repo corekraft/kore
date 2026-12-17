@@ -1,6 +1,8 @@
 import { featureEnabled, type Environment } from "../config/index.js";
-import { checklistItemsOn } from "./bump-checklist-gate.js";
 import type { ChecklistItem, ItemResult } from "./bump-checklist-result.js";
+
+const deliveryFlag = "app-delivery";
+const checklistFlag = "app-delivery-bump-checklist";
 
 export type ChecklistCheck = () => ItemResult | Promise<ItemResult>;
 
@@ -20,7 +22,8 @@ export type BumpDelivery =
 
 function deliveryOn(environment: Pick<Environment, "features">): boolean {
   return (
-    featureEnabled(environment, "app-delivery") && checklistItemsOn(environment)
+    featureEnabled(environment, deliveryFlag) &&
+    featureEnabled(environment, checklistFlag)
   );
 }
 
