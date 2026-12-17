@@ -38,6 +38,7 @@
   "features":
     {
       "config-delivery-composer": false,
+      "keychain-secret-read": false,
       "platform-up-version-fence": false,
       "mirror-legacy-signature": false,
       "judge-queue": false,
