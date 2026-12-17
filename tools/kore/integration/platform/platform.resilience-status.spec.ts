@@ -126,6 +126,7 @@ test("the same status run is fully ready once the controller is back", async () 
       "kore-policy-sync",
       "kore-hostname-ownership",
       "kore-hostname-ownership-listener-sets",
+      "kore-platform-canary",
       "kore-platform-keycloak",
       "kore-platform-backstage",
       "kore-pvc-ownership-templates",

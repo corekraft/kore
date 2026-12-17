@@ -1082,6 +1082,11 @@
         "name": "migration-waits-for-release",
         "kind": "feature",
         "applies": ["nonprod", "prod"]
+      },
+      {
+        "name": "config-delivery-composer",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
       }
     ]
 }

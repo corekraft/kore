@@ -19,7 +19,7 @@ class FlagReader(private val jdbc: JdbcClient) {
                 .query { rs, _ -> rs.getString(1) to rs.getInt(2) }
                 .optional().orElse(null) ?: return null
         val audience =
-            jdbc.sql("SELECT encode(subject_ref, 'hex'), ends_at FROM audiences WHERE app = :app AND flag = :flag")
+            jdbc.sql("SELECT encode(subject_ref, 'hex'), ends_at FROM audiences WHERE app = :app AND flag = :flag AND kind = 'user'")
                 .param("app", app).param("flag", flag)
                 .query { rs, _ -> rs.getString(1) to rs.getTimestamp(2).toInstant() }
                 .list().toMap()
