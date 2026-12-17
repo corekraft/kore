@@ -4,4 +4,5 @@ roles:
   - operator
   - app
   - hold-mirror
+  - reader
 rows: []
