@@ -184,3 +184,40 @@ export function canaryDrillDeps(options: CanaryDrillOptions): CanaryCheckDeps {
     restore: scratchRestore(options),
   };
 }
+
+const REFUSED_HTTP = /HTTP 403\b/;
+
+async function refusedRead(
+  attempt: () => Promise<unknown>,
+  what: string,
+): Promise<void> {
+  try {
+    await attempt();
+  } catch (error) {
+    if (REFUSED_HTTP.test(messageOf(error))) {
+      return;
+    }
+    throw new Error(
+      `the drill could not prove that the read credential is refused for ${what}: ${messageOf(error)}; the refusal must be an HTTP 403 before the drill reads the canary, so nothing was read`,
+      { cause: error },
+    );
+  }
+  throw new Error(
+    `the drill S3 read credential can read ${what}, which is outside the canary prefix: narrow the identity to the canary prefix, then run the drill again; nothing was read`,
+  );
+}
+
+export function outsidePrefixRefusal(
+  storage: CanaryStorage,
+  environment: string,
+): () => Promise<void> {
+  const admin = s3ObjectAdmin(storage);
+  const probe = `${environment}/drill-refusal-probe`;
+  return async () => {
+    await refusedRead(() => admin.get(probe), `the object ${probe}`);
+    await refusedRead(
+      () => admin.list(`${environment}/`),
+      `the listing of ${environment}/`,
+    );
+  };
+}
