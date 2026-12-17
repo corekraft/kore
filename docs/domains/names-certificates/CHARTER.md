@@ -332,13 +332,13 @@ unless it restates a rule cited beside it.
 
 The `owns:` globs above are the claim; the ownership check reads them.
 
-- `infra/charts/platform-certificate/**`: the `kore-local-tls` release, with
-  the in-cluster CA, and the dark ACME issuers, suborg wildcards and foreign
-  certificates. The same chart also renders the platform Gateway's
-  `Certificate`. [The platform owns the Gateway, its listeners and its certificate; charts own routes only](../name-serving/decisions/0133-the-platform-owns-the-gateway-its-listeners-and-its-certificate-charts-own-routes-only.md#decision)
-  says the platform owns that certificate. Name serving's `owns:` does not list
-  that template yet, so the glob stays here until the owners agree. It also
-  covers the issuers, which this domain keeps.
+- `infra/charts/platform-certificate/templates/`: the four issuer templates,
+  `acme-dns01.yaml`, `ca.yaml`, `foreign-certificates.yaml` and
+  `suborg-wildcards.yaml`, which hold the in-cluster CA, the dark ACME issuers,
+  suborg wildcards and foreign certificates. The rest of the chart, including
+  the platform Gateway's `Certificate` in `certificate.yaml`, is Name serving's
+  ([The platform owns the Gateway, its listeners and its certificate; charts own routes only](../name-serving/decisions/0133-the-platform-owns-the-gateway-its-listeners-and-its-certificate-charts-own-routes-only.md#decision)),
+  as Name serving's `owns:` lists it.
 - `infra/charts/platform-dns/**`: the platform DNS and its `coredns-custom`
   rewrite.
 - The cert-manager, external-dns and platform-dns values in the common,

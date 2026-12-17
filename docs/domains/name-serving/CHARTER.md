@@ -336,7 +336,10 @@ The `owns:` globs above are the claim; the ownership check reads them.
   `templates/certificate.yaml` and `templates/suborg-listeners.yaml`: the
   Gateway's certificate and the listeners' certificates. The four issuer
   templates (`acme-dns01.yaml`, `ca.yaml`, `foreign-certificates.yaml` and
-  `suborg-wildcards.yaml`) stay with Names and certificates.
+  `suborg-wildcards.yaml`) stay with Names and certificates. `values.yaml` also
+  holds the issuer settings, which Names and certificates keeps: a change to
+  them comes to that domain as a capability request. The owner has not yet
+  decided whether the file should be split.
 - `infra/charts/golden-path-workload/templates/ingress.yaml` and its golden
   fixture: a service's Gateway and route. The certificate request is in
   `certificate.yaml`, which Names and certificates' owns (#2553).
