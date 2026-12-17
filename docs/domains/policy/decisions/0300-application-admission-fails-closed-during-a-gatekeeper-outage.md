@@ -5,7 +5,7 @@ date: 2026-12-17
 last-verified: 2026-12-17
 ---
 
-# ADR 0297: Application admission fails closed during a Gatekeeper outage
+# ADR 0300: Application admission fails closed during a Gatekeeper outage
 
 Source: [`infra/plans/2-implementation.md` § Platform Bootstrap Completion Gate](../../../../infra/plans/2-implementation.md#platform-bootstrap-completion-gate)
 

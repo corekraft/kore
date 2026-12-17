@@ -1307,7 +1307,7 @@
       "home": "secrets",
       "why": "Application secrets never enter git and reach the platform only through the Secrets product's API.",
     },
-  "0297":
+  "0300":
     {
       "home": "policy",
       "why": "The application admission gate fails closed during a Gatekeeper outage and moves to deny one environment at a time, which Admission policy owns.",
