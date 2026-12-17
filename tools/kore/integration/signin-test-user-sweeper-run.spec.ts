@@ -27,7 +27,11 @@ interface SweepRun {
   status: number | null;
 }
 
-function runSweep(users: string, failFirstDelete = false): SweepRun {
+function runSweep(
+  users: string,
+  failFirstDelete = false,
+  breakAt: "none" | "get" | "date" = "none",
+): SweepRun {
   const dir = mkdtempSync(join(tmpdir(), "sweeper-run-"));
   const log = join(dir, "calls.log");
   const marker = join(dir, "failed-once");
@@ -38,21 +42,25 @@ function runSweep(users: string, failFirstDelete = false): SweepRun {
       "#!/bin/sh",
       `echo "$*" >> ${log}`,
       'case "$*" in',
-      "  *'get users'*) printf '%b' " + JSON.stringify(users) + " ;;",
+      breakAt === "get"
+        ? "  *'get users'*) exit 1 ;;"
+        : "  *'get users'*) printf '%b' " + JSON.stringify(users) + " ;;",
       `  *'delete users'*) if [ "${failFirstDelete ? "1" : "0"}" = "1" ] && [ ! -f ${marker} ]; then touch ${marker}; exit 1; fi ;;`,
       "esac",
     ].join("\n") + "\n",
   );
   writeFileSync(
     join(dir, "date"),
-    [
-      "#!/bin/sh",
-      'case "$*" in',
-      `  *-d*) printf '%s\\n' ${cutoff} ;;`,
-      "  *+%s*) printf '%s\\n' 1797550200 ;;",
-      "  *) printf '%s\\n' 2026-12-17T01:00:00Z ;;",
-      "esac",
-    ].join("\n") + "\n",
+    breakAt === "date"
+      ? "#!/bin/sh\nexit 1\n"
+      : [
+          "#!/bin/sh",
+          'case "$*" in',
+          `  *-d*) printf '%s\\n' ${cutoff} ;;`,
+          "  *+%s*) printf '%s\\n' 1797550200 ;;",
+          "  *) printf '%s\\n' 2026-12-17T01:00:00Z ;;",
+          "esac",
+        ].join("\n") + "\n",
   );
   chmodSync(join(dir, "kubectl"), 0o755);
   chmodSync(join(dir, "date"), 0o755);
@@ -131,5 +139,19 @@ describe("the sweeper waits on no delete, so it needs no get and no watch", () =
     const text = run.calls.join("\n");
     expect(text).not.toMatch(/--wait=true/);
     expect(text).not.toMatch(/--timeout/);
+  });
+});
+
+describe("the sweeper deletes nothing when it cannot list Users or compute the cutoff", () => {
+  it("exits non-zero and makes no delete call when kubectl cannot list the Users", () => {
+    const run = runSweep("old-user|2026-12-17T00:00:00Z", false, "get");
+    expect(run.status).not.toBe(0);
+    expect(run.calls.join("\n")).not.toMatch(/delete/);
+  });
+
+  it("exits non-zero and makes no delete call when date cannot compute the cutoff", () => {
+    const run = runSweep("old-user|2026-12-17T00:00:00Z", false, "date");
+    expect(run.status).not.toBe(0);
+    expect(run.calls.join("\n")).not.toMatch(/delete/);
   });
 });

@@ -12,8 +12,8 @@ data:
     NS={{ .Values.namespace }}
     TTL={{ .Values.ttlSeconds }}
     failed=0
-    cutoff=$(date -u -d @$(( $(date +%s) - TTL )) +%Y-%m-%dT%H:%M:%SZ)
-    users=$(kubectl -n "$NS" get users.user.keycloak.m.crossplane.io -o jsonpath='{range .items[*]}{.metadata.name}{"|"}{.metadata.creationTimestamp}{"\n"}{end}')
+    cutoff=$(date -u -d @$(( $(date +%s) - TTL )) +%Y-%m-%dT%H:%M:%SZ) || { echo 'cannot compute the cutoff'; exit 1; }
+    users=$(kubectl -n "$NS" get users.user.keycloak.m.crossplane.io -o jsonpath='{range .items[*]}{.metadata.name}{"|"}{.metadata.creationTimestamp}{"\n"}{end}') || { echo 'cannot list Users'; exit 1; }
     NL=$(printf '\nx')
     NL=${NL%x}
     IFS=$NL
