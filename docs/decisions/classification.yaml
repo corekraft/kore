@@ -1307,4 +1307,9 @@
       "home": "secrets",
       "why": "Application secrets never enter git and reach the platform only through the Secrets product's API.",
     },
+  "0298":
+    {
+      "home": "evidence-activation",
+      "why": "The judge reads activation evidence on kore-vps through an in-cluster reader with no stored credential, revoked by git.",
+    },
 }
