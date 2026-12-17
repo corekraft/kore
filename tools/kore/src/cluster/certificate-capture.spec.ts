@@ -56,6 +56,21 @@ test("lists each cert-manager TLS Secret with its issuer annotations, names and 
   });
 });
 
+const NOT_A_SECRET_LIST =
+  "the kubectl output is not a Secret list, so no Secret can be listed; run kubectl get secrets -o json and read its output";
+
+test("refuses a list that has no items array", () => {
+  expect(() => certificateSecrets(JSON.stringify({ kind: "Secret" }))).toThrow(
+    NOT_A_SECRET_LIST,
+  );
+});
+
+test("refuses a list whose items are not Secret objects", () => {
+  expect(() =>
+    certificateSecrets(JSON.stringify({ items: ["not-a-secret"] })),
+  ).toThrow(NOT_A_SECRET_LIST);
+});
+
 test("skips the ACME account key Secret by name and says so", () => {
   const accountKey = {
     metadata: { name: "letsencrypt-production-account-key" },

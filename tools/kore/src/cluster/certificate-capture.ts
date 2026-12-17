@@ -76,11 +76,36 @@ function certificateOf(secret: KubeSecret): X509Certificate {
   }
 }
 
+function isKubeSecret(value: unknown): value is KubeSecret {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "metadata" in value &&
+    typeof value.metadata === "object" &&
+    value.metadata !== null &&
+    "name" in value.metadata &&
+    typeof value.metadata.name === "string"
+  );
+}
+
+function kubeSecretItems(list: string): KubeSecret[] {
+  const parsed: unknown = JSON.parse(list);
+  const items =
+    typeof parsed === "object" && parsed !== null && "items" in parsed
+      ? parsed.items
+      : undefined;
+  if (!Array.isArray(items) || !items.every(isKubeSecret)) {
+    throw new Error(
+      "the kubectl output is not a Secret list, so no Secret can be listed; run kubectl get secrets -o json and read its output",
+    );
+  }
+  return items;
+}
+
 export function certificateSecrets(list: string): CertificateSecretList {
   const captured: CertificateSecretRow[] = [];
   const skipped: SkippedSecret[] = [];
-  const items = (JSON.parse(list) as { items: KubeSecret[] }).items;
-  for (const secret of items) {
+  for (const secret of kubeSecretItems(list)) {
     const name = secret.metadata.name;
     if (ACME_ACCOUNT_KEY_SECRETS.includes(name)) {
       skipped.push({
