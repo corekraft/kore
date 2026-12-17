@@ -3,6 +3,7 @@ package dev.kore.flags
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.core.io.ResourceLoader
 import org.springframework.http.HttpStatus
+import org.springframework.security.oauth2.jwt.BadJwtException
 import org.springframework.security.oauth2.jwt.JwtDecoder
 import org.springframework.security.oauth2.jwt.JwtException
 import org.springframework.stereotype.Component
@@ -116,11 +117,18 @@ class Callers(
     private fun callerOfToken(decoder: JwtDecoder, token: String): Caller {
         val jwt = try {
             decoder.decode(token)
-        } catch (refused: JwtException) {
+        } catch (refused: BadJwtException) {
             throw ApiException(
                 HttpStatus.UNAUTHORIZED,
                 "KEY_UNKNOWN",
                 "The token is not valid for the flag service: its signature, its expiry or its issuer fails. Ask the realm for a new token from the issuer in flag-service.keycloak-tokens.issuer.",
+            )
+        } catch (unreadable: JwtException) {
+            throw ApiException(
+                HttpStatus.SERVICE_UNAVAILABLE,
+                "KEY_SET_UNREACHABLE",
+                "The flag service could not read the key set of the realm. Check that flag-service.keycloak-tokens.jwk-set-uri is reachable from the service, then retry.",
+                retry = true,
             )
         }
         val client = jwt.getClaimAsString("azp") ?: jwt.getClaimAsString("client_id")

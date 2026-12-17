@@ -10,6 +10,9 @@ import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import org.springframework.core.io.DefaultResourceLoader
+import org.springframework.security.oauth2.jwt.Jwt
+import org.springframework.security.oauth2.jwt.JwtDecoder
+import org.springframework.security.oauth2.jwt.JwtException
 import org.springframework.security.oauth2.jwt.JwtValidators
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder
 import java.nio.file.Files
@@ -162,6 +165,24 @@ class KeycloakTokenTest {
         val caller = callers().resolve("Bearer $jwt")
 
         assertEquals(Role.HOLD_MIRROR, caller.role)
+    }
+
+    @Test
+    fun `answers 503 and names the key set when the realm key set cannot be read`() {
+        val unreachable = object : JwtDecoder {
+            override fun decode(token: String): Jwt = throw JwtException("Failed to fetch the key set from the realm.")
+        }
+        val roles = directory.resolve("roles.yaml")
+        Files.writeString(roles, ROLES_FILE)
+        val callers = Callers(roles.toUri().toString(), DefaultResourceLoader(), unreachable)
+
+        val error = assertThrows(ApiException::class.java) {
+            callers.resolve("Bearer ${token("flags-hold-mirror")}")
+        }
+
+        assertEquals(503, error.status.value())
+        assertEquals("KEY_SET_UNREACHABLE", error.code)
+        assertEquals(true, error.message.contains("flag-service.keycloak-tokens.jwk-set-uri"))
     }
 
     @Test

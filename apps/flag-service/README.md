@@ -62,7 +62,9 @@ The shipped `clients` list maps four clients:
 
 The service names the caller by its client. It never reads a role from a header, a
 claim or a lane name. A token whose client has no row gives `KEY_UNKNOWN`. A
-`flags-cli` token without the group gives `ROLE_REFUSED`.
+`flags-cli` token without the group gives `ROLE_REFUSED`. A key set that the service
+cannot read gives `KEY_SET_UNREACHABLE` with status 503, which says to check the
+`jwk-set-uri`. That answer means a service fault, not a bad token.
 
 The check is off until `flag-service.keycloak-tokens.enabled` is `true`. Its
 `issuer` and `jwk-set-uri` then need the realm values. With the check off, a token
