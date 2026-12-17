@@ -214,4 +214,43 @@ describe("harness flag app status refuses before any request when its call or it
     expect(found.err()).toContain('No flag app command named "promote".');
     expect(found.err()).toContain("Run `harness flag app --help`");
   });
+
+  it("names status and declare as the commands when no operand is given", async () => {
+    const service = vi.fn();
+    vi.stubGlobal("fetch", service);
+    const found = fakeContext({ options: {} });
+    found.deps.env = CONFIGURED;
+    expect(await flagApp.run(found.context)).toBe(1);
+    expect(service).not.toHaveBeenCalled();
+    expect(found.err()).toContain("`status` and `declare`");
+  });
+});
+
+describe("harness flag app routes declare through the command group, and refuses any other operand", () => {
+  it("routes the declare operand to the declare command, which makes its one PUT and exits 0", async () => {
+    const service = stubFlagService({
+      [`PUT ${FLAG_URL}`]: { status: 200, body: { app: "checkout" } },
+    });
+    vi.stubGlobal("fetch", service);
+    const found = fakeContext({
+      operand: "declare",
+      options: {
+        app: "checkout",
+        flag: "new-cart",
+        source: "service",
+        owner: "checkout-owner",
+        "safety-pattern": "dark-launched",
+        "expires-on": "2027-01-31",
+        digest: "sha256:0a1b2c",
+        reason: "declare the cart flag",
+      },
+    });
+    found.deps.env = CONFIGURED;
+    expect(await flagApp.run(found.context)).toBe(0);
+    expect(service).toHaveBeenCalledTimes(1);
+    expect(service).toHaveBeenCalledWith(
+      FLAG_URL,
+      expect.objectContaining({ method: "PUT" }),
+    );
+  });
 });
