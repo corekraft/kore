@@ -26,15 +26,18 @@ class StubOfrepServer : AutoCloseable {
         server.start()
     }
 
-    fun record(flag: String, status: Int, body: String) {
-        recorded[flag] = Recorded(status, body)
+    fun record(flag: String, status: Int, body: String, delayMillis: Long = 0L) {
+        recorded[flag] = Recorded(status, body, delayMillis)
     }
 
     private fun answer(exchange: HttpExchange) {
         requests.incrementAndGet()
         bodies.add(exchange.requestBody.readBytes().toString(Charsets.UTF_8))
         val flag = exchange.requestURI.path.removePrefix(EVALUATE_PREFIX)
-        val reply = recorded[flag] ?: Recorded(NOT_FOUND, notFound(flag))
+        val reply = recorded[flag] ?: Recorded(NOT_FOUND, notFound(flag), 0L)
+        if (reply.delayMillis > 0) {
+            Thread.sleep(reply.delayMillis)
+        }
         val bytes = reply.body.toByteArray(Charsets.UTF_8)
         exchange.responseHeaders.add("Content-Type", "application/json")
         exchange.sendResponseHeaders(reply.status, bytes.size.toLong())
@@ -45,7 +48,7 @@ class StubOfrepServer : AutoCloseable {
         server.stop(0)
     }
 
-    private data class Recorded(val status: Int, val body: String)
+    private data class Recorded(val status: Int, val body: String, val delayMillis: Long)
 
     companion object {
         const val EVALUATE_PREFIX = "/ofrep/v1/evaluate/flags/"

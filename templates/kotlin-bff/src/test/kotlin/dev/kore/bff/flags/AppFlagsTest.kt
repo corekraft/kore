@@ -1,7 +1,5 @@
 package dev.kore.bff.flags
 
-import dev.openfeature.contrib.providers.ofrep.OfrepProvider
-import dev.openfeature.contrib.providers.ofrep.OfrepProviderOptions
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -12,20 +10,14 @@ class AppFlagsTest {
     private val flag = "golden-path-example-banner"
     private val goodAnswer = "{\"key\":\"$flag\",\"value\":true,\"reason\":\"TARGETING_MATCH\",\"variant\":\"on\",\"metadata\":{}}"
 
-    private fun withStub(block: (StubOfrepServer, AppFlags) -> Unit) {
-        StubOfrepServer().use { stub ->
-            val provider = OfrepProvider.constructProvider(
-                OfrepProviderOptions.builder().baseUrl(stub.baseUrl).build(),
-            )
-            block(stub, AppFlags(provider))
-        }
-    }
-
     @Test
-    fun `a request reads memory and makes no network call to the service`() {
-        withStub { stub, flags ->
+    fun `a read of a known pair makes no network call`() {
+        StubOfrepServer().use { stub ->
             stub.record(flag, 200, goodAnswer)
-            flags.refresh(flag, "user-1")
+            val flags = AppFlags.withOfrep(stub.baseUrl)
+
+            assertTrue(flags.isOn(flag, "user-1"))
+            assertEquals(1, stub.calls)
 
             repeat(100) { assertTrue(flags.isOn(flag, "user-1")) }
 
@@ -34,54 +26,45 @@ class AppFlagsTest {
     }
 
     @Test
-    fun `a cold start reads every flag off until the first good answer`() {
-        withStub { stub, flags ->
-            stub.record(flag, 200, goodAnswer)
+    fun `the first read of a new pair makes one call and answers off when the call times out`() {
+        StubOfrepServer().use { stub ->
+            stub.record(flag, 200, goodAnswer, delayMillis = 1_000L)
+            val flags = AppFlags.withOfrep(stub.baseUrl)
 
             assertFalse(flags.isOn(flag, "user-1"))
-            assertEquals(0, stub.calls)
+            assertEquals(1, stub.calls)
 
-            flags.refresh(flag, "user-1")
+            assertFalse(flags.isOn(flag, "user-1"))
+            assertEquals(1, stub.calls)
+        }
+    }
 
-            assertTrue(flags.isOn(flag, "user-1"))
+    @Test
+    fun `a cold start reads off until the first good answer`() {
+        StubOfrepServer().use { stub ->
+            stub.record(flag, 503, "{}")
+            val flags = AppFlags.withOfrep(stub.baseUrl)
+
+            assertFalse(flags.isOn(flag, "user-1"))
+
+            stub.record(flag, 200, goodAnswer)
+
+            assertTrue(flags.isOn(flag, "user-2"))
         }
     }
 
     @Test
     fun `a flag with no entry reads its default, off`() {
-        withStub { _, flags ->
-            flags.refresh(flag, "user-1")
-
-            assertFalse(flags.isOn(flag, "user-1"))
+        StubOfrepServer().use { stub ->
+            assertFalse(AppFlags.withOfrep(stub.baseUrl).isOn(flag, "user-1"))
         }
     }
 
     @Test
-    fun `a failed refresh keeps the flag off`() {
-        withStub { stub, flags ->
-            stub.record(flag, 503, "{}")
-            flags.refresh(flag, "user-1")
-
-            assertFalse(flags.isOn(flag, "user-1"))
-        }
-    }
-
-    @Test
-    fun `an answer for one user reads for that user only`() {
-        withStub { stub, flags ->
+    fun `a first read sends the targeting key and no other field`() {
+        StubOfrepServer().use { stub ->
             stub.record(flag, 200, goodAnswer)
-            flags.refresh(flag, "user-1")
-
-            assertTrue(flags.isOn(flag, "user-1"))
-            assertFalse(flags.isOn(flag, "user-2"))
-        }
-    }
-
-    @Test
-    fun `a refresh sends the targeting key and no other field`() {
-        withStub { stub, flags ->
-            stub.record(flag, 200, goodAnswer)
-            flags.refresh(flag, "user-1")
+            AppFlags.withOfrep(stub.baseUrl).isOn(flag, "user-1")
 
             val sent = ObjectMapper().readTree(stub.sentBodies.single())
 
