@@ -1,8 +1,15 @@
+import { featureEnabled, type Environment } from "../config/index.js";
 import { failed, passed, type ItemResult } from "./bump-checklist-result.js";
 
 export interface SignaturePort {
   verifySignature(reference: string): Promise<boolean>;
   verifyAttestation(reference: string, type: string): Promise<boolean>;
+}
+
+export function signatureChecksOn(
+  environment: Pick<Environment, "features">,
+): boolean {
+  return featureEnabled(environment, "app-delivery-bump-checklist");
 }
 
 export const signatureAttestationTypes = [

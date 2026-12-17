@@ -2,6 +2,7 @@ import { expect, test, vi } from "vitest";
 import {
   checkSignatureAndAttestations,
   signatureAttestationTypes,
+  signatureChecksOn,
   type SignaturePort,
 } from "./bump-checklist-signature.js";
 
@@ -56,4 +57,14 @@ test("signature-and-attestations keeps the pull request open and names each atte
     pullRequest: "open",
     reason: expect.stringContaining(failing),
   });
+});
+
+test("signatureChecksOn is true only while app-delivery-bump-checklist is on, so the signature checks run only behind the flag", () => {
+  expect(
+    signatureChecksOn({ features: { "app-delivery-bump-checklist": true } }),
+  ).toBe(true);
+  expect(
+    signatureChecksOn({ features: { "app-delivery-bump-checklist": false } }),
+  ).toBe(false);
+  expect(signatureChecksOn({})).toBe(false);
 });

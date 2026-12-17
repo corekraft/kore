@@ -9,7 +9,10 @@ export { checkDigestNotRejected } from "./bump-checklist-digest-not-rejected.js"
 export { checkFlagsDefaultOff } from "./bump-checklist-flags-default-off.js";
 export { checkRegistryHoldsDigest } from "./bump-checklist-registry-holds-digest.js";
 export { checkSafetyPattern } from "./bump-checklist-safety-pattern.js";
-export { checkSignatureAndAttestations } from "./bump-checklist-signature.js";
+export {
+  checkSignatureAndAttestations,
+  signatureChecksOn,
+} from "./bump-checklist-signature.js";
 export type { RegistryPort } from "./bump-checklist-registry-holds-digest.js";
 export type { SignaturePort } from "./bump-checklist-signature.js";
 export { checkSignerTrusted } from "./bump-checklist-signer-trusted.js";
