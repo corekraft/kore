@@ -80,6 +80,7 @@
       "service-slo-field": false,
       "service-secrets-field": false,
       "golden-path-service-env-secrets": false,
+      "platform-chart-portability": false,
       "platform-argocd-delivery": true,
       "undercurrent-delivery": true,
       "suborg-tenancy": false,
