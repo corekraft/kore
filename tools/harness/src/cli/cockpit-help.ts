@@ -12,7 +12,7 @@ export const publishHelp: CommandHelp = {
     "tiles-url":
       "Checks this tiles route from outside, with three tries and a five second timeout per try. The check passes on HTTP 200 with a numeric seq. Its field goes into the uptime of the undercurrent service, under the environment named by --environment, in the same snapshot. A failed check posts a down field and prints the problem of the last try to stderr; it never stops the post.",
     environment:
-      "The environment name that the tiles check is filed under, such as nonprod. Required with --tiles-url.",
+      "The environment name that the tiles check is filed under, such as kore-nonprod. Required with --tiles-url.",
   },
   examples: [
     {
@@ -22,9 +22,9 @@ export const publishHelp: CommandHelp = {
     },
     {
       command:
-        "harness cockpit publish --environment nonprod --tiles-url https://undercurrent.platform.nonprod.corekraft.ca/api/tiles",
+        "harness cockpit publish --environment kore-nonprod --tiles-url https://undercurrent.platform.nonprod.corekraft.ca/api/tiles",
       shows:
-        "the snapshot posted once, with the nonprod tiles field under the undercurrent service's uptime",
+        "the snapshot posted once, with the kore-nonprod tiles field under the undercurrent service's uptime",
     },
   ],
   exits: [

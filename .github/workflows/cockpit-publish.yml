@@ -43,4 +43,4 @@ jobs:
       - name: Post the cockpit snapshot
         env:
           COCKPIT_PUBLISH: "1"
-        run: node skills/bin/harness.mjs cockpit publish --environment nonprod --tiles-url https://undercurrent.platform.nonprod.corekraft.ca/api/tiles
+        run: node skills/bin/harness.mjs cockpit publish --environment kore-nonprod --tiles-url https://undercurrent.platform.nonprod.corekraft.ca/api/tiles

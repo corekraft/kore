@@ -90,10 +90,20 @@ describe("the cockpit publish workflow posts one snapshot that carries the tiles
     );
   });
 
-  it("runs the publish command with the nonprod environment and its tiles route", () => {
+  it("runs the publish command with the kore-nonprod environment and its tiles route", () => {
     expect(STEPS).toMatch(
-      /run: node skills\/bin\/harness\.mjs cockpit publish --environment nonprod --tiles-url https:\/\/undercurrent\.platform\.nonprod\.corekraft\.ca\/api\/tiles$/m,
+      /run: node skills\/bin\/harness\.mjs cockpit publish --environment kore-nonprod --tiles-url https:\/\/undercurrent\.platform\.nonprod\.corekraft\.ca\/api\/tiles$/m,
     );
+  });
+
+  it("names the environment the snapshot contract fixtures use", () => {
+    const fixture = readFileSync(
+      join(import.meta.dirname, "fixtures/prod-down.json"),
+      "utf8",
+    );
+    const name = /--environment (\S+)/.exec(STEPS)?.[1];
+    expect(name).toBe("kore-nonprod");
+    expect(fixture).toContain(`"${name}"`);
   });
 
   it("runs no second uptime step, so the uptime field posts only inside the snapshot", () => {
