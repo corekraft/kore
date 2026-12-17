@@ -23,6 +23,7 @@ class AppFlagsKeyTest {
     private val targetingKey = "subject-5e1d-never-log-me"
     private val start: Instant = Instant.parse("2026-12-17T00:00:00Z")
     private val unavailable503 = "Unknown error while retrieving flag: $flag, status code: 503"
+    private val logMessage = "A log line holds the targeting key. Log the trace_id only."
 
     @Test
     fun `no log line holds the targeting key on an answered read or a refresh`() {
@@ -34,7 +35,7 @@ class AppFlagsKeyTest {
             flags.isOn(flag, targetingKey)
         }
 
-        assertFalse(logged.contains(targetingKey), "a log line holds the targeting key")
+        assertFalse(logged.contains(targetingKey), logMessage)
     }
 
     @Test
@@ -47,7 +48,7 @@ class AppFlagsKeyTest {
             flags.isOn(flag, targetingKey)
         }
 
-        assertFalse(logged.contains(targetingKey), "a log line holds the targeting key")
+        assertFalse(logged.contains(targetingKey), logMessage)
     }
 
     @Test
@@ -60,7 +61,7 @@ class AppFlagsKeyTest {
             flags.isOn(flag, targetingKey)
         }
 
-        assertFalse(printed.contains(targetingKey), "a console line holds the targeting key")
+        assertFalse(printed.contains(targetingKey), "A console line holds the targeting key. Print the flag name and the trace_id only.")
     }
 
     @Test
@@ -80,7 +81,7 @@ class AppFlagsKeyTest {
             listOf(meter.id.name) + meter.id.tags.flatMap { listOf(it.key, it.value) }
         }
 
-        assertFalse(labels.any { it.contains(targetingKey) }, "a metric label holds the targeting key")
+        assertFalse(labels.any { it.contains(targetingKey) }, "A metric label holds the targeting key. Name the metric with the flag name only.")
     }
 
     @Test
@@ -90,7 +91,7 @@ class AppFlagsKeyTest {
 
         val store = answerStore(flags).toString()
 
-        assertFalse(store.contains(targetingKey), "the answer store prints the targeting key")
+        assertFalse(store.contains(targetingKey), "The answer store prints the targeting key. Make Answer.toString leave the targeting key out.")
     }
 
     private fun logLines(block: () -> Unit): String {
