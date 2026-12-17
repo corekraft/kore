@@ -18,6 +18,14 @@ export type { SignaturePort } from "./bump-checklist-signature.js";
 export { checkSignerTrusted } from "./bump-checklist-signer-trusted.js";
 export { checkVersionGreater } from "./bump-checklist-version-greater.js";
 export { runChecklistItem } from "./bump-checklist-run.js";
+export { harnessMergeCommand } from "./bump-checklist-merge-command.js";
+export { mergeBumpWhenItemsPass } from "./bump-checklist-merge.js";
+export type {
+  BumpDelivery,
+  ChecklistCheck,
+  ChecklistChecks,
+  MergeCommandPort,
+} from "./bump-checklist-merge.js";
 export type { ChecklistItem, ItemResult } from "./bump-checklist-result.js";
 export type {
   DeployedRecord,
