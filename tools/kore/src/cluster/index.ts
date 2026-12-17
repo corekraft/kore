@@ -58,8 +58,8 @@ export type { BackupManifest } from "./backup-manifest.js";
 export type { BackupObject, BackupTarget } from "./backup-layout.js";
 export {
   ACCESS_KEY_ID,
-  SECRET_ACCESS_KEY,
   credentialFromDocument,
+  SECRET_ACCESS_KEY,
 } from "./backup-credentials.js";
 export type { CredentialDocument } from "./backup-credentials.js";
 export {
