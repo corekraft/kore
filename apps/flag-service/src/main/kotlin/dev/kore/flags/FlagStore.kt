@@ -44,12 +44,12 @@ class FlagStore(private val jdbc: JdbcClient) {
 
     fun insert(state: FlagState, at: OffsetDateTime) {
         jdbc.sql(
-            "INSERT INTO flags (app, flag, kind, source, owner, safety_pattern, expires_on, digest, stage, revision, declared_at) " +
-                "VALUES (:app, :flag, :kind, :source, :owner, :pattern, :expires, :digest, 0, 1, :at)",
+            "INSERT INTO flags (app, flag, kind, source, owner, safety_pattern, expires_on, digest, stage, revision, declared_at, stage_clock_starts_at) " +
+                "VALUES (:app, :flag, :kind, :source, :owner, :pattern, :expires, :digest, 0, 1, :at, :clock)",
         )
             .param("app", state.app).param("flag", state.flag).param("kind", state.kind).param("source", state.source).param("owner", state.owner)
             .param("pattern", state.safetyPattern).param("expires", state.expiresOn).param("digest", state.digest)
-            .param("at", at)
+            .param("at", at).param("clock", state.stageClockStartsAt)
             .update()
     }
 
