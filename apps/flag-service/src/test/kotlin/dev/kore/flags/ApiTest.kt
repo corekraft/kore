@@ -15,6 +15,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders
 import org.springframework.web.context.WebApplicationContext
 import java.nio.file.Files
 import java.security.MessageDigest
+import java.time.Duration
 import java.util.UUID
 
 @SpringBootTest(properties = ["flag-service.hold-gate=none-built"])
@@ -54,6 +55,8 @@ abstract class ApiTest {
         if (body != null) builder.contentType(MediaType.APPLICATION_JSON).content(body)
         return mockMvc.perform(builder).andReturn()
     }
+
+    protected fun passTheStageMinimum() = clock.advance(Duration.ofHours(24).plusSeconds(FlagService.READ_LAG_SECONDS))
 
     @AfterEach
     fun resetClock() {

@@ -12,6 +12,7 @@ class ListTest : ApiTest() {
         declareFlag("screen")
         declareFlag("tray")
         declareFlag("pump", app = other)
+        passTheStageMinimum()
         check(nameUser("screen", "user-a", 1).status() == 200)
         check(advance("screen", 2).status() == 200)
 
@@ -20,7 +21,7 @@ class ListTest : ApiTest() {
 
         assertEquals(200, result.status())
         assertEquals(
-            listOf(listOf("screen", 3, true), listOf("tray", 1, false)),
+            listOf(listOf("screen", 3, true), listOf("tray", 1, true)),
             flags.map { listOf(it.path("flag").stringValue(), it.path("revision").asInt(), !it.path("clock_starts_at").isNull) },
         )
         assertEquals(false, result.text().contains("pump"))

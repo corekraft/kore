@@ -53,7 +53,7 @@ class FlagService(
                     detail = mapOf("app" to app, "flag" to flag),
                 )
             }
-            store.insert(state, now)
+            store.insert(state.copy(stageClockStartsAt = now.plusSeconds(READ_LAG_SECONDS)), now)
             val response = json.writeValueAsString(state.view())
             Written(
                 Outcome(HttpStatus.CREATED, response),
@@ -156,6 +156,13 @@ class FlagService(
         }
     }
 
+    private fun refuseHeld(code: String, scope: String, hold: PlacedHold): Nothing =
+        throw ApiException(
+            HttpStatus.CONFLICT, code,
+            "The $scope is on hold, placed by the role ${hold.role}. Ask that role to release hold ${hold.id}, or send DELETE /api/v1/holds/${hold.id} with a role that may release it. A return still works.",
+            detail = mapOf("hold_id" to hold.id, "placed_by_role" to hold.role),
+        )
+
     private fun holdNotFound(holdId: Long) =
         ApiException(
             HttpStatus.NOT_FOUND, "HOLD_NOT_FOUND",
@@ -221,6 +228,8 @@ class FlagService(
                     detail = mapOf("stage" to state.stage, "to_stage" to toStage),
                 )
             }
+            log.standingHoldOn(app, flag)?.let { refuseHeld("HOLD_FLAG", "flag $app/$flag", it) }
+            log.standingHoldOn(app, APP_HOLD_FLAG)?.let { refuseHeld("HOLD_APP", "app $app", it) }
             holds.requireKnown()
             val proof = proofOf(body.path("proof"))
             if (proof.digest != state.digest) {
@@ -237,6 +246,7 @@ class FlagService(
                     detail = mapOf("source" to proof.source),
                 )
             }
+            requireStageRun(state, now)
             val audience = store.liveAudienceCount(app, flag, now)
             if (audience == 0) {
                 throw ApiException(
@@ -341,6 +351,29 @@ class FlagService(
         }
     }
 
+    private fun requireStageRun(state: FlagState, now: OffsetDateTime) {
+        val startedAt = state.stageClockStartsAt
+        if (startedAt == null) {
+            throw ApiException(
+                HttpStatus.UNPROCESSABLE_ENTITY, "STAGE_TOO_SHORT",
+                "The stage clock of the flag ${state.app}/${state.flag} never started, so the service cannot show that stage ${state.stage} lasted $MIN_STAGE_HOURS hours. Ask the platform owner to start the stage clock of this flag.",
+                detail = mapOf("stage" to state.stage, "clock_starts_at" to null),
+            )
+        }
+        val earliest = startedAt.plusHours(MIN_STAGE_HOURS)
+        if (now.isBefore(earliest)) {
+            throw ApiException(
+                HttpStatus.UNPROCESSABLE_ENTITY, "STAGE_TOO_SHORT",
+                "Stage ${state.stage} of the flag ${state.app}/${state.flag} lasts at least $MIN_STAGE_HOURS hours. Its clock started at ${startedAt.toInstant()}, so it may advance at ${earliest.toInstant()}. Send the call again after that time.",
+                detail = mapOf(
+                    "stage" to state.stage,
+                    "clock_starts_at" to startedAt.toInstant().toString(),
+                    "earliest_advance_at" to earliest.toInstant().toString(),
+                ),
+            )
+        }
+    }
+
     private fun requireRevision(state: FlagState, base: Long) {
         if (state.revision != base) {
             throw ApiException(
@@ -373,6 +406,7 @@ class FlagService(
     companion object {
         const val READ_LAG_SECONDS = 30L
         const val MAX_AUDIENCE_DAYS = 30L
+        const val MIN_STAGE_HOURS = 24L
         const val MAX_STAGE = 1
     }
 
