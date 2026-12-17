@@ -66,7 +66,7 @@ spec:
       namespace: kore-system
       sectionName: http
   rules:
-{{- if .Values.appliedRevision }}
+{{- if and .Values.appliedRevision (index (.Values.features | default dict) "applied-revision-header") }}
     - matches:
         - path: {type: Exact, value: /kore-applied-revision}
       filters:
