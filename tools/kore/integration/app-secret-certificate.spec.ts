@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { afterEach, beforeEach, expect, test } from "vitest";
-import { assertCurrentCertificate } from "../src/security/app-secret-certificate.js";
+import { assertCurrentCertificate } from "../src/security/index.js";
 
 const run = promisify(execFile);
 const day = 24 * 60 * 60 * 1000;

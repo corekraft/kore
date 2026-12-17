@@ -6,6 +6,10 @@ export {
   trustIssuer,
 } from "./trust.js";
 export { writeAppSecret } from "./app-secret.js";
+export {
+  assertCurrentCertificate,
+  controllerCertificatePath,
+} from "./app-secret-certificate.js";
 export { applySmtpCredentials, parseSmtpCredentials } from "./smtp-secret.js";
 export {
   activeTokenConsumers,
