@@ -154,8 +154,12 @@ function jobInputErrors(repository: Repository): string[] {
   const recipients = (sopsRecipients ?? []).filter((entry) => entry !== "");
   const errors: string[] = [];
   if (recipients.length !== 2) {
+    const notSet =
+      recipients.length < 2
+        ? "the recovery recipient is not set in .sops.yaml. "
+        : "";
     errors.push(
-      `recipients must list two public age recipients for ${environment.name}, the vps recipient and the recovery recipient, and .sops.yaml lists ${recipients.length}: add the owner's recovery public recipient to that creation rule (ADR 0155)`,
+      `${notSet}recipients must list two public age recipients for ${environment.name}, the vps recipient and the recovery recipient, and .sops.yaml lists ${recipients.length}: add the owner's recovery public recipient to that creation rule (ADR 0155)`,
     );
   } else if (recipients[0] === recipients[1]) {
     errors.push(

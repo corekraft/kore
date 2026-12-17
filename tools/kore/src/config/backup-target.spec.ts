@@ -229,6 +229,16 @@ test("with database-backups on, validate refuses two identical recipients by nam
   expect(errors.join("\n")).toContain("list the same recipient twice");
 });
 
+test("with database-backups on, validate says the recovery recipient is not set when .sops.yaml lists only the vps recipient, or none", () => {
+  const notSet = "the recovery recipient is not set";
+  expect(backupTargetErrors(jobRepository([RECIPIENT])).join("\n")).toContain(
+    notSet,
+  );
+  expect(backupTargetErrors(jobRepository(undefined)).join("\n")).toContain(
+    notSet,
+  );
+});
+
 test("with database-backups on, validate refuses a kore-backup image that is not pinned by digest, by name", () => {
   const errors = backupTargetErrors(
     jobRepository([RECIPIENT, `age1${"r".repeat(58)}`], {
