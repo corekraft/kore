@@ -285,6 +285,14 @@
         "requires": ["acme-dns01"]
       },
       {
+        "name": "acme-one-certificate",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
+        "requires": ["acme-dns01", "acme-issuers"],
+        "notApplicable": ["local", "vps", "managed-example"],
+        "reason": "acme-one-certificate acts only on nonprod and prod; local, vps and managed-example keep the key false."
+      },
+      {
         "name": "database-routes",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example"],

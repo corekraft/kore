@@ -105,6 +105,10 @@ run = "KOTLIN_BFF_POSTGRES_TESTS=true mise exec java@temurin-21.0.13.1+2.0.LTS g
 description = "Lint each kotlin-bff migration with squawk at the pinned version. Every migration skips require-timeout-settings, because the migrate command's initSql sets lock_timeout and statement_timeout on each connection, so no migration file needs a SET line. V1 also skips the column type rules its Spring Session columns trip"
 run = 'mise install -q npm:squawk-cli && for m in templates/kotlin-bff/src/main/resources/db/migration/*.sql; do case "$m" in *V1__create_session_tables.sql) x="--exclude require-timeout-settings,ban-char-field,prefer-bigint-over-int,prefer-text-field";; *) x="--exclude require-timeout-settings";; esac; mise exec -- squawk $x "$m" || exit 1; done'
 
+[tasks.test-integration-acme-one-certificate]
+description = "Run the flag manifest spec of acme-one-certificate alone: it is declared off in every overlay, requires acme-dns01 and acme-issuers, applies to nonprod and prod, and is refused on in vps. No cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/config/flag-manifest-acme-one-certificate.spec.ts"
+
 [tasks.test-integration-service-env-secrets]
 description = "Run the integration spec of the golden-path-service-env-secrets flag alone: the ApplicationSet passes envSecrets only with the flag on, and the workload renders one ExternalSecret and one secretKeyRef per entry and refuses a key outside its service path. Renders with helm, no cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/golden-path-service-env-secrets-chart.spec.ts"
