@@ -32,48 +32,13 @@ data:
           - valueSecretRef:
               name: signin-test-password
               key: password
-  secret.yaml: |
-    apiVersion: generators.external-secrets.io/v1alpha1
-    kind: Password
-    metadata:
-      name: signin-test-password
-      namespace: {{ .Values.namespace }}
-    spec:
-      length: 48
-      digits: 12
-      symbols: 0
-      allowRepeat: true
-    ---
-    apiVersion: external-secrets.io/v1
-    kind: ExternalSecret
-    metadata:
-      name: signin-test-password
-      namespace: {{ .Values.namespace }}
-      annotations:
-        kore-test-ends-at: "__ENDS_AT__"
-    spec:
-      refreshInterval: "0"
-      dataFrom:
-        - sourceRef:
-            generatorRef:
-              apiVersion: generators.external-secrets.io/v1alpha1
-              kind: Password
-              name: signin-test-password
-      target:
-        name: signin-test-password
-        creationPolicy: Owner
-        template:
-          type: Opaque
-          data:
-            password: "{{ "{{ .password }}" }}"
   check.sh: |
     #!/bin/sh
     set -u
     NS={{ .Values.namespace }}
     cleanup() {
       kubectl -n "$NS" delete users.user.keycloak.m.crossplane.io signin-check-proof --ignore-not-found --wait=true --timeout=300s
-      kubectl -n "$NS" delete externalsecrets.external-secrets.io signin-test-password --ignore-not-found --wait=true --timeout=300s
-      kubectl -n "$NS" delete passwords.generators.external-secrets.io signin-test-password --ignore-not-found
+      kubectl -n "$NS" delete secret signin-test-password --ignore-not-found
     }
     trap cleanup EXIT
     kubectl -n "$NS" delete users.user.keycloak.m.crossplane.io signin-check-proof --ignore-not-found --wait=true --timeout=300s
@@ -103,22 +68,15 @@ data:
     cleanup_failed() {
       rc=$?
       if [ "$rc" -ne 0 ]; then
-        kubectl -n "$NS" delete externalsecrets.external-secrets.io signin-test-password --ignore-not-found --wait=true --timeout=300s
-        kubectl -n "$NS" delete passwords.generators.external-secrets.io signin-test-password --ignore-not-found
+        kubectl -n "$NS" delete secret signin-test-password --ignore-not-found
       fi
     }
     trap cleanup_failed EXIT
-    kubectl -n "$NS" delete externalsecrets.external-secrets.io signin-test-password --ignore-not-found --wait=true --timeout=300s
-    kubectl -n "$NS" delete passwords.generators.external-secrets.io signin-test-password --ignore-not-found
-    ends=$(date -u -d @$(( $(date +%s) + {{ .Values.ttlSeconds }} )) +%Y-%m-%dT%H:%M:%SZ)
-    sed "s/__ENDS_AT__/$ends/" /manifest/secret.yaml | kubectl -n "$NS" create -f - || exit 1
-    i=0
-    until kubectl -n "$NS" get secret signin-test-password >/dev/null 2>&1; do
-      i=$((i + 1))
-      if [ "$i" -gt 60 ]; then
-        echo "the password Secret signin-test-password was not created in time"
-        exit 1
-      fi
-      sleep 5
-    done
+    pw=$(head -c 4096 /dev/urandom | tr -dc 'A-Za-z0-9' | head -c 40)
+    if [ "$(printf '%s' "$pw" | wc -c)" -lt 32 ]; then
+      echo "the system random source gave fewer than 32 characters; no Secret is made"
+      exit 1
+    fi
+    printf 'apiVersion: v1\nkind: Secret\nmetadata:\n  name: signin-test-password\n  namespace: %s\ntype: Opaque\nstringData:\n  password: %s\n' "$NS" "$pw" | kubectl -n "$NS" create -f - || exit 1
+    unset pw
 {{- end }}

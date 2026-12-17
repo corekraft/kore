@@ -19,21 +19,9 @@ data:
           if [ "$older" = "$ends" ] && [ "$ends" != "$now" ]; then
             echo "removing $name: end time passed"
             kubectl -n "$NS" delete users.user.keycloak.m.crossplane.io "$name" --wait=true --timeout=300s
+            kubectl -n "$NS" delete secret signin-test-password --ignore-not-found
           else
             echo "keeping $name: end time not yet passed"
-          fi
-        done
-    kubectl -n "$NS" get externalsecrets.external-secrets.io \
-      -o jsonpath='{range .items[*]}{.metadata.name}{" "}{.metadata.annotations.kore-test-ends-at}{"\n"}{end}' \
-      | while read -r name ends; do
-          [ -n "${ends:-}" ] || continue
-          older=$(printf '%s\n%s\n' "$ends" "$now" | sort | head -1)
-          if [ "$older" = "$ends" ] && [ "$ends" != "$now" ]; then
-            echo "removing the password Secret of $name: end time passed"
-            kubectl -n "$NS" delete externalsecrets.external-secrets.io "$name" --wait=true --timeout=300s
-            kubectl -n "$NS" delete passwords.generators.external-secrets.io "$name" --ignore-not-found
-          else
-            echo "keeping the password Secret of $name: end time not yet passed"
           fi
         done
 ---
@@ -52,7 +40,7 @@ spec:
       activeDeadlineSeconds: 300
       template:
         spec:
-          serviceAccountName: signin-test-job
+          serviceAccountName: signin-test-sweeper
           restartPolicy: Never
           securityContext:
             runAsNonRoot: true

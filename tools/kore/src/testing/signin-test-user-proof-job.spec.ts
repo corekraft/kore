@@ -74,13 +74,12 @@ describe("the sign-in test user sweeper", () => {
     expect(sweeper).toMatch(/kind: CronJob/);
   });
 
-  it("removes an expired password Secret with its User, so the Secret lives only while a proof runs", () => {
+  it("removes an expired password Secret with its User, and reads no Secret value", () => {
     const sweeper = read("templates/sweeper.yaml");
-    expect(sweeper).toMatch(/get externalsecrets\.external-secrets\.io/);
-    expect(sweeper).toMatch(/delete externalsecrets\.external-secrets\.io/);
-    expect(sweeper).toMatch(
-      /delete passwords\.generators\.external-secrets\.io/,
-    );
+    expect(sweeper).toMatch(/delete secret signin-test-password/);
+    expect(sweeper).not.toMatch(/externalsecrets|generators\.external-secrets/);
+    expect(sweeper).not.toMatch(/get secret/);
+    expect(sweeper).toMatch(/serviceAccountName: signin-test-sweeper/);
   });
 });
 
@@ -108,20 +107,24 @@ describe("the proof Job's HTTP rule", () => {
 });
 
 describe("the per-run password Secret", () => {
-  it("is created in an init container, so the proof container reads the password only after it exists", () => {
+  it("is made by the init container from the system random source, in one create, and no External Secrets object is used", () => {
     const job = read("templates/proof-job.yaml");
     expect(job).toMatch(/^\s+initContainers:/m);
-    expect(job.indexOf("initContainers:")).toBeLessThan(
-      job.indexOf("containers:\n        - name: check"),
+    const prepare = read("templates/user-config.yaml");
+    expect(prepare).toMatch(/head -c 4096 \/dev\/urandom/);
+    expect(prepare).toMatch(/-lt 32/);
+    expect(prepare).toMatch(/create -f -/);
+    expect(prepare).not.toMatch(
+      /ExternalSecret|externalsecrets|generators\.external-secrets/,
     );
-    expect(read("templates/user-config.yaml")).toMatch(/kind: ExternalSecret/);
   });
 
   it("is deleted with its User in the proof's clean-up step, also after a failure", () => {
     const script = read("templates/user-config.yaml");
     expect(script).toMatch(/trap cleanup EXIT/);
+    expect(script).toMatch(/trap cleanup_failed EXIT/);
     expect(script).toMatch(
-      /delete externalsecrets\.external-secrets\.io signin-test-password/,
+      /delete secret signin-test-password --ignore-not-found/,
     );
     expect(script).toMatch(
       /delete users\.user\.keycloak\.m\.crossplane\.io signin-check-proof/,
