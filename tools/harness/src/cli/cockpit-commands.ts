@@ -41,6 +41,9 @@ const publish: Command = {
   },
 };
 
+const UPTIME_POST_OFF =
+  "The post step is off. Set COCKPIT_PUBLISH=1 to post the uptime field, or run harness cockpit uptime --dry-run to print it without posting.\n";
+
 const uptime: Command = {
   summary:
     "print, or post, the uptime field of the log folder named by COCKPIT_LOG_DIR",
@@ -57,6 +60,10 @@ const uptime: Command = {
     }
     if (options["dry-run"] === true) {
       return report(deps, await dryRunUptimeOf(deps.fs, logDir, observedAt));
+    }
+    if (deps.env.COCKPIT_PUBLISH !== "1") {
+      deps.stderr(UPTIME_POST_OFF);
+      return 1;
     }
     return report(
       deps,

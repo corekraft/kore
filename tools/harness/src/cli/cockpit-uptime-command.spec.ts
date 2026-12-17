@@ -59,3 +59,50 @@ describe("harness cockpit uptime --dry-run prints the uptime field of the log fo
     expect(found.out()).toBe("");
   });
 });
+
+const INGEST_ENV = {
+  COCKPIT_LOG_DIR: LOG_DIR,
+  COCKPIT_INGEST_URL: "https://undercurrent.example/ingest",
+  COCKPIT_INGEST_TOKEN: "ingest-token",
+};
+
+describe("harness cockpit uptime posts the uptime field only when COCKPIT_PUBLISH is 1", () => {
+  it("refuses to post unless COCKPIT_PUBLISH is 1, names the switch, and makes no request", async () => {
+    const fetch = vi.fn(async () => new Response("", { status: 202 }));
+    vi.stubGlobal("fetch", fetch);
+    const found = fakeContext({ options: {} });
+    found.deps.fs = folderWithOneGoodRecord();
+    found.deps.env = INGEST_ENV;
+
+    const code = await cockpitCommands["uptime"]!.run(found.context);
+
+    expect(code).toBe(1);
+    expect(found.err()).toContain("COCKPIT_PUBLISH=1");
+    expect(fetch).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
+  });
+
+  it("posts the uptime field of the log folder when COCKPIT_PUBLISH is 1, and exits 0", async () => {
+    const fetch = vi.fn(
+      async (_url: string, _init?: RequestInit) =>
+        new Response("", { status: 202 }),
+    );
+    vi.stubGlobal("fetch", fetch);
+    const found = fakeContext({ options: {} });
+    found.deps.fs = folderWithOneGoodRecord();
+    found.deps.env = { ...INGEST_ENV, COCKPIT_PUBLISH: "1" };
+
+    const code = await cockpitCommands["uptime"]!.run(found.context);
+
+    expect(code).toBe(0);
+    expect(found.out()).toContain("status 202");
+    const [url, init] = fetch.mock.calls[0]!;
+    const body = init?.body;
+    expect(url).toBe(INGEST_ENV.COCKPIT_INGEST_URL);
+    expect(typeof body === "string" ? JSON.parse(body) : null).toMatchObject({
+      service: "undercurrent",
+      uptime: { nonprod: { state: "up" } },
+    });
+    vi.unstubAllGlobals();
+  });
+});
