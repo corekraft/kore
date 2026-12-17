@@ -128,6 +128,11 @@
         "requires": ["service-secrets-field"]
       },
       {
+        "name": "platform-chart-portability",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
+      },
+      {
         "name": "platform-argocd-delivery",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
@@ -922,6 +927,11 @@
       { "name": "ledger-archive", "kind": "harness", "applies": ["local"] },
       { "name": "gh-reader-wrapper", "kind": "harness", "applies": ["local"] },
       { "name": "github-read-cache", "kind": "harness", "applies": ["local"] },
+      {
+        "name": "secret-output-check",
+        "kind": "harness",
+        "applies": ["local"]
+      },
       {
         "name": "judge-evidence-valid",
         "kind": "harness",

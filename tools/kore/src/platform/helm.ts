@@ -85,6 +85,9 @@ function chartDeliveryArgs(
     ...(delivery.platformMirror === undefined
       ? []
       : ["--set-string", `platformMirror=${delivery.platformMirror}`]),
+    ...(delivery.appliedCommit === undefined
+      ? []
+      : ["--set-string", `appliedCommit=${delivery.appliedCommit}`]),
     ...databaseRoutesDeliveryArgs(delivery),
     ...(delivery.inClusterCa === true ? ["--set", "inClusterCa=true"] : []),
     ...(delivery.workloadDefaults === true

@@ -13,6 +13,7 @@ vi.mock("../config/index.js", async (importOriginal) => ({
   featureEnabled: vi.fn(),
 }));
 vi.mock("./release-lock.js");
+vi.mock("node:fs/promises");
 
 const tag = "v1.2.3";
 const releaseSigner = `https://github.com/corekraft/kore/.github/workflows/release.yaml@refs/tags/${tag}`;

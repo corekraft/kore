@@ -37,6 +37,9 @@ const settings: Record<
   backupNamespaces: { databaseBackups: true, backupNamespaces: ["a", "b"] },
   dynamicDdlCredential: { dynamicDdlCredential: true },
   platformMirror: { platformMirror: "mirror.kore.internal" },
+  appliedCommit: {
+    appliedCommit: "0123456789abcdef0123456789abcdef01234567",
+  },
   inClusterCa: { inClusterCa: true },
   workloadDefaults: { workloadDefaults: true },
   pvcOwnership: { pvcOwnership: true },
@@ -101,6 +104,16 @@ test.each(keys.filter((key) => !knownMisses.has(key)))(
     expect(argsFor(settings[key])).not.toEqual(argsFor({}));
   },
 );
+
+test("kore-config-delivery is handed the applied commit as appliedCommit only while the delivery values carry one, so the Application's revision parameter is set only behind the flag", () => {
+  const args = argsFor(settings.appliedCommit!);
+  const at = args.indexOf(
+    "appliedCommit=0123456789abcdef0123456789abcdef01234567",
+  );
+  expect(at).toBeGreaterThan(0);
+  expect(args[at - 1]).toBe("--set-string");
+  expect(argsFor({}).join(" ")).not.toContain("appliedCommit");
+});
 
 test.each([...knownMisses])(
   "%s is a known value with no helm argument, fixed in pull request fix(config): pass the external gateway issuer to the config delivery chart; when it gains one, remove it from the list",

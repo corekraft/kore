@@ -1,0 +1,108 @@
+- name: Read the SeaweedFS data volume
+  ansible.builtin.command: incus storage volume show {{ seaweedfs_pool }} {{ seaweedfs_volume }}
+  register: seaweedfs_volume_info
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Create the SeaweedFS data volume as a thin volume of the pool
+  ansible.builtin.command: >-
+    incus storage volume create {{ seaweedfs_pool }} {{ seaweedfs_volume }}
+    size={{ seaweedfs_volume_size }}
+  when: seaweedfs_volume_info.rc != 0
+  changed_when: true
+
+- name: Read the SeaweedFS container
+  ansible.builtin.command: incus info {{ seaweedfs_name }}
+  register: seaweedfs_info
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Create the SeaweedFS container
+  ansible.builtin.command:
+    argv:
+      - incus
+      - launch
+      - "{{ seaweedfs_image }}"
+      - "{{ seaweedfs_name }}"
+    stdin: "{{ lookup('ansible.builtin.template', 'seaweedfs-instance.yaml.j2') }}"
+  when: seaweedfs_info.rc != 0
+  changed_when: true
+
+- name: Read the SeaweedFS container state
+  ansible.builtin.command: incus list {{ seaweedfs_name }} --format csv --columns s
+  register: seaweedfs_state
+  changed_when: false
+  check_mode: false
+
+- name: Start the SeaweedFS container when it is stopped
+  ansible.builtin.command: incus start {{ seaweedfs_name }}
+  when: seaweedfs_state.stdout != "RUNNING"
+  changed_when: true
+
+- name: Wait for the agent in the SeaweedFS container
+  ansible.builtin.command: incus exec {{ seaweedfs_name }} -- true
+  register: seaweedfs_agent
+  until: seaweedfs_agent.rc == 0
+  retries: 60
+  delay: 10
+  changed_when: false
+  when: not ansible_check_mode
+
+- name: Create the archive directory on the host
+  ansible.builtin.file:
+    path: "{{ seaweedfs_archive_dir }}"
+    state: directory
+    mode: "0755"
+
+- name: Fetch the pinned SeaweedFS archive, verified by its sha256
+  ansible.builtin.get_url:
+    url: "{{ seaweedfs_archive_url }}"
+    dest: "{{ seaweedfs_archive_dir }}/seaweedfs-{{ seaweedfs_version }}.tar.gz"
+    checksum: "sha256:{{ seaweedfs_sha256 }}"
+    mode: "0644"
+
+- name: Read the SeaweedFS version in the container
+  ansible.builtin.command: incus exec {{ seaweedfs_name }} -- /usr/local/bin/weed version
+  register: seaweedfs_installed
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Push the pinned SeaweedFS archive into the container
+  ansible.builtin.command: >-
+    incus file push {{ seaweedfs_archive_dir }}/seaweedfs-{{ seaweedfs_version }}.tar.gz
+    {{ seaweedfs_name }}/tmp/seaweedfs.tar.gz
+  when: seaweedfs_installed.rc != 0 or seaweedfs_version not in seaweedfs_installed.stdout.split()
+  changed_when: true
+
+- name: Install the pinned SeaweedFS binary in the container
+  ansible.builtin.command:
+    argv:
+      - incus
+      - exec
+      - "{{ seaweedfs_name }}"
+      - --
+      - tar
+      - -xzf
+      - /tmp/seaweedfs.tar.gz
+      - -C
+      - /usr/local/bin
+      - weed
+  when: seaweedfs_installed.rc != 0 or seaweedfs_version not in seaweedfs_installed.stdout.split()
+  changed_when: true
+
+- name: Converge the SeaweedFS unit inside the container
+  ansible.builtin.command:
+    argv:
+      - incus
+      - exec
+      - "{{ seaweedfs_name }}"
+      - --
+      - bash
+      - -s
+    stdin: "{{ lookup('ansible.builtin.template', 'seaweedfs-converge.sh.j2') }}"
+  register: seaweedfs_converge
+  changed_when: "'seaweedfs-changed' in seaweedfs_converge.stdout"
+  when: not ansible_check_mode

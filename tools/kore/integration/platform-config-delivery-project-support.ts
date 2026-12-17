@@ -138,7 +138,11 @@ export async function composed(repository: Repository): Promise<Repository> {
       ),
     }),
   );
-  return composeChartDelivery(repository, lockPath);
+  return composeChartDelivery(
+    repository,
+    lockPath,
+    "0123456789abcdef0123456789abcdef01234567",
+  );
 }
 
 export const argocdOwned = (repository: Repository): string[] =>
@@ -200,6 +204,9 @@ export async function renderDelivery(
     ...(chartDelivery.dynamicDdlCredential === true
       ? ["--set", "dynamicDdlCredential=true"]
       : []),
+    ...(chartDelivery.appliedCommit === undefined
+      ? []
+      : ["--set-string", `appliedCommit=${chartDelivery.appliedCommit}`]),
     ...extra,
   ]);
   return {

@@ -10,6 +10,28 @@ class ReturnTest : ApiTest() {
         check(advance(flag, 2).status() == 200)
     }
 
+    private fun changeId(kind: String) =
+        jdbc.sql("SELECT id FROM changes WHERE app = :app AND kind = :kind").param("app", app).param("kind", kind).query(Long::class.java).single()
+
+    @Test
+    fun `the answer of return holds the change_id of its changes row`() {
+        atStage1()
+
+        val result = returnFlag("screen", 3, 0)
+
+        assertEquals(changeId("return"), result.json().path("change_id").asLong())
+    }
+
+    @Test
+    fun `a replay of the same Idempotency-Key answers with the same change_id`() {
+        atStage1()
+        val first = returnFlag("screen", 3, 0)
+        val second = returnFlag("screen", 3, 0)
+
+        assertEquals(changeId("return"), first.json().path("change_id").asLong())
+        assertEquals(first.json().path("change_id").asLong(), second.json().path("change_id").asLong())
+    }
+
     @Test
     fun `return to stage 0 turns the flag off and writes a row with a reason and no proof`() {
         atStage1()
