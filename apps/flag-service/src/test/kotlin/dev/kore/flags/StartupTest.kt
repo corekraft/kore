@@ -83,6 +83,6 @@ class StartupTest {
         val file = java.nio.file.Files.createTempFile("roles", ".yaml")
         java.nio.file.Files.writeString(file, "rows:\n  $row\n")
 
-        return Callers("file:$file", org.springframework.core.io.DefaultResourceLoader())
+        return Callers("file:$file", org.springframework.core.io.DefaultResourceLoader(), null)
     }
 }
