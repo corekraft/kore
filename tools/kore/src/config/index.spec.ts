@@ -1,4 +1,5 @@
 import { expect, expectTypeOf, test, vi } from "vitest";
+import { dashboardSidecarModule, prometheusModule } from "./index-support.js";
 import * as config from "./index.js";
 
 vi.mock("./alert-email.js", () => ({
@@ -8,16 +9,15 @@ vi.mock("./alert-email.js", () => ({
   smtpSecretNamespace: "observability",
 }));
 vi.mock("./alert-forwarding.js", () => ({ alertForwardingHelmArgs: vi.fn() }));
-vi.mock("./dashboard-sidecar.js", () => ({
-  dashboardSidecarHelmArgs: vi.fn(),
-}));
+vi.mock("./dashboard-sidecar.js", () => dashboardSidecarModule);
 vi.mock("./database-backup.js", () => ({
   backedUpDatabases: vi.fn(),
   platformOwnedDatabases: [],
 }));
-vi.mock("./prometheus-memory.js", () => ({
-  prometheusPortalHelmArgs: vi.fn(),
+vi.mock("./keycloak-operator-probe.js", () => ({
+  keycloakOperatorProbeHelmArgs: vi.fn(),
 }));
+vi.mock("./prometheus-memory.js", () => prometheusModule);
 vi.mock("./approved.js", () => ({
   approvedImageList: vi.fn(),
   imageListErrors: vi.fn(),
@@ -270,7 +270,9 @@ const entryPoints = [
   "runTimeDomainErrors",
   "runTimeFilePath",
   "runTimeNeededBy",
+  "runTimeValue",
   "runTimeValues",
+  "runTimeVariables",
   "sealedSecretDeliveryArgs",
   "serviceListenerSetsFlag",
   "serviceNamespace",

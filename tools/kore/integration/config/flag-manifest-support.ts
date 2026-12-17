@@ -102,6 +102,7 @@ export const vpsAppliedFlags = [
   "judge-host",
   "host-update-shadow",
   "image-scan-report",
+  "mirror-legacy-signature",
 ];
 
 export async function withFeatures(
