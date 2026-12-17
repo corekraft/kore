@@ -4,6 +4,7 @@ import {
   SECRET_SAFE,
   keychainBlock,
   loadSopsPatterns,
+  namesSecretPath,
   readsKoreKeychain,
   secretBlock,
   sopsBlock,
@@ -43,6 +44,53 @@ describe("SECRET_PATH and SECRET_SAFE", () => {
 
   it("treats only the read-only commands as safe to name the material", () => {
     expect([...SECRET_SAFE].sort()).toEqual(["[", "ls", "stat", "test"]);
+  });
+});
+
+describe("namesSecretPath", () => {
+  it("is true when a file reader or copier takes protected material as an operand", () => {
+    expect(namesSecretPath(["cat", ".kore/keys/writer.pem"])).toBe(true);
+    expect(
+      namesSecretPath(["cp", ".kore/state/herdr-token", "/tmp/copy"]),
+    ).toBe(true);
+    expect(
+      namesSecretPath(["gh", "pr", "create", "--body-file", ".kore/keys/a"]),
+    ).toBe(true);
+  });
+
+  it("is true when a redirect writes to or reads from protected material", () => {
+    expect(namesSecretPath(["echo", "x", ">", ".kore/keys/writer.pem"])).toBe(
+      true,
+    );
+    expect(namesSecretPath(["echo", "x", ">.kore/keys/writer.pem"])).toBe(true);
+    expect(namesSecretPath(["sort", "<", ".kore/state/herdr-token"])).toBe(
+      true,
+    );
+  });
+
+  it("is false when a command names the path only in its message", () => {
+    expect(
+      namesSecretPath(["git", "commit", "-m", "rotate .kore/keys/writer.pem"]),
+    ).toBe(false);
+    expect(
+      namesSecretPath([
+        "gh",
+        "pr",
+        "create",
+        "--body",
+        ".kore/keys/writer.pem",
+      ]),
+    ).toBe(false);
+    expect(namesSecretPath(["gh", "pr", "create", "--body=.kore/keys/a"])).toBe(
+      false,
+    );
+  });
+
+  it("is false when echo or printf prints the path as text", () => {
+    expect(namesSecretPath(["echo", ".kore/keys/writer.pem"])).toBe(false);
+    expect(namesSecretPath(["printf", "%s", ".kore/state/herdr-token"])).toBe(
+      false,
+    );
   });
 });
 

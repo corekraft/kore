@@ -1,8 +1,34 @@
+import { commandOf } from "./guard-shell.js";
 import { block, type GuardContext, type Hit } from "./guard-verdict.js";
 
 export const SECRET_PATH =
   /(^|[/\s>'"=])\.kore\/(keys\/|state\/[^/\s'"]*token)/;
 export const SECRET_SAFE = new Set(["ls", "stat", "test", "["]);
+const TEXT_FLAGS = ["-m", "--message", "--body", "--title", "--subject"];
+const TEXT_COMMANDS = new Set(["echo", "printf"]);
+const REDIRECT_OPERATOR = /^\d*(>>?|<)$/;
+
+const isRedirect = (token: string): boolean => /^\d*(>>?|<)/.test(token);
+
+const isTextFlag = (token: string, previous: string): boolean =>
+  TEXT_FLAGS.some((flag) => previous === flag || token.startsWith(`${flag}=`));
+
+export function namesSecretPath(segment: readonly string[]): boolean {
+  const { name } = commandOf(segment);
+  return segment.some((token, index) => {
+    if (!SECRET_PATH.test(token)) {
+      return false;
+    }
+    const previous = segment[index - 1] ?? "";
+    if (REDIRECT_OPERATOR.test(previous) || isRedirect(token)) {
+      return true;
+    }
+    if (isTextFlag(token, previous) || token.includes(" ")) {
+      return false;
+    }
+    return !TEXT_COMMANDS.has(name);
+  });
+}
 
 export const secretBlock = (): Hit =>
   block(

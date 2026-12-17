@@ -114,6 +114,17 @@ describe("checkBashSegment gates", () => {
     expect(checkDestructive).not.toHaveBeenCalled();
   });
 
+  it("allows a commit whose message only names protected material, and runs the other rules", async () => {
+    expect(
+      await checkBashSegment(
+        ["git", "commit", "-m", "rotate .kore/keys/writer.pem"],
+        ctx,
+      ),
+    ).not.toContainEqual(hit("secret-path"));
+    expect(secretBlock).not.toHaveBeenCalled();
+    expect(checkDestructive).toHaveBeenCalledTimes(1);
+  });
+
   it("lets a safe reader and kore itself name that material", async () => {
     await checkBashSegment(["ls", ".kore/keys/writer.pem"], ctx);
     vi.mocked(isKore).mockReturnValue(true);
