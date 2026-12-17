@@ -292,6 +292,7 @@ test("the managed-example overlay validates with and without flags", async () =>
         "platform-organization-service-apis": false,
         "platform-portal": false,
         "platform-shared-gateway": false,
+        "service-listener-sets": false,
         "workload-defaults-admission": false,
         "pvc-ownership-admission": false,
         "canary-prober": false,

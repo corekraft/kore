@@ -19,6 +19,28 @@ class AdvanceTest : ApiTest() {
     private fun changes(kind: String) =
         jdbc.sql("SELECT count(*) FROM changes WHERE app = :app AND kind = :kind").param("app", app).param("kind", kind).query(Int::class.java).single()
 
+    private fun changeId(kind: String) =
+        jdbc.sql("SELECT id FROM changes WHERE app = :app AND kind = :kind").param("app", app).param("kind", kind).query(Long::class.java).single()
+
+    @Test
+    fun `the answer of advance holds the change_id of its changes row`() {
+        ready()
+
+        val result = advance("screen", 2)
+
+        assertEquals(changeId("advance"), result.json().path("change_id").asLong())
+    }
+
+    @Test
+    fun `a replay of the same Idempotency-Key answers with the same change_id`() {
+        ready()
+        val first = advance("screen", 2)
+        val second = advance("screen", 2)
+
+        assertEquals(changeId("advance"), first.json().path("change_id").asLong())
+        assertEquals(first.json().path("change_id").asLong(), second.json().path("change_id").asLong())
+    }
+
     @Test
     fun `advance with live-run proof moves the flag to stage 1 and writes who, when, why and the proof`() {
         ready()

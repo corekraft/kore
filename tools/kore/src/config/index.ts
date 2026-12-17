@@ -97,7 +97,9 @@ export {
   RunTimeFileError,
   runTimeFilePath,
   runTimeNeededBy,
+  runTimeValue,
   runTimeValues,
+  runTimeVariables,
 } from "./run-time.js";
 export type { RunTimeFile } from "./run-time.js";
 export { registryByName, registryHostname } from "./registry-name.js";
@@ -159,6 +161,7 @@ export {
   keycloakRealmWaitFlag,
   keycloakWaitFlag,
   localImageReuseFlag,
+  managedEmptyTargetCheckFlag,
   migrationWaitsForReleaseFlag,
   organizationServiceApisFlag,
   platformAlertKeepFlag,

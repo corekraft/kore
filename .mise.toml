@@ -81,6 +81,10 @@ run = "mise exec java@temurin-25.0.2+10.0.LTS gradle@9.9.1 -- gradle --no-daemon
 description = "Run the config spec of the flag service image: its Jib plugin, base image, user, main class and build task, and that no task, workflow or chart pushes or deploys it. No cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/flag-service-image.spec.ts"
 
+[tasks.test-integration-vps-agents-drill-identity]
+description = "Run the config spec of the drill-only identity on kore-agents: its variables default to off, the identity path and the drill account, the one tagged task, the script that makes the identity once with mode 0600 and prints only the public recipient, and that no file in infra holds a private key. No cluster and no host"
+run = "npm --prefix tools/kore run test:integration -- integration/config/vps-agents-drill-identity.spec.ts"
+
 [tasks.test-kotlin-bff-app-flags]
 description = "Run the app flag specs of the kotlin-bff template: the memory-only request path, the cold start that reads off, the missing entry and the stub OFREP server, under pinned Gradle and Java. No Docker and no network to a real service"
 run = "mise exec java@temurin-21.0.13.1+2.0.LTS gradle@9.9.1 -- gradle --no-daemon -p templates/kotlin-bff test --tests 'dev.kore.bff.flags.AppFlags*'"
@@ -113,6 +117,10 @@ run = "npm --prefix tools/kore run test:integration -- integration/config/sealed
 description = "Run the integration spec of the backstage-after-config flag alone: the nonprod catalog loaded with the flag off and on, and the install order. No cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/backstage-after-config.spec.ts"
 
+[tasks.test-integration-platform-up-version-fence]
+description = "Run the integration spec of the platform-up-version-fence flag alone: its catalog entry for every overlay and its off value in each overlay. No cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/config/platform-up-version-fence-flag.spec.ts"
+
 [tasks.test-integration-flag-service]
 description = "Run the integration spec of the flag-service platform flag alone: its manifest entry, its app-delivery prerequisite, and its off value in each overlay. No cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/flag-service-flag.spec.ts"
@@ -128,6 +136,18 @@ run = "npm --prefix tools/kore run test:integration -- integration/flag-service-
 [tasks.test-integration-environment-overlays]
 description = "Run the integration spec of the nonprod and prod overlays alone: the kore-local-tls values file of nonprod, and app-delivery off in both overlays. No cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/environment-overlays.spec.ts"
+
+[tasks.test-integration-backup-job-secret-render]
+description = "Run the chart render spec of the daily backup job's write-only Secret alone: its secretKeyRef under the config domain's key names, and its refusal when no Secret name is handed in. Renders with helm, no cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/platform/backup-job-secret-render.spec.ts"
+
+[tasks.test-integration-argocd-core-sync-waves-nonprod]
+description = "Run the integration spec of the argocd-core-sync-waves flag alone: the six configuration releases in the platform-up order with the flag on in nonprod, and no release order with it off in nonprod and prod. No cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/config/argocd-core-sync-waves-nonprod.spec.ts"
+
+[tasks.test-seaweedfs-write-identity]
+description = "Run the shell test of the SeaweedFS write identity helper in a temporary directory: it writes one root-only file, refuses an existing one, and prints no value. Touches no host and no cluster"
+run = "bash infra/hosts/vps/test/seaweedfs-write-identity.sh"
 
 [tasks.test-integration-vps-seaweedfs]
 description = "Run the integration spec of the SeaweedFS interim backup target alone: its pin, its bridge-only listener, the interim kind and the flag gate. No host and no Incus"
@@ -180,6 +200,10 @@ run = "cd tools/kore && npx vitest run --config vitest.integration.config.ts int
 [tasks.test-golden-path-follow-main-chart]
 description = "Render the golden-path delivery chart with real helm and check that revision accepts a full commit sha or the exact word main, and refuses any other branch or tag. An integration spec that needs helm, so it is given to pr evidence as a --test rather than run on a laptop"
 run = "cd tools/kore && npx vitest run --config vitest.integration.config.ts integration/config/golden-path-follow-main-chart.spec.ts"
+
+[tasks.test-applied-revision-route]
+description = "Render the kore-platform-config chart for nonprod with real helm and check that the external gateway answers a GET on /kore-applied-revision with one x-kore-applied-revision header only while appliedRevision is set, and that no header renders with applied-revision-header off. An integration spec that needs helm, so it is given to pr evidence as a --test rather than run on a laptop"
+run = "cd tools/kore && npx vitest run --config vitest.integration.config.ts integration/config/applied-revision-route.spec.ts"
 
 [tasks.test-gateway-service-cluster-ip-render]
 description = "Render the kore-platform-config chart for nonprod and prod with real helm and check that the internal Gateway Service is a ClusterIP with no node port, and that no Service asks for a LoadBalancer. An integration spec that needs helm, so it is given to pr evidence as a --test rather than run on a laptop"

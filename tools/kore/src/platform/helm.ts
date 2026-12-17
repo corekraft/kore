@@ -94,6 +94,9 @@ function chartDeliveryArgs(
       ? ["--set", "workloadDefaults=true"]
       : []),
     ...(delivery.pvcOwnership === true ? ["--set", "pvcOwnership=true"] : []),
+    ...(delivery.listenerSetHostnameOwnership === true
+      ? ["--set", "listenerSetHostnameOwnership=true"]
+      : []),
     ...(delivery.externalGatewayAdmission === true
       ? ["--set", "externalGatewayAdmission=true"]
       : []),

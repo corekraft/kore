@@ -73,6 +73,10 @@
             "message": "import from the app barrel (app/index.js), not one of its files"
           },
           {
+            "group": ["**/app-release/**", "!**/app-release/index.js"],
+            "message": "import from the app-release barrel (app-release/index.js), not one of its files"
+          },
+          {
             "group": ["**/cli/**", "!**/cli/index.js"],
             "message": "import from the cli barrel (cli/index.js), not one of its files"
           },
@@ -158,6 +162,10 @@
               {
                 "group": ["**/app/**", "!**/app/index.js"],
                 "message": "import from the app barrel (app/index.js), not one of its files"
+              },
+              {
+                "group": ["**/app-release/**", "!**/app-release/index.js"],
+                "message": "import from the app-release barrel (app-release/index.js), not one of its files"
               },
               {
                 "group": ["**/cli/**", "!**/cli/index.js"],
@@ -255,7 +263,7 @@
       }
     },
     {
-      "files": ["src/platform/bootstrap.ts"],
+      "files": ["src/platform/bootstrap.ts", "src/platform/status.ts"],
       "rules": {
         "import/max-dependencies": ["error", { "max": 9 }]
       }
