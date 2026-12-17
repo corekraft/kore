@@ -35,11 +35,11 @@ The owner decided on 2026-12-17 that the k3s key and the OpenBao unseal key on d
 - The principle [Secrets live only in the secrets store](../../../principles/platform/secrets-live-in-the-store.md) allows no encrypted secret value outside the store. The encrypted documents in git that the sops rules in `.sops.yaml` cover are these. Each is recorded as a time-bound exception:
   - `infra/environments/nonprod/secrets/cloudflare-acme-dns01.enc.yaml`: ends on the event above.
   - `infra/environments/prod/secrets/cloudflare-acme-dns01.enc.yaml`: ends on the event above.
-  - `infra/environments/vps/secrets/backup-write.enc.yaml`
-  - `infra/environments/vps/secrets/cloudflare-acme-dns01.enc.yaml`
-  - `infra/environments/vps/secrets/cloudflare-external-dns.enc.yaml`
-  - `infra/environments/vps/controller-secrets/backup-write-read.enc.yaml`
-  - `infra/environments/local/secrets/sops-canary.enc.yaml`
+  - `infra/environments/vps/secrets/backup-write.enc.yaml`: moves into the store when the secrets API is live on vps, in the first change after that.
+  - `infra/environments/vps/secrets/cloudflare-acme-dns01.enc.yaml`: moves into the store when the secrets API is live on vps, in the first change after that.
+  - `infra/environments/vps/secrets/cloudflare-external-dns.enc.yaml`: moves into the store when the secrets API is live on vps, in the first change after that.
+  - `infra/environments/vps/controller-secrets/backup-write-read.enc.yaml`: moves into the store when the secrets API is live on vps, in the first change after that.
+  - `infra/environments/local/secrets/sops-canary.enc.yaml`: holds no real secret. It is a test fixture for sops. It goes when sops leaves local.
 - No new encrypted secret of any kind enters git until the files above have moved into the store. This includes platform secrets.
 
 ### Releases that need a secret
