@@ -45,11 +45,9 @@ test("reads the overlay at the named commit through git, not from the working tr
     { root, environment: "nonprod", commit, featureOn: true },
     runner,
   );
-  expect(runner.run).toHaveBeenCalledWith("git", [
-    "-C",
-    root,
-    "show",
-    `${commit}:${overlay}`,
+  expect(vi.mocked(runner.run).mock.calls[0]).toEqual([
+    "git",
+    ["-C", root, "show", `${commit}:${overlay}`],
   ]);
 });
 
