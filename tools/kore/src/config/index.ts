@@ -158,7 +158,6 @@ export {
   gatewayNamespaceMarksFlag,
   keycloakRealmWaitFlag,
   keycloakWaitFlag,
-  keychainSecretReadFlag,
   localImageReuseFlag,
   migrationWaitsForReleaseFlag,
   organizationServiceApisFlag,
