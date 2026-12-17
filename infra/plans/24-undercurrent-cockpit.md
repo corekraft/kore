@@ -83,18 +83,20 @@ Next: [docs(factory): the lane reports with the cockpit and files a screen fault
 
 ### Step 4: Records And Ingest
 
-- [ ] [feat(undercurrent): add the append-only record tables, the latest view and the refusal of update and delete](https://github.com/corekraft/kore/issues/5791)
-- [ ] [feat(undercurrent): resolve aliases into a subject key and mint a key once](https://github.com/corekraft/kore/issues/5792)
-- [ ] [feat(undercurrent): refuse an ingest post that has no service credential](https://github.com/corekraft/kore/issues/5748)
-- [ ] [feat(undercurrent): add the Kotlin redaction check of the BFF](https://github.com/corekraft/kore/issues/5811)
-- [ ] [feat(undercurrent): add the hand-written Kotlin schema check of the BFF](https://github.com/corekraft/kore/issues/5818)
-- [ ] [feat(undercurrent): check an ingest post against the schema and hand it to the appender](https://github.com/corekraft/kore/issues/5749)
-- [ ] [feat(undercurrent): append records only for subjects that changed](https://github.com/corekraft/kore/issues/5793)
-- [ ] [feat(undercurrent): rate limit the ingest route](https://github.com/corekraft/kore/issues/5750)
-- [ ] [feat(undercurrent): add the snapshot read route](https://github.com/corekraft/kore/issues/5751)
+- [x] [feat(undercurrent): add the append-only record tables, the latest view and the refusal of update and delete](https://github.com/corekraft/kore/issues/5791)
+- [x] [feat(undercurrent): resolve aliases into a subject key and mint a key once](https://github.com/corekraft/kore/issues/5792)
+- [x] [feat(undercurrent): refuse an ingest post that has no service credential](https://github.com/corekraft/kore/issues/5748)
+- [x] [feat(undercurrent): add the Kotlin redaction check of the BFF](https://github.com/corekraft/kore/issues/5811)
+- [x] [feat(undercurrent): add the hand-written Kotlin schema check of the BFF](https://github.com/corekraft/kore/issues/5818)
+- [x] [feat(undercurrent): check an ingest post against the schema and hand it to the appender](https://github.com/corekraft/kore/issues/5749)
+- [x] [feat(undercurrent): append records only for subjects that changed](https://github.com/corekraft/kore/issues/5793)
+- [x] [feat(undercurrent): rate limit the ingest route](https://github.com/corekraft/kore/issues/5750)
+- [x] [feat(undercurrent): add the snapshot read route](https://github.com/corekraft/kore/issues/5751)
 - [ ] [feat(undercurrent): add the features to the snapshot read route](https://github.com/corekraft/kore/issues/5825)
 - [ ] [feat(undercurrent): add the uptime to the snapshot read route](https://github.com/corekraft/kore/issues/5826)
+- [ ] [feat(undercurrent): store and serve the plan of a posted snapshot](https://github.com/corekraft/kore/issues/6032)
 - [ ] [feat(undercurrent): make the screen read the snapshot route](https://github.com/corekraft/kore/issues/5752)
+- [ ] [feat(undercurrent): read the cockpit snapshot again every 60 seconds](https://github.com/corekraft/undercurrent/pull/114)
 - [ ] [test(undercurrent): prove the snapshot route on kore-nonprod](https://github.com/corekraft/kore/issues/5753)
 - [ ] [test(undercurrent): prove the history survives a restart, a redeploy and a schema change](https://github.com/corekraft/kore/issues/5800)
 
@@ -115,15 +117,15 @@ Done when: a changed idea shows a short mark for seven days, with the old and th
 
 - [ ] [feat(undercurrent): show the five glance stages and the state words for each idea](https://github.com/corekraft/kore/issues/5744)
 - [ ] [feat(undercurrent): show the activation grid for each feature and environment](https://github.com/corekraft/kore/issues/5745)
-- [ ] [feat(undercurrent): read ideas into the five glance stages from the issue labels and pull requests](https://github.com/corekraft/kore/issues/5754)
+- [x] [feat(undercurrent): read ideas into the five glance stages from the issue labels and pull requests](https://github.com/corekraft/kore/issues/5754)
 - [ ] [feat(undercurrent): read the recorded outcome of an idea](https://github.com/corekraft/kore/issues/5776)
-- [ ] [feat(undercurrent): read activation cells from the flag manifest and the overlays](https://github.com/corekraft/kore/issues/5755)
+- [x] [feat(undercurrent): read activation cells from the flag manifest and the overlays](https://github.com/corekraft/kore/issues/5755)
 - [ ] [feat(undercurrent): read ready and not proven from the idea records](https://github.com/corekraft/kore/issues/5777)
-- [ ] [feat(undercurrent): give each active flag a since-date from the git commit date](https://github.com/corekraft/kore/issues/5756)
-- [ ] [feat(undercurrent): build the idea and activation publisher program](https://github.com/corekraft/kore/issues/5757)
-- [ ] [feat(undercurrent): add the plan block to the snapshot builder](https://github.com/corekraft/kore/issues/5809)
-- [ ] [feat(undercurrent): add the aliases of each idea, step and flag to the snapshot builder](https://github.com/corekraft/kore/issues/5816)
-- [ ] [feat(undercurrent): add the publisher command with a dry run and a post](https://github.com/corekraft/kore/issues/5778)
+- [x] [feat(undercurrent): give each active flag a since-date from the git commit date](https://github.com/corekraft/kore/issues/5756)
+- [x] [feat(undercurrent): build the idea and activation publisher program](https://github.com/corekraft/kore/issues/5757)
+- [x] [feat(undercurrent): add the plan block to the snapshot builder](https://github.com/corekraft/kore/issues/5809)
+- [x] [feat(undercurrent): add the aliases of each idea, step and flag to the snapshot builder](https://github.com/corekraft/kore/issues/5816)
+- [x] [feat(undercurrent): add the publisher command with a dry run and a post](https://github.com/corekraft/kore/issues/5778)
 - [ ] [feat(undercurrent): run the idea and activation publisher from a GitHub Action](https://github.com/corekraft/kore/issues/5772)
 - [ ] [test(undercurrent): prove ideas and activation on the cockpit in kore-nonprod](https://github.com/corekraft/kore/issues/5758)
 
@@ -143,8 +145,8 @@ Done when: a restore into a scratch database gives equal row counts and an equal
 
 ### Step 8: Availability Now
 
-- [ ] [feat(undercurrent): add the availability route that reads pod health from Prometheus](https://github.com/corekraft/kore/issues/5940)
-- [ ] [feat(undercurrent): show the availability as the big text of the summary, and name only the parts really missing](https://github.com/corekraft/kore/issues/5941)
+- [x] [feat(undercurrent): add the availability route that reads pod health from Prometheus](https://github.com/corekraft/kore/issues/5940)
+- [x] [feat(undercurrent): show the availability as the big text of the summary, and name only the parts really missing](https://github.com/corekraft/kore/issues/5941)
 - [ ] [feat(suborgs): allow the undercurrent namespace to reach the Prometheus in observability on port 80](https://github.com/corekraft/kore/issues/5942)
 - [ ] [feat(undercurrent): show the heartbeat of the application as a user sees it](https://github.com/corekraft/kore/issues/5943)
 
@@ -160,7 +162,8 @@ This step now holds the uptime history. Availability comes first, in Availabilit
 - [ ] [feat(undercurrent): build the uptime publisher program](https://github.com/corekraft/kore/issues/5760)
 - [ ] [feat(undercurrent): add the uptime publisher Dockerfile and its release step](https://github.com/corekraft/kore/issues/5774)
 - [ ] [feat(undercurrent): approve the uptime publisher image digest in the image catalog](https://github.com/corekraft/kore/issues/5782)
-- [ ] [feat(canary-prober): add the uptime publisher CronJob beside the log reader](https://github.com/corekraft/kore/issues/5761)
+- [ ] [feat(canary-prober): add the uptime publisher CronJob beside the log reader](https://github.com/corekraft/kore/issues/5761). Replaced by [feat(cockpit): add an outside uptime check to the cockpit-publish workflow](https://github.com/corekraft/kore/issues/6030).
+- [ ] [feat(cockpit): add an outside uptime check to the cockpit-publish workflow](https://github.com/corekraft/kore/issues/6030)
 - [ ] [feat(kore): hand the kore-canary-prober release to Argo CD](https://github.com/corekraft/kore/issues/5762)
 - [ ] [test(undercurrent): prove uptime on the cockpit in kore-nonprod](https://github.com/corekraft/kore/issues/5763)
 - [ ] [test(undercurrent): prove uptime on the cockpit in kore-prod through Argo CD alone](https://github.com/corekraft/kore/issues/5764)
