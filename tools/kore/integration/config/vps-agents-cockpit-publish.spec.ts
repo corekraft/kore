@@ -1,13 +1,10 @@
 import assert from "node:assert/strict";
-import { execFile } from "node:child_process";
+import { spawnSync } from "node:child_process";
 import { chmod, mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { promisify } from "node:util";
 import { test } from "vitest";
 import { readRoot, role } from "./vps-agents-delivery-support.js";
-
-const run = promisify(execFile);
 
 const SERVICE = `${role}/templates/kore-cockpit-publish.service.j2`;
 const TIMER = `${role}/files/kore-cockpit-publish.timer`;
@@ -42,22 +39,15 @@ async function dispatch(
   );
   await chmod(join(bin, "gh"), 0o755);
   const command = execStart(await readRoot(SERVICE));
-  try {
-    const result = await run("/bin/sh", ["-c", command], {
-      env: { PATH: `${bin}:/usr/bin:/bin` },
-    });
-    return { code: 0, calls: await calls(log), stderr: result.stderr };
-  } catch (error) {
-    const failed = error as { code?: number; stderr?: string };
-    if (typeof failed.code !== "number") {
-      throw error;
-    }
-    return {
-      code: failed.code,
-      calls: await calls(log),
-      stderr: failed.stderr ?? "",
-    };
-  }
+  const result = spawnSync("/bin/sh", ["-c", command], {
+    encoding: "utf8",
+    env: { PATH: `${bin}:/usr/bin:/bin` },
+  });
+  return {
+    code: result.status ?? 1,
+    calls: await calls(log),
+    stderr: result.stderr,
+  };
 }
 
 async function calls(log: string): Promise<string[]> {
