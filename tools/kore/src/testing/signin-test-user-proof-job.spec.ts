@@ -48,15 +48,65 @@ describe("the sign-in test user proof Job: the sign-in and the Secret", () => {
     expect(read("values.yaml")).toMatch(/^signedInMarker: '"signedIn":true'$/m);
   });
 
-  it("signs in a second time after the User and the Secret are deleted, and that second sign-in must be refused", () => {
+  it("signs in a second time after the User and the Secret are deleted, and passes only when the login page refuses it", () => {
     const script = read("templates/user-config.yaml");
     const deleteUser = script.indexOf(
-      'kapi -X DELETE "$USERS/signin-check-proof"',
+      'kquiet -X DELETE "$USERS/signin-check-proof"',
     );
-    const second = script.indexOf("signin second");
+    const second = script.indexOf("J2=/tmp/jar.second");
     expect(deleteUser).toBeGreaterThan(-1);
     expect(second).toBeGreaterThan(deleteUser);
-    expect(script).toMatch(/second sign-in: signed in, which must not happen/);
+    expect(script).toMatch(
+      /if \[ "\$code" != "200" \] \|\| \[ -n "\$redirect" \]; then/,
+    );
+    expect(script).toMatch(/if signed_in "\$J2"; then/);
+  });
+});
+
+describe("the sign-in test user proof Job: the sign-in, part two", () => {
+  it("refuses a second sign-in that cannot reach the form, instead of passing on any failure", () => {
+    const script = read("templates/user-config.yaml");
+    expect(script).toMatch(/second sign-in: the login form was not reached/);
+    expect(script).toMatch(/second sign-in: the form POST failed/);
+    expect(script).not.toMatch(/\|\| return 0/);
+  });
+
+  it("accepts a form action only under the configured Keycloak login prefix", () => {
+    const script = read("templates/user-config.yaml");
+    expect(script).toMatch(/LOGIN=\{\{ required "keycloakLoginPrefix/);
+    expect(script).toMatch(/"\$LOGIN"\*\)/);
+    expect(read("values.yaml")).toMatch(/^keycloakLoginPrefix: ""$/m);
+  });
+
+  it("sends the Secret and the User answers to /dev/null, and keeps the temp directory in memory", () => {
+    const script = read("templates/user-config.yaml");
+    expect(script).toMatch(/kquiet -X POST "\$SECRETS"/);
+    expect(script).toMatch(/kquiet -X POST "\$USERS"/);
+    expect(read("templates/proof-job.yaml")).toMatch(/medium: Memory/);
+  });
+
+  it("traps TERM and INT, so the deadline's kill still runs the clean-up", () => {
+    const script = read("templates/user-config.yaml");
+    expect(script).toMatch(/trap 'exit 143' TERM/);
+    expect(script).toMatch(/trap 'exit 130' INT/);
+    expect(script).toMatch(/trap cleanup EXIT/);
+  });
+
+  it("checks the signed-in marker, which is the real whoami answer", () => {
+    expect(read("values.yaml")).toMatch(/^signedInMarker: '"signedIn":true'$/m);
+  });
+
+  it("reads the cockpit availability after the first sign-in, and prints only its state and part counts", () => {
+    const script = read("templates/user-config.yaml");
+    expect(script).toMatch(/AVAIL=\{\{ required "availabilityUrl/);
+    expect(script).toMatch(/"\$AVAIL"/);
+    expect(script).toMatch(/availableReplicas/);
+    expect(script).not.toMatch(/cat \/tmp\/avail/);
+    expect(script).not.toMatch(/cat \/tmp\/login/);
+  });
+
+  it("records the curl version beside its digest", () => {
+    expect(read("values.yaml")).toMatch(/^curlVersion: "8\.20\.0"$/m);
   });
 });
 

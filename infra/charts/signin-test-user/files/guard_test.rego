@@ -95,3 +95,35 @@ test_refuses_any_memberships_even_in_a_non_admin_group {
 test_refuses_a_membership_in_an_admin_group {
 	count(violation) == 1 with input as memberships({"metadata": {"name": "m"}, "spec": {"forProvider": {"groupIdRef": {"name": "platform-operators"}}}})
 }
+
+test_refuses_a_user_with_spec_empty_and_no_for_provider {
+	count(violation) == 3 with input as user({"metadata": {"name": "u"}, "spec": {}}, "CREATE")
+}
+
+test_refuses_a_user_with_no_spec_at_all {
+	count(violation) == 3 with input as user({"metadata": {"name": "u"}}, "CREATE")
+}
+
+test_refuses_a_user_whose_for_provider_is_null {
+	count(violation) == 2 with input as user({"metadata": {"name": "u"}, "spec": {"forProvider": null, "providerConfigRef": {"kind": "ClusterProviderConfig", "name": "keycloak"}}}, "CREATE")
+}
+
+test_refuses_a_user_whose_for_provider_is_an_empty_object {
+	count(violation) == 2 with input as user({"metadata": {"name": "u"}, "spec": {"forProvider": {}, "providerConfigRef": {"kind": "ClusterProviderConfig", "name": "keycloak"}}}, "CREATE")
+}
+
+test_refuses_a_user_with_only_an_init_provider {
+	count(violation) == 4 with input as user({"metadata": {"name": "u"}, "spec": {"initProvider": {"realmId": "platform", "username": "kore-signin-test-proof"}, "providerConfigRef": {"kind": "ClusterProviderConfig", "name": "keycloak"}}}, "CREATE")
+}
+
+test_refuses_a_memberships_with_no_spec_at_all {
+	count(violation) == 1 with input as memberships({"metadata": {"name": "m"}})
+}
+
+test_refuses_a_user_with_a_generate_name_only_and_no_realm {
+	count(violation) == 1 with input as user({"metadata": {"generateName": "signin-"}, "spec": {"forProvider": {"username": "kore-signin-test-proof"}, "providerConfigRef": {"kind": "ClusterProviderConfig", "name": "keycloak"}}}, "CREATE")
+}
+
+test_refuses_a_user_with_no_provider_config_ref {
+	count(violation) == 1 with input as user({"metadata": {"name": "u"}, "spec": {"forProvider": {"realmId": "platform", "username": "kore-signin-test-proof"}}}, "CREATE")
+}
