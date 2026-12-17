@@ -2,6 +2,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import {
   absolute,
+  componentGatedOff,
   featureEnabled,
   orderedComponents,
   renderSkipsFlagOffFlag,
@@ -127,6 +128,18 @@ function skippedByRender(
   );
 }
 
+const flagDarkComponents = new Set<string>(["kore-platform-canary"]);
+
+function omittedFromRender(
+  repository: Repository,
+  component: Component,
+): boolean {
+  return (
+    flagDarkComponents.has(component.name) &&
+    componentGatedOff(repository.environment, component)
+  );
+}
+
 export async function platformRender(
   repository: Repository,
   runner: Runner,
@@ -142,7 +155,10 @@ export async function platformRender(
   }
   const composed = await composeSuborgDelivery(repository, runner);
   for (const component of orderedComponents(composed.catalog)) {
-    if (skippedByRender(composed.environment, component)) {
+    if (
+      skippedByRender(composed.environment, component) ||
+      omittedFromRender(composed, component)
+    ) {
       continue;
     }
     if (component.kind === "manifest") {
