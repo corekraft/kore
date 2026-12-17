@@ -1,0 +1,41 @@
+import type { Runner } from "../runtime/index.js";
+import type { SignaturePort } from "./bump-checklist-signature.js";
+import { askChecklistTool } from "./bump-checklist-tool.js";
+
+const githubOidcIssuer = "https://token.actions.githubusercontent.com";
+
+export function cosignSignaturePort(
+  runner: Runner,
+  signer: string,
+): SignaturePort {
+  const identity = [
+    "--certificate-identity",
+    signer,
+    "--certificate-oidc-issuer",
+    githubOidcIssuer,
+  ];
+  const ask = (args: string[]) =>
+    askChecklistTool(
+      runner,
+      "signature-and-attestations",
+      "cosign",
+      args,
+      () => true,
+    );
+  return {
+    async verifySignature(reference) {
+      return (await ask(["verify", ...identity, reference])).answered;
+    },
+    async verifyAttestation(reference, type) {
+      return (
+        await ask([
+          "verify-attestation",
+          "--type",
+          type,
+          ...identity,
+          reference,
+        ])
+      ).answered;
+    },
+  };
+}
