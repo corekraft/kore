@@ -70,6 +70,7 @@ describe("harness cockpit publish posts the snapshot with the runner's OIDC toke
       ([input]) => String(input) === POST_ENV.COCKPIT_INGEST_URL,
     );
     const init: RequestInit = ingest?.[1] ?? {};
+    const bytes = new TextEncoder().encode(init.body as string).length;
     expect({
       code,
       out: found.out(),
@@ -82,7 +83,7 @@ describe("harness cockpit publish posts the snapshot with the runner's OIDC toke
     }).toEqual({
       code: 0,
       out: "Posted the snapshot of 1 service to Undercurrent (status 202).\n",
-      err: "",
+      err: `The post body is ${bytes} bytes.\n`,
       method: "POST",
       authorization: `Bearer ${OIDC_TOKEN}`,
       plans: ["undercurrent"],
