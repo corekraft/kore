@@ -133,6 +133,10 @@ run = "npm --prefix tools/kore run test:integration -- integration/config/enviro
 description = "Run the integration spec of the argocd-core-sync-waves flag alone: the six configuration releases in the platform-up order with the flag on in nonprod, and no release order with it off in nonprod and prod. No cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/argocd-core-sync-waves-nonprod.spec.ts"
 
+[tasks.test-integration-application-admission-deny]
+description = "Run the integration spec of the application-admission-deny flag alone: the flag applies to every overlay and is off in each, the Gatekeeper webhook reads the deny values only while the flag is on, and those values fail closed and exempt every platform namespace. No cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/config/application-admission-deny-flag.spec.ts"
+
 [tasks.test-integration-vps-seaweedfs]
 description = "Run the integration spec of the SeaweedFS interim backup target alone: its pin, its bridge-only listener, the interim kind and the flag gate. No host and no Incus"
 run = "npm --prefix tools/kore run test:integration -- integration/config/vps-seaweedfs.spec.ts"

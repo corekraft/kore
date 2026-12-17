@@ -116,7 +116,15 @@
             "mutatingwebhookconfiguration/gatekeeper-mutating-webhook-configuration",
             "validatingwebhookconfiguration/gatekeeper-validating-webhook-configuration"
           ],
-        "values": ["infra/environments/common/values/gatekeeper.yaml"]
+        "values":
+          [
+            "infra/environments/common/values/gatekeeper.yaml",
+            "infra/environments/common/values/gatekeeper-admission-deny.yaml"
+          ],
+        "valuesFlags":
+          {
+            "infra/environments/common/values/gatekeeper-admission-deny.yaml": "application-admission-deny"
+          }
       },
       {
         "name": "policy-controller",
