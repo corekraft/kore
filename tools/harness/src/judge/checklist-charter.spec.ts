@@ -17,6 +17,7 @@ const ENFORCE: ItemModes = {
   "charter-review": "enforce",
   "live-run": "enforce",
   "merged-result": "enforce",
+  "service-flag-key": "enforce",
 };
 
 const report: Report = {

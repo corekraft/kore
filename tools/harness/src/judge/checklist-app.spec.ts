@@ -17,6 +17,7 @@ const ENFORCE: ItemModes = {
   evidence: "enforce",
   "live-run": "enforce",
   "merged-result": "enforce",
+  "service-flag-key": "enforce",
 };
 const WITHOUT_SCAN: Checks = {
   ci: { result: "pass" },
@@ -64,5 +65,38 @@ describe("the judge checklist for a repository with a scan job", () => {
       ENFORCE,
     );
     expect(out.ok).toBe(false);
+  });
+});
+
+describe("the judge checklist for a change with a service flag key check", () => {
+  it("lists the service-flag-key item as a finding when its check fails", () => {
+    const out = applyChecklist(
+      report({
+        ...WITHOUT_SCAN,
+        serviceFlagKey: { result: "fail", detail: "x" },
+      }),
+      ENFORCE,
+    );
+    expect(out.checklist?.find((i) => i.item === "service-flag-key")).toEqual({
+      item: "service-flag-key",
+      rule: "judge-service-flag-key",
+      mode: "enforce",
+      result: "fail",
+      detail: "x",
+    });
+  });
+
+  it("lists no service-flag-key item when no service flag key check was gathered", () => {
+    const out = applyChecklist(report(WITHOUT_SCAN), ENFORCE);
+    expect(out.checklist?.map((i) => i.item)).not.toContain("service-flag-key");
+  });
+
+  it("lists no finding when the service-flag-key check passes", () => {
+    const out = applyChecklist(
+      report({ ...WITHOUT_SCAN, serviceFlagKey: { result: "pass" } }),
+      ENFORCE,
+    );
+    expect(out.audited).toEqual([]);
+    expect(out.ok).toBe(true);
   });
 });
