@@ -34,27 +34,42 @@ runbook does not copy it.
 
 ## Make the box write key
 
-**Pending the secrets decision on [Add a host helper that makes the SeaweedFS box write identity into a root-only file](https://github.com/corekraft/kore/issues/6363) and [Render the SeaweedFS S3 identities from a root-only file outside git, and fail closed](https://github.com/corekraft/kore/issues/6362).** Do not run this step until that decision is recorded.
+The host helper makes the SeaweedFS write identity. It writes the identity to a
+root-only file and prints it once on stdout. The `kore backup write-credential`
+command reads that JSON from stdin and applies the backup Secret. One pipe runs
+both.
 
-1. The owner runs the host helper on the SeaweedFS host. The helper creates the
-   write identity only, writes it to a root-only file outside git, refuses to
-   overwrite an existing file, and prints no value.
-2. Keep the value in that root-only file. Do not copy it into another file, a
-   log, or a chat.
+Before you run the pipe:
 
-The host helper is planned under the scope decision above. It is not built yet,
-so this step cannot run until it merges.
+- The command refuses while `database-backups` is off. This runbook does not
+  turn that flag on.
+- Create the directory `/etc/kore/seaweedfs` with mode 0700. The helper refuses
+  to run without it.
+
+Run this one line as the owner. Replace the helper path with the path where you
+installed the helper:
+
+```sh
+sudo <path to seaweedfs-write-identity.sh> /etc/kore/seaweedfs/write-identity.json | kore backup write-credential --environment vps
+```
+
+Never run the helper without the pipe. Without the pipe, it prints the write
+identity on the screen.
+
+The helper is the script
+[seaweedfs-write-identity.sh](../../infra/hosts/vps/roles/seaweedfs/files/seaweedfs-write-identity.sh).
+Do not copy the value into another file, a log or a chat.
 
 ## Copy the write key into the Secret
 
-**Pending the secrets decision on [Add a host helper that makes the SeaweedFS box write identity into a root-only file](https://github.com/corekraft/kore/issues/6363) and [Render the SeaweedFS S3 identities from a root-only file outside git, and fail closed](https://github.com/corekraft/kore/issues/6362).** Do not run this step until that decision is recorded.
+The pipe above applies the Secret. Do not copy the value by hand.
 
-1. Copy the box write key by hand into the Secret named in the environment config,
-   in the namespace named by the config, on the vps cluster.
-2. Use kubectl stdin only. The value never goes into a command argument.
-3. The key moves into the secrets API in the first change after it is live on
-   vps, as [Application secrets never enter git, not even encrypted](../domains/secrets/decisions/0292-application-secrets-never-enter-git-not-even-encrypted-they-enter-the-platform-only-through-the-secrets-api-of-the-secrets-product-the-store-keeps-them-encrypted-at-rest.md)
-   sets.
+1. Read the status line that the command prints. It says `created` or `updated`.
+   It prints no value.
+2. The Secret is the one named in the Names section above.
+3. The first change after the key is live on vps moves it into the secrets API.
+   The decision [Application secrets never enter git, not even encrypted](../domains/secrets/decisions/0292-application-secrets-never-enter-git-not-even-encrypted-they-enter-the-platform-only-through-the-secrets-api-of-the-secrets-product-the-store-keeps-them-encrypted-at-rest.md)
+   sets that rule.
 
 ## Add the drill identities
 
@@ -76,7 +91,7 @@ Do this only for a restore or a drill.
 
 ## Status
 
-- The host helper, the root-only identity file, and the kubectl step are planned.
-  Nothing in this runbook runs until they are built and merged.
+- The main branch has the host helper and the write command. The pipe runs only
+  once `database-backups` is on.
 - Live proof on the vps cluster is outside the worktree. The owner turns the
   backup flags on only after the drill is ready.
