@@ -1,8 +1,4 @@
-export {
-  bumpChecklistFlag,
-  checklistItemsOn,
-  gateBumpChecklist,
-} from "./bump-checklist-gate.js";
+export { bumpChecklistFlag, checklistItemsOn } from "./bump-checklist-gate.js";
 export { checkAttestedRepository } from "./bump-checklist-attested-repository.js";
 export { checkDiffScope } from "./bump-checklist-diff-scope.js";
 export { checkDigestNotRejected } from "./bump-checklist-digest-not-rejected.js";
