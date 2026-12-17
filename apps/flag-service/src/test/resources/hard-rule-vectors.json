@@ -1,0 +1,270 @@
+{
+  "vectors": [
+    {
+      "name": "refutes a stage with a provider_fatal evaluation error on a treated user",
+      "rule": 1,
+      "edge": "evaluation error on a treated user, kind provider_fatal",
+      "input": {
+        "stage": 1,
+        "percentage": null,
+        "treated_users": 1,
+        "control_users": 1,
+        "treated_bad_users": 0,
+        "control_bad_users": 0,
+        "evaluation_errors": [{ "group": "treated", "kind": "provider_fatal" }]
+      },
+      "expected": {
+        "verdict": "refuted",
+        "checks": {
+          "evaluation_error": "failed",
+          "no_data": "passed",
+          "sample_ratio": "not applicable"
+        }
+      }
+    },
+    {
+      "name": "refutes a stage with a parse_error evaluation error on a treated user",
+      "rule": 1,
+      "edge": "evaluation error on a treated user, kind parse_error",
+      "input": {
+        "stage": 1,
+        "percentage": null,
+        "treated_users": 1,
+        "control_users": 1,
+        "treated_bad_users": 0,
+        "control_bad_users": 0,
+        "evaluation_errors": [{ "group": "treated", "kind": "parse_error" }]
+      },
+      "expected": {
+        "verdict": "refuted",
+        "checks": {
+          "evaluation_error": "failed",
+          "no_data": "passed",
+          "sample_ratio": "not applicable"
+        }
+      }
+    },
+    {
+      "name": "refutes a stage with a flag_not_found evaluation error on a treated user",
+      "rule": 1,
+      "edge": "evaluation error on a treated user, kind flag_not_found",
+      "input": {
+        "stage": 1,
+        "percentage": null,
+        "treated_users": 1,
+        "control_users": 1,
+        "treated_bad_users": 0,
+        "control_bad_users": 0,
+        "evaluation_errors": [{ "group": "treated", "kind": "flag_not_found" }]
+      },
+      "expected": {
+        "verdict": "refuted",
+        "checks": {
+          "evaluation_error": "failed",
+          "no_data": "passed",
+          "sample_ratio": "not applicable"
+        }
+      }
+    },
+    {
+      "name": "keeps an evaluation error on a control user from refuting a stage",
+      "rule": 1,
+      "edge": "evaluation error on a control user",
+      "input": {
+        "stage": 1,
+        "percentage": null,
+        "treated_users": 1,
+        "control_users": 1,
+        "treated_bad_users": 0,
+        "control_bad_users": 0,
+        "evaluation_errors": [{ "group": "control", "kind": "provider_fatal" }]
+      },
+      "expected": {
+        "verdict": "inconclusive",
+        "checks": {
+          "evaluation_error": "passed",
+          "no_data": "passed",
+          "sample_ratio": "not applicable"
+        }
+      }
+    },
+    {
+      "name": "waits at a group stage with no treated user",
+      "rule": 2,
+      "edge": "no treated user",
+      "input": {
+        "stage": 2,
+        "percentage": null,
+        "treated_users": 0,
+        "control_users": 5,
+        "treated_bad_users": 0,
+        "control_bad_users": 0,
+        "evaluation_errors": []
+      },
+      "expected": {
+        "verdict": "inconclusive",
+        "checks": {
+          "evaluation_error": "passed",
+          "no_data": "waits",
+          "sample_ratio": "not applicable"
+        }
+      }
+    },
+    {
+      "name": "passes the sample ratio of a percentage stage with exactly 8 expected users in each group",
+      "rule": 3,
+      "edge": "exactly 8 expected users in each group",
+      "input": {
+        "stage": 3,
+        "percentage": 50,
+        "treated_users": 8,
+        "control_users": 8,
+        "treated_bad_users": 0,
+        "control_bad_users": 0,
+        "evaluation_errors": []
+      },
+      "expected": {
+        "verdict": "inconclusive",
+        "checks": {
+          "evaluation_error": "passed",
+          "no_data": "passed",
+          "sample_ratio": "passed"
+        }
+      }
+    },
+    {
+      "name": "marks the sample ratio not testable when the treated group expects fewer than 8 users",
+      "rule": 3,
+      "edge": "fewer than 8 expected users in the treated group",
+      "input": {
+        "stage": 3,
+        "percentage": 10,
+        "treated_users": 7,
+        "control_users": 63,
+        "treated_bad_users": 0,
+        "control_bad_users": 0,
+        "evaluation_errors": []
+      },
+      "expected": {
+        "verdict": "inconclusive",
+        "checks": {
+          "evaluation_error": "passed",
+          "no_data": "passed",
+          "sample_ratio": "not testable"
+        }
+      }
+    },
+    {
+      "name": "marks the sample ratio not testable when the control group expects fewer than 8 users",
+      "rule": 3,
+      "edge": "fewer than 8 expected users in the control group",
+      "input": {
+        "stage": 3,
+        "percentage": 90,
+        "treated_users": 63,
+        "control_users": 7,
+        "treated_bad_users": 0,
+        "control_bad_users": 0,
+        "evaluation_errors": []
+      },
+      "expected": {
+        "verdict": "inconclusive",
+        "checks": {
+          "evaluation_error": "passed",
+          "no_data": "passed",
+          "sample_ratio": "not testable"
+        }
+      }
+    },
+    {
+      "name": "refutes a percentage stage whose treated share is too low",
+      "rule": 3,
+      "edge": "treated share too low",
+      "input": {
+        "stage": 3,
+        "percentage": 10,
+        "treated_users": 40,
+        "control_users": 960,
+        "treated_bad_users": 0,
+        "control_bad_users": 0,
+        "evaluation_errors": []
+      },
+      "expected": {
+        "verdict": "refuted",
+        "checks": {
+          "evaluation_error": "passed",
+          "no_data": "passed",
+          "sample_ratio": "failed"
+        }
+      }
+    },
+    {
+      "name": "refutes a percentage stage whose treated share is too high",
+      "rule": 3,
+      "edge": "treated share too high",
+      "input": {
+        "stage": 3,
+        "percentage": 10,
+        "treated_users": 200,
+        "control_users": 800,
+        "treated_bad_users": 0,
+        "control_bad_users": 0,
+        "evaluation_errors": []
+      },
+      "expected": {
+        "verdict": "refuted",
+        "checks": {
+          "evaluation_error": "passed",
+          "no_data": "passed",
+          "sample_ratio": "failed"
+        }
+      }
+    },
+    {
+      "name": "passes the sample ratio of 552 treated of 1000 users at 50 percent, with p just above alpha",
+      "rule": 3,
+      "edge": "alpha boundary, p above alpha",
+      "pValue": 0.0011150491792689028,
+      "input": {
+        "stage": 3,
+        "percentage": 50,
+        "treated_users": 552,
+        "control_users": 448,
+        "treated_bad_users": 0,
+        "control_bad_users": 0,
+        "evaluation_errors": []
+      },
+      "expected": {
+        "verdict": "inconclusive",
+        "checks": {
+          "evaluation_error": "passed",
+          "no_data": "passed",
+          "sample_ratio": "passed"
+        }
+      }
+    },
+    {
+      "name": "refutes the sample ratio of 553 treated of 1000 users at 50 percent, with p at or below alpha",
+      "rule": 3,
+      "edge": "alpha boundary, p at or below alpha",
+      "pValue": 0.0008899859647693024,
+      "input": {
+        "stage": 3,
+        "percentage": 50,
+        "treated_users": 553,
+        "control_users": 447,
+        "treated_bad_users": 0,
+        "control_bad_users": 0,
+        "evaluation_errors": []
+      },
+      "expected": {
+        "verdict": "refuted",
+        "checks": {
+          "evaluation_error": "passed",
+          "no_data": "passed",
+          "sample_ratio": "failed"
+        }
+      }
+    }
+  ]
+}
