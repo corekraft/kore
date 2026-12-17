@@ -12,7 +12,8 @@ import { redactKnownSecrets } from "./known-secrets.js";
 import { secretOutputOn } from "./secret-output-flag.js";
 
 async function redactedWhenFlagOn(root: string, text: string): Promise<string> {
-  return (await secretOutputOn(root)) ? redactKnownSecrets(text) : text;
+  const on = await secretOutputOn(root).catch(() => true);
+  return on ? redactKnownSecrets(text) : text;
 }
 
 export type JournalEntry =

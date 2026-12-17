@@ -70,3 +70,42 @@ test("a known secret value is redacted from a journaled error", async () => {
     error: "cannot reach <redacted>",
   });
 });
+
+test("an unreadable overlay still redacts a known secret from the journal, and the operation still runs", async () => {
+  vi.mocked(secretOutputOn).mockRejectedValue(new Error("overlay is broken"));
+  const { runner } = fakeRunner();
+  await withKnownSecrets(["kv-known-value"], () =>
+    withJournal(
+      { root: ROOT, environment: "local", command: "x" },
+      runner,
+      async (journaled) => {
+        await journaled.run("tool", ["login", "kv-known-value"]);
+        return "done";
+      },
+    ),
+  );
+  expect(JSON.stringify(appendedEntries())).not.toContain("kv-known-value");
+});
+
+test("a journal warning with a known secret still prints when the overlay is unreadable", async () => {
+  vi.mocked(secretOutputOn).mockRejectedValue(new Error("overlay is broken"));
+  vi.mocked(appendFile)
+    .mockResolvedValueOnce(undefined)
+    .mockRejectedValueOnce(errno("EIO"));
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  const { runner } = fakeRunner();
+  await withKnownSecrets(["kv-known-value"], () =>
+    withJournal(
+      { root: ROOT, environment: "local", command: "x" },
+      runner,
+      async () => {
+        throw new Error("kv-known-value failed");
+      },
+    ).catch(() => undefined),
+  );
+  expect(warn).toHaveBeenCalledWith(
+    expect.stringContaining("could not write the operations journal"),
+  );
+  expect(warn.mock.calls.flat().join(" ")).not.toContain("kv-known-value");
+  warn.mockRestore();
+});
