@@ -1,5 +1,9 @@
 import { beforeEach, expect, test, vi } from "vitest";
-import { backupSchema, backupTargetErrors } from "./backup-target.js";
+import {
+  backupSchema,
+  backupTargetErrors,
+  jobRecipientErrors,
+} from "./backup-target.js";
 import {
   fakeEnvironment,
   fakeRepository,
@@ -236,6 +240,12 @@ test("with database-backups on, validate says the recovery recipient is not set 
   );
   expect(backupTargetErrors(jobRepository(undefined)).join("\n")).toContain(
     notSet,
+  );
+});
+
+test("with database-backups off, the job recipient check returns no error for an unset recipient", () => {
+  expect(jobRecipientErrors({ "database-backups": false }, "vps", [])).toEqual(
+    [],
   );
 });
 
