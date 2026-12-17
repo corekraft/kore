@@ -97,6 +97,10 @@ run = "npm --prefix tools/kore run test:integration -- integration/config/sealed
 description = "Run the integration spec of the backstage-after-config flag alone: the nonprod catalog loaded with the flag off and on, and the install order. No cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/backstage-after-config.spec.ts"
 
+[tasks.test-integration-flag-service]
+description = "Run the integration spec of the flag-service platform flag alone: its manifest entry, its app-delivery prerequisite, and its off value in each overlay. No cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/config/flag-service-flag.spec.ts"
+
 [tasks.test-integration-environment-overlays]
 description = "Run the integration spec of the nonprod and prod overlays alone: the kore-local-tls values file of nonprod, and app-delivery off in both overlays. No cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/environment-overlays.spec.ts"

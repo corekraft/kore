@@ -276,7 +276,7 @@ describe("the integration path filter", () => {
     ["tools/harness/src/session/panes-window-check.ts", BOTH],
     ["tools/harness/osv-scanner.toml", BOTH],
     ["tools/harness/src/flow/report.ts", HARNESS],
-    ["tools/harness/src/session/other.ts", HARNESS],
+    [".github/workflows/check.yml", HARNESS],
     ["tools/kore/src/runtime/runner.ts", { kore: true, harness: false }],
     ["docs/index.md", { kore: false, harness: false }],
     [".claude/settings.json", { kore: false, harness: false }],

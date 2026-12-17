@@ -22,14 +22,14 @@ export interface UptimeField {
 }
 
 type Env = Readonly<Record<string, string | undefined>>;
-type Refusal = { ok: false; stderr: string[] };
-type ReadOutcome =
+export type Refusal = { ok: false; stderr: string[] };
+export type ReadOutcome =
   { ok: true; environment: string; field: UptimeField } | Refusal;
 
-const ENVIRONMENT_NAME = /^[a-z][a-z0-9-]{0,39}$/u;
+export const ENVIRONMENT_NAME = /^[a-z][a-z0-9-]{0,39}$/u;
 const DAY_FILE = /^\d{4}-\d{2}-\d{2}$/u;
 
-const refuse = (...lines: string[]): Refusal => ({
+export const refuse = (...lines: string[]): Refusal => ({
   ok: false,
   stderr: lines.map((line) => `${line}\n`),
 });
@@ -67,6 +67,14 @@ async function readUptimeOf(
     );
   }
   const lines = await linesOf(fs, logDir);
+  return fieldOf(environment, lines, observedAt);
+}
+
+export function fieldOf(
+  environment: string,
+  lines: readonly string[] | undefined,
+  observedAt: string,
+): ReadOutcome {
   const classified = classifyUptime({
     now: `${observedAt.slice(0, 16)}Z`,
     environments: [environment],

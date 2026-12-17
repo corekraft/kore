@@ -229,6 +229,21 @@ describe("progressOf excludes what does not apply, with the reason", () => {
       reason: "only the local harness reads a harness flag (ADR 0148)",
     });
   });
+
+  it("lists a staged flag as excluded with its reason, and never as a row that the report drops silently", () => {
+    const report = progressOf(
+      input({ manifest: [entry("staged-flag", "staged", ["vps"])] }),
+    );
+    expect(report.excluded).toEqual([
+      {
+        flag: "staged-flag",
+        status: "staged",
+        reason: "the progress report has no row for a staged flag yet",
+      },
+    ]);
+    const rows = [...report.features, ...report.environmentFlags];
+    expect(rows.map((row) => row.flag)).not.toContain("staged-flag");
+  });
 });
 
 describe("progressOf names the next flag to prove", () => {
