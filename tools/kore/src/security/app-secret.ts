@@ -28,11 +28,16 @@ function checkEntry(entry: string, prefix: string): void {
   }
 }
 
+export interface AppSecretResult {
+  path: string;
+  sha256: string;
+}
+
 export async function writeAppSecret(
   repository: Repository,
   runner: Runner,
   write: AppSecretWrite,
-): Promise<string> {
+): Promise<AppSecretResult> {
   const { service, entry, name, value } = write;
   if (value === "") {
     throw new Error(
@@ -84,5 +89,8 @@ export async function writeAppSecret(
     return stdout;
   });
   await writeFile(join(repository.root, relative), ciphertext, "utf8");
-  return createHash("sha256").update(value).digest("hex");
+  return {
+    path: relative,
+    sha256: createHash("sha256").update(ciphertext).digest("hex"),
+  };
 }

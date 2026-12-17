@@ -16,12 +16,13 @@ Pass the value on stdin. Never type it into a flag, a file or a terminal.
 printf '%s' "$VALUE" | kore app-secret --environment nonprod --service <service> --entry <organization>/<service>/<key> --name <file name>
 ```
 
-The command writes `infra/environments/<environment>/secrets/<file name>.enc.yaml`. It prints one line: the SHA-256 digest of the value, in lower-case hex. The digest matches the value. It does not show the value.
+The command writes `infra/environments/<environment>/secrets/<file name>.enc.yaml`. It prints two lines: the written path, and the SHA-256 digest of that ciphertext file, in lower-case hex. The digest proves the file, not the value. The command prints no digest of the value, because a digest of a short value lets anyone confirm a guess.
 
 The command refuses a value in argv, a `--value` flag, and a terminal on stdin. It refuses an entry outside the path of its Service. It refuses an empty value.
 
 ## Then
 
 1. Commit the new file in a pull request. Do not edit the file by hand.
-2. Do not read the value back or decrypt the file to check it. The digest is the check.
-3. To rotate the value, run the command again with the same flags.
+2. Do not read the value back or decrypt the file to check it. The digest of the file is the check that the file exists as written.
+3. A digest posted on a ticket must be the digest of the ciphertext file, never of the value.
+4. To rotate the value, run the command again with the same flags.

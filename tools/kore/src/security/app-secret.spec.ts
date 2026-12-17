@@ -10,9 +10,10 @@ vi.mock("node:fs/promises");
 vi.mock("../images/index.js");
 
 const value = "value-under-test";
-const digest = createHash("sha256").update(value).digest("hex");
+const writtenPath = "infra/environments/nonprod/secrets/api-key.enc.yaml";
 const ciphertext =
   "kind: Secret\nstringData:\n  value: ENC[AES256_GCM,data:aa,iv:bb,tag:cc,type:str]\n";
+const ciphertextDigest = createHash("sha256").update(ciphertext).digest("hex");
 const repository = {
   ...fakeRepository({ name: "nonprod" }),
   serviceRecords: [{ name: "undercurrent", organization: "canary" }],
@@ -57,9 +58,12 @@ test("encrypts the value from stdin with sops and the recipients of .sops.yaml, 
   expect(args.join(" ")).not.toContain(value);
 });
 
-test("writes only what sops printed into the environment's secrets file, and returns the digest of the value", async () => {
+test("writes only what sops printed into the environment's secrets file, and returns its path and the SHA-256 of that file, never a digest of the value", async () => {
   const { runner } = sops();
-  expect(await writeAppSecret(repository, runner, write)).toBe(digest);
+  expect(await writeAppSecret(repository, runner, write)).toEqual({
+    path: writtenPath,
+    sha256: ciphertextDigest,
+  });
   expect(writeFile).toHaveBeenCalledTimes(1);
   expect(writeFile).toHaveBeenCalledWith(sealedPath, ciphertext, "utf8");
 });

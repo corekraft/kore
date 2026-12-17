@@ -14,7 +14,10 @@ vi.mock("./flags.js", () => ({
 }));
 
 const value = "value-under-test";
-const digest = "d".repeat(64);
+const result = {
+  path: "infra/environments/nonprod/secrets/api-key.enc.yaml",
+  sha256: "d".repeat(64),
+};
 const flags = {
   environment: "nonprod",
   service: "undercurrent",
@@ -37,7 +40,7 @@ function contextWith(
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(readFile).mockResolvedValue(`${value}\n`);
-  vi.mocked(writeAppSecret).mockResolvedValue(digest);
+  vi.mocked(writeAppSecret).mockResolvedValue(result);
 });
 
 afterEach(() => {
@@ -86,10 +89,10 @@ test("reads the value from stdin, drops one trailing line ending, and encrypts i
   );
 });
 
-test("prints only the digest of the value", async () => {
+test("prints only the written path and the SHA-256 of the ciphertext file, never a digest of the value", async () => {
   expect(await appSecretCommand(contextWith(flags))).toBe(0);
   expect(print).toHaveBeenCalledTimes(1);
-  expect(print).toHaveBeenCalledWith(digest, false);
+  expect(print).toHaveBeenCalledWith(result, false);
 });
 
 test("refuses a terminal on stdin, so the value is never typed where it shows", async () => {

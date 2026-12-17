@@ -32,12 +32,12 @@ export async function appSecretCommand(
     );
   }
   const text = await readFile("/dev/stdin", "utf8");
-  const digest = await writeAppSecret(repository, runner, {
+  const written = await writeAppSecret(repository, runner, {
     service: values.service!,
     entry: values.entry!,
     name: values.name!,
     value: text.replace(/\r?\n$/, ""),
   });
-  print(digest, false);
+  print(written, false);
   return 0;
 }
