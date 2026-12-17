@@ -34,6 +34,8 @@ runbook does not copy it.
 
 ## Make the box write key
 
+**Pending the secrets decision on [Add a host helper that makes the SeaweedFS box write identity into a root-only file](https://github.com/corekraft/kore/issues/6363) and [Render the SeaweedFS S3 identities from a root-only file outside git, and fail closed](https://github.com/corekraft/kore/issues/6362).** Do not run this step until that decision is recorded.
+
 1. The owner runs the host helper on the SeaweedFS host. The helper creates the
    write identity only, writes it to a root-only file outside git, refuses to
    overwrite an existing file, and prints no value.
@@ -44,6 +46,8 @@ The host helper is planned under the scope decision above. It is not built yet,
 so this step cannot run until it merges.
 
 ## Copy the write key into the Secret
+
+**Pending the secrets decision on [Add a host helper that makes the SeaweedFS box write identity into a root-only file](https://github.com/corekraft/kore/issues/6363) and [Render the SeaweedFS S3 identities from a root-only file outside git, and fail closed](https://github.com/corekraft/kore/issues/6362).** Do not run this step until that decision is recorded.
 
 1. Copy the box write key by hand into the Secret named in the environment config,
    in the namespace named by the config, on the vps cluster.
