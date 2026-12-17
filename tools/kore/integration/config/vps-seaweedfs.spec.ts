@@ -54,3 +54,121 @@ test("the role README says plainly that SeaweedFS shares the host's disks and is
   assert.match(readme, /shares the host's disks/);
   assert.match(readme, /not off-host/);
 });
+
+type Task = { name: string; text: string };
+
+function tasksOf(tasks: string): Task[] {
+  return ("\n" + tasks)
+    .split("\n- name: ")
+    .slice(1)
+    .map((chunk) => {
+      const [name = "", ...body] = chunk.split("\n");
+      return { name, text: body.join("\n") };
+    });
+}
+
+function taskNamed(tasks: Task[], name: string): string {
+  const task = tasks.find((entry) => entry.name === name);
+  assert.ok(task, `task "${name}" exists`);
+  return task.text;
+}
+
+test("the identities file path is named from the vps overlay's credentials secret, and no task or template carries that name as a literal", async () => {
+  const defaults = await readRepo(`${roleDir}/defaults/main.yaml`);
+  assert.match(
+    defaults,
+    /^seaweedfs_identities_secret: "\{\{ seaweedfs_vps_environment\.backup\.target\.credentials\.secret \}\}"$/m,
+  );
+  assert.match(
+    defaults,
+    /^seaweedfs_identities_path: "\{\{ seaweedfs_identities_dir \}\}\/\{\{ seaweedfs_identities_secret \}\}\.json"$/m,
+  );
+  for (const file of [
+    "defaults/main.yaml",
+    "tasks/main.yaml",
+    "templates/seaweedfs.service.j2",
+    "templates/seaweedfs-converge.sh.j2",
+  ]) {
+    assert.doesNotMatch(await readRepo(`${roleDir}/${file}`), /backup-write/, file);
+  }
+});
+
+test("the identities file lives in a root-only directory under /etc on the host, outside the repository", async () => {
+  const defaults = await readRepo(`${roleDir}/defaults/main.yaml`);
+  assert.match(defaults, /^seaweedfs_identities_dir: \/etc\/kore\/seaweedfs$/m);
+});
+
+test("the identities checks run before the volume and the container are touched, so a missing file changes nothing", async () => {
+  const names = tasksOf(await readRepo(`${roleDir}/tasks/main.yaml`)).map(
+    (task) => task.name,
+  );
+  const exists = names.indexOf("Require the SeaweedFS identities file to exist");
+  assert.ok(exists >= 0, "the existence check is a task");
+  assert.ok(exists < names.indexOf("Create the SeaweedFS data volume as a thin volume of the pool"));
+  assert.ok(exists < names.indexOf("Create the SeaweedFS container"));
+});
+
+test("the existence check fails with a message that names the file path and how to place it", async () => {
+  const tasks = tasksOf(await readRepo(`${roleDir}/tasks/main.yaml`));
+  const text = taskNamed(tasks, "Require the SeaweedFS identities file to exist");
+  assert.match(text, /that:\n\s+- seaweedfs_identities\.stat\.exists/);
+  assert.match(text, /fail_msg: >-\n[\s\S]*\{\{ seaweedfs_identities_path \}\}/);
+  assert.match(text, /install -m 0400/);
+  assert.doesNotMatch(text, /no_log: true/);
+});
+
+test("the root-only check fails a file whose mode is not 0400 or whose owner or group is not root", async () => {
+  const tasks = tasksOf(await readRepo(`${roleDir}/tasks/main.yaml`));
+  const text = taskNamed(tasks, "Require the SeaweedFS identities file to be root-only");
+  assert.match(text, /seaweedfs_identities\.stat\.mode == "0400"/);
+  assert.match(text, /seaweedfs_identities\.stat\.pw_name == "root"/);
+  assert.match(text, /seaweedfs_identities\.stat\.gr_name == "root"/);
+  assert.match(text, /fail_msg: >-\n[\s\S]*\{\{ seaweedfs_identities_path \}\}/);
+  assert.doesNotMatch(text, /no_log: true/);
+});
+
+test("no template, lookup or stdin carries the identities file's value, so the value never enters an Ansible variable", async () => {
+  const defaults = await readRepo(`${roleDir}/defaults/main.yaml`);
+  const tasks = await readRepo(`${roleDir}/tasks/main.yaml`);
+  const templates = await Promise.all(
+    ["seaweedfs-instance.yaml.j2", "seaweedfs-converge.sh.j2", "seaweedfs.service.j2"].map((file) =>
+      readRepo(`${roleDir}/templates/${file}`),
+    ),
+  );
+  for (const text of [defaults, tasks, ...templates]) {
+    assert.doesNotMatch(text, /lookup\('ansible\.builtin\.file', seaweedfs_identities/);
+  }
+  for (const task of tasksOf(tasks)) {
+    if (task.name.includes("identities")) {
+      assert.doesNotMatch(task.text, /stdin:/, task.name);
+      assert.doesNotMatch(task.text, /content:/, task.name);
+    }
+  }
+});
+
+test("the identities checksum reads and the push run under no_log, so no value reaches the run output", async () => {
+  const tasks = tasksOf(await readRepo(`${roleDir}/tasks/main.yaml`));
+  for (const name of [
+    "Stat the SeaweedFS identities file's checksum on the host",
+    "Read the SeaweedFS identities file's checksum in the container",
+    "Push the SeaweedFS identities file into the container",
+  ]) {
+    assert.match(taskNamed(tasks, name), /no_log: true/, name);
+  }
+});
+
+test("the push copies the host file into the container by its path, as root with mode 0400, and only when the checksums differ", async () => {
+  const tasks = tasksOf(await readRepo(`${roleDir}/tasks/main.yaml`));
+  const push = taskNamed(tasks, "Push the SeaweedFS identities file into the container");
+  assert.match(push, /- file\n\s+- push\n/);
+  assert.match(push, /- "0400"/);
+  assert.match(push, /- "\{\{ seaweedfs_identities_path \}\}"/);
+  assert.match(push, /- "\{\{ seaweedfs_name \}\}\{\{ seaweedfs_identities_container_path \}\}"/);
+  assert.match(push, /seaweedfs_identities_host\.stat\.checksum/);
+  assert.match(push, /not ansible_check_mode/);
+});
+
+test("the SeaweedFS unit loads the identities from the container path through -s3.config", async () => {
+  const unit = await readRepo(`${roleDir}/templates/seaweedfs.service.j2`);
+  assert.match(unit, /-s3\.config=\{\{ seaweedfs_identities_container_path \}\}/);
+});

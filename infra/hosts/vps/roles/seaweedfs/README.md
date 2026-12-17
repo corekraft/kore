@@ -12,6 +12,15 @@ loss of the box. The vps overlay labels it `interim`
 The release archive is fetched on the host and checked against its pinned
 sha256 before the container uses it.
 
+The S3 identities come from one root-only file on the host, never from git.
+The file is `/etc/kore/seaweedfs/<name>.json`, where `<name>` is the vps
+overlay's `backup.target.credentials.secret`. Before the role creates anything,
+it requires the file to exist and to be mode 0400, owned by root and group
+root. It pushes the file into the container at `/etc/seaweedfs/identities.json`
+with `incus file push`, and only when the checksums differ. The unit loads it
+with `-s3.config`. The role never templates the file's value, and every task
+that reads or moves it runs under `no_log`.
+
 The role runs only while the `database-backups` flag is on. That flag is off in
 every overlay, so the role changes nothing on the host yet. The unit is
 installed but not started: the service gets its credentials and TLS in a later
