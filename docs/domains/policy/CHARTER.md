@@ -236,7 +236,7 @@ or it would come as a filed capability request.
   family's suite runs offline with the pinned `gator`; live round trips are
   opt-in ([Gatekeeper policy families ship in audit mode, tested with gator](decisions/0017-gatekeeper-policy-families-audit-first.md#decision);
   [Platform principles](../../principles/platform/README.md), Pin everything).
-- **Gatekeeper down: Kore will refuse application changes.** The Gatekeeper webhook sets `failurePolicy` to `Fail` for application namespaces only. Platform namespaces never reach the webhook. When Gatekeeper is down, Kore will refuse application creates, updates and namespace activations. Running pods will keep serving. The owner chose this rule; no ADR records it yet, and the repository does not set it yet.
+- **Gatekeeper down: Kore will refuse application changes.** The target is that the Gatekeeper webhook sets `failurePolicy` to `Fail` for application namespaces only, and that platform namespaces never reach the webhook. When Gatekeeper is down, Kore will refuse application creates, updates and namespace activations. Running pods will keep serving. The owner chose this rule; no ADR records it yet, and the repository does not set it yet.
 
 ## Owned code
 
