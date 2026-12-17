@@ -71,8 +71,8 @@ test("with flagServiceClients enabled the render holds the four clients by clien
     documents.map((document) => [clientIdOf(document), document]),
   );
   assert.deepEqual(
-    [...byId.keys()].sort(),
-    [...confidentialClients, publicClient].sort(),
+    [...byId.keys()].sort((a, b) => String(a).localeCompare(String(b))),
+    [...confidentialClients, publicClient].sort((a, b) => a.localeCompare(b)),
   );
   for (const clientId of confidentialClients) {
     const document = byId.get(clientId) ?? "";
