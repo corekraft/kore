@@ -1,6 +1,5 @@
 import {
   absolute,
-  argocdCoreSyncWavesDeliveryArgs,
   componentValues,
   componentVersion,
   databaseBackupsDeliveryArgs,
@@ -20,6 +19,7 @@ import { chartArchiveTarget } from "./chart-archive.js";
 import { featureFreeCharts } from "./feature-free-charts.js";
 import { applyProbePatches } from "./patches.js";
 import { trailingArgs } from "./helm-trailing-args.js";
+import { argocdCoreSyncWavesDeliveryArgs } from "./argocd-core-sync-waves-args.js";
 import { externalGatewayIssuerDeliveryArgs } from "./external-gateway-issuer-args.js";
 
 export { assertAcmeTokenSecret } from "./acme-dns01-token.js";

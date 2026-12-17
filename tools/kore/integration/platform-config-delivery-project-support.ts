@@ -4,8 +4,8 @@ import { mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
+import { argocdCoreSyncWavesDeliveryArgs } from "../src/platform/argocd-core-sync-waves-args.js";
 import {
-  argocdCoreSyncWavesDeliveryArgs,
   databaseBackupsDeliveryArgs,
   databaseRoutesDeliveryArgs,
   enabledComponents,

@@ -297,14 +297,6 @@ export function databaseBackupsDeliveryArgs(
     : [];
 }
 
-export function argocdCoreSyncWavesDeliveryArgs(
-  delivery: ChartDeliveryValues,
-): string[] {
-  return delivery.argocdCoreSyncWaves === true
-    ? ["--set", "argocdCoreSyncWaves=true"]
-    : [];
-}
-
 export function chartRepositoryUrls(values: ChartDeliveryValues): string[] {
   return [
     ...new Set(

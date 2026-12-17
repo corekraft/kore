@@ -187,7 +187,6 @@ export {
   suborgTenancyFlag,
 } from "./features.js";
 export {
-  argocdCoreSyncWavesDeliveryArgs,
   backupCopyNamespace,
   chartDeliveryValues,
   chartRepositoryUrls,
