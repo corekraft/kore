@@ -1,6 +1,8 @@
-import type { Repository } from "../config/index.js";
+import { featureEnabled, type Repository } from "../config/index.js";
 import { CommandError, type Runner } from "../runtime/index.js";
 import { errorMessage } from "./probe.js";
+
+export const platformUpVersionFenceFlag = "platform-up-version-fence";
 
 export const versionRecordName = "kore-platform-version";
 export const versionRecordNamespace = "kore-system";
@@ -17,6 +19,9 @@ export async function readRecordedCommit(
   repository: Repository,
   runner: Runner,
 ): Promise<string | undefined> {
+  if (!featureEnabled(repository.environment, platformUpVersionFenceFlag)) {
+    return undefined;
+  }
   const context = repository.environment.kubeContext;
   const args = [
     "--context",
@@ -71,7 +76,10 @@ function parseCommit(stdout: string): string | undefined {
 export async function noRecordNote(
   repository: Repository,
   runner: Runner,
-): Promise<string> {
+): Promise<string | undefined> {
+  if (!featureEnabled(repository.environment, platformUpVersionFenceFlag)) {
+    return undefined;
+  }
   const context = repository.environment.kubeContext;
   let releases: string;
   try {

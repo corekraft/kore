@@ -19,7 +19,20 @@ const catalog = {
 };
 
 const nonprod = {
-  ...fakeRepository({ name: "nonprod", kubeContext: "kore-nonprod" }),
+  ...fakeRepository({
+    name: "nonprod",
+    kubeContext: "kore-nonprod",
+    features: { "platform-up-version-fence": true },
+  }),
+  catalog,
+} as unknown as Repository;
+
+const nonprodFlagOff = {
+  ...fakeRepository({
+    name: "nonprod",
+    kubeContext: "kore-nonprod",
+    features: { "platform-up-version-fence": false },
+  }),
   catalog,
 } as unknown as Repository;
 
@@ -189,4 +202,23 @@ test("refuses a namespace that is not found, and does not read it as a missing r
   const { runner } = clusterRunner({ recordError: "namespaceNotFound" });
   const error = await readRecordedCommit(nonprod, runner).catch((e) => e);
   expect(error.message).toContain("kore-nonprod did not answer");
+});
+
+test("reads nothing from the cluster while the flag is off", async () => {
+  const { runner, run } = clusterRunner({ record: recordWith(COMMIT) });
+  await expect(
+    readRecordedCommit(nonprodFlagOff, runner),
+  ).resolves.toBeUndefined();
+  await expect(noRecordNote(nonprodFlagOff, runner)).resolves.toBeUndefined();
+  expect(run).not.toHaveBeenCalled();
+});
+
+test("reads the record while the flag is on", async () => {
+  const { runner, run } = clusterRunner({ record: recordWith(COMMIT) });
+  await readRecordedCommit(nonprod, runner);
+  expect(run).toHaveBeenCalledWith(
+    "kubectl",
+    expect.any(Array),
+    expect.anything(),
+  );
 });
