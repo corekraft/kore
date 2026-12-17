@@ -25,6 +25,17 @@ data class ChangeRow(
 
 data class StoredResult(val requestHash: String, val status: Int, val body: String)
 
+data class HistoryRow(
+    val kind: String,
+    val at: OffsetDateTime,
+    val actor: String,
+    val role: String,
+    val reason: String,
+    val proofJson: String?,
+    val fromStage: Int?,
+    val toStage: Int?,
+)
+
 @Component
 class ChangeLog(private val jdbc: JdbcClient) {
     fun lock() {
@@ -73,6 +84,20 @@ class ChangeLog(private val jdbc: JdbcClient) {
             .param("hash", rowHash(previous, row))
             .update()
     }
+
+    fun historyOf(app: String, flag: String): List<HistoryRow> =
+        jdbc.sql("SELECT kind, at, actor, role, reason, proof, from_stage, to_stage FROM changes WHERE app = :app AND flag = :flag ORDER BY id")
+            .param("app", app)
+            .param("flag", flag)
+            .query { rs, _ ->
+                HistoryRow(
+                    rs.getString("kind"), rs.getObject("at", OffsetDateTime::class.java), rs.getString("actor"), rs.getString("role"),
+                    rs.getString("reason"), rs.getString("proof"),
+                    rs.getInt("from_stage").takeUnless { rs.wasNull() },
+                    rs.getInt("to_stage").takeUnless { rs.wasNull() },
+                )
+            }
+            .list()
 
     fun firstBrokenRow(): Long? {
         var previous: ByteArray? = null

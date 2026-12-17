@@ -68,6 +68,30 @@ class FlagService(
         return json.writeValueAsString(readView(existing(app, flag)))
     }
 
+    fun list(caller: Caller, app: String): String {
+        caller.require(Role.PLATFORM_AGENT, Role.LANE_AGENT, Role.OPERATOR)
+        return json.writeValueAsString(linkedMapOf("app" to app, "flags" to store.list(app).map { readView(it) }))
+    }
+
+    fun history(caller: Caller, app: String, flag: String): String {
+        caller.require(Role.PLATFORM_AGENT, Role.LANE_AGENT, Role.OPERATOR)
+        existing(app, flag)
+        val rows =
+            log.historyOf(app, flag).map { row ->
+                linkedMapOf(
+                    "kind" to row.kind,
+                    "at" to row.at.toInstant().toString(),
+                    "actor" to row.actor,
+                    "role" to row.role,
+                    "reason" to row.reason,
+                    "proof" to row.proofJson?.let { json.readTree(it) },
+                    "from_stage" to row.fromStage,
+                    "to_stage" to row.toStage,
+                )
+            }
+        return json.writeValueAsString(rows)
+    }
+
     fun nameUser(caller: Caller, app: String, flag: String, rawBody: String?, idempotencyKey: String?, requestHash: String): Outcome {
         caller.require(Role.PLATFORM_AGENT)
         val key = requireKey(idempotencyKey)
