@@ -97,11 +97,11 @@ test_refuses_a_membership_in_an_admin_group {
 }
 
 test_refuses_a_user_with_spec_empty_and_no_for_provider {
-	count(violation) == 3 with input as user({}, "CREATE")
+	count(violation) == 3 with input as user({"metadata": {"name": "u"}, "spec": {}}, "CREATE")
 }
 
 test_refuses_a_user_with_no_spec_at_all {
-	count(violation) == 3 with input as user({"metadata": {"name": "u"}, "spec": {"providerConfigRef": {"kind": "ClusterProviderConfig", "name": "keycloak"}}}, "CREATE")
+	count(violation) == 3 with input as user({"metadata": {"name": "u"}}, "CREATE")
 }
 
 test_refuses_a_user_whose_for_provider_is_null {

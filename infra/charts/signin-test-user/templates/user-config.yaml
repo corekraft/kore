@@ -76,7 +76,7 @@ data:
       action=$(grep -o 'action="[^"]*"' /tmp/login.html | head -1 | sed 's/^action="//; s/"$//; s/&amp;/\&/g')
       case "$action" in
         "$LOGIN"*) printf '%s' "$action" ;;
-        *) echo "the login form action is outside the Keycloak login prefix"; return 1 ;;
+        *) echo "the login form action is outside the Keycloak login prefix" >&2; return 1 ;;
       esac
     }
     post_form() {
