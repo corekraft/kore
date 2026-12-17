@@ -16,7 +16,8 @@ function runnerReturning(stdout: string) {
     stderr: "",
     code: 0,
   }));
-  return { runner: { run } as Runner, run };
+  const runner: Runner = { run };
+  return { runner, run };
 }
 
 test("an age identity is read from the keychain item named for its environment, under the kore account", async () => {
@@ -47,7 +48,7 @@ test("a keychain item that the runner cannot read is named, with the command tha
   const run = vi.fn<Runner["run"]>(async () => {
     throw absent;
   });
-  const runner = { run } as Runner;
+  const runner: Runner = { run };
   await expect(
     readKeychainSecret(runner, localReferenceTokenService),
   ).rejects.toThrow(
@@ -93,7 +94,7 @@ test("a keychain failure other than not-found keeps its own cause and is not rep
   const run = vi.fn<Runner["run"]>(async () => {
     throw locked;
   });
-  const runner = { run } as Runner;
+  const runner: Runner = { run };
   await expect(
     readKeychainSecret(runner, localReferenceTokenService),
   ).rejects.toBe(locked);
