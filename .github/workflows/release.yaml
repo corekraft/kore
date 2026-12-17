@@ -426,6 +426,7 @@ jobs:
             fi
             mise exec -- cosign sign --yes "$MIRROR/$name@$digest"
             mise exec -- cosign sign --yes --new-bundle-format=false --use-signing-config=false "$MIRROR/$name@$digest"
+            mise exec -- crane manifest "$MIRROR/$name:sha256-${digest#sha256:}.sig" > /dev/null
             mise exec -- cosign verify \
               --certificate-identity "$IDENTITY" \
               --certificate-oidc-issuer "$ISSUER" \

@@ -29,6 +29,13 @@ test("the mirror job signs each mirror image in the legacy .sig form under the r
   );
 });
 
+test("the mirror job checks that the legacy .sig tag resolves after it writes it, so a missing signature fails the job", async () => {
+  assert.match(
+    await mirrorJob(),
+    /mise exec -- crane manifest "\$MIRROR\/\$name:sha256-\$\{digest#sha256:\}\.sig" > \/dev\/null/,
+  );
+});
+
 test("the mirror job writes the legacy .sig form after the bundle signature of the same mirror image", async () => {
   const job = await mirrorJob();
   const bundle = job.indexOf(
