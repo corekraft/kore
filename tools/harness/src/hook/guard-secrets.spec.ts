@@ -1,14 +1,32 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  SECRET_OUTPUT_FLAG,
   SECRET_PATH,
   SECRET_SAFE,
   keychainBlock,
   loadSopsPatterns,
+  namesSecretPath,
   readsKoreKeychain,
   secretBlock,
+  secretNarrowOn,
   sopsBlock,
 } from "./guard-secrets.js";
+import { localFlagOn } from "./guard-local-flag.js";
 import { block, type GuardContext, type Hit } from "./guard-verdict.js";
+
+vi.mock("./guard-local-flag.js", () => ({ localFlagOn: vi.fn() }));
+
+describe("secretNarrowOn", () => {
+  it("reads the secret-output-check flag from the local overlay, so it is off unless the overlay turns it on", async () => {
+    const fs = { readFile: vi.fn() } as never;
+    vi.mocked(localFlagOn).mockResolvedValueOnce(false);
+    expect(await secretNarrowOn(fs, "/repo")).toBe(false);
+    vi.mocked(localFlagOn).mockResolvedValueOnce(true);
+    expect(await secretNarrowOn(fs, "/repo")).toBe(true);
+    expect(localFlagOn).toHaveBeenCalledWith(fs, "/repo", SECRET_OUTPUT_FLAG);
+    expect(SECRET_OUTPUT_FLAG).toBe("secret-output-check");
+  });
+});
 
 vi.mock("./guard-verdict.js", () => ({ block: vi.fn() }));
 
@@ -43,6 +61,98 @@ describe("SECRET_PATH and SECRET_SAFE", () => {
 
   it("treats only the read-only commands as safe to name the material", () => {
     expect([...SECRET_SAFE].sort()).toEqual(["[", "ls", "stat", "test"]);
+  });
+});
+
+describe("namesSecretPath", () => {
+  it("is true when a file reader or copier takes protected material as an operand", () => {
+    expect(namesSecretPath(["cat", ".kore/keys/writer.pem"])).toBe(true);
+    expect(
+      namesSecretPath(["cp", ".kore/state/herdr-token", "/tmp/copy"]),
+    ).toBe(true);
+    expect(
+      namesSecretPath(["gh", "pr", "create", "--body-file", ".kore/keys/a"]),
+    ).toBe(true);
+  });
+
+  it("is true when a redirect writes to or reads from protected material", () => {
+    expect(namesSecretPath(["echo", "x", ">", ".kore/keys/writer.pem"])).toBe(
+      true,
+    );
+    expect(namesSecretPath(["echo", "x", ">.kore/keys/writer.pem"])).toBe(true);
+    expect(namesSecretPath(["sort", "<", ".kore/state/herdr-token"])).toBe(
+      true,
+    );
+  });
+
+  it("is true when a reader takes the path after a message-style flag", () => {
+    expect(
+      namesSecretPath(["sort", "-m", ".kore/keys/writer.pem", "other"]),
+    ).toBe(true);
+    expect(namesSecretPath(["cat", "--title", ".kore/keys/writer.pem"])).toBe(
+      true,
+    );
+  });
+
+  it("is false when a command names the path only in its message", () => {
+    expect(
+      namesSecretPath(["git", "commit", "-m", "rotate .kore/keys/writer.pem"]),
+    ).toBe(false);
+    expect(
+      namesSecretPath([
+        "gh",
+        "pr",
+        "create",
+        "--body",
+        ".kore/keys/writer.pem",
+      ]),
+    ).toBe(false);
+    expect(namesSecretPath(["gh", "pr", "create", "--body=.kore/keys/a"])).toBe(
+      false,
+    );
+  });
+
+  it("is false when echo or printf prints the path as text", () => {
+    expect(namesSecretPath(["echo", ".kore/keys/writer.pem"])).toBe(false);
+    expect(namesSecretPath(["printf", "%s", ".kore/state/herdr-token"])).toBe(
+      false,
+    );
+  });
+});
+
+describe("namesSecretPath with scripts and substitutions", () => {
+  it("is true when a reader takes a spaced word that holds protected material as an operand", () => {
+    expect(namesSecretPath(["cat", "my copy .kore/keys/writer.pem"])).toBe(
+      true,
+    );
+  });
+
+  it("is true when an interpreter runs a script that names protected material, even with spaces", () => {
+    expect(namesSecretPath(["bash", "-c", "cat .kore/keys/writer.pem"])).toBe(
+      true,
+    );
+    expect(namesSecretPath(["sh", "-c", "cat .kore/keys/writer.pem"])).toBe(
+      true,
+    );
+    expect(
+      namesSecretPath([
+        "python3",
+        "-c",
+        "open('.kore/keys/writer.pem').read()",
+      ]),
+    ).toBe(true);
+  });
+
+  it("is true when a command substitution in a message or an echo reads protected material", () => {
+    expect(
+      namesSecretPath(["git", "commit", "-m", "$(cat .kore/keys/writer.pem)"]),
+    ).toBe(true);
+    expect(namesSecretPath(["echo", "$(cat .kore/keys/writer.pem)"])).toBe(
+      true,
+    );
+    expect(
+      namesSecretPath(["gh", "pr", "create", "--body=`cat .kore/keys/a`"]),
+    ).toBe(true);
   });
 });
 
