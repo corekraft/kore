@@ -78,6 +78,7 @@
       "portal-staged-install": true,
       "policy-inventory": false,
       "pvc-ownership-admission": false,
+      "service-listener-sets": false,
       "service-probes": false,
       "workload-defaults-admission": false,
       "app-image-ghcr-pull": true,

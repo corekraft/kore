@@ -56,6 +56,8 @@ with the rebuild in [The box is rebuilt from git, GHCR and backups under a recov
 The backup job is not built yet. The controller's credential apply and prune are
 built dark behind `database-backups`, and both backup flags are off in every
 overlay, so nothing here runs until a live proof turns a flag on.
+The owner steps for the interim SeaweedFS credentials and the drill identities are
+in [SeaweedFS credentials and the drill identities](seaweedfs-credentials.md).
 
 - **What is backed up.** Each PostgreSQL database that opts in with `backup: true`
   on its entry in the app record, which requires `retentionPolicy: Retain`.
