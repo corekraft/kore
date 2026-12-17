@@ -1,5 +1,4 @@
-import type { Fetch } from "./ingest.js";
-import { requestOidcTokenOf } from "./ingest.js";
+import { requestOidcTokenOf, type Fetch } from "./ingest.js";
 import type { Outcome } from "./publish.js";
 import { probeTilesOf } from "./tiles-probe.js";
 import {
@@ -7,8 +6,8 @@ import {
   fieldOf,
   refuse,
   type ReadOutcome,
+  UNDERCURRENT_SERVICE,
 } from "./uptime-publish.js";
-import { UNDERCURRENT_SERVICE } from "./uptime-publish.js";
 
 type Env = Readonly<Record<string, string | undefined>>;
 
