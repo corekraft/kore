@@ -322,6 +322,7 @@ After this step the service supports all four stages, and each stage records cou
   - When the command stops after the service call and before the write, the event is lost. A later write from the history can restore it. A test shows this.
   - A change made by a plain HTTP client writes no event.
 - [ ] An agent of Evidence and activation files one capability request against Telemetry for the per-user platform source, as What Stays Open says.
+  - [Capability request: a per-user platform source of measures for the treated and control comparison of staged app flags](https://github.com/corekraft/kore/issues/6155)
 
 Done when:
 
