@@ -73,6 +73,43 @@ class AppFlagsBreakerTest {
     }
 
     @Test
+    fun `a refused answer from the call after the 10 seconds closes the breaker`() {
+        val service = ScriptedService { transport() }
+        var now = start
+        val flags = AppFlags(service.provider()) { now }
+        flags.isOn(flag, "user-1")
+        flags.isOn(flag, "user-2")
+        flags.isOn(flag, "user-3")
+        service.reply = { notFound() }
+
+        now = start.plusSeconds(10)
+        flags.refresh()
+
+        assertEquals(6, service.calls.get(), "the 404 answer showed the service is up, so the other two entries called too")
+    }
+
+    @Test
+    fun `a refused answer ends a run of failures, so the breaker opens only on 3 in a row`() {
+        val service = ScriptedService { transport() }
+        var now = start
+        val flags = AppFlags(service.provider()) { now }
+        flags.isOn(flag, "user-1")
+        service.reply = { notFound() }
+        flags.refresh()
+        service.reply = { transport() }
+
+        flags.refresh()
+        flags.refresh()
+        assertEquals(4, service.calls.get(), "two failures after the 404 did not open the breaker")
+
+        flags.refresh()
+        assertEquals(5, service.calls.get(), "a third failure in a row is still admitted and opens the breaker")
+
+        flags.refresh()
+        assertEquals(5, service.calls.get(), "the breaker is open after the third failure in a row")
+    }
+
+    @Test
     fun `a failed call after the 10 seconds opens the breaker again for 10 seconds`() {
         val service = ScriptedService { transport() }
         var now = start

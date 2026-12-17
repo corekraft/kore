@@ -120,8 +120,7 @@ class AppFlags(
         @Synchronized
         fun record(outcome: Outcome, current: Instant) {
             when (outcome) {
-                Outcome.Refused -> Unit
-                is Outcome.Answered -> {
+                is Outcome.Answered, Outcome.Refused -> {
                     failuresInARow = 0
                     openUntil = null
                 }
