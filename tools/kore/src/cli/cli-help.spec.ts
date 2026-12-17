@@ -108,13 +108,29 @@ function walk(): { label: string; command?: string; argv: string[] }[] {
   return cases;
 }
 
-const cases = walk().flatMap((item) =>
+const walked = walk().flatMap((item) =>
   helpFlags.map((flag) => ({
     label: `${item.label} ${flag}`,
     command: item.command,
     argv: [...item.argv, flag],
   })),
 );
+
+const named = [
+  {
+    label: "dns install --yes --help",
+    command: "dns",
+    argv: ["dns", "install", "--yes", "--help"],
+  },
+  {
+    label: "dns install --yes -h",
+    command: "dns",
+    argv: ["dns", "install", "--yes", "-h"],
+  },
+  { label: "the top level -h", argv: ["-h"] },
+];
+
+const cases = [...walked, ...named];
 
 describe("kore help", () => {
   test.each(cases)(
