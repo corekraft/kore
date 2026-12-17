@@ -60,6 +60,23 @@ with the `PG*` variables set. `changes` only accepts inserts.
 `mise run test-flag-service`. The tests start a Postgres with Testcontainers, so
 they need Docker.
 
+## Contract fixtures
+
+Three files in `src/test/resources/contract` hold recorded answers of the service
+for the staged flag `cockpit-look-first-title` of the app `undercurrent`. The flag has
+three changes: its declaration, a named user and its advance to stage 1.
+
+- `read-staged-flag.json` is the answer of the read call.
+- `history-staged-flag.json` is the answer of the history call.
+- `list-flags.json` is the answer of the list read.
+
+`ContractFixtureTest.kt` makes these answers through the service and compares them
+with the files. Each wall-clock time in an answer is replaced with `2027-01-01T00:00:00Z`
+before the comparison. A changed field fails the test, so a change of the service
+changes these files in the same pull request.
+
+`corekraft/undercurrent` reads these three files as its contract.
+
 ## Skeleton limits
 
 Each limit has a ticket.
