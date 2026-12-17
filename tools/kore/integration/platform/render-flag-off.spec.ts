@@ -35,7 +35,11 @@ async function renderOffline(
   try {
     await platformRender(repository, runner, output, { offline: true });
     const files = (await readdir(output)).sort();
-    return { components: orderedComponents(base.catalog), files };
+    return {
+      components: orderedComponents(base.catalog),
+      files,
+      skipFlag: repository.environment.features?.[renderSkipsFlagOffFlag],
+    };
   } finally {
     await rm(output, { recursive: true, force: true });
   }
@@ -84,18 +88,22 @@ test("the prod render with render-skips-flag-off on and every feature off writes
   );
 });
 
-test("the nonprod render with render-skips-flag-off off, as the overlay declares it, writes every component as main does", async () => {
-  const { components, files } = await renderOffline("nonprod", (overlay) => ({
-    ...overlay,
-    [renderSkipsFlagOffFlag]: false,
-  }));
+test("the nonprod render with the overlay's render-skips-flag-off false writes all 58 components as main does", async () => {
+  const { components, files, skipFlag } = await renderOffline(
+    "nonprod",
+    (overlay) => overlay,
+  );
+  assert.equal(skipFlag, false, "the nonprod overlay declares the flag false");
+  assert.equal(files.length, 58);
   assert.deepEqual(files, fileNames(components));
 });
 
-test("the prod render with render-skips-flag-off off, as the overlay declares it, writes every component as main does", async () => {
-  const { components, files } = await renderOffline("prod", (overlay) => ({
-    ...overlay,
-    [renderSkipsFlagOffFlag]: false,
-  }));
+test("the prod render with the overlay's render-skips-flag-off false writes all 58 components as main does", async () => {
+  const { components, files, skipFlag } = await renderOffline(
+    "prod",
+    (overlay) => overlay,
+  );
+  assert.equal(skipFlag, false, "the prod overlay declares the flag false");
+  assert.equal(files.length, 58);
   assert.deepEqual(files, fileNames(components));
 });

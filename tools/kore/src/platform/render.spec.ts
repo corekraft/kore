@@ -15,7 +15,7 @@ import {
   withAbsoluteChart,
 } from "./helm.js";
 import { redactManifest } from "./render-redaction.js";
-import { platformRender, withRenderSkipsFlagOff } from "./render.js";
+import { platformRender } from "./render.js";
 import { composeSuborgDelivery } from "./suborg-delivery.js";
 import {
   fakeComponent,
@@ -261,16 +261,6 @@ test("with render-skips-flag-off on, a component whose feature flag is on is sti
     "helm",
     "kubectl",
   ]);
-});
-
-test("withRenderSkipsFlagOff returns a copy with render-skips-flag-off on and leaves the repository unchanged", () => {
-  const copy = withRenderSkipsFlagOff(repository);
-
-  expect(copy).not.toBe(repository);
-  expect(copy.environment.features?.[renderSkipsFlagOffFlag]).toBe(true);
-  expect(repository.environment.features?.[renderSkipsFlagOffFlag]).toBe(
-    undefined,
-  );
 });
 
 test("an offline render still composes the Kore URL before it renders", async () => {

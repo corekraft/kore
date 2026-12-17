@@ -127,19 +127,6 @@ function skippedByRender(
   );
 }
 
-export function withRenderSkipsFlagOff(repository: Repository): Repository {
-  return {
-    ...repository,
-    environment: {
-      ...repository.environment,
-      features: {
-        ...repository.environment.features,
-        [renderSkipsFlagOffFlag]: true,
-      },
-    },
-  };
-}
-
 export async function platformRender(
   repository: Repository,
   runner: Runner,

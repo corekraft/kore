@@ -12,7 +12,6 @@ import {
   platformClaimsStatus,
   platformDestroy,
   platformRender,
-  withRenderSkipsFlagOff,
   platformStatusReport,
   platformStop,
   composePlatformDelivery,
@@ -97,15 +96,10 @@ async function platformRenderWithLocks(
       templateLock: stringFlag(context.parsed, "platform-template-lock"),
     },
   );
-  await platformRender(
-    withRenderSkipsFlagOff(composed),
-    context.runner,
-    output,
-    {
-      offline: boolFlag(context.parsed, "offline"),
-      ...admin,
-    },
-  );
+  await platformRender(composed, context.runner, output, {
+    offline: boolFlag(context.parsed, "offline"),
+    ...admin,
+  });
   print(
     { status: "valid", output: output ?? "stdout discarded" },
     context.json,
