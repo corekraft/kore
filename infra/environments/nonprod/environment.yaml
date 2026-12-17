@@ -54,6 +54,7 @@
     },
   "features":
     {
+      "platform-up-version-fence": false,
       "mirror-legacy-signature": false,
       "app-delivery": true,
       "flag-service": false,
