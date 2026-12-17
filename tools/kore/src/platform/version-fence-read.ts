@@ -6,6 +6,9 @@ export const versionRecordName = "kore-platform-version";
 export const versionRecordNamespace = "kore-system";
 
 const COMMIT_ID = /^[0-9a-f]{40}$/;
+const missingRecordLine = new RegExp(
+  `configmaps "${versionRecordName}" not found`,
+);
 const READ_BOUND = "10s";
 const RECORD_FIX =
   "Ask the release owner for the record-reset step, then rerun platform up.";
@@ -33,7 +36,7 @@ export async function readRecordedCommit(
   } catch (error) {
     if (
       error instanceof CommandError &&
-      /NotFound|not found/i.test(error.result.stderr)
+      missingRecordLine.test(error.result.stderr)
     ) {
       return undefined;
     }

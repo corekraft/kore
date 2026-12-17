@@ -24,7 +24,7 @@ const nonprod = {
 } as unknown as Repository;
 
 type Scenario = {
-  record?: string | "notFound" | "error";
+  record?: string | "notFound" | "namespaceNotFound" | "error";
   releases?: string | "error";
 };
 
@@ -37,6 +37,14 @@ function clusterRunner(scenario: Scenario) {
         throw new CommandError("kubectl", args, {
           stdout: "",
           stderr: 'configmaps "kore-platform-version" not found',
+          code: 1,
+        });
+      }
+      if (scenario.record === "namespaceNotFound") {
+        throw new CommandError("kubectl", args, {
+          stdout: "",
+          stderr:
+            'Error from server (NotFound): namespaces "kore-system" not found',
           code: 1,
         });
       }
@@ -167,4 +175,10 @@ test("writes nothing when the record is missing: helm only lists releases", asyn
   expect(run.mock.calls.map(([command, args]) => [command, args[0]])).toEqual([
     ["helm", "list"],
   ]);
+});
+
+test("refuses a namespace that is not found, and does not read it as a missing record", async () => {
+  const { runner } = clusterRunner({ record: "namespaceNotFound" });
+  const error = await readRecordedCommit(nonprod, runner).catch((e) => e);
+  expect(error.message).toContain("kore-nonprod did not answer");
 });
