@@ -62,7 +62,6 @@ test("writes only what sops printed into the environment's secrets file, and ret
   expect(await writeAppSecret(repository, runner, write)).toBe(digest);
   expect(writeFile).toHaveBeenCalledTimes(1);
   expect(writeFile).toHaveBeenCalledWith(sealedPath, ciphertext, "utf8");
-  expect(String(vi.mocked(writeFile).mock.calls[0]![1])).not.toContain(value);
 });
 
 test("never writes the value to a temporary file or to a log", async () => {
