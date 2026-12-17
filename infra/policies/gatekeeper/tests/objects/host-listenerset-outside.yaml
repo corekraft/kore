@@ -4,4 +4,7 @@ metadata: {name: internal, namespace: suborg-app}
 spec:
   parentRef: {name: kore-gateway, namespace: kore-system}
   listeners:
-    - {name: internal, hostname: "*.elsewhere.example.org", port: 443, protocol: HTTPS}
+    - name: internal
+      hostname: "*.elsewhere.example.org"
+      port: 443
+      protocol: HTTPS
