@@ -10,20 +10,27 @@ data:
     #!/bin/sh
     set -eu
     NS={{ .Values.namespace }}
+    TTL={{ .Values.ttlSeconds }}
     now=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-    kubectl -n "$NS" get users.user.keycloak.m.crossplane.io \
-      -o jsonpath='{range .items[*]}{.metadata.name}{" "}{.metadata.annotations.kore-test-ends-at}{"\n"}{end}' \
-      | while read -r name ends; do
-          [ -n "${ends:-}" ] || continue
-          older=$(printf '%s\n%s\n' "$ends" "$now" | sort | head -1)
-          if [ "$older" = "$ends" ] && [ "$ends" != "$now" ]; then
-            echo "removing $name: end time passed"
-            kubectl -n "$NS" delete users.user.keycloak.m.crossplane.io "$name" --wait=true --timeout=300s
-            kubectl -n "$NS" delete secret signin-test-password --ignore-not-found
-          else
-            echo "keeping $name: end time not yet passed"
-          fi
-        done
+    cutoff=$(date -u -d @$(( $(date +%s) - TTL )) +%Y-%m-%dT%H:%M:%SZ)
+    passed() {
+      [ "$1" != "$2" ] && [ "$(printf '%s\n%s\n' "$1" "$2" | sort | head -1)" = "$1" ]
+    }
+    users=$(kubectl -n "$NS" get users.user.keycloak.m.crossplane.io -o jsonpath='{range .items[*]}{.metadata.name}{"|"}{.metadata.annotations.kore-test-ends-at}{"|"}{.metadata.creationTimestamp}{"\n"}{end}')
+    printf '%s\n' "$users" | while IFS='|' read -r name ends created; do
+        [ -n "$name" ] || continue
+        if { [ -n "$ends" ] && passed "$ends" "$now"; } || { [ -z "$ends" ] && passed "$created" "$cutoff"; }; then
+          echo "removing $name: its end time has passed"
+          kubectl -n "$NS" delete users.user.keycloak.m.crossplane.io "$name" --wait=false
+          kubectl -n "$NS" delete secret signin-test-password --wait=false --ignore-not-found
+        else
+          echo "keeping $name: its end time has not passed"
+        fi
+      done
+    if ! printf '%s\n' "$users" | grep -q '^signin-check-proof|'; then
+      echo "no User remains; removing the password Secret if one is left"
+      kubectl -n "$NS" delete secret signin-test-password --wait=false --ignore-not-found
+    fi
 ---
 apiVersion: batch/v1
 kind: CronJob

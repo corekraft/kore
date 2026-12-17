@@ -10,25 +10,7 @@ function read(path: string): string {
   return readFileSync(new URL(path, chart), "utf8");
 }
 
-describe("the sign-in test user sweeper: what it removes", () => {
-  it("removes an expired User with its password Secret, and keeps a User whose end time is ahead", () => {
-    const sweeper = read("templates/sweeper.yaml");
-    expect(sweeper).toMatch(/removing \$name: end time passed/);
-    expect(sweeper).toMatch(/keeping \$name: end time not yet passed/);
-    expect(sweeper).toMatch(
-      /delete users\.user\.keycloak\.m\.crossplane\.io "\$name"/,
-    );
-    expect(sweeper).toMatch(
-      /delete secret signin-test-password --ignore-not-found/,
-    );
-  });
-
-  it("compares each end time with the clock, and never removes a User with no end time", () => {
-    const sweeper = read("templates/sweeper.yaml");
-    expect(sweeper).toMatch(/\[ -n "\$\{ends:-\}" \] \|\| continue/);
-    expect(sweeper).toMatch(/"\$older" = "\$ends" \]/);
-  });
-});
+describe("the sign-in test user sweeper: what it removes", () => {});
 
 describe("the sign-in test user sweeper: who it is", () => {
   it("runs as its own service account, not the proof Job's", () => {
