@@ -125,7 +125,7 @@ test("the drill proves the read credential is refused outside the canary prefix 
 test("a read outside the canary prefix that succeeds fails the drill, reads no canary and records a failed weekly-canary drill", async () => {
   const readable =
     "the drill S3 read credential can read the object vps/drill-refusal-probe, which is outside the canary prefix";
-  PROBE.mockRejectedValue(new Error(readable));
+  PROBE.mockRejectedValue(new DrillCheckError(readable));
 
   await expect(drill()).resolves.toEqual({
     verdict: "failed",
@@ -143,7 +143,7 @@ test("a read outside the canary prefix that succeeds fails the drill, reads no c
 test("a refusal that is not HTTP 403 fails the drill, reads no canary and records a failed weekly-canary drill", async () => {
   const failure =
     "the drill could not prove that the read credential is refused for the object vps/drill-refusal-probe: HTTP 500";
-  PROBE.mockRejectedValue(new Error(failure));
+  PROBE.mockRejectedValue(new DrillCheckError(failure));
 
   await expect(drill()).resolves.toEqual({
     verdict: "failed",
@@ -156,6 +156,16 @@ test("a refusal that is not HTTP 403 fails the drill, reads no canary and record
     { database: "canary", source: "weekly-canary", result: "failed" },
     { environment: ENVIRONMENT, now: NOW, evidence: EVIDENCE },
   );
+});
+
+test("a probe error that is not a drill refusal goes up to the caller, reads no canary and records no drill", async () => {
+  const failure = new Error("the object store is unreachable");
+  PROBE.mockRejectedValue(failure);
+
+  await expect(drill()).rejects.toBe(failure);
+
+  expect(checkNewestCanary).not.toHaveBeenCalled();
+  expect(recordRestoreDrill).not.toHaveBeenCalled();
 });
 
 test("the weekly drill refuses while database-backups is off, naming the flag, and reads no canary and records no drill", async () => {

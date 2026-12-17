@@ -50,10 +50,10 @@ async function judgeDrill(
   try {
     await refuseOutsidePrefix();
   } catch (error) {
-    return {
-      verdict: "failed",
-      reason: error instanceof Error ? error.message : String(error),
-    };
+    if (error instanceof DrillCheckError) {
+      return { verdict: "failed", reason: error.message };
+    }
+    throw error;
   }
   return await judgeNewestCanary(job, canary);
 }
