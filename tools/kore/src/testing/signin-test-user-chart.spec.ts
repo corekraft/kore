@@ -73,7 +73,9 @@ describe("the signin-test-user chart", () => {
       /group\.keycloak|roles?\.keycloak|memberships|resources: \[[^\]]*(groups|roles|memberships)/,
     );
   });
+});
 
+describe("the signin-test-user chart: rights and ordering", () => {
   it("gives the Job no right on External Secrets: the Job makes its own password", () => {
     expect(read("templates/rbac.yaml")).not.toMatch(/external-secrets\.io/);
   });
