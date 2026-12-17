@@ -1,9 +1,13 @@
 import { createHash } from "node:crypto";
-import { writeFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Repository } from "../config/index.js";
 import { withSecretsRedacted } from "../images/index.js";
 import type { Runner } from "../runtime/index.js";
+import {
+  assertCurrentCertificate,
+  controllerCertificatePath,
+} from "./app-secret-certificate.js";
 
 export interface AppSecretWrite {
   service: string;
@@ -12,7 +16,21 @@ export interface AppSecretWrite {
   value: string;
 }
 
+export interface AppSecretResult {
+  secretPath: string;
+  secretSha256: string;
+  sealedPath: string;
+  sealedSha256: string;
+}
+
+interface StdinCall {
+  command: string;
+  args: string[];
+  input: string;
+}
+
 const secretNamePattern = /^[a-z0-9]([-a-z0-9]*[a-z0-9])?$/;
+const sealedNamespace = "external";
 
 function checkEntry(entry: string, prefix: string): void {
   if (!entry.startsWith(prefix)) {
@@ -28,16 +46,7 @@ function checkEntry(entry: string, prefix: string): void {
   }
 }
 
-export interface AppSecretResult {
-  path: string;
-  sha256: string;
-}
-
-export async function writeAppSecret(
-  repository: Repository,
-  runner: Runner,
-  write: AppSecretWrite,
-): Promise<AppSecretResult> {
+function checkWrite(repository: Repository, write: AppSecretWrite): void {
   const { service, entry, name, value } = write;
   if (value === "") {
     throw new Error(
@@ -58,39 +67,125 @@ export async function writeAppSecret(
     );
   }
   checkEntry(entry, `${record.organization}/${service}/`);
-  const relative = join(
-    "infra/environments",
+}
+
+async function assertControllerCertificate(
+  repository: Repository,
+): Promise<void> {
+  const path = controllerCertificatePath(repository.environment.name);
+  let pem: string;
+  try {
+    pem = await readFile(join(repository.root, path), "utf8");
+  } catch {
+    throw new Error(
+      `No controller certificate at ${path}. Export it once from the controller, as the runbook Enter an application secret says, then commit it.`,
+    );
+  }
+  assertCurrentCertificate(pem, path, new Date());
+}
+
+async function runRedacted(
+  runner: Runner,
+  cwd: string,
+  value: string,
+  call: StdinCall,
+): Promise<string> {
+  return await withSecretsRedacted([value], async () => {
+    const { stdout } = await runner.run(call.command, call.args, {
+      capture: true,
+      cwd,
+      input: call.input,
+    });
+    return stdout;
+  });
+}
+
+function appSecretPaths(
+  environment: string,
+  name: string,
+): { secretPath: string; sealedPath: string } {
+  return {
+    secretPath: join(
+      "infra/environments",
+      environment,
+      "secrets",
+      `${name}.enc.yaml`,
+    ),
+    sealedPath: join(
+      "infra/environments",
+      environment,
+      "sealed",
+      sealedNamespace,
+      `${name}.yaml`,
+    ),
+  };
+}
+
+function sha256(text: string): string {
+  return createHash("sha256").update(text).digest("hex");
+}
+
+export async function writeAppSecret(
+  repository: Repository,
+  runner: Runner,
+  write: AppSecretWrite,
+): Promise<AppSecretResult> {
+  const { name, entry, value } = write;
+  checkWrite(repository, write);
+  await assertControllerCertificate(repository);
+  const { secretPath, sealedPath } = appSecretPaths(
     repository.environment.name,
-    "secrets",
-    `${name}.enc.yaml`,
+    name,
   );
-  const manifest = JSON.stringify({
+  const secret = {
     apiVersion: "v1",
     kind: "Secret",
     metadata: { name, annotations: { "platform.kore.dev/entry": entry } },
     type: "Opaque",
     stringData: { value },
+  };
+  const secretCiphertext = await runRedacted(runner, repository.root, value, {
+    command: "sops",
+    args: [
+      "--encrypt",
+      "--input-type",
+      "json",
+      "--output-type",
+      "yaml",
+      "--filename-override",
+      secretPath,
+      "/dev/stdin",
+    ],
+    input: JSON.stringify(secret),
   });
-  const ciphertext = await withSecretsRedacted([value], async () => {
-    const { stdout } = await runner.run(
-      "sops",
-      [
-        "--encrypt",
-        "--input-type",
-        "json",
-        "--output-type",
-        "yaml",
-        "--filename-override",
-        relative,
-        "/dev/stdin",
-      ],
-      { capture: true, cwd: repository.root, input: manifest },
-    );
-    return stdout;
+  const sealedCiphertext = await runRedacted(runner, repository.root, value, {
+    command: "kubeseal",
+    args: [
+      "--cert",
+      join(
+        repository.root,
+        controllerCertificatePath(repository.environment.name),
+      ),
+      "--scope",
+      "strict",
+      "--namespace",
+      sealedNamespace,
+      "--name",
+      name,
+      "--format",
+      "yaml",
+    ],
+    input: JSON.stringify({
+      ...secret,
+      metadata: { ...secret.metadata, namespace: sealedNamespace },
+    }),
   });
-  await writeFile(join(repository.root, relative), ciphertext, "utf8");
+  await writeFile(join(repository.root, secretPath), secretCiphertext, "utf8");
+  await writeFile(join(repository.root, sealedPath), sealedCiphertext, "utf8");
   return {
-    path: relative,
-    sha256: createHash("sha256").update(ciphertext).digest("hex"),
+    secretPath,
+    secretSha256: sha256(secretCiphertext),
+    sealedPath,
+    sealedSha256: sha256(sealedCiphertext),
   };
 }

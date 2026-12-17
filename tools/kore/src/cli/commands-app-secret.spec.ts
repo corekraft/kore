@@ -15,8 +15,10 @@ vi.mock("./flags.js", () => ({
 
 const value = "value-under-test";
 const result = {
-  path: "infra/environments/nonprod/secrets/api-key.enc.yaml",
-  sha256: "d".repeat(64),
+  secretPath: "infra/environments/nonprod/secrets/api-key.enc.yaml",
+  secretSha256: "d".repeat(64),
+  sealedPath: "infra/environments/nonprod/sealed/external/api-key.yaml",
+  sealedSha256: "e".repeat(64),
 };
 const flags = {
   environment: "nonprod",
