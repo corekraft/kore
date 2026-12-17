@@ -45,6 +45,30 @@ Every refusal has the shape `{code, message, retry, detail}`.
 `key_sha256` is the SHA-256 of the key in lower-case hex, and never the key. The service
 refuses a caller that has no row. A header never grants a role.
 
+## Keycloak tokens
+
+A person or an agent client can call with a Keycloak token in place of a key. The
+token is a JWT of the realm, sent as `Authorization: Bearer <token>`. The service
+checks its signature, its expiry and its issuer against the key set of the realm.
+The `clients` list of `roles.yaml` maps the token's client (`azp`) to a role. A row
+with `group` also needs that group in the token's `groups` claim.
+
+The shipped `clients` list maps four clients:
+
+- `flags-platform-agent` gives `platform-agent`.
+- `flags-lane-agent` gives `lane-agent`.
+- `flags-hold-mirror` gives `hold-mirror`.
+- `flags-cli` gives `operator` for a member of the group `platform-operators`.
+
+The service names the caller by its client. It never reads a role from a header, a
+claim or a lane name. A token whose client has no row gives `KEY_UNKNOWN`. A
+`flags-cli` token without the group gives `ROLE_REFUSED`.
+
+The check is off until `flag-service.keycloak-tokens.enabled` is `true`. Its
+`issuer` and `jwk-set-uri` then need the realm values. With the check off, a token
+gives `KEY_UNKNOWN`, as it did before the check existed. The service refuses to
+start with the check on and either value empty.
+
 At start-up the service refuses to start on a row with a missing `actor`, `role` or
 `key_sha256`, a `key_sha256` that is not 64 lower-case hex characters, or a `key_sha256`
 that another row has too. The message names the row by its `actor`, or by its position
