@@ -61,6 +61,7 @@
       "argocd-core-sync-waves": false,
       "autoscaling-defaults": false,
       "canary-prober": false,
+      "cockpit-uptime-publisher": false,
       "database-backups": false,
       "event-push-target": false,
       "external-dns": false,

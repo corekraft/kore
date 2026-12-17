@@ -632,6 +632,12 @@
         "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
       },
       {
+        "name": "cockpit-uptime-publisher",
+        "kind": "feature",
+        "applies": ["nonprod", "prod"],
+        "requires": ["canary-prober", "sealed-secret-delivery"]
+      },
+      {
         "name": "signin-test-user-proof",
         "kind": "feature",
         "applies": ["nonprod"],

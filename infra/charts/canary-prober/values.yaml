@@ -5,3 +5,7 @@ logStorage:
   size: 1Gi
 resources:
   memory: 64Mi
+uptimePublisher:
+  enabled: false
+  image: ""
+  ingestUrl: ""

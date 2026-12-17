@@ -49,6 +49,25 @@
         }
       }
     },
+    "uptimePublisher": {
+      "type": "object",
+      "description": "The CronJob that posts the uptime field of the canary logs. It renders only when enabled is true.",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "description": "Renders the CronJob. kore sets it from the flag cockpit-uptime-publisher."
+        },
+        "image": {
+          "type": "string",
+          "description": "The uptime publisher image by digest, with no tag, for example ghcr.io/corekraft/kore/uptime-publisher@sha256:<64 hex digits>."
+        },
+        "ingestUrl": {
+          "type": "string",
+          "description": "The ingest route that the publisher posts the uptime field to, for example https://undercurrent.canary.nonprod.corekraft.ca/api/cockpit/snapshots."
+        }
+      }
+    },
     "features": {
       "type": "object",
       "description": "Flags by name. kore passes none to this chart; a map that is handed in is accepted, and the prober renders the same whatever it holds.",
