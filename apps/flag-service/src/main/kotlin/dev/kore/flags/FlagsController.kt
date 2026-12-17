@@ -53,6 +53,16 @@ class FlagsController(
     ): ResponseEntity<String> =
         answer(service.nameUser(callers.resolve(authorization), app, flag, body, idempotencyKey, hash("PUT /apps/$app/flags/$flag/audience", withKeyedUser(body))))
 
+    @PostMapping("/apps/{app}/flags/{flag}/stage-records")
+    fun stageRecord(
+        @RequestHeader("Authorization", required = false) authorization: String?,
+        @RequestHeader("Idempotency-Key", required = false) idempotencyKey: String?,
+        @PathVariable app: String,
+        @PathVariable flag: String,
+        @RequestBody(required = false) body: String?,
+    ): ResponseEntity<String> =
+        answer(service.postStageRecord(callers.resolve(authorization), app, flag, body, idempotencyKey, hash("POST /apps/$app/flags/$flag/stage-records", body)))
+
     @PostMapping("/apps/{app}/flags/{flag}/advance")
     fun advance(
         @RequestHeader("Authorization", required = false) authorization: String?,

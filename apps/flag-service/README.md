@@ -14,14 +14,15 @@ holds the decision. The paths and table names come from that ADR.
 All writes need the header `Idempotency-Key`. A stage change needs `base_revision`.
 Each call needs the header `Authorization: Bearer <key>`. Each call that changes state needs a `reason`, which `changes` records.
 
-| Call                                           | Role                                       |
-| ---------------------------------------------- | ------------------------------------------ |
-| `PUT /api/v1/apps/{app}/flags/{flag}`          | `platform-agent`                           |
-| `GET /api/v1/apps/{app}/flags/{flag}`          | `platform-agent`, `lane-agent`, `operator` |
-| `PUT /api/v1/apps/{app}/flags/{flag}/audience` | `platform-agent`                           |
-| `POST /api/v1/apps/{app}/flags/{flag}/advance` | `platform-agent`                           |
-| `POST /api/v1/apps/{app}/flags/{flag}/return`  | `platform-agent`, `lane-agent`, `operator` |
-| `POST /ofrep/v1/evaluate/flags/{key}`          | `app`, for its own flags                   |
+| Call                                                 | Role                                       |
+| ---------------------------------------------------- | ------------------------------------------ |
+| `PUT /api/v1/apps/{app}/flags/{flag}`                | `platform-agent`                           |
+| `GET /api/v1/apps/{app}/flags/{flag}`                | `platform-agent`, `lane-agent`, `operator` |
+| `POST /api/v1/apps/{app}/flags/{flag}/stage-records` | `platform-agent`                           |
+| `PUT /api/v1/apps/{app}/flags/{flag}/audience`       | `platform-agent`                           |
+| `POST /api/v1/apps/{app}/flags/{flag}/advance`       | `platform-agent`                           |
+| `POST /api/v1/apps/{app}/flags/{flag}/return`        | `platform-agent`, `lane-agent`, `operator` |
+| `POST /ofrep/v1/evaluate/flags/{key}`                | `app`, for its own flags                   |
 
 The role table in the ADR is the only role list. The audience call is the sixth call.
 The ADR makes `advance` refuse a flag with no audience, and the audience has its own path.
@@ -46,8 +47,8 @@ to use another file.
 
 ## Tables
 
-Flyway makes three tables: `flags`, `audiences` and `changes`. Run `gradle migrate`
-with the `PG*` variables set. `changes` only accepts inserts.
+Flyway makes four tables: `flags`, `audiences`, `changes` and `stage_records`. Run `gradle migrate`
+with the `PG*` variables set. `changes` and `stage_records` only accept inserts.
 
 ## Test
 
@@ -62,8 +63,9 @@ Each limit has a ticket.
   [#5994](https://github.com/corekraft/kore/issues/5994) tracks the other stages and calls.
 - Only the kind `staged` exists. `KIND_NOT_BUILT` refuses `boolean`.
   [#5994](https://github.com/corekraft/kore/issues/5994) tracks it.
-- A proof sits inside the `advance` call. The `stage_records` table and its call are
-  [#5989](https://github.com/corekraft/kore/issues/5989).
+- A proof sits inside the `advance` call. The `stage-records` call stores a stage record
+  in `stage_records`, but `advance` does not read it yet. The next change makes `advance`
+  read the stored record.
 - The hold mirror is not built ([#5990](https://github.com/corekraft/kore/issues/5990)).
   The setting `flag-service.hold-gate` defaults to `closed`. Then `advance` and
   `audience` refuse with `HOLD_UNKNOWN`, because both raise exposure. A return still
@@ -99,5 +101,5 @@ The skeleton adds these codes. The ADR has no name for them:
 - `KIND_NOT_BUILT` refuses `boolean`.
 
 `NO_CONFIRMED_RECORD` covers an incomplete proof and a proof of another digest. The
-field `detail.problem` tells them apart. The inline proof goes away with
-[#5989](https://github.com/corekraft/kore/issues/5989).
+field `detail.problem` tells them apart. The inline proof stays until `advance` reads
+the stored stage record.
