@@ -86,8 +86,8 @@ description = "Lint each kotlin-bff migration with squawk at the pinned version.
 run = 'mise install -q npm:squawk-cli && for m in templates/kotlin-bff/src/main/resources/db/migration/*.sql; do case "$m" in *V1__create_session_tables.sql) x="--exclude require-timeout-settings,ban-char-field,prefer-bigint-over-int,prefer-text-field";; *) x="--exclude require-timeout-settings";; esac; mise exec -- squawk $x "$m" || exit 1; done'
 
 [tasks.test-integration-uptime-publisher]
-description = "Run the integration specs of the uptime publisher: its CronJob in the canary-prober chart, with helm, and its platform flag in the nonprod and prod catalog. No cluster and no Docker"
-run = "npm --prefix tools/kore run test:integration -- integration/config/canary-prober-uptime-publisher-chart.spec.ts integration/config/cockpit-uptime-publisher-flag.spec.ts"
+description = "Run the integration specs of the uptime publisher: its CronJob in the canary-prober chart, with helm, its image's Dockerfile, and its platform flag in the nonprod and prod catalog. No cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/config/canary-prober-uptime-publisher-chart.spec.ts integration/config/canary-prober-uptime-publisher-image.spec.ts integration/config/cockpit-uptime-publisher-flag.spec.ts"
 
 [tasks.test-integration-sealed-secrets]
 description = "Run the integration spec of the sealed-secrets component alone: its flag, its chart and image pins, and its readiness. No cluster and no Docker"
