@@ -58,6 +58,7 @@ function fixture(options: Record<string, string | boolean>) {
       headSha: "abc1234def5678",
     } as unknown as PrView),
     identity: () => Promise.resolve({}),
+    reviewers: () => Promise.resolve(undefined),
     comment: vi.fn<(pr: number, body: string) => Promise<string>>(),
     record,
   };

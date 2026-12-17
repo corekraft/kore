@@ -57,4 +57,23 @@ describe("the review run comments as the Reviewer identity its ports name", () =
     expect(await ports.comment(42, "B")).toBe("URL");
     expect(io.comment).toHaveBeenCalledWith(42, "B", undefined);
   });
+
+  it("comments with a token made after the review ended, not the one made at the start", async () => {
+    io.identity
+      .mockResolvedValueOnce({
+        reviewers: ["app/kore-reviewer"],
+        env: { GH_TOKEN: "TOKEN-AT-START" },
+      })
+      .mockResolvedValueOnce({
+        reviewers: ["app/kore-reviewer"],
+        env: { GH_TOKEN: "TOKEN-AFTER-REVIEW" },
+      });
+    io.comment.mockResolvedValue("URL");
+    const ports = await sessionReviewPorts(context);
+    await ports.reviewers();
+    await ports.comment(42, "B");
+    expect(io.comment).toHaveBeenCalledWith(42, "B", {
+      GH_TOKEN: "TOKEN-AFTER-REVIEW",
+    });
+  });
 });

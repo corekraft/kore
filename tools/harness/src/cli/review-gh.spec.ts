@@ -4,7 +4,7 @@ import type { CommandContext, Runner } from "../runtime/index.js";
 import type { Ledger } from "../ledger/index.js";
 import { openJudgeLedger, repoOf } from "./judge-shared.js";
 import { ghReviewIo } from "./review-gh.js";
-import { reviewerIdentity } from "./review-identity.js";
+import { reviewerIdentity, sessionReviewers } from "./review-identity.js";
 
 vi.mock("../judge/index.js", () => {
   class ErrorStandIn extends Error {}
@@ -20,6 +20,7 @@ vi.mock("./judge-shared.js", () => ({
 }));
 vi.mock("./review-identity.js", () => ({
   reviewerIdentity: vi.fn<(deps: unknown) => Promise<unknown>>(),
+  sessionReviewers: vi.fn<(deps: unknown) => Promise<unknown>>(),
 }));
 
 const REPO = "corekraft/kore";
@@ -86,16 +87,27 @@ describe("the review port reads and comments the PR on the bundle's repository",
   });
 });
 
-describe("the review port names the Reviewer identity once per port", () => {
-  it("asks for the Reviewer identity once, however many times it is read", async () => {
-    vi.mocked(reviewerIdentity).mockResolvedValue({
-      reviewers: ["app/kore-reviewer"],
-    });
+describe("the review port makes a fresh Reviewer identity at each read", () => {
+  it("asks for the Reviewer identity again at each read, so a token made for the comment is never an hour-old one", async () => {
+    vi.mocked(reviewerIdentity)
+      .mockResolvedValueOnce({ env: { GH_TOKEN: "FIRST" } })
+      .mockResolvedValueOnce({ env: { GH_TOKEN: "SECOND" } });
     const { context } = contextWith(ok(""));
     const io = await ghReviewIo(context);
-    expect(await io.identity()).toEqual({ reviewers: ["app/kore-reviewer"] });
-    await io.identity();
-    expect(reviewerIdentity).toHaveBeenCalledExactlyOnceWith(context.deps);
+    expect(await io.identity()).toEqual({ env: { GH_TOKEN: "FIRST" } });
+    expect(await io.identity()).toEqual({ env: { GH_TOKEN: "SECOND" } });
+    expect(reviewerIdentity).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("the review port names the Reviewer from the session's own role", () => {
+  it("reads the Reviewer names from the session without making a token", async () => {
+    vi.mocked(sessionReviewers).mockResolvedValue(["app/kore-reviewer"]);
+    const { context } = contextWith(ok(""));
+    const io = await ghReviewIo(context);
+    expect(await io.reviewers()).toEqual(["app/kore-reviewer"]);
+    expect(sessionReviewers).toHaveBeenCalledExactlyOnceWith(context.deps);
+    expect(reviewerIdentity).not.toHaveBeenCalled();
   });
 });
 

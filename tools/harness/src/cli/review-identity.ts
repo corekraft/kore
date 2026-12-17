@@ -1,10 +1,19 @@
 import { JudgeError } from "../judge/index.js";
+import { ROLE_VARIABLE } from "../sender/index.js";
 import type { CliDeps } from "../runtime/index.js";
-import { roleToken } from "../session/index.js";
+import { roleToken, roleTokensOn } from "../session/index.js";
 
 export const REVIEWER_IDENTITY = "app/kore-reviewer";
 
 const REVIEWER_ROLE = "principles-review";
+
+export async function sessionReviewers(
+  deps: CliDeps,
+): Promise<readonly string[] | undefined> {
+  return deps.env[ROLE_VARIABLE] === REVIEWER_ROLE && (await roleTokensOn(deps))
+    ? [REVIEWER_IDENTITY]
+    : undefined;
+}
 
 export interface ReviewerIdentity {
   readonly reviewers?: readonly string[] | undefined;

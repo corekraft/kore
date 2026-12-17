@@ -1,7 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { CliDeps } from "../runtime/index.js";
-import { roleToken } from "../session/index.js";
-import { REVIEWER_IDENTITY, reviewerIdentity } from "./review-identity.js";
+import { roleToken, roleTokensOn } from "../session/index.js";
+import {
+  REVIEWER_IDENTITY,
+  reviewerIdentity,
+  sessionReviewers,
+} from "./review-identity.js";
 
 vi.mock("../judge/index.js", () => {
   class ErrorStandIn extends Error {}
@@ -9,6 +13,7 @@ vi.mock("../judge/index.js", () => {
 });
 vi.mock("../session/index.js", () => ({
   roleToken: vi.fn<(deps: unknown, role: string) => Promise<unknown>>(),
+  roleTokensOn: vi.fn<(deps: unknown) => Promise<boolean>>(),
 }));
 
 const deps = {
@@ -60,5 +65,28 @@ describe("reviewerIdentity names no Reviewer when role tokens are off", () => {
   it("leaves the verdict to post as the ambient login, with no token and no named Reviewer", async () => {
     vi.mocked(roleToken).mockResolvedValue(undefined);
     expect(await reviewerIdentity(deps)).toEqual({});
+  });
+});
+
+describe("sessionReviewers names the Reviewer only for a Reviewer session with role tokens on", () => {
+  const as = (role: string) =>
+    ({ env: { KORE_ROLE: role } }) as unknown as CliDeps;
+
+  it("names the Reviewer app for a Reviewer session, so its verdict posts past an owner verdict", async () => {
+    vi.mocked(roleTokensOn).mockResolvedValue(true);
+    expect(await sessionReviewers(as("principles-review"))).toEqual([
+      REVIEWER_IDENTITY,
+    ]);
+  });
+
+  it("gives a writer session no Reviewer name and makes no Reviewer token", async () => {
+    vi.mocked(roleTokensOn).mockResolvedValue(true);
+    expect(await sessionReviewers(as("writer"))).toBeUndefined();
+    expect(roleToken).not.toHaveBeenCalled();
+  });
+
+  it("names no Reviewer for a Reviewer session when role tokens are off", async () => {
+    vi.mocked(roleTokensOn).mockResolvedValue(false);
+    expect(await sessionReviewers(as("principles-review"))).toBeUndefined();
   });
 });
