@@ -84,11 +84,13 @@ Next: [docs(factory): the lane reports with the cockpit and files a screen fault
 ### Step 4: Records And Ingest
 
 - [x] [feat(undercurrent): add the append-only record tables, the latest view and the refusal of update and delete](https://github.com/corekraft/kore/issues/5791)
+- [ ] [feat(undercurrent): add the latest view, the append-only trigger and the revoke on the record tables](https://github.com/corekraft/kore/issues/5936)
 - [x] [feat(undercurrent): resolve aliases into a subject key and mint a key once](https://github.com/corekraft/kore/issues/5792)
 - [x] [feat(undercurrent): refuse an ingest post that has no service credential](https://github.com/corekraft/kore/issues/5748)
 - [x] [feat(undercurrent): add the Kotlin redaction check of the BFF](https://github.com/corekraft/kore/issues/5811)
 - [x] [feat(undercurrent): add the hand-written Kotlin schema check of the BFF](https://github.com/corekraft/kore/issues/5818)
 - [x] [feat(undercurrent): check an ingest post against the schema and hand it to the appender](https://github.com/corekraft/kore/issues/5749)
+- [x] [feat(undercurrent): bind the ingest route to the snapshot check and the record appender](https://github.com/corekraft/kore/issues/5938)
 - [x] [feat(undercurrent): append records only for subjects that changed](https://github.com/corekraft/kore/issues/5793)
 - [x] [feat(undercurrent): rate limit the ingest route](https://github.com/corekraft/kore/issues/5750)
 - [x] [feat(undercurrent): add the snapshot read route](https://github.com/corekraft/kore/issues/5751)
