@@ -47,6 +47,7 @@ const settings: Record<
   externalGatewayAdmission: { externalGatewayAdmission: true },
   externalGatewayIssuer: { externalGatewayIssuer: "letsencrypt-staging" },
   syncWindow: { syncWindow: true },
+  argocdCoreSyncWaves: { argocdCoreSyncWaves: true },
   organizationId: {
     databaseRoutes: true,
     organizationId: "other",

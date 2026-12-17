@@ -74,3 +74,18 @@ test("with the argocd-core-sync-waves flag off the values carry no release order
     "releaseOrder",
   );
 });
+
+test("with the argocd-core-sync-waves flag on, the values set the sync wave switch that orders the platform wildcard Certificate after its restored Secret", () => {
+  vi.mocked(featureEnabled).mockImplementation(
+    (_environment, flag) => flag === "argocd-core-sync-waves",
+  );
+  expect(chartDeliveryValues(platformOrder, lock()).argocdCoreSyncWaves).toBe(
+    true,
+  );
+});
+
+test("with the argocd-core-sync-waves flag off the values carry no sync wave switch", () => {
+  expect(chartDeliveryValues(platformOrder, lock())).not.toHaveProperty(
+    "argocdCoreSyncWaves",
+  );
+});

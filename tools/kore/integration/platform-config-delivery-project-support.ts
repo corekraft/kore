@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import {
+  argocdCoreSyncWavesDeliveryArgs,
   databaseBackupsDeliveryArgs,
   databaseRoutesDeliveryArgs,
   enabledComponents,
@@ -177,6 +178,7 @@ export async function renderDelivery(
     "--set-json",
     `releaseValues=${JSON.stringify(chartDelivery.releaseValues)}`,
     ...databaseRoutesDeliveryArgs(chartDelivery),
+    ...argocdCoreSyncWavesDeliveryArgs(chartDelivery),
     ...(chartDelivery.inClusterCa === true
       ? ["--set", "inClusterCa=true"]
       : []),

@@ -1,5 +1,6 @@
 import {
   absolute,
+  argocdCoreSyncWavesDeliveryArgs,
   componentValues,
   componentVersion,
   databaseBackupsDeliveryArgs,
@@ -101,6 +102,7 @@ function chartDeliveryArgs(
       ? ["--set", "externalGatewayAdmission=true"]
       : []),
     ...(delivery.syncWindow === true ? ["--set", "syncWindow=true"] : []),
+    ...argocdCoreSyncWavesDeliveryArgs(delivery),
     ...(delivery.serviceClassInstances === true
       ? ["--set", "serviceClassInstances=true"]
       : []),

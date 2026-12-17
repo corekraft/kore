@@ -21,6 +21,7 @@ export interface ChartDeliveryValues {
   externalGatewayAdmission?: true;
   externalGatewayIssuer?: string;
   syncWindow?: true;
+  argocdCoreSyncWaves?: true;
   organizationId?: string;
   gatewayName?: string;
   gatewayNamespace?: string;

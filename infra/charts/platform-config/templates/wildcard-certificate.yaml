@@ -5,6 +5,9 @@ metadata:
   name: kore-platform-wildcard
   namespace: kore-system
   labels: {app.kubernetes.io/managed-by: Helm}
+  {{- if .Values.argocdCoreSyncWaves }}
+  annotations: {argocd.argoproj.io/sync-wave: "1"}
+  {{- end }}
 spec:
   secretName: {{ .Values.gateway.platformCertificateSecret }}
   dnsNames:
