@@ -130,6 +130,19 @@ test("an envSecrets key under another organization's path fails the render and n
   ).rejects.toThrow(/globex\/auth\/leads-api-key.*acme\/auth\//);
 });
 
+test("envSecrets with no organization fails the render and names the organization", async () => {
+  await expect(
+    workloadDocs(
+      "--set",
+      "organization=",
+      "--set-json",
+      `envSecrets=${JSON.stringify([
+        { env: "LEADS_API_KEY", key: "/auth/leads-api-key" },
+      ])}`,
+    ),
+  ).rejects.toThrow(/organization/);
+});
+
 test("an envSecrets key with a . or .. segment fails the render", async () => {
   await expect(
     workloadDocs(
