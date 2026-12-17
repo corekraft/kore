@@ -45,7 +45,7 @@ const platformConfigApplication = (docs: string[]): string => {
   return found;
 };
 
-test("with argocd-core-sync-waves on in the environment, the platform wildcard Certificate carries the sync wave that orders it after the restored Secret", async () => {
+test("with argocd-core-sync-waves on in the environment, the platform wildcard Certificate carries the sync wave", async () => {
   const repository = withSyncWaves(await loadRepository("nonprod"), true);
   assert.match(platformWildcardCertificate(render(repository)), syncWave);
 });

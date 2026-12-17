@@ -75,7 +75,7 @@ test("with the argocd-core-sync-waves flag off the values carry no release order
   );
 });
 
-test("with the argocd-core-sync-waves flag on, the values set the sync wave switch that orders the platform wildcard Certificate after its restored Secret", () => {
+test("with the argocd-core-sync-waves flag on, the values set the sync wave switch for the platform wildcard Certificate", () => {
   vi.mocked(featureEnabled).mockImplementation(
     (_environment, flag) => flag === "argocd-core-sync-waves",
   );
