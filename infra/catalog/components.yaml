@@ -609,7 +609,8 @@
       },
       {
         "name": "kore-canary-prober",
-        "phase": "observability",
+        "phase": "configuration",
+        "owner": "argocd",
         "namespace": "canary-prober",
         "kind": "local-chart",
         "chart": "infra/charts/canary-prober",

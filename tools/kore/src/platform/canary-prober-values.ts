@@ -14,27 +14,51 @@ function approvedProberImage(repository: Repository): string | undefined {
     ?.image;
 }
 
-export function canaryProberHelmArgs(
+interface ProberValues {
+  image: string;
+  baseURL: string;
+}
+
+function proberValues(
   repository: Repository,
   component: Component,
-): string[] {
+): ProberValues | undefined {
   if (component.name !== proberComponent) {
-    return [];
+    return undefined;
   }
   const image = approvedProberImage(repository);
   if (image === undefined) {
     if (!featureEnabled(repository.environment, proberFlag)) {
-      return [];
+      return undefined;
     }
     throw new Error(
       `${proberImageName} has no approved image in infra/catalog/approved-images.yaml: approve its release digest there`,
     );
   }
   const { domain } = platformPlan(repository.environment);
+  return { image, baseURL: `https://undercurrent.canary.${domain}/` };
+}
+
+export function canaryProberHelmArgs(
+  repository: Repository,
+  component: Component,
+): string[] {
+  const values = proberValues(repository, component);
+  if (values === undefined) {
+    return [];
+  }
   return [
     "--set-string",
-    `image=${image}`,
+    `image=${values.image}`,
     "--set-string",
-    `baseURL=https://undercurrent.canary.${domain}/`,
+    `baseURL=${values.baseURL}`,
   ];
+}
+
+export function canaryProberValueText(
+  repository: Repository,
+  component: Component,
+): string | undefined {
+  const values = proberValues(repository, component);
+  return values === undefined ? undefined : JSON.stringify(values);
 }

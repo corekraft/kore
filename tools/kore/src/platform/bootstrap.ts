@@ -4,6 +4,7 @@ import {
   featureEnabled,
   gatewayRollbackOrderFlag,
   isLocalProvider,
+  releaseOwner,
 } from "../config/index.js";
 import {
   assertExpectedCluster,
@@ -92,7 +93,8 @@ export async function bootstrapControllers(
   for (const component of enabledComponents(filled)) {
     if (
       component.phase === "configuration" ||
-      component.phase === "enforcement"
+      component.phase === "enforcement" ||
+      releaseOwner(filled.environment, component) === "argocd"
     ) {
       continue;
     }
