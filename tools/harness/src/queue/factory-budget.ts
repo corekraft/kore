@@ -1,6 +1,7 @@
 const FACTORY_LABEL = "product-factory";
 
-const URGENT_LABELS = ["bug", "tier:0"];
+const BUG_LABEL = "bug";
+const URGENT_TIER_PREFIX = "tier:now-";
 
 export interface Budgeted<T> {
   readonly kept: T[];
@@ -11,7 +12,8 @@ export const isFactory = (labels: readonly string[]): boolean =>
   labels.includes(FACTORY_LABEL);
 
 const isUrgent = (labels: readonly string[]): boolean =>
-  URGENT_LABELS.every((label) => labels.includes(label));
+  labels.includes(BUG_LABEL) &&
+  labels.some((label) => label.startsWith(URGENT_TIER_PREFIX));
 
 export const isBudgeted = (labels: readonly string[]): boolean =>
   isFactory(labels) && !isUrgent(labels);
