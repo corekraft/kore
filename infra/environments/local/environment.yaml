@@ -104,6 +104,7 @@
       "service-listener-sets": false,
       "suborg-gateway-listeners": true,
       "external-gateway-static-listener": false,
+      "acme-one-certificate": false,
       "external-gateway": false,
       "external-gateway-limits": false,
       "external-gateway-suborg-routes": false,
