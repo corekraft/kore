@@ -94,6 +94,56 @@ jobs:
           SCAN_PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: mise run scan
 
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      flag_service: ${{ steps.filter.outputs.flag_service }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - id: filter
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if [ "$EVENT_NAME" != pull_request ]; then
+            echo "flag_service=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          changed="$(git diff --no-renames --name-only "$BASE_SHA...$HEAD_SHA")"
+          flag_service=false
+          if grep -qE '^apps/flag-service/' <<<"$changed"; then
+            flag_service=true
+          fi
+          echo "flag_service=$flag_service" >> "$GITHUB_OUTPUT"
+
+  flag-service:
+    needs: changes
+    if: needs.changes.outputs.flag_service == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    env:
+      MISE_TASK_RUN_AUTO_INSTALL: "false"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b
+        with:
+          install: true
+          install_args: gradle java@temurin-25.0.2+10.0.LTS
+          cache: true
+      - name: Run the flag service tests (Testcontainers starts PostgreSQL on this runner's Docker)
+        run: mise run test-flag-service
+
   check:
     needs: [fast, scan]
     if: always()
