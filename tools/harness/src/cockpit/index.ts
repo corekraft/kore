@@ -8,7 +8,6 @@ export {
 export { createFakeActivationSource } from "./activation.fake.js";
 export { dryRunOf, publishOf, type Outcome } from "./publish.js";
 export { dryRunUptimeOf, postUptimeOf } from "./uptime-publish.js";
-export { dryRunTilesUptimeOf, postTilesUptimeOf } from "./uptime-tiles.js";
 export { gitLogAt, sinceDate, type GitLog } from "./since.js";
 export { findSecrets } from "./redaction.js";
 export {

@@ -44,19 +44,9 @@ export const uptimeHelp: CommandHelp = {
     "To read the canary report by day. The canary report reads the canary log through kubectl.",
   flags: {
     "dry-run":
-      "Prints the uptime field to stdout and posts nothing. Without --tiles-url, the run makes no network call and reads no credential. With --tiles-url, the run makes the tiles requests, one per try, and reads no credential.",
-    "tiles-url":
-      "Checks this tiles route from outside instead of reading a log folder: one GET with three tries and a five second timeout per try. The check passes on HTTP 200 with a numeric seq. Its one record classifies the environment as up or down. The post then uses the runner's OIDC token, so no repository secret is needed.",
-    environment:
-      "The environment name that the tiles check is filed under, such as nonprod. Required with --tiles-url.",
+      "Prints the uptime field to stdout and posts nothing. The run makes no network call and reads no credential.",
   },
   examples: [
-    {
-      command:
-        "harness cockpit uptime --environment nonprod --tiles-url https://undercurrent.platform.nonprod.corekraft.ca/api/tiles --dry-run",
-      shows:
-        "one JSON object keyed by nonprod, with state up after a good try or down after three bad tries",
-    },
     {
       command: "harness cockpit uptime --dry-run",
       shows:
