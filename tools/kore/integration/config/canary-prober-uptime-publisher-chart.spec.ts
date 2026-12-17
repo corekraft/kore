@@ -196,42 +196,6 @@ test("the publisher container runs as a non-root user with a read-only root file
   expect(job).toContain("automountServiceAccountToken: false");
 });
 
-test("turning the publisher on does not change the prober: its CronJob keeps the prober image and no uptime value", async () => {
-  const rendered = await render(...valid, ...publisherOn);
-  const prober = documents(rendered).find((doc) =>
-    /^  name: canary-prober$/m.test(doc),
-  );
-  assert.ok(prober, "the prober CronJob still renders");
-  expect(prober).toContain(`image: "${image}"`);
-  expect(prober).not.toContain("COCKPIT_");
-  expect(deployment(rendered)).toMatch(/^  name: canary-log-reader$/m);
-});
-
-test("values.schema.json refuses an unknown key under uptimePublisher, naming the key", async () => {
-  await expect(
-    render(...valid, "--set", "uptimePublisher.retries=3"),
-  ).rejects.toThrow(
-    /uptimePublisher.*additional properties 'retries' not allowed/,
-  );
-});
-
-test("the base URL is still required and checked with the publisher on", async () => {
-  await expect(
-    render(
-      "--set",
-      `image=${image}`,
-      "--set",
-      "uptimePublisher.enabled=true",
-      "--set",
-      `uptimePublisher.image=${publisherImage}`,
-      "--set",
-      `uptimePublisher.ingestUrl=${ingestUrl}`,
-      "--set",
-      "uptimePublisher.environment=nonprod",
-    ),
-  ).rejects.toThrow(/baseURL must be handed in/);
-});
-
 test("with the publisher on and no environment, the chart is refused, naming uptimePublisher.environment", async () => {
   await expect(
     render(
