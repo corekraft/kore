@@ -1,19 +1,27 @@
 import { beforeEach, expect, test, vi } from "vitest";
 import { chartDeliveryValues } from "./chart-delivery.js";
+import { platformOwnedClaims } from "./backup-claims.js";
+import { externalGateway, internalGateway } from "./gateways.js";
 import {
   enabledComponents,
   featureEnabled,
   gatewayClassName,
 } from "./features.js";
 import { platformPlan, platformWildcard } from "./platform-domain.js";
+import { sealedSecretValues } from "./sealed-secret-delivery.js";
+import { serviceNamespace } from "./service-namespace.js";
 import {
   fakeComponent,
   fakeEnvironment,
   fakeRepository,
 } from "./config-support.js";
 
+vi.mock("./backup-claims.js");
+vi.mock("./gateways.js");
 vi.mock("./features.js");
 vi.mock("./platform-domain.js");
+vi.mock("./sealed-secret-delivery.js");
+vi.mock("./service-namespace.js");
 
 const digest = (n: number) => `sha256:${n.toString(16).repeat(64)}`;
 const repository = fakeRepository({
@@ -56,6 +64,14 @@ beforeEach(() => {
     organizationId: "platform",
   });
   vi.mocked(platformWildcard).mockReturnValue("*.platform.kore.internal");
+  vi.mocked(platformOwnedClaims).mockReturnValue([]);
+  vi.mocked(externalGateway).mockReturnValue(undefined);
+  vi.mocked(internalGateway).mockReturnValue({
+    name: "internal",
+    namespace: "gateways",
+  } as ReturnType<typeof internalGateway>);
+  vi.mocked(sealedSecretValues).mockReturnValue({});
+  vi.mocked(serviceNamespace).mockReturnValue("kore-services");
 });
 
 test("with service-listener-sets on the values carry listenerSetHostnameOwnership, so the AppProject admits the listener-set constraint kind; off they carry none, so the project is unchanged", () => {
