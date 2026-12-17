@@ -33,6 +33,7 @@ test("the cluster barrel exposes exactly the cluster domain's public entry point
     "ObjectExistsError",
     "SECRET_ACCESS_KEY",
     "assertExpectedCluster",
+    "assertManagedCluster",
     "assertRunningK3dMatchesOverlay",
     "backedUpDatabases",
     "backupJobPolicy",

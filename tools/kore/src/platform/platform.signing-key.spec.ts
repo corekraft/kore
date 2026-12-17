@@ -22,7 +22,8 @@ vi.mock("../images/index.js", () => ({
   registryTrustProblem: async () => undefined,
 }));
 vi.mock("../cluster/index.js", () => ({
-  assertExpectedCluster: async () => undefined,
+
+  assertManagedCluster: async () => undefined,  assertExpectedCluster: async () => undefined,
   assertRunningK3dMatchesOverlay: async () => undefined,
   ClusterUnavailableError: class extends Error {},
   clusterUp: async () => undefined,
