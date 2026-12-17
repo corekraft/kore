@@ -38,5 +38,6 @@ spec:
           configMap:
             name: signin-check-user
         - name: tmp
-          emptyDir: {}
+          emptyDir:
+            medium: Memory
 {{- end }}
