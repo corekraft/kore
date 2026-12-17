@@ -31,6 +31,9 @@ import {
 
 export const DEFAULT_LEDGER = ".kore/state/ledger.jsonl";
 
+const STAGE_CHANGED = "flag.stage-changed";
+const CHANGE_ROW = /^[\w.:/#@-]{1,100}$/;
+
 export type RecordResult =
   | { ok: true; event: LedgerEvent }
   | { ok: false; field: string; message: string };
@@ -125,6 +128,29 @@ export class Ledger {
     );
     this.pin?.keep(text);
     return { ok: true, event };
+  }
+
+  async recordStageChanged(changeRow: string): Promise<RecordResult> {
+    if (!CHANGE_ROW.test(changeRow)) {
+      return {
+        ok: false,
+        field: "label",
+        message: `The flag.stage-changed event for change row "${changeRow}" is refused: a change row id is 1-100 letters, digits or . _ : / # @ -. Use the id that the flag service answers with.`,
+      };
+    }
+    const id = `${STAGE_CHANGED}:${changeRow}`;
+    const { events } = await this.list({ kind: STAGE_CHANGED });
+    const written = events.find((event) => event.id === id);
+    if (written !== undefined) {
+      return { ok: true, event: written };
+    }
+    return this.record({
+      source: "claude",
+      kind: STAGE_CHANGED,
+      occurredAt: this.clock.now().toISOString(),
+      id,
+      label: changeRow,
+    });
   }
 
   async *stream(filter: ListFilter): AsyncIterable<LedgerLine> {
