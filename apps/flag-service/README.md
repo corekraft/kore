@@ -14,17 +14,17 @@ holds the decision. The paths and table names come from that ADR.
 All writes need the header `Idempotency-Key`. A stage change needs `base_revision`.
 Each call needs the header `Authorization: Bearer <key>`. Each call that changes state needs a `reason`, which `changes` records.
 
-| Call                                                 | Role                                       |
-| ---------------------------------------------------- | ------------------------------------------ |
-| `PUT /api/v1/apps/{app}/flags/{flag}`                | `platform-agent`                           |
-| `GET /api/v1/apps/{app}/flags`                       | `platform-agent`, `lane-agent`, `operator` |
-| `GET /api/v1/apps/{app}/flags/{flag}`                | `platform-agent`, `lane-agent`, `operator` |
-| `GET /api/v1/apps/{app}/flags/{flag}/history`        | `platform-agent`, `lane-agent`, `operator` |
-| `POST /api/v1/apps/{app}/flags/{flag}/stage-records` | `platform-agent`                           |
-| `PUT /api/v1/apps/{app}/flags/{flag}/audience`       | `platform-agent`                           |
-| `POST /api/v1/apps/{app}/flags/{flag}/advance`       | `platform-agent`                           |
-| `POST /api/v1/apps/{app}/flags/{flag}/return`        | `platform-agent`, `lane-agent`, `operator` |
-| `POST /ofrep/v1/evaluate/flags/{key}`                | `app`, for its own flags                   |
+| Call                                                 | Role                                                 |
+| ---------------------------------------------------- | ---------------------------------------------------- |
+| `PUT /api/v1/apps/{app}/flags/{flag}`                | `platform-agent`                                     |
+| `GET /api/v1/apps/{app}/flags`                       | `platform-agent`, `lane-agent`, `operator`, `reader` |
+| `GET /api/v1/apps/{app}/flags/{flag}`                | `platform-agent`, `lane-agent`, `operator`, `reader` |
+| `GET /api/v1/apps/{app}/flags/{flag}/history`        | `platform-agent`, `lane-agent`, `operator`, `reader` |
+| `POST /api/v1/apps/{app}/flags/{flag}/stage-records` | `platform-agent`                                     |
+| `PUT /api/v1/apps/{app}/flags/{flag}/audience`       | `platform-agent`                                     |
+| `POST /api/v1/apps/{app}/flags/{flag}/advance`       | `platform-agent`                                     |
+| `POST /api/v1/apps/{app}/flags/{flag}/return`        | `platform-agent`, `lane-agent`, `operator`           |
+| `POST /ofrep/v1/evaluate/flags/{key}`                | `app`, for its own flags                             |
 
 The role table in the ADR is the only role list. The audience call is the sixth call.
 
@@ -38,8 +38,8 @@ Every refusal has the shape `{code, message, retry, detail}`.
 ## Roles file
 
 `src/main/resources/roles.yaml` holds one row for each caller key. A row has `actor`,
-`role` and `key_sha256`. The role is `platform-agent`, `lane-agent`, `operator` or
-`app`. A row with the role `app` also names its `app`.
+`role` and `key_sha256`. The role is `platform-agent`, `lane-agent`, `operator`, `reader` or
+`app`. A row with the role `app` also names its `app`. A row with the role reader names no app. It reads the three read calls of every app and writes nothing.
 
 `key_sha256` is the SHA-256 of the key in lower-case hex, and never the key. The service
 refuses a caller that has no row. A header never grants a role.
