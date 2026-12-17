@@ -14,6 +14,7 @@ import {
   platformSyncWindowFlag,
   postgresqlServiceClassInstancesFlag,
   pvcOwnershipAdmissionFlag,
+  serviceListenerSetsFlag,
   workloadDefaultsAdmissionFlag,
 } from "./features.js";
 import { platformPlan, platformWildcard } from "./platform-domain.js";
@@ -230,6 +231,9 @@ export function chartDeliveryValues(
       : {}),
     ...(featureEnabled(repository.environment, pvcOwnershipAdmissionFlag)
       ? { pvcOwnership: true as const }
+      : {}),
+    ...(featureEnabled(repository.environment, serviceListenerSetsFlag)
+      ? { listenerSetHostnameOwnership: true as const }
       : {}),
     ...externalGatewayValues(repository),
     ...(featureEnabled(repository.environment, platformSyncWindowFlag)
