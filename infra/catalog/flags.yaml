@@ -247,6 +247,11 @@
         "requires": ["service-listener-sets", "external-gateway"]
       },
       {
+        "name": "platform-secrets-namespace-condition",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example"]
+      },
+      {
         "name": "acme-dns01",
         "kind": "feature",
         "applies": ["vps", "nonprod", "prod"]
