@@ -1,7 +1,6 @@
 import { CommandError, type RunOptions, type Runner } from "./runner.js";
 
-// security exits 44 when the item is absent (errSecItemNotFound).
-const itemNotFoundExit = 44;
+const keychainItemNotFoundExitCode = 44;
 
 export const keychainAccount = "kore";
 
@@ -32,7 +31,7 @@ export async function readKeychainSecret(
   } catch (error) {
     if (
       !(error instanceof CommandError) ||
-      error.result.code !== itemNotFoundExit
+      error.result.code !== keychainItemNotFoundExitCode
     ) {
       throw error;
     }
