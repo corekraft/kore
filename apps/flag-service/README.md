@@ -14,17 +14,18 @@ holds the decision. The paths and table names come from that ADR.
 All writes need the header `Idempotency-Key`. A stage change needs `base_revision`.
 Each call needs the header `Authorization: Bearer <key>`. Each call that changes state needs a `reason`, which `changes` records.
 
-| Call                                                 | Role                                       |
-| ---------------------------------------------------- | ------------------------------------------ |
-| `PUT /api/v1/apps/{app}/flags/{flag}`                | `platform-agent`                           |
-| `GET /api/v1/apps/{app}/flags`                       | `platform-agent`, `lane-agent`, `operator` |
-| `GET /api/v1/apps/{app}/flags/{flag}`                | `platform-agent`, `lane-agent`, `operator` |
-| `GET /api/v1/apps/{app}/flags/{flag}/history`        | `platform-agent`, `lane-agent`, `operator` |
-| `POST /api/v1/apps/{app}/flags/{flag}/stage-records` | `platform-agent`                           |
-| `PUT /api/v1/apps/{app}/flags/{flag}/audience`       | `platform-agent`                           |
-| `POST /api/v1/apps/{app}/flags/{flag}/advance`       | `platform-agent`                           |
-| `POST /api/v1/apps/{app}/flags/{flag}/return`        | `platform-agent`, `lane-agent`, `operator` |
-| `POST /ofrep/v1/evaluate/flags/{key}`                | `app`, for its own flags                   |
+| Call                                                 | Role                                                 |
+| ---------------------------------------------------- | ---------------------------------------------------- |
+| `PUT /api/v1/apps/{app}/flags/{flag}`                | `platform-agent`                                     |
+| `GET /api/v1/apps/{app}/flags`                       | `platform-agent`, `lane-agent`, `operator`, `reader` |
+| `GET /api/v1/apps/{app}/flags/{flag}`                | `platform-agent`, `lane-agent`, `operator`, `reader` |
+| `GET /api/v1/apps/{app}/flags/{flag}/history`        | `platform-agent`, `lane-agent`, `operator`, `reader` |
+| `POST /api/v1/apps/{app}/flags/{flag}/stage-records` | `platform-agent`                                     |
+| `PUT /api/v1/apps/{app}/flags/{flag}/audience`       | `platform-agent`                                     |
+| `POST /api/v1/apps/{app}/flags/{flag}/advance`       | `platform-agent`                                     |
+| `POST /api/v1/apps/{app}/flags/{flag}/return`        | `platform-agent`, `lane-agent`, `operator`           |
+| `PUT /api/v1/hold-all`                               | `hold-mirror`                                        |
+| `POST /ofrep/v1/evaluate/flags/{key}`                | `app`, for its own flags                             |
 
 The role table in the ADR is the only role list. The audience call is the sixth call.
 
@@ -38,8 +39,8 @@ Every refusal has the shape `{code, message, retry, detail}`.
 ## Roles file
 
 `src/main/resources/roles.yaml` holds one row for each caller key. A row has `actor`,
-`role` and `key_sha256`. The role is `platform-agent`, `lane-agent`, `operator` or
-`app`. A row with the role `app` also names its `app`.
+`role` and `key_sha256`. The role is `platform-agent`, `lane-agent`, `operator`, `reader`, `app` or
+`hold-mirror`. A row with the role `app` also names its `app`. A row with the role reader names no app. It reads the three read calls of every app and writes nothing.
 
 `key_sha256` is the SHA-256 of the key in lower-case hex, and never the key. The service
 refuses a caller that has no row. A header never grants a role.
@@ -48,13 +49,19 @@ At start-up the service refuses to start on a row with a missing `actor`, `role`
 `key_sha256`, a `key_sha256` that is not 64 lower-case hex characters, or a `key_sha256`
 that another row has too. The message names the row by its `actor`, or by its position
 when `actor` is missing. The file in the
-repository has no row. On a local machine, set `FLAG_SERVICE_ROLES_FILE` to a file URL
+repository has no row. Its `roles` list names every role, and a test checks that it matches the role
+list of the code. On a local machine, set `FLAG_SERVICE_ROLES_FILE` to a file URL
 to use another file.
 
 ## Tables
 
-Flyway makes four tables: `flags`, `audiences`, `changes` and `stage_records`. Run `gradle migrate`
-with the `PG*` variables set. `changes` and `stage_records` only accept inserts.
+Flyway makes six tables: `flags`, `audiences`, `changes`, `stage_records`, `holds` and `hold_ceilings`.
+Run `gradle migrate` with the `PG*` variables set. `changes` and `stage_records` only accept inserts.
+
+`holds` has one row, scope `all`: the start time of the comment (`since`), its link (`source_url`),
+the check time and whether the hold stands. `hold_ceilings` has one row per flag and start time: the
+stage that the flag had then, read from `changes` (0 when it was off). A standing call that arrives
+while a hold already stands writes no ceiling row.
 
 ## Image
 
@@ -84,6 +91,21 @@ changes these files in the same pull request.
 
 The shared vectors for the three hard rules of a stage record are in `src/test/resources/hard-rule-vectors.json`, and `HardRuleVectorsTest.kt` checks their form.
 
+## Public contract
+
+The three read calls are the public contract of the flag service. The OpenAPI file
+[`openapi/read-api.openapi.json`](openapi/read-api.openapi.json) lists them.
+
+The address is the same for nonprod and for prod, because each environment is its own cluster:
+
+`http://flag-service.platform.svc.cluster.local:8080`
+
+The pull request [feat(flag-service): add the flag service record and its BFF render test](https://github.com/corekraft/kore/pull/6185)
+sets the organization `platform` in `infra/services/flag-service.yaml`, and the chart names the port 8080.
+
+The flag service answers only while the platform flag flag-service is on.
+The address is valid after the service record of the flag service merges.
+
 ## Skeleton limits
 
 Each limit has a ticket.
@@ -95,7 +117,8 @@ Each limit has a ticket.
 - A proof sits inside the `advance` call. The `stage-records` call stores a stage record
   in `stage_records`, but `advance` does not read it yet. The next change makes `advance`
   read the stored record.
-- The hold mirror is not built ([#5990](https://github.com/corekraft/kore/issues/5990)).
+- The call `PUT /api/v1/hold-all` stores the hold row and writes the ceilings. The loop
+  `flag app hold-sync` that sends it is not built, and the service does not read the row yet.
   The setting `flag-service.hold-gate` defaults to `closed`. Then `advance` and
   `audience` refuse with `HOLD_UNKNOWN`, because both raise exposure. A return still
   works. Set `none-built` only in a test or on a local machine.

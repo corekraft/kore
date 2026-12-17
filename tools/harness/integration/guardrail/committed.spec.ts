@@ -107,6 +107,7 @@ describe("the committed inventory", () => {
       "pr-open-flag-names",
       "role-bare-comment",
       "role-hc-raw",
+      "secret-output",
       "writer-token-budget",
     ]);
   });

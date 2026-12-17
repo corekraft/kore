@@ -1302,4 +1302,9 @@
       "home": "app-flags",
       "why": "Feature flagging is a service with an API and database tables, and the state of an app flag no longer lives in a git file.",
     },
+  "0292":
+    {
+      "home": "secrets",
+      "why": "Application secrets never enter git and reach the platform only through the Secrets product's API.",
+    },
 }

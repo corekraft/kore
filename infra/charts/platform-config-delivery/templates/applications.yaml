@@ -39,6 +39,10 @@ spec:
         - name: "externalGateway.issuer"
           value: {{ . | quote }}
       {{- end }}
+      {{- with $.Values.appliedCommit }}
+        - name: appliedRevision
+          value: {{ printf "$ARGOCD_APP_REVISION@%s" . | quote }}
+      {{- end }}
       {{- else if eq $name "kore-local-tls" }}
       parameters:
         - name: "gateway.hostname"

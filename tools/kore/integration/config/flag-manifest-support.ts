@@ -24,6 +24,7 @@ export const vpsAppliedFlags = [
   "service-slo-field",
   "service-secrets-field",
   "golden-path-service-env-secrets",
+  "platform-chart-portability",
   "platform-argocd-delivery",
   "suborg-tenancy",
   "suborg-network-policy",
@@ -101,6 +102,7 @@ export const vpsAppliedFlags = [
   "judge-host",
   "host-update-shadow",
   "image-scan-report",
+  "mirror-legacy-signature",
 ];
 
 export async function withFeatures(

@@ -12,6 +12,8 @@ enum class Role(val label: String) {
     LANE_AGENT("lane-agent"),
     OPERATOR("operator"),
     APP("app"),
+    HOLD_MIRROR("hold-mirror"),
+    READER("reader"),
 }
 
 data class Caller(val actor: String, val role: Role, val app: String?)

@@ -37,6 +37,7 @@
   "registry": { "address": "10.96.0.50:5000" },
   "features":
     {
+      "mirror-legacy-signature": false,
       "judge-queue": false,
       "loop-scorecard": true,
       "lane-factory-budget": true,
@@ -80,6 +81,7 @@
       "service-slo-field": false,
       "service-secrets-field": false,
       "golden-path-service-env-secrets": false,
+      "platform-chart-portability": false,
       "platform-argocd-delivery": true,
       "undercurrent-delivery": true,
       "suborg-tenancy": false,
@@ -126,6 +128,7 @@
       "tick-self-update": true,
       "shell-aware-zsh-rules": true,
       "gated-help-exempt": true,
+      "secret-output-check": false,
       "retro-launch-prompt-exclusion": false,
       "judge-pattern-none": true,
       "judge-activation": true,
