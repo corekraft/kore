@@ -7,6 +7,22 @@ export const SECRET_SAFE = new Set(["ls", "stat", "test", "["]);
 const TEXT_FLAGS = ["-m", "--message", "--body", "--title", "--subject"];
 const TEXT_COMMANDS = new Set(["echo", "printf"]);
 const REDIRECT_OPERATOR = /^\d*(>>?|<)$/;
+const SHELL_SYNTAX = /[$`()<>|;&]/;
+const INTERPRETERS = new Set([
+  "bash",
+  "sh",
+  "zsh",
+  "dash",
+  "eval",
+  "env",
+  "xargs",
+  "python",
+  "python3",
+  "perl",
+  "ruby",
+  "node",
+  "ssh",
+]);
 
 const isRedirect = (token: string): boolean => /^\d*(>>?|<)/.test(token);
 
@@ -15,12 +31,18 @@ const isTextFlag = (token: string, previous: string): boolean =>
 
 export function namesSecretPath(segment: readonly string[]): boolean {
   const { name } = commandOf(segment);
+  const interpreted = INTERPRETERS.has(name);
   return segment.some((token, index) => {
     if (!SECRET_PATH.test(token)) {
       return false;
     }
     const previous = segment[index - 1] ?? "";
-    if (REDIRECT_OPERATOR.test(previous) || isRedirect(token)) {
+    if (
+      interpreted ||
+      REDIRECT_OPERATOR.test(previous) ||
+      isRedirect(token) ||
+      SHELL_SYNTAX.test(token)
+    ) {
       return true;
     }
     if (isTextFlag(token, previous) || token.includes(" ")) {

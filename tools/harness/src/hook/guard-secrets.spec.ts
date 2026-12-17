@@ -92,6 +92,34 @@ describe("namesSecretPath", () => {
       false,
     );
   });
+
+  it("is true when an interpreter runs a script that names protected material, even with spaces", () => {
+    expect(namesSecretPath(["bash", "-c", "cat .kore/keys/writer.pem"])).toBe(
+      true,
+    );
+    expect(namesSecretPath(["sh", "-c", "cat .kore/keys/writer.pem"])).toBe(
+      true,
+    );
+    expect(
+      namesSecretPath([
+        "python3",
+        "-c",
+        "open('.kore/keys/writer.pem').read()",
+      ]),
+    ).toBe(true);
+  });
+
+  it("is true when a command substitution in a message or an echo reads protected material", () => {
+    expect(
+      namesSecretPath(["git", "commit", "-m", "$(cat .kore/keys/writer.pem)"]),
+    ).toBe(true);
+    expect(namesSecretPath(["echo", "$(cat .kore/keys/writer.pem)"])).toBe(
+      true,
+    );
+    expect(
+      namesSecretPath(["gh", "pr", "create", "--body=`cat .kore/keys/a`"]),
+    ).toBe(true);
+  });
 });
 
 describe("secretBlock and keychainBlock", () => {
