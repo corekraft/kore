@@ -1,0 +1,17 @@
+[Unit]
+Description=Run the weekly restore drill on the canary database from kore-agents
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+TimeoutStartSec=30min
+User={{ agents_user }}
+WorkingDirectory=/home/{{ agents_user }}/development/corekraft/kore
+RuntimeDirectory=kore-weekly-drill
+Environment=HOME=/home/{{ agents_user }}
+Environment=PATH=/home/{{ agents_user }}/.local/bin:/home/{{ agents_user }}/.local/share/mise/shims:/usr/local/bin:/usr/bin:/bin
+EnvironmentFile=-/home/{{ agents_user }}/.config/kore/backup.env
+ExecStartPre=+/usr/local/libexec/kore-weekly-drill recipient {{ agents_drill_user }} {{ agents_drill_identity_path }} {{ agents_user }}
+ExecStartPre=/usr/bin/env npm --prefix tools/kore run build
+ExecStart=/usr/local/libexec/kore-weekly-drill drill

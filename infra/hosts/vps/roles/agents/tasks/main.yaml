@@ -849,3 +849,63 @@
     enabled: true
     state: started
   when: agents_cockpit_publish_enabled and not (ansible_check_mode and agents_cockpit_publish_timer_install.changed)
+
+- name: Look for the weekly drill timer on the agent's host
+  ansible.builtin.stat:
+    path: /etc/systemd/system/kore-weekly-drill.timer
+  register: agents_weekly_drill_timer
+  when: not agents_weekly_drill_enabled
+
+- name: Stop and disable the weekly drill timer once its flag is off
+  ansible.builtin.systemd_service:
+    name: kore-weekly-drill.timer
+    enabled: false
+    state: stopped
+    daemon_reload: true
+  when: not agents_weekly_drill_enabled and agents_weekly_drill_timer.stat.exists
+
+- name: Remove the weekly drill units and wrapper once their flag is off
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - /etc/systemd/system/kore-weekly-drill.timer
+    - /etc/systemd/system/kore-weekly-drill.service
+    - "/usr/local/libexec/kore-weekly-drill"
+  when: not agents_weekly_drill_enabled
+
+- name: Install the weekly drill wrapper
+  ansible.builtin.copy:
+    src: kore-weekly-drill.sh
+    dest: /usr/local/libexec/kore-weekly-drill
+    owner: root
+    group: root
+    mode: "0755"
+  when: agents_weekly_drill_enabled
+
+- name: Install the weekly drill service unit
+  ansible.builtin.template:
+    src: kore-weekly-drill.service.j2
+    dest: /etc/systemd/system/kore-weekly-drill.service
+    owner: root
+    group: root
+    mode: "0644"
+  when: agents_weekly_drill_enabled
+
+- name: Install the weekly drill timer unit
+  ansible.builtin.copy:
+    src: kore-weekly-drill.timer
+    dest: /etc/systemd/system/kore-weekly-drill.timer
+    owner: root
+    group: root
+    mode: "0644"
+  register: agents_weekly_drill_timer_install
+  when: agents_weekly_drill_enabled
+
+- name: Run the weekly drill timer on Sundays at 05:00 UTC
+  ansible.builtin.systemd_service:
+    name: kore-weekly-drill.timer
+    daemon_reload: true
+    enabled: true
+    state: started
+  when: agents_weekly_drill_enabled and not (ansible_check_mode and agents_weekly_drill_timer_install.changed)
