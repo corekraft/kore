@@ -12,7 +12,6 @@ owns:
     "infra/charts/platform-config/templates/gateway-external-limits.yaml",
     "infra/charts/platform-config/templates/gateway-proxy-budget.yaml",
     "infra/charts/platform-certificate/Chart.yaml",
-    "infra/charts/platform-certificate/values.yaml",
     "infra/charts/platform-certificate/templates/certificate.yaml",
     "infra/charts/platform-certificate/templates/suborg-listeners.yaml",
     "infra/charts/golden-path-workload/templates/ingress.yaml",
@@ -335,14 +334,14 @@ The `owns:` globs above are the claim; the ownership check reads them.
   proxy's disruption budget. The rest of `kore-platform-config` (namespaces,
   the secret store, backup facts, the mesh policy, the wildcard certificate)
   stays with its own domains.
-- `infra/charts/platform-certificate/`: `Chart.yaml`, `values.yaml`,
-  `templates/certificate.yaml` and `templates/suborg-listeners.yaml`: the
-  Gateway's certificate and the listeners' certificates. The four issuer
-  templates (`acme-dns01.yaml`, `ca.yaml`, `foreign-certificates.yaml` and
-  `suborg-wildcards.yaml`) stay with Names and certificates. `values.yaml` also
-  holds the issuer settings, which Names and certificates keeps: a change to
-  them comes to that domain as a capability request. The owner has not yet
-  decided whether the file should be split.
+- `infra/charts/platform-certificate/`: `Chart.yaml`, `templates/certificate.yaml`
+  and `templates/suborg-listeners.yaml`: the Gateway's certificate and the
+  listeners' certificates. The four issuer templates (`acme-dns01.yaml`, `ca.yaml`,
+  `foreign-certificates.yaml` and `suborg-wildcards.yaml`) and `values.yaml` stay
+  with Names and certificates. Name serving changes its own keys in `values.yaml`
+  only through a change that Names and certificates reviews, and a version bump of
+  `Chart.yaml` that an issuer change needs is a mechanical edit made in that change,
+  which Name serving reviews.
 - `infra/charts/golden-path-workload/templates/ingress.yaml` and its golden
   fixture: a service's Gateway and route. The certificate request is in
   `certificate.yaml`, which Names and certificates' owns (#2553).
