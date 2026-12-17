@@ -1,3 +1,4 @@
+{{- if index (.Values.features | default dict) "database-backups" }}
 apiVersion: batch/v1
 kind: Job
 metadata:
@@ -34,3 +35,4 @@ spec:
             readOnlyRootFilesystem: true
             capabilities:
               drop: [ALL]
+{{- end }}
