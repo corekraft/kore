@@ -83,7 +83,7 @@ to use another file.
 
 ## Tables
 
-Flyway makes six tables: `flags`, `audiences`, `changes`, `stage_records`, `holds` and `hold_ceilings`.
+Flyway makes seven tables: `flags`, `audiences`, `changes`, `stage_records`, `holds`, `hold_ceilings` and `hold_all_periods`.
 Run `gradle migrate` with the `PG*` variables set. `changes` and `stage_records` only accept inserts.
 
 A flag hold or an app hold is a row of kind `hold` in `changes`, with the flag `*` for a whole app.
