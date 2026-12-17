@@ -19,20 +19,24 @@ target="$work/identity/write.json"
 mkdir -p "$work/identity"
 run_helper "$target"
 if [ "$(cat "$work/rc")" = 0 ] &&
-  [ "$(stat -c %a "$target")" = 600 ] &&
+  [ "$(stat -c %a "$target")" = 400 ] &&
   jq -e '(keys | sort) == ["AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY"]' "$target" >/dev/null; then
-  pass "writes one 0600 JSON document with the two identity keys"
+  pass "writes one 0400 JSON document with the two identity keys"
 else
-  fail "writes one 0600 JSON document with the two identity keys (exit $(cat "$work/rc"))"
+  fail "writes one 0400 JSON document with the two identity keys (exit $(cat "$work/rc"))"
 fi
 
-access=$(jq -r .AWS_ACCESS_KEY_ID "$target" 2>/dev/null)
-secret=$(jq -r .AWS_SECRET_ACCESS_KEY "$target" 2>/dev/null)
-if ! grep -qF -- "$access" "$work/out" "$work/err" &&
-  ! grep -qF -- "$secret" "$work/out" "$work/err"; then
-  pass "prints no value"
+if cmp -s "$work/out" "$target"; then
+  pass "prints the same JSON once on stdout, for a pipe to the kore command"
 else
-  fail "prints no value"
+  fail "prints the same JSON once on stdout, for a pipe to the kore command"
+fi
+
+secret=$(jq -r .AWS_SECRET_ACCESS_KEY "$target" 2>/dev/null)
+if ! grep -qF -- "$secret" "$work/err"; then
+  pass "prints no value on stderr"
+else
+  fail "prints no value on stderr"
 fi
 
 before=$(sha256sum "$target" | cut -d' ' -f1)
@@ -53,9 +57,8 @@ else
   fail "refuses a missing directory and names it"
 fi
 
-second="$work/identity/second.json"
-run_helper "$second"
-if [ "$(jq -r .AWS_SECRET_ACCESS_KEY "$second")" != "$secret" ]; then
+run_helper "$work/identity/second.json"
+if [ "$(jq -r .AWS_SECRET_ACCESS_KEY "$work/out")" != "$secret" ]; then
   pass "each run makes a new secret key"
 else
   fail "each run makes a new secret key"
