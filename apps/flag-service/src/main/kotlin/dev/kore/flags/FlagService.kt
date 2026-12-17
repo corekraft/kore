@@ -231,7 +231,9 @@ class FlagService(
                 )
             }
             members.forEach { requireEndWithin(it.endsAt, now) }
-            store.replaceGroup(app, flag, group, members.map { GroupMember(subjects.ref(it.user), it.endsAt) }, caller.actor, now)
+            val refs = members.map { GroupMember(subjects.ref(it.user), it.endsAt) }
+            refuseRepeatedMember(refs)
+            store.replaceGroup(app, flag, group, refs, caller.actor, now)
             store.bumpRevision(app, flag)
             val response = json.writeValueAsString(readView(existing(app, flag)) + ("audience_count" to members.size))
             Written(
@@ -259,6 +261,19 @@ class FlagService(
             parsed.add(GroupMemberInput(user, instant(member, "ends_at")))
         }
         return parsed
+    }
+
+    private fun refuseRepeatedMember(members: List<GroupMember>) {
+        val seen = HashSet<String>()
+        for (member in members) {
+            val ref = HexFormat.of().formatHex(member.subjectRef)
+            if (!seen.add(ref)) {
+                throw ApiException(
+                    HttpStatus.BAD_REQUEST, "FIELD_INVALID",
+                    "The member with subject_ref starting \"${ref.take(12)}\" is named twice. A group takes each user once. Send each user once in the field \"members\", then send the call again.",
+                )
+            }
+        }
     }
 
     private fun requireEndWithin(endsAt: OffsetDateTime, now: OffsetDateTime) {

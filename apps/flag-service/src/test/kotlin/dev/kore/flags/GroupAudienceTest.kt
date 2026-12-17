@@ -102,6 +102,20 @@ class GroupAudienceTest : ApiTest() {
     }
 
     @Test
+    fun `a group that names one user twice is refused with FIELD_INVALID and stores nothing`() {
+        declareFlag("screen")
+
+        val result = nameGroup("screen", 1, member("user-a", later()) + "," + member("user-a", later()))
+
+        assertEquals(400, result.status())
+        assertEquals("FIELD_INVALID", result.code())
+        val prefix = keyed("user-a").joinToString("") { "%02x".format(it) }.take(12)
+        assertTrue(result.text().contains(prefix))
+        assertFalse(result.text().contains("user-a"))
+        assertEquals(0, groupRows())
+    }
+
+    @Test
     fun `a body that names both a user and a group is refused with FIELD_INVALID and changes nothing`() {
         declareFlag("screen")
 
@@ -125,6 +139,19 @@ class GroupAudienceTest : ApiTest() {
             jdbc.sql(
                 "INSERT INTO audiences (app, flag, kind, subject_ref, ends_at, added_by, added_at) VALUES (:app, 'screen', 'group', :ref, now(), 'x', now())",
             ).param("app", app).param("ref", keyed("user-a")).update()
+        }
+    }
+
+    @Test
+    fun `the table refuses a second group row for one user in one group`() {
+        declareFlag("screen")
+        val insert =
+            "INSERT INTO audiences (app, flag, kind, group_name, subject_ref, ends_at, added_by, added_at) " +
+                "VALUES (:app, 'screen', 'group', 'beta', :ref, now(), 'x', now())"
+        jdbc.sql(insert).param("app", app).param("ref", keyed("user-a")).update()
+
+        assertThrows(DataAccessException::class.java) {
+            jdbc.sql(insert).param("app", app).param("ref", keyed("user-a")).update()
         }
     }
 
