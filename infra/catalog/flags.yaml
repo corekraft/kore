@@ -1003,6 +1003,11 @@
         "requires": ["app-env-record-filter"]
       },
       {
+        "name": "applied-revision-header",
+        "kind": "feature",
+        "applies": ["nonprod", "prod"]
+      },
+      {
         "name": "app-host-platform-organization",
         "kind": "feature",
         "applies": ["nonprod", "prod"]
