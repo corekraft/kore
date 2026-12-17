@@ -60,6 +60,13 @@ describe("the Argo CD route decision", () => {
     expect(decision).toMatch(/git revert of the digest pull request/);
   });
 
+  it("names the public repository as the source of intent and digests, and a private shadow repository only for composed values", () => {
+    expect(decision).toMatch(/Source of each Application/);
+    expect(decision).toMatch(/public repository is the source of intent/);
+    expect(decision).toMatch(/private shadow repository/);
+    expect(decision).toMatch(/names the public commit it comes from/);
+  });
+
   it("sends each prod-path pull request to owner-main with its render diff before merge", () => {
     expect(decision).toMatch(/owner-main/);
     expect(decision).toMatch(/render diff/);
