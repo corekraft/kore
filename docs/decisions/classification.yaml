@@ -1302,4 +1302,9 @@
       "home": "app-flags",
       "why": "Feature flagging is a service with an API and database tables, and the state of an app flag no longer lives in a git file.",
     },
+  "0292":
+    {
+      "home": "secrets",
+      "why": "An application secret is an app secret, and the secrets domain owns how an agent seals it for the store.",
+    },
 }
