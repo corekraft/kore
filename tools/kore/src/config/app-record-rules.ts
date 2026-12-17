@@ -4,7 +4,10 @@ import {
   type BackupKind,
 } from "./external-gateway-data.js";
 import { serviceNameErrors } from "./platform-claims.js";
-import { serviceEnvSecretErrors } from "./service-env-secrets.js";
+import {
+  serviceEnvSecretErrors,
+  serviceSecretsFieldOn,
+} from "./service-env-secrets.js";
 import { serviceSloErrors } from "./service-slo.js";
 import { schemaErrors, type SchemaNode } from "./schema-subset.js";
 
@@ -107,7 +110,7 @@ export interface SpecFileInput {
   backupTarget?: boolean | undefined;
   backupKind?: BackupKind | undefined;
   sloFieldOn?: boolean | undefined;
-  secretsFieldOn?: boolean | undefined;
+  features?: Record<string, boolean> | undefined;
 }
 
 export function specFileErrors(input: SpecFileInput): string[] {
@@ -132,7 +135,7 @@ export function specFileErrors(input: SpecFileInput): string[] {
     ...serviceEnvSecretErrors({
       file,
       manifest,
-      secretsFieldOn: input.secretsFieldOn === true,
+      secretsFieldOn: serviceSecretsFieldOn(input.features),
     }),
     ...databaseBackupErrors({
       file,

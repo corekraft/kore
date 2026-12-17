@@ -89,7 +89,9 @@ test("with service-secrets-field on, the render sets the flag on, and off by def
     expect.anything(),
   );
   const on = fakeRunner();
-  await serviceSpecSchema(input(on.runner, { secretsFieldOn: true }));
+  await serviceSpecSchema(
+    input(on.runner, { features: { "service-secrets-field": true } }),
+  );
   expect(on.run).toHaveBeenCalledWith(
     "helm",
     expect.arrayContaining(["features.service-secrets-field=true"]),

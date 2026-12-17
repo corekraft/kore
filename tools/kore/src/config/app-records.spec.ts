@@ -113,18 +113,18 @@ test("each spec file is checked against the Service schema that service-schema.t
     stem: "leads",
     manifest: JSON.parse(spec),
     xrdSpec,
-    secretsFieldOn: false,
   });
 });
 
 test("a spec file's envSecrets are checked only when the overlay turns service-secrets-field on", async () => {
   files = { [`${dir}/leads.json`]: spec };
-  await check({ features: { "service-secrets-field": true } });
+  const features = { "service-secrets-field": true };
+  await check({ features });
   expect(serviceSpecSchema).toHaveBeenCalledWith(
-    expect.objectContaining({ secretsFieldOn: true }),
+    expect.objectContaining({ features }),
   );
   expect(specFileErrors).toHaveBeenCalledWith(
-    expect.objectContaining({ secretsFieldOn: true }),
+    expect.objectContaining({ features }),
   );
 });
 

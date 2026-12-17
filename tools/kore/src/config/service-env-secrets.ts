@@ -1,4 +1,10 @@
-export const serviceSecretsFieldFlag = "service-secrets-field";
+const serviceSecretsFieldFlag = "service-secrets-field";
+
+export function serviceSecretsFieldOn(
+  features: Record<string, boolean> | undefined,
+): boolean {
+  return features?.[serviceSecretsFieldFlag] === true;
+}
 
 export interface ServiceEnvSecretInput {
   file: string;
