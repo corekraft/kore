@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 summary: Application secrets never enter git, even encrypted, and reach the platform only through the Secrets product's API, which keeps them encrypted at rest.
 date: 2026-12-17
 last-verified: 2026-12-17
@@ -10,6 +10,8 @@ last-verified: 2026-12-17
 Source: [Decide how every secret value in git and in encrypted copies moves into the secrets store](https://github.com/corekraft/kore/issues/5704) and [Decision: Which backend sits behind the secrets API: OpenBao (Option A), or a service of our own over Postgres with envelope encryption (Option B)?](https://github.com/corekraft/kore/issues/6325). Owner-main relayed the decision on 2026-12-17.
 
 Refines: [The Sealed Secrets controller seals the backup write key and the DNS-01 token for nonprod and prod](../../../decisions/0272-the-sealed-secrets-controller-seals-the-backup-write-key-and-the-dns-01-token-for-nonprod-and-prod.md)
+
+Accepted by the owner on 2026-12-17, through owner-main.
 
 ## Context
 
@@ -29,17 +31,16 @@ The owner decided on 2026-12-17 that the k3s key and the OpenBao unseal key on d
 ### Platform secrets
 
 - This ADR amends [The Sealed Secrets controller seals the backup write key and the DNS-01 token for nonprod and prod](../../../decisions/0272-the-sealed-secrets-controller-seals-the-backup-write-key-and-the-dns-01-token-for-nonprod-and-prod.md) for application secrets only. It does not change that route for platform secrets.
-- This ADR does not move platform secrets to the API. The sops documents in git that it lists below stay where they are.
-- The principle [Secrets live only in the secrets store](../../../principles/platform/secrets-live-in-the-store.md) allows no encrypted secret value outside the store. The encrypted documents in git that the sops rules in `.sops.yaml` cover are these, and this ADR records each one as a proposed time-bound exception:
-  - `infra/environments/nonprod/secrets/cloudflare-acme-dns01.enc.yaml`
-  - `infra/environments/prod/secrets/cloudflare-acme-dns01.enc.yaml`
+- The two `cloudflare-acme-dns01.enc.yaml` documents stay in git, encrypted, as a time-bound exception. The exception ends on an event, not a date. The files move into the store when the secrets API is live on prod, in the first change after that.
+- The principle [Secrets live only in the secrets store](../../../principles/platform/secrets-live-in-the-store.md) allows no encrypted secret value outside the store. The encrypted documents in git that the sops rules in `.sops.yaml` cover are these. Each is recorded as a time-bound exception:
+  - `infra/environments/nonprod/secrets/cloudflare-acme-dns01.enc.yaml`: ends on the event above.
+  - `infra/environments/prod/secrets/cloudflare-acme-dns01.enc.yaml`: ends on the event above.
   - `infra/environments/vps/secrets/backup-write.enc.yaml`
   - `infra/environments/vps/secrets/cloudflare-acme-dns01.enc.yaml`
   - `infra/environments/vps/secrets/cloudflare-external-dns.enc.yaml`
   - `infra/environments/vps/controller-secrets/backup-write-read.enc.yaml`
   - `infra/environments/local/secrets/sops-canary.enc.yaml`
-- Each stays in git until the owner sets its move date. The owner names the dates when accepting this ADR. Until then, no further encrypted platform secret enters git.
-- Until the owner accepts this ADR, no new encrypted secret enters git. This includes platform secrets. After acceptance, platform secrets keep the route of the amended ADR.
+- No new encrypted secret of any kind enters git until the files above have moved into the store. This includes platform secrets.
 
 ### Releases that need a secret
 
@@ -59,7 +60,8 @@ The owner decided on 2026-12-17 that the k3s key and the OpenBao unseal key on d
 ### Recovery when the store is lost
 
 - The backup read credential and the age identity of the dumps must work when the store is lost. Kore rebuilds from git and from backups in that case.
-- Proposed: the owner holds both off the box, sealed as the OpenBao recovery shares are. This is a new proposed recorded exception under the principle [Secrets live only in the secrets store](../../../principles/platform/secrets-live-in-the-store.md). Its location is the owner's off-box holding. Its only reader is the owner. Its rotation is open: the owner names it when accepting this ADR.
+- The owner holds both off the box, for example in a password manager. This is the same as the OpenBao recovery shares. Only the owner reads them. The owner rotates them every year, and at once after any suspected exposure.
+- This is a recorded exception under the principle [Secrets live only in the secrets store](../../../principles/platform/secrets-live-in-the-store.md). Its location is the owner's off-box holding, its reader is the owner, and its rotation is yearly and on suspected exposure.
 - Rejected: the API store. A store that holds the key to its own backups cannot be rebuilt when it is lost.
 - Rejected: git, because git is public.
 
@@ -67,15 +69,11 @@ The owner decided on 2026-12-17 that the k3s key and the OpenBao unseal key on d
 
 - Application secrets have one place to rest, the store. Git and the artifact hold references only.
 - Plain values in a Helm release are a named exception, not a default. Third-party charts that need one are listed in the open questions.
-- [The OpenBao static seal key is a recorded exception to no plaintext on disk](0168-the-openbao-static-seal-key-is-a-recorded-exception-to-no-plaintext-on-disk.md) and [The k3s on-disk Secrets key is a second recorded exception to no plaintext on disk](0261-the-k3s-on-disk-secrets-key-is-a-second-recorded-exception-to-no-plaintext-on-disk.md) stay the only recorded plaintext-on-disk exceptions. This ADR adds one proposed exception, the off-box recovery credential. It also records the seven encrypted sops documents in git, listed under platform secrets, as a proposed time-bound exception. Neither is accepted until the owner accepts this ADR.
+- [The OpenBao static seal key is a recorded exception to no plaintext on disk](0168-the-openbao-static-seal-key-is-a-recorded-exception-to-no-plaintext-on-disk.md) and [The k3s on-disk Secrets key is a second recorded exception to no plaintext on disk](0261-the-k3s-on-disk-secrets-key-is-a-second-recorded-exception-to-no-plaintext-on-disk.md) stay the only recorded plaintext-on-disk exceptions. This ADR adds one recorded exception, the off-box recovery credential. It also keeps the seven encrypted sops documents in git as time-bound exceptions, as listed under platform secrets.
 - [Application secrets come from OpenBao, behind the platform secrets contract, one path per suborg](0167-application-secrets-come-from-openbao-behind-the-platform-secrets-contract-one-path-per-suborg.md) stays in force on vps until the decision brief settles the backend. This ADR does not change it.
-- Work that adds an encrypted application secret to git waits for the owner's acceptance of this ADR.
+- No new encrypted secret of any kind enters git until the files listed under platform secrets have moved into the store.
 
 ## Open questions
 
 - Store backend. The decision brief in [Decision: Which backend sits behind the secrets API: OpenBao (Option A), or a service of our own over Postgres with envelope encryption (Option B)?](https://github.com/corekraft/kore/issues/6325) picks it. It is not yet decided.
-- Platform secrets. Do the platform sops documents listed under platform secrets move to the API once it exists? Git holds them today. This ADR says do not move them now.
 - Third-party charts. Some take only a plain value in their values. This ADR lists no fix for them. A separate brief lists each such chart.
-- Recovery location. The owner confirms or replaces the proposed off-box option, and names the rotation of that exception.
-- Move date for each platform sops document listed under platform secrets. The owner sets each date when accepting this ADR. Each time-bound exception has no date until then.
-- Acceptance. This ADR stays proposed until the owner accepts it.
