@@ -25,7 +25,10 @@ import { dumpDatabase, encryptDump, readPassword } from "./backup-tools.js";
 export type WeeklyDrillDeps = Pick<
   WeeklyRestoreDrillInputs,
   "canary" | "evidence"
-> & { features: Record<string, boolean> };
+> & {
+  features: Record<string, boolean>;
+  refuseOutsidePrefix: () => Promise<void>;
+};
 
 export interface BackupProgramInput {
   argv: readonly string[];
@@ -34,6 +37,7 @@ export interface BackupProgramInput {
   now: Date;
   clock?: () => Date;
   weeklyDrill?: WeeklyDrillDeps;
+  drillDepsFor?: (environment: string) => Promise<WeeklyDrillDeps | undefined>;
 }
 
 const passwordDirWithoutDatabases =
@@ -157,6 +161,7 @@ async function weeklyRestoreDrill(
     throw new Error(passwordDirWithoutDatabases);
   }
   const environment = requiredFlag(values.environment, "environment");
+  await drill.refuseOutsidePrefix();
   return await runWeeklyRestoreDrill({
     job: {
       environment,
@@ -179,11 +184,15 @@ export async function backupProgram(
   input: BackupProgramInput,
 ): Promise<BackupOutcome | BackupBatch | WeeklyRestoreDrillVerdict> {
   const values = parseBackupArgs(input.argv);
-  if (
-    values.mode === "weekly-restore-drill" &&
-    input.weeklyDrill?.features[databaseBackupsFlag] === true
-  ) {
-    return await weeklyRestoreDrill(input, input.weeklyDrill, values);
+  if (values.mode === "weekly-restore-drill") {
+    const drill =
+      input.weeklyDrill ??
+      (await input.drillDepsFor?.(
+        requiredFlag(values.environment, "environment"),
+      ));
+    if (drill?.features[databaseBackupsFlag] === true) {
+      return await weeklyRestoreDrill(input, drill, values);
+    }
   }
   refuseUnbuiltMode(values.mode);
   if (values.databases !== undefined) {
@@ -245,11 +254,18 @@ export function reportBackup(
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
+  const runner = new ProcessRunner();
   backupProgram({
     argv: process.argv.slice(2),
     env: process.env,
-    runner: new ProcessRunner(),
+    runner,
     now: new Date(),
+    drillDepsFor: async (environment) =>
+      (await import("./backup-drill-wiring.js")).weeklyDrillDepsOf({
+        environment,
+        env: process.env,
+        runner,
+      }),
   })
     .then((outcome) => {
       process.exitCode = reportBackup(outcome, console);

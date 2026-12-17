@@ -66,7 +66,12 @@ function drillProgram(
       env: {},
       runner,
       now: NOW,
-      weeklyDrill: { features, canary: CANARY, evidence: EVIDENCE },
+      weeklyDrill: {
+        features,
+        canary: CANARY,
+        evidence: EVIDENCE,
+        refuseOutsidePrefix: vi.fn(),
+      },
     }),
     run,
   };
