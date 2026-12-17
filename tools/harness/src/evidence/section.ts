@@ -41,6 +41,8 @@ function lineOf(run: ProofRun, base: string): string {
 
 export const MAX_LISTED_TEST_FILES = 50;
 
+const PROOF_LINE_WIDTH = 500;
+
 function listedTestFiles(applied: readonly string[]): string {
   const listed = applied
     .slice(0, MAX_LISTED_TEST_FILES)
@@ -57,7 +59,10 @@ function renderProof({ base, applied, runs }: Proof): string[] {
       : `Test files applied at the merge base ${inlineCode(base)}: ${listedTestFiles(applied)}.`;
   return [
     files,
-    ...runs.map((run) => `${lineOf(run, base)}\n\n${renderOutput(run.output)}`),
+    ...runs.map(
+      (run) =>
+        `${lineOf(run, base)}\n\n${renderOutput(run.output, PROOF_LINE_WIDTH)}`,
+    ),
   ];
 }
 
