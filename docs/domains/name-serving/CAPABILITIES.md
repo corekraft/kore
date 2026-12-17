@@ -136,8 +136,9 @@ has an address and is Programmed. A step that waits on a route waits until
 the route is Accepted with its references resolved. A failure names the unmet
 condition.
 
-The Gateway waits for the `kore-local-tls` release to be Ready before the
-platform creates it. Names and certificates owns that release.
+The platform creates the Gateway only after the `kore-local-tls` release is
+Ready. [Names and certificates](../names-certificates/CHARTER.md) owns that
+release.
 
 - **Decided by** [Use Istio ambient as the Gateway API implementation](../../decisions/0006-istio-ambient-gateway-api.md)
   (accepted), which made the Gateway API the platform's ingress API, and
