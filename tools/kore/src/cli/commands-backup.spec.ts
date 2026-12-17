@@ -43,9 +43,18 @@ function actionsOf(): Record<string, ActionHandler> {
   return vi.mocked(mutateAction).mock.calls.at(-1)![1];
 }
 
+const flagged = fakeRepository({
+  name: "vps",
+  provider: "managed",
+  backup: declared,
+  features: { "database-backups": true },
+});
+const noRunTime = async () => ({});
+
 beforeEach(() => {
   vi.resetAllMocks();
   delete process.env["KUBERNETES_SERVICE_HOST"];
+  delete process.env["KORE_BACKUP_ENDPOINT"];
   vi.mocked(mutateAction).mockResolvedValue(0);
   vi.mocked(terminalConfirm).mockReturnValue(undefined);
   vi.mocked(pruneBackups).mockResolvedValue({
@@ -176,7 +185,7 @@ test("backup policy prints the job's write-only policy for the declared bucket, 
     json: true,
   });
 
-  expect(await backupCommand(context)).toBe(0);
+  expect(await backupCommand(context, noRunTime)).toBe(0);
 
   expect(isR2Endpoint).toHaveBeenCalledWith("https://s3.example.com");
   expect(backupJobPolicy).toHaveBeenCalledWith("backups", "vps");
@@ -214,11 +223,87 @@ test("backup policy on an R2 target prints the R2 bucket lock typed r2-lock, not
     json: false,
   });
 
-  expect(await backupCommand(context)).toBe(0);
+  expect(await backupCommand(context, noRunTime)).toBe(0);
 
   expect(r2BackupLock).toHaveBeenCalledWith("backups");
   expect(backupJobPolicy).not.toHaveBeenCalled();
   expect(print).toHaveBeenCalledWith({ type: "r2-lock", ...lock }, false);
   expect(mutateAction).not.toHaveBeenCalled();
   expect(pruneBackups).not.toHaveBeenCalled();
+});
+
+test("backup policy reads the run-time KORE_BACKUP_ENDPOINT in place of the overlay placeholder, so an R2 target prints the R2 lock", async () => {
+  const r2Endpoint = "https://0123abcd.r2.cloudflarestorage.com";
+  const lock = {
+    bucket: "backups",
+    key: "Object Read & Write, limited to this bucket",
+    lock: "every object is locked for 13 days from its upload; a delete or an overwrite is refused until then",
+    expiry: "R2 deletes every object 14 days after its upload",
+    note: "R2 has no bucket policy, so the bucket lock, not a policy, protects the bucket",
+    stack: "infra/tofu/stacks/backup-bucket",
+  };
+  vi.mocked(isR2Endpoint).mockReturnValue(true);
+  vi.mocked(r2BackupLock).mockReturnValue(lock);
+  const context = fakeContext({
+    command: "backup",
+    action: "policy",
+    repository: flagged,
+    json: false,
+  });
+
+  expect(
+    await backupCommand(context, async () => ({
+      KORE_BACKUP_ENDPOINT: r2Endpoint,
+    })),
+  ).toBe(0);
+
+  expect(isR2Endpoint).toHaveBeenCalledWith(r2Endpoint);
+  expect(isR2Endpoint).not.toHaveBeenCalledWith("https://s3.example.com");
+  expect(r2BackupLock).toHaveBeenCalledWith("backups");
+  expect(backupJobPolicy).not.toHaveBeenCalled();
+  expect(print).toHaveBeenCalledWith({ type: "r2-lock", ...lock }, false);
+});
+
+test("backup policy keeps the declared endpoint, and reads no run-time value, while database-backups is off", async () => {
+  const loadValues = vi.fn(async () => ({
+    KORE_BACKUP_ENDPOINT: "https://0123abcd.r2.cloudflarestorage.com",
+  }));
+  vi.mocked(isR2Endpoint).mockReturnValue(false);
+  vi.mocked(backupJobPolicy).mockReturnValue({
+    Version: "2012-10-17",
+    Statement: [],
+  });
+  const context = fakeContext({
+    command: "backup",
+    action: "policy",
+    repository,
+    json: true,
+  });
+
+  expect(await backupCommand(context, loadValues)).toBe(0);
+
+  expect(loadValues).not.toHaveBeenCalled();
+  expect(isR2Endpoint).toHaveBeenCalledWith("https://s3.example.com");
+});
+
+test("backup policy prefers KORE_BACKUP_ENDPOINT in the environment over the run-time file", async () => {
+  const fromEnv = "https://env-account.r2.cloudflarestorage.com";
+  process.env["KORE_BACKUP_ENDPOINT"] = fromEnv;
+  vi.mocked(isR2Endpoint).mockReturnValue(false);
+  vi.mocked(backupJobPolicy).mockReturnValue({
+    Version: "2012-10-17",
+    Statement: [],
+  });
+  const context = fakeContext({
+    command: "backup",
+    action: "policy",
+    repository: flagged,
+    json: true,
+  });
+
+  await backupCommand(context, async () => ({
+    KORE_BACKUP_ENDPOINT: "https://file-account.r2.cloudflarestorage.com",
+  }));
+
+  expect(isR2Endpoint).toHaveBeenCalledWith(fromEnv);
 });

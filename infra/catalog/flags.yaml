@@ -999,6 +999,11 @@
         "applies": ["local", "vps", "managed-example"]
       },
       {
+        "name": "mirror-legacy-signature",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
+      },
+      {
         "name": "sealed-secrets",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example", "nonprod", "prod"],

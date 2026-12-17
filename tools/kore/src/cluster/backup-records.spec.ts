@@ -35,7 +35,7 @@ test("a restorable verdict is either restorable for a database or not, with a re
   >();
 });
 
-test("the freshness record holds one database's newest manifest pair, its upload pair and its time", () => {
+test("the freshness record holds one database's newest manifest pair, its upload pair, its time and its drill status", () => {
   expectTypeOf<FreshnessRecord>().toEqualTypeOf<{
     database: string;
     manifestDigest: string;
@@ -43,6 +43,7 @@ test("the freshness record holds one database's newest manifest pair, its upload
     time: string;
     uploadDigest?: string;
     uploadSizeBytes?: number;
+    drillStatus?: "passed" | "failed" | "missed";
   }>();
 });
 
