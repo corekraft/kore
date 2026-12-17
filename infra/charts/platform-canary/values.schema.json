@@ -4,6 +4,10 @@
   "required": ["database"],
   "additionalProperties": false,
   "properties": {
+    "features": {
+      "description": "Kore passes the environment's feature flags here, as it does to every local chart. This chart reads none of them; the database-backups flag gates the component, not the chart.",
+      "type": "object"
+    },
     "database": {
       "type": "object",
       "required": ["storageSize", "compatibilityVersion"],

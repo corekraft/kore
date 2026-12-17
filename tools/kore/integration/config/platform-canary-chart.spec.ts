@@ -59,6 +59,20 @@ test("the canary is a database-backups component in backup-canary, installed aft
   }
 });
 
+test("the chart renders with the database-backups feature flag that kore passes to every local chart, so helm accepts the features key", async () => {
+  const root = await findRoot();
+  const { stdout } = await run("helm", [
+    "template",
+    canaryClaim.component,
+    join(root, "infra/charts/platform-canary"),
+    "--namespace",
+    canaryClaim.namespace,
+    "--set",
+    "features.database-backups=false",
+  ]);
+  assert.match(stdout, /kind: PostgreSQLInstance/);
+});
+
 test("the canary claims canary-db through the platform PostgreSQL API in backup-canary with Retain, so a down keeps its rows", async () => {
   const rendered = await render();
   const claim = rendered
