@@ -39,6 +39,7 @@
   "features":
     {
       "platform-up-version-fence": false,
+      "mirror-legacy-signature": false,
       "registry-revert-keep": false,
       "app-repository-plaintext-scan": false,
       "app-eval-identity-source": false,
@@ -63,6 +64,7 @@
       "service-slo-field": false,
       "service-secrets-field": false,
       "golden-path-service-env-secrets": false,
+      "platform-chart-portability": false,
       "platform-argocd-delivery": false,
       "suborg-tenancy": false,
       "suborg-network-policy": false,
@@ -83,6 +85,7 @@
       "external-gateway": false,
       "external-gateway-limits": false,
       "external-gateway-suborg-routes": false,
+      "platform-secrets-namespace-condition": false,
       "external-dns": false,
       "openbao": false,
       "database-backups": false,

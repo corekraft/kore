@@ -1,0 +1,11 @@
+[Unit]
+Description=SeaweedFS interim backup target on the Incus bridge address
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+ExecStart=/usr/local/bin/weed server -dir={{ seaweedfs_data_dir }} -ip={{ seaweedfs_address }} -ip.bind={{ seaweedfs_address }} -s3 -s3.ip.bind={{ seaweedfs_address }} -s3.port={{ seaweedfs_s3_port }}
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target

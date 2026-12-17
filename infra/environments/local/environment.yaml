@@ -38,6 +38,7 @@
   "features":
     {
       "platform-up-version-fence": false,
+      "mirror-legacy-signature": false,
       "judge-queue": false,
       "loop-scorecard": true,
       "lane-factory-budget": true,
@@ -81,6 +82,7 @@
       "service-slo-field": false,
       "service-secrets-field": false,
       "golden-path-service-env-secrets": false,
+      "platform-chart-portability": false,
       "platform-argocd-delivery": true,
       "undercurrent-delivery": true,
       "suborg-tenancy": false,
@@ -104,6 +106,7 @@
       "external-gateway": false,
       "external-gateway-limits": false,
       "external-gateway-suborg-routes": false,
+      "platform-secrets-namespace-condition": false,
       "external-dns": false,
       "openbao": false,
       "database-backups": false,
@@ -126,6 +129,7 @@
       "tick-self-update": true,
       "shell-aware-zsh-rules": true,
       "gated-help-exempt": true,
+      "secret-output-check": false,
       "retro-launch-prompt-exclusion": false,
       "judge-pattern-none": true,
       "judge-activation": true,

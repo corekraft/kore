@@ -55,6 +55,7 @@
   "features":
     {
       "platform-up-version-fence": false,
+      "mirror-legacy-signature": false,
       "app-delivery": true,
       "flag-service": false,
       "acme-dns01": true,
@@ -102,6 +103,7 @@
       "platform-shared-gateway": true,
       "golden-path-signin": true,
       "golden-path-signin-after-portal": true,
+      "platform-chart-portability": false,
       "keycloak-public-route": true,
       "external-gateway": true,
       "external-gateway-static-listener": true,

@@ -10,15 +10,21 @@ import java.time.Instant
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicLong
 
 class AppFlags(
     private val provider: FeatureProvider,
     private val now: () -> Instant = { Instant.now() },
 ) {
     private val answers = ConcurrentHashMap<Answer, Entry>()
+    private val readCount = AtomicLong()
+
+    internal val entryCount: Int get() = answers.size
 
     fun isOn(flag: String, targetingKey: String): Boolean {
         val entry = answers.computeIfAbsent(Answer(flag, targetingKey)) { firstRead(it) }
+        entry.readOrder = readCount.incrementAndGet()
+        evictOverCap()
         val current = now()
         entry.readAt = current
         return entry.valueAt(current)
@@ -43,6 +49,13 @@ class AppFlags(
             REFRESH_EVERY.seconds,
             TimeUnit.SECONDS,
         )
+    }
+
+    private fun evictOverCap() {
+        while (answers.size > MAX_ENTRIES) {
+            val leastRecent = answers.entries.minByOrNull { it.value.readOrder } ?: return
+            answers.remove(leastRecent.key)
+        }
     }
 
     private fun firstRead(answer: Answer): Entry {
@@ -73,6 +86,7 @@ class AppFlags(
     private class Entry(
         @Volatile var readAt: Instant,
         @Volatile var good: Good?,
+        @Volatile var readOrder: Long = 0L,
     )
 
     private data class Good(val value: Boolean, val at: Instant)
@@ -85,6 +99,7 @@ class AppFlags(
 
     companion object {
         private const val OFF = false
+        private const val MAX_ENTRIES = 10_000
         private const val TRANSPORT_FAILURE = "general error for flag: "
         private val CONNECT_TIMEOUT: Duration = Duration.ofMillis(300)
         private val READ_TIMEOUT: Duration = Duration.ofMillis(500)

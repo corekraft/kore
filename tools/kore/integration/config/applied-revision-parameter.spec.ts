@@ -13,7 +13,7 @@ test("with applied-revision-header off, the offline delivery render of nonprod s
   assert.doesNotMatch(docs.join("\n"), /appliedRevision/);
 });
 
-test.skip("Capability request: kore-config-delivery passes the applied chart digest and the kore commit to kore-platform-config, behind applied-revision-header (https://github.com/corekraft/kore/issues/6250): with applied-revision-header on, only the kore-platform-config Application sets the appliedRevision parameter", async () => {
+test("Capability request: kore-config-delivery passes the applied chart digest and the kore commit to kore-platform-config, behind applied-revision-header (https://github.com/corekraft/kore/issues/6250): with applied-revision-header on, only the kore-platform-config Application sets the appliedRevision parameter", async () => {
   const base = await loadRepository("nonprod");
   const repository: Repository = {
     ...base,

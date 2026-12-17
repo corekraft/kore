@@ -57,6 +57,7 @@
   "features":
     {
       "platform-up-version-fence": false,
+      "mirror-legacy-signature": false,
       "registry-revert-keep": false,
       "app-repository-plaintext-scan": false,
       "app-eval-identity-source": true,
@@ -81,6 +82,7 @@
       "service-slo-field": false,
       "service-secrets-field": false,
       "golden-path-service-env-secrets": false,
+      "platform-chart-portability": false,
       "platform-argocd-delivery": true,
       "suborg-tenancy": false,
       "suborg-network-policy": false,
@@ -101,6 +103,7 @@
       "external-gateway": false,
       "external-gateway-limits": false,
       "external-gateway-suborg-routes": false,
+      "platform-secrets-namespace-condition": false,
       "external-dns": false,
       "acme-dns01": true,
       "acme-dns01-token-check": false,
@@ -164,7 +167,7 @@
     {
       "target":
         {
-          "kind": "off-host",
+          "kind": "interim",
           "endpoint": "https://s3.example.com",
           "bucket": "kore-backups",
           "region": "auto",
