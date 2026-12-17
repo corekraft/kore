@@ -8,11 +8,14 @@ test("the app-release barrel exposes exactly the bump checklist gate, its flag n
     "checkDiffScope",
     "checkDigestNotRejected",
     "checkFlagsDefaultOff",
+    "checkRegistryHoldsDigest",
     "checkSafetyPattern",
+    "checkSignatureAndAttestations",
     "checkSignerTrusted",
     "checkVersionGreater",
     "checklistItemsOn",
     "gateBumpChecklist",
     "runChecklistItem",
+    "signatureChecksOn",
   ]);
 });
