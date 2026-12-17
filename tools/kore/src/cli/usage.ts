@@ -39,6 +39,7 @@ Usage:
   kore policy record <constraint> --environment <name> --audit <file|-> [--json]
   kore policy promote|rollback <constraint> --environment <name> [--json]
   kore eval <dir> --base <ref> --version <semver>+<sha> --digest sha256:<hex> [--published <file>] [--today <YYYY-MM-DD>] [--carries-plan [--n1-result <success|failure|skipped|cancelled>] [--n1-apply <exe> --n1-previous-suite <exe>]] [--plaintext-scan] [--identity-source]   (runs the deterministic evals on one application repository and prints a JSON report; exits 1 on a failing verdict; see "eval" below)
+  kore app-check <dir> --base <ref> [--plaintext-scan] [--identity-source]   (runs the checks of an application pull request: the plaintext scan of "eval", the same code over every tracked file, and the safety-pattern check of each commit from --base to HEAD against its own parent; prints a JSON report and exits 1 on any finding, naming <path>:<line>: <rule> or the commit; see "app-check" below)
   kore n1 <dir> --base <ref> --apply <exe> --previous-suite <exe>   (runs the N-1 check of one range in its own job: ends at once when the range adds no migration under migrations/, else runs the two executables in the app directory with N1_BASE_COMMIT set to the base and DATABASE_URL set to KORE_EVAL_SCRATCH_DATABASE_URL; prints a JSON verdict; exits 1 on a failure)
   kore images lock --environment <name> --service <name> --commit <40 hex> --frontend sha256:<hex> --bff sha256:<hex> --source <folder>   (refuses unless golden-path-app-images and app-image-trust are both on for the environment, and names the flag that is off; --source is the git checkout of the app, and the migrations at the commit in it must be expand-only, so a migration that is not expand-only stops the lock and names its file; reads the Service record's source repository, the trusted app subjects and the two app images at those digests, and writes the lock entry only when the verdict is ready; an absent image, a failed check or a bad digest or commit leaves the lock file as it was and fails; it builds, signs and pushes nothing, takes the environment lock, and prints the entry with --json)
   kore images copy-app --environment <name> --service <name>   (refuses unless registry-tailnet-forward and app-image-trust are both on for the environment, and names the flag that is off; copies the locked images, their signatures and their attestations through the registry forward, and checks them; a second run copies nothing; takes the environment lock, and prints the result with --json)
@@ -199,6 +200,14 @@ TruffleHog 3.99.7, pinned and on PATH, finds literal tokens, and a detector
 finds private-key headers and SOPS documents. Each finding fails the candidate
 with the form <path>:<line>: <rule>, and no value is ever printed. The scan runs only with
 the flag, which is off, so an eval without --plaintext-scan is unchanged.
+
+"app-check" is the check that runs in the pull request of an application, so a
+finding stops the pull request and not the release. It reads the same files as
+"eval" and runs the same code: with --plaintext-scan the scan of "eval", and the
+safety-pattern check of each commit from --base to HEAD, with --identity-source
+as in "eval". The caller passes --plaintext-scan when the images job would, and
+--base is the merge base of the pull request. It prints {verdict, failures} and
+exits 1 when any failure exists.
 
 With --identity-source a no-behaviour-change candidate may change a source file,
 when the head commit carries the trailer Identity-test: <path> and the path names a

@@ -9,6 +9,7 @@ import {
   featureHelmArgs,
   findRoot,
   loadRepository,
+  releaseOwner,
   type Repository,
   validateRepository,
 } from "../../src/config/index.js";
@@ -22,8 +23,8 @@ const proberNamespace = "canary-prober";
 const proberChart = "infra/charts/canary-prober";
 const readinessTarget = "deployment/canary-log-reader";
 
-async function withProber(on: boolean): Promise<Repository> {
-  const base = await loadRepository("local");
+async function withProber(on: boolean, overlay = "local"): Promise<Repository> {
+  const base = await loadRepository(overlay);
   return {
     ...base,
     environment: {
@@ -123,6 +124,28 @@ test("the prober chart accepts a features map that is handed in, with image and 
   ]);
   assert.match(stdout, /^kind: CronJob$/m);
   assert.match(stdout, /^kind: Deployment$/m);
+});
+
+test("with canary-prober on, nonprod hands the prober to Argo CD, and managed-example with platform-argocd-delivery off still installs it through kore in the configuration phase", async () => {
+  const nonprod = await withProber(true, "nonprod");
+  const nonprodProber = nonprod.catalog.components.find(
+    (c) => c.name === proberName,
+  );
+  assert.ok(nonprodProber, "the prober is a component of nonprod");
+  assert.equal(releaseOwner(nonprod.environment, nonprodProber), "argocd");
+
+  const managed = await withProber(true, "managed-example");
+  assert.equal(
+    managed.environment.features?.["platform-argocd-delivery"],
+    false,
+  );
+  const managedProber = managed.catalog.components.find(
+    (c) => c.name === proberName,
+  );
+  assert.ok(managedProber, "the prober is a component of managed-example");
+  assert.equal(managedProber.phase, "configuration");
+  assert.equal(releaseOwner(managed.environment, managedProber), "kore");
+  assert.equal(namesOf(managed).includes(proberName), true);
 });
 
 test("the real catalog refuses canary-prober on where the environment leaves the platform DNS out, before any cluster work", async () => {

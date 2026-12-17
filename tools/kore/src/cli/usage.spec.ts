@@ -11,6 +11,7 @@ vi.mock("./commands-infra.js", () => ({
 vi.mock("./commands-dns.js", () => ({ dnsCommand: vi.fn() }));
 vi.mock("./commands-delivery.js", () => ({
   evalCommand: vi.fn(),
+  appCheckCommand: vi.fn(),
   n1Command: vi.fn(),
   appImagesCommand: vi.fn(),
   imagesCommand: vi.fn(),

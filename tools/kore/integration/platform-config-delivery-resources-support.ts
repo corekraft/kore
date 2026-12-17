@@ -14,6 +14,7 @@ export const namespacedKinds = new Set([
   "apps/Deployment",
   "batch/CronJob",
   "/ConfigMap",
+  "/PersistentVolumeClaim",
   "/Service",
   "/ServiceAccount",
   "cert-manager.io/Certificate",
@@ -69,6 +70,8 @@ export const resourcesOf = (text: string): Resource[] =>
       };
     });
 
+const gatewayFreeReleases = ["kore-postgresql-api", "kore-canary-prober"];
+
 export async function renderedResources(
   repository: Repository,
   name: string,
@@ -89,6 +92,7 @@ export async function renderedResources(
     values.push("--values", file);
   }
   const externalIssuer = repository.environment.gateways?.external?.issuer;
+  const takesGateway = !gatewayFreeReleases.includes(name);
   const { stdout } = await run("helm", [
     "template",
     name,
@@ -96,13 +100,13 @@ export async function renderedResources(
     "--namespace",
     component.namespace,
     ...values,
-    ...(name === "kore-postgresql-api"
-      ? []
-      : [
+    ...(takesGateway
+      ? [
           "--set",
           `gateway.className=kore,gateway.hostname=${platform.domain},gateway.platformHostname=*.example.${platform.domain}`,
-        ]),
-    ...(externalIssuer === undefined || name === "kore-postgresql-api"
+        ]
+      : []),
+    ...(externalIssuer === undefined || !takesGateway
       ? []
       : ["--set-string", `externalGateway.issuer=${externalIssuer}`]),
   ]);
