@@ -252,6 +252,7 @@ export {
   platformOwnedClaims,
   type PlatformOwnedClaim,
 } from "./backup-claims.js";
+export { canaryClaim } from "./canary-claim.js";
 export { serviceNamespace } from "./service-namespace.js";
 export {
   checkCrossFileRules,
