@@ -116,6 +116,12 @@
         "requires": ["platform-organization-service-apis"]
       },
       {
+        "name": "service-secrets-field",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
+        "requires": ["platform-organization-service-apis"]
+      },
+      {
         "name": "platform-argocd-delivery",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example", "nonprod", "prod"]

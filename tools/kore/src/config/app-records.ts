@@ -13,7 +13,9 @@ import {
   immutabilityReport,
   type ImmutabilityRecord,
 } from "./app-record-base.js";
+import { featureEnabled } from "./features.js";
 import { hostnameFileErrors, type HostnameCheck } from "./hostname-check.js";
+import { serviceSecretsFieldFlag } from "./service-env-secrets.js";
 import { registrationPaths } from "./service-registrations.js";
 import { serviceReleaseSchema, serviceSpecSchema } from "./service-schema.js";
 
@@ -24,6 +26,7 @@ export interface AppRecordCheck {
   yqVersion: string;
   helmVersion: string;
   sloFieldOn?: boolean | undefined;
+  features?: Record<string, boolean> | undefined;
   suborgTenancyOn?: boolean | undefined;
   recordBase?: string | undefined;
   hostnames?: HostnameCheck | undefined;
@@ -113,7 +116,11 @@ async function checkSpecs(
   if (specs.size === 0) {
     return parsed;
   }
-  const xrdSpec = await serviceSpecSchema(check);
+  const secretsFieldOn = featureEnabled(
+    { features: check.features ?? {} },
+    serviceSecretsFieldFlag,
+  );
+  const xrdSpec = await serviceSpecSchema({ ...check, secretsFieldOn });
   for (const [stem, file] of specs) {
     const record = await readRecord(check.root, file, errors);
     if (record === undefined) {
@@ -129,6 +136,7 @@ async function checkSpecs(
         backupTarget: check.backupTarget,
         backupKind: check.backupKind,
         sloFieldOn: check.sloFieldOn,
+        secretsFieldOn,
       }),
     );
   }

@@ -205,6 +205,29 @@ spec:
                   items:
                     type: string
                     pattern: "^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$"
+                {{- if index (.Values.features | default dict) "service-secrets-field" }}
+                envSecrets:
+                  type: array
+                  description: "one environment variable per entry, fed from a secret in the secrets store; each key sits under <organization>/<service>/ and the check refuses any other"
+                  items:
+                    type: object
+                    required: [env, key]
+                    properties:
+                      env:
+                        {
+                          type: string,
+                          pattern: "^[A-Za-z_][A-Za-z0-9_]*$",
+                          maxLength: 128,
+                          description: "the environment variable the pod reads, such as LEADS_API_KEY"
+                        }
+                      key:
+                        {
+                          type: string,
+                          minLength: 1,
+                          maxLength: 512,
+                          description: "the store key of the secret, under <organization>/<service>/"
+                        }
+                {{- end }}
                 {{- if index (.Values.features | default dict) "service-slo-field" }}
                 slo:
                   type: object
