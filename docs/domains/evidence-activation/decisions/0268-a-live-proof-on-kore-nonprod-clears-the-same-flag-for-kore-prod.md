@@ -38,3 +38,11 @@ The code accepts a clearance only from a record for the environment `local`. A p
 ## How this was decided
 
 By the owner, on 2026-12-12 at about 20:45Z, for the destination of Undercurrent on kore-nonprod and kore-prod.
+
+## Refinement 2026-12-16: a staged flag is not cleared by one proof
+
+For a staged flag, this clearance has a limit. This ADR keeps its words for other flags. The limit is in this ADR:
+
+- [A live proof or an owner waiver clears a staged flag for stage 1 only](0290-a-live-proof-or-an-owner-waiver-clears-a-staged-flag-for-stage-1-only.md).
+
+The line "Argo CD carries every update" covers deployments and platform flags. It does not cover the state of a staged app flag. [Feature flagging is a service with an API and database tables](../../app-flags/decisions/0291-feature-flagging-is-a-service-with-an-api-and-database-tables.md) moves that state to the flag service. A call to the service changes it, and no agent gets a kubeconfig for it.

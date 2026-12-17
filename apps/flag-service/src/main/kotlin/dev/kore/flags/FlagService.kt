@@ -1,0 +1,307 @@
+package dev.kore.flags
+
+import org.springframework.http.HttpStatus
+import org.springframework.stereotype.Service
+import org.springframework.transaction.support.TransactionTemplate
+import tools.jackson.databind.JsonNode
+import tools.jackson.databind.json.JsonMapper
+import java.time.Clock
+import java.time.LocalDate
+import java.time.OffsetDateTime
+import java.time.format.DateTimeParseException
+
+data class Outcome(val status: HttpStatus, val body: String, val replayed: Boolean = false)
+
+@Service
+class FlagService(
+    private val store: FlagStore,
+    private val log: ChangeLog,
+    private val transactions: TransactionTemplate,
+    private val json: JsonMapper,
+    private val clock: Clock,
+    private val subjects: Subjects,
+    private val holds: HoldGate,
+) {
+    fun declare(caller: Caller, app: String, flag: String, rawBody: String?, idempotencyKey: String?, requestHash: String): Outcome {
+        caller.require(Role.PLATFORM_AGENT)
+        val key = requireKey(idempotencyKey)
+        val body = parse(rawBody)
+        val reason = reason(body)
+        val source = body.path("source").let { if (it.isMissingNode) "file" else text(body, "source") }
+        if (source != "file" && source != "service") {
+            throw ApiException(HttpStatus.BAD_REQUEST, "FIELD_INVALID", "The field \"source\" must be \"file\" or \"service\".", detail = mapOf("source" to source))
+        }
+        val state =
+            FlagState(
+                app, flag, text(body, "kind"), source, text(body, "owner"), text(body, "safety_pattern"),
+                date(body, "expires_on"), text(body, "digest"), 0, 1, null,
+            )
+        if (state.kind == "boolean") {
+            throw ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "KIND_NOT_BUILT", "The skeleton of the flag service holds staged flags only. Declare the flag with kind staged.", detail = mapOf("kind" to state.kind))
+        }
+        if (state.kind != "staged") {
+            throw ApiException(HttpStatus.BAD_REQUEST, "FIELD_INVALID", "The field \"kind\" must be \"staged\".", detail = mapOf("kind" to state.kind))
+        }
+        return write(app, key, requestHash) { now ->
+            if (store.find(app, flag) != null) {
+                throw ApiException(
+                    HttpStatus.CONFLICT, "FLAG_EXISTS",
+                    "The flag $app/$flag is already declared. Read it with GET, and change its stage with advance or return.",
+                    detail = mapOf("app" to app, "flag" to flag),
+                )
+            }
+            store.insert(state, now)
+            val response = json.writeValueAsString(state.view())
+            Written(
+                Outcome(HttpStatus.CREATED, response),
+                ChangeRow(
+                    app, flag, "declare", now, caller, reason, null, null, null, 0, 1,
+                    key, requestHash, 201, response,
+                ),
+            )
+        }
+    }
+
+
+    fun read(caller: Caller, app: String, flag: String): String {
+        caller.require(Role.PLATFORM_AGENT, Role.LANE_AGENT, Role.OPERATOR)
+        return json.writeValueAsString(readView(existing(app, flag)))
+    }
+
+    fun nameUser(caller: Caller, app: String, flag: String, rawBody: String?, idempotencyKey: String?, requestHash: String): Outcome {
+        caller.require(Role.PLATFORM_AGENT)
+        val key = requireKey(idempotencyKey)
+        val body = parse(rawBody)
+        val user = text(body, "user").takeIf { it.isNotBlank() } ?: throw ApiException(HttpStatus.BAD_REQUEST, "FIELD_MISSING", "The body needs the text field \"user\".")
+        val endsAt = instant(body, "ends_at")
+        val reason = reason(body)
+        val baseRevision = revision(body)
+        return write(app, key, requestHash) { now ->
+            val state = existing(app, flag, forUpdate = true)
+            requireServing(state)
+            requireRevision(state, baseRevision)
+            holds.requireKnown()
+            val limit = now.plusDays(MAX_AUDIENCE_DAYS)
+            if (!endsAt.isAfter(now) || endsAt.isAfter(limit)) {
+                throw ApiException(
+                    HttpStatus.UNPROCESSABLE_ENTITY, "AUDIENCE_END_INVALID",
+                    "The end time of an audience must lie after now and at most $MAX_AUDIENCE_DAYS days away.",
+                    detail = mapOf("ends_at" to endsAt.toString()),
+                )
+            }
+            store.replaceAudience(app, flag, subjects.ref(user), endsAt, caller.actor, now)
+            store.bumpRevision(app, flag)
+            val response = json.writeValueAsString(readView(existing(app, flag)) + ("audience_count" to 1))
+            Written(
+                Outcome(HttpStatus.OK, response),
+                ChangeRow(app, flag, "audience", now, caller, reason, null, 1, state.stage, state.stage, state.revision + 1, key, requestHash, 200, response),
+            )
+        }
+    }
+
+    fun advance(caller: Caller, app: String, flag: String, rawBody: String?, idempotencyKey: String?, requestHash: String): Outcome {
+        caller.require(Role.PLATFORM_AGENT)
+        val key = requireKey(idempotencyKey)
+        val body = parse(rawBody)
+        val reason = reason(body)
+        val baseRevision = revision(body)
+        val toStage = body.path("to_stage").takeIf { it.isNumber }?.asInt()
+        return write(app, key, requestHash) { now ->
+            val state = existing(app, flag, forUpdate = true)
+            requireServing(state)
+            requireRevision(state, baseRevision)
+            if (!state.expiresOn.isAfter(now.toLocalDate())) {
+                throw ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "FLAG_EXPIRED", "The flag expired on ${state.expiresOn}. Declare a new expiry before the next stage.", detail = mapOf("expires_on" to state.expiresOn.toString()))
+            }
+            if (state.stage >= MAX_STAGE || (toStage != null && toStage != state.stage + 1)) {
+                throw ApiException(
+                    HttpStatus.UNPROCESSABLE_ENTITY, "STAGE_NOT_NEXT",
+                    "The flag is at stage ${state.stage}. This service version advances from stage 0 to stage 1 only.",
+                    detail = mapOf("stage" to state.stage, "to_stage" to toStage),
+                )
+            }
+            holds.requireKnown()
+            val proof = proofOf(body.path("proof"))
+            if (proof.digest != state.digest) {
+                throw ApiException(
+                    HttpStatus.UNPROCESSABLE_ENTITY, "NO_CONFIRMED_RECORD",
+                    "The proof digest ${proof.digest} is not the digest ${state.digest} of the flag. Post proof of the declared digest.",
+                    detail = mapOf("problem" to "digest_mismatch", "proof_digest" to proof.digest, "flag_digest" to state.digest),
+                )
+            }
+            if (proof.source != "live-run" && proof.source != "owner-waiver") {
+                throw ApiException(
+                    HttpStatus.UNPROCESSABLE_ENTITY, "SOURCE_REFUSED",
+                    "The proof for stage 1 has the source \"${proof.source}\". Stage 1 accepts live-run or owner-waiver.",
+                    detail = mapOf("source" to proof.source),
+                )
+            }
+            val audience = store.liveAudienceCount(app, flag, now)
+            if (audience == 0) {
+                throw ApiException(
+                    HttpStatus.UNPROCESSABLE_ENTITY, "AUDIENCE_INCOMPLETE",
+                    "Stage 1 needs one named user whose end time has not passed. Name the user with PUT /api/v1/apps/$app/flags/$flag/audience, then send the call again.",
+                )
+            }
+            val clockStart = now.plusSeconds(READ_LAG_SECONDS)
+            store.setStage(app, flag, state.stage + 1, clockStart)
+            val response = json.writeValueAsString(readView(existing(app, flag)))
+            Written(
+                Outcome(HttpStatus.OK, response),
+                ChangeRow(
+                    app, flag, "advance", now, caller, reason, json.writeValueAsString(proof.asMap()), audience, state.stage,
+                    state.stage + 1, state.revision + 1, key, requestHash, 200, response,
+                ),
+            )
+        }
+    }
+
+    fun returnTo(caller: Caller, app: String, flag: String, rawBody: String?, idempotencyKey: String?, requestHash: String): Outcome {
+        caller.require(Role.PLATFORM_AGENT, Role.LANE_AGENT, Role.OPERATOR)
+        val key = requireKey(idempotencyKey)
+        val body = parse(rawBody)
+        val reason = reason(body)
+        val baseRevision = revision(body)
+        val toStage = body.path("to_stage").takeIf { it.isIntegralNumber }?.asInt()
+            ?: throw ApiException(HttpStatus.BAD_REQUEST, "FIELD_MISSING", "The body needs the whole number \"to_stage\".")
+        return write(app, key, requestHash) { now ->
+            val state = existing(app, flag, forUpdate = true)
+            requireRevision(state, baseRevision)
+            if (toStage >= state.stage || toStage < 0) {
+                throw ApiException(
+                    HttpStatus.UNPROCESSABLE_ENTITY, "RETURN_NOT_BACK",
+                    "A return goes to a stage below the current stage ${state.stage}. The call asked for stage $toStage.",
+                    detail = mapOf("stage" to state.stage, "to_stage" to toStage),
+                )
+            }
+            store.setStage(app, flag, toStage, null)
+            val response = json.writeValueAsString(readView(existing(app, flag)))
+            Written(
+                Outcome(HttpStatus.OK, response),
+                ChangeRow(app, flag, "return", now, caller, reason, null, null, state.stage, toStage, state.revision + 1, key, requestHash, 200, response),
+            )
+        }
+    }
+
+    private class Proof(val source: String, val reference: String, val digest: String) {
+        fun asMap() = linkedMapOf("source" to source, "reference" to reference, "digest" to digest)
+    }
+
+    private fun proofOf(node: JsonNode): Proof {
+        fun field(name: String) = node.path(name).takeIf { it.isString }?.stringValue()?.takeIf { it.isNotBlank() }
+        val source = field("source")
+        val reference = field("reference")
+        val digest = field("digest")
+        if (source == null || reference == null || digest == null) {
+            throw ApiException(
+                HttpStatus.UNPROCESSABLE_ENTITY, "NO_CONFIRMED_RECORD",
+                "An advance to stage 1 needs the field \"proof\" with source, reference and digest. Post the live-run or owner-waiver proof and send the call again.",
+                detail = mapOf("stage" to 1, "problem" to "proof_incomplete"),
+            )
+        }
+        return Proof(source, reference, digest)
+    }
+
+    private fun existing(app: String, flag: String, forUpdate: Boolean = false): FlagState =
+        store.find(app, flag, forUpdate)
+            ?: throw ApiException(
+                HttpStatus.NOT_FOUND, "FLAG_NOT_FOUND",
+                "The flag $app/$flag is not declared. Declare it with PUT /api/v1/apps/$app/flags/$flag.",
+                detail = mapOf("app" to app, "flag" to flag),
+            )
+
+    private fun requireServing(state: FlagState) {
+        if (state.source != "service") {
+            throw ApiException(
+                HttpStatus.UNPROCESSABLE_ENTITY, "SOURCE_IS_FILE",
+                "The flag ${state.app}/${state.flag} says source: file, so the service holds a copy that does not serve. Change the declaration to source: service in its release first.",
+                detail = mapOf("source" to state.source),
+            )
+        }
+    }
+
+    private fun requireRevision(state: FlagState, base: Long) {
+        if (state.revision != base) {
+            throw ApiException(
+                HttpStatus.CONFLICT, "REVISION_MISMATCH",
+                "The flag is at revision ${state.revision}, not $base. Read the flag and send the call again with its revision.",
+                retry = true,
+                detail = mapOf("revision" to state.revision, "base_revision" to base),
+            )
+        }
+    }
+
+    private fun readView(state: FlagState): Map<String, Any?> =
+        state.view() + mapOf("clock_starts_at" to state.stageClockStartsAt?.toInstant()?.toString(), "read_lag_seconds" to READ_LAG_SECONDS)
+
+    private fun reason(body: JsonNode): String =
+        body.path("reason").takeIf { it.isString }?.stringValue()?.takeIf { it.isNotBlank() }
+            ?: throw ApiException(HttpStatus.UNPROCESSABLE_ENTITY, "REASON_REQUIRED", "Every change needs a reason. Send the text field \"reason\".")
+
+    private fun revision(body: JsonNode): Long =
+        body.path("base_revision").takeIf { it.isIntegralNumber }?.asLong()
+            ?: throw ApiException(HttpStatus.BAD_REQUEST, "FIELD_MISSING", "The body needs the whole number \"base_revision\". Read the flag to get its revision.")
+
+    private fun instant(body: JsonNode, field: String): OffsetDateTime =
+        try {
+            OffsetDateTime.parse(text(body, field))
+        } catch (error: DateTimeParseException) {
+            throw ApiException(HttpStatus.BAD_REQUEST, "FIELD_INVALID", "The field \"$field\" must be a time like 2027-01-31T10:00:00Z.")
+        }
+
+    companion object {
+        const val READ_LAG_SECONDS = 30L
+        const val MAX_AUDIENCE_DAYS = 30L
+        const val MAX_STAGE = 1
+    }
+
+    private class Written(val outcome: Outcome, val change: ChangeRow)
+
+    private fun write(app: String, key: String, requestHash: String, operation: (OffsetDateTime) -> Written): Outcome =
+        transactions.execute {
+            log.lock()
+            val stored = log.replayOf(app, key)
+            if (stored != null) {
+                if (stored.requestHash != requestHash) {
+                    throw ApiException(
+                        HttpStatus.CONFLICT, "IDEMPOTENCY_CONFLICT",
+                        "The Idempotency-Key $key was used with another body. Send a new key for a new request.",
+                        detail = mapOf("idempotency_key" to key),
+                    )
+                }
+                Outcome(HttpStatus.valueOf(stored.status), stored.body, replayed = true)
+            } else {
+                val written = operation(OffsetDateTime.now(clock).truncatedTo(java.time.temporal.ChronoUnit.MILLIS))
+                log.append(written.change)
+                written.outcome
+            }
+        }!!
+
+    private fun requireKey(value: String?): String =
+        value?.takeIf { it.isNotBlank() }
+            ?: throw ApiException(HttpStatus.BAD_REQUEST, "IDEMPOTENCY_KEY_REQUIRED", "Send the header Idempotency-Key on a write.")
+
+    private fun parse(body: String?): JsonNode {
+        val node =
+            try {
+                json.readTree(body ?: "")
+            } catch (error: Exception) {
+                null
+            }
+        if (node == null || !node.isObject) {
+            throw ApiException(HttpStatus.BAD_REQUEST, "BODY_INVALID", "The body is not a JSON object.")
+        }
+        return node
+    }
+
+    private fun text(body: JsonNode, field: String): String =
+        body.path(field).takeIf { it.isString }?.stringValue()
+            ?: throw ApiException(HttpStatus.BAD_REQUEST, "FIELD_MISSING", "The body needs the text field \"$field\".")
+
+    private fun date(body: JsonNode, field: String): LocalDate =
+        try {
+            LocalDate.parse(text(body, field))
+        } catch (error: DateTimeParseException) {
+            throw ApiException(HttpStatus.BAD_REQUEST, "FIELD_INVALID", "The field \"$field\" must be a date like 2027-01-31.")
+        }
+}
