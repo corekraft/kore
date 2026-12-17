@@ -34,7 +34,12 @@ export type {
   RestoreDrillInputs,
 } from "./backup-drill-record.js";
 export { backedUpDatabases } from "./backup-databases.js";
-export { freshnessNamespace, restorable } from "./backup-records.js";
+export {
+  backupJobNamespace,
+  databaseBackupsFlag,
+  freshnessNamespace,
+  restorable,
+} from "./backup-records.js";
 export { restorableBackup } from "./backup-restorable.js";
 export type { FreshnessRecord } from "./backup-records.js";
 export { runOnDemandBackup } from "./backup-on-demand.js";
