@@ -5,7 +5,7 @@ date: 2026-12-17
 last-verified: 2026-12-17
 ---
 
-# ADR 0292: Argo CD owns each release on kore-nonprod and kore-prod, and the image policy moves into Argo CD
+# ADR 0293: Argo CD owns each release on kore-nonprod and kore-prod, and the image policy moves into Argo CD
 
 Source: [`infra/plans/15-next-horizon.md` § Step 5](../../../../infra/plans/15-next-horizon.md#step-5-platform-argo-cd-delivery-from-git)
 
