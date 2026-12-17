@@ -105,6 +105,11 @@
         "applies": ["local", "vps"]
       },
       {
+        "name": "keychain-secret-read",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
+      },
+      {
         "name": "service-probes",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example", "nonprod", "prod"]

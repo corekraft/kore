@@ -140,6 +140,8 @@ export const imageCopyFlag = "image-copy";
 
 export const platformPortalFlag = "platform-portal";
 
+export const keychainSecretReadFlag = "keychain-secret-read";
+
 export const keycloakWaitFlag = "platform-keycloak-wait";
 
 export const keycloakRealmWaitFlag = "platform-keycloak-realm-wait";

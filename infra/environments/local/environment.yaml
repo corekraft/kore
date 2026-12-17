@@ -37,6 +37,7 @@
   "registry": { "address": "10.96.0.50:5000" },
   "features":
     {
+      "keychain-secret-read": false,
       "platform-up-version-fence": false,
       "mirror-legacy-signature": false,
       "judge-queue": false,

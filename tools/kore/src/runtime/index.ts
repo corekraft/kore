@@ -30,6 +30,12 @@ export type {
   RunResult,
   Runner,
 } from "./runner.js";
+export {
+  localReferenceTokenService,
+  readKeychainSecret,
+  sopsRunOptions,
+} from "./keychain.js";
+export type { SopsIdentity } from "./keychain.js";
 export { withRequestTimeout } from "./request-timeout.js";
 export { withHelmDeadline } from "./helm-timeout.js";
 export {
