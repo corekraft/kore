@@ -35,6 +35,10 @@ async function filesIn(directory: string): Promise<string[]> {
   return files;
 }
 
+function errorCode(error: unknown): string | undefined {
+  return (error as NodeJS.ErrnoException).code;
+}
+
 async function subdirectoriesOf(directory: string): Promise<string[]> {
   const entries = await readdir(directory, { withFileTypes: true });
   return entries
@@ -48,8 +52,13 @@ async function platformCharts(root: string): Promise<PlatformChart[]> {
   let groups: string[];
   try {
     groups = await subdirectoriesOf(infra);
-  } catch {
-    throw new Error("portability validation requires an infra directory");
+  } catch (error) {
+    if (errorCode(error) !== "ENOENT") {
+      throw error;
+    }
+    throw new Error(
+      `no infra directory at ${infra}; run from the repository root or turn off ${platformChartFlag}`,
+    );
   }
   const charts: PlatformChart[] = [];
   for (const group of groups) {
@@ -57,8 +66,11 @@ async function platformCharts(root: string): Promise<PlatformChart[]> {
       const directory = join(infra, group, name);
       try {
         await readFile(join(directory, "Chart.yaml"), "utf8");
-      } catch {
-        continue;
+      } catch (error) {
+        if (errorCode(error) === "ENOENT") {
+          continue;
+        }
+        throw error;
       }
       charts.push({ name, directory });
     }
