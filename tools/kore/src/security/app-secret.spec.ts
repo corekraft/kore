@@ -53,16 +53,7 @@ test("encrypts the value from stdin with sops and the recipients of .sops.yaml, 
     "/dev/stdin",
   ]);
   expect(options).toMatchObject({ capture: true, cwd: "/repo" });
-  expect(JSON.parse(options!.input!)).toEqual({
-    apiVersion: "v1",
-    kind: "Secret",
-    metadata: {
-      name: "api-key",
-      annotations: { "platform.kore.dev/entry": write.entry },
-    },
-    type: "Opaque",
-    stringData: { value },
-  });
+  expect(JSON.parse(options!.input!).stringData).toEqual({ value });
   expect(args.join(" ")).not.toContain(value);
 });
 

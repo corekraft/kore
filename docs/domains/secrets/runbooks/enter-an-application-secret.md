@@ -23,7 +23,5 @@ The command refuses a value in argv, a `--value` flag, and a terminal on stdin. 
 ## Then
 
 1. Commit the new file in a pull request. Do not edit the file by hand.
-2. Do not read the value back, and do not decrypt the file to check it. The digest is the check.
-3. To rotate the value, run the command again with the same flags. It replaces the file.
-
-The delivery of the file into the cluster is a separate change. This runbook does not cover it.
+2. Do not read the value back or decrypt the file to check it. The digest is the check.
+3. To rotate the value, run the command again with the same flags.
