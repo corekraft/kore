@@ -84,6 +84,29 @@ describe("the sign-in test user sweeper", () => {
   });
 });
 
+describe("the proof Job's HTTP rule", () => {
+  const jobText = () =>
+    [
+      read("templates/user-config.yaml"),
+      read("templates/proof-job.yaml"),
+      read("templates/sweeper.yaml"),
+    ].join("\n");
+
+  it("sends no write header to any app, so no X-Undercurrent-Write header appears in the Job", () => {
+    expect(jobText()).not.toMatch(/X-Undercurrent-Write/i);
+  });
+
+  it("makes no request but the sign-in: its only non-GET call is the password grant to Keycloak's token endpoint", () => {
+    const text = jobText();
+    const posts = text.match(/--post-data=/g) ?? [];
+    expect(posts).toHaveLength(1);
+    expect(text).toMatch(
+      /--post-data="grant_type=password[^"]*"[\s\S]*?protocol\/openid-connect\/token/,
+    );
+    expect(text).not.toMatch(/--method=|-X (POST|PUT|PATCH|DELETE)/);
+  });
+});
+
 describe("the per-run password Secret", () => {
   it("is created in an init container, so the proof container reads the password only after it exists", () => {
     const job = read("templates/proof-job.yaml");
