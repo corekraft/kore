@@ -194,7 +194,14 @@ class FlagService(
                 requireServing(state)
                 requireRevision(state, baseRevision)
                 holds.requireKnown()
-                requireEndWithin(endsAt, now)
+                val limit = now.plusDays(MAX_AUDIENCE_DAYS)
+                if (!endsAt.isAfter(now) || endsAt.isAfter(limit)) {
+                    throw ApiException(
+                        HttpStatus.UNPROCESSABLE_ENTITY, "AUDIENCE_END_INVALID",
+                        "The end time of an audience must lie after now and at most $MAX_AUDIENCE_DAYS days away.",
+                        detail = mapOf("ends_at" to endsAt.toString()),
+                    )
+                }
                 store.replaceAudience(app, flag, subjectRef, endsAt, caller.actor, now)
                 store.bumpRevision(app, flag)
                 val response = json.writeValueAsString(readView(existing(app, flag)) + ("audience_count" to 1))
