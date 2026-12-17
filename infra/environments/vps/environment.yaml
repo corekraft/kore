@@ -157,6 +157,7 @@
       "pvc-ownership-admission": false,
       "openbao": false,
       "database-backups": false,
+      "certificate-capture": false,
       "openbao-snapshots": false,
       "dynamic-ddl-credential": false,
       "postgresql-image-mirror": true,
