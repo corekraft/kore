@@ -13,7 +13,7 @@ Refines: [The platform turns an app flag on from evidence it collected itself](0
 
 ## Status
 
-Proposed on 2026-12-17. The owner chose this option. The owner's answer is in the source issue.
+Proposed on 2026-12-17. Owner-main chose option B on 2026-12-17. Issue: [Decision: Who rotates and who revokes the read credential that the judge reader uses on kore-vps, and does the decision of 2026-12-17 answer that?](https://github.com/corekraft/kore/issues/6324).
 
 ## Context
 
@@ -21,7 +21,7 @@ Proposed on 2026-12-17. The owner chose this option. The owner's answer is in th
 
 The issue weighed two options. A stored read credential on the delivery host needs a person to rotate it by hand, and nothing sets a schedule for that. Its role must also allow a forward to any pod in the observability namespace. That namespace holds the collector's OTLP receivers, which have no authentication. A holder of the credential could then write forged evidence through them.
 
-The owner chose an in-cluster reader. The reader keeps no credential outside the cluster. A git change removes the reader.
+Owner-main chose option B on 2026-12-17. Issue: [Decision: Who rotates and who revokes the read credential that the judge reader uses on kore-vps, and does the decision of 2026-12-17 answer that?](https://github.com/corekraft/kore/issues/6324). The reader keeps no credential outside the cluster. A git change removes the reader.
 
 ## Decision
 
