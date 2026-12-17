@@ -55,6 +55,10 @@ to use another file.
 Flyway makes three tables: `flags`, `audiences` and `changes`. Run `gradle migrate`
 with the `PG*` variables set. `changes` only accepts inserts.
 
+## Image
+
+`mise run build-flag-service-image` writes `apps/flag-service/build/jib-image.tar`. It never pushes the image.
+
 ## Test
 
 `mise run test-flag-service`. The tests start a Postgres with Testcontainers, so
