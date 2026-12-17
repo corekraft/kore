@@ -3,6 +3,7 @@ import type { SignaturePort } from "./bump-checklist-signature.js";
 import { askChecklistTool } from "./bump-checklist-tool.js";
 
 const githubOidcIssuer = "https://token.actions.githubusercontent.com";
+const noMatchingSubject = /no matching (signatures|attestations)/;
 
 export function cosignSignaturePort(
   runner: Runner,
@@ -20,7 +21,7 @@ export function cosignSignaturePort(
       "signature-and-attestations",
       "cosign",
       args,
-      () => true,
+      (error) => noMatchingSubject.test(error.result.stderr),
     );
   return {
     async verifySignature(reference) {

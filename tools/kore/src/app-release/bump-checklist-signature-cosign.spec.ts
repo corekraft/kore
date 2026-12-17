@@ -53,6 +53,25 @@ test("reports a signature that does not verify when cosign exits non-zero", asyn
   ).toBe(false);
 });
 
+test("refuses with an error naming the signature-and-attestations item when cosign exits non-zero for a reason other than a missing signature", async () => {
+  const runner = runnerFailing(
+    cosignExit("unauthorized: authentication required"),
+  );
+  await expect(
+    cosignSignaturePort(runner, signer).verifySignature(reference),
+  ).rejects.toThrow(/signature-and-attestations.*cosign.*unauthorized/);
+});
+
+test("refuses with an error naming the item when cosign exits non-zero for an attestation for a reason other than a missing attestation", async () => {
+  const runner = runnerFailing(cosignExit("Rekor: connection refused"));
+  await expect(
+    cosignSignaturePort(runner, signer).verifyAttestation(
+      reference,
+      "urn:kore:migration-plan:v1",
+    ),
+  ).rejects.toThrow(/signature-and-attestations.*cosign.*Rekor/);
+});
+
 test("verifies each attestation type by running cosign verify-attestation with that type", async () => {
   const runner = runnerReplying();
   const port = cosignSignaturePort(runner, signer);
