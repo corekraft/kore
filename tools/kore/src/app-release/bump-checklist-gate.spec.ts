@@ -1,5 +1,15 @@
 import { expect, test } from "vitest";
-import { gateBumpChecklist } from "./bump-checklist-gate.js";
+import { checklistItemsOn, gateBumpChecklist } from "./bump-checklist-gate.js";
+
+test("checklistItemsOn is true only while app-delivery-bump-checklist is on, so the checklist items run only behind the flag", () => {
+  expect(
+    checklistItemsOn({ features: { "app-delivery-bump-checklist": true } }),
+  ).toBe(true);
+  expect(
+    checklistItemsOn({ features: { "app-delivery-bump-checklist": false } }),
+  ).toBe(false);
+  expect(checklistItemsOn({})).toBe(false);
+});
 
 test("gateBumpChecklist returns no gate result while app-delivery-bump-checklist is off", () => {
   expect(
