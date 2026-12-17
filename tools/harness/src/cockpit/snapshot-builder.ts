@@ -6,17 +6,19 @@ import {
 } from "./plan-block.js";
 import { findSecrets } from "./redaction.js";
 import { checkSnapshot } from "./snapshot-check.js";
+import { UNDERCURRENT_SERVICE, type UptimeField } from "./uptime-publish.js";
 
 export interface SnapshotInput {
   observedAt: string;
   plans: PlanBlockInput[];
+  uptime?: { environment: string; field: UptimeField } | undefined;
 }
 
 export interface ServiceSnapshot {
   name: string;
   ideas: never[];
   features: never[];
-  uptime: Record<string, never>;
+  uptime: Record<string, UptimeField>;
 }
 
 export interface CockpitSnapshot {
@@ -29,16 +31,28 @@ export interface CockpitSnapshot {
 }
 
 export function buildSnapshot(input: SnapshotInput): CockpitSnapshot {
+  const services = input.plans.map(({ service }) => service);
+  if (input.uptime !== undefined && !services.includes(UNDERCURRENT_SERVICE)) {
+    throw new SnapshotRefusal(
+      [],
+      [
+        `No plan names the service ${UNDERCURRENT_SERVICE}, so the uptime field has no service to sit in. Add the ${UNDERCURRENT_SERVICE} plan to tools/kore/src/config/service-plans.txt, then run the command again.`,
+      ],
+    );
+  }
   const snapshot: CockpitSnapshot = {
     schemaVersion: 1,
     observedAt: input.observedAt,
     generatedAt: input.observedAt,
     plans: input.plans.map((plan) => withStepAliases(planBlockOf(plan))),
-    services: input.plans.map(({ service }) => ({
-      name: service,
+    services: services.map((name) => ({
+      name,
       ideas: [],
       features: [],
-      uptime: {},
+      uptime:
+        name === UNDERCURRENT_SERVICE && input.uptime !== undefined
+          ? { [input.uptime.environment]: input.uptime.field }
+          : {},
     })),
     changes: [],
   };

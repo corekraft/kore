@@ -1,5 +1,6 @@
 import type { FileSystem } from "../runtime/index.js";
 import { PlanBlockError, type PlanBlockInput } from "./plan-block.js";
+import type { UptimeCheck } from "./uptime-tiles.js";
 import { readPlanCatalog, serviceNamesOf } from "./plan-catalog.js";
 import { postSnapshotOf, requestOidcTokenOf, type Fetch } from "./ingest.js";
 import { sizeLinesOf } from "./post-size.js";
@@ -65,6 +66,7 @@ async function snapshotOf(
   root: string,
   observedAt: string,
   notice: string,
+  uptime: UptimeCheck | undefined,
 ): Promise<SnapshotRead> {
   const read = await readPlans(fs, root);
   if (!read.ok) {
@@ -73,7 +75,14 @@ async function snapshotOf(
   try {
     return {
       ok: true,
-      snapshot: buildSnapshot({ observedAt, plans: read.plans }),
+      snapshot: buildSnapshot({
+        observedAt,
+        plans: read.plans,
+        uptime:
+          uptime === undefined
+            ? undefined
+            : { environment: uptime.environment, field: uptime.field },
+      }),
     };
   } catch (error) {
     if (error instanceof PlanBlockError) {
@@ -100,12 +109,30 @@ export async function dryRunOf(
   fs: FileSystem,
   root: string,
   observedAt: string,
+  uptime?: UptimeCheck,
 ): Promise<Outcome> {
-  const read = await snapshotOf(fs, root, observedAt, PRINTED_NOTICE);
+  const read = await snapshotOf(fs, root, observedAt, PRINTED_NOTICE, uptime);
   if (!read.ok) {
     return read;
   }
-  return { ok: true, stdout: `${JSON.stringify(read.snapshot, null, 2)}\n` };
+  const notice = problemLinesOf(uptime);
+  const stdout = `${JSON.stringify(read.snapshot, null, 2)}\n`;
+  return notice.length > 0
+    ? { ok: true, stdout, stderr: notice }
+    : { ok: true, stdout };
+}
+
+function problemLinesOf(uptime: UptimeCheck | undefined): string[] {
+  return uptime?.problem ? [`${uptime.problem}\n`] : [];
+}
+
+export interface PublishInput {
+  fs: FileSystem;
+  root: string;
+  observedAt: string;
+  env: Readonly<Record<string, string | undefined>>;
+  fetch: Fetch;
+  uptime?: UptimeCheck | undefined;
 }
 
 export async function publishOf(
@@ -115,7 +142,12 @@ export async function publishOf(
   env: Readonly<Record<string, string | undefined>>,
   fetch: Fetch,
 ): Promise<Outcome> {
-  const read = await snapshotOf(fs, root, observedAt, POSTED_NOTICE);
+  return publishInputOf({ fs, root, observedAt, env, fetch });
+}
+
+export async function publishInputOf(input: PublishInput): Promise<Outcome> {
+  const { fs, root, observedAt, env, fetch, uptime } = input;
+  const read = await snapshotOf(fs, root, observedAt, POSTED_NOTICE, uptime);
   if (!read.ok) {
     return read;
   }
@@ -165,6 +197,6 @@ export async function publishOf(
   return {
     ok: true,
     stdout: `Posted the snapshot of ${count} service${count === 1 ? "" : "s"} to Undercurrent (status ${posted.status}).\n`,
-    stderr: sizeLinesOf(body),
+    stderr: [...sizeLinesOf(body), ...problemLinesOf(uptime)],
   };
 }

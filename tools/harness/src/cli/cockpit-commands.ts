@@ -2,8 +2,10 @@ import {
   dryRunOf,
   dryRunUptimeOf,
   postUptimeOf,
-  publishOf,
+  publishInputOf,
+  tilesCheckOf,
   type Outcome,
+  type UptimeCheck,
 } from "../cockpit/index.js";
 import type { CliDeps, Command } from "../runtime/index.js";
 import { publishHelp, uptimeHelp } from "./cockpit-help.js";
@@ -13,15 +15,45 @@ const POST_OFF =
 
 const publish: Command = {
   summary:
-    "print, or post, the cockpit snapshot of each service that has a plan",
-  options: { "dry-run": "boolean" },
+    "print, or post, the cockpit snapshot of each service that has a plan, with the outside tiles check of an environment when --tiles-url is given",
+  options: {
+    "dry-run": "boolean",
+    "tiles-url": "string",
+    environment: "string",
+  },
   help: publishHelp,
   async run({ options, deps }) {
     const observedAt = deps.clock.now().toISOString();
-    if (options["dry-run"] === true) {
+    const dryRun = options["dry-run"] === true;
+    const tilesUrl = options["tiles-url"];
+    let uptime: UptimeCheck | undefined;
+    if (typeof tilesUrl === "string") {
+      const environment = options.environment;
+      if (typeof environment !== "string") {
+        deps.stderr(
+          "--environment is not set. Name the environment that the tiles check reads, such as --environment nonprod, then run the command again. Nothing is printed or posted.\n",
+        );
+        return 1;
+      }
+      if (!dryRun && deps.env.COCKPIT_PUBLISH !== "1") {
+        deps.stderr(POST_OFF);
+        return 1;
+      }
+      const check = await tilesCheckOf(
+        tilesUrl,
+        environment,
+        observedAt,
+        globalThis.fetch,
+      );
+      if (!check.ok) {
+        return report(deps, check);
+      }
+      uptime = check;
+    }
+    if (dryRun) {
       return report(
         deps,
-        await dryRunOf(deps.fs, await deps.root(), observedAt),
+        await dryRunOf(deps.fs, await deps.root(), observedAt, uptime),
       );
     }
     if (deps.env.COCKPIT_PUBLISH !== "1") {
@@ -30,13 +62,14 @@ const publish: Command = {
     }
     return report(
       deps,
-      await publishOf(
-        deps.fs,
-        await deps.root(),
+      await publishInputOf({
+        fs: deps.fs,
+        root: await deps.root(),
         observedAt,
-        deps.env,
-        globalThis.fetch,
-      ),
+        env: deps.env,
+        fetch: globalThis.fetch,
+        uptime,
+      }),
     );
   },
 };
