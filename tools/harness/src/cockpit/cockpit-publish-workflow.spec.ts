@@ -79,6 +79,55 @@ describe("the cockpit publish workflow gates on its variable and runs the comman
   });
 });
 
+const UPTIME_STEP = STEPS.slice(
+  STEPS.indexOf("      - name: Post the outside uptime check"),
+);
+
+describe("the cockpit publish workflow gives both steps the ingest address", () => {
+  it("sets COCKPIT_INGEST_URL on the job, so the snapshot step and the uptime step both get it", () => {
+    const jobEnv = JOB.slice(
+      JOB.indexOf("    env:"),
+      JOB.indexOf("    steps:"),
+    );
+    expect(jobEnv).toMatch(
+      /^ {6}COCKPIT_INGEST_URL: "https:\/\/undercurrent\.platform\.nonprod\.corekraft\.ca\/api\/cockpit\/snapshots"$/m,
+    );
+  });
+
+  it("sets no ingest address on a single step, so no step can miss it", () => {
+    expect(STEPS).not.toMatch(/COCKPIT_INGEST_URL/);
+  });
+});
+
+describe("the cockpit publish workflow runs the outside uptime check after the snapshot", () => {
+  it("adds a step that runs even when the snapshot step fails", () => {
+    expect(UPTIME_STEP).toMatch(/^ {8}if: always\(\)$/m);
+  });
+
+  it("runs the uptime command against the tiles route of the nonprod Undercurrent", () => {
+    expect(UPTIME_STEP).toMatch(
+      /run: node skills\/bin\/harness\.mjs cockpit uptime --environment nonprod --tiles-url https:\/\/undercurrent\.platform\.nonprod\.corekraft\.ca\/api\/tiles$/m,
+    );
+  });
+
+  it("runs after the snapshot step, so the snapshot's failure cannot skip it", () => {
+    expect(STEPS.indexOf("Post the cockpit snapshot")).toBeLessThan(
+      STEPS.indexOf("Post the outside uptime check"),
+    );
+  });
+
+  it("switches the uptime step on with COCKPIT_PUBLISH only, and holds no secret", () => {
+    expect(UPTIME_STEP).toMatch(/COCKPIT_PUBLISH: "1"/);
+    expect(UPTIME_STEP).not.toMatch(/secrets\.|COCKPIT_INGEST_TOKEN/);
+  });
+
+  it("keeps the uptime step behind the job's COCKPIT_PUBLISH gate", () => {
+    expect(JOB).toMatch(
+      /^ {4}if: github\.ref == 'refs\/heads\/main' && vars\.COCKPIT_PUBLISH == 'true'$/m,
+    );
+  });
+});
+
 describe("the cockpit publish workflow pins its actions by digest", () => {
   it("pins each action to a 40-character commit digest", () => {
     const uses = TEXT.split("\n").filter((line) => /^\s*- uses:/.test(line));
