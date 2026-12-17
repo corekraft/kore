@@ -56,7 +56,7 @@ function wildcardCertificate(output: string): string {
   return certificate;
 }
 
-test.skip("Capability request: platform-config orders the wildcard Certificate after its other resources, see https://github.com/corekraft/kore/issues/6381. With argocd-core-sync-waves on in nonprod, the platform wildcard Certificate carries sync wave 1. Every other resource of platform-config stays at wave 0.", async () => {
+test.skip("Capability request: platform-config orders the wildcard Certificate after its other resources, behind argocd-core-sync-waves (https://github.com/corekraft/kore/issues/6381). With argocd-core-sync-waves on in nonprod, the platform wildcard Certificate carries sync wave 1. Every other resource of platform-config stays at wave 0.", async () => {
   const output = renderPlatformConfig(
     withFlag(await loadRepository("nonprod"), true),
   );
@@ -89,7 +89,7 @@ test.each(["nonprod", "prod"])(
   },
 );
 
-test.skip("Add the certificate restore step from the off-box backup behind a flag that is off, see https://github.com/corekraft/kore/issues/6306. The restore step puts the Secret kore-platform-wildcard-tls into kore-system before Argo CD first syncs kore-platform-config. A restored wildcard Secret whose names and issuer annotations match the Certificate makes cert-manager order nothing, and a different issuer annotation makes it order.", async () => {
+test.skip("Add the certificate restore step from the off-box backup behind a flag that is off (https://github.com/corekraft/kore/issues/6306). The restore step puts the Secret kore-platform-wildcard-tls into kore-system before Argo CD first syncs kore-platform-config. A restored wildcard Secret whose names and issuer annotations match the Certificate makes cert-manager order nothing, and a different issuer annotation makes it order.", async () => {
   const certificate = wildcardCertificate(
     renderPlatformConfig(withFlag(await loadRepository("nonprod"), true)),
   );
