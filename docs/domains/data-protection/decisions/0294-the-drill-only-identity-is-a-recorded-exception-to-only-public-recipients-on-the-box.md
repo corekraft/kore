@@ -32,6 +32,8 @@ The exposure is small. A canary database holds fixed, synthetic rows, so its bac
 - **Rotation.** Rotation means generating a new key and republishing the public recipient.
 - **Order.** This record is accepted before the key is generated on disk. The step that generates the key waits for it.
 - **Limit.** A compromise of kore-agents reads this key. The key opens canary backups only, which hold fixed synthetic rows. It opens no real-data backup, because no real-data backup names its recipient.
+- **Not an application secret.** The drill-only private key is not an application secret, and it does not enter git. [Application secrets never enter git, not even encrypted](../../secrets/decisions/0292-application-secrets-never-enter-git-not-even-encrypted-they-enter-the-platform-only-through-the-secrets-api-of-the-secrets-product-the-store-keeps-them-encrypted-at-rest.md) governs application secrets and does not cover this key.
+- **Recovery credentials stay with the owner.** The owner holds the backup read credential off the box. The owner also holds the dump age identity off the box. Only the owner reads them. These are the recovery credentials of [Application secrets never enter git, not even encrypted](../../secrets/decisions/0292-application-secrets-never-enter-git-not-even-encrypted-they-enter-the-platform-only-through-the-secrets-api-of-the-secrets-product-the-store-keeps-them-encrypted-at-rest.md). The dump age identity is not the drill-only key, which stays on kore-agents as set above.
 
 ## Consequences
 

@@ -12,6 +12,7 @@ Rules for working in this repository. Before a change, read the section index ea
 
 ## Secrets
 
+- No application secret enters git, not even encrypted. Application secrets enter the platform only through the secrets API of the Secrets product ([Application secrets never enter git, not even encrypted](docs/domains/secrets/decisions/0292-application-secrets-never-enter-git-not-even-encrypted-they-enter-the-platform-only-through-the-secrets-api-of-the-secrets-product-the-store-keeps-them-encrypted-at-rest.md)).
 - A secret value lives only in the secrets store ([Secrets live only in the secrets store](docs/principles/platform/secrets-live-in-the-store.md)). Two keys are recorded exceptions, each named by its record: [The OpenBao static seal key is a recorded exception to no plaintext on disk](docs/domains/secrets/decisions/0168-the-openbao-static-seal-key-is-a-recorded-exception-to-no-plaintext-on-disk.md) and [The k3s on-disk Secrets key is a second recorded exception to no plaintext on disk](docs/domains/secrets/decisions/0261-the-k3s-on-disk-secrets-key-is-a-second-recorded-exception-to-no-plaintext-on-disk.md). A third, for the drill-only identity, is proposed in [The drill-only identity is a recorded exception to only public recipients on the box](docs/domains/data-protection/decisions/0294-the-drill-only-identity-is-a-recorded-exception-to-only-public-recipients-on-the-box.md). Until that record is accepted, no drill key may sit on disk. Any other plaintext secret on disk, and any other identity on the box, is a violation.
 
 ## Agent skills
