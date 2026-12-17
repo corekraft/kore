@@ -317,7 +317,7 @@ After this step the service supports all four stages, and each stage records cou
   - A one-sided sequential test from 30 treated and 30 control users.
   - A Fisher exact test from 5 treated users.
   - The manual check below 5 treated users.
-- [ ] A stage lasts at least 24 hours and at most 7 days. At 7 days with no decision, the stage does not advance, and the platform agent opens a ticket for the flag owner role.
+- [ ] A stage lasts at least 24 hours and at most 7 days. At 7 days or more of counted time, advance refuses with `STAGE_TOO_LONG`, and the platform agent opens a ticket for the flag owner role.
 - [ ] The platform agent comments the verdict and the record id on the rollout ticket. A ledger event `flag.stage-changed` points to the change row and holds nothing else.
   - The harness command writes this event, and the service does not. No code reads the event to decide anything. The changes table is the one record of a stage.
   - The event id derives from the change row id. `return`, `undo` and `restore` write the event the same way.
@@ -436,6 +436,7 @@ Each item below says what version 1 does until someone answers it, or which step
   - Telemetry is dormant, so the request has no lane until the owner ranks Telemetry or the request. The owner also decides any cost or paid service.
   - Version 1 default: no step builds the source. Stages 1 and 2 rest on the hard rules and the manual check. No flag advances from stage 3 to stage 4.
 - **The hold mirror limit.** The mirror could clear the `hold all` row. Version 1 accepts the limit and the service answers `HOLD_UNKNOWN` when the mirror is silent.
+- **A stage that nobody advances.** A stage that nobody tries to advance gives no refusal, so it opens no ticket.
 - **The trigger until the role split.** Until `database-role-split` is on, the owner role can drop the trigger on `changes`. The hash chain shows it.
 - **The lane proof.** The service proves the client and its role, from the token. The caller only states the lane or session name, and the service stores it as stated.
 - **The flag owner role of a hosted app.** The brief of the app names it.
