@@ -54,7 +54,7 @@ const flagAppHelp: CommandHelp = {
     },
     {
       command:
-        "echo \"$SIGN_IN_SUBJECT\" | harness flag app audience --app checkout --flag new-cart --ends-at 2027-01-31T00:00:00Z --reason 'test user for the cart check' --base-revision 7",
+        "harness flag app audience --app checkout --flag new-cart --ends-at 2027-01-31T00:00:00Z --reason 'test user for the cart check' --base-revision 7 < subject.txt",
       shows:
         'the keyed reference as one JSON object, such as {"subject_ref":"sr_7f3a90c2"}',
     },
