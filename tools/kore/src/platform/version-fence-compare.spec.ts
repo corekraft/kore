@@ -4,30 +4,6 @@ import { CommandError, type Runner, type RunResult } from "../runtime/index.js";
 import { requireRecordedAncestor } from "./version-fence-compare.js";
 import { fakeRepository } from "./platform-support.js";
 
-vi.mock("./kore-repository.js", () => ({
-  git: async (
-    repository: { root: string },
-    runner: { run: (...a: unknown[]) => Promise<{ stdout: string }> },
-    args: string[],
-  ) =>
-    (
-      await runner.run("git", args, {
-        cwd: repository.root,
-        capture: true,
-        env: Object.fromEntries(
-          Object.entries(process.env).filter(
-            ([key]) => !key.startsWith("GIT_"),
-          ),
-        ),
-      })
-    ).stdout,
-}));
-
-vi.mock("./probe.js", () => ({
-  errorMessage: (error: unknown) =>
-    error instanceof Error ? error.message : String(error),
-}));
-
 const commandName = "git";
 
 const RECORDED = "1111111111111111111111111111111111111111";
@@ -39,6 +15,7 @@ type Scenario = {
   known?: string[];
   ancestor?: boolean | "error";
   catFile?: "error";
+  revParseFails?: boolean;
 };
 
 const nonprod = fakeRepository({
@@ -70,6 +47,9 @@ function gitRunner(scenario: Scenario) {
         }
         return ok();
       case "rev-parse":
+        if (scenario.revParseFails) {
+          throw failure(args, "fatal: not a git repository", 128);
+        }
         return ok(`${HEAD}\n`);
       case "cat-file": {
         if (scenario.catFile === "error") {
@@ -172,4 +152,13 @@ test("compares the checkout with the recorded commit while the flag is on", asyn
   const { runner, run } = gitRunner({});
   await requireRecordedAncestor(nonprod, runner, RECORDED);
   expect(run.mock.calls.map(([, args]) => args[0])).toContain("merge-base");
+});
+
+test("names the recorded commit and the fetch fix when the head cannot be read", async () => {
+  const { runner } = gitRunner({ revParseFails: true });
+  const error = await requireRecordedAncestor(nonprod, runner, RECORDED).catch(
+    (e) => e,
+  );
+  expect(error.message).toContain(RECORDED);
+  expect(error.message).toContain("git fetch origin main");
 });

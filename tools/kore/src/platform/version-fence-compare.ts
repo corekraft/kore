@@ -14,7 +14,7 @@ export async function requireRecordedAncestor(
     return;
   }
   await fetchMain(repository, runner, recorded);
-  const head = await git(repository, runner, ["rev-parse", "HEAD"]);
+  const head = await readHead(repository, runner, recorded);
   await requireKnownCommit(repository, runner, recorded);
   await requireAncestor(repository, runner, recorded, head);
 }
@@ -29,6 +29,20 @@ async function fetchMain(
   } catch (error) {
     throw new Error(
       `git fetch origin main failed: ${errorMessage(error)}. The version fence cannot compare this checkout with the recorded commit ${recorded}. Fetch main with git fetch origin main, then rerun platform up.`,
+    );
+  }
+}
+
+async function readHead(
+  repository: Repository,
+  runner: Runner,
+  recorded: string,
+): Promise<string> {
+  try {
+    return await git(repository, runner, ["rev-parse", "HEAD"]);
+  } catch (error) {
+    throw new Error(
+      `git could not read the head of this checkout to compare it with the recorded commit ${recorded}: ${errorMessage(error)}. Fetch main with git fetch origin main, then rerun platform up.`,
     );
   }
 }
