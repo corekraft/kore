@@ -82,6 +82,8 @@ Each limit has a ticket.
   digest stops the start, as the Roles file section says.
 - The service record, the chart, the image and the platform flag are
   [#5995](https://github.com/corekraft/kore/issues/5995).
+- The `history` call and the list read are built. Their tests are in
+  `HistoryTest.kt` and `ListTest.kt`.
 - The setting `FLAG_SERVICE_SUBJECT_KEY` holds the key of the subject hash and must have
   32 characters at least. The request hash of an audience call holds the keyed reference
   of the user and never the raw user.
