@@ -11,6 +11,7 @@ owns:
     "tools/*/integration/contracts/app-flags/**",
     "infra/environments/*/flags/**",
     "apps/flag-service/**",
+    "infra/services/flag-service.yaml",
   ]
 ---
 
@@ -97,8 +98,7 @@ The `owns:` globs above are the claim; the ownership check reads them.
 - `tools/*/integration/contracts/app-flags/**`: the contract tests this domain
   writes as a requester
   ([Work is shaped as decision, contract, flagged implementation, live proof and activation](../../decisions/0192-work-is-shaped-as-decision-contract-flagged-implementation-live-proof-and-activation.md)).
-- `apps/flag-service/**`: the service.
-- The record of the service is `infra/services/flag-service.yaml`. It is not claimed here. The folder rule of Suborg tenancy gives `infra/services/**` to that domain, so the file follows that charter.
+- `apps/flag-service/**` and `infra/services/flag-service.yaml`: the service and its record.
 - Not claimed: the app eval fixture `tools/kore/integration/delivery/fixtures/`,
   which App release pipeline's eval tests read; the workload and delivery
   charts, owned by the domains next door.
