@@ -21,7 +21,7 @@ data class StageRecord(
         if (stage > FlagService.MAX_STAGE) {
             refuse(
                 "STAGE_WRONG",
-                "The flag $app/$flag has no stage $stage. This service version records stages 0 to ${FlagService.MAX_STAGE} only. Post the record for one of those stages.",
+                "The flag $app/${this.flag} has no stage $stage. This service version records stages 0 to ${FlagService.MAX_STAGE} only. Post the record for one of those stages.",
                 mapOf("stage" to stage, "last_stage" to FlagService.MAX_STAGE),
             )
         }

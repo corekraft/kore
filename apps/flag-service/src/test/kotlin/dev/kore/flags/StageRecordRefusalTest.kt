@@ -97,6 +97,7 @@ class StageRecordCheckTest {
         assertEquals(HttpStatus.UNPROCESSABLE_ENTITY, error.status)
         assertEquals("STAGE_RECORD_REFUSED", error.code)
         assertEquals("STAGE_WRONG", error.detail["reason"])
+        assertEquals(true, error.message.orEmpty().startsWith("The flag app/screen has no stage ${FlagService.MAX_STAGE + 1}."), error.message)
     }
 
     @Test
