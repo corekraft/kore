@@ -239,7 +239,7 @@ Done when:
 - A test shows the answer for a stopped service, a slow service, a wrong key, a cold start, an unknown flag and a type mismatch.
 - A test shows that a 400, 401, 403 and 404 answer read off at once and drop the stored answer.
 - A test shows that a last good answer ends after 15 minutes.
-- A test shows that a request makes no network call on the request path.
+- A test shows that a read of a known pair makes no network call on the request path. A test shows that the first read of a new pair makes one call, as ADR 0285 says.
 - A test shows that no log line holds the targeting key.
 
 ### Step 7: One Flag On For One Named User, In Local
@@ -345,11 +345,11 @@ After this step the service runs on kore-nonprod and its tables survive a loss.
 - [ ] Point the loop of `flag app hold-sync` at the service on kore-nonprod. The loop runs on the host `kore-agent-runner`.
 - [ ] Turn on the platform flag `flag-service` on kore-nonprod only through `harness flag activate`, after a recorded live-run outcome.
 - [ ] Turn on `database-backups` for the flag database and point it at a real target. The present target is the placeholder `https://s3.example.com`.
-- [ ] Run one restore proof. The row counts and the last `row_hash` must be equal before and after.
+- [ ] Run one restore drill on kore-nonprod right after the backup turns on, through git and a Job. The drill needs no kubeconfig and no hand step. The row counts and the last `row_hash` must be equal before and after. A drill in local does not cover nonprod.
 - [ ] Keep the dump within the free 10 GB of the account and the owner's ceiling of 1 US dollar each month for the bucket. Ask the owner only if the dump passes either.
 - [ ] Do not wait for `database-role-split`.
 
-Done when: a restore proof on kore-nonprod shows equal row counts and an equal last `row_hash`. No real flag lives on kore-nonprod before this proof.
+Done when: a restore proof on kore-nonprod shows equal row counts and an equal last `row_hash`. No real flag lives on kore-nonprod before this proof. The flag service holds no data that a person needs in nonprod until the operator records this outcome.
 
 ### Step 11: Nonprod Live Proof With A Test User
 
