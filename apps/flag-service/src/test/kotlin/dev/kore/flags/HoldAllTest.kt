@@ -95,6 +95,7 @@ class HoldAllTest {
         assertEquals(200, second.status)
         assertEquals(0, ceilingsAt(LATER))
         assertNull(ceilingOf("screen", LATER))
+        assertEquals(Instant.parse(SINCE), holdSince().toInstant())
     }
 
     @Test

@@ -55,9 +55,20 @@ class HoldAll(
     fun accept(call: HoldAllCall): HoldAllRow {
         val checkedAt = OffsetDateTime.ofInstant(clock.instant(), ZoneOffset.UTC)
         return transactions.execute {
-            val standingBefore =
-                jdbc.sql("SELECT standing FROM holds WHERE scope = 'all' FOR UPDATE")
-                    .query(Boolean::class.java).optional().orElse(false)
+            val stored = jdbc.sql("SELECT standing, since, source_url FROM holds WHERE scope = 'all' FOR UPDATE")
+                .query { rs, _ ->
+                    HoldAllRow(
+                        rs.getBoolean("standing"),
+                        rs.getObject("since", OffsetDateTime::class.java),
+                        rs.getString("source_url"),
+                        checkedAt,
+                    )
+                }
+                .optional().orElse(null)
+            if (stored != null && stored.standing && call.standing) {
+                jdbc.sql("UPDATE holds SET checked_at = :checkedAt WHERE scope = 'all'").param("checkedAt", checkedAt).update()
+                return@execute stored
+            }
             jdbc.sql(
                 """
                 INSERT INTO holds (scope, standing, since, source_url, checked_at)
@@ -73,7 +84,7 @@ class HoldAll(
                 .param("reason", call.reason)
                 .param("checkedAt", checkedAt)
                 .update()
-            if (call.standing && !standingBefore) {
+            if (call.standing) {
                 writeCeilings(call.since)
             }
             HoldAllRow(call.standing, call.since, call.reason, checkedAt)
