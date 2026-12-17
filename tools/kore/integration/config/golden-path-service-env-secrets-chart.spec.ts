@@ -26,6 +26,8 @@ async function workloadDocs(...set: string[]): Promise<string[]> {
     "ingress.gatewayClassName=agentgateway",
     "--set",
     "ingress.issuer=kore-local-ca",
+    "--set",
+    "organization=acme",
     ...set,
   ]);
   return stdout.split("\n---\n").filter((doc) => /^kind:/m.test(doc));
@@ -70,9 +72,9 @@ const ofKind = (docs: string[], kind: string) =>
   docs.filter((doc) => new RegExp(`^kind: ${kind}$`, "m").test(doc));
 
 test("the ApplicationSet passes envSecrets to each workload only while goldenPathServiceEnvSecrets is on", async () => {
-  expect(await delivery("--set", "goldenPathServiceEnvSecrets=true")).toMatch(
-    /"envSecrets"/,
-  );
+  const on = await delivery("--set", "goldenPathServiceEnvSecrets=true");
+  expect(on).toMatch(/"envSecrets"/);
+  expect(on).toMatch(/"organization"/);
   expect(await delivery()).not.toContain("envSecrets");
 });
 
@@ -115,6 +117,28 @@ test("an envSecrets key under another service's path fails the render and names 
       ])}`,
     ),
   ).rejects.toThrow(/acme\/billing\/leads-api-key.*auth/);
+});
+
+test("an envSecrets key under another organization's path fails the render and names the expected path", async () => {
+  await expect(
+    workloadDocs(
+      "--set-json",
+      `envSecrets=${JSON.stringify([
+        { env: "LEADS_API_KEY", key: "globex/auth/leads-api-key" },
+      ])}`,
+    ),
+  ).rejects.toThrow(/globex\/auth\/leads-api-key.*acme\/auth\//);
+});
+
+test("an envSecrets key with a . or .. segment fails the render", async () => {
+  await expect(
+    workloadDocs(
+      "--set-json",
+      `envSecrets=${JSON.stringify([
+        { env: "LEADS_API_KEY", key: "acme/auth/../billing/leads-api-key" },
+      ])}`,
+    ),
+  ).rejects.toThrow(/no \. or \.\. segment/);
 });
 
 test("two envSecrets entries whose names differ only in case fail the render and name the environment variable", async () => {

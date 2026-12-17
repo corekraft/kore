@@ -65,6 +65,10 @@
         "compatibilityVersion": { "type": "integer", "enum": [16, 17, 18] }
       }
     },
+    "organization": {
+      "description": "The organization of the Service record. Set by the golden-path ApplicationSet only while golden-path-service-env-secrets is on; an envSecrets key must start with <organization>/<service>/.",
+      "type": "string"
+    },
     "envSecrets": {
       "description": "One environment variable of the bff for each entry, fed by secretKeyRef from an ExternalSecret that reads the store key of platform-secrets into a Secret owned by the service. Set by the golden-path ApplicationSet only while golden-path-service-env-secrets is on; empty, every render is unchanged.",
       "type": "array",
