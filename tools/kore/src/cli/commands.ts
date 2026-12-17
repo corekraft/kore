@@ -13,9 +13,10 @@ import {
   localCommand,
   registryCommand,
   signerCommand,
-  secretsCommand,
   trustCommand,
+  type CommandSpec,
 } from "./commands-local.js";
+import { secretsRoute } from "./commands-secrets-certificate.js";
 import { dnsCommand } from "./commands-dns.js";
 import {
   appImagesCommand,
@@ -29,9 +30,6 @@ import {
   journalCommand,
   validateCommand,
 } from "./commands-read.js";
-import type { CommandSpec } from "./context.js";
-
-export { usage } from "./usage.js";
 
 export const COMMANDS: ReadonlyMap<string, CommandSpec> = new Map<
   string,
@@ -79,9 +77,9 @@ export const COMMANDS: ReadonlyMap<string, CommandSpec> = new Map<
   [
     "secrets",
     {
-      mutations: ["sync", "smtp", "tokens", "backup"],
+      mutations: ["sync", "smtp", "tokens", "backup", "certificate"],
       alwaysMutates: true,
-      run: secretsCommand,
+      run: secretsRoute,
     },
   ],
   ["trust", { mutations: ["install"], alwaysMutates: true, run: trustCommand }],

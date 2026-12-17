@@ -23,8 +23,8 @@ const table = COMMANDS as Map<string, CommandSpec>;
 vi.mock("./commands.js", () => ({
   COMMANDS: new Map<string, CommandSpec>(),
   isMutating: vi.fn(),
-  usage: "USAGE",
 }));
+vi.mock("./usage.js", () => ({ usage: "USAGE" }));
 vi.mock("../config/index.js");
 vi.mock("../runtime/index.js");
 vi.mock("./flags.js");

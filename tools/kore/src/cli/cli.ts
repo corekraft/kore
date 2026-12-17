@@ -6,7 +6,8 @@ import {
   withRequestTimeout,
   withTransientRetry,
 } from "../runtime/index.js";
-import { COMMANDS, isMutating, usage } from "./commands.js";
+import { COMMANDS, isMutating } from "./commands.js";
+import { usage } from "./usage.js";
 import type { CommandContext } from "./context.js";
 import {
   boolFlag,

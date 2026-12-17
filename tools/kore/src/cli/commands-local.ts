@@ -24,6 +24,7 @@ import {
 import { print } from "./output.js";
 
 export { appSecretCommand } from "./commands-app-secret.js";
+export type { CommandSpec } from "./context.js";
 
 export async function localCommand(context: CommandContext): Promise<number> {
   const { repository } = context;

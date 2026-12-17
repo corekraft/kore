@@ -1,13 +1,13 @@
 import { expect, test, vi } from "vitest";
 import * as infra from "./commands-infra.js";
 import * as local from "./commands-local.js";
+import * as secretsCertificate from "./commands-secrets-certificate.js";
 import * as dns from "./commands-dns.js";
 import * as delivery from "./commands-delivery.js";
 import * as read from "./commands-read.js";
 import * as ops from "./commands-ops.js";
 import * as policy from "./commands-policy.js";
-import { COMMANDS, isMutating, usage as commandsUsage } from "./commands.js";
-import { usage } from "./usage.js";
+import { COMMANDS, isMutating } from "./commands.js";
 
 function handlerOf(module: object, name: string): unknown {
   return (module as Record<string, unknown>)[name];
@@ -69,7 +69,7 @@ test("each command's mutating actions are exactly the actions that change its en
     local: ["up", "down"],
     signer: ["swap-key"],
     registry: ["rotate-credentials"],
-    secrets: ["sync", "smtp", "tokens", "backup"],
+    secrets: ["sync", "smtp", "tokens", "backup", "certificate"],
     trust: ["install"],
     dns: ["install", "uninstall"],
     eval: [],
@@ -101,7 +101,7 @@ test("each command runs its own handler", () => {
   expect(runOf("local")).toBe(handlerOf(local, "localCommand"));
   expect(runOf("signer")).toBe(handlerOf(local, "signerCommand"));
   expect(runOf("registry")).toBe(handlerOf(local, "registryCommand"));
-  expect(runOf("secrets")).toBe(handlerOf(local, "secretsCommand"));
+  expect(runOf("secrets")).toBe(handlerOf(secretsCertificate, "secretsRoute"));
   expect(runOf("trust")).toBe(handlerOf(local, "trustCommand"));
   expect(runOf("dns")).toBe(handlerOf(dns, "dnsCommand"));
   expect(runOf("eval")).toBe(handlerOf(delivery, "evalCommand"));
@@ -136,8 +136,4 @@ test("a listed action of a command mutates, and an unlisted action of the same c
 test("secrets and trust mutate on every invocation, since no action of theirs is read-only", () => {
   expect(isMutating(COMMANDS.get("secrets")!, "anything")).toBe(true);
   expect(isMutating(COMMANDS.get("trust")!, undefined)).toBe(true);
-});
-
-test("the command table re-exports the usage text the CLI prints", () => {
-  expect(commandsUsage).toBe(usage);
 });
