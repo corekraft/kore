@@ -51,6 +51,7 @@ export interface Checks {
   expandStep?: Check;
   loopChallenge?: Check;
   mergedResult?: Check;
+  serviceFlagKey?: Check;
 }
 
 export interface PrComment {
