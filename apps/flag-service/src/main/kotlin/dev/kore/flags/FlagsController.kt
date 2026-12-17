@@ -3,6 +3,7 @@ package dev.kore.flags
 import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType
 import org.springframework.http.ResponseEntity
+import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
@@ -38,6 +39,23 @@ class FlagsController(
         val answer = mapOf("scope" to "all", "standing" to row.standing, "since" to "${row.since}", "reason" to row.reason, "checked_at" to "${row.checkedAt}")
         return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(json.writeValueAsString(answer))
     }
+
+    @PostMapping("/holds")
+    fun placeHold(
+        @RequestHeader("Authorization", required = false) authorization: String?,
+        @RequestHeader("Idempotency-Key", required = false) idempotencyKey: String?,
+        @RequestBody(required = false) body: String?,
+    ): ResponseEntity<String> =
+        answer(service.placeHold(callers.resolve(authorization), body, idempotencyKey, hash("POST /holds", body)))
+
+    @DeleteMapping("/holds/{id}")
+    fun releaseHold(
+        @RequestHeader("Authorization", required = false) authorization: String?,
+        @RequestHeader("Idempotency-Key", required = false) idempotencyKey: String?,
+        @PathVariable id: Long,
+        @RequestBody(required = false) body: String?,
+    ): ResponseEntity<String> =
+        answer(service.releaseHold(callers.resolve(authorization), id, body, idempotencyKey, hash("DELETE /holds/$id", body)))
 
     @PutMapping("/apps/{app}/flags/{flag}")
     fun declare(
