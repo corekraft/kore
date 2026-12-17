@@ -61,7 +61,9 @@ describe("the sign-in test user proof Job: the sign-in and the Secret", () => {
     );
     expect(script).toMatch(/if signed_in "\$J2"; then/);
   });
+});
 
+describe("the sign-in test user proof Job: the sign-in, part two", () => {
   it("refuses a second sign-in that cannot reach the form, instead of passing on any failure", () => {
     const script = read("templates/user-config.yaml");
     expect(script).toMatch(/second sign-in: the login form was not reached/);
