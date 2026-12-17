@@ -5,6 +5,7 @@ import org.springframework.stereotype.Service
 import org.springframework.transaction.support.TransactionTemplate
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.json.JsonMapper
+import tools.jackson.databind.node.ObjectNode
 import java.time.Clock
 import java.time.LocalDate
 import java.time.OffsetDateTime
@@ -131,7 +132,7 @@ class FlagService(
         val reason = reason(body)
         val baseRevision = revision(body)
         val toStage = body.path("to_stage").takeIf { it.isNumber }?.asInt()
-        return write(app, key, requestHash) { now ->
+        return write(app, key, requestHash, changeIdInAnswer = true) { now ->
             val state = existing(app, flag, forUpdate = true)
             requireServing(state)
             requireRevision(state, baseRevision)
@@ -189,7 +190,7 @@ class FlagService(
         val baseRevision = revision(body)
         val toStage = body.path("to_stage").takeIf { it.isIntegralNumber }?.asInt()
             ?: throw ApiException(HttpStatus.BAD_REQUEST, "FIELD_MISSING", "The body needs the whole number \"to_stage\".")
-        return write(app, key, requestHash) { now ->
+        return write(app, key, requestHash, changeIdInAnswer = true) { now ->
             val state = existing(app, flag, forUpdate = true)
             requireRevision(state, baseRevision)
             if (toStage >= state.stage || toStage < 0) {
@@ -302,7 +303,13 @@ class FlagService(
 
     private class Written(val outcome: Outcome, val change: ChangeRow)
 
-    private fun write(app: String, key: String, requestHash: String, operation: (OffsetDateTime) -> Written): Outcome =
+    private fun write(
+        app: String,
+        key: String,
+        requestHash: String,
+        changeIdInAnswer: Boolean = false,
+        operation: (OffsetDateTime) -> Written,
+    ): Outcome =
         transactions.execute {
             log.lock()
             val stored = log.replayOf(app, key)
@@ -314,13 +321,16 @@ class FlagService(
                         detail = mapOf("idempotency_key" to key),
                     )
                 }
-                Outcome(HttpStatus.valueOf(stored.status), stored.body, replayed = true)
+                Outcome(HttpStatus.valueOf(stored.status), answerOf(stored.body, stored.id, changeIdInAnswer), replayed = true)
             } else {
                 val written = operation(OffsetDateTime.now(clock).truncatedTo(java.time.temporal.ChronoUnit.MILLIS))
-                log.append(written.change)
-                written.outcome
+                val id = log.append(written.change)
+                Outcome(written.outcome.status, answerOf(written.outcome.body, id, changeIdInAnswer))
             }
         }!!
+
+    private fun answerOf(body: String, changeId: Long, carriesChangeId: Boolean): String =
+        if (!carriesChangeId) body else json.writeValueAsString((json.readTree(body) as ObjectNode).put("change_id", changeId))
 
     private fun requireKey(value: String?): String =
         value?.takeIf { it.isNotBlank() }
