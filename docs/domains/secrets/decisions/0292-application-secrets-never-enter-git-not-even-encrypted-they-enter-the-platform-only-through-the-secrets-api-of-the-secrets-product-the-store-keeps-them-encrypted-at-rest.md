@@ -51,7 +51,7 @@ The owner decided on 2026-12-17 that the k3s key and the OpenBao unseal key on d
 ### Delivery to Argo CD
 
 - When Argo CD needs a composed release, the composing API renders it as a signed OCI artifact. Argo CD pulls the artifact by its digest. No private shadow repository is the delivery source.
-- The delivery source is set by the ADR that prod-path-lead writes. That ADR is not on main yet, so this ADR names it here and does not link it.
+- The delivery source is set by [The delivery source of each release](../../platform-releases/decisions/0296-the-delivery-source-of-each-release.md). Argo CD's ownership of each release is set by [Argo CD owns each release on kore-nonprod and kore-prod, and the image policy moves into Argo CD](../../portal/decisions/0293-argo-cd-owns-each-release-on-kore-nonprod-and-kore-prod-and-the-image-policy-moves-into-argo-cd.md).
 - Secret values stay references in the artifact. The artifact holds a plain value only for a named third-party chart case.
 - Argo CD's pull credential comes through the secrets API route, never through git.
 - Only the identity of the composing API publishes artifacts. Agents and people do not publish by hand. Each artifact records the public commit it renders. The public repository `corekraft/kore` stays the source of intent.
