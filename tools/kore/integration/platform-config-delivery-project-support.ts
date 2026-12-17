@@ -39,6 +39,9 @@ const sealedSecretDeclaration: NonNullable<
   namespaces: ["cert-manager", "kore-backup"],
 };
 
+const releaseSigner =
+  "https://github.com/corekraft/kore/.github/workflows/release.yaml@refs/tags/v0.26.0";
+
 const throwawayRecipients = [
   "age1aglys0k0t0veac06u7qxwnnss58830kckc6fdn4y049dzvejx4vsl2f0hu",
   "age15rqqd3c7t086rv5twzel6yf6k86qqc4p39gdgsau2d846puf94ese5axdq",
@@ -122,10 +125,15 @@ export async function composed(repository: Repository): Promise<Repository> {
     lockPath,
     JSON.stringify({
       version: 1,
+      authorizedSigners: [releaseSigner],
       entries: Object.fromEntries(
         argocdOwned(repository).map((name) => [
           name,
-          { chart: `registry.example.com/charts/${name}`, digest },
+          {
+            chart: `registry.example.com/charts/${name}`,
+            digest,
+            signer: releaseSigner,
+          },
         ]),
       ),
     }),

@@ -1,11 +1,15 @@
 import { beforeEach, expect, test, vi } from "vitest";
 import {
   featureEnabled,
+  platformDnsOn,
   platformPlan,
   type PlatformPlan,
   type Repository,
 } from "../config/index.js";
-import { canaryProberHelmArgs } from "./canary-prober-values.js";
+import {
+  canaryProberHelmArgs,
+  canaryProberValueText,
+} from "./canary-prober-values.js";
 import { fakeComponent } from "./platform-support.js";
 
 vi.mock("../config/index.js");
@@ -63,6 +67,54 @@ test("with canary-prober off and no approved canary-prober image, the prober is 
 test("no other component is handed the prober's values", () => {
   const other = fakeComponent({ name: "kore-platform-backstage" });
   expect(canaryProberHelmArgs(repository, other)).toStrictEqual([]);
+});
+
+test("the prober's values document, which Argo CD reads, carries the same approved image and canary page address as the Helm arguments", () => {
+  expect(canaryProberValueText(repository, prober)).toBe(
+    JSON.stringify({
+      image,
+      baseURL: "https://undercurrent.canary.kore.internal/",
+    }),
+  );
+});
+
+test("with platform-dns on, the prober's values document carries the local CA ConfigMap that the Helm path passes, so Argo CD mounts the same CA", () => {
+  vi.mocked(platformDnsOn).mockReturnValue(true);
+  expect(canaryProberValueText(repository, prober)).toBe(
+    JSON.stringify({
+      image,
+      baseURL: "https://undercurrent.canary.kore.internal/",
+      localCa: { configMap: "kore-local-ca" },
+    }),
+  );
+});
+
+test("with platform-dns off, the prober's values document carries no local CA ConfigMap", () => {
+  vi.mocked(platformDnsOn).mockReturnValue(false);
+  expect(canaryProberValueText(repository, prober)).toBe(
+    JSON.stringify({
+      image,
+      baseURL: "https://undercurrent.canary.kore.internal/",
+    }),
+  );
+});
+
+test("no other component's values document carries the prober's image and page address", () => {
+  const other = fakeComponent({ name: "kore-platform-backstage" });
+  expect(canaryProberValueText(repository, other)).toBeUndefined();
+});
+
+test("with canary-prober off and no approved canary-prober image, the prober's values document is left out and that is not an error", () => {
+  vi.mocked(featureEnabled).mockReturnValue(false);
+  expect(canaryProberValueText(repositoryWith(), prober)).toBeUndefined();
+});
+
+test("with canary-prober on and no approved canary-prober image, the values document is refused with the same error as the Helm arguments", () => {
+  expect(() => canaryProberValueText(repositoryWith(), prober)).toThrow(
+    new Error(
+      "canary-prober has no approved image in infra/catalog/approved-images.yaml: approve its release digest there",
+    ),
+  );
 });
 
 test("with canary-prober on and no approved canary-prober image, the install is refused, naming the file to approve it in", () => {
