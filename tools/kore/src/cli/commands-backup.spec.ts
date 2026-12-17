@@ -6,6 +6,7 @@ import {
   r2BackupLock,
   s3ObjectAdmin,
 } from "../cluster/index.js";
+import { featureEnabled } from "../config/index.js";
 import { terminalConfirm } from "../resolver/index.js";
 import { backupCommand } from "./commands-backup.js";
 import { ledgerCopy } from "./commands-backup-ledger.js";
@@ -15,6 +16,7 @@ import { fakeContext, fakeRepository, sharedRunner } from "./cli-support.js";
 import { print } from "./output.js";
 
 vi.mock("../cluster/index.js");
+vi.mock("../config/index.js");
 vi.mock("../resolver/index.js");
 vi.mock("./context.js");
 vi.mock("./output.js");
@@ -53,6 +55,9 @@ const noRunTime = async () => ({});
 
 beforeEach(() => {
   vi.resetAllMocks();
+  vi.mocked(featureEnabled).mockImplementation(
+    (environment, flag) => environment.features?.[flag] === true,
+  );
   delete process.env["KUBERNETES_SERVICE_HOST"];
   delete process.env["KORE_BACKUP_ENDPOINT"];
   vi.mocked(mutateAction).mockResolvedValue(0);

@@ -10,9 +10,7 @@ import {
   featureEnabled,
   loadRunTimeFile,
   runTimeFilePath,
-  runTimeValue,
   runTimeValues,
-  runTimeVariables,
 } from "../config/index.js";
 import { terminalConfirm } from "../resolver/index.js";
 import { ledgerCopy } from "./commands-backup-ledger.js";
@@ -21,6 +19,8 @@ import type { CommandContext } from "./context.js";
 import { print } from "./output.js";
 
 export { dataCommand } from "./commands-backup-data.js";
+
+const BACKUP_ENDPOINT = "KORE_BACKUP_ENDPOINT";
 
 type RunTimeLoader = () => Promise<Readonly<Record<string, string>>>;
 
@@ -42,11 +42,9 @@ export async function backupCommand(
   if (context.action === "policy") {
     const { bucket } = declared.target;
     const endpoint = featureEnabled(repository.environment, "database-backups")
-      ? (runTimeValue(
-          runTimeVariables.backupEndpoint,
-          process.env,
-          await loadValues(),
-        ) ?? declared.target.endpoint)
+      ? process.env[BACKUP_ENDPOINT] ||
+        (await loadValues())[BACKUP_ENDPOINT] ||
+        declared.target.endpoint
       : declared.target.endpoint;
     const policy = isR2Endpoint(endpoint)
       ? { type: "r2-lock", ...r2BackupLock(bucket) }
