@@ -706,6 +706,8 @@ decisions; read one only when planning that area, and expect it to change.
 - [`docs/ideas/0336-prune-main-session-memory.md`](ideas/0336-prune-main-session-memory.md) — Prune the main session memory index
 - [`docs/ideas/0337-retro-before-transcripts-expire.md`](ideas/0337-retro-before-transcripts-expire.md) — Retros run before transcripts expire
 - [`docs/ideas/0338-flag-activation-warning-on-proof-backed-prs.md`](ideas/0338-flag-activation-warning-on-proof-backed-prs.md) — Quiet the flag-activation warning on proof-backed activation pull requests
+- [`docs/ideas/0339-prove-observability-record-filter-on-kore-nonprod.md`](ideas/0339-prove-observability-record-filter-on-kore-nonprod.md) — The nonprod step of observability-record-filter, merged as 6234, drops the delivery-probe and golden-path-example observability and keeps the undercurrent observability
+- [`docs/ideas/0340-follow-up-0339-prove-observability-record-filter-on-kore-non.md`](ideas/0340-follow-up-0339-prove-observability-record-filter-on-kore-non.md) — Follow up on idea 0339 after a inconclusive outcome
 
 ## Operations and Guides
 
