@@ -53,6 +53,7 @@ function ports() {
   return {
     view: vi.fn<ReviewPorts["view"]>(),
     deltaOn: vi.fn<ReviewPorts["deltaOn"]>(),
+    reviewers: vi.fn<ReviewPorts["reviewers"]>(),
     comment: vi.fn<ReviewPorts["comment"]>(),
     spawn: vi.fn<ReviewPorts["spawn"]>(),
     wait: vi.fn<ReviewPorts["wait"]>(),
@@ -69,6 +70,7 @@ beforeEach(() => {
   io.wait.mockResolvedValue({ outcome: "done" });
   io.read.mockResolvedValue("PANE");
   io.deltaOn.mockResolvedValue(false);
+  io.reviewers.mockResolvedValue(undefined);
   vi.mocked(earlierReview).mockReturnValue(undefined);
   vi.mocked(readVerdict).mockReturnValue([]);
   vi.mocked(ruleLabels).mockReturnValue([]);
@@ -158,6 +160,27 @@ describe("ReviewRun briefs the Reviewer", () => {
     const done = await new ReviewRun(io).run(42, WHO);
     expect(done.posted).toBe(false);
     expect(io.record).toHaveBeenCalledWith(42, "unchanged:aaaaaaaa", 0, []);
+  });
+
+  it("checks for an already posted verdict only among the comments of the Reviewer the ports name", async () => {
+    io.view.mockResolvedValue(view(HEAD_A));
+    io.reviewers.mockResolvedValue(["app/kore-reviewer"]);
+    await new ReviewRun(io).run(42, WHO);
+    expect(postReview).toHaveBeenCalledWith(
+      expect.objectContaining({ reviewers: ["app/kore-reviewer"] }),
+      expect.anything(),
+      expect.any(Function),
+    );
+  });
+
+  it("checks any account's comments when the ports name no Reviewer", async () => {
+    io.view.mockResolvedValue(view(HEAD_A));
+    await new ReviewRun(io).run(42, WHO);
+    expect(postReview).toHaveBeenCalledWith(
+      expect.not.objectContaining({ reviewers: expect.anything() }),
+      expect.anything(),
+      expect.any(Function),
+    );
   });
 });
 
