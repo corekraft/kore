@@ -9,7 +9,11 @@ last-verified: 2026-12-17
 
 Source: [`infra/plans/2-implementation.md` § Platform Bootstrap Completion Gate](../../../../infra/plans/2-implementation.md#platform-bootstrap-completion-gate)
 
-Refines: [Gate application admission on complete, fail-closed bootstrap](0004-fail-closed-application-admission-gate.md), [The application admission gate, closed at the end of the foundation](0054-application-admission-gate-closed-at-foundation.md)
+Refines:
+
+- [Gate application admission on complete, fail-closed bootstrap](0004-fail-closed-application-admission-gate.md)
+- [The application admission gate, closed at the end of the foundation](0054-application-admission-gate-closed-at-foundation.md)
+- [Services attach to the platform Gateways through ListenerSets and hostname claims](../../name-serving/decisions/0159-services-attach-to-the-platform-gateways-through-listener-sets-and-hostname-claims.md)
 
 ## Context
 
@@ -20,6 +24,8 @@ It ships in `dryrun`. The repository sets no `failurePolicy` on the Gatekeeper w
 records this. The cluster policy has teeth only after the audit period, once the webhook fails closed.
 
 The owner chose option B on the decision issue listed under [Related issues](#related-issues).
+
+Option B fails closed for application namespaces only. It keeps platform namespaces outside the webhook, so the cluster can recreate Gatekeeper during an outage. The other options were not chosen. Keeping the webhook at `Ignore` leaves the gate open during an outage. A second webhook for the gate needs its own component and its own owner decision. A Kubernetes-native admission policy replaces the Gatekeeper constraint that an accepted decision chose.
 
 ## Decision
 
