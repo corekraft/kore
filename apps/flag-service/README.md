@@ -89,7 +89,8 @@ Run `gradle migrate` with the `PG*` variables set. `changes` and `stage_records`
 A flag hold or an app hold is a row of kind `hold` in `changes`, with the flag `*` for a whole app.
 The answer of the hold call names the caller (`placed_by`) and its reason, and its `change_id` is the
 hold id. A release is a row of kind `release` whose `proof` names the hold id. A hold stands while no
-release row names it. The release rule: a `platform-agent` releases a hold that an agent placed,
+release row names it. `advance` refuses with `HOLD_FLAG` under a flag hold and with `HOLD_APP` under an app
+hold, and a `return` is never refused. The release rule: a `platform-agent` releases a hold that an agent placed,
 a `lane-agent` releases a hold that a `lane-agent` placed, and an `operator` releases any hold.
 A release that breaks the rule gives `ROLE_REFUSED`. An unknown or released hold gives `HOLD_NOT_FOUND`.
 
@@ -174,7 +175,7 @@ Each limit has a ticket.
 ## Codes
 
 The refusal codes of ADR 0291 keep their names: `ROLE_REFUSED`, `REVISION_MISMATCH`,
-`FLAG_EXPIRED`, `STAGE_NOT_NEXT`, `HOLD_UNKNOWN`, `NO_CONFIRMED_RECORD`,
+`FLAG_EXPIRED`, `STAGE_NOT_NEXT`, `HOLD_FLAG`, `HOLD_APP`, `HOLD_UNKNOWN`, `NO_CONFIRMED_RECORD`,
 `SOURCE_REFUSED`, `AUDIENCE_INCOMPLETE` and `RETURN_NOT_BACK`.
 
 The skeleton adds these codes. The ADR has no name for them:
