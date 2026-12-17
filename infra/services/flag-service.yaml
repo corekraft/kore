@@ -19,7 +19,7 @@
             "version": 18,
             "size": "1Gi",
             "retentionPolicy": "Retain",
-            "backup": true
+            "backup": false
           }
         ]
     }

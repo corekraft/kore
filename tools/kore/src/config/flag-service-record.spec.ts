@@ -72,8 +72,8 @@ function claimProblems(spec: Manifest["spec"]): string[] {
     ],
     [
       "backup",
-      true,
-      "spec.databases[0].backup must be true, so each restore drill has a backup to prove",
+      false,
+      "spec.databases[0].backup must be false until Step 10 of the flag service plan proves a restore drill",
     ],
   ];
   return expected
@@ -212,11 +212,11 @@ test("refuses a flag service record whose database claim deletes its data with t
   ]);
 });
 
-test("refuses a flag service record whose database claim has no backup", async () => {
+test("refuses a flag service record whose database claim turns backup on before Step 10 proves a restore", async () => {
   const broken = withValue(
     await record(),
     ["spec", "databases", 0, "backup"],
-    false,
+    true,
   );
   expect(flagServiceProblems(broken)).toEqual([
     expect.stringContaining("spec.databases[0].backup"),
