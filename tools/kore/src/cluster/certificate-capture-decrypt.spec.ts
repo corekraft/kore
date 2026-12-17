@@ -1,27 +1,15 @@
-import { access, constants, mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { delimiter, join } from "node:path";
+import { join } from "node:path";
 import { expect, test, type TestContext } from "vitest";
 import { ProcessRunner, type Runner } from "../runtime/index.js";
 import { captureCertificateSecret } from "./certificate-capture.js";
 import { SECRET_FIXTURE_JSON } from "../testing/index.js";
 import { encryptDump } from "./backup-tools.js";
+import { binaryOnPath } from "./age-binary-support.js";
 import type { ObjectStore } from "./backup-s3.js";
 
 const REAL_BINARIES = ["age", "age-keygen"];
-
-async function onPath(name: string): Promise<boolean> {
-  const dirs = (process.env.PATH ?? "").split(delimiter).filter(Boolean);
-  for (const dir of dirs) {
-    try {
-      await access(join(dir, name), constants.X_OK);
-      return true;
-    } catch {
-      continue;
-    }
-  }
-  return false;
-}
 
 async function identityFor(
   runner: Runner,
@@ -49,12 +37,7 @@ function recipientStanzas(armored: string): string[] {
 }
 
 async function requireRealAge(context: TestContext): Promise<boolean> {
-  const missing = [];
-  for (const name of REAL_BINARIES) {
-    if (!(await onPath(name))) {
-      missing.push(name);
-    }
-  }
+  const missing = REAL_BINARIES.filter((name) => !binaryOnPath(name));
   if (missing.length === 0) {
     return true;
   }
