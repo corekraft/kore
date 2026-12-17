@@ -20,6 +20,7 @@ vi.mock("./commands-ops.js", () => ({ opsCommand: vi.fn() }));
 vi.mock("./commands-policy.js", () => ({ policyCommand: vi.fn() }));
 vi.mock("./commands-local.js", () => ({
   localCommand: vi.fn(),
+  appSecretCommand: vi.fn(),
   registryCommand: vi.fn(),
   signerCommand: vi.fn(),
   secretsCommand: vi.fn(),
@@ -191,4 +192,11 @@ test("usage names the read-only fetch-lock action with its output and commit fla
   expect(usage).toContain(
     "kore local fetch-lock --output <platform-charts.lock.json> [--commit <sha>] [--json]",
   );
+});
+
+test("usage names app-secret, its four flags, and that its value comes on stdin and never in a flag", () => {
+  expect(usage).toContain(
+    "kore app-secret --environment <name> --service <name> --entry <org>/<service>/<key> --name <file name>",
+  );
+  expect(usage).toContain("the value comes on stdin, never in argv");
 });

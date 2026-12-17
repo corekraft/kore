@@ -3,6 +3,7 @@ import type { PathGetter } from "./github-facts.js";
 import { readCommitFacts } from "./history.js";
 import { CHART_PATHS } from "./rollout-chart-paths.js";
 import {
+  judgeCommit,
   judgeRollout,
   startsRollout,
   type RolloutVerdict,
@@ -17,12 +18,17 @@ export interface RolloutRequest {
   release: string;
   hostApplied: string;
   judge: string;
+  readCap?: number;
 }
 
 const RELEASE_TAG = /^v\d+\.\d+\.\d+$/;
 const COMMIT_ID = /^[0-9a-f]{40}$/;
 
-function refuseBadRequest({ release, hostApplied }: RolloutRequest): void {
+function refuseBadRequest({
+  release,
+  hostApplied,
+  readCap,
+}: RolloutRequest): void {
   if (!RELEASE_TAG.test(release)) {
     throw new HostUpdateReadError(
       `the release tag ${release} is not vX.Y.Z. Pass the tag of the newest release.`,
@@ -31,6 +37,11 @@ function refuseBadRequest({ release, hostApplied }: RolloutRequest): void {
   if (!COMMIT_ID.test(hostApplied)) {
     throw new HostUpdateReadError(
       `the host applied commit ${hostApplied} is not a full commit id of 40 characters. Pass the text of /etc/kore-host-update/applied.`,
+    );
+  }
+  if (readCap !== undefined && !(Number.isInteger(readCap) && readCap > 0)) {
+    throw new HostUpdateReadError(
+      `the read cap ${readCap} is not a whole number above zero. Pass the most commits to read from GitHub, or leave it out to read them all.`,
     );
   }
 }
@@ -65,7 +76,12 @@ export async function readRolloutVerdict(
   const commits = await readCommitFacts(
     runner,
     root,
-    { main: request.main, since: request.since },
+    {
+      main: request.main,
+      since: request.since,
+      cap: request.readCap,
+      held: (commit) => judgeCommit(commit, request.judge).verdict === "hold",
+    },
     source,
     startsRollout,
   );

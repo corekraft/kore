@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Runner } from "../runtime/index.js";
+import { serviceSecretsFieldOn } from "./service-env-secrets.js";
 import type { SchemaNode } from "./schema-subset.js";
 
 export const serviceChartPath = "infra/charts/platform-apis";
@@ -14,6 +15,7 @@ export interface ServiceSchemaInput {
   yqVersion: string;
   helmVersion: string;
   sloFieldOn?: boolean | undefined;
+  features?: Record<string, boolean> | undefined;
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -35,7 +37,7 @@ export async function serviceReleaseSchema(root: string): Promise<SchemaNode> {
 }
 
 async function renderServiceXrd(input: ServiceSchemaInput): Promise<string> {
-  const { root, runner, helmVersion, sloFieldOn } = input;
+  const { root, runner, helmVersion, sloFieldOn, features } = input;
   try {
     const { stdout } = await runner.run(
       "helm",
@@ -48,6 +50,8 @@ async function renderServiceXrd(input: ServiceSchemaInput): Promise<string> {
         "--skip-schema-validation",
         "--set",
         `features.service-slo-field=${sloFieldOn === true}`,
+        "--set",
+        `features.service-secrets-field=${serviceSecretsFieldOn(features)}`,
       ],
       { capture: true, cwd: root },
     );

@@ -24,6 +24,7 @@ export interface AppRecordCheck {
   yqVersion: string;
   helmVersion: string;
   sloFieldOn?: boolean | undefined;
+  features?: Record<string, boolean> | undefined;
   suborgTenancyOn?: boolean | undefined;
   recordBase?: string | undefined;
   hostnames?: HostnameCheck | undefined;
@@ -129,6 +130,7 @@ async function checkSpecs(
         backupTarget: check.backupTarget,
         backupKind: check.backupKind,
         sloFieldOn: check.sloFieldOn,
+        features: check.features,
       }),
     );
   }

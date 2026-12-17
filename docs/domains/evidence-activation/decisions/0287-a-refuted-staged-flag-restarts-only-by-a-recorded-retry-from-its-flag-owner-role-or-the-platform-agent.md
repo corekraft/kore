@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 summary: A refuted verdict stays in the record, and a retry is a new entry that only the flag owner role or the platform agent may record.
 date: 2026-12-16
 last-verified: 2026-12-16

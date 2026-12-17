@@ -39,6 +39,7 @@ test("the security barrel exposes exactly the local secret sync, local trust, lo
     "removeLocalTrustArtifacts",
     "syncLocalSecrets",
     "trustIssuer",
+    "writeAppSecret",
   ]);
   expect(security.activeTokenConsumers).toBe(activeTokenConsumers);
   expect(security.applyCloudflareTokens).toBe(applyCloudflareTokens);
