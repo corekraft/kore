@@ -148,10 +148,10 @@ test("each timer turn dispatches the workflow once", async () => {
   assert.equal(result.stderr, "");
 });
 
-test("a refused dispatch writes one line to the log and still exits 0, so the loop is not stopped", async () => {
+test("a refused dispatch writes one line to the log and exits 1, so systemd shows the unit as failed", async () => {
   const result = await dispatch(1);
 
-  assert.equal(result.code, 0);
+  assert.equal(result.code, 1);
   assert.equal(result.calls.length, 1);
   assert.match(
     result.stderr,

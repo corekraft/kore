@@ -10,4 +10,4 @@ User={{ agents_user }}
 WorkingDirectory=/home/{{ agents_user }}/development/corekraft/kore
 Environment=HOME=/home/{{ agents_user }}
 Environment=PATH=/home/{{ agents_user }}/.local/bin:/home/{{ agents_user }}/.local/share/mise/shims:/usr/local/bin:/usr/bin:/bin
-ExecStart=/bin/sh -c 'gh workflow run cockpit-publish.yml --ref main -R corekraft/kore || echo "kore-cockpit-publish: the dispatch was refused. Run gh auth status on this host; the next dispatch runs in 10 minutes" >&2'
+ExecStart=/bin/sh -c 'gh workflow run cockpit-publish.yml --ref main -R corekraft/kore || { echo "kore-cockpit-publish: the dispatch was refused. Run gh auth status on this host; the timer dispatches again in 10 minutes" >&2; exit 1; }'
