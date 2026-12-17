@@ -3,8 +3,6 @@ import { dirname, join } from "node:path";
 import { featureEnabled, type Environment } from "../config/index.js";
 import { CommandError, type Runner } from "../runtime/index.js";
 
-export const configDeliveryComposerFlag = "config-delivery-composer";
-
 const chartDirectory = "kore-config-delivery";
 
 const environmentCatalog = [
@@ -58,7 +56,7 @@ export async function composeConfigDeliveryFeatures(
   input: ComposeInput,
   runner: Runner,
 ): Promise<ComposedFile | undefined> {
-  if (!featureEnabled(input.environment, configDeliveryComposerFlag)) {
+  if (!featureEnabled(input.environment, "config-delivery-composer")) {
     return undefined;
   }
   if (!hexObjectName.test(input.commit)) {
