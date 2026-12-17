@@ -1,0 +1,21 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "properties": {
+    "flagService": {
+      "type": "object",
+      "properties": {
+        "rolesFile": { "type": "string", "minLength": 1 },
+        "holdGate": { "type": "string", "enum": ["closed", "none-built"] },
+        "subjectKeySecret": {
+          "type": "object",
+          "required": ["name", "key"],
+          "properties": {
+            "name": { "type": "string", "minLength": 1 },
+            "key": { "type": "string", "minLength": 1 }
+          }
+        }
+      }
+    }
+  }
+}

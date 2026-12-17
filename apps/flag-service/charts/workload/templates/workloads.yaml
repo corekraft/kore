@@ -1,0 +1,55 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: flag-service
+automountServiceAccountToken: false
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: flag-service
+  labels: {app.kubernetes.io/name: flag-service, app.kubernetes.io/part-of: flag-service}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app.kubernetes.io/name: flag-service}}
+  template:
+    metadata:
+      {{- if .Values.secretVersion }}
+      annotations: {platform.kore.dev/secret-version: {{ .Values.secretVersion | quote }}}
+      {{- end }}
+      labels: {app.kubernetes.io/name: flag-service, app.kubernetes.io/part-of: flag-service, platform.kore.dev/service-account: flag-service, istio.io/dataplane-mode: ambient}
+    spec:
+      serviceAccountName: flag-service
+      automountServiceAccountToken: false
+      containers:
+        - name: app
+          image: "{{- if .Values.image.digest }}{{ .Values.image.repository }}@{{ .Values.image.digest }}{{ else }}{{ .Values.image.repository }}:{{ .Values.image.tag }}{{ end }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          env:
+            - {name: FLAG_SERVICE_ROLES_FILE, value: {{ .Values.flagService.rolesFile | quote }}}
+            - {name: FLAG_SERVICE_HOLD_GATE, value: {{ .Values.flagService.holdGate | quote }}}
+            - {name: FLAG_SERVICE_SUBJECT_KEY, valueFrom: {secretKeyRef: {name: {{ .Values.flagService.subjectKeySecret.name }}, key: {{ .Values.flagService.subjectKeySecret.key }}}}}
+          ports: [{name: http, containerPort: 8080}]
+          livenessProbe: {httpGet: {path: /actuator/health/liveness, port: http}, initialDelaySeconds: 10, periodSeconds: 10}
+          readinessProbe: {httpGet: {path: /actuator/health/readiness, port: http}, initialDelaySeconds: 5, periodSeconds: 5}
+          resources: {{ toYaml .Values.resources | nindent 12 }}
+          securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, runAsNonRoot: true, runAsUser: 1000, runAsGroup: 1000, capabilities: {drop: [ALL]}}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: flag-service
+spec:
+  selector: {app.kubernetes.io/name: flag-service}
+  ports: [{name: http, port: 8080, targetPort: http}]
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata: {name: flag-service}
+spec:
+  parentRefs:
+    - {name: {{ .Values.platform.gateway.name }}, namespace: {{ .Values.platform.gateway.namespace }} }
+  hostnames: [{{ .Values.platform.gateway.hostname | quote }}]
+  rules:
+    - matches: [{path: {type: PathPrefix, value: /api}}]
+      backendRefs: [{name: flag-service, port: 8080}]
