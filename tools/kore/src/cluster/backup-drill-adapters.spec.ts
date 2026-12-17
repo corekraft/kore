@@ -8,6 +8,7 @@ import {
   canaryObjects,
   scratchRestore,
   ageDecrypt,
+  outsidePrefixRefusal,
   type CanaryDrillOptions,
 } from "./backup-drill-adapters.js";
 import { RestoreFailedError } from "./backup-drill-check.js";
@@ -208,4 +209,32 @@ test("answers the PostgreSQL major of the canary server it was given", async () 
 
   expect(await deps.serverMajor()).toBe(16);
   expect(serverMajor).toHaveBeenCalledWith(REPOSITORY, expect.anything(), CELL);
+});
+
+test("refuses to run the drill when the read credential can read outside the canary prefix", async () => {
+  vi.mocked(s3ObjectAdmin).mockReturnValue({
+    get: vi.fn(async () => "not a canary object"),
+    list: vi.fn(async () => []),
+    remove: vi.fn(),
+  } as never);
+
+  await expect(outsidePrefixRefusal(STORAGE, "vps")()).rejects.toThrow(
+    "the drill S3 read credential can read the object vps/drill-refusal-probe",
+  );
+});
+
+test("accepts a read outside the canary prefix refused with HTTP 403", async () => {
+  vi.mocked(s3ObjectAdmin).mockReturnValue({
+    get: vi.fn(async () => {
+      throw new Error(
+        "reading vps/drill-refusal-probe failed with HTTP 403: AccessDenied",
+      );
+    }),
+    list: vi.fn(async () => {
+      throw new Error("listing vps/ failed with HTTP 403: AccessDenied");
+    }),
+    remove: vi.fn(),
+  } as never);
+
+  await expect(outsidePrefixRefusal(STORAGE, "vps")()).resolves.toBeUndefined();
 });
