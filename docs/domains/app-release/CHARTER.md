@@ -16,6 +16,7 @@ owns:
     "tools/kore/integration/config/fixtures/golden-path-delivery-*",
     "tools/kore/integration/config/fixtures/service-release-*",
     "tools/*/integration/contracts/app-release/**",
+    "tools/kore/src/app-release/**",
   ]
 ---
 
