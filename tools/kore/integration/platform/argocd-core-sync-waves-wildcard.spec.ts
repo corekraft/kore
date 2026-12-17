@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { loadRepository, type Repository } from "../../src/config/index.js";
-import { render } from "../platform/gateway-service-support.js";
+import { render } from "./gateway-service-support.js";
 import {
   renderDelivery,
   withFlags,

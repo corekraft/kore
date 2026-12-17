@@ -4,7 +4,6 @@ import { mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
-import { argocdCoreSyncWavesDeliveryArgs } from "../src/platform/argocd-core-sync-waves-args.js";
 import {
   databaseBackupsDeliveryArgs,
   databaseRoutesDeliveryArgs,
@@ -151,6 +150,11 @@ export const argocdOwned = (repository: Repository): string[] =>
     .filter((c) => c.owner === "argocd")
     .map((c) => c.name);
 
+const syncWaveArgs = (delivery: { argocdCoreSyncWaves?: true }): string[] =>
+  delivery.argocdCoreSyncWaves === true
+    ? ["--set", "argocdCoreSyncWaves=true"]
+    : [];
+
 export async function renderDelivery(
   repository: Repository,
   extra: string[] = [],
@@ -178,7 +182,7 @@ export async function renderDelivery(
     "--set-json",
     `releaseValues=${JSON.stringify(chartDelivery.releaseValues)}`,
     ...databaseRoutesDeliveryArgs(chartDelivery),
-    ...argocdCoreSyncWavesDeliveryArgs(chartDelivery),
+    ...syncWaveArgs(chartDelivery),
     ...(chartDelivery.inClusterCa === true
       ? ["--set", "inClusterCa=true"]
       : []),
