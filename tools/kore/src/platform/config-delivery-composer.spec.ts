@@ -1,5 +1,5 @@
 import { beforeEach, expect, test, vi } from "vitest";
-import type { Runner } from "../runtime/index.js";
+import { CommandError, type Runner } from "../runtime/index.js";
 import {
   composeConfigDeliveryFeatures,
   writeComposedFile,
@@ -102,20 +102,171 @@ test("refuses an overlay at the commit that is not JSON-compatible, naming the f
   );
 });
 
-test("refuses a commit that git cannot show, naming the commit and the overlay", async () => {
-  const runner = {
+function gitFailure(stderr: string): CommandError {
+  return new CommandError("git", ["-C", root, "show"], {
+    stdout: "",
+    stderr,
+    code: 128,
+  });
+}
+
+function runnerFailing(error: unknown): Runner {
+  return {
     run: vi.fn(async () => {
-      throw new Error("fatal: invalid object name");
+      throw error;
     }),
   } as unknown as Runner;
+}
+
+test("refuses a commit that git cannot find, and puts git's stderr in the message", async () => {
+  const runner = runnerFailing(
+    gitFailure("fatal: invalid object name 'abc1234'.\n"),
+  );
   await expect(
     composeConfigDeliveryFeatures(
       { root, environment: "nonprod", commit, featureOn: true },
       runner,
     ),
   ).rejects.toThrow(
-    `cannot read ${overlay} at commit ${commit}; fetch the commit into this checkout, then rerun`,
+    `cannot read ${overlay} at commit ${commit} (git: fatal: invalid object name 'abc1234'.); fetch the commit into this checkout, then rerun`,
   );
+});
+
+test("refuses a path that git cannot find at the commit, and puts git's stderr in the message", async () => {
+  const runner = runnerFailing(
+    gitFailure(`fatal: path '${overlay}' does not exist in '${commit}'\n`),
+  );
+  await expect(
+    composeConfigDeliveryFeatures(
+      { root, environment: "nonprod", commit, featureOn: true },
+      runner,
+    ),
+  ).rejects.toThrow(
+    `cannot read ${overlay} at commit ${commit} (git: fatal: path '${overlay}' does not exist in '${commit}'); fetch the commit into this checkout, then rerun`,
+  );
+});
+
+test("passes on a git failure that is neither an unknown commit nor a missing path", async () => {
+  const failure = gitFailure(
+    "fatal: cannot change to '/repo': No such file or directory\n",
+  );
+  const runner = runnerFailing(failure);
+  await expect(
+    composeConfigDeliveryFeatures(
+      { root, environment: "nonprod", commit, featureOn: true },
+      runner,
+    ),
+  ).rejects.toBe(failure);
+});
+
+test("passes on a failure to start git, such as a missing git binary", async () => {
+  const failure = Object.assign(new Error("spawn git ENOENT"), {
+    code: "ENOENT",
+  });
+  const runner = runnerFailing(failure);
+  await expect(
+    composeConfigDeliveryFeatures(
+      { root, environment: "nonprod", commit, featureOn: true },
+      runner,
+    ),
+  ).rejects.toBe(failure);
+});
+
+test("refuses an overlay with no features map, naming the file and the commit", async () => {
+  const runner = runnerShowing(JSON.stringify({ production: false }));
+  await expect(
+    composeConfigDeliveryFeatures(
+      { root, environment: "nonprod", commit, featureOn: true },
+      runner,
+    ),
+  ).rejects.toThrow(
+    `${overlay} at ${commit} must be a JSON object whose "features" is an object of boolean values; fix it, commit it, then rerun`,
+  );
+});
+
+test.each([
+  ["a features list", '{"features": ["external-dns"]}'],
+  ["a features null", '{"features": null}'],
+  ["a features string", '{"features": "external-dns"}'],
+  ["a feature with a text value", '{"features": {"external-dns": "on"}}'],
+])(
+  "refuses an overlay with %s instead of composing from it",
+  async (_label, text) => {
+    const runner = runnerShowing(text);
+    await expect(
+      composeConfigDeliveryFeatures(
+        { root, environment: "nonprod", commit, featureOn: true },
+        runner,
+      ),
+    ).rejects.toThrow(
+      `${overlay} at ${commit} must be a JSON object whose "features" is an object of boolean values`,
+    );
+  },
+);
+
+test.each([
+  ["null", "null"],
+  ["an array", "[]"],
+])(
+  "refuses an overlay that parses to %s, so an unreadable proof is never read as no features",
+  async (_label, text) => {
+    const runner = runnerShowing(text);
+    await expect(
+      composeConfigDeliveryFeatures(
+        { root, environment: "nonprod", commit, featureOn: true },
+        runner,
+      ),
+    ).rejects.toThrow(
+      `${overlay} at ${commit} must be a JSON object whose "features" is an object of boolean values`,
+    );
+  },
+);
+
+test("refuses a commit that starts with a dash before git runs", async () => {
+  const runner = runnerShowing(overlayWith({}));
+  await expect(
+    composeConfigDeliveryFeatures(
+      {
+        root,
+        environment: "nonprod",
+        commit: "--output=/tmp/x",
+        featureOn: true,
+      },
+      runner,
+    ),
+  ).rejects.toThrow(
+    `commit "--output=/tmp/x" is not a hex object name; pass 7 to 40 lowercase hex digits, the name of a commit, then rerun`,
+  );
+  expect(runner.run).not.toHaveBeenCalled();
+});
+
+test("refuses a commit name that is not hex, before git runs", async () => {
+  const runner = runnerShowing(overlayWith({}));
+  await expect(
+    composeConfigDeliveryFeatures(
+      { root, environment: "nonprod", commit: "main", featureOn: true },
+      runner,
+    ),
+  ).rejects.toThrow(`commit "main" is not a hex object name`);
+  expect(runner.run).not.toHaveBeenCalled();
+});
+
+test("refuses an environment outside the catalog before git runs, naming the catalog", async () => {
+  const runner = runnerShowing(overlayWith({}));
+  await expect(
+    composeConfigDeliveryFeatures(
+      {
+        root,
+        environment: "../../etc",
+        commit,
+        featureOn: true,
+      },
+      runner,
+    ),
+  ).rejects.toThrow(
+    `environment "../../etc" is not in the catalog; use one of local, managed-example, nonprod, prod, vps`,
+  );
+  expect(runner.run).not.toHaveBeenCalled();
 });
 
 test("writes the composed file under the output directory, creating its folder first", async () => {
