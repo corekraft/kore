@@ -151,7 +151,17 @@ export function scratchRestore(
     } catch (error) {
       readFailure = error;
     }
-    await dropScratch(repository, runner, cell, scratch);
+    try {
+      await dropScratch(repository, runner, cell, scratch);
+    } catch (dropFailure) {
+      if (readFailure === undefined) {
+        throw dropFailure;
+      }
+      throw new RestoreFailedError(
+        `reading the rows of ${table} from scratch database ${scratch} failed: ${messageOf(readFailure)}; dropping it then failed too: ${messageOf(dropFailure)}`,
+        { cause: readFailure },
+      );
+    }
     if (rows !== undefined) {
       return rows;
     }

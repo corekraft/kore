@@ -139,6 +139,19 @@ test("drops the scratch database after reading the rows", async () => {
   );
 });
 
+test("keeps the row read failure when the drop after it also fails", async () => {
+  vi.mocked(psqlOutput).mockRejectedValueOnce(
+    new Error("relation does not exist"),
+  );
+  vi.mocked(dropDatabase).mockRejectedValueOnce(
+    new Error("database is being accessed"),
+  );
+
+  await expect(
+    scratchRestore(drillOptions())("CREATE TABLE canary_rows;"),
+  ).rejects.toThrow("relation does not exist");
+});
+
 test("drops the scratch database even when the rows cannot be read", async () => {
   vi.mocked(psqlOutput).mockRejectedValueOnce(
     new Error("relation does not exist"),
