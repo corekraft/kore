@@ -37,6 +37,14 @@ test("refuses a new encrypted secret file that is not on the exception list, and
   expect(errors[0]).toContain("Application secrets never enter git");
 });
 
+test("names the decision file that forbids the secret in git, so the refusal can be followed to it", async () => {
+  await writeRepoFile("vps/secrets/database-password.enc.yaml");
+  const errors = await encryptedSecretFileErrors(root, vpsWithBackups());
+  const decisionFile =
+    "docs/domains/secrets/decisions/0292-application-secrets-never-enter-git-not-even-encrypted-they-enter-the-platform-only-through-the-secrets-api-of-the-secrets-product-the-store-keeps-them-encrypted-at-rest.md";
+  expect(errors[0]).toContain(decisionFile);
+});
+
 test("refuses a new encrypted secret file in controller-secrets that is not on the exception list", async () => {
   await writeRepoFile("vps/controller-secrets/new-token.enc.yaml");
   const errors = await encryptedSecretFileErrors(root, vpsWithBackups());

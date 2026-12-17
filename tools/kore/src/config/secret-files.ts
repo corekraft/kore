@@ -8,6 +8,9 @@ const secretDirectories = ["secrets", "controller-secrets"];
 
 const encryptedSuffix = ".enc.yaml";
 
+const applicationSecretsDecisionFile =
+  "docs/domains/secrets/decisions/0292-application-secrets-never-enter-git-not-even-encrypted-they-enter-the-platform-only-through-the-secrets-api-of-the-secrets-product-the-store-keeps-them-encrypted-at-rest.md";
+
 export const secretExceptionDocuments: readonly string[] = [
   `nonprod/secrets/${acmeDns01TokenDocument}`,
   `prod/secrets/${acmeDns01TokenDocument}`,
@@ -30,7 +33,7 @@ async function filesIn(directory: string): Promise<string[]> {
 }
 
 function notOnListError(path: string): string {
-  return `infra/environments/${path} is an encrypted secret file that is not on the exception list. Application secrets never enter git, not even encrypted (decision in docs/domains/secrets/decisions: Application secrets never enter git, not even encrypted). Move the value into the secrets API of the Secrets product, then remove the file from git.`;
+  return `infra/environments/${path} is an encrypted secret file that is not on the exception list. Application secrets never enter git, not even encrypted; the decision is ${applicationSecretsDecisionFile}. Move the value into the secrets API of the Secrets product, then remove the file from git.`;
 }
 
 export async function encryptedSecretFileErrors(
