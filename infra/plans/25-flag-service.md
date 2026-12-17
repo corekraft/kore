@@ -278,6 +278,7 @@ After this step an app owner can hold the rollout of their own app. An agent can
 - [ ] Add `POST /holds`, `DELETE /holds/{id}`, `retry`, `undo` and `restore`.
 - [ ] Add `POST /apps/{app}/flags/{flag}/import` and `DELETE /subjects/{subject_ref}`, the purge of one subject. Step 12 uses `import`.
 - [ ] Add the harness commands `flag app hold`, `resume`, `retry`, `return`, `undo`, `restore` and `status`. Each calls the service.
+- [ ] Add the harness commands `flag app declare`, `flag app stage-record`, `flag app audience` and `flag app advance`. Each is a thin client of one API call and decides nothing. The service enforces the role, the order, the proof and the hold, never the command. Each command takes a reason and an `Idempotency-Key`, and a stage change also takes `base_revision`. `audience` reads the user reference from stdin, never from an argument, and prints only the keyed reference. A refusal prints the service code and exits non-zero.
 - [ ] Follow the role table of [the flag service decision](../../docs/domains/app-flags/decisions/0291-feature-flagging-is-a-service-with-an-api-and-database-tables.md#who-may-call) for the release of a hold. A lane agent releases only a hold that a lane agent placed. Only an operator releases the hold of an operator. Only the owner's comment ends `hold all`.
 - [ ] Build the `restore` refusals with the codes of [Refusal codes](../../docs/domains/app-flags/decisions/0291-feature-flagging-is-a-service-with-an-api-and-database-tables.md#refusal-codes) in ADR 0291, with the ceiling check and the digest check.
 - [ ] Build `undo` with its five refusals in [Refusal codes](../../docs/domains/app-flags/decisions/0291-feature-flagging-is-a-service-with-an-api-and-database-tables.md#refusal-codes) in ADR 0291. An undo that raises exposure works only while `hold all` stands, and then it gets the `restore` checks.
@@ -316,6 +317,10 @@ After this step the service supports all four stages, and each stage records cou
   - The manual check below 5 treated users.
 - [ ] A stage lasts at least 24 hours and at most 7 days. At 7 days with no decision, the stage does not advance, and the platform agent opens a ticket for the flag owner role.
 - [ ] The platform agent comments the verdict and the record id on the rollout ticket. A ledger event `flag.stage-changed` points to the change row and holds nothing else.
+  - The harness command writes this event, and the service does not. No code reads the event to decide anything. The changes table is the one record of a stage.
+  - The event id derives from the change row id. `return`, `undo` and `restore` write the event the same way.
+  - When the command stops after the service call and before the write, the event is lost. A later write from the history can restore it. A test shows this.
+  - A change made by a plain HTTP client writes no event.
 - [ ] An agent of Evidence and activation files one capability request against Telemetry for the per-user platform source, as What Stays Open says.
 
 Done when:
