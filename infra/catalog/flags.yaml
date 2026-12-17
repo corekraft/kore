@@ -467,6 +467,11 @@
         "applies": ["nonprod", "prod"]
       },
       {
+        "name": "application-admission-deny",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
+      },
+      {
         "name": "app-sizing",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example"]

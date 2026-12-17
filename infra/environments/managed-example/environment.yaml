@@ -38,6 +38,7 @@
     },
   "features":
     {
+      "application-admission-deny": false,
       "mirror-legacy-signature": false,
       "registry-revert-keep": false,
       "app-repository-plaintext-scan": false,
