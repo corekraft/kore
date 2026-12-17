@@ -1,6 +1,7 @@
 import type { Repository } from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
 import {
+  DrillCheckError,
   RestoreFailedError,
   type CanaryCheckDeps,
   type CanaryRow,
@@ -197,12 +198,11 @@ async function refusedRead(
     if (REFUSED_HTTP.test(messageOf(error))) {
       return;
     }
-    throw new Error(
+    throw new DrillCheckError(
       `the drill could not prove that the read credential is refused for ${what}: ${messageOf(error)}; the refusal must be an HTTP 403 before the drill reads the canary, so nothing was read`,
-      { cause: error },
     );
   }
-  throw new Error(
+  throw new DrillCheckError(
     `the drill S3 read credential can read ${what}, which is outside the canary prefix: narrow the identity to the canary prefix, then run the drill again; nothing was read`,
   );
 }
