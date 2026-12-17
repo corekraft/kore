@@ -11,7 +11,8 @@ import {
 } from "./rollout-backup-gate-up.js";
 
 vi.mock("../cluster/index.js", () => ({
-  backedUpDatabases: vi.fn(),
+
+  assertManagedCluster: async () => undefined,  backedUpDatabases: vi.fn(),
   restorable: vi.fn(),
 }));
 vi.mock("../config/index.js", () => ({

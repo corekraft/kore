@@ -10,6 +10,7 @@ export {
   k3dClusterInfo,
 } from "./k3d-cluster.js";
 export { assertExpectedCluster, ClusterUnavailableError } from "./cluster.js";
+export { assertManagedCluster } from "./empty-target.js";
 export { purgeRetainedResources, retainedResources } from "./retained.js";
 export { exportRetainedData } from "./export.js";
 export { restoreRetainedData } from "./restore.js";

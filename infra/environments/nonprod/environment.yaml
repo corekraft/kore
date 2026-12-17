@@ -68,6 +68,7 @@
       "event-push-target": false,
       "external-dns": false,
       "ingress-agentgateway": false,
+      "managed-empty-target-check": false,
       "openbao": false,
       "otlp-route": false,
       "platform-argocd-delivery": true,
