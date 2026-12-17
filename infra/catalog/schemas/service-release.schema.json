@@ -29,6 +29,11 @@
           "pattern": "^[0-9a-f]{40}$",
           "description": "the 40-character lowercase hex application source commit"
         },
+        "version": {
+          "type": "string",
+          "pattern": "^v\\d+\\.\\d+\\.\\d+$",
+          "description": "the version the release deploys, as vX.Y.Z; the bump checklist compares a candidate with it"
+        },
         "components": {
           "type": "object",
           "minProperties": 1,
