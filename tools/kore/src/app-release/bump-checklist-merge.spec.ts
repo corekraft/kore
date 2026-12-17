@@ -18,8 +18,8 @@ const items: ChecklistItem[] = [
   "safety-pattern",
 ];
 
-const bothOn = {
-  features: { "app-delivery": true, "app-delivery-bump-checklist": true },
+const checklistOn = {
+  features: { "app-delivery-bump-checklist": true },
 };
 
 function checksWith(
@@ -47,7 +47,9 @@ function commandOf() {
 test("merges the bump once when every checklist item passes", async () => {
   const command = commandOf();
   const checks = checksWith();
-  expect(await mergeBumpWhenItemsPass(bothOn, 42, checks, command)).toEqual({
+  expect(
+    await mergeBumpWhenItemsPass(checklistOn, 42, checks, command),
+  ).toEqual({
     verdict: "merged",
     pullRequest: 42,
   });
@@ -65,7 +67,9 @@ test("holds the bump open with no merge command and names the failed item when o
   const checks = checksWith({
     "signer-trusted": () => failed("signer-trusted", reason),
   });
-  expect(await mergeBumpWhenItemsPass(bothOn, 42, checks, command)).toEqual({
+  expect(
+    await mergeBumpWhenItemsPass(checklistOn, 42, checks, command),
+  ).toEqual({
     verdict: "held",
     pullRequest: 42,
     failed: [failed("signer-trusted", reason)],
@@ -80,7 +84,12 @@ test("names every failed checklist item, not only the first one", async () => {
       failed("diff-scope", "the pull request changes no digest"),
     "safety-pattern": () => failed("safety-pattern", "the pattern is not one"),
   });
-  const delivery = await mergeBumpWhenItemsPass(bothOn, 42, checks, command);
+  const delivery = await mergeBumpWhenItemsPass(
+    checklistOn,
+    42,
+    checks,
+    command,
+  );
   expect(delivery).toMatchObject({ verdict: "held" });
   expect(
     delivery.verdict === "held" ? delivery.failed.map((r) => r.item) : [],
@@ -91,24 +100,18 @@ test("names every failed checklist item, not only the first one", async () => {
 test("issues no second merge command for the same head, because the pull request is already merged", async () => {
   const command = commandOf();
   const checks = checksWith();
-  await mergeBumpWhenItemsPass(bothOn, 42, checks, command);
-  expect(await mergeBumpWhenItemsPass(bothOn, 42, checks, command)).toEqual({
+  await mergeBumpWhenItemsPass(checklistOn, 42, checks, command);
+  expect(
+    await mergeBumpWhenItemsPass(checklistOn, 42, checks, command),
+  ).toEqual({
     verdict: "already-merged",
     pullRequest: 42,
   });
   expect(command.merge).toHaveBeenCalledTimes(1);
 });
 
-test("runs no check and issues no merge command while either flag is off", async () => {
-  const offs = [
-    {
-      features: { "app-delivery": false, "app-delivery-bump-checklist": true },
-    },
-    {
-      features: { "app-delivery": true, "app-delivery-bump-checklist": false },
-    },
-    {},
-  ];
+test("runs no check and issues no merge command while the checklist flag is off", async () => {
+  const offs = [{ features: { "app-delivery-bump-checklist": false } }, {}];
   for (const environment of offs) {
     const command = commandOf();
     const checks = checksWith();
@@ -127,7 +130,7 @@ test("names the refusal and keeps the bump open when the merge command fails", a
     new Error("harness judge merge 42 failed (1): the head moved"),
   );
   expect(
-    await mergeBumpWhenItemsPass(bothOn, 42, checksWith(), command),
+    await mergeBumpWhenItemsPass(checklistOn, 42, checksWith(), command),
   ).toEqual({
     verdict: "refused",
     pullRequest: 42,

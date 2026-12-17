@@ -18,8 +18,8 @@ import { RecordingRunner, type RunResult } from "../../../src/runtime/index.js";
 const digest = `sha256:${"b".repeat(64)}`;
 const reference = `ghcr.io/corekraft/leads/frontend@${digest}`;
 const platformSigner = "platform-images-workflow";
-const bothOn = {
-  features: { "app-delivery": true, "app-delivery-bump-checklist": true },
+const checklistOn = {
+  features: { "app-delivery-bump-checklist": true },
 };
 const open: RunResult = { stdout: "OPEN\n", stderr: "", code: 0 };
 const merged: RunResult = { stdout: "MERGED\n", stderr: "", code: 0 };
@@ -77,7 +77,7 @@ test("issues the judge merge command once, and no second time for the same head,
 
   expect(
     await mergeBumpWhenItemsPass(
-      bothOn,
+      checklistOn,
       42,
       checksFor(platformSigner),
       command,
@@ -85,7 +85,7 @@ test("issues the judge merge command once, and no second time for the same head,
   ).toEqual({ verdict: "merged", pullRequest: 42 });
   expect(
     await mergeBumpWhenItemsPass(
-      bothOn,
+      checklistOn,
       42,
       checksFor(platformSigner),
       command,
@@ -102,7 +102,7 @@ test("issues no merge command and names the failed item when one checklist item 
   const command = harnessMergeCommand(runner);
 
   const delivery = await mergeBumpWhenItemsPass(
-    bothOn,
+    checklistOn,
     42,
     checksFor("an-untrusted-signer"),
     command,

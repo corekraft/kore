@@ -1,7 +1,6 @@
 import { featureEnabled, type Environment } from "../config/index.js";
 import type { ChecklistItem, ItemResult } from "./bump-checklist-result.js";
 
-const deliveryFlag = "app-delivery";
 const checklistFlag = "app-delivery-bump-checklist";
 
 export type ChecklistCheck = () => ItemResult | Promise<ItemResult>;
@@ -20,20 +19,13 @@ export type BumpDelivery =
   | { verdict: "merged"; pullRequest: number }
   | { verdict: "refused"; pullRequest: number; reason: string };
 
-function deliveryOn(environment: Pick<Environment, "features">): boolean {
-  return (
-    featureEnabled(environment, deliveryFlag) &&
-    featureEnabled(environment, checklistFlag)
-  );
-}
-
 export async function mergeBumpWhenItemsPass(
   environment: Pick<Environment, "features">,
   pullRequest: number,
   checks: ChecklistChecks,
   command: MergeCommandPort,
 ): Promise<BumpDelivery> {
-  if (!deliveryOn(environment)) {
+  if (!featureEnabled(environment, checklistFlag)) {
     return { verdict: "off" };
   }
   if (await command.isMerged(pullRequest)) {
