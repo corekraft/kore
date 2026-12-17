@@ -13,6 +13,7 @@ vi.mock("node:fs/promises", () => ({
 const root = "/repo";
 const commit = "9f3c2ab";
 const overlay = "infra/environments/nonprod/environment.yaml";
+const GIT = "git";
 
 function runnerShowing(
   text: string,
@@ -122,7 +123,7 @@ test("refuses an overlay at the commit that is not JSON-compatible, naming the f
 });
 
 function gitFailure(stderr: string): CommandError {
-  return new CommandError("git", ["-C", root, "show"], {
+  return new CommandError(GIT, ["-C", root, "show"], {
     stdout: "",
     stderr,
     code: 128,
