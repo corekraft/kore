@@ -150,9 +150,9 @@ test("the units carry names and paths only, no key or secret value", async () =>
   for (const text of [unit, timer, wrapper]) {
     assert.doesNotMatch(text, /AGE-SECRET-KEY|AKIA[0-9A-Z]{12,}|password=/i);
   }
-  assert.match(
+  assert.doesNotMatch(
     unit,
-    /^EnvironmentFile=-\/home\/\{\{ agents_user \}\}\/\.config\/kore\/backup\.env$/m,
-    "backup credentials come from an optional environment file named by path",
+    /EnvironmentFile/,
+    "the unit reads no credential file: backup credentials come from the secrets store, not from a file on disk",
   );
 });
