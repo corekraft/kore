@@ -5,6 +5,7 @@ export {
   removeLocalTrustArtifacts,
   trustIssuer,
 } from "./trust.js";
+export { writeAppSecret } from "./app-secret.js";
 export { applySmtpCredentials, parseSmtpCredentials } from "./smtp-secret.js";
 export {
   activeTokenConsumers,

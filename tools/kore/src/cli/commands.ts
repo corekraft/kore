@@ -9,6 +9,7 @@ import {
 import { opsCommand } from "./commands-ops.js";
 import { policyCommand } from "./commands-policy.js";
 import {
+  appSecretCommand,
   localCommand,
   registryCommand,
   signerCommand,
@@ -84,6 +85,7 @@ export const COMMANDS: ReadonlyMap<string, CommandSpec> = new Map<
   ["n1", { mutations: [], noAction: true, run: n1Command }],
   ["app-images", { mutations: [], noAction: true, run: appImagesCommand }],
   ["images", { mutations: ["lock", "copy-app"], run: imagesCommand }],
+  ["app-secret", { mutations: [], noAction: true, run: appSecretCommand }],
 ]);
 
 export function isMutating(
