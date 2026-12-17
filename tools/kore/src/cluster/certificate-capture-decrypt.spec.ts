@@ -1,12 +1,27 @@
-import { mkdtemp, rm } from "node:fs/promises";
+import { access, constants, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { delimiter, join } from "node:path";
 import { expect, test } from "vitest";
 import { ProcessRunner, type Runner } from "../runtime/index.js";
 import { captureCertificateSecret } from "./certificate-capture.js";
 import { SECRET_FIXTURE_JSON } from "../testing/index.js";
 import { encryptDump } from "./backup-tools.js";
 import type { ObjectStore } from "./backup-s3.js";
+
+const REAL_BINARIES = ["age", "age-keygen"];
+
+async function onPath(name: string): Promise<boolean> {
+  const dirs = (process.env.PATH ?? "").split(delimiter).filter(Boolean);
+  for (const dir of dirs) {
+    try {
+      await access(join(dir, name), constants.X_OK);
+      return true;
+    } catch {
+      continue;
+    }
+  }
+  return false;
+}
 
 async function identityFor(
   runner: Runner,
@@ -22,7 +37,19 @@ async function identityFor(
   return { file, recipient };
 }
 
-test("the uploaded object does not decrypt without the recipient", async () => {
+test("the uploaded object does not decrypt without the recipient", async (context) => {
+  const missing = [];
+  for (const name of REAL_BINARIES) {
+    if (!(await onPath(name))) {
+      missing.push(name);
+    }
+  }
+  if (missing.length > 0) {
+    context.skip(
+      `skipped: ${missing.join(" and ")} is not on the PATH, so the real age proof cannot run here. It runs where age is installed, such as a developer machine or kore-agents.`,
+    );
+    return;
+  }
   const directory = await mkdtemp(join(tmpdir(), "certificate-capture-"));
   try {
     const runner = new ProcessRunner();
