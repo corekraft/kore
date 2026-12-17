@@ -5,7 +5,7 @@ date: 2026-12-17
 last-verified: 2026-12-17
 ---
 
-# ADR 0293: The drill-only identity is a recorded exception to only public recipients on the box
+# ADR 0294: The drill-only identity is a recorded exception to only public recipients on the box
 
 Source: [`infra/plans/19-capability-tiers.md` § Tier 2 queue](../../../../infra/plans/19-capability-tiers.md#tier-2-queue)
 
