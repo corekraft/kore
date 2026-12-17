@@ -1307,4 +1307,9 @@
       "home": "secrets",
       "why": "Application secrets never enter git and reach the platform only through the Secrets product's API.",
     },
+  "0299":
+    {
+      "home": "secrets",
+      "why": "The secrets store root key has two copies, and a read-only KV token replaces the OpenBao static seal key as the recorded exception.",
+    },
 }
