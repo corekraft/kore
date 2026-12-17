@@ -1,7 +1,9 @@
 import {
   componentGatedOff,
+  featureEnabled,
   orderedComponents,
   releaseOwner,
+  serviceListenerSetsFlag,
   type Component,
   type Repository,
 } from "../config/index.js";
@@ -93,7 +95,9 @@ export async function platformStatus(
     result.push(await registryTrustStatus(repository, runner));
     result.push(await imageInventoryStatus(repository, runner));
     result.push(await admissionGateStatus(repository, runner));
-    result.push(...(await hostnameChainStatus(repository, runner)));
+    if (featureEnabled(repository.environment, serviceListenerSetsFlag)) {
+      result.push(...(await hostnameChainStatus(repository, runner)));
+    }
   }
   return result;
 }
