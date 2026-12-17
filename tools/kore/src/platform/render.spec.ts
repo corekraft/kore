@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { beforeEach, expect, test, vi } from "vitest";
 import {
   absolute,
-  componentGatedOff,
+  featureEnabled,
   orderedComponents,
 } from "../config/index.js";
 import {
@@ -25,7 +25,7 @@ import {
 vi.mock("node:fs/promises", () => ({ mkdir: vi.fn(), writeFile: vi.fn() }));
 vi.mock("../config/index.js", () => ({
   absolute: vi.fn(),
-  componentGatedOff: vi.fn(() => false),
+  featureEnabled: vi.fn(() => true),
   orderedComponents: vi.fn(),
 }));
 vi.mock("./helm.js", () => ({
@@ -216,12 +216,15 @@ test("an offline render skips a manifest component, which only a kubectl dry-run
 test("a component whose feature flag is off is neither templated, validated nor written", async () => {
   const gated = fakeComponent({ name: "openbao", featureFlag: "openbao" });
   vi.mocked(orderedComponents).mockReturnValue([gated]);
-  vi.mocked(componentGatedOff).mockReturnValue(true);
+  vi.mocked(featureEnabled).mockReturnValue(false);
   const { runner, run } = fakeRunner();
 
   await platformRender(repository, runner, "rendered");
 
-  expect(componentGatedOff).toHaveBeenCalledWith(repository.environment, gated);
+  expect(featureEnabled).toHaveBeenCalledWith(
+    repository.environment,
+    "openbao",
+  );
   expect(run).not.toHaveBeenCalled();
   expect(writeFile).not.toHaveBeenCalled();
 });
@@ -229,7 +232,7 @@ test("a component whose feature flag is off is neither templated, validated nor 
 test("a component whose feature flag is on is rendered as before", async () => {
   const flagged = fakeComponent({ name: "openbao", featureFlag: "openbao" });
   vi.mocked(orderedComponents).mockReturnValue([flagged]);
-  vi.mocked(componentGatedOff).mockReturnValue(false);
+  vi.mocked(featureEnabled).mockReturnValue(true);
   const { runner, run } = fakeRunner();
 
   await platformRender(repository, runner);

@@ -8,9 +8,9 @@ import {
   orderedComponents,
   type Component,
   type Repository,
-} from "../config/index.js";
-import type { Runner } from "../runtime/index.js";
-import { platformRender } from "./render.js";
+} from "../../src/config/index.js";
+import type { Runner } from "../../src/runtime/index.js";
+import { platformRender } from "../../src/platform/render.js";
 
 const runner: Runner = {
   async run() {
