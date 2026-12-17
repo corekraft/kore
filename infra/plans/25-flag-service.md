@@ -239,7 +239,7 @@ Done when:
 - A test shows the answer for a stopped service, a slow service, a wrong key, a cold start, an unknown flag and a type mismatch.
 - A test shows that a 400, 401, 403 and 404 answer read off at once and drop the stored answer.
 - A test shows that a last good answer ends after 15 minutes.
-- A test shows that a request makes no network call on the request path.
+- A test shows that a read of a known pair makes no network call on the request path. A test shows that the first read of a new pair makes one call, as ADR 0285 says.
 - A test shows that no log line holds the targeting key.
 
 ### Step 7: One Flag On For One Named User, In Local
@@ -311,7 +311,7 @@ After this step the service supports all four stages, and each stage records cou
 - [ ] Write the stage 0 record in the same form. Step 7 posts the first one by hand.
 - [ ] Take the treated set from the service read call. The service keeps no per-user evaluation log.
 - [ ] Apply the three hard rules at any size. A failed first or third rule gives the verdict refuted. The second rule, no data, waits and never gives refuted.
-- [ ] From the percentage stage on, check the sample ratio with an exact binomial test at alpha 0.001. It needs at least 8 expected users in each group.
+- [ ] From the percentage stage on, check the sample ratio with an exact binomial test at alpha 0.001. The test is two-sided, and a p value at or below alpha gives refuted. It needs at least 8 expected users in each group.
 - [ ] Decide stages 1 and 2 by the hard rules and a manual check. An agent reads the platform traces of every treated user and writes "0 bad of n" in the record.
 - [ ] Decide the percentage stage with a statistical test only after a per-user platform source exists. Until then, no flag advances from stage 3 to stage 4. The starting values are alpha 0.05 and these tests:
   - A one-sided sequential test from 30 treated and 30 control users.
@@ -345,11 +345,11 @@ After this step the service runs on kore-nonprod and its tables survive a loss.
 - [ ] Point the loop of `flag app hold-sync` at the service on kore-nonprod. The loop runs on the host `kore-agent-runner`.
 - [ ] Turn on the platform flag `flag-service` on kore-nonprod only through `harness flag activate`, after a recorded live-run outcome.
 - [ ] Turn on `database-backups` for the flag database and point it at a real target. The present target is the placeholder `https://s3.example.com`.
-- [ ] Run one restore proof. The row counts and the last `row_hash` must be equal before and after.
+- [ ] Run one restore drill on kore-nonprod right after the backup turns on, through git and a Job. The drill needs no kubeconfig and no hand step. The row counts and the last `row_hash` must be equal before and after. A drill in local does not cover nonprod.
 - [ ] Keep the dump within the free 10 GB of the account and the owner's ceiling of 1 US dollar each month for the bucket. Ask the owner only if the dump passes either.
 - [ ] Do not wait for `database-role-split`.
 
-Done when: a restore proof on kore-nonprod shows equal row counts and an equal last `row_hash`. No real flag lives on kore-nonprod before this proof.
+Done when: a restore proof on kore-nonprod shows equal row counts and an equal last `row_hash`. No real flag lives on kore-nonprod before this proof. The flag service holds no data that a person needs in nonprod until the operator records this outcome.
 
 ### Step 11: Nonprod Live Proof With A Test User
 

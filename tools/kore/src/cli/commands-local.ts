@@ -23,6 +23,8 @@ import {
 } from "./local-chart-lock.js";
 import { print } from "./output.js";
 
+export { appSecretCommand } from "./commands-app-secret.js";
+
 export async function localCommand(context: CommandContext): Promise<number> {
   const { repository } = context;
   if (context.action === "lock-check") {

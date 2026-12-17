@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 summary: A staged flag has four stages that each last at least 24 hours. A percentage by user hash is not a traffic split, so the canary refusal stands.
 date: 2026-12-16
 last-verified: 2026-12-16

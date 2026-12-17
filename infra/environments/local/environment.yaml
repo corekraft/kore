@@ -78,6 +78,8 @@
       "registry-revert-keep": true,
       "platform-organization-service-apis": true,
       "service-slo-field": false,
+      "service-secrets-field": false,
+      "golden-path-service-env-secrets": false,
       "platform-argocd-delivery": true,
       "undercurrent-delivery": true,
       "suborg-tenancy": false,
