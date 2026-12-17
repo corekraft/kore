@@ -66,7 +66,9 @@ class AppFlags(
         return if (Duration.between(kept.at, current) < LAST_GOOD_FOR) kept.value else OFF
     }
 
-    private data class Answer(val flag: String, val targetingKey: String)
+    private data class Answer(val flag: String, val targetingKey: String) {
+        override fun toString(): String = "Answer(flag=$flag)"
+    }
 
     private class Entry(
         @Volatile var readAt: Instant,
