@@ -8,6 +8,7 @@ import org.springframework.transaction.support.TransactionTemplate
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.json.JsonMapper
 import java.time.Clock
+import java.time.Duration
 import java.time.OffsetDateTime
 import java.time.ZoneOffset
 import java.time.format.DateTimeParseException
@@ -98,9 +99,33 @@ class HoldAll(
                 .update()
             if (call.standing) {
                 writeCeilings(call.since)
+                openPeriod(call)
+            } else if (stored?.standing == true) {
+                endOpenPeriod(checkedAt)
             }
             HoldAllRow(call.standing, call.since, call.reason, checkedAt)
         }
+    }
+
+    private fun openPeriod(call: HoldAllCall) {
+        jdbc.sql(
+            """
+            INSERT INTO hold_all_periods (since, ended_at, source_url)
+            VALUES (:since, NULL, :reason)
+            ON CONFLICT (since) DO NOTHING
+            """.trimIndent(),
+        ).param("since", call.since)
+            .param("reason", call.reason)
+            .update()
+    }
+
+    private fun endOpenPeriod(checkedAt: OffsetDateTime) {
+        jdbc.sql(
+            """
+            UPDATE hold_all_periods SET ended_at = GREATEST(CAST(:checkedAt AS timestamptz), since)
+            WHERE ended_at IS NULL
+            """.trimIndent(),
+        ).param("checkedAt", checkedAt).update()
     }
 
     private fun writeCeilings(since: OffsetDateTime) {
@@ -118,6 +143,23 @@ class HoldAll(
             """.trimIndent(),
         ).param("since", since).update()
     }
+}
+
+fun pausedSeconds(rows: List<Pair<OffsetDateTime, OffsetDateTime?>>, clockStart: OffsetDateTime, now: OffsetDateTime): Long {
+    val intervals = rows
+        .map { (since, endedAt) -> maxOf(since, clockStart) to minOf(now, endedAt ?: now) }
+        .filter { (start, end) -> end.isAfter(start) }
+        .sortedBy { it.first }
+    val merged = mutableListOf<Pair<OffsetDateTime, OffsetDateTime>>()
+    for ((start, end) in intervals) {
+        val last = merged.lastOrNull()
+        if (last != null && !start.isAfter(last.second)) {
+            merged[merged.lastIndex] = last.first to maxOf(last.second, end)
+        } else {
+            merged.add(start to end)
+        }
+    }
+    return merged.sumOf { Duration.between(it.first, it.second).seconds }
 }
 
 @Component

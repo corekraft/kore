@@ -56,6 +56,13 @@ class ChangeLog(private val jdbc: JdbcClient) {
             .optional()
             .orElse(null)
 
+    fun standingHoldOn(app: String, flag: String): PlacedHold? =
+        jdbc.sql("$HOLD_ROWS AND h.app = :app AND h.flag = :flag AND NOT $RELEASED ORDER BY h.id DESC LIMIT 1")
+            .param("app", app)
+            .param("flag", flag)
+            .query { rs, _ -> placedHold(rs) }
+            .optional()
+            .orElse(null)
 
     fun lock() {
         jdbc.sql("SELECT pg_advisory_xact_lock(:lock)").param("lock", CHAIN_LOCK).query().singleRow()

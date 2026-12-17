@@ -1,0 +1,3 @@
+database:
+  storageSize: 1Gi
+  compatibilityVersion: 17
