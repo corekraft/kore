@@ -24,6 +24,8 @@ Each call needs the header `Authorization: Bearer <key>`. Each call that changes
 | `PUT /api/v1/apps/{app}/flags/{flag}/audience`       | `platform-agent`                                     |
 | `POST /api/v1/apps/{app}/flags/{flag}/advance`       | `platform-agent`                                     |
 | `POST /api/v1/apps/{app}/flags/{flag}/return`        | `platform-agent`, `lane-agent`, `operator`           |
+| `POST /api/v1/holds`                                 | `platform-agent`, `lane-agent`, `operator`           |
+| `DELETE /api/v1/holds/{id}`                          | `platform-agent`, `lane-agent`, `operator`, by the release rule below |
 | `PUT /api/v1/hold-all`                               | `hold-mirror`                                        |
 | `POST /ofrep/v1/evaluate/flags/{key}`                | `app`, for its own flags                             |
 
@@ -57,6 +59,13 @@ to use another file.
 
 Flyway makes six tables: `flags`, `audiences`, `changes`, `stage_records`, `holds` and `hold_ceilings`.
 Run `gradle migrate` with the `PG*` variables set. `changes` and `stage_records` only accept inserts.
+
+A flag hold or an app hold is a row of kind `hold` in `changes`, with the flag `*` for a whole app.
+The answer of the hold call names the caller (`placed_by`) and its reason, and its `change_id` is the
+hold id. A release is a row of kind `release` whose `proof` names the hold id. A hold stands while no
+release row names it. The release rule: a `platform-agent` releases a hold that an agent placed,
+a `lane-agent` releases a hold that a `lane-agent` placed, and an `operator` releases any hold.
+A release that breaks the rule gives `ROLE_REFUSED`. An unknown or released hold gives `HOLD_NOT_FOUND`.
 
 `holds` has one row, scope `all`: the start time of the comment (`since`), its link (`source_url`),
 the check time and whether the hold stands. `hold_ceilings` has one row per flag and start time: the
@@ -151,6 +160,7 @@ The skeleton adds these codes. The ADR has no name for them:
 - `SOURCE_IS_FILE` refuses a change to a copy that does not serve.
 - `AUDIENCE_END_INVALID` refuses an end time that is past or more than 30 days away.
 - `KIND_NOT_BUILT` refuses `boolean`.
+- `HOLD_NOT_FOUND` refuses an unknown or released hold id. The ADR has no name for it.
 
 `NO_CONFIRMED_RECORD` covers an incomplete proof and a proof of another digest. The
 field `detail.problem` tells them apart. The inline proof stays until `advance` reads
