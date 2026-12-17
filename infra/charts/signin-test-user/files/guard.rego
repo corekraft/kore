@@ -89,3 +89,17 @@ violation[{"msg": msg}] {
 	input.review.kind.kind == "Memberships"
 	msg := sprintf("Memberships %s is refused in this namespace. The sign-in test user takes no groups, so remove the Memberships object.", [object_name])
 }
+
+provider_requester {
+	"system:serviceaccounts:crossplane-system" == input.review.userInfo.groups[_]
+}
+
+violation[{"msg": msg}] {
+	is_user
+	input.review.operation == "UPDATE"
+	new := object.get(input.review.object, ["metadata", "annotations", "crossplane.io/external-name"], "")
+	old := object.get(input.review.oldObject, ["metadata", "annotations", "crossplane.io/external-name"], "")
+	new != old
+	not provider_requester
+	msg := sprintf("User %s changes the crossplane.io/external-name annotation. Only the provider's service account in crossplane-system writes it, after it creates the user, so remove the change.", [object_name])
+}
