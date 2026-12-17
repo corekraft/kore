@@ -151,7 +151,31 @@ test("an envSecrets key with a . or .. segment fails the render", async () => {
         { env: "LEADS_API_KEY", key: "acme/auth/../billing/leads-api-key" },
       ])}`,
     ),
-  ).rejects.toThrow(/no \. or \.\. segment/);
+  ).rejects.toThrow(/no empty, \. or \.\. segment/);
+});
+
+test("an envSecrets key with a trailing slash fails the render and names the key", async () => {
+  await expect(
+    workloadDocs(
+      "--set-json",
+      `envSecrets=${JSON.stringify([
+        { env: "LEADS_API_KEY", key: "acme/auth/" },
+      ])}`,
+    ),
+  ).rejects.toThrow(/acme\/auth\/.*no empty, \. or \.\. segment/);
+});
+
+test("an envSecrets key with an empty middle segment fails the render and names the key", async () => {
+  await expect(
+    workloadDocs(
+      "--set-json",
+      `envSecrets=${JSON.stringify([
+        { env: "LEADS_API_KEY", key: "acme/auth//leads-api-key" },
+      ])}`,
+    ),
+  ).rejects.toThrow(
+    /acme\/auth\/\/leads-api-key.*no empty, \. or \.\. segment/,
+  );
 });
 
 test("two envSecrets entries whose names differ only in case fail the render and name the environment variable", async () => {
