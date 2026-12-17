@@ -7,7 +7,11 @@ export { checkAttestedRepository } from "./bump-checklist-attested-repository.js
 export { checkDiffScope } from "./bump-checklist-diff-scope.js";
 export { checkDigestNotRejected } from "./bump-checklist-digest-not-rejected.js";
 export { checkFlagsDefaultOff } from "./bump-checklist-flags-default-off.js";
+export { checkRegistryHoldsDigest } from "./bump-checklist-registry-holds-digest.js";
 export { checkSafetyPattern } from "./bump-checklist-safety-pattern.js";
+export { checkSignatureAndAttestations } from "./bump-checklist-signature.js";
+export type { RegistryPort } from "./bump-checklist-registry-holds-digest.js";
+export type { SignaturePort } from "./bump-checklist-signature.js";
 export { checkSignerTrusted } from "./bump-checklist-signer-trusted.js";
 export { checkVersionGreater } from "./bump-checklist-version-greater.js";
 export { runChecklistItem } from "./bump-checklist-run.js";
