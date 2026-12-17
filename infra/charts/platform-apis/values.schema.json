@@ -21,6 +21,10 @@
         }
       }
     },
+    "maintenanceHold": {
+      "description": "Set true by a maintenance run to hold the suborg AppProjects while the rebuild restores the databases. The chart accepts the value now and renders no sync window for it yet. Absent or false, the AppProjects carry no window.",
+      "type": "boolean"
+    },
     "platformOrganizationId": {
       "description": "The platform organization's identifier, passed only while platform-hostname-ownership is on: the Organization's zone defaults to <platformOrganizationId>.<platformDomain>.",
       "type": "string",

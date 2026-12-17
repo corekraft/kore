@@ -18,6 +18,7 @@ import {
   shadowDigestPullRequest,
   readinessFailureSummary,
   uninstallGatedRelease,
+  writeDigestPullRequestFile,
 } from "../platform/index.js";
 import { mutateAction } from "./context.js";
 import type { CommandContext } from "./context.js";
@@ -112,6 +113,15 @@ async function digestPrCommand(context: CommandContext): Promise<number> {
     throw new Error(
       "platform digest-pr needs --tag <vX.Y.Z>, the release whose lock set the body records. To fix: rerun with --tag v1.2.3, the tag of a published release",
     );
+  }
+  if (boolFlag(context.parsed, "write")) {
+    const path = await writeDigestPullRequestFile(
+      context.runner,
+      context.repository,
+      tag,
+    );
+    print({ written: path }, context.json);
+    return 0;
   }
   print(
     await shadowDigestPullRequest(context.runner, context.repository, tag),
