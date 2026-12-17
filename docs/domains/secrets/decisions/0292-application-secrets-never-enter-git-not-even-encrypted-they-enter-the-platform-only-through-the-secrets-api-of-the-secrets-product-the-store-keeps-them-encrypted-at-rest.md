@@ -29,8 +29,16 @@ The owner decided on 2026-12-17 that the k3s key and the OpenBao unseal key on d
 ### Platform secrets
 
 - This ADR amends [The Sealed Secrets controller seals the backup write key and the DNS-01 token for nonprod and prod](../../../decisions/0272-the-sealed-secrets-controller-seals-the-backup-write-key-and-the-dns-01-token-for-nonprod-and-prod.md) for application secrets only. It does not change that route for platform secrets.
-- This ADR does not move platform secrets to the API. The two sops documents in git, `infra/environments/nonprod/secrets/cloudflare-acme-dns01.enc.yaml` and `infra/environments/prod/secrets/cloudflare-acme-dns01.enc.yaml`, stay where they are.
-- Those two documents hold encrypted secret values outside the store. The principle [Secrets live only in the secrets store](../../../principles/platform/secrets-live-in-the-store.md) allows no such value. This ADR records them as a proposed time-bound exception: they stay in git until the owner sets a move date. The owner names that date when accepting this ADR. Until then, no further encrypted platform secret enters git.
+- This ADR does not move platform secrets to the API. The sops documents in git that it lists below stay where they are.
+- The principle [Secrets live only in the secrets store](../../../principles/platform/secrets-live-in-the-store.md) allows no encrypted secret value outside the store. The encrypted documents in git that the sops rules in `.sops.yaml` cover are these, and this ADR records each one as a proposed time-bound exception:
+  - `infra/environments/nonprod/secrets/cloudflare-acme-dns01.enc.yaml`
+  - `infra/environments/prod/secrets/cloudflare-acme-dns01.enc.yaml`
+  - `infra/environments/vps/secrets/backup-write.enc.yaml`
+  - `infra/environments/vps/secrets/cloudflare-acme-dns01.enc.yaml`
+  - `infra/environments/vps/secrets/cloudflare-external-dns.enc.yaml`
+  - `infra/environments/vps/controller-secrets/backup-write-read.enc.yaml`
+  - `infra/environments/local/secrets/sops-canary.enc.yaml`
+- Each stays in git until the owner sets its move date. The owner names the dates when accepting this ADR. Until then, no further encrypted platform secret enters git.
 - Until the owner accepts this ADR, no new encrypted secret enters git. This includes platform secrets. After acceptance, platform secrets keep the route of the amended ADR.
 
 ### Releases that need a secret
@@ -59,15 +67,15 @@ The owner decided on 2026-12-17 that the k3s key and the OpenBao unseal key on d
 
 - Application secrets have one place to rest, the store. Git and the artifact hold references only.
 - Plain values in a Helm release are a named exception, not a default. Third-party charts that need one are listed in the open questions.
-- [The OpenBao static seal key is a recorded exception to no plaintext on disk](0168-the-openbao-static-seal-key-is-a-recorded-exception-to-no-plaintext-on-disk.md) and [The k3s on-disk Secrets key is a second recorded exception to no plaintext on disk](0261-the-k3s-on-disk-secrets-key-is-a-second-recorded-exception-to-no-plaintext-on-disk.md) stay the only recorded plaintext-on-disk exceptions. This ADR adds one proposed exception, the off-box recovery credential. It also records the two platform sops documents in git as a proposed time-bound exception. Neither is accepted until the owner accepts this ADR.
+- [The OpenBao static seal key is a recorded exception to no plaintext on disk](0168-the-openbao-static-seal-key-is-a-recorded-exception-to-no-plaintext-on-disk.md) and [The k3s on-disk Secrets key is a second recorded exception to no plaintext on disk](0261-the-k3s-on-disk-secrets-key-is-a-second-recorded-exception-to-no-plaintext-on-disk.md) stay the only recorded plaintext-on-disk exceptions. This ADR adds one proposed exception, the off-box recovery credential. It also records the seven encrypted sops documents in git, listed under platform secrets, as a proposed time-bound exception. Neither is accepted until the owner accepts this ADR.
 - [Application secrets come from OpenBao, behind the platform secrets contract, one path per suborg](0167-application-secrets-come-from-openbao-behind-the-platform-secrets-contract-one-path-per-suborg.md) stays in force on vps until the decision brief settles the backend. This ADR does not change it.
 - Work that adds an encrypted application secret to git waits for the owner's acceptance of this ADR.
 
 ## Open questions
 
 - Store backend. The brief that picks the backend is still to be written.
-- Platform secrets. Do the two `cloudflare-acme-dns01.enc.yaml` documents move to the API once it exists? Git holds them today. This ADR says do not move them now.
+- Platform secrets. Do the platform sops documents listed under platform secrets move to the API once it exists? Git holds them today. This ADR says do not move them now.
 - Third-party charts. Some take only a plain value in their values. This ADR lists no fix for them. A separate brief lists each such chart.
 - Recovery location. The owner confirms or replaces the proposed off-box option, and names the rotation of that exception.
-- Move date for the two platform sops documents. The owner sets it when accepting this ADR. The time-bound exception has no date until then.
+- Move date for each platform sops document listed under platform secrets. The owner sets each date when accepting this ADR. Each time-bound exception has no date until then.
 - Acceptance. This ADR stays proposed until the owner accepts it.
