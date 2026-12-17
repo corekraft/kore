@@ -994,7 +994,8 @@
       {
         "name": "observability-record-filter",
         "kind": "feature",
-        "applies": ["nonprod", "prod"]
+        "applies": ["nonprod", "prod"],
+        "requires": ["app-env-record-filter"]
       },
       {
         "name": "app-host-platform-organization",
