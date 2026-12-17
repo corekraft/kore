@@ -94,6 +94,7 @@ export const vpsAppliedFlags = [
   "platform-rollout-apply",
   "platform-rollout-shadow",
   "platform-rollout-remove",
+  "platform-up-version-fence",
   "registry-tailnet-forward",
   "image-copy",
   "canary-prober",

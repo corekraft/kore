@@ -628,6 +628,11 @@
         "applies": ["local", "vps", "managed-example"]
       },
       {
+        "name": "platform-up-version-fence",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
+      },
+      {
         "name": "registry-tailnet-forward",
         "kind": "environment",
         "applies": ["vps", "managed-example"],
