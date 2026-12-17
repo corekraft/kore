@@ -26,7 +26,7 @@ CREATE INDEX stage_records_by_flag ON stage_records (app, flag, id);
 CREATE FUNCTION refuse_append_only_edit() RETURNS trigger
     LANGUAGE plpgsql AS $$
 BEGIN
-    RAISE EXCEPTION '% only accepts inserts: % is refused', TG_TABLE_NAME, TG_OP USING ERRCODE = 'restrict_violation';
+    RAISE EXCEPTION '% only accepts inserts: % is refused. Insert a new row to record a change.', TG_TABLE_NAME, TG_OP USING ERRCODE = 'restrict_violation';
 END;
 $$;
 

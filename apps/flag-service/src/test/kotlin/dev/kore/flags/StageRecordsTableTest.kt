@@ -18,7 +18,10 @@ class StageRecordsTableTest : ApiTest() {
             val error = assertThrows(Exception::class.java) { jdbc.sql(sql).update() }
             assertEquals(
                 true,
-                generateSequence<Throwable>(error) { it.cause }.any { it.message.orEmpty().contains("stage_records only accepts inserts") },
+                generateSequence<Throwable>(error) { it.cause }.any {
+                    it.message.orEmpty().contains("stage_records only accepts inserts") &&
+                        it.message.orEmpty().contains("Insert a new row to record a change.")
+                },
                 sql,
             )
         }
