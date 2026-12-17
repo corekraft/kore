@@ -465,7 +465,7 @@ class FlagService(
         if (counted >= MAX_STAGE_SECONDS) {
             throw ApiException(
                 HttpStatus.UNPROCESSABLE_ENTITY, "STAGE_TOO_LONG",
-                "Stage ${state.stage} of the flag ${state.app}/${state.flag} counted $counted seconds, which is 7 days or more. The flag owner role decides: return the flag, or retry the stage.",
+                "Stage ${state.stage} of the flag ${state.app}/${state.flag} counted $counted seconds, which is 7 days or more. The flag owner role decides whether to return the flag: send POST /api/v1/apps/${state.app}/flags/${state.flag}/return with a reason.",
                 detail = mapOf(
                     "stage" to state.stage,
                     "clock_starts_at" to clockStart.toInstant().toString(),

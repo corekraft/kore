@@ -81,6 +81,16 @@ class StageTooLongTest : ApiTest() {
     }
 
     @Test
+    fun `the refusal names the return call that the flag owner can send`() {
+        startStageAgo(WEEK)
+
+        val message = advance("screen", 2).json().path("message").stringValue()
+
+        assertTrue(message.contains("POST /api/v1/apps/$app/flags/screen/return"))
+        assertFalse(message.contains("retry"))
+    }
+
+    @Test
     fun `counted seconds reach 7 days and stay under 7 days and 10 seconds, and retry is false`() {
         startStageAgo(WEEK)
 
