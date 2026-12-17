@@ -17,6 +17,29 @@ data class StageRecord(
     val controlUsers: Int,
     val controlBadUsers: Int,
 ) {
+    fun refuseAgainst(flag: FlagState) {
+        if (stage > FlagService.MAX_STAGE) {
+            refuse(
+                "STAGE_WRONG",
+                "The flag $app/$flag has no stage $stage. This service version records stages 0 to ${FlagService.MAX_STAGE} only. Post the record for one of those stages.",
+                mapOf("stage" to stage, "last_stage" to FlagService.MAX_STAGE),
+            )
+        }
+        if (digest != flag.digest) {
+            refuse(
+                "DIGEST_WRONG",
+                "The record digest $digest is not the digest ${flag.digest} of the flag. Post the record with the digest of the flag, which GET returns.",
+                mapOf("digest" to digest, "flag_digest" to flag.digest),
+            )
+        }
+    }
+
+    private fun refuse(reason: String, message: String, detail: Map<String, Any?>): Nothing =
+        throw ApiException(
+            HttpStatus.UNPROCESSABLE_ENTITY, "STAGE_RECORD_REFUSED", message,
+            detail = mapOf("reason" to reason) + detail,
+        )
+
     fun view(id: Long, recordedAt: OffsetDateTime): Map<String, Any?> =
         linkedMapOf(
             "id" to id,
@@ -102,9 +125,17 @@ data class StageRecord(
 }
 
 @Component
-class StageRecordStore(private val jdbc: JdbcClient) {
-    fun insert(record: StageRecord, recordedAt: OffsetDateTime): Long =
-        jdbc.sql(
+class StageRecordStore(private val jdbc: JdbcClient, private val flags: FlagStore) {
+    fun insert(record: StageRecord, recordedAt: OffsetDateTime): Long {
+        val flag =
+            flags.find(record.app, record.flag)
+                ?: throw ApiException(
+                    HttpStatus.NOT_FOUND, "FLAG_NOT_FOUND",
+                    "The flag ${record.app}/${record.flag} is not declared. Declare it with PUT /api/v1/apps/${record.app}/flags/${record.flag}.",
+                    detail = mapOf("app" to record.app, "flag" to record.flag),
+                )
+        record.refuseAgainst(flag)
+        return jdbc.sql(
             """
             INSERT INTO stage_records (app, flag, stage, digest, verdict, treated_users, treated_bad_users, control_users, control_bad_users, recorded_at)
             VALUES (:app, :flag, :stage, :digest, :verdict, :treatedUsers, :treatedBadUsers, :controlUsers, :controlBadUsers, :recordedAt)
@@ -123,4 +154,5 @@ class StageRecordStore(private val jdbc: JdbcClient) {
             .param("recordedAt", recordedAt)
             .query(Long::class.java)
             .single()
+    }
 }
