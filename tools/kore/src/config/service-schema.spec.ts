@@ -80,6 +80,25 @@ test("with service-slo-field on, the render sets the flag on", async () => {
   );
 });
 
+test("with service-secrets-field on, the render sets the flag on, and off by default", async () => {
+  const off = fakeRunner();
+  await serviceSpecSchema(input(off.runner));
+  expect(off.run).toHaveBeenCalledWith(
+    "helm",
+    expect.arrayContaining(["features.service-secrets-field=false"]),
+    expect.anything(),
+  );
+  const on = fakeRunner();
+  await serviceSpecSchema(
+    input(on.runner, { features: { "service-secrets-field": true } }),
+  );
+  expect(on.run).toHaveBeenCalledWith(
+    "helm",
+    expect.arrayContaining(["features.service-secrets-field=true"]),
+    expect.anything(),
+  );
+});
+
 test("yq reads the schema from the helm render, not from the template file", async () => {
   const { run, runner } = fakeRunner();
   await serviceSpecSchema(input(runner));
