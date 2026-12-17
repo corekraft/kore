@@ -247,7 +247,7 @@
       }
     },
     {
-      "files": ["src/platform/bootstrap.ts"],
+      "files": ["src/platform/bootstrap.ts", "src/platform/status.ts"],
       "rules": {
         "import/max-dependencies": ["error", { "max": 9 }]
       }
