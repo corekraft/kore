@@ -11,9 +11,11 @@ describe("cockpit barrel", () => {
       "findSecrets",
       "gitLogAt",
       "postUptimeOf",
+      "publishInputOf",
       "publishOf",
       "readPlan",
       "sinceDate",
+      "tilesCheckOf",
     ]);
   });
 
