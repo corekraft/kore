@@ -2,7 +2,6 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import {
   absolute,
-  canaryClaim,
   componentGatedOff,
   orderedComponents,
   type Component,
@@ -116,7 +115,7 @@ async function validateRendered(
   );
 }
 
-const flagDarkComponents = new Set<string>([canaryClaim.component]);
+const flagDarkComponents = new Set<string>(["kore-platform-canary"]);
 
 function omittedFromRender(
   repository: Repository,
