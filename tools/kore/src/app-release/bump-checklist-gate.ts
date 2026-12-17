@@ -7,6 +7,12 @@ export interface BumpGateRefusal {
   message: string;
 }
 
+export function checklistItemsOn(
+  environment: Pick<Environment, "features">,
+): boolean {
+  return featureEnabled(environment, "app-delivery-bump-checklist");
+}
+
 export function gateBumpChecklist(
   environment: Pick<Environment, "features">,
 ): BumpGateRefusal | undefined {
