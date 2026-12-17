@@ -212,7 +212,7 @@ test("mise installs only the tools the checks need", () => {
   const text = check();
   assert.match(
     text,
-    /install_args: node npm opa gator helm promtool opentofu ast-grep$/m,
+    /install_args: node npm opa gator helm promtool opentofu ast-grep age$/m,
   );
   assert.match(
     text,

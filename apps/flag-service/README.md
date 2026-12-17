@@ -177,7 +177,7 @@ Each limit has a ticket.
 The refusal codes of [Feature flagging is a service with an API and database tables](../../docs/domains/app-flags/decisions/0291-feature-flagging-is-a-service-with-an-api-and-database-tables.md)
 keep their names: `ROLE_REFUSED`, `REVISION_MISMATCH`, `FLAG_EXPIRED`, `STAGE_NOT_NEXT`,
 `HOLD_FLAG`, `HOLD_APP`, `HOLD_UNKNOWN`, `NO_CONFIRMED_RECORD`, `SOURCE_REFUSED`,
-`STAGE_TOO_SHORT`, `AUDIENCE_INCOMPLETE` and `RETURN_NOT_BACK`.
+`STAGE_TOO_SHORT`, `STAGE_TOO_LONG`, `AUDIENCE_INCOMPLETE` and `RETURN_NOT_BACK`.
 
 The skeleton adds these codes. The ADR has no name for them:
 

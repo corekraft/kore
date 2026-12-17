@@ -7,6 +7,7 @@ import tools.jackson.databind.JsonNode
 import tools.jackson.databind.json.JsonMapper
 import tools.jackson.databind.node.ObjectNode
 import java.time.Clock
+import java.time.Duration
 import java.time.LocalDate
 import java.time.OffsetDateTime
 import java.time.format.DateTimeParseException
@@ -329,6 +330,7 @@ class FlagService(
                 )
             }
             requireStageRun(state, now)
+            requireStageNotTooLong(state, now)
             val audience = store.liveAudienceCount(app, flag, now)
             if (audience == 0) {
                 throw ApiException(
@@ -456,6 +458,25 @@ class FlagService(
         }
     }
 
+    private fun requireStageNotTooLong(state: FlagState, now: OffsetDateTime) {
+        val clockStart = state.stageClockStartsAt ?: return
+        val paused = pausedSeconds(store.holdPeriods(clockStart, now), clockStart, now)
+        val counted = Duration.between(clockStart, now).seconds - paused
+        if (counted >= MAX_STAGE_SECONDS) {
+            throw ApiException(
+                HttpStatus.UNPROCESSABLE_ENTITY, "STAGE_TOO_LONG",
+                "Stage ${state.stage} of the flag ${state.app}/${state.flag} counted $counted seconds, which is 7 days or more. The flag owner role decides whether to return the flag: send POST /api/v1/apps/${state.app}/flags/${state.flag}/return with a reason.",
+                detail = mapOf(
+                    "stage" to state.stage,
+                    "clock_starts_at" to clockStart.toInstant().toString(),
+                    "counted_seconds" to counted,
+                    "paused_seconds" to paused,
+                    "limit_seconds" to MAX_STAGE_SECONDS,
+                ),
+            )
+        }
+    }
+
     private fun requireRevision(state: FlagState, base: Long) {
         if (state.revision != base) {
             throw ApiException(
@@ -489,6 +510,7 @@ class FlagService(
         const val READ_LAG_SECONDS = 30L
         const val MAX_AUDIENCE_DAYS = 30L
         const val MIN_STAGE_HOURS = 24L
+        const val MAX_STAGE_SECONDS = 604800L
         const val MAX_STAGE = 1
     }
 
