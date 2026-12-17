@@ -105,6 +105,7 @@ export const vpsAppliedFlags = [
   "host-update-shadow",
   "image-scan-report",
   "mirror-legacy-signature",
+  "config-delivery-composer",
 ];
 
 export async function withFeatures(
