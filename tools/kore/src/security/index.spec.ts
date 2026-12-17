@@ -1,5 +1,9 @@
 import { expect, test, vi } from "vitest";
 import * as security from "./index.js";
+import {
+  assertCurrentCertificate,
+  controllerCertificatePath,
+} from "./app-secret-certificate.js";
 import { syncLocalSecrets } from "./secrets.js";
 import { applySmtpCredentials, parseSmtpCredentials } from "./smtp-secret.js";
 import { ensureLocalCaTrust, loadLocalCa } from "./local-ca-trust.js";
@@ -21,16 +25,18 @@ vi.mock("./smtp-secret.js");
 vi.mock("./trust.js");
 vi.mock("./cloudflare-token.js");
 
-test("the security barrel exposes exactly the local secret sync, local trust, local CA distribution and local CA read entry points, the SMTP credential entry points, the Cloudflare token entry points, and the backup copy stub", () => {
+test("the security barrel exposes exactly the local secret sync, local trust, local CA distribution and local CA read entry points, the SMTP credential entry points, the Cloudflare token entry points, and the backup copy stub, and the controller certificate check", () => {
   expect(Object.keys(security).sort()).toEqual([
     "activeTokenConsumers",
     "applyBackupCredential",
     "applyCloudflareTokens",
     "applySmtpCredentials",
+    "assertCurrentCertificate",
     "backupCopyDocuments",
     "backupWriteCredentials",
     "cloudflareTokenChecksumAnnotation",
     "cloudflareTokenSecretName",
+    "controllerCertificatePath",
     "ensureGatewayNamespace",
     "ensureLocalCaTrust",
     "installLocalTrust",
@@ -53,4 +59,6 @@ test("the security barrel exposes exactly the local secret sync, local trust, lo
   expect(security.installLocalTrust).toBe(installLocalTrust);
   expect(security.removeLocalTrustArtifacts).toBe(removeLocalTrustArtifacts);
   expect(security.trustIssuer).toBe(trustIssuer);
+  expect(security.assertCurrentCertificate).toBe(assertCurrentCertificate);
+  expect(security.controllerCertificatePath).toBe(controllerCertificatePath);
 });
