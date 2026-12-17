@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 summary: A live run on kore-nonprod clears stage 1 on kore-nonprod only. It never clears a stage in kore-prod or a later stage.
 date: 2026-12-16
 last-verified: 2026-12-16

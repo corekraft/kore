@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 summary: Anyone may hold a staged flag. The flag service refuses an advance while a hold or hold all stands. While hold all stands, an agent may turn a feature off and back on up to the stage it had when the hold began.
 date: 2026-12-16
 last-verified: 2026-12-16

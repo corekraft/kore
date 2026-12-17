@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 summary: A flag service, its own app, holds each app flag's state, stages, holds and history in Postgres tables and answers through an API and OFREP. The state no longer lives in a git file.
 date: 2026-12-16
 last-verified: 2026-12-16

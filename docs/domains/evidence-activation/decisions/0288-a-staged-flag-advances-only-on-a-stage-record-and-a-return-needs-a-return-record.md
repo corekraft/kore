@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 summary: Each stage records counts from platform evidence in the flag service. The service refuses an advance without a confirmed record. An inconclusive comparison waits. A refuted verdict opens a return notice, and a return needs a return record. Production repeats the stages on its own records.
 date: 2026-12-16
 last-verified: 2026-12-16
