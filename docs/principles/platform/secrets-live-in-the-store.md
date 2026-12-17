@@ -42,6 +42,7 @@ are:
   - The SeaweedFS S3 write identity on kore-vps.
 - [The drill-only identity is a recorded exception to only public recipients on the box](../../domains/data-protection/decisions/0294-the-drill-only-identity-is-a-recorded-exception-to-only-public-recipients-on-the-box.md)
 - [The drill S3 read identity is a recorded exception to secrets living only in the store](../../domains/data-protection/decisions/0302-the-drill-s3-read-identity-is-a-recorded-exception-to-secrets-living-only-in-the-store.md)
+- [The captured certificate Secret is a recorded exception to secrets living only in the store](../../domains/data-protection/decisions/0303-the-captured-certificate-secret-is-a-recorded-exception-to-secrets-living-only-in-the-store.md)
 
 _Enforced: `secret-path`, `sops-plaintext`._
 
