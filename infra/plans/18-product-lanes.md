@@ -1,5 +1,5 @@
 ---
-status: active
+status: done
 summary: Accepted 2026-11-28. Reorganise the factory into one lane per product built on capabilities, competing by computed priority; two-way-door changes merge without the owner and gather outcomes, and only one-way doors reach the owner as researched, challenged briefs; live proofs run on kore-vps, top cross-domain products first; every pull request carries evidence; each domain carries its own charter, glossary and ADRs.
 last-verified: 2026-11-29
 ---
@@ -172,13 +172,13 @@ draft becomes `docs/domains/context-map.md` in Step 4.
 
 ### Cross-domain products
 
-| Product                          | End-to-end result                                                         | Needs domains         | Own items              |
-| -------------------------------- | ------------------------------------------------------------------------- | --------------------- | ---------------------- |
-| Ship an app from push to flag-on | A real app goes from signed candidate to a platform-activated flag on vps | 1, 2, 3, 4, 5, 10, 11 | 1588, 1580, 1581, 1534 |
-| A suborg is a safe sandbox       | Two suborgs isolated in network, secrets and images; clean teardown       | 1, 6, 7, 12           | 1559, 1603             |
-| Host maintenance with no hand    | A reboot in the window brings every release back to Ready                 | 8, 9                  | 1545, 1539, 1540       |
-| Rebuild the box                  | The box is rebuilt from git, GHCR and backups ([The box is rebuilt from git, GHCR and backups under a recovery hold](../../docs/decisions/0156-the-box-is-rebuilt-from-git-ghcr-and-backups-under-a-recovery-hold.md))                  | 1, 8, 11              | 1662, 1672             |
-| Names serve on vps               | Internal and public names served end to end                               | 8, 12, 13             | 1648, 1651             |
+| Product                          | End-to-end result                                                                                                                                                                                                      | Needs domains         | Own items              |
+| -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------- | ---------------------- |
+| Ship an app from push to flag-on | A real app goes from signed candidate to a platform-activated flag on vps                                                                                                                                              | 1, 2, 3, 4, 5, 10, 11 | 1588, 1580, 1581, 1534 |
+| A suborg is a safe sandbox       | Two suborgs isolated in network, secrets and images; clean teardown                                                                                                                                                    | 1, 6, 7, 12           | 1559, 1603             |
+| Host maintenance with no hand    | A reboot in the window brings every release back to Ready                                                                                                                                                              | 8, 9                  | 1545, 1539, 1540       |
+| Rebuild the box                  | The box is rebuilt from git, GHCR and backups ([The box is rebuilt from git, GHCR and backups under a recovery hold](../../docs/decisions/0156-the-box-is-rebuilt-from-git-ghcr-and-backups-under-a-recovery-hold.md)) | 1, 8, 11              | 1662, 1672             |
+| Names serve on vps               | Internal and public names served end to end                                                                                                                                                                            | 8, 12, 13             | 1648, 1651             |
 
 ### What the map found
 

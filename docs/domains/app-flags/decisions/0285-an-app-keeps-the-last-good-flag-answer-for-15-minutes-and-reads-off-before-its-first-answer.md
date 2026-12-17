@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 summary: An app keeps each last good answer of the flag service in memory for 15 minutes at most. After that, and before the first good answer, a flag reads off.
 date: 2026-12-16
 last-verified: 2026-12-16

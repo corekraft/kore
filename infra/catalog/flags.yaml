@@ -116,6 +116,18 @@
         "requires": ["platform-organization-service-apis"]
       },
       {
+        "name": "service-secrets-field",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example"],
+        "requires": ["platform-organization-service-apis"]
+      },
+      {
+        "name": "golden-path-service-env-secrets",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example"],
+        "requires": ["service-secrets-field"]
+      },
+      {
         "name": "platform-argocd-delivery",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
@@ -1001,6 +1013,11 @@
         "kind": "feature",
         "applies": ["nonprod", "prod"],
         "requires": ["app-env-record-filter"]
+      },
+      {
+        "name": "applied-revision-header",
+        "kind": "feature",
+        "applies": ["nonprod", "prod"]
       },
       {
         "name": "app-host-platform-organization",
