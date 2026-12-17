@@ -85,6 +85,9 @@ function report(deps: CliDeps, outcome: Outcome): number {
     }
     return 1;
   }
+  for (const line of outcome.stderr ?? []) {
+    deps.stderr(line);
+  }
   deps.stdout(outcome.stdout);
   return 0;
 }

@@ -2,6 +2,7 @@ import type { FileSystem } from "../runtime/index.js";
 import { PlanBlockError, type PlanBlockInput } from "./plan-block.js";
 import { readPlanCatalog, serviceNamesOf } from "./plan-catalog.js";
 import { postSnapshotOf, requestOidcTokenOf, type Fetch } from "./ingest.js";
+import { sizeLinesOf } from "./post-size.js";
 import {
   buildSnapshot,
   SnapshotRefusal,
@@ -11,7 +12,8 @@ import {
 export type PlanInput = PlanBlockInput;
 
 export type Outcome =
-  { ok: true; stdout: string } | { ok: false; stderr: string[] };
+  | { ok: true; stdout: string; stderr?: string[] }
+  | { ok: false; stderr: string[] };
 
 const PRINTED_NOTICE =
   "No snapshot is printed; remove it from the plan and run the command again.";
@@ -149,10 +151,11 @@ export async function publishOf(
   if (!token.ok) {
     return { ok: false, stderr: [`${token.problem}\n`] };
   }
+  const body = JSON.stringify(snapshot);
   const posted = await postSnapshotOf({
     url,
     token: token.token,
-    body: JSON.stringify(snapshot),
+    body,
     fetch,
   });
   if (!posted.ok) {
@@ -162,5 +165,6 @@ export async function publishOf(
   return {
     ok: true,
     stdout: `Posted the snapshot of ${count} service${count === 1 ? "" : "s"} to Undercurrent (status ${posted.status}).\n`,
+    stderr: sizeLinesOf(body),
   };
 }
