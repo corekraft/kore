@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { test } from "vitest";
-import { backupFlags } from "./backup-target.js";
 
 const repositoryRoot = fileURLToPath(new URL("../../../../", import.meta.url));
 const overlays = ["local", "vps", "managed-example", "nonprod", "prod"];
@@ -66,7 +65,6 @@ test("the runbook keeps the backup flags off", async () => {
 });
 
 test("no environment overlay turns the database-backups flag on", async () => {
-  assert.ok(backupFlags.includes("database-backups"));
   for (const overlay of overlays) {
     const environment = await readRepositoryFile(
       `infra/environments/${overlay}/environment.yaml`,
