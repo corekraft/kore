@@ -15,9 +15,6 @@ vi.mock("./database-backup.js", () => ({
   backedUpDatabases: vi.fn(),
   platformOwnedDatabases: [],
 }));
-vi.mock("./keycloak-operator-probe.js", () => ({
-  keycloakOperatorProbeHelmArgs: vi.fn(),
-}));
 vi.mock("./prometheus-memory.js", () => ({
   prometheusPortalHelmArgs: vi.fn(),
 }));
@@ -210,6 +207,7 @@ const entryPoints = [
   "localImageReuseFlag",
   "localSigner",
   "managedCluster",
+  "managedEmptyTargetCheckFlag",
   "memoryMiB",
   "migrationWaitsForReleaseFlag",
   "missingRunTimeValues",
