@@ -848,6 +848,19 @@
           ["statefulset/keycloak", "organization.platform.kore.dev/platform"]
       },
       {
+        "name": "kore-platform-canary",
+        "phase": "configuration",
+        "namespace": "backup-canary",
+        "kind": "local-chart",
+        "chart": "infra/charts/platform-canary",
+        "version": "local",
+        "featureFlag": "database-backups",
+        "ownsCRDs": [],
+        "dependencies": ["kore-postgresql-api", "kore-crossplane-functions"],
+        "timeout": "5m",
+        "readiness": ["postgresqlinstance.platform.kore.dev/canary-db"]
+      },
+      {
         "name": "kore-service-observability",
         "phase": "configuration",
         "namespace": "observability",

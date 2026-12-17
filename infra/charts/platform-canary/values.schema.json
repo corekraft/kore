@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "required": ["database"],
+  "additionalProperties": false,
+  "properties": {
+    "database": {
+      "type": "object",
+      "required": ["storageSize", "compatibilityVersion"],
+      "additionalProperties": false,
+      "properties": {
+        "storageSize": {
+          "type": "string",
+          "minLength": 1
+        },
+        "compatibilityVersion": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    }
+  }
+}
