@@ -15,3 +15,7 @@ management:
 flag-service:
   roles-file: classpath:roles.yaml
   hold-gate: closed
+  keycloak-tokens:
+    enabled: false
+    issuer: ""
+    jwk-set-uri: ""
