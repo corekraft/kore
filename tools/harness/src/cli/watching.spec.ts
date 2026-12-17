@@ -5,9 +5,9 @@ import { records } from "./records.js";
 import { watching } from "./watching.js";
 
 describe("watching reaches the cockpit and canary commands through the records domain", () => {
-  it("serves the cockpit publish command under the cockpit domain", () => {
+  it("serves the cockpit publish and uptime commands under the cockpit domain", () => {
     expect(records.cockpit).toBe(cockpitCommands);
-    expect(Object.keys(records.cockpit ?? {})).toEqual(["publish"]);
+    expect(Object.keys(records.cockpit ?? {})).toEqual(["publish", "uptime"]);
   });
 
   it("keeps the canary report reachable under its own domain after the move", () => {
