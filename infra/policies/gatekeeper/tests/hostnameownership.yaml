@@ -73,8 +73,8 @@ tests:
         inventory: [objects/host-ns-platform.yaml]
         assertions: [{ violations: 1, message: outside }]
   - name: hostname-ownership-listener-sets
-    template: ../../../charts/kore-hostname-ownership-templates/templates/korehostnameownership.yaml
-    constraint: ../../../charts/kore-hostname-ownership-listener-sets/templates/korehostnameownership.yaml
+    template: ../../../charts/kore-hostname-ownership-listener-sets-templates/templates/korelistenersethostnameownership.yaml
+    constraint: ../../../charts/kore-hostname-ownership-listener-sets/templates/korelistenersethostnameownership.yaml
     cases:
       - name: admits-tlsroute-in-owning-zone
         object: objects/host-tlsroute-allowed.yaml

@@ -18,20 +18,11 @@ spec:
         # parameter; an organization with no object or no zone owns no host. No route
         # in another namespace may claim it. Dryrun until the audit is clean (ADR 0017).
         org_label := "platform.kore.dev/organization"
-        claim := input.review.object
-        claim_ns := claim.metadata.namespace
-        hosts := hostnames_of(claim)
-        hostnames_of(obj) = hs {
-          obj.kind == "ListenerSet"
-          hs := [h | h := obj.spec.listeners[_].hostname]
-        } else = hs {
-          obj.kind == "Certificate"
-          hs := object.get(obj.spec, "dnsNames", [])
-        } else = hs {
-          hs := object.get(obj.spec, "hostnames", [])
-        }
+        route := input.review.object
+        route_ns := route.metadata.namespace
+        hosts := object.get(route.spec, "hostnames", [])
         owner := org {
-          org := data.inventory.cluster["v1"]["Namespace"][claim_ns].metadata.labels[org_label]
+          org := data.inventory.cluster["v1"]["Namespace"][route_ns].metadata.labels[org_label]
         }
         organization := data.inventory.cluster["platform.kore.dev/v1alpha1"]["Organization"][owner]
         # A host must be a strict subdomain of the organization's zone. A
@@ -41,25 +32,21 @@ spec:
           zone := organization.spec.zone
           endswith(host, concat("", [".", zone]))
         }
-        inside_zone(host) {
-          zone := organization.spec.internalZone
-          endswith(host, concat("", [".", zone]))
-        }
         violation[{"msg": msg}] {
           host := hosts[_]
           not owner
-          msg := sprintf("%s %s/%s names no owning organization: namespace %s has no %s label, so hostname %s cannot be checked", [claim.kind, claim_ns, claim.metadata.name, claim_ns, org_label, host])
+          msg := sprintf("HTTPRoute %s/%s names no owning organization: namespace %s has no %s label, so hostname %s cannot be checked", [route_ns, route.metadata.name, route_ns, org_label, host])
         }
         violation[{"msg": msg}] {
           host := hosts[_]
           owner
           not inside_zone(host)
-          msg := sprintf("hostname %s is outside the zones of organization %s: %s %s/%s", [host, owner, claim.kind, claim_ns, claim.metadata.name])
+          msg := sprintf("hostname %s is outside the zone of organization %s: HTTPRoute %s/%s", [host, owner, route_ns, route.metadata.name])
         }
         violation[{"msg": msg}] {
           host := hosts[_]
-          other := data.inventory.namespace[ns][_][_][_]
-          ns != claim_ns
-          host in hostnames_of(other)
-          msg := sprintf("hostname %s is already claimed by %s %s/%s", [host, other.kind, ns, other.metadata.name])
+          other := data.inventory.namespace[ns]["gateway.networking.k8s.io/v1"]["HTTPRoute"][_]
+          ns != route_ns
+          host in other.spec.hostnames
+          msg := sprintf("hostname %s is already claimed by HTTPRoute %s/%s", [host, ns, other.metadata.name])
         }

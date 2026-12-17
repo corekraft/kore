@@ -16,6 +16,7 @@ owns:
     "infra/charts/kore-hostname-ownership/**",
     "infra/charts/kore-hostname-ownership-templates/**",
     "infra/charts/kore-hostname-ownership-listener-sets/**",
+    "infra/charts/kore-hostname-ownership-listener-sets-templates/**",
     "infra/catalog/reserved-hostnames.json",
     "infra/catalog/schemas/reserved-hostnames.schema.json",
     "infra/environments/*/values/agentgateway.yaml",
