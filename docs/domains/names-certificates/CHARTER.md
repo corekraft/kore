@@ -5,7 +5,10 @@ last-verified: 2026-11-30
 owns:
   [
     "docs/domains/names-certificates/**",
-    "infra/charts/platform-certificate/**",
+    "infra/charts/platform-certificate/templates/acme-dns01.yaml",
+    "infra/charts/platform-certificate/templates/ca.yaml",
+    "infra/charts/platform-certificate/templates/foreign-certificates.yaml",
+    "infra/charts/platform-certificate/templates/suborg-wildcards.yaml",
     "infra/charts/golden-path-workload/templates/certificate.yaml",
     "infra/charts/platform-dns/**",
     "infra/environments/{common,managed-example,vps}/values/cert-manager.yaml",

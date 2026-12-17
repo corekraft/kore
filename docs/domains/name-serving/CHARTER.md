@@ -1,6 +1,6 @@
 ---
 status: active
-summary: Name serving runs the platform Gateway on agentgateway, with its class change and its ordered rollback, serves each delivered service at its default host, and audits that every hostname has one owner inside its organization's zones. Once "The platform owns the Gateway, its listeners and its certificate; charts own routes only", "The shared Gateway admits routes only from platform-labelled namespaces", "The shared Gateway serves database routes on a loopback 5432 passthrough listener behind database-routes", "Services attach to the platform Gateways through ListenerSets and hostname claims" and "vps has an internal Gateway on the tailnet and an external Gateway on public 443" are decided, it also serves the shared Gateway, the database listener, each suborg's ListenerSets and hostname claims, and the internal and external Gateways on vps. It never issues a certificate, answers DNS, publishes a host port or enrolls a pod in the mesh.
+summary: Name serving runs the platform Gateway on agentgateway, with its class change and its ordered rollback, serves each delivered service at its default host, and audits that every hostname has one owner inside its organization's zones. Once "The platform owns the Gateway, its listeners and its certificate; charts own routes only", "The shared Gateway admits routes only from platform-labelled namespaces", "The shared Gateway serves database routes on a loopback 5432 passthrough listener behind database-routes", "Services attach to the platform Gateways through ListenerSets and hostname claims" and "vps has an internal Gateway on the tailnet and an external Gateway on public 443" are decided, it also serves the shared Gateway, the database listener, each suborg's ListenerSets and hostname claims, and the internal and external Gateways on vps. It owns the release of the Gateway certificate, which the `kore-local-tls` release renders, and of the listener certificates; Names and certificates owns the issuers that sign them. It never answers DNS, publishes a host port or enrolls a pod in the mesh.
 last-verified: 2026-11-29
 owns:
   [
@@ -11,6 +11,10 @@ owns:
     "infra/charts/platform-config/templates/gateway-external.yaml",
     "infra/charts/platform-config/templates/gateway-external-limits.yaml",
     "infra/charts/platform-config/templates/gateway-proxy-budget.yaml",
+    "infra/charts/platform-certificate/Chart.yaml",
+    "infra/charts/platform-certificate/values.yaml",
+    "infra/charts/platform-certificate/templates/certificate.yaml",
+    "infra/charts/platform-certificate/templates/suborg-listeners.yaml",
     "infra/charts/golden-path-workload/templates/ingress.yaml",
     "infra/charts/platform-apis/templates/suborg-listener-set-rbac.yaml",
     "infra/charts/kore-hostname-ownership/**",
@@ -78,9 +82,9 @@ owns:
 A name is served when a request for it reaches the right workload through a
 Gateway. Name serving is the domain that runs the platform's Gateways, decides
 which routes and listeners each one admits, and keeps every hostname to one
-owner. It takes the certificate a listener presents and the DNS record that
-points at the Gateway from Names and certificates, and the host port that
-publishes it from Host and node.
+owner. It releases the certificate a listener presents. Names and certificates
+owns the issuers that sign it and the DNS record that points at the Gateway,
+and Host and node owns the host port that publishes it.
 
 Read [`AGENTS.md`](../../../AGENTS.md), then the
 [context map](../context-map.md), then this charter, then this domain's
@@ -209,7 +213,8 @@ unless it restates a rule cited beside it.
 - **Issuing a certificate, answering DNS or writing a public record.** Name
   serving does not offer it today; it would come as a filed capability request
   against Names and certificates, which owns the local CA, the issuers, every
-  certificate request, the platform DNS and ExternalDNS
+  certificate request except the Gateway's and its listeners', the platform DNS
+  and ExternalDNS
   ([Platform principles](../../principles/platform/README.md), One owner per resource). A
   listener names the Secret it serves. The workload chart's `certificate.yaml`
   renders a service's certificate request beside its Gateway and route; that
@@ -327,6 +332,11 @@ The `owns:` globs above are the claim; the ownership check reads them.
   proxy's disruption budget. The rest of `kore-platform-config` (namespaces,
   the secret store, backup facts, the mesh policy, the wildcard certificate)
   stays with its own domains.
+- `infra/charts/platform-certificate/`: `Chart.yaml`, `values.yaml`,
+  `templates/certificate.yaml` and `templates/suborg-listeners.yaml`: the
+  Gateway's certificate and the listeners' certificates. The four issuer
+  templates (`acme-dns01.yaml`, `ca.yaml`, `foreign-certificates.yaml` and
+  `suborg-wildcards.yaml`) stay with Names and certificates.
 - `infra/charts/golden-path-workload/templates/ingress.yaml` and its golden
   fixture: a service's Gateway and route. The certificate request is in
   `certificate.yaml`, which Names and certificates' owns (#2553).
