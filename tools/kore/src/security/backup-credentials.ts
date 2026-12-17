@@ -1,14 +1,19 @@
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { featureEnabled, type Repository } from "../config/index.js";
+import {
+  featureEnabled,
+  keychainSecretReadFlag,
+  type Environment,
+  type Repository,
+} from "../config/index.js";
 import {
   credentialFromDocument,
   type CredentialDocument,
   type S3Credentials,
 } from "../cluster/index.js";
 import { withSecretsRedacted } from "../images/index.js";
-import type { Runner } from "../runtime/index.js";
+import { sopsRunOptions, type Runner } from "../runtime/index.js";
 
 const checksumAnnotation = "platform.kore.dev/document-sha256";
 
@@ -38,6 +43,7 @@ function credentialDocumentPath(
 async function readCredential(
   path: string,
   name: string,
+  environment: Pick<Environment, "name" | "features">,
   runner: Runner,
   rerun: string,
 ): Promise<{ checksum: string; document: CredentialDocument }> {
@@ -52,12 +58,22 @@ async function readCredential(
     }
     throw error;
   }
+  const decrypt = await sopsRunOptions(
+    runner,
+    {
+      environment: environment.name,
+      keychain: featureEnabled(environment, keychainSecretReadFlag),
+    },
+    { capture: true },
+  );
   let text: string;
   try {
     text = (
-      await runner.run("sops", ["--decrypt", "--output-type", "json", path], {
-        capture: true,
-      })
+      await runner.run(
+        "sops",
+        ["--decrypt", "--output-type", "json", path],
+        decrypt,
+      )
     ).stdout;
   } catch (error) {
     throw new Error(
@@ -88,6 +104,7 @@ export async function applyBackupCredential(
   const { checksum, document } = await readCredential(
     path,
     name,
+    environment,
     runner,
     "kore secrets backup",
   );
@@ -147,6 +164,7 @@ export async function backupWriteCredentials(
   const { document } = await readCredential(
     path,
     name,
+    environment,
     runner,
     `cat <ledger file> | kore backup ledger-copy --environment ${environment.name}`,
   );

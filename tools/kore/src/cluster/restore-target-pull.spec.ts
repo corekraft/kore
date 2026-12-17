@@ -82,7 +82,7 @@ test("the read credential is the target's read secret, and the manifest is read 
   expect(controllerCredentials).toHaveBeenCalledWith(
     RUNNER,
     "/repo",
-    "vps",
+    { name: "vps" },
     "backup-write-read",
     "kore data restore",
   );

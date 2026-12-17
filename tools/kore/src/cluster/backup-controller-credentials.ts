@@ -1,5 +1,10 @@
 import { join } from "node:path";
-import type { Runner } from "../runtime/index.js";
+import {
+  featureEnabled,
+  keychainSecretReadFlag,
+  type Environment,
+} from "../config/index.js";
+import { sopsRunOptions, type Runner } from "../runtime/index.js";
 import { credentialFromDocument } from "./backup-credentials.js";
 import type { S3Credentials } from "./backup-s3.js";
 
@@ -24,17 +29,27 @@ function controllerDocument(
 export async function controllerCredentials(
   runner: Runner,
   root: string,
-  environment: string,
+  environment: Pick<Environment, "name" | "features">,
   name: string,
   rerun: string,
 ): Promise<S3Credentials> {
-  const path = controllerDocument(root, environment, name);
+  const path = controllerDocument(root, environment.name, name);
+  const decrypt = await sopsRunOptions(
+    runner,
+    {
+      environment: environment.name,
+      keychain: featureEnabled(environment, keychainSecretReadFlag),
+    },
+    { capture: true },
+  );
   let text: string;
   try {
     text = (
-      await runner.run("sops", ["--decrypt", "--output-type", "json", path], {
-        capture: true,
-      })
+      await runner.run(
+        "sops",
+        ["--decrypt", "--output-type", "json", path],
+        decrypt,
+      )
     ).stdout;
   } catch (error) {
     throw new Error(

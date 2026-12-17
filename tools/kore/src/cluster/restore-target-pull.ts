@@ -37,7 +37,7 @@ export async function pullBackup(
   const read = await controllerCredentials(
     runner,
     repository.root,
-    repository.environment.name,
+    repository.environment,
     `${target.credentials.secret}-read`,
     RESTORE,
   );
