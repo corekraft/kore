@@ -75,37 +75,22 @@ class KeycloakTokenTest {
     }
 
     @Test
-    fun `each of the four clients gives its role and is named by its client id`() {
-        val cli = token("flags-cli", groups = listOf("platform-operators"))
+    fun `the roles yaml the service ships gives each of the four clients its role, named by its client id`() {
+        val shipped = Callers("classpath:roles.yaml", DefaultResourceLoader(), decoderFor(testKeySet))
         val expected = listOf(
             Triple("flags-platform-agent", token("flags-platform-agent"), Role.PLATFORM_AGENT),
             Triple("flags-lane-agent", token("flags-lane-agent"), Role.LANE_AGENT),
             Triple("flags-hold-mirror", token("flags-hold-mirror"), Role.HOLD_MIRROR),
-            Triple("flags-cli", cli, Role.OPERATOR),
+            Triple("flags-cli", token("flags-cli", groups = listOf("platform-operators")), Role.OPERATOR),
         )
 
         for ((client, jwt, role) in expected) {
-            val caller = callers().resolve("Bearer $jwt")
+            val caller = shipped.resolve("Bearer $jwt")
 
             assertEquals(role, caller.role, "client $client")
             assertEquals(client, caller.actor, "client $client")
             assertEquals(null, caller.app, "client $client")
         }
-    }
-
-    @Test
-    fun `the roles yaml the service ships maps each of the four clients to its role`() {
-        val shipped = Callers("classpath:roles.yaml", DefaultResourceLoader(), decoderFor(testKeySet))
-        val expected = listOf(
-            Pair(token("flags-platform-agent"), Role.PLATFORM_AGENT),
-            Pair(token("flags-lane-agent"), Role.LANE_AGENT),
-            Pair(token("flags-hold-mirror"), Role.HOLD_MIRROR),
-            Pair(token("flags-cli", groups = listOf("platform-operators")), Role.OPERATOR),
-        )
-
-        val roles = expected.map { (jwt, _) -> shipped.resolve("Bearer $jwt").role }
-
-        assertEquals(expected.map { it.second }, roles)
     }
 
     @Test
