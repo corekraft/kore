@@ -69,6 +69,10 @@ run = "node --test templates/static-frontend/test/flags.spec.js"
 description = "Run the flag specs of the kotlin-bff template that the static frontend flag endpoint touches: the reader, the controller unit spec and the route spec, under pinned Gradle and Java"
 run = "mise exec java@temurin-21.0.13.1+2.0.LTS gradle@9.9.1 -- gradle --no-daemon -p templates/kotlin-bff test --tests 'dev.kore.bff.flags.FlagReaderTest' --tests 'dev.kore.bff.flags.FlagsControllerTest' --tests 'dev.kore.bff.flags.FlagsRouteTest'"
 
+[tasks.test-flag-service]
+description = "Run the tests of the flag service under pinned Gradle and Java. Testcontainers starts a PostgreSQL pinned by digest, so it needs Docker"
+run = "mise exec java@temurin-25.0.2+10.0.LTS gradle@9.9.1 -- gradle --no-daemon -p apps/flag-service test"
+
 [tasks.test-kotlin-bff-contract]
 description = "Run the contract spec of the kotlin-bff template: the OpenAPI file in openapi/ must describe the /api routes the app serves, by path and method, and each documented response must match its status, content type and schema. Under pinned Gradle and Java, with no Docker"
 run = "mise exec java@temurin-21.0.13.1+2.0.LTS gradle@9.9.1 -- gradle --no-daemon -p templates/kotlin-bff test --tests 'dev.kore.bff.contract.BffContractTest'"
@@ -96,6 +100,10 @@ run = "npm --prefix tools/kore run test:integration -- integration/config/backst
 [tasks.test-integration-environment-overlays]
 description = "Run the integration spec of the nonprod and prod overlays alone: the kore-local-tls values file of nonprod, and app-delivery off in both overlays. No cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/environment-overlays.spec.ts"
+
+[tasks.test-integration-app-subjects]
+description = "Run the integration specs of the app workflow subjects: the nonprod and prod image-policy lists, and the subjects that verify-release checks. No cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/config/environment-overlays-image-policy.spec.ts integration/config/release-verify-subjects.spec.ts"
 
 [tasks.test-nonprod-kore-local-tls-identity]
 description = "Render the platform-certificate chart for the kore-local-tls release of nonprod with helm, with and without the nonprod values file, and check the two renders are identical while acme-dns01 and acme-issuers are off. No cluster"
@@ -178,8 +186,26 @@ description = "Bundle the harness CLI into skills/bin/harness.mjs (a build outpu
 run = "npm --prefix tools/harness run build"
 
 [tasks.harness-test]
-description = "Run the harness unit tests with the coverage threshold"
-run = "npm --prefix tools/harness test"
+description = "Run the harness unit tests with the coverage threshold. Builds the harness bundle first, since the budget check runs it. Four workers, as the CI unit-harness job sets"
+env = { KORE_TEST_WORKERS = "4" }
+run = [
+  "npm --prefix tools/harness run build",
+  "npm --prefix tools/harness test",
+]
+
+[tasks.harness-test-sharded]
+description = "Run the harness unit tests as two shards, each with its own budget check, then merge the shards' coverage and check the same thresholds as harness-test. The merged coverage equals one unsharded harness-test run on the same commit. Four workers, as the CI unit-harness job sets"
+env = { KORE_TEST_WORKERS = "4" }
+run = [
+  "npm --prefix tools/harness run build",
+  "rm -rf tools/harness/test-results/blob",
+  "KORE_UNIT_SHARD=1/2 npm --prefix tools/harness run test:unit:shard",
+  "KORE_UNIT_REPORT=test-results/unit-1.json npm --prefix tools/harness run test:budget",
+  "KORE_UNIT_SHARD=2/2 npm --prefix tools/harness run test:unit:shard",
+  "KORE_UNIT_REPORT=test-results/unit-2.json npm --prefix tools/harness run test:budget",
+  "npm --prefix tools/harness run test:unit:merge",
+  "npm --prefix tools/harness run test:specs",
+]
 
 [tasks.harness-lint]
 description = "Typecheck and lint the harness with warnings denied"
@@ -304,8 +330,16 @@ run = ["actionlint .github/workflows/check.yml .github/workflows/evidence.yml .g
 
 [tasks.scan-dockerfiles]
 description = "Lint Dockerfiles with hadolint"
-run = "hadolint apps/reference/Dockerfile templates/static-frontend/Dockerfile images/backstage/Dockerfile images/kore-backup/Dockerfile images/canary-prober/Dockerfile"
+run = "hadolint apps/reference/Dockerfile templates/static-frontend/Dockerfile images/backstage/Dockerfile images/kore-backup/Dockerfile images/canary-prober/Dockerfile images/uptime-publisher/Dockerfile"
 
 [tasks.scan]
 description = "Run every security and quality scan"
 depends = ["scan-secrets", "scan-vulns", "scan-sast-test", "scan-sast", "scan-sast-audit", "scan-workflows", "scan-dockerfiles", "lint-kotlin-bff-migrations"]
+
+[tasks.test-opa-signin-test-user]
+description = "Run the Rego tests of the sign-in test user admission guard against the policy file it ships"
+run = "opa test --v0-compatible infra/charts/signin-test-user/files -v"
+
+[tasks.test-integration-signin-test-user-sweeper]
+description = "Run the sign-in test user sweeper spec that spawns the sweeper script under stub commands. It starts a process, so it belongs to the integration tier, not the unit tier"
+run = "npm --prefix tools/kore run test:integration -- integration/signin-test-user-sweeper-run.spec.ts"

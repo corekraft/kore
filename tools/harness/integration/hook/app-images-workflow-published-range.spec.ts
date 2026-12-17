@@ -1,5 +1,9 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { removeStepRoots, text } from "./app-images-workflow-support.js";
+import {
+  jobText,
+  removeStepRoots,
+  text,
+} from "./app-images-workflow-support.js";
 import {
   DIGEST,
   KEY,
@@ -8,6 +12,7 @@ import {
   REF,
   STEPS,
   baseFile,
+  basesRun,
   callsOf,
   evalRun,
   findRun,
@@ -39,10 +44,16 @@ describe("the app-images read of the published-range value", () => {
     expect(outputOf(result)).toBe("");
   });
 
-  it("hands the value to the find and tag steps from the step that reads it", async () => {
+  it("hands the value to the find step from the step that reads it, and to the tag step from the base job", async () => {
     const body = await text();
-    const env = "PUBLISHED_RANGE: ${{ steps.range.outputs.published_range }}";
-    expect(body.split(env)).toHaveLength(3);
+    expect(
+      jobText(body, "base").split(
+        "PUBLISHED_RANGE: ${{ steps.range.outputs.published_range }}",
+      ),
+    ).toHaveLength(2);
+    expect(jobText(body, "sign")).toContain(
+      "PUBLISHED_RANGE: ${{ needs.base.outputs.published_range }}",
+    );
     expect(body.indexOf(STEPS.read)).toBeLessThan(body.indexOf(STEPS.find));
     expect(body.indexOf(STEPS.tag)).toBeGreaterThan(body.indexOf(STEPS.eval));
   });
@@ -102,6 +113,9 @@ describe("the app-images find step reads the published commit only when the flag
     );
     expect(result.status).toBe(1);
     expect(result.stderr).toContain("UNAUTHORIZED");
+    expect(result.stderr).toContain("registry login");
+    expect(result.stderr).toContain("holds packages: read");
+    expect(result.stderr).not.toContain("packages: write");
     expect(result.stderr).toContain("rerun the workflow");
   });
 });
@@ -118,7 +132,22 @@ describe("the app-images find step fails closed when it cannot list the tags", (
   });
 });
 
-describe("the app-images eval step takes the published commit as its base only when a base file exists", () => {
+describe("the app-images base job gives each image its eval base to the later jobs", () => {
+  it.each([
+    [
+      "the published commit, when a base file exists",
+      "3".repeat(40),
+      "3".repeat(40),
+    ],
+    ["the push base, when no base file exists", undefined, NO_COMMIT],
+  ])("gives %s", async (_case, file, expected) => {
+    const result = basesRun(await text(), file);
+    expect(result.status).toBe(0);
+    expect(outputOf(result)).toBe(`bases={"api":"${expected}"}\n`);
+  });
+});
+
+describe("the app-images eval step takes the base of each image from the bases the base job gave", () => {
   it.each([
     ["the published commit", "3".repeat(40), "3".repeat(40)],
     ["the push base", undefined, NO_COMMIT],
@@ -128,6 +157,13 @@ describe("the app-images eval step takes the published commit as its base only w
     expect(callsOf(result)).toEqual([
       expect.stringContaining(`--base ${expected}`),
     ]);
+  });
+
+  it("stops and names the image when the bases hold none for it, so nothing is signed", async () => {
+    const result = evalRun(await text(), undefined, "{}");
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain("api: the base job gave no eval base");
+    expect(callsOf(result)).toEqual([]);
   });
 });
 

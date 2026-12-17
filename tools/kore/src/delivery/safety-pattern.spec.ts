@@ -23,7 +23,7 @@ test("the trailer key is matched without regard to case", () => {
   );
 });
 
-test("a commit with no trailer is refused, naming the four patterns to choose from", () => {
+test("a commit with no trailer is refused, naming the five patterns to choose from", () => {
   expect(
     patternFailures({
       pattern: undefined,
@@ -31,19 +31,41 @@ test("a commit with no trailer is refused, naming the four patterns to choose fr
       newFlags: [],
     }),
   ).toEqual([
-    "the head commit has no Safety-pattern trailer; add one of no-behaviour-change, feature-flagged, dark-launched, expand-contract",
+    "the head commit has no Safety-pattern trailer; add one of no-behaviour-change, feature-flagged, dark-launched, expand-contract, branch-by-abstraction",
   ]);
 });
 
-test("a pattern outside the four is refused", () => {
+test("branch-by-abstraction is accepted as a safety pattern for a change with no migration or new flag", () => {
   expect(
     patternFailures({
       pattern: "branch-by-abstraction",
       changedPaths: ["src/app.ts"],
       newFlags: [],
     }),
+  ).toEqual([]);
+});
+
+test("a migration declared branch-by-abstraction is refused, since it needs expand-contract", () => {
+  expect(
+    patternFailures({
+      pattern: "branch-by-abstraction",
+      changedPaths: ["migrations/0002_add_column.sql", "src/app.ts"],
+      newFlags: [],
+    }),
   ).toEqual([
-    'Safety-pattern must be one of no-behaviour-change, feature-flagged, dark-launched, expand-contract; got "branch-by-abstraction"',
+    "a migration under migrations/ needs the safety pattern expand-contract, not branch-by-abstraction",
+  ]);
+});
+
+test("a pattern outside the five is refused, naming the five", () => {
+  expect(
+    patternFailures({
+      pattern: "big-bang",
+      changedPaths: ["src/app.ts"],
+      newFlags: [],
+    }),
+  ).toEqual([
+    'Safety-pattern must be one of no-behaviour-change, feature-flagged, dark-launched, expand-contract, branch-by-abstraction; got "big-bang"',
   ]);
 });
 

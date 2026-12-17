@@ -631,6 +631,13 @@
         "kind": "feature",
         "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
       },
+      {
+        "name": "signin-test-user-proof",
+        "kind": "feature",
+        "applies": ["nonprod"],
+        "pending": true,
+        "reason": "The temporary sign-in test user chart is not delivered until its nonprod proof has run."
+      },
       { "name": "judge-host", "kind": "feature", "applies": ["vps"] },
       { "name": "host-update-shadow", "kind": "feature", "applies": ["vps"] },
       { "name": "epyc-ingress-proxy", "kind": "feature", "applies": ["prod"] },

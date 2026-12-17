@@ -10,7 +10,9 @@ import type { CommandContext } from "./context.js";
 import { boolFlag, stringFlag, type ParsedArgs } from "./flags.js";
 import { print } from "./output.js";
 
+export { appCheckCommand } from "./commands-app-check.js";
 export { imagesCommand } from "./commands-images.js";
+export { n1Command } from "./commands-n1.js";
 
 const SHAPE = 'such as {"1.2.2+def5678": "sha256:<hex>"}';
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -127,6 +129,7 @@ export async function evalCommand(context: CommandContext): Promise<number> {
         apply: stringFlag(parsed, "n1-apply"),
         previousSuite: stringFlag(parsed, "n1-previous-suite"),
         databaseUrl: process.env.KORE_EVAL_SCRATCH_DATABASE_URL,
+        result: stringFlag(parsed, "n1-result"),
       },
     },
   );

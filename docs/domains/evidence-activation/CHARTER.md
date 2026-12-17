@@ -259,7 +259,7 @@ activates a flag in another ([Live proofs run on kore-vps, top cross-domain prod
   mutates.
 - **An outcome issue closes on recorded proof.** Activation work uses `Refs`
   until its green run is recorded
-  ([Changes principles](../../principles/changes/README.md), Refs until green;
+  ([Testing principles](../../principles/testing/README.md), Try it, then observe it;
   [An outcome issue closes on recorded proof, not on merge](../../decisions/0097-an-outcome-issue-closes-on-recorded-proof-not-on-merge.md)).
 
 ## Owned code

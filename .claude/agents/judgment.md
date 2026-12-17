@@ -16,4 +16,4 @@ You decide one step for one idea, so the orchestrator tick does not have to. The
 
 ## References
 
-Name each ADR, plan, idea, issue and pull request by its title, with a link, in each text that you write. Do not write its number alone, such as `ADR 0204` or `#2947`. A line that a tool reads, such as `Refs #n`, keeps its number. The full rule is in [CONTRIBUTING.md](../../CONTRIBUTING.md#refer-to-things-by-name-not-number).
+Name each ADR, plan, idea, issue and pull request by its title, with a link, in each text that you write. Do not write its number alone, such as `ADR 0204` or `#2947`. A line that a tool reads, such as `Refs #n`, keeps its number. The full rule is in [CONTRIBUTING.md](../../CONTRIBUTING.md#everything-has-a-canonical-name).

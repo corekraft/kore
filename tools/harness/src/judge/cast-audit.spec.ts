@@ -2,8 +2,7 @@ import { describe, expect, it } from "vitest";
 import { castAudit } from "./cast-audit.js";
 import type { ChangedFile } from "./diff.js";
 
-const FIX =
-  "replace the cast with a type guard or a corrected declared type (AGENTS.md, Strict types)";
+const FIX = "replace the cast with a type guard or a corrected declared type";
 
 const changed = (
   path: string,

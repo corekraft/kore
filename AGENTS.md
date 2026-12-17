@@ -4,13 +4,11 @@ Rules for working in this repository. Before a change, read the section index ea
 
 ## Principles
 
-- [Platform](docs/principles/platform/README.md): it just works, a change activates in stages on proof, each app requests its desired state from its own repository, coordinate upstream tools, one owner per resource, each domain decides with its own experts, pin everything, apps use open standards, deploy often from one trusted release, secrets live only in the secrets store, fail closed, repeated friction improves the tooling.
-- [Platform agents](docs/principles/platform-agents/README.md): an agent is a first-class user, agents work with agents through recorded requests, agent expectations only expand.
+- [Platform](docs/principles/platform/README.md): it just works, a change activates in stages on proof, each app requests its desired state from its own repository, one owner per resource, each domain decides with its own experts, pin everything, apps use open standards, deploy often from one trusted release, secrets live only in the secrets store, fail closed, repeated friction improves the tooling, everything has a canonical name that a person and an agent both use.
+- [Platform agents](docs/principles/platform-agents/README.md): an agent is a first-class user with structured output, actionable errors and documents written for it in ASD-STE100, agents work with agents through recorded requests, agent expectations only expand.
 - [Safety](docs/principles/safety/README.md): agents have full autonomy except for money, data outlives its workload, restore drills prove each backup, every operation is safe to retry.
-- [Code](docs/principles/code/README.md): strict types, domains own their boundaries, side effects behind an interface, actionable errors, structured output, no comments, formatting and lint are automatic.
-- [Testing](docs/principles/testing/README.md): test first, tests describe behavior, a unit test tests one unit alone, integration tests and their jobs, live tests are opt-in, coverage only goes up, policies have tests.
-- [Changes](docs/principles/changes/README.md): Conventional Commits, commits carry the owner's identity, checks before a commit or in CI, refs until green, change evidence, scans, ASD-STE100 for specs, plans and briefs, record decisions as ADRs.
-- [References](docs/principles/references/README.md): refer to things by name, not number.
+- [Testing](docs/principles/testing/README.md): try each change as its user, keep the ticket open until it holds the proof, observe each rollout stage against the control group, tests come first and drive the interface.
+- [Changes](docs/principles/changes/README.md): merging is safe when the change follows its safety pattern and the required checks are green, record each significant change as an ADR.
 
 ## Agent skills
 

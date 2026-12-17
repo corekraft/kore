@@ -152,6 +152,34 @@ describe("permissionProblems: the app-images file grants signing scopes to one j
   });
 });
 
+describe("permissionProblems: the base job of app-images reads the platform commit with id-token and holds no other signing scope", () => {
+  const base = (permissions: string) =>
+    `  base:\n    runs-on: ubuntu-latest\n    permissions:\n${permissions}\n    steps:\n      - run: echo base\n`;
+
+  it("accepts id-token write on the base job beside contents and packages read", () => {
+    const extra = base(
+      "      contents: read\n      id-token: write\n      packages: read",
+    );
+    expect(images(appImages({ extra }))).toEqual([]);
+  });
+
+  it("refuses packages write on the base job, since only the sign job may push", () => {
+    const extra = base("      id-token: write\n      packages: write");
+    expect(images(appImages({ extra }))).toEqual([
+      OTHER_JOB("base", "packages"),
+    ]);
+  });
+
+  it("refuses id-token write on the base job of a file with a look-alike name", () => {
+    const extra = base("      id-token: write");
+    expect(
+      permissionProblems({ "app-images-copy.yml": appImages({ extra }) }),
+    ).toContain(
+      `app-images-copy.yml: job base requests id-token: write; ${SIGNERS}`,
+    );
+  });
+});
+
 describe("permissionProblems: the sign job's name and file are exact", () => {
   it("refuses the sign job by name in release.yaml, which names its own signers", () => {
     const text = appImages({ on: "  workflow_call:" }).replace(

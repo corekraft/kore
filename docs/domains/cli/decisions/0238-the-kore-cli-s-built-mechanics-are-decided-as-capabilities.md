@@ -45,7 +45,8 @@ and recovery methods stay in the code.
   mutate. An action the entry does not list is refused before any lock or
   journal entry is written. The operations-docs spec checks that every command
   and flag the operator pages name appears in the usage text. The rule is in
-  [AGENTS.md](../../../principles/code/README.md), Structured output.
+  [An agent is a first-class user](../../../principles/platform-agents/an-agent-is-a-first-class-user.md),
+  Structured output.
 - **Structured output.** A command that reports state prints one JSON value
   when it is given `--json`, in place of its text. `doctor`, `validate`,
   `status` and `journal` report state this way.

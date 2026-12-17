@@ -314,8 +314,7 @@ unless it restates a rule cited beside it.
 - **Status, validation and the claim check never mutate.**
   `hostname-check.ts` reads the working tree and contacts no cluster.
 - **Side effects through the runner.** The gateway code reaches `helm` and
-  `kubectl` only through the injectable runner
-  ([Code principles](../../principles/code/README.md), Side effects behind an interface).
+  `kubectl` only through the injectable runner.
 
 ## Owned code
 

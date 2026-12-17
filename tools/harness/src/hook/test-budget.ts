@@ -5,10 +5,10 @@ import type { BudgetReport } from "./test-budget-reporter.js";
 
 const TEST_MS = 100;
 const SPEC_MS = 1000;
-const SPEC_MARGIN_PERCENT = 20;
+const SPEC_MARGIN_PERCENT = 40;
 const BASE_WORKERS = 2;
 const PACKAGE_MS = 120_000;
-const HARNESS_PACKAGE_MS = 200_000;
+const HARNESS_PACKAGE_MS = 240_000;
 const HARNESS_PACKAGE = "tools/harness";
 const SLOWEST = 10;
 const LIST = "unconverted.txt";
@@ -253,7 +253,7 @@ async function check(
 
 const testBudgetHelp: CommandHelp = {
   purpose:
-    "Checks the speed budget of a unit run. A converted test over 100 ms, a converted spec file over its budget by more than a 20% margin (1 s at two workers, scaled up with the workers the run used), or the package's unit run over its limit (120 s, or 200 s for tools/harness; once every unconverted list is empty) fails and names what was slow. A spec file over its budget by no more than the margin passes with a warning on stdout. It prints the ten slowest tests on stdout whether it passes or fails.",
+    "Checks the speed budget of a unit run. A converted test over 100 ms, a converted spec file over its budget by more than a 40% margin (1 s at two workers, scaled up with the workers the run used), or the package's unit run over its limit (120 s, or 240 s for tools/harness; once every unconverted list is empty) fails and names what was slow. A spec file over its budget by no more than the margin passes with a warning on stdout. It prints the ten slowest tests on stdout whether it passes or fails.",
   when: "The package's test:budget script runs it after npm run test:unit writes the report; run it by hand after a unit run to see the slowest tests.",
   whenNot:
     "To check that each converted source file has its spec, use harness hook unit-specs; to run the tests, use the package's npm run test:unit.",

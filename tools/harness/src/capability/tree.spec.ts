@@ -97,3 +97,14 @@ describe("repositoryTree", () => {
     ).rejects.toThrow("git ls-files failed: fatal: not a git repository");
   });
 });
+
+describe("repositoryTree: the activation records", () => {
+  it("reads the activation records file, so an activation is read from git on every checkout", async () => {
+    const tree = await repositoryTree(
+      runnerListing(["infra/activations.yaml"]),
+      filesystem({ "/repo/infra/activations.yaml": '{"activations": []}' }),
+      ROOT,
+    );
+    expect(tree.read("infra/activations.yaml")).toBe('{"activations": []}');
+  });
+});

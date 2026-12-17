@@ -41,6 +41,8 @@ test("the command table names every command, in dispatch order", () => {
     "trust",
     "dns",
     "eval",
+    "app-check",
+    "n1",
     "app-images",
     "images",
   ]);
@@ -70,6 +72,8 @@ test("each command's mutating actions are exactly the actions that change its en
     trust: ["install"],
     dns: ["install", "uninstall"],
     eval: [],
+    "app-check": [],
+    n1: [],
     "app-images": [],
     images: ["lock", "copy-app"],
   });
@@ -99,6 +103,8 @@ test("each command runs its own handler", () => {
   expect(runOf("trust")).toBe(handlerOf(local, "trustCommand"));
   expect(runOf("dns")).toBe(handlerOf(dns, "dnsCommand"));
   expect(runOf("eval")).toBe(handlerOf(delivery, "evalCommand"));
+  expect(runOf("app-check")).toBe(handlerOf(delivery, "appCheckCommand"));
+  expect(runOf("n1")).toBe(handlerOf(delivery, "n1Command"));
   expect(runOf("app-images")).toBe(handlerOf(delivery, "appImagesCommand"));
   expect(runOf("images")).toBe(handlerOf(delivery, "imagesCommand"));
 });

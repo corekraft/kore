@@ -3,7 +3,7 @@ status: accepted
 scope: platform
 summary: The per-file spec budget is one second at two workers and grows in proportion above that, so four workers get two seconds; the package budget stays as "The package unit-run budget is 2 minutes" sets it.
 date: 2026-11-30
-last-verified: 2026-11-30
+last-verified: 2026-12-16
 ---
 
 # ADR 0200: The spec file budget scales with the vitest worker count
@@ -57,3 +57,16 @@ the overrun and the margin. A spec file over that margin fails, as the decision
 above says. The margin does not apply to the 100 ms per-test budget, which
 still fails a slow test at once, nor to the package run budget, nor to a spec
 file on an unconverted list.
+
+## Refinement, 2026-12-16: the margin is two fifths of the budget
+
+Source: [bring src/cli/judge-shared.spec.ts under its spec file budget](https://github.com/corekraft/kore/issues/5887)
+
+The margin above is now two fifths of the spec file budget, not one fifth. Four
+workers give a margin of 800 ms, and two workers give 400 ms. The reason: in
+[run 49801337619](https://github.com/corekraft/kore/actions/runs/49801337619)
+one spec file took 2527 ms on a slow runner, and every test passed. The same
+file also failed a full run of main. The warning on stdout, the 100 ms per-test
+budget and the rule for unconverted lists do not change. The
+[shard follow-up](https://github.com/corekraft/kore/issues/5873) sets the final
+limits.

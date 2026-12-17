@@ -15,10 +15,8 @@ const PRINCIPLE_SECTIONS = [
   "platform",
   "platform-agents",
   "safety",
-  "code",
   "testing",
   "changes",
-  "references",
 ] as const;
 
 async function localFlagOn(

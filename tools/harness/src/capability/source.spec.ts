@@ -1,9 +1,18 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { findProof, parseManifest, FlagError } from "../flag/index.js";
+import {
+  ACTIVATION_RECORDS,
+  findProof,
+  parseManifest,
+  FlagError,
+} from "../flag/index.js";
 import { IdeaRepository } from "../idea/index.js";
 import type { TreeDeps } from "../kb/index.js";
-import type { Ledger } from "../ledger/index.js";
-import type { Clock, FileSystem, Runner } from "../runtime/index.js";
+import {
+  CommandError,
+  type Clock,
+  type FileSystem,
+  type Runner,
+} from "../runtime/index.js";
 import { batchedIssues } from "./batched-issues.js";
 import { evidenceSource } from "./source.js";
 
@@ -36,31 +45,39 @@ function gh(
   } as unknown as Runner;
 }
 
-function tree(manifest: string | undefined): TreeDeps {
+function tree(files: {
+  manifest?: string | undefined;
+  activations?: string | undefined;
+}): TreeDeps {
   return {
     files: () => [],
-    read: (path) =>
-      path === "infra/catalog/flags.yaml" ? (manifest ?? null) : null,
+    read: (path) => {
+      if (path === "infra/catalog/flags.yaml") {
+        return files.manifest ?? null;
+      }
+      if (path === ACTIVATION_RECORDS) {
+        return files.activations ?? null;
+      }
+      return null;
+    },
   };
 }
 
 function sourceWith(options: {
   runner?: Runner;
   manifest?: string;
-  events?: Array<{ label?: string }>;
+  activations?: string;
 }) {
-  const ledger = {
-    list: vi.fn(() => Promise.resolve({ events: options.events ?? [] })),
-  };
   return {
-    ledger,
     source: evidenceSource({
       runner: options.runner ?? gh({}),
       fs: {} as FileSystem,
       clock: {} as Clock,
       root: ROOT,
-      tree: tree(options.manifest),
-      ledger: ledger as unknown as Pick<Ledger, "list">,
+      tree: tree({
+        manifest: options.manifest,
+        activations: options.activations,
+      }),
     }),
   };
 }
@@ -109,14 +126,41 @@ describe("declaredFlags", () => {
 });
 
 describe("activations", () => {
-  it("returns every flag.activated label the ledger holds, and asks the ledger for that kind only", async () => {
-    const { ledger, source } = sourceWith({
-      events: [{ label: "kb.health@vps" }, { label: "kb.health@local" }, {}],
+  it("returns each flag@environment named by the activation records in git, not by the ledger", async () => {
+    const { source } = sourceWith({
+      activations: JSON.stringify({
+        activations: [
+          {
+            flag: "kb.health",
+            environment: "vps",
+            activatedAt: "t",
+            proof: "12",
+          },
+          {
+            flag: "kb.health",
+            environment: "local",
+            activatedAt: "t",
+            proof: "measurement",
+          },
+        ],
+      }),
     });
     expect(await source.activations()).toEqual(
       new Set(["kb.health@vps", "kb.health@local"]),
     );
-    expect(ledger.list).toHaveBeenCalledWith({ kind: "flag.activated" });
+  });
+
+  it("refuses a malformed records file with a command error naming the file to fix, as a rejection", async () => {
+    const { source } = sourceWith({ activations: "{" });
+    await expect(source.activations()).rejects.toThrow(CommandError);
+    await expect(source.activations()).rejects.toThrow(
+      "infra/activations.yaml is not JSON-compatible YAML. Fix the syntax, then rerun.",
+    );
+  });
+
+  it("is empty when the records file is absent, so a live row has no activation to read", async () => {
+    const { source } = sourceWith({});
+    expect(await source.activations()).toEqual(new Set());
   });
 });
 

@@ -190,3 +190,86 @@ test("the working tree's flags.yaml is read from the app directory", async () =>
   expect(await source.flagsText()).toBe("{}");
   expect(readText).toHaveBeenCalledWith(`${dir}/flags.yaml`);
 });
+
+function answeringRunner(answers: Record<string, string | Error>) {
+  const run = vi.fn<Runner["run"]>(async (_command, args) => {
+    const answer = answers[args.slice(2).join(" ")];
+    if (answer === undefined) {
+      throw new Error(`unscripted git call: ${args.join(" ")}`);
+    }
+    if (answer instanceof Error) {
+      throw answer;
+    }
+    return { stdout: answer, stderr: "", code: 0 };
+  });
+  return { run } satisfies Runner;
+}
+
+test("the commits are the first-parent commits after the base, oldest first, each read against its own parent", async () => {
+  const runner = answeringRunner({
+    "rev-list --reverse --first-parent main..HEAD": "aaa111\nbbb222\n",
+    "log -1 --format=%B aaa111":
+      "feat: one\n\nSafety-pattern: expand-contract\n",
+    "diff --name-only -z aaa111^ aaa111": "migrations/V4.sql\0src/a.ts\0",
+    "show aaa111:flags.yaml": "flags at one",
+    "show aaa111^:flags.yaml": "flags at base",
+    "log -1 --format=%B bbb222":
+      "feat: two\n\nSafety-pattern: feature-flagged\n",
+    "diff --name-only -z bbb222^ bbb222": "flags.yaml\0",
+    "show bbb222:flags.yaml": "flags at two",
+    "show bbb222^:flags.yaml": "flags at one",
+  });
+  const source = gitAppSource({
+    runner,
+    dir,
+    base: "main",
+    readText: async () => undefined,
+  });
+  expect(await source.commits()).toEqual([
+    {
+      sha: "aaa111",
+      message: "feat: one\n\nSafety-pattern: expand-contract\n",
+      changedPaths: ["migrations/V4.sql", "src/a.ts"],
+      flagsText: "flags at one",
+      parentFlagsText: "flags at base",
+    },
+    {
+      sha: "bbb222",
+      message: "feat: two\n\nSafety-pattern: feature-flagged\n",
+      changedPaths: ["flags.yaml"],
+      flagsText: "flags at two",
+      parentFlagsText: "flags at one",
+    },
+  ]);
+});
+
+test("a commit whose tree has no flags.yaml reads as no flags text", async () => {
+  const runner = answeringRunner({
+    "rev-list --reverse --first-parent main..HEAD": "aaa111\n",
+    "log -1 --format=%B aaa111": "feat: one\n",
+    "diff --name-only -z aaa111^ aaa111": "src/a.ts\0",
+    "show aaa111:flags.yaml": failedGit(["show"]),
+    "show aaa111^:flags.yaml": failedGit(["show"]),
+  });
+  const source = gitAppSource({
+    runner,
+    dir,
+    base: "main",
+    readText: async () => undefined,
+  });
+  const [only] = await source.commits();
+  expect(only?.flagsText).toBeUndefined();
+  expect(only?.parentFlagsText).toBeUndefined();
+});
+
+test("a base that git cannot resolve fails the commit list with the base to check", async () => {
+  const source = gitAppSource({
+    runner: scriptedRunner(failedGit(["rev-list"])),
+    dir,
+    base: "nope",
+    readText: async () => undefined,
+  });
+  await expect(source.commits()).rejects.toThrow(
+    "check that --base nope names a commit in that repository",
+  );
+});

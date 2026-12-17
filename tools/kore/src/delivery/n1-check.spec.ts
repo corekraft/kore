@@ -119,3 +119,22 @@ test("an error that is not a failed command, such as a missing runner, is not sw
     "spawn /eval/apply-migrations ENOENT",
   );
 });
+
+test("a success result from the n1 job passes the check and runs nothing here", async () => {
+  const runner = scripted();
+  expect(await n1Check({ runner, dir, baseEnv, result: "success" })).toEqual(
+    [],
+  );
+  expect(runner.run).not.toHaveBeenCalled();
+});
+
+test.each(["failure", "skipped", "cancelled", ""])(
+  "the result '%s' from the n1 job fails the check, names the result and the fix, and runs nothing here",
+  async (result) => {
+    const runner = scripted();
+    expect(await n1Check({ ...complete(runner), result })).toEqual([
+      `N-1 check: the n1 job ended with "${result}", not "success", so nothing is signed. Open the n1 job's log, fix what it names, then rerun the workflow`,
+    ]);
+    expect(runner.run).not.toHaveBeenCalled();
+  },
+);

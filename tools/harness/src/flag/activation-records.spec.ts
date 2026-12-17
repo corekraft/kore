@@ -41,6 +41,7 @@ describe("parseActivationRecords", () => {
   it.each([
     ["null", "null"],
     ["an activations value that is not a list", '{"activations": 3}'],
+    ["an object with no activations key", "{}"],
   ])(
     "refuses a file holding %s, and names the list the file must hold",
     (_, text) => {

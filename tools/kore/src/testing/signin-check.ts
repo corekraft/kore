@@ -9,6 +9,14 @@ import { pinnedBrowserImage, runHeadlessBrowser } from "./headless-browser.js";
 import type { Runner } from "../runtime/index.js";
 import { defaultRealm, KeycloakTestUsers } from "./keycloak-test-user.js";
 import { signInProgram, type SignInPaths } from "./signin-program.js";
+import {
+  checkedPageVisit,
+  savePage,
+  visitedPageOf,
+  type SignInPageVisit,
+} from "./signin-page.js";
+
+export type { SignInPageVisit } from "./signin-page.js";
 
 export interface SignInAssertion {
   name: string;
@@ -35,6 +43,7 @@ export interface SignInTarget {
   host: string;
   realm: string;
   paths?: SignInPaths | undefined;
+  page?: SignInPageVisit | undefined;
 }
 
 export function backstageSignInTarget(repository: Repository): SignInTarget {
@@ -49,6 +58,8 @@ export async function checkSignIn(
   runner: Runner,
   target: SignInTarget = backstageSignInTarget(repository),
 ): Promise<SignInResult> {
+  const visit =
+    target.page === undefined ? undefined : checkedPageVisit(target.page);
   return withSignInTestUser(
     repository,
     runner,
@@ -63,10 +74,23 @@ export async function checkSignIn(
           username,
           password,
           paths: target.paths,
+          pageVisit:
+            visit === undefined
+              ? undefined
+              : { path: visit.path, expectedText: visit.expectedText },
         }),
         secrets: [password],
       });
-      const assertions = assertionsOf(reply);
+      const assertions = [...assertionsOf(reply)];
+      if (visit !== undefined) {
+        const page = visitedPageOf(reply);
+        await savePage(visit.saveTo, page, [password]);
+        assertions.push({
+          name: "page shows the expected text",
+          ok: page.text.includes(visit.expectedText),
+          path: visit.path,
+        });
+      }
       return {
         passed: assertions.every((assertion) => assertion.ok),
         assertions,

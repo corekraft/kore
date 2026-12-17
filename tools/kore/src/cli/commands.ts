@@ -18,8 +18,10 @@ import {
 import { dnsCommand } from "./commands-dns.js";
 import {
   appImagesCommand,
+  appCheckCommand,
   evalCommand,
   imagesCommand,
+  n1Command,
 } from "./commands-delivery.js";
 import {
   doctorCommand,
@@ -78,6 +80,8 @@ export const COMMANDS: ReadonlyMap<string, CommandSpec> = new Map<
   ["trust", { mutations: ["install"], alwaysMutates: true, run: trustCommand }],
   ["dns", { mutations: ["install", "uninstall"], run: dnsCommand }],
   ["eval", { mutations: [], noAction: true, run: evalCommand }],
+  ["app-check", { mutations: [], noAction: true, run: appCheckCommand }],
+  ["n1", { mutations: [], noAction: true, run: n1Command }],
   ["app-images", { mutations: [], noAction: true, run: appImagesCommand }],
   ["images", { mutations: ["lock", "copy-app"], run: imagesCommand }],
 ]);

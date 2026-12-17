@@ -7,11 +7,15 @@ export interface N1Inputs {
   apply?: string | undefined;
   previousSuite?: string | undefined;
   databaseUrl?: string | undefined;
+  result?: string | undefined;
 }
 
 const REDACTED = "<redacted>";
 
 export async function n1Check(inputs: N1Inputs | undefined): Promise<string[]> {
+  if (inputs?.result !== undefined) {
+    return resultFailures(inputs.result);
+  }
   const { apply, previousSuite, databaseUrl } = inputs ?? {};
   const missing = [
     apply === undefined ? "--n1-apply" : undefined,
@@ -39,6 +43,14 @@ export async function n1Check(inputs: N1Inputs | undefined): Promise<string[]> {
     }
   }
   return [];
+}
+
+function resultFailures(result: string): string[] {
+  return result === "success"
+    ? []
+    : [
+        `N-1 check: the n1 job ended with "${result}", not "success", so nothing is signed. Open the n1 job's log, fix what it names, then rerun the workflow`,
+      ];
 }
 
 async function runStep(

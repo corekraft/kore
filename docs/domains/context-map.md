@@ -596,7 +596,7 @@ A test that real units from built domains work together. It may run local
 processes and use files, but never a cluster or the network. It may replace a
 domain's own cluster-facing modules with scripted replies. Integration tests
 never gate a commit. They gate a release. The rule for a merge is in
-[Testing](../principles/testing/README.md).
+[Refinement, 2026-12-10: the integration jobs run by path](../decisions/0098-unit-tests-mock-everything-outside-the-unit-and-integration-tests-gate-only-a-release.md#refinement-2026-12-10-the-integration-jobs-run-by-path).
 _Avoid_: Script test, wiring test, bundle test
 
 **Live test**:

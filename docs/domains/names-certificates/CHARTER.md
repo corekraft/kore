@@ -334,8 +334,7 @@ unless it restates a rule cited beside it.
   ([Platform principles](../../principles/platform/README.md), Pin everything).
 - **Side effects through the runner.** The resolver install, its elevated
   rights and every `kubectl` call reach the host only through the injectable
-  runner
-  ([Code principles](../../principles/code/README.md), Side effects behind an interface).
+  runner.
 
 ## Owned code
 

@@ -136,9 +136,7 @@ built and grounded in AGENTS.md rules, but it is not a capability yet.
   ([Implement `kore` as a Node.js TypeScript executable](decisions/0001-kore-typescript-cli.md#consequences)).
 - **Its own reconciliation.** The CLI does not reconcile what Helm, OpenTofu,
   k3d or a controller owns; it calls them and waits on their readiness
-  ([Give each upstream tool one responsibility](../../decisions/0002-tool-responsibility-boundaries.md#decision);
-  [AGENTS.md](../../principles/platform/README.md), Coordinate upstream tools, never reimplement
-  them).
+  ([Give each upstream tool one responsibility](../../decisions/0002-tool-responsibility-boundaries.md#decision)).
 - **Acting on the current kube context.** A mutation never falls back to the
   current context.
 - **A daemon, a server or an interactive shell.** The CLI runs one command and
@@ -203,9 +201,7 @@ built and grounded in AGENTS.md rules, but it is not a capability yet.
 - **Coordinate, never reimplement.** The CLI composes upstream tools and never
   takes over their reconciliation
   ([Implement `kore` as a Node.js TypeScript executable](decisions/0001-kore-typescript-cli.md#decision),
-  [Give each upstream tool one responsibility](../../decisions/0002-tool-responsibility-boundaries.md#decision);
-  [AGENTS.md](../../principles/platform/README.md), Coordinate upstream tools, never reimplement
-  them).
+  [Give each upstream tool one responsibility](../../decisions/0002-tool-responsibility-boundaries.md#decision)).
 - **Config parses as JSON.** Catalogs, overlays and records are JSON-compatible
   YAML, read with the built-in parser
   ([Implement `kore` as a Node.js TypeScript executable](decisions/0001-kore-typescript-cli.md#decision)).
@@ -229,18 +225,21 @@ built and grounded in AGENTS.md rules, but it is not a capability yet.
   or environment and redacts secret-looking values; secrets stream through
   stdin only ([Platform principles](../../principles/platform/README.md), Secrets live only in the secrets store).
 - **Side effects behind one runner.** Every external process runs through the
-  injectable runner, so every command is testable without a cluster
-  ([Code principles](../../principles/code/README.md), Side effects behind an interface).
+  injectable runner, so every command is testable without a cluster.
 - **Fail fast and name the cause.** A hung child is ended by the watchdog and a
   kubectl read carries a request timeout, so a failure names its cause and is
   never just a timeout ([Platform principles](../../principles/platform/README.md), It just
   works).
 - **Errors are actionable.** An error says what is wrong and how to fix it, and
-  only expected errors are handled ([Code principles](../../principles/code/README.md),
-  Errors are actionable).
+  only expected errors are handled ([Platform agent principles](../../principles/platform-agents/README.md),
+  An agent is a first-class user).
 - **Machine-readable output, usage in step.** A command that reports state
   offers JSON, and the usage text and docs change with the command
-  ([Code principles](../../principles/code/README.md), Structured output).
+  ([Platform agent principles](../../principles/platform-agents/README.md), An
+  agent is a first-class user).
+- **Tools hold the code rules.** The compiler runs in strict mode. Lint refuses
+  `any`, and refuses an import that goes past the `index.ts` of another code
+  domain. The commit hook formats the code and refuses a comment.
 - **Opt-in checks stay opt-in.** The rollout-feasibility and container smoke
   specs need helm, yq or docker and run only when asked, never in ordinary test
   runs ([Rollout feasibility and container smoke before live contact](decisions/0036-rollout-feasibility-and-container-smoke.md#decision)).

@@ -1,0 +1,166 @@
+import type { FileSystem } from "../runtime/index.js";
+import { PlanBlockError, type PlanBlockInput } from "./plan-block.js";
+import { readPlanCatalog, serviceNamesOf } from "./plan-catalog.js";
+import { postSnapshotOf, requestOidcTokenOf, type Fetch } from "./ingest.js";
+import {
+  buildSnapshot,
+  SnapshotRefusal,
+  type CockpitSnapshot,
+} from "./snapshot-builder.js";
+
+export type PlanInput = PlanBlockInput;
+
+export type Outcome =
+  { ok: true; stdout: string } | { ok: false; stderr: string[] };
+
+const PRINTED_NOTICE =
+  "No snapshot is printed; remove it from the plan and run the command again.";
+const POSTED_NOTICE =
+  "Nothing is posted; remove it from the plan and run the command again.";
+
+type SnapshotRead =
+  { ok: true; snapshot: CockpitSnapshot } | { ok: false; stderr: string[] };
+
+type PlanRead =
+  { ok: true; plans: PlanInput[] } | { ok: false; stderr: string[] };
+
+async function readPlans(fs: FileSystem, root: string): Promise<PlanRead> {
+  const services = await serviceNamesOf(fs, root);
+  const catalog = await readPlanCatalog(fs, root);
+  const plans: PlanInput[] = [];
+  for (const service of services) {
+    const planFile = catalog.get(service);
+    if (planFile === undefined) {
+      continue;
+    }
+    try {
+      plans.push({
+        service,
+        planFile,
+        text: await fs.readFile(`${root}/infra/plans/${planFile}`),
+      });
+    } catch (error) {
+      if (
+        error instanceof Error &&
+        "code" in error &&
+        error.code === "ENOENT"
+      ) {
+        return {
+          ok: false,
+          stderr: [
+            `infra/plans/${planFile} is named for the service ${service} in tools/kore/src/config/service-plans.txt, but no such file exists. Add the plan file, or remove its line from the catalog.\n`,
+          ],
+        };
+      }
+      throw error;
+    }
+  }
+  return { ok: true, plans };
+}
+
+async function snapshotOf(
+  fs: FileSystem,
+  root: string,
+  observedAt: string,
+  notice: string,
+): Promise<SnapshotRead> {
+  const read = await readPlans(fs, root);
+  if (!read.ok) {
+    return read;
+  }
+  try {
+    return {
+      ok: true,
+      snapshot: buildSnapshot({ observedAt, plans: read.plans }),
+    };
+  } catch (error) {
+    if (error instanceof PlanBlockError) {
+      return { ok: false, stderr: [`${error.message}\n`] };
+    }
+    if (error instanceof SnapshotRefusal) {
+      return { ok: false, stderr: refusalLines(error, notice) };
+    }
+    throw error;
+  }
+}
+
+function refusalLines(refusal: SnapshotRefusal, notice: string): string[] {
+  if (refusal.secretPaths.length === 0) {
+    return refusal.schemaProblems.map((problem) => `${problem}\n`);
+  }
+  return refusal.secretPaths.map(
+    (path) =>
+      `refused: ${path} holds a token, a key or a private path. ${notice}\n`,
+  );
+}
+
+export async function dryRunOf(
+  fs: FileSystem,
+  root: string,
+  observedAt: string,
+): Promise<Outcome> {
+  const read = await snapshotOf(fs, root, observedAt, PRINTED_NOTICE);
+  if (!read.ok) {
+    return read;
+  }
+  return { ok: true, stdout: `${JSON.stringify(read.snapshot, null, 2)}\n` };
+}
+
+export async function publishOf(
+  fs: FileSystem,
+  root: string,
+  observedAt: string,
+  env: Readonly<Record<string, string | undefined>>,
+  fetch: Fetch,
+): Promise<Outcome> {
+  const read = await snapshotOf(fs, root, observedAt, POSTED_NOTICE);
+  if (!read.ok) {
+    return read;
+  }
+  const { snapshot } = read;
+  if (snapshot.plans.length === 0) {
+    return {
+      ok: false,
+      stderr: [
+        "No service has a plan in tools/kore/src/config/service-plans.txt, so there is nothing to post. Add a service and its plan file to that catalog, then run the command again. Nothing is posted.\n",
+      ],
+    };
+  }
+  const empty = snapshot.plans.filter((plan) => plan.steps.length === 0);
+  if (empty.length > 0) {
+    return {
+      ok: false,
+      stderr: empty.map(
+        (plan) =>
+          `${plan.source.file} has no steps. Add a step under a "### Step" heading, or remove the plan from the catalog. Nothing is posted.\n`,
+      ),
+    };
+  }
+  const url = env.COCKPIT_INGEST_URL;
+  if (!url) {
+    return {
+      ok: false,
+      stderr: [
+        "COCKPIT_INGEST_URL is not set. Set it to the Undercurrent ingest address, then run the command again.\n",
+      ],
+    };
+  }
+  const token = await requestOidcTokenOf(env, fetch);
+  if (!token.ok) {
+    return { ok: false, stderr: [`${token.problem}\n`] };
+  }
+  const posted = await postSnapshotOf({
+    url,
+    token: token.token,
+    body: JSON.stringify(snapshot),
+    fetch,
+  });
+  if (!posted.ok) {
+    return { ok: false, stderr: [`${posted.problem}\n`] };
+  }
+  const count = snapshot.services.length;
+  return {
+    ok: true,
+    stdout: `Posted the snapshot of ${count} service${count === 1 ? "" : "s"} to Undercurrent (status ${posted.status}).\n`,
+  };
+}

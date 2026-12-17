@@ -1,0 +1,73 @@
+import type { CommandHelp } from "../runtime/index.js";
+
+export const publishHelp: CommandHelp = {
+  purpose:
+    "Builds the cockpit snapshot of each registered service that has a plan, from the plan file the plan catalog names, and prints it as one JSON document. Only the plan block is built: each service's ideas, features and uptime are empty, and changes is empty, because this run reads no GitHub issue, no flag and no uptime log. Before it prints, it runs the redaction check and the snapshot contract check, and it prints nothing when either one refuses.",
+  when: "To see the plan block that the cockpit would show for each service, before anything posts to Undercurrent.",
+  whenNot:
+    "To post a snapshot by hand. The post runs in a workflow, and it stays off until COCKPIT_PUBLISH is 1.",
+  flags: {
+    "dry-run":
+      "Prints the snapshot to stdout and posts nothing. The run makes no network call and reads no credential.",
+  },
+  examples: [
+    {
+      command: "harness cockpit publish --dry-run",
+      shows:
+        "one JSON snapshot whose plans list holds the plan block of each service that has a plan",
+    },
+  ],
+  exits: [
+    {
+      code: 0,
+      meaning: "the snapshot is printed as one JSON document",
+    },
+    {
+      code: 1,
+      meaning:
+        "--dry-run is missing, a plan holds a token, a key or a private path, a plan has no Purpose section, or the snapshot fails the contract; the reason is printed to stderr and nothing is printed to stdout",
+    },
+  ],
+  effects: {
+    kind: "read-only",
+    detail:
+      "Reads the service records, the plan catalog and the plan files it names. It writes no file, makes no network call and reads no credential.",
+  },
+  seeAlso: ["plan active"],
+};
+
+export const uptimeHelp: CommandHelp = {
+  purpose:
+    "Reads the canary log day files in the folder named by COCKPIT_LOG_DIR and classifies the newest record as up, down, unknown or not-measured. The environment is the folder's name. It prints the uptime field, or with no --dry-run it posts the field of the service undercurrent to COCKPIT_INGEST_URL with COCKPIT_INGEST_TOKEN as the bearer credential, and only when COCKPIT_PUBLISH is 1. The strip, the worst day and the deploys are empty until the 14-day strip is built.",
+  when: "To see the uptime field of one environment's canary log before it is posted, or to post it from the uptime CronJob.",
+  whenNot:
+    "To read the canary report by day. The canary report reads the canary log through kubectl.",
+  flags: {
+    "dry-run":
+      "Prints the uptime field to stdout and posts nothing. The run makes no network call and reads no credential.",
+  },
+  examples: [
+    {
+      command: "harness cockpit uptime --dry-run",
+      shows:
+        "one JSON object keyed by the environment nonprod, with its state and lastRecord, for a COCKPIT_LOG_DIR of /var/lib/undercurrent/nonprod",
+    },
+  ],
+  exits: [
+    {
+      code: 0,
+      meaning: "the field is printed, or posted and accepted by Undercurrent",
+    },
+    {
+      code: 1,
+      meaning:
+        "COCKPIT_LOG_DIR, COCKPIT_INGEST_URL or COCKPIT_INGEST_TOKEN is not set, COCKPIT_PUBLISH is not 1 for a post, the folder name is not an environment name, the field fails the contract, or the post is refused; the reason is printed to stderr",
+    },
+  ],
+  effects: {
+    kind: "mutates",
+    detail:
+      "Reads the day files of the log folder. Without --dry-run it also posts one request to COCKPIT_INGEST_URL; with --dry-run it makes no network call and reads no credential.",
+  },
+  seeAlso: ["cockpit publish"],
+};
