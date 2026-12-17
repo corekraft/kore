@@ -111,6 +111,7 @@
       "keycloak-public-route": true,
       "external-gateway": true,
       "external-gateway-static-listener": true,
+      "acme-one-certificate": false,
       "epyc-ingress-proxy": true,
       "epyc-ingress-sni-routes": true,
       "epyc-ingress-play-vars": true,
