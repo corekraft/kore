@@ -1,7 +1,11 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { beforeEach, expect, test, vi } from "vitest";
-import { absolute, orderedComponents } from "../config/index.js";
+import {
+  absolute,
+  componentGatedOff,
+  orderedComponents,
+} from "../config/index.js";
 import {
   envOption,
   helmEnv,
@@ -21,6 +25,7 @@ import {
 vi.mock("node:fs/promises", () => ({ mkdir: vi.fn(), writeFile: vi.fn() }));
 vi.mock("../config/index.js", () => ({
   absolute: vi.fn(),
+  componentGatedOff: vi.fn(() => false),
   orderedComponents: vi.fn(),
 }));
 vi.mock("./helm.js", () => ({
@@ -206,6 +211,33 @@ test("an offline render skips a manifest component, which only a kubectl dry-run
   await platformRender(repository, runner, undefined, { offline: true });
 
   expect(run).not.toHaveBeenCalled();
+});
+
+test("a component whose feature flag is off is neither templated, validated nor written", async () => {
+  const gated = fakeComponent({ name: "openbao", featureFlag: "openbao" });
+  vi.mocked(orderedComponents).mockReturnValue([gated]);
+  vi.mocked(componentGatedOff).mockReturnValue(true);
+  const { runner, run } = fakeRunner();
+
+  await platformRender(repository, runner, "rendered");
+
+  expect(componentGatedOff).toHaveBeenCalledWith(repository.environment, gated);
+  expect(run).not.toHaveBeenCalled();
+  expect(writeFile).not.toHaveBeenCalled();
+});
+
+test("a component whose feature flag is on is rendered as before", async () => {
+  const flagged = fakeComponent({ name: "openbao", featureFlag: "openbao" });
+  vi.mocked(orderedComponents).mockReturnValue([flagged]);
+  vi.mocked(componentGatedOff).mockReturnValue(false);
+  const { runner, run } = fakeRunner();
+
+  await platformRender(repository, runner);
+
+  expect(run.mock.calls.map(([command]) => command)).toEqual([
+    "helm",
+    "kubectl",
+  ]);
 });
 
 test("an offline render still composes the Kore URL before it renders", async () => {

@@ -2,6 +2,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import {
   absolute,
+  componentGatedOff,
   orderedComponents,
   type Component,
   type Repository,
@@ -129,6 +130,9 @@ export async function platformRender(
   }
   const composed = await composeSuborgDelivery(repository, runner);
   for (const component of orderedComponents(composed.catalog)) {
+    if (componentGatedOff(composed.environment, component)) {
+      continue;
+    }
     if (component.kind === "manifest") {
       if (!options.offline) {
         await validateManifest(composed, runner, component);
