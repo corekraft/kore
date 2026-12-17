@@ -45,7 +45,7 @@ export function namesSecretPath(segment: readonly string[]): boolean {
     ) {
       return true;
     }
-    if (isTextFlag(token, previous) || token.includes(" ")) {
+    if (isTextFlag(token, previous)) {
       return false;
     }
     return !TEXT_COMMANDS.has(name);

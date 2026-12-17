@@ -92,6 +92,14 @@ describe("namesSecretPath", () => {
       false,
     );
   });
+});
+
+describe("namesSecretPath with scripts and substitutions", () => {
+  it("is true when a reader takes a spaced word that holds protected material as an operand", () => {
+    expect(namesSecretPath(["cat", "my copy .kore/keys/writer.pem"])).toBe(
+      true,
+    );
+  });
 
   it("is true when an interpreter runs a script that names protected material, even with spaces", () => {
     expect(namesSecretPath(["bash", "-c", "cat .kore/keys/writer.pem"])).toBe(
