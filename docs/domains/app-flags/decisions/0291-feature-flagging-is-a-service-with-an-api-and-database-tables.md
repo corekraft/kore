@@ -83,20 +83,21 @@ The service reads the role from a checked token or an app key and from one file,
 - An `app` reads its own flags through OFREP. It holds one API key for each app and environment, in the secrets store.
 - The `hold-mirror` writes the `hold all` row and nothing else.
 - An `operator` is a person, and the owner is one.
+- A reader reads the three read calls of every app and writes nothing. The Undercurrent cockpit holds one.
 - The `lane-agent` is the flag owner role.
 - The `platform-agent` inherits its rights from the evidence ADRs and gains no new one here.
 
 This table is the only role list. Every other file points to it.
 
-| Call | `platform-agent` | `lane-agent` | `operator` |
-| --- | --- | --- | --- |
-| read, history | yes | yes | yes |
-| `declare`, stage record, audience, `advance`, `import` | yes | no | no |
-| `return`, `retry` | yes | yes | `return` only |
-| place a hold | yes | yes | yes |
-| release a hold, `resume` | a hold that an agent placed | a hold that a `lane-agent` placed | any hold except `hold all` |
-| `restore`, and an `undo` that raises exposure | no | yes | yes |
-| `undo` that lowers or keeps exposure | yes | yes | yes |
+| Call | `platform-agent` | `lane-agent` | `operator` | `reader` |
+| --- | --- | --- | --- | --- |
+| read, list, history | yes | yes | yes | yes |
+| `declare`, stage record, audience, `advance`, `import` | yes | no | no | no |
+| `return`, `retry` | yes | yes | `return` only | no |
+| place a hold | yes | yes | yes | no |
+| release a hold, `resume` | a hold that an agent placed | a hold that a `lane-agent` placed | any hold except `hold all` | no |
+| `restore`, and an `undo` that raises exposure | no | yes | yes | no |
+| `undo` that lowers or keeps exposure | yes | yes | yes | no |
 
 Only the owner's comment ends `hold all`. The service proves the client and not the lane. So in version 1 any `lane-agent` client acts as the flag owner role of any flag. The `owner` field of `flags.yaml` is a record and grants nothing. The ADRs that say "only the flag owner role" read with this limit. A later brief may key the role to the `owner` field.
 
