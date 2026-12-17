@@ -64,6 +64,16 @@ describe("checkSnapshot accepts a snapshot that the contract allows", () => {
   it("accepts a snapshot with one planned service and one done step", () => {
     expect(checkSnapshot(JSON.stringify(SNAPSHOT))).toEqual([]);
   });
+
+  it("accepts a strip day with no canary records, which has null up and down minutes", () => {
+    const text = snapshotWith((snapshot) => {
+      first(snapshot["services"])["uptime"] = uptimeWith([
+        { date: "2026-12-01", upMinutes: null, downMinutes: null },
+      ]);
+    });
+
+    expect(checkSnapshot(text)).toEqual([]);
+  });
 });
 
 describe("checkSnapshot refuses what the contract forbids and names the field", () => {
