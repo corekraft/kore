@@ -11,7 +11,7 @@ owner keeps it. No key, token, share, password, address or domain is written
 here or anywhere in the repository. Keep the items in the owner's password
 manager or on paper, and nowhere on the box or the controller.
 
-The kit holds the age recovery identity as planned, not confirmed.
+The owner has not yet confirmed that the kit holds the recovery age identity.
 
 **Status: planned.** The items are needed by the [rebuild](rebuild-the-box.md)
 and the restore path, which are not built yet.
