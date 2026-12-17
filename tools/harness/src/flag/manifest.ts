@@ -2,7 +2,9 @@ import type { FileSystem } from "../runtime/index.js";
 import { FlagError } from "./overlay.js";
 import { FLAG_MANIFEST } from "./requirements.js";
 
-export type FlagKind = "feature" | "environment" | "harness";
+export type FlagKind = "feature" | "environment" | "harness" | "staged";
+
+export type FlagSource = "file" | "service";
 
 export interface ManifestEntry {
   name: string;
@@ -11,11 +13,29 @@ export interface ManifestEntry {
   requires: string[];
   pending: boolean;
   notApplicable: string[];
+  source?: FlagSource;
   retired?: boolean;
   reason?: string;
 }
 
-const KINDS: readonly string[] = ["feature", "environment", "harness"];
+const KINDS: readonly string[] = [
+  "feature",
+  "environment",
+  "harness",
+  "staged",
+];
+
+function sourceOf(name: string, raw: unknown): FlagSource {
+  if (raw === undefined) {
+    return "file";
+  }
+  if (raw === "file" || raw === "service") {
+    return raw;
+  }
+  throw new FlagError(
+    `${FLAG_MANIFEST} source of ${name} must be file or service. Fix it, then rerun.`,
+  );
+}
 
 function isStringList(value: unknown): value is string[] {
   return (
@@ -51,6 +71,7 @@ function entryOf(raw: unknown): ManifestEntry {
     requires: (entry["requires"] as string[] | undefined) ?? [],
     pending: entry["pending"] === true,
     notApplicable: (entry["notApplicable"] as string[] | undefined) ?? [],
+    source: sourceOf(name, entry["source"]),
     ...(entry["retired"] === true ? { retired: true } : {}),
     ...(typeof entry["reason"] === "string" ? { reason: entry["reason"] } : {}),
   };

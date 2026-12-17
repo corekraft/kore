@@ -94,11 +94,11 @@ export interface LedgerOptions {
 
 export class Ledger {
   private readonly archives: ArchiveFiles;
-  private readonly pin: LedgerPin | undefined;
+  readonly pin: LedgerPin | undefined;
 
   constructor(
-    private readonly fs: FileSystem,
-    private readonly clock: Clock,
+    readonly fs: FileSystem,
+    readonly clock: Clock,
     private readonly ids: IdSource,
     readonly path: string,
     options: LedgerOptions = {},
