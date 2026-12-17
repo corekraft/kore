@@ -7,7 +7,6 @@ import dev.openfeature.sdk.FeatureProvider
 import dev.openfeature.sdk.ImmutableContext
 import java.time.Duration
 import java.time.Instant
-import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.TimeUnit
 
@@ -15,10 +14,16 @@ class AppFlags(
     private val provider: FeatureProvider,
     private val now: () -> Instant = { Instant.now() },
 ) {
-    private val answers = ConcurrentHashMap<Answer, Entry>()
+    private val answers = object : LinkedHashMap<Answer, Entry>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Answer, Entry>?): Boolean =
+            size > MAX_ENTRIES
+    }
+
+    internal val entryCount: Int get() = synchronized(answers) { answers.size }
 
     fun isOn(flag: String, targetingKey: String): Boolean {
-        val entry = answers.computeIfAbsent(Answer(flag, targetingKey)) { firstRead(it) }
+        val answer = Answer(flag, targetingKey)
+        val entry = lookup(answer) ?: remember(answer, firstRead(answer))
         val current = now()
         entry.readAt = current
         return entry.valueAt(current)
@@ -26,7 +31,7 @@ class AppFlags(
 
     fun refresh() {
         val current = now()
-        for ((answer, entry) in answers) {
+        for ((answer, entry) in snapshot()) {
             if (Duration.between(entry.readAt, current) >= READ_WINDOW) continue
             when (val outcome = evaluate(answer)) {
                 is Outcome.Answered -> entry.good = Good(outcome.value, current)
@@ -44,6 +49,14 @@ class AppFlags(
             TimeUnit.SECONDS,
         )
     }
+
+    private fun lookup(answer: Answer): Entry? = synchronized(answers) { answers[answer] }
+
+    private fun remember(answer: Answer, fresh: Entry): Entry =
+        synchronized(answers) { answers.getOrPut(answer) { fresh } }
+
+    private fun snapshot(): List<Pair<Answer, Entry>> =
+        synchronized(answers) { answers.map { it.key to it.value } }
 
     private fun firstRead(answer: Answer): Entry {
         val current = now()
@@ -83,6 +96,7 @@ class AppFlags(
 
     companion object {
         private const val OFF = false
+        private const val MAX_ENTRIES = 10_000
         private const val TRANSPORT_FAILURE = "general error for flag: "
         private val CONNECT_TIMEOUT: Duration = Duration.ofMillis(300)
         private val READ_TIMEOUT: Duration = Duration.ofMillis(500)
