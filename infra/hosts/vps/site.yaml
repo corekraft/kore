@@ -23,10 +23,10 @@
     - network
     - neovim
     - incus
-    - role: seaweedfs
-      when: kore_database_backups_flag | bool
     - role: judge
       when: kore_judge_host_flag | bool
+    - role: seaweedfs
+      when: kore_database_backups_flag | bool
     - agent-panes
     - k3s
     - openbao
