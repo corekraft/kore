@@ -15,7 +15,7 @@ Refines: [Retained databases are backed up by a scheduled age-encrypted dump and
 
 The weekly restore drill of [Verify a restore every week without a person, with a canary database and a drill-only identity](https://github.com/corekraft/kore/issues/1663) restores the newest canary backup and checks its rows. To read that backup, the drill needs a private key. [Retained databases are backed up by a scheduled age-encrypted dump and restored only from the controller](0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md) says the box holds only public recipients, so no identity sits on it. The same record names the drill as a second age identity on the box, and says it has its own recorded exception.
 
-[Secrets live only in the secrets store](../../../principles/platform/secrets-live-in-the-store.md) says a secret value does not exist outside the secrets store. It allows an exception only for a key that the store needs before it can serve, and each such key is a recorded exception. The drill key is not such a key. It is not needed for the store to serve, and it would be a plaintext secret on disk.
+[Secrets live only in the secrets store](../../../principles/platform/secrets-live-in-the-store.md) says a secret value does not exist outside the secrets store. It allows an exception only for a key that the store needs before it can serve, and each such key is a recorded exception. The drill key is not such a key. It is not needed for the store to serve, and it would be a plaintext secret on disk. So this record asks for an exception that the principle does not allow today. Accepting this record requires the principle to be widened first, to name this exception class and list this record. That principle change is outside this ticket's files, and it is an open owner decision.
 
 Two other keys already have exceptions: [The OpenBao static seal key is a recorded exception to no plaintext on disk](../../secrets/decisions/0168-the-openbao-static-seal-key-is-a-recorded-exception-to-no-plaintext-on-disk.md) and [The k3s on-disk Secrets key is a second recorded exception to no plaintext on disk](../../secrets/decisions/0261-the-k3s-on-disk-secrets-key-is-a-second-recorded-exception-to-no-plaintext-on-disk.md). Neither covers the drill key.
 
@@ -36,7 +36,7 @@ The exposure is small. A canary database holds fixed, synthetic rows, so its bac
 ## Consequences
 
 - The rule that only public recipients sit on the box has one more exception. Any other identity on the box is a violation.
-- The [Platform principles](../../../principles/platform/secrets-live-in-the-store.md) list of recorded exceptions does not name this record yet. Adding it is a follow-up change to that principle, outside this record.
+- The principle [Secrets live only in the secrets store](../../../principles/platform/secrets-live-in-the-store.md) does not allow this exception and does not list this record. Widening it is a precondition for accepting this record. Until then, the key stays off disk.
 - [AGENTS.md](../../../../AGENTS.md) names this record in its secrets note, beside the two key exceptions above.
 - Nothing is generated, and no flag is turned on, by this record. Its only effect is that the step which generates the key may now run once the record is accepted.
 - Open for the owner: whether this record is accepted as written. It stays proposed until the owner says so.
