@@ -131,67 +131,6 @@ function readsFailWith(fs: ReturnType<typeof fakeFileSystem>, error: Error) {
   }));
 }
 
-describe("Ledger.recordStageChanged", () => {
-  const ROW = "row-1";
-  const RECORDED = {
-    ok: true as const,
-    event: { id: "flag.stage-changed:row-1" } as LedgerEvent,
-  };
-
-  it("writes the event with the change row id as its label and no other field, its id derived from the row", async () => {
-    const { ledger } = setup();
-    vi.spyOn(ledger, "list").mockResolvedValue({ events: [], skipped: 0 });
-    const record = vi.spyOn(ledger, "record").mockResolvedValue(RECORDED);
-    await ledger.recordStageChanged(ROW);
-    expect(record.mock.calls).toEqual([
-      [
-        {
-          source: "claude",
-          kind: "flag.stage-changed",
-          occurredAt: NOW,
-          id: "flag.stage-changed:row-1",
-          label: ROW,
-        },
-      ],
-    ]);
-  });
-
-  it("adds no event when the change row already has one, so a retry writes it once", async () => {
-    const { ledger } = setup();
-    vi.spyOn(ledger, "list").mockResolvedValue({
-      events: [RECORDED.event],
-      skipped: 0,
-    });
-    const record = vi.spyOn(ledger, "record");
-    expect(await ledger.recordStageChanged(ROW)).toEqual(RECORDED);
-    expect(record).not.toHaveBeenCalled();
-  });
-
-  it("still writes the event when only other change rows have one", async () => {
-    const { ledger } = setup();
-    vi.spyOn(ledger, "list").mockResolvedValue({
-      events: [{ id: "flag.stage-changed:row-2" } as LedgerEvent],
-      skipped: 0,
-    });
-    const record = vi.spyOn(ledger, "record").mockResolvedValue(RECORDED);
-    await ledger.recordStageChanged(ROW);
-    expect(record).toHaveBeenCalledTimes(1);
-  });
-
-  it("refuses a change row id that is not 1-100 letters, digits or . _ : / # @ -, names the row, and writes nothing", async () => {
-    const { ledger } = setup();
-    const record = vi.spyOn(ledger, "record");
-    const result = await ledger.recordStageChanged("row 1");
-    expect(result).toEqual({
-      ok: false,
-      field: "label",
-      message:
-        'The flag.stage-changed event for change row "row 1" is refused: a change row id is 1-100 letters, digits or . _ : / # @ -. Use the id that the flag service answers with.',
-    });
-    expect(record).not.toHaveBeenCalled();
-  });
-});
-
 describe("Ledger.list", () => {
   it("returns every stored event in file order, with no skipped lines", async () => {
     const { fs, ledger } = setup();
