@@ -26,7 +26,7 @@ The owner decided on 2026-12-17 that the k3s key and the OpenBao unseal key on d
 - An application secret never enters git, not even encrypted. No sops document, sealed copy or other encrypted form of it is committed.
 - An application secret enters the platform only through the secrets API of the Secrets product. An agent or a person calls it with a token that holds only the role the call needs. The value goes in the request body. It never goes in a URL or a log.
 - The store keeps each application secret encrypted at rest.
-- The backend behind the API is undecided. A separate decision brief picks it. This ADR does not choose it.
+- The owner chose OpenBao behind the secrets API on 2026-12-17. A store snapshot and off-box copies must exist before any application value goes live.
 
 ### Platform secrets
 
@@ -65,15 +65,26 @@ The owner decided on 2026-12-17 that the k3s key and the OpenBao unseal key on d
 - Rejected: the API store. A store that holds the key to its own backups cannot be rebuilt when it is lost.
 - Rejected: git, because git is public.
 
+### SeaweedFS S3 write identity
+
+- The SeaweedFS S3 write identity is a recorded exception under the principle [Secrets live only in the secrets store](../../../principles/platform/secrets-live-in-the-store.md). Its location is a root-only file with mode 0400 and owner root, on the SeaweedFS host disk of kore-vps. The file is outside git. Its reader is the SeaweedFS service. Its reason is that SeaweedFS needs its S3 identities on its own disk.
+- Its rotation is by hand by the owner, every year and at once after any suspected exposure. After a rotation the owner replaces the Secret `backup-write` too.
+- It ends when the secrets API can hand the identity over.
+- The Secret `backup-write` in k3s is the successor of the encrypted file `infra/environments/vps/secrets/backup-write.enc.yaml` of vps, with the same end event.
+- Allowed by the owner on 2026-12-17, through owner-main.
+
 ## Consequences
 
 - Application secrets have one place to rest, the store. Git and the artifact hold references only.
 - Plain values in a Helm release are a named exception, not a default. Third-party charts that need one are listed in the open questions.
-- [The OpenBao static seal key is a recorded exception to no plaintext on disk](0168-the-openbao-static-seal-key-is-a-recorded-exception-to-no-plaintext-on-disk.md) and [The k3s on-disk Secrets key is a second recorded exception to no plaintext on disk](0261-the-k3s-on-disk-secrets-key-is-a-second-recorded-exception-to-no-plaintext-on-disk.md) stay the only recorded plaintext-on-disk exceptions. This ADR adds one recorded exception, the off-box recovery credential. It also keeps the seven encrypted sops documents in git as time-bound exceptions, as listed under platform secrets.
-- [Application secrets come from OpenBao, behind the platform secrets contract, one path per suborg](0167-application-secrets-come-from-openbao-behind-the-platform-secrets-contract-one-path-per-suborg.md) stays in force on vps until the decision brief settles the backend. This ADR does not change it.
+- Three exceptions to no plaintext on disk exist. Two are earlier:
+  - [The OpenBao static seal key is a recorded exception to no plaintext on disk](0168-the-openbao-static-seal-key-is-a-recorded-exception-to-no-plaintext-on-disk.md)
+  - [The k3s on-disk Secrets key is a second recorded exception to no plaintext on disk](0261-the-k3s-on-disk-secrets-key-is-a-second-recorded-exception-to-no-plaintext-on-disk.md)
+- The third is the SeaweedFS S3 write identity, in its own subsection. The owner allowed it on 2026-12-17, through owner-main.
+- This ADR also records the off-box recovery credential. It keeps the seven encrypted sops documents in git as time-bound exceptions, as listed under platform secrets.
+- [Application secrets come from OpenBao, behind the platform secrets contract, one path per suborg](0167-application-secrets-come-from-openbao-behind-the-platform-secrets-contract-one-path-per-suborg.md) stays in force on vps. The owner chose OpenBao behind the secrets API on 2026-12-17. This ADR does not change it.
 - No new encrypted secret of any kind enters git until the files listed under platform secrets have moved into the store.
 
 ## Open questions
 
-- Store backend. The decision brief in [Decision: Which backend sits behind the secrets API: OpenBao (Option A), or a service of our own over Postgres with envelope encryption (Option B)?](https://github.com/corekraft/kore/issues/6325) picks it. It is not yet decided.
 - Third-party charts. Some take only a plain value in their values. This ADR lists no fix for them. A separate brief lists each such chart.
