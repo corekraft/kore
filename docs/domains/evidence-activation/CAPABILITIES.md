@@ -1,7 +1,7 @@
 ---
 status: active
 summary: The capabilities Evidence and activation offers, each with its status written by harness capability status from its evidence, its flag, the products it serves and its items, with activation reported for local and kore-vps apart.
-last-verified: 2026-12-02
+last-verified: 2026-12-16
 capabilities:
   [
     {
@@ -90,6 +90,16 @@ capabilities:
       products: [evidence-activation],
       items: [1502],
       decided-by: [149],
+      environments: {},
+    },
+    {
+      id: staged-flag-comparison,
+      title: A staged app flag advances a stage only on a stage record that compares its treated users with a control group on platform evidence,
+      status: decided,
+      flag: app-delivery,
+      products: [evidence-activation, app-flags, factory],
+      items: [5698, 5910],
+      decided-by: [174, 287, 288, 290],
       environments: {},
     },
   ]
@@ -186,7 +196,7 @@ flags per bring-up.
 The platform turns an app flag on from an activation window: it reads the
 evidence set the platform produces, decides the window's verdict, writes the
 app flag outcome bound to the signed image digest, and only on `confirmed`
-changes the flag's state as a git change the judge merges.
+changes the flag's state. For an overlay flag the state is a git change the judge merges. For a staged app flag the state is a call to the flag service.
 
 - **Decided by** [Live proof gates activation, not merge](../../decisions/0077-live-proof-gates-activation-not-merge.md)'s refinement of 2026-11-23 (accepted): an app flag's
   proof is a `platform-window` outcome over series the platform produces. The
@@ -207,6 +217,30 @@ changes the flag's state as a git change the judge merges.
   (#1522).
 - **Environments:** none activated. `app-delivery` is off in local and in
   kore-vps.
+
+## staged-flag-comparison
+
+A staged app flag moves from one activation stage to the next only on a stage
+record. The record holds the counts of treated users and control group users and
+of the bad users in each. The counts come from platform evidence. The record
+holds a verdict, and the flag service stores it in the table `stage_records`.
+An inconclusive comparison waits. A return needs a return record, which is a
+row of the table `changes`, as the return rule of the first ADR below says.
+
+- **Decided by** these ADRs (all proposed 2026-12-16):
+  - [A staged flag advances only on a stage record and a return needs a return record](decisions/0288-a-staged-flag-advances-only-on-a-stage-record-and-a-return-needs-a-return-record.md)
+  - [A refuted staged flag restarts only by a recorded retry from its flag owner role or the platform agent](decisions/0287-a-refuted-staged-flag-restarts-only-by-a-recorded-retry-from-its-flag-owner-role-or-the-platform-agent.md)
+  - [A live proof or an owner waiver clears a staged flag for stage 1 only](decisions/0290-a-live-proof-or-an-owner-waiver-clears-a-staged-flag-for-stage-1-only.md)
+- **Flag:** `app-delivery`, the flag that holds the app delivery machinery.
+- **Products:**
+  - This domain.
+  - App flags, whose staged state it posts to.
+  - App flags, whose flag service refuses an advance without the record.
+  - Factory, whose judge keeps its other checks.
+- **Items:**
+  - [Decide how a feature activates for one user, a group, a percentage and all users, each stage on proof](https://github.com/corekraft/kore/issues/5698) (the decision for the stages)
+  - [Decide how Kore compares the users who have a change with the control group at each rollout stage](https://github.com/corekraft/kore/issues/5910) (the comparison with the control group)
+- **Environments:** none activated.
 
 ## flag-manifest
 
