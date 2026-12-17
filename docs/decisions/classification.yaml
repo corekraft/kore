@@ -1317,6 +1317,11 @@
       "home": "evidence-activation",
       "why": "The judge reads activation evidence on kore-vps through an in-cluster reader with no stored credential, revoked by git.",
     },
+  "0299":
+    {
+      "home": "secrets",
+      "why": "The secrets store root key has two copies, and a read-only KV token replaces the OpenBao static seal key as the recorded exception.",
+    },
   "0300":
     {
       "home": "policy",
