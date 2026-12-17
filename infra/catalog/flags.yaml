@@ -53,6 +53,11 @@
         "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
       },
       {
+        "name": "managed-empty-target-check",
+        "kind": "feature",
+        "applies": ["nonprod", "prod"]
+      },
+      {
         "name": "agentgateway-data-plane-metrics",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example"]
@@ -98,6 +103,11 @@
         "name": "platform-alert-keep",
         "kind": "feature",
         "applies": ["local", "vps"]
+      },
+      {
+        "name": "keychain-secret-read",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
       },
       {
         "name": "service-probes",
@@ -462,6 +472,11 @@
         "requires": ["app-delivery"]
       },
       {
+        "name": "app-delivery-bump-checklist",
+        "kind": "feature",
+        "applies": ["nonprod", "prod"]
+      },
+      {
         "name": "app-sizing",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example"]
@@ -636,6 +651,11 @@
         "name": "platform-rollout-remove",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example"]
+      },
+      {
+        "name": "platform-up-version-fence",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
       },
       {
         "name": "registry-tailnet-forward",
@@ -928,6 +948,11 @@
       { "name": "gh-reader-wrapper", "kind": "harness", "applies": ["local"] },
       { "name": "github-read-cache", "kind": "harness", "applies": ["local"] },
       {
+        "name": "secret-output-check",
+        "kind": "harness",
+        "applies": ["local"]
+      },
+      {
         "name": "judge-evidence-valid",
         "kind": "harness",
         "applies": ["local"]
@@ -987,6 +1012,11 @@
         "name": "image-scan-report",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example"]
+      },
+      {
+        "name": "mirror-legacy-signature",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
       },
       {
         "name": "sealed-secrets",

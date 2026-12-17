@@ -56,6 +56,9 @@
     },
   "features":
     {
+      "keychain-secret-read": false,
+      "platform-up-version-fence": false,
+      "mirror-legacy-signature": false,
       "registry-revert-keep": false,
       "app-repository-plaintext-scan": false,
       "app-eval-identity-source": true,

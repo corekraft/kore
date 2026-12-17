@@ -12,6 +12,18 @@ import java.time.OffsetDateTime
 import java.time.ZoneOffset
 import java.time.format.DateTimeParseException
 
+const val APP_HOLD_FLAG = "*"
+
+object HoldRule {
+    fun mayRelease(releaser: Role, placedBy: Role): Boolean =
+        when (releaser) {
+            Role.PLATFORM_AGENT -> placedBy == Role.PLATFORM_AGENT || placedBy == Role.LANE_AGENT
+            Role.LANE_AGENT -> placedBy == Role.LANE_AGENT
+            Role.OPERATOR -> true
+            Role.APP, Role.HOLD_MIRROR, Role.READER -> false
+        }
+}
+
 data class HoldAllCall(val standing: Boolean, val since: OffsetDateTime, val reason: String)
 
 data class HoldAllRow(val standing: Boolean, val since: OffsetDateTime, val reason: String, val checkedAt: OffsetDateTime)

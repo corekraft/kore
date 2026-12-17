@@ -1475,7 +1475,7 @@ With the `lane-factory-budget` flag on in the local overlay (off by default),
 `node skills/bin/harness.mjs queue lanes-ready <lane>` holds the factory share of work
 in flight at the limit the flow scorecard reports ([The delivery loop improves itself inside an owner charter](../decisions/0215-the-delivery-loop-improves-itself-inside-an-owner-charter.md)). Work in flight is the
 open issues an open pull request names. While the share is at or over the limit, the
-command refuses each `product-factory` ticket, except a `bug` labelled `tier:0`, and
+command refuses each `product-factory` ticket, except a `bug` with a `tier:now-` label, and
 prints the share, the limit and the refused tickets. The refusal is in audit (the
 guardrail `factory-budget`): the command names the tickets it would refuse and still
 lists them. Only enforce drops them from the list.
@@ -1496,7 +1496,7 @@ The `lane-critical-path-order` flag (off by default in the local overlay) also o
 the list, in audit and enforce alike, but only while `lane-factory-budget` is on too.
 A ready product ticket on the critical path (as `plan graph-check --all` computes it)
 is listed before each factory ticket listed ahead of it, which moves behind it. A `bug`
-labelled `tier:0` keeps its place, so the critical ticket never pushes it back. With
+with a `tier:now-` label keeps its place, so the critical ticket never pushes it back. With
 either flag off, the list keeps the order it had before.
 
 ## Flow ladder

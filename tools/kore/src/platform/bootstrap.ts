@@ -7,6 +7,7 @@ import {
 } from "../config/index.js";
 import {
   assertExpectedCluster,
+  assertManagedCluster,
   assertRunningK3dMatchesOverlay,
   ClusterUnavailableError,
   clusterUp,
@@ -30,7 +31,7 @@ async function ensureCluster(
   runner: Runner,
 ): Promise<void> {
   if (!isLocalProvider(repository.environment)) {
-    await assertExpectedCluster(repository, runner);
+    await assertManagedCluster(repository, runner);
     return;
   }
   try {

@@ -13,6 +13,7 @@ export type {
   OperationSummary,
 } from "./journal.js";
 export { environmentStatePath } from "./environment-state.js";
+export { redactKnownSecrets, withKnownSecrets } from "./known-secrets.js";
 export { processAlive } from "./lock-owner.js";
 export { HOST_LEASE, holdsHostLease, withHostLease } from "./host-lease.js";
 export { hostRoot, lockScope } from "./host-locks.js";
@@ -29,6 +30,12 @@ export type {
   RunResult,
   Runner,
 } from "./runner.js";
+export {
+  localReferenceTokenService,
+  readKeychainSecret,
+  sopsRunOptions,
+} from "./keychain.js";
+export type { SopsIdentity } from "./keychain.js";
 export { withRequestTimeout } from "./request-timeout.js";
 export { withHelmDeadline } from "./helm-timeout.js";
 export {
