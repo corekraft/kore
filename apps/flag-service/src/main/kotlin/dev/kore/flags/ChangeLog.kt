@@ -23,7 +23,7 @@ data class ChangeRow(
     val responseJson: String,
 )
 
-data class StoredResult(val requestHash: String, val status: Int, val body: String)
+data class StoredResult(val id: Long, val requestHash: String, val status: Int, val body: String)
 
 data class HistoryRow(
     val kind: String,
@@ -43,25 +43,26 @@ class ChangeLog(private val jdbc: JdbcClient) {
     }
 
     fun replayOf(app: String, idempotencyKey: String): StoredResult? =
-        jdbc.sql("SELECT request_hash, response_status, response FROM changes WHERE app = :app AND idempotency_key = :key")
+        jdbc.sql("SELECT id, request_hash, response_status, response FROM changes WHERE app = :app AND idempotency_key = :key")
             .param("app", app)
             .param("key", idempotencyKey)
-            .query { rs, _ -> StoredResult(rs.getString("request_hash"), rs.getInt("response_status"), rs.getString("response")) }
+            .query { rs, _ -> StoredResult(rs.getLong("id"), rs.getString("request_hash"), rs.getInt("response_status"), rs.getString("response")) }
             .optional()
             .orElse(null)
 
-    fun append(row: ChangeRow) {
+    fun append(row: ChangeRow): Long {
         val previous =
             jdbc.sql("SELECT row_hash FROM changes ORDER BY id DESC LIMIT 1")
                 .query { rs, _ -> rs.getBytes(1) }
                 .optional()
                 .orElse(null)
-        jdbc.sql(
+        return jdbc.sql(
             """
             INSERT INTO changes (app, flag, kind, at, actor, role, reason, proof, audience_count, from_stage, to_stage,
                 revision_after, idempotency_key, request_hash, response_status, response, prev_hash, row_hash)
             VALUES (:app, :flag, :kind, :at, :actor, :role, :reason, :proof, :audienceCount, :fromStage, :toStage,
                 :revisionAfter, :idempotencyKey, :requestHash, :responseStatus, :response, :prev, :hash)
+            RETURNING id
             """.trimIndent(),
         )
             .param("app", row.app)
@@ -82,7 +83,8 @@ class ChangeLog(private val jdbc: JdbcClient) {
             .param("response", row.responseJson)
             .param("prev", previous)
             .param("hash", rowHash(previous, row))
-            .update()
+            .query(Long::class.java)
+            .single()
     }
 
     fun historyOf(app: String, flag: String): List<HistoryRow> =
