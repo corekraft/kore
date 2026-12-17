@@ -9,6 +9,11 @@ import {
   type Runner,
 } from "./runner.js";
 import { redactKnownSecrets } from "./known-secrets.js";
+import { secretOutputOn } from "./secret-output-flag.js";
+
+async function redactedWhenFlagOn(root: string, text: string): Promise<string> {
+  return (await secretOutputOn(root)) ? redactKnownSecrets(text) : text;
+}
 
 export type JournalEntry =
   | {
@@ -119,7 +124,7 @@ async function append(
   const entry = { ts: new Date().toISOString(), op, ...body };
   await appendFile(
     path,
-    `${redactKnownSecrets(JSON.stringify(entry))}\n`,
+    `${await redactedWhenFlagOn(root, JSON.stringify(entry))}\n`,
     "utf8",
   );
 }
@@ -134,7 +139,8 @@ async function appendOrWarn(
     await append(root, environment, op, body);
   } catch (error) {
     console.warn(
-      redactKnownSecrets(
+      await redactedWhenFlagOn(
+        root,
         `warning: could not write the operations journal: ${describe(error)}`,
       ),
     );

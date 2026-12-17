@@ -114,15 +114,25 @@ describe("checkBashSegment gates", () => {
     expect(checkDestructive).not.toHaveBeenCalled();
   });
 
-  it("allows a commit whose message only names protected material, and runs the other rules", async () => {
+  it("allows a commit whose message only names protected material, and runs the other rules, while the secret-output flag is on", async () => {
     expect(
       await checkBashSegment(
         ["git", "commit", "-m", "rotate .kore/keys/writer.pem"],
-        ctx,
+        { ...ctx, secretNarrow: true },
       ),
     ).not.toContainEqual(hit("secret-path"));
     expect(secretBlock).not.toHaveBeenCalled();
     expect(checkDestructive).toHaveBeenCalledTimes(1);
+  });
+
+  it("blocks a commit whose message names protected material while the secret-output flag is off, as before", async () => {
+    expect(
+      await checkBashSegment(
+        ["git", "commit", "-m", "rotate .kore/keys/writer.pem"],
+        { ...ctx, secretNarrow: false },
+      ),
+    ).toEqual([hit("secret-path")]);
+    expect(secretBlock).toHaveBeenCalledTimes(1);
   });
 
   it("lets a safe reader and kore itself name that material", async () => {

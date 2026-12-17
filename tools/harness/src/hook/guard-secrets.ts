@@ -1,5 +1,14 @@
 import { commandOf } from "./guard-shell.js";
+import type { FileSystem } from "../runtime/index.js";
+import { localFlagOn } from "./guard-local-flag.js";
 import { block, type GuardContext, type Hit } from "./guard-verdict.js";
+
+export const SECRET_OUTPUT_FLAG = "secret-output-check";
+
+export const secretNarrowOn = (
+  fs: FileSystem,
+  root: string,
+): Promise<boolean> => localFlagOn(fs, root, SECRET_OUTPUT_FLAG);
 
 export const SECRET_PATH =
   /(^|[/\s>'"=])\.kore\/(keys\/|state\/[^/\s'"]*token)/;

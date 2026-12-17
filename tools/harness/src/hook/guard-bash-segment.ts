@@ -17,6 +17,7 @@ import {
   checkRoleComment,
 } from "./guard-commands.js";
 import {
+  SECRET_PATH,
   SECRET_SAFE,
   keychainBlock,
   loadSopsPatterns,
@@ -58,11 +59,11 @@ export async function checkBashSegment(
   }
   const text = segment.join(" ");
 
-  if (
-    !SECRET_SAFE.has(name) &&
-    !isKore(name, args) &&
-    namesSecretPath(segment)
-  ) {
+  const namesSecret =
+    ctx.secretNarrow === true
+      ? namesSecretPath(segment)
+      : SECRET_PATH.test(text);
+  if (!SECRET_SAFE.has(name) && !isKore(name, args) && namesSecret) {
     return [secretBlock()];
   }
 

@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  SECRET_OUTPUT_FLAG,
   SECRET_PATH,
   SECRET_SAFE,
   keychainBlock,
@@ -7,9 +8,25 @@ import {
   namesSecretPath,
   readsKoreKeychain,
   secretBlock,
+  secretNarrowOn,
   sopsBlock,
 } from "./guard-secrets.js";
+import { localFlagOn } from "./guard-local-flag.js";
 import { block, type GuardContext, type Hit } from "./guard-verdict.js";
+
+vi.mock("./guard-local-flag.js", () => ({ localFlagOn: vi.fn() }));
+
+describe("secretNarrowOn", () => {
+  it("reads the secret-output-check flag from the local overlay, so it is off unless the overlay turns it on", async () => {
+    const fs = { readFile: vi.fn() } as never;
+    vi.mocked(localFlagOn).mockResolvedValueOnce(false);
+    expect(await secretNarrowOn(fs, "/repo")).toBe(false);
+    vi.mocked(localFlagOn).mockResolvedValueOnce(true);
+    expect(await secretNarrowOn(fs, "/repo")).toBe(true);
+    expect(localFlagOn).toHaveBeenCalledWith(fs, "/repo", SECRET_OUTPUT_FLAG);
+    expect(SECRET_OUTPUT_FLAG).toBe("secret-output-check");
+  });
+});
 
 vi.mock("./guard-verdict.js", () => ({ block: vi.fn() }));
 
