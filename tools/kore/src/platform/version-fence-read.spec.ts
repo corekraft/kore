@@ -72,7 +72,7 @@ test("reads the recorded commit from the version record", async () => {
   await expect(readRecordedCommit(nonprod, runner)).resolves.toBe(COMMIT);
 });
 
-test("reads no commit when the record is missing, and says so", async () => {
+test("reads no commit when the record is missing", async () => {
   const { runner } = clusterRunner({ record: "notFound", releases: "[]" });
   await expect(readRecordedCommit(nonprod, runner)).resolves.toBeUndefined();
 });
