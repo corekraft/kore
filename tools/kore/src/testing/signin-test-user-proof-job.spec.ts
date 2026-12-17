@@ -32,10 +32,11 @@ describe("the sign-in test user proof Job", () => {
     );
   });
 
-  it("runs as an Argo CD hook after the password, the realm and the guard", () => {
+  it("runs as an Argo CD hook after the admission guard is in place", () => {
     const job = waveOfDocument("proof-job.yaml", "Job");
-    expect(job).toBeGreaterThan(waveOfDocument("password.yaml", "Password"));
-    expect(job).toBeGreaterThan(waveOfDocument("realm.yaml", "Realm"));
+    expect(job).toBeGreaterThan(
+      waveOfDocument("guard.yaml", "KoreSigninUserGuard"),
+    );
     expect(read("templates/proof-job.yaml")).toMatch(
       /"argocd\.argoproj\.io\/hook": "Sync"/,
     );
@@ -71,5 +72,48 @@ describe("the sign-in test user sweeper", () => {
     const sweeper = read("templates/sweeper.yaml");
     expect(sweeper).toMatch(/concurrencyPolicy: Forbid/);
     expect(sweeper).toMatch(/kind: CronJob/);
+  });
+
+  it("removes an expired password Secret with its User, so the Secret lives only while a proof runs", () => {
+    const sweeper = read("templates/sweeper.yaml");
+    expect(sweeper).toMatch(/get externalsecrets\.external-secrets\.io/);
+    expect(sweeper).toMatch(/delete externalsecrets\.external-secrets\.io/);
+    expect(sweeper).toMatch(
+      /delete passwords\.generators\.external-secrets\.io/,
+    );
+  });
+});
+
+describe("the per-run password Secret", () => {
+  it("is created in an init container, so the proof container reads the password only after it exists", () => {
+    const job = read("templates/proof-job.yaml");
+    expect(job).toMatch(/^\s+initContainers:/m);
+    expect(job.indexOf("initContainers:")).toBeLessThan(
+      job.indexOf("containers:\n        - name: check"),
+    );
+    expect(read("templates/user-config.yaml")).toMatch(/kind: ExternalSecret/);
+  });
+
+  it("is deleted with its User in the proof's clean-up step, also after a failure", () => {
+    const script = read("templates/user-config.yaml");
+    expect(script).toMatch(/trap cleanup EXIT/);
+    expect(script).toMatch(
+      /delete externalsecrets\.external-secrets\.io signin-test-password/,
+    );
+    expect(script).toMatch(
+      /delete users\.user\.keycloak\.m\.crossplane\.io signin-check-proof/,
+    );
+  });
+
+  it("names the platform realm by realmId, not by a realm reference", () => {
+    const script = read("templates/user-config.yaml");
+    expect(script).toMatch(/realmId: \{\{ \.Values\.realm \}\}/);
+    expect(script).not.toMatch(/realmIdRef/);
+  });
+
+  it("runs the proof Job as its own service account only", () => {
+    expect(read("templates/proof-job.yaml")).toMatch(
+      /serviceAccountName: signin-test-job/,
+    );
   });
 });
