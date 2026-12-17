@@ -16,6 +16,3 @@ export { classifyMigrationFile } from "./migration-file.js";
 export type { MigrationFile } from "./migration-file.js";
 export { checkAppChange } from "./app-change-check.js";
 export type { AppChangeInput, AppChangeReport } from "./app-change-check.js";
-export { PREDICATE_TYPES } from "./attestation.js";
-export { SAFETY_PATTERNS, isSafetyPattern } from "./flags-manifest.js";
-export { VERSION } from "./candidate.js";
