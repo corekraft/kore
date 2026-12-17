@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 const template = new URL(
-  "../../../../infra/charts/signin-test-user/templates/sweeper.yaml",
+  "../../../infra/charts/signin-test-user/templates/sweeper.yaml",
   import.meta.url,
 );
 
