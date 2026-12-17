@@ -1,11 +1,13 @@
 ---
-status: proposed
+status: accepted
 summary: The composing API renders each release, signs it and pushes it as an OCI artifact to Kore's in-cluster registry, and Argo CD syncs that artifact by digest. The composing API checks the signature before it writes the digest to git, so a bad signature stops the delivery.
 date: 2026-12-17
 last-verified: 2026-12-17
 ---
 
 # ADR 0296: The delivery source of each release
+
+Accepted by owner-main on 2026-12-17, on the owner's choice of route 3 and of the in-cluster registry.
 
 Source: [Which source does Argo CD sync for each release, and who writes it](https://github.com/corekraft/kore/issues/6314)
 
@@ -29,9 +31,10 @@ The [image trust authority](../../images/decisions/0028-image-trust-authority.md
 - **The artifact names its public commit.** Each artifact carries the standard `org.opencontainers.image.revision` annotation. The annotation holds the public commit that the artifact comes from. The [OCI annotation specification](https://github.com/opencontainers/image-spec/blob/main/annotations.md) defines it. The [OCI source documents](https://argo-cd.readthedocs.io/en/release-3.6/user-guide/oci/) show that Argo CD displays these annotations.
 - **Secrets stay references.** The artifact holds the names of secrets and the store that holds their values. It never holds a secret value. This rule applies to each third-party chart value too.
 - **Argo CD trusts the registry certificate.** The cluster CA, `kore-registry-ca`, issues the registry certificate. Argo CD must trust that CA through `argocd-tls-certs-cm`. The [declarative setup documents](https://argo-cd.readthedocs.io/en/release-3.6/operator-manual/declarative-setup/) describe that ConfigMap for repository servers. The platform adds the trust before the first sync. The cluster check confirms that the trust covers OCI pulls on v3.6.1.
-- **Retention deletes a digest only when no Application names it.** The registry deletes a digest only when git names no digest for it on kore-nonprod or kore-prod. It also waits until the way back no longer needs that digest. Owner-main sets the length of the wait before the first push.
+- **Retention deletes a digest only when no Application names it.** The registry deletes a digest only when git names no digest for it on kore-nonprod or kore-prod. It also keeps each digest at least 30 days after git last names it. The registry always keeps the last 10 digests for each environment.
 - **Nonprod first.** The first artifact goes to kore-nonprod. Prod follows only after a recorded nonprod proof.
-- **Owner-main accepts this record first.** Until owner-main accepts it, nobody pushes an artifact.
+- **The composing API reads only git and the signed release.** It reads git at a named public commit and the signed release. It holds no other input.
+- **After the merge, nobody pushes an artifact until the cluster check passes.** Nobody pushes an artifact until the cluster check of the CA trust for OCI pulls on Argo CD v3.6.1 passes on nonprod.
 - **After a cluster loss, the composing API renders the artifact again from git.** The artifact copies what git names. The registry does not hold the record of a release.
 
 ## Fallback
@@ -53,9 +56,8 @@ GitHub's [billing page for GitHub Packages](https://docs.github.com/en/billing/m
 ## Consequences
 
 - The way back for a bad release is a git change that names the previous digest. Argo CD then syncs that digest. A sync that Argo CD has already made stays made. The change of the digest does not undo it.
-- [Argo CD owns each release on kore-nonprod and kore-prod, and the image policy moves into Argo CD](https://github.com/corekraft/kore/pull/6293) names a private shadow repository. This record replaces that choice. That pull request must change the bullet `Source of each Application` before it merges.
 - The composing API holds the push identity for the registry and the signing identity. Its access stays limited to that registry and that signer.
-- The status stays `proposed` until the judge merges the change that carries this record.
+- Owner-main accepted this record on 2026-12-17. The judge merges the change that carries it.
 
 ## Acceptance criteria
 

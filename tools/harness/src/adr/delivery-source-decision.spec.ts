@@ -77,7 +77,7 @@ describe("the delivery source decision", () => {
   });
 
   it("holds the first push until owner-main accepts the record, and deploys nonprod first", () => {
-    expect(decision).toMatch(/Owner-main accepts this record first/);
+    expect(decision).toMatch(/After the merge, nobody pushes an artifact/);
     expect(decision).toMatch(/Nonprod first/);
   });
 
@@ -100,5 +100,14 @@ describe("the delivery source decision", () => {
   it("names other decisions by title, not by number", () => {
     expect(decision.replace(/^# ADR \d{4}: /m, "")).not.toMatch(/ADR \d{4}/);
     expect(decision).not.toMatch(/(^|\s)#\d+/m);
+  });
+});
+
+describe("the acceptance of the delivery source decision", () => {
+  it("is accepted by owner-main and keeps retention and the composing API input explicit", () => {
+    expect(decision).toMatch(/status: accepted/);
+    expect(decision).toMatch(/Accepted by owner-main on 2026-12-17/);
+    expect(decision).toMatch(/at least 30 days[\s\S]*last 10 digests/);
+    expect(decision).toMatch(/reads only git and the signed release/);
   });
 });
