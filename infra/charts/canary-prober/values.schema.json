@@ -56,7 +56,7 @@
       "properties": {
         "enabled": {
           "type": "boolean",
-          "description": "Renders the CronJob. kore sets it from the flag cockpit-uptime-publisher."
+          "description": "Renders the CronJob. Nothing sets it yet: the ticket that wires kore's values from the flag cockpit-uptime-publisher comes later, so until it lands the value is set by hand."
         },
         "image": {
           "type": "string",
