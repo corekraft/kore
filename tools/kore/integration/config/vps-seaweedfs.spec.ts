@@ -172,3 +172,25 @@ test("the SeaweedFS unit loads the identities from the container path through -s
   const unit = await readRepo(`${roleDir}/templates/seaweedfs.service.j2`);
   assert.match(unit, /-s3\.config=\{\{ seaweedfs_identities_container_path \}\}/);
 });
+
+test("the identities check searches the file for a read identity under no_log, so the match never prints", async () => {
+  const tasks = tasksOf(await readRepo(`${roleDir}/tasks/main.yaml`));
+  const search = taskNamed(tasks, "Search the SeaweedFS identities file for a read identity");
+  assert.match(search, /- grep\n\s+- -Eq\n/);
+  assert.match(search, /"\(Read\|List\)/);
+  assert.match(search, /- "\{\{ seaweedfs_identities_path \}\}"/);
+  assert.match(search, /failed_when: false/);
+  assert.match(search, /no_log: true/);
+});
+
+test("the role refuses a file that holds a read identity, names the path, and does so before the volume and the container change", async () => {
+  const tasks = tasksOf(await readRepo(`${roleDir}/tasks/main.yaml`));
+  const names = tasks.map((task) => task.name);
+  const refuse = taskNamed(tasks, "Require the SeaweedFS identities file to hold no read identity");
+  assert.match(refuse, /that:\n\s+- seaweedfs_identities_read\.rc == 1/);
+  assert.match(refuse, /fail_msg: >-\n[\s\S]*\{\{ seaweedfs_identities_path \}\}/);
+  assert.doesNotMatch(refuse, /no_log: true/);
+  const refuseAt = names.indexOf("Require the SeaweedFS identities file to hold no read identity");
+  assert.ok(refuseAt > names.indexOf("Require the SeaweedFS identities file to be root-only"));
+  assert.ok(refuseAt < names.indexOf("Create the SeaweedFS data volume as a thin volume of the pool"));
+});

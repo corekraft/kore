@@ -27,6 +27,32 @@
       with chown root:root and the mode with chmod 0400 on that path, then rerun.
     success_msg: The SeaweedFS identities file is root-only.
 
+- name: Search the SeaweedFS identities file for a read identity
+  ansible.builtin.command:
+    argv:
+      - grep
+      - -Eq
+      - '"(Read|List)'
+      - "{{ seaweedfs_identities_path }}"
+  register: seaweedfs_identities_read
+  failed_when: false
+  changed_when: false
+  check_mode: false
+  no_log: true
+
+- name: Require the SeaweedFS identities file to hold no read identity
+  ansible.builtin.assert:
+    that:
+      - seaweedfs_identities_read.rc == 1
+    fail_msg: >-
+      The SeaweedFS identities file at {{ seaweedfs_identities_path }} holds a read or
+      list identity. Only the write identity belongs on the box. The run stops and
+      changes nothing. Remove the read identity from the file by hand, then rerun.
+      The exception is recorded in the ADR titled Application secrets never enter
+      git, not even encrypted; they enter the platform only through the secrets API
+      of the Secrets product; the store keeps them encrypted at rest.
+    success_msg: The SeaweedFS identities file holds no read identity.
+
 - name: Read the SeaweedFS data volume
   ansible.builtin.command: incus storage volume show {{ seaweedfs_pool }} {{ seaweedfs_volume }}
   register: seaweedfs_volume_info

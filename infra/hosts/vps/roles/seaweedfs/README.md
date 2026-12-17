@@ -21,6 +21,15 @@ with `incus file push`, and only when the checksums differ. The unit loads it
 with `-s3.config`. The role never templates the file's value, and every task
 that reads or moves it runs under `no_log`.
 
+Before it pushes, the role searches the file for a read or list identity and
+refuses a file that holds one. It cannot detect a prune identity: SeaweedFS
+treats deletion as a write, so a prune identity carries the same actions as the
+write identity. The owner keeps any prune identity off the box.
+
+The file is a recorded exception to the rule that no secret value sits on a node
+disk, in the ADR titled
+[Application secrets never enter git, not even encrypted; they enter the platform only through the secrets API of the Secrets product; the store keeps them encrypted at rest](../../../../../docs/domains/secrets/decisions/0292-application-secrets-never-enter-git-not-even-encrypted-they-enter-the-platform-only-through-the-secrets-api-of-the-secrets-product-the-store-keeps-them-encrypted-at-rest.md).
+
 The role runs only while the `database-backups` flag is on. That flag is off in
 every overlay, so the role changes nothing on the host yet. The unit is
 installed but not started: the service gets its credentials and TLS in a later
