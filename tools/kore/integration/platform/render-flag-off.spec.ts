@@ -10,7 +10,7 @@ import {
   type Repository,
 } from "../../src/config/index.js";
 import type { Runner } from "../../src/runtime/index.js";
-import { platformRender } from "../../src/platform/render.js";
+import { platformRender } from "../../src/platform/index.js";
 
 const runner: Runner = {
   async run() {
