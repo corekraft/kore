@@ -75,6 +75,10 @@
       "description": "Only while pvc-ownership-admission is on, kore passes true, and the AppProject admits the PVC-ownership constraint kind (issue 1666). Absent, the project is unchanged.",
       "type": "boolean"
     },
+    "listenerSetHostnameOwnership": {
+      "description": "Only while service-listener-sets is on, kore passes true, and the AppProject admits the listener-set hostname constraint kind. Absent, the project is unchanged.",
+      "type": "boolean"
+    },
     "externalGatewayAdmission": {
       "description": "Only while external-gateway-suborg-routes is on, kore passes true, and the AppProject admits the external gateway admission constraint kind. Absent, the project is unchanged.",
       "type": "boolean"
@@ -154,7 +158,7 @@
     "project": { "type": "string", "minLength": 1 },
     "operatorsGroup": { "type": "string", "minLength": 1 },
     "charts": {
-      "description": "One lock entry per handed-over release. The image policy is not one: kore keeps it (ADR 0028). The feature-gated releases (kore-policy-sync, kore-hostname-ownership-templates, kore-hostname-ownership, kore-workload-defaults-templates, kore-workload-defaults, kore-pvc-ownership-templates, kore-pvc-ownership, kore-canary-prober) are allowed but never required: with their flag off kore hands over none of them.",
+      "description": "One lock entry per handed-over release. The image policy is not one: kore keeps it (ADR 0028). The feature-gated releases (kore-policy-sync, kore-hostname-ownership-templates, kore-hostname-ownership, kore-hostname-ownership-listener-sets-templates, kore-hostname-ownership-listener-sets, kore-workload-defaults-templates, kore-workload-defaults, kore-pvc-ownership-templates, kore-pvc-ownership, kore-canary-prober) are allowed but never required: with their flag off kore hands over none of them.",
       "type": "object",
       "required": [
         "opa-authorizer",
@@ -175,6 +179,12 @@
         "kore-policy-sync": { "$ref": "#/definitions/entry" },
         "kore-hostname-ownership-templates": { "$ref": "#/definitions/entry" },
         "kore-hostname-ownership": { "$ref": "#/definitions/entry" },
+        "kore-hostname-ownership-listener-sets-templates": {
+          "$ref": "#/definitions/entry"
+        },
+        "kore-hostname-ownership-listener-sets": {
+          "$ref": "#/definitions/entry"
+        },
         "kore-external-gateway-admission-templates": {
           "$ref": "#/definitions/entry"
         },
@@ -202,6 +212,12 @@
           "$ref": "#/definitions/valuesFiles"
         },
         "kore-hostname-ownership": { "$ref": "#/definitions/valuesFiles" },
+        "kore-hostname-ownership-listener-sets-templates": {
+          "$ref": "#/definitions/valuesFiles"
+        },
+        "kore-hostname-ownership-listener-sets": {
+          "$ref": "#/definitions/valuesFiles"
+        },
         "kore-external-gateway-admission-templates": {
           "$ref": "#/definitions/valuesFiles"
         },
@@ -246,6 +262,12 @@
           "$ref": "#/definitions/namespace"
         },
         "kore-hostname-ownership": { "$ref": "#/definitions/namespace" },
+        "kore-hostname-ownership-listener-sets-templates": {
+          "$ref": "#/definitions/namespace"
+        },
+        "kore-hostname-ownership-listener-sets": {
+          "$ref": "#/definitions/namespace"
+        },
         "kore-external-gateway-admission-templates": {
           "$ref": "#/definitions/namespace"
         },

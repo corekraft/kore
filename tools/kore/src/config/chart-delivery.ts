@@ -14,8 +14,10 @@ import {
   platformSyncWindowFlag,
   postgresqlServiceClassInstancesFlag,
   pvcOwnershipAdmissionFlag,
+  serviceListenerSetsFlag,
   workloadDefaultsAdmissionFlag,
 } from "./features.js";
+import { platformMirrorValues } from "./platform-mirror-delivery.js";
 import { platformPlan, platformWildcard } from "./platform-domain.js";
 import { sealedSecretValues } from "./sealed-secret-delivery.js";
 import { serviceNamespace } from "./service-namespace.js";
@@ -43,6 +45,7 @@ export interface ChartDeliveryValues {
   inClusterCa?: true;
   workloadDefaults?: true;
   pvcOwnership?: true;
+  listenerSetHostnameOwnership?: true;
   externalGatewayAdmission?: true;
   externalGatewayIssuer?: string;
   syncWindow?: true;
@@ -58,7 +61,6 @@ export interface SealedSecrets {
 }
 
 const dynamicDdlCredentialFlag = "dynamic-ddl-credential";
-const postgresqlImageMirrorFlag = "postgresql-image-mirror";
 const imagePolicy = "kore-image-policy";
 const digestPattern = /^sha256:[0-9a-f]{64}$/;
 const chartPattern = /^[^@:\s/]+(:[0-9]+)?(\/[^@:\s/]+)+$/;
@@ -147,16 +149,6 @@ function copyNamespaces(repository: Repository): string[] {
       ...platform,
     ]),
   ].sort();
-}
-
-function platformMirrorValues(
-  repository: Repository,
-): Pick<ChartDeliveryValues, "platformMirror"> {
-  const mirror = repository.environment.platformMirror;
-  return featureEnabled(repository.environment, postgresqlImageMirrorFlag) &&
-    mirror
-    ? { platformMirror: mirror }
-    : {};
 }
 
 function releaseOrderValues(
@@ -255,6 +247,9 @@ export function chartDeliveryValues(
       : {}),
     ...(featureEnabled(repository.environment, pvcOwnershipAdmissionFlag)
       ? { pvcOwnership: true as const }
+      : {}),
+    ...(featureEnabled(repository.environment, serviceListenerSetsFlag)
+      ? { listenerSetHostnameOwnership: true as const }
       : {}),
     ...externalGatewayValues(repository),
     ...(featureEnabled(repository.environment, platformSyncWindowFlag)

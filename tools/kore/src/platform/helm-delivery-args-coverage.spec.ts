@@ -40,6 +40,7 @@ const settings: Record<
   inClusterCa: { inClusterCa: true },
   workloadDefaults: { workloadDefaults: true },
   pvcOwnership: { pvcOwnership: true },
+  listenerSetHostnameOwnership: { listenerSetHostnameOwnership: true },
   externalGatewayAdmission: { externalGatewayAdmission: true },
   externalGatewayIssuer: { externalGatewayIssuer: "letsencrypt-staging" },
   syncWindow: { syncWindow: true },
