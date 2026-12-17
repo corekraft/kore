@@ -2,7 +2,7 @@
 status: accepted
 summary: The platform owns the shared Gateway in kore-system, its listeners and its wildcard certificate; a service chart owns only its routes, and keeps its own Gateway only until its routes move onto the platform Gateway.
 date: 2026-11-30
-last-verified: 2026-12-02
+last-verified: 2026-12-17
 ---
 
 # ADR 0133: The platform owns the Gateway, its listeners and its certificate; charts own routes only
@@ -60,3 +60,7 @@ golden-path and Backstage charts' comments.
   turned on. With the flag off the rendered Gateway and Service are unchanged.
 - Narrowing the shared listener to platform-labelled namespaces is not decided
   here; it is a later step, before the flag turns on. [The shared Gateway admits routes only from platform-labelled namespaces](0134-the-shared-gateway-admits-routes-only-from-platform-labelled-namespaces.md) decides it.
+
+## Refinement, 2026-12-17: public names take one ACME certificate for each environment
+
+[One ACME certificate for each environment, with the solver chosen for each name](0301-one-acme-certificate-for-each-environment-with-the-solver-chosen-for-each-name.md) refines this decision for the public names of kore-nonprod and kore-prod. Those names move into one Certificate for each environment, issued by an ACME issuer. The names from the in-cluster CA, such as kore-platform-wildcard, keep their own certificate. Name serving owns each Certificate, and Names and certificates keeps the issuers. The refinement applies once that decision is accepted.

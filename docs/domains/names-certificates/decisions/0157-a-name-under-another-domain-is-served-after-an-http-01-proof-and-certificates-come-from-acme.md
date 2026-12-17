@@ -2,7 +2,7 @@
 status: accepted
 summary: A hostname under a domain the platform does not own is allowed only on the external Gateway and is served once an ACME HTTP-01 challenge through that Gateway has passed; external names use HTTP-01 except an own-zone public name, which uses DNS-01, internal names use DNS-01 wildcards per suborg, issuers start on staging and move to production by a recorded outcome, the ClusterIssuers carry no email, and the in-cluster CA stays only for vps before the domain exists.
 date: 2026-11-30
-last-verified: 2026-12-10
+last-verified: 2026-12-17
 ---
 
 # ADR 0157: A name under another domain is served after an HTTP-01 proof, and certificates come from ACME
@@ -54,3 +54,7 @@ With that flag on, the platform-certificate chart renders no kore-system Certifi
 Until the readiness work that [Show each hostname's chain in kore platform status](https://github.com/corekraft/kore/issues/2707) tracks lands, kore neither waits on nor diagnoses the workload's Certificate for a foreign name. The operator reads its ACME error with `kubectl describe certificates` and `kubectl describe challenges` in the suborg namespace. Turning the flag on waits for that work as well as for the admission policy.
 
 With that flag on, the listener admits any HTTPRoute from those namespaces, not only a solver route. So the rule above, that port 80 serves only a redirect to HTTPS and challenge paths, is not enforced yet. [Admission policy: limit port 80 of the external gateway to the redirect and solver routes](https://github.com/corekraft/kore/issues/4662) plans the policy that will enforce that rule. It starts in audit mode, as every new policy does. Until that policy enforces, no admission rule limits port 80. So a config check refuses an environment that turns on `external-gateway-suborg-routes`, with no exception. The refusal names that policy issue as the work that removes it, and the policy removes it when it enforces. The refusal does not apply to `external-gateway` with `service-listener-sets`, so the external-dns live proof, which turns on those two, is not blocked, and the integration spec for that proof checks that its environment passes the check.
+
+## Refinement, 2026-12-17: one certificate per environment, and no staging on nonprod or prod
+
+[One ACME certificate for each environment, with the solver chosen for each name](../../name-serving/decisions/0301-one-acme-certificate-for-each-environment-with-the-solver-chosen-for-each-name.md) refines this decision for kore-nonprod and kore-prod. Those environments drop the staging step and use the production issuer only. Their public names share one ACME certificate, and cert-manager chooses the solver for each name. kore-vps is unchanged. The `acme-production` switch in the Decision never entered the flag catalog, and that decision removes it. The refinement applies once that decision is accepted.
