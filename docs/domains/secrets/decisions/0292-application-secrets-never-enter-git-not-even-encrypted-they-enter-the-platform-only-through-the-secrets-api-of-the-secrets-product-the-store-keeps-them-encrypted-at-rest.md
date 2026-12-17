@@ -7,7 +7,7 @@ last-verified: 2026-12-17
 
 # ADR 0292: Application secrets never enter git, not even encrypted; they enter the platform only through the secrets API of the Secrets product; the store keeps them encrypted at rest
 
-Source: [`infra/plans/2-implementation.md` § Step 8](../../../../infra/plans/2-implementation.md#step-8-networking-certificates-and-secrets)
+Source: [Decide how every secret value in git and in encrypted copies moves into the secrets store](https://github.com/corekraft/kore/issues/5704) and [Decision: Which backend sits behind the secrets API: OpenBao (Option A), or a service of our own over Postgres with envelope encryption (Option B)?](https://github.com/corekraft/kore/issues/6325). Owner-main relayed the decision on 2026-12-17.
 
 Refines: [The Sealed Secrets controller seals the backup write key and the DNS-01 token for nonprod and prod](../../../decisions/0272-the-sealed-secrets-controller-seals-the-backup-write-key-and-the-dns-01-token-for-nonprod-and-prod.md)
 
@@ -73,7 +73,7 @@ The owner decided on 2026-12-17 that the k3s key and the OpenBao unseal key on d
 
 ## Open questions
 
-- Store backend. The brief that picks the backend is still to be written.
+- Store backend. The decision brief in [Decision: Which backend sits behind the secrets API: OpenBao (Option A), or a service of our own over Postgres with envelope encryption (Option B)?](https://github.com/corekraft/kore/issues/6325) picks it. It is not yet decided.
 - Platform secrets. Do the platform sops documents listed under platform secrets move to the API once it exists? Git holds them today. This ADR says do not move them now.
 - Third-party charts. Some take only a plain value in their values. This ADR lists no fix for them. A separate brief lists each such chart.
 - Recovery location. The owner confirms or replaces the proposed off-box option, and names the rotation of that exception.
