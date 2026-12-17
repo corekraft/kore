@@ -34,6 +34,7 @@ const CANARY: CanaryCheckDeps = {
   decrypt: vi.fn(),
   restore: vi.fn(),
 };
+const PROBE = vi.fn(async () => {});
 
 const RECORDED = {
   recorded: true as const,
@@ -49,6 +50,7 @@ function drill() {
   return runWeeklyRestoreDrill({
     job: JOB,
     canary: CANARY,
+    refuseOutsidePrefix: PROBE,
     environment: ENVIRONMENT,
     evidence: EVIDENCE,
     now: NOW,
@@ -111,11 +113,57 @@ test("an error that is not a refusal goes up to the caller and records no drill"
   expect(recordRestoreDrill).not.toHaveBeenCalled();
 });
 
+test("the drill proves the read credential is refused outside the canary prefix before it reads the canary", async () => {
+  await drill();
+
+  expect(PROBE).toHaveBeenCalledTimes(1);
+  expect(PROBE.mock.invocationCallOrder[0]).toBeLessThan(
+    vi.mocked(checkNewestCanary).mock.invocationCallOrder[0] ?? 0,
+  );
+});
+
+test("a read outside the canary prefix that succeeds fails the drill, reads no canary and records a failed weekly-canary drill", async () => {
+  const readable =
+    "the drill S3 read credential can read the object vps/drill-refusal-probe, which is outside the canary prefix";
+  PROBE.mockRejectedValue(new Error(readable));
+
+  await expect(drill()).resolves.toEqual({
+    verdict: "failed",
+    reason: readable,
+    outcome: RECORDED,
+  });
+
+  expect(checkNewestCanary).not.toHaveBeenCalled();
+  expect(recordRestoreDrill).toHaveBeenCalledWith(
+    { database: "canary", source: "weekly-canary", result: "failed" },
+    { environment: ENVIRONMENT, now: NOW, evidence: EVIDENCE },
+  );
+});
+
+test("a refusal that is not HTTP 403 fails the drill, reads no canary and records a failed weekly-canary drill", async () => {
+  const failure =
+    "the drill could not prove that the read credential is refused for the object vps/drill-refusal-probe: HTTP 500";
+  PROBE.mockRejectedValue(new Error(failure));
+
+  await expect(drill()).resolves.toEqual({
+    verdict: "failed",
+    reason: failure,
+    outcome: RECORDED,
+  });
+
+  expect(checkNewestCanary).not.toHaveBeenCalled();
+  expect(recordRestoreDrill).toHaveBeenCalledWith(
+    { database: "canary", source: "weekly-canary", result: "failed" },
+    { environment: ENVIRONMENT, now: NOW, evidence: EVIDENCE },
+  );
+});
+
 test("the weekly drill refuses while database-backups is off, naming the flag, and reads no canary and records no drill", async () => {
   await expect(
     runWeeklyRestoreDrill({
       job: JOB,
       canary: CANARY,
+      refuseOutsidePrefix: PROBE,
       environment: { name: "vps", features: { "database-backups": false } },
       evidence: EVIDENCE,
       now: NOW,
@@ -124,6 +172,7 @@ test("the weekly drill refuses while database-backups is off, naming the flag, a
     "database-backups is off in vps, so the weekly canary drill ran nothing",
   );
 
+  expect(PROBE).not.toHaveBeenCalled();
   expect(checkNewestCanary).not.toHaveBeenCalled();
   expect(recordRestoreDrill).not.toHaveBeenCalled();
 });
