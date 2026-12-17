@@ -5,6 +5,7 @@ import type { CliDeps, FileSystem } from "../runtime/index.js";
 import { sessionIdentity, sessionNotice } from "./guard-identity.js";
 
 export { helpExemptOn } from "./guard-help.js";
+export { secretNarrowOn } from "./guard-secrets.js";
 
 type Env = Readonly<Record<string, string | undefined>>;
 

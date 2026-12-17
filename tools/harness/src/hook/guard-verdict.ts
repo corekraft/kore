@@ -33,6 +33,7 @@ export interface GuardContext {
   readonly home: string;
   readonly verifiedBash?: boolean;
   readonly helpExempt?: boolean;
+  readonly secretNarrow?: boolean;
   readonly role?: string;
   readonly platformDomain?: string;
   readFile(path: string): Promise<string>;
