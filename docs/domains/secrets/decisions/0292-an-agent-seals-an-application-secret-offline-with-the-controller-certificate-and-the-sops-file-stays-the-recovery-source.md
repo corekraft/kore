@@ -31,6 +31,14 @@ This decision amends that ADR. It changes who seals application secrets and how.
 - Owner-relay still seals the backup write key and the DNS-01 token, as the ADR named above says. No other part of that ADR changes.
 - The sops file stays the one source of each value. [One owner for the token source; rotation rolls consumers](0075-token-source-has-one-owner-and-rotation-rolls-consumers.md) holds.
 
+## Why this fits the principle Secrets live only in the secrets store
+
+Git holds only ciphertext. A SOPS file needs the age key before its value is readable. A SealedSecret needs the private key of the controller, and that key lives only in the cluster. So the value is readable only inside the cluster store.
+
+[The Sealed Secrets controller seals the backup write key and the DNS-01 token for nonprod and prod](../../../decisions/0272-the-sealed-secrets-controller-seals-the-backup-write-key-and-the-dns-01-token-for-nonprod-and-prod.md) took the same position. It applies to the backup write key and the DNS-01 token. Owner-main confirmed that this position holds for application secrets.
+
+One limit applies. A rebuild needs the SOPS source and the age key. The recovery text of [the Sealed Secrets decision](../../../decisions/0272-the-sealed-secrets-controller-seals-the-backup-write-key-and-the-dns-01-token-for-nonprod-and-prod.md#consequences) names this.
+
 ## Consequences
 
 - No behaviour changes in this decision. It changes no code, no chart and no environment file. The command that seals offline comes in a later change.
