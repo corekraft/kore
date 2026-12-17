@@ -1,6 +1,6 @@
 apiVersion: v2
 name: kore-hostname-ownership-listener-sets
-description: The dryrun KoreHostnameOwnership constraint for TLSRoute, GRPCRoute, ListenerSet and Certificate, behind the service-listener-sets flag
+description: The dryrun KoreListenerSetHostnameOwnership constraint for TLSRoute, GRPCRoute, ListenerSet and Certificate, behind the service-listener-sets flag
 type: application
 version: 0.1.0
 appVersion: 0.1.0

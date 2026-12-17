@@ -12,7 +12,7 @@ const listenerSetKinds = [
   "{ group: cert-manager.io, version: v1, kind: Certificate }",
 ];
 
-test.skip("the policy sync replicates TLSRoute, GRPCRoute, ListenerSet and Certificate, which the listener-set hostname constraint reads, once the Admission policy change merges", async () => {
+test.skip("the policy sync replicates TLSRoute, GRPCRoute, ListenerSet and Certificate, which the listener-set hostname constraint reads, once the Admission policy change merges (https://github.com/corekraft/kore/issues/6312)", async () => {
   const sync = await readFile(join(await findRoot(), syncFile), "utf8");
   for (const kind of listenerSetKinds) {
     expect(sync).toContain(kind);
