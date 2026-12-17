@@ -98,7 +98,7 @@ Next: [docs(factory): the lane reports with the cockpit and files a screen fault
 - [ ] [feat(undercurrent): add the uptime to the snapshot read route](https://github.com/corekraft/kore/issues/5826)
 - [ ] [feat(undercurrent): store and serve the plan of a posted snapshot](https://github.com/corekraft/kore/issues/6032)
 - [ ] [feat(undercurrent): make the screen read the snapshot route](https://github.com/corekraft/kore/issues/5752)
-- [ ] [feat(undercurrent): read the cockpit snapshot again every 60 seconds](https://github.com/corekraft/undercurrent/pull/114)
+- [x] [feat(undercurrent): read the cockpit snapshot again every 60 seconds](https://github.com/corekraft/undercurrent/pull/114)
 - [ ] [test(undercurrent): prove the snapshot route on kore-nonprod](https://github.com/corekraft/kore/issues/5753)
 - [ ] [test(undercurrent): prove the history survives a restart, a redeploy and a schema change](https://github.com/corekraft/kore/issues/5800)
 
