@@ -11,8 +11,14 @@ async function mirrorJob(): Promise<string> {
   );
   const start = workflow.indexOf("\n  mirror:\n");
   const end = workflow.indexOf("\n  attach-lock:\n");
-  assert.ok(start >= 0, "the release workflow has no mirror job");
-  assert.ok(end > start, "the mirror job has no attach-lock job after it");
+  assert.ok(
+    start >= 0,
+    "No mirror job in .github/workflows/release.yaml. Restore the job that starts with `  mirror:`.",
+  );
+  assert.ok(
+    end > start,
+    "No attach-lock job after the mirror job in .github/workflows/release.yaml. Keep the job order: mirror, then attach-lock.",
+  );
   return workflow.slice(start, end);
 }
 
@@ -31,9 +37,12 @@ test("the mirror job writes the legacy .sig form after the bundle signature of t
   const legacy = job.indexOf(
     'mise exec -- cosign sign --yes --new-bundle-format=false --use-signing-config=false "$MIRROR/$name@$digest"',
   );
-  assert.ok(bundle >= 0, "the mirror job has no bundle signature");
+  assert.ok(
+    bundle >= 0,
+    'The mirror job has no bundle signature. Restore `mise exec -- cosign sign --yes "$MIRROR/$name@$digest"`.',
+  );
   assert.ok(
     legacy > bundle,
-    "the legacy signature is missing or comes before the bundle signature",
+    "The mirror job has no legacy signature after the bundle signature. Add `cosign sign --yes --new-bundle-format=false --use-signing-config=false` on the same digest after the bundle line.",
   );
 });
