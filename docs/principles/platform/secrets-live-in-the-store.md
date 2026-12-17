@@ -41,6 +41,7 @@ are:
 - [Application secrets never enter git, not even encrypted](../../domains/secrets/decisions/0292-application-secrets-never-enter-git-not-even-encrypted-they-enter-the-platform-only-through-the-secrets-api-of-the-secrets-product-the-store-keeps-them-encrypted-at-rest.md), which names these exceptions:
   - The SeaweedFS S3 write identity on kore-vps.
 - [The drill-only identity is a recorded exception to only public recipients on the box](../../domains/data-protection/decisions/0294-the-drill-only-identity-is-a-recorded-exception-to-only-public-recipients-on-the-box.md)
+- [The drill S3 read identity is a recorded exception to secrets living only in the store](../../domains/data-protection/decisions/0302-the-drill-s3-read-identity-is-a-recorded-exception-to-secrets-living-only-in-the-store.md)
 
 _Enforced: `secret-path`, `sops-plaintext`._
 
