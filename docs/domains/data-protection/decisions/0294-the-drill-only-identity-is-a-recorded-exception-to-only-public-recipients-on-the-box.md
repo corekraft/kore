@@ -13,7 +13,7 @@ Source: [`infra/plans/19-capability-tiers.md` § Tier 2 queue](../../../../infra
 
 Refines: [Retained databases are backed up by a scheduled age-encrypted dump and restored only from the controller](0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md)
 
-Related: [The drill S3 read identity is a recorded exception to secrets living only in the store](0341-the-drill-s3-read-identity-is-a-recorded-exception-to-secrets-living-only-in-the-store.md)
+Related: [The drill S3 read identity is a recorded exception to secrets living only in the store](0302-the-drill-s3-read-identity-is-a-recorded-exception-to-secrets-living-only-in-the-store.md)
 
 ## Context
 

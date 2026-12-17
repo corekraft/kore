@@ -5,7 +5,7 @@ date: 2026-12-17
 last-verified: 2026-12-17
 ---
 
-# ADR 0341: The drill S3 read identity is a recorded exception to secrets living only in the store
+# ADR 0302: The drill S3 read identity is a recorded exception to secrets living only in the store
 
 Owner-main approved this on 2026-12-17, by the delegation of the owner; the approval is recorded in the [ticket comment](https://github.com/corekraft/kore/issues/6436#issuecomment-7821766292).
 
