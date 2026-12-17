@@ -54,6 +54,7 @@
     },
   "features":
     {
+      "keychain-secret-read": false,
       "app-delivery": true,
       "flag-service": false,
       "acme-dns01": true,

@@ -15,6 +15,7 @@ vi.mock("node:fs/promises");
 vi.mock("../config/index.js", () => ({
   featureEnabled: vi.fn(),
   isLocalProvider: vi.fn(),
+  keychainSecretReadFlag: "keychain-secret-read",
 }));
 vi.mock("../images/index.js", () => ({
   withSecretsRedacted: vi.fn(async (_secrets, operation) => await operation()),

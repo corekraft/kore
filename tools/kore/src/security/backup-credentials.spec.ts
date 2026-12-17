@@ -13,7 +13,10 @@ import {
 import { errno } from "./security-support.js";
 
 vi.mock("node:fs/promises");
-vi.mock("../config/index.js", () => ({ featureEnabled: vi.fn() }));
+vi.mock("../config/index.js", () => ({
+  featureEnabled: vi.fn(),
+  keychainSecretReadFlag: "keychain-secret-read",
+}));
 vi.mock("../cluster/index.js", () => ({ credentialFromDocument: vi.fn() }));
 vi.mock("../images/index.js", () => ({
   withSecretsRedacted: vi.fn(async (_secrets, operation) => await operation()),
@@ -53,7 +56,9 @@ function runner(decrypted: string | Error) {
 
 beforeEach(() => {
   vi.resetAllMocks();
-  vi.mocked(featureEnabled).mockReturnValue(true);
+  vi.mocked(featureEnabled).mockImplementation(
+    (_environment, flag) => flag === "database-backups",
+  );
   vi.mocked(readFile).mockResolvedValue(ENCRYPTED);
   vi.mocked(credentialFromDocument).mockReturnValue({
     namespace: "kore-backup",

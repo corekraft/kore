@@ -200,6 +200,14 @@ items.
   recorded exception is the vps OpenBao static seal key
   ([Platform principles](../../principles/platform/README.md), Secrets live only in the secrets store;
   [Deliver secrets through External Secrets from encrypted sources](decisions/0009-encrypted-secrets-through-external-secrets.md#decision)).
+- **The keychain is the workstation stop gap.** Until the store holds them,
+  the owner's age identities and the local reference API token are read from
+  the macOS keychain when a command uses them, behind `keychain-secret-read`,
+  which is off in every overlay. Each value goes to one process, as its
+  `SOPS_AGE_KEY` environment variable, and no file holds it. Kore's own
+  `sops` reads cover that path; the signing key is not in it, because kore
+  reads that key from the cluster and never from a Mac file
+  ([Platform principles](../../principles/platform/README.md), Secrets live only in the secrets store).
 - **No value in Helm values, output or errors.** A plaintext value is never
   passed as a Helm value or printed, and rendered output, dry runs and errors
   are redacted

@@ -19,6 +19,7 @@ export const vpsAppliedFlags = [
   "window-verdict-alerts",
   "event-push-target",
   "platform-alert-keep",
+  "keychain-secret-read",
   "service-probes",
   "platform-organization-service-apis",
   "service-slo-field",

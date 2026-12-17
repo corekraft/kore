@@ -4,11 +4,12 @@ import { join } from "node:path";
 import {
   featureEnabled,
   isLocalProvider,
+  keychainSecretReadFlag,
   type Environment,
   type Repository,
 } from "../config/index.js";
 import { withSecretsRedacted } from "../images/index.js";
-import type { Runner } from "../runtime/index.js";
+import { sopsRunOptions, type Runner } from "../runtime/index.js";
 
 export const cloudflareTokenSecretName = "cloudflare-token";
 export const cloudflareTokenKey = "api-token";
@@ -130,11 +131,11 @@ interface PreparedToken {
 
 async function prepare(
   root: string,
-  environmentName: string,
+  environment: Pick<Environment, "name" | "features">,
   consumer: TokenConsumer,
   runner: Runner,
 ): Promise<PreparedToken> {
-  const path = documentPath(root, environmentName, consumer);
+  const path = documentPath(root, environment.name, consumer);
   let encrypted: Buffer;
   try {
     encrypted = await readFile(path);
@@ -144,12 +145,22 @@ async function prepare(
     }
     throw error;
   }
+  const decrypt = await sopsRunOptions(
+    runner,
+    {
+      environment: environment.name,
+      keychain: featureEnabled(environment, keychainSecretReadFlag),
+    },
+    { capture: true },
+  );
   let text: string;
   try {
     text = (
-      await runner.run("sops", ["--decrypt", "--output-type", "json", path], {
-        capture: true,
-      })
+      await runner.run(
+        "sops",
+        ["--decrypt", "--output-type", "json", path],
+        decrypt,
+      )
     ).stdout;
   } catch (error) {
     throw new Error(decryptMessage(path, error));
@@ -180,7 +191,7 @@ export async function applyCloudflareTokens(
   }
   const prepared: PreparedToken[] = [];
   for (const consumer of consumers) {
-    prepared.push(await prepare(root, environment.name, consumer, runner));
+    prepared.push(await prepare(root, environment, consumer, runner));
   }
   await withSecretsRedacted(
     prepared.map(({ token }) => token),

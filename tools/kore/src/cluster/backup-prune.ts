@@ -87,7 +87,7 @@ export async function pruneBackups(
   const read = await controllerCredentials(
     options.runner,
     root,
-    environment.name,
+    environment,
     `${secret}-read`,
     PRUNE,
   );
@@ -106,7 +106,7 @@ export async function pruneBackups(
     await controllerCredentials(
       options.runner,
       root,
-      environment.name,
+      environment,
       `${secret}-delete`,
       PRUNE,
     ),
