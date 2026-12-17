@@ -74,6 +74,16 @@ describe("the signin-test-user chart", () => {
     );
   });
 
+  it("lets the Job watch each object it deletes with --wait, so the deletion finishes without a forbidden watch", () => {
+    const rbac = read("templates/rbac.yaml");
+    expect(rbac).toMatch(
+      /resources: \["externalsecrets"\]\n\s+verbs: \["get", "list", "watch", "create", "delete"\]/,
+    );
+    expect(rbac).toMatch(
+      /resources: \["passwords"\]\n\s+verbs: \["get", "list", "watch", "create", "delete"\]/,
+    );
+  });
+
   it("applies the Gatekeeper constraint only after the template that defines its kind", () => {
     const template = waveOfDocument("guard.yaml", "ConstraintTemplate");
     const constraint = waveOfDocument("guard.yaml", "KoreSigninUserGuard");
