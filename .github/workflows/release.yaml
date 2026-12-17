@@ -425,6 +425,7 @@ jobs:
               exit 1
             fi
             mise exec -- cosign sign --yes "$MIRROR/$name@$digest"
+            mise exec -- cosign sign --yes --new-bundle-format=false --use-signing-config=false "$MIRROR/$name@$digest"
             mise exec -- cosign verify \
               --certificate-identity "$IDENTITY" \
               --certificate-oidc-issuer "$ISSUER" \
