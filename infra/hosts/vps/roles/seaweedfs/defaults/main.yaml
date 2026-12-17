@@ -1,0 +1,15 @@
+seaweedfs_version: "4.58"
+seaweedfs_archive_url: "https://github.com/seaweedfs/seaweedfs/releases/download/{{ seaweedfs_version }}/linux_amd64.tar.gz"
+seaweedfs_sha256: "3cb3b788cd8fee3405599af32ac06a47f19d9087b4beed57239befe765f2b7d7"
+seaweedfs_archive_dir: /var/cache/kore/seaweedfs
+seaweedfs_name: seaweedfs
+seaweedfs_image: images:debian/13
+seaweedfs_cpus: 2
+seaweedfs_memory: 4GiB
+seaweedfs_bridge: incusbr0
+seaweedfs_address: 10.77.0.20
+seaweedfs_s3_port: 8333
+seaweedfs_pool: default
+seaweedfs_volume: seaweedfs-data
+seaweedfs_volume_size: 200GiB
+seaweedfs_data_dir: /var/lib/seaweedfs
