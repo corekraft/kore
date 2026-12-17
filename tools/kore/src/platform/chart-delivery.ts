@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import {
   absolute,
   acmeDns01Values,
+  appliedRevisionValues,
   chartDeliveryValues,
   componentValues,
   configDeliveryRelease,
@@ -108,6 +109,7 @@ function assertReleaseLock(
 export async function composeChartDelivery(
   repository: Repository,
   lockPath: string | undefined,
+  appliedCommit?: string,
 ): Promise<Repository> {
   const delivered = helmInstalledComponents(repository, false).some(
     (component) => component.name === configDeliveryRelease,
@@ -133,6 +135,7 @@ export async function composeChartDelivery(
     ...repository,
     chartDelivery: {
       ...delivery,
+      ...appliedRevisionValues(repository.environment, appliedCommit),
       releaseValues: await releaseValues(
         repository,
         Object.keys(delivery.charts),

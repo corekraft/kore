@@ -200,6 +200,8 @@ export const databaseRoleSplitFlag = "database-role-split";
 
 export const databaseBackupsFlag = "database-backups";
 
+export const appliedRevisionHeaderFlag = "applied-revision-header";
+
 export const openbaoSnapshotsFlag = "openbao-snapshots";
 
 export const postgresqlServiceClassInstancesFlag =
