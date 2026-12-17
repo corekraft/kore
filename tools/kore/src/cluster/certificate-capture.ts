@@ -145,6 +145,17 @@ export interface CertificateCaptureOptions {
   now: () => Date;
 }
 
+function recoveryRecipientOf(recipients: readonly string[]): string {
+  const [, recovery] = recipients;
+  if (recipients.length !== 2 || recovery === undefined) {
+    throw new Error(
+      `the certificate capture encrypts only to the recovery recipient, the second entry of the creation rule for this environment in .sops.yaml, so that rule must list exactly two recipients, the vps and then the recovery recipient; it lists ${recipients.length}`,
+    );
+  }
+  backupRecipients({ canary: false, recipients });
+  return recovery;
+}
+
 export async function captureCertificateSecret(
   options: CertificateCaptureOptions,
   secret: { name: string; json: string },
@@ -156,8 +167,8 @@ export async function captureCertificateSecret(
     secret.name,
     backupStamp(now()),
   );
-  const checked = backupRecipients({ canary: false, recipients });
-  const ciphertext = await encrypt(checked, secret.json);
+  const recovery = recoveryRecipientOf(recipients);
+  const ciphertext = await encrypt([recovery], secret.json);
   await store.put(object, Buffer.from(ciphertext), "application/octet-stream");
   return object;
 }

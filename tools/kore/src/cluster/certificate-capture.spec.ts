@@ -16,18 +16,23 @@ import {
 const NOW = new Date("2026-12-17T04:05:06.000Z");
 const OBJECT =
   "nonprod/certificate-capture/kore-platform-wildcard-tls/2026-12-17T04-05-06Z.json.age";
-const RECIPIENTS = [`age1${"q".repeat(58)}`, `age1${"p".repeat(58)}`];
+const VPS_RECIPIENT = `age1${"q".repeat(58)}`;
+const RECOVERY_RECIPIENT = `age1${"p".repeat(58)}`;
+const RULE_RECIPIENTS = [VPS_RECIPIENT, RECOVERY_RECIPIENT];
 const CIPHERTEXT = "AGE-ENCRYPTED-SECRET";
 const SECRET_JSON = JSON.stringify(tlsSecret("kore-platform-wildcard-tls"));
 
-function captureWith(features: Record<string, boolean>) {
+function captureWith(
+  features: Record<string, boolean>,
+  recipients: readonly string[] = RULE_RECIPIENTS,
+) {
   const put = vi.fn<ObjectStore["put"]>(async () => {});
   const encrypt = vi.fn<CertificateCaptureOptions["encrypt"]>(
     async () => CIPHERTEXT,
   );
   const options: CertificateCaptureOptions = {
     environment: { name: "nonprod", features },
-    recipients: RECIPIENTS,
+    recipients,
     store: { put },
     encrypt,
     now: () => NOW,
@@ -120,7 +125,19 @@ test("refuses a real capture while certificate-capture is off, and stores nothin
   expect(put).not.toHaveBeenCalled();
 });
 
-test("streams the Secret through age and stores only the ciphertext under the environment prefix", async () => {
+test("encrypts the Secret to the recovery recipient, the second entry of the creation rule, and never to the vps recipient", async () => {
+  const { options, encrypt } = captureWith({
+    "certificate-capture": true,
+  });
+  await captureCertificateSecret(options, {
+    name: "kore-platform-wildcard-tls",
+    json: SECRET_JSON,
+  });
+  expect(encrypt).toHaveBeenCalledWith([RECOVERY_RECIPIENT], SECRET_JSON);
+  expect(encrypt.mock.calls[0]?.[0]).not.toContain(VPS_RECIPIENT);
+});
+
+test("writes an object encrypted to exactly one recipient, and stores only the ciphertext under the environment prefix", async () => {
   const { options, put, encrypt } = captureWith({
     "certificate-capture": true,
   });
@@ -129,11 +146,35 @@ test("streams the Secret through age and stores only the ciphertext under the en
     json: SECRET_JSON,
   });
   expect(key).toBe(OBJECT);
-  expect(encrypt).toHaveBeenCalledWith(RECIPIENTS, SECRET_JSON);
+  expect(encrypt).toHaveBeenCalledTimes(1);
+  expect(encrypt.mock.calls[0]?.[0]).toHaveLength(1);
   expect(put).toHaveBeenCalledTimes(1);
   expect(put).toHaveBeenCalledWith(
     OBJECT,
     Buffer.from(CIPHERTEXT),
     "application/octet-stream",
   );
+});
+
+test("refuses a creation rule that does not list exactly the vps and the recovery recipient, and encrypts nothing", async () => {
+  const cases: string[][] = [
+    [RECOVERY_RECIPIENT],
+    [VPS_RECIPIENT, RECOVERY_RECIPIENT, `age1${"r".repeat(58)}`],
+  ];
+  for (const recipients of cases) {
+    const { options, put, encrypt } = captureWith(
+      { "certificate-capture": true },
+      recipients,
+    );
+    await expect(
+      captureCertificateSecret(options, {
+        name: "kore-platform-wildcard-tls",
+        json: SECRET_JSON,
+      }),
+    ).rejects.toThrow(
+      `the certificate capture encrypts only to the recovery recipient, the second entry of the creation rule for this environment in .sops.yaml, so that rule must list exactly two recipients, the vps and then the recovery recipient; it lists ${recipients.length}`,
+    );
+    expect(encrypt).not.toHaveBeenCalled();
+    expect(put).not.toHaveBeenCalled();
+  }
 });
