@@ -73,6 +73,31 @@ describe("the signin-test-user chart", () => {
       /group\.keycloak|roles?\.keycloak|memberships|resources: \[[^\]]*(groups|roles|memberships)/,
     );
   });
+});
+
+describe("the signin-test-user chart: rights and ordering", () => {
+  it("gives the Job no right on External Secrets: the Job makes its own password", () => {
+    expect(read("templates/rbac.yaml")).not.toMatch(/external-secrets\.io/);
+  });
+
+  it("lets the Job create its one password Secret, and get and delete it only by its name", () => {
+    const rbac = read("templates/rbac.yaml");
+    expect(rbac).toMatch(/resources: \["secrets"\]\n\s+verbs: \["create"\]/);
+    expect(rbac).toMatch(
+      /resourceNames: \["signin-test-password"\]\n\s+verbs: \["get", "delete"\]/,
+    );
+  });
+
+  it("gives the sweeper its own service account, which can list and delete Users and delete the password Secret, but not read it", () => {
+    const rbac = read("templates/rbac.yaml");
+    expect(rbac).toMatch(/name: signin-test-sweeper\n/);
+    expect(rbac).toMatch(
+      /resources: \["users"\]\n\s+verbs: \["list", "watch", "delete"\]/,
+    );
+    expect(rbac).toMatch(
+      /resourceNames: \["signin-test-password"\]\n\s+verbs: \["delete"\]/,
+    );
+  });
 
   it("applies the Gatekeeper constraint only after the template that defines its kind", () => {
     const template = waveOfDocument("guard.yaml", "ConstraintTemplate");
