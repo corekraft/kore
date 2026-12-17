@@ -928,6 +928,11 @@
       { "name": "gh-reader-wrapper", "kind": "harness", "applies": ["local"] },
       { "name": "github-read-cache", "kind": "harness", "applies": ["local"] },
       {
+        "name": "secret-output-check",
+        "kind": "harness",
+        "applies": ["local"]
+      },
+      {
         "name": "judge-evidence-valid",
         "kind": "harness",
         "applies": ["local"]

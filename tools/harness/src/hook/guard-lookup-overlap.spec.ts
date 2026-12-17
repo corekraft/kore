@@ -26,6 +26,7 @@ vi.mock("./guard-evaluate.js", () => ({
 vi.mock("./guard-host-shell.js", () => ({
   helpExemptOn: vi.fn(async () => false),
   hostFacts: vi.fn(),
+  secretNarrowOn: vi.fn(),
   terminalNotice: vi.fn(),
   terminalRoleFacts: vi.fn(),
 }));

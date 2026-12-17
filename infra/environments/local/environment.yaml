@@ -128,6 +128,7 @@
       "tick-self-update": true,
       "shell-aware-zsh-rules": true,
       "gated-help-exempt": true,
+      "secret-output-check": false,
       "retro-launch-prompt-exclusion": false,
       "judge-pattern-none": true,
       "judge-activation": true,
