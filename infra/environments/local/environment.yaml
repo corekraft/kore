@@ -37,6 +37,7 @@
   "registry": { "address": "10.96.0.50:5000" },
   "features":
     {
+      "config-delivery-composer": false,
       "mirror-legacy-signature": false,
       "judge-queue": false,
       "loop-scorecard": true,

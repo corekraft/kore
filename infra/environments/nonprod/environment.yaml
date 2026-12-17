@@ -54,6 +54,7 @@
     },
   "features":
     {
+      "config-delivery-composer": false,
       "mirror-legacy-signature": false,
       "app-delivery": true,
       "flag-service": false,
