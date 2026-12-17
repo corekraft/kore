@@ -2,10 +2,10 @@ import { readFile } from "node:fs/promises";
 import {
   absolute,
   acmeDns01Values,
-  appliedRevisionValues,
   chartDeliveryValues,
   componentValues,
   configDeliveryRelease,
+  featureEnabled,
   helmInstalledComponents,
   type Component,
   type Repository,
@@ -135,7 +135,10 @@ export async function composeChartDelivery(
     ...repository,
     chartDelivery: {
       ...delivery,
-      ...appliedRevisionValues(repository.environment, appliedCommit),
+      ...(appliedCommit !== undefined &&
+      featureEnabled(repository.environment, "applied-revision-header")
+        ? { appliedCommit }
+        : {}),
       releaseValues: await releaseValues(
         repository,
         Object.keys(delivery.charts),

@@ -1,8 +1,4 @@
-import {
-  appliedRevisionHeaderFlag,
-  featureEnabled,
-  type Repository,
-} from "../config/index.js";
+import { featureEnabled, type Repository } from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
 import { composeChartDelivery } from "./chart-delivery.js";
 import { composeGoldenPathDelivery } from "./golden-path-delivery.js";
@@ -21,7 +17,7 @@ export async function composePlatformDelivery(
 ): Promise<Repository> {
   const appliedCommit = featureEnabled(
     repository.environment,
-    appliedRevisionHeaderFlag,
+    "applied-revision-header",
   )
     ? await git(repository, runner, ["rev-parse", "HEAD"])
     : undefined;

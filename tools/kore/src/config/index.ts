@@ -147,7 +147,6 @@ export {
   k3dSecretsEncryptionFlag,
   enabledComponents,
   featureEnabled,
-  appliedRevisionHeaderFlag,
   featureHelmArgs,
   gatewayClassChangeFlag,
   gatewayRollbackOrderFlag,
@@ -192,7 +191,6 @@ export {
   databaseRoutesDeliveryArgs,
 } from "./chart-delivery.js";
 export { sealedSecretDeliveryArgs } from "./sealed-secret-delivery.js";
-export { appliedRevisionValues } from "./applied-revision-values.js";
 export type { ChartDeliveryValues } from "./chart-delivery.js";
 export type {
   ApplicationImage,
