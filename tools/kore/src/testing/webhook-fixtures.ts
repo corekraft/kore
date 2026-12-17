@@ -26,6 +26,7 @@ const gatedOffReleases = [
   "keycloak-operator",
   "keycloak-provider",
   "kore-platform-keycloak",
+  "kore-platform-canary",
   "kore-service-observability",
   "kore-platform-backstage",
   "kore-platform-dns",

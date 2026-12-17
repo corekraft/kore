@@ -4,7 +4,6 @@ import { join } from "node:path";
 import { promisify } from "node:util";
 import { test } from "vitest";
 import {
-  canaryClaim,
   enabledComponents,
   findRoot,
   loadRepository,
@@ -14,6 +13,12 @@ import {
 } from "../../src/config/index.js";
 
 const run = promisify(execFile);
+
+const canaryClaim = {
+  name: "canary-db",
+  namespace: "backup-canary",
+  component: "kore-platform-canary",
+};
 
 async function render(): Promise<string> {
   const root = await findRoot();
