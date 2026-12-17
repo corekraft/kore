@@ -1,0 +1,7 @@
+enabled: false
+namespace: kore-signin-test
+realm: platform
+providerConfig: keycloak
+keycloakService: keycloak-service.keycloak.svc:8080
+ttlSeconds: 1800
+sweepSchedule: "*/5 * * * *"

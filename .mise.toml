@@ -331,3 +331,7 @@ run = "hadolint apps/reference/Dockerfile templates/static-frontend/Dockerfile i
 [tasks.scan]
 description = "Run every security and quality scan"
 depends = ["scan-secrets", "scan-vulns", "scan-sast-test", "scan-sast", "scan-sast-audit", "scan-workflows", "scan-dockerfiles", "lint-kotlin-bff-migrations"]
+
+[tasks.test-opa-signin-test-user]
+description = "Run the Rego tests of the sign-in test user admission guard against the policy file it ships"
+run = "opa test --v0-compatible infra/charts/signin-test-user/files -v"
