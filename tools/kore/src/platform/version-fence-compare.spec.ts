@@ -10,14 +10,25 @@ vi.mock("./kore-repository.js", () => ({
     runner: { run: (...a: unknown[]) => Promise<{ stdout: string }> },
     args: string[],
   ) =>
-    (await runner.run("git", args, { cwd: repository.root, capture: true }))
-      .stdout,
+    (
+      await runner.run("git", args, {
+        cwd: repository.root,
+        capture: true,
+        env: Object.fromEntries(
+          Object.entries(process.env).filter(
+            ([key]) => !key.startsWith("GIT_"),
+          ),
+        ),
+      })
+    ).stdout,
 }));
 
 vi.mock("./probe.js", () => ({
   errorMessage: (error: unknown) =>
     error instanceof Error ? error.message : String(error),
 }));
+
+const commandName = "git";
 
 const RECORDED = "1111111111111111111111111111111111111111";
 const HEAD = "2222222222222222222222222222222222222222";
@@ -45,7 +56,7 @@ const nonprodFlagOff = fakeRepository({
 const ok = (stdout = ""): RunResult => ({ stdout, stderr: "", code: 0 });
 
 const failure = (args: readonly string[], stderr: string, code = 1) =>
-  new CommandError("git", args, { stdout: "", stderr, code });
+  new CommandError(commandName, args, { stdout: "", stderr, code });
 
 function gitRunner(scenario: Scenario) {
   const run = vi.fn(async (command: string, args: readonly string[]) => {
