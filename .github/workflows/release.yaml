@@ -378,6 +378,16 @@ jobs:
           REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           ACTOR: ${{ github.actor }}
         run: printf '%s' "$REGISTRY_TOKEN" | mise exec -- crane auth login ghcr.io --username "$ACTOR" --password-stdin
+      - name: Read the mirror-legacy-signature flag from the vps overlay
+        run: |
+          set -euo pipefail
+          overlay="infra/environments/vps/environment.yaml"
+          fix="set features.mirror-legacy-signature in $overlay to a JSON boolean, true or false, on main, then rerun the release"
+          if ! value="$(jq -r '.features["mirror-legacy-signature"] | if type == "boolean" then tostring else error("not a boolean") end' "$overlay")"; then
+            echo "mirror cannot read mirror-legacy-signature from $overlay: the file is missing, unreadable, not JSON, or has no boolean there, so no legacy signature is written. Fix: $fix." >&2
+            exit 1
+          fi
+          echo "MIRROR_LEGACY_SIGNATURE=$value" >> "$GITHUB_ENV"
       - name: Mirror, verify, and sign each approved platform image
         run: |
           set -euo pipefail
@@ -425,8 +435,10 @@ jobs:
               exit 1
             fi
             mise exec -- cosign sign --yes "$MIRROR/$name@$digest"
-            mise exec -- cosign sign --yes --new-bundle-format=false --use-signing-config=false "$MIRROR/$name@$digest"
-            mise exec -- crane manifest "$MIRROR/$name:sha256-${digest#sha256:}.sig" > /dev/null
+            if [ "$MIRROR_LEGACY_SIGNATURE" = "true" ]; then
+              mise exec -- cosign sign --yes --new-bundle-format=false --use-signing-config=false "$MIRROR/$name@$digest"
+              mise exec -- crane manifest "$MIRROR/$name:sha256-${digest#sha256:}.sig" > /dev/null
+            fi
             mise exec -- cosign verify \
               --certificate-identity "$IDENTITY" \
               --certificate-oidc-issuer "$ISSUER" \

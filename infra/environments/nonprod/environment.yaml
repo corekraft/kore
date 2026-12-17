@@ -54,6 +54,7 @@
     },
   "features":
     {
+      "mirror-legacy-signature": false,
       "app-delivery": true,
       "flag-service": false,
       "acme-dns01": true,

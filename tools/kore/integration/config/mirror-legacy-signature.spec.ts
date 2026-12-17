@@ -22,17 +22,20 @@ async function mirrorJob(): Promise<string> {
   return workflow.slice(start, end);
 }
 
-test("the mirror job signs each mirror image in the legacy .sig form under the release identity, since the image policy reads only that form", async () => {
+test("the mirror job reads the mirror-legacy-signature flag from the vps overlay and fails on a value that is not a boolean", async () => {
+  const job = await mirrorJob();
+  assert.match(job, /overlay="infra\/environments\/vps\/environment\.yaml"/);
   assert.match(
-    await mirrorJob(),
-    /mise exec -- cosign sign --yes --new-bundle-format=false --use-signing-config=false "\$MIRROR\/\$name@\$digest"/,
+    job,
+    /jq -r '\.features\["mirror-legacy-signature"\] \| if type == "boolean" then tostring else error\("not a boolean"\) end' "\$overlay"/,
   );
+  assert.match(job, /exit 1/);
 });
 
-test("the mirror job checks that the legacy .sig tag resolves after it writes it, so a missing signature fails the job", async () => {
+test("the mirror job writes the legacy .sig form and checks its tag only when the flag is true", async () => {
   assert.match(
     await mirrorJob(),
-    /mise exec -- crane manifest "\$MIRROR\/\$name:sha256-\$\{digest#sha256:\}\.sig" > \/dev\/null/,
+    /if \[ "\$MIRROR_LEGACY_SIGNATURE" = "true" \]; then\n\s+mise exec -- cosign sign --yes --new-bundle-format=false --use-signing-config=false "\$MIRROR\/\$name@\$digest"\n\s+mise exec -- crane manifest "\$MIRROR\/\$name:sha256-\$\{digest#sha256:\}\.sig" > \/dev\/null\n\s+fi/,
   );
 });
 
