@@ -129,6 +129,10 @@ run = "npm --prefix tools/kore run test:integration -- integration/flag-service-
 description = "Run the integration spec of the nonprod and prod overlays alone: the kore-local-tls values file of nonprod, and app-delivery off in both overlays. No cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/environment-overlays.spec.ts"
 
+[tasks.test-integration-backup-job-secret-render]
+description = "Run the chart render spec of the daily backup job's write-only Secret alone: its secretKeyRef under the config domain's key names, and its refusal when no Secret name is handed in. Renders with helm, no cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/platform/backup-job-secret-render.spec.ts"
+
 [tasks.test-integration-vps-seaweedfs]
 description = "Run the integration spec of the SeaweedFS interim backup target alone: its pin, its bridge-only listener, the interim kind and the flag gate. No host and no Incus"
 run = "npm --prefix tools/kore run test:integration -- integration/config/vps-seaweedfs.spec.ts"
