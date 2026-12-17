@@ -68,6 +68,7 @@
       "kore-delivery-parent": false,
       "kore-scorecard-timer": false,
       "kore-ledger-copy-timer": true,
+      "kore-cockpit-publish-timer": false,
       "gh-reader-wrapper": false,
       "owner-writer": true,
       "light-path": false,
