@@ -338,4 +338,4 @@ run = "opa test --v0-compatible infra/charts/signin-test-user/files -v"
 
 [tasks.test-integration-signin-test-user-sweeper]
 description = "Run the sign-in test user sweeper spec that spawns the sweeper script under stub commands. It starts a process, so it belongs to the integration tier, not the unit tier"
-run = "npm --prefix tools/kore exec -- vitest run --config vitest.integration.config.ts integration/signin-test-user-sweeper-run.spec.ts"
+run = "npm --prefix tools/kore run test:integration -- integration/signin-test-user-sweeper-run.spec.ts"
