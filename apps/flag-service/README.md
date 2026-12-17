@@ -82,6 +82,8 @@ changes these files in the same pull request.
 
 `corekraft/undercurrent` reads these three files as its contract.
 
+The shared vectors for the three hard rules of a stage record are in `src/test/resources/hard-rule-vectors.json`, and `HardRuleVectorsTest.kt` checks their form.
+
 ## Public contract
 
 The three read calls are the public contract of the flag service. The OpenAPI file
@@ -96,8 +98,6 @@ sets the organization `platform` in `infra/services/flag-service.yaml`, and the 
 
 The flag service answers only while the platform flag flag-service is on.
 The address is valid after the service record of the flag service merges.
-
-The shared vectors for the three hard rules of a stage record are in `src/test/resources/hard-rule-vectors.json`, and `HardRuleVectorsTest.kt` checks their form.
 
 ## Skeleton limits
 
