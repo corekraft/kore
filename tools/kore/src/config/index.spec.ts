@@ -186,6 +186,7 @@ const entryPoints = [
   "localCaConfigMap",
   "localSigner",
   "managedCluster",
+  "managedEmptyTargetCheckFlag",
   "memoryMiB",
   "missingRunTimeValues",
   "neverRetires",

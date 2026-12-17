@@ -186,6 +186,9 @@ export async function renderDelivery(
     ...(chartDelivery.pvcOwnership === true
       ? ["--set", "pvcOwnership=true"]
       : []),
+    ...(chartDelivery.listenerSetHostnameOwnership === true
+      ? ["--set", "listenerSetHostnameOwnership=true"]
+      : []),
     ...(chartDelivery.externalGatewayAdmission === true
       ? ["--set", "externalGatewayAdmission=true"]
       : []),

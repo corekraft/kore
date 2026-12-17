@@ -67,6 +67,53 @@ describe("testFilesOf keeps only the test files a change touches", () => {
       "src/view.spec.tsx",
     ]);
   });
+
+  it("keeps a Kotlin test file under a src/test directory", () => {
+    expect(
+      testFilesOf([
+        "apps/flag-service/src/test/kotlin/dev/kore/flags/AdvanceTest.kt",
+      ]),
+    ).toEqual([
+      "apps/flag-service/src/test/kotlin/dev/kore/flags/AdvanceTest.kt",
+    ]);
+  });
+
+  it("keeps a Kotlin file named Tests.kt or Spec.kt beside its source", () => {
+    expect(
+      testFilesOf([
+        "apps/x/src/main/kotlin/FooTests.kt",
+        "apps/x/src/main/kotlin/FooSpec.kt",
+      ]),
+    ).toEqual([
+      "apps/x/src/main/kotlin/FooTests.kt",
+      "apps/x/src/main/kotlin/FooSpec.kt",
+    ]);
+  });
+
+  it("keeps a Kotlin file named Test.kt with no prefix", () => {
+    expect(testFilesOf(["Test.kt"])).toEqual(["Test.kt"]);
+  });
+
+  it("keeps a Java or Python file under a src/test directory", () => {
+    expect(
+      testFilesOf([
+        "src/test/java/a/Helper.java",
+        "tools/x/src/test/helper.py",
+      ]),
+    ).toEqual(["src/test/java/a/Helper.java", "tools/x/src/test/helper.py"]);
+  });
+
+  it("drops a file under a src/testing directory, which is not a test directory", () => {
+    expect(testFilesOf(["src/testing/a.kt"])).toEqual([]);
+  });
+
+  it("drops a Kotlin source file whose name does not end in Test, Tests or Spec", () => {
+    expect(
+      testFilesOf([
+        "apps/flag-service/src/main/kotlin/dev/kore/flags/FlagService.kt",
+      ]),
+    ).toEqual([]);
+  });
 });
 
 describe("verdictOf says what a named test proves at the merge base", () => {

@@ -28,6 +28,8 @@ export const agentgatewayMeshEnrollmentFlag = "agentgateway-mesh-enrollment";
 
 export const overlayMirrorValuesFlag = "overlay-mirror-values";
 
+export const managedEmptyTargetCheckFlag = "managed-empty-target-check";
+
 export const overlayRealDomainFlag = "overlay-real-domain";
 
 export const overlayRealDomainProdFlag = "overlay-real-domain-prod";
