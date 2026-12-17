@@ -17,7 +17,7 @@ Rules for working in this repository. Before a change, read the section index ea
   - [The OpenBao static seal key is a recorded exception to no plaintext on disk](docs/domains/secrets/decisions/0168-the-openbao-static-seal-key-is-a-recorded-exception-to-no-plaintext-on-disk.md)
   - [The k3s on-disk Secrets key is a second recorded exception to no plaintext on disk](docs/domains/secrets/decisions/0261-the-k3s-on-disk-secrets-key-is-a-second-recorded-exception-to-no-plaintext-on-disk.md)
   - [Application secrets never enter git, not even encrypted](docs/domains/secrets/decisions/0292-application-secrets-never-enter-git-not-even-encrypted-they-enter-the-platform-only-through-the-secrets-api-of-the-secrets-product-the-store-keeps-them-encrypted-at-rest.md), which names the SeaweedFS identity
-  - [The drill-only identity is a recorded exception to only public recipients on the box](docs/domains/data-protection/decisions/0294-the-drill-only-identity-is-a-recorded-exception-to-only-public-recipients-on-the-box.md)
+  - [The drill-only identity is a recorded exception to only public recipients on the box](docs/domains/data-protection/decisions/0294-the-drill-only-identity-is-a-recorded-exception-to-only-public-recipients-on-the-box.md), which names the drill-only S3 read identity on kore-agents.
 
   Any other plaintext secret on disk, and any other identity on the box, is a violation.
 
