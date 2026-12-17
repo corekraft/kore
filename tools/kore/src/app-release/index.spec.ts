@@ -15,6 +15,7 @@ test("the app-release barrel exposes exactly the bump checklist gate, its flag n
     "checkSignerTrusted",
     "checkVersionGreater",
     "checklistItemsOn",
+    "cosignSignaturePort",
     "craneRegistryPort",
     "gateBumpChecklist",
     "harnessMergeCommand",

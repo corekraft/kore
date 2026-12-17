@@ -10,6 +10,7 @@ export { checkFlagsDefaultOff } from "./bump-checklist-flags-default-off.js";
 export { checkRegistryHoldsDigest } from "./bump-checklist-registry-holds-digest.js";
 export { craneRegistryPort } from "./bump-checklist-registry-crane.js";
 export { checkSafetyPattern } from "./bump-checklist-safety-pattern.js";
+export { cosignSignaturePort } from "./bump-checklist-signature-cosign.js";
 export {
   checkSignatureAndAttestations,
   signatureChecksOn,
