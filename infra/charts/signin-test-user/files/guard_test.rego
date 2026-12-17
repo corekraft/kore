@@ -103,3 +103,55 @@ test_refuses_a_user_with_a_generate_name_only_and_no_realm {
 test_refuses_a_user_with_no_provider_config_ref {
 	count(violation) == 1 with input as user({"metadata": {"name": "u"}, "spec": {"forProvider": {"realmId": "platform", "username": "kore-signin-test-proof"}}}, "CREATE")
 }
+
+provider_groups := ["system:serviceaccounts:crossplane-system", "system:authenticated"]
+
+other_groups := ["system:serviceaccounts:kore-signin-test", "system:authenticated"]
+
+ext_name(value) := {"crossplane.io/external-name": value}
+
+user_update(obj, old, groups) := {
+	"review": {
+		"kind": {"group": "user.keycloak.m.crossplane.io", "kind": "User"},
+		"operation": "UPDATE",
+		"object": obj,
+		"oldObject": old,
+		"userInfo": {"groups": groups},
+	},
+	"parameters": params,
+}
+
+base_with_annotations(annotations) := {
+	"metadata": {"name": "signin-check-proof", "annotations": annotations},
+	"spec": {
+		"forProvider": {"realmId": "platform", "username": "kore-signin-test-proof"},
+		"providerConfigRef": {"kind": "ClusterProviderConfig", "name": "keycloak"},
+	},
+}
+
+test_allows_the_provider_to_write_the_external_name_on_update {
+	count(violation) == 0 with input as user_update(base_with_annotations(ext_name("3fe26553-id")), base_with_annotations({}), provider_groups)
+}
+
+test_refuses_another_requester_that_sets_the_external_name_on_update {
+	count(violation) == 1 with input as user_update(base_with_annotations(ext_name("3fe26553-id")), base_with_annotations({}), other_groups)
+}
+
+test_refuses_another_requester_that_changes_the_external_name_on_update {
+	count(violation) == 1 with input as user_update(base_with_annotations(ext_name("other-id")), base_with_annotations(ext_name("3fe26553-id")), other_groups)
+}
+
+test_allows_another_requester_that_updates_a_label_and_leaves_the_external_name_the_same {
+	count(violation) == 0 with input as user_update(
+		{"metadata": {"name": "signin-check-proof", "labels": {"team": "x"}, "annotations": ext_name("3fe26553-id")}, "spec": base_with_annotations({}).spec},
+		base_with_annotations(ext_name("3fe26553-id")),
+		other_groups,
+	)
+}
+
+test_an_audit_with_no_operation_and_no_user_info_gives_no_violation {
+	count(violation) == 0 with input as {
+		"review": {"kind": {"group": "user.keycloak.m.crossplane.io", "kind": "User"}, "object": base_with_annotations(ext_name("3fe26553-id"))},
+		"parameters": params,
+	}
+}
