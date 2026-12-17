@@ -122,6 +122,12 @@
         "requires": ["platform-organization-service-apis"]
       },
       {
+        "name": "golden-path-service-env-secrets",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example"],
+        "requires": ["service-secrets-field"]
+      },
+      {
         "name": "platform-argocd-delivery",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example", "nonprod", "prod"]
