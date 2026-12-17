@@ -1,6 +1,6 @@
 ---
 status: active
-summary: Names and certificates trusts the local CA on the host and in the cluster, issues the platform Gateway's certificate before the Gateway waits, renders the in-cluster CA on vps, derives each organization's zones from the environment's platform domain, issues each delivered service's default-host certificate, and keeps the local domain kore.internal. The owner accepted "Local names resolve through platform DNS and one loopback entry point", "Pods resolve platform names through the bundled DNS and trust the local CA from a ConfigMap", "A name under another domain is served after an HTTP-01 proof, and certificates come from ACME", "Internal names resolve through the platform DNS on the tailnet by split DNS", "cert-manager solves DNS-01 through Cloudflare and issues per-suborg wildcards behind acme-dns01", "external-dns publishes route records for the external Gateway behind external-dns", "One Cloudflare zone holds the platform domain; OpenTofu owns fixed records and external-dns owns route records" and "The platform domain is a run-time value and the repository holds a placeholder" on #2633, so it also answers names from the platform DNS, issues ACME certificates, publishes route records and reads the domain at run time. It never runs a Gateway, a route or a host port.
+summary: Names and certificates trusts the local CA on the host and in the cluster, renders the in-cluster CA on vps, derives each organization's zones from the environment's platform domain, issues each delivered service's default-host certificate, and keeps the local domain kore.internal. The owner accepted "Local names resolve through platform DNS and one loopback entry point", "Pods resolve platform names through the bundled DNS and trust the local CA from a ConfigMap", "A name under another domain is served after an HTTP-01 proof, and certificates come from ACME", "Internal names resolve through the platform DNS on the tailnet by split DNS", "cert-manager solves DNS-01 through Cloudflare and issues per-suborg wildcards behind acme-dns01", "external-dns publishes route records for the external Gateway behind external-dns", "One Cloudflare zone holds the platform domain; OpenTofu owns fixed records and external-dns owns route records" and "The platform domain is a run-time value and the repository holds a placeholder" on #2633, so it also answers names from the platform DNS, issues ACME certificates, publishes route records and reads the domain at run time. It never runs a Gateway, a route or a host port.
 last-verified: 2026-11-30
 owns:
   [
@@ -64,8 +64,8 @@ is trusted. Names and certificates is the domain that decides which names the
 platform holds (the platform domain and each organization's zones), makes them
 resolve (the platform DNS, the host resolver, and the route records external-dns
 writes), and issues and trusts their certificates (the local CA, the in-cluster
-CA, and ACME). It hands the certificate to the listener Name serving runs, and the
-address to the host port Host and node publishes.
+CA, and ACME). It hands the certificates its issuers sign to the listeners Name
+serving runs, and the address to the host port Host and node publishes.
 
 Read [`AGENTS.md`](../../../AGENTS.md), then the
 [context map](../context-map.md), then this charter, then this domain's
@@ -81,13 +81,6 @@ Read [`AGENTS.md`](../../../AGENTS.md), then the
   that needs the issuer and finds none names the command to run. Decided by
   [Issue the local TLS certificate before installing the Gateway](decisions/0013-local-tls-before-gateway.md#decision) and
   [Use Istio ambient as the Gateway API implementation](../../decisions/0006-istio-ambient-gateway-api.md#decision).
-- **The platform Gateway's certificate before the Gateway** (capability
-  `local-gateway-certificate`). The `kore-local-tls` release (the
-  `platform-certificate` chart) issues the Gateway's certificate and waits for
-  it to be Ready and for its Secret to hold `tls.crt` and `tls.key`, never
-  printing them. `kore-platform-config` depends on it, so the Gateway is
-  created only after its certificate exists. Decided by
-  [Issue the local TLS certificate before installing the Gateway](decisions/0013-local-tls-before-gateway.md#decision).
 - **An in-cluster CA on vps** (capability `in-cluster-ca`). With
   `in-cluster-ca` on, the same chart renders a self-signed root that
   cert-manager creates inside the cluster, under local's issuer names, so its
@@ -284,10 +277,6 @@ unless it restates a rule cited beside it.
   environment selects the issuer: the mkcert CA locally, an in-cluster or ACME
   issuer elsewhere
   ([Use Istio ambient as the Gateway API implementation](../../decisions/0006-istio-ambient-gateway-api.md#decision)).
-- **A Gateway's certificate exists before the Gateway waits.** The certificate
-  has its own release, which `kore-platform-config` depends on; a release whose
-  wait would block its own prerequisite is split
-  ([Issue the local TLS certificate before installing the Gateway](decisions/0013-local-tls-before-gateway.md#decision)).
 - **Trust changes are explicit.** `kore trust install` and `kore dns install`
   are named, confirmed host changes, each with its environment; nothing else
   edits the host's trust store or resolver
@@ -341,8 +330,12 @@ unless it restates a rule cited beside it.
 The `owns:` globs above are the claim; the ownership check reads them.
 
 - `infra/charts/platform-certificate/**`: the `kore-local-tls` release, with
-  the Gateway's certificate, the in-cluster CA, and the dark ACME issuers,
-  suborg wildcards and foreign certificates.
+  the in-cluster CA, and the dark ACME issuers, suborg wildcards and foreign
+  certificates. The same chart also renders the platform Gateway's
+  `Certificate`. [The platform owns the Gateway, its listeners and its certificate; charts own routes only](../name-serving/decisions/0133-the-platform-owns-the-gateway-its-listeners-and-its-certificate-charts-own-routes-only.md#decision)
+  says the platform owns that certificate. Name serving's `owns:` does not list
+  that template yet, so the glob stays here until the owners agree. It also
+  covers the issuers, which this domain keeps.
 - `infra/charts/platform-dns/**`: the platform DNS and its `coredns-custom`
   rewrite.
 - The cert-manager, external-dns and platform-dns values in the common,
@@ -446,7 +439,7 @@ this domain:
   submits it before outside tenants are admitted. It waits on the purchase
   (#2115, #2609).
 - **Who owns the opt-in Gateway proof?** `gateway-proof*`, `gateway-cluster*`
-  and `gateway.live.spec.ts` check this domain's Gateway certificate and Secret
+  and `gateway.live.spec.ts` check the platform Gateway's certificate and Secret
   together with the Gateway. The context map gives Gateways to Name serving,
   and Name serving's charter leaves the proof unclaimed until its route check
   is split out. This charter no longer claims it either, so no charter owns it
