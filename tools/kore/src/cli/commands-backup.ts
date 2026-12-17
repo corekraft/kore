@@ -7,6 +7,7 @@ import {
   s3ObjectAdmin,
 } from "../cluster/index.js";
 import {
+  featureEnabled,
   loadRunTimeFile,
   runTimeFilePath,
   runTimeValue,
@@ -40,12 +41,13 @@ export async function backupCommand(
   }
   if (context.action === "policy") {
     const { bucket } = declared.target;
-    const endpoint =
-      runTimeValue(
-        runTimeVariables.backupEndpoint,
-        process.env,
-        await loadValues(),
-      ) ?? declared.target.endpoint;
+    const endpoint = featureEnabled(repository.environment, "database-backups")
+      ? (runTimeValue(
+          runTimeVariables.backupEndpoint,
+          process.env,
+          await loadValues(),
+        ) ?? declared.target.endpoint)
+      : declared.target.endpoint;
     const policy = isR2Endpoint(endpoint)
       ? { type: "r2-lock", ...r2BackupLock(bucket) }
       : {

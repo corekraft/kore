@@ -43,6 +43,12 @@ function actionsOf(): Record<string, ActionHandler> {
   return vi.mocked(mutateAction).mock.calls.at(-1)![1];
 }
 
+const flagged = fakeRepository({
+  name: "vps",
+  provider: "managed",
+  backup: declared,
+  features: { "database-backups": true },
+});
 const noRunTime = async () => ({});
 
 beforeEach(() => {
@@ -241,7 +247,7 @@ test("backup policy reads the run-time KORE_BACKUP_ENDPOINT in place of the over
   const context = fakeContext({
     command: "backup",
     action: "policy",
-    repository,
+    repository: flagged,
     json: false,
   });
 
@@ -258,6 +264,28 @@ test("backup policy reads the run-time KORE_BACKUP_ENDPOINT in place of the over
   expect(print).toHaveBeenCalledWith({ type: "r2-lock", ...lock }, false);
 });
 
+test("backup policy keeps the declared endpoint, and reads no run-time value, while database-backups is off", async () => {
+  const loadValues = vi.fn(async () => ({
+    KORE_BACKUP_ENDPOINT: "https://0123abcd.r2.cloudflarestorage.com",
+  }));
+  vi.mocked(isR2Endpoint).mockReturnValue(false);
+  vi.mocked(backupJobPolicy).mockReturnValue({
+    Version: "2012-10-17",
+    Statement: [],
+  });
+  const context = fakeContext({
+    command: "backup",
+    action: "policy",
+    repository,
+    json: true,
+  });
+
+  expect(await backupCommand(context, loadValues)).toBe(0);
+
+  expect(loadValues).not.toHaveBeenCalled();
+  expect(isR2Endpoint).toHaveBeenCalledWith("https://s3.example.com");
+});
+
 test("backup policy prefers KORE_BACKUP_ENDPOINT in the environment over the run-time file", async () => {
   const fromEnv = "https://env-account.r2.cloudflarestorage.com";
   process.env["KORE_BACKUP_ENDPOINT"] = fromEnv;
@@ -269,7 +297,7 @@ test("backup policy prefers KORE_BACKUP_ENDPOINT in the environment over the run
   const context = fakeContext({
     command: "backup",
     action: "policy",
-    repository,
+    repository: flagged,
     json: true,
   });
 
