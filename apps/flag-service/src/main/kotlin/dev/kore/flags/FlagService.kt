@@ -65,17 +65,17 @@ class FlagService(
 
 
     fun read(caller: Caller, app: String, flag: String): String {
-        caller.require(Role.PLATFORM_AGENT, Role.LANE_AGENT, Role.OPERATOR)
+        caller.require(Role.PLATFORM_AGENT, Role.LANE_AGENT, Role.OPERATOR, Role.READER)
         return json.writeValueAsString(readView(existing(app, flag)))
     }
 
     fun list(caller: Caller, app: String): String {
-        caller.require(Role.PLATFORM_AGENT, Role.LANE_AGENT, Role.OPERATOR)
+        caller.require(Role.PLATFORM_AGENT, Role.LANE_AGENT, Role.OPERATOR, Role.READER)
         return json.writeValueAsString(linkedMapOf("app" to app, "flags" to store.list(app).map { readView(it) }))
     }
 
     fun history(caller: Caller, app: String, flag: String): String {
-        caller.require(Role.PLATFORM_AGENT, Role.LANE_AGENT, Role.OPERATOR)
+        caller.require(Role.PLATFORM_AGENT, Role.LANE_AGENT, Role.OPERATOR, Role.READER)
         existing(app, flag)
         val rows =
             log.historyOf(app, flag).map { row ->
