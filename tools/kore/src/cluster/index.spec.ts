@@ -28,8 +28,10 @@ vi.mock("./retained.js");
 
 test("the cluster barrel exposes exactly the cluster domain's public entry points", () => {
   expect(Object.keys(cluster).sort()).toEqual([
+    "ACCESS_KEY_ID",
     "ClusterUnavailableError",
     "ObjectExistsError",
+    "SECRET_ACCESS_KEY",
     "assertExpectedCluster",
     "assertRunningK3dMatchesOverlay",
     "backedUpDatabases",
