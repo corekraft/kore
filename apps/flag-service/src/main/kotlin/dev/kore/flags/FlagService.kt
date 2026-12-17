@@ -170,10 +170,19 @@ class FlagService(
             detail = mapOf("hold_id" to holdId),
         )
 
-    fun nameUser(caller: Caller, app: String, flag: String, rawBody: String?, idempotencyKey: String?, requestHash: String): Outcome {
+    fun nameAudience(caller: Caller, app: String, flag: String, rawBody: String?, idempotencyKey: String?, requestHash: String): Outcome {
         caller.require(Role.PLATFORM_AGENT)
         val key = requireKey(idempotencyKey)
         val body = parse(rawBody)
+        if (body.has("group")) {
+            if (body.has("user")) {
+                throw ApiException(
+                    HttpStatus.BAD_REQUEST, "FIELD_INVALID",
+                    "Send either the field \"user\" or the field \"group\", not both. A group takes the field \"members\".",
+                )
+            }
+            return nameGroup(caller, app, flag, body, key, requestHash)
+        }
         val user = text(body, "user").takeIf { it.isNotBlank() } ?: throw ApiException(HttpStatus.BAD_REQUEST, "FIELD_MISSING", "The body needs the text field \"user\".")
         val endsAt = instant(body, "ends_at")
         val reason = reason(body)
@@ -185,14 +194,7 @@ class FlagService(
                 requireServing(state)
                 requireRevision(state, baseRevision)
                 holds.requireKnown()
-                val limit = now.plusDays(MAX_AUDIENCE_DAYS)
-                if (!endsAt.isAfter(now) || endsAt.isAfter(limit)) {
-                    throw ApiException(
-                        HttpStatus.UNPROCESSABLE_ENTITY, "AUDIENCE_END_INVALID",
-                        "The end time of an audience must lie after now and at most $MAX_AUDIENCE_DAYS days away.",
-                        detail = mapOf("ends_at" to endsAt.toString()),
-                    )
-                }
+                requireEndWithin(endsAt, now)
                 store.replaceAudience(app, flag, subjectRef, endsAt, caller.actor, now)
                 store.bumpRevision(app, flag)
                 val response = json.writeValueAsString(readView(existing(app, flag)) + ("audience_count" to 1))
@@ -202,6 +204,64 @@ class FlagService(
                 )
             }
         return outcome.copy(body = withSubjectRef(outcome.body, subjectRef))
+    }
+
+    private fun nameGroup(caller: Caller, app: String, flag: String, body: JsonNode, key: String, requestHash: String): Outcome {
+        val group = text(body, "group").takeIf { it.isNotBlank() }
+            ?: throw ApiException(HttpStatus.BAD_REQUEST, "FIELD_MISSING", "The body needs the text field \"group\".")
+        val members = groupMembers(body)
+        val reason = reason(body)
+        val baseRevision = revision(body)
+        return write(app, key, requestHash, changeIdInAnswer = true) { now ->
+            val state = existing(app, flag, forUpdate = true)
+            requireServing(state)
+            requireRevision(state, baseRevision)
+            holds.requireKnown()
+            if (members.isEmpty()) {
+                throw ApiException(
+                    HttpStatus.UNPROCESSABLE_ENTITY, "AUDIENCE_INCOMPLETE",
+                    "A group needs at least one member. Send the field \"members\" with one object holding \"user\" and \"ends_at\", then send the call again.",
+                )
+            }
+            members.forEach { requireEndWithin(it.endsAt, now) }
+            store.replaceGroup(app, flag, group, members.map { GroupMember(subjects.ref(it.user), it.endsAt) }, caller.actor, now)
+            store.bumpRevision(app, flag)
+            val response = json.writeValueAsString(readView(existing(app, flag)) + ("audience_count" to members.size))
+            Written(
+                Outcome(HttpStatus.OK, response),
+                ChangeRow(app, flag, "audience", now, caller, reason, null, members.size, state.stage, state.stage, state.revision + 1, key, requestHash, 200, response),
+            )
+        }
+    }
+
+    private class GroupMemberInput(val user: String, val endsAt: OffsetDateTime)
+
+    private fun groupMembers(body: JsonNode): List<GroupMemberInput> {
+        val members = body.path("members")
+        if (members.isMissingNode || members.isNull) return emptyList()
+        if (!members.isArray) {
+            throw ApiException(
+                HttpStatus.BAD_REQUEST, "FIELD_INVALID",
+                "The field \"members\" must be a list of objects, each with the text field \"user\" and the time field \"ends_at\".",
+            )
+        }
+        val parsed = mutableListOf<GroupMemberInput>()
+        for (member in members) {
+            val user = text(member, "user").takeIf { it.isNotBlank() }
+                ?: throw ApiException(HttpStatus.BAD_REQUEST, "FIELD_MISSING", "Each member needs the text field \"user\".")
+            parsed.add(GroupMemberInput(user, instant(member, "ends_at")))
+        }
+        return parsed
+    }
+
+    private fun requireEndWithin(endsAt: OffsetDateTime, now: OffsetDateTime) {
+        if (!endsAt.isAfter(now) || endsAt.isAfter(now.plusDays(MAX_AUDIENCE_DAYS))) {
+            throw ApiException(
+                HttpStatus.UNPROCESSABLE_ENTITY, "AUDIENCE_END_INVALID",
+                "The end time of an audience must lie after now and at most $MAX_AUDIENCE_DAYS days away.",
+                detail = mapOf("ends_at" to endsAt.toString()),
+            )
+        }
     }
 
     private fun withSubjectRef(body: String, subjectRef: ByteArray): String =
