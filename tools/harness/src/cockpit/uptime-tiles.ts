@@ -1,104 +1,63 @@
-import { requestOidcTokenOf, type Fetch } from "./ingest.js";
-import type { Outcome } from "./publish.js";
-import { probeTilesOf } from "./tiles-probe.js";
+import type { Fetch } from "./ingest.js";
+import { probeTilesOf, type ProbeResult } from "./tiles-probe.js";
 import {
   ENVIRONMENT_NAME,
   fieldOf,
   refuse,
-  type ReadOutcome,
-  UNDERCURRENT_SERVICE,
+  type Refusal,
+  type UptimeField,
 } from "./uptime-publish.js";
 
-type Env = Readonly<Record<string, string | undefined>>;
+export interface UptimeCheck {
+  environment: string;
+  field: UptimeField;
+  problem: string | null;
+}
 
-async function readTilesOf(
+export type TilesCheck = ({ ok: true } & UptimeCheck) | Refusal;
+
+export async function tilesCheckOf(
   url: string,
   environment: string,
   observedAt: string,
   fetch: Fetch,
-): Promise<ReadOutcome> {
+): Promise<TilesCheck> {
   if (!ENVIRONMENT_NAME.test(environment)) {
     return refuse(
       `The environment "${environment}" is not an environment name. Use lowercase letters, digits and hyphens, starting with a letter, such as nonprod, then run the command again. Nothing is printed or posted.`,
     );
   }
   const probe = await probeTilesOf(url, fetch);
-  const minute = `${observedAt.slice(0, 16)}Z`;
+  const read = fieldOf(
+    environment,
+    [probeRecordOf(observedAt, probe)],
+    observedAt,
+  );
+  if (!read.ok) {
+    return read;
+  }
+  return {
+    ok: true,
+    environment,
+    field: read.field,
+    problem: probe.ok ? null : problemOf(probe),
+  };
+}
+
+function probeRecordOf(observedAt: string, probe: ProbeResult): string {
   const outcome = probe.ok
     ? { ok: true, status: 200 }
     : { ok: false, status: null };
-  const record = JSON.stringify({
-    minute,
+  return JSON.stringify({
+    minute: `${observedAt.slice(0, 16)}Z`,
     results: { page: outcome, tileWrite: null, tileRead: null, stream: null },
     sequences: [],
     gap: false,
     digest: null,
     pod: null,
   });
-  return fieldOf(environment, [record], observedAt);
 }
 
-export async function dryRunTilesUptimeOf(
-  url: string,
-  environment: string,
-  observedAt: string,
-  fetch: Fetch,
-): Promise<Outcome> {
-  const read = await readTilesOf(url, environment, observedAt, fetch);
-  return read.ok
-    ? {
-        ok: true,
-        stdout: `${JSON.stringify({ [read.environment]: read.field }, null, 2)}\n`,
-      }
-    : read;
-}
-
-export async function postTilesUptimeOf(
-  url: string,
-  environment: string,
-  observedAt: string,
-  env: Env,
-  fetch: Fetch,
-): Promise<Outcome> {
-  const ingestUrl = env.COCKPIT_INGEST_URL;
-  if (!ingestUrl) {
-    return refuse(
-      "COCKPIT_INGEST_URL is not set. Set it to the Undercurrent ingest address, then run the command again. Nothing is posted.",
-    );
-  }
-  const read = await readTilesOf(url, environment, observedAt, fetch);
-  if (!read.ok) {
-    return read;
-  }
-  const token = await requestOidcTokenOf(env, fetch);
-  if (!token.ok) {
-    return refuse(`${token.problem} Nothing is posted.`);
-  }
-  let response: Response;
-  try {
-    response = await fetch(ingestUrl, {
-      method: "POST",
-      headers: {
-        authorization: `Bearer ${token.token}`,
-        "content-type": "application/json",
-      },
-      body: JSON.stringify({
-        service: UNDERCURRENT_SERVICE,
-        uptime: { [read.environment]: read.field },
-      }),
-    });
-  } catch (error) {
-    return refuse(
-      `Could not post the uptime field to Undercurrent: ${error instanceof Error ? error.message : String(error)}. Check the network, then run the command again.`,
-    );
-  }
-  if (!response.ok) {
-    return refuse(
-      `Undercurrent refused the uptime field with status ${response.status}. Check the ingest route, then run the command again.`,
-    );
-  }
-  return {
-    ok: true,
-    stdout: `Posted the uptime field of ${read.environment} to Undercurrent (status ${response.status}).\n`,
-  };
+function problemOf(probe: Extract<ProbeResult, { ok: false }>): string {
+  return `The tiles check failed ${probe.attempts} tries. The last try: ${probe.problem}.`;
 }
