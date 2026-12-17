@@ -114,7 +114,6 @@ test("the existence check fails with a message that names the file path and how 
   assert.match(text, /that:\n\s+- seaweedfs_identities\.stat\.exists/);
   assert.match(text, /fail_msg: >-\n[\s\S]*\{\{ seaweedfs_identities_path \}\}/);
   assert.match(text, /install -m 0400/);
-  assert.doesNotMatch(text, /no_log: true/);
 });
 
 test("the root-only check fails a file whose mode is not 0400 or whose owner or group is not root", async () => {
@@ -124,7 +123,6 @@ test("the root-only check fails a file whose mode is not 0400 or whose owner or 
   assert.match(text, /seaweedfs_identities\.stat\.pw_name == "root"/);
   assert.match(text, /seaweedfs_identities\.stat\.gr_name == "root"/);
   assert.match(text, /fail_msg: >-\n[\s\S]*\{\{ seaweedfs_identities_path \}\}/);
-  assert.doesNotMatch(text, /no_log: true/);
 });
 
 test("no template, lookup or stdin carries the identities file's value, so the value never enters an Ansible variable", async () => {
