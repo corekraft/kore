@@ -79,6 +79,40 @@ describe("the cockpit publish workflow gates on its variable and runs the comman
   });
 });
 
+describe("the cockpit publish workflow posts one snapshot that carries the tiles check", () => {
+  it("sets COCKPIT_INGEST_URL on the job, so the publish step gets the ingest address", () => {
+    const jobEnv = JOB.slice(
+      JOB.indexOf("    env:"),
+      JOB.indexOf("    steps:"),
+    );
+    expect(jobEnv).toMatch(
+      /^ {6}COCKPIT_INGEST_URL: "https:\/\/undercurrent\.platform\.nonprod\.corekraft\.ca\/api\/cockpit\/snapshots"$/m,
+    );
+  });
+
+  it("runs the publish command with the kore-nonprod environment and its tiles route", () => {
+    expect(STEPS).toMatch(
+      /run: node skills\/bin\/harness\.mjs cockpit publish --environment kore-nonprod --tiles-url https:\/\/undercurrent\.platform\.nonprod\.corekraft\.ca\/api\/tiles$/m,
+    );
+  });
+
+  it("names the environment the snapshot contract fixtures use", () => {
+    const fixture = readFileSync(
+      join(import.meta.dirname, "fixtures/prod-down.json"),
+      "utf8",
+    );
+    const name = /--environment (\S+)/.exec(STEPS)?.[1];
+    expect(name).toBe("kore-nonprod");
+    expect(fixture).toContain(`"${name}"`);
+  });
+
+  it("runs no second uptime step, so the uptime field posts only inside the snapshot", () => {
+    expect(TEXT).not.toMatch(/cockpit uptime/);
+    expect(STEPS.match(/^ {6}- name:/gm)).toHaveLength(3);
+    expect(STEPS).not.toMatch(/Post the outside uptime check/);
+  });
+});
+
 describe("the cockpit publish workflow pins its actions by digest", () => {
   it("pins each action to a 40-character commit digest", () => {
     const uses = TEXT.split("\n").filter((line) => /^\s*- uses:/.test(line));

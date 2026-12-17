@@ -2,19 +2,29 @@ import type { CommandHelp } from "../runtime/index.js";
 
 export const publishHelp: CommandHelp = {
   purpose:
-    "Builds the cockpit snapshot of each registered service that has a plan, from the plan file the plan catalog names, and prints it as one JSON document. Only the plan block is built: each service's ideas, features and uptime are empty, and changes is empty, because this run reads no GitHub issue, no flag and no uptime log. Before it prints, it runs the redaction check and the snapshot contract check, and it prints nothing when either one refuses.",
+    "Builds the cockpit snapshot of each registered service that has a plan, from the plan file the plan catalog names, and prints it as one JSON document. Only the plan block is built: each service's ideas and features are empty, and changes is empty, because this run reads no GitHub issue and no flag. Each service's uptime is empty, except the undercurrent service when --tiles-url names an environment. Before it prints, it runs the redaction check and the snapshot contract check, and it prints nothing when either one refuses.",
   when: "To see the plan block that the cockpit would show for each service, before anything posts to Undercurrent.",
   whenNot:
     "To post a snapshot by hand. The post runs in a workflow, and it stays off until COCKPIT_PUBLISH is 1.",
   flags: {
     "dry-run":
-      "Prints the snapshot to stdout and posts nothing. The run makes no network call and reads no credential.",
+      "Prints the snapshot to stdout and posts nothing. Without --tiles-url, the run makes no network call and reads no credential. With --tiles-url, the run makes the tiles requests, one per try, and reads no credential.",
+    "tiles-url":
+      "Checks this tiles route from outside, with three tries and a five second timeout per try. The check passes on HTTP 200 with a numeric seq. Its field goes into the uptime of the undercurrent service, under the environment named by --environment, in the same snapshot. A failed check posts a down field and prints the problem of the last try to stderr; it never stops the post.",
+    environment:
+      "The environment name that the tiles check is filed under, such as kore-nonprod. Required with --tiles-url.",
   },
   examples: [
     {
       command: "harness cockpit publish --dry-run",
       shows:
         "one JSON snapshot whose plans list holds the plan block of each service that has a plan",
+    },
+    {
+      command:
+        "harness cockpit publish --environment kore-nonprod --tiles-url https://undercurrent.platform.nonprod.corekraft.ca/api/tiles",
+      shows:
+        "the snapshot posted once, with the kore-nonprod tiles field under the undercurrent service's uptime",
     },
   ],
   exits: [
