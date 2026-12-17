@@ -77,7 +77,11 @@ The owner decided on 2026-12-17 that the k3s key and the OpenBao unseal key on d
 
 - Application secrets have one place to rest, the store. Git and the artifact hold references only.
 - Plain values in a Helm release are a named exception, not a default. Third-party charts that need one are listed in the open questions.
-- [The OpenBao static seal key is a recorded exception to no plaintext on disk](0168-the-openbao-static-seal-key-is-a-recorded-exception-to-no-plaintext-on-disk.md) and [The k3s on-disk Secrets key is a second recorded exception to no plaintext on disk](0261-the-k3s-on-disk-secrets-key-is-a-second-recorded-exception-to-no-plaintext-on-disk.md) stay the only recorded plaintext-on-disk exceptions. This ADR adds one recorded exception, the off-box recovery credential. It also keeps the seven encrypted sops documents in git as time-bound exceptions, as listed under platform secrets.
+- Three exceptions to no plaintext on disk exist. Two are earlier:
+  - [The OpenBao static seal key is a recorded exception to no plaintext on disk](0168-the-openbao-static-seal-key-is-a-recorded-exception-to-no-plaintext-on-disk.md)
+  - [The k3s on-disk Secrets key is a second recorded exception to no plaintext on disk](0261-the-k3s-on-disk-secrets-key-is-a-second-recorded-exception-to-no-plaintext-on-disk.md)
+- The third is the SeaweedFS S3 write identity, in its own subsection. The owner allowed it on 2026-12-17, through owner-main.
+- This ADR also records the off-box recovery credential. It keeps the seven encrypted sops documents in git as time-bound exceptions, as listed under platform secrets.
 - [Application secrets come from OpenBao, behind the platform secrets contract, one path per suborg](0167-application-secrets-come-from-openbao-behind-the-platform-secrets-contract-one-path-per-suborg.md) stays in force on vps. The owner chose OpenBao behind the secrets API on 2026-12-17. This ADR does not change it.
 - No new encrypted secret of any kind enters git until the files listed under platform secrets have moved into the store.
 
