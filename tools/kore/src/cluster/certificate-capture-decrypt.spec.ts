@@ -83,6 +83,7 @@ async function captureWithRealAge(
   const recovery = await identityFor(runner, directory, "recovery.txt");
   const outsider = await identityFor(runner, directory, "outsider.txt");
   let stored = Buffer.alloc(0);
+  const siblingRule = [outsider.recipient, recovery.recipient];
   const store: ObjectStore = {
     put: async (_key, body) => {
       stored = body;
@@ -95,6 +96,7 @@ async function captureWithRealAge(
         features: { "certificate-capture": true },
       },
       recipients: [vps.recipient, recovery.recipient],
+      otherRealDataRules: [siblingRule],
       store,
       encrypt: (recipients, plaintext) =>
         encryptDump(runner, recipients, plaintext),

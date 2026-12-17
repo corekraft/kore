@@ -1,4 +1,7 @@
+import { readFile } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
 import { expect, test, vi } from "vitest";
+import { environmentRecipients } from "../config/index.js";
 import {
   captureCertificateSecret,
   certificateCaptureObject,
@@ -18,26 +21,58 @@ const OBJECT =
   "nonprod/certificate-capture/kore-platform-wildcard-tls/2026-12-17T04-05-06Z.json.age";
 const VPS_RECIPIENT = `age1${"q".repeat(58)}`;
 const RECOVERY_RECIPIENT = `age1${"p".repeat(58)}`;
+const PROD_RECIPIENT = `age1${"s".repeat(58)}`;
 const RULE_RECIPIENTS = [VPS_RECIPIENT, RECOVERY_RECIPIENT];
+const OTHER_REAL_DATA_RULES = [[PROD_RECIPIENT, RECOVERY_RECIPIENT]];
+const REAL_DATA_ENVIRONMENTS = ["nonprod", "prod", "vps"];
+const SOPS_CONFIG = fileURLToPath(
+  new URL("../../../../.sops.yaml", import.meta.url),
+);
 const CIPHERTEXT = "AGE-ENCRYPTED-SECRET";
 const SECRET_JSON = JSON.stringify(tlsSecret("kore-platform-wildcard-tls"));
 
+interface CaptureRule {
+  name?: string;
+  recipients?: readonly string[];
+  otherRealDataRules?: readonly (readonly string[])[];
+}
+
 function captureWith(
   features: Record<string, boolean>,
-  recipients: readonly string[] = RULE_RECIPIENTS,
+  rule: CaptureRule = {},
 ) {
   const put = vi.fn<ObjectStore["put"]>(async () => {});
   const encrypt = vi.fn<CertificateCaptureOptions["encrypt"]>(
     async () => CIPHERTEXT,
   );
   const options: CertificateCaptureOptions = {
-    environment: { name: "nonprod", features },
-    recipients,
+    environment: { name: rule.name ?? "nonprod", features },
+    recipients: rule.recipients ?? RULE_RECIPIENTS,
+    otherRealDataRules: rule.otherRealDataRules ?? OTHER_REAL_DATA_RULES,
     store: { put },
     encrypt,
     now: () => NOW,
   };
   return { options, put, encrypt };
+}
+
+async function sopsRecipientsOf(name: string): Promise<string[]> {
+  const text = await readFile(SOPS_CONFIG, "utf8");
+  const recipients = environmentRecipients(text, name);
+  if (recipients === undefined) {
+    throw new Error(`.sops.yaml has no creation rule for ${name}`);
+  }
+  return recipients;
+}
+
+async function realDataRulesExcept(name: string): Promise<string[][]> {
+  const rules: string[][] = [];
+  for (const other of REAL_DATA_ENVIRONMENTS) {
+    if (other !== name) {
+      rules.push(await sopsRecipientsOf(other));
+    }
+  }
+  return rules;
 }
 
 test("lists each cert-manager TLS Secret with its issuer annotations, names and end date", () => {
@@ -156,7 +191,7 @@ test("writes an object encrypted to exactly one recipient, and stores only the c
   );
 });
 
-test("refuses a creation rule that does not list exactly the vps and the recovery recipient, and encrypts nothing", async () => {
+test("refuses a creation rule that does not list exactly two recipients, names the rule, and encrypts nothing", async () => {
   const cases: string[][] = [
     [RECOVERY_RECIPIENT],
     [VPS_RECIPIENT, RECOVERY_RECIPIENT, `age1${"r".repeat(58)}`],
@@ -164,7 +199,7 @@ test("refuses a creation rule that does not list exactly the vps and the recover
   for (const recipients of cases) {
     const { options, put, encrypt } = captureWith(
       { "certificate-capture": true },
-      recipients,
+      { recipients },
     );
     await expect(
       captureCertificateSecret(options, {
@@ -172,9 +207,69 @@ test("refuses a creation rule that does not list exactly the vps and the recover
         json: SECRET_JSON,
       }),
     ).rejects.toThrow(
-      `the certificate capture encrypts only to the recovery recipient, the second entry of the creation rule for this environment in .sops.yaml, so that rule must list exactly two recipients, the vps and then the recovery recipient; it lists ${recipients.length}`,
+      `the creation rule for infra/environments/nonprod/ in .sops.yaml must list exactly two recipients, the environment recipient first and the owner recovery recipient second, but it lists ${recipients.length}; the certificate capture encrypts nothing until the rule is fixed`,
     );
     expect(encrypt).not.toHaveBeenCalled();
     expect(put).not.toHaveBeenCalled();
+  }
+});
+
+test("refuses a reordered creation rule whose first entry another real-data environment lists, and encrypts nothing", async () => {
+  const reordered = [RECOVERY_RECIPIENT, VPS_RECIPIENT];
+  const { options, put, encrypt } = captureWith(
+    { "certificate-capture": true },
+    { recipients: reordered },
+  );
+  await expect(
+    captureCertificateSecret(options, {
+      name: "kore-platform-wildcard-tls",
+      json: SECRET_JSON,
+    }),
+  ).rejects.toThrow(
+    "the creation rule for infra/environments/nonprod/ in .sops.yaml lists its first recipient in another real-data environment's creation rule, so that entry is not this environment's own recipient; put this environment's own recipient first and the owner recovery recipient second, then retry; the certificate capture encrypts nothing until the rule is fixed",
+  );
+  expect(encrypt).not.toHaveBeenCalled();
+  expect(put).not.toHaveBeenCalled();
+});
+
+test("refuses a second entry that no other real-data environment lists, and encrypts nothing", async () => {
+  const cases: (readonly (readonly string[])[])[] = [
+    [],
+    [[PROD_RECIPIENT, `age1${"t".repeat(58)}`]],
+  ];
+  for (const otherRealDataRules of cases) {
+    const { options, put, encrypt } = captureWith(
+      { "certificate-capture": true },
+      { otherRealDataRules },
+    );
+    await expect(
+      captureCertificateSecret(options, {
+        name: "kore-platform-wildcard-tls",
+        json: SECRET_JSON,
+      }),
+    ).rejects.toThrow(
+      "the creation rule for infra/environments/nonprod/ in .sops.yaml lists its second recipient in no other real-data environment's creation rule, so that entry is not the owner recovery recipient; add the owner recovery recipient as the second entry of this rule and of another real-data environment's rule, then retry; the certificate capture encrypts nothing until the rule is fixed",
+    );
+    expect(encrypt).not.toHaveBeenCalled();
+    expect(put).not.toHaveBeenCalled();
+  }
+});
+
+test("accepts the real creation rules of nonprod and prod in .sops.yaml, and encrypts to the recovery recipient of each", async () => {
+  for (const name of ["nonprod", "prod"]) {
+    const recipients = await sopsRecipientsOf(name);
+    const { options, encrypt } = captureWith(
+      { "certificate-capture": true },
+      {
+        name,
+        recipients,
+        otherRealDataRules: await realDataRulesExcept(name),
+      },
+    );
+    await captureCertificateSecret(options, {
+      name: "kore-platform-wildcard-tls",
+      json: SECRET_JSON,
+    });
+    expect(encrypt).toHaveBeenCalledWith([recipients[1]], SECRET_JSON);
   }
 });

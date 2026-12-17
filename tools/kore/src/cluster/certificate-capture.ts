@@ -137,6 +137,7 @@ export function certificateSecrets(list: string): CertificateSecretList {
 export interface CertificateCaptureOptions {
   environment: Pick<Environment, "name" | "features">;
   recipients: readonly string[];
+  otherRealDataRules: readonly (readonly string[])[];
   store: ObjectStore;
   encrypt: (
     recipients: readonly string[],
@@ -145,11 +146,35 @@ export interface CertificateCaptureOptions {
   now: () => Date;
 }
 
-function recoveryRecipientOf(recipients: readonly string[]): string {
-  const [, recovery] = recipients;
-  if (recipients.length !== 2 || recovery === undefined) {
+interface CreationRule {
+  environment: string;
+  recipients: readonly string[];
+}
+
+function recoveryRecipientOf(
+  rule: CreationRule,
+  otherRealDataRules: readonly (readonly string[])[],
+): string {
+  const { environment, recipients } = rule;
+  const named = `the creation rule for infra/environments/${environment}/ in .sops.yaml`;
+  const encryptsNothing =
+    "the certificate capture encrypts nothing until the rule is fixed";
+  const [own, recovery] = recipients;
+  if (recipients.length !== 2 || own === undefined || recovery === undefined) {
     throw new Error(
-      `the certificate capture encrypts only to the recovery recipient, the second entry of the creation rule for this environment in .sops.yaml, so that rule must list exactly two recipients, the vps and then the recovery recipient; it lists ${recipients.length}`,
+      `${named} must list exactly two recipients, the environment recipient first and the owner recovery recipient second, but it lists ${recipients.length}; ${encryptsNothing}`,
+    );
+  }
+  const listedElsewhere = (entry: string): boolean =>
+    otherRealDataRules.some((listed) => listed.includes(entry));
+  if (listedElsewhere(own)) {
+    throw new Error(
+      `${named} lists its first recipient in another real-data environment's creation rule, so that entry is not this environment's own recipient; put this environment's own recipient first and the owner recovery recipient second, then retry; ${encryptsNothing}`,
+    );
+  }
+  if (!listedElsewhere(recovery)) {
+    throw new Error(
+      `${named} lists its second recipient in no other real-data environment's creation rule, so that entry is not the owner recovery recipient; add the owner recovery recipient as the second entry of this rule and of another real-data environment's rule, then retry; ${encryptsNothing}`,
     );
   }
   backupRecipients({ canary: false, recipients });
@@ -160,14 +185,18 @@ export async function captureCertificateSecret(
   options: CertificateCaptureOptions,
   secret: { name: string; json: string },
 ): Promise<string> {
-  const { environment, recipients, store, encrypt, now } = options;
+  const { environment, recipients, otherRealDataRules, store, encrypt, now } =
+    options;
   assertCertificateCaptureEnabled(environment);
   const object = certificateCaptureObject(
     environment.name,
     secret.name,
     backupStamp(now()),
   );
-  const recovery = recoveryRecipientOf(recipients);
+  const recovery = recoveryRecipientOf(
+    { environment: environment.name, recipients },
+    otherRealDataRules,
+  );
   const ciphertext = await encrypt([recovery], secret.json);
   await store.put(object, Buffer.from(ciphertext), "application/octet-stream");
   return object;
